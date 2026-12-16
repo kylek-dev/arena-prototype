@@ -285,18 +285,67 @@ fn busy_snapshot() -> Snapshot {
     snapshot
 }
 
+/// `arena` with a pet in every place after its slots (ADR 0110 amended,
+/// 2026-12-15), up to [`MAX_WORLD_FIGHTERS`], each owned in turn by
+/// `owners` (at most `summons.max_per_team` each) and at its widest that
+/// the rules allow: the last unit kind, the latest birth, an attack order
+/// and focus on a training enemy, its claws engaged with it, a full swing
+/// timer and haste.
+fn with_pets(arena: Arena, owners: &[usize]) -> Arena {
+    let mut slots = arena.slots().to_vec();
+    let mut fighters = arena.fighters().to_vec();
+    let mut next = arena.next_id();
+    let limit = arena_sim::data::CombatData::embedded()
+        .rules()
+        .summons
+        .max_per_team as usize;
+    let kind =
+        arena_sim::spells::SummonId::from_index((arena_sim::spells::SummonId::count() - 1) as u16)
+            .unwrap();
+    let lifetime = u64::from(kind.unit().lifetime_ticks);
+    let mut pets = 0;
+    while fighters.len() < MAX_WORLD_FIGHTERS {
+        let owner = owners[pets / limit];
+        let home = fighters[owner].position;
+        slots.push(Slot {
+            occupant: arena_sim::arena::Occupant::Summon,
+            id: next,
+            home,
+            home_facing: u16::MAX,
+            respawn_at: None,
+        });
+        let born = u64::MAX - lifetime;
+        let mut pet = Combatant::summoned(kind, owner, fighters[owner].class, (home, 0), born);
+        let unit = pet.unit.as_mut().unwrap();
+        unit.order = arena_sim::summons::Order::Attack { target: 3 };
+        unit.order_until = u64::MAX;
+        unit.swing_percent = 300;
+        unit.focus = Some(3);
+        pet.engaged = Some(arena_sim::arena::Engaged {
+            actor: 3,
+            chosen: true,
+        });
+        // The longest a unit's swing timer may run.
+        pet.swing_remaining = kind.unit().swing_ticks;
+        fighters.push(pet);
+        next += 1;
+        pets += 1;
+    }
+    Arena::restore_hub(arena.tick(), slots, fighters, next).expect("a valid world of pets")
+}
+
 /// A full hub world at its largest: every player slot taken but one left
-/// vacant, a fallen training enemy, casts between players, worst-case varints.
+/// vacant, casts between players, every practice post full of the longest
+/// auras and waiting as long as a wait may (ADR 0075 amended), every
+/// other place a pet (ADR 0110 amended), worst-case varints.
 fn busy_world() -> Snapshot {
     let mut arena = Arena::hub();
     let players: Vec<usize> = (0..arena_sim::arena::HUB_PLAYER_CAP)
         .map(|_| arena.join().unwrap())
         .collect();
     arena.leave(players[0]).unwrap();
+    let arena = with_pets(arena, &players[1..]);
     let mut snapshot = Snapshot::capture(&arena, u32::MAX, Vec::new(), &[true; MAX_WORLD_FIGHTERS]);
-    let roster = snapshot.roster.as_mut().unwrap();
-    roster.slots[0].respawn_at = Some(u64::MAX);
-    snapshot.fighters[0].health = 0;
     let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
     let dr = &arena_sim::data::CombatData::embedded()
         .rules()
@@ -382,6 +431,41 @@ fn busy_world() -> Snapshot {
             .map(|name| widest_area(SpellId::named(name)))
             .collect(),
         );
+    }
+    // Every practice post at full health, waiting as long as a wait may
+    // (a healing dummy waits only while full; the roster check lets a
+    // training enemy wait standing too), and every post and pet bearing a
+    // full set of the longest auras, each from another player, with every
+    // diminishing-returns kind running.
+    let posts = arena_sim::hub::POSTS;
+    for post in 0..posts {
+        snapshot.fighters[post].health = snapshot.fighters[post].combatant().max_health();
+        snapshot.roster.as_mut().unwrap().slots[post].respawn_at = Some(u64::MAX);
+    }
+    for pet in (0..posts).chain(players.last().unwrap() + 1..snapshot.fighters.len()) {
+        let fighter = &mut snapshot.fighters[pet];
+        let auras: Vec<arena_sim::auras::Aura> = players[1..=arena_sim::auras::MAX_AURAS]
+            .iter()
+            .map(|&caster| arena_sim::auras::Aura {
+                spell: SpellId::named("fervor"),
+                effect: 0,
+                caster,
+                remaining_ticks: SpellId::named("fervor").definition().effects[0]
+                    .aura_duration()
+                    .unwrap(),
+                amount: 0,
+            })
+            .collect();
+        fighter.auras = WireAuras(arena_sim::auras::Auras::from_list(&auras).unwrap());
+        for kind in arena_sim::diminishing::DrKind::ALL {
+            fighter.diminishing.0.set(
+                kind,
+                arena_sim::diminishing::DrEntry {
+                    applications: landing,
+                    ticks_left: window,
+                },
+            );
+        }
     }
     // One player's view (ADR 0109): the last player's own kit and
     // buffered cast in full, every other fighter concealed but for its
@@ -563,6 +647,23 @@ fn every_message_round_trips_within_its_frame_limit() {
 /// shield, every diminishing-returns window and lockout as long as the
 /// data allows, a move to the far corner and the longest tempo.
 fn widen(fighter: &mut FighterState) {
+    widen_auras(fighter);
+    widen_motion(fighter);
+    widen_kit_state(fighter);
+}
+
+/// A unit (a hub world's pet, ADR 0110 amended) at its widest: what a
+/// unit may hold (`Combatant::is_valid_unit`), its auras, diminishing
+/// returns and a move; no lockouts, tempo or anchors, which a unit never
+/// has.
+fn widen_unit(fighter: &mut FighterState) {
+    widen_auras(fighter);
+    widen_motion(fighter);
+}
+
+/// Every aura holding the widest amount and every running
+/// diminishing-returns window as long as data may make it.
+fn widen_auras(fighter: &mut FighterState) {
     let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
     // Every aura holding the widest amount (ADR 0103): five bytes, as a
     // threshold control's grace mark takes (ADR 0118; a shield's takes at
@@ -589,6 +690,26 @@ fn widen(fighter: &mut FighterState) {
             },
         );
     }
+}
+
+/// 28: a move to the floor's far corner at the longest step and time
+/// (ADR 0106).
+fn widen_motion(fighter: &mut FighterState) {
+    let corner = arena_sim::arena::MAX_GROUND_COORD;
+    fighter.motion = Some(WireMotion {
+        kind: WireDisplacement::Dash,
+        spell: WireSpell::named("test_ashen"),
+        goal: WireMotionGoal::Point([-corner, -corner]),
+        step_mm: arena_sim::forced::MAX_MOTION_STEP_MM,
+        remaining_ticks: arena_sim::forced::MAX_MOTION_TICKS,
+        untargetable: true,
+    });
+}
+
+/// A fighter's own state at its widest: its lockouts, tempo and ground
+/// anchors.
+fn widen_kit_state(fighter: &mut FighterState) {
+    let longest = arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS);
     // 29: as many schools locked as any class's timed spells span
     // (ADR 0107), each as long as the data allows: the most a
     // fighter's lockouts take.
@@ -602,17 +723,7 @@ fn widen(fighter: &mut FighterState) {
         locks.set(school, longest);
     }
     fighter.lockouts = WireLockouts(locks);
-    // 28: a move to the floor's far corner at the longest step and
-    // time (ADR 0106).
     let corner = arena_sim::arena::MAX_GROUND_COORD;
-    fighter.motion = Some(WireMotion {
-        kind: WireDisplacement::Dash,
-        spell: WireSpell::named("test_ashen"),
-        goal: WireMotionGoal::Point([-corner, -corner]),
-        step_mm: arena_sim::forced::MAX_MOTION_STEP_MM,
-        remaining_ticks: arena_sim::forced::MAX_MOTION_TICKS,
-        untargetable: true,
-    });
     // 30: every resource held as long as a resource rule may wait,
     // and a beat as long (ADR 0108): the most a fighter's tempo takes.
     let wait = arena_sim::data::ticks(arena_sim::data::MAX_RESOURCE_WAIT_MS);
@@ -658,8 +769,27 @@ fn widen(fighter: &mut FighterState) {
 #[test]
 fn the_largest_world_snapshot_fits_a_frame() {
     let mut snapshot = busy_world();
-    for fighter in &mut snapshot.fighters[1..] {
-        widen(fighter);
+    // Each fighter at its widest for what it is (the fresh-eyes review of
+    // 2026-12-16): a player in full; a practice post with everything the
+    // roster check lets it hold but a move (it is pinned to its post); a
+    // pet with only what a unit may hold.
+    let occupants: Vec<WireOccupant> = snapshot
+        .roster
+        .as_ref()
+        .unwrap()
+        .slots
+        .iter()
+        .map(|slot| slot.occupant)
+        .collect();
+    for (fighter, occupant) in snapshot.fighters.iter_mut().zip(occupants).skip(1) {
+        match occupant {
+            WireOccupant::Summon => widen_unit(fighter),
+            WireOccupant::TrainingEnemy | WireOccupant::HealingDummy => {
+                widen_auras(fighter);
+                widen_kit_state(fighter);
+            }
+            _ => widen(fighter),
+        }
     }
     // Exactly one fighter in full (ADR 0109), the rest concealed.
     assert_eq!(
@@ -670,15 +800,23 @@ fn the_largest_world_snapshot_fits_a_frame() {
             .count(),
         1
     );
+    let pets = snapshot
+        .fighters
+        .iter()
+        .filter(|fighter| fighter.unit.is_some())
+        .count();
     let frame = ServerMessage::Snapshot(snapshot).encode();
     // With more than 127 spells an index takes two bytes: each fighter's
     // cast, auras, areas, anchors' flares, move and attack cooldown gap,
     // both spells of each event, and the recipient's buffered cast and at
-    // most seven cooldown gaps of 128 or more among its kit's entries.
-    let wider = MAX_WORLD_FIGHTERS
+    // most seven cooldown gaps of 128 or more among its kit's entries. A
+    // pet (ADR 0110 amended) holds no cast, cooldown, area or anchor, so
+    // only its auras and its move.
+    let wider = (MAX_WORLD_FIGHTERS - pets)
         * (3 + arena_sim::auras::MAX_AURAS
             + arena_sim::zones::MAX_FIGHTER_AREAS
             + arena_sim::anchors::MAX_FIGHTER_ANCHORS)
+        + pets * (1 + arena_sim::auras::MAX_AURAS)
         + (1 + 7)
         + 2 * MAX_EVENTS;
     println!(
@@ -706,7 +844,9 @@ fn the_largest_match_with_summons_fits_a_frame() {
     let world = busy_world();
     let players = MAX_FIGHTERS;
     // The world's last players: its viewer (in full) and five concealed.
-    let mut fighters: Vec<FighterState> = world.fighters[MAX_WORLD_FIGHTERS - players..].to_vec();
+    let last_player = arena_sim::hub::POSTS + arena_sim::arena::HUB_PLAYER_CAP;
+    let mut fighters: Vec<FighterState> =
+        world.fighters[last_player - players..last_player].to_vec();
     for fighter in &mut fighters {
         widen(fighter);
     }
@@ -991,28 +1131,28 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 44);
+    assert_eq!(PROTOCOL_VERSION, 45);
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 44,
+            protocol: 45,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: None,
         }
         .encode(),
-        [0, 44, 2, 0xAB, 0xCD, 0, 0]
+        [0, 45, 2, 0xAB, 0xCD, 0, 0]
     );
     // Hello.class (ADR 0128): an Option after the appearance, the class's
     // wire index.
     assert_eq!(
         ClientMessage::Hello {
-            protocol: 44,
+            protocol: 45,
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: Some(WireClass(Class::Gladiator)),
         }
         .encode(),
-        [0, 44, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
+        [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
     );
     // SetClass: variant 3, the class's wire index as one byte (ADR 0128);
     // an index past the last class does not decode.
@@ -1090,10 +1230,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 50, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 51, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 50, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 51, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1877,6 +2017,11 @@ fn the_wire_layout_is_pinned() {
         postcard::to_allocvec(&roster).unwrap(),
         [1, 2, 1, 5, 4, 0x80, 0x80, 0x02, 1, 5, 2]
     );
+    // Protocol 45 (ADR 0110 and ADR 0075 amended): a pet's slot is
+    // occupant 3, a healing dummy's 4.
+    for (occupant, byte) in [(WireOccupant::Summon, 3), (WireOccupant::HealingDummy, 4)] {
+        assert_eq!(postcard::to_allocvec(&occupant).unwrap(), [byte]);
+    }
     let world = ServerMessage::Snapshot(Snapshot::capture(&Arena::hub(), 0, Vec::new(), &[]));
     let world = world.encode();
     let roster = postcard::to_allocvec(&WireRoster::of(&Arena::hub()).unwrap()).unwrap();
@@ -3188,25 +3333,40 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                     }
                     for fighter in &snapshot.fighters {
                         // 20: diminishing returns included (ADR 0098).
-                        // 21: the swing timer within its class's swing time.
-                        assert!(fighter.combatant().is_valid(count));
+                        // 21: the swing timer within its class's swing time
+                        // (a summon's, its unit's: a hub world's pets, ADR
+                        // 0110 amended).
+                        let combatant = fighter.combatant();
+                        assert!(combatant.is_valid(count));
                         assert!(
                             fighter.swing_remaining
-                                <= arena_sim::spells::class_kit(fighter.class.0)
-                                    .auto_attack
-                                    .map_or(0, |attack| attack.swing_ticks)
+                                <= combatant.unit.map_or_else(
+                                    || {
+                                        arena_sim::spells::class_kit(fighter.class.0)
+                                            .auto_attack
+                                            .map_or(0, |attack| attack.swing_ticks)
+                                    },
+                                    |unit| unit.kind.unit().swing_ticks
+                                )
                         );
                         // 17: 32-bit health within the pool, and one value per
                         // resource of the class, each within its maximum.
                         // 18: a class that can be seated.
+                        // A summon (a hub world's pet) has its unit's pool
+                        // and no resources (ADR 0110).
                         let class = fighter.class.0;
                         let kit = arena_sim::spells::class_kit(class);
                         assert!(kit.playable);
-                        assert!(fighter.health <= arena_sim::arena::max_health(class));
-                        let kits = &kit.resources;
                         let values = fighter.resources.0.as_slice();
-                        assert!(values.len() == kits.len() && values.len() <= MAX_RESOURCES);
-                        assert!(values.iter().zip(kits).all(|(&v, kit)| v <= kit.max));
+                        if let Some(unit) = combatant.unit {
+                            assert!(fighter.health <= unit.kind.unit().max_health);
+                            assert!(values.is_empty());
+                        } else {
+                            assert!(fighter.health <= arena_sim::arena::max_health(class));
+                            let kits = &kit.resources;
+                            assert!(values.len() == kits.len() && values.len() <= MAX_RESOURCES);
+                            assert!(values.iter().zip(kits).all(|(&v, kit)| v <= kit.max));
+                        }
                     }
                     for item in &snapshot.events {
                         match item.event {

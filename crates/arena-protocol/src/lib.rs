@@ -215,7 +215,13 @@ use serde::{Deserialize, Serialize};
 ///     `Replaced`, with which a hub world refuses a `Hello.class` or
 ///     `SetClass` naming a class it does not offer (custom-only, a test
 ///     fixture or not playable) and closes the connection.
-pub const PROTOCOL_VERSION: u16 = 44;
+/// 45: pets and healing dummies in hub worlds (ADR 0110 and ADR 0075
+///     amended, 2026-12-15): `WireOccupant::Summon` (a player's summon or
+///     companion, its fighter's `unit` naming its owner's slot) and
+///     `WireOccupant::HealingDummy` after `TrainingEnemy`; a hub world
+///     holds up to 64 fighters (`MAX_WORLD_FIGHTERS`; 20 players, 8 posts,
+///     36 places for pets), a match still 44 (`MAX_MATCH_FIGHTERS`).
+pub const PROTOCOL_VERSION: u16 = 45;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -503,7 +509,18 @@ pub const PROTOCOL_VERSION: u16 = 44;
 ///    ends the caster's jump where it lands (height and rise or fall 0),
 ///    so it may jump again on the next tick (the user's request of
 ///    2026-12-15; cast mid-jump it reappeared in the air before).
-pub const RULES_VERSION: u32 = 50;
+/// 51: summons in hub worlds (ADR 0110 amended, the user's report of
+///    2026-12-15): a player's summons and companion rise there, each in a
+///    slot of its own (`Occupant::Summon`, a fresh id), within each
+///    player's limit (`summons.max_per_team`, proposed), sharing a full
+///    roster fairly and giving way to arriving players; they go with a
+///    leaver or a class change, a gone one's slot falls vacant as the next
+///    tick begins, and pets (never players) swing there. Healing dummies
+///    (ADR 0075 amended, the user's request of 2026-12-15): four friendly
+///    posts at 1 health that drop back to 1 a second after heals fill
+///    them (`hub.healing_dummy_reset_ms`). A hub world holds 20 players
+///    (was 40) and 64 fighters (was 44).
+pub const RULES_VERSION: u32 = 51;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -519,8 +536,14 @@ pub const MAX_CLIENT_FRAME: usize = 1024;
 /// 19,485 (21,017) bytes, and the largest match with summons, a companion
 /// on every player among them, 17,715 (19,247). At protocol 38 (ADR 0117:
 /// four flaring ground anchors at the far corner on every player) they
-/// are 22,704 (24,412) and 18,381 (20,089). The server never sends a
-/// larger frame.
+/// are 22,704 (24,412) and 18,381 (20,089). At protocol 45 (ADR 0110
+/// amended: a world of 64, 20 players, 8 practice posts and 36 pets; each
+/// post with a full set of the widest shields, every diminishing-returns
+/// window, lockouts, tempo and anchors, at full health and waiting; each
+/// pet with what a unit may hold: full shields, every window and a move)
+/// the largest world is 28,853 (30,741) bytes, 2,027 under the limit, and
+/// the largest match with summons 20,498 (22,206). The server never sends
+/// a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello`.
 pub const MAX_TICKET: usize = 512;
@@ -532,8 +555,9 @@ const _: () = assert!(MAX_FIGHTERS == arena_sim::map::MAX_TEAM * 2);
 /// Most fighters a hub world's snapshot may describe (ADR 0057).
 pub const MAX_WORLD_FIGHTERS: usize = MAX_ROSTER;
 /// Most fighters a match's snapshot holds (ADR 0110): its players and
-/// their summons, within the roster.
-pub const MAX_MATCH_FIGHTERS: usize = MAX_ROSTER;
+/// their summons, within the match roster (44, unchanged when the hub's
+/// grew to 64).
+pub const MAX_MATCH_FIGHTERS: usize = arena_sim::arena::MAX_MATCH_ROSTER;
 const _: () = assert!(MAX_WORLD_FIGHTERS <= u8::MAX as usize);
 /// Most events one snapshot may carry; the server sends more snapshots
 /// rather than exceed it.
@@ -1093,12 +1117,15 @@ pub struct Snapshot {
     pub events: Vec<TickEvent>,
 }
 
-/// Who holds a hub world slot.
+/// Who holds a hub world slot. `Summon` and `HealingDummy` since protocol
+/// 45 (ADR 0110 and ADR 0075 amended, 2026-12-15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireOccupant {
     Vacant,
     Player,
     TrainingEnemy,
+    Summon,
+    HealingDummy,
 }
 impl From<Occupant> for WireOccupant {
     fn from(occupant: Occupant) -> Self {
@@ -1106,6 +1133,8 @@ impl From<Occupant> for WireOccupant {
             Occupant::Vacant => Self::Vacant,
             Occupant::Player => Self::Player,
             Occupant::TrainingEnemy => Self::TrainingEnemy,
+            Occupant::Summon => Self::Summon,
+            Occupant::HealingDummy => Self::HealingDummy,
         }
     }
 }
@@ -1115,6 +1144,8 @@ impl From<WireOccupant> for Occupant {
             WireOccupant::Vacant => Self::Vacant,
             WireOccupant::Player => Self::Player,
             WireOccupant::TrainingEnemy => Self::TrainingEnemy,
+            WireOccupant::Summon => Self::Summon,
+            WireOccupant::HealingDummy => Self::HealingDummy,
         }
     }
 }

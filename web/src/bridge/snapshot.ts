@@ -256,10 +256,12 @@ const UNIT_BY_ID = new Map(UNITS.map((unit) => [unit.id, unit]));
  * owner's side (actor parity), owned by a player, of a unit the data
  * defines, its health within its kind's pool; a companion's order is Heel
  * or Harry rather than Free or Attack, and only a companion waits to
- * regrow (no health, time left). */
-function validateSummons(raw: unknown, players: number): SummonUnit[] {
-  if (!Array.isArray(raw) || raw.length > MAX_MATCH_FIGHTERS - players)
-    throw new Error("Invalid summons");
+ * regrow (no health, time left). A hub world's pets (ADR 0110 amended,
+ * 2026-12-15; `world` holds its roster's actors) take any slot outside
+ * the roster, owned by an actor of it, all friendly. */
+function validateSummons(raw: unknown, players: number, world?: ReadonlySet<number>): SummonUnit[] {
+  const most = world ? MAX_WORLD_FIGHTERS : MAX_MATCH_FIGHTERS;
+  if (!Array.isArray(raw) || raw.length > most - players) throw new Error("Invalid summons");
   const seen = new Set<number>();
   return raw.map((value) => {
     const unit = value as Record<string, unknown>;
@@ -268,17 +270,21 @@ function validateSummons(raw: unknown, players: number): SummonUnit[] {
     const row = typeof unit?.kind === "string" ? UNIT_BY_ID.get(unit.kind) : undefined;
     const companion = unit?.companion;
     const regrowMs = unit?.regrowMs;
+    const placed = world
+      ? !world.has(actor as number) && world.has(owner as number)
+      : (actor as number) >= players &&
+        (owner as number) >= 0 &&
+        (owner as number) < players &&
+        (owner as number) % 2 === (actor as number) % 2;
     if (
       !row ||
       !Number.isInteger(actor) ||
-      (actor as number) < players ||
-      (actor as number) >= MAX_MATCH_FIGHTERS ||
+      (actor as number) < 1 ||
+      (actor as number) >= most ||
       seen.has(actor as number) ||
       unit.tag !== `Summon${actor}` ||
       !Number.isInteger(owner) ||
-      (owner as number) < 0 ||
-      (owner as number) >= players ||
-      (owner as number) % 2 !== (actor as number) % 2 ||
+      !placed ||
       typeof companion !== "boolean" ||
       companion !== (row.regrowMs !== undefined) ||
       typeof unit.order !== "string" ||
@@ -305,8 +311,9 @@ function validateSummons(raw: unknown, players: number): SummonUnit[] {
       tag: `Summon${actor as number}` as const,
       kind: row.id,
       owner: owner as number,
-      // The player's side is even (local actor 0's).
-      friendly: (actor as number) % 2 === 0,
+      // The player's side is even (local actor 0's); a world's pets are
+      // all friendly.
+      friendly: world !== undefined || (actor as number) % 2 === 0,
       order: unit.order,
       companion,
       regrowMs,
@@ -319,10 +326,13 @@ function validateSummons(raw: unknown, players: number): SummonUnit[] {
     };
   });
 }
-/** A hub world (ADR 0057) holds up to 44 fighters: 40 players and the
- * training enemies, tagged by team in the engine's order. */
-const MAX_WORLD_FIGHTERS = 44;
-const WORLD_TAG_RE = /^(Opponent|Team)([1-9]|[1-3]\d|4[0-3])$/;
+/** A hub world (ADR 0057) holds up to 64 fighters (ADR 0110 amended,
+ * 2026-12-15): 20 players, 4 training enemies, 4 healing dummies and their
+ * pets, tagged by team in the engine's order, pets by actor. */
+const MAX_WORLD_FIGHTERS = 64;
+const WORLD_TAG_RE = /^(Opponent|Team)([1-9]|[1-5]\d|6[0-3])$/;
+const WORLD_SUMMON_TAG_RE = /^Summon([1-9]|[1-5]\d|6[0-3])$/;
+const worldTag = (tag: string) => WORLD_TAG_RE.test(tag) || WORLD_SUMMON_TAG_RE.test(tag);
 
 function isNonNegativeFinite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -577,6 +587,7 @@ function worldRoster(
   const roster: RosterEntry[] = [];
   const tags = new Set<string>();
   let previous = -1;
+  let healers = 0;
   for (const unit of raw as Record<string, unknown>[]) {
     const actor = unit?.actor;
     const tag = unit?.tag;
@@ -589,7 +600,8 @@ function worldRoster(
       (actor === 0 ? tag !== "Player" : !WORLD_TAG_RE.test(tag)) ||
       tags.has(tag) ||
       !isHealth(unit.health, maxHealth) ||
-      (unit.connected !== undefined && typeof unit.connected !== "boolean")
+      (unit.connected !== undefined && typeof unit.connected !== "boolean") ||
+      (unit.healingDummy !== undefined && (unit.healingDummy !== true || !tag.startsWith("Team")))
     )
       throw new Error("Invalid world unit");
     if (roster.length === 0 && actor !== 0) throw new Error("Invalid world roster");
@@ -606,12 +618,15 @@ function worldRoster(
       ...(classId ? { classId } : {}),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
       // Players are named by the relayed handles (`withHandles`).
+      // Healing dummies (ADR 0075 amended) are named in their own count.
       name:
         actor === 0
           ? "Player"
           : tag.startsWith("Opponent")
             ? `Training Dummy ${number}`
-            : `Player ${number}`,
+            : unit.healingDummy === true
+              ? `Healing Dummy ${(healers += 1)}`
+              : `Player ${number}`,
       ...(unit.connected === false && tag.startsWith("Team") ? { disconnected: true } : {}),
     });
   }
@@ -698,7 +713,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
     (r.hoveredUnit !== undefined &&
       r.hoveredUnit !== null &&
       !(r.hub === true
-        ? r.hoveredUnit === "Player" || WORLD_TAG_RE.test(r.hoveredUnit)
+        ? r.hoveredUnit === "Player" || worldTag(r.hoveredUnit)
         : HOVERED_UNIT_RE.test(r.hoveredUnit))) ||
     typeof r.won !== "boolean" ||
     (r.roundResult !== undefined && r.roundResult !== null && !ROUND_RESULTS.has(r.roundResult)) ||
@@ -747,17 +762,17 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       r.nameplates.length > (hub ? MAX_WORLD_FIGHTERS - 1 : MAX_MATCH_FIGHTERS)
     )
       throw new Error("Invalid nameplate projections");
-    const tagRe = hub
-      ? WORLD_TAG_RE
-      : r.spectating === true
-        ? SPECTATOR_NAMEPLATE_TAG_RE
-        : NAMEPLATE_TAG_RE;
+    const tagOk = hub
+      ? worldTag
+      : (tag: string) =>
+          (r.spectating === true ? SPECTATOR_NAMEPLATE_TAG_RE : NAMEPLATE_TAG_RE).test(tag);
     const len = r.nameplates.length;
     for (let i = 0; i < len; i += 1) {
       const plate = r.nameplates[i];
       if (
         !plate ||
-        !tagRe.test(plate.tag) ||
+        typeof plate.tag !== "string" ||
+        !tagOk(plate.tag) ||
         !Number.isFinite(plate.x) ||
         !Number.isFinite(plate.y) ||
         plate.x < 0 ||
@@ -784,9 +799,19 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   if (r.roster !== undefined && hub) {
     roster = worldRoster(r.roster, fallback, classes);
     networked = true;
+    // A world's pets (ADR 0110 amended, 2026-12-15).
+    const actors = new Set(roster.map((unit) => unit.actor));
+    summons =
+      (raw as { summons?: unknown }).summons !== undefined
+        ? validateSummons((raw as { summons?: unknown }).summons, roster.length, actors)
+        : undefined;
     if (
       r.selectedActor !== null &&
-      (!Number.isInteger(r.selectedActor) || !roster.some((unit) => unit.actor === r.selectedActor))
+      (!Number.isInteger(r.selectedActor) ||
+        !(
+          actors.has(r.selectedActor as number) ||
+          summons?.some((unit) => unit.actor === r.selectedActor && unit.health > 0)
+        ))
     )
       throw new Error("Invalid selected actor");
     if (r.selected !== (r.selectedActor !== null) || r.selectedPlayer !== (r.selectedActor === 0))

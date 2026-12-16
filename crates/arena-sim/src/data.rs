@@ -163,6 +163,9 @@ pub struct CombatRules {
     /// The round's preparation phase (ADR 0119, the user's decision
     /// 2026-12-12).
     pub round: RoundRules,
+    /// Hub worlds' practice posts (ADR 0075 amended 2026-12-15: healing
+    /// dummies).
+    pub hub: HubRules,
     /// The spell schools (ADR 0107): an interrupt locks the school of the
     /// cast it stops. Every ability names one, or `"None"`. At most
     /// [`crate::schools::MAX_SCHOOLS`]; their order gives their indices.
@@ -223,8 +226,9 @@ pub struct SummonRules {
     pub reference_health: u32,
     /// Most living summons one team of a match has at once: a summon past
     /// it replaces its owner's oldest, or does not rise. With two teams and
-    /// the players it bounds the roster (`arena::MAX_ROSTER`) and so the
-    /// snapshot frame.
+    /// the players it bounds a match's roster (`arena::MAX_MATCH_ROSTER`)
+    /// and so the snapshot frame; in a hub world it is each player's limit
+    /// (ADR 0110 amended 2026-12-15).
     pub max_per_team: u32,
 }
 
@@ -239,6 +243,22 @@ pub struct ShieldRules {
     pub max_absorb_percent: u32,
     /// Which shield a blow drains first.
     pub consume_order: ConsumeOrder,
+}
+
+/// Hub worlds' practice posts (`[hub]` in `combat.toml`; ADR 0075 amended
+/// 2026-12-15, the user's request).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HubRules {
+    /// How long a healing dummy stays at full health before it drops back
+    /// to 1 (whole ticks, at most [`MAX_RESOURCE_WAIT_MS`]).
+    pub healing_dummy_reset_ms: u32,
+}
+impl HubRules {
+    /// [`Self::healing_dummy_reset_ms`] in ticks.
+    pub fn healing_dummy_reset_ticks(&self) -> u64 {
+        u64::from(ticks(self.healing_dummy_reset_ms))
+    }
 }
 
 /// Links (ADR 0113, `[links]` in `combat.toml`).
@@ -3828,6 +3848,12 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             errors,
         );
     }
+    check_wait(
+        rules.hub.healing_dummy_reset_ms,
+        path,
+        "hub.healing_dummy_reset_ms",
+        errors,
+    );
     validate_schools(&rules.schools, path, errors);
     let resources = &rules.resources;
     check_wait(
@@ -3868,8 +3894,8 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
 }
 
 /// Most `summons.max_per_team` may be (ADR 0110): a match's six players
-/// and two teams of summons fill the roster (`arena::MAX_ROSTER`, 44), the
-/// most a snapshot carries.
+/// and two teams of summons fill a match's roster
+/// (`arena::MAX_MATCH_ROSTER`, 44), the most a match snapshot carries.
 pub const MAX_SUMMONS_PER_TEAM: u32 = 19;
 /// Most of one unit an owner may have (`cap` plus every `cap_raised_by`).
 pub const MAX_UNIT_CAP: u32 = 12;

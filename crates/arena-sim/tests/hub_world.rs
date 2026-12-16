@@ -3,14 +3,18 @@
 
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
-    ActorInput, Arena, ArenaCommand, ArenaEvent, Axes, BufferedCast, CastAction, HUB_PLAYER_CAP,
-    InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position,
-    Rejection, Rules, Slot, Source, max_cast_buffer_ticks, max_health, vacant_fighter,
+    ActorInput, Arena, ArenaCommand, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
+    Despawn, HUB_PET_PLACES, HUB_PLAYER_CAP, InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER,
+    MAX_ROUND_TICKS, Occupant, Position, Rejection, Rules, Slot, Source, max_cast_buffer_ticks,
+    max_health, vacant_fighter, valid_hub_roster,
 };
-use arena_sim::hub::{TRAINING_POSTS, plaza};
-use arena_sim::spells::SpellId;
+use arena_sim::classes::Class;
+use arena_sim::hub::{HEALING_POSTS, TRAINING_POSTS, plaza};
+use arena_sim::spells::{SpellId, SummonId};
 
 const DUMMIES: usize = TRAINING_POSTS.len();
+/// Every practice post: the training enemies, then the healing dummies.
+const POSTS: usize = arena_sim::hub::POSTS;
 
 fn cast(spell: SpellId, target: usize) -> ActorInput {
     ActorInput {
@@ -69,7 +73,17 @@ fn a_new_world_has_its_training_enemies_and_no_players() {
     let arena = Arena::hub();
     assert_eq!(arena.rules(), Rules::Hub);
     assert_eq!(arena.players(), 0);
-    assert_eq!(arena.fighters().len(), DUMMIES);
+    assert_eq!(arena.fighters().len(), POSTS);
+    // Healing dummies after the training enemies (ADR 0075 amended),
+    // friendly and at 1 health.
+    for (index, (home, facing)) in HEALING_POSTS.iter().enumerate() {
+        let slot = arena.slots()[DUMMIES + index];
+        assert_eq!(slot.occupant, Occupant::HealingDummy);
+        assert_eq!(arena.team(DUMMIES + index), Some(0));
+        assert_eq!(arena.fighters()[DUMMIES + index].position, *home);
+        assert_eq!(arena.fighters()[DUMMIES + index].facing, *facing);
+        assert_eq!(arena.fighters()[DUMMIES + index].health, 1);
+    }
     for (index, (home, facing)) in TRAINING_POSTS.iter().enumerate() {
         let slot = arena.slots()[index];
         assert_eq!(slot.occupant, Occupant::TrainingEnemy);
@@ -89,10 +103,7 @@ fn a_new_world_has_its_training_enemies_and_no_players() {
 fn players_join_with_fresh_ids_up_to_the_cap_and_reuse_vacant_slots() {
     let mut arena = Arena::hub();
     let slots: Vec<usize> = (0..HUB_PLAYER_CAP).map(|_| arena.join().unwrap()).collect();
-    assert_eq!(
-        slots,
-        (DUMMIES..DUMMIES + HUB_PLAYER_CAP).collect::<Vec<_>>()
-    );
+    assert_eq!(slots, (POSTS..POSTS + HUB_PLAYER_CAP).collect::<Vec<_>>());
     assert!(arena.join().is_none(), "a full world takes nobody");
     assert!(arena.fighters().len() <= MAX_ROSTER);
     let ids: Vec<u32> = slots.iter().map(|&slot| arena.slots()[slot].id).collect();
@@ -372,7 +383,7 @@ fn hub_worlds_replay_identically_and_hash_their_roster() {
                 arena.join();
             }
             if tick == 120 {
-                arena.leave(DUMMIES + 1);
+                arena.leave(POSTS + 1);
             }
             let walk = ActorInput {
                 movement: Some(Axes { x: 0, z: -1_000 }),
@@ -572,7 +583,8 @@ fn a_newcomer_in_a_reused_slot_cannot_be_hit_where_the_leaver_stood() {
 #[test]
 fn scripted_commands_work_with_a_full_roster() {
     let (mut arena, players) = world(HUB_PLAYER_CAP, &[NEAR_DUMMY]);
-    assert_eq!(arena.fighters().len(), MAX_ROSTER);
+    let full = arena.fighters().len();
+    assert_eq!(full, POSTS + HUB_PLAYER_CAP);
     let events = arena.step(&[
         ArenaCommand::Attack {
             actor: players[0],
@@ -581,7 +593,7 @@ fn scripted_commands_work_with_a_full_roster() {
         ArenaCommand::Jump {
             actor: *players.last().unwrap(),
         },
-        ArenaCommand::Jump { actor: MAX_ROSTER },
+        ArenaCommand::Jump { actor: full },
         ArenaCommand::Jump { actor: 1 },
     ]);
     assert!(events.contains(&ArenaEvent::Hit {
@@ -593,7 +605,7 @@ fn scripted_commands_work_with_a_full_roster() {
     assert!(events.contains(&ArenaEvent::Jumped {
         actor: *players.last().unwrap()
     }));
-    assert_eq!(rejected(&events, MAX_ROSTER), vec![Rejection::InvalidActor]);
+    assert_eq!(rejected(&events, full), vec![Rejection::InvalidActor]);
     assert_eq!(rejected(&events, 1), vec![Rejection::InvalidActor]);
     assert_eq!(
         arena.can_cast(0, SpellId::named("pulse"), Some(players[0])),
@@ -663,4 +675,656 @@ fn aims_between_two_players_can_be_dropped() {
     assert_eq!(arena.fighters()[healer].gcd_remaining, 0);
     let mut practice = Arena::practice(match_layout(), 1).unwrap();
     assert_eq!(practice.drop_aims(0, 1), None);
+}
+
+// ---- Pets in hub worlds (ADR 0110 amended, 2026-12-15) ----------------
+
+/// The pets standing (or waiting to regrow) in `arena` whose owner is
+/// `owner`.
+fn pets_of(arena: &Arena, owner: usize) -> Vec<usize> {
+    (0..arena.fighters().len())
+        .filter(|&actor| {
+            arena.slots()[actor].occupant == Occupant::Summon
+                && arena.fighters()[actor].health > 0
+                && arena.fighters()[actor]
+                    .unit
+                    .is_some_and(|unit| unit.owner == owner)
+        })
+        .collect()
+}
+
+fn raised(events: &[ArenaEvent]) -> Vec<(usize, usize)> {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::Summoned { actor, unit, .. } => Some((actor, unit)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether `events` hold a blow by `actor` on training enemy `target`
+/// (any source).
+fn struck(events: &[ArenaEvent], actor: usize, target: usize) -> bool {
+    events.iter().any(|event| {
+        matches!(*event, ArenaEvent::Hit { actor: a, target: t, .. } if a == actor && t == target)
+    })
+}
+
+/// A world of `players` arrivals at `places`, each playing `classes[i]`
+/// (when given).
+fn world_of(players: usize, places: &[Position], classes: &[Class]) -> (Arena, Vec<usize>) {
+    let (mut arena, slots) = world(players, places);
+    for (&slot, &class) in slots.iter().zip(classes) {
+        if arena.fighters()[slot].class != class {
+            arena.change_class(slot, class).unwrap();
+        }
+    }
+    (arena, slots)
+}
+
+/// A world's parts with `players` arrivals (playing `classes[i]` when
+/// given) where player `i` has `pets[i]` Ghouls out, the oldest first in
+/// slot order: (slots, fighters, next id, the players' slots).
+fn crowded_parts(
+    players: usize,
+    classes: &[Class],
+    pets: &[usize],
+) -> (Vec<Slot>, Vec<Combatant>, u32, Vec<usize>) {
+    let (arena, slots) = world_of(players, &[], classes);
+    let mut roster = arena.slots().to_vec();
+    let mut fighters = arena.fighters().to_vec();
+    let mut next = arena.next_id();
+    let ghoul = SummonId::named("ghoul").unwrap();
+    let mut born = 0;
+    for (&owner, &count) in slots.iter().zip(pets) {
+        for _ in 0..count {
+            let at = fighters[owner].position;
+            roster.push(Slot {
+                occupant: Occupant::Summon,
+                id: next,
+                home: at,
+                home_facing: 0,
+                respawn_at: None,
+            });
+            let class = fighters[owner].class;
+            fighters.push(Combatant::summoned(ghoul, owner, class, (at, 0), born));
+            next += 1;
+            born += 1;
+        }
+    }
+    (roster, fighters, next, slots)
+}
+
+/// [`crowded_parts`], restored.
+fn crowded(players: usize, classes: &[Class], pets: &[usize]) -> (Arena, Vec<usize>) {
+    let (slots, fighters, next, players) = crowded_parts(players, classes, pets);
+    let tick = u64::from(next);
+    (
+        Arena::restore_hub(tick, slots, fighters, next).expect("a valid crowded world"),
+        players,
+    )
+}
+
+fn assert_valid(arena: &Arena) {
+    assert!(valid_hub_roster(
+        arena.slots(),
+        arena.fighters(),
+        arena.next_id()
+    ));
+    assert!(
+        Arena::restore_hub(
+            arena.tick(),
+            arena.slots().to_vec(),
+            arena.fighters().to_vec(),
+            arena.next_id()
+        )
+        .is_some()
+    );
+}
+
+/// The user's report of 2026-12-15: summons did not rise in the hub. Each
+/// summoning class's pets rise there in slots of their own, a pet's, with
+/// fresh ids, on the friendly team, and fight the training enemies.
+#[test]
+fn every_summoning_class_raises_its_pets_in_the_hub() {
+    // The Necromancer's Ghouls (Gravetide raises two at its side), which
+    // claw the training enemy beside their owner.
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Necromancer]);
+    let necro = players[0];
+    let next = arena.next_id();
+    let events = arena.advance(&inputs(&[(
+        necro,
+        cast(SpellId::named("gravetide"), necro),
+    )]));
+    let ghouls = raised(&events);
+    assert_eq!(ghouls.len(), 2, "{events:?}");
+    for (index, &(owner, ghoul)) in ghouls.iter().enumerate() {
+        assert_eq!(owner, necro);
+        assert_eq!(arena.slots()[ghoul].occupant, Occupant::Summon);
+        assert_eq!(arena.slots()[ghoul].id, next + index as u32);
+        assert_eq!(arena.team(ghoul), Some(0));
+        assert_eq!(arena.fighters()[ghoul].unit.unwrap().owner, necro);
+    }
+    assert_valid(&arena);
+    let mut clawed = false;
+    for _ in 0..5 * TICKS_PER_SECOND {
+        let events = arena.advance(&[]);
+        clawed |= ghouls.iter().any(|&(_, ghoul)| {
+            events.iter().any(|event| {
+                matches!(*event, ArenaEvent::Hit { actor, target, source: Source::AutoAttack, .. }
+                    if actor == ghoul && arena.slots()[target].occupant == Occupant::TrainingEnemy)
+            })
+        });
+        assert_valid(&arena);
+    }
+    assert!(clawed, "the Ghouls claw a training enemy");
+    assert!(arena.fighters()[0].health >= 1, "it never falls");
+
+    // The Nightblade's Umbral Double: a shade at the training enemy,
+    // bound to it, repeating its owner's cuts on it.
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Nightblade]);
+    let blade = players[0];
+    let events = arena.advance(&inputs(&[(
+        blade,
+        cast(SpellId::named("umbral_double"), 0),
+    )]));
+    let shade = match raised(&events)[..] {
+        [(owner, shade)] if owner == blade => shade,
+        _ => panic!("one shade: {events:?}"),
+    };
+    assert_eq!(arena.slots()[shade].occupant, Occupant::Summon);
+    assert_eq!(
+        arena.fighters()[shade].unit.unwrap().order,
+        arena_sim::summons::Order::Attack { target: 0 }
+    );
+    let mut mirrored = false;
+    for _ in 0..3 * TICKS_PER_SECOND {
+        let events = arena.advance(&inputs(&[(blade, cast(SpellId::named("twinfang_cut"), 0))]));
+        mirrored |= struck(&events, shade, 0);
+    }
+    assert!(mirrored, "the shade repeats a cut on the training enemy");
+    assert_valid(&arena);
+
+    // The Wildkeeper's hound: at its side as the first tick begins,
+    // and sent at a training enemy it bites it.
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Wildkeeper]);
+    let keeper = players[0];
+    assert!(pets_of(&arena, keeper).is_empty(), "not before a tick");
+    arena.advance(&[]);
+    let hound = match pets_of(&arena, keeper)[..] {
+        [hound] => hound,
+        ref other => panic!("one hound: {other:?}"),
+    };
+    assert_eq!(
+        arena.fighters()[hound].unit.unwrap().kind,
+        SummonId::named("rootbound_hound").unwrap()
+    );
+    assert_valid(&arena);
+    arena.advance(&inputs(&[(
+        keeper,
+        cast(SpellId::named("send_the_hound"), 0),
+    )]));
+    let mut bitten = false;
+    for _ in 0..5 * TICKS_PER_SECOND {
+        bitten |= struck(&arena.advance(&[]), hound, 0);
+    }
+    assert!(bitten, "the hound bites the training enemy it was sent at");
+    assert_eq!(pets_of(&arena, keeper), vec![hound], "one hound only");
+
+    // A class change takes the old class's pets.
+    arena.change_class(keeper, Class::Necromancer).unwrap();
+    assert!(pets_of(&arena, keeper).is_empty());
+    assert_eq!(arena.slots()[hound].occupant, Occupant::Vacant);
+    arena.advance(&[]);
+    assert!(
+        pets_of(&arena, keeper).is_empty(),
+        "no hound for a Necromancer"
+    );
+    assert_valid(&arena);
+}
+
+/// A companion goes with its owner's fall and comes back as they stand up.
+#[test]
+fn a_companion_comes_back_with_its_owner() {
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Wildkeeper]);
+    let keeper = players[0];
+    arena.advance(&[]);
+    let hound = pets_of(&arena, keeper)[0];
+    // The keeper falls (as only a test can make them in the hub).
+    let mut fighters = arena.fighters().to_vec();
+    fighters[keeper].health = 0;
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    let events = arena.advance(&[]);
+    assert!(events.contains(&ArenaEvent::Despawned {
+        actor: hound,
+        why: Despawn::OwnerDied
+    }));
+    arena.advance(&[]);
+    assert_eq!(arena.slots()[hound].occupant, Occupant::Vacant);
+    while arena.fighters()[keeper].health == 0 {
+        assert!(pets_of(&arena, keeper).is_empty());
+        arena.advance(&[]);
+    }
+    assert_eq!(pets_of(&arena, keeper).len(), 1, "back with its owner");
+    assert_valid(&arena);
+}
+
+/// A leaver's pets go at once, their slots vacant; casts at them end.
+#[test]
+fn a_leavers_pets_go_with_them() {
+    let next_to = Position {
+        x: NEAR_DUMMY.x + 2_000,
+        z: NEAR_DUMMY.z,
+    };
+    let (mut arena, players) = world_of(
+        2,
+        &[NEAR_DUMMY, next_to],
+        &[Class::Necromancer, Class::DEFAULT],
+    );
+    let (necro, healer) = (players[0], players[1]);
+    let events = arena.advance(&inputs(&[(
+        necro,
+        cast(SpellId::named("gravetide"), necro),
+    )]));
+    let ghouls: Vec<usize> = raised(&events)
+        .into_iter()
+        .map(|(_, ghoul)| ghoul)
+        .collect();
+    assert_eq!(ghouls.len(), 2);
+    // A heal on a Ghoul is under way as its owner leaves.
+    arena.advance(&inputs(&[(
+        healer,
+        cast(SpellId::named("mend"), ghouls[0]),
+    )]));
+    assert!(arena.fighters()[healer].active_cast.is_some());
+    let events = arena.leave(necro).unwrap();
+    assert!(events.contains(&ArenaEvent::CastInterrupted {
+        actor: healer,
+        spell: SpellId::named("mend"),
+        reason: InterruptReason::TargetDead,
+        by: None,
+    }));
+    assert!(!events.iter().any(|event| matches!(
+        event,
+        ArenaEvent::Despawned { .. } | ArenaEvent::Died { .. }
+    )));
+    for &ghoul in &ghouls {
+        assert_eq!(arena.slots()[ghoul], Slot::VACANT);
+        assert_eq!(arena.fighters()[ghoul], vacant_fighter());
+    }
+    assert_valid(&arena);
+}
+
+/// A pet that is gone (its lifetime over, or fallen) never stands up
+/// again: its slot falls vacant as the next tick begins.
+#[test]
+fn a_gone_pet_never_stands_up_again() {
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Necromancer]);
+    let necro = players[0];
+    let events = arena.advance(&inputs(&[(
+        necro,
+        cast(SpellId::named("gravetide"), necro),
+    )]));
+    let (_, ghoul) = raised(&events)[0];
+    let (_, other) = raised(&events)[1];
+    // One falls (as only a test can make it in the hub).
+    let mut fighters = arena.fighters().to_vec();
+    fighters[other].health = 0;
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    assert_eq!(arena.slots()[other].respawn_at, None);
+    arena.advance(&[]);
+    assert_eq!(arena.slots()[other], Slot::VACANT, "a fallen pet is gone");
+    // The other dissolves at its lifetime's end, and its slot stays empty.
+    let mut expired = None;
+    for _ in 0..25 * TICKS_PER_SECOND {
+        let tick = arena.tick();
+        let events = arena.advance(&[]);
+        if events.contains(&ArenaEvent::Despawned {
+            actor: ghoul,
+            why: Despawn::Expired,
+        }) {
+            expired = Some(tick);
+            assert_eq!(
+                arena.slots()[ghoul].occupant,
+                Occupant::Summon,
+                "to the tick's end"
+            );
+            assert_eq!(arena.slots()[ghoul].respawn_at, None);
+        }
+        if expired.is_some_and(|at| arena.tick() > at + 1) {
+            assert_eq!(arena.slots()[ghoul], Slot::VACANT);
+        }
+        assert_valid(&arena);
+    }
+    assert!(expired.is_some());
+}
+
+/// Players come first: an arrival into a roster full of pets takes the
+/// slot of the oldest pet of the player with the most out.
+#[test]
+fn an_arrival_into_a_world_full_of_pets_frees_a_pets_slot() {
+    // Three players with 18, 18 and 17 Ghouls fill every place.
+    let (mut arena, players) = crowded(3, &[], &[18, 18, 17]);
+    assert_eq!(arena.fighters().len(), MAX_ROSTER);
+    assert_valid(&arena);
+    let oldest = POSTS + 3;
+    assert_eq!(arena.fighters()[oldest].unit.unwrap().owner, players[0]);
+    let (slot, events) = arena.arrive().expect("a join never fails for pets");
+    assert_eq!(slot, oldest);
+    assert!(events.is_empty(), "{events:?}");
+    assert_eq!(arena.slots()[slot].occupant, Occupant::Player);
+    assert_eq!(pets_of(&arena, players[0]).len(), 17);
+    assert_eq!(pets_of(&arena, players[1]).len(), 18);
+    assert_eq!(arena.players(), 4);
+    assert_eq!(arena.fighters().len(), MAX_ROSTER);
+    assert_valid(&arena);
+    arena.advance(&[]);
+    assert_valid(&arena);
+}
+
+/// A full world (ADR 0110 amended, proposed): a rising pet takes the place
+/// of the oldest pet of the player with the most out, if they have more
+/// than the raiser would after it rose; otherwise it does not rise.
+#[test]
+fn a_full_world_shares_its_pet_places_fairly() {
+    assert_eq!(HUB_PET_PLACES, 36);
+    let classes = [Class::DEFAULT, Class::TestMelee];
+    let raise = |arena: &mut Arena, raiser: usize| {
+        arena.advance(&inputs(&[(
+            raiser,
+            cast(SpellId::named("test_raise"), raiser),
+        )]))
+    };
+    // 20 players, two of them with 18 Ghouls each: every place is held.
+    let mut pets = vec![18, 0, 18];
+    pets.resize(HUB_PLAYER_CAP, 0);
+    let (mut arena, players) = crowded(HUB_PLAYER_CAP, &classes, &pets);
+    assert_eq!(arena.fighters().len(), MAX_ROSTER);
+    let raiser = players[1];
+    let oldest = POSTS + HUB_PLAYER_CAP;
+    assert_eq!(arena.fighters()[oldest].unit.unwrap().owner, players[0]);
+    let events = raise(&mut arena, raiser);
+    assert!(events.contains(&ArenaEvent::Despawned {
+        actor: oldest,
+        why: Despawn::Replaced,
+    }));
+    assert_eq!(raised(&events), vec![(raiser, oldest)]);
+    assert_eq!(arena.fighters()[oldest].unit.unwrap().owner, raiser);
+    assert_eq!(pets_of(&arena, players[0]).len(), 17);
+    assert_eq!(pets_of(&arena, raiser).len(), 1);
+    assert_valid(&arena);
+
+    // A raiser with 17 out, beside a player with 18: 18 is not more than
+    // the raiser would have, so nothing rises and nothing is replaced.
+    let mut pets = vec![18, 17, 1];
+    pets.resize(HUB_PLAYER_CAP, 0);
+    let (mut arena, players) = crowded(HUB_PLAYER_CAP, &classes, &pets);
+    let before = arena.fighters().len();
+    let events = raise(&mut arena, players[1]);
+    assert!(raised(&events).is_empty(), "{events:?}");
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Despawned { .. }))
+    );
+    assert_eq!(arena.fighters().len(), before);
+    assert_eq!(pets_of(&arena, players[0]).len(), 18);
+    assert_valid(&arena);
+}
+
+/// The roster check (shared with the wire): a pet's slot holds a summon
+/// owned by a player's slot, never waiting to stand up, each player
+/// within their limit; nobody else is a summon.
+#[test]
+fn a_pets_slot_is_checked() {
+    let (slots, fighters, next, players) = crowded_parts(2, &[], &[1]);
+    let pet = slots.len() - 1;
+    assert!(valid_hub_roster(&slots, &fighters, next));
+    let with_owner = |owner: usize| {
+        let mut fighters = fighters.clone();
+        fighters[pet].unit.as_mut().unwrap().owner = owner;
+        valid_hub_roster(&slots, &fighters, next)
+    };
+    assert!(with_owner(players[1]), "any player");
+    assert!(!with_owner(0), "not a training enemy");
+    assert!(!with_owner(DUMMIES), "not a healing dummy");
+    assert!(!with_owner(pet), "not a pet");
+    // An owner's slot left vacant.
+    let mut vacant = slots.clone();
+    let mut gone = fighters.clone();
+    vacant[players[0]] = Slot::VACANT;
+    gone[players[0]] = vacant_fighter();
+    assert!(!valid_hub_roster(&vacant, &gone, next));
+    // A pet's slot without a summon, a summon in a player's slot.
+    let mut plain = fighters.clone();
+    plain[pet] = Combatant::new(slots[pet].home, 0);
+    assert!(!valid_hub_roster(&slots, &plain, next));
+    let mut player = slots.clone();
+    player[pet].occupant = Occupant::Player;
+    assert!(!valid_hub_roster(&player, &fighters, next));
+    // A pet waiting to stand up.
+    let mut waiting = slots.clone();
+    waiting[pet].respawn_at = Some(5);
+    assert!(!valid_hub_roster(&waiting, &fighters, next));
+    // An order at a vacant slot.
+    let mut ordered = fighters.clone();
+    {
+        let unit = ordered[pet].unit.as_mut().unwrap();
+        unit.order = arena_sim::summons::Order::Guard { ally: players[1] };
+        unit.order_until = 1_000;
+    }
+    assert!(valid_hub_roster(&slots, &ordered, next));
+    let mut left = slots.clone();
+    left[players[1]] = Slot::VACANT;
+    ordered[players[1]] = vacant_fighter();
+    assert!(!valid_hub_roster(&left, &ordered, next));
+    // A player's engagement; a pet's at a friend.
+    let mut engaged = fighters.clone();
+    engaged[players[0]].engaged = Some(arena_sim::arena::Engaged {
+        actor: 0,
+        chosen: true,
+    });
+    assert!(!valid_hub_roster(&slots, &engaged, next));
+    let mut engaged = fighters.clone();
+    engaged[pet].engaged = Some(arena_sim::arena::Engaged {
+        actor: 0,
+        chosen: false,
+    });
+    assert!(valid_hub_roster(&slots, &engaged, next));
+    engaged[pet].engaged = Some(arena_sim::arena::Engaged {
+        actor: players[1],
+        chosen: false,
+    });
+    assert!(!valid_hub_roster(&slots, &engaged, next));
+    // One player past their limit (`summons.max_per_team`).
+    let (slots, fighters, next, _) = crowded_parts(1, &[], &[19]);
+    assert!(!valid_hub_roster(&slots, &fighters, next));
+}
+
+// ---- Healing dummies (ADR 0075 amended, 2026-12-15) -------------------
+
+const NEAR_HEALING: Position = Position {
+    x: HEALING_POSTS[0].0.x,
+    z: HEALING_POSTS[0].0.z + 3_000,
+};
+
+/// The user's request of 2026-12-15: healing dummies are friendly, start
+/// at 1 health, take heals, never harm, and once full drop back to 1 a
+/// second later, not before.
+#[test]
+fn healing_dummies_fill_and_drop_back_to_one() {
+    let dummy = DUMMIES;
+    let (mut arena, players) = world(1, &[NEAR_HEALING]);
+    let healer = players[0];
+    let full = max_health(Class::DEFAULT);
+    assert_eq!(arena.fighters()[dummy].health, 1);
+    // Harmful at it: refused, as at a friend.
+    let events = arena.advance(&inputs(&[(healer, cast(SpellId::named("pulse"), dummy))]));
+    assert_eq!(rejected(&events, healer), vec![Rejection::InvalidTarget]);
+    assert_valid(&arena);
+    // A heal lands; every state on the way is one the wire takes.
+    let mut healed = false;
+    for _ in 0..3 * TICKS_PER_SECOND {
+        let events = arena.advance(&inputs(&[(healer, cast(SpellId::named("mend"), dummy))]));
+        assert_valid(&arena);
+        healed |= events.iter().any(|event| {
+            matches!(*event, ArenaEvent::Healed { actor, target, .. } if actor == healer && target == dummy)
+        });
+    }
+    assert!(healed);
+    assert!(arena.fighters()[dummy].health > 1);
+    // Its inputs are refused; it stands on its post.
+    let events = arena.advance(&inputs(&[(
+        dummy,
+        ActorInput {
+            movement: Some(Axes { x: 1_000, z: 0 }),
+            ..ActorInput::default()
+        },
+    )]));
+    assert_eq!(rejected(&events, dummy), vec![Rejection::InvalidActor]);
+    assert_eq!(arena.fighters()[dummy].position, HEALING_POSTS[0].0);
+
+    // One short of full, a heal fills it: full for a second, then 1.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[dummy].health = full - 1;
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    while arena.fighters()[dummy].health < full {
+        arena.advance(&inputs(&[(healer, cast(SpellId::named("mend"), dummy))]));
+        assert_valid(&arena);
+    }
+    let reset = arena_sim::data::CombatData::embedded()
+        .rules()
+        .hub
+        .healing_dummy_reset_ticks();
+    assert_eq!(reset, TICKS_PER_SECOND);
+    // States after each tick: the one the heal filled it, then each
+    // until it drops.
+    let mut full_states = 1;
+    loop {
+        arena.advance(&[]);
+        assert_valid(&arena);
+        if arena.fighters()[dummy].health != full {
+            break;
+        }
+        full_states += 1;
+        assert!(full_states <= reset);
+    }
+    assert_eq!(full_states, reset, "full for exactly a second");
+    assert_eq!(arena.fighters()[dummy].health, 1);
+    assert!(arena.fighters()[dummy].auras.is_empty());
+    assert_eq!(arena.slots()[dummy].respawn_at, None);
+    assert_eq!(arena.fighters()[dummy].position, HEALING_POSTS[0].0);
+    // Left alone at 1, it stays at 1 (no regeneration, no heal at rest).
+    for _ in 0..10 * TICKS_PER_SECOND {
+        arena.advance(&[]);
+        assert_valid(&arena);
+    }
+    assert_eq!(arena.fighters()[dummy].health, 1);
+}
+
+/// A healing dummy waits to drop back only while it is full: health taken
+/// from it within the wait (the Bloodbinder's Exchanged Hearts swaps it
+/// with a hurt ally's) stops the wait, every state stays one the wire
+/// takes, and the wait starts over the next time it is full (the
+/// fresh-eyes review of 2026-12-16).
+#[test]
+fn a_healing_dummy_that_loses_health_while_full_stops_waiting() {
+    let dummy = DUMMIES;
+    let (arena, players) = world_of(1, &[NEAR_HEALING], &[Class::Bloodbinder]);
+    let binder = players[0];
+    let full = arena.fighters()[dummy].max_health();
+    // The dummy full, the Bloodbinder at a third of its health.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[dummy].health = full;
+    let hurt = fighters[binder].max_health() / 3;
+    fighters[binder].health = hurt;
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    arena.advance(&[]);
+    assert_valid(&arena);
+    let waiting = arena.slots()[dummy].respawn_at.expect("full: it waits");
+    // Within the wait, swap hearts with it.
+    let swap = cast(SpellId::named("exchanged_hearts"), dummy);
+    arena.advance(&inputs(&[(binder, swap)]));
+    assert_valid(&arena);
+    assert!(arena.tick() < waiting);
+    let health = arena.fighters()[dummy].health;
+    assert!(health < full && health > 0, "{health}");
+    assert_eq!(arena.slots()[dummy].respawn_at, None, "no longer full");
+    // It keeps what the swap gave it past the old wait's end.
+    while arena.tick() <= waiting + 1 {
+        arena.advance(&[]);
+        assert_valid(&arena);
+    }
+    assert_eq!(arena.fighters()[dummy].health, health);
+    // Full again, it waits a whole second from then.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[dummy].health = full;
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    arena.advance(&[]);
+    assert_valid(&arena);
+    let reset = arena_sim::data::CombatData::embedded()
+        .rules()
+        .hub
+        .healing_dummy_reset_ticks();
+    assert_eq!(
+        arena.slots()[dummy].respawn_at,
+        Some(arena.tick() - 1 + reset)
+    );
+}
+
+/// The roster check for healing dummies: never fallen, waiting to drop
+/// back only while full, and still on its post.
+#[test]
+fn a_healing_dummys_slot_is_checked() {
+    let arena = Arena::hub();
+    let (slots, fighters, next) = (
+        arena.slots().to_vec(),
+        arena.fighters().to_vec(),
+        arena.next_id(),
+    );
+    let dummy = DUMMIES;
+    assert!(valid_hub_roster(&slots, &fighters, next));
+    let mut fallen = fighters.clone();
+    fallen[dummy].health = 0;
+    assert!(!valid_hub_roster(&slots, &fallen, next));
+    let mut waiting = slots.clone();
+    waiting[dummy].respawn_at = Some(9);
+    assert!(!valid_hub_roster(&waiting, &fighters, next));
+    let mut full = fighters.clone();
+    full[dummy].health = max_health(Class::DEFAULT);
+    assert!(valid_hub_roster(&waiting, &full, next));
+    let mut moved = fighters.clone();
+    moved[dummy].position.x += 10;
+    assert!(!valid_hub_roster(&slots, &moved, next));
 }

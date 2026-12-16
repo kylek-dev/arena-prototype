@@ -176,6 +176,11 @@ preparation_ms = 15_000
 # Whole ticks, at most 600_000 (proposed: a minute).
 preparation_carry_min_ms = 60_000
 
+# Hub worlds' healing dummies (ADR 0075 amended 2026-12-15): how long one
+# stays full before it drops back to 1.
+[hub]
+healing_dummy_reset_ms = 1_000
+
 [[schools]]
 id = "Martial"
 physical = true

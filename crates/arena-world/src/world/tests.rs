@@ -1,7 +1,9 @@
 use super::*;
 use arena_protocol::{Handle, WireAction, WireOccupant};
 
-const TRAINING_ENEMIES: usize = arena_sim::hub::TRAINING_POSTS.len();
+/// The first player's slot: after the training enemies and the healing
+/// dummies (ADR 0075 amended 2026-12-15).
+const FIRST_PLAYER: usize = arena_sim::hub::POSTS;
 
 /// Every snapshot in full, so tests read each tick's alone; deltas have
 /// tests of their own.
@@ -90,9 +92,9 @@ fn arrivals_are_welcomed_into_a_slot_and_hear_who_is_there() {
         panic!("welcome first: {messages:?}");
     };
     assert!(welcome.hub && !welcome.spectator);
-    assert_eq!(usize::from(welcome.actor), TRAINING_ENEMIES);
+    assert_eq!(usize::from(welcome.actor), FIRST_PLAYER);
     assert_eq!(welcome.team_size, 0);
-    let first_id = world.arena().slots()[TRAINING_ENEMIES].id;
+    let first_id = world.arena().slots()[FIRST_PLAYER].id;
     assert_eq!(member_ids(&messages), vec![first_id]);
     let snapshot = snapshot_for(&out, 10);
     assert!(snapshot.hub_arena().is_some());
@@ -103,7 +105,7 @@ fn arrivals_are_welcomed_into_a_slot_and_hear_who_is_there() {
 
     // The second arrival: the first hears of them, they hear of both.
     let out = join(&mut world, 2, 20);
-    let second_id = world.arena().slots()[TRAINING_ENEMIES + 1].id;
+    let second_id = world.arena().slots()[FIRST_PLAYER + 1].id;
     assert_eq!(member_ids(&sent(&out, 10)), vec![second_id]);
     assert_eq!(member_ids(&sent(&out, 20)), vec![first_id, second_id]);
     assert_eq!(world.report().players, vec![1, 2]);
@@ -301,6 +303,90 @@ fn blocked_players_never_see_each_other() {
     let out = world.set_blocks(block_set([]));
     assert_eq!(member_ids(&sent(&out, 10)), vec![b_id]);
     assert_eq!(member_ids(&sent(&out, 20)), vec![a_id]);
+}
+
+/// A blocked player's pets (ADR 0110 amended, 2026-12-15) are hidden with
+/// them, and another pet's order and focus aimed at the hidden player are
+/// shown gone; what is sent is still a world the rules could hold.
+#[test]
+fn a_blocked_players_pets_are_hidden_with_them() {
+    use arena_sim::classes::Class;
+    use arena_sim::summons::Order;
+    let mut world = world();
+    let attach = |world: &mut World, player: u64, conn: ConnId, class: Class| {
+        world.attach(
+            player,
+            conn,
+            Handle::new("Rook", player as u16),
+            Tags::default(),
+            None,
+            Some(class),
+        )
+    };
+    attach(&mut world, 1, 10, Class::Wildkeeper);
+    attach(&mut world, 2, 20, Class::DEFAULT);
+    attach(&mut world, 3, 30, Class::Wildkeeper);
+    let (a, c) = (world.players[0].slot, world.players[2].slot);
+    // Their hounds rise as the next tick begins.
+    world.tick();
+    let pet_of = |world: &World, owner: usize| {
+        (0..world.arena().fighters().len())
+            .find(|&slot| {
+                world.arena().fighters()[slot]
+                    .unit
+                    .is_some_and(|unit| unit.owner == owner)
+            })
+            .expect("a hound")
+    };
+    let (a_pet, c_pet) = (pet_of(&world, a), pet_of(&world, c));
+    // C's hound guards A, its eye on A.
+    let mut fighters = world.arena().fighters().to_vec();
+    let unit = fighters[c_pet].unit.as_mut().unwrap();
+    unit.order = Order::Guard { ally: a };
+    unit.order_until = world.arena().tick() + 300;
+    unit.focus = Some(a);
+    world.arena = Arena::restore_hub(
+        world.arena().tick(),
+        world.arena().slots().to_vec(),
+        fighters,
+        world.arena().next_id(),
+    )
+    .expect("a world the rules could hold");
+
+    world.set_blocks(block_set([(2, 1)]));
+    let out = world.tick();
+    let seen_by_b = snapshot_for(&out, 20);
+    let roster = seen_by_b.roster.as_ref().unwrap();
+    assert_eq!(roster.slots[a].occupant, WireOccupant::Vacant);
+    assert_eq!(
+        roster.slots[a_pet].occupant,
+        WireOccupant::Vacant,
+        "A's hound too"
+    );
+    assert_eq!(
+        seen_by_b.fighters[a_pet],
+        FighterState::new(&vacant_fighter(), false)
+    );
+    assert_eq!(roster.slots[c_pet].occupant, WireOccupant::Summon);
+    let unit = seen_by_b.fighters[c_pet].unit.unwrap();
+    assert_eq!(unit.order, WireOrder::Free, "no order at a hidden player");
+    assert_eq!((unit.order_until, unit.swing_percent), (0, 0));
+    assert_eq!(unit.focus, None);
+    assert_eq!(seen_by_b.hash, seen_by_b.shared_hash());
+    let Ok(ServerMessage::Snapshot(decoded)) =
+        ServerMessage::decode(&ServerMessage::Snapshot(seen_by_b).encode())
+    else {
+        panic!("decodes");
+    };
+    assert!(decoded.hub_arena().is_some());
+    // C sees A, A's hound and its own hound's order.
+    let seen_by_c = snapshot_for(&out, 30);
+    let roster = seen_by_c.roster.as_ref().unwrap();
+    assert_eq!(roster.slots[a_pet].occupant, WireOccupant::Summon);
+    assert_eq!(
+        seen_by_c.fighters[c_pet].unit.unwrap().order,
+        WireOrder::Guard(a as u8)
+    );
 }
 
 /// The attack input (ADR 0125) at a blocked player is refused before the

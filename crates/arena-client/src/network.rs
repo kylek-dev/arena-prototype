@@ -1692,6 +1692,15 @@ impl Session {
                     area.remap_units(|server| local(server).unwrap_or(server));
                 }
                 remap_motion(&mut fighter, local);
+                // A pet's owner, order and focus, and its claws' enemy
+                // (ADR 0110 amended: pets in hub worlds).
+                remap_unit(&mut fighter, local);
+                fighter.engaged = fighter.engaged.and_then(|engaged| {
+                    Some(arena_sim::arena::Engaged {
+                        actor: local(engaged.actor)?,
+                        ..engaged
+                    })
+                });
                 fighter
             })
             .collect();

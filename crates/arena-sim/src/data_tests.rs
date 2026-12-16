@@ -2519,9 +2519,9 @@ fn area_caps_bound_max_targets_by_what_the_ability_does() {
     let buff = r#"[{ type = "DamageDone", percent = 10, duration_ms = 4_000 }]"#;
     with_ability(&area_ability("Self", 0, buff, &around("Both", 6))).unwrap();
     assert_error(
-        &with_ability(&area_ability("Self", 0, buff, &around("Allies", 45)))
+        &with_ability(&area_ability("Self", 0, buff, &around("Allies", 65)))
             .expect_err("over the roster"),
-        &["`max_targets` is 45, must be 1 to 44 (the roster size)"],
+        &["`max_targets` is 65, must be 1 to 64 (the roster size)"],
     );
     // The caps come from the rules file.
     let errors = load(
@@ -6584,6 +6584,27 @@ fn the_preparation_phase_reads_and_validates() {
         ),
         &["round.preparation_carry_min_ms", "whole number of ticks"],
     );
+}
+
+/// A healing dummy's wait at full (ADR 0075 amended 2026-12-15): read in
+/// whole ticks, positive and at most a minute.
+#[test]
+fn the_healing_dummy_reset_is_read_and_checked() {
+    let data = fixture();
+    assert_eq!(data.rules().hub.healing_dummy_reset_ms, 1_000);
+    assert_eq!(
+        data.rules().hub.healing_dummy_reset_ticks(),
+        crate::TICKS_PER_SECOND
+    );
+    for bad in ["0", "1_010", "60_100"] {
+        assert_error(
+            &with_rules(
+                "healing_dummy_reset_ms = 1_000",
+                &format!("healing_dummy_reset_ms = {bad}"),
+            ),
+            &["hub.healing_dummy_reset_ms"],
+        );
+    }
 }
 
 /// Icon ids (ADR 0120): read as written, required on a playable roster

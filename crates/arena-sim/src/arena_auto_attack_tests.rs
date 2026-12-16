@@ -808,9 +808,34 @@ fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
     arena.fighters[0].health = 0;
     assert!(swing_ticks(&mut arena, 60).0.is_empty());
 
-    // The hub: no swings, and an engagement is refused.
-    let hub = Arena::hub();
-    assert!(!hub.auto_attacks());
+    // The hub: its players never swing, and a player's engagement is
+    // refused; only pets swing there (ADR 0110 amended 2026-12-15).
+    let mut hub = Arena::hub();
+    assert!(hub.auto_attacks(), "pets swing in the hub");
+    let player = hub.join().unwrap();
+    let dummy = 0;
+    let post = hub.fighters[dummy].position;
+    hub.fighters[player] = Combatant::of_class(
+        Class::TestMelee,
+        Position {
+            x: post.x,
+            z: post.z + 1_000,
+        },
+        HALF_TURN,
+    );
+    let health = hub.fighters[dummy].health;
+    for _ in 0..60 {
+        hub.step(&[ArenaCommand::Cast {
+            actor: player,
+            spell: SpellId::named("rift_bolt"),
+            target: Some(dummy),
+        }]);
+        assert_eq!(
+            hub.fighters[player].engaged, None,
+            "a cast engages no weapon"
+        );
+    }
+    assert!(hub.fighters[dummy].health < health, "the casts land");
     let mut fighters = hub.fighters().to_vec();
     let slots = hub.slots().to_vec();
     assert!(valid_hub_roster(&slots, &fighters, hub.next_id()));

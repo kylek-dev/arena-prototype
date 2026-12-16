@@ -10,8 +10,10 @@
 //!   parity, so team rules (actor parity) hold for it; a place whose summon
 //!   is gone (fallen, dissolved, replaced or consumed: health 0) is reused
 //!   first. A team has at most `summons.max_per_team` living summons, so a
-//!   roster never passes [`crate::arena::MAX_ROSTER`]. Hub worlds have
-//!   none: a `Summon` raises nothing there.
+//!   match roster never passes [`crate::arena::MAX_MATCH_ROSTER`]. A hub
+//!   world (ADR 0110 amended 2026-12-15) seats each pet in a `Summon` slot
+//!   of its own: the first vacant one, else a new one, else the fair-share
+//!   rule's (`Arena::raise`); a player has at most `max_per_team` there.
 //! - **Life:** a unit has its registry entry's health pool and lasts its
 //!   lifetime; it dies with its owner; past its cap (raised while the
 //!   owner bears a `cap_raised_by` aura) the owner's oldest of the kind

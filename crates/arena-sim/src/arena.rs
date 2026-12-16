@@ -159,22 +159,35 @@ pub fn max_cast_buffer_ticks() -> u8 {
         .rules()
         .cast_buffer_ticks()
 }
-/// Most fighters one arena holds: a match's two teams of [`MAX_TEAM`], or a
-/// hub world's players and training enemies (ADR 0057). Per-tick scratch
-/// arrays are this long, so the rules never allocate per fighter.
-pub const MAX_ROSTER: usize = 44;
-const _: () = assert!(MAX_ROSTER >= MAX_TEAM * 2);
-// A match's players and two teams of summons fit the roster (ADR 0110).
-const _: () = assert!(MAX_TEAM * 2 + 2 * crate::data::MAX_SUMMONS_PER_TEAM as usize <= MAX_ROSTER);
+/// Most fighters one arena holds: a match's roster ([`MAX_MATCH_ROSTER`]),
+/// or a hub world's players, practice posts and pets (ADR 0057, ADR 0110
+/// amended 2026-12-15: 20 players, 8 posts (4 training enemies and 4
+/// healing dummies) and 36 places only pets use). Per-tick scratch arrays are this long, so the
+/// rules never allocate per fighter.
+pub const MAX_ROSTER: usize = 64;
+// Zones keep who holds a place in them and who entered as `u64` bitsets by
+// actor (ADR 0102), and stealth and teleport masks are `u64` by actor too,
+// so no roster may pass 64.
+const _: () = assert!(MAX_ROSTER <= 64);
 // Actor indices travel as `u8` on the wire and in the state hash.
 const _: () = assert!(MAX_ROSTER <= 256);
+/// Most fighters a match holds (ADR 0110): two teams of [`MAX_TEAM`] and
+/// two teams of summons within `summons.max_per_team`. Unchanged when the
+/// hub's roster grew to [`MAX_ROSTER`] (2026-12-15): a match raises and
+/// accepts no more than before.
+pub const MAX_MATCH_ROSTER: usize = 44;
+const _: () = assert!(MAX_MATCH_ROSTER >= MAX_TEAM * 2);
+const _: () = assert!(MAX_MATCH_ROSTER <= MAX_ROSTER);
+// A match's players and two teams of summons fit the roster (ADR 0110).
+const _: () =
+    assert!(MAX_TEAM * 2 + 2 * crate::data::MAX_SUMMONS_PER_TEAM as usize <= MAX_MATCH_ROSTER);
 const POSITION_HISTORY_LEN: usize = MAX_LAG_COMP_TICKS as usize;
 
 /// Which rules an arena runs (ADR 0057). A match is two teams of equal size
 /// (even actors against odd), a fixed roster and a round that ends; a hub
 /// world has no rounds and no end, players join and leave by slot, every
-/// player is on one friendly team and the only enemies are training enemies
-/// that never act.
+/// player and their pets are on one friendly team and the only enemies are
+/// training enemies that never act.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Rules {
     Match,
@@ -191,6 +204,27 @@ pub enum Occupant {
     Player,
     /// A training enemy (team 1): takes harmful spells and never acts.
     TrainingEnemy,
+    /// A player's summon or companion (ADR 0110, amended 2026-12-15), on
+    /// the friendly team (team 0): its fighter's `unit` names its owner,
+    /// always a player's slot. One that is gone (fallen, dissolved,
+    /// replaced or consumed) keeps the slot to the end of its tick; the
+    /// slot falls vacant as the next tick begins. A companion waiting to
+    /// regrow keeps it (ADR 0111).
+    Summon,
+    /// A healing dummy (team 0, ADR 0075 amended 2026-12-15): a friendly
+    /// post to heal. It never acts, moves or falls and has no natural
+    /// regeneration; it starts at 1 health, and once full it drops back to
+    /// 1 after `hub.healing_dummy_reset_ms` (its `respawn_at` is the tick
+    /// it does).
+    HealingDummy,
+}
+
+impl Occupant {
+    /// A practice post (a training enemy or a healing dummy): it never
+    /// acts, stands on its post and never falls.
+    pub const fn is_post(self) -> bool {
+        matches!(self, Self::TrainingEnemy | Self::HealingDummy)
+    }
 }
 
 /// A hub world's slot: who holds it and where they return when they fall.
@@ -221,20 +255,27 @@ impl Slot {
     pub const fn team(&self) -> Option<usize> {
         match self.occupant {
             Occupant::Vacant => None,
-            Occupant::Player => Some(0),
+            Occupant::Player | Occupant::Summon | Occupant::HealingDummy => Some(0),
             Occupant::TrainingEnemy => Some(1),
         }
     }
 }
 
-/// Players one hub world holds at once (ADR 0057): 40, as ADR 0056 planned,
-/// since delta snapshots carry it with everyone in view (measured with
-/// `arena-bot --hub`).
-pub const HUB_PLAYER_CAP: usize = 40;
+/// Players one hub world holds at once (ADR 0057): 40 at first, as ADR
+/// 0056 planned; 20 since the user's decision of 2026-12-15 (ADR 0110
+/// amended), so their pets have room of their own ([`HUB_PET_PLACES`]).
+pub const HUB_PLAYER_CAP: usize = 20;
+/// Places of a full hub world that only pets use (ADR 0110 amended,
+/// 2026-12-15): the roster left after [`HUB_PLAYER_CAP`] players and the
+/// practice posts (36). Pets may also take places players leave empty.
+pub const HUB_PET_PLACES: usize = MAX_ROSTER - HUB_PLAYER_CAP - crate::hub::POSTS;
 /// Ticks a fallen fighter in a hub world stays down before standing up again
 /// at home with full health and resources (5 s).
 pub const HUB_RESPAWN_TICKS: u64 = 5 * TICKS_PER_SECOND;
-const _: () = assert!(HUB_PLAYER_CAP + crate::hub::TRAINING_POSTS.len() <= MAX_ROSTER);
+const _: () = assert!(HUB_PLAYER_CAP + crate::hub::POSTS <= MAX_ROSTER);
+// Every player can keep a pet out of a full world, a companion included
+// (ADR 0110 amended: 36 places for 20 players).
+const _: () = assert!(HUB_PET_PLACES >= HUB_PLAYER_CAP);
 // Every player of a full world has an arrival place of their own.
 const _: () = assert!(HUB_PLAYER_CAP <= crate::hub::MAX_HUB_PLAYERS);
 
@@ -1631,10 +1672,10 @@ pub struct Arena {
     /// replay with the same seed rolls the same. Fixed per match like the
     /// layout, so not part of the state hash. 0 unless set.
     seed: u64,
-    /// Whether weapons swing (ADR 0099): always in a match or hub world; a
-    /// client replaying its own movement turns them off, as it strips casts,
-    /// so a replay never predicts swing damage or a kill. Not part of the
-    /// state hash.
+    /// Whether weapons swing (ADR 0099): always in a match, and a hub
+    /// world's pets (its players never swing); a client replaying its own
+    /// movement turns them off, as it strips casts, so a replay never
+    /// predicts swing damage or a kill. Not part of the state hash.
     auto_attacks: bool,
     /// Whether this is a client replaying its own movement (ADR 0044):
     /// a channel kept to slow its walk (ADR 0115) only counts down, never
@@ -1758,12 +1799,19 @@ impl Arena {
             slots: Vec::with_capacity(MAX_ROSTER),
             next_id: 1,
             seed: 0,
-            // No swings in the hub (ADR 0099): it has no fights to start.
-            auto_attacks: false,
+            // Players never swing in the hub (ADR 0099): it has no fights
+            // to start. Their pets do (ADR 0110 amended, 2026-12-15).
+            auto_attacks: true,
             replaying: false,
         };
         for (home, facing) in crate::hub::TRAINING_POSTS {
             arena.occupy(Occupant::TrainingEnemy, home, facing);
+        }
+        // Healing dummies start at 1 health (ADR 0075 amended).
+        for (home, facing) in crate::hub::HEALING_POSTS {
+            if let Some(slot) = arena.occupy(Occupant::HealingDummy, home, facing) {
+                arena.fighters[slot].health = 1;
+            }
         }
         arena.position_history.push(&arena.fighters);
         arena
@@ -1797,7 +1845,7 @@ impl Arena {
             slots,
             next_id,
             seed: 0,
-            auto_attacks: false,
+            auto_attacks: true,
             replaying: false,
         })
     }
@@ -1836,14 +1884,47 @@ impl Arena {
     /// A player arrives in this hub world: the first vacant slot (or a new
     /// one), a fresh fighter id, full health at the next arrival place,
     /// facing the fountain. `None` for a match, a full world
-    /// ([`HUB_PLAYER_CAP`]), a full roster or exhausted ids. Call between
-    /// ticks; the arrival acts from the next one.
+    /// ([`HUB_PLAYER_CAP`]) or exhausted ids. Players come first: when
+    /// every place of the roster is held, a pet's slot is freed for them
+    /// ([`Self::arrive`]); this drops the events that eviction causes, so a
+    /// server calls [`Self::arrive`]. Call between ticks; the arrival acts
+    /// from the next one.
     pub fn join(&mut self) -> Option<usize> {
+        self.arrive().map(|(slot, _)| slot)
+    }
+
+    /// [`Self::join`], with the events of freeing a pet's slot for the
+    /// arrival when every place of the roster is held (ADR 0110 amended,
+    /// 2026-12-15, proposed): a gone pet's slot first, else the oldest pet
+    /// of the player with the most out (a companion waiting to regrow only
+    /// if that is all they have). The pet goes without a `Despawned` (its
+    /// slot holds the arrival by the snapshot), and whatever aimed at it
+    /// ends (`CastInterrupted`, `TargetDead`). With [`HUB_PLAYER_CAP`]
+    /// players at most and [`HUB_PET_PLACES`] places beyond them, it frees
+    /// a slot only when pets fill places players left empty.
+    pub fn arrive(&mut self) -> Option<(usize, Vec<ArenaEvent>)> {
         if self.rules != Rules::Hub || self.players() >= HUB_PLAYER_CAP {
             return None;
         }
+        // Ids first, so a world out of ids changes nothing.
+        self.next_id.checked_add(1)?;
+        let mut events = Vec::new();
+        let full = self.slots.len() >= MAX_ROSTER
+            && self
+                .slots
+                .iter()
+                .all(|slot| slot.occupant != Occupant::Vacant);
+        if full {
+            let gone = (0..self.slots.len()).find(|&actor| {
+                self.slots[actor].occupant == Occupant::Summon
+                    && !holds_place(&self.fighters[actor])
+            });
+            let pet = gone.or_else(|| self.crowded_pet(None))?;
+            self.vacate(pet, &mut events);
+        }
         let home = crate::hub::spawn_point(self.next_id.wrapping_sub(1));
-        self.occupy(Occupant::Player, home, 0)
+        let slot = self.occupy(Occupant::Player, home, 0)?;
+        Some((slot, events))
     }
 
     /// The player in `actor`'s slot leaves this hub world. Their slot falls
@@ -1851,52 +1932,56 @@ impl Arena {
     /// returned events interrupt casts in progress (reason `TargetDead`) and
     /// held casts are dropped, so nothing aimed at the leaver can land on
     /// whoever takes the slot next. Their ground anchors close (`Dropped`,
-    /// ADR 0117), flaring ones too. `None` (and no change) unless `actor`
-    /// holds a player.
+    /// ADR 0117), flaring ones too. Their pets go with them, their slots
+    /// vacant at once (no `Despawned`: no slot names them by the next
+    /// snapshot), and whatever aimed at those ends too (ADR 0110 amended).
+    /// `None` (and no change) unless `actor` holds a player.
     pub fn leave(&mut self, actor: usize) -> Option<Vec<ArenaEvent>> {
         if self.rules != Rules::Hub
             || self.slots.get(actor).map(|slot| slot.occupant) != Some(Occupant::Player)
         {
             return None;
         }
-        self.slots[actor] = Slot::VACANT;
-        let mut events: Vec<ArenaEvent> = self.fighters[actor]
-            .anchors
-            .iter()
-            .map(|anchor| ArenaEvent::Anchor {
-                actor,
-                kind: anchor.kind,
-                at: anchor.centre,
-                change: AnchorChange::Dropped,
-            })
-            .collect();
-        self.fighters[actor] = vacant_fighter();
-        // Nothing the leaver cast lingers for whoever takes the slot next,
-        // and no zone remembers the leaver (ADR 0102).
-        for fighter in &mut self.fighters {
-            fighter.auras.remove_where(|aura| aura.caster == actor);
-        }
-        self.forget_in_zones(actor);
-        for (caster, fighter) in self.fighters.iter_mut().enumerate() {
-            if fighter
-                .buffered_cast
-                .is_some_and(|held| held.target == Some(actor))
-            {
-                fighter.buffered_cast = None;
-            }
-            if let Some(cast) = fighter.active_cast
-                && cast.target == Some(actor)
-            {
-                fighter.end_cast_early();
-                events.push(ArenaEvent::CastInterrupted {
-                    actor: caster,
-                    spell: cast.spell,
-                    reason: InterruptReason::TargetDead,
-                    by: None,
-                });
-            }
-        }
+        let mut events = Vec::new();
+        self.vacate(actor, &mut events);
+        self.dismiss_pets(actor, &mut events);
         Some(events)
+    }
+
+    /// Hub worlds: every pet of the player at `owner` goes, its slot vacant
+    /// at once (see [`Self::leave`]).
+    fn dismiss_pets(&mut self, owner: usize, events: &mut Vec<ArenaEvent>) {
+        for actor in 0..self.slots.len() {
+            if self.slots[actor].occupant == Occupant::Summon
+                && self.fighters[actor]
+                    .unit
+                    .is_some_and(|unit| unit.owner == owner)
+            {
+                self.vacate(actor, events);
+            }
+        }
+    }
+
+    /// Hub worlds: `actor`'s slot falls vacant, exactly as the rules leave
+    /// one. Its ground anchors close (`Dropped`, ADR 0117), and nothing it
+    /// cast lingers for whoever takes the slot next and nothing aims at it
+    /// ([`Self::clear_place`]: casts at it end, `TargetDead`; orders,
+    /// engagements and zone places forget it).
+    fn vacate(&mut self, actor: usize, events: &mut Vec<ArenaEvent>) {
+        events.extend(
+            self.fighters[actor]
+                .anchors
+                .iter()
+                .map(|anchor| ArenaEvent::Anchor {
+                    actor,
+                    kind: anchor.kind,
+                    at: anchor.centre,
+                    change: AnchorChange::Dropped,
+                }),
+        );
+        self.slots[actor] = Slot::VACANT;
+        self.fighters[actor] = vacant_fighter();
+        self.clear_place(actor, Position { x: 0, z: 0 }, events);
     }
 
     /// The player in `actor`'s slot of this hub world changes class (ADR
@@ -1933,6 +2018,9 @@ impl Arena {
             fighter.auras.remove_where(|aura| aura.caster == actor);
         }
         self.forget_in_zones(actor);
+        // The old class's pets go too (ADR 0110 amended); a companion of
+        // the new class rises as the next tick begins.
+        self.dismiss_pets(actor, &mut events);
         let (position, facing) = (self.fighters[actor].position, self.fighters[actor].facing);
         self.slots[actor].respawn_at = None;
         self.fighters[actor] = Combatant::of_class(class, position, facing);
@@ -2020,7 +2108,8 @@ impl Arena {
     /// Hub worlds only: fallen occupants whose time is up stand up at home
     /// as the class they play (ADR 0128), their telegraphs and zones gone
     /// (whoever held one of their zones lets go of its inside auras, ADR
-    /// 0102).
+    /// 0102). A healing dummy whose time at full is up starts over the
+    /// same way, at 1 health, its auras gone (ADR 0075 amended).
     fn stand_up_the_fallen(&mut self, events: &mut Vec<ArenaEvent>) {
         for (actor, slot) in self.slots.iter_mut().enumerate() {
             if slot.respawn_at.is_some_and(|at| self.tick >= at) {
@@ -2028,25 +2117,30 @@ impl Arena {
                 zone_step::drop_all(&mut self.fighters, actor, events);
                 let class = self.fighters[actor].class;
                 self.fighters[actor] = Combatant::of_class(class, slot.home, slot.home_facing);
+                if slot.occupant == Occupant::HealingDummy {
+                    self.fighters[actor].health = 1;
+                }
                 self.position_history.reset_actor(actor, slot.home);
             }
         }
     }
 
-    /// Whether `actor` is a hub world's training enemy.
-    fn is_training_enemy(&self, actor: usize) -> bool {
+    /// Whether `actor` is a hub world's practice post (a training enemy or
+    /// a healing dummy).
+    fn is_post(&self, actor: usize) -> bool {
         self.slots
             .get(actor)
-            .is_some_and(|slot| slot.occupant == Occupant::TrainingEnemy)
+            .is_some_and(|slot| slot.occupant.is_post())
     }
 
-    /// Hub worlds only: every training enemy stands on its post, on the
-    /// ground with no momentum, facing as placed (ADR 0075). The rules give
-    /// nothing that moves them, but a later effect that pushes, pulls or
-    /// carries bodies (a knockback, a grip, a charge) cannot either.
-    fn pin_training_enemies(&mut self) {
+    /// Hub worlds only: every practice post (a training enemy or a healing
+    /// dummy) stands on its post, on the ground with no momentum, facing as
+    /// placed (ADR 0075). The rules give nothing that moves them, but a
+    /// later effect that pushes, pulls or carries bodies (a knockback, a
+    /// grip, a charge) cannot either.
+    fn pin_posts(&mut self) {
         for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
-            if slot.occupant == Occupant::TrainingEnemy {
+            if slot.occupant.is_post() {
                 fighter.set_motion(crate::motion::Motion::standing(slot.home));
                 fighter.motion = None;
                 fighter.facing = slot.home_facing;
@@ -2054,14 +2148,15 @@ impl Arena {
         }
     }
 
-    /// Hub worlds only: a training enemy brought to 0 health this tick
-    /// keeps 1, so it never falls, gives no kill and never stands up again
-    /// (the user's request of 2026-12-15). Blows already stop at 1 where
-    /// they land (`spared` in the damage step); this catches any other
-    /// loss of health before deaths are counted.
-    fn spare_training_enemies(&mut self) {
+    /// Hub worlds only: a practice post (a training enemy or a healing
+    /// dummy) brought to 0 health this tick keeps 1, so it never falls,
+    /// gives no kill and never stands up again (the user's request of
+    /// 2026-12-15). Blows already stop at 1 where they land (`spared` in
+    /// the damage step); this catches any other loss of health before
+    /// deaths are counted.
+    fn spare_posts(&mut self) {
         for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
-            if slot.occupant == Occupant::TrainingEnemy && fighter.health == 0 {
+            if slot.occupant.is_post() && fighter.health == 0 {
                 fighter.health = 1;
             }
         }
@@ -2078,11 +2173,14 @@ impl Arena {
         }
     }
 
-    /// Hub worlds only: occupants who fell this tick start their wait.
+    /// Hub worlds only: occupants who fell this tick start their wait. A
+    /// pet never stands up again: a fallen one is gone (ADR 0110 amended).
     fn count_the_fallen(&mut self) {
         let back = self.tick.saturating_add(HUB_RESPAWN_TICKS);
         for (slot, fighter) in self.slots.iter_mut().zip(&self.fighters) {
-            if slot.occupant != Occupant::Vacant && fighter.health == 0 && slot.respawn_at.is_none()
+            if matches!(slot.occupant, Occupant::Player | Occupant::TrainingEnemy)
+                && fighter.health == 0
+                && slot.respawn_at.is_none()
             {
                 slot.respawn_at = Some(back);
             }
@@ -2090,12 +2188,193 @@ impl Arena {
     }
 }
 
+/// Healing dummies (ADR 0075 amended, 2026-12-15).
+impl Arena {
+    /// Hub worlds only, as the tick's last step: a healing dummy full as
+    /// the tick ends starts its wait to drop back to 1, and one no longer
+    /// full (a health swap, a share of a link's damage, anything that took
+    /// health after it filled) stops waiting; the wait starts over the
+    /// next time it is full. Run after every other step that may change
+    /// health, so a dummy waits exactly while it is full.
+    fn time_healing_dummies(&mut self) {
+        let reset = self.tick.saturating_add(
+            crate::data::CombatData::embedded()
+                .rules()
+                .hub
+                .healing_dummy_reset_ticks(),
+        );
+        for (slot, fighter) in self.slots.iter_mut().zip(&self.fighters) {
+            if slot.occupant != Occupant::HealingDummy {
+                continue;
+            }
+            if fighter.health < fighter.max_health() {
+                slot.respawn_at = None;
+            } else if slot.respawn_at.is_none() {
+                slot.respawn_at = Some(reset);
+            }
+        }
+    }
+}
+
+/// Pets in hub worlds (ADR 0110 amended, 2026-12-15).
+impl Arena {
+    /// Hub worlds only, as a tick begins: the slot of each pet gone by the
+    /// last tick (fallen, dissolved, replaced or consumed; not a companion
+    /// waiting to regrow) falls vacant, and whatever aimed at it ends.
+    fn release_gone_pets(&mut self, events: &mut Vec<ArenaEvent>) {
+        for actor in 0..self.slots.len() {
+            if self.slots[actor].occupant == Occupant::Summon && !holds_place(&self.fighters[actor])
+            {
+                self.vacate(actor, events);
+            }
+        }
+    }
+
+    /// Hub worlds only, as a tick begins: each standing player whose class
+    /// has a companion (its passive, ADR 0111) and who has none, standing
+    /// or waiting to regrow, gets it beside them, as a match's round start
+    /// gives it (on arrival, after a class change, on standing up again,
+    /// and once room frees for one that found none). Within its owner's
+    /// limit; a place as [`Self::hub_place`] finds one. No event says so,
+    /// as at a round's start.
+    fn raise_hub_companions(&mut self, events: &mut Vec<ArenaEvent>) {
+        let limit = pets_per_owner();
+        let mut gone = [false; MAX_ROSTER];
+        for owner in 0..self.slots.len() {
+            if self.slots[owner].occupant != Occupant::Player || self.fighters[owner].health == 0 {
+                continue;
+            }
+            let Some(kind) = class_kit(self.fighters[owner].class).companion else {
+                continue;
+            };
+            let has = self.fighters.iter().any(|fighter| {
+                holds_place(fighter)
+                    && fighter
+                        .unit
+                        .is_some_and(|unit| unit.owner == owner && unit.kind == kind)
+            });
+            if has || self.pets_of(owner) >= limit || self.next_id.checked_add(1).is_none() {
+                continue;
+            }
+            let Some(place) = self.hub_place(owner, None, events, &mut gone) else {
+                continue;
+            };
+            let (anchor, facing, class) = {
+                let fighter = &self.fighters[owner];
+                (fighter.position, fighter.facing, fighter.class)
+            };
+            let at = summon_place(&self.layout, anchor, facing, place);
+            self.clear_place(place, at, events);
+            self.seat_pet(place, at, facing);
+            self.fighters[place] = Combatant::summoned(kind, owner, class, (at, facing), self.tick);
+        }
+    }
+
+    /// Hub worlds: the pets `owner` has out (standing, or a companion
+    /// waiting to regrow).
+    fn pets_of(&self, owner: usize) -> usize {
+        self.fighters
+            .iter()
+            .filter(|fighter| {
+                holds_place(fighter) && fighter.unit.is_some_and(|u| u.owner == owner)
+            })
+            .count()
+    }
+
+    /// Hub worlds: the slot `owner`'s rising pet takes (ADR 0110 amended,
+    /// proposed): the first vacant slot; else `freed`, the slot of the
+    /// owner's own pet it just replaced; else a new slot while the roster
+    /// has room; else, every place held, the place of the oldest pet of
+    /// the player with the most out, if they have more than `owner` would
+    /// after rising (that pet goes, `Replaced`). `None`: it does not rise.
+    /// With [`HUB_PET_PLACES`] places (36) for [`HUB_PLAYER_CAP`] players
+    /// (20), every player can keep at least one pet out of a full world,
+    /// and most two.
+    fn hub_place(
+        &mut self,
+        owner: usize,
+        freed: Option<usize>,
+        events: &mut Vec<ArenaEvent>,
+        gone: &mut [bool],
+    ) -> Option<usize> {
+        if let Some(vacant) = self
+            .slots
+            .iter()
+            .position(|slot| slot.occupant == Occupant::Vacant)
+        {
+            return Some(vacant);
+        }
+        if freed.is_some() {
+            return freed;
+        }
+        if self.slots.len() < MAX_ROSTER {
+            self.slots.push(Slot::VACANT);
+            self.fighters.push(vacant_fighter());
+            return Some(self.slots.len() - 1);
+        }
+        let pet = self.crowded_pet(Some(owner))?;
+        self.despawn(pet, Despawn::Replaced, events, gone);
+        Some(pet)
+    }
+
+    /// Hub worlds: the pet that gives way when every place is held (ADR
+    /// 0110 amended, proposed): the oldest standing pet of the player with
+    /// the most pets out (ties to the lowest slot), or their companion
+    /// waiting to regrow if that is all they have. For a pet of `raiser`
+    /// rising, only if that player has more than `raiser` would after it
+    /// rose; for an arriving player (`None`), any.
+    fn crowded_pet(&self, raiser: Option<usize>) -> Option<usize> {
+        let (crowded, most) = (0..self.slots.len())
+            .filter(|&owner| self.slots[owner].occupant == Occupant::Player)
+            .map(|owner| (owner, self.pets_of(owner)))
+            .max_by_key(|&(owner, count)| (count, std::cmp::Reverse(owner)))?;
+        let floor = raiser.map_or(0, |raiser| self.pets_of(raiser) + 1);
+        if most <= floor {
+            return None;
+        }
+        self.oldest(crowded, |_| true).or_else(|| {
+            (0..self.fighters.len()).find(|&actor| {
+                let fighter = &self.fighters[actor];
+                fighter.unit.is_some_and(|unit| {
+                    unit.owner == crowded && unit.awaits_regrowth(fighter.health)
+                })
+            })
+        })
+    }
+
+    /// Hub worlds: `place` holds a new pet standing at `at`, with a fresh
+    /// id (checked by the caller).
+    fn seat_pet(&mut self, place: usize, at: Position, facing: u16) {
+        let id = self.next_id;
+        self.next_id = id.saturating_add(1);
+        self.slots[place] = Slot {
+            occupant: Occupant::Summon,
+            id,
+            home: at,
+            home_facing: facing,
+            respawn_at: None,
+        };
+    }
+}
+
+/// Most pets one hub player may have out (ADR 0110 amended, proposed): the
+/// data's `summons.max_per_team`, a match team's limit, per player.
+fn pets_per_owner() -> usize {
+    crate::data::CombatData::embedded()
+        .rules()
+        .summons
+        .max_per_team as usize
+}
+
 /// Summons (ADR 0110): who has them, raising, ordering and losing them.
 impl Arena {
     /// How many players the match seats (its fighters before the first
     /// summon place); every fighter of a hub world.
     pub fn seats(&self) -> usize {
-        seats_of(&self.fighters)
+        match self.rules {
+            Rules::Match => seats_of(&self.fighters),
+            Rules::Hub => self.fighters.len(),
+        }
     }
 
     /// `owner`'s living summons of `kind`, in actor order.
@@ -2176,12 +2455,15 @@ impl Arena {
             .map(|(_, actor)| actor)
     }
 
-    /// Raises one of `summon`'s units (ADR 0110), in a match only: past its
-    /// kind's cap the owner's oldest of the kind is replaced, past the
-    /// team's limit the owner's oldest summon of any kind (with none, it
-    /// does not rise). It takes the first place of its owner's parity
-    /// whose summon is gone (not one that fell or left this tick), or a
-    /// new one.
+    /// Raises one of `summon`'s units (ADR 0110): past its kind's cap the
+    /// owner's oldest of the kind is replaced, past the limit the owner's
+    /// oldest summon of any kind (with none, it does not rise). In a match
+    /// the limit is the team's, and it takes the first place of its
+    /// owner's parity whose summon is gone (not one that fell or left this
+    /// tick), or a new one. In a hub world (amended 2026-12-15) only a
+    /// player raises, the limit is each player's (`summons.max_per_team`,
+    /// proposed), and it takes a slot of its own with a fresh id
+    /// ([`Self::hub_place`]).
     fn raise(
         &mut self,
         summon: &QueuedSummon,
@@ -2190,7 +2472,12 @@ impl Arena {
         gone: &mut [bool],
     ) {
         let owner = summon.owner;
-        if self.rules != Rules::Match || self.fighters[owner].health == 0 {
+        let hub = self.rules == Rules::Hub;
+        if self.fighters[owner].health == 0
+            || (hub
+                && (self.slots[owner].occupant != Occupant::Player
+                    || self.next_id.checked_add(1).is_none()))
+        {
             return;
         }
         // One its owner cannot pay for does not rise (and replaces none).
@@ -2217,69 +2504,36 @@ impl Arena {
                 unit.expires = unit.born;
             }
         }
+        // The slot of the owner's own pet this one replaces (a hub world's
+        // place for it when no slot is vacant).
+        let mut freed = None;
         while self.owned(owner, kind).count() >= self.unit_cap(owner, kind) {
             let Some(oldest) = self.oldest(owner, |unit| unit.kind == kind) else {
                 return;
             };
             self.despawn(oldest, Despawn::Replaced, events, gone);
+            freed = Some(oldest);
         }
-        let team = owner % 2;
-        let limit = crate::data::CombatData::embedded()
-            .rules()
-            .summons
-            .max_per_team as usize;
-        // Companions waiting to regrow keep their places and count (ADR
-        // 0111); another kind's rise never replaces a companion.
-        let living = |fighters: &[Combatant]| {
-            fighters
-                .iter()
-                .enumerate()
-                .filter(|(actor, fighter)| actor % 2 == team && holds_place(fighter))
-                .count()
-        };
-        while living(&self.fighters) >= limit {
-            let Some(oldest) = self.oldest(owner, |unit| !unit.kind.unit().is_companion()) else {
-                return;
-            };
-            self.despawn(oldest, Despawn::Replaced, events, gone);
-        }
-        let seats = self.seats();
-        // Not a place whose summon left this tick either (one risen and
-        // replaced in the same tick): clients see each place's summons in
-        // turn.
-        let free = (seats..self.fighters.len()).find(|&actor| {
-            actor % 2 == team
-                && !holds_place(&self.fighters[actor])
-                && !gone.get(actor).copied().unwrap_or(false)
-                && pre_combat
-                    .get(actor)
-                    .is_none_or(|before| before.health == 0)
-        });
-        let place = match free {
-            Some(place) => place,
-            None => {
-                let mut len = self.fighters.len();
-                if len % 2 != team {
-                    // A gone summon of the other team pads the place.
-                    if len >= MAX_ROSTER {
-                        return;
-                    }
-                    let mut pad = Combatant::summoned(
-                        kind,
-                        1 - team,
-                        self.fighters[1 - team].class,
-                        (Position { x: 0, z: 0 }, 0),
-                        self.tick,
-                    );
-                    pad.health = 0;
-                    self.fighters.push(pad);
-                    len += 1;
-                }
-                if len >= MAX_ROSTER {
+        let limit = pets_per_owner();
+        let place = if hub {
+            // Companions waiting to regrow keep their places and count (ADR
+            // 0111); another kind's rise never replaces a companion.
+            while self.pets_of(owner) >= limit {
+                let Some(oldest) = self.oldest(owner, |unit| !unit.kind.unit().is_companion())
+                else {
                     return;
-                }
-                self.fighters.push(vacant_fighter());
-                len
+                };
+                self.despawn(oldest, Despawn::Replaced, events, gone);
+                freed = Some(oldest);
+            }
+            match self.hub_place(owner, freed, events, gone) {
+                Some(place) => place,
+                None => return,
+            }
+        } else {
+            match self.match_place(owner, kind, limit, pre_combat, events, gone) {
+                Some(place) => place,
+                None => return,
             }
         };
         if let Some((Some(slot), amount)) = slot {
@@ -2287,6 +2541,9 @@ impl Arena {
         }
         let at = summon_place(&self.layout, summon.place, summon.facing, place);
         self.clear_place(place, at, events);
+        if hub {
+            self.seat_pet(place, at, summon.facing);
+        }
         self.fighters[place] = Combatant::summoned(
             kind,
             owner,
@@ -2308,6 +2565,74 @@ impl Arena {
             spell: summon.spell,
             kind,
         });
+    }
+
+    /// A match's place for a summon of `owner` (ADR 0110): past the team's
+    /// `limit` the owner's oldest summon of any kind is replaced (none:
+    /// `None`, it does not rise); then the first place of the owner's
+    /// parity whose summon is gone (not one that fell or left this tick),
+    /// or a new one, padded by a gone summon of the other team when the
+    /// parity needs it, within [`MAX_MATCH_ROSTER`].
+    fn match_place(
+        &mut self,
+        owner: usize,
+        kind: crate::spells::SummonId,
+        limit: usize,
+        pre_combat: &[Combatant],
+        events: &mut Vec<ArenaEvent>,
+        gone: &mut [bool],
+    ) -> Option<usize> {
+        let team = owner % 2;
+        // Companions waiting to regrow keep their places and count (ADR
+        // 0111); another kind's rise never replaces a companion.
+        let living = |fighters: &[Combatant]| {
+            fighters
+                .iter()
+                .enumerate()
+                .filter(|(actor, fighter)| actor % 2 == team && holds_place(fighter))
+                .count()
+        };
+        while living(&self.fighters) >= limit {
+            let oldest = self.oldest(owner, |unit| !unit.kind.unit().is_companion())?;
+            self.despawn(oldest, Despawn::Replaced, events, gone);
+        }
+        let seats = self.seats();
+        // Not a place whose summon left this tick either (one risen and
+        // replaced in the same tick): clients see each place's summons in
+        // turn.
+        let free = (seats..self.fighters.len()).find(|&actor| {
+            actor % 2 == team
+                && !holds_place(&self.fighters[actor])
+                && !gone.get(actor).copied().unwrap_or(false)
+                && pre_combat
+                    .get(actor)
+                    .is_none_or(|before| before.health == 0)
+        });
+        if let Some(place) = free {
+            return Some(place);
+        }
+        let mut len = self.fighters.len();
+        if len % 2 != team {
+            // A gone summon of the other team pads the place.
+            if len >= MAX_MATCH_ROSTER {
+                return None;
+            }
+            let mut pad = Combatant::summoned(
+                kind,
+                1 - team,
+                self.fighters[1 - team].class,
+                (Position { x: 0, z: 0 }, 0),
+                self.tick,
+            );
+            pad.health = 0;
+            self.fighters.push(pad);
+            len += 1;
+        }
+        if len >= MAX_MATCH_ROSTER {
+            return None;
+        }
+        self.fighters.push(vacant_fighter());
+        Some(len)
     }
 
     /// Forgets whatever aimed at summon place `actor` before it takes a new
@@ -2539,7 +2864,11 @@ fn count_players(slots: &[Slot]) -> usize {
 /// per fighter, at most [`MAX_ROSTER`] and [`HUB_PLAYER_CAP`] players,
 /// distinct ids in `1..next_id`, vacant slots exactly as the rules leave
 /// them, training enemies on the ground with no cast, and nothing aimed at
-/// a vacant slot. Shared with the wire decoder.
+/// a vacant slot. Pets (ADR 0110 amended): a fighter is a summon exactly
+/// when its slot is a pet's, owned by a player's slot, never waiting to
+/// stand up, each player within their limit; only a pet is engaged (its
+/// claws, at an enemy), and no order or focus names a vacant slot. Shared
+/// with the wire decoder.
 pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) -> bool {
     if next_id == 0
         || slots.len() != fighters.len()
@@ -2548,11 +2877,22 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
     {
         return false;
     }
+    let vacant = |slot: usize| {
+        slots
+            .get(slot)
+            .is_none_or(|s| s.occupant == Occupant::Vacant)
+    };
     let mut ids: Vec<u32> = Vec::with_capacity(slots.len());
-    for (slot, fighter) in slots.iter().zip(fighters) {
-        // Nobody swings in the hub, so nobody is engaged (ADR 0099), and
-        // nobody summons (ADR 0110).
-        if !fighter.is_valid(fighters.len()) || fighter.engaged.is_some() || fighter.unit.is_some()
+    let mut pets = vec![0usize; slots.len()];
+    for (actor, (slot, fighter)) in slots.iter().zip(fighters).enumerate() {
+        let pet = slot.occupant == Occupant::Summon;
+        if !fighter.is_valid(fighters.len()) || pet != fighter.unit.is_some() {
+            return false;
+        }
+        // Players never swing in the hub (ADR 0099); a pet's claws are at
+        // an enemy.
+        if let Some(engaged) = fighter.engaged
+            && (!pet || friendly(slots, actor, engaged.actor) != Some(false))
         {
             return false;
         }
@@ -2562,13 +2902,43 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
             }
             continue;
         }
-        // Training enemies never act or move: no cast, no held spell, and
+        if let Some(unit) = fighter.unit {
+            let aims = [
+                match unit.order {
+                    crate::summons::Order::Free => None,
+                    crate::summons::Order::Attack { target }
+                    | crate::summons::Order::Hold { target } => Some(target),
+                    crate::summons::Order::Guard { ally } => Some(ally),
+                },
+                unit.focus,
+            ];
+            if slots[unit.owner].occupant != Occupant::Player
+                || slot.respawn_at.is_some()
+                || aims.into_iter().flatten().any(vacant)
+            {
+                return false;
+            }
+            if holds_place(fighter) {
+                pets[unit.owner] += 1;
+            }
+        }
+        // Practice posts never act or move: no cast, no held spell, and
         // they stand on their posts, still and facing as placed (ADR 0075).
-        if slot.occupant == Occupant::TrainingEnemy
+        if slot.occupant.is_post()
             && (fighter.active_cast.is_some()
                 || fighter.buffered_cast.is_some()
                 || fighter.motion() != crate::motion::Motion::standing(slot.home)
                 || fighter.facing != slot.home_facing)
+        {
+            return false;
+        }
+        // A healing dummy never falls, and waits to drop back to 1 only
+        // while full (ADR 0075 amended).
+        if slot.occupant == Occupant::HealingDummy
+            && (fighter.health == 0
+                || slot
+                    .respawn_at
+                    .is_some_and(|_| fighter.health < fighter.max_health()))
         {
             return false;
         }
@@ -2577,11 +2947,10 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
         }
         ids.push(slot.id);
     }
-    if !valid_zone_sides(slots, fighters) {
+    if pets.iter().any(|&count| count > pets_per_owner()) || !valid_zone_sides(slots, fighters) {
         return false;
     }
     // Nothing may aim at a vacant slot, and no aura comes from one.
-    let vacant = |slot: usize| slots[slot].occupant == Occupant::Vacant;
     if fighters
         .iter()
         .any(|fighter| fighter.auras.iter().any(|aura| vacant(aura.caster)))
@@ -2593,9 +2962,7 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
             fighter.active_cast.and_then(|cast| cast.target),
             fighter.buffered_cast.and_then(|held| held.target),
         ];
-        aims.into_iter()
-            .flatten()
-            .all(|target| slots[target].occupant != Occupant::Vacant)
+        aims.into_iter().flatten().all(|target| !vacant(target))
     })
 }
 
@@ -3046,6 +3413,15 @@ impl Arena {
     /// Events are ordered by phase, then actor index.
     pub fn advance(&mut self, inputs: &[ActorInput]) -> Vec<ArenaEvent> {
         let mut events = Vec::new();
+        // A hub world's roster changes as the tick begins, before anything
+        // counts it: the fallen whose time is up stand up, pets gone by the
+        // last tick leave their slots, then players who lack their
+        // companion get it (ADR 0110 amended).
+        if self.rules == Rules::Hub && self.result.is_none() {
+            self.stand_up_the_fallen(&mut events);
+            self.release_gone_pets(&mut events);
+            self.raise_hub_companions(&mut events);
+        }
         let count = self.fighters.len();
         for (actor, input) in inputs.iter().enumerate().skip(count) {
             if !input.is_idle() {
@@ -3072,7 +3448,6 @@ impl Arena {
         // vacant slots are refused, command by command.
         let mut accepted = [ActorInput::default(); MAX_ROSTER];
         let inputs = if self.rules == Rules::Hub {
-            self.stand_up_the_fallen(&mut events);
             for (actor, input) in inputs.iter().enumerate() {
                 if self.slots[actor].occupant == Occupant::Player {
                     accepted[actor] = *input;
@@ -3266,7 +3641,7 @@ impl Arena {
             // training enemy never runs (ADR 0075).
             if let Some(from) = fear
                 && alive
-                && !self.is_training_enemy(actor)
+                && !self.is_post(actor)
                 && self.fighters[actor].height == 0
                 && !held
                 && !forced[actor]
@@ -3863,6 +4238,7 @@ impl Arena {
             // then the weapon is engaged with nobody, so the fighter's own
             // swings do not break it, and picks an enemy by itself.
             let engage = (self.auto_attacks
+                && self.rules == Rules::Match
                 && class_kit(self.fighters[actor].class).auto_attack.is_some())
             .then(|| {
                 target_ctx
@@ -4258,6 +4634,8 @@ impl Arena {
                                 &def.categories,
                             )
                         }
+                        // A hub world's players never swing (ADR 0099).
+                        None if self.rules == Rules::Hub => continue,
                         None => match before.class_kit().auto_attack {
                             Some(attack) => (
                                 attack.swing_ticks,
@@ -4482,7 +4860,7 @@ impl Arena {
                 && self
                     .slots
                     .get(actor)
-                    .is_some_and(|slot| slot.occupant == Occupant::TrainingEnemy)
+                    .is_some_and(|slot| slot.occupant.is_post())
         });
         // The first unit whose blow struck each target, absorbed or not.
         let mut struck = [None::<usize>; MAX_ROSTER];
@@ -5242,7 +5620,7 @@ impl Arena {
         // blow of the tick has landed, before anyone is counted dead, they
         // keep their last health. They heal to full out of combat.
         if self.rules == Rules::Hub {
-            self.spare_training_enemies();
+            self.spare_posts();
         }
         // Resources (ADR 0108), once everything else of the tick's combat
         // has landed: beats, gains earned by the tick's events and the
@@ -5375,8 +5753,8 @@ impl Arena {
             motion.fall();
             fighter.set_motion(motion);
         }
-        // Whatever moved a training enemy this tick, it ends it on its post.
-        self.pin_training_enemies();
+        // Whatever moved a practice post this tick, it ends it on its post.
+        self.pin_posts();
         // Whatever moved a unit this tick (a teleport, a charge, a leap), a
         // closed gate holds it in its start room (ADR 0119).
         self.hold_behind_gates(&gates, &mut events);
@@ -5532,8 +5910,11 @@ impl Arena {
         }
         // After the combat timers counted down: a training enemy that has
         // just left combat is full as the tick ends.
+        // Last, once nothing else this tick may change a healing dummy's
+        // health: its wait runs exactly while it is full.
         if self.rules == Rules::Hub {
             self.heal_resting_training_enemies();
+            self.time_healing_dummies();
         }
         self.tick = next_tick;
         events
@@ -6062,7 +6443,7 @@ impl Arena {
         let pinned = |unit: usize| {
             self.slots
                 .get(unit)
-                .is_some_and(|slot| slot.occupant == Occupant::TrainingEnemy)
+                .is_some_and(|slot| slot.occupant.is_post())
         };
         if pinned(moved) || pinned(unit) {
             return;
@@ -6556,14 +6937,14 @@ fn valid_zone_sides(slots: &[Slot], fighters: &[Combatant]) -> bool {
 
 /// Whether a match's roster has the shape the rules give it (ADR 0110):
 /// 2–6 players in teams of equal size, then summon places, at most
-/// [`MAX_ROSTER`] in all; each summon owned by a player of its own team
+/// [`MAX_MATCH_ROSTER`] in all; each summon owned by a player of its own team
 /// (its place's parity) and each team within `summons.max_per_team`
 /// living summons. Shared with the wire decoder.
 pub fn valid_match_roster(fighters: &[Combatant]) -> bool {
     let seats = seats_of(fighters);
     if !(2..=MAX_TEAM * 2).contains(&seats)
         || !seats.is_multiple_of(2)
-        || fighters.len() > MAX_ROSTER
+        || fighters.len() > MAX_MATCH_ROSTER
     {
         return false;
     }

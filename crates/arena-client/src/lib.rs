@@ -617,7 +617,7 @@ fn setup(
     let character_meshes = graphics::CharacterMeshes::new(&mut meshes);
     let painted = textures::PaintedTextures::new(&mut images);
     // A 3v3's fighters now; a hub world's others as they arrive
-    // (`grow_fighter_visuals`), so practice never builds and poses 44.
+    // (`grow_fighter_visuals`), so practice never builds and poses 64.
     for index in 0..STARTING_VISUALS {
         let accent = if index % 2 == 0 {
             teal.clone()
@@ -2315,6 +2315,16 @@ fn publish(
         {
             let _ = write!(json, r#","connected":{connected}"#);
         }
+        // A hub world's healing dummy (ADR 0075 amended): friendly, named
+        // apart from the players.
+        if practice
+            .arena
+            .slots()
+            .get(actor)
+            .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::HealingDummy)
+        {
+            json.push_str(r#","healingDummy":true"#);
+        }
         // Stealth (ADR 0112): a unit hidden from this player (no plate, no
         // place: its frame shows it unseen), and a stealthed one it sees.
         if practice.hidden(actor) {
@@ -2325,9 +2335,8 @@ fn publish(
         json.push('}');
     }
     json.push(']');
-    if !in_world {
-        write_summons_json(&mut json, &practice.arena, &tags);
-    }
+    // A hub world's pets too (ADR 0110 amended, 2026-12-15).
+    write_summons_json(&mut json, &practice.arena, &tags);
     let _ = write!(
         json,
         r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
@@ -2878,7 +2887,8 @@ fn actor_selectable(arena: &Arena, actor: usize) -> bool {
     actor_present(arena, actor) && actor < arena.fighters().len()
 }
 
-/// A match's summons for the page (ADR 0110, ADR 0111), after the roster:
+/// A match's or hub world's summons for the page (ADR 0110, ADR 0111),
+/// after the roster:
 /// each standing one (and each companion waiting to regrow, with the time
 /// left) with its tag, kind, owner, place, health, order and auras, so the
 /// page can plate, list and target it.
@@ -2935,8 +2945,9 @@ fn write_summons_json(json: &mut String, arena: &Arena, tags: &[String]) {
 
 /// Each local actor's unit tag for the page: in a match by parity (local
 /// `2k` is `Team{k}`, `2k + 1` is `Opponent{k + 1}`); in a hub world by
-/// team, counting the players (`Team1`, `Team2`, …) and the training
-/// enemies (`Opponent1`, …) in local order, and empty for a vacant slot.
+/// team, counting the players and healing dummies (`Team1`, `Team2`, …)
+/// and the training enemies (`Opponent1`, …) in local order, pets as
+/// `Summon{actor}`, and empty for a vacant slot or a gone pet.
 fn unit_tags(arena: &Arena) -> Vec<String> {
     if arena.slots().is_empty() {
         // A match's summons are `Summon{actor}` (ADR 0111): the page lists
@@ -2956,6 +2967,15 @@ fn unit_tags(arena: &Arena) -> Vec<String> {
     (0..arena.fighters().len())
         .map(|actor| match (actor, arena.team(actor)) {
             (0, _) => "Player".to_owned(),
+            // A hub world's pets (ADR 0110 amended) are tagged as a
+            // match's: the page lists them apart from the players.
+            (_, Some(_)) if arena.slots()[actor].occupant == arena_sim::arena::Occupant::Summon => {
+                if actor_present(arena, actor) {
+                    format!("Summon{actor}")
+                } else {
+                    String::new()
+                }
+            }
             (_, Some(0)) => {
                 friends += 1;
                 format!("Team{friends}")
@@ -3790,16 +3810,17 @@ mod tests {
         // Practice (a 1v1) builds nothing more.
         app.update();
         assert_eq!(count(&mut app), STARTING_VISUALS);
-        // A world of four training enemies and six players needs ten.
+        // A world of four training enemies, four healing dummies and six
+        // players needs fourteen.
         let mut world = Arena::hub();
         for _ in 0..6 {
             world.join().unwrap();
         }
         app.world_mut().resource_mut::<Practice>().arena = world;
         app.update();
-        assert_eq!(count(&mut app), 10);
+        assert_eq!(count(&mut app), 14);
         app.update();
-        assert_eq!(count(&mut app), 10, "built once");
+        assert_eq!(count(&mut app), 14, "built once");
     }
 
     #[test]
@@ -3892,16 +3913,71 @@ mod tests {
         let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
         let tags = unit_tags(&local);
         assert_eq!(tags[0], "Player");
-        // Training enemies are the opponents, other players the team.
+        // Training enemies are the opponents; healing dummies (ADR 0075
+        // amended) and other players the team.
         assert_eq!(
-            &tags[1..5],
-            &["Opponent1", "Opponent2", "Opponent3", "Opponent4"]
+            &tags[1..9],
+            &[
+                "Opponent1",
+                "Opponent2",
+                "Opponent3",
+                "Opponent4",
+                "Team1",
+                "Team2",
+                "Team3",
+                "Team4"
+            ]
         );
         let at = |slot: usize| order.iter().position(|&s| s == slot).unwrap();
-        assert_eq!(tags[at(other)], "Team1");
+        assert_eq!(tags[at(other)], "Team5");
         assert_eq!(tags[at(gone)], "", "a vacant slot has no tag");
         assert!(!actor_present(&local, at(gone)));
         assert!(actor_present(&local, at(other)));
+    }
+
+    #[test]
+    fn a_hub_worlds_pets_are_tagged_and_listed_by_their_slot() {
+        // A Wildkeeper's hound rises beside it at the next tick (ADR 0110
+        // amended 2026-12-15).
+        let mut world = Arena::hub();
+        let me = world.join().unwrap();
+        world.change_class(me, Class::Wildkeeper).unwrap();
+        world.advance(&[]);
+        let pet = (0..world.fighters().len())
+            .find(|&slot| {
+                world.fighters()[slot]
+                    .unit
+                    .is_some_and(|unit| unit.owner == me)
+            })
+            .expect("the hound rose");
+        let order = network::world_order(me, world.fighters().len());
+        let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| {
+                // As `receive_world` remaps it: a fresh hound has no order
+                // or focus, only its owner.
+                let mut fighter = world.fighters()[slot].clone();
+                if let Some(unit) = fighter.unit.as_mut() {
+                    unit.owner = order.iter().position(|&s| s == unit.owner).unwrap();
+                }
+                fighter
+            })
+            .collect();
+        let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
+        let at = order.iter().position(|&slot| slot == pet).unwrap();
+        let tags = unit_tags(&local);
+        assert_eq!(tags[at], format!("Summon{at}"));
+        let mut json = String::new();
+        write_summons_json(&mut json, &local, &tags);
+        assert!(
+            json.contains(&format!(r#""actor":{at},"tag":"Summon{at}""#)),
+            "{json}"
+        );
+        assert!(
+            json.contains(r#""owner":0"#),
+            "owned by the local player: {json}"
+        );
     }
 
     #[test]

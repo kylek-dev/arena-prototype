@@ -29,6 +29,8 @@ use bevy::prelude::*;
 
 use arena_sim::hub as rules;
 
+use crate::palette;
+
 /// Whether the plaza stands in for the venue.
 #[derive(Resource, Default)]
 pub struct Hub {
@@ -820,15 +822,22 @@ pub fn world(at: arena_sim::arena::Position) -> Vec3 {
     Vec3::new(at.x as f32 / 1000.0, 0.0, at.z as f32 / 1000.0)
 }
 
-/// A training dummy drawn for one of a hub world's training enemies, a child
-/// of that actor's fighter visual (ADR 0075).
+/// A training dummy drawn for one of a hub world's practice posts, a child
+/// of that actor's fighter visual (ADR 0075): `true` for a healing dummy,
+/// shaded green (amended 2026-12-15).
 #[derive(Component)]
-pub(crate) struct DummyModel(usize);
+pub(crate) struct DummyModel(usize, bool);
 
-/// In a hub world, draws each training enemy as the wooden dummy: its
+/// The swatch a healing dummy's wood is shaded toward (ADR 0075 amended
+/// 2026-12-15, the user's request: a green shade), and how far.
+const HEALING_SHADE: palette::Swatch = palette::LEAF_4;
+const HEALING_SHADE_AMOUNT: f32 = 0.55;
+
+/// In a hub world, draws each practice post as the wooden dummy: its
 /// humanoid body is hidden and the dummy model stands in its place, turned
-/// to its facing (built models face +z, fighters -z). Elsewhere, and for
-/// players, the bodies show and no dummy is left.
+/// to its facing (built models face +z, fighters -z); a healing dummy's is
+/// shaded green. Elsewhere, and for players and pets, the bodies show and
+/// no dummy is left.
 pub(crate) fn dress_training_dummies(
     mut commands: Commands,
     hub: Res<Hub>,
@@ -842,14 +851,15 @@ pub(crate) fn dress_training_dummies(
         return;
     }
     let slots = practice.arena.slots();
-    let is_dummy = |actor: usize| {
-        hub.active
-            && slots
-                .get(actor)
-                .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::TrainingEnemy)
+    // `Some(healing)` for a practice post.
+    let post = |actor: usize| {
+        slots
+            .get(actor)
+            .filter(|slot| hub.active && slot.occupant.is_post())
+            .map(|slot| slot.occupant == arena_sim::arena::Occupant::HealingDummy)
     };
     for (body, mut visibility) in &mut bodies {
-        visibility.set_if_neq(if is_dummy(body.0) {
+        visibility.set_if_neq(if post(body.0).is_some() {
             Visibility::Hidden
         } else {
             Visibility::Inherited
@@ -857,24 +867,78 @@ pub(crate) fn dress_training_dummies(
     }
     let mut dressed = [false; crate::MAX_ACTORS];
     for (entity, dummy) in &dummies {
-        if is_dummy(dummy.0) && !dressed[dummy.0] {
+        if post(dummy.0) == Some(dummy.1) && !dressed[dummy.0] {
             dressed[dummy.0] = true;
         } else {
             commands.entity(entity).despawn();
         }
     }
     for (entity, visual) in &visuals {
-        if visual.0 < dressed.len() && is_dummy(visual.0) && !dressed[visual.0] {
+        let Some(healing) = post(visual.0) else {
+            continue;
+        };
+        if visual.0 < dressed.len() && !dressed[visual.0] {
             commands.entity(entity).with_children(|parent| {
-                parent.spawn((
-                    DummyModel(visual.0),
-                    Name::new("Training dummy"),
+                let mut model = parent.spawn((
+                    DummyModel(visual.0, healing),
+                    Name::new(if healing {
+                        "Healing dummy"
+                    } else {
+                        "Training dummy"
+                    }),
                     HubModel(Model::named(DUMMY)),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
                 ));
+                if healing {
+                    model.observe(shade_healing_dummy);
+                }
             });
         }
     }
+}
+
+/// A healing dummy's model, once spawned: each of its materials replaced by
+/// a copy shaded toward [`HEALING_SHADE`] (one copy per source material).
+fn shade_healing_dummy(
+    ready: On<bevy::world_serialization::WorldInstanceReady>,
+    children: Query<&Children>,
+    mut handles: Query<&mut MeshMaterial3d<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let mut shaded: Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)> = Vec::new();
+    for descendant in children.iter_descendants(ready.entity) {
+        let Ok(mut handle) = handles.get_mut(descendant) else {
+            continue;
+        };
+        let source = handle.0.id();
+        if let Some((_, copy)) = shaded.iter().find(|(id, _)| *id == source) {
+            handle.0 = copy.clone();
+            continue;
+        }
+        let Some(mut material) = materials.get(source).cloned() else {
+            continue;
+        };
+        material.base_color = shade(material.base_color);
+        let copy = materials.add(material);
+        handle.0 = copy.clone();
+        shaded.push((source, copy));
+    }
+}
+
+/// `base` shaded toward [`HEALING_SHADE`]: a multiply by the swatch,
+/// mixed in by [`HEALING_SHADE_AMOUNT`], alpha kept.
+fn shade(base: Color) -> Color {
+    let base = base.to_linear();
+    let tint = palette::color(HEALING_SHADE).to_linear();
+    let mix = |channel: f32, toward: f32| {
+        channel * (1.0 - HEALING_SHADE_AMOUNT) + channel * toward * HEALING_SHADE_AMOUNT * 2.0
+    };
+    Color::LinearRgba(LinearRgba {
+        red: mix(base.red, tint.red),
+        green: mix(base.green, tint.green),
+        blue: mix(base.blue, tint.blue),
+        alpha: base.alpha,
+    })
 }
 
 /// Where a planter's tree stands: on the planter's soil, its front (glTF

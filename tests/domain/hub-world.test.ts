@@ -6,6 +6,7 @@ import { withHandles, withTags } from "../../web/src/domain/handles";
 import { inMatch, matchMessage } from "../../web/src/domain/network";
 import { resolveUnit } from "../../web/src/domain/units/tags";
 import { snapshot } from "../ui/fixtures";
+import { UNITS } from "../../web/src/generated/spells.js";
 
 const unit = (actor: number, tag: string, extra: object = {}) => ({
   actor,
@@ -74,17 +75,17 @@ describe("hub worlds at the engine boundary", () => {
     expect(bad({ roster: [unit(0, "Player"), unit(1, "Team1"), unit(1, "Team2")] })).toThrow();
     expect(bad({ roster: [unit(0, "Player"), unit(2, "Team1"), unit(1, "Team2")] })).toThrow();
     expect(bad({ roster: [unit(0, "Player"), unit(1, "Team1"), unit(2, "Team1")] })).toThrow();
-    expect(bad({ roster: [unit(0, "Player"), unit(44, "Team1")] })).toThrow();
-    expect(bad({ roster: [unit(0, "Player"), unit(1, "Team44")] })).toThrow();
-    expect(bad({ hoveredUnit: "Team44" })).toThrow();
+    expect(bad({ roster: [unit(0, "Player"), unit(64, "Team1")] })).toThrow();
+    expect(bad({ roster: [unit(0, "Player"), unit(1, "Team64")] })).toThrow();
+    expect(bad({ hoveredUnit: "Team64" })).toThrow();
     // The largest world's tags are fine.
     expect(() =>
       adaptSnapshot(
         world({
-          roster: [unit(0, "Player"), unit(43, "Team39")],
+          roster: [unit(0, "Player"), unit(63, "Team63")],
           selectedActor: null,
           selected: false,
-          hoveredUnit: "Team39",
+          hoveredUnit: "Team63",
         }),
       ),
     ).not.toThrow();
@@ -108,6 +109,78 @@ describe("hub worlds at the engine boundary", () => {
     expect(ash?.name).toBe("Ash#1000");
     expect(ash?.admin).toBe(true);
     expect(named.roster?.find((u) => u.actor === 6)?.name).toBe("Player 1");
+  });
+});
+
+const hound = UNITS.find((row) => row.id === "test_hound")!;
+
+/** A pet of `owner` in slot `actor`, as the engine writes a world's. */
+const pet = (actor: number, owner: number, extra: object = {}) => ({
+  actor,
+  tag: `Summon${actor}`,
+  kind: "test_hound",
+  name: hound.name,
+  owner,
+  x: 0,
+  z: 0,
+  health: hound.maxHealth,
+  maxHealth: hound.maxHealth,
+  order: "Heel",
+  companion: true,
+  regrowMs: 0,
+  untargetable: false,
+  auras: [],
+  ...extra,
+});
+
+describe("pets and healing dummies in a hub world (ADR 0110 and 0075 amended)", () => {
+  it("accepts pets in slots of their own, all friendly, and lets one be selected", () => {
+    const s = adaptSnapshot(
+      world({ summons: [pet(5, 0), pet(7, 6)], selectedActor: 7, hoveredUnit: "Summon5" }),
+    );
+    expect(s.summons?.map((u) => [u.actor, u.owner, u.friendly])).toEqual([
+      [5, 0, true],
+      [7, 6, true],
+    ]);
+    expect(s.hoveredUnit).toBe("Summon5");
+  });
+
+  it("refuses a pet on a roster slot, owned by a slot not on it, or past 64", () => {
+    const bad = (summons: object[]) => () => adaptSnapshot(world({ summons }));
+    expect(bad([pet(6, 0)])).toThrow(); // a player's slot
+    expect(bad([pet(5, 8)])).toThrow(); // a vacant owner
+    expect(bad([pet(64, 0)])).toThrow();
+    expect(bad([pet(5, 0, { tag: "Summon7" })])).toThrow();
+    expect(() => adaptSnapshot(world({ summons: [pet(63, 0)] }))).not.toThrow();
+  });
+
+  it("names healing dummies apart from the players, as friends", () => {
+    const s = adaptSnapshot(
+      world({
+        roster: [
+          unit(0, "Player", { connected: true }),
+          unit(1, "Opponent1"),
+          unit(5, "Team1", { healingDummy: true, health: 1 }),
+          unit(6, "Team2", { healingDummy: true, health: 1 }),
+          unit(9, "Team3", { connected: true }),
+        ],
+        selectedActor: 5,
+        hoveredUnit: "Team1",
+      }),
+    );
+    expect(s.roster?.map((u) => [u.actor, u.tag, u.name])).toEqual([
+      [0, "Player", "Player"],
+      [1, "Opponent1", "Training Dummy 1"],
+      [5, "Team1", "Healing Dummy 1"],
+      [6, "Team2", "Healing Dummy 2"],
+      [9, "Team3", "Player 3"],
+    ]);
+    // Only a friend's tag may be a healing dummy.
+    expect(() =>
+      adaptSnapshot(
+        world({ roster: [unit(0, "Player"), unit(1, "Opponent1", { healingDummy: true })] }),
+      ),
+    ).toThrow();
   });
 });
 

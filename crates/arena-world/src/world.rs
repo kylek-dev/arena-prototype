@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use arena_protocol::{
     ErrorCode, FighterState, InputFrame, Member, PROTOCOL_VERSION, RULES_VERSION, ServerMessage,
-    Snapshot, Tags, TickEvent, Welcome, WireAppearance, WireEvent, WireSlot,
+    Snapshot, Tags, TickEvent, Welcome, WireAppearance, WireEvent, WireOrder, WireSlot,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
@@ -196,13 +196,31 @@ impl World {
         a != b && self.blocks.contains(&pair(a, b))
     }
 
-    /// Slots of the players `viewer` must not see: those blocked either way.
+    /// Slots of the players `viewer` must not see: those blocked either
+    /// way, and their pets (ADR 0110 amended).
     fn hidden_from(&self, viewer: u64) -> Vec<usize> {
-        self.players
+        let owners: Vec<usize> = self
+            .players
             .iter()
             .filter(|other| self.blocked(viewer, other.id))
             .map(|other| other.slot)
-            .collect()
+            .collect();
+        if owners.is_empty() {
+            return owners;
+        }
+        let pets = self
+            .arena
+            .fighters()
+            .iter()
+            .enumerate()
+            .filter(|(slot, fighter)| {
+                self.arena.slots()[*slot].occupant == arena_sim::arena::Occupant::Summon
+                    && fighter
+                        .unit
+                        .is_some_and(|unit| owners.contains(&unit.owner))
+            });
+        let pets: Vec<usize> = pets.map(|(slot, _)| slot).collect();
+        owners.into_iter().chain(pets).collect()
     }
 
     /// Slots player `index` is not shown this tick: those blocked either way.
@@ -304,12 +322,16 @@ impl World {
                 index
             }
             None => {
-                let Some(slot) = self.arena.join() else {
+                // Players come first: a roster full of pets frees one's
+                // slot (ADR 0110 amended); what that ends goes out with the
+                // next tick's events.
+                let Some((slot, freed)) = self.arena.arrive() else {
                     return vec![Out::Close {
                         conn,
                         error: Some(ErrorCode::MatchFull),
                     }];
                 };
+                self.pending_events.extend(freed);
                 let member = Member {
                     id: self.arena.slots()[slot].id,
                     handle,
@@ -753,6 +775,29 @@ impl World {
                 && aims_hidden(held.target)
             {
                 held.target = None;
+            }
+            // A pet's order or focus on a hidden player is shown gone.
+            if let Some(unit) = fighter.unit.as_mut() {
+                let aim = match unit.order {
+                    WireOrder::Free => None,
+                    WireOrder::Attack(target)
+                    | WireOrder::Guard(target)
+                    | WireOrder::Hold(target) => Some(target),
+                };
+                if aims_hidden(aim) {
+                    unit.order = WireOrder::Free;
+                    unit.order_until = 0;
+                    unit.swing_percent = 0;
+                }
+                if aims_hidden(unit.focus) {
+                    unit.focus = None;
+                }
+            }
+            if fighter
+                .engaged
+                .is_some_and(|engaged| aims_hidden(Some(engaged.actor)))
+            {
+                fighter.engaged = None;
             }
         }
         // The hash of the world as this player sees it, so their check of

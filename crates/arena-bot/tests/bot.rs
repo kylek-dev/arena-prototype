@@ -419,7 +419,7 @@ async fn a_full_hub_world_stays_within_its_budget() {
     assert!(report.healthy(), "{report}");
     assert_eq!(report.instances, 2);
     assert_eq!(report.largest_view, HUB_PLAYER_CAP - 1);
-    // A snapshot every tick, mostly as deltas: a full world of 40 players
+    // A snapshot every tick, mostly as deltas: a full world of 20 players
     // stays within ADR 0056's budget of 32 KB/s a client, with room.
     assert!(report.states_per_second_mean > 15.0, "{report}");
     assert!(report.deltas > report.states / 2, "{report}");

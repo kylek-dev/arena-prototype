@@ -162,7 +162,8 @@ max_rate_percent = 200
 # class file, the user's decision 2026-12-12, set in Phase 3a). A team
 # has at most `max_per_team` living summons at once: one more replaces its
 # owner's oldest, or does not rise. Six players and two teams of 18 fill
-# 42 of the 44 places a snapshot carries (at most 19).
+# 42 of the 44 places a match snapshot carries (at most 19). In a hub world
+# it is each player's limit (ADR 0110 amended 2026-12-15).
 # proposed (ADR 0110), user to tune
 [summons]
 reference_health = 30_000
@@ -186,6 +187,13 @@ preparation_ms = 15_000
 # shields, heals over time and every shorter aura end as the gates open.
 # Whole ticks, at most 600_000 (proposed: a minute).
 preparation_carry_min_ms = 60_000
+
+# Hub worlds' practice posts (ADR 0075 amended 2026-12-15, the user's
+# request). A healing dummy starts at 1 health; once heals fill it, it
+# stays full this long and then drops back to 1 (its auras cleared).
+# Whole ticks, at most 60_000. proposed, user to tune
+[hub]
+healing_dummy_reset_ms = 1_000
 
 # Spell schools (ADR 0107): every ability names one, or "None". An
 # interrupt locks the school of the cast it stops, for the interrupting

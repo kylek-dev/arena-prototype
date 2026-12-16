@@ -505,20 +505,35 @@ fn summons_take_area_damage_and_count_for_its_cap() {
     assert!(hit[1..].iter().all(|target| units.contains(target)));
 }
 
+/// A hub world raises a player's summons (ADR 0110 amended 2026-12-15):
+/// each in a slot of its own, a pet's, with a fresh id, on the friendly
+/// team, and the roster stays one the rules accept.
 #[test]
-fn a_hub_world_raises_nothing() {
+fn a_hub_world_raises_pets_into_slots_of_their_own() {
     let mut arena = Arena::hub();
     let joined = arena.join().unwrap();
     let at = arena.fighters[joined].position;
     arena.fighters[joined] = Combatant::of_class(Class::TestMelee, at, 0);
     let spell = SpellId::named("test_raise");
+    let ids = arena.next_id();
     let events = arena.step(&[ArenaCommand::Cast {
         actor: joined,
         spell,
         target: Some(joined),
     }]);
-    assert!(summoned(&events).is_empty(), "{events:?}");
-    assert!(arena.fighters.iter().all(|fighter| fighter.unit.is_none()));
+    let units = summoned(&events);
+    assert!(!units.is_empty(), "{events:?}");
+    for (index, &unit) in units.iter().enumerate() {
+        assert_eq!(arena.slots()[unit].occupant, Occupant::Summon);
+        assert_eq!(arena.slots()[unit].id, ids + index as u32);
+        assert_eq!(arena.team(unit), Some(0));
+        assert_eq!(arena.fighters[unit].unit.unwrap().owner, joined);
+    }
+    assert!(valid_hub_roster(
+        arena.slots(),
+        &arena.fighters,
+        arena.next_id()
+    ));
 }
 
 #[test]
