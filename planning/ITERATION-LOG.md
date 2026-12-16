@@ -2373,3 +2373,13 @@ The clearest questions:
 - **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 885 Vitest, headless, smoke, `npm run build`, WASM clippy); `./scripts/build-web.sh` pass (315 resources).
 - **Fresh-Eyes Review:** one pass. The tucked trough first sat behind the frame's shadow and glows, so they washed over the bar's top edge; now only the stone goes behind. The log's claim of unchanged spacing corrected. Classes, `classId` and tests checked with no issue.
 - **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.
+
+## 2026-12-15 — Every resource bar coloured
+- **Branch / Commit:** `auto/resource-colours` (worktree `/home/kskel/pitborn-sunwarden`)
+- **Base / PR:** `auto/fix-second-bar` (#262)
+- **Lane:** B (UI)
+- **Task:** the user's request: the resource bars should be coloured. Until now only Blood, Cadence and Life Essence had their own colour on the first bar; every other first bar was the same sky blue.
+- **Changes:** each resource's colour is set on its track by data id, on whichever bar shows it, so its fill, spark and lit notch take it: Mana sky-4; Momentum ember-4 (spark gold-5); Energy gold-5; Dread arcane-4; Zeal gold-3; Suffering arcane-3; Souls teal-4 (was arcane-3, now apart from Suffering above it); Toxicity leaf-5 (spark ochre-1); Flux arcane-6 (spark sky-7); Blood, Cadence and Life Essence unchanged. A test checks that every offered class's resources have a colour, that a class's two bars differ, that none is health's leaf-4 and that no two resources share one. Proposed, to confirm with the user; checked in a headless screenshot of all nine classes' frames.
+- **Checks Observed:** `run-critics.sh --auto` exit 0 (1875 Rust, 885 Vitest, headless, `npm run build`); `./scripts/build-web.sh` pass (315 resources).
+- **Fresh-Eyes Review:** none: a colour change in data-keyed CSS, checked by the new test and the screenshot.
+- **Next Recommended Slice:** Phase 3 step d (icons) when a source is chosen.

@@ -415,55 +415,89 @@
   --bar-color: var(--pal-leaf-4);
   --spark: var(--pal-leaf-6);
 }
-.resource-fill {
+/* Every resource's own colour, by its data id, on whichever bar shows it
+   (the user's request of 2026-12-15: each class's bar coloured). Set on
+   the track, so its fill, spark and lit notch all take it. Each keeps
+   apart from a healthy health bar's leaf green (leaf-4), a low one's
+   crimson (ember-3), the cast bar's gold and the channel's teal beneath,
+   and from the other bar of its own class. A resource not named here is
+   sky on the first bar and teal on the second. */
+.resource-track {
   --bar-color: var(--pal-sky-4);
   --spark: var(--pal-sky-6);
 }
-/* A first resource with its own colour, by its data id (the primary is
-   sky otherwise): Blood is garnet (the Bloodbinder, ADR 0127), darker
-   than a low health bar's crimson (ember-3) so the two never read alike. */
-.resource-track[data-resource="Blood"] .resource-fill {
+.second-resource-track {
+  --bar-color: var(--pal-teal-3);
+  --spark: var(--pal-teal-5);
+}
+/* Mana (the PlagueDoctor) is the sky blue. */
+:is(.resource-track, .second-resource-track)[data-resource="Mana"] {
+  --bar-color: var(--pal-sky-4);
+  --spark: var(--pal-sky-6);
+}
+/* Momentum (the Gladiator) is battle fire: a hot ember, lighter and
+   yellower than a low health bar's crimson. */
+:is(.resource-track, .second-resource-track)[data-resource="Momentum"] {
+  --bar-color: var(--pal-ember-4);
+  --spark: var(--pal-gold-5);
+}
+/* Energy (the Nightblade) is a pale moon-yellow over its violet Dread. */
+:is(.resource-track, .second-resource-track)[data-resource="Energy"] {
+  --bar-color: var(--pal-gold-5);
+  --spark: var(--pal-gold-6);
+}
+/* Dread (the Nightblade) is violet. */
+:is(.resource-track, .second-resource-track)[data-resource="Dread"] {
+  --bar-color: var(--pal-arcane-4);
+  --spark: var(--pal-arcane-5);
+}
+/* Zeal (the Sunwarden) is forge gold: deeper and oranger than Energy. */
+:is(.resource-track, .second-resource-track)[data-resource="Zeal"] {
+  --bar-color: var(--pal-gold-3);
+  --spark: var(--pal-gold-6);
+}
+/* Suffering (the Necromancer) is a deep grave violet; its Souls beneath
+   are spectral teal, as its souls are drawn (ADR 0127). */
+:is(.resource-track, .second-resource-track)[data-resource="Suffering"] {
+  --bar-color: var(--pal-arcane-3);
+  --spark: var(--pal-arcane-5);
+}
+:is(.resource-track, .second-resource-track)[data-resource="Souls"] {
+  --bar-color: var(--pal-teal-4);
+  --spark: var(--pal-teal-5);
+}
+/* Toxicity (the PlagueDoctor) is venom green with a bile-yellow spark,
+   brighter than a healthy health bar's leaf green. */
+:is(.resource-track, .second-resource-track)[data-resource="Toxicity"] {
+  --bar-color: var(--pal-leaf-5);
+  --spark: var(--pal-ochre-1);
+}
+/* Flux (the Riftcaller) is the rifts' pale white-blue, far lighter than
+   Mana's sky. */
+:is(.resource-track, .second-resource-track)[data-resource="Flux"] {
+  --bar-color: var(--pal-arcane-6);
+  --spark: var(--pal-sky-7);
+}
+/* Blood is garnet (the Bloodbinder, ADR 0127), darker than a low health
+   bar's crimson (ember-3) so the two never read alike. */
+:is(.resource-track, .second-resource-track)[data-resource="Blood"] {
   --bar-color: var(--pal-ember-2);
   --spark: var(--pal-ember-6);
 }
 /* Cadence is the deep sea (the Tidesinger, ADR 0127): cerulean with a
-   sea-foam spark, apart from the primary's sky, a healthy health bar's
-   green (leaf-4), a low one's ember and a shield's pale sky stripes. */
-.resource-track[data-resource="Cadence"] .resource-fill {
+   sea-foam spark, apart from Mana's sky and a shield's pale sky stripes. */
+:is(.resource-track, .second-resource-track)[data-resource="Cadence"] {
   --bar-color: var(--pal-cerulean-1);
   --spark: var(--pal-teal-5);
 }
 /* Life Essence is pale lichen (the Wildkeeper, ADR 0127): a light
    green-grey with a pollen-gold spark, far lighter than a healthy health
-   bar's leaf green (leaf-4) above it, and apart from a low one's ember,
-   the primary's sky, the friendly frame glow's teal and the cast bar's
-   gold beneath (the Wildkeeper never channels, so the channel bar's teal
-   never sits under it). */
-.resource-track[data-resource="LifeEssence"] .resource-fill {
+   bar's leaf green (leaf-4) above it, and apart from the friendly frame
+   glow's teal and the cast bar's gold beneath (the Wildkeeper never
+   channels, so the channel bar's teal never sits under it). */
+:is(.resource-track, .second-resource-track)[data-resource="LifeEssence"] {
   --bar-color: var(--pal-leaf-6);
   --spark: var(--pal-gold-5);
-}
-/* Each second resource's colour, by its data id; one not named here is
-   teal, never the primary's sky or health's leaf. */
-.second-resource-track {
-  --bar-color: var(--pal-teal-3);
-  --spark: var(--pal-teal-5);
-}
-.second-resource-track[data-resource="Dread"] {
-  --bar-color: var(--pal-arcane-4);
-  --spark: var(--pal-arcane-5);
-}
-.second-resource-track[data-resource="Souls"] {
-  --bar-color: var(--pal-arcane-3);
-  --spark: var(--pal-arcane-6);
-}
-.second-resource-track[data-resource="Zeal"] {
-  --bar-color: var(--pal-gold-3);
-  --spark: var(--pal-gold-5);
-}
-.second-resource-track[data-resource="Momentum"] {
-  --bar-color: var(--pal-ember-3);
-  --spark: var(--pal-ember-5);
 }
 /* The resource bar's text, only as much smaller as the shorter trough
    needs. */
@@ -499,21 +533,6 @@
   --mark: var(--pal-night-12);
   filter: drop-shadow(0 0 2px var(--spark));
 }
-/* The first bar's spark colour lives on its fill; its lit mark glows in
-   the same. */
-.resource-track .resource-mark {
-  --spark: var(--pal-sky-6);
-}
-.resource-track[data-resource="Blood"] .resource-mark {
-  --spark: var(--pal-ember-6);
-}
-.resource-track[data-resource="Cadence"] .resource-mark {
-  --spark: var(--pal-teal-5);
-}
-.resource-track[data-resource="LifeEssence"] .resource-mark {
-  --spark: var(--pal-gold-5);
-}
-
 /* The spark on a fill's leading edge: a short tapered streak, a small
    vertical spike just past the bar and a soft halo, flickering. Kept small
    (the user's note of 2026-11-29): about 60% of its first size. */

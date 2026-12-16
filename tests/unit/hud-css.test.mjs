@@ -405,10 +405,33 @@ test("the Wildkeeper's Life Essence bar has a swatch of its own, not another bar
     /\/\*[\s\S]*?\*\//g,
     '',
   );
-  const fill = css.match(/\.resource-track\[data-resource="LifeEssence"\] \.resource-fill\s*\{([^}]*)\}/)[1];
+  const fill = css.match(/:is\(\.resource-track, \.second-resource-track\)\[data-resource="LifeEssence"\]\s*\{([^}]*)\}/)[1];
   const essence = fill.match(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/)[1];
   assert.equal(essence, 'leaf-6');
   const bars = [...css.matchAll(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/g)].map((m) => m[1]);
   assert.equal(bars.filter((bar) => bar === essence).length, 1);
   assert.notEqual(css.match(/--side:\s*var\(--pal-([a-z]+-\d+)\)/)[1], essence);
+});
+
+test("every shipped class's resources have a bar colour of their own (the user's request of 2026-12-15)", async () => {
+  const { CLASSES } = await import('../../web/src/generated/spells.js');
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const colour = new Map(
+    [...css.matchAll(/:is\(\.resource-track, \.second-resource-track\)\[data-resource="(\w+)"\]\s*\{([^}]*)\}/g)].map(
+      ([, id, block]) => [id, block.match(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/)?.[1]],
+    ),
+  );
+  for (const row of CLASSES.filter((row) => !row.fixture && row.playable && !row.customOnly)) {
+    const ids = row.resources.map((resource) => resource.id);
+    for (const id of ids) assert.ok(colour.get(id), `${row.id}'s ${id} has no bar colour`);
+    // A class's two bars never share a colour, and neither is health's green.
+    assert.equal(new Set(ids.map((id) => colour.get(id))).size, ids.length, `${row.id}'s bars share a colour`);
+    for (const id of ids) assert.notEqual(colour.get(id), 'leaf-4', `${row.id}'s ${id} is health's green`);
+  }
+  // No two different resources share a colour.
+  const used = [...colour.values()];
+  assert.equal(new Set(used).size, used.length);
 });
