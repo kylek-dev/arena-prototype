@@ -1,0 +1,1177 @@
+//! The second-generation look schema (ADR 0130): `[fx.<id>]` looks made of
+//! moments that run named `[emitters.<id>]` (particles, sprites and mesh
+//! effects), and `[fx_assets]`, the painted texture layers and effect
+//! shapes they draw with. Parsed with the rest of the registry
+//! ([`super::registry`]), checked here (every problem listed), and resolved
+//! into the compact, copyable forms the particle system reads every frame
+//! ([`Emitter`], [`Moments`]).
+use std::collections::BTreeMap;
+
+use bevy::math::Vec3;
+use serde::Deserialize;
+
+use super::registry::{
+    AuraPart, CastPart, ClipName, GroundPart, ImpactPart, PATH, Parts, ProjectilePart,
+    ProjectileShape, SwingPart, TrailPart,
+};
+use crate::palette;
+
+/// Bounds the new form's numbers are checked against.
+const MAX_SIZE: f32 = 12.0;
+const MAX_SPEED: f32 = 200.0;
+const MAX_MS: u32 = 5_000;
+const MAX_LIFE: f32 = 5.0;
+const MAX_RATE: f32 = 400.0;
+const MAX_BURST: u32 = 128;
+const MAX_BRIGHTNESS: f32 = 16.0;
+const MAX_EMITTERS: usize = 8;
+/// Keys a curve may have.
+pub(crate) const MAX_KEYS: usize = 4;
+/// The shader's scrolling noise: always the texture array's first layer.
+pub(crate) const NOISE_LAYER: &str = "noise";
+
+/// `[fx_assets]`: where the painted sprite layers and the effect shapes are
+/// served from, and the layers' names in order.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FxAssets {
+    /// A served PNG: the layers stacked vertically, each `layer_size` square.
+    pub texture: String,
+    pub layer_size: u32,
+    pub layers: Vec<String>,
+    /// A served GLB holding one mesh per [`ShapeName`].
+    pub shapes: String,
+}
+
+/// What a look is for, kept apart by the lab and the tests.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Role {
+    Damage,
+    Control,
+    Defensive,
+    Mobility,
+    Utility,
+}
+
+/// A look in the new form, as written.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FxLook {
+    pub role: Role,
+    #[serde(default)]
+    pub tint: Option<FxTint>,
+    #[serde(default)]
+    pub clip: Option<ClipName>,
+    #[serde(default)]
+    pub cast: Option<CastMoment>,
+    #[serde(default)]
+    pub projectile: Option<ProjectileMoment>,
+    #[serde(default)]
+    pub impact: Option<ImpactMoment>,
+    #[serde(default)]
+    pub aura: Option<Moment>,
+    #[serde(default)]
+    pub ground: Option<GroundMoment>,
+    #[serde(default)]
+    pub trail: Option<TrailMoment>,
+    #[serde(default)]
+    pub swing: Option<SwingMoment>,
+}
+
+/// Up to three palette swatches: a hot `core`, a body `glow` and an
+/// `accent` (the glow when absent).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FxTint {
+    pub core: String,
+    pub glow: String,
+    #[serde(default)]
+    pub accent: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Moment {
+    pub emit: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CastMoment {
+    /// While a timed cast or channel runs.
+    pub emit: Vec<String>,
+    /// Once on an instant cast; `emit` when absent.
+    #[serde(default)]
+    pub flash: Option<Vec<String>>,
+    pub flash_ms: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ProjectileMoment {
+    pub emit: Vec<String>,
+    pub speed: f32,
+    pub max_flight_ms: u32,
+    #[serde(default)]
+    pub arc: f32,
+    #[serde(default)]
+    pub returns: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ImpactMoment {
+    pub emit: Vec<String>,
+    pub duration_ms: u32,
+    #[serde(default)]
+    pub periodic: f32,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct GroundMoment {
+    pub emit: Vec<String>,
+    /// Brightness by phase: telegraph, warning, zone.
+    pub phases: [f32; 3],
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TrailMoment {
+    pub emit: Vec<String>,
+    pub duration_ms: u32,
+    #[serde(default = "one")]
+    pub height: f32,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SwingMoment {
+    pub emit: Vec<String>,
+    pub duration_ms: u32,
+}
+
+const fn one() -> f32 {
+    1.0
+}
+
+/// An emitter's kind.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Kind {
+    Particles,
+    Sprite,
+    Mesh,
+}
+
+/// How an element blends: added light, or painted over (smoke).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Blend {
+    #[default]
+    Add,
+    Alpha,
+}
+
+/// Where on its moment an element sits.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum At {
+    /// The moment's own point: the hand for a cast, the head of a
+    /// projectile, the chest for an impact, the feet for an aura or a
+    /// swing, the centre of a ground area, the end of a line.
+    #[default]
+    Origin,
+    Hand,
+    Chest,
+    Head,
+    Feet,
+    /// The start and the end of the moment's line (a flight, a streak).
+    From,
+    To,
+}
+
+/// Whether particles stay where they were born or follow their anchor.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Space {
+    #[default]
+    World,
+    Local,
+}
+
+/// Where particles are born about their point.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Spawn {
+    #[default]
+    Point,
+    /// Anywhere inside a ball of `radius`.
+    Sphere,
+    /// On a level circle of `radius`.
+    Ring,
+    /// Anywhere on a level disc of `radius`.
+    Disc,
+    /// At the point, heading within `cone` degrees of the direction.
+    Cone,
+    /// Anywhere along the moment's line.
+    Line,
+}
+
+/// Which way particles set off.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Direction {
+    /// Away from the point (from the centre of the spawn shape).
+    #[default]
+    Out,
+    /// Toward it: drawn in (a gathering cast).
+    In,
+    Up,
+    Down,
+    /// The moment's forward: a flight's heading, a unit's facing.
+    Forward,
+    Back,
+    /// Along the moment's line, from its start to its end.
+    Path,
+    /// Any way at all.
+    Random,
+}
+
+/// How a quad faces.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Align {
+    /// The camera, turned by its spin.
+    #[default]
+    Camera,
+    /// Stretched along its motion on screen (sparks).
+    Velocity,
+    /// Lying on the floor.
+    Ground,
+}
+
+/// What a curve runs over.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Over {
+    #[default]
+    Life,
+    /// A cast's progress (the `cast` moment only).
+    Progress,
+}
+
+/// How a mesh effect is turned.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Orient {
+    /// Upright in the world, its forward the moment's.
+    #[default]
+    Up,
+    /// Its +Y along the moment's line, from start to end, stretched to it.
+    Path,
+    /// Facing the camera.
+    Camera,
+}
+
+/// The effect shapes of `assets/vfx/shapes.glb` (scripts/vfx).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ShapeName {
+    Crescent,
+    Swirl,
+    Ring,
+    Cone,
+    Beam,
+    Seam,
+    Shell,
+    Pane,
+    Dome,
+}
+
+impl ShapeName {
+    pub(crate) const ALL: [Self; 9] = [
+        Self::Crescent,
+        Self::Swirl,
+        Self::Ring,
+        Self::Cone,
+        Self::Beam,
+        Self::Seam,
+        Self::Shell,
+        Self::Pane,
+        Self::Dome,
+    ];
+
+    /// Its mesh's name in the GLB.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Crescent => "crescent",
+            Self::Swirl => "swirl",
+            Self::Ring => "ring",
+            Self::Cone => "cone",
+            Self::Beam => "beam",
+            Self::Seam => "seam",
+            Self::Shell => "shell",
+            Self::Pane => "pane",
+            Self::Dome => "dome",
+        }
+    }
+
+    pub(crate) const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// An emitter as written: every field but `kind`, `sprite` and `size` has
+/// a default.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EmitterFile {
+    pub kind: Kind,
+    /// A layer of `fx_assets.layers`.
+    pub sprite: String,
+    #[serde(default)]
+    pub blend: Blend,
+    #[serde(default)]
+    pub at: At,
+    /// Metres right, up and forward of the point, in its frame.
+    #[serde(default)]
+    pub offset: [f32; 3],
+    #[serde(default)]
+    pub space: Space,
+    #[serde(default)]
+    pub shape: Spawn,
+    #[serde(default)]
+    pub radius: f32,
+    /// Degrees from the direction (`shape = "cone"`).
+    #[serde(default = "cone")]
+    pub cone: f32,
+    #[serde(default)]
+    pub direction: Direction,
+    /// Particles a second while the moment lasts (or for `emit_ms`).
+    #[serde(default)]
+    pub rate: f32,
+    /// Particles as a moment starts.
+    #[serde(default)]
+    pub burst: u32,
+    /// How long a one-off moment keeps emitting at `rate`; 0 for its burst
+    /// alone.
+    #[serde(default)]
+    pub emit_ms: u32,
+    /// Seconds, from the first to the second (a sprite or a mesh loops over
+    /// its life while its moment lasts).
+    #[serde(default = "life")]
+    pub life: [f32; 2],
+    #[serde(default)]
+    pub speed: [f32; 2],
+    /// m/s² downward (negative rises).
+    #[serde(default)]
+    pub gravity: f32,
+    /// Speed lost a second, as a share.
+    #[serde(default)]
+    pub drag: f32,
+    /// Turns a second about the point's vertical.
+    #[serde(default)]
+    pub swirl: f32,
+    /// Radians a second, from the first to the second.
+    #[serde(default)]
+    pub spin: [f32; 2],
+    #[serde(default)]
+    pub align: Align,
+    /// Seconds of motion a velocity-aligned quad is stretched by.
+    #[serde(default)]
+    pub stretch: f32,
+    /// Flipbook cells in the layer: 1, 4 (2×2) or 16 (4×4).
+    #[serde(default = "one_u32")]
+    pub frames: u32,
+    /// Flipbook cells a second; 0 plays them once over the life.
+    #[serde(default)]
+    pub fps: f32,
+    /// Metres across (a mesh: times its `scale`).
+    pub size: Vec<f32>,
+    /// ± share each particle's size differs by.
+    #[serde(default)]
+    pub size_jitter: f32,
+    /// Body colour keys: `core`, `glow`, `accent`, `white` or a swatch.
+    #[serde(default = "glow")]
+    pub color: Vec<String>,
+    /// The colour where the sprite is hottest.
+    #[serde(default = "core")]
+    pub hot: String,
+    #[serde(default = "ones")]
+    pub brightness: Vec<f32>,
+    #[serde(default = "ones")]
+    pub alpha: Vec<f32>,
+    /// Erosion threshold by noise, 0 (whole) to 1 (gone).
+    #[serde(default = "zeros")]
+    pub dissolve: Vec<f32>,
+    /// How far the noise bends the sprite.
+    #[serde(default)]
+    pub distort: f32,
+    #[serde(default = "one")]
+    pub noise_scale: f32,
+    /// The noise's scroll, in its tiles a second.
+    #[serde(default)]
+    pub scroll: [f32; 2],
+    /// Glow of the eroding edge.
+    #[serde(default)]
+    pub edge: f32,
+    #[serde(default)]
+    pub over: Over,
+    /// On the ground: radius, offset and size in the area's radii.
+    #[serde(default)]
+    pub fit: bool,
+    #[serde(default)]
+    pub mesh: Option<ShapeName>,
+    #[serde(default)]
+    pub orient: Orient,
+    #[serde(default = "unit_scale")]
+    pub scale: [f32; 3],
+    /// Degrees the mesh leans about its forward axis.
+    #[serde(default)]
+    pub tilt: f32,
+    /// Turns a second about the mesh's up.
+    #[serde(default)]
+    pub turn: f32,
+    /// Where in its turn the mesh starts, in turns: three panes at 0, 1/3
+    /// and 2/3 stay evenly apart.
+    #[serde(default)]
+    pub phase: f32,
+    /// The sprite's scroll over a mesh, in tiles a second.
+    #[serde(default)]
+    pub uv_scroll: [f32; 2],
+    #[serde(default = "unit_tile")]
+    pub uv_tile: [f32; 2],
+}
+
+const fn cone() -> f32 {
+    30.0
+}
+const fn life() -> [f32; 2] {
+    [0.5, 0.5]
+}
+const fn one_u32() -> u32 {
+    1
+}
+fn glow() -> Vec<String> {
+    vec!["glow".into()]
+}
+fn core() -> String {
+    "core".into()
+}
+fn ones() -> Vec<f32> {
+    vec![1.0]
+}
+fn zeros() -> Vec<f32> {
+    vec![0.0]
+}
+const fn unit_scale() -> [f32; 3] {
+    [1.0; 3]
+}
+const fn unit_tile() -> [f32; 2] {
+    [1.0; 2]
+}
+
+/// One to four keys spread evenly over 0 to 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Curve {
+    keys: [f32; MAX_KEYS],
+    len: u8,
+}
+
+impl Curve {
+    pub(crate) fn new(values: &[f32]) -> Self {
+        let mut keys = [0.0; MAX_KEYS];
+        let len = values.len().clamp(1, MAX_KEYS);
+        for (key, value) in keys.iter_mut().zip(values) {
+            *key = *value;
+        }
+        if values.is_empty() {
+            keys[0] = 1.0;
+        }
+        Self {
+            keys,
+            len: len as u8,
+        }
+    }
+
+    /// Its value at `t` (0 to 1).
+    pub(crate) fn at(&self, t: f32) -> f32 {
+        let len = usize::from(self.len);
+        if len == 1 {
+            return self.keys[0];
+        }
+        let x = t.clamp(0.0, 1.0) * (len - 1) as f32;
+        let i = (x.floor() as usize).min(len - 2);
+        let f = x - i as f32;
+        self.keys[i] + (self.keys[i + 1] - self.keys[i]) * f
+    }
+}
+
+/// A colour key: one of the look's swatches, white, or a fixed swatch.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Hue {
+    Core,
+    Glow,
+    Accent,
+    White,
+    Fixed(Vec3),
+}
+
+impl Hue {
+    /// Its linear colour in a look of `colors` (core, glow, accent).
+    pub(crate) fn resolve(self, colors: &[Vec3; 3]) -> Vec3 {
+        match self {
+            Self::Core => colors[0],
+            Self::Glow => colors[1],
+            Self::Accent => colors[2],
+            Self::White => Vec3::ONE,
+            Self::Fixed(color) => color,
+        }
+    }
+
+    fn parse(key: &str) -> Option<Self> {
+        match key {
+            "core" => Some(Self::Core),
+            "glow" => Some(Self::Glow),
+            "accent" => Some(Self::Accent),
+            "white" => Some(Self::White),
+            swatch => palette::by_id(swatch).map(|s| Self::Fixed(linear(s))),
+        }
+    }
+}
+
+/// A swatch as linear RGB.
+pub(crate) fn linear(swatch: palette::Swatch) -> Vec3 {
+    let c = palette::color(swatch).to_linear();
+    Vec3::new(c.red, c.green, c.blue)
+}
+
+/// An emitter resolved: its layer an index, its colours keys, its curves
+/// fixed arrays; `Copy`, so drawing never allocates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Emitter {
+    pub kind: Kind,
+    pub layer: u16,
+    pub blend: Blend,
+    pub at: At,
+    pub offset: Vec3,
+    pub space: Space,
+    pub shape: Spawn,
+    pub radius: f32,
+    pub cone: f32,
+    pub direction: Direction,
+    pub rate: f32,
+    pub burst: u32,
+    pub emit_s: f32,
+    pub life: [f32; 2],
+    pub speed: [f32; 2],
+    pub gravity: f32,
+    pub drag: f32,
+    pub swirl: f32,
+    pub spin: [f32; 2],
+    pub align: Align,
+    pub stretch: f32,
+    pub frames: u32,
+    pub fps: f32,
+    pub size: Curve,
+    pub size_jitter: f32,
+    pub color: [Hue; MAX_KEYS],
+    pub colors: u8,
+    pub hot: Hue,
+    pub brightness: Curve,
+    pub alpha: Curve,
+    pub dissolve: Curve,
+    pub distort: f32,
+    pub noise_scale: f32,
+    pub scroll: [f32; 2],
+    pub edge: f32,
+    pub over: Over,
+    pub fit: bool,
+    pub mesh: Option<ShapeName>,
+    pub orient: Orient,
+    pub scale: Vec3,
+    pub tilt: f32,
+    pub turn: f32,
+    pub phase: f32,
+    pub uv_scroll: [f32; 2],
+    pub uv_tile: [f32; 2],
+}
+
+impl Emitter {
+    /// The body colour at `t` of its life in a look of `colors`.
+    pub(crate) fn color_at(&self, colors: &[Vec3; 3], t: f32) -> Vec3 {
+        let len = usize::from(self.colors.max(1));
+        if len == 1 {
+            return self.color[0].resolve(colors);
+        }
+        let x = t.clamp(0.0, 1.0) * (len - 1) as f32;
+        let i = (x.floor() as usize).min(len - 2);
+        let f = x - i as f32;
+        self.color[i]
+            .resolve(colors)
+            .lerp(self.color[i + 1].resolve(colors), f)
+    }
+}
+
+/// A look's moments, each the emitters it runs (indices into the
+/// registry's emitters), with its three colours.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Moments {
+    pub role: Option<Role>,
+    /// Core, glow and accent, linear.
+    pub colors: [Vec3; 3],
+    pub cast: Vec<u16>,
+    pub flash: Vec<u16>,
+    pub projectile: Vec<u16>,
+    pub impact: Vec<u16>,
+    pub aura: Vec<u16>,
+    pub ground: Vec<u16>,
+    pub trail: Vec<u16>,
+    pub swing: Vec<u16>,
+}
+
+/// The 0122 parts a new-form look stands for, so the events decide when it
+/// draws exactly as for an old-form look; only their timing numbers
+/// matter, their drawing numbers are placeholders never drawn.
+pub(crate) fn parts_of(look: &FxLook) -> Parts {
+    Parts {
+        tint: look.tint.as_ref().map(|tint| super::registry::Tint {
+            core: tint.core.clone(),
+            glow: tint.glow.clone(),
+        }),
+        clip: look.clip,
+        cast: look.cast.as_ref().map(|cast| CastPart {
+            size: 0.2,
+            pulse_hz: 0.0,
+            flash_ms: cast.flash_ms,
+            brightness: 1.0,
+        }),
+        swing: look.swing.as_ref().map(|swing| SwingPart {
+            arc: 360.0,
+            radius: 1.0,
+            width: 0.1,
+            height: 0.0,
+            tilt: 0.0,
+            duration_ms: swing.duration_ms,
+            spin: 0.0,
+            brightness: 1.0,
+        }),
+        projectile: look.projectile.as_ref().map(|p| ProjectilePart {
+            shape: ProjectileShape::Orb,
+            size: 0.1,
+            speed: p.speed,
+            max_flight_ms: p.max_flight_ms,
+            arc: p.arc,
+            tail: 0.0,
+            brightness: 1.0,
+            returns: p.returns,
+        }),
+        beam: None,
+        impact: look.impact.as_ref().map(|impact| ImpactPart {
+            shards: 0,
+            size: 1.0,
+            duration_ms: impact.duration_ms,
+            periodic: impact.periodic,
+            brightness: 1.0,
+        }),
+        aura: look.aura.as_ref().map(|_| AuraPart {
+            motes: 1,
+            radius: 0.5,
+            height: 1.0,
+            size: 0.05,
+            spin: 0.0,
+            bob: 0.0,
+            brightness: 1.0,
+        }),
+        ground: look.ground.as_ref().map(|ground| GroundPart {
+            points: 3,
+            size: 1.0,
+            width: 0.1,
+            spin: 0.0,
+            phases: ground.phases,
+            brightness: 1.0,
+        }),
+        trail: look.trail.as_ref().map(|trail| TrailPart {
+            width: 0.1,
+            duration_ms: trail.duration_ms,
+            height: trail.height,
+            brightness: 1.0,
+        }),
+    }
+}
+
+/// Resolves every emitter of a checked file, in id order, with a map from
+/// id to index.
+pub(crate) fn resolve_emitters(
+    emitters: &BTreeMap<String, EmitterFile>,
+    assets: &FxAssets,
+) -> (Vec<Emitter>, BTreeMap<String, u16>) {
+    let mut out = Vec::with_capacity(emitters.len());
+    let mut index = BTreeMap::new();
+    for (id, e) in emitters {
+        index.insert(id.clone(), out.len() as u16);
+        let layer = assets
+            .layers
+            .iter()
+            .position(|name| *name == e.sprite)
+            .unwrap_or(0) as u16;
+        let mut color = [Hue::Glow; MAX_KEYS];
+        for (slot, key) in color.iter_mut().zip(&e.color) {
+            *slot = Hue::parse(key).unwrap_or(Hue::Glow);
+        }
+        out.push(Emitter {
+            kind: e.kind,
+            layer,
+            blend: e.blend,
+            at: e.at,
+            offset: Vec3::from(e.offset),
+            space: e.space,
+            shape: e.shape,
+            radius: e.radius,
+            cone: e.cone.to_radians(),
+            direction: e.direction,
+            rate: e.rate,
+            burst: e.burst,
+            emit_s: e.emit_ms as f32 / 1000.0,
+            life: e.life,
+            speed: e.speed,
+            gravity: e.gravity,
+            drag: e.drag,
+            swirl: e.swirl,
+            spin: e.spin,
+            align: e.align,
+            stretch: e.stretch,
+            frames: e.frames,
+            fps: e.fps,
+            size: Curve::new(&e.size),
+            size_jitter: e.size_jitter,
+            color,
+            colors: e.color.len().clamp(1, MAX_KEYS) as u8,
+            hot: Hue::parse(&e.hot).unwrap_or(Hue::Core),
+            brightness: Curve::new(&e.brightness),
+            alpha: Curve::new(&e.alpha),
+            dissolve: Curve::new(&e.dissolve),
+            distort: e.distort,
+            noise_scale: e.noise_scale,
+            scroll: e.scroll,
+            edge: e.edge,
+            over: e.over,
+            fit: e.fit,
+            mesh: e.mesh,
+            orient: e.orient,
+            scale: Vec3::from(e.scale),
+            tilt: e.tilt.to_radians(),
+            turn: e.turn,
+            phase: e.phase,
+            uv_scroll: e.uv_scroll,
+            uv_tile: e.uv_tile,
+        });
+    }
+    (out, index)
+}
+
+/// A checked look's moments, its colours resolved by the caller.
+pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec3; 3]) -> Moments {
+    let ids = |list: &[String]| -> Vec<u16> {
+        list.iter()
+            .filter_map(|id| index.get(id).copied())
+            .collect()
+    };
+    let cast = look.cast.as_ref().map(|c| ids(&c.emit)).unwrap_or_default();
+    let flash = look
+        .cast
+        .as_ref()
+        .map(|c| ids(c.flash.as_deref().unwrap_or(&c.emit)))
+        .unwrap_or_default();
+    Moments {
+        role: Some(look.role),
+        colors,
+        cast,
+        flash,
+        projectile: look
+            .projectile
+            .as_ref()
+            .map(|m| ids(&m.emit))
+            .unwrap_or_default(),
+        impact: look
+            .impact
+            .as_ref()
+            .map(|m| ids(&m.emit))
+            .unwrap_or_default(),
+        aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        ground: look
+            .ground
+            .as_ref()
+            .map(|m| ids(&m.emit))
+            .unwrap_or_default(),
+        trail: look
+            .trail
+            .as_ref()
+            .map(|m| ids(&m.emit))
+            .unwrap_or_default(),
+        swing: look
+            .swing
+            .as_ref()
+            .map(|m| ids(&m.emit))
+            .unwrap_or_default(),
+    }
+}
+
+fn range(errors: &mut Vec<String>, at: &str, value: f32, min: f32, max: f32) {
+    if !(value.is_finite() && (min..=max).contains(&value)) {
+        errors.push(format!("{PATH}: `{at}` {value} must be {min} to {max}"));
+    }
+}
+
+fn count(errors: &mut Vec<String>, at: &str, value: u32, min: u32, max: u32) {
+    if !(min..=max).contains(&value) {
+        errors.push(format!("{PATH}: `{at}` {value} must be {min} to {max}"));
+    }
+}
+
+fn pair(errors: &mut Vec<String>, at: &str, value: [f32; 2], min: f32, max: f32) {
+    range(errors, &format!("{at} from"), value[0], min, max);
+    range(errors, &format!("{at} to"), value[1], min, max);
+    if value[0] > value[1] {
+        errors.push(format!(
+            "{PATH}: `{at}` [{}, {}] must not run backwards",
+            value[0], value[1]
+        ));
+    }
+}
+
+fn curve(errors: &mut Vec<String>, at: &str, keys: &[f32], min: f32, max: f32) {
+    if keys.is_empty() || keys.len() > MAX_KEYS {
+        errors.push(format!(
+            "{PATH}: `{at}` has {} keys; a curve has 1 to {MAX_KEYS}",
+            keys.len()
+        ));
+    }
+    for (i, key) in keys.iter().enumerate() {
+        range(errors, &format!("{at}[{i}]"), *key, min, max);
+    }
+}
+
+/// Checks `[fx_assets]`: a noise layer first, names unique and well formed.
+pub(crate) fn check_assets(assets: &FxAssets, errors: &mut Vec<String>) {
+    if assets.layers.first().map(String::as_str) != Some(NOISE_LAYER) {
+        errors.push(format!(
+            "{PATH}: `fx_assets.layers` must start with `{NOISE_LAYER}` (the shader's scrolling noise)"
+        ));
+    }
+    if !(1..=64).contains(&assets.layers.len()) {
+        errors.push(format!(
+            "{PATH}: `fx_assets.layers` has {} layers; 1 to 64",
+            assets.layers.len()
+        ));
+    }
+    for (i, name) in assets.layers.iter().enumerate() {
+        if !arena_sim::data::is_vfx_id(name) {
+            errors.push(format!(
+                "{PATH}: `fx_assets.layers` `{name}` must be lowercase words joined by hyphens"
+            ));
+        }
+        if assets.layers[..i].contains(name) {
+            errors.push(format!("{PATH}: `fx_assets.layers` names `{name}` twice"));
+        }
+    }
+    if ![64, 128, 256, 512].contains(&assets.layer_size) {
+        errors.push(format!(
+            "{PATH}: `fx_assets.layer_size` {} must be 64, 128, 256 or 512",
+            assets.layer_size
+        ));
+    }
+    for (which, path, ext) in [
+        ("texture", &assets.texture, ".png"),
+        ("shapes", &assets.shapes, ".glb"),
+    ] {
+        let ok = path.starts_with("vfx/") && path.ends_with(ext) && !path.contains("..");
+        if !ok {
+            errors.push(format!(
+                "{PATH}: `fx_assets.{which}` `{path}` must be `vfx/<name>{ext}`"
+            ));
+        }
+    }
+}
+
+/// Checks one emitter against the layers it may draw.
+pub(crate) fn check_emitter(
+    id: &str,
+    e: &EmitterFile,
+    layers: &[String],
+    errors: &mut Vec<String>,
+) {
+    let at = format!("emitters.{id}");
+    if !arena_sim::data::is_vfx_id(id) {
+        errors.push(format!(
+            "{PATH}: `{at}`: an emitter's id is lowercase letters and digits in words joined by single hyphens"
+        ));
+    }
+    if !layers.contains(&e.sprite) {
+        errors.push(format!(
+            "{PATH}: `{at}.sprite` `{}` is not a layer of `fx_assets.layers` (a missing texture)",
+            e.sprite
+        ));
+    }
+    match (e.kind, e.mesh) {
+        (Kind::Mesh, None) => {
+            errors.push(format!("{PATH}: `{at}`: a mesh emitter names its `mesh`"))
+        }
+        (Kind::Particles | Kind::Sprite, Some(_)) => errors.push(format!(
+            "{PATH}: `{at}`: only `kind = \"mesh\"` names a `mesh`"
+        )),
+        _ => {}
+    }
+    if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
+        errors.push(format!(
+            "{PATH}: `{at}`: particles need a `rate` or a `burst`"
+        ));
+    }
+    if e.kind != Kind::Particles && (e.rate != 0.0 || e.burst != 0) {
+        errors.push(format!(
+            "{PATH}: `{at}`: only particles take a `rate` or a `burst`"
+        ));
+    }
+    for (axis, value) in ["right", "up", "forward"].iter().zip(e.offset) {
+        range(
+            errors,
+            &format!("{at}.offset {axis}"),
+            value,
+            -MAX_SIZE,
+            MAX_SIZE,
+        );
+    }
+    range(errors, &format!("{at}.radius"), e.radius, 0.0, MAX_SIZE);
+    range(errors, &format!("{at}.cone"), e.cone, 0.0, 180.0);
+    range(errors, &format!("{at}.rate"), e.rate, 0.0, MAX_RATE);
+    count(errors, &format!("{at}.burst"), e.burst, 0, MAX_BURST);
+    count(errors, &format!("{at}.emit_ms"), e.emit_ms, 0, MAX_MS);
+    pair(errors, &format!("{at}.life"), e.life, 0.02, MAX_LIFE);
+    pair(errors, &format!("{at}.speed"), e.speed, 0.0, MAX_SPEED);
+    range(errors, &format!("{at}.gravity"), e.gravity, -50.0, 50.0);
+    range(errors, &format!("{at}.drag"), e.drag, 0.0, 20.0);
+    range(errors, &format!("{at}.swirl"), e.swirl, -10.0, 10.0);
+    pair(errors, &format!("{at}.spin"), e.spin, -50.0, 50.0);
+    range(errors, &format!("{at}.stretch"), e.stretch, 0.0, 1.0);
+    if ![1, 4, 16].contains(&e.frames) {
+        errors.push(format!(
+            "{PATH}: `{at}.frames` {} must be 1, 4 or 16",
+            e.frames
+        ));
+    }
+    range(errors, &format!("{at}.fps"), e.fps, 0.0, 60.0);
+    curve(errors, &format!("{at}.size"), &e.size, 0.0, MAX_SIZE);
+    range(
+        errors,
+        &format!("{at}.size_jitter"),
+        e.size_jitter,
+        0.0,
+        1.0,
+    );
+    if e.color.is_empty() || e.color.len() > MAX_KEYS {
+        errors.push(format!(
+            "{PATH}: `{at}.color` has {} keys; 1 to {MAX_KEYS}",
+            e.color.len()
+        ));
+    }
+    for key in e.color.iter().chain(std::iter::once(&e.hot)) {
+        if Hue::parse(key).is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}` colour `{key}` is neither `core`, `glow`, `accent`, `white` nor a swatch of docs/palette.json"
+            ));
+        }
+    }
+    curve(
+        errors,
+        &format!("{at}.brightness"),
+        &e.brightness,
+        0.0,
+        MAX_BRIGHTNESS,
+    );
+    curve(errors, &format!("{at}.alpha"), &e.alpha, 0.0, 1.0);
+    curve(errors, &format!("{at}.dissolve"), &e.dissolve, 0.0, 1.0);
+    range(errors, &format!("{at}.distort"), e.distort, 0.0, 1.0);
+    range(
+        errors,
+        &format!("{at}.noise_scale"),
+        e.noise_scale,
+        0.05,
+        16.0,
+    );
+    for (axis, value) in ["u", "v"].iter().zip(e.scroll) {
+        range(errors, &format!("{at}.scroll {axis}"), value, -20.0, 20.0);
+    }
+    range(errors, &format!("{at}.edge"), e.edge, 0.0, MAX_BRIGHTNESS);
+    for (axis, value) in ["x", "y", "z"].iter().zip(e.scale) {
+        range(errors, &format!("{at}.scale {axis}"), value, 0.0, MAX_SIZE);
+    }
+    range(errors, &format!("{at}.tilt"), e.tilt, -180.0, 180.0);
+    range(errors, &format!("{at}.turn"), e.turn, -10.0, 10.0);
+    range(errors, &format!("{at}.phase"), e.phase, -1.0, 1.0);
+    for (axis, value) in ["u", "v"].iter().zip(e.uv_scroll) {
+        range(
+            errors,
+            &format!("{at}.uv_scroll {axis}"),
+            value,
+            -20.0,
+            20.0,
+        );
+    }
+    for (axis, value) in ["u", "v"].iter().zip(e.uv_tile) {
+        range(errors, &format!("{at}.uv_tile {axis}"), value, 0.05, 16.0);
+    }
+}
+
+/// Checks one new-form look: its swatches, its moments' numbers, and that
+/// every emitter it names exists (and the `progress` curves only on a cast).
+pub(crate) fn check_look(
+    id: &str,
+    look: &FxLook,
+    emitters: &BTreeMap<String, EmitterFile>,
+    errors: &mut Vec<String>,
+) {
+    let at = format!("fx.{id}");
+    if !arena_sim::data::is_vfx_id(id) {
+        errors.push(format!(
+            "{PATH}: `{at}`: a look's id is lowercase letters and digits in words joined by single hyphens, at most {} characters",
+            arena_sim::data::MAX_VFX_ID_CHARS
+        ));
+    }
+    if let Some(tint) = &look.tint {
+        for (which, swatch) in [
+            ("core", Some(&tint.core)),
+            ("glow", Some(&tint.glow)),
+            ("accent", tint.accent.as_ref()),
+        ] {
+            if let Some(swatch) = swatch
+                && palette::by_id(swatch).is_none()
+            {
+                errors.push(format!(
+                    "{PATH}: `{at}.tint.{which}` `{swatch}` is not a swatch of docs/palette.json"
+                ));
+            }
+        }
+    }
+    let mut lists: Vec<(&str, &[String])> = Vec::new();
+    if let Some(cast) = &look.cast {
+        count(
+            errors,
+            &format!("{at}.cast.flash_ms"),
+            cast.flash_ms,
+            1,
+            MAX_MS,
+        );
+        lists.push(("cast.emit", &cast.emit));
+        if let Some(flash) = &cast.flash {
+            lists.push(("cast.flash", flash));
+        }
+    }
+    if let Some(p) = &look.projectile {
+        if !(p.speed.is_finite() && p.speed > 0.0 && p.speed <= MAX_SPEED) {
+            errors.push(format!(
+                "{PATH}: `{at}.projectile.speed` {} must be above 0 and at most {MAX_SPEED}",
+                p.speed
+            ));
+        }
+        count(
+            errors,
+            &format!("{at}.projectile.max_flight_ms"),
+            p.max_flight_ms,
+            1,
+            MAX_MS,
+        );
+        range(
+            errors,
+            &format!("{at}.projectile.arc"),
+            p.arc,
+            0.0,
+            MAX_SIZE,
+        );
+        lists.push(("projectile.emit", &p.emit));
+    }
+    if let Some(impact) = &look.impact {
+        count(
+            errors,
+            &format!("{at}.impact.duration_ms"),
+            impact.duration_ms,
+            1,
+            MAX_MS,
+        );
+        range(
+            errors,
+            &format!("{at}.impact.periodic"),
+            impact.periodic,
+            0.0,
+            1.0,
+        );
+        lists.push(("impact.emit", &impact.emit));
+    }
+    if let Some(aura) = &look.aura {
+        lists.push(("aura.emit", &aura.emit));
+    }
+    if let Some(ground) = &look.ground {
+        for (phase, value) in ["telegraph", "warning", "zone"].iter().zip(ground.phases) {
+            range(
+                errors,
+                &format!("{at}.ground.phases {phase}"),
+                value,
+                0.0,
+                2.0,
+            );
+        }
+        lists.push(("ground.emit", &ground.emit));
+    }
+    if let Some(trail) = &look.trail {
+        count(
+            errors,
+            &format!("{at}.trail.duration_ms"),
+            trail.duration_ms,
+            1,
+            MAX_MS,
+        );
+        range(
+            errors,
+            &format!("{at}.trail.height"),
+            trail.height,
+            0.0,
+            MAX_SIZE,
+        );
+        lists.push(("trail.emit", &trail.emit));
+    }
+    if let Some(swing) = &look.swing {
+        count(
+            errors,
+            &format!("{at}.swing.duration_ms"),
+            swing.duration_ms,
+            1,
+            MAX_MS,
+        );
+        lists.push(("swing.emit", &swing.emit));
+    }
+    if lists.is_empty() {
+        errors.push(format!("{PATH}: `{at}` has no moments"));
+    }
+    for (which, list) in lists {
+        if list.is_empty() || list.len() > MAX_EMITTERS {
+            errors.push(format!(
+                "{PATH}: `{at}.{which}` names {} emitters; 1 to {MAX_EMITTERS}",
+                list.len()
+            ));
+        }
+        for name in list {
+            match emitters.get(name) {
+                None => errors.push(format!(
+                    "{PATH}: `{at}.{which}` `{name}` is not an emitter of `emitters`"
+                )),
+                Some(e) if e.over == Over::Progress && which != "cast.emit" => {
+                    errors.push(format!(
+                        "{PATH}: `{at}.{which}` `{name}`: `over = \"progress\"` follows a cast's progress and draws only in `cast.emit`"
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+}

@@ -41,6 +41,7 @@ pub mod still;
 mod target_marker;
 mod textures;
 mod venue;
+pub mod vfx_lab;
 mod weapons;
 
 use arena_map::MapFile;
@@ -373,6 +374,10 @@ struct FighterVisual(usize);
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn run() {
     let mut app = App::new();
+    // `?vfxlab=<class or look>` opens the VFX lab (ADR 0130).
+    if let Some(what) = platform::lab_request() {
+        app.insert_resource(vfx_lab::LabRequest(what));
+    }
     build(
         &mut app,
         DefaultPlugins
@@ -424,6 +429,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<occlusion::Baked>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
+        .add_plugins(spell_vfx::fx::FxPlugin)
+        .add_plugins(vfx_lab::LabPlugin)
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
@@ -439,7 +446,9 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     // Before `network_receive`, so a frame that ends a match
                     // never replays a hidden gap into the fresh practice round.
                     practice_catch_up,
-                    network_receive,
+                    // The VFX lab plays its own practice rounds, never a
+                    // match or the hub (ADR 0130): the feed stays unread.
+                    network_receive.run_if(not(resource_exists::<vfx_lab::Lab>)),
                     grow_fighter_visuals,
                     apply_map_edits,
                     hub::venue,
@@ -802,8 +811,15 @@ fn read_controls(
     preview: Res<appearance::Preview>,
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
+    lab: Option<Res<vfx_lab::Lab>>,
 ) {
     let mut input = platform::read_input();
+    // The VFX lab seats its own rounds (ADR 0130).
+    if lab.is_some() {
+        input.reset = false;
+        input.team_size = None;
+        input.practice_class = None;
+    }
     let spectating = net
         .session
         .as_ref()
@@ -3075,7 +3091,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_focus(tag) { globalThis.arenaShell.onFocusUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_focus(tag) { globalThis.arenaShell.onFocusUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3096,6 +3112,26 @@ mod platform {
         fn arena_network_appearances(json: &str);
         fn arena_network_handles(json: &str);
         fn arena_network_tags(json: &str);
+        fn arena_vfx_lab() -> Option<String>;
+        fn arena_vfx_lab_picker(looks: &str);
+        fn arena_vfx_lab_pick() -> Option<u32>;
+        fn arena_vfx_lab_show(index: u32);
+    }
+    /// The VFX lab's picker on the page: a list of `looks` (one per line).
+    pub fn lab_picker(looks: &str) {
+        arena_vfx_lab_picker(looks);
+    }
+    /// The look chosen in the picker since the last call, if any.
+    pub fn lab_pick() -> Option<usize> {
+        arena_vfx_lab_pick().map(|index| index as usize)
+    }
+    /// Shows look `index` as the picker's choice.
+    pub fn lab_show(index: usize) {
+        arena_vfx_lab_show(index as u32);
+    }
+    /// The VFX lab's `?vfxlab=` parameter, if the page has one (ADR 0130).
+    pub fn lab_request() -> Option<String> {
+        arena_vfx_lab().filter(|what| !what.is_empty())
     }
     /// The runtime's match feed as `[generation, ...frames]`; `None` when
     /// there is no match (older shells send nothing).
@@ -5687,6 +5723,16 @@ mod platform {
     }
     pub fn publish(_: &str) {}
     pub fn focus_unit(_: &str) {}
+    /// The VFX lab is opened natively through `vfx_lab::native::run`,
+    /// whose picker is the keyboard and the window's title.
+    pub fn lab_request() -> Option<String> {
+        None
+    }
+    pub fn lab_picker(_: &str) {}
+    pub fn lab_pick() -> Option<usize> {
+        None
+    }
+    pub fn lab_show(_: usize) {}
     /// Tests stand in for the browser's socket through these: the feed's
     /// frames are consumed when read.
     pub static NETWORK: std::sync::Mutex<Option<super::network::Feed>> =

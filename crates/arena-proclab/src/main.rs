@@ -16,6 +16,12 @@
 //! `--client arena|hub` takes the still from the game client instead (after
 //! `./scripts/build-web.sh` has prepared `web/public/assets`), with
 //! `--eye x,y,z,x,y,z` for a camera position and target.
+//!
+//! `--vfx-lab <class or look id>` runs the client's VFX lab (ADR 0130): in a
+//! window that reloads assets/data/visuals.toml and assets/vfx/effects.png
+//! as they change (`]`/`[` step through the looks, Space holds one), or
+//! with `--out sheet.png` offscreen into a contact sheet, one row a look
+//! (`--size` sets each frame, 640x360 by default).
 
 mod look;
 mod scenes;
@@ -68,6 +74,10 @@ struct Options {
     client: Option<String>,
     /// A camera position and target for a client still.
     view: Option<(Vec3, Vec3)>,
+    /// A class or look id: run the client's VFX lab (ADR 0130).
+    vfx_lab: Option<String>,
+    /// Whether `--size` was given (the lab's frames default smaller).
+    sized: bool,
 }
 
 impl Options {
@@ -82,6 +92,8 @@ impl Options {
             seed: 7,
             client: None,
             view: None,
+            vfx_lab: None,
+            sized: false,
         };
         let mut args = std::env::args().skip(1);
         while let Some(flag) = args.next() {
@@ -93,6 +105,7 @@ impl Options {
                 "--out" => options.out = Some(value()),
                 "--window" => options.out = None,
                 "--client" => options.client = Some(value()),
+                "--vfx-lab" => options.vfx_lab = Some(value()),
                 "--eye" => {
                     let numbers: Vec<f32> =
                         value().split(',').filter_map(|n| n.parse().ok()).collect();
@@ -115,6 +128,7 @@ impl Options {
                         && let (Ok(w), Ok(h)) = (w.parse(), h.parse())
                     {
                         options.size = UVec2::new(w, h);
+                        options.sized = true;
                     }
                 }
                 other => eprintln!("unknown option {other}"),
@@ -148,6 +162,24 @@ struct LabCamera;
 
 fn main() {
     let options = Options::parse();
+    if let Some(what) = &options.vfx_lab {
+        // The client's VFX lab: a window that reloads the looks and the
+        // effect textures as they change, or a contact sheet with `--out`.
+        return arena_client::vfx_lab::native::run(arena_client::vfx_lab::native::Run {
+            what: what.clone(),
+            assets: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/public/assets").into(),
+            out: options
+                .out
+                .clone()
+                .filter(|out| out != "proclab.png")
+                .map(Into::into),
+            size: if options.sized {
+                options.size
+            } else {
+                UVec2::new(640, 360)
+            },
+        });
+    }
     if let Some(scene) = &options.client {
         // The game itself, lit and drawn by the client's own code.
         return arena_client::still::run(arena_client::still::Shot {
