@@ -1,0 +1,66 @@
+# Defaults for every body. A body file (bodies/<name>.yaml) overlays these key by key.
+# Overrides of gates or landmarks need a `reason:`.
+
+# base-side data, authored once on the scaffold and the shipped male (see base/)
+base:
+  scaffold: art:human-male-kit/work/mh_base.npz        # CC0 MakeHuman scaffold (export_scaffold.py)
+  reference: art:human-male-kit/work/                  # the shipped male's fit: regions, eye loops, index choices, rest pose
+  reference_kit: assets/characters/kits/meshy-human-male/meshy-human-male.glb
+
+views:                     # renders for the detectors (render_views.py)
+  body: [0, 45, 90, 135, 180, 225, 270, 315]
+  head_yaw: [-40, -20, 0, 20, 40]
+  head_pitch: [-15, 0, 15]
+  res: [768, 1280, 768]
+
+landmarks:
+  min_views: 3             # inlier views a landmark needs to be used
+  min_confidence: 0.5      # inliers / views that saw it
+  face_outlier_mm: 3.0     # a view's point further than this from the consensus is an outlier
+  face_min_facing: 0.5     # a view counts for a face point only where the surface faces the camera within 60 degrees
+  joint_outlier_mm: 30.0
+  pose_visibility: 0.5     # MediaPipe pose visibility a keypoint needs in one view
+
+pose:
+  palms: auto              # auto | in | forward: which way the sculpt's palms face (auto: from the hand's shape)
+
+solver:
+  predeform: {weight: 0.0}   # biharmonic pre-deformation of the head by the face landmarks; off: on the male it moved the face 6 mm off
+                             # his approved fit and left a larger landmark residual (0.68 vs 0.09 mm median) than the landmark term alone
+  # non-rigid ICP stages: [stiffness alpha, max correspondence distance (fraction of height), min normal cosine, landmark weight]
+  nicp: [[60, 0.0331, 0.4, 0.5], [30, 0.0276, 0.5, 0.5], [15, 0.0249, 0.6, 0.5], [8, 0.0221, 0.65, 0.5], [4, 0.0193, 0.7, 0.5],
+         [2, 0.0166, 0.7, 0.5], [1.2, 0.0138, 0.7, 0.5], [0.8, 0.0110, 0.7, 0.5], [0.5, 0.0083, 0.7, 0.5], [0.3, 0.0066, 0.7, 0.5]]
+  nicp_inner: 4
+
+head_target: null          # optional separate head sculpt (GLB, art workspace path); 'same' re-fits the head to the body sculpt (no-op test)
+head_hook:
+  keep_below_eye: 2.2      # head units below the eye line: the head target counts above this (head and upper neck, not a bust's shoulders)
+  nicp: [[2, 0.0166, 0.7, 0.5], [1.2, 0.0138, 0.7, 0.5], [0.8, 0.0110, 0.7, 0.5], [0.5, 0.0083, 0.7, 0.5], [0.3, 0.0066, 0.7, 0.5]]
+
+gates:
+  # Starting values from the research report; where the shipped (approved) male failed one when measured by this
+  # code before any new fit, it was set to his value x 1.25 (PILOT.md, "Calibration"; shipped-male/gates/report.json).
+  fit_p95_head_mm: 1.5
+  fit_p95_body_mm: 3.0
+  fit_max_mm: 15.0
+  fit_region_limits:       # [p95, max] mm, calibrated: region: shipped p95 / max x 1.25 where they failed
+    Chest: [4.46, 48.6]
+    Hips: [4.66, 15.0]
+    Shoulders: [12.5, 47.6]
+    Thighs: [4.63, 15.0]
+    Knees: [3.88, 15.0]
+    Calves: [5.76, 15.0]
+    Feet: [8.51, 19.6]
+  flips: 220               # calibrated (shipped 176; start 0)
+  collapsed: 215           # calibrated (shipped 172; start 0): triangles under collapse_ratio of their posed area
+  collapse_ratio: 0.2
+  self_intersections_rest: 1278   # calibrated (shipped 1022 outside the mouth corners, fingers and toes; start 0)
+  face_preset_new_crossings: {Broad: 3, Lean: 28, Rugged: 0}   # calibrated (shipped 2, 22, 0; start 0)
+  symmetry_mm: 0.124       # calibrated (shipped 0.0991; start 0.01)
+  uv_stretch_p99: 4.80     # calibrated (shipped 3.84; start 2.0)
+  lip_gap_mm: 0.05
+  loop_planarity_mm: 0.5
+  landmark_p95_mm: 2.0
+  clip_intersections_vs_male: 1.25
+  head_hook_move_mm: 0.2
+  neck_seam_gap_mm: 0.1

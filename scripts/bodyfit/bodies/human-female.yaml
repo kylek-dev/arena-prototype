@@ -1,0 +1,5 @@
+# The human female (ADR 0129 layout, starting races 2026-12-16).
+sculpt: character-sheets/human/female/Meshy_AI_female_human_detailed.glb
+height: 1.77
+kit_body: human-female
+head_target: same         # the head hook as a no-op: the head re-fitted to this same sculpt and blended over the neck band

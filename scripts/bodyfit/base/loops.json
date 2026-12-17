@@ -1,0 +1,7 @@
+{
+ "eyelid": {"rule": "snap_to_contour", "loop": "art:human-male-kit/work/eye_loops_l.npy ring 10", "source": "MediaPipe eye contour (lmk.EYE_UP, lmk.EYE_LO), painted pass", "window": "measures.head.eye_window"},
+ "lips": {"rule": "close_on_painted_line", "loop": "the scaffold's lip contact ring", "window": "measures.head.mouth_z, mouth_half_x"},
+ "waist": {"rule": "plane", "normal": "up", "symmetric": true},
+ "trunks_hem_L": {"rule": "plane", "normal": ["thigh_l", "foot_l"], "symmetric": false},
+ "neck_base": {"rule": "head_blend", "rings": 3, "note": "the head hook blends a separately fitted head over this loop's neighbourhood"}
+}
