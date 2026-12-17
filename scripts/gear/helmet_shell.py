@@ -1,7 +1,8 @@
-"""Helmet base shell (ADR 0129): a closed helmet volume built outward from the
-source body's head, with the eye opening cut where the eyes look out and a
-T-shaped face opening. It is the fitting template that helmet designs decorate,
-not finished art.
+"""Helmet fit shell (ADR 0129): a closed volume built outward from the source
+body's head, with the eye opening cut where the eyes look out and a T-shaped
+face opening. It fixes fit only: every helmet keeps its inside outside this
+shell's inner surface and keeps the eye opening clear, while its outside shape
+(crest, horns, guards, hood, crown, mask) is free. Not a helmet look.
 
 blender -b --factory-startup -P scripts/gear/helmet_shell.py -- OUT.glb [--clearance 0.008] [--thickness 0.006]"""
 import argparse, json, math, os, sys

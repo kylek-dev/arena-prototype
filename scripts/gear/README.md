@@ -18,7 +18,7 @@ layout differs.
 | File | What it does |
 | --- | --- |
 | `gearlib.py` | Loads bodies, builds the elf **test** body, moves pieces between bodies, poses bodies, renders on the GPU (CUDA). |
-| `helmet_shell.py` | Builds the helmet base shell outward from the head: clearance, eye opening cut where the eyes look out, T opening, flat rim, closed surface. A fitting template, not art. |
+| `helmet_shell.py` | Builds the helmet fit shell outward from the head: the inside surface every helmet must stay outside of, the eye opening where the eyes look out, the face opening and the lowest edge. It fixes fit only; a design's outside shape is free. |
 | `gate.py` | Puts one piece on every body and runs the checks below; writes `report.json`, `report.md` and the renders; exits 1 on a failure. |
 | `sheet.py` | Tiles a gate run's renders into `sheet.png` (needs Pillow). |
 | `trim_sheet.py` | Turns a generated trim sheet into the shared trim set: each band made seamless left to right (cut along the best-matching line, no blending), plus normal and roughness/metal maps and `trim.json` with the band positions. Needs numpy and Pillow. |
@@ -62,7 +62,8 @@ in any frame checked of every kit clip (6 frames per clip by default).
 the user in Gemini on the web on 2026-12-16 from the prompt below; the band
 rows in `trim_sheet.py` match that image. `helmet_shell.py --trim DIR` dresses
 the shell: knotwork hem, gold line, vine band across the brow, gold frames
-round the openings, gold edges on every cut, hammered steel elsewhere.
+round the openings, gold edges on every cut, hammered steel elsewhere. That
+is a demo of fit, trim and gate together, not the look of helmets.
 
 <details><summary>Trim prompt</summary>
 

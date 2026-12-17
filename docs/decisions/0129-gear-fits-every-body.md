@@ -38,17 +38,27 @@ multiply the work by eight.
     body around their bone;
   - body-hugging pieces follow the body surface triangle by triangle;
   - ears fold under helmets with a body shape key.
-- **Slot shells.** Each slot gets a base shell built from the body once: the
-  volume, edges and openings that fit. Designs decorate a shell; they never
-  re-solve fit. The helmet shell is first.
+- **Fit shells, not shape templates.** Each slot gets a fit shell built from
+  the body once. It defines only what fit needs: the inside surface a piece
+  must stay outside of (a set gap from the skin on every body), the openings
+  that must stay clear (where the eyes look out) and the lowest edge that
+  stays clear of the neck and shoulders in every clip. **A design's outside
+  is free:** crests, horns, wide guards, hoods, crowns, masks or open faces.
+  A generated piece is fitted by pushing only its inside out to the shell's
+  inner surface where it is too tight; its outside stays as designed. Pieces
+  that cover less (circlets, open helms) only stay outside the head. Opening
+  styles (full visor, T opening, open face) are shell settings. The helmet
+  shell is first.
 - **An automatic gate before any human review.** Every piece is checked on
   every body at rest and through every kit clip: triangle budget, closed
   surface, no flush overlapping faces, texel density, nothing crossing the
   body, gap to the head, eyes through the opening. It renders one review
   sheet. A person sees a piece only after it passes.
 - **Shape from the body, detail from AI, look from a shared library.**
-  Concepts are painted over renders of our own bodies. Generated models are
-  used as detail sources baked onto shells, not as finished geometry. One gold
+  Concepts are painted over renders of our own bodies. Generated models
+  supply a design's outside shape and detail; the shell fixes their inside,
+  and they are reduced and baked to budget. They are never trusted to fit on
+  their own. One gold
   trim strip and a shared steel, gold and crimson material set carry the look
   across sets.
 - **Spending:** no Meshy Ultra plan. A pilot settles what is worth paying
@@ -65,7 +75,8 @@ multiply the work by eight.
 - The shared trim set, from a trim sheet the user generated in Gemini and
   made seamless by `trim_sheet.py`, dressed the same shell (vine brow band,
   knotwork hem, gold frames). It still passed every check, at a median 86
-  pixels per centimetre of the 2048 colour map.
+  pixels per centimetre of the 2048 colour map. This shows fit, trim and gate
+  working together; it is not the look of helmets.
 - The reduced Meshy helmet (12,000 triangles) **failed** four checks without a
   person looking: a 1.4 mm gap on the human, its surface crossing the elf's
   head in 30 places, and one pair of flush overlapping faces. These are the
@@ -88,13 +99,15 @@ multiply the work by eight.
 One helmet and one shoulder guard, made four ways, with pass rules written
 before anything is generated and every candidate through the gate:
 
-1. the shell with our own painting from a concept (no credits);
-2. the shell textured by Meshy retexture (about 20 credits);
-3. Meshy multi-view geometry fitted onto the shell (about 30 credits);
-4. Tripo geometry fitted onto the shell (free tier).
+1. a design modelled by us outside the shell, painted with the shared trim
+   (no credits);
+2. that design textured by Meshy retexture (about 20 credits);
+3. Meshy multi-view geometry, its inside fitted to the shell (about 30
+   credits);
+4. Tripo geometry, fitted the same way (free tier).
 
 The user ranks the sheets without knowing which is which, and the hours each
-took are recorded. If our shells win, or AI wins narrowly, sets are built that
-way and Meshy is bought month to month for retextures and ornament detail. If
+took are recorded. If our own modelling wins, or AI wins narrowly, sets are
+built that way and Meshy is bought month to month for retextures and ornament detail. If
 AI geometry clearly wins, the shells stay and that vendor supplies detail. If
 nothing passes, one human-made set is commissioned as the style anchor.
