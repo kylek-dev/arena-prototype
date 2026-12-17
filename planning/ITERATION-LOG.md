@@ -2558,3 +2558,12 @@ The clearest questions:
 - **Checks Observed:** `run-critics.sh --auto --base origin/auto/necromancer-icons` exit 0 (1901 Rust, 898 Vitest, WASM clippy; smoke not selected, no sim change); `./scripts/build-web.sh` pass (315 resources); `prepare_icons.py --check` on the 24 PlagueDoctor ids: all present.
 - **Fresh-Eyes Review:** one pass, nothing blocking; all addressed. Hashes (masters and both rejected files), task ids, quoted prompts and the retouch box confirmed, the WebPs rebuilt byte-identical, no secret; Virulent Load's drain grate (a ring), Quicksilver Tonic and Quarantine Shroud's cut grip added to the review lists; ADR 0120's stale "has none yet" for the PlagueDoctor's emblem fixed; the BACKLOG names all four classes still waiting.
 - **Next Recommended Slice:** the remaining four classes' icons (Riftcaller, Wildkeeper, Bloodbinder, Tidesinger), waiting on an image source (the free Gemini quota from 2026-12-19, or more Meshy credits once the user has judged a Meshy armor trial).
+
+## 2026-12-17 — Class kits Phase 3, Bloodbinder step d: icons
+- **Branch / Commit:** `auto/bloodbinder-icons`
+- **Base / PR:** `main`
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 step d for the Bloodbinder, its last step.
+- **Changes:** 26 icons (23 abilities with Vein Hook, the passives Lifeprice and Bled Thin, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 104 in all) through the Meshy MCP server from prompts in the brief's template with the same three style references, at the user's request; all first takes, none refused; 52 WebPs, provenance with hashes and task ids, a pending UI review entry, the kit file's Status, ADR 0120's class line and the Bloodbinder's class box checked.
+- **Checks Observed:** `prepare_icons.py --check` on the 26 Bloodbinder ids: all present (the full `--check` exits 1 in this worktree only for the other classes' masters, which live in the main checkout); `test_prepare_icons.py` 10 tests OK (2 image tests skipped without Pillow, all 10 OK under uv with Pillow 12.3.0 and NumPy 2.2.6); all Python unit tests 70 OK (2 skipped); `npm test` 88 node tests and 898 Vitest tests passed. Rust tests and `build-web.sh` not run (no data, code or web change).
+- **Next Recommended Slice:** the Tidesinger's icons.
