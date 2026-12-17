@@ -106,20 +106,22 @@ BODIES = {
         # No beards or stubble (the user's choice).
         hair=dict(
             busts='human-female-hair/', date='2026-12-17', work='human-female-hair/build/work/', pieces='human-female-hair/build/',
+            # tris: each piece, its scalp layer included, stays under the 8,000-triangle budget of a hair piece (ADR 0053,
+            # build_kit.py checks it): the cut is reduced to about 7,900 less the scalp layer's triangles (494 to 606)
             styles=[
                 # hangs down the upper back: kept where it stands 10 mm clear behind the neck and back; follows them (hang)
                 dict(node='Braid', label='Braid', stem='hair_braid', folder='braid', fit='', cut='--zmin 1.50 --paint {paint} --hang 10 --feather 4',
-                     low='--res 2048 --clean 0.1', tris=7600, centre='0,0,1.65', edge=2, hang=dict(blend=0.04), scalp=dict(close=2)),
+                     low='--res 2048 --clean 0.1', tris=7280, centre='0,0,1.65', edge=2, hang=dict(blend=0.04), scalp=dict(close=2)),
                 # covers her right ear (pushed out over it) and is tucked behind the left (--tuck); its ends by the jaw
                 # follow the neck where they lie nearer it than the head, so a nod does not push them into the neck
                 dict(node='Bob', label='Bob', stem='hair_bob', folder='bob', fit='',
                      cut='--zmin 1.50 --paint {paint} --union --cover-ears 3 --tuck --feather 4',
-                     low='--res 2048 --clean 0.1', tris=7600, centre='0,0,1.65', edge=8, hang=dict(blend=0.04, tube=False), scalp=dict(close=2)),
+                     low='--res 2048 --clean 0.1', tris=7350, centre='0,0,1.65', edge=8, hang=dict(blend=0.04, tube=False), scalp=dict(close=2)),
                 # paint finds the tapered sides and nape, the geometry the fringe over the brow
                 dict(node='Pixie', label='Pixie', stem='hair_pixie', folder='pixie', fit='', cut='--zmin 1.50 --paint {paint} --union --feather 4',
-                     low='--clean 0.1', tris=7600, centre='0,0,1.65', edge=2, hang=None, scalp=dict(close=2)),
+                     low='--clean 0.1', tris=7240, centre='0,0,1.65', edge=2, hang=None, scalp=dict(close=2)),
                 dict(node='Bun', label='Bun', stem='hair_bun', folder='bun', fit='', cut='--zmin 1.50 --feather 4',
-                     low='--clean 0.1', tris=7600, centre='0,0,1.65', edge=6, hang=None, scalp=dict(close=2)),
+                     low='--clean 0.1', tris=7270, centre='0,0,1.65', edge=6, hang=None, scalp=dict(close=2)),
             ],
             beards=[], stubble=None),
     ),

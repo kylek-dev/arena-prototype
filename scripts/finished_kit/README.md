@@ -146,7 +146,8 @@ layout (`kitlib.reference_points`), so only heights in the body's own space
    the surface (a Gaussian of MM) where the hair lies on the skin and the piece
    is cut again exactly along the blurred mask's zero line, through the
    triangles, so the line has no notches. Hair never grows into skin left bare
-   on purpose or onto the neck (whose skin moves under it in the clips).
+   on purpose, and on the neck (whose skin moves under it in the clips) the cut
+   stays as it was.
 5. `hair_low.py DENSE.npz LOW.npz NORMAL.png` (Blender): reduced to the
    budget (`--clean MM` first dissolves needle triangles shorter than MM,
    which can unwrap across a whole chart and spoil the bake), charts split
@@ -176,6 +177,8 @@ straight out from each corner meets the piece), with gaps closed by N rings,
 0.7 mm above the skin, alpha-blended and tinted with the hair colour like the
 hair (material `Hair_Scalp`, alpha fading to 0 at its border). Any parting or
 gap in the hair then reads as hair, not skin. The male's styles have none.
+A piece with its scalp layer must stay within 8,000 triangles (ADR 0053;
+`build_kit.py` stops otherwise), so her styles' `tris` leave room for it.
 `run_hair.sh` rebuilds only the styles listed in `HAIR_ONLY` (`braid,bob`)
 when it is set. Her bob and braid are baked at 2048 (`--res 2048`): about 31
 and 40 px/cm, against 19 to 23 for her bun and pixie and 20 to 26 for his

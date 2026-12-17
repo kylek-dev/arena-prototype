@@ -197,8 +197,8 @@ sz = np.bincount(lab_p[ip]); piece &= np.isin(lab_p, np.where(sz >= 0.01 * sz.ma
 # blurred over the surface (a Gaussian of MM), and the piece is cut again exactly along the blurred mask's zero line,
 # through the triangles. Only the hairline is feathered, where the hair lies on the skin (within FEATHER_NEAR of it);
 # free ends standing off the head and hanging hair keep their cut. Hair never moves into skin that was left bare on
-# purpose (around a carved ear, below the back hairline or ZMIN), nor onto the neck, whose skin moves under it in the
-# clips (there the hairline is only trimmed).
+# purpose (around a carved ear, below the back hairline or ZMIN). On the neck, whose skin moves under the hair in the
+# clips, the cut stays as it was.
 FEATHER = opt('--feather', 0.0) / 1e3
 if FEATHER:
     FEATHER_NEAR = 0.004
@@ -208,8 +208,7 @@ if FEATHER:
     hang_v = np.zeros(len(V), bool)
     if HANG: hang_v[F[hang_f].ravel()] = True
     bare = ~(vin > 0) & (near_ear | no_hair(CK) | (V[:, 2] <= ZMIN))       # bare on purpose
-    bare |= ~(vin > 0) & HT_neck[CKf]                                       # the neck bends under the hair: never grown onto it
-    free_v = (sd < FEATHER_NEAR) & ~hang_v & ~bare
+    free_v = (sd < FEATHER_NEAR) & ~hang_v & ~bare & ~HT_neck[CKf]          # the neck bends under the hair: its cut stays
     Eu = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
     h = np.median(np.linalg.norm(V[Eu[:, 0]] - V[Eu[:, 1]], axis=1))
     Ad = sparse.coo_matrix((np.ones(2 * len(Eu)), (np.r_[Eu[:, 0], Eu[:, 1]], np.r_[Eu[:, 1], Eu[:, 0]])), shape=(len(V), len(V))).tocsr()

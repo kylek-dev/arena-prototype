@@ -2885,8 +2885,9 @@ beards, at the user's choice. The sources and build are under
   read as hair (the bun's parting showed bare scalp), the bob is tucked behind
   her left ear instead of carved around it (it left a tuft on the ear and a
   dark gap behind it), and the bob and braid are baked at 2048 (31 and 40
-  px/cm; pixie and bun stay at 1024, 23 and 19 px/cm). Triangles now: braid
-  7,580, bob 7,514, pixie 7,600 and bun 7,592, plus each scalp layer. The
+  px/cm; pixie and bun stay at 1024, 23 and 19 px/cm). Each piece, scalp
+  layer included, stays under the 8,000-triangle piece budget of ADR 0053:
+  braid 7,779, bob 7,758, pixie 7,846 and bun 7,847. The
   kit's head also has the `EarFold` morph target (as the male's, above).
 - **Tools:** Blender 5.3 and Python (NumPy, SciPy, libigl). Anthropic Claude
   Opus 5.5 (Claude Code) made the pieces, the pipeline changes and this entry.
