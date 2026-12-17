@@ -244,7 +244,7 @@ class KitTests(unittest.TestCase):
                 if options is None:
                     continue
                 self.assertIn(group, features)
-                # a look naming another kit's option falls back to "none"
+                # a look naming another kit's option falls back to this kit's default, then "none"
                 self.assertEqual([o['id'] for o in options].count('none'), 1, f'{manifest}: {group}')
                 for option in options:
                     for node in option['nodes']:

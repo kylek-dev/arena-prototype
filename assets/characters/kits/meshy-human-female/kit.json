@@ -165,9 +165,16 @@
   },
   "Hair_Bun": {
    "tint": "hair"
+  },
+  "Hair_Scalp": {
+   "tint": "hair"
   }
  },
  "morph": null,
+ "earFold": {
+  "node": "Body_Head",
+  "target": 3
+ },
  "morphNodes": [
   "Body_Head",
   "Brows_Natural",
@@ -315,10 +322,10 @@
   "Brows_Natural": 408,
   "Brows_Bold": 408,
   "Brows_Fine": 408,
-  "Hair_Braid": 7599,
-  "Hair_Bob": 7558,
-  "Hair_Pixie": 7598,
-  "Hair_Bun": 7599,
+  "Hair_Braid": 8098,
+  "Hair_Bob": 8008,
+  "Hair_Pixie": 8206,
+  "Hair_Bun": 8178,
   "Eyes": 560
  }
 }

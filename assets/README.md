@@ -2818,7 +2818,7 @@ as built by [scripts/finished_kit](../scripts/finished_kit/README.md) with the
 separate head of the body fitter (`scripts/bodyfit`,
 `bodies/human-female-head.yaml`) into
 `~/pitborn-art/bodyfit/human-female-head/kit/`. The file is tracked in Git
-like the male's (6.9 MB when installed).
+like the male's (8.9 MB when installed).
 
 - **Body shape and paint:** Meshy (Pro plan) multi-image to 3D, task
   `01a28178-796a-704d-9adb-c69c83b9e912` (2026-12-16), from front, side and

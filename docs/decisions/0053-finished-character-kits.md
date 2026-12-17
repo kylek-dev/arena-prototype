@@ -206,8 +206,12 @@ selects her: `character_kits.prebuilt` ships every kit folder under
 `assets/characters/kits/`, and the customizer's body choice lists the bodies
 of the shipped kits, so it now offers Male and Female. She has four
 hairstyles and no beards; a body with only `none` in a group shows no picker
-for it. A look whose hairstyle is the male's (the default swept-back) shows
-her bald until a style is chosen. Pending the user's browser review.
+for it. A look naming an option her kit lacks gets the kit's default: the
+default look's option where the kit has it, else for hair the kit's first
+style, so the default look (the male's swept-back hair) gives her the Braid
+rather than a bald head; "None" stays bald when chosen. The kits share
+`earFold` (the ears fold flat under a head piece). Pending the user's browser
+review.
 
 ## Evidence
 

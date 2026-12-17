@@ -262,12 +262,24 @@ export function selectKit(kits: Kit[], appearance: Appearance): Kit | undefined 
   );
 }
 
-/** The chosen option in a group, falling back to the default, then "none". */
+/**
+ * The chosen option in a group. A look naming no option, or one this kit lacks (such as another
+ * body's hairstyle), gets the kit's default: the default look's option where the kit has it, else
+ * for hair the kit's first style (so a female look does not start bald on the male's swept-back
+ * hair), then "none", then the group's first option.
+ */
 export function chosen(kit: Kit, appearance: Appearance, group: Group): KitOption | undefined {
   const options = kit.groups[group];
   if (!options?.length) return undefined;
-  const id = appearance.groups[group] ?? defaultAppearance.groups[group];
-  return options.find((o) => o.id === id) ?? options.find((o) => o.id === "none") ?? options[0];
+  const find = (id: string | undefined) =>
+    id === undefined ? undefined : options.find((o) => o.id === id);
+  return (
+    find(appearance.groups[group]) ??
+    find(defaultAppearance.groups[group]) ??
+    (group === "hair" ? options.find((o) => o.id !== "none") : undefined) ??
+    find("none") ??
+    options[0]
+  );
 }
 
 export function chosenVariant(kit: Kit, appearance: Appearance, material: string) {

@@ -204,6 +204,19 @@ describe("character appearance", () => {
     const her = selectKit(kits, { ...defaultAppearance, body: "female" });
     expect(her?.id).toBe("meshy-human-female");
     if (!her) return;
+    // The default look's hairstyle is the male's: she gets her own first style, not a bald head,
+    // and keeps "None" when it is chosen. The male keeps his swept-back default.
+    const first = her.groups.hair.find((o) => o.id !== "none");
+    const female = { ...defaultAppearance, body: "female" };
+    expect(first).toBeDefined();
+    expect(visible(renderSpec(her, female))).toEqual(expect.arrayContaining(first?.nodes ?? []));
+    expect(selectKit(kits, defaultAppearance)?.groups.hair.map((o) => o.id)).toContain(
+      "Hair_SweptBack",
+    );
+    expect(visible(renderSpec(kits[0], defaultAppearance))).toContain("Hair_SweptBack");
+    const bald = renderSpec(her, { ...female, groups: { ...female.groups, hair: "none" } });
+    for (const style of her.groups.hair)
+      for (const node of style.nodes) expect(visible(bald)).not.toContain(node);
     // She has no beards (the user's choice), so the customizer hides that picker.
     expect((her.groups.beard ?? []).every((o) => o.id === "none")).toBe(true);
     const styles = her.groups.hair.filter((o) => o.id !== "none");
@@ -255,8 +268,9 @@ describe("character appearance", () => {
     );
     const spec = renderSpec(elf, { ...quaterniusLook, ancestry: "elf", build: 0.4 });
     expect(spec.morph).toEqual({ node: "Body_Full", weight: 0.4 });
-    // Missing groups (no outfits on races) fall back to "none".
-    expect(visible(spec)).toEqual(["Body_Full"]);
+    // Missing groups (no outfits on races) fall back to "none"; the human female's buns, which the
+    // elf kit lacks, become the elf's own first hairstyle rather than a bald head.
+    expect(visible(spec)).toEqual(["Body_Full", "Race_Hair"]);
   });
 
   it("looks saved before facial hair had its own colour use the hair colour", () => {
