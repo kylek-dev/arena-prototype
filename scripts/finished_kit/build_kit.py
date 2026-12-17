@@ -66,6 +66,7 @@ def compact(faces_mask, uv_fn, material, P=V, Nrm=N, morph=False):
     return glb.primitive(P[sv], Nrm[sv], uv, bj[sv], bw[sv], tris, material, targets=[d[sv] for d in HEAD_D] if morph else None), len(tris)
 
 meshes = []; tri_count = collections.OrderedDict()
+PIECE_BUDGET = 8000   # a hair or beard piece, scalp layer included (ADR 0053; tests/unit/test_character_kits.py on shipped kits)
 ident = lambda uv: uv; head_uv = lambda uv: layout.remap(uv, L['crop_head']); trunks_uv = lambda uv: layout.remap(uv, L['crop_trunks'])
 for ri, r in enumerate(RN):
     if r in ('Hips', 'Thighs'): continue                      # permanently under the trunks piece; not shipped
@@ -178,6 +179,7 @@ def generated_piece(node, stem, tint_material, hang=None, scalp=None):
     if scalp: prims.append(scalp_layer(PV, PF, scalp)); n_scalp = len(prims[-1].pop('_tris'))
     meshes.append((node, prims))
     tri_count[node] = len(PF) + n_scalp
+    assert tri_count[node] <= PIECE_BUDGET, '%s: %d triangles, over the %d of a piece (ADR 0053)' % (node, tri_count[node], PIECE_BUDGET)
 # A scalp layer under a hairstyle (the style's `scalp` setting): the scalp's own quads under the hair, 0.7 mm above the
 # skin, in a flat colour tinted by the hair colour, so a parting or any gap in the hair shows hair, not skin. A quad is
 # under the hair when a ray straight out from each corner meets the piece at least 0.5 mm above the layer (so the layer
