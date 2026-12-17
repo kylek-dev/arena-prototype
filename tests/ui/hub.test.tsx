@@ -6,7 +6,7 @@ import { HubWindow } from "../../web/src/features/hub/HubWindow";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
 import { createAccount } from "../../web/src/runtime/account";
 import { createFriends } from "../../web/src/runtime/friends";
-import { returnToHub } from "../../web/src/runtime/hub";
+import { enterHub, returnToHub, vfxLabOpen } from "../../web/src/runtime/hub";
 import { accountService, friendsService } from "../../web/src/state/account";
 import { beforeMatch } from "../../web/src/state/appearance";
 import { matchQueue } from "../../web/src/state/network";
@@ -195,6 +195,21 @@ it("chats in the hub, returns there after a match, and practises away from it", 
   fireEvent.click(screen.getByRole("button", { name: "Practice in the arena" }));
   expect(fake.sent().at(-1)).toEqual({ type: "world_leave" });
   expect(screen.getByRole("button", { name: "Return to the hub" })).toBeTruthy();
+});
+
+it("the VFX lab never asks the door for the hub", () => {
+  expect(vfxLabOpen("?vfxlab=riftcaller&renderer=webgl2")).toBe(true);
+  expect(vfxLabOpen("?renderer=webgl2")).toBe(false);
+  const page = location.href;
+  history.replaceState(null, "", "/?vfxlab=riftcaller");
+  try {
+    expect(enterHub()).toBe(false);
+    expect(fake.queue.hub.get().status).toBe("out");
+  } finally {
+    history.replaceState(null, "", page);
+  }
+  expect(enterHub()).toBe(true);
+  expect(fake.queue.hub.get().status).toBe("joining");
 });
 
 it("ends a join that is refused for any reason, follows departures, and resets when the connection drops", () => {
