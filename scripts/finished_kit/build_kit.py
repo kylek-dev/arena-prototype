@@ -124,21 +124,42 @@ for shape in BROWS:
 # the nape and the jaw, which partly follow the neck, do not slide out from under the hair when the head turns;
 # from SKIN_NEAR to SKIN_FAR out it blends to rigid on Head. Only the head's skin counts: hair hanging by the
 # neck (a ponytail) stays rigid on Head, or it would bend with the neck into the back.
-HAIR = [('SweptBack', 'Swept back', 'hair_swept'), ('CloseCrop', 'Close crop', 'hair_crop'),   # (node suffix, label, file stem)
-        ('TiedBack', 'Tied back', 'hair_tied')]
-BEARDS = [('Full', 'Full beard', 'beard_full'), ('Handlebar', 'Handlebar', 'beard_goatee')]
-if not BODY['hair']: HAIR, BEARDS = [], []                                    # a bald body with brows only (hair comes later)
+# A piece with hang (a braid down the back) follows the neck and upper back instead where it hangs over them:
+# see hang_weights. The pieces of each body, their labels and weighting are in bodies.py (hair).
+HB = BODY['hair']; PIECES = ART + '/' + HB['pieces'] if HB['pieces'] else KIT   # work/<stem>.npz, tex/<stem>*.png
+HAIR = [(h['node'], h['label'], h['stem'], h['hang']) for h in HB['styles']]      # (node suffix, label, file stem, hang)
+BEARDS = [(h['node'], h['label'], h['stem'], h['hang']) for h in HB['beards']]
 head_v = np.unique(Q[region == RN.index('Head')]); head_tree = cKDTree(V[head_v])
 skin_v = head_v; skin_tree = head_tree
 SKIN_NEAR, SKIN_FAR = 0.008, 0.020
-def follow_skin(P):
-    dist, k = skin_tree.query(P); near = skin_v[k]; t = np.clip((SKIN_FAR - dist) / (SKIN_FAR - SKIN_NEAR), 0, 1)
-    Wd = np.zeros((len(P), len(names))); np.add.at(Wd, (np.arange(len(P))[:, None].repeat(4, 1), bj[near].astype(int)), bw[near])
-    Wd = Wd * t[:, None]; Wd[:, J['Head']] += 1 - t
+def top4(Wd):
     i4 = np.argsort(-Wd, axis=1)[:, :4]; w4 = np.take_along_axis(Wd, i4, 1); w4[w4 < 1e-4] = 0; w4 /= w4.sum(1, keepdims=True); i4[w4 == 0] = 0
     return i4.astype(np.uint16), w4.astype(np.float32)
-def generated_piece(node, stem, tint_material):
-    d = np.load(KIT + f'work/{stem}.npz'); PV, PF, PUV = d['V'], d['F'], d['UV']                # UVs per corner, rows down
+def skin_weights(near):
+    Wd = np.zeros((len(near), len(names))); np.add.at(Wd, (np.arange(len(near))[:, None].repeat(4, 1), bj[near].astype(int)), bw[near]); return Wd
+def follow_skin(P, dense=False):
+    dist, k = skin_tree.query(P); near = skin_v[k]; t = np.clip((SKIN_FAR - dist) / (SKIN_FAR - SKIN_NEAR), 0, 1)
+    Wd = skin_weights(near)
+    Wd = Wd * t[:, None]; Wd[:, J['Head']] += 1 - t
+    return Wd if dense else top4(Wd)
+def hang_weights(P, hang):
+    """A piece that hangs over the neck and back (a braid): where it lies nearer the neck, shoulders or chest skin
+    (its back) than the head's, it takes that skin's weights, so it moves with the neck and upper back rather than
+    swinging through them with the head. The hand-over runs over hang['blend'] metres of (head distance - body
+    distance), centred where the two are equal; above it the piece follows the head as every piece does. Distances
+    and the skin are taken at the centre of the tube's cross-section (the mean of its vertices in 1 cm of height), so
+    each cross-section moves as one; with hang['tube'] False (hair falling around the neck, a bob) at each vertex."""
+    rv = np.unique(Q[np.isin(region, [RN.index(r) for r in ('Neck', 'Chest', 'Shoulders')])]); rt = cKDTree(V[rv])
+    side = lambda X: np.clip(0.5 + (head_tree.query(X)[0] - rt.query(X)[0]) / hang['blend'], 0, 1)
+    m = (side(P) > 0) & (head_tree.query(P)[0] > SKIN_NEAR); zb = np.round(P[:, 2] / 0.01).astype(int); X = P.copy()   # hair on the scalp follows its skin
+    if hang.get('tube', True):
+        for z in np.unique(zb[m]): sel = m & (zb == z); X[sel, :2] = P[sel, :2].mean(0)
+    kb = rt.query(X)[1]; t = side(X) * m; t = t * t * (3 - 2 * t)                     # 1: follows the body skin under it
+    Wd = follow_skin(P, dense=True) * (1 - t[:, None]) + skin_weights(rv[kb]) * t[:, None]
+    print('%d of %d vertices follow the neck and back (%d in the hand-over)' % ((t > 0.5).sum(), len(P), ((t > 0) & (t < 1)).sum()))
+    return top4(Wd)
+def generated_piece(node, stem, tint_material, hang=None):
+    d = np.load(PIECES + f'work/{stem}.npz'); PV, PF, PUV = d['V'], d['F'], d['UV']             # UVs per corner, rows down
     fnn = np.cross(PV[PF[:, 1]] - PV[PF[:, 0]], PV[PF[:, 2]] - PV[PF[:, 0]]); Np = np.zeros_like(PV)
     for k in range(3): np.add.at(Np, PF[:, k], fnn)
     Np /= np.maximum(np.linalg.norm(Np, axis=1, keepdims=True), 1e-20)                     # smooth across UV seams
@@ -146,20 +167,22 @@ def generated_piece(node, stem, tint_material):
     key = np.concatenate([cv[:, None], np.round(cu * 1e5).astype(np.int64)], 1)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); sv = cv[first]
     near = head_v[head_tree.query(PV[sv])[1]]
-    mat = glb.material(tint_material, txc(f'{stem}.png', f'{tint_material}_BaseColor'), txn(f'{stem}_n.png', f'{tint_material}_Normal'))
-    meshes.append((node, [glb.primitive(PV[sv], Np[sv], cu[first], *follow_skin(PV[sv]), inv.reshape(-1, 3), mat, targets=[dd[near] for dd in FACE_D])]))
+    ptx = lambda f, n, jpeg: glb.texture(PIECES + 'tex/' + f, n, jpeg)
+    mat = glb.material(tint_material, ptx(f'{stem}.png', f'{tint_material}_BaseColor', COLOR_JPEG), ptx(f'{stem}_n.png', f'{tint_material}_Normal', NORMAL_JPEG))
+    weights = hang_weights(PV[sv], hang) if hang else follow_skin(PV[sv])
+    meshes.append((node, [glb.primitive(PV[sv], Np[sv], cu[first], *weights, inv.reshape(-1, 3), mat, targets=[dd[near] for dd in FACE_D])]))
     tri_count[node] = len(PF)
-for style, _, stem in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style)
-for style, _, stem in BEARDS: generated_piece('Beard_' + style, stem, 'Beard_' + style)
+for style, _, stem, hang in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style, hang)
+for style, _, stem, hang in BEARDS: generated_piece('Beard_' + style, stem, 'Beard_' + style, hang)
 # stubble: the face's own quads 0.7 mm above the skin, alpha-blended, shaped like the full beard (stubble.py)
-if BODY['hair']:
+if HB['stubble']:
     st = np.load(KIT + 'work/stubble.npz'); s_ids = st['ids']; s_loc = -np.ones(len(V), int); s_loc[s_ids] = np.arange(len(s_ids))
     sq = s_loc[st['quads']]; sT = np.concatenate([sq[:, [0, 1, 2]], sq[:, [0, 2, 3]]])
     m_stubble = glb.material('Beard_Stubble', tx('stubble.png', 'Beard_Stubble_BaseColor'), alpha='BLEND')
     meshes.append(('Beard_Stubble', [glb.primitive(V[s_ids] + N[s_ids] * 0.0007, N[s_ids], st['uv'], bj[s_ids], bw[s_ids], sT, m_stubble,
                                                    targets=[dd[s_ids] for dd in FACE_D])]))
     tri_count['Beard_Stubble'] = len(sT)
-    BEARDS.append(('Stubble', 'Stubble', None))
+    BEARDS.append(('Stubble', 'Stubble', None, None))
 
 # ---------------------------------------------------------------- eyes (rigid to the head): eye white, iris, catchlights
 def tri_mesh(P, faces, facing=np.array([0, -1.0, 0])):
@@ -300,13 +323,13 @@ manifest = collections.OrderedDict(
                  [dict(id=n.lower(), label=n, nodes=[], weights=[1.0 if j == i else 0.0 for j in range(len(FACE_NAMES))]) for i, n in enumerate(FACE_NAMES)]),
         ('brows', [dict(id='Brows_' + b, label=b, nodes=['Brows_' + b]) for b in BROWS] + [dict(id='Brows_None', label='None', nodes=[])]),
         # a look that names no option of this kit (such as another kit's hairstyle) falls back to "none"
-        ('hair', [dict(id='none', label='None', nodes=[])] + [dict(id='Hair_' + h, label=lab, nodes=['Hair_' + h]) for h, lab, _ in HAIR]),
-        ('beard', [dict(id='none', label='None', nodes=[])] + [dict(id='Beard_' + b, label=lab, nodes=['Beard_' + b]) for b, lab, _ in BEARDS]),
+        ('hair', [dict(id='none', label='None', nodes=[])] + [dict(id='Hair_' + h, label=lab, nodes=['Hair_' + h]) for h, lab, _, _ in HAIR]),
+        ('beard', [dict(id='none', label='None', nodes=[])] + [dict(id='Beard_' + b, label=lab, nodes=['Beard_' + b]) for b, lab, _, _ in BEARDS]),
     ]),
     materials=collections.OrderedDict([('Skin', dict(tint='skin')), ('Skin_Head', dict(tint='skin')), ('Eye_Iris', dict(tint='eyes'))] +
-                                      [('Brows_' + b, dict(tint='hair')) for b in BROWS] + [('Hair_' + h, dict(tint='hair')) for h, _, _ in HAIR] +
-                                      [('Beard_' + b, dict(tint='facialHair')) for b, _, _ in BEARDS]),
-    morph=None, morphNodes=['Body_Head'] + ['Brows_' + b for b in BROWS] + ['Hair_' + h for h, _, _ in HAIR] + ['Beard_' + b for b, _, _ in BEARDS], eyes='brown', sockets=socket_info,
+                                      [('Brows_' + b, dict(tint='hair')) for b in BROWS] + [('Hair_' + h, dict(tint='hair')) for h, _, _, _ in HAIR] +
+                                      [('Beard_' + b, dict(tint='facialHair')) for b, _, _, _ in BEARDS]),
+    morph=None, morphNodes=['Body_Head'] + ['Brows_' + b for b in BROWS] + ['Hair_' + h for h, _, _, _ in HAIR] + ['Beard_' + b for b, _, _, _ in BEARDS], eyes='brown', sockets=socket_info,
     slots=dict(armor=['head', 'shoulders', 'back', 'chest', 'shirt', 'tabard', 'bracers', 'gloves', 'belt', 'pants', 'boots'], weapons=['mainHand', 'offHand', 'twoHand', 'ranged']),
     triangles=tri_count)
 json.dump(manifest, open(os.path.join(out_dir, 'kit.json'), 'w'), indent=1)

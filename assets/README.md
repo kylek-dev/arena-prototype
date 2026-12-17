@@ -443,6 +443,47 @@ stubble on 2026-11-25 after two rounds of fixes; the last fix (the ponytail
 clearing the back) awaits their browser check. AI assistance does not
 establish exclusive rights.
 
+## Human female hairstyles (2026-12-17)
+
+Four hairstyles for the human female kit (`Hair_Braid`, `Hair_Bob`,
+`Hair_Pixie`, `Hair_Bun` in `meshy-human-female.glb`), made the way the male's
+were, by [scripts/finished_kit](../scripts/finished_kit/README.md). She has no
+beards, at the user's choice. The built kit is not in Git yet; the sources and
+build are under `~/pitborn-art/human-female-hair/`.
+
+- **Concepts:** `nano-banana-2` multi-view image edits in Meshy (Pro plan),
+  6 credits each, of front, side and back renders of her own bald head (a copy
+  of `hair_refs.py` with the brow layer hidden): braid
+  `01a282a6-c650-7530-93b2-b8c783dedb9b` (one thick braid down the upper
+  back), bob `01a282a6-d3d0-74d9-9375-1fe44821527d` (chin-length, side part),
+  pixie `01a282a6-e168-75ae-9bfe-7b77575b232d` (short tapered sides, swept
+  top) and bun `01a282ab-685e-73ea-91f4-eb84c64034e7` (deep side part,
+  sweeping fringe, one large round bun high on the back). The prompts follow
+  the male hair template. The bun was described in words from the user's
+  request; no outside image was used as a reference. The user accepted all
+  four concepts on 2026-12-17.
+- **3D busts:** Meshy 7.1 multi-image to 3D with the meshy-7 texture at 4K,
+  30 credits each, from the concepts: braid
+  `01a282ae-45da-7703-8ca2-7efdefd780e3`, bob
+  `01a282ae-4d8b-75e0-8940-af225d50b188`, pixie
+  `01a282ae-549f-7799-a52f-8f0b722692d6` and bun
+  `01a282ae-5bc4-71fc-a90c-50552c2323a9`; 144 credits for the concepts and
+  busts together.
+- **Game pieces:** the offline pipeline (`hair_fit.py`, `hair_cut.py`,
+  `hair_low.py`, `hair_tex.py`, settings in `bodies.py`) cut each style out of
+  its bust (the braid, bob and pixie by where Meshy painted hair, the bun by
+  shape), carved it clear of her skin and of any ear it leaves showing,
+  reduced it with new UVs (braid 7,599, bob 7,558, pixie 7,598 and bun
+  7,599 triangles), baked a normal map, moved the paint across and made it
+  grey for tinting by hair colour. The braid's hanging part follows her neck
+  and upper back rather than the head. No other generation was used. Same
+  licence terms as the male kit's Meshy output.
+- **Tools:** Blender 5.3 and Python (NumPy, SciPy, libigl). Anthropic Claude
+  Opus 5.5 (Claude Code) made the pieces, the pipeline changes and this entry.
+
+The user has not yet reviewed the styles on the kit in the browser. AI
+assistance does not establish exclusive rights.
+
 ## Gladiator greatsword (2026-11-25)
 
 `assets/weapons/gladiator-greatsword/gladiator-greatsword.glb`: the two-handed

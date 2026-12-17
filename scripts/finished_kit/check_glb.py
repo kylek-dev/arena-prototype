@@ -2,7 +2,11 @@
 blender -b --factory-startup -P check_glb.py -- KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--beard r,g,b] [--hair-only]
 --skin, --hair and --beard take a swatch's tint (sRGB, the palette colour divided by the atlas) and apply it the way the game does.
 --hair-only renders just the hairstyle and beard views (each Hair_* and Beard_* node in turn, plus a face preset).
---gpu renders with Cycles on the GPU (CUDA) instead of EEVEE; --height H frames a body H m tall (default 1.81)."""
+--gpu renders with Cycles on the GPU (CUDA) instead of EEVEE; --height H frames a body H m tall (default 1.81).
+With --hair-only: --head-z Z centres the head views at height Z (default 1.69), --brows NAME shows that brow layer
+(default Natural; None hides them), --views front,side,back,34,top,under picks views (default all, with a Rugged
+three-quarter and front), --frame S is the views' width in metres (default 0.34), --styles Hair_A,Hair_B limits the
+styles, --tag TEXT is added to each file name."""
 import bpy, sys, os, numpy as np
 from mathutils import Vector
 a = sys.argv[sys.argv.index('--') + 1:]; glb, prefix = a[0], a[1]
@@ -49,15 +53,23 @@ def face(preset):
     for o in [meshes['Body_Head']] + [meshes[n] for n in brows + hair]:
         for k in o.data.shape_keys.key_blocks[1:]: k.value = 1.0 if k.name == preset else 0.0
 if '--hair-only' in a:
-    for n in brows: meshes[n].hide_render = n != 'Brows_Natural'
+    opt = lambda k, d: a[a.index(k) + 1] if k in a else d
+    hz, keep, extra = float(opt('--head-z', 1.69)) / K, 'Brows_' + opt('--brows', 'Natural'), opt('--tag', '')
+    views = opt('--views', 'front,34,side,back,top,under').split(','); fr = float(opt('--frame', 0.34))
+    only = opt('--styles', '').split(',') if '--styles' in a else None
+    for n in brows: meshes[n].hide_render = n != keep
     for h in hair:
+        if only and h not in only: continue
         for n in hair: meshes[n].hide_render = n != h
-        for preset in (None, 'Rugged'):
-            face(preset); tag = f'{h}_{preset or "Chiseled"}'
-            shot(tag + '_front', (0, 0, 1.69), (0, -1, 0.05), 0.34); shot(tag + '_34', (0, 0, 1.69), (0.8, -1, 0.15), 0.34)
+        for preset in (None, 'Rugged') if '--views' not in a else (None,):
+            face(preset); tag = f'{h}_{preset or "Chiseled"}{extra}'
+            if 'front' in views: shot(tag + '_front', (0, 0, hz), (0, -1, 0.05), fr)
+            if '34' in views: shot(tag + '_34', (0, 0, hz), (0.8, -1, 0.15), fr)
             if preset: continue
-            shot(tag + '_side', (0, 0, 1.69), (1, 0, 0), 0.34); shot(tag + '_back', (0, 0, 1.69), (0, 1, 0.1), 0.34)
-            shot(tag + '_top', (0, 0, 1.72), (0.2, -0.4, 1), 0.34); shot(tag + '_under', (0, 0.02, 1.66), (0.5, 1, -0.6), 0.26)
+            if 'side' in views: shot(tag + '_side', (0, 0, hz), (1, 0, 0), fr)
+            if 'back' in views: shot(tag + '_back', (0, 0, hz), (0, 1, 0.1), fr)
+            if 'top' in views: shot(tag + '_top', (0, 0, hz + 0.03), (0.2, -0.4, 1), fr)
+            if 'under' in views: shot(tag + '_under', (0, 0.02, hz - 0.03), (0.5, 1, -0.6), 0.26)
     sys.exit(0)
 for n in hair: meshes[n].hide_render = True
 combos = [('Brows_Natural', None), ('Brows_Bold', 'Broad'), ('Brows_Fine', 'Lean'), ('Brows_Natural', 'Rugged')]

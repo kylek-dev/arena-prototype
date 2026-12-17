@@ -201,7 +201,8 @@ function HeadTab({ kit, look, set }: TabProps) {
     <Section>
       {featureGroups.map(
         (group) =>
-          kit.groups[group] && (
+          // A group with no choice to make (only "None", such as facial hair on a body without beards) is hidden.
+          (kit.groups[group]?.length ?? 0) > 1 && (
             <Choices
               key={group}
               label={groupLabels[group]}

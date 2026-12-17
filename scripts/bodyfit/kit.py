@@ -16,7 +16,9 @@ need_repose = log['pose']['palms'] != 'in'
 assert need_repose == kb['repose'], 'the sculpt\'s palms (%s) disagree with finished_kit/bodies.py repose=%s' % (log['pose']['palms'], kb['repose'])
 if os.path.exists(stage): shutil.rmtree(stage)
 os.makedirs(stage)
-for d in ('character-sheets', 'build'): os.symlink(os.path.join(ART, d), stage + d)
+hair_dirs = {p.split('/')[0] for p in (kb['hair']['busts'], kb['hair']['pieces']) if p}   # the hair busts and built pieces, read only
+for d in sorted({'character-sheets', 'build'} | hair_dirs):
+    if os.path.exists(os.path.join(ART, d)): os.symlink(os.path.join(ART, d), stage + d)
 if kb['layout_from']:                                                    # the reference kit, read only
     rb = BODIES[kb['layout_from']]['build']; os.symlink(os.path.join(ART, rb), stage + rb.rstrip('/'))
 os.makedirs(kdir + 'out'); os.makedirs(kdir + 'qa'); os.symlink(real + 'src', kdir + 'src')

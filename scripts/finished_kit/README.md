@@ -30,7 +30,8 @@ The female body differs from the male in three ways the scripts handle:
   `pose_rest.npz`); later stages use those (`REST_FIT`, `REST_POSE` in
   `kitlib.py`).
 - She keeps her painted top (`keep_top`): `skin_paint.py` lays it back on the
-  blank skin with a smoothed edge, and she has no hair, beards or stubble yet.
+  blank skin with a smoothed edge. She has four hairstyles (below) and no
+  beards or stubble (the user's choice).
 
 Set `KIT_CYCLES_DEVICE=CUDA` to run the normal bake on the GPU; the review
 renders take `--gpu` (Cycles on CUDA).
@@ -91,7 +92,14 @@ stages. To change one thing, re-run its stage and every later stage.
 ### Hair and beards
 
 Each style is generated in Meshy as a bust (the kit's own head with the style
-on it) and cut out of it. Raw downloads live in `$PITBORN_ART/human-male-hair/`.
+on it) and cut out of it. Raw downloads live in `$PITBORN_ART/human-<body>-hair/`.
+Each body's pieces and the settings each was built with are its `hair` entry in
+`bodies.py`; `run_hair.sh` rebuilds them all (KIT_BODY picks the body). The
+zones the scripts test (the skin used for the fit, the face, the back
+hairline, the ears, the brow box) were measured on the male head; on another
+body they are tested at the same place on the male head through the shared
+layout (`kitlib.reference_points`), so only heights in the body's own space
+(`--zmin`, the chart centre) are per body.
 
 1. `hair_refs.py` (Blender): front, side, back and three-quarter renders of the
    bald kit head on flat grey, the concept edit's input.
@@ -102,16 +110,23 @@ on it) and cut out of it. Raw downloads live in `$PITBORN_ART/human-male-hair/`.
    the kit head (a thick core grown 2 mm into its tapering edge; stricter on
    the face, nothing below the back hairline), carved 6 mm clear of the kit's
    ears. The edge is smoothed and sunk 1.2 mm under the skin beside the ears,
-   never into them.
+   never into them. `--union` keeps the geometry's hair as well as the
+   paint's (a fringe over the brows); `--hang MM` keeps hair hanging over the
+   back (a braid: faces standing MM clear behind the neck and back, not lifted
+   or sunk); `--cover-ears MM` is for a style that covers an ear: an ear the hair
+   covers (seen from the side) is not carved, the hair is pushed out sideways
+   until it passes MM outside it, and an ear tucked behind the hair is carved
+   as usual.
 5. `hair_low.py DENSE.npz LOW.npz NORMAL.png` (Blender): reduced to the
    budget, charts split until each is a disc (a ponytail is a tube),
    direction charts (set `--centre` lower for a beard) unwrapped and packed with 12 px gutters,
-   normal map baked from the dense piece.
+   normal map baked from the dense piece. A hanging piece's tube is charted in
+   three strips along its own centre line instead, cut every 8 cm.
 6. `hair_tex.py LOW.npz DENSE.npz RAW_BASECOLOR.png NORMAL.png tex/hair_<style>`:
    paint moved across by closest point, the generated skin under the edge
    replaced by hair paint, then grey averaging `hairAtlas`.
-7. Copy `LOW.npz` to `work/<stem>.npz` and add the style to `HAIR` or
-   `BEARDS` in `build_kit.py`.
+7. Copy `LOW.npz` to `work/<stem>.npz` (in the body's `pieces` directory) and
+   add the style to the body's `hair` entry in `bodies.py`.
 
 Beards use `hair_fit.py --beard` (fits on the bald scalp and upper face) and
 `hair_cut.py --paint RAW_BASECOLOR.png --beard`. The user preferred the beards
@@ -124,11 +139,25 @@ with `--paint` too: where Meshy painted hair decides the edge. The stubble
 as an alpha-blended layer of the face's quads; it is not generated.
 
 In the kit, a piece follows the head's skin weights within 8 mm of it and is
-rigid on `Head` from 20 mm out (the neck's skin does not count, so a ponytail
-stays rigid).
+rigid on `Head` from 20 mm out (the neck's skin does not count, so the male's
+ponytail stays rigid). A piece with `hang` (her braid) instead takes the
+weights of the neck, shoulder or chest skin nearest the centre of each of its
+cross-sections wherever that skin is nearer than the head's, blended over
+`hang['blend']`, so it follows the neck and upper back in the clips. With
+`tube=False` (her bob, whose ends lie by the jaw and neck) the weights are
+taken at each vertex instead of each cross-section.
+`hair_clips.py KIT.glb OUT [--styles ...] [--render side,back]` measures how
+far each style passes into the body in the clips (vertices inside it more than
+1 mm that were not at rest, by ray parity) and renders clip frames.
+
+For her (the body fitter's head-B kit), run the hair scripts and
+`build_kit.py` in the fitter's stage:
+`PITBORN_ART=$PITBORN_ART/bodyfit/human-female-head/stage KIT_BODY=human-female ./run_hair.sh $PITBORN_ART/bodyfit/human-female-head/kit`
+(`scripts/bodyfit/kit.py` links her hair directories into the stage).
 
 `check_glb.py KIT.glb OUT --hair r,g,b --beard r,g,b --hair-only` renders each hairstyle
-tinted by a hair swatch (the palette colour divided by `hairAtlas`).
+tinted by a hair swatch (the palette colour divided by `hairAtlas`); `--head-z`,
+`--frame`, `--views`, `--brows None` and `--styles` frame another body's head.
 
 `build_kit.py` embeds opaque textures as JPEG (colour quality 90, normals 95 at
 full chroma) and alpha-blended ones as PNG; the PNG masters stay in `tex/`.
@@ -191,6 +220,10 @@ All take the built GLB, which is what the game loads.
 - `export_scaffold.py` is the code that was run once in a live Blender; it has
   not been re-run.
 - `run_hair.sh` records the settings each hair and beard piece was built with,
-  but has not been run end to end. The shipped swept-back hairstyle (approved
+  but has not been run end to end. Her four hairstyles were built stage by
+  stage with those settings on 2026-12-17. After the hair settings moved into
+  `bodies.py`, the male's fit and cut of the swept-back, tied-back and full
+  beard pieces and his `build_kit.py` output were checked identical to the
+  code before (and the kit to the installed one) on 2026-12-17. The shipped swept-back hairstyle (approved
   as it is) predates the ear carve in `hair_cut.py` and the chart splitting in
   `hair_low.py`, so a re-run would change it slightly.

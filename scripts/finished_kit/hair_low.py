@@ -1,8 +1,9 @@
 """Game mesh for a hair or beard piece: the dense cut (hair_cut.py) reduced to a triangle budget, new UVs with
 wide gutters, and a tangent-space normal map (MikkTSpace, OpenGL +Y) baked from the dense piece.
 blender -b --factory-startup -P hair_low.py -- DENSE.npz OUT.npz NORMAL.png [--tris N] [--res R] [--centre x,y,z | --by-normal] [--no-split]
+KIT_CYCLES_DEVICE=CUDA bakes on the GPU (the default, CPU, is what the male kit's pieces were baked with).
 -> OUT.npz: V, F (triangles), UV per corner (glTF v down)"""
-import bpy, bmesh, sys, math, numpy as np
+import bpy, bmesh, os, sys, math, numpy as np
 a = sys.argv[sys.argv.index('--') + 1:]; src, out, nrm_out = a[:3]
 opt = lambda k, d: type(d)(a[a.index(k) + 1]) if k in a else d
 TRIS, R, GUTTER_PX = opt('--tris', 7600), opt('--res', 1024), 12
@@ -35,6 +36,24 @@ if '--by-normal' in a:                                                      # a 
 else:
     fc = np.array([f.calc_center_median() for f in bm.faces]) - CENTRE; fc /= np.linalg.norm(fc, axis=1, keepdims=True)
 lab = np.argmax(fc @ DIRS.T * np.array([1.25, 1, 1, 1, 1, 1]), 1)          # the top chart reaches a little further down
+if 'hang' in d.files:
+    # A piece that hangs below the head (a braid, hair_cut.py --hang): direction from the head's centre cuts a long
+    # twisted tube into many small charts. Its hanging faces are charted instead by their side of the tube's own
+    # centre line (three strips along its length, cut every 8 cm), which unwrap with little stretch.
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(d['V']))
+    for i, v in enumerate(d['V']): kd.insert(v, i)
+    kd.balance()
+    hv_ = d['V'][d['hang']]; zb = np.round(hv_[:, 2] / 0.01).astype(int); zs = np.unique(zb)
+    line = np.array([hv_[zb == z][:, :2].mean(0) for z in zs]); zc = zs * 0.01
+    cen = np.array([f.calc_center_median() for f in bm.faces])
+    hang_f = d['hang'][[kd.find(c)[1] for c in cen]]
+    lx, ly = np.interp(cen[:, 2], zc, line[:, 0]), np.interp(cen[:, 2], zc, line[:, 1])
+    az = np.arctan2(cen[:, 1] - ly, cen[:, 0] - lx)
+    seg = np.floor((cen[:, 2] - cen[hang_f, 2].min()) / 0.08).astype(int)   # and in 8 cm lengths, so a twist does not stretch them
+    lab[hang_f] = len(DIRS) + 3 * seg[hang_f] + (np.floor((az[hang_f] + np.pi) / (2 * np.pi / 3)).astype(int) % 3)
+    DIRS = np.concatenate([DIRS, np.zeros((lab.max() + 1 - len(DIRS), 3))])
+    print('hanging faces charted along the tube: %d' % hang_f.sum())
 nbr = [[e.link_faces[0].index if e.link_faces[1] == f else e.link_faces[1].index for e in f.edges if len(e.link_faces) == 2] for f in bm.faces]
 for it in range(6):                                                         # majority vote: no ragged chart borders or specks
     new = lab.copy()
@@ -83,6 +102,8 @@ img.pixels.foreach_set(np.tile(np.array([0.5, 0.5, 1.0, 1.0], np.float32), R * R
 mat = bpy.data.materials.new('bake'); nt = mat.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.nodes.active = t; low.data.materials.append(mat)
 hi.data.materials.append(bpy.data.materials.new('hi'))
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
+if os.environ.get('KIT_CYCLES_DEVICE') == 'CUDA':
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from cycles_gpu import use_gpu; use_gpu(sc, 1)
 bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = 0.003; bk.max_ray_distance = 0.008; bk.margin = 16; bk.use_clear = False
 bk.normal_space = 'TANGENT'; bk.normal_r, bk.normal_g, bk.normal_b = 'POS_X', 'POS_Y', 'POS_Z'
 for o in sc.objects: o.select_set(False)

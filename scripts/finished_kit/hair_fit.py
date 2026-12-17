@@ -15,11 +15,12 @@ headq = Q[(region == RN.index('Head')) | (region == RN.index('Neck'))]
 HT = quads_to_tris(headq); hv = np.unique(headq)
 # kit points used for the fit: skin on both models. A hair bust has hair above the brows and behind the ears;
 # a beard bust (--beard) is bald but has a beard on the jaw, chin, cheeks and upper lip.
-P = V[hv]
+# The zones are measured on the reference (male) head and carried to this body by vertex (shared layout).
+P = V[hv]; Vr = reference_vertices(); Pr = P if Vr is None else Vr[hv]
 if '--beard' in sys.argv:
-    use = ((P[:, 2] > 1.685) | (P[:, 1] > 0.02)) & (P[:, 2] > 1.50)
+    use = ((Pr[:, 2] > 1.685) | (Pr[:, 1] > 0.02)) & (Pr[:, 2] > 1.50)
 else:
-    use = (P[:, 2] < 1.745) & ~((P[:, 1] > 0.0) & (P[:, 2] > 1.625)) & (P[:, 2] > 1.50)
+    use = (Pr[:, 2] < 1.745) & ~((Pr[:, 1] > 0.0) & (Pr[:, 2] > 1.625)) & (Pr[:, 2] > 1.50)
 K = P[use]; nose_k = V[hv][np.argmin(np.where(np.abs(P[:, 0]) < 0.004, P[:, 1], 9))]
 
 g, buf, RP, RUV, RF = load_mesh(raw_path)

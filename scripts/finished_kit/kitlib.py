@@ -62,6 +62,25 @@ def vertex_normals(V, F):
     return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-20)
 
 
+def reference_vertices():
+    """The reference body's fitted vertices (the male kit, REF_KIT), or None for the reference body itself.
+    Every body shares its layout, so a vertex or a point on a triangle names the same place on both."""
+    return np.load(REF_KIT + 'work/fit_eyes.npz')['V'] if REF_KIT else None
+
+
+def reference_points(C, T, fi, V):
+    """Points C lying on triangles T[fi] of this body's mesh V, carried to the same place on the reference body by
+    their barycentric coordinates. Zones measured once on the reference head (hair_fit.py, hair_cut.py: hairline,
+    face, ears) then hold on every body. The reference body gets C back unchanged."""
+    Vr = reference_vertices()
+    if Vr is None: return C
+    A, B, D = V[T[fi, 0]], V[T[fi, 1]], V[T[fi, 2]]; e1, e2, p = B - A, D - A, C - A
+    d11, d12, d22 = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1); p1, p2 = (p * e1).sum(1), (p * e2).sum(1)
+    den = np.where(np.abs(d11 * d22 - d12 ** 2) > 1e-30, d11 * d22 - d12 ** 2, 1.0)
+    v = (d22 * p1 - d12 * p2) / den; w = (d11 * p2 - d12 * p1) / den
+    return Vr[T[fi, 0]] * (1 - v - w)[:, None] + Vr[T[fi, 1]] * v[:, None] + Vr[T[fi, 2]] * w[:, None]
+
+
 def quads_to_tris(Q):
     return np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
 
