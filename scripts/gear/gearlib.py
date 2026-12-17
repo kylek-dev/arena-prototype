@@ -242,8 +242,21 @@ def make_test_body(body, table=ELF_TEST, ears=True, key="Elf"):
 
 BODIES = {
     "human-male": lambda: load_kit("human-male"),
+    # the fitted female kit (scripts/bodyfit on feat/human-female-kit, head B), not in Git yet;
+    # PITBORN_FEMALE_KIT points elsewhere
+    "human-female": lambda: load_kit("human-female", KIT_FILES["human-female"]),
     "elf-test": lambda: make_test_body(load_kit("elf-test")),
 }
+
+
+FEMALE_KIT = os.path.expanduser(os.environ.get(
+    "PITBORN_FEMALE_KIT", "~/pitborn-art/bodyfit/human-female-head/kit/meshy-human-female.glb"))
+KIT_FILES = {"human-female": FEMALE_KIT}
+
+
+def available_bodies():
+    """Body names whose kit file is present (the source body first)."""
+    return [n for n in BODIES if os.path.exists(KIT_FILES.get(n, KIT))]
 
 
 def check_same_layout(src, dst):
@@ -283,6 +296,351 @@ def rigid_transfer(src, dst, piece_obj, bone):
     m = M(((A[0, 0], A[1, 0], A[2, 0], A[3, 0]), (A[0, 1], A[1, 1], A[2, 1], A[3, 1]),
            (A[0, 2], A[1, 2], A[2, 2], A[3, 2]), (0, 0, 0, 1)))
     return m, res
+
+
+def helmet_rest(body, region):
+    """Rest positions of a body region as they are with a helmet on (the ear fold applied)."""
+    if region == "Body_Head" and body.fold:
+        kb = body.get(region).data.shape_keys.key_blocks[body.fold]
+        return [d.co.copy() for d in kb.data]
+    return body.rest[region]
+
+
+def _phi(r):
+    # the 3D biharmonic kernel, written -r so it is conditionally positive definite with a
+    # constant term and the smoothing adds to the diagonal: least bending energy, and it
+    # grows only linearly away from the head, so crests and horns far out are carried, not
+    # flung. (Rounded kernels such as multiquadrics were tried: with pushing points 5 mm
+    # apart they ring and bend the piece far more.)
+    return -r
+
+
+class Spline:
+    """3D biharmonic spline: the smoothest field (least bending energy) through the given
+    displacements at points X, plus a constant shift. No linear term: the affine change is
+    fitted separately, and a linear term would stretch the whole piece to suit a few points.
+    `smooth` (metres) lets it miss them very slightly, which keeps it stable."""
+
+    def __init__(self, X, U, smooth=1e-4):
+        n = len(X)
+        K = _phi(np.linalg.norm(X[:, None] - X[None], axis=2))
+        S = np.block([[K + smooth * np.eye(n), np.ones((n, 1))], [np.ones((1, n)), np.zeros((1, 1))]])
+        self.Si = np.linalg.inv(S)
+        self.X = X
+        self.set(U)
+
+    def set(self, U):
+        sol = self.Si @ np.vstack([U, np.zeros((1, 3))])
+        self.w, self.c = sol[:-1], sol[-1]
+
+    def cardinal(self, Q):
+        """How much each point's displacement shows at Q (rows: Q, columns: X)."""
+        B = np.hstack([_phi(np.linalg.norm(np.asarray(Q)[:, None] - self.X[None], axis=2)), np.ones((len(Q), 1))])
+        return (B @ self.Si)[:, :-1]
+
+    def __call__(self, Q):
+        Q = np.asarray(Q, float).reshape(-1, 3)
+        out = np.repeat(self.c[None], len(Q), axis=0)
+        for i in range(0, len(Q), 2048):
+            out[i:i + 2048] += _phi(np.linalg.norm(Q[i:i + 2048, None] - self.X[None], axis=2)) @ self.w
+        return out
+
+
+class HeadWarp:
+    """Non-rigid transfer for rigid head pieces (helmets), ADR 0129.
+
+    Every body has the source body's vertex layout, so head vertex i on one body
+    is head vertex i on another. The warp is the body's best-fit affine change
+    around the attach bone (`rigid_transfer`) plus the smoothest residual field
+    (a 3D biharmonic spline, see `Spline`) that does two things and no more:
+
+    - at the two eye centres the piece moves exactly as the eyes moved, so its eye
+      and face openings stay over the eyes;
+    - wherever skin (head or brows) would come closer to the piece than `target`
+      (or than the piece's authored gap there, if that is smaller), or cross it,
+      a point under that skin pushes the nearest part of the piece away from it
+      (along the skin's normal where it is crossed) by just what it lacks. The
+      pushes are solved together, so each moves the piece exactly that far at the
+      tight spot, and repeated until no skin is too close.
+
+    Where the new head is smaller than the affine guess the piece is left where the
+    affine put it (looser is not a crossing), so the design changes only where it
+    has to. Pushing points are head vertices at least `spacing` apart, set `depth`
+    under the skin: the kernel has a sharp point at each, and there the piece never
+    is, so it only sees the smooth part. Ears are left out on bodies that fold them
+    under helmets (a shape key); on bodies without a fold they are skin like any
+    other. On the source body nothing moves. The piece stays rigid to its bone in
+    game; the warp only makes a per-body variant at build time. `grow` scales the
+    affine guess uniformly about the eyes first (`transfer_piece` chooses it). If
+    the pushes have not cleared every skin vertex after `rounds`, the warp stops
+    and the gate's own checks report it.
+
+    mode "follow" makes every head vertex move the piece as it moved itself (the
+    piece keeps its authored gap everywhere, so it copies every difference between
+    the heads); kept for comparison: it bends designs far more."""
+
+    def __init__(self, src, dst, piece_obj, bone, target=0.003, spacing=0.005, depth=0.01,
+                 smooth=1e-4, margin=0.03, mode="push", rounds=12, grow=1.0):
+        self.affine, self.affine_residual = rigid_transfer(src, dst, piece_obj, bone)
+        self.A = A = np.array(self.affine)
+        if grow != 1.0:   # a uniform scale about the eyes on top of the affine (no distortion)
+            em = sum(dst.eyes(), V()) / 2
+            Sg = np.eye(4)
+            Sg[:3, :3] *= grow
+            Sg[:3, 3] = np.array(em) * (1 - grow)
+            self.A = A = Sg @ A
+        P0, tris = mesh_arrays(piece_obj)
+        lo, hi = P0.min(0) - margin, P0.max(0) + margin
+        # the skin that must stay clear: head and brows, in rest, as worn under a helmet
+        X, Y, N, head = [], [], [], []
+        for r in ("Body_Head", "Brows_Natural"):
+            so, do = src.get(r), dst.get(r)
+            if r in src.rest:
+                xs, ys = np.array(src.rest[r]), np.array(helmet_rest(dst, r))
+            else:
+                xs = np.array([v.co for v in so.data.vertices])
+                ys = np.array([v.co for v in do.data.vertices])
+            ok = np.all((xs >= lo) & (xs <= hi), axis=1)
+            if r == "Body_Head" and dst.fold:
+                ok &= np.array([ear_mask(v.co) == 0 for v in so.data.vertices])
+            X.append(xs[ok]); Y.append(ys[ok]); head.append(np.full(ok.sum(), r == "Body_Head"))
+            N.append(np.array([v.normal for v in so.data.vertices])[ok])
+        X, Y, N, head = map(np.concatenate, (X, Y, N, head))
+        R = Y - (X @ A[:3, :3].T + A[:3, 3])          # where each skin vertex lands off the affine guess
+        self.residual_max = float(np.linalg.norm(R, axis=1).max())
+        # pushing points: head vertices one per cube of `spacing`, `depth` under the skin
+        hi_ = np.flatnonzero(head)
+        key = np.floor(X[hi_] / spacing).astype(np.int64)
+        dc = np.linalg.norm(X[hi_] - (key + 0.5) * spacing, axis=1)
+        order = np.lexsort((dc, key[:, 2], key[:, 1], key[:, 0]))
+        first = np.ones(len(order), bool)
+        first[1:] = np.any(key[order][1:] != key[order][:-1], axis=1)
+        drv = hi_[np.sort(order[first])]
+        owner = np.argmin(np.linalg.norm(X[:, None] - X[drv][None], axis=2), axis=1)   # each skin vertex's nearest
+        ex = np.array([np.array(e) for e in src.eyes()])
+        ey = np.array([np.array(e) for e in dst.eyes()])
+        eu = ey - (ex @ A[:3, :3].T + A[:3, 3])
+        if mode == "follow":
+            self.field = Spline(np.vstack([ex, X[drv]]), np.vstack([eu, R[drv]]), smooth)
+            self.rounds, self.pushes, self.min_gap = 1, len(drv), None
+            return
+        DX = X[drv] - depth * N[drv]
+        # where each skin vertex meets the authored piece on the source body
+        sb = BVHTree.FromPolygons([V(c) for c in P0], [list(t) for t in tris])
+        near = [sb.find_nearest(V(x), 0.03) for x in X]
+        has = np.array([h[0] is not None for h in near])
+        Pn = np.array([h[0] if h[0] is not None else (0, 0, 0) for h in near], float)
+        D0 = Pn - X
+        L0 = np.linalg.norm(D0, axis=1)
+        D0 /= np.maximum(L0, 1e-9)[:, None]
+        # never ask for more room than the piece gave this skin on the source body
+        want = np.where(has, np.minimum(target, L0), target)
+        act = []                      # active pushing points (indices into drv)
+        U = np.zeros((0, 3))
+        self.field = Spline(ex, eu, smooth)
+        self.rounds = 0
+        while True:
+            self.rounds += 1
+            W = self(P0)
+            wb = BVHTree.FromPolygons([V(c) for c in W], [list(t) for t in tris])
+            nr = [wb.find_nearest(V(y), 0.05) for y in Y]
+            gap = np.array([h[3] if h[0] is not None else 0.05 for h in nr])
+            sig = np.full(len(X), np.inf)
+            sig[has] = ((self(Pn[has]) - Y[has]) * D0[has]).sum(1)   # gap along the authored direction (below 0: crossed)
+            lack = want - np.minimum(gap, sig)
+            self.min_gap = float(np.minimum(gap, sig).min())
+            bad = lack > 2e-4
+            if not bad.any() or self.rounds > rounds:
+                break
+            # for each pushing point, its worst skin vertex: the piece point there and the way out
+            worst = {}
+            for j in np.flatnonzero(bad):
+                k = int(owner[j])
+                if k not in worst or lack[j] > lack[worst[k]]:
+                    worst[k] = j
+            ks, hp, ad, need = [], [], [], []
+            for k, j in worst.items():
+                if sig[j] < gap[j]:   # crossed: the authored meeting point, out along the skin normal
+                    sp, a = Pn[j], N[j]
+                else:                 # the nearest point of the piece, back in source space, straight away
+                    loc, _, fi, _ = nr[j]
+                    t3 = tris[fi]
+                    b = barycentric_transform(loc, *[V(W[q]) for q in t3], V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1)))
+                    sp = b[0] * P0[t3[0]] + b[1] * P0[t3[1]] + b[2] * P0[t3[2]]
+                    a = np.array((loc - V(Y[j])).normalized())
+                ks.append(k); hp.append(sp); ad.append(a); need.append(lack[j])
+            # the pushing points under the tight spots join, holding the field's current value,
+            # so joining moves nothing
+            new = [k for k in ks if k not in act]
+            if new:
+                U = np.vstack([U, self.field(DX[new])])
+                act += new
+                self.field = Spline(np.vstack([ex, DX[act]]), np.vstack([eu, U]), smooth)
+            # solve the pushes together: push_k along a_k so that each tight spot moves out by its lack
+            C = self.field.cardinal(np.array(hp))[:, 2:]          # rows: tight spots, columns: active points
+            col = [act.index(k) for k in ks]
+            Ad = np.array(ad)
+            M = C[:, col] * (Ad @ Ad.T)
+            push = np.linalg.lstsq(M, np.array(need), rcond=None)[0]
+            push = np.clip(push, 0.0, 0.02)
+            U[col] += push[:, None] * Ad
+            self.field.set(np.vstack([eu, U]))
+        self.pushes = len(act)
+
+    def affine_points(self, pts):
+        P = np.asarray(pts, float).reshape(-1, 3)
+        return P @ self.A[:3, :3].T + self.A[:3, 3]
+
+    def __call__(self, pts):
+        P = np.asarray(pts, float).reshape(-1, 3)
+        return self.affine_points(P) + self.field(P)
+
+    def apply(self, piece_obj):
+        """Warp a piece in place (its transform must already be applied)."""
+        me = piece_obj.data
+        co = np.zeros(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        me.vertices.foreach_set("co", self(co.reshape(-1, 3)).ravel())
+        me.update()
+
+
+GROWS = (1.0, 1.01, 1.02, 1.03, 1.04, 1.05)
+# how far the warp may change a design (see `distortion`), set before the warp was measured;
+# the gate's defaults
+LIMITS = {"stretch_p99": 0.06, "stretch_max": 0.12, "anisotropy_p99": 0.10, "anisotropy_max": 0.15,
+          "bend_p99_deg": 1.5, "bend_max_deg": 4.0}
+
+
+def transfer_piece(src, dst, piece_obj, slot, method=None, limits=LIMITS):
+    """Carry a rigid piece (transform applied, source body's rest space) to `dst`, in place.
+    Head pieces take `HeadWarp`; other rigid pieces, or method "affine", take the affine
+    change alone. For head pieces the warp is tried with the piece first grown uniformly
+    by each of GROWS (about the eyes; a uniform scale keeps the design's proportions) and
+    the least growth whose distortion meets `limits` (see `distortion`) is kept: a slightly
+    larger helmet needs far smaller pushes. If none meets them, the one closest to them
+    is kept and the gate reports the failure. Returns (info dict, function mapping
+    source points to dst points)."""
+    bone = SLOTS[slot][0]
+    if dst is src:
+        return {"method": "none (source body)"}, lambda p: np.asarray(p, float).reshape(-1, 3)
+    method = method or ("warp" if slot.startswith("head") else "affine")
+    me = piece_obj.data
+    if method == "warp":
+        P0, tris = mesh_arrays(piece_obj)
+        best = None
+        for g in GROWS:
+            w = HeadWarp(src, dst, piece_obj, bone, grow=g)
+            d = distortion(w.affine_points(P0), w(P0), tris)
+            over = max(d[k] / v for k, v in limits.items()) if limits else 0.0
+            if best is None or over < best[0]:
+                best = (over, g, w)
+            if over <= 1.0:
+                break
+        over, g, w = best
+        w.apply(piece_obj)
+        return ({"method": "affine + biharmonic warp", "affine_residual_mm": round(w.affine_residual * 1000, 2),
+                 "grow": g, "pushes": w.pushes, "rounds": w.rounds,
+                 "warp_min_gap_mm": round(w.min_gap * 1000, 2)}, w)
+    m, res = rigid_transfer(src, dst, piece_obj, bone)
+    A = np.array(m)
+    co = np.zeros(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    f = lambda p: np.asarray(p, float).reshape(-1, 3) @ A[:3, :3].T + A[:3, 3]
+    me.vertices.foreach_set("co", f(co).ravel())
+    me.update()
+    return {"method": "affine", "affine_residual_mm": round(res * 1000, 2)}, f
+
+
+def mesh_arrays(obj, world=True):
+    """Welded vertex positions (n,3) and triangles (m,3) of a mesh; texture seams joined."""
+    me = obj.data
+    co = np.zeros(len(me.vertices) * 3)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    if world:
+        mw = np.array(obj.matrix_world)
+        co = co @ mw[:3, :3].T + mw[:3, 3]
+    tris = []
+    for p in me.polygons:
+        vs = list(p.vertices)
+        tris += [(vs[0], vs[i], vs[i + 1]) for i in range(1, len(vs) - 1)]
+    return co, np.array(tris, np.int64)
+
+
+def distortion(p0, p1, tris, min_height=0.0002, min_aspect=0.1):
+    """How a piece's shape changed from p0 to p1 (same vertices), with any uniform scale removed.
+    stretch: edge length change against the median change; anisotropy: per triangle, how much
+    more it stretched one way than the other (s1/s2 - 1); bend: change of the angle between
+    neighbouring faces, in degrees (a new crease).
+    Percent numbers are fractions here. Slivers (a triangle less than `min_height` tall,
+    or less tall than `min_aspect` of its longest edge) are left out: a reduced mesh has
+    many, their shape cannot be seen, and a long thin triangle turns the slightest
+    curve of the field into a large shear."""
+    _, inv = np.unique(np.round(p0, 6), axis=0, return_inverse=True)   # weld seams
+    inv = inv.ravel()
+    t = inv[tris]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    q0 = np.zeros((inv.max() + 1, 3)); q0[inv] = p0
+    q1 = np.zeros_like(q0); q1[inv] = p1
+    e0a, e0b = q0[t[:, 1]] - q0[t[:, 0]], q0[t[:, 2]] - q0[t[:, 0]]
+    e1a, e1b = q1[t[:, 1]] - q1[t[:, 0]], q1[t[:, 2]] - q1[t[:, 0]]
+    n0 = np.cross(e0a, e0b)
+    a0 = np.linalg.norm(n0, axis=1)
+    longest = np.max(np.stack([np.linalg.norm(e0a, axis=1), np.linalg.norm(e0b, axis=1),
+                               np.linalg.norm(e0b - e0a, axis=1)]), axis=0)
+    height = a0 / np.maximum(longest, 1e-12)
+    good = (height > min_height) & (height > min_aspect * longest)   # slivers: no shape to see, and they magnify noise
+    t, e0a, e0b, e1a, e1b, n0, a0 = t[good], e0a[good], e0b[good], e1a[good], e1b[good], n0[good], a0[good]
+    u = e0a / np.linalg.norm(e0a, axis=1)[:, None]
+    nn = n0 / a0[:, None]
+    v = np.cross(nn, u)
+    B = np.stack([np.stack([(e0a * u).sum(1), (e0a * v).sum(1)], 1), np.stack([(e0b * u).sum(1), (e0b * v).sum(1)], 1)], 2)  # 2x2
+    E = np.stack([e1a, e1b], 2)   # 3x2
+    J = E @ np.linalg.inv(B)
+    s = np.linalg.svd(J, compute_uv=False)
+    aniso = s[:, 0] / np.maximum(s[:, 1], 1e-12) - 1
+    # edges
+    ed = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+    fe = np.concatenate([np.arange(len(t))] * 3)
+    ue, einv = np.unique(ed, axis=0, return_inverse=True)
+    einv = einv.ravel()
+    l0 = np.linalg.norm(q0[ue[:, 1]] - q0[ue[:, 0]], axis=1)
+    l1 = np.linalg.norm(q1[ue[:, 1]] - q1[ue[:, 0]], axis=1)
+    ok = l0 > 1e-5
+    ratio = l1[ok] / l0[ok]
+    stretch = np.abs(ratio / np.median(ratio) - 1)
+    # bend: faces sharing an edge (manifold edges only)
+    m1 = np.cross(e1a, e1b)
+    m1 /= np.maximum(np.linalg.norm(m1, axis=1), 1e-20)[:, None]
+    order = np.argsort(einv, kind="stable")
+    se = einv[order]
+    pair = np.flatnonzero(se[1:] == se[:-1])
+    fa, fb = fe[order[pair]], fe[order[pair + 1]]
+    ang = lambda A, Bn: np.degrees(np.arccos(np.clip((A * Bn).sum(1), -1, 1)))
+    bend = np.abs(ang(m1[fa], m1[fb]) - ang(nn[fa], nn[fb]))
+    pct = lambda x, q: float(np.percentile(x, q)) if len(x) else 0.0
+    return {"stretch_p99": pct(stretch, 99), "stretch_max": float(stretch.max()),
+            "anisotropy_p99": pct(aniso, 99), "anisotropy_max": float(aniso.max()),
+            "bend_p99_deg": pct(bend, 99), "bend_max_deg": float(bend.max()) if len(bend) else 0.0,
+            "scale": float(np.median(ratio))}
+
+
+
+def opening_centre(piece_bvh, eye, h_range=60, v_range=40, step=3):
+    """Seen from one eye: the mean direction (degrees left/right, up/down) of the clear
+    rays through the piece's openings, and the share of rays that are clear."""
+    hs, vs, n = [], [], 0
+    for h in range(-h_range, h_range + 1, step):
+        for v in range(-v_range, v_range + 1, step):
+            d = V((math.sin(math.radians(h)) * math.cos(math.radians(v)), -math.cos(math.radians(h)) * math.cos(math.radians(v)),
+                   math.sin(math.radians(v))))
+            n += 1
+            if piece_bvh.ray_cast(eye + d * 0.004, d, 0.5)[0] is None:
+                hs.append(h)
+                vs.append(v)
+    if not hs:
+        return None, None, 0.0
+    return sum(hs) / len(hs), sum(vs) / len(vs), len(hs) / n
 
 
 class SurfaceMap:

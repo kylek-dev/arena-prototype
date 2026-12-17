@@ -2,7 +2,8 @@
 and render one review sheet. A person looks at a piece only after it passes.
 
 blender -b --factory-startup -P scripts/gear/gate.py -- PIECE.glb --slot head --out DIR
-    [--bodies human-male,elf-test] [--frames 6] [--clips Idle,Attack,...] [--no-render]
+    [--bodies human-male,human-female,elf-test] [--transfer warp|affine] [--frames 6]
+    [--clips Idle,Attack,...] [--export DIR] [--no-render]
 
 PIECE.glb is authored on the source body (human male kit, rest pose, kit space).
 Writes DIR/report.json, DIR/report.md and DIR/sheet.png; exits 1 when a check fails."""
@@ -10,17 +11,29 @@ import argparse, collections, json, math, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy, bmesh
 from gearlib import (V, M, BVHTree, SLOTS, BODIES, reset, imp, base_name, check_same_layout,
-                     rigid_transfer, setup_render)
+                     transfer_piece, mesh_arrays, distortion, opening_centre, available_bodies, setup_render, LIMITS)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("piece")
 ap.add_argument("--slot", required=True, choices=sorted(SLOTS))
 ap.add_argument("--out", required=True)
-ap.add_argument("--bodies", default="human-male,elf-test")
+ap.add_argument("--bodies", default=",".join(available_bodies()), help="the first is the source body")
+ap.add_argument("--transfer", choices=["warp", "affine"], help="default: warp for head pieces, affine for others")
 ap.add_argument("--frames", type=int, default=6, help="frames checked per clip")
 ap.add_argument("--clips", default="", help="comma list; default all clips")
 ap.add_argument("--clearance", type=float, default=0.002, help="smallest allowed gap to covered skin in rest (m)")
 ap.add_argument("--min-texel", type=float, default=10.24, help="px per cm")
+# distortion limits for the per-body warp, measured against the affine placement (uniform scale removed);
+# chosen before the warp was measured, not tuned to it
+ap.add_argument("--max-stretch", type=float, nargs=2, default=(LIMITS["stretch_p99"], LIMITS["stretch_max"]),
+                help="edge length change, p99 and max")
+ap.add_argument("--max-anisotropy", type=float, nargs=2, default=(LIMITS["anisotropy_p99"], LIMITS["anisotropy_max"]),
+                help="one way against the other, p99 and max")
+ap.add_argument("--max-bend", type=float, nargs=2, default=(LIMITS["bend_p99_deg"], LIMITS["bend_max_deg"]),
+                help="degrees of new crease between faces, p99 and max")
+ap.add_argument("--max-eye-shift", type=float, default=0.002, help="eye centre against where the piece put it (m)")
+ap.add_argument("--max-opening-turn", type=float, default=3.0, help="degrees the opening's centre may turn, seen from each eye")
+ap.add_argument("--export", help="write each body's variant of the piece here as GLB")
 ap.add_argument("--no-render", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 os.makedirs(a.out, exist_ok=True)
@@ -34,7 +47,8 @@ bodies = [BODIES[n]() for n in names]
 src = bodies[0]
 for b in bodies[1:]:
     check_same_layout(src, b)
-report = {"piece": os.path.abspath(a.piece), "slot": a.slot, "budget": budget, "bodies": {}, "checks": []}
+report = {"piece": os.path.abspath(a.piece), "slot": a.slot, "budget": budget, "bodies": {}, "checks": [],
+          "ear_folds": {b.name: b.fold for b in bodies}}
 def check(name, ok, detail):
     report["checks"].append({"check": name, "pass": bool(ok), "detail": detail})
 
@@ -57,22 +71,39 @@ def load_piece():
     return p
 pieces = {}
 src_piece = load_piece()
+authored, _ = mesh_arrays(src_piece)
 tri = sum(len(p.vertices) - 2 for p in src_piece.data.polygons)
 check("triangles", tri <= budget, f"{tri} of {budget}")
+maps = {}
+limits = {"stretch_p99": a.max_stretch[0], "stretch_max": a.max_stretch[1], "anisotropy_p99": a.max_anisotropy[0],
+          "anisotropy_max": a.max_anisotropy[1], "bend_p99_deg": a.max_bend[0], "bend_max_deg": a.max_bend[1]}
 for b in bodies:
-    if b is src:
-        p, res = src_piece, 0.0
-    else:
-        p = load_piece()
-        m, res = rigid_transfer(src, b, p, bone)
-        p.matrix_world = m @ p.matrix_world
+    p = src_piece if b is src else load_piece()
+    info, f = transfer_piece(src, b, p, a.slot, a.transfer, limits)
+    maps[b.name] = f
     p.name = f"piece_{b.name}"
     sock = b.get(socket)
     mw = p.matrix_world.copy()
     p.parent = sock
     p.matrix_world = mw
     pieces[b.name] = p
-    report["bodies"][b.name] = {"transfer_residual_mm": round(res * 1000, 2)}
+    r = report["bodies"][b.name] = dict(info)
+    if b is src:
+        continue
+    placed, ptris = mesh_arrays(p)
+    aff = f.affine_points(authored) if hasattr(f, "affine_points") else placed
+    dw = distortion(aff, placed, ptris)
+    dt = distortion(authored, placed, ptris)
+    r["warp_distortion"] = {k: round(v, 4) for k, v in dw.items()}
+    r["total_distortion"] = {k: round(v, 4) for k, v in dt.items()}
+    pc = lambda x: f"{100 * x:.1f}%"
+    ok = all(dw[k] <= v for k, v in limits.items())
+    check(f"{b.name}: design distortion from the warp", ok,
+          f"stretch {pc(dw['stretch_p99'])} p99 / {pc(dw['stretch_max'])} max (limit {pc(a.max_stretch[0])} / {pc(a.max_stretch[1])}); "
+          f"anisotropy {pc(dw['anisotropy_p99'])} / {pc(dw['anisotropy_max'])} (limit {pc(a.max_anisotropy[0])} / {pc(a.max_anisotropy[1])}); "
+          f"bend {dw['bend_p99_deg']:.2f} / {dw['bend_max_deg']:.2f} degrees (limit {a.max_bend[0]} / {a.max_bend[1]}); "
+          f"grown {info.get('grow', 1.0):.2f}; with the affine: stretch {pc(dt['stretch_p99'])} / {pc(dt['stretch_max'])}, "
+          f"anisotropy {pc(dt['anisotropy_p99'])} / {pc(dt['anisotropy_max'])}, bend {dt['bend_p99_deg']:.2f} / {dt['bend_max_deg']:.2f}, scale {dt['scale']:.3f}")
 bpy.context.view_layer.update()
 
 # ---- piece quality, once: open edges, flush overlapping faces, texel density ----
@@ -132,6 +163,10 @@ for act in actions:
         seen.add(k)
         uniq.append(act)
 worst_pose = {}
+src.set_helmet(a.slot.startswith("head"))
+src.pose(None)
+bpy.context.view_layer.update()
+src_eyes = src.eyes()
 for b in bodies:
     p = pieces[b.name]
     others = [q for n, q in pieces.items() if n != b.name]
@@ -169,6 +204,37 @@ for b in bodies:
         r["eye_view_clear_pct"] = round(100 * clear / cone)
         check(f"{b.name}: both eyes see straight out", all(straight), f"left {straight[0]}, right {straight[1]}")
         check(f"{b.name}: field of view through the opening", clear / cone >= 0.5, f"{r['eye_view_clear_pct']}% of rays within 30 degrees left/right clear (need 50%)")
+        # the face opening stays on the eyes: where the transfer put the source eyes against where
+        # this body's eyes are, and the opening's centre as each eye sees it against the source body
+        moved = maps[b.name]([list(e) for e in src_eyes])
+        shift = max((V(m) - e).length for m, e in zip(moved, eyes))
+        r["eye_shift_mm"] = round(shift * 1000, 2)
+        oc = [opening_centre(pt, e) for e in eyes]
+        r["opening_centre_deg"] = [[round(x, 1) if x is not None else None for x in c[:2]] for c in oc]
+        if b is src:
+            src_open = oc
+        turn = max(math.hypot(c[0] - s0[0], c[1] - s0[1]) if c[0] is not None and s0[0] is not None else 99
+                   for c, s0 in zip(oc, src_open))
+        r["opening_turn_deg"] = round(turn, 2)
+        check(f"{b.name}: face opening on the eyes", shift <= a.max_eye_shift and turn <= a.max_opening_turn,
+              f"eye centres {r['eye_shift_mm']} mm from where the piece put them (limit {a.max_eye_shift * 1000:.0f}); "
+              f"opening centre turned {turn:.1f} degrees as each eye sees it (limit {a.max_opening_turn:.0f})")
+        # each face shape (a player's choice) at full strength, at rest: reported, not gated
+        shapes = {}
+        for key in ("Broad", "Lean", "Rugged"):
+            ks = [o.data.shape_keys.key_blocks[key] for o in b.objs if o.type == "MESH" and o.data.shape_keys
+                  and key in o.data.shape_keys.key_blocks]
+            if not ks:
+                continue
+            for kb in ks:
+                kb.value = 1.0
+            bpy.context.view_layer.update()
+            fv, ft = b.world_tris()
+            shapes[key] = len(pt.overlap(BVHTree.FromPolygons(fv, ft)))
+            for kb in ks:
+                kb.value = 0.0
+        bpy.context.view_layer.update()
+        r["face_shape_crossings"] = shapes
     worst = (0, None, None)
     tested = 0
     for act in uniq:
@@ -193,6 +259,20 @@ for b in bodies:
           f"{tested} frames; worst {worst[0]} crossing pairs" + (f" in {worst[1]} frame {worst[2]} {r.get('worst_pose_regions')}" if worst[1] else ""))
     for q in others:
         q.hide_viewport = False
+if a.export:   # each body's variant, in that body's rest space (rides the same socket in game)
+    os.makedirs(a.export, exist_ok=True)
+    stem = os.path.splitext(os.path.basename(a.piece))[0]
+    for n, p in pieces.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        p.select_set(True)
+        mw = p.matrix_world.copy()
+        par = p.parent
+        p.parent = None
+        p.matrix_world = mw
+        bpy.context.view_layer.objects.active = p
+        bpy.ops.export_scene.gltf(filepath=os.path.join(a.export, f"{stem}_{n}.glb"), use_selection=True, export_format="GLB")
+        p.parent = par
+        p.matrix_world = mw
 report["pass"] = all(c["pass"] for c in report["checks"])
 json.dump(report, open(os.path.join(a.out, "report.json"), "w"), indent=1)
 with open(os.path.join(a.out, "report.md"), "w") as f:
@@ -227,6 +307,11 @@ if not a.no_render:
             path = os.path.join(a.out, f"{b.name}_{tag}.png")
             shot(path, ctr + d.normalized() * dist, ctr, lens)
             row.append(path)
+        eyes = b.eyes()   # close-up of the face opening, straight at the eyes
+        em = (eyes[0] + eyes[1]) / 2
+        path = os.path.join(a.out, f"{b.name}_face.png")
+        shot(path, em + V((0.0, -0.42, 0.02)), em + V((0, 0, 0.004)), 70)
+        row.append(path)
         path = os.path.join(a.out, f"{b.name}_game.png")
         shot(path, V((0, -9.0, 4.5)), V((0, 0, 1.0)), 110)
         row.append(path)
@@ -242,7 +327,9 @@ if not a.no_render:
             row.append(path)
             b.pose(None)
         tiles.append(row)
-    json.dump({"rows": tiles, "bodies": names}, open(os.path.join(a.out, "tiles.json"), "w"))
+    json.dump({"rows": tiles, "bodies": names, "views": ["front", "three-quarter", "side", "back", "face opening",
+                                                       "game distance", "worst clip frame"]},
+              open(os.path.join(a.out, "tiles.json"), "w"))
 
 sys.stdout.flush()
 os._exit(0 if report["pass"] else 1)   # Blender ignores SystemExit from -P scripts

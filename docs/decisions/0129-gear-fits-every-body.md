@@ -35,7 +35,8 @@ multiply the work by eight.
 - **Gear is authored once,** on the source body (the human male kit in its rest
   pose), and carried to every body by script (`scripts/gear`):
   - rigid pieces (head, shoulders) take the best-fit affine change of the
-    body around their bone;
+    body around their bone; head pieces then take a smooth warp that keeps
+    them clear of the new head (below, 2026-12-17);
   - body-hugging pieces follow the body surface triangle by triangle;
   - ears fold under helmets with a body shape key.
 - **Fit shells, not shape templates.** Each slot gets a fit shell built from
@@ -82,6 +83,76 @@ multiply the work by eight.
   head in 30 places, and one pair of flush overlapping faces. These are the
   fit problems the user found by eye.
 
+## Helmets on the female head (2026-12-17)
+
+**Status: proposed. Built and gated on 2026-12-17 at the user's request; it
+becomes the accepted transfer for head pieces once the user has reviewed the
+sheets.** The female body's numbers are from her pilot kit.
+
+The fitted female kit (head B, `scripts/bodyfit` on `feat/human-female-kit`)
+has the shared layout, but her head differs from the male's in ways no affine
+change follows: wider, with the back of the skull and the ears further out.
+After the best-fit affine change the helmet shell came within 0.1 mm of her
+head (the gate needs 2 mm); head vertices still sat up to 9.7 mm off the
+affine guess. (The earlier count of about 705 crossings came mostly from an error in the
+tool: it set the affine change as the object's transform, which keeps only
+location, rotation and scale. The female's change has a shear; dropping it
+turned the helmet about the origin at the floor, up to 50 mm off at head
+height. The affine change is now baked into the vertices.)
+
+Decision: head pieces take a **warp** at build time, one variant per body; in
+game the piece still rides the Head bone rigidly.
+
+1. The affine change, as before.
+2. A uniform growth about the eyes, the least of 0%, 1% ... 5% for which the
+   bend limits below hold (a uniform scale keeps the design's proportions).
+3. The smoothest extra field (least bending energy: a 3D biharmonic spline)
+   that moves the piece at the two eye centres exactly as the eyes moved, and
+   moves it away from any skin (head, brows, and ears on bodies without an ear
+   fold) that is closer than 3 mm, or than the piece's own gap on the source
+   body if smaller, by just what it lacks. The pushes are solved together and
+   repeated until no skin is too close. The spline's points sit 1 cm under
+   the skin, so the piece only meets its smooth part.
+
+Where the new head is smaller, the piece is left alone; looser is not a
+crossing. The method needs no matching guesswork: the shared layout says which
+skin, eye and normal on one body is which on the other.
+
+Rejected: making the helmet follow every head vertex (it keeps its authored
+gap everywhere). On the female it copied every difference between the two
+heads into the design: surface stretch 12% (p99), one-way stretch 24%, new
+creases of 6 degrees (p99) and 11 at most. Pushing without the uniform growth
+passed everything but one crease of 5.4 degrees over her ears (limit 4).
+
+New gate checks, with limits set before the warp was measured: design
+distortion of the warp against the affine placement (stretch 6% p99 and 12%
+at most; one-way stretch 10% and 15%; new crease 1.5 and 4 degrees; slivers
+left out) and the face opening on the eyes (eye centres within 2 mm of where
+the piece put them; the opening's centre, as each eye sees it, turned 3
+degrees at most). Crossings with each face shape at full strength are
+reported, not gated.
+
+Results (gate runs of 2026-12-17, all bodies at rest and 60 clip frames each;
+`~/pitborn-art/bodyfit/gear-gate-helmet-v2/`):
+
+| Piece, body | Grown | Pushes | Crossings rest / clips | Smallest gap | Opening turned | Stretch p99 / max | One-way p99 / max | Crease p99 / max |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Shell (and trimmed shell), male | source | none | 0 / 0 | 4.2 mm | 0 | | | |
+| Shell, female | 2% | 2 | 0 / 0 | 3.1 mm | 1.2 degrees | 1.5% / 2.6% | 2.3% / 2.7% | 0.22 / 0.63 degrees |
+| Shell, elf test | 0% | 0 | 0 / 0 | 7.2 mm | 0.4 degrees | 0.0% / 0.0% | 0.0% / 0.0% | 0.00 / 0.01 degrees |
+| Meshy helmet, female | 2% | 7 | 0 / 0 | 2.9 mm | 1.0 degrees | 1.9% / 4.4% | 3.5% / 8.0% | 1.07 / 3.82 degrees |
+
+The shell passes the whole gate on all three bodies. The Meshy helmet's
+transfer passes on the female, but the piece still fails as before: a 1.4 mm
+gap on the male (1.3 mm on the elf test body, which the warp keeps, since it
+never asks for more room than the design gave) and one pair of flush faces.
+The `Lean` face shape at full strength moves the ears out, and they cross the
+sides of both helmets on the male too (62 and 40 triangle pairs; 66 and 44 on
+the female). The elf test body, whose ears fold under helmets, has none. The
+male and female kits have no ear fold, so their ears are skin the helmet
+must clear; with a face shape they do not. Open: give every body an ear fold
+(as this ADR already says) or have the warp clear every face shape.
+
 ## Not done yet
 
 - Skin-weight transfer and gate checks for skinned slots (chest, gloves,
@@ -89,8 +160,11 @@ multiply the work by eight.
 - Shells for the other slots.
 - More shared materials beyond the first trim set (plain steel, gold and
   crimson fills for large surfaces).
-- Real race and female bodies. The female human, built by ADR 0053's fit, is
-  the first test that the layout holds.
+- Real race bodies. The female human (pilot kit, above) is the first real
+  body after the source.
+- Face shapes in the fit: the shell and the warp use each body's base face;
+  with `Lean` the ears cross (above). Ear folds for the male and female kits,
+  or face shapes in the warp: the user decides.
 - Delivery as KTX2 (BC7 colour, BC5 normals) with PNG fallbacks; Bevy 0.20.1
   cannot load Basis textures on the web.
 

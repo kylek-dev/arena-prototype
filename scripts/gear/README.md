@@ -19,8 +19,8 @@ layout differs.
 | --- | --- |
 | `gearlib.py` | Loads bodies, builds the elf **test** body, moves pieces between bodies, poses bodies, renders on the GPU (CUDA). |
 | `helmet_shell.py` | Builds the helmet fit shell outward from the head: the inside surface every helmet must stay outside of, the eye opening where the eyes look out, the face opening and the lowest edge. It fixes fit only; a design's outside shape is free. |
-| `gate.py` | Puts one piece on every body and runs the checks below; writes `report.json`, `report.md` and the renders; exits 1 on a failure. |
-| `sheet.py` | Tiles a gate run's renders into `sheet.png` (needs Pillow). |
+| `gate.py` | Puts one piece on every body (the transfer below) and runs the checks below; writes `report.json`, `report.md` and the renders, and with `--export DIR` each body's variant as GLB; exits 1 on a failure. |
+| `sheet.py` | Tiles a gate run's renders into `sheet.png` (a row per body) and `compare.png` (the bodies side by side, a row per view). Needs Pillow. |
 | `trim_sheet.py` | Turns a generated trim sheet into the shared trim set: each band made seamless left to right (cut along the best-matching line, no blending), plus normal and roughness/metal maps and `trim.json` with the band positions. Needs numpy and Pillow. |
 
 ## Bodies
@@ -28,16 +28,46 @@ layout differs.
 | Name | What it is |
 | --- | --- |
 | `human-male` | The shipped kit. The source body. |
+| `human-female` | The fitted female kit with head B, built by `scripts/bodyfit` on `feat/human-female-kit` (not in Git yet). Read from `~/pitborn-art/bodyfit/human-female-head/kit/meshy-human-female.glb`, or from `PITBORN_FEMALE_KIT`. Has no ear fold: her ears are skin the helmet must clear. |
 | `elf-test` | The kit reshaped by per-bone length and thickness changes (1.90 m, slimmer, longer legs and neck, 5% narrower face) with pointed ears and an `EarTuck` fold for helmets. A stand-in that proves the transfer, not an elf design. |
 
-Real race and female bodies join `BODIES` in `gearlib.py` once they are built
-with the kit's layout (ADR 0053's scaffold fit).
+Other race bodies join `BODIES` in `gearlib.py` once they are built with the
+kit's layout. The gate runs every body whose kit file is present unless
+`--bodies` names them.
 
 ## How gear moves
 
-- **Rigid pieces** (helmets, shoulder guards) ride their socket. On another
-  body they take the least-squares affine change of the vertices that move
-  with the attach bone alone (weight 0.9 or more, ears left out).
+- **Head pieces** (helmets) ride the head socket. On another body they take
+  `transfer_piece` with `HeadWarp`:
+  1. the affine change below;
+  2. a uniform growth about the eyes: the least of 0%, 1% ... 5% for which the
+     bend limits of the gate hold (a uniform scale keeps the design's
+     proportions, and a slightly larger helmet needs far smaller pushes);
+  3. the smoothest extra field that moves the piece at the two eye centres
+     exactly as the eyes moved, so the eye and face openings stay over the
+     eyes, and moves it away from any skin (head, brows, and ears on bodies
+     without an ear fold) closer than 3 mm, or than the piece's own gap there
+     on the source body if that is smaller, by just what that skin lacks. The
+     pushes are solved together and repeated until no skin is too close.
+
+  "Smoothest" is least bending energy: a 3D biharmonic spline whose points sit
+  1 cm under the skin, 5 mm apart, so the piece only meets the field's smooth
+  part. Where the new head is smaller than the affine guess the piece is left
+  alone (looser is not a crossing). All bodies share one vertex layout, so the
+  skin, eyes and normals on both bodies are known vertex by vertex; no matching
+  is guessed. On the source body nothing moves. In game the piece stays rigid
+  on the Head bone; the warp only makes one variant per body at build time
+  (`gate.py --export DIR` writes them).
+  Why not make the piece follow every head vertex (keeping its authored gap
+  everywhere)? It copies every difference between two heads into the design:
+  on the female it stretched the shell 12% (p99) and made new creases of 6
+  degrees (p99), 11 at most. The warp above stretched it 1.5% with creases
+  under 1 degree.
+- **Other rigid pieces** (shoulder guards) take the least-squares affine change
+  of the vertices that move with the attach bone alone (weight 0.9 or more,
+  ears left out), baked into the vertices. (Until 2026-12-17 it was set as the
+  object's transform, which keeps no shear: on the female that put the helmet
+  up to 50 mm off at head height.)
 - **Body-hugging pieces** follow the body surface triangle by triangle
   (`SurfaceMap`). Skin-weight transfer for skinned pieces is not written yet,
   so the gate accepts rigid slots only for now.
@@ -55,6 +85,26 @@ Per body: nothing crosses the body at rest, the smallest gap to the head
 (2 mm or more), both eyes see straight out, at least half of the rays within
 30 degrees left and right of each eye are clear, and nothing crosses the body
 in any frame checked of every kit clip (6 frames per clip by default).
+
+Per body other than the source, for the transfer:
+
+- **Design distortion** of the warp, against where the affine alone put the
+  piece, uniform scale removed: edge length change (6% p99, 12% at most),
+  how much more a triangle stretched one way than the other (10% p99, 15% at
+  most) and the change of the angle between neighbouring faces, a new crease
+  (1.5 degrees p99, 4 at most). Triangles under 0.2 mm tall are left out. The
+  report also gives the same numbers with the affine included. These limits
+  were set before the warp was measured; a piece that cannot meet them fails,
+  and the limits are not loosened for it.
+- **Face opening on the eyes:** the source eye centres, carried by the
+  transfer, land within 2 mm of this body's eye centres, and the mean direction
+  of the clear rays through the openings, seen from each eye (60 degrees left
+  and right, 40 up and down), turns no more than 3 degrees from the source
+  body's. The first holds by construction for the warp; it is there for the
+  affine transfer.
+
+Reported, not gated: crossings with each face shape (`Broad`, `Lean`,
+`Rugged`) at full strength, at rest.
 
 ## The shared trim
 
@@ -108,7 +158,7 @@ python3 scripts/gear/trim_sheet.py $OUT/trim/source/trim_gemini_v1.png $OUT/trim
 $BL -b --factory-startup -P scripts/gear/helmet_shell.py -- $OUT/shells/helmet_t-visor_trim.glb --view-h 28 --view-up 8 --view-down 6 --trim $OUT/trim
 # gate a piece (heavy: run under scripts/with-lock.sh), then tile the sheet
 scripts/with-lock.sh -- timeout 2400 $BL -b --factory-startup -P scripts/gear/gate.py -- $OUT/shells/helmet_t-visor.glb --slot head --out $OUT/gate/shell
-python3 scripts/gear/sheet.py $OUT/gate/shell
+~/dev/bodyfit-venv/bin/python scripts/gear/sheet.py $OUT/gate/shell   # any Python with Pillow
 ```
 
 Outputs go to the art workspace (`~/pitborn-art/gear`), outside Git. One gate
