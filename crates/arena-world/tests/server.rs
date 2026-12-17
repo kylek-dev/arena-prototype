@@ -1583,6 +1583,26 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
     );
     assert_eq!(a.error().await, ErrorCode::Replaced);
 
+    // A look change mid-match (`SetLook`, protocol 46) is ignored: the
+    // seat keeps the look it locked on joining and plays on.
+    a2.send(&ClientMessage::SetLook {
+        appearance: Box::new(look_b.clone()),
+    })
+    .await;
+    a2.input(forward()).await;
+    let seq = a2.seq;
+    loop {
+        match a2.next().await {
+            Some(ServerMessage::Appearances(looks)) => {
+                assert_eq!(looks, vec![Some(look_a.clone()), Some(look_b.clone())]);
+            }
+            Some(ServerMessage::Snapshot(snapshot)) if snapshot.ack == seq => break,
+            Some(ServerMessage::Error(code)) => panic!("closed: {code:?}"),
+            Some(_) => {}
+            None => panic!("still open"),
+        }
+    }
+
     a2.leave().await;
     b.leave().await;
     running.shut_down(Duration::ZERO).await.unwrap();

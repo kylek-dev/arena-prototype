@@ -342,5 +342,17 @@ describe("character appearance", () => {
     expect(netSpecs[1].kit.id).toBe("human-female");
     expect(netSpecs[2].kit.id).toBe("human-male");
     expect(netSpecs[3].kit.id).toBe("human-male");
+
+    // In a hub world (ADR 0057 amended 2026-12-17) the player's own fighter,
+    // local actor 0, shows the local look at once; the others stay as relayed.
+    const female = { ...quaterniusLook, body: "female" };
+    const liveSpecs = resolveRosterSpecs(kits, female, p1, parsed, true);
+    expect(liveSpecs).toHaveLength(4);
+    expect(liveSpecs[0].kit.id).toBe("human-female");
+    expect(liveSpecs.slice(1).map((spec) => spec.kit.id)).toEqual(
+      netSpecs.slice(1).map((spec) => spec.kit.id),
+    );
+    // A match shows the look relayed for the seat, whatever the local look.
+    expect(resolveRosterSpecs(kits, female, p1, parsed)[0].kit.id).toBe("human-male");
   });
 });

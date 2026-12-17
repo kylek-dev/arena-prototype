@@ -103,6 +103,10 @@ fn client_samples() -> Vec<ClientMessage> {
         ClientMessage::SetClass {
             class: WireClass(Class::Gladiator),
         },
+        // A look change (protocol 46, ADR 0057 amended 2026-12-17).
+        ClientMessage::SetLook {
+            appearance: Box::new(sample_appearance()),
+        },
     ]
 }
 
@@ -1131,7 +1135,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 45);
+    assert_eq!(PROTOCOL_VERSION, 46);
     assert_eq!(
         ClientMessage::Hello {
             protocol: 45,
@@ -1192,7 +1196,7 @@ fn the_wire_layout_is_pinned() {
         ClientMessage::Hello {
             protocol: 39,
             ticket: vec![0xAB, 0xCD],
-            appearance: Some(Box::new(compact)),
+            appearance: Some(Box::new(compact.clone())),
             class: None,
         }
         .encode(),
@@ -1211,6 +1215,25 @@ fn the_wire_layout_is_pinned() {
             b'n', // variants
             0,    // class: None
         ]
+    );
+    // SetLook (protocol 46): variant 4, then the look's bytes exactly as
+    // in `Hello` (after its `Some` and before its class).
+    let hello = ClientMessage::Hello {
+        protocol: 39,
+        ticket: vec![0xAB, 0xCD],
+        appearance: Some(Box::new(compact.clone())),
+        class: None,
+    }
+    .encode();
+    let mut set_look = vec![4];
+    set_look.extend_from_slice(&hello[6..hello.len() - 1]);
+    assert_eq!(set_look[1..5], [3, b'e', b'l', b'f']);
+    assert_eq!(
+        ClientMessage::SetLook {
+            appearance: Box::new(compact.clone()),
+        }
+        .encode(),
+        set_look
     );
     assert_eq!(
         ServerMessage::Welcome(Welcome {
@@ -2174,6 +2197,13 @@ fn malformed_frames_are_rejected_not_trusted() {
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
+            Err(DecodeError::OverLimit)
+        );
+        let set_look = ClientMessage::SetLook {
+            appearance: Box::new(bad.clone()),
+        };
+        assert_eq!(
+            ClientMessage::decode(&set_look.encode()),
             Err(DecodeError::OverLimit)
         );
         let server_msg = ServerMessage::Appearances(vec![Some(bad), None]);

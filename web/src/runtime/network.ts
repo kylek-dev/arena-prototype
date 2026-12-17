@@ -15,6 +15,7 @@ import {
   backoffMs,
   encodeHello,
   encodeSetClass,
+  encodeSetLook,
   endsLink,
   isAppearances,
   isMemberRelay,
@@ -35,6 +36,7 @@ import {
   beforeMatch,
   customizerVisible,
   enterArena,
+  ownLookLive,
   remoteAppearances,
 } from "../state/appearance";
 import { classById } from "../domain/classes";
@@ -62,7 +64,9 @@ export type LinkDeps = {
   tab: StorageLike | null;
   /** Per browser: remembers the last match for an offered rejoin. */
   device: StorageLike | null;
-  /** Optional saved look to lock on join and send in `Hello`. */
+  /** Optional saved look. A match locks it on join and sends it in each
+   * `Hello`; a hub world gets the current one in each `Hello` and again
+   * whenever it changes (`lookChanged`; ADR 0057 amended 2026-12-17). */
   appearance?: () => Appearance | null;
   /** Optional hook called synchronously whenever a match link ends or resets. */
   onReset?: () => void;
@@ -107,6 +111,9 @@ export function createLink(deps: LinkDeps) {
   });
   let ticket: MatchTicket | null = null;
   let lockedLook: Appearance | null = null;
+  /** The look frame this socket's server last heard (hub worlds), so an
+   * unchanged look is not sent again. */
+  let sentLook: string | null = null;
   let socket: SocketLike | null = null;
   let generation = 0;
   let opened = 0;
@@ -141,6 +148,7 @@ export function createLink(deps: LinkDeps) {
     queue = [];
     ticket = null;
     lockedLook = null;
+    sentLook = null;
     deps.onReset?.();
     store(deps.tab, TAB_KEY, null);
     // The seat is gone for good: do not offer it again later. A seat taken
@@ -173,11 +181,13 @@ export function createLink(deps: LinkDeps) {
       // Frames from an older socket are stale once a new one is open.
       queue = [];
       // A hub world seats the player as the chosen class from the start
-      // (ADR 0128); a match is never told.
-      if (ticket)
-        next.send(
-          encodeHello(ticket.ticket, lockedLook, undefined, ticket.world ? chosenClass() : null),
-        );
+      // (ADR 0128); a match is never told. A hub world also gets the look
+      // as it is now, a match the one locked on joining.
+      if (ticket) {
+        const look = liveWorld() ? currentLook() : lockedLook;
+        sentLook = look ? lookKey(look) : null;
+        next.send(encodeHello(ticket.ticket, look, undefined, ticket.world ? chosenClass() : null));
+      }
       update({ phase: "open", attempt: 0 });
     };
     next.onmessage = (event) => {
@@ -225,6 +235,21 @@ export function createLink(deps: LinkDeps) {
     const index = chosenClass();
     const frame = index === null ? null : encodeSetClass(index);
     if (frame) to.send(frame);
+  };
+  /** A hub world (not watching): the player's look changes there live
+   * (ADR 0057 amended 2026-12-17); a match keeps the look locked at join. */
+  const liveWorld = () => Boolean(ticket?.world && !ticket.spectator);
+  const currentLook = () => deps.appearance?.() ?? null;
+  const lookKey = (look: Appearance) => encodeSetLook(look)?.join(",") ?? null;
+  const sendLook = (to: SocketLike) => {
+    if (!liveWorld()) return;
+    const look = currentLook();
+    const frame = look ? encodeSetLook(look) : null;
+    if (!frame) return;
+    const key = frame.join(",");
+    if (key === sentLook) return;
+    sentLook = key;
+    to.send(frame);
   };
   const retry = () => {
     if (!ticket || timer !== null) return;
@@ -288,6 +313,11 @@ export function createLink(deps: LinkDeps) {
     classChanged() {
       if (socket?.readyState === OPEN) sendClass(socket);
     },
+    /** The player changed their look: a hub world hears it at once (ADR
+     * 0057 amended 2026-12-17); a match keeps the look locked at join. */
+    lookChanged() {
+      if (socket?.readyState === OPEN) sendLook(socket);
+    },
     /** The engine's status report; a final error ends the link. */
     onStatus(raw: unknown) {
       const status = parseStatus(raw);
@@ -324,6 +354,18 @@ export function installJoinLinks(link: Link, win: Window = window) {
 
 /** How long a class choice must stand before a hub world is told it. */
 const CLASS_SETTLE_MS = 300;
+/** How long a look must stand before a hub world is told it: a slider
+ * dragged or colours clicked through send only where they stop. The player
+ * sees their own look at once. */
+export const LOOK_SETTLE_MS = 300;
+
+/** Whether `state` is a live hub world link this player plays in: their
+ * own look then shows as they change it (ADR 0057 amended 2026-12-17). */
+export function ownsLiveLook(state: LinkState) {
+  return (
+    Boolean(state.world) && !state.spectator && state.phase !== "idle" && state.phase !== "ended"
+  );
+}
 
 export function browserLink() {
   const safe = (get: () => Storage) => {
@@ -356,11 +398,25 @@ export function browserLink() {
     clearTimeout(settle);
     settle = setTimeout(() => link.classChanged(), CLASS_SETTLE_MS);
   });
+  // A hub world shows a changed look to everyone (ADR 0057 amended
+  // 2026-12-17), once it settles; the player's own fighter shows it at once.
+  let lookSettle: ReturnType<typeof setTimeout> | undefined;
+  const stopLook = appearance.subscribe(() => {
+    clearTimeout(lookSettle);
+    lookSettle = setTimeout(() => link.lookChanged(), LOOK_SETTLE_MS);
+  });
+  const live = () => ownLookLive.set(ownsLiveLook(link.state.get()));
+  live();
+  const stopLive = link.state.subscribe(live);
   return {
     ...link,
     dispose() {
       clearTimeout(settle);
+      clearTimeout(lookSettle);
       stopClass();
+      stopLook();
+      stopLive();
+      ownLookLive.set(false);
       link.dispose();
     },
   };

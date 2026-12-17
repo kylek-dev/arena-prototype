@@ -3,6 +3,7 @@ import {
   backoffMs,
   encodeHello,
   encodeSetClass,
+  encodeSetLook,
   ERROR_CODES,
   isFinalError,
   isWelcome,
@@ -17,6 +18,7 @@ import {
 import {
   createLink,
   installJoinLinks,
+  ownsLiveLook,
   takeJoinFragment,
   type LinkDeps,
 } from "../../web/src/runtime/network";
@@ -238,12 +240,12 @@ describe("network match identity", () => {
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 45, ticket: [0xab, 0xcd], appearance: None }
-    expect([...encodeHello("abcd")]).toEqual([0, 45, 2, 0xab, 0xcd, 0, 0]);
+    // arena-protocol: Hello { protocol: 46, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 46, 2, 0xab, 0xcd, 0, 0]);
     // Hello.class (ADR 0128): Some, then the class's wire index.
-    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 45, 2, 0xab, 0xcd, 0, 1, 1]);
-    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 45, 2, 0xab, 0xcd, 0, 0]);
-    expect(PROTOCOL_VERSION).toBe(45);
+    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 46, 2, 0xab, 0xcd, 0, 1, 1]);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 46, 2, 0xab, 0xcd, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(46);
     // Lengths and versions past 127 use more varint bytes.
     const long = encodeHello("00".repeat(300), 300);
     expect([...long.slice(0, 5)]).toEqual([0, 0xac, 0x02, 0xac, 0x02]);
@@ -266,7 +268,7 @@ describe("protocol corners the runtime speaks itself", () => {
     const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
     expect([...withLook]).toEqual([
       0,
-      45,
+      46,
       2,
       0xab,
       0xcd,
@@ -311,7 +313,7 @@ describe("protocol corners the runtime speaks itself", () => {
         groups: {},
         variants: {},
       }),
-    ]).toEqual([0, 45, 2, 0xab, 0xcd, 0, 0]);
+    ]).toEqual([0, 46, 2, 0xab, 0xcd, 0, 0]);
   });
 
   it("encodes SetClass as arena-protocol's golden frame (ADR 0128)", () => {
@@ -319,6 +321,27 @@ describe("protocol corners the runtime speaks itself", () => {
     expect([...(encodeSetClass(1) ?? [])]).toEqual([3, 1]);
     expect([...(encodeSetClass(0) ?? [])]).toEqual([3, 0]);
     for (const bad of [-1, 1.5, 256, Number.NaN]) expect(encodeSetClass(bad)).toBeNull();
+  });
+
+  it("encodes SetLook as arena-protocol's golden frame (protocol 46)", () => {
+    // ClientMessage::SetLook { appearance }: variant 4, then the look's
+    // bytes exactly as in Hello (after its Some, before its class).
+    const look = {
+      version: 1 as const,
+      ancestry: "elf",
+      body: "male",
+      skinTone: "fair",
+      hairColor: "black",
+      facialHairColor: "grey",
+      eyes: "blue",
+      build: 0.5,
+      groups: { hair: "Hair_Long" },
+      variants: { Ranger: "green" },
+    };
+    const hello = encodeHello("abcd", look);
+    expect([...(encodeSetLook(look) ?? [])]).toEqual([4, ...hello.slice(6, -1)]);
+    // A look that does not encode is never sent.
+    expect(encodeSetLook({ ...look, body: "../secret" })).toBeNull();
   });
 
   it("reads Error frames with arena-protocol's code order and nothing else", () => {
@@ -376,6 +399,76 @@ describe("network link", () => {
     sockets[1].open();
     link.classChanged();
     expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
+  });
+
+  it("tells a hub world each look change and greets it with the current look, never a match", () => {
+    const sockets: FakeSocket[] = [];
+    const timers: (() => void)[] = [];
+    const base = {
+      version: 1 as const,
+      ancestry: "human",
+      body: "male",
+      skinTone: "fair",
+      hairColor: "black",
+      facialHairColor: "black",
+      eyes: "brown",
+      build: 0.5,
+      groups: { hair: "Short" },
+      variants: {},
+    };
+    let look = base;
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: (run) => timers.push(run),
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      appearance: () => look,
+    });
+    link.join({ ...ticket, world: true });
+    expect(ownsLiveLook(link.state.get())).toBe(true);
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", base)]);
+    // The same look again is not sent; a new one is, as SetLook.
+    link.lookChanged();
+    expect(sockets[0].sent).toHaveLength(1);
+    const female = { ...base, body: "female" };
+    look = female;
+    link.lookChanged();
+    expect(sockets[0].sent.at(-1)).toEqual(encodeSetLook(female));
+    link.lookChanged();
+    expect(sockets[0].sent).toHaveLength(2);
+    // A reconnect greets the world with the look as it is now.
+    const red = { ...female, hairColor: "red", facialHairColor: "red" };
+    look = red;
+    sockets[0].drop();
+    timers.shift()?.();
+    sockets[1].open();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01", red)]);
+    link.lookChanged();
+    expect(sockets[1].sent).toHaveLength(1);
+
+    // A match keeps the look locked at join: never told of a change.
+    link.join(ticket);
+    expect(ownsLiveLook(link.state.get())).toBe(false);
+    sockets[2].open();
+    look = base;
+    link.lookChanged();
+    expect(sockets[2].sent).toEqual([encodeHello("ab01", red)]);
+    // Nor is a watcher of a world.
+    link.join({ ...ticket, world: true, spectator: true });
+    expect(ownsLiveLook(link.state.get())).toBe(false);
+    sockets[3].open();
+    look = female;
+    link.lookChanged();
+    expect(sockets[3].sent).toEqual([encodeHello("ab01")]);
+    link.leave();
+    expect(ownsLiveLook(link.state.get())).toBe(false);
   });
 
   it("greets each socket itself and hands the engine its frames by generation", () => {

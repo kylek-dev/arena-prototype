@@ -100,6 +100,12 @@ impl Client {
     async fn leave(mut self) {
         let _ = self.sink.close().await;
     }
+    async fn send(&mut self, message: &ClientMessage) {
+        self.sink
+            .send(Message::binary(message.encode()))
+            .await
+            .unwrap();
+    }
 }
 
 async fn report(
@@ -358,4 +364,68 @@ async fn an_empty_world_ends_and_the_same_id_starts_a_fresh_one() {
     assert_eq!(snapshot.hub_arena().unwrap().players(), 1);
     assert_eq!(gauge(&metrics.worlds_active), 1);
     again.leave().await;
+}
+
+fn wire_look(body: &str) -> arena_protocol::WireAppearance {
+    arena_protocol::WireAppearance {
+        ancestry: "human".into(),
+        body: body.into(),
+        skin_tone: "fair".into(),
+        hair_color: "black".into(),
+        facial_hair_color: "black".into(),
+        eyes: "brown".into(),
+        build: 50,
+        groups: vec![("hair".into(), "short".into())],
+        variants: Vec::new(),
+    }
+}
+
+/// A hub player's look change (`SetLook`, protocol 46, ADR 0057 amended
+/// 2026-12-17) reaches everyone in the world as a fresh `Member` at once,
+/// without a reconnect; a look the decoder refuses closes the connection
+/// as `Malformed`.
+#[tokio::test]
+async fn a_look_change_in_a_hub_world_reaches_everyone_at_once() {
+    let server = server().await;
+    let mut first = Client::join(server.addr, ticket(&server, 7, 1)).await;
+    let _ = first.snapshot().await;
+    let mut second = Client::join(server.addr, ticket(&server, 7, 2)).await;
+    let _ = second.snapshot().await;
+    let rook = arena_protocol::Handle::new("Rook", 1);
+    first
+        .send(&ClientMessage::SetLook {
+            appearance: Box::new(wire_look("female")),
+        })
+        .await;
+    for client in [&mut second, &mut first] {
+        let member = client
+            .until(|message| match message {
+                ServerMessage::Member(member) if member.handle == rook => {
+                    Some(member.as_ref().clone())
+                }
+                _ => None,
+            })
+            .await;
+        assert_eq!(member.appearance, Some(wire_look("female")));
+    }
+    // A look with a path in it never decodes: the connection is closed.
+    let mut bad = ClientMessage::SetLook {
+        appearance: Box::new(wire_look("female")),
+    }
+    .encode();
+    // Rewrite "female" (the body) as "../fem": same length, refused.
+    let at = bad
+        .windows(6)
+        .position(|w| w == b"female")
+        .expect("the body on the wire");
+    bad[at..at + 6].copy_from_slice(b"../fem");
+    first.sink.send(Message::binary(bad)).await.unwrap();
+    let error = first
+        .until(|message| match message {
+            ServerMessage::Error(code) => Some(*code),
+            _ => None,
+        })
+        .await;
+    assert_eq!(error, arena_protocol::ErrorCode::Malformed);
+    second.leave().await;
 }
