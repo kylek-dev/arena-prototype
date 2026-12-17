@@ -21,6 +21,7 @@ layout differs.
 | `helmet_shell.py` | Builds the helmet base shell outward from the head: clearance, eye opening cut where the eyes look out, T opening, flat rim, closed surface. A fitting template, not art. |
 | `gate.py` | Puts one piece on every body and runs the checks below; writes `report.json`, `report.md` and the renders; exits 1 on a failure. |
 | `sheet.py` | Tiles a gate run's renders into `sheet.png` (needs Pillow). |
+| `trim_sheet.py` | Turns a generated trim sheet into the shared trim set: each band made seamless left to right (cut along the best-matching line, no blending), plus normal and roughness/metal maps and `trim.json` with the band positions. Needs numpy and Pillow. |
 
 ## Bodies
 
@@ -55,6 +56,45 @@ Per body: nothing crosses the body at rest, the smallest gap to the head
 30 degrees left and right of each eye are clear, and nothing crosses the body
 in any frame checked of every kit clip (6 frames per clip by default).
 
+## The shared trim
+
+`trim_gemini_v1.png` (1932 px, in `~/pitborn-art/gear/trim/source`) was made by
+the user in Gemini on the web on 2026-12-16 from the prompt below; the band
+rows in `trim_sheet.py` match that image. `helmet_shell.py --trim DIR` dresses
+the shell: knotwork hem, gold line, vine band across the brow, gold frames
+round the openings, gold edges on every cut, hammered steel elsewhere.
+
+<details><summary>Trim prompt</summary>
+
+A seamless TRIM SHEET texture for a fantasy game, square image, viewed
+perfectly flat and front-on (orthographic, no perspective, no camera angle).
+The image is made of 10 horizontal strips stacked from top to bottom, each
+running the full width of the image. Every strip must tile seamlessly
+left-to-right: the pattern at the left edge continues exactly at the right
+edge. Strips are separated by clean straight horizontal borders, no gaps, no
+background between them. Style: hand-painted stylized-realistic, like premium
+painted game armor textures. Dark gunmetal steel, warm burnished gold, deep
+crimson. Crisp, sharp, high-contrast ornament that stays readable when small.
+Even, flat studio lighting with only gentle painted highlights and painted
+crevice shading inside engravings; no cast shadows, no directional light, no
+reflections of an environment, no glare. No text, no letters, no logos, no
+symbols of real brands or religions. Strips from top to bottom (approximate
+share of the image height): 1. (12%) Raised gold filigree: flowing scrolling
+vines and leaf curls in burnished gold on dark steel, fine engraved detail.
+2. (6%) Plain polished gold rim with a bevel highlight along both edges.
+3. (10%) Dark blued steel band with a single row of evenly spaced round gold
+rivets. 4. (8%) Deep crimson enamel inlay framed above and below by thin gold
+lines. 5. (14%) Wide ornate gold border with a repeating interlaced scroll
+motif, very crisp. 6. (6%) Narrow twisted gold rope cord. 7. (10%) Hammered
+dark steel plate with light worn edges, no ornament. 8. (12%) Dark steel with
+thin engraved lines inlaid in gold, a subtle geometric repeating pattern.
+9. (6%) Dark steel with a thin double gold pinstripe. 10. (16%) Crimson leather
+strap with stitched edges along top and bottom. Make it look like it belongs
+on the same armor set: matching gold tone across all strips, matching steel
+tone, consistent level of detail.
+
+</details>
+
 ## Commands
 
 ```sh
@@ -62,6 +102,9 @@ BL=~/dev/blender-5.3/blender
 OUT=~/pitborn-art/gear
 # the helmet base shell
 $BL -b --factory-startup -P scripts/gear/helmet_shell.py -- $OUT/shells/helmet_t-visor.glb --view-h 28 --view-up 8 --view-down 6
+# the shared trim set, then the shell dressed with it
+python3 scripts/gear/trim_sheet.py $OUT/trim/source/trim_gemini_v1.png $OUT/trim
+$BL -b --factory-startup -P scripts/gear/helmet_shell.py -- $OUT/shells/helmet_t-visor_trim.glb --view-h 28 --view-up 8 --view-down 6 --trim $OUT/trim
 # gate a piece (heavy: run under scripts/with-lock.sh), then tile the sheet
 scripts/with-lock.sh -- timeout 2400 $BL -b --factory-startup -P scripts/gear/gate.py -- $OUT/shells/helmet_t-visor.glb --slot head --out $OUT/gate/shell
 python3 scripts/gear/sheet.py $OUT/gate/shell

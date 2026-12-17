@@ -62,6 +62,10 @@ multiply the work by eight.
 - The helmet shell (5,200 triangles) **passed** every check on both bodies:
   4.2 mm and 4.7 mm smallest gaps, eyes clear, 85% and 88% of the view rays
   clear, nothing crossing in 60 clip frames per body.
+- The shared trim set, from a trim sheet the user generated in Gemini and
+  made seamless by `trim_sheet.py`, dressed the same shell (vine brow band,
+  knotwork hem, gold frames). It still passed every check, at a median 86
+  pixels per centimetre of the 2048 colour map.
 - The reduced Meshy helmet (12,000 triangles) **failed** four checks without a
   person looking: a 1.4 mm gap on the human, its surface crossing the elf's
   head in 30 places, and one pair of flush overlapping faces. These are the
@@ -72,7 +76,8 @@ multiply the work by eight.
 - Skin-weight transfer and gate checks for skinned slots (chest, gloves,
   boots and the rest).
 - Shells for the other slots.
-- The shared trim strip and materials (needs a generated trim image).
+- More shared materials beyond the first trim set (plain steel, gold and
+  crimson fills for large surfaces).
 - Real race and female bodies. The female human, built by ADR 0053's fit, is
   the first test that the layout holds.
 - Delivery as KTX2 (BC7 colour, BC5 normals) with PNG fallbacks; Bevy 0.20.1
