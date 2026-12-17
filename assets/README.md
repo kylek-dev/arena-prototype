@@ -2801,13 +2801,48 @@ stubble on 2026-11-25 after two rounds of fixes; the last fix (the ponytail
 clearing the back) awaits their browser check. AI assistance does not
 establish exclusive rights.
 
+## Human female kit built from Meshy models (2026-12-17)
+
+`assets/characters/kits/meshy-human-female/` (`meshy-human-female.glb`,
+`kit.json`): the finished human female of
+[ADR 0053](../docs/decisions/0053-finished-character-kits.md), installed
+as built by [scripts/finished_kit](../scripts/finished_kit/README.md) with the
+separate head of the body fitter (`scripts/bodyfit`,
+`bodies/human-female-head.yaml`) into
+`~/pitborn-art/bodyfit/human-female-head/kit/`. The file is tracked in Git
+like the male's (6.9 MB when installed).
+
+- **Body shape and paint:** Meshy (Pro plan) multi-image to 3D, task
+  `01a28178-796a-704d-9adb-c69c83b9e912` (2026-12-16), from front, side and
+  back concept images in the art workspace
+  (`character-sheets/human/female/`). She keeps her painted top.
+- **Head:** a separate bust, Meshy multi-image to 3D (latest geometry, meshy-7
+  texture at 4K), task `01a28219-47ba-735f-9e57-32e56e959769`, from front,
+  side and back views; `nano-banana-pro` image edits
+  `01a28218-587e-7544-add8-642e0f3f3851` and
+  `01a28218-63e0-700e-a885-7b6493075062` made from the same concept images
+  (recorded in the art workspace's `head_v1/PROVENANCE.txt`). The bust's
+  shoulders and painted neckline are cut off and the head is fitted onto the
+  kit's layout.
+- **Topology, UV layout, skin weights, face shapes, skeleton, sockets and
+  clips:** exactly the human male kit's (`layout_from: human-male`), so the
+  same terms as his MakeHuman/MPFB (CC0), Quaternius UAL1 (CC0), repository
+  (MIT) and Meshy parts apply; see the male kit above.
+- **Hairstyles:** below.
+- **Tools:** as for the male kit. Anthropic Claude Opus 5.5 (Claude Code)
+  wrote the fitter, the pipeline changes and this entry.
+
+Meshy states paid-plan output is under a private commercial licence; confirm
+the terms before shipping. The user has not yet reviewed her in the browser.
+AI assistance does not establish exclusive rights.
+
 ## Human female hairstyles (2026-12-17)
 
 Four hairstyles for the human female kit (`Hair_Braid`, `Hair_Bob`,
 `Hair_Pixie`, `Hair_Bun` in `meshy-human-female.glb`), made the way the male's
 were, by [scripts/finished_kit](../scripts/finished_kit/README.md). She has no
-beards, at the user's choice. The built kit is not in Git yet; the sources and
-build are under `~/pitborn-art/human-female-hair/`.
+beards, at the user's choice. The sources and build are under
+`~/pitborn-art/human-female-hair/`.
 
 - **Concepts:** `nano-banana-2` multi-view image edits in Meshy (Pro plan),
   6 credits each, of front, side and back renders of her own bald head (a copy

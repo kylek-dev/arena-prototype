@@ -198,6 +198,17 @@ option the shipped kits lack falls back as before: to the human of that body,
 then to the first kit, and to the option `none` or the group's first option.
 The customizer offers one body type, no ancestry choice and no outfits.
 
+## The human female ships (2026-12-17)
+
+The human female (`meshy-human-female`), built by the same pipeline on the
+male's mesh layout with a separately made head, ships beside the male. No code
+selects her: `character_kits.prebuilt` ships every kit folder under
+`assets/characters/kits/`, and the customizer's body choice lists the bodies
+of the shipped kits, so it now offers Male and Female. She has four
+hairstyles and no beards; a body with only `none` in a group shows no picker
+for it. A look whose hairstyle is the male's (the default swept-back) shows
+her bald until a style is chosen. Pending the user's browser review.
+
 ## Evidence
 
 - Offline: clip renders of the shipped GLB in Blender for all ten clips, mesh

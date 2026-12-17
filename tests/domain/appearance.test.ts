@@ -15,6 +15,8 @@ import {
   type Kit,
 } from "../../web/src/domain/appearance";
 
+import femaleManifest from "../../assets/characters/kits/meshy-human-female/kit.json";
+import maleManifest from "../../assets/characters/kits/meshy-human-male/kit.json";
 import { finishedKit, humanKit } from "./kit-fixture";
 
 const none = { id: "none", label: "None", nodes: [], covers: [] };
@@ -192,6 +194,30 @@ describe("character appearance", () => {
     const helmed = visible(renderSpec(kit, { ...look, groups: { ...look.groups, head: "Helm" } }));
     expect(helmed).toContain("Helm");
     expect(helmed).not.toContain("Hair_SweptBack");
+  });
+
+  it("the shipped finished kits offer a human male and a human female with her own hairstyles", () => {
+    // prepare_character adds the one shared scale to each manifest (character_kits.prebuilt).
+    const kits = parseKits([maleManifest, femaleManifest].map((k) => ({ ...k, scale: 1.0656 })));
+    expect(kits.map((k) => k.id)).toEqual(["meshy-human-male", "meshy-human-female"]);
+    expect(selectKit(kits, defaultAppearance)?.id).toBe("meshy-human-male");
+    const her = selectKit(kits, { ...defaultAppearance, body: "female" });
+    expect(her?.id).toBe("meshy-human-female");
+    if (!her) return;
+    // She has no beards (the user's choice), so the customizer hides that picker.
+    expect((her.groups.beard ?? []).every((o) => o.id === "none")).toBe(true);
+    const styles = her.groups.hair.filter((o) => o.id !== "none");
+    expect(styles.length).toBeGreaterThan(1);
+    for (const style of styles) {
+      const look = { ...defaultAppearance, body: "female", hairColor: "blonde" };
+      const spec = renderSpec(her, { ...look, groups: { ...look.groups, hair: style.id } });
+      for (const node of style.nodes) {
+        expect(visible(spec)).toContain(node);
+        expect(spec.materials.find((m) => m.name === node)?.tint).toEqual(
+          hairColors.find((c) => c.id === "blonde")?.rgb,
+        );
+      }
+    }
   });
 
   it("selects kits by ancestry and body, falling back to the human body", () => {

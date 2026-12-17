@@ -4,7 +4,8 @@ Offline tooling that rebuilds a generated body into a finished character kit,
 as decided in [ADR 0053](../../docs/decisions/0053-finished-character-kits.md).
 It produces `meshy-human-male.glb` (or `meshy-human-female.glb`) and
 `kit.json`. Nothing here runs in the game build or in the browser: the game
-ships the built file from `assets/characters/kits/meshy-human-male/`.
+ships the built files from `assets/characters/kits/meshy-human-male/` and
+`assets/characters/kits/meshy-human-female/`.
 
 ## Bodies
 
@@ -186,6 +187,9 @@ Shared modules: `kitlib.py` (paths, spaces, mesh helpers), `mh.py` (scaffold),
 ```sh
 cp "$PITBORN_ART/human-male-kit/out/"{meshy-human-male.glb,kit.json} \
    ../../assets/characters/kits/meshy-human-male/
+# the female, built with the separate head:
+cp "$PITBORN_ART/bodyfit/human-female-head/kit/"{meshy-human-female.glb,kit.json} \
+   ../../assets/characters/kits/meshy-human-female/
 python3 ../prepare_character.py      # ships every kit into web/public
 ../build-web.sh                      # refreshes dist for `npm run serve`
 ```

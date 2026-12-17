@@ -254,6 +254,24 @@ class KitTests(unittest.TestCase):
                         self.assertEqual(entry['materials'][node]['tint'], tint, node)
                         self.assertLessEqual(entry['triangles'][node], 8000, node)
 
+    def test_installed_finished_kits_offer_each_body_once_on_one_layout(self):
+        # ADR 0053: the human male and female ship; the female is built on the male's layout
+        # (scripts/finished_kit, layout_from), so outfits and gear find the same regions, sockets and slots.
+        entries = [json.loads(m.read_text()) for m in sorted(k.PREBUILT.glob('*/kit.json'))]
+        bodies = [(e['ancestry'], e['body']) for e in entries]
+        self.assertEqual(len(bodies), len(set(bodies)), bodies)
+        self.assertIn(('human', 'male'), bodies)
+        self.assertIn(('human', 'female'), bodies)
+        first = entries[0]
+        for entry in entries[1:]:
+            self.assertEqual(entry['regions'], first['regions'], entry['id'])
+            self.assertEqual(sorted(entry['sockets']), sorted(first['sockets']), entry['id'])
+            self.assertEqual(entry['slots'], first['slots'], entry['id'])
+        for entry in entries:
+            glb = k.PREBUILT / entry['id'] / f"{entry['id']}.glb"
+            # arena-client's local payload budget for one prepared kit (character.rs)
+            self.assertLess(glb.stat().st_size, 14_000_000, glb.name)
+
     def test_optional_race_kits_are_skipped_when_not_installed(self):
         missing = k.race('elf', 'female')
         missing.base = Path('/nonexistent/Elf_Female.glb')
