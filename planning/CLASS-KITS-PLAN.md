@@ -679,7 +679,7 @@ Per-class boxes (check when a–g are done):
 - [x] PlagueDoctor (done 2026-12-16: steps a–g, PRs #243, #246 and this one; looks, icons, clips and text pending human review; empty-handed)
 - [x] Riftcaller (done 2026-12-17: steps a–g, its slices 1 and 3 and this one; looks, icons, clips and text pending human review; empty-handed; Tear model open)
 - [ ] Wildkeeper
-- [ ] Bloodbinder
+- [x] Bloodbinder (done 2026-12-17: steps a–g, PRs #249, #250 and this one; looks, icons and text pending human review; empty-handed, its own clips open)
 - [ ] Tidesinger
 
 ### Phase 4: wrap-up

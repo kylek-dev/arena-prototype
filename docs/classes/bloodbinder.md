@@ -1,8 +1,8 @@
 # Bloodbinder
 
 **Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3
-slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
-[Status](#status)). Proposal 2026-12-12 (revised:
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-17; see [Status](#status)). Proposal 2026-12-12 (revised:
 area limits). Numbers and decisions proposed while the user slept are
 listed under Open questions, to confirm.
 **Resource:** Blood (0–100). Each round starts at 20 Blood. The Bloodbinder
@@ -85,7 +85,14 @@ with the faster recipe (2026-12-14). What is implemented:
   data (`checked = true`): its Resource line lists every Blood gain, the
   decay and every spender's cost, and `the_bloodbinder_guide_matches_its_data`
   fails when a retune leaves a typed number stale. Pending human review.
-- **Icons** (step d) are their own slice; the icon ids are set.
+- **Icons** (step d): 26 of 26 painted, none pending: the 23 abilities,
+  the passives Lifeprice and Bled Thin and the class emblem (a dark iron
+  needle threaded with a glowing crimson thread), which the class picker
+  and the guide header show. All were made with Meshy's image-to-image
+  (nano-banana-2-1) from prompts written to the style brief, with the same
+  three style references as the other classes' icons
+  ([assets/README.md](../../assets/README.md), Bloodbinder icons). Pending
+  human review.
 
 Not built: the Bloodbinder's own clips, a held item, and a HUD tell for
 Bled Thin (see Open questions).

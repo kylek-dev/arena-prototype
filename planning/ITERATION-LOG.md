@@ -2567,3 +2567,11 @@ The clearest questions:
 - **Changes:** 25 icons (22 abilities with Rift Bolt, the passives Restless Space and Brimming, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 100 in all) through the Meshy MCP server from the prompts in the brief's template with the same three style references, at the user's request; all first takes, none remade; 50 WebPs, provenance with hashes and Meshy task ids, ADR 0120's class list, a UI-REVIEW entry, the kit file's Status and header, the plan's step d note and the Riftcaller's per-class box ticked (a–g done), the BACKLOG icon note.
 - **Checks Observed:** `python3 -m unittest discover -s tests/unit -p 'test_*.py'` OK (70 tests, 2 skipped without Pillow); `test_prepare_icons.py` under uv with Pillow and NumPy OK (10 tests); `npm test` pass (node unit tests and 898 Vitest); `prepare_icons.py --check` on the 25 Riftcaller ids: all present. No Rust, WASM or web build run (no code changed).
 - **Next Recommended Slice:** the Wildkeeper's icons.
+## 2026-12-17 — Class kits Phase 3, Bloodbinder step d: icons
+- **Branch / Commit:** `auto/bloodbinder-icons`
+- **Base / PR:** `main`
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 step d for the Bloodbinder, its last step.
+- **Changes:** 26 icons (23 abilities with Vein Hook, the passives Lifeprice and Bled Thin, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 104 in all) through the Meshy MCP server from prompts in the brief's template with the same three style references, at the user's request; all first takes, none refused; 52 WebPs, provenance with hashes and task ids, a pending UI review entry, the kit file's Status, ADR 0120's class line and the Bloodbinder's class box checked.
+- **Checks Observed:** `prepare_icons.py --check` on the 26 Bloodbinder ids: all present (the full `--check` exits 1 in this worktree only for the other classes' masters, which live in the main checkout); `test_prepare_icons.py` 10 tests OK (2 image tests skipped without Pillow, all 10 OK under uv with Pillow 12.3.0 and NumPy 2.2.6); all Python unit tests 70 OK (2 skipped); `npm test` 88 node tests and 898 Vitest tests passed. Rust tests and `build-web.sh` not run (no data, code or web change).
+- **Next Recommended Slice:** the Tidesinger's icons.
