@@ -3,8 +3,11 @@
 model, 'Fine' a slimmer version of Natural. Textures are near-neutral grey with alpha, tinted by hair colour.
 Another body (REF_KIT) reuses the male kit's brow quads exactly, its window is their extent on this body, and
 without a retopologized model its 'Bold' is a heavier version of Natural.
-A body with BODY['brow_stroke'] redraws its painted brow as a clean tapered stroke (Natural, Bold, Fine widths).
+A body with BODY['brow_stroke'] redraws its painted brow as a clean tapered stroke (Natural, Bold, Fine widths);
+BROW_STROKE=off in the environment keeps the painted brow as it is, BROW_ALPHA=soft makes its coverage follow its darkness
+(scripts/bodyfit, a head painted elsewhere).
 -> work/brows.npz, tex/brows_*.png"""
+import os
 import numpy as np, cv2
 from PIL import Image
 from kitlib import *
@@ -49,6 +52,9 @@ skin = lum(sample(KIT + 'work/tex_skin.png'))
 def brow_alpha(path):
     p = sample(path); d = skin - lum(p); warm = p[..., 0] - p[..., 2] > 0.08         # darker than the skin there, and brow-coloured
     a = np.clip((d - 0.05) / 0.16, 0, 1) * ok * warm
+    if os.environ.get('BROW_ALPHA') == 'soft':                                      # a painted brow of hair strokes: coverage in proportion to
+        q = np.percentile(d[(a > 0.5)], 97) if (a > 0.5).any() else 0.2             # its darkness, full only in the darkest strokes
+        a = np.clip((d - 0.02) / max(q - 0.02, 1e-3), 0, 1) * ok * warm
     core = cv2.morphologyEx((a > 0.85).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))   # solidly dark: the brow, not lid shading
     lab_n, lab, stats, _ = cv2.connectedComponentsWithStats(core)
     if lab_n > 1:                                                                   # keep the brow itself (largest solid patch) and its soft edge
@@ -75,7 +81,7 @@ def stroke(a, width, taper):
     ends = np.clip(np.minimum((xs - x0) / (0.05 * len(xs)), (x1 - xs) / (0.03 * len(xs))), 0, 1)
     out[:, xs] *= ends[None]
     return cv2.GaussianBlur(out, (0, 0), 0.8)
-if BODY['brow_stroke']:
+if BODY['brow_stroke'] and os.environ.get('BROW_STROKE') != 'off':
     w, tp = BODY['brow_stroke']; src = a_nat
     shapes = {'Natural': stroke(src, w, tp), 'Bold': stroke(src, w * 1.3, tp * 1.1), 'Fine': stroke(src, w * 0.7, tp * 0.9)}
     shapes = {k: shapes[k] for k in ('Natural', 'Bold', 'Fine')}

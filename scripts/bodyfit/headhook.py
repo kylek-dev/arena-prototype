@@ -19,7 +19,7 @@ def target(c, lm, body):
     """body: dict(V, F, img, corner_uv) of the body sculpt. Returns the same keys for the head target, its landmarks
     (an lmk.load-like dict in body space) and alignment numbers."""
     if c['head_target'] == 'same':
-        return dict(body, lm=lm, info=dict(target='same', align_residual_mm=0.0, landmarks=0))
+        return dict(body, lm=lm, align=np.eye(4), info=dict(target='same', align_residual_mm=0.0, landmarks=0))
     hc = dict(c); hc['work'] = c['out'] + 'head/work/'
     hl = lmk.load(hc)
     ids = [i for i, f in hl['face'].items() if f['used'] and lm['face'].get(i, {}).get('used') and i < 468]
@@ -35,7 +35,8 @@ def target(c, lm, body):
         if f.get('p') is not None: f['p'] = s * R @ np.asarray(f['p']) + t
     hl['frame'] = lmk.frames(hl['face'], {})
     img = np.asarray(Image.open(hc['work'] + 'basecolor.png').convert('RGB'), np.float32) / 255
-    return dict(V=V, F=F[keepF], corner_uv=tg['corner_uv'][keepF], img=img, lm=hl,
+    M = np.eye(4); M[:3, :3] = s * R; M[:3, 3] = t                              # prepared head -> body space
+    return dict(V=V, F=F[keepF], corner_uv=tg['corner_uv'][keepF], img=img, lm=hl, align=M,
                 info=dict(target=c['head_target'], scale=float(s), rotation_deg=float(np.degrees(np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1)))),
                           align_landmarks=len(ids), align_residual_mm=float(np.median(r) * 1e3), align_residual_p90_mm=float(np.percentile(r, 90) * 1e3), cut_z=float(cut)))
 

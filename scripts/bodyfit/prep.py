@@ -17,6 +17,18 @@ if '--head' in sys.argv:
     lo_, hi_ = P.min(0), P.max(0); s = 0.40 * c['height'] / 1.77 / (hi_[0] - lo_[0])     # a bust: its shoulders about 0.40 m wide
     off = np.array([-(lo_[0] + hi_[0]) / 2 * s, -(lo_[1] + hi_[1]) / 2 * s, c['height'] - hi_[2] * s])
 V = P * s + off
+if '--head' in sys.argv:            # the head's own midline to x = 0 (the landmark fusion mirrors left and right about it)
+    import igl
+    Fd = F[np.isin(F, np.where(V[:, 2] > V[:, 2].max() - 0.6 * np.ptp(V[:, 2]))[0]).all(1)]       # the head and neck, not the bust's shoulders
+    Ps = V[np.unique(Fd)][::15]; dx = 0.0
+    for it in range(40):                                                    # plane x = dx: midpoints of each point and its mirror twin
+        Pm = Ps.copy(); Pm[:, 0] = 2 * dx - Pm[:, 0]; tw = igl.point_mesh_squared_distance(Pm, V, Fd)[2]
+        far = np.abs(Ps[:, 0] - tw[:, 0]) > 0.02; dx_new = float(np.median((Ps[far, 0] + tw[far, 0]) / 2))
+        if abs(dx_new - dx) < 1e-6: break
+        dx = dx_new
+    asym = np.linalg.norm(igl.point_mesh_squared_distance(Pm, V, Fd)[2] - Pm, axis=1)
+    off = off - np.array([dx, 0, 0]); V = P * s + off
+    print('head midline: moved %.2f mm in x (%d iterations); left-right asymmetry about it p50 %.2f, p95 %.2f mm' % (-dx * 1e3, it + 1, np.median(asym) * 1e3, np.percentile(asym, 95) * 1e3))
 Vw, Fw, inv, ok = weld(V, F)
 tex = np.asarray(img, np.float32) / 255
 col = bilinear(tex, UV)

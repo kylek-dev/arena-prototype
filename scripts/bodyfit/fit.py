@@ -329,7 +329,7 @@ if c.get('head_target'):
     # the difference: the solver's own further settling cancels, so an identical target changes nothing.
     Dh = hom(P); bsel = Lsel; blp = lp
     def head_pass(sel_, lp_):
-        Ph_, _ = nicp(P, None, c['head_hook']['nicp'], c['solver']['nicp_inner'], lp_, data_mask=wb > 0, anchor=np.where((wb > 0) & ~no_data, 0.0, 10.0), DL_=sel_ @ Dh, Lsel_=sel_, Dm_=Dh)
+        Ph_, _ = nicp(P, None, c['head_hook']['nicp'], c['solver']['nicp_inner'], lp_, data_mask=wb > 0, anchor=np.where(wb > 0, 0.0, 10.0), DL_=sel_ @ Dh, Lsel_=sel_, Dm_=Dh)
         return place_ears(Ph_, TVc, TF)
     Pb = head_pass(bsel, blp)
     TV = TVc = HT['V']; TF = HT['F']
@@ -343,8 +343,15 @@ if c.get('head_target'):
     hook.update(HT['info'], head_move_mm=float(np.linalg.norm(Pn[hv] - P[hv], axis=1).max() * 1e3), seam_gap_mm=float(gap.max() * 1e3),
                 seam_mismatch_p95_mm=float(np.percentile(np.linalg.norm(Ph[band] - P[band], axis=1), 95) * 1e3), band_vertices=len(band),
                 head_fit_p95_mm=float(np.percentile(np.sqrt(igl.point_mesh_squared_distance(Pn[np.where(wb == 1)[0]], TVc, TF)[0]), 95) * 1e3))
-    say('g. head blended: head moved up to %.3f mm; seam gap %.3f mm; the two fits differ by %.2f mm (p95) over %d band vertices' % (hook['head_move_mm'], hook['seam_gap_mm'], hook['seam_mismatch_p95_mm'], len(band)))
-    np.savez_compressed(W_ + 'head_target.npz', V=HT['V'], F=HT['F'], corner_uv=HT['corner_uv'], blend=wb, lm_ids=np.array(hids), lm_p=hlp)
+    # the seam: one connected mesh, so no open gap; a step would show as the blend changing the shape faster across the
+    # band than the head fit itself does anywhere in the head: displacement gradient |d_i - d_j| / |x_i - x_j| over edges
+    dsp_n, dsp_h = Pn - P, Ph - P; ln_ = np.linalg.norm(P[Eg[:, 0]] - P[Eg[:, 1]], axis=1)
+    inb = (wb[Eg] > 0).any(1) & (wb[Eg] < 1).any(1); inh = (wb[Eg] == 1).all(1)
+    hook.update(band_gradient=float((np.linalg.norm(dsp_n[Eg[inb, 0]] - dsp_n[Eg[inb, 1]], axis=1) / ln_[inb]).max()),
+                head_gradient=float(np.percentile(np.linalg.norm(dsp_h[Eg[inh, 0]] - dsp_h[Eg[inh, 1]], axis=1) / ln_[inh], 99)) if inh.any() else 0.0)   # p99: the ears' rigid placement left out
+    say('g. head blended: head moved up to %.3f mm; band off both fits by up to %.3f mm; the two fits differ by %.2f mm (p95) over %d band vertices; displacement gradient across the band %.3f (max), in the head %.3f (p99)' % (hook['head_move_mm'], hook['seam_gap_mm'], hook['seam_mismatch_p95_mm'], len(band), hook['band_gradient'], hook['head_gradient']))
+    np.savez_compressed(W_ + 'head_target.npz', V=HT['V'], F=HT['F'], corner_uv=HT['corner_uv'], blend=wb, lm_ids=np.array(hids), lm_p=hlp, align=HT['align'])
+    np.savez_compressed(W_ + 'fit_head.npz', V=Pn)                                 # the fit after the head pass, before the eye and mouth stages
     P = Pn; img = HT['img']; tg = dict(tg, corner_uv=HT['corner_uv']); lm = HT['lm']; fr = lm['frame']; o_h, u_h = fr['head_o'], fr['head_u']
 log['head_hook'] = hook
 
@@ -352,11 +359,31 @@ log['head_hook'] = hook
 from scipy.interpolate import PchipInterpolator
 V = P.copy()
 (up, nu), (lo, nl) = lmk.lid_curves(lm)
-up = up + np.array(meas['head']['lid_offset_upper']) * u_h; lo = lo + np.array(meas['head']['lid_offset_lower']) * u_h   # detector -> lid margin (calibrated on the male)
+EY = c.get('eyes') or {}
+if EY.get('lid_offsets', 'calibrated') == 'calibrated':      # detector -> lid margin, calibrated on the male's hand-read outline
+    up = up + np.array(meas['head']['lid_offset_upper']) * u_h; lo = lo + np.array(meas['head']['lid_offset_lower']) * u_h
 up[-1] = lo[-1] = (up[-1] + lo[-1]) / 2; up[0] = lo[0] = (up[0] + lo[0]) / 2
-ic = lm['face'][lmk.IRIS_C]['p']; iris_c = ic[[0, 2]] + np.array(meas['head']['iris_offset']) * u_h
-iris_r = float(np.mean([np.linalg.norm(lm['face'][i]['p'][[0, 2]] - ic[[0, 2]]) for i in lmk.IRIS_RING if lm['face'][i]['used']])) * meas['head']['iris_radius_scale']
-log['eye'] = dict(upper_points=nu, lower_points=nl, width_mm=(up[-1, 0] - up[0, 0]) * 1e3, iris_centre=iris_c, iris_radius_mm=iris_r * 1e3)
+ic = lm['face'][lmk.IRIS_C]['p']
+iris_mp = float(np.mean([np.linalg.norm(lm['face'][i]['p'][[0, 2]] - ic[[0, 2]]) for i in lmk.IRIS_RING if lm['face'][i]['used']]))
+def iris_from_paint(ic, r_mp):
+    """The painted iris: its radius is the detector's times the ratio measured in the textured renders (landmarks.py);
+    its colour the median paint on the target between 0.45 and 0.85 of that radius (below and beside the centre)."""
+    rs = np.linspace(0.2, 1.8, 81) * r_mp; ang = np.radians(np.r_[np.linspace(-35, 35, 15), np.linspace(145, 215, 15)]); allang = np.radians(np.linspace(-170, -10, 33))
+    def paint_at(rr, aa):
+        Pp = ic[None] + (np.cos(aa)[:, None] * np.array([1.0, 0, 0]) + np.sin(aa)[:, None] * np.array([0, 0, 1.0])) * rr[:, None]
+        _, ti_, Cp = igl.point_mesh_squared_distance(Pp, TVc, TF); T3 = TVc[TF[ti_]]
+        bc = igl.barycentric_coordinates_tri(Cp, T3[:, 0].copy(), T3[:, 1].copy(), T3[:, 2].copy())
+        return bilinear(img, (tg['corner_uv'][ti_] * bc[..., None]).sum(1))
+    r_edge = r_mp * lm['iris_paint_ratio']
+    RR, AA = np.meshgrid(np.linspace(0.45, 0.85, 9) * r_edge, np.r_[ang, allang]); colr = np.median(paint_at(RR.ravel(), AA.ravel()), 0)
+    return r_edge, colr
+if EY.get('iris', 'calibrated') == 'paint':
+    iris_c = ic[[0, 2]]; iris_r, iris_col = iris_from_paint(ic, iris_mp)
+else:
+    iris_c = ic[[0, 2]] + np.array(meas['head']['iris_offset']) * u_h; iris_r = iris_mp * meas['head']['iris_radius_scale']; iris_col = None
+log['eye'] = dict(upper_points=nu, lower_points=nl, width_mm=(up[-1, 0] - up[0, 0]) * 1e3, iris_centre=iris_c, iris_radius_mm=iris_r * 1e3,
+                  iris_radius_detector_mm=iris_mp * 1e3, lid_offsets=EY.get('lid_offsets', 'calibrated'), iris_source=EY.get('iris', 'calibrated'),
+                  iris_colour=None if iris_col is None else iris_col.round(3).tolist())
 save_json(W_ + 'eye_outline.json', dict(upper=up * 1e3, lower=lo * 1e3, iris_centre=iris_c * 1e3, iris_radius=iris_r * 1e3))
 RECESS, LID_IN = 0.0012, 0.0005
 ew = meas['head']['eye_window']; ecx, ecz = hp(x=ew[0])[0], hp(z=ew[2])[2]; ehx, ehz = ew[1] * u_h, ew[3] * u_h; efy = hp(y=meas['head']['eye_front_y'])[1]
@@ -424,7 +451,7 @@ for rr in [0.35, 0.7, 1.0]:
 ip = np.array(ip); iris_V = np.stack([ip[:, 0], eye_y(ip) - 0.0003, ip[:, 1]], 1)
 np.savez_compressed(W_ + 'eye_parts.npz', cap_V=cap_V, cap_Q=cap_Q, cap_T=cap_T, cap_UV=cap_UV, iris_V=iris_V, iris_UV=ref_eye['iris_UV'],
                     iris_tris=ref_eye['iris_tris'], iris_quads=ref_eye['iris_quads'], iris_centre=iris_c, iris_radius=iris_r)
-say('e. eyes: lid contour from %d upper and %d lower points, %.1f mm wide; iris r %.2f mm; lid margin moved up to %.1f mm' % (nu, nl, (up[-1, 0] - up[0, 0]) * 1e3, iris_r * 1e3, np.linalg.norm(disp, axis=1).max() * 1e3))
+say('e. eyes: lid contour from %d upper and %d lower points (%s offsets), %.1f mm wide; iris r %.2f mm (%s; detector %.2f mm)%s; lid margin moved up to %.1f mm' % (nu, nl, EY.get('lid_offsets', 'calibrated'), (up[-1, 0] - up[0, 0]) * 1e3, iris_r * 1e3, EY.get('iris', 'calibrated'), iris_mp * 1e3, '' if iris_col is None else ', colour %s' % iris_col.round(2), np.linalg.norm(disp, axis=1).max() * 1e3))
 
 # ================= e2. closed mouth (finished_kit/mouth.py: the face window now from the mouth landmarks)
 lips = mh.mask('lips')[body]; c_b = Vr[lips].mean(0); keep = face_keep.copy(); Qk = Q[keep]

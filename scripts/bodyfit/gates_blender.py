@@ -85,7 +85,7 @@ for k in keys:
     k.value = 1.0; bpy.context.view_layer.update()
     P, T = unwelded(); pairs = crossings(P, Tw, T); new = [p for p in pairs if p not in rest_set]
     flips = int((np.sum(normals(P, T) * n0, 1) < 0).sum())
-    res['shape_keys'][k.name] = dict(new_crossings=len(new), flips=flips)
+    res['shape_keys'][k.name] = dict(new_crossings=len(new), flips=flips, where=[np.round(P[T[i]].mean(0), 3).tolist() for i, _ in new[:8]])
     print('shape key %-8s new crossings %d, flips %d' % (k.name, len(new), flips))
     k.value = 0.0
 bpy.context.view_layer.update()

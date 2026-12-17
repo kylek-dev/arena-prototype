@@ -64,7 +64,7 @@ def load(c, base=None):
     for k, o in (c.get('landmark_overrides') or {}).items():
         if str(k).startswith('joint_'): joints[k[6:]] = np.array(o['p']); overrides += 1
     return dict(face=face, kp=kp, kp_raw=raw['joints'], joints=joints, frame=frames(face, joints), overrides=overrides,
-                detection=raw['detection'], measures=meas)
+                detection=raw['detection'], measures=meas, iris_paint_ratio=raw.get('iris_paint_ratio'))
 
 
 def limb_frame(a, b):

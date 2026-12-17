@@ -107,5 +107,22 @@ for pas in ('tex', 'plain', 'both'):
           % (pas, len(good), L['min_views'], L['min_confidence'], np.mean([face[i][pas]['spread_mm'] for i in good])))
 nf = sum(1 for d in det.values() if 'face' in d); nff = sum(1 for d in det.values() if d.get('face'))
 npo = sum(1 for d in det.values() if 'pose' in d); npf = sum(1 for d in det.values() if d.get('pose'))
-save_json(c['work'] + 'landmarks.json', dict(face={str(i): f for i, f in face.items()}, joints=joints,
+# ---- painted iris vs MediaPipe's iris ring, in the near-frontal textured head views: the radius where the paint
+# brightens from iris to eye white (sides only; the lids cover top and bottom), as a ratio of the detector's radius
+from PIL import Image
+ratios = []
+for v, d in det.items():
+    if not v.startswith('head') or not v.endswith('_tex') or not d.get('face'): continue
+    yaw, pitch = int(v.split('_y')[1].split('_')[0]), int(v.split('_p')[1].split('_')[0])       # head_y+20_p+00_tex
+    if abs(yaw) > 20 or pitch != 0: continue
+    Lm = np.asarray(Image.open(c['work'] + 'views/' + v + '.png').convert('RGB'), np.float32) @ np.array([0.2126, 0.7152, 0.0722]) / 255
+    for cid, ring in ((473, (474, 475, 476, 477)), (468, (469, 470, 471, 472))):
+        cx, cy = d['face'][cid]; r = np.mean([np.hypot(d['face'][i][0] - cx, d['face'][i][1] - cy) for i in ring])
+        rs = np.linspace(0.2, 1.8, 81) * r; ang = np.radians(np.r_[np.linspace(-35, 35, 15), np.linspace(145, 215, 15)])
+        xs = np.clip(np.round(cx + np.cos(ang)[:, None] * rs).astype(int), 0, Lm.shape[1] - 1); ys = np.clip(np.round(cy - np.sin(ang)[:, None] * rs).astype(int), 0, Lm.shape[0] - 1)
+        prof = np.convolve(np.pad(np.median(Lm[ys, xs], 0), 2, mode='edge'), np.ones(5) / 5, 'valid'); g = np.gradient(prof); w = (rs > 0.5 * r) & (rs < 1.5 * r)
+        ratios.append(rs[w][np.argmax(g[w])] / r)
+iris_ratio = float(np.median(ratios)) if ratios else None
+print('painted iris / detector iris radius: %s (%d eyes in near-frontal views)' % ('%.3f' % iris_ratio if ratios else 'n/a', len(ratios)))
+save_json(c['work'] + 'landmarks.json', dict(face={str(i): f for i, f in face.items()}, joints=joints, iris_paint_ratio=iris_ratio,
                                              detection=dict(face_views=nf, face_found=nff, pose_views=npo, pose_found=npf)))

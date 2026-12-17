@@ -35,6 +35,7 @@ solver:
 head_target: null          # optional separate head sculpt (GLB, art workspace path); 'same' re-fits the head to the body sculpt (no-op test)
 head_hook:
   keep_below_eye: 2.2      # head units below the eye line: the head target counts above this (head and upper neck, not a bust's shoulders)
+  brows: paint             # paint: the head's painted brows stay in its skin paint; layer: moved into the brow layer (headpaint.py)
   nicp: [[2, 0.0166, 0.7, 0.5], [1.2, 0.0138, 0.7, 0.5], [0.8, 0.0110, 0.7, 0.5], [0.5, 0.0083, 0.7, 0.5], [0.3, 0.0066, 0.7, 0.5]]
 
 gates:
@@ -64,3 +65,7 @@ gates:
   clip_intersections_vs_male: 1.25
   head_hook_move_mm: 0.2
   neck_seam_gap_mm: 0.1
+
+eyes:
+  lid_offsets: calibrated  # calibrated: MediaPipe lid contour moved by the male's measured offsets (base/measures.json); none: used as detected
+  iris: calibrated         # calibrated: MediaPipe iris x the male's scale; paint: measured from the target's paint (radius and colour)

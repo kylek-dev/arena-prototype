@@ -101,7 +101,8 @@ if os.path.exists(W + 'head_target.npz') and c.get('head_target') not in (None, 
     ht_ = np.load(W + 'head_target.npz'); hp_ = dict(zip(ht_['lm_ids'].tolist(), ht_['lm_p']))
     for i in hp_: lm['face'].setdefault(i, {}).update(p=hp_[i])
     ids = [i for i in ids if i in hp_]; lv = np.array([base['face'][str(i)]['v'] for i in ids]); lw = np.array([base['face'][str(i)]['w'] for i in ids])
-res = np.linalg.norm((fit['V'][lv] * lw[..., None]).sum(1) - np.array([lm['face'][i]['p'] for i in ids]), axis=1) * 1e3
+Vl = np.load(W + 'fit_head.npz')['V'] if (os.path.exists(W + 'fit_head.npz') and c.get('head_target') not in (None, 'same')) else fit['V']   # with a separate head: after the head pass
+res = np.linalg.norm((Vl[lv] * lw[..., None]).sum(1) - np.array([lm['face'][i]['p'] for i in ids]), axis=1) * 1e3
 low = [i for i in ids if lm['face'][i]['conf'] < c['landmarks']['min_confidence'] or lm['face'][i]['inliers'] < c['landmarks']['min_views']]
 check('landmark residual', np.percentile(res, 95) <= G['landmark_p95_mm'] and not low,
       '%d face landmarks: residual median %.2f, p95 %.2f mm (limit %.1f); %d used below confidence; %d YAML overrides; detection: face %d/%d views, pose %d/%d views'
@@ -113,9 +114,15 @@ R['landmarks'] = dict(used=len(ids), overrides=lm['overrides'], disagreeing_pass
 if not shipped:
     hk = json.load(open(W + 'fit_log.json')).get('head_hook', {})
     if hk.get('target'):
-        check('neck seam', hk['seam_gap_mm'] <= G['neck_seam_gap_mm'] and (hk['target'] != 'same' or hk['head_move_mm'] <= G['head_hook_move_mm']),
-              'target %s: head moved max %.3f mm, seam gap %.3f mm (limits: move %.1f for the no-op, gap %.1f)' % (hk['target'], hk['head_move_mm'], hk['seam_gap_mm'], G['head_hook_move_mm'], G['neck_seam_gap_mm']),
-              hk['seam_gap_mm'], G['neck_seam_gap_mm'])
+        if hk['target'] == 'same':                                            # the no-op: nothing may move
+            check('neck seam', hk['head_move_mm'] <= G['head_hook_move_mm'] and hk['seam_gap_mm'] <= G['neck_seam_gap_mm'],
+                  'target same: head moved max %.3f mm, band off the fit by %.3f mm (limits: move %.1f, %.1f)' % (hk['head_move_mm'], hk['seam_gap_mm'], G['head_hook_move_mm'], G['neck_seam_gap_mm']),
+                  hk['seam_gap_mm'], G['neck_seam_gap_mm'])
+        else:                                                                 # a different head: no open gap (one mesh), no step (PILOT.md)
+            check('neck seam', hk['band_gradient'] <= hk['head_gradient'],
+                  'target %s: one connected mesh (no open gap); displacement gradient across the band %.3f (max), at most the head fit\'s own %.3f (p99); '
+                  'the band lies between the two fits, up to %.2f mm from each (they differ by %.2f mm p95)' % (hk['target'], hk['band_gradient'], hk['head_gradient'], hk['seam_gap_mm'], hk['seam_mismatch_p95_mm']),
+                  hk['band_gradient'], hk['head_gradient'])
         R['head_hook'] = hk
 # ---- male regression (pass rule 1)
 if name == 'human-male' and not shipped:

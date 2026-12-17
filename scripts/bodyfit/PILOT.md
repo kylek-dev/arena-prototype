@@ -146,3 +146,38 @@ surfaces, which fails the 0.1 mm seam gate as defined. The head region is 3.1 mm
 sides at ear height. The eyelid loop crosses itself (the lid calibration is the male's). The face presets gain new
 crossings and flips. The head paint is transferred (per-channel gain [1.10, 1.20, 1.31] to match her body's skin in
 the band). See `~/pitborn-art/bodyfit/human-female-head/gates/review_face.png`.
+
+## Round 2: the separate head (head B), 2026-12-17
+
+Goal: the fitted kit face as close as possible to the raw head B. Before/after numbers are from the third run's gate
+report (`~/pitborn-art/bodyfit/human-female-head/gates/report.md`); the side by side is
+`~/pitborn-art/bodyfit/compare_headB_files.png` (compare.py; same cameras, game tints).
+
+Changes:
+
+- **Head midline.** The bust was centred on its bounding box, which put head B's own midline 3.1 mm off x = 0 in its
+  prepared space; the left/right landmark fusion then averaged the wrong points and the symmetric fit could not follow
+  it (head B looked 1.6 mm (p50) asymmetric). prep.py --head now finds head B's symmetry plane (asymmetry about it
+  0.09 mm p50, 0.38 mm p95) and centres on it.
+- **Head pass ears.** The ears were held at the body's position during the head pass, dragging the sides of the head;
+  they are now free there and placed on the head's ears afterwards.
+- **Eyes** (YAML `eyes:`, per body). `lid_offsets: none` for head B: its painted lid margin is where MediaPipe's contour
+  lies (checked on the front view; the male's calibrated offsets moved it 1-3 mm). `iris: paint`: the iris radius is the
+  detector's times the painted/detected ratio measured in the textured head renders (head B 1.06; for comparison the
+  male measures 1.08 against his hand calibration of 1.12, the female body sculpt 0.78), its colour the median paint.
+  Eye white recoloured to head B's measured sclera paint.
+- **Paint.** Head paint transferred in the master UV space (as textures.py crops it), whole head and face, colour
+  gain [1.10, 1.21, 1.31] to her body's skin across the neck band. Skin texels whose nearest head point lies in the eye
+  opening (and 1 mm round it) are inpainted, so no eye white lands on the lids.
+- **Brows** (YAML `head_hook.brows`). Default `paint`: head B's painted brows stay in the skin paint. The brow layer's
+  quads are the male's (shared layout) and do not cover head B's brow, which sits higher and longer, so a brow layer
+  made from it lost the tails (tried: `layer`, with coverage by darkness). With `paint`, choosing a brow option
+  adds a second brow over the painted one. The grey brow seen in the gate renders is a render-only artefact: the brow
+  and iris textures are grey and the game tints them (hair, eye colour); compare.py applies the game tints.
+- **Gates, measured differently for a separate head** (not loosened):
+  - landmark residual: measured on the fit right after the head pass (`fit_head.npz`), as the body runs measure it
+    right after NICP; it had been measured after the eye and mouth stages, which move the lip-corner and lid landmarks by design.
+  - neck seam: the old number (the band's distance to the nearer of the two fits) is at least half the difference
+    between the two surfaces for any blend (7.4 mm p95 here), so it could never be 0.1 mm and did not measure a seam.
+    The mesh is one connected piece (no open gap); the gate now checks for a step: the largest displacement gradient
+    across the band must not exceed the head fit's own (p99 inside the head). The no-op check is unchanged.
