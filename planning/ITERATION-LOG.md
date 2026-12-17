@@ -2549,6 +2549,15 @@ The clearest questions:
 - **Fresh-Eyes Review:** one pass, nothing blocking; all addressed. Hashes, task ids (checked against Meshy's task list) and file counts confirmed, no secret in the diff; the four tests' several rounds and kept task ids recorded and "first takes" corrected to 18; the user's approval of the spend recorded; two look-alike pairs (Soulwither and Ossuary Mantle; Clutching Dead and Unleash the Starved) and two subject notes (Pallid Bolt's back end like a hilt; Dread Visitation like an empty hanging robe) added to UI-REVIEW.
 - **Next Recommended Slice:** the next class's icons, the PlagueDoctor's first.
 
+## 2026-12-17 — Class kits Phase 3, Tidesinger step d: icons
+- **Branch / Commit:** `auto/tidesinger-icons`
+- **Base / PR:** `main` (this entry sits before the PlagueDoctor's only so the four class icon PRs touch different lines)
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 step d for the Tidesinger, its last step.
+- **Changes:** 24 icons (22 abilities with Saltlash, the passive Call and Response, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 100 in all for 25 images) through the Meshy MCP server from prompts in the brief's template with the same three style references, at the user's request; Hollow of the Wave (first a round end-on spiral that read as a circle) remade once from a tightened prompt as a long low wave curling over to the right; none refused; 48 WebPs, provenance with hashes and task ids, a pending UI review entry, the kit file's Status, ADR 0120's class line and the Tidesinger's class box checked.
+- **Checks Observed:** `prepare_icons.py --check` on the 24 Tidesinger ids: all present (the full `--check` exits 1 in this worktree only for the other classes' masters, which live in the main checkout); `test_prepare_icons.py` 10 tests OK (2 image tests skipped without Pillow, all 10 OK under uv with Pillow 12.3.0 and NumPy 2.2.6); all Python unit tests 70 OK (2 skipped); `npm test` 88 node tests and 898 Vitest tests passed. Rust tests and `build-web.sh` not run (no data, code or web change).
+- **Next Recommended Slice:** the user's review of the Bloodbinder's and Tidesinger's icons.
+
 ## 2026-12-16 — Class kits Phase 3, PlagueDoctor step d: icons
 - **Branch / Commit:** `auto/plaguedoctor-icons`
 - **Base / PR:** `auto/necromancer-icons` (#272), stacked

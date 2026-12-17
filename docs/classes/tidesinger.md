@@ -1,8 +1,8 @@
 # Tidesinger
 
 **Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3
-slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
-[Status](#status)). Proposal 2026-12-12 (revised:
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-17; see [Status](#status)). Proposal 2026-12-12 (revised:
 area limits). Numbers and decisions proposed while the user slept are
 listed under Open questions, to confirm.
 **Resource:** Cadence (new), 0–100, starts each round at 30. Gained by
@@ -78,7 +78,14 @@ with the faster recipe (2026-12-14). What is implemented:
   Lilting Rill's gain, the beat and the decay, and
   `the_tidesinger_guide_matches_its_data` fails when a retune leaves a
   typed number stale. Pending human review.
-- **Icons** (step d) are their own slice; the icon ids are set.
+- **Icons** (step d): 24 of 24 painted, none pending: the 22 abilities,
+  the passive Call and Response and the class emblem (a spiral conch with
+  a mother-of-pearl mouth), which the class picker and the guide header
+  show. All were made with Meshy's image-to-image (nano-banana-2-1) from
+  prompts written to the style brief, with the same three style references
+  as the other classes' icons ([assets/README.md](../../assets/README.md),
+  Tidesinger icons); Hollow of the Wave was remade once. Pending human
+  review.
 
 Not built: the Tidesinger's own clips, a beat tell on the page, a water
 surface for Sink Beneath, and a held item (see Open questions).
