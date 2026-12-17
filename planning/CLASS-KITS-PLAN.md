@@ -680,7 +680,7 @@ Per-class boxes (check when a–g are done):
 - [ ] Riftcaller
 - [ ] Wildkeeper
 - [ ] Bloodbinder
-- [ ] Tidesinger
+- [x] Tidesinger (done 2026-12-17: steps a–g, PRs #251, #252 and this one; looks, icons and text pending human review; empty-handed, its own clips open)
 
 ### Phase 4: wrap-up
 
