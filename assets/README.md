@@ -349,6 +349,884 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## Riftcaller icons (2026-12-17)
+
+`assets/icons/spells/{riftcaller-rift-bolt,score-the-air,sundering-lance,seam-collapse,seamrend,ashfall-breach,fold-shut,unthread,pocket-fold,elsewhere,soundless-rift,stretched-mile,repulse-seam,misplace,interstice,warp-mantle,reknit,stepthrough,frictionless,pare-away,crossing-seam,bent-haven,restless-space,brimming,riftcaller-emblem}-{128,256}.webp`:
+all 25 of the Riftcaller's icons (its 22 abilities, Rift Bolt, its basic
+spell, among them; the passives Restless Space and Brimming; and the class
+emblem), so **25 of 25 are painted and none are pending**; Break Free is
+shared and already painted. The Riftcaller has no weapon, so there is no
+separate attack icon; `riftcaller-rift-bolt` is a new icon apart from the
+old test class's `rift-bolt`, which it does not reuse. All 25 were made
+with Meshy's image-to-image, not with `agy` or the Gemini web app, from
+one prompt per icon written for the set (a hanging seam of light in 8 of
+the 25, each in its own composition; rifts cold white-blue with violet only
+inside a Tear, the arcane fire ember-orange, never tan or brown; no
+figures: what the kit moves or holds is an object, a sword, a boot, a
+flagstone; the emblem is the knife that cuts the air open).
+
+- **Every prompt** was the brief's template, word for word as for the
+  Necromancer and the PlagueDoctor ("Square game ability icon, a
+  hand-painted stylized fantasy digital painting with visible painterly
+  brushwork, ... No text, no letters, no numbers, no runes, ... no border,
+  no frame, no ring, no circle, no circular halo, no badge, no UI elements,
+  no watermark, no characters or faces, no brown, no wood, no leather. ...
+  Background: ... filling the whole square edge to edge, darkest toward the
+  corners, soft mottled brush texture, no shapes or objects in it. Match
+  only the painting style, brushwork, lighting and full-bleed framing of
+  the reference icons; paint the new subject above, not theirs."), sent
+  with the same three style references as the other classes' icons
+  (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), with
+  (subject; light; ground):
+  - Rift Bolt (basic spell): a short narrow slit of light cut in the dark
+    air at the lower left, a single compact bolt of fire shooting out of it
+    toward the upper right, white-hot at its blunt rounded head and trailing
+    a long tail of sparks, not an arrow and no arrowhead; a white-hot bolt
+    with ember-orange flame and sparks out of a cold white-blue slit, never
+    tan or brown; deep crimson (damage).
+  - Score the Air: a single tall jagged seam of light hanging upright in
+    empty air, freshly scratched open from top to bottom like a cut in dark
+    glass, its ragged edges parting a little to show a glow inside, a few
+    sparks still falling from its lower tip; cold white-blue light along the
+    seam's edges, a violet glow inside it and a few ember-orange sparks,
+    never tan or brown; deep crimson.
+  - Sundering Lance: a long straight lance of folded space thrusting
+    diagonally from the lower left to the upper right, shown whole and not
+    cropped, its shaft made of thin layered translucent folds like stacked
+    panes of glass, its long tapering point burning with fire, not an
+    arrowhead, a long bright crack splitting the dark air behind it; cold
+    white-blue folds and an ember-orange burning point, never tan or brown;
+    deep crimson.
+  - Seam Collapse: two hanging seams of light, one on the left and one on
+    the right, bending inward toward each other and collapsing into one
+    blazing point of fire in the centre, loose stone chips and dust dragged
+    along behind them in two curving streams, uneven, not symmetrical and
+    not a star; white-blue seams collapsing into a blazing white and
+    ember-orange point, never tan or brown; deep crimson.
+  - Seamrend: a tall jagged slab of black volcanic glass standing upright,
+    split through by bright branching seams, light bursting out through the
+    cracks as if it is about to break apart, small shards lifting off its
+    edges; brilliant white light edged with ember fire pouring through the
+    seams, never tan or brown; deep crimson.
+  - Ashfall Breach: a long ragged rift torn open horizontally across the top
+    of the square, raining a heavy downpour of glowing fire and ash in
+    slanting streaks onto cracked dark flagstones below, the stones scorched
+    where it lands; white-blue edges on the rift and ember-orange and amber
+    fire and ash, bright saturated colours, never tan or brown; deep
+    crimson.
+  - Fold Shut: three long curved folds of space snapping shut around a ball
+    of fire from the left, the right and below, like the petals of a bud
+    closing hard, seen from the side, the fire squeezed and squirting out in
+    jets between the folds; cold white-blue folds and white-hot ember fire
+    squirting between them, never tan or brown; deep crimson.
+  - Unthread: a single glowing thread being pulled taut out of a tangled
+    knot of pale spell light toward the upper right, the knot unravelling
+    into loose wavy strands that fade as they come free, no loops or rings,
+    plain light with no writing or symbols in it; a bright white-blue thread
+    and pale blue strands fading to sparks; deep violet (crowd control).
+  - Pocket Fold: a small square of glowing space folded shut like a packet,
+    its four corners folded in over its middle, seen tilted at an angle as a
+    solid folded object and not a frame or border, bright creases along the
+    folds, a trapped glow pulsing out through the seams; cold white-blue
+    light in the creases and a trapped ember-orange glow, never tan or
+    brown; deep violet.
+  - Elsewhere: a steel longsword hanging level in mid-air, never upright,
+    its hilt end solid and sharp on the left, the rest of the blade fading
+    toward the right into a translucent shimmer and drifting motes as if
+    half out of the world, its far end gone; a faint pale white-blue shimmer
+    and drifting white motes; deep violet.
+  - Soundless Rift: a curved war horn of dark iron blasting from the lower
+    left toward the upper right, its blast of sound shown as streaming
+    streaks of pale light that are swallowed into a thin upright seam of
+    light hanging just in front of its mouth, nothing coming out past the
+    seam, the horn all iron and never bone; pale streaks of sound vanishing
+    into a cold white-blue seam; deep violet.
+  - Stretched Mile: seen from low down, a narrow path of dark flagstones
+    running away from the viewer toward a tiny distant point near the top
+    edge, its stones drawn out impossibly long and thin as if stretched,
+    light glowing in the long seams between them; cold white-blue light in
+    the stretched seams; deep violet.
+  - Repulse Seam: a bright burst of space blasting outward from a point in
+    the lower centre, hurling three heavy chunks of dark stone up and away
+    in different directions, uneven, each chunk with a short streak behind
+    it, a spray of dust flung outward, not a ring and not a star; a
+    white-blue burst and white-blue streaks behind the chunks; deep violet.
+  - Misplace: an empty iron armoured boot dropping out of a short upright
+    seam of light that hangs just above dark flagstones, landing hard, two
+    short spikes of light driven into the stone on either side of it pinning
+    it in place; a cold white-blue seam and pinning spikes and a bright
+    white flash where it lands; deep violet.
+  - Interstice: two tall slabs of night-black stone standing close side by
+    side like the walls of a narrow crevice, a calm soft light filling the
+    thin upright gap between them, a few sparks bursting harmlessly on the
+    slabs' outer faces; a bright calm white-blue glow in the gap and small
+    ember-orange sparks outside, never tan or brown; dark slate blue-grey
+    (defensive).
+  - Warp Mantle: a tall curved sheet of rippling clear warped space standing
+    upright like heat haze given form, the dark flagstones seen through it
+    bent and distorted, three bolts of fire striking it from the right and
+    bending sharply aside along its curve; a pale white-blue shimmer along
+    the warped sheet and ember-orange bolts bending away, never tan or
+    brown; dark slate blue-grey.
+  - Reknit: a torn sheet of glowing light hanging in the air, its ragged
+    edges knitting themselves back together, fine bright threads of light
+    weaving across the gap from the bottom up and pulling it shut, the
+    closed lower part glowing soft and whole, the open upper part still
+    ragged; bright white-blue threads and a soft white glow where it has
+    closed; dark slate blue-grey.
+  - Stepthrough: a tall upright seam of light hanging in the air on the
+    right, slightly open, a glimpse of pale distant stone visible through
+    it, a long rushing streak of light sweeping in from the lower left and
+    vanishing into it; a brilliant white-blue seam and a white motion
+    streak; deep teal (mobility).
+  - Frictionless: a thin flat shard of cold light shaped like a skate blade,
+    gliding fast across dark flagstones from left to right, its underside
+    throwing up a fine spray of sparks, long smooth straight streaks behind
+    it and no marks on the stone; brilliant white-blue light and white
+    sparks; deep teal.
+  - Pare Away: a thin curved blade of light paring a long curling strip off
+    the face of a translucent pane of silver-white protective ward, the
+    peeled strip curling away like rind and crumbling into sparks, plain
+    light with no writing or symbols in it; a white-blue blade with an
+    ember-orange edge and silver-white ward fragments, never tan or brown;
+    deep royal blue (team utility).
+  - Crossing Seam: two comets of light passing each other through a single
+    upright seam of light in the centre, one white-blue and one
+    ember-orange, moving in opposite directions along an S-shaped path, each
+    coming out where the other went in, never crossing in an X; a white-blue
+    comet and an ember-orange comet and a white seam, never tan or brown;
+    deep royal blue.
+  - Bent Haven: a broad sheet of bent clear space arching low over dark
+    flagstones like an irregular tent canopy, not a dome and not round, fire
+    and sparks raining from above and sliding off its surface, a calm soft
+    light on the stones beneath it; a white-blue shimmer on the canopy,
+    ember-orange sparks sliding off it and a soft white glow below, never
+    tan or brown; deep royal blue.
+  - Restless Space (passive): a cracked dark flagstone torn up out of the
+    floor and tumbling in mid-air, tilted at a steep angle, a stream of
+    small bright motes shedding off its trailing edge and swirling up toward
+    the upper corner; bright ember-orange motes and a thin white-blue streak
+    along the stone's path, never tan or brown; deep crimson.
+  - Brimming (passive): a small jagged shard of cold rift light floating in
+    the dark, overcharged and cracking, spitting jagged forks of lightning
+    off its edges unevenly in every direction, lopsided, not symmetrical and
+    not a star, sparks spraying; a white-blue shard spitting ember-orange
+    lightning and sparks, never tan or brown; deep crimson.
+  - The emblem `riftcaller-emblem`: a slender curved knife of pale steel
+    with a plain iron grip and no crossguard, floating point up on a slant,
+    its edge glowing, a thin seam of light trailing from its point where it
+    has just cut the air open, as a proud class emblem; cold white-blue
+    light along the edge and the seam, with a thin ember-orange rim, never
+    tan or brown; near-black cool blue-black night (the emblem ground).
+- **Generated** by Claude on 2026-12-17 with Meshy's image-to-image, model
+  `nano-banana-2-1` (4 credits an image, 100 credits for the 25), on the
+  user's Meshy account at the user's request, through the Meshy MCP server
+  (`meshy_image_to_image`), which calls the same API as the PlagueDoctor's
+  batch script. One square (1:1) image per call, each sent with the three
+  references above as separate images. Meshy returns PNG; each was saved
+  as a JPEG master (quality 95).
+- **Remade:** none; all 25 are first takes.
+- **Meshy task ids** (image-to-image) of all 25:
+  `riftcaller-rift-bolt` `01a28282-8967-74db-936a-670512a62216`,
+  `score-the-air` `01a28282-9b16-7569-975f-bba93a05469f`,
+  `sundering-lance` `01a28282-ad69-757b-b80e-09b0703b915c`,
+  `seam-collapse` `01a28282-bf62-762a-9c10-d9316427a1ea`,
+  `seamrend` `01a28282-cff5-7253-86b5-c3f4a98bb0dd`,
+  `ashfall-breach` `01a28283-bbf9-74a0-b65a-da83c140c83f`,
+  `fold-shut` `01a28283-cd8a-7537-a60a-e2e75f1c7cb1`,
+  `unthread` `01a28284-02b1-711d-99d1-313b8740369a`,
+  `pocket-fold` `01a28284-14a6-7433-b29d-fe483f93adc8`,
+  `elsewhere` `01a28284-2572-7525-84e1-c89003965c95`,
+  `soundless-rift` `01a28285-5268-75e3-b845-92b0a6f3e93a`,
+  `stretched-mile` `01a28285-63b9-72b4-ac9c-4e872054dfb1`,
+  `repulse-seam` `01a28285-7575-7174-b5d4-db93e25f00d5`,
+  `misplace` `01a28285-86dd-70d9-b129-ecc91f620ac7`,
+  `interstice` `01a28285-98d7-72b4-8c68-e0eaece85c22`,
+  `warp-mantle` `01a28285-aad4-704b-ad86-d817d3c008ee`,
+  `reknit` `01a28285-bc02-7420-84b4-31d229e25dc7`,
+  `stepthrough` `01a28285-d5e3-70b0-b4de-fc69f81a0fec`,
+  `frictionless` `01a28285-e757-71c4-84f4-793f12633c00`,
+  `pare-away` `01a28285-f91e-7783-b303-e0205296df61`,
+  `crossing-seam` `01a28286-0b19-75f3-a2ee-8f7f4ec387be`,
+  `bent-haven` `01a28286-1cd8-7542-b505-8bbe9b12a156`,
+  `restless-space` `01a28283-df6e-75a4-8bb5-a8757d73ec86`,
+  `brimming` `01a28283-f119-76fd-97cf-eda0bc3afe58`,
+  `riftcaller-emblem` `01a28286-2e44-76fa-a502-ee39d06fe612`.
+- Claude looked at each master against the rejection checklist and the
+  prompt list's watch list (ember drifting to tan or brown; Rift Bolt
+  reading as an arrow or as the old test icon; Seam Collapse, Repulse Seam
+  and Brimming bursting as a symmetric star; Bent Haven becoming a round
+  dome or a halo; Pocket Fold reading as a frame or an envelope with marks
+  on it; Elsewhere's sword standing upright like a cross; Unthread's
+  strands closing into rings; white-blue light losing its value contrast
+  on the royal blue ground at 40 px), and on a 128/40 px contact sheet.
+  `nano-banana` models are Google's Gemini image models, so the output
+  probably carries Google's invisible SynthID watermark (not checked). AI
+  assistance does not establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/riftcaller/`,
+  all 1024² JPEG:
+  `riftcaller-rift-bolt.jpg` `4c9beda3d762bc013d07ab4fdef414a2bd608ce4ac9facd50a222b527ffa0123`,
+  `score-the-air.jpg` `287f88acc663f16b41163589fad823d1cc1ae5abe12c4084fb53020c7ee25e49`,
+  `sundering-lance.jpg` `4affba832d980f97e36c4a9a4e32b4512b25aa648505b2cca8f4eb3ad8974999`,
+  `seam-collapse.jpg` `e5b61b5a6864e0e733808d765482a6fc361b8893de3d458154841aeef959e986`,
+  `seamrend.jpg` `f484796b996357352e582161c8bdeda5162bcdd008c1766ac0ab6842a705c867`,
+  `ashfall-breach.jpg` `2923c352cdcd7af3f927676bc18de06fb0ed35ef2f98051f08a0a342c4cff552`,
+  `fold-shut.jpg` `d670c0be65a28307ac800641967f276268cb70a89d8491616ca89563e078cbe1`,
+  `unthread.jpg` `8505a5f1790558d20cac429409dac27f5dcb384ba91ff665295837a57abbd973`,
+  `pocket-fold.jpg` `b5fa05622bf8b7d70a6379b4228fdb562008baead5bd586ebf906d08d128eb01`,
+  `elsewhere.jpg` `92a1f59b4e41038e9730da82b04eae7050576f9895c36278258544d1405c167b`,
+  `soundless-rift.jpg` `514a470cb0ec4fb937a5114962b6ab0fba0f2975b953952180b7545e435cbb32`,
+  `stretched-mile.jpg` `a0ea23014e8a1bd0d45b13d0b2a0947fe97a14ef381d60c29a5eb336e7d35868`,
+  `repulse-seam.jpg` `a62f3e9a68c0725d20011f0f9cb9c8a49e92170f5551c2467f32484c01e5c587`,
+  `misplace.jpg` `e153aae7705f20d2d922c789390e02f1146c664179d9298df2dfa6a4915fd596`,
+  `interstice.jpg` `63857349413c5399c0e63e124eefcc6eff7b4c9bfb0d2ca5f0d5b545164fdcb3`,
+  `warp-mantle.jpg` `e7965808e73a076d5a0adabadb7c6415df7693c1fa00085b4f003bfdbbaa6d9e`,
+  `reknit.jpg` `d8bcfc402d285f6f44ea4c1b934cbf0f988f64777dfc1848c20153364c4d413d`,
+  `stepthrough.jpg` `0c43f574d19307bb01acbf7333242fc103fba328526fdf79ca5777356d75f8c5`,
+  `frictionless.jpg` `307c885232d020663fdb18d8ac1370b36404797f46140f319ac70475c4b4106d`,
+  `pare-away.jpg` `b01d4a4adafa043cbc2945314e92a2d26ed5270e93d7098fc50c5952ef2646af`,
+  `crossing-seam.jpg` `706a8b9c02590c9a607a984ac84b1c501f96df3698abed8c0ca34969616d4534`,
+  `bent-haven.jpg` `6e9f28ed1e92d7a4270b1f4b90cc4f641025cd0d08a1d1129991d9e9b59b4615`,
+  `restless-space.jpg` `35891adcd0b47d0245fb1154e8504c679ff22833d7b79a13a2f867216a718ed0`,
+  `brimming.jpg` `0ed6d6a1a0b32143113d25e3a662d17be93b624270fd3db4c7d4ad601a49616e`,
+  `riftcaller-emblem.jpg` `9e3d467381c51508891421c71a155d43042ffddd7df3b790ce1ce81cca85e080`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** every icon paints its own ability's subject.
+  Seen on the 128/40 px sheet: **Fold Shut**'s three folds came out as
+  curved iron plates closing into an egg-like oval around the fire, not
+  folds of clear space; **Unthread** adds an iron gauntlet holding the
+  knot, and the knot's strands loop (its prompt says no loops or rings);
+  **Pocket Fold**'s iron packet with its four folded corners may read as
+  an envelope (no marks on it); **Repulse Seam**'s burst is spiky, near a
+  star at 40 px, though the three chunks fly unevenly; **Misplace**'s boot
+  stamps down between its pinning spikes with no seam of light above it;
+  **Reknit**'s torn sheet of light knitting shut may read as a pale
+  garment; **Crossing Seam**'s two comets curl around the seam in an S
+  that comes near a ring at 40 px; **Warp Mantle**'s pane has a bright
+  rim; **Sundering Lance**'s butt runs off the lower left edge (its prompt
+  says not cropped); **Elsewhere**'s sword and **Score the Air**'s seam are
+  slim at 40 px; the emblem's knife has a broad, cracked blade and a plain
+  black grip, plainer than a proud emblem. No ember drifted to tan or
+  brown, Rift Bolt is a fireball and not an arrow, Elsewhere's sword lies
+  level and Bent Haven is a low tent, not a dome. All accepted as they
+  are, pending the user's review.
+## Bloodbinder icons (2026-12-17)
+
+`assets/icons/spells/{vital-offering,crimson-font,red-wellspring,communion-of-blood,clotting-ward,opened-artery,vein-hook,bursting-vessels,curdle,heartseize,bloodless-swoon,vertigo-bloom,leaden-veins,congealing-pool,ichor-carapace,coagulant-skin,reclaim-the-spilled,threadwalk,quickened-pulse,thinned-blood,shoulder-the-wound,kinbond,exchanged-hearts,lifeprice,bled-thin,bloodbinder-emblem}-{128,256}.webp`:
+all 26 of the Bloodbinder's icons (its 23 abilities, Vein Hook, its basic
+spell, among them; the passives Lifeprice and Bled Thin; and the class
+emblem), so **26 of 26 are painted and none are pending**; Break Free is
+shared and already painted. The Bloodbinder has no weapon, so there is no
+separate attack icon. All 26 were made with Meshy's image-to-image, not
+with `agy` or the Gemini web app, from one prompt per icon written for the
+set (no gore: no wet blood, wounds, flesh, organs or faces, its life drawn
+as luminous crimson light in glass, crystal and thread; threads in 5 of the
+26, heart-shaped crystals in 3, always the plain symbol shape and never an
+organ; crimson and dark garnet with bone-white cores, never gold or
+orange).
+
+- **Every prompt** was the brief's template, word for word as for the
+  PlagueDoctor ("Square game ability icon, a hand-painted stylized fantasy
+  digital painting with visible painterly brushwork, ... No text, no
+  letters, no numbers, no runes, ... no border, no frame, no ring, no
+  circle, no circular halo, no badge, no UI elements, no watermark, no
+  characters or faces, no brown, no wood, no leather. ... Background: ...
+  filling the whole square edge to edge, darkest toward the corners, soft
+  mottled brush texture, no shapes or objects in it. Match only the
+  painting style, brushwork, lighting and full-bleed framing of the
+  reference icons; paint the new subject above, not theirs."), sent with
+  the same three style references as the other classes' icons
+  (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), with
+  (subject; light; ground):
+  - Vein Hook (basic spell): a single curved barbed hook of glowing crimson
+    glass, like a large fishhook, shown whole and not cropped, being yanked
+    back toward the lower left on the end of a taut thin crimson thread, a
+    stream of small bright motes of crimson light pulled along behind it out
+    of the dark, its barb a smooth hook and not an arrowhead; glowing
+    crimson glass with a bone-white core along the hook and thread, never
+    orange, never brown; deep crimson (damage).
+  - Bursting Vessels: a branching tree of thin dark glass tubes, like veins
+    made of glass, spreading up from the lower left corner, the largest tube
+    bursting apart at the centre of the square in a violent spray of glass
+    shards and luminous crimson droplets of light, the broken ends still
+    dripping slow drops of light, no flesh; a bone-white flash at the burst
+    fading to bright scarlet and dark garnet droplets, never orange, never
+    brown; deep crimson.
+  - Curdle: a falling stream of luminous crimson liquid light pouring down
+    from the top edge, thickening halfway down into a lumpy dark garnet clot
+    that chokes it off, the stream below the clot broken into a few heavy
+    separate clots hanging still in the air, the light above the clot
+    backing up and bulging, no writing or symbols; bright crimson light
+    above the clot turning dull dark garnet in the clots, never orange,
+    never brown; deep violet (crowd control).
+  - Heartseize: a faceted heart-shaped crystal of glowing crimson glass, the
+    simple heart symbol shape and not an organ, gripped from below by five
+    long curved talons of dark red mist that close tightly around it like a
+    grasp, no hand or arm shown, white cracks spreading through the crystal
+    where the talons squeeze, its glow stuttering; a crimson glow inside the
+    crystal with white cracks and dark garnet mist, never orange, never
+    brown; deep violet.
+  - Bloodless Swoon: a single long-stemmed flower with a tight cup of
+    petals, drooping limply over to the right as if fainting, whole from its
+    stem to its bowed head and not cropped, its petals drained of colour,
+    deep crimson only at the very base and fading to pale ashen grey at the
+    tips, a faint wisp of red mist rising off it and thinning away; a faint
+    fading crimson glow at the petal bases and a thin wisp of pale rose
+    mist, never orange, never brown; deep violet.
+  - Vertigo Bloom: a sudden bloom of fine crimson mist bursting outward from
+    one point at the centre, curling into uneven eddies that twist off in
+    different directions like a dizzy spin, three long curling plumes flung
+    out toward the edges, the whole bloom tilted and lopsided, not a ring,
+    not a spiral and not a star; a bright bone-white core fading through
+    crimson to dark garnet in the mist, never orange, never brown; deep
+    violet.
+  - Leaden Veins: a heavy branching tracery of dull lead-grey metal veins,
+    like a branching vein tree cast in lead, hanging down from the top edge
+    and sagging under its own weight, thick and swollen, pale silver
+    highlights along the metal, a dim crimson light pulsing sluggishly
+    inside it, heavy drops of molten lead falling slowly from its lowest
+    tips; a dim, slow crimson glow inside the lead-grey veins, never orange,
+    never brown; deep violet.
+  - Congealing Pool: an empty dark iron armoured boot, no leg inside, stuck
+    ankle-deep in an irregular spill of thick glossy crimson-black liquid on
+    dark flagstones, seen from the side at a low angle, sticky glistening
+    strands stretching up from the spill and clinging to the boot's sides,
+    the boot tilted forward as if trying to lift and held fast, the spill
+    irregular and never round; a deep crimson sheen on the glossy spill with
+    bone-white highlights on the sticky strands, never orange, never brown;
+    deep violet.
+  - Ichor Carapace: a tall closed cocoon-shaped shell of overlapping
+    black-red volcanic glass plates, standing upright on dark stone and
+    sealed, nothing visible inside, its glossy plates cracked along jagged
+    seams that glow from within, a steel blade glancing off its side in
+    bone-white sparks; crimson light glowing in the seams and bone-white
+    highlights on the glass, never orange, never brown; dark slate blue-grey
+    (defensive).
+  - Coagulant Skin: an empty dark iron pauldron of shoulder armour, no arm
+    or body inside, seen from the front left at a slight angle, crusted over
+    with thick glossy plates of dark garnet crystal that are still hardening
+    at their edges, a sword edge glancing off the plates in a spray of
+    bone-white sparks; a crimson glow at the hardening plate edges and
+    bone-white sparks, never orange, never brown; dark slate blue-grey.
+  - Reclaim the Spilled: dozens of small droplets of crimson light lifting
+    off a spatter of drops on dark flagstones and streaming upward in a
+    single twisting column, like rain falling in reverse, gathering at the
+    top of the column into one bright swirl of light; crimson droplets
+    brightening as they rise into a bone-white-cored swirl, never orange,
+    never brown; dark slate blue-grey.
+  - Threadwalk: a single taut crimson thread stretched straight across the
+    square from the lower left corner to the upper right corner, a bright
+    streak of crimson light racing along it toward the upper right like a
+    shooting bead, a long blur of motion and scattered motes trailing behind
+    it, the thread fraying into wisps at the lower left where the streak set
+    off; a bone-white-cored crimson streak and a glowing crimson thread,
+    never orange, never brown; deep teal (mobility).
+  - Quickened Pulse: a faceted heart-shaped crystal of glowing crimson
+    glass, the simple heart symbol shape and not an organ, hurtling toward
+    the upper right and tilted forward with speed, jagged flares of light
+    bursting off it with each beat, long speed streaks trailing behind it to
+    the lower left, a coil of dark red mist snapping apart and falling away
+    where it started; a bright crimson crystal with a bone-white core and
+    crimson speed streaks, never orange, never brown; deep teal.
+  - Vital Offering: an empty dark iron gauntlet, no arm inside, held out
+    level with its fingers open and its palm turned down, seen from the
+    side, a single smooth unbroken stream of luminous crimson light pouring
+    down from its palm toward the lower right and blooming into a soft glow
+    where it lands; a stream of luminous crimson light with a pale
+    rose-white core, never orange, never brown; deep royal blue (team
+    utility).
+  - Crimson Font: a low square-cut dark stone font on a short thick
+    pedestal, seen at a three-quarter angle from slightly above, angular and
+    never round, brimming with luminous crimson light that overflows its lip
+    and spills down all four sides in glowing sheets onto the flagstones, a
+    soft glow rising off its surface; luminous crimson light with a pale
+    rose-white shine on its surface, never orange, never brown; deep royal
+    blue.
+  - Red Wellspring: a tall fountain of glowing crimson light bursting
+    straight up out of a jagged crack in a dark slate stone floor, rising
+    nearly to the top edge as one strong jet and falling back at its crown
+    in bright scattering droplets, the cracked stone around its base lit
+    from below; a bone-white core in the jet fading to bright crimson and
+    dark garnet at its edges, never orange, never brown; deep royal blue.
+  - Communion of Blood: three tall narrow glass tubes of different heights
+    and shapes standing side by side, bound with dark iron bands and joined
+    at their bases by one curving glass channel, like communicating vessels,
+    all three filled with luminous crimson light to exactly the same level,
+    a bright ripple passing through the channel between them; luminous
+    crimson light in all three tubes and a bright bone-white ripple in the
+    channel, never orange, never brown; deep royal blue.
+  - Clotting Ward: a curved, jagged plate of crystallised dark garnet
+    hanging upright in the air on a slant, still forming, liquid crimson
+    light hardening into sharp facets along its edges, a steel sword point
+    driving in from the right and stopped dead against its face in a burst
+    of bone-white sparks; crimson light hardening at the plate's edges and
+    bone-white sparks, never orange, never brown; deep royal blue.
+  - Opened Artery: a thick branching rod of dark garnet crystal, like a vein
+    made of crystal, rising from the lower left, cracked open near its top,
+    a single strong bright arc of crimson light gushing out of the crack and
+    curving across the square to the lower right; a bone-white core in the
+    gushing arc fading to bright crimson, never orange, never brown; deep
+    royal blue.
+  - Thinned Blood: a single large drop of liquid light falling through the
+    dark, its upper half rich crimson and its lower half thinned to a pale
+    watery pink that is almost clear, the drop stretching and splitting in
+    two as it falls, thin pale trickles leaking out of the split; rich
+    crimson fading to pale watery pink, never orange, never brown; deep
+    royal blue.
+  - Shoulder the Wound: an empty dark iron breastplate standing upright, no
+    body inside, seen from the front at a slight angle, two writhing black
+    oily tendrils being drawn out of its front and pulled away toward the
+    upper left by a thin crimson thread wound around them, the iron gleaming
+    clean where they have left it; a crimson glow along the thread where it
+    grips the black tendrils and a bone-white gleam on the cleaned iron,
+    never orange, never brown; deep royal blue.
+  - Kinbond: a single glowing crimson thread tied in one tight, intricate
+    knot at the centre of the square, its two ends running out to the lower
+    left and upper right corners and pulled taut, small bright pulses of
+    light travelling along both ends toward the knot, the knot never a loop
+    or a circle; a glowing crimson thread with bone-white pulses and a
+    bright knot, never orange, never brown; deep royal blue.
+  - Exchanged Hearts: two faceted heart-shaped crystals, the simple heart
+    symbol shape and not organs, passing each other in mid-air in opposite
+    directions along one open S-shaped curve of crimson light, one glowing
+    bright crimson and rising toward the upper right, the other dim dark
+    garnet and sinking toward the lower left, motion streaks behind each, an
+    open S, never a loop or a figure-eight; one bright crimson crystal with
+    a bone-white core and one dim garnet crystal, never orange, never brown;
+    deep royal blue.
+  - Lifeprice (passive): a heavy dark iron balance scale with a tall central
+    post, shown whole and not cropped, its beam tipped steeply to the left,
+    the low pan on the left holding a single bright drop of crimson light,
+    the high pan on the right holding a small heap of pale bone-white
+    crystal shards that cannot outweigh it, the scale all dark iron and
+    never gold; a bright crimson drop with a bone-white core and pale
+    bone-white crystal glints, never gold, never orange, never brown; deep
+    royal blue.
+  - Bled Thin (passive): a tall narrow shard of crystal standing upright,
+    almost all of it emptied to clear cold grey glass, only a thin sliver of
+    liquid crimson light left at its very base, but that sliver blazing so
+    bright that it lights the whole shard from below; a blazing
+    bone-white-hot sliver of crimson at the base lighting the cold grey
+    glass, never orange, never brown; deep royal blue.
+  - The emblem `bloodbinder-emblem`: a long heavy dark iron needle with a
+    large eye, thick enough to read boldly, standing upright on a slight
+    slant with its point down, whole and not cropped, threaded with a
+    glowing crimson thread that flows out of its eye and winds once around
+    its length in a loose open curve, the thread's free end trailing off to
+    one side, never a loop or a circle, as a proud class emblem; a glowing
+    crimson thread with a bone-white shine, bright saturated colours, never
+    orange, never brown; near-black cool blue-black night (the emblem
+    ground).
+- **Generated** by Claude on 2026-12-17 with Meshy's image-to-image, model
+  `nano-banana-2-1` (4 credits an image, 104 credits for the 26), on the
+  user's Meshy account at the user's request, through the Meshy MCP server
+  (`meshy_image_to_image`), one square (1:1) image per call, each sent with
+  the three references above as separate images. Meshy returns 1024 px
+  PNG; each was saved as a JPEG master (quality 95). Each prompt was
+  built by a script from the template and the prompt list's three fields.
+- **Remade:** none; all 26 are first takes. Meshy refused none.
+- **Meshy task ids** (image-to-image) of all 26:
+  `vital-offering` `01a28285-5084-7043-9eef-22bcfa1ace69`,
+  `crimson-font` `01a28285-62dd-72a4-aacb-00c467e0cff6`,
+  `red-wellspring` `01a28285-7509-778b-b9fa-b6b0c677fc93`,
+  `communion-of-blood` `01a28285-8756-762b-a3d2-4d619e4112a9`,
+  `clotting-ward` `01a28285-991f-7247-9778-254761525ef2`,
+  `opened-artery` `01a28285-c273-735c-b061-20fa51e016c5`,
+  `vein-hook` `01a28282-af07-742b-b37f-f448a7b43c5d`,
+  `bursting-vessels` `01a28283-5778-771b-9e88-284b7e34ef43`,
+  `curdle` `01a28283-69b1-7450-a1d9-55b3bfa876a1`,
+  `heartseize` `01a28283-7c7a-727d-8e30-6f68f1b575a4`,
+  `bloodless-swoon` `01a28283-8f38-75a5-a401-6483a1cc9cd4`,
+  `vertigo-bloom` `01a28283-a1c6-7347-af7d-90650a793fb7`,
+  `leaden-veins` `01a28283-b48c-7748-ae74-066f392cfbd2`,
+  `congealing-pool` `01a28283-c7dc-75c9-9bc9-a60033d63771`,
+  `ichor-carapace` `01a28283-d970-76c3-9cd8-2febd4eb8cb8`,
+  `coagulant-skin` `01a28285-0764-72a1-ab78-6747ceda8c9e`,
+  `reclaim-the-spilled` `01a28285-1908-70bc-a585-6a433b5862f9`,
+  `threadwalk` `01a28285-2b9b-72a3-a468-cf8e680ff070`,
+  `quickened-pulse` `01a28285-3e8f-7057-af93-8d99c02eda0e`,
+  `thinned-blood` `01a28285-d408-76a0-b444-27a7b691081a`,
+  `shoulder-the-wound` `01a28285-e698-74f6-95fd-134fbbd4ceb0`,
+  `kinbond` `01a28285-f8c2-74bc-9f31-7d8d73e52d26`,
+  `exchanged-hearts` `01a28286-0be5-777c-a545-9a405bf378c4`,
+  `lifeprice` `01a28286-1ea3-72f1-8b9b-fcdde0369765`,
+  `bled-thin` `01a28286-30d8-72c0-a268-75ab2215d963`,
+  `bloodbinder-emblem` `01a28286-4329-753c-b383-e20321ef5040`.
+- Claude looked at each master against the rejection checklist (text or
+  runes, a border, frame, ring or circle, a face or figure, brown, wood or
+  leather, unreadable at slot size, a subject that does not match) and on a
+  128/40 px contact sheet. `nano-banana` models are Google's Gemini image
+  models, so the output probably carries Google's invisible SynthID
+  watermark (not checked). AI assistance does not establish exclusive
+  rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/bloodbinder/`,
+  all 1024² JPEG:
+  `vital-offering.jpg` `f5b510603701c47924dbe21801c1fdef8d6f691c6022c3765210c4ceef12144f`,
+  `crimson-font.jpg` `44cc0d63e200f895e00afe019267fcf407bdf152f3618db1acc538a3f03f0228`,
+  `red-wellspring.jpg` `7068158eca706d384585258418dbc8685219433dc468126b3abe0d6712ab51b7`,
+  `communion-of-blood.jpg` `33a0cfd39e7e1e0ab07cc86e7d10d540cf6667d7887a9931e240b1303e3994df`,
+  `clotting-ward.jpg` `d784b2089a4ac6870252000f06053252ffb02cd24de1cb5dd960898cd38de0c7`,
+  `opened-artery.jpg` `a70573d7c0a50be86ac723deb95129372e50cf0f2d3bc362d7d8b095f38a32a6`,
+  `vein-hook.jpg` `fb01df719cf211ab6960d3f465ff92e47f18b95d98ccecf03ff1c8de7ca5e2d4`,
+  `bursting-vessels.jpg` `70a11b0799a2e2e2fe291433b7a90cc65a56219fdfd5a7f4059b053cd6c2a1e1`,
+  `curdle.jpg` `2ab3647a18084f1c7d3db23a10b912a68e27a0bfe3d139365c0d782c846de426`,
+  `heartseize.jpg` `b5f91b185d3f2f7d362a4ad212e1647890897e2d31cbb2fa9d37896d1ec73a0a`,
+  `bloodless-swoon.jpg` `3aec9ec754579059e9ec88a254752e088adeb56a1995bac795a364cd44b3fb3e`,
+  `vertigo-bloom.jpg` `0aee7cd6a21be54d8fdf5c7c8008465b89ad0863c4b248944625dcaddd697fa9`,
+  `leaden-veins.jpg` `47956ee107539356dfc64156c1bb9053faa72aa53c2b498d9545fa8dd2d13949`,
+  `congealing-pool.jpg` `5aa1a09eb7a854bf6502493fab150896ff74da93040396fb0f780d3bdd0b127a`,
+  `ichor-carapace.jpg` `6ee1c90192746ca70d7749c95781b3e212caa6f8c1f60c350e29c95479e7a76b`,
+  `coagulant-skin.jpg` `234f101f430066b82590d4a6ed49a86d6061d0f55f6f63ed8c818eee40ca155a`,
+  `reclaim-the-spilled.jpg` `4642a40c499b931fc3aad7751802d7be98730f5e7d84f972b2cf48ffce613e88`,
+  `threadwalk.jpg` `cc8c81e5a8c9333cdf52f06d7c0a53125259bf87ef02b403bf18c14e8fd1356f`,
+  `quickened-pulse.jpg` `611b8dba9b7ad2567c7587e5bbb286fa395823680a545661de223fec162bfe7a`,
+  `thinned-blood.jpg` `beb27bf95194d5e202e1204a42e75befd0bc4d371f76b66eb62a02dcf3e6723b`,
+  `shoulder-the-wound.jpg` `34fbdd0862dfe8e126cc1fc33a56e4a59b0352df9d93b01792f5bc988455f931`,
+  `kinbond.jpg` `917ca0c7a666adfcfdda1327a680596de64ff714da1e68e244b47e06267df651`,
+  `exchanged-hearts.jpg` `916f660f86358a0cc1729afa67dcfe0327de96eb6817531c66284dd405889953`,
+  `lifeprice.jpg` `f6a896d87381ede505282c7969b8972f76bb2a8c00f067aa39c6118822af63b5`,
+  `bled-thin.jpg` `5b11d258d861a37543ae4924b545ab7e4b18c1e61f6265b3495544e96fea1bcd`,
+  `bloodbinder-emblem.jpg` `eed706854d80deb2b021b2491b74e764785dae9b3c76b8fb1f22caa6e1c96056`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** every icon paints its own ability's subject,
+  none with text, a face or brown. Seen on the 128/40 px sheet:
+  **Leaden Veins** (dull grey lead veins on violet) is the lowest in
+  contrast and its branching veins could read as roots or a clawed hand;
+  **Bloodless Swoon** (a drooping pale rose) is slight at 40 px;
+  **Bursting Vessels**' dark glass tubes read as bare twigs;
+  **Opened Artery**'s crystal rod branches like fingers; **Curdle**'s
+  stream falls through a broken iron collar and **Thinned Blood**'s drop
+  hangs from an iron spout, neither asked for; **Threadwalk**'s and
+  **Kinbond**'s threads run into iron anchors in the corners (Kinbond's
+  lower one a ring cut by the edge), and Kinbond's knot is a round
+  ornamental knot, nearly a ball at 40 px; the **emblem**'s thread runs
+  through the eye and crosses itself around the needle in a figure-eight
+  curve, though its prompt said never a loop; **Congealing Pool**'s boot
+  has a raised heel; **Ichor Carapace**'s cocoon reads as an egg. Three
+  icons show a blade striking a garnet surface (Ichor Carapace and
+  Coagulant Skin on slate, Clotting Ward on blue) and three a heart
+  crystal (Heartseize on violet, Quickened Pulse on teal, Exchanged Hearts
+  on blue); their grounds and compositions differ. No gold or orange
+  anywhere. All accepted as they are, pending the user's review.
+## Wildkeeper icons (2026-12-17)
+
+`assets/icons/spells/{seedbloom,heartwood-mend,pack-oath,lichen-mantle,stand-over,briarcut,gnawing-brambles,sharp-bark,bowl-over,drowsing-pollen,bristling-howl,send-the-hound,heaving-roots,sink-to-the-roots,mossguard,sap-draught,trade-ground,loping-stride,gnaw-away,draw-out-the-venom,sheltering-canopy,the-rootbound-hound,through-the-hound,wildkeeper-emblem}-{128,256}.webp`:
+all 24 of the Wildkeeper's icons (its 21 abilities, Briarcut, its basic
+spell, among them; the passives The Rootbound Hound and Through the Hound;
+and the class emblem), so **24 of 24 are painted and none are pending**;
+Break Free is shared and already painted. The Wildkeeper has no weapon of
+its own (the hound's bite is not an icon), so there is no separate attack
+icon. All 24 were made with Meshy's image-to-image, not with `agy` or the
+Gemini web app, from one prompt per icon written for the set (the hound in
+7 of the 24: whole in Bowl Over, Bristling Howl, Send the Hound, Stand
+Over and The Rootbound Hound, its head in Sharp Bark and its jaws in Gnaw
+Away; Pack Oath shows only its paw print and the emblem is a hound's fang;
+bark always black bark, heartwood a pale ivory-gold light and sap
+amber-gold light, never brown or wood-coloured).
+
+- **Every prompt** was the brief's template, word for word as for the
+  Necromancer, the PlagueDoctor and the Riftcaller ("Square game ability
+  icon, a hand-painted stylized fantasy digital painting with visible
+  painterly brushwork, ... No text, no letters, no numbers, no runes, ...
+  no border, no frame, no ring, no circle, no circular halo, no badge, no
+  UI elements, no watermark, no characters or faces, no brown, no wood, no
+  leather. ... Background: ... filling the whole square edge to edge,
+  darkest toward the corners, soft mottled brush texture, no shapes or
+  objects in it. Match only the painting style, brushwork, lighting and
+  full-bleed framing of the reference icons; paint the new subject above,
+  not theirs."), sent with the same three style references as the other
+  classes' icons (`test/clout.jpg`, `test/blight.jpg`,
+  `shared/break-free.jpg`), with (subject; light; ground):
+  - Seedbloom: a large almond-shaped black seed husk lying on a slant, never
+    brown, split open along its length, a pale green shoot curling up out of
+    the split with two small unfurling leaves and a tight bud at its tip,
+    beads of glowing dew on the husk, soft motes rising from the bud; pale
+    lichen-green light in the shoot and bud and pollen-gold dew beads, never
+    tan or brown; deep royal blue (team utility).
+  - Heartwood Mend: a thick gnarled branch of black bark, never brown and
+    never wood-coloured, crossing the upper part of the square on a
+    diagonal, split open along a deep crack in its underside that glows pale
+    ivory inside, a thick unbroken ribbon of glowing amber sap pouring out
+    of the crack and falling straight down to the bottom of the square,
+    splashing into bright droplets; pale ivory-gold heartwood glow in the
+    crack and bright glowing amber-gold sap, bright saturated gold, never
+    tan or brown; deep royal blue.
+  - Pack Oath: a single large hound's paw print pressed deep into a thick
+    cushion of deep green moss, seen at a slight angle from above, its four
+    toe pads and heel pad clearly shaped, the print glowing from within,
+    three small bright sprouts of healing light springing up from the moss
+    at uneven places beside it, not in a ring, a few fireflies drifting;
+    pale lichen-green glow in the print and pollen-gold sprouts and
+    fireflies, never tan or brown; deep royal blue.
+  - Lichen Mantle: an upright flat-topped heater shield seen from the front
+    at a slight angle, built entirely of thick layered fronds of shaggy pale
+    grey-green lichen and deep green moss over a thin black iron rim, a dark
+    iron sword blade biting into its face from the upper right and caught
+    fast in the soft layers, a few lichen fronds drifting off; a soft pale
+    lichen-green glow along the lichen fronds and a faint pollen-gold
+    shimmer where the blade is caught, never tan or brown; deep royal blue.
+  - Stand Over: a hound standing braced in three-quarter view, whole from
+    nose to tail and not cropped, its legs planted wide and its head lowered
+    with teeth bared toward the right, its hide of black bark plates, black
+    all over including its legs and belly, never brown, never tan and never
+    golden, with a deep green moss mane, sheltering a small bright sprout of
+    healing light that grows from the stone between its forelegs, pale
+    sparks bursting off its shoulder where blows glance off it; a small
+    pollen-gold glow only on the sprout and the stone right around it, the
+    hound's black hide lit only by a thin cool pale lichen-green rim light,
+    pale lichen-green eyes and white sparks, never tan or brown; deep royal
+    blue. Remade from this tightened prompt (below).
+  - Briarcut (basic spell): a single long thorned briar stem lashing down
+    diagonally from the upper left to the lower right in a fast whiplike
+    S-curve, shown whole from its torn-off base to its flicking tip and not
+    cropped, the stem black bark, never brown, bristling with long hooked
+    pale thorns, a few small deep green leaves torn off and flying, a short
+    bright streak trailing the cracking tip; pale lichen-green light
+    glinting along the thorns and a sharp pollen-gold flash at the cracking
+    tip, bright saturated colours, never tan or brown; deep crimson
+    (damage).
+  - Gnawing Brambles: an empty closed dark iron helm with a narrow visor
+    slit, nothing inside it and no face, standing upright and seen at a
+    slight angle, three thick black bramble vines, never brown, coiled tight
+    around it from its base up over its crown, their long hooked thorns
+    biting into the iron and scoring thin bright scratches, tiny flakes of
+    iron breaking off where they grip; pale lichen-green glints on the thorn
+    tips and small pollen-gold sparks where the thorns bite the iron, never
+    tan or brown; deep crimson.
+  - Sharp Bark: the head and neck of a long-muzzled hound in side profile
+    facing right, its hide of overlapping black bark plates, never brown, a
+    ruff of deep green moss down its neck, one glowing pale lichen-green
+    eye, its jaws thrown wide open mid-bark, a blast of sound bursting from
+    its jaws toward the right edge as three sharp white zigzag cracks of
+    light that split apart a drifting wisp of pale blue spell light, no
+    rings, no circles, no writing or symbols in the light; white zigzag
+    cracks of sound, a pale lichen-green eye glow and pale blue spell light
+    breaking into white sparks; deep violet (crowd control).
+  - Bowl Over: a long-legged hound in full leap seen from the side, diving
+    down from the upper left toward the lower right, its body stretched out
+    and whole from nose to tail and not cropped, its hide of black bark
+    plates, never brown, with a deep green moss mane, both forepaws slamming
+    into the face of an upright dark iron tower shield and knocking it over
+    backward, a jagged uneven white impact flash where they strike, not a
+    star, a burst of dust and torn moss flying; a jagged white and
+    pollen-gold impact flash and a pale lichen-green glint in the hound's
+    eye, never tan or brown; deep violet.
+  - Drowsing Pollen: a single curved black twig crossing the top of the
+    square, three long soft catkins hanging heavy and drooping from it,
+    shedding a thick slow cloud of glowing pollen that drifts down in lazy
+    curling swirls and settles into a heavy sleepy haze across the lower
+    half, the catkins not lamps and not lit from inside, the light is in the
+    falling pollen; soft glowing pollen gold with a few pale lichen-green
+    motes, bright saturated gold, never tan or brown; deep violet.
+  - Bristling Howl: a hound rearing up on its hind legs in side profile,
+    whole from its hind paws to its raised head and not cropped, its head
+    thrown back howling toward the upper left, the moss and black bark
+    spines along its neck and back bristling straight up, never brown, a
+    jagged cone of pale light blasting from its open jaws toward the upper
+    left corner, loose leaves and dust blown hard away from it to both
+    sides, not a star and not a ring; pale lichen-green and white light in
+    the howl and a pale lichen-green eye glow; deep violet.
+  - Send the Hound: a lean long-legged hound running flat out from left to
+    right, low to the ground and seen from the side, whole from nose to tail
+    and not cropped, all four legs stretched in a full gallop, ears laid
+    back, jaws open and snapping, its hide of black bark plates, never
+    brown, with a deep green moss mane, a long streak of pale light trailing
+    from its shoulders and a few torn leaves whirling behind it; two small
+    sharp pollen-gold glints at its fangs and a pale lichen-green speed
+    streak, never tan or brown; deep violet.
+  - Heaving Roots: thick black roots, never brown, bursting up out of
+    cracked dark flagstones at the centre and lashing outward to the left
+    and right like heaving waves, chunks of stone and clods of dark earth
+    flung up and away toward both upper corners, the root tips curling to
+    grip, an uneven spray, not a ring and not a circle; pale lichen-green
+    light glowing in the cracks of the stone and along the root tips, a few
+    pollen-gold motes, never tan or brown; deep violet.
+  - Sink to the Roots: a low mound of dark soil and deep green moss on dark
+    flagstones, a dozen thick black roots, never brown, arching up out of
+    the ground on every side and closing tightly over it like a woven cage,
+    the last root tips still curling shut at the top, a soft glow seeping up
+    between the roots from something hidden safe beneath; pale lichen-green
+    light seeping between the roots with a few pale ivory-gold motes, never
+    tan or brown; dark slate blue-grey (defensive).
+  - Mossguard: an empty dark iron vambrace and gauntlet, no arm inside,
+    raised and angled across the square in a blocking guard, overgrown with
+    thick layered plates of black bark, never brown, and cushions of deep
+    green moss, a heavy blade glancing off it in a bright spray of sparks
+    and torn moss; pale lichen-green light along the moss edges and
+    white-gold sparks from the glancing blow, never tan or brown; dark slate
+    blue-grey.
+  - Sap Draught: a curved drinking horn of glossy black horn, never brown,
+    tipped up toward the upper left as if being drunk from, whole from its
+    pointed tip to its wide mouth and not cropped, brimming with glowing
+    amber sap that spills over its rim in a few thick slow drops, soft motes
+    of healing light rising from it; glowing amber-gold sap and pale
+    lichen-green motes, bright saturated gold, never tan or brown; dark
+    slate blue-grey.
+  - Trade Ground: two separate streams of whirling leaves crossing the
+    square on two long, gently bowed, nearly parallel diagonal paths, one
+    stream of pale lichen-green leaves rushing from the lower left corner to
+    the upper right corner along the lower path and one stream of deep green
+    leaves flecked with gold rushing from the upper right corner to the
+    lower left corner along the upper path, each stream headed by a small
+    burst of leaves, the two streams brushing past each other at the centre
+    in a brief white flash, both paths open and running corner to corner,
+    never curling around the centre, never a spiral, a swirl, a loop, a
+    circle or a yin-yang; pale lichen-green and pollen-gold light in the
+    leaves and a brief white flash, never tan or brown; deep teal
+    (mobility). Remade from this tightened prompt (below).
+  - Loping Stride: a rush of loose deep green leaves and pale lichen flakes
+    streaming fast from the lower left to the upper right in a long rising
+    sweep, a few thin black roots, never brown, snapped in two and falling
+    away at the lower left where the rush begins, long bright speed streaks
+    running through the leaves; pale lichen-green speed streaks and
+    pollen-gold glints on the leaves, never tan or brown; deep teal.
+  - Gnaw Away: the open jaws of a hound seen close from the lower left,
+    black bark lips, never brown, and long pale teeth, biting into and
+    tearing apart a curved translucent pane of pale blue spell ward, the
+    ward cracking and breaking into sharp glassy splinters that fly outward,
+    only the jaws and muzzle shown, no eyes; pale blue ward splinters and
+    pale lichen-green glints along the teeth; deep royal blue.
+  - Draw Out the Venom: a single broad leaf, deep green with glowing pale
+    veins, curled up at its edges like a cupped scoop and tilted at the
+    upper left, drawing a thin twisting stream of dark droplets up out of a
+    small black puddle at the bottom, the droplets murky dark green and dull
+    crimson at the bottom, turning clear and sparkling as they rise into the
+    leaf; a pale lichen-green glow in the leaf veins and a bright clear
+    sparkle in the rising droplets; deep royal blue.
+  - Sheltering Canopy: three broad overlapping leaves, each as big as a
+    shield, arching low over a patch of dark flagstones like a sloping roof,
+    seen from the side at a slight angle, dark slanting streaks of falling
+    debris glancing off their deep green tops, dappled light falling through
+    the gaps onto the safe stones below; dappled pollen-gold light under the
+    leaves and pale lichen-green edges, never tan or brown; deep royal blue.
+  - The Rootbound Hound (passive): a long-legged hound standing alert in
+    side profile facing left, whole from nose to tail and not cropped, its
+    front half fully formed with black bark plates, never brown, a deep
+    green moss mane and glowing pale lichen-green eyes, its hind legs and
+    tail still knotting together out of twisting black roots rising from the
+    ground as it regrows; pale lichen-green eyes and pale lichen-green light
+    running in the seams of the regrowing roots, a few pollen-gold motes,
+    never tan or brown; deep royal blue.
+  - Through the Hound (passive): a tall dark slate stone pillar standing in
+    the centre of the square, a single thread of pale glowing light running
+    in from the lower left, bending sharply around the pillar's right edge
+    and continuing to the upper right, where it opens into a small blooming
+    bud of healing light; a pale lichen-green thread and a pollen-gold bloom
+    at its end, never tan or brown; deep royal blue.
+  - The emblem `wildkeeper-emblem`: a single long curved hound's fang of
+    pale ivory-white bone, never yellowed and never brown, standing upright
+    with its point at the top, a living vine of deep green moss and small
+    leaves winding up around it, one pollen-gold blossom open near its tip,
+    as a proud class emblem; pale lichen-green light along the vine and a
+    bright pollen-gold blossom, bright saturated colours, never tan or
+    brown; near-black cool blue-black night (the emblem ground).
+- **Generated** by Claude on 2026-12-17 with Meshy's image-to-image, model
+  `nano-banana-2-1` (4 credits an image, 104 credits for 26 images: the 24
+  first takes and 2 remakes), on the user's Meshy account at the user's
+  request, through the Meshy MCP server (`meshy_image_to_image`), which
+  calls the same API as the PlagueDoctor's batch script. One square (1:1)
+  image per call, each sent with the three references above as separate
+  images. Meshy returns PNG; each was saved as a JPEG master (quality 95).
+- **Remade (2):** after review, two first takes were remade once from
+  tightened prompts. **Trade Ground**'s two leaf streams first wound around
+  a bright centre into a spiral close to a yin-yang (its prompt and the
+  watch list rule out a loop, circle or yin-yang; its first subject was
+  "two streams of whirling leaves swinging past each other across the
+  square in an open S-curve, ..., an open S, never a loop, a circle or a
+  yin-yang"); it now crosses corner to corner in two open streams.
+  **Stand Over**'s gold under-light first turned the hound's legs and
+  belly tan and golden brown (against the no-brown rule; its first light
+  was "a warm pollen-gold glow from the sprout lighting the hound from
+  below, pale lichen-green eyes and white sparks, never tan or brown"); its
+  hide is now black all over, the gold kept to the sprout. The first takes
+  were not kept as masters (SHA-256
+  `4c0db8cd04299a1ea25e3d7d7b6e4452a943310742293423d66f95e8eb1c31cb`,
+  Trade Ground, task `01a2828b-cf28-723a-9629-725b438de95d`;
+  `4bb92363edafff77ac8ac3fd25038666ed2de13e2bbe8460c319d5860bd8f0a1`,
+  Stand Over, task `01a2828e-00fb-7738-aee2-fe9cee62c5bf`; outside the
+  repository, unused). The other 22 are first takes.
+- **Meshy task ids** (image-to-image) of all 24 (Trade Ground's and Stand
+  Over's are the remakes'):
+  `seedbloom` `01a2828b-f3b2-77e7-8d2f-e312fed08752`,
+  `heartwood-mend` `01a2828c-0702-778c-b117-85821f122304`,
+  `pack-oath` `01a2828c-1930-7278-a699-a4a234180676`,
+  `lichen-mantle` `01a2828d-ed6b-7211-bdca-1e8aa6816a44`,
+  `stand-over` `01a2828f-b3e3-719a-8255-aee18350e343`,
+  `briarcut` `01a2828a-e2a5-7137-b5e1-65493abd64ab`,
+  `gnawing-brambles` `01a2828a-f5a3-7403-8a4a-2d1e154f9175`,
+  `sharp-bark` `01a2828b-09c3-7113-86d0-2b86dc010260`,
+  `bowl-over` `01a2828b-1dad-7277-9e48-9c81835e8ec4`,
+  `drowsing-pollen` `01a2828b-309f-73a8-977b-1d8b8fe070f0`,
+  `bristling-howl` `01a2828b-43ce-73cd-994b-6955e7ca7e1a`,
+  `send-the-hound` `01a2828b-571e-745d-b30f-73ce5fb735c8`,
+  `heaving-roots` `01a2828b-6917-75a8-8f2f-ed5ba146fa10`,
+  `sink-to-the-roots` `01a2828b-96b6-7485-a927-5282a957b14d`,
+  `mossguard` `01a2828b-a946-724e-8791-36163479fe8b`,
+  `sap-draught` `01a2828b-bbd4-77b6-8071-c9f4f5031519`,
+  `trade-ground` `01a2828d-da68-71c5-8a75-5dd9844505e1`,
+  `loping-stride` `01a2828b-e184-75d9-86ee-c66d492b0d0e`,
+  `gnaw-away` `01a2828e-134c-7510-8144-fe3e7e452a72`,
+  `draw-out-the-venom` `01a2828e-2649-77fb-8628-73f030a61e9c`,
+  `sheltering-canopy` `01a2828e-38a3-7599-a914-bba61757d673`,
+  `the-rootbound-hound` `01a2828e-4b98-72fe-877c-dc808116fe97`,
+  `through-the-hound` `01a2828e-5d90-742d-9cb4-942fe23c1638`,
+  `wildkeeper-emblem` `01a2828e-6f55-7670-ac4c-517b1c6a2999`.
+- Claude looked at each master against the rejection checklist and the
+  prompt list's watch list (black bark drifting to brown wood; pollen, sap
+  and heartwood gold drifting to tan or brown; Drowsing Pollen's catkins
+  reading as hanging lamps; Heaving Roots, Pack Oath's sprouts or Trade
+  Ground's S-curve closing into a ring, circle or yin-yang; the impact in
+  Bowl Over and the howl in Bristling Howl becoming a symmetric star; Sap
+  Draught's horn painted as brown horn), and on a 128/40 px contact sheet.
+  `nano-banana` models are Google's Gemini image models, so the output
+  probably carries Google's invisible SynthID watermark (not checked). AI
+  assistance does not establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/wildkeeper/`,
+  all 1024² JPEG:
+  `seedbloom.jpg` `7747f2beb4d026e205a76c8a89f6fb7fe5812da9aaff05d60d7817b4f90c9ce7`,
+  `heartwood-mend.jpg` `6abcde4cf1f17bf7d927835d79f13102c6fd9f67262c6eb5152e87cb62ace202`,
+  `pack-oath.jpg` `0859c1189999dd07751272be4831c2a2d01dc436826d5b743e4f00ca2f285706`,
+  `lichen-mantle.jpg` `c5594557bfcd42fd300a7e96b81b98340bed7cdc66a79268dd3642eaa664adee`,
+  `stand-over.jpg` `f67cf2118f129aeb04b5e3cb933c5c6931df1d61a90c241b17c583531bf7ac96`,
+  `briarcut.jpg` `ba08015a277a2189723ab5d2e36c7c0fbe7bf5379290797c200b27f59b99b922`,
+  `gnawing-brambles.jpg` `a7c40cccae98d3a46f31cdc55d1aac04f18875fd1b17e049858a25995395a3dc`,
+  `sharp-bark.jpg` `bf866199c6dc54fb4f27f048e89d2d7db47b516a8fc0d62bea3d8d36ab2b7baa`,
+  `bowl-over.jpg` `c7773dc76c0c42f9dee236e2164779a814198495ae5aac1f69c8c57dd3a3cc99`,
+  `drowsing-pollen.jpg` `9ee08bbd9b128f4dfb8ff58fa7c9b20b8456441374ddb2cc1a7eef45202ad438`,
+  `bristling-howl.jpg` `9406c78986d586d40f9861db2af9cc24e08986ffaf69a5de8b3cd41cda764e5e`,
+  `send-the-hound.jpg` `44d1728cbecb764e2f71a5f7a2774f0354ed0a1e225d3fa0d1adfdcfac441e5d`,
+  `heaving-roots.jpg` `97c5fe6dc7730a9ff8447496ff32313a536492b636c6e65037f2d0d1b3b7299a`,
+  `sink-to-the-roots.jpg` `1cd004d75b1bca36f19b0341a5b0cfb076c247d68bf77a134ccde624821a651b`,
+  `mossguard.jpg` `1783f733fc022f7fd6b37554d636e49e6a70a2cc220cf673832dc8b4e1972194`,
+  `sap-draught.jpg` `f53794b2564c2b16bf1501b377a327cc917d34ab781982c8262ab47ced6bcf11`,
+  `trade-ground.jpg` `4766121a5b6f051bdaf1f860de18e3c504f4944aa4473c28a7756fc2e3b200bb`,
+  `loping-stride.jpg` `dd0951af2488dd8422df826975c360f80ca6bfaa470a1dc019553c94b6b0e082`,
+  `gnaw-away.jpg` `66c791fb6878e648b975b6a1541e66ba49d3879cd71cc9d63a9bd994bb84c788`,
+  `draw-out-the-venom.jpg` `a156741f530d349e97cdb43555ed6ef1c42bcbba6aebce9ca80731e0fbe5bd2a`,
+  `sheltering-canopy.jpg` `64bb65e12fbf0ccbbd4683c627f6e5f11c4ddc957be530caca884e1b574e5ea5`,
+  `the-rootbound-hound.jpg` `162306173371e768dee8cd53ab9d9682239c535424dddfda0dc477e54b374fcb`,
+  `through-the-hound.jpg` `fed9b5b0a102ca2fd52e9ba45159c0d9f87ea4a5b167473d705177f57bbaaf57`,
+  `wildkeeper-emblem.jpg` `c4bcaf0a1759f9ca03b17f91d952fd8a72277a8a599b65949d116bf512b142f9`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** every icon paints its own ability's subject.
+  Seen on the 128/40 px sheet: **Stand Over** (a black hound on royal
+  blue), **The Rootbound Hound** and **Sink to the Roots** (black roots on
+  slate) are the lowest in contrast of the set; **Bristling Howl**'s hound
+  stands on all fours rather than rearing on its hind legs; **Mossguard**'s
+  vambrace is seen end on, its open cuff a dark round hole that may read as
+  a pipe; **Pack Oath**'s moss cushion is a roundish mound (the sprouts are
+  not in a ring); **Heaving Roots** bursts up and out more than to the left
+  and right; the emblem's fang stands in a short iron-banded bone socket the
+  prompt did not ask for; **Sharp Bark** and **Gnaw Away** show the hound's
+  head and jaws, an animal, not a face. Black bark stayed black (Stand
+  Over after its remake), no gold drifted to tan, the catkins are not
+  lamps, Sap Draught's horn is glossy black and Bowl Over's impact is not
+  a star. All accepted as they are, pending the user's review.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
 ## PlagueDoctor icons (2026-12-16)
 
 `assets/icons/spells/{bile-needle,toxic-dart,caustic-rupture,plague-bell,fume-flask,mercy-dose,catching-fever,virulent-load,throat-needle,rigor-dart,slumber-phial,choke-spores,numbroot-dart,resin-bloom,mithridate,waxed-coat,theriac,censer-vault,quicksilver-tonic,wasting-ague,lye-wash,purging-salts,quarantine-shroud,plaguedoctor-emblem}-{128,256}.webp`:
@@ -621,6 +1499,280 @@ never ochre, tan or brown).
   reads as a lamp, Fume Flask's column of fumes is the subject with a
   small flask, and Rigor Dart's veins are lopsided. All accepted as they
   are, pending the user's review.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Tidesinger icons (2026-12-17)
+
+`assets/icons/spells/{lilting-rill,mounting-swell,brimwater,floodtide-canticle,breakwater-veil,drawn-ashore,saltlash,drowned-note,sunken-bell,shoalsleep-air,saltmouth,dragging-eddy,spindrift-ring,rolling-breaker,sink-beneath,nacre-mantle,freshet,wavecrest-glide,flowing-stride,clearwater-rinse,clearing-refrain,hollow-of-the-wave,call-and-response,tidesinger-emblem}-{128,256}.webp`:
+all 24 of the Tidesinger's icons (its 22 abilities, Saltlash, its basic
+spell, among them; the passive Call and Response; and the class emblem),
+so **24 of 24 are painted and none are pending**; Break Free is shared and
+already painted. The Tidesinger has no weapon, so there is no separate
+attack icon. All 24 were made with Meshy's image-to-image, not with `agy`
+or the Gemini web app, from one prompt per icon written for the set (no
+musical notes, rests or staves, which read as writing: her song is a
+tuning fork, a horn, a bell, a shell and pearl light; waves in 3 of the
+24; the emblem a conch; foam white, pearl nacre and pale sea-foam over
+deep blue-green water, never sky blue and never bronze).
+
+- **Every prompt** was the brief's template, word for word as for the
+  PlagueDoctor ("Square game ability icon, a hand-painted stylized fantasy
+  digital painting with visible painterly brushwork, ... No text, no
+  letters, no numbers, no runes, ... no border, no frame, no ring, no
+  circle, no circular halo, no badge, no UI elements, no watermark, no
+  characters or faces, no brown, no wood, no leather. ... Background: ...
+  filling the whole square edge to edge, darkest toward the corners, soft
+  mottled brush texture, no shapes or objects in it. Match only the
+  painting style, brushwork, lighting and full-bleed framing of the
+  reference icons; paint the new subject above, not theirs."), sent with
+  the same three style references as the other classes' icons
+  (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), with
+  (subject; light; ground):
+  - Saltlash (basic spell): a long thin whip of seawater cracking through
+    the air from the lower left to the upper right in a tight S-curve, shown
+    whole from its start to its cracking tip and not cropped, the water
+    glassy dark blue-green with a bright foam-white edge, its tip bursting
+    into a spray of jagged white salt crystals and droplets flying outward;
+    foam-white spray and glittering white salt crystals with a pale sea-foam
+    sheen, never sky blue; deep crimson (damage).
+  - Drowned Note: a slender pearl-white tuning fork plunging prongs first
+    into dark water on a slant, whole from its stem to its prongs and not
+    cropped, its ringing smothered, a burst of silver bubbles streaming up
+    off its prongs and a short ribbon of pale light breaking up into the
+    murk where the water closes over it, no musical notes or symbols; a
+    pearl-white sheen on the fork, silver bubbles and a fading pearl glow,
+    never sky blue; deep violet (crowd control).
+  - Sunken Bell: a heavy dark iron bell crusted with pale barnacles, never
+    bronze and never brown, lying tipped on its side on a dark seabed rock
+    with its mouth toward the right, whole and not cropped, a violent jagged
+    blast of churned foam and bubbles bursting out of its mouth to the right
+    as if it has just been struck, not rings and not circles; a foam-white
+    and pale pearl blast with silver bubbles, never sky blue; deep violet.
+  - Shoalsleep Air: a single long dark blue-black mussel shell lying half
+    open like a tiny boat, rocking on a long gentle swell of dark water,
+    tipped to one side mid-sway, its open inside shining bright pearl, a
+    slow lazy stream of tiny pearl bubbles drifting up from it, a soft
+    drowsy haze of pale lavender light hanging low over the water; a bright
+    pearl sheen inside the shell, a pale lavender haze and pearl bubbles;
+    deep violet.
+  - Saltmouth: a long dark iron horn with a wide flared mouth, lying on a
+    slant with its mouth toward the upper right, whole and not cropped,
+    never brown, its flared mouth packed shut by a bursting plug of foaming
+    salt water and jagged white salt crystals, foam spilling over its rim
+    and crusting along its length; foam-white salt crystals glittering and a
+    pale sea-foam sheen on the water, never sky blue; deep violet.
+  - Dragging Eddy: a long current of dark seawater sweeping in from the
+    right edge and curling down and around into a dark sinking hole at the
+    lower left, seen from the side at a low angle, streaks of foam stretched
+    along it showing the pull, torn strands of dark kelp and a few pebbles
+    being dragged along with it, never a flat whirlpool seen from above;
+    foam-white streaks and a pale sea-foam glow along the current, never sky
+    blue; deep violet.
+  - Spindrift Ring: two great curling walls of foam-white spray flung
+    outward to the left and right from one point at the centre, like a wave
+    splitting apart on an unseen rock, droplets and spindrift flying out to
+    both edges, a narrow dark gap at the centre where it began, never a ring
+    and never a circle; bright foam-white spray with pale pearl glints,
+    never sky blue; deep violet.
+  - Rolling Breaker: a long low heavy breaker of churning white foam
+    tumbling forward from left to right across the lower two thirds of the
+    square, seen from the side, its curling face dark blue-green and its
+    crest boiling into foam, three dark stones flung ahead of it to the
+    right; a foam-white crest and a pale sea-foam sheen on the dark water,
+    never sky blue; deep violet.
+  - Sink Beneath: a tall pillar of glossy dark seawater slumping and melting
+    straight down into a still dark pool on black stone, its top dissolving
+    into falling droplets, its sides running down in glassy sheets, the
+    pool's surface flat and calm with no ripple rings; a pale pearl sheen
+    along the melting water and foam-white droplets, never sky blue; dark
+    slate blue-grey (defensive).
+  - Nacre Mantle: a curved upright guard of thick overlapping plates of
+    shining mother-of-pearl, layered like great fish scales into one tall
+    curved shell, empty and standing on its own, seen at a slight angle, a
+    dark iron blade glancing off its face in a spray of bright sparks; an
+    iridescent pearl-white and pale pink nacre shine and white sparks, never
+    sky blue; dark slate blue-grey.
+  - Freshet: a spring of clear fresh water bursting out of a narrow cleft in
+    a jagged dark slate rock face at the upper right, gushing out and arcing
+    down to the lower left in a bright sparkling cascade, splashing into
+    droplets; clear sparkling water with a pale sea-foam glow and foam-white
+    splashes, never sky blue; dark slate blue-grey.
+  - Wavecrest Glide: a thin sharp-crested wave racing low across a flat dark
+    sea from the lower left toward the right, a bright point of foam riding
+    its crest at the front, its crest peeling up behind it into a long
+    rooster tail of white spray, long speed streaks along the water;
+    foam-white spray and a pale pearl glint at the racing crest, never sky
+    blue; deep teal (mobility).
+  - Flowing Stride: a swift current of clear water streaming low and fast
+    from left to right in three long parallel ribbons, bursting through a
+    tangle of dark kelp strands that snap apart and fall away behind it,
+    bubbles and spray left in its wake; pale sea-foam and foam-white streaks
+    in the current, never sky blue; deep teal.
+  - Lilting Rill: a small trickling cascade of clear water tumbling down
+    three stepped ledges of dark slate stone from the upper left to the
+    lower right, each fall a short bright lilting arc, tiny droplets
+    springing up off each step, no musical notes or symbols; pearl-white and
+    pale sea-foam light in the falling water, never sky blue; deep royal
+    blue (team utility).
+  - Mounting Swell: a single great swell of deep blue-green sea rising from
+    the bottom of the square into one tall smooth crest that does not break,
+    lit from within so the water glows, a thin lace of foam along its crest,
+    its base churning; a pale sea-foam glow inside the water and a
+    foam-white crest, never sky blue; deep royal blue.
+  - Brimwater: three tall slender jets of glowing water springing up
+    together from a dark sea surface that is brimming and overflowing, the
+    middle jet the tallest, each jet crowned with a spray of bright
+    droplets, the surface around them heaving with foam; pearl-white jets
+    with a pale sea-foam glow and foam-white droplets, never sky blue; deep
+    royal blue.
+  - Floodtide Canticle: a tall twisting column of glowing seawater rising
+    from a dark sea floor straight up to the top edge, spiralling as it
+    climbs like a waterspout, bands of foam spinning off it, pale pearl
+    light pulsing in waves up its length; a pale pearl glow pulsing up the
+    column and foam-white bands, never sky blue; deep royal blue.
+  - Breakwater Veil: an upright curving curtain of falling water, thin and
+    clear like a waterfall standing on its own, seen at a slight angle, a
+    dark iron blade striking its face from the right and being turned aside
+    in a burst of white spray; a pale pearl shimmer across the water curtain
+    and foam-white spray at the strike, never sky blue; deep royal blue.
+  - Drawn Ashore: a long reaching tendril of seawater curling in from the
+    lower left and wrapped once around a small dark iron kite shield that is
+    adrift and tumbling, drawing it back toward the lower left and out of a
+    churning dark area on the right, a soft healing glow on the shield where
+    the water holds it; a foam-white edge on the reaching water and a soft
+    pearl healing glow on the shield, never sky blue; deep royal blue.
+  - Clearwater Rinse: a jagged chunk of clear pale sea glass lying on dark
+    stone, smeared with three dark stains of black tar and sickly green
+    ooze, a bright stream of clear water pouring onto it from the top edge
+    and washing the stains off in murky trickles, the glass gleaming clean
+    where the water has passed; bright clear water with pearl-white
+    highlights, the stains dark green and black, never sky blue; deep royal
+    blue.
+  - Clearing Refrain: a slanting curtain of bright silver rain falling from
+    a thin dark cloud bank across the top of the square onto two dark slate
+    standing stones, washing dark stains off them in murky trickles that run
+    away, the washed stone gleaming; bright silver rain with pearl glints,
+    never sky blue; deep royal blue.
+  - Hollow of the Wave: a long low breaking wave seen from the side, running
+    from the left edge toward the right across the lower two thirds of the
+    square, its crest curling forward and over into a hollow tube that opens
+    toward the right, whole and not cropped, its curling lip pouring foam,
+    the calm sheltered space inside the tube glowing with soft light, a few
+    dark streaks of debris glancing off the wave's outer back, the wave long
+    and low, never a spiral, never a ring and never a circle; a soft pearl
+    glow inside the tube and a foam-white lip, never sky blue; deep royal
+    blue.
+  - Call and Response (passive): a single bright droplet falling into still
+    dark water at the lower centre, and the water leaping back up from the
+    splash in a tall thin column topped by a second droplet springing
+    upward, the falling droplet pearl-white and the rising one pale
+    sea-foam, no ripple rings; a pearl-white falling droplet and a pale
+    sea-foam rising droplet, never sky blue; deep royal blue.
+  - The emblem `tidesinger-emblem`: a large spiral conch shell standing
+    upright on its pointed spire, seen from the side at a slight angle,
+    whole and not cropped, its outer whorls dark slate grey and its flared
+    lip and open mouth showing shining iridescent mother-of-pearl, a curl of
+    sea-foam spray rising from its mouth, as a proud class emblem; an
+    iridescent pearl-white and pale pink nacre shine and foam-white spray,
+    bright saturated colours, never sky blue; near-black cool blue-black
+    night (the emblem ground).
+- **Generated** by Claude on 2026-12-17 with Meshy's image-to-image, model
+  `nano-banana-2-1` (4 credits an image, 100 credits for 25 images: the 24
+  first takes and one remake), on the user's Meshy account at the user's
+  request, through the Meshy MCP server (`meshy_image_to_image`), one
+  square (1:1) image per call, each sent with the three references above
+  as separate images. Meshy returns 1024 px PNG; each was saved as a JPEG
+  master (quality 95). Each prompt was built by a script from the template
+  and the prompt list's three fields.
+- **Remade (1):** after review, one first take was remade once from a
+  tightened prompt: **Hollow of the Wave** first came out as a wave tube
+  seen end-on, a round spiral with a glowing centre that read as a circle
+  and a circular halo, against the brief (its first subject was "a
+  breaking wave seen from the side as it curls over into a hollow tube,
+  whole and not cropped, its curling lip pouring foam, the calm sheltered
+  space inside the tube glowing with soft light, a few dark streaks of
+  debris glancing off the wave's outer face"); it is now a long low wave
+  curling over to the right. The first take was not kept as a master
+  (SHA-256 `55cae4b81123d399db32c902bc9bbf41a96e91ad95e76157316b49d8759018d8`,
+  outside the repository, unused; Meshy task
+  `01a2828d-1e3b-71a6-9c85-e7c952757361`). The other 23 are first takes.
+  Meshy refused none.
+- **Meshy task ids** (image-to-image) of all 24 (Hollow of the Wave's is
+  the remake's):
+  `lilting-rill` `01a2828c-7d6b-74f4-b928-3aa6847a23d4`,
+  `mounting-swell` `01a2828c-8f01-7762-b583-2a7d6d94a6ab`,
+  `brimwater` `01a2828c-a033-70b7-a3e6-f017e0d199a0`,
+  `floodtide-canticle` `01a2828c-c4ca-77d3-811f-4f39e14fbb48`,
+  `breakwater-veil` `01a2828c-d66e-7175-9862-555462b95d7a`,
+  `drawn-ashore` `01a2828c-e899-77c7-ba67-adb84775be32`,
+  `saltlash` `01a2828b-7ce7-7298-a34f-0528a09c14d8`,
+  `drowned-note` `01a2828b-8fd7-722b-b94d-99eaeb22cd0f`,
+  `sunken-bell` `01a2828b-a271-74b3-831a-8b771de8f5af`,
+  `shoalsleep-air` `01a2828b-b526-735a-b0b1-bf248ef6d0cb`,
+  `saltmouth` `01a2828b-c7b2-747c-a600-8e8d2b5c6a3f`,
+  `dragging-eddy` `01a2828b-da41-7158-a68a-8441611e5e70`,
+  `spindrift-ring` `01a2828b-ec08-7082-87e6-ab7484a0b7b7`,
+  `rolling-breaker` `01a2828b-fd6d-71f6-bb26-2a693964aa78`,
+  `sink-beneath` `01a2828c-242b-70ae-b3d4-17b6a226b8d8`,
+  `nacre-mantle` `01a2828c-3651-7617-be46-b05998d0ec06`,
+  `freshet` `01a2828c-484f-77a1-8c8e-1fd8abd3a734`,
+  `wavecrest-glide` `01a2828c-5a11-7396-9865-6f5682a9c063`,
+  `flowing-stride` `01a2828c-6baa-73d4-8d17-47e82504c731`,
+  `clearwater-rinse` `01a2828c-faf1-7584-bd20-5e3af5380bbc`,
+  `clearing-refrain` `01a2828d-0c55-7783-b12a-f5f9c8617f7d`,
+  `hollow-of-the-wave` `01a2828f-82b4-70f8-9b78-257fffc2ee01`,
+  `call-and-response` `01a2828d-3078-74c1-8c82-081a745f2867`,
+  `tidesinger-emblem` `01a2828d-42a4-7631-9995-221b8bd10826`.
+- Claude looked at each master against the rejection checklist (text or
+  musical notes, a border, frame, ring or circle, a face or figure, brown,
+  bronze, wood or leather, sky blue, unreadable at slot size, a subject
+  that does not match) and on a 128/40 px contact sheet. `nano-banana`
+  models are Google's Gemini image models, so the output probably carries
+  Google's invisible SynthID watermark (not checked). AI assistance does
+  not establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/tidesinger/`,
+  all 1024² JPEG:
+  `lilting-rill.jpg` `a9c05bc6cdef623dab9acfd0f0c7ee2b0621d5dfa2e399155ea07384cf50b2b0`,
+  `mounting-swell.jpg` `8adc0dc71069bc45f33e4e1bab0a7669d7bdd6f94d52bf86a49d76c8d36c6940`,
+  `brimwater.jpg` `46efb13d2df2b031a1c33548166908c34e178d25524132e02f9e132496a23392`,
+  `floodtide-canticle.jpg` `48784eec573298f2d78e19e196328d4fc23e4a08229013a052d4075e358d28d5`,
+  `breakwater-veil.jpg` `1bb72f0f2d1d3194ceaadd5686b3e18792ee03d7b9ad03e8293d9d88def93629`,
+  `drawn-ashore.jpg` `1fb3171b846bf894cd01895767416e80d566720598a59b6a312114c0527da076`,
+  `saltlash.jpg` `9cdde3761b3739e5ab8a2a3ddd33247b08f3d467ab49c52cf69308277e36bb77`,
+  `drowned-note.jpg` `df4ac6c53b1f7501990f7fdfd52bee1fea87c7bd06f3c813d08f2d2d9c594190`,
+  `sunken-bell.jpg` `e02e5770fa054c4f700974688aab505b0c37420b5ca96a332a24cb33365e4530`,
+  `shoalsleep-air.jpg` `e800a4c298fe7ed5abbfc0200772a8481ada9e13f19d350fc5217619889d9e32`,
+  `saltmouth.jpg` `6610a441f7275e0ff5f2f8bc771e7d7813289216872d75dbcf2a182f90a2cafc`,
+  `dragging-eddy.jpg` `501483a5d9f8b484955a201cd3956421fc3f73fe372382122ee097e94f3de2c4`,
+  `spindrift-ring.jpg` `ccb62e935ef1104a519a04535fad85f3a6b477b57cdc92476d285db7aa3cb962`,
+  `rolling-breaker.jpg` `3659155e3af4e2bf46e9ea32197aa17486e81477bac86878b1524784c9659ee9`,
+  `sink-beneath.jpg` `d0f3c8012da1f7b65e97fb881025edef4cb39fb268651d2f822e76709686d315`,
+  `nacre-mantle.jpg` `06cea5fe2a4675a38325ed70ed51453c8c5e48a409701a4de8fa1ac25940e608`,
+  `freshet.jpg` `f23a351af079f670fc96e77f30275159eb6adcc5512fa62b5931fe94ad44aaf1`,
+  `wavecrest-glide.jpg` `fb4c62fb50299b8215102c05024ee842b3d53425c4c069b1df7e77c13a14d63c`,
+  `flowing-stride.jpg` `b44ff5bedd67c75d26ad262d35dd96b91e1ccf1f442a6d4b43b1220fb48f751b`,
+  `clearwater-rinse.jpg` `e6e2158929754cac430aa079d480fb3709af021faa45c6ac3d9856ef8481210b`,
+  `clearing-refrain.jpg` `92388befdcec5bdeb721212f4e577078cebb5d9e36f12f9ee094b739e9178a3f`,
+  `hollow-of-the-wave.jpg` `29ee204ad1c01f2084bb8565286e037a3c52b646a2add18dd0a9642e4195eba0`,
+  `call-and-response.jpg` `dc4326ca5cb9fe5d9ef24d19f9c378fb43344e2b086dbe1cbb6a64e33a1b6426`,
+  `tidesinger-emblem.jpg` `6a87b47bcde9b4747f23c310423c88ad34ee232fe974947926ca96f23c06c27c`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** every icon paints its own ability's subject,
+  none with text, musical notes, a face, brown or bronze. Seen on the
+  128/40 px sheet: **Sink Beneath** (a dark melting pillar of water on
+  slate) is the lowest in contrast and looks like a melting candle;
+  **Drowned Note**'s tuning fork is thin and could read as a carving fork;
+  **Shoalsleep Air**'s mussel is dark on violet; **Saltlash**'s whip
+  springs from an iron handle in the lower left corner, cut by the edge,
+  not asked for; **Sunken Bell** keeps the small hanging loop on its
+  crown; **Nacre Mantle**'s pale pink scaled guard could read as a
+  pinecone; **Hollow of the Wave**'s remake has cream foam and a dark,
+  stony back. Waves in **Mounting Swell**, **Rolling Breaker**,
+  **Wavecrest Glide** and **Hollow of the Wave**, and falling water in
+  **Lilting Rill**, **Breakwater Veil** and **Freshet**; their grounds
+  and compositions differ. No ripple rings, no sky blue. All accepted as
+  they are, pending the user's review.
 - **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
 
 ## Necromancer icons (2026-12-16)

@@ -1,8 +1,8 @@
 # Riftcaller
 
 **Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
-slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see
-[Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-17; see [Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers
 proposed while the user slept are listed under Open questions, to confirm.
 **Resource:** Flux (new), 0–100, starts each round at 0. Gained by builders
 (Rift Bolt, Score the Air) and by moving enemies with rifts (passive Restless
@@ -66,7 +66,14 @@ with the faster recipe (2026-12-14). What is implemented:
   data (`checked = true`): its Resource line lists every Flux gain, the
   drain and every spender's cost, and `the_riftcaller_guide_matches_its_data`
   fails when a retune leaves a typed number stale. Pending human review.
-- **Icons** (step d) are their own slice; the icon ids are set.
+- **Icons** (step d): 25 of 25 painted, none pending: the 22 abilities,
+  the passives Restless Space and Brimming and the class emblem (a slender
+  knife whose edge has just cut the air open), which the class picker and
+  the guide header show. All were made with Meshy's image-to-image
+  (nano-banana-2-1) from prompts written to the style brief, with the same
+  three style references as the other classes' icons
+  ([assets/README.md](../../assets/README.md), Riftcaller icons). Pending
+  human review.
 
 Not built: a Tear model or effect of its own (the Tear is the shared
 anchor sliver with its core and sparks), the Riftcaller's own clips, and
