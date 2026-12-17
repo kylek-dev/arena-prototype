@@ -2,7 +2,7 @@
 A staging art workspace (OUT/stage) holds the body's kit directory: the existing kit's sources, textures and
 intermediate files copied in (skin and textures are out of scope: they are the existing kit's), then the fitter's
 pose, fit, eye and region files on top. Then, with PITBORN_ART pointing at the stage:
-repose.py (when the sculpt's palms do not face in like the base), faces.py, brows.py, build_kit.py.
+repose.py (when the sculpt's palms do not face in like the base), faces.py, brows.py, ear_fold.py, build_kit.py.
 The real kits are only read.   python kit.py BODY  -> OUT/kit/<kit_id>.glb, kit.json"""
 import json, os, shutil, subprocess, sys
 from common import load_config, ART, FK
@@ -25,11 +25,11 @@ os.makedirs(kdir + 'out'); os.makedirs(kdir + 'qa'); os.symlink(real + 'src', kd
 shutil.copytree(real + 'tex', kdir + 'tex'); shutil.copytree(real + 'work', kdir + 'work')
 for f in ('pose.npz', 'fit.npz', 'fit_eyes.npz', 'eye_parts.npz', 'regions.npz', 'regions_report.json', 'target_clean.npz', 'eye_outline.json'):
     shutil.copy(c['work'] + f, kdir + 'work/' + f)
-for f in ('fit_rest.npz', 'pose_rest.npz', 'face_morphs.npz', 'brows.npz'):     # rebuilt below
+for f in ('fit_rest.npz', 'pose_rest.npz', 'face_morphs.npz', 'brows.npz', 'ear_fold.npz'):     # rebuilt below
     if os.path.exists(kdir + 'work/' + f): os.remove(kdir + 'work/' + f)
 env = dict(os.environ, PITBORN_ART=stage.rstrip('/'), KIT_BODY=c['kit_body'])
 py = os.environ.get('KIT_PYTHON', os.path.expanduser('~/dev/warrior/.venv/bin/python'))
-for script in (['repose.py'] if need_repose else []) + ['faces.py', 'brows.py', 'build_kit.py']:
+for script in (['repose.py'] if need_repose else []) + ['faces.py', 'brows.py', 'ear_fold.py', 'build_kit.py']:
     r = subprocess.run([py, script], cwd=FK, env=env, capture_output=True, text=True)
     print('%s: %s' % (script, (r.stdout.strip().splitlines() or [''])[-1]))
     if r.returncode: sys.exit(r.stdout[-2000:] + r.stderr[-3000:])

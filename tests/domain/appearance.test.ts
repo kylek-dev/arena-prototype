@@ -220,6 +220,32 @@ describe("character appearance", () => {
     }
   });
 
+  it("folds the ears flat while a head piece is worn, and only then", () => {
+    const kit = finishedKit();
+    kit.groups.head = [none, { id: "Helm", label: "Helm", nodes: ["Helm"], covers: [] }];
+    kit.earFold = { node: "Body_Head", target: 2 };
+    const look: Appearance = { ...defaultAppearance, groups: { face: "lean", head: "none" } };
+    const weights = (groups: Appearance["groups"]) =>
+      Object.fromEntries(
+        renderSpec(kit, { ...look, groups }).morphs.map((m) => [m.node, m.weights]),
+      );
+    // The fold is the head's target after the face presets; other nodes keep the preset alone.
+    expect(weights(look.groups)).toEqual({
+      Body_Head: [0, 1, 0],
+      Brows_Natural: [0, 1],
+      Hair_SweptBack: [0, 1],
+    });
+    expect(weights({ ...look.groups, head: "Helm" }).Body_Head).toEqual([0, 1, 1]);
+    // Without face presets the fold is still sent; a kit without a fold sends none.
+    const bare = { ...kit, morphNodes: undefined };
+    expect(renderSpec(bare, { ...look, groups: { head: "Helm" } }).morphs).toEqual([
+      { node: "Body_Head", weights: [0, 0, 1] },
+    ]);
+    expect(
+      renderSpec(finishedKit(), { ...look, groups: { head: "Helm" } }).morphs[0].weights,
+    ).toEqual([0, 0]);
+  });
+
   it("selects kits by ancestry and body, falling back to the human body", () => {
     const kits = [humanKit(), humanKit("male"), elf];
     expect(selectKit(kits, { ...quaterniusLook, body: "male" })?.id).toBe("human-male");

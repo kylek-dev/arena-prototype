@@ -37,6 +37,8 @@ export interface Kit {
   morph: string | null;
   /** Nodes that carry the face presets' morph targets, all in the same target order. */
   morphNodes?: string[];
+  /** The morph target that folds the ears flat under a helmet (ADR 0129): set to 1 while the head slot is worn. */
+  earFold?: { node: string; target: number };
   eyes: string;
 }
 
@@ -301,8 +303,9 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
     for (const node of option?.nodes ?? []) shown.add(node);
     for (const region of option?.covers ?? []) covered.add(region);
   }
-  // A hood is drawn over the head; hair would poke through it.
-  if (chosen(kit, appearance, "head")?.id !== "none" && kit.groups.head)
+  // A hood or helmet is drawn over the head; hair would poke through it, and the ears fold flat under it.
+  const headWorn = !!kit.groups.head && chosen(kit, appearance, "head")?.id !== "none";
+  if (headWorn)
     for (const option of kit.groups.hair ?? []) for (const node of option.nodes) shown.delete(node);
   for (const region of kit.regions) if (!covered.has(region)) shown.add(region);
   const materials = Object.entries(kit.materials).map(([name, material]) => ({
@@ -324,7 +327,7 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
     parts: [...all].sort().map((node) => [node, shown.has(node)]),
     materials,
     morph: kit.morph ? { node: kit.morph, weight: appearance.build } : null,
-    morphs: faceMorphs(kit, appearance),
+    morphs: morphWeights(kit, appearance, headWorn),
   };
 }
 
@@ -332,11 +335,22 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
 export const tintsEyes = (kit: Kit) =>
   Object.values(kit.materials).some((material) => material.tint === "eyes");
 
-function faceMorphs(kit: Kit, appearance: Appearance) {
+/** The face preset's weights on every morph node, and the ear fold (on while a head piece is worn). */
+function morphWeights(kit: Kit, appearance: Appearance, headWorn: boolean) {
   const weights = chosen(kit, appearance, "face")?.weights;
-  if (!kit.morphNodes?.length || !weights?.every((w) => Number.isFinite(w))) return [];
-  const bounded = weights.slice(0, 16).map((w) => Math.min(1, Math.max(0, w)));
-  return kit.morphNodes.map((node) => ({ node, weights: bounded }));
+  const morphs: RenderSpec["morphs"] = [];
+  if (kit.morphNodes?.length && weights?.every((w) => Number.isFinite(w))) {
+    const bounded = weights.slice(0, 16).map((w) => Math.min(1, Math.max(0, w)));
+    for (const node of kit.morphNodes) morphs.push({ node, weights: [...bounded] });
+  }
+  const fold = kit.earFold;
+  if (!fold || typeof fold.node !== "string" || !Number.isInteger(fold.target)) return morphs;
+  if (fold.target < 0 || fold.target >= 16) return morphs;
+  let entry = morphs.find((m) => m.node === fold.node);
+  if (!entry) morphs.push((entry = { node: fold.node, weights: [] }));
+  while (entry.weights.length <= fold.target) entry.weights.push(0);
+  entry.weights[fold.target] = headWorn ? 1 : 0;
+  return morphs;
 }
 
 export function parseKits(value: unknown): Kit[] {

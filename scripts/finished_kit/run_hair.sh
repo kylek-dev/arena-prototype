@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Rebuild every hairstyle, beard and the stubble of one body from its raw Meshy busts, with the settings each was
 # built with (bodies.py, the body's hair entry). Then run build_kit.py [OUT_DIR]. See README.md, "Hair and beards".
-# KIT_BODY picks the body (default human-male). A body made by the body fitter has its kit files in the fitter's
+# KIT_BODY picks the body (default human-male); HAIR_ONLY=braid,bob rebuilds only those pieces (by file stem without
+# hair_, as in the work directory) before the kit. A body made by the body fitter has its kit files in the fitter's
 # stage:  PITBORN_ART=$HOME/pitborn-art/bodyfit/human-female-head/stage KIT_BODY=human-female ./run_hair.sh \
 #           $HOME/pitborn-art/bodyfit/human-female-head/kit
 set -euo pipefail
@@ -25,6 +26,7 @@ W=${ROWS[0]}; K=${ROWS[1]}; STUBBLE=${ROWS[2]}
 mkdir -p "$W" "$K/work" "$K/tex"
 for row in "${ROWS[@]:3}"; do
   IFS=$'\t' read -r n raw stem fit cut low tris centre edge <<<"$row"
+  [ -n "${HAIR_ONLY:-}" ] && [[ ",$HAIR_ONLY," != *",$n,"* ]] && continue
   [ "$fit" = "-" ] && fit=""; [ "$cut" = "-" ] && cut=""; [ "$low" = "-" ] && low=""
   "$PY" hair_fit.py "$raw.glb" "$W/${n}_fit.npz" $fit
   "$PY" hair_cut.py "$W/${n}_fit.npz" "$W/${n}_dense.npz" $cut
@@ -32,5 +34,5 @@ for row in "${ROWS[@]:3}"; do
   "$PY" hair_tex.py "$W/${n}_low.npz" "$W/${n}_dense.npz" "${raw}_base_color.png" "$W/${n}_normal.png" "$K/tex/$stem" --edge "$edge"
   cp "$W/${n}_low.npz" "$K/work/$stem.npz"
 done
-[ "$STUBBLE" = "-" ] || "$PY" stubble.py "$W/${STUBBLE}_dense.npz"
+[ "$STUBBLE" = "-" ] || [ -n "${HAIR_ONLY:-}" ] || "$PY" stubble.py "$W/${STUBBLE}_dense.npz"
 "$PY" build_kit.py "$@"
