@@ -1421,6 +1421,17 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                             break;
                         }
                     }
+                    // A look change (ADR 0057 amended 2026-12-17) is
+                    // relayed at once in a hub world, at most once a
+                    // cooldown there; a match keeps the look each seat
+                    // locked on joining, so it ignores the change.
+                    ClientMessage::SetLook { appearance } => {
+                        let Link::World(world) = &link else { continue };
+                        let command = worlds::WorldCommand::SetLook { conn, appearance };
+                        if world.send(command).await.is_err() {
+                            break;
+                        }
+                    }
                     ClientMessage::Ping { nonce } => {
                         let pong = ServerMessage::Pong { nonce }.encode();
                         if socket.send(Message::Binary(pong.into())).await.is_err() {

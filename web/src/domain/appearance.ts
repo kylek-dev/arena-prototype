@@ -436,12 +436,17 @@ export function parseNetworkAppearances(raw: unknown): (Appearance | null)[] | n
 }
 
 /** Resolves render specs for every fighter slot (`0..6`) against the local kit catalog.
- * Unknown kits, parts, colors, or variants safely fall back to catalog defaults. */
+ * Unknown kits, parts, colors, or variants safely fall back to catalog defaults.
+ * With `ownLookLive` (a hub world, ADR 0057 amended 2026-12-17) the player's
+ * own fighter, local actor 0 of a relay, shows `localLook` as it changes
+ * rather than waiting for the server's relay; a match shows the look each
+ * seat locked on joining. */
 export function resolveRosterSpecs(
   kits: Kit[],
   localLook: Appearance,
   practiceLooks: readonly Appearance[],
   remoteLooks: readonly (Appearance | null)[] | null,
+  ownLookLive = false,
 ): RenderSpec[] {
   if (!kits.length) return [];
   const resolveOne = (look: Appearance): RenderSpec | null => {
@@ -450,6 +455,7 @@ export function resolveRosterSpecs(
   };
   if (remoteLooks !== null) {
     return remoteLooks
+      .map((look, actor) => (ownLookLive && actor === 0 ? localLook : look))
       .map((look) => resolveOne(look ?? defaultAppearance))
       .filter((spec): spec is RenderSpec => spec !== null);
   }

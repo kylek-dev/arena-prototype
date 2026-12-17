@@ -221,7 +221,12 @@ use serde::{Deserialize, Serialize};
 ///     `WireOccupant::HealingDummy` after `TrainingEnemy`; a hub world
 ///     holds up to 64 fighters (`MAX_WORLD_FIGHTERS`; 20 players, 8 posts,
 ///     36 places for pets), a match still 44 (`MAX_MATCH_FIGHTERS`).
-pub const PROTOCOL_VERSION: u16 = 45;
+/// 46: a look change applies at once in hub worlds (ADR 0057 amended
+///     2026-12-17): `ClientMessage::SetLook` (variant 4, a
+///     `WireAppearance` checked as `Hello.appearance` is), which a hub
+///     world relays to everyone as a fresh `Member` at most once a
+///     cooldown and a match ignores (a match's look stays locked at join).
+pub const PROTOCOL_VERSION: u16 = 46;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -660,6 +665,15 @@ pub enum ClientMessage {
     /// plays the class its ticket names and ignores it.
     SetClass {
         class: WireClass,
+    },
+    /// The look this player changed to (protocol 46, ADR 0057 amended
+    /// 2026-12-17): a hub world relays it to everyone as the player's
+    /// fresh `Member` entry, at most once a cooldown (the latest look
+    /// winning); a match keeps the look locked at join and ignores it.
+    /// Checked as `Hello.appearance` is. Boxed so the per-tick `Input`
+    /// messages stay small; the wire bytes are the same.
+    SetLook {
+        appearance: Box<WireAppearance>,
     },
 }
 
@@ -4258,6 +4272,7 @@ impl ClientMessage {
             {
                 Err(DecodeError::OverLimit)
             }
+            Self::SetLook { appearance } if !appearance.is_valid() => Err(DecodeError::OverLimit),
             // A point exactly for a ground spell (ADR 0101).
             Self::Input(frame) if !frame.action.is_valid() => Err(DecodeError::OverLimit),
             _ => Ok(message),

@@ -9,9 +9,11 @@ import {
   appearance,
   characterKits,
   customizerVisible,
+  ownLookLive,
   preview,
   readAppearance,
   readPreview,
+  remoteAppearances,
 } from "../../web/src/state/appearance";
 import { blocksGameplay, setPanel } from "../../web/src/state/session";
 import { finishedKit, humanKit } from "../domain/kit-fixture";
@@ -27,6 +29,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  remoteAppearances.set(null);
+  ownLookLive.set(false);
 });
 
 const open = () => {
@@ -146,4 +150,31 @@ it("dragging the preview turns the character without selecting text", () => {
   expect(preview.get().yaw).toBeCloseTo(0.5);
   // The view buttons keep their normal clicks.
   expect(fireEvent.pointerDown(screen.getByRole("button", { name: "Face" }))).toBe(true);
+});
+
+it("in a hub world the player's own fighter takes a body change at once, a match keeps the relayed look", () => {
+  // A hub world's relay (ADR 0057): the player (local actor 0) as the
+  // server last heard them, and someone else.
+  const male = { ...defaultAppearance, body: "male" };
+  appearance.set(male);
+  remoteAppearances.set([male, male]);
+  ownLookLive.set(true);
+  customizerVisible.set(true);
+  render(<Customizer />);
+  const kits = () =>
+    (
+      JSON.parse((readAppearance() as [number, string])[1]).specs as { kit: { path: string } }[]
+    ).map((spec) => spec.kit.path);
+  expect(kits()).toEqual(["characters/kits/human-male.glb", "characters/kits/human-male.glb"]);
+  fireEvent.click(
+    within(screen.getByRole("radiogroup", { name: "Body type" })).getByRole("radio", {
+      name: "Female",
+    }),
+  );
+  // No reload and no round trip: the next frame shows the new body; the
+  // other player stays as relayed.
+  expect(kits()).toEqual(["characters/kits/human-female.glb", "characters/kits/human-male.glb"]);
+  // A match shows the look the seat locked on joining.
+  ownLookLive.set(false);
+  expect(kits()).toEqual(["characters/kits/human-male.glb", "characters/kits/human-male.glb"]);
 });

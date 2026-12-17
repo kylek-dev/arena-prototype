@@ -208,3 +208,31 @@ They asked for the better architecture over patching the current one.
   64, so pets and four healing dummies fit beside the players and the
   training enemies. The door's world capacity and routing, the bots'
   `--hub` default and the tests follow the cap.
+- **A look change shows at once, 2026-12-17 (the user's report, `fix/hub-live-look`; pending human review):**
+  "changing to female does not reflect until reload of the page". The
+  page sent the look only in `Hello`, captured once when the link joined,
+  and drew every fighter of a network world, the player's own too, from
+  the server's `Member` relay; the world kept the first connection's look
+  even on a reconnect. So no change made in the customizer in the hub (body,
+  hair, colours, outfit) showed until the page reloaded. Now, in a hub
+  world only:
+  - The player's own fighter (local actor 0) takes the page's current look
+    every frame, so a change shows at once, with no round trip.
+  - The page sends `ClientMessage::SetLook { appearance }` (variant 4,
+    `PROTOCOL_VERSION` 46) once a change has stood for 300 ms (a dragged
+    slider or colours clicked through send only where they stop), and
+    nothing for a look the server last heard. Each `Hello` to a hub world,
+    a reconnect's too, carries the look as it is then.
+  - The world server checks `SetLook` as it checks `Hello.appearance` (the
+    decoder: identifiers only, bounded counts, at most 1 KiB a frame),
+    under the connection's usual message rate limit, and relays it to
+    everyone who may see the player (blocks still hide them) and to the
+    player as a fresh `Member`, at most once per `WorldLimits::look_cooldown`
+    (1 s, server configuration); a look sent sooner waits for it, the
+    latest winning, and goes out before that tick's snapshot. The look
+    already shown starts no cooldown. A reconnect's `Hello` with another
+    look is a change like any other; one with none keeps the look.
+  - **Matches are unchanged:** each seat's look stays locked at its first
+    join (`Appearances`; the 2026-11-22 per-seat looks work), a match
+    ignores `SetLook`, and the page never sends it there or when watching.
+    The customizer is not offered during a match.

@@ -16,6 +16,10 @@ export const APPEARANCE_KEY = "arena.appearance.v1";
 export const characterKits = createStore<Kit[]>([]);
 /** Relayed per-seat appearances during a network match (local actor order); `null` in practice. */
 export const remoteAppearances = createStore<(Appearance | null)[] | null>(null);
+/** Whether this player's own fighter shows their look as they change it:
+ * true in a hub world they play in (ADR 0057 amended 2026-12-17), where it
+ * is sent to the world too; a match shows the look locked on joining. */
+export const ownLookLive = createStore(false);
 export const customizerVisible = customizing;
 export const beforeMatch = prematch;
 export const preview = createStore({ yaw: 0, zoom: 0 });
@@ -61,6 +65,7 @@ let cache: {
   kits: Kit[];
   look: Appearance;
   remote: (Appearance | null)[] | null;
+  live: boolean;
   revision: number;
   json: string;
 } | null = null;
@@ -69,17 +74,25 @@ export function readAppearance(): unknown[] {
   const kits = characterKits.get();
   const look = appearance.get();
   const remote = remoteAppearances.get();
-  if (!cache || cache.kits !== kits || cache.look !== look || cache.remote !== remote) {
+  const live = ownLookLive.get();
+  if (
+    !cache ||
+    cache.kits !== kits ||
+    cache.look !== look ||
+    cache.remote !== remote ||
+    cache.live !== live
+  ) {
     if (!practiceCache || practiceCache.kits !== kits) {
       practiceCache = { kits, looks: practiceAppearances(kits) };
     }
-    const specs = resolveRosterSpecs(kits, look, practiceCache.looks, remote);
+    const specs = resolveRosterSpecs(kits, look, practiceCache.looks, remote, live);
     if (!specs.length) return [];
     // Keep top-level actor 0 fields alongside `specs` for backwards compatibility.
     cache = {
       kits,
       look,
       remote,
+      live,
       revision: ++revision,
       json: JSON.stringify({ ...specs[0], specs }),
     };
