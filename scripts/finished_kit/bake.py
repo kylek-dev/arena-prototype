@@ -15,7 +15,7 @@ mh = MH(); fit = np.load(KIT + 'work/fit_eyes.npz'); V, Q, keep = fit['V'], fit[
 is_body = mh.body[mh.Q].all(1); UVq = mh.loop_uv.reshape(-1, 4, 2)[is_body][keep]      # per-corner UVs of the kept body quads
 Q = Q[keep]
 body = np.where(mh.body)[0]; loc = -np.ones(len(mh.V), int); loc[body] = np.arange(len(body)); mirror = loc[mh.mirror[body]]
-loops = np.load(KIT + 'work/eye_loops_l.npy')
+loops = np.load((REF_KIT or KIT) + 'work/eye_loops_l.npy')
 mw = np.zeros(len(V)); 
 for k in range(4, 11): mw[mirror[loops[k]]] = np.clip((k - 3) / 4, 0, 1)                 # right-eye rings: blend to mirrored paint
 mw[mirror[fit['lid_strip'].ravel()]] = 1
@@ -66,9 +66,11 @@ np.savez_compressed(KIT + 'work/bake_aux.npz', pos=fill(pos, m).astype(np.float3
 dc = np.sqrt(igl.point_mesh_squared_distance(P, tg['V'], tg['F'])[0]); dm = np.zeros((R, R), np.float32); dm[m] = dc
 np.save(KIT + 'work/bake_dist.npy', fill(dm, m))                                        # fit -> cleaned sculpt distance per texel (masks the normal bake)
 print('dense: surface distance mm p50 %.2f p99 %.2f' % (np.median(dist) * 1e3, np.percentile(dist, 99) * 1e3))
-g, buf, LP, LUV, LF = load_mesh(LOW_GLB)
-tex = np.asarray(Image.open(KIT + 'src/low_basecolor.png').convert('RGB'), np.float32) / 255
-col, dist = transfer(low_to_work(LP), LF, LUV[LF], tex)
-save('bake_low.png', col)
-print('low: surface distance mm p50 %.2f p99 %.2f' % (np.median(dist) * 1e3, np.percentile(dist, 99) * 1e3))
+if LOW_GLB is None: print('low: no rigged low export for this body; bake_low.png not made (brows.py derives Bold from Natural)')
+else:
+    g, buf, LP, LUV, LF = load_mesh(LOW_GLB)
+    tex = np.asarray(Image.open(KIT + 'src/low_basecolor.png').convert('RGB'), np.float32) / 255
+    col, dist = transfer(low_to_work(LP), LF, LUV[LF], tex)
+    save('bake_low.png', col)
+    print('low: surface distance mm p50 %.2f p99 %.2f' % (np.median(dist) * 1e3, np.percentile(dist, 99) * 1e3))
 np.savez_compressed(KIT + 'work/bake_geo.npz', tid=tid, bary=bary, T=T, TUV=TUV)

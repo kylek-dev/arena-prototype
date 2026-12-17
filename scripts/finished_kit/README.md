@@ -1,13 +1,39 @@
-# Finished kit build (human male)
+# Finished kit build (human male, human female)
 
 Offline tooling that rebuilds a generated body into a finished character kit,
 as decided in [ADR 0053](../../docs/decisions/0053-finished-character-kits.md).
-It produces `meshy-human-male.glb` and `kit.json`. Nothing here runs in the
-game build or in the browser: the game ships the built file from
-`assets/characters/kits/meshy-human-male/`.
+It produces `meshy-human-male.glb` (or `meshy-human-female.glb`) and
+`kit.json`. Nothing here runs in the game build or in the browser: the game
+ships the built file from `assets/characters/kits/meshy-human-male/`.
 
-The scripts are written for this one body. Heights, the hand-read eye outline
-and similar constants are specific to it; a second body needs its own values.
+## Bodies
+
+`KIT_BODY` picks the body (default `human-male`); every stage reads it. Each
+body's values (raw file names, heights, the hand-read eye outline, garment
+heights, sockets) live in `bodies.py`; the male's are the values these scripts
+were built with, so the default run is unchanged.
+
+Another body (`layout_from: human-male`) gets exactly the male kit's mesh
+layout: the same vertices in the same order, faces, UVs, regions, eye and
+mouth loops, brow quads, skeleton and sockets. Its stages reuse the male's
+index choices from `human-male-kit/work/` (which must exist) and measure only
+positions and paint. `compare_layout.py MALE.glb OTHER.glb` checks the result.
+
+The female body differs from the male in three ways the scripts handle:
+
+- Meshy gave no rigged or retopologized model, so `meshy_joints.py` estimates
+  `work/meshy_joints.json` from the sculpt (limb tubes traced by plane cuts;
+  the ratios were set on the male, where it lands within 5 cm of the rig) and
+  there is no `bake_low.png` (`Bold` brows are a heavier `Natural`).
+- She is sculpted palms forward, so `repose.py` turns the fitted arms and
+  hands into the male kit's rest pose after the bakes (`fit_rest.npz`,
+  `pose_rest.npz`); later stages use those (`REST_FIT`, `REST_POSE` in
+  `kitlib.py`).
+- She keeps her painted top (`keep_top`): `skin_paint.py` lays it back on the
+  blank skin with a smoothed edge, and she has no hair, beards or stubble yet.
+
+Set `KIT_CYCLES_DEVICE=CUDA` to run the normal bake on the GPU; the review
+renders take `--gpu` (Cycles on CUDA).
 
 ## What it needs
 
@@ -21,6 +47,9 @@ and similar constants are specific to it; a second body needs its own values.
     asset pack.
   - `human-male-kit/work/mh_base.npz`: the scaffold mesh, exported once from
     a Blender session with MPFB (`export_scaffold.py`).
+  - For the female: `character-sheets/human/female/Meshy_AI_female_human_detailed.glb`,
+    and `human-female-kit/` with `src/rig.game_engine.json`, `src/targets/`
+    and `work/mh_base.npz` copied from the male's.
   - `human-male-kit/work/`, `tex/`, `out/`, `qa/`: intermediate files, final
     textures, the built kit and review renders. All are regenerated.
 - **Python 3.12** with numpy 2.2, scipy 1.18, libigl 2.5, opencv-python-headless
@@ -31,7 +60,8 @@ and similar constants are specific to it; a second body needs its own values.
 ## Build
 
 ```sh
-./run_all.sh          # everything from the raw files, 4096 px masters
+./run_all.sh                          # the male, from the raw files, 4096 px masters
+KIT_BODY=human-female ./run_all.sh    # the female (after her prep stages)
 ```
 
 `run_all.sh` runs `run_fit.sh 4096` and then the texture, face, brow and kit
@@ -40,6 +70,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Stage | Script | Writes |
 | --- | --- | --- |
 | Prep, once | `extract_textures.py`, `prep_target.py`, `dehem.py`, `eye_outline.py` | `src/*.png`, `work/target.npz`, `work/target_clean.npz`, `work/eye_outline.json` |
+| Joints, once, without a rigged model | `meshy_joints.py` (after `prep_target.py`) | `work/meshy_joints.json` |
 | Pose the scaffold | `fit_pose.py` | `work/pose.npz` |
 | Surface fit | `fit_nicp.py` | `work/fit.npz` |
 | Eyes | `eyes.py` | `work/fit_eyes.npz`, `work/eye_parts.npz` |
@@ -49,12 +80,13 @@ stages. To change one thing, re-run its stage and every later stage.
 | Paint transfer | `bake.py RES` | `work/bake_*.png`, `work/bake_*.npz` |
 | Normal map | `bake_normal.py` (Blender), `normal_post.py` | `work/bake_normal.png` |
 | Blank skin, graded to the palette | `skin_paint.py` | `work/tex_skin.png` |
+| Arms into the rest pose (palms-forward bodies) | `repose.py` | `work/fit_rest.npz`, `work/pose_rest.npz` |
 | Final textures | `textures.py` | `tex/*.png` |
 | Face presets | `faces.py` | `work/face_morphs.npz` |
 | Eyebrows | `brows.py` | `work/brows.npz`, `tex/brows_*.png` |
 | Hair and beards, per style (below) | `hair_refs.py` … `hair_tex.py` | `work/<stem>.npz`, `tex/<stem>*.png` |
 | Stubble | `stubble.py` | `work/stubble.npz`, `tex/stubble.png` |
-| Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-male.glb`, `out/kit.json` |
+| Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-<body>.glb`, `out/kit.json` |
 
 ### Hair and beards
 
@@ -133,11 +165,15 @@ python3 ../prepare_character.py      # ships every kit into web/public
 
 All take the built GLB, which is what the game loads.
 
-- `check_glb.py KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--hair-only]`:
+- `check_glb.py KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--hair-only] [--gpu] [--height H]`:
   structure checks and renders of the body, face, mouth, waist, back and hems.
   `--skin` and `--hair` apply a tint the way the game does; `--hair-only`
-  renders the hairstyles.
-- `clip_sheet.py KIT.glb OUT_DIR [frames] [view]`: frames of every clip.
+  renders the hairstyles. `--gpu` renders with Cycles on CUDA; `--height`
+  moves the shots for a body of another height.
+- `clip_sheet.py KIT.glb OUT_DIR [frames] [view] [--gpu]`: frames of every clip.
+- `compare_layout.py REF.glb KIT.glb`: checks two kits share the mesh layout,
+  skeleton and sockets.
+- `ref_dense.py` (Blender): renders the raw sculpt in the fit's space.
 - `clip_closeups.py`, `hand_track.py`: close-ups that follow a point or a hand
   through a clip.
 - `torso_profile.py KIT.glb`: the torso's outline in the bind pose and Idle.

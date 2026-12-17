@@ -1,5 +1,5 @@
 """Build the kit GLB for the game from the fitted body, its textures and the kit skeleton, plus the kit's
-manifest entry.   python build_kit.py [OUT_DIR]   ->  OUT_DIR/meshy-human-male.glb, OUT_DIR/kit.json"""
+manifest entry.   python build_kit.py [OUT_DIR]   ->  OUT_DIR/<kit id>.glb, OUT_DIR/kit.json (KIT_BODY picks the body)"""
 import sys, os, json, collections
 import numpy as np
 from scipy.spatial import cKDTree
@@ -8,12 +8,12 @@ from kitlib import *
 from mh import MH
 import skeleton, layout
 
-KIT_ID = 'meshy-human-male'
+KIT_ID = BODY['kit_id']
 out_dir = sys.argv[1] if len(sys.argv) > 1 else KIT + 'out'; os.makedirs(out_dir, exist_ok=True)
 mh = MH(); body = np.where(mh.body)[0]
 L = layout.compute(mh); V, Q, uvq, region, RN = L['V'], L['Q'], L['uvq'], L['region'], L['names']
 ep = np.load(KIT + 'work/eye_parts.npz')
-sk = skeleton.build(mh, np.load(KIT + 'work/pose.npz')['V']); names = sk['names']; J = {n: i for i, n in enumerate(names)}
+sk = skeleton.build(mh, np.load(REST_POSE)['V']); names = sk['names']; J = {n: i for i, n in enumerate(names)}
 TEX = KIT + 'tex/'
 
 # ---------------------------------------------------------------- skin weights (scaffold's game rig, by bone name)
@@ -40,7 +40,7 @@ fn = np.cross(V[T_all[:, 1]] - V[T_all[:, 0]], V[T_all[:, 2]] - V[T_all[:, 0]]);
 for k in range(3): np.add.at(N, T_all[:, k], fn)
 N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-20)
 
-glb = GLB('pitborn human-male-kit build_kit.py')
+glb = GLB('pitborn %s build_kit.py' % BODY['build'].strip('/'))
 # Opaque textures ship as JPEG (colour at quality 90; normals at 95 with full chroma, as they are directions),
 # a quarter of the PNG size. Alpha-blended layers and the tiny eye textures stay PNG.
 COLOR_JPEG, NORMAL_JPEG = (90, 2), (95, 0)
@@ -127,6 +127,7 @@ for shape in BROWS:
 HAIR = [('SweptBack', 'Swept back', 'hair_swept'), ('CloseCrop', 'Close crop', 'hair_crop'),   # (node suffix, label, file stem)
         ('TiedBack', 'Tied back', 'hair_tied')]
 BEARDS = [('Full', 'Full beard', 'beard_full'), ('Handlebar', 'Handlebar', 'beard_goatee')]
+if not BODY['hair']: HAIR, BEARDS = [], []                                    # a bald body with brows only (hair comes later)
 head_v = np.unique(Q[region == RN.index('Head')]); head_tree = cKDTree(V[head_v])
 skin_v = head_v; skin_tree = head_tree
 SKIN_NEAR, SKIN_FAR = 0.008, 0.020
@@ -151,13 +152,14 @@ def generated_piece(node, stem, tint_material):
 for style, _, stem in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style)
 for style, _, stem in BEARDS: generated_piece('Beard_' + style, stem, 'Beard_' + style)
 # stubble: the face's own quads 0.7 mm above the skin, alpha-blended, shaped like the full beard (stubble.py)
-st = np.load(KIT + 'work/stubble.npz'); s_ids = st['ids']; s_loc = -np.ones(len(V), int); s_loc[s_ids] = np.arange(len(s_ids))
-sq = s_loc[st['quads']]; sT = np.concatenate([sq[:, [0, 1, 2]], sq[:, [0, 2, 3]]])
-m_stubble = glb.material('Beard_Stubble', tx('stubble.png', 'Beard_Stubble_BaseColor'), alpha='BLEND')
-meshes.append(('Beard_Stubble', [glb.primitive(V[s_ids] + N[s_ids] * 0.0007, N[s_ids], st['uv'], bj[s_ids], bw[s_ids], sT, m_stubble,
-                                               targets=[dd[s_ids] for dd in FACE_D])]))
-tri_count['Beard_Stubble'] = len(sT)
-BEARDS.append(('Stubble', 'Stubble', None))
+if BODY['hair']:
+    st = np.load(KIT + 'work/stubble.npz'); s_ids = st['ids']; s_loc = -np.ones(len(V), int); s_loc[s_ids] = np.arange(len(s_ids))
+    sq = s_loc[st['quads']]; sT = np.concatenate([sq[:, [0, 1, 2]], sq[:, [0, 2, 3]]])
+    m_stubble = glb.material('Beard_Stubble', tx('stubble.png', 'Beard_Stubble_BaseColor'), alpha='BLEND')
+    meshes.append(('Beard_Stubble', [glb.primitive(V[s_ids] + N[s_ids] * 0.0007, N[s_ids], st['uv'], bj[s_ids], bw[s_ids], sT, m_stubble,
+                                                   targets=[dd[s_ids] for dd in FACE_D])]))
+    tri_count['Beard_Stubble'] = len(sT)
+    BEARDS.append(('Stubble', 'Stubble', None))
 
 # ---------------------------------------------------------------- eyes (rigid to the head): eye white, iris, catchlights
 def tri_mesh(P, faces, facing=np.array([0, -1.0, 0])):
@@ -207,15 +209,16 @@ world_axes = np.eye(3)                                         # work-space orie
 def surface_point(direction, near, radius):                    # farthest body point along `direction` within `radius` of `near`
     Pb = V[np.unique(Q)]; Pb = Pb[np.linalg.norm(Pb - near, axis=1) < radius]; return Pb[np.argmax(Pb @ direction)]
 sockets = collections.OrderedDict()
+Z = BODY['sockets']                                            # socket heights for this body
 sockets['socket_head'] = ('Head', np.array([0, P_['Head'][1], V[:, 2].max()]), world_axes)
-back = surface_point(np.array([0, 1.0, 0]), np.array([0, 0.1, 1.38]), 0.12); chest = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, 1.36]), 0.12)
-sockets['socket_back'] = ('spine_03', np.array([0, back[1], 1.38]), world_axes); sockets['socket_chest'] = ('spine_03', np.array([0, chest[1], 1.36]), world_axes)
-belt = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, 1.09]), 0.12); sockets['socket_belt'] = ('pelvis', np.array([0, belt[1], 1.09]), world_axes)
+back = surface_point(np.array([0, 1.0, 0]), np.array([0, 0.1, Z['back']]), 0.12); chest = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, Z['chest']]), 0.12)
+sockets['socket_back'] = ('spine_03', np.array([0, back[1], Z['back']]), world_axes); sockets['socket_chest'] = ('spine_03', np.array([0, chest[1], Z['chest']]), world_axes)
+belt = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, Z['belt']]), 0.12); sockets['socket_belt'] = ('pelvis', np.array([0, belt[1], Z['belt']]), world_axes)
 for side, sx in (('l', 1), ('r', -1)):
     S = np.array([sx, 1, 1.0]); j = lambda n: P_[n + '_' + side]
     top = surface_point(up, j('upperarm') + np.array([0, 0, 0.05]), 0.09); sockets['socket_shoulder_' + side] = ('clavicle_' + side, np.array([j('upperarm')[0], j('upperarm')[1], top[2]]), world_axes)
-    hip = surface_point(S * np.array([1.0, 0, 0]), np.array([sx * 0.15, 0.03, 1.02]), 0.12); sockets['socket_hip_' + side] = ('pelvis', np.array([hip[0], 0.03, 1.02]), world_axes)
-    sockets['socket_back_' + side] = ('spine_03', np.array([sx * 0.12, back[1], 1.36]), world_axes)
+    hip = surface_point(S * np.array([1.0, 0, 0]), np.array([sx * Z['hip_x'], 0.03, Z['hip']]), 0.12); sockets['socket_hip_' + side] = ('pelvis', np.array([hip[0], 0.03, Z['hip']]), world_axes)
+    sockets['socket_back_' + side] = ('spine_03', np.array([sx * Z['back_x'], back[1], Z['chest']]), world_axes)
     # grip: in the palm, between the knuckles and the wrist. Axes: +Y along the gripped shaft towards the thumb side,
     # +Z the way the knuckles point (blade edge), +X out of the back of the hand.
     main = unit(j('middle_01') - j('hand')); radial = unit(j('index_01') - j('pinky_01')); radial = unit(radial - main * (radial @ main))
@@ -288,7 +291,7 @@ print('clips without finger animation, given the Idle hands:', ', '.join(filled)
 glb_path = os.path.join(out_dir, KIT_ID + '.glb'); size = glb.write(glb_path)
 visible = sum(v for k, v in tri_count.items() if not k.startswith(('Brows_', 'Hair_', 'Beard_'))) + tri_count['Brows_' + BROWS[0]]   # bald, one brow set
 manifest = collections.OrderedDict(
-    id=KIT_ID, ancestry='human', body='male', path=f'characters/kits/{KIT_ID}.glb', sole=0.0, top=round(float(V[:, 2].max()), 4),
+    id=KIT_ID, ancestry='human', body=BODY['body'], path=f'characters/kits/{KIT_ID}.glb', sole=0.0, top=round(float(V[:, 2].max()), 4),
     license='LicenseRef-Meshy-Pro-private',
     regions=[n for n, _ in meshes if n.startswith('Body_') or n == 'Trunks'],
     groups=collections.OrderedDict([

@@ -33,7 +33,7 @@ def axis_rot(axis, ang):
 # ---- A. global similarity: scale + translation (no rotation, x fixed) fitted on torso, head and legs
 core = [B[n] for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r')]
 core_v = np.where(mh.body & (W[:, core].sum(1) > 0.9))[0]
-s = 1.81 / mh.V[mh.body, 2].max(); t = np.zeros(3)
+s = BODY['height'] / mh.V[mh.body, 2].max(); t = np.zeros(3)
 Qt = quads_to_tris(mh.Qbody)
 for it in range(30):
     P = mh.V[core_v] * s + t
@@ -110,8 +110,9 @@ Wt = WRIST_T; fore = unit(WRIST_T - ELBOW_T)
 tp = TV[(TV[:, 0] > 0.2) & ((TV - Wt) @ fore > 0.012) & (np.linalg.norm(TV - Wt, axis=1) < 0.27)]
 c = tp.mean(0); _, sv, vt = np.linalg.svd(tp - c, full_matrices=False)
 m_t = unit(c - Wt); n_t = vt[2] if vt[2][0] < 0 else -vt[2]                 # sculpt: palms face the body
+if BODY['palms'] == 'forward': n_t = vt[2] if vt[2][1] < 0 else -vt[2]       # or face forward (-Y)
 Ft = hand_frame(m_t, n_t)
-print('sculpt hand: main %s palm normal %s thumb side %s (expect forward, -Y)' % (m_t.round(2), n_t.round(2), Ft[:, 1].round(2)))
+print('sculpt hand: main %s palm normal %s thumb side %s (expect %s)' % (m_t.round(2), n_t.round(2), Ft[:, 1].round(2), 'forward, -Y' if BODY['palms'] == 'in' else 'outward, +X'))
 Rh = Ft @ Fs.T
 hand_bones = [b for b in bn if b.endswith('_l') and b.split('_')[0] in ('hand', 'index', 'middle', 'ring', 'pinky', 'thumb')]
 hv = np.where(mh.body & (W[:, [B[b] for b in hand_bones]].sum(1) > 0.6))[0]
@@ -148,9 +149,17 @@ for c_ in np.arange(0.16, 0.02, -0.004):
     elif thumb is not None and len(ps) == 1: break
 assert thumb is not None, 'could not separate the thumb on the sculpt hand'
 not_thumb = np.ones(len(HP), bool); not_thumb[thumb] = False
+fallback = None
 for s_cut in np.arange(0.105, 0.175, 0.004):
     fingers = pieces((S_ > s_cut) & not_thumb)
     if len(fingers) >= 3: break
+    if len(fingers) == 2 and fallback is None: fallback = (s_cut, fingers)      # three fingers fused along their length
+if len(fingers) < 3 and fallback is not None:
+    s_cut, fingers = fallback; c = fingers.pop(int(np.argmax([len(f) for f in fingers]))); r = R_[c]
+    cen = np.quantile(r, [1 / 6, 1 / 2, 5 / 6])                                  # split the fused piece in three across the hand
+    for _ in range(30):
+        lab = np.argmin(np.abs(r[:, None] - cen[None]), 1); cen = np.array([r[lab == i].mean() for i in range(3)])
+    fingers += [c[lab == i] for i in range(3)]
 assert len(fingers) in (3, 4), 'could not separate the fingers on the sculpt hand (%d pieces)' % len(fingers)
 while len(fingers) < 4:                                         # two fingers that touch: split the widest piece across the hand
     big = max(range(len(fingers)), key=lambda i: len(fingers[i])); c = fingers.pop(big); r = R_[c]; lo_, hi_ = r.min(), r.max()
@@ -211,4 +220,4 @@ V2 = (V2 + V2[mh.mirror] * np.array([-1, 1, 1.0])) / 2
 d2, _, _ = igl.point_mesh_squared_distance(V2[mh.body], TV, TF); d = np.sqrt(d2) * 1e3
 print('body->sculpt distance mm: median %.1f  p90 %.1f  max %.1f' % (np.median(d), np.percentile(d, 90), d.max()))
 print(json.dumps(report))
-np.savez_compressed(KIT + 'work/pose.npz', V=V2, Q=mh.Qbody)
+np.savez_compressed(KIT + 'work/pose.npz', V=V2, Q=mh.Qbody, global_scale=s, head_scale=sh)

@@ -52,7 +52,7 @@ print('mouth pocket removed: %d vertices, %d quads' % (pm.sum(), gone.sum()))
 
 # --- Meshy's painted mouth line, read off the sculpt's own texture
 tg = np.load(KIT + 'work/target.npz'); TV, TF = tg['V'], tg['F']; cuv = tg['corner_uv'].astype(np.float64)
-tc = TV[TF].mean(1); local = np.where((np.abs(tc[:, 0]) < 0.05) & (tc[:, 2] > 1.61) & (tc[:, 2] < 1.69) & (tc[:, 1] < -0.04))[0]; LF = TF[local]
+tc = TV[TF].mean(1); local = np.where((np.abs(tc[:, 0]) < 0.05) & (tc[:, 2] > BODY['mouth_z'][0]) & (tc[:, 2] < BODY['mouth_z'][1]) & (tc[:, 1] < -0.04))[0]; LF = TF[local]
 tex = np.asarray(Image.open(KIT + 'src/dense_basecolor.png').convert('RGB'), np.float32) / 255
 _A, _B, _C = TV[LF[:, 0]], TV[LF[:, 1]], TV[LF[:, 2]]
 _den = (_B[:, 2] - _C[:, 2]) * (_A[:, 0] - _C[:, 0]) + (_C[:, 0] - _B[:, 0]) * (_A[:, 2] - _C[:, 2])
@@ -109,4 +109,8 @@ for it in range(15):
 moved = np.unique(A[HOLD:CONTACT].ravel()); V[moved] = (V[moved] + V[mirror[moved]] * np.array([-1, 1, 1.0])) / 2
 f.update(V=V, face_keep=keep, mouth_lower=lo, mouth_upper=up, mouth_seg=seg, mouth_t=tt)
 np.savez_compressed(KIT + 'work/fit_eyes.npz', **f)
+if REF_KIT:                                                                     # the index choices are the male kit's, exactly
+    ref = np.load(REF_KIT + 'work/fit_eyes.npz')
+    for k_ in ('Q', 'face_keep', 'mouth_lower', 'mouth_upper', 'lid_strip', 'upper', 'lower'): assert np.array_equal(ref[k_], f[k_]), k_
+    print('kept faces, eye and lip index choices match the male kit:', int(keep.sum()), 'quads')
 print('lips closed: %d lower and %d upper edge vertices on one line' % (len(lo), len(up)))

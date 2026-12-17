@@ -1,20 +1,22 @@
-"""Shared helpers for the human-male kit build. Work space: Blender axes (Z up, character faces -Y,
-character's left on +X), metres, final game scale (1.81 m to the scalp), soles at z = 0."""
+"""Shared helpers for the finished kit build. Work space: Blender axes (Z up, character faces -Y,
+character's left on +X), metres, final game scale (BODY['height'] to the scalp), soles at z = 0.
+KIT_BODY picks the body (bodies.py); the default is the shipped human male."""
 import json, os, sys
 import numpy as np
 from gltfkit import read_glb, write_glb, accessor, world_matrices, parents, local_matrix, quat_to_mat, mat_to_quat
+from bodies import ART, BODY, KIT, RAW, REF_KIT
 
 # The art workspace holds the raw generator output and every intermediate file; it stays outside Git
 # (docs/ART-PRODUCTION.md, Files). Set PITBORN_ART to move it.
-ART = os.environ.get('PITBORN_ART', os.path.expanduser('~/pitborn-art'))
-KIT = ART + '/human-male-kit/'
-RAW = ART + '/character-sheets/human/male/'
-OLD_KIT = ART + '/build/meshy-human-male/meshy-human-male.glb'    # the first Meshy kit: bind pose and clips
-LOW_GLB = RAW + 'Meshy_AI_male_human.glb'
-DENSE_GLB = RAW + 'Meshy_AI_male_human_detailed.glb'
-GAME_SCALE = 1.81 / 1.70                    # Meshy rigged export is 1.70 m; the kit male is 1.81 m
-DENSE_TO_LOW = (0.8945951500322434, 0.8503527641296387)  # uniform scale, then +z (measured from bounds)
-
+OLD_KIT = ART + '/build/meshy-human-male/meshy-human-male.glb'    # the first Meshy kit: bind pose and clips (every body)
+LOW_GLB = RAW + BODY['low'] if BODY['low'] else None
+DENSE_GLB = RAW + BODY['dense']
+GAME_SCALE = BODY['game_scale']
+DENSE_TO_LOW = BODY['dense_to_low']
+# the fitted body and the scaffold pose in the kit's rest pose (repose.py writes them for a body whose arms differ)
+REST_FIT = KIT + 'work/' + ('fit_rest.npz' if BODY['repose'] else 'fit_eyes.npz')
+REST_POSE = KIT + 'work/' + ('pose_rest.npz' if BODY['repose'] else 'pose.npz')
+REST_FINGERS = KIT + 'work/' + ('fit_rest.npz' if BODY['repose'] else 'fit.npz')
 
 def gltf_to_blender(p):
     p = np.asarray(p, np.float64)

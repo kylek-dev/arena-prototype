@@ -22,7 +22,8 @@ def target(name):
         p = line.split()
         if len(p) == 4: d[int(p[0])] = (float(p[1]), float(p[2]), float(p[3]))
     return np.stack([d[:, 0], -d[:, 2], d[:, 1]], 1)[body] * 0.1          # MakeHuman (Y up, Z front, decimetres) -> work space metres
-HEAD_SCALE = 1.0085 * 0.906                                               # global and head scales of the fit (fit_pose.py)
+HEAD_SCALE = BODY['head_scale']                                           # global and head scales of the fit (fit_pose.py)
+if HEAD_SCALE is None: _p = np.load(KIT + 'work/pose.npz'); HEAD_SCALE = float(_p['global_scale'] * _p['head_scale'])
 
 # --- where the face may move
 nbr = collections.defaultdict(set)
@@ -37,7 +38,7 @@ def rings_from(seed, n):                                                  # 0 on
         for u in nxt: w[u] = k / n
         seen |= nxt; front = nxt
     return w
-loops = np.load(KIT + 'work/eye_loops_l.npy'); eye = np.zeros(len(V), bool)
+loops = np.load((REF_KIT or KIT) + 'work/eye_loops_l.npy'); eye = np.zeros(len(V), bool)
 eye[loops[4:12].ravel()] = True; eye[mirror[loops[4:12].ravel()]] = True         # lid rings near the opening stay put
 scalp = mh.mask('scalp')[body]
 free = head_v * rings_from(other_v, 4) * rings_from(eye, 4) * rings_from(scalp, 3)

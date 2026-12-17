@@ -11,7 +11,7 @@ tg = np.load(KIT + 'work/target.npz'); V, F, cloth = tg['V'].copy(), tg['F'], tg
 n = len(V)
 E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); A = sp.coo_matrix((np.ones(len(E)), (E[:, 0], E[:, 1])), shape=(n, n)).tocsr(); A = ((A + A.T) > 0).astype(float)
 # clean the paint-derived mask: clothing only exists between mid-thigh and the collar, in large patches
-cloth &= (V[:, 2] > 0.6) & (V[:, 2] < 1.56)
+cloth &= (V[:, 2] > BODY['cloth_z'][0]) & (V[:, 2] < BODY['cloth_z'][1])
 for _ in range(2):                                     # close pinholes, drop specks
     cloth = (A @ cloth.astype(float)) / np.maximum(A.sum(1).A1, 1) > 0.5
 sub = A[cloth][:, cloth]; nc, lab = connected_components(sub, directed=False); cnt = np.bincount(lab)
@@ -19,7 +19,7 @@ keep = np.zeros(n, bool); keep[np.where(cloth)[0][cnt[lab] > 800]] = True; cloth
 print('cloth verts', cloth.sum(), 'components kept', (cnt > 800).sum(), 'z range', V[cloth, 2].min().round(3), V[cloth, 2].max().round(3))
 nb_cloth = A @ cloth.astype(float); deg = A.sum(1).A1
 boundary = ((cloth & (nb_cloth < deg)) | (~cloth & (nb_cloth > 0)))
-upper = boundary & (V[:, 2] > 1.20)                    # neckline and armholes; the waist hem is hidden by the trunks
+upper = boundary & (V[:, 2] > BODY['upper_hem_z'])                   # neckline and armholes; the waist hem is hidden by the trunks
 print('upper hem boundary verts', upper.sum(), ' z', V[upper, 2].min().round(3), V[upper, 2].max().round(3))
 d, _ = cKDTree(V[upper]).query(V); band = d < 0.016
 print('band verts', band.sum())

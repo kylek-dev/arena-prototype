@@ -1,8 +1,9 @@
 """Open the shipped kit GLB in Blender: structural checks and face/brow/preset renders.
 blender -b --factory-startup -P check_glb.py -- KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--beard r,g,b] [--hair-only]
 --skin, --hair and --beard take a swatch's tint (sRGB, the palette colour divided by the atlas) and apply it the way the game does.
---hair-only renders just the hairstyle and beard views (each Hair_* and Beard_* node in turn, plus a face preset)."""
-import bpy, sys, numpy as np
+--hair-only renders just the hairstyle and beard views (each Hair_* and Beard_* node in turn, plus a face preset).
+--gpu renders with Cycles on the GPU (CUDA) instead of EEVEE; --height H frames a body H m tall (default 1.81)."""
+import bpy, sys, os, numpy as np
 from mathutils import Vector
 a = sys.argv[sys.argv.index('--') + 1:]; glb, prefix = a[0], a[1]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=glb)
@@ -31,13 +32,16 @@ if '--beard' in a:                                     # and a facial hair colou
     tint('Beard_', lin([float(x) for x in a[a.index('--beard') + 1].split(',')]))
 sun_shadow = '--no-shadow' not in a
 sc.render.engine = 'BLENDER_EEVEE'
+if '--gpu' in a:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from cycles_gpu import use_gpu; use_gpu(sc, 48)
+K = float(a[a.index('--height') + 1]) / 1.81 if '--height' in a else 1.0
 sun = bpy.data.objects.new('key', bpy.data.lights.new('key', 'SUN')); sun.data.energy = 3.0; sun.data.angle = 0.3; sun.rotation_euler = (0.9, 0.15, 0.6); sun.data.use_shadow = sun_shadow; sc.collection.objects.link(sun)
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs['Color'].default_value = (0.5, 0.52, 0.56, 1); bg.inputs['Strength'].default_value = 0.9
 sc.view_settings.view_transform = 'Standard'
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'
 arm.data.pose_position = 'REST'
 def shot(name, c, d, scale, res=(900, 900)):
-    d_ = Vector(d).normalized(); cam.location = Vector(c) + d_ * 5; cam.rotation_euler = (-d_).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = scale
+    c = (c[0], c[1], c[2] * K); d_ = Vector(d).normalized(); cam.location = Vector(c) + d_ * 5; cam.rotation_euler = (-d_).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = scale
     sc.render.resolution_x, sc.render.resolution_y = res; sc.render.filepath = f'{prefix}_{name}.png'; bpy.ops.render.render(write_still=True)
 brows = [n for n in meshes if n.startswith('Brows_')]; keys = meshes['Body_Head'].data.shape_keys.key_blocks
 hair = [n for n in meshes if n.startswith(('Hair_', 'Beard_'))]
