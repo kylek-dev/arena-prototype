@@ -1,0 +1,20 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["ladybug==0.23.1"]
+# ///
+"""The game knowledge graph (ADR 0131): `scripts/kg --help`.
+
+uv supplies `ladybug` (LadybugDB, the embedded graph database) from this
+header, so no install step is needed; the parsers are scripts/game_graph/.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+
+from game_graph.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

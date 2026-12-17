@@ -42,3 +42,7 @@ Run `./scripts/check.sh` for Rust changes. Account tests need PostgreSQL: the sc
 - planning: roadmap and source issue definitions
 
 Never silently change license terms or erase someone else's work. Keep GitHub issue and project state exportable; see docs/GITHUB.md.
+
+## Game graph
+
+The `game-graph` MCP server in `.mcp.json` (also `scripts/kg`; [ADR 0131](docs/decisions/0131-game-knowledge-graph.md)) is a LadybugDB graph generated from the repository's own files: classes, abilities and their numbers, passives, bots, icons, looks and emitters (`visuals.toml`), palette swatches, character kits and their options, sockets and slots, hub models, ADRs and what they name, `assets/README.md` provenance (Meshy task ids, credits, tools, licences) and planning checkboxes. Use it to find what exists, how things connect, where an asset came from and what a change would touch: `kg_find`, then `kg_links`, `kg_path` or read-only Cypher in `kg_query` (`scripts/kg query "MATCH ..."` from a shell). Every node names its source file and line: read that before relying on a detail, and edit the source files, never the graph. It rebuilds itself when a source changes; parsed patterns, not prose, so credits marked `estimate` and `GOVERNS` (an ADR names the path) are leads to check.

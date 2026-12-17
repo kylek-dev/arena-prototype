@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "game-graph": {
+      "type": "stdio",
+      "command": "./scripts/kg",
+      "args": ["mcp"]
+    }
+  }
+}
