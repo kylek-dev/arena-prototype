@@ -34,28 +34,74 @@ with the faster recipe (2026-12-14). What is implemented:
 - **Bots** (step c): [`assets/data/bots/riftcaller.toml`](../../assets/data/bots/riftcaller.toml)
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Sunwarden and the default class. The class is playable.
-- **Looks and clips** (step e): every ability and Brimming draw a look of
-  their own in [`assets/data/visuals.toml`](../../assets/data/visuals.toml)
-  (its Riftcaller section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)):
-  rifts are cold white-blue seams (`sky-7`/`-8` over `sky-1` to `-4`), its
-  arcane fire a white or ember core over an ember glow (Rift Bolt,
-  Sundering Lance, Seam Collapse, Fold Shut, Seamrend, Brimming), and
-  Ashfall Breach rains ember over amber. Moves read by their parts: a
-  teleport or swap streaks from where its unit left to where it landed
-  (Stepthrough, Misplace, Crossing Seam), a knockback or pull leaves a
-  ribbon (Repulse Seam, Seam Collapse). **Tears** (the registry's new
-  `[anchors]` table): each Tear stands as a sliver whose edge is its side's
-  colour (teal for the viewer's team, ember for the other) around a
-  white-blue core in the Tear's own look, with a few sparks drifting about
-  it; every viewer sees every Tear, a hidden owner's included. While Seam
-  Collapse flares, a five-pointed ember glyph burns in each Tear's 5 m
-  circle (where the collapse will catch). Bent Haven and Ashfall Breach
-  draw glyphs in their rings. Brimming crackles with quick ember sparks
-  about the head; **Flux's bar marks 80** (Brimming's threshold, read from
-  the passive) and lights once Flux reaches it. Every spell plays the Cast
-  clip but Stepthrough and Frictionless (no clip; the run plays from the
-  movement). The Riftcaller holds nothing (a caster with no weapon of its
-  own). Pending human review.
+- **Looks and clips** (step e; redrawn 2026-12-17 as the pilot of the
+  second-generation spell visuals, [ADR 0130](../decisions/0130-spell-vfx-v2.md)):
+  every ability, Brimming and the Tear draw a look of their own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  Riftcaller section: `[fx.*]` looks running `[emitters.rc-*]`), made of
+  painted sprites, particles and mesh effects. Colours follow the icons
+  (`/home/kskel/dev/pitborn-gen/icons/riftcaller/PROMPTS.md`): rifts are cold
+  white-blue seams (`sky-7`/`-8` over `sky-2` to `-4`), its arcane fire a
+  white core over an ember glow with gold sparks (Rift Bolt, Sundering
+  Lance, Seam Collapse, Fold Shut, Seamrend, Brimming), Ashfall Breach
+  rains ember over amber, and violet shows only inside a Tear. The roles
+  read apart by shape: damage burns (fire, sparks, flares), control binds
+  the target (cracks, rings, a shell, a veil), defences wrap the caster
+  (shell, panes, stitches), moves streak (a beam with a seam at each end),
+  utility marks ground or ally (circles, a dome, panes, a shatter).
+  - *Rift Bolt*: embers drawn into a glow at the hand; a seam torn in the
+    air; a white-hot flare trailing ember fire and sparks; a burst of fire.
+  - *Score the Air*: a white-blue scratch torn before the hand, motes.
+  - *Sundering Lance*: a seam at the hand widening as the 2 s cast fills;
+    a lance of folded space from hand to burning head; a wide burst and
+    floor ring; frayed ember seams at the chest while Unravelled lasts.
+  - *Seam Collapse*: each Tear's circle flares as a burning ring with
+    seams racing in; bursts on those caught; an ember ribbon behind each
+    one pulled.
+  - *Seamrend*: a chest flare, then a split seam spiralling up the body,
+    seams and embers flying off it, for the 12 s.
+  - *Ashfall Breach*: a burning ring, embers raining into it under a pall
+    of smoke, falling embers on each enemy struck each second.
+  - *Fold Shut*: a shell of light collapsing onto the chest, then the
+    kit's widest burst of fire, seams and sparks.
+  - *Unthread*: a thin white thread drawn tight to the target; cold sparks
+    and seams as the cast snaps.
+  - *Pocket Fold*: seams crack about the target; a turning shell of folded
+    space with motes rising inside for the 3 s stun.
+  - *Elsewhere*: a slow pale orb arcing high; a patchy dark veil and loose
+    wisps over the target while incapacitated.
+  - *Soundless Rift*: a small ring snapping shut at the throat and turning
+    there quick for the 3 s silence.
+  - *Stretched Mile*: a pale grain with a streak behind it; long streaks on
+    the floor and a faint ring about the feet while slowed.
+  - *Repulse Seam*: a ring and a wave of dust swept out through the 6 m;
+    ribbons behind those thrown; quick motes at their feet while slowed.
+  - *Misplace*: a beam from where the enemy stood to the Tear, a seam at
+    each end; a ring of seams standing about the feet while rooted.
+  - *Interstice*: a flare, then a shell whose edges burn away and knit
+    again, motes loose in it.
+  - *Warp Mantle*: three tall bent panes turning evenly about the body.
+  - *Reknit*: seams drawn into the chest and a soft glow on each heal;
+    quick stitches sparking while it heals over time.
+  - *Stepthrough*: a flash at the feet, a beam to where it came out, a
+    seam at each end.
+  - *Frictionless*: motes and sparks skating round the feet.
+  - *Pare Away*: a thin shard of space; a shatter of glass shards falling.
+  - *Crossing Seam*: both units streak along the seam; four panes turn
+    backwards about the ally's shoulders.
+  - *Bent Haven*: a slow ring on the floor and a faint dome over the 5 m,
+    motes rising; motes bending about each unit inside.
+  - *Brimming*: sparks jumping and small flames at the head and shoulders.
+  - **Tears**: each stands as the sliver whose edge is its side's colour
+    (teal for the viewer's team, ember for the other, `anchor_markers.rs`)
+    around a white-blue seam over a violet glow, sparks drifting; every
+    viewer sees every Tear.
+  Every spell plays the Cast clip but Stepthrough and Frictionless (no
+  clip; the run plays from the movement). The Riftcaller holds nothing (a
+  caster with no weapon of its own). **Flux's bar marks 80** (Brimming's
+  threshold). Try them in the VFX lab: `?vfxlab=riftcaller` on the web
+  build, or `cargo run -p arena-proclab -- --vfx-lab riftcaller --window`.
+  Pending human review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (eleven placeholders added for anchors,
   cast gains, zone rules, thresholds and ability changes,

@@ -45,6 +45,8 @@
 //! area where it was placed, a hidden owner's included (ADR 0112). So do
 //! ground anchors (ADR 0117): an anchor's look's motes about it, and a
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
+pub(crate) mod fx;
+pub(crate) mod fx_data;
 mod geometry;
 pub(crate) mod registry;
 #[cfg(test)]
@@ -67,6 +69,8 @@ use bevy::{
 };
 
 use crate::{FighterVisual, Practice, lightning, world};
+use fx::{Ctx, Fx, Run};
+use fx_data::At;
 use geometry::Geometry;
 use registry::{ClipName, Limits, Look, Registry};
 
@@ -257,6 +261,9 @@ pub(crate) struct Effects {
     /// starts afresh), and the tick it held until: a change bursts its
     /// order's look ([`note_orders`]).
     orders: Vec<Option<(SummonId, usize, Order, u64)>>,
+    /// The second-generation effects (ADR 0130): the particle pool and
+    /// this frame's sprites and meshes.
+    pub(crate) fx: Fx,
 }
 
 impl Default for Effects {
@@ -293,6 +300,7 @@ impl Effects {
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
+            fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
         }
     }
 
@@ -1193,11 +1201,14 @@ pub(crate) fn draw(
     mut practice: ResMut<Practice>,
     startup: Res<crate::startup::State>,
     time: Res<Time>,
-    mut batches: Query<(&Batch, &mut Visibility)>,
+    mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
+    mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
+    shapes: Option<Res<fx::Shapes>>,
     mut meshes: ResMut<Assets<Mesh>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     fighters: Query<(&FighterVisual, &GlobalTransform)>,
     mut geometry: Local<Geometry>,
+    mut fx_geometry: Local<fx::FxGeometry>,
     mut drawn: Local<Drawn>,
 ) {
     let Ok((batch, mut visibility)) = batches.single_mut() else {
@@ -1250,6 +1261,39 @@ pub(crate) fn draw(
     };
     if *visibility != next {
         *visibility = next;
+    }
+    // The second generation (ADR 0130): its own mesh and material.
+    let Ok((fx_batch, mut fx_visibility)) = fx_batches.single_mut() else {
+        return;
+    };
+    fx_geometry.clear();
+    if let Some(shapes) = shapes {
+        let fx_view = fx::View {
+            eye: view.eye,
+            right: view.right,
+            up: view.up,
+        };
+        practice.vfx.fx.write(
+            Registry::embedded(),
+            &shapes,
+            &fx_view,
+            time.elapsed_secs(),
+            &mut fx_geometry,
+        );
+    }
+    if fx_geometry.is_empty() && startup.sweep().is_some() {
+        fx_geometry.sample(view.eye + Vec3::from(camera.forward()) * 4.0);
+    }
+    let next = if fx_geometry.is_empty() {
+        Visibility::Hidden
+    } else {
+        if let Some(mut mesh) = meshes.get_mut(&fx_batch.0) {
+            fx_geometry.write(&mut mesh);
+        }
+        Visibility::Visible
+    };
+    if *fx_visibility != next {
+        *fx_visibility = next;
     }
 }
 
@@ -1404,7 +1448,6 @@ pub(crate) fn build(
     (dt, now): (f32, f32),
     out: &mut Geometry,
 ) {
-    let limits = registry.limits;
     // A unit this player must not see is not drawn at all (ADR 0112).
     for (actor, slot) in drawn.0.iter_mut().enumerate() {
         if !practice.shows(actor) {
@@ -1421,6 +1464,109 @@ pub(crate) fn build(
         }
     }
     note_orders(practice, registry, &shows);
+    // The second generation's particles move on before this frame's
+    // emitters run; one whose unit is hidden or gone goes (ADR 0130).
+    let mut fx = std::mem::take(&mut practice.vfx.fx);
+    fx.update(dt, registry.emitters(), |unit, at| {
+        drawn
+            .at(unit)
+            .map(|transform| fx::body_point(at, transform, &registry.body))
+    });
+    build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
+    practice.vfx.fx = fx;
+}
+
+/// A look in the new form's moment between two ages: the colours and seed
+/// it draws with, on `unit` standing at `transform` with its point at
+/// `origin_at`.
+fn on(
+    registry: &Registry,
+    unit: usize,
+    transform: &GlobalTransform,
+    origin_at: At,
+    colors: [Vec3; 3],
+    seed: u32,
+) -> Ctx {
+    Ctx::on(
+        unit,
+        transform,
+        (origin_at, transform.translation()),
+        &registry.body,
+        colors,
+        seed,
+    )
+}
+
+/// The aura moment of `look` on a unit (or a point, with no unit), when it
+/// is a new-form look: true when drawn so, and the old motes must not be.
+fn fx_aura(
+    fx: &mut Fx,
+    registry: &Registry,
+    look: &Look,
+    unit: Option<(usize, &GlobalTransform)>,
+    at: Vec3,
+    (dt, now): (f32, f32),
+    salt: u32,
+) -> bool {
+    let Some(moments) = &look.fx else {
+        return false;
+    };
+    let seed = hash(salt, look.id.len() as u32 ^ 0xa0a0);
+    let ctx = match unit {
+        Some((unit, transform)) => on(registry, unit, transform, At::Feet, moments.colors, seed),
+        None => Ctx::at(at, moments.colors, seed),
+    };
+    fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
+    true
+}
+
+/// The ground moment of `look` in a circle of `radius` (m) at `centre`,
+/// at `phase` brightness, when it is a new-form look.
+fn fx_ground(
+    fx: &mut Fx,
+    registry: &Registry,
+    look: &Look,
+    (centre, radius): (Vec3, f32),
+    phase: f32,
+    (dt, now): (f32, f32),
+    salt: u32,
+) -> bool {
+    let Some(moments) = &look.fx else {
+        return false;
+    };
+    let mut ctx = Ctx::at(centre, moments.colors, hash(salt, 0x6e0d));
+    ctx.radius = radius;
+    ctx.intensity = phase;
+    fx.run(
+        registry,
+        &moments.ground,
+        &ctx,
+        (now - dt, now),
+        Run::Lasting,
+    );
+    true
+}
+
+/// A seed for `look` at `point`, so two areas or anchors differ.
+fn place_seed(point: Vec3) -> u32 {
+    hash(
+        (point.x * 100.0) as i32 as u32,
+        (point.z * 100.0) as i32 as u32,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_rest(
+    practice: &mut Practice,
+    registry: &Registry,
+    drawn: &Drawn,
+    view: View,
+    (dt, now): (f32, f32),
+    out: &mut Geometry,
+    fx: &mut Fx,
+) {
+    let limits = registry.limits;
+    let shows = |actor: usize| drawn.at(actor).is_some();
     let fighters = practice.arena.fighters();
 
     // Cast glows: on the hand of each shown unit casting or channelling.
@@ -1441,6 +1587,14 @@ pub(crate) fn build(
         } else {
             1.0 - cast.remaining_ticks as f32 / cast.total_ticks as f32
         };
+        if let Some(moments) = &look.fx {
+            let seed = hash(actor as u32, cast.spell.index() as u32 ^ 0xca57);
+            let mut ctx = on(registry, actor, unit, At::Hand, moments.colors, seed);
+            ctx.progress = progress;
+            fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
+            casts += 1;
+            continue;
+        }
         let pulse = 1.0 + 0.15 * (now * part.pulse_hz * std::f32::consts::TAU).sin();
         out.star(
             hand(registry, unit),
@@ -1487,10 +1641,23 @@ pub(crate) fn build(
         let (Some(part), Some(unit)) = (look.parts.swing, drawn.at(swing.unit)) else {
             return false;
         };
+        let before = swing.age;
         swing.age += dt;
         let life = part.duration_ms as f32 / 1000.0;
         if swing.age >= life || !shows(swing.unit) {
             return false;
+        }
+        if let Some(moments) = &look.fx {
+            let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
+            let ctx = on(registry, swing.unit, unit, At::Feet, moments.colors, seed);
+            fx.run(
+                registry,
+                &moments.swing,
+                &ctx,
+                (before, swing.age),
+                Run::Once,
+            );
+            return true;
         }
         let t = swing.age / life;
         let lead = (t / SWING_SWEEP).min(1.0);
@@ -1520,10 +1687,23 @@ pub(crate) fn build(
         let (Some(part), Some(unit)) = (look.parts.cast, drawn.at(flash.unit)) else {
             return false;
         };
+        let before = flash.age;
         flash.age += dt;
         let life = part.flash_ms as f32 / 1000.0;
         if flash.age >= life {
             return false;
+        }
+        if let Some(moments) = &look.fx {
+            let seed = hash(flash.unit as u32, flash.spell.index() as u32 ^ 0xf1a5);
+            let ctx = on(registry, flash.unit, unit, At::Hand, moments.colors, seed);
+            fx.run(
+                registry,
+                &moments.flash,
+                &ctx,
+                (before, flash.age),
+                Run::Once,
+            );
+            return true;
         }
         let fade = 1.0 - flash.age / life;
         out.star(
@@ -1576,7 +1756,17 @@ pub(crate) fn build(
                 continue;
             };
             seen[slot] = Some((spell, by_proc));
-            motes(out, look, &part, unit.translation(), slot, view, now);
+            if !fx_aura(
+                fx,
+                registry,
+                look,
+                Some((actor, unit)),
+                unit.translation(),
+                (dt, now),
+                hash(actor as u32, spell.index() as u32),
+            ) {
+                motes(out, look, &part, unit.translation(), slot, view, now);
+            }
             slot += 1;
             auras += 1;
         }
@@ -1606,7 +1796,17 @@ pub(crate) fn build(
         let Some(part) = look.parts.aura else {
             continue;
         };
-        motes(out, look, &part, unit.translation(), slot, view, now);
+        if !fx_aura(
+            fx,
+            registry,
+            look,
+            Some((actor, unit)),
+            unit.translation(),
+            (dt, now),
+            actor as u32 ^ 0xb0d1,
+        ) {
+            motes(out, look, &part, unit.translation(), slot, view, now);
+        }
         auras += 1;
     }
     // Every companion's order as a sign above it, for everyone (ADR 0111:
@@ -1627,7 +1827,17 @@ pub(crate) fn build(
         let Some(part) = look.parts.aura else {
             continue;
         };
-        motes(out, look, &part, unit.translation(), 0, view, now);
+        if !fx_aura(
+            fx,
+            registry,
+            look,
+            Some((actor, unit)),
+            unit.translation(),
+            (dt, now),
+            actor as u32 ^ 0x5191,
+        ) {
+            motes(out, look, &part, unit.translation(), 0, view, now);
+        }
         auras += 1;
     }
     // Then the orders' marks on the units they mark, from what slots are
@@ -1645,7 +1855,17 @@ pub(crate) fn build(
         let Some(part) = look.parts.aura else {
             continue;
         };
-        motes(out, look, &part, unit.translation(), slot, view, now);
+        if !fx_aura(
+            fx,
+            registry,
+            look,
+            Some((actor, unit)),
+            unit.translation(),
+            (dt, now),
+            actor as u32 ^ 0x0de5,
+        ) {
+            motes(out, look, &part, unit.translation(), slot, view, now);
+        }
         auras += 1;
     }
 
@@ -1671,7 +1891,17 @@ pub(crate) fn build(
             if fighter.tempo.beat.is_none() || !shows(actor) || fighter.health == 0 {
                 continue;
             }
-            motes(out, look, &part, unit.translation(), 0, view, now);
+            if !fx_aura(
+                fx,
+                registry,
+                look,
+                Some((actor, unit)),
+                unit.translation(),
+                (dt, now),
+                actor as u32 ^ 0xbea7,
+            ) {
+                motes(out, look, &part, unit.translation(), 0, view, now);
+            }
             auras += 1;
         }
     }
@@ -1697,6 +1927,19 @@ pub(crate) fn build(
                 Phase::Warning => part.phases[1],
                 Phase::Zone => part.phases[2],
             };
+            let centre = world(area.centre);
+            if fx_ground(
+                fx,
+                registry,
+                look,
+                (centre, radius_mm as f32 / 1000.0),
+                phase,
+                (dt, now),
+                place_seed(centre),
+            ) {
+                glyphs += 1;
+                continue;
+            }
             out.glyph(
                 world(area.centre) + Vec3::Y * GLYPH_LIFT,
                 radius_mm as f32 / 1000.0 * part.size,
@@ -1741,6 +1984,19 @@ pub(crate) fn build(
         if !shows(actor) || fighter.health == 0 {
             continue;
         }
+        let centre = world(point);
+        if fx_ground(
+            fx,
+            registry,
+            look,
+            (centre, radius_mm as f32 / 1000.0),
+            part.phases[0],
+            (dt, now),
+            place_seed(centre),
+        ) {
+            glyphs += 1;
+            continue;
+        }
         out.glyph(
             world(point) + Vec3::Y * GLYPH_LIFT,
             radius_mm as f32 / 1000.0 * part.size,
@@ -1766,7 +2022,9 @@ pub(crate) fn build(
                 && let Some(part) = look.parts.aura
                 && auras < limits.auras
             {
-                motes(out, look, &part, at, 0, view, now);
+                if !fx_aura(fx, registry, look, None, at, (dt, now), place_seed(at)) {
+                    motes(out, look, &part, at, 0, view, now);
+                }
                 auras += 1;
             }
             let Some(flare) = anchor.flare else {
@@ -1788,6 +2046,18 @@ pub(crate) fn build(
             let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
                 continue;
             };
+            if fx_ground(
+                fx,
+                registry,
+                look,
+                (at, radius_mm as f32 / 1000.0),
+                part.phases[1],
+                (dt, now),
+                place_seed(at),
+            ) {
+                glyphs += 1;
+                continue;
+            }
             out.glyph(
                 at + Vec3::Y * GLYPH_LIFT,
                 radius_mm as f32 / 1000.0 * part.size,
@@ -1825,6 +2095,22 @@ pub(crate) fn build(
             continue;
         }
         let point = unit.translation() + Vec3::Y * part.height;
+        if let Some(moments) = &look.fx {
+            // Streamed from the unit while it moves; the particles are the
+            // trail (ADR 0130).
+            let seed = hash(actor as u32, motion.spell.index() as u32 ^ 0x7a11);
+            let mut ctx = on(registry, actor, unit, At::Origin, moments.colors, seed);
+            ctx.origin = point;
+            ctx.path = (point - ctx.forward * 0.5, point);
+            fx.run(
+                registry,
+                &moments.trail,
+                &ctx,
+                (now - dt, now),
+                Run::Lasting,
+            );
+            continue;
+        }
         let live = effects
             .trails
             .iter_mut()
@@ -1879,13 +2165,29 @@ pub(crate) fn build(
         let Some(part) = look.parts.trail else {
             return false;
         };
+        let before = streak.age;
         streak.age += dt;
         let life = part.duration_ms as f32 / 1000.0;
         if streak.age >= life || !shows(streak.unit) {
             return false;
         }
-        let fade = 1.0 - streak.age / life;
         let lift = Vec3::Y * part.height;
+        if let Some(moments) = &look.fx {
+            let seed = hash(streak.unit as u32, streak.spell.index() as u32 ^ 0x57e4);
+            let mut ctx = Ctx::at(streak.to + lift, moments.colors, seed);
+            ctx.unit = Some(streak.unit);
+            ctx.path = (streak.from + lift, streak.to + lift);
+            ctx.forward = (streak.to - streak.from).normalize_or(Vec3::NEG_Z);
+            fx.run(
+                registry,
+                &moments.trail,
+                &ctx,
+                (before, streak.age),
+                Run::Once,
+            );
+            return true;
+        }
+        let fade = 1.0 - streak.age / life;
         let colors = (look.core * part.brightness, look.glow * part.brightness);
         out.ribbon(
             &[streak.from + lift, streak.to + lift],
@@ -1962,6 +2264,29 @@ pub(crate) fn build(
             |t: f32| from.lerp(to, t) + Vec3::Y * part.arc * (t * std::f32::consts::PI).sin();
         let t = shot.age / flight;
         let head = along(t);
+        if let Some(moments) = &look.fx {
+            let heading =
+                (along((t + 0.02).min(1.0)) - along((t - 0.02).max(0.0))).normalize_or(to - from);
+            let mut ctx = on(
+                registry,
+                shot.actor,
+                caster,
+                At::Origin,
+                moments.colors,
+                shot.seed,
+            );
+            ctx.origin = head;
+            ctx.forward = heading;
+            ctx.path = (from, head);
+            fx.run(
+                registry,
+                &moments.projectile,
+                &ctx,
+                (shot.age - dt, shot.age),
+                Run::Lasting,
+            );
+            return true;
+        }
         let colors = (look.core * part.brightness, look.glow * part.brightness);
         // The tail: back along the path, at most `tail` metres.
         let span = from.distance(to).max(0.01);
@@ -2021,10 +2346,30 @@ pub(crate) fn build(
         let Some(unit) = drawn.at(impact.unit) else {
             return false;
         };
+        let before = impact.age;
         impact.age += dt;
         let life = part.duration_ms as f32 / 1000.0;
         if impact.age >= life || !shows(impact.unit) {
             return false;
+        }
+        if let Some(moments) = &look.fx {
+            let mut ctx = on(
+                registry,
+                impact.unit,
+                unit,
+                At::Chest,
+                moments.colors,
+                impact.seed,
+            );
+            ctx.scale = impact.scale;
+            fx.run(
+                registry,
+                &moments.impact,
+                &ctx,
+                (before, impact.age),
+                Run::Once,
+            );
+            return true;
         }
         let t = impact.age / life;
         let fade = 1.0 - t;

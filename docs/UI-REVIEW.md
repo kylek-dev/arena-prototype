@@ -860,3 +860,13 @@ Automated Rust and web tests passed locally; the icons were inspected as images 
 - **One family.** All 24 sit with the samples and the other classes' icons as one set; Meshy's `nano-banana-2-1` masters (1024 px) should not be told apart from `agy`'s and the Gemini web app's.
 
 Automated Rust and web tests passed locally; the icons were inspected as images and on the 128/40 px contact sheet, not in a browser; no rendered pass is claimed.
+
+2026-12-17: **pending human review.** Riftcaller spell effects, second generation ([ADR 0130](decisions/0130-spell-vfx-v2.md), proposed; the user's request for a large visible step up in a hand-painted look matching the icons). Every Riftcaller ability, Brimming and the Tear now draw painted sprites, CPU particles and mesh effects through one custom effect material (one draw call), one line per look in [docs/classes/riftcaller.md](classes/riftcaller.md); the other classes are unchanged. Open the VFX lab (`?vfxlab=riftcaller`, docs/BROWSER.md scenario 86) in both the WebGPU and WebGL2 builds. What to check:
+
+- **The step up.** Do the looks read as painted fantasy effects rather than flat shapes, and as one family with the icons? Fire looks (Rift Bolt, Sundering Lance, Seam Collapse, Fold Shut, Seamrend) are a cream-white core over ember and gold; rift looks white-blue; violet only in the Tear.
+- **Readable at game distance, roles apart.** From the normal camera, each look shows what it does: damage burns, control binds the target, defences wrap the caster, moves streak, utility marks ground or ally. The weakest by the lab's sheet were the small auras (Soundless Rift's ring at the throat, Reknit's stitches, Frictionless's motes, Brimming's sparks); they were enlarged once, judge them again.
+- **Painted textures.** Four layers (smoke, burst, wisp, crack) were painted with Meshy's image editor (provenance in [assets/README.md](../assets/README.md)); the rest are procedural. Do any read as noise or show square edges?
+- **Big areas.** Seam Collapse's ring, Ashfall Breach and Bent Haven's dome fill their radius: too strong over a fight?
+- **Performance.** The `?debug` panel with several Riftcallers casting in practice: no frame rate drop against another class.
+
+Automated Rust tests (schema, particle determinism and caps, the Riftcaller's looks) passed locally; the looks were inspected on the native lab contact sheet and in headless Chromium captures as a one-off diagnostic (software rendering; see the ADR's Evidence), not in a real browser on a GPU.

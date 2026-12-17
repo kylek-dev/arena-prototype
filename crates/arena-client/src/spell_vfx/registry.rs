@@ -12,6 +12,7 @@ use arena_sim::{
 use bevy::math::Vec3;
 use serde::Deserialize;
 
+use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
 use crate::palette;
 
 /// The registry the client ships, embedded at build time.
@@ -24,6 +25,8 @@ pub(crate) const NO_SCHOOL: &str = arena_sim::data::NO_SCHOOL;
 
 /// Bounds every number of the file is checked against.
 const MAX_LIMIT: usize = 256;
+/// The particle pool's largest cap (ADR 0130).
+const MAX_PARTICLES: usize = 4096;
 const MAX_SIZE: f32 = 10.0;
 const MAX_SPEED: f32 = 200.0;
 const MAX_MS: u32 = 5_000;
@@ -67,6 +70,19 @@ pub(crate) struct File {
     #[serde(default)]
     pub tempo: Tempo,
     pub vfx: BTreeMap<String, Parts>,
+    /// Looks in the second-generation form (ADR 0130), by id; an id is a
+    /// look of `vfx` or of `fx`, never both.
+    #[serde(default)]
+    pub fx: BTreeMap<String, FxLook>,
+    /// The emitters `fx` looks run (ADR 0130).
+    #[serde(default)]
+    pub emitters: BTreeMap<String, EmitterFile>,
+    /// The painted layers and shapes `emitters` draw with (ADR 0130).
+    #[serde(default)]
+    pub fx_assets: Option<FxAssets>,
+    /// Each emitter's index once resolved (not in the file).
+    #[serde(skip)]
+    pub emitter_index: BTreeMap<String, u16>,
 }
 
 /// Looks drawn for what a cast costs: `health`, the burst on a caster as
@@ -184,6 +200,12 @@ pub(crate) struct Limits {
     pub auras: usize,
     pub auras_per_unit: usize,
     pub ground: usize,
+    /// Live particles at once (ADR 0130); past it the oldest goes.
+    pub particles: usize,
+    /// Sprites and mesh effects drawn a frame (ADR 0130); past them the
+    /// rest of the frame's are skipped.
+    pub fx_sprites: usize,
+    pub fx_meshes: usize,
 }
 
 /// Where effects sit on a body (m).
@@ -193,6 +215,13 @@ pub(crate) struct Body {
     pub chest: f32,
     /// Right, up, forward of the unit's facing.
     pub hand: [f32; 3],
+    /// The head, above the feet (m): where a silence or a crown sits.
+    #[serde(default = "head")]
+    pub head: f32,
+}
+
+const fn head() -> f32 {
+    1.7
 }
 
 /// A school's two swatches and its default look.
@@ -398,7 +427,13 @@ pub(crate) struct Look {
     pub parts: Parts,
     pub core: Vec3,
     pub glow: Vec3,
+    /// A look in the new form (ADR 0130): its moments' emitters and its
+    /// three colours. `parts` then only times it.
+    pub fx: Option<Box<Moments>>,
 }
+
+/// A reloaded registry (the VFX lab), when there is one.
+static CURRENT: std::sync::RwLock<Option<&'static Registry>> = std::sync::RwLock::new(None);
 
 /// The checked registry, resolved for every spell of the combat data.
 #[derive(Clone, Debug)]
@@ -420,13 +455,24 @@ pub(crate) struct Registry {
     /// The motes under a fighter whose beat is open, if the file names one.
     beat: Option<Look>,
     held: Option<String>,
+    /// Every emitter of the file, resolved, in id order (ADR 0130).
+    emitters: Vec<Emitter>,
+    /// Where the new form's textures and shapes are served from.
+    fx_assets: Option<FxAssets>,
 }
 
 impl Registry {
     /// The shipped registry against the shipped combat data. A bad file
     /// fails the client's tests, so this never panics in a build that
     /// passed them.
+    /// The VFX lab may [`Self::replace`] it with a reloaded file.
     pub(crate) fn embedded() -> &'static Self {
+        if let Some(current) = *CURRENT
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            return current;
+        }
         static REGISTRY: std::sync::OnceLock<Registry> = std::sync::OnceLock::new();
         REGISTRY.get_or_init(|| {
             Self::parse(EMBEDDED, CombatData::embedded())
@@ -434,15 +480,45 @@ impl Registry {
         })
     }
 
+    /// Makes `registry` the one [`Self::embedded`] returns from now on:
+    /// the VFX lab's reload of an edited file (ADR 0130), native only. The
+    /// one it replaces is leaked, as a reference to it may still be held;
+    /// a reload costs a few kilobytes, in a development tool.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn replace(registry: Self) {
+        let leaked: &'static Self = Box::leak(Box::new(registry));
+        *CURRENT
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(leaked);
+    }
+
     /// Parses and checks `text` against `data`'s schools and `vfx_id`s;
     /// every problem is reported at once.
     pub(crate) fn parse(text: &str, data: &CombatData) -> Result<Self, Vec<String>> {
-        let file: File = toml::from_str(text).map_err(|error| vec![format!("{PATH}: {error}")])?;
+        let mut file: File =
+            toml::from_str(text).map_err(|error| vec![format!("{PATH}: {error}")])?;
         let mut errors = Vec::new();
+        check_fx(&file, &mut errors);
+        // A new-form look stands for the 0122 parts it times, so every
+        // check and lookup below sees one table of looks.
+        for (id, look) in &file.fx {
+            if file.vfx.contains_key(id) {
+                errors.push(format!(
+                    "{PATH}: `{id}` is a look of both `vfx` and `fx`; an id names one"
+                ));
+                continue;
+            }
+            file.vfx.insert(id.clone(), fx_data::parts_of(look));
+        }
         check(&file, data, &mut errors);
         if !errors.is_empty() {
             return Err(errors);
         }
+        let (emitters, emitter_index) = match &file.fx_assets {
+            Some(assets) => fx_data::resolve_emitters(&file.emitters, assets),
+            None => (Vec::new(), BTreeMap::new()),
+        };
+        file.emitter_index = emitter_index;
         let looks = spells(data)
             .map(|spell| resolve(&file, data, spell))
             .collect();
@@ -515,6 +591,8 @@ impl Registry {
         Ok(Self {
             limits: file.limits,
             body: file.body,
+            emitters,
+            fx_assets: file.fx_assets.clone(),
             looks,
             classes,
             units,
@@ -566,6 +644,16 @@ impl Registry {
         self.anchors.get(kind.index()).and_then(Option::as_ref)
     }
 
+    /// Every emitter, in id order.
+    pub(crate) fn emitters(&self) -> &[Emitter] {
+        &self.emitters
+    }
+
+    /// Where the new form's textures and shapes are served from.
+    pub(crate) fn fx_assets(&self) -> Option<&FxAssets> {
+        self.fx_assets.as_ref()
+    }
+
     /// The weapon model a fighter of `class` holds: its own, else the
     /// shared default if the file names one, else none (empty-handed).
     pub(crate) fn weapon(&self, class: Class) -> Option<&str> {
@@ -594,20 +682,69 @@ fn resolve(file: &File, data: &CombatData, spell: SpellId) -> Look {
 /// Look `id` of a checked file, in its own tint or else `school`'s swatches.
 fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look {
     let parts = file.vfx[id].clone();
+    let fx = file.fx.get(id);
     let (core, glow) = match &parts.tint {
         Some(tint) => (tint.core.as_str(), tint.glow.as_str()),
         None => school,
     };
-    let linear = |swatch: &str| {
-        let c = palette::color(palette::by_id(swatch).expect("checked")).to_linear();
-        Vec3::new(c.red, c.green, c.blue)
-    };
+    let linear = |swatch: &str| fx_data::linear(palette::by_id(swatch).expect("checked"));
+    let (core, glow) = (linear(core), linear(glow));
+    let accent = fx
+        .and_then(|look| look.tint.as_ref())
+        .and_then(|tint| tint.accent.as_deref())
+        .map_or(glow, linear);
     Look {
         id: id.to_owned(),
         fallback,
-        core: linear(core),
-        glow: linear(glow),
+        core,
+        glow,
+        fx: fx.map(|look| {
+            Box::new(fx_data::moments(
+                look,
+                &file.emitter_index,
+                [core, glow, accent],
+            ))
+        }),
         parts,
+    }
+}
+
+/// Checks the new form (ADR 0130): its assets, emitters and looks; an
+/// emitter no look runs is refused too, so the file holds no dead ones.
+fn check_fx(file: &File, errors: &mut Vec<String>) {
+    if file.fx.is_empty() && file.emitters.is_empty() {
+        return;
+    }
+    let Some(assets) = &file.fx_assets else {
+        errors.push(format!(
+            "{PATH}: `fx` and `emitters` draw with `[fx_assets]`, which is missing"
+        ));
+        return;
+    };
+    fx_data::check_assets(assets, errors);
+    for (id, emitter) in &file.emitters {
+        fx_data::check_emitter(id, emitter, &assets.layers, errors);
+    }
+    for (id, look) in &file.fx {
+        fx_data::check_look(id, look, &file.emitters, errors);
+    }
+    for id in file.emitters.keys() {
+        let used = file.fx.values().any(|look| {
+            let lists = [
+                look.cast.as_ref().map(|m| m.emit.as_slice()),
+                look.cast.as_ref().and_then(|m| m.flash.as_deref()),
+                look.projectile.as_ref().map(|m| m.emit.as_slice()),
+                look.impact.as_ref().map(|m| m.emit.as_slice()),
+                look.aura.as_ref().map(|m| m.emit.as_slice()),
+                look.ground.as_ref().map(|m| m.emit.as_slice()),
+                look.trail.as_ref().map(|m| m.emit.as_slice()),
+                look.swing.as_ref().map(|m| m.emit.as_slice()),
+            ];
+            lists.into_iter().flatten().flatten().any(|name| name == id)
+        });
+        if !used {
+            errors.push(format!("{PATH}: `emitters.{id}` is run by no look of `fx`"));
+        }
     }
 }
 
@@ -624,6 +761,8 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         ("auras", limits.auras),
         ("auras_per_unit", limits.auras_per_unit),
         ("ground", limits.ground),
+        ("fx_sprites", limits.fx_sprites),
+        ("fx_meshes", limits.fx_meshes),
     ] {
         if !(1..=MAX_LIMIT).contains(&value) {
             errors.push(format!(
@@ -631,8 +770,15 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             ));
         }
     }
+    if !(1..=MAX_PARTICLES).contains(&limits.particles) {
+        errors.push(format!(
+            "{PATH}: `limits.particles` {} must be 1 to {MAX_PARTICLES}",
+            limits.particles
+        ));
+    }
     let body = file.body;
     range(errors, "body.chest", body.chest, 0.0, 3.0);
+    range(errors, "body.head", body.head, 0.0, 3.0);
     for (axis, value) in ["right", "up", "forward"].iter().zip(body.hand) {
         range(errors, &format!("body.hand {axis}"), value, -3.0, 3.0);
     }
@@ -825,13 +971,16 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         }
     }
     for (id, parts) in &file.vfx {
-        if !arena_sim::data::is_vfx_id(id) {
+        if !file.fx.contains_key(id) && !arena_sim::data::is_vfx_id(id) {
             errors.push(format!(
                 "{PATH}: `vfx.{id}`: a look's id is lowercase letters and digits in words joined by single hyphens, at most {} characters",
                 arena_sim::data::MAX_VFX_ID_CHARS
             ));
         }
-        check_parts(&format!("vfx.{id}"), parts, errors);
+        // A new-form look's parts are placeholders, checked as `fx`.
+        if !file.fx.contains_key(id) {
+            check_parts(&format!("vfx.{id}"), parts, errors);
+        }
     }
     // Every `vfx_id` an ability names is a look here.
     for spell in spells(data) {
