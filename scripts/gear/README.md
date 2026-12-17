@@ -27,8 +27,8 @@ layout differs.
 
 | Name | What it is |
 | --- | --- |
-| `human-male` | The shipped kit. The source body. |
-| `human-female` | The fitted female kit with head B, built by `scripts/bodyfit` on `feat/human-female-kit` (not in Git yet). Read from `~/pitborn-art/bodyfit/human-female-head/kit/meshy-human-female.glb`, or from `PITBORN_FEMALE_KIT`. Has no ear fold: her ears are skin the helmet must clear. |
+| `human-male` | The shipped kit. The source body. Read from the checkout, or from `PITBORN_MALE_KIT` (a rebuilt kit not yet in this checkout). |
+| `human-female` | The fitted female kit with head B, built by `scripts/bodyfit` on `feat/human-female-kit` (not in Git yet). Read from `~/pitborn-art/bodyfit/human-female-head/kit/meshy-human-female.glb`, or from `PITBORN_FEMALE_KIT`. |
 | `elf-test` | The kit reshaped by per-bone length and thickness changes (1.90 m, slimmer, longer legs and neck, 5% narrower face) with pointed ears and an `EarTuck` fold for helmets. A stand-in that proves the transfer, not an elf design. |
 
 Other race bodies join `BODIES` in `gearlib.py` once they are built with the
@@ -72,7 +72,11 @@ kit's layout. The gate runs every body whose kit file is present unless
   (`SurfaceMap`). Skin-weight transfer for skinned pieces is not written yet,
   so the gate accepts rigid slots only for now.
 - **Ears fold under helmets:** a body with a fold key wears it whenever a head
-  piece is on.
+  piece is on. The human kits carry their own `EarFold` morph target
+  (`scripts/finished_kit/ear_fold.py` on `feat/human-female-kit`), which the
+  gate uses when the kit has it; the elf test body makes its own `EarTuck`.
+  Kits built before the fold have none, and their ears are skin the piece must
+  clear.
 
 ## Checks
 

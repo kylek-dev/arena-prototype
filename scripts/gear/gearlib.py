@@ -14,7 +14,10 @@ from mathutils.geometry import barycentric_transform
 V = mathutils.Vector
 M = mathutils.Matrix
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-KIT = os.path.join(REPO, "assets/characters/kits/meshy-human-male/meshy-human-male.glb")
+# the source body: the shipped male kit, or PITBORN_MALE_KIT (a rebuilt kit not yet in this checkout)
+KIT = os.path.expanduser(os.environ.get(
+    "PITBORN_MALE_KIT", os.path.join(REPO, "assets/characters/kits/meshy-human-male/meshy-human-male.glb")))
+FOLD_KEY = "EarFold"   # the kits' ear fold morph target (scripts/finished_kit/ear_fold.py)
 REGIONS = ["Body_Head", "Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms",
            "Body_Forearms", "Body_Hands", "Body_Knees", "Body_Calves", "Body_Shins", "Body_Feet"]
 SHOWN = REGIONS + ["Trunks", "Eyes", "Brows_Natural"]
@@ -54,7 +57,9 @@ class Body:
                 o.hide_render = True
                 o.hide_viewport = True
         self.shape = None      # shape key that makes this body (None for the source)
-        self.fold = None       # shape key that folds the ears under a helmet
+        # shape key that folds the ears under a helmet: a kit's own ear fold target, if it has one
+        keys = self.get("Body_Head").data.shape_keys
+        self.fold = FOLD_KEY if keys and FOLD_KEY in keys.key_blocks else None
         self.rest = {r: [v.co.copy() for v in self.get(r).data.vertices] for r in REGIONS + ["Trunks"]}
 
     def get(self, prefix):
