@@ -1,6 +1,6 @@
 # Wildkeeper
 
-**Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3 slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice; see [Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers and decisions proposed while the user slept are listed under Open questions, to confirm.
+**Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3 slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice, 2026-12-17; see [Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers and decisions proposed while the user slept are listed under Open questions, to confirm.
 **Resource:** LifeEssence, 0 to 100. A round starts at 60. It regenerates
 1 per second at all times and does not decay. It is also gained by healing
 that lands: each Seedbloom tick that restores health gives 2 (ticks on a
@@ -74,7 +74,15 @@ faster recipe. What is implemented:
   ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
   data (`checked = true`), and `the_wildkeeper_guide_matches_its_data`
   fails when a retune leaves a typed number stale. Pending human review.
-- **Icons** (step d) are their own slice; the icon ids are set.
+- **Icons** (step d): 24 of 24 painted, none pending: the 21 abilities,
+  the passives The Rootbound Hound and Through the Hound and the class
+  emblem (a hound's fang wound with a living vine of moss), which the
+  class picker and the guide header show. All were made with Meshy's
+  image-to-image (nano-banana-2-1) from prompts written to the style
+  brief, with the same three style references as the other classes'
+  icons; Trade Ground and Stand Over were remade once from tightened
+  prompts ([assets/README.md](../../assets/README.md), Wildkeeper icons).
+  Pending human review.
 
 Not built: the hound's model (a grey placeholder body at three quarters of
 a fighter's size), the Wildkeeper's own clips and a held item (see Open

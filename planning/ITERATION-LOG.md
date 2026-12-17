@@ -2558,3 +2558,12 @@ The clearest questions:
 - **Checks Observed:** `run-critics.sh --auto --base origin/auto/necromancer-icons` exit 0 (1901 Rust, 898 Vitest, WASM clippy; smoke not selected, no sim change); `./scripts/build-web.sh` pass (315 resources); `prepare_icons.py --check` on the 24 PlagueDoctor ids: all present.
 - **Fresh-Eyes Review:** one pass, nothing blocking; all addressed. Hashes (masters and both rejected files), task ids, quoted prompts and the retouch box confirmed, the WebPs rebuilt byte-identical, no secret; Virulent Load's drain grate (a ring), Quicksilver Tonic and Quarantine Shroud's cut grip added to the review lists; ADR 0120's stale "has none yet" for the PlagueDoctor's emblem fixed; the BACKLOG names all four classes still waiting.
 - **Next Recommended Slice:** the remaining four classes' icons (Riftcaller, Wildkeeper, Bloodbinder, Tidesinger), waiting on an image source (the free Gemini quota from 2026-12-19, or more Meshy credits once the user has judged a Meshy armor trial).
+
+## 2026-12-17 — Class kits Phase 3, Wildkeeper step d: icons
+- **Branch / Commit:** `auto/wildkeeper-icons`
+- **Base / PR:** `main`
+- **Lane:** B (icons pending human review)
+- **Task:** [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) Phase 3 step d for the Wildkeeper (slice 2 of the faster recipe), its last step.
+- **Changes:** 24 icons (21 abilities with Briarcut, the passives The Rootbound Hound and Through the Hound, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 104 for 26 images) through the Meshy MCP server from the prompts in the brief's template with the same three style references, at the user's request; Trade Ground (first a spiral near a yin-yang) and Stand Over (first with tan legs under a gold light) remade once from tightened prompts; 48 WebPs, provenance with hashes and Meshy task ids, ADR 0120's class list, a UI-REVIEW entry, the kit file's Status and header, the plan's step d note and the Wildkeeper's per-class box ticked (a–g done), the BACKLOG icon note.
+- **Checks Observed:** `python3 -m unittest discover -s tests/unit -p 'test_*.py'` OK (70 tests, 2 skipped without Pillow); `test_prepare_icons.py` under uv with Pillow and NumPy OK (10 tests); `npm test` pass (node unit tests and 898 Vitest); `prepare_icons.py --check` on the 24 Wildkeeper ids: all present. No Rust, WASM or web build run (no code changed).
+- **Next Recommended Slice:** the Bloodbinder's and Tidesinger's icons (in progress elsewhere).
