@@ -1,5 +1,5 @@
 """Build the kit GLB for the game from the fitted body, its textures and the kit skeleton, plus the kit's
-manifest entry.   python build_kit.py [OUT_DIR]   ->  OUT_DIR/meshy-human-male.glb, OUT_DIR/kit.json"""
+manifest entry.   python build_kit.py [OUT_DIR]   ->  OUT_DIR/<kit id>.glb, OUT_DIR/kit.json (KIT_BODY picks the body)"""
 import sys, os, json, collections
 import numpy as np
 from scipy.spatial import cKDTree
@@ -8,12 +8,12 @@ from kitlib import *
 from mh import MH
 import skeleton, layout
 
-KIT_ID = 'meshy-human-male'
+KIT_ID = BODY['kit_id']
 out_dir = sys.argv[1] if len(sys.argv) > 1 else KIT + 'out'; os.makedirs(out_dir, exist_ok=True)
 mh = MH(); body = np.where(mh.body)[0]
 L = layout.compute(mh); V, Q, uvq, region, RN = L['V'], L['Q'], L['uvq'], L['region'], L['names']
 ep = np.load(KIT + 'work/eye_parts.npz')
-sk = skeleton.build(mh, np.load(KIT + 'work/pose.npz')['V']); names = sk['names']; J = {n: i for i, n in enumerate(names)}
+sk = skeleton.build(mh, np.load(REST_POSE)['V']); names = sk['names']; J = {n: i for i, n in enumerate(names)}
 TEX = KIT + 'tex/'
 
 # ---------------------------------------------------------------- skin weights (scaffold's game rig, by bone name)
@@ -40,7 +40,7 @@ fn = np.cross(V[T_all[:, 1]] - V[T_all[:, 0]], V[T_all[:, 2]] - V[T_all[:, 0]]);
 for k in range(3): np.add.at(N, T_all[:, k], fn)
 N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-20)
 
-glb = GLB('pitborn human-male-kit build_kit.py')
+glb = GLB('pitborn %s build_kit.py' % BODY['build'].strip('/'))
 # Opaque textures ship as JPEG (colour at quality 90; normals at 95 with full chroma, as they are directions),
 # a quarter of the PNG size. Alpha-blended layers and the tiny eye textures stay PNG.
 COLOR_JPEG, NORMAL_JPEG = (90, 2), (95, 0)
@@ -124,20 +124,42 @@ for shape in BROWS:
 # the nape and the jaw, which partly follow the neck, do not slide out from under the hair when the head turns;
 # from SKIN_NEAR to SKIN_FAR out it blends to rigid on Head. Only the head's skin counts: hair hanging by the
 # neck (a ponytail) stays rigid on Head, or it would bend with the neck into the back.
-HAIR = [('SweptBack', 'Swept back', 'hair_swept'), ('CloseCrop', 'Close crop', 'hair_crop'),   # (node suffix, label, file stem)
-        ('TiedBack', 'Tied back', 'hair_tied')]
-BEARDS = [('Full', 'Full beard', 'beard_full'), ('Handlebar', 'Handlebar', 'beard_goatee')]
+# A piece with hang (a braid down the back) follows the neck and upper back instead where it hangs over them:
+# see hang_weights. The pieces of each body, their labels and weighting are in bodies.py (hair).
+HB = BODY['hair']; PIECES = ART + '/' + HB['pieces'] if HB['pieces'] else KIT   # work/<stem>.npz, tex/<stem>*.png
+HAIR = [(h['node'], h['label'], h['stem'], h['hang']) for h in HB['styles']]      # (node suffix, label, file stem, hang)
+BEARDS = [(h['node'], h['label'], h['stem'], h['hang']) for h in HB['beards']]
 head_v = np.unique(Q[region == RN.index('Head')]); head_tree = cKDTree(V[head_v])
 skin_v = head_v; skin_tree = head_tree
 SKIN_NEAR, SKIN_FAR = 0.008, 0.020
-def follow_skin(P):
-    dist, k = skin_tree.query(P); near = skin_v[k]; t = np.clip((SKIN_FAR - dist) / (SKIN_FAR - SKIN_NEAR), 0, 1)
-    Wd = np.zeros((len(P), len(names))); np.add.at(Wd, (np.arange(len(P))[:, None].repeat(4, 1), bj[near].astype(int)), bw[near])
-    Wd = Wd * t[:, None]; Wd[:, J['Head']] += 1 - t
+def top4(Wd):
     i4 = np.argsort(-Wd, axis=1)[:, :4]; w4 = np.take_along_axis(Wd, i4, 1); w4[w4 < 1e-4] = 0; w4 /= w4.sum(1, keepdims=True); i4[w4 == 0] = 0
     return i4.astype(np.uint16), w4.astype(np.float32)
-def generated_piece(node, stem, tint_material):
-    d = np.load(KIT + f'work/{stem}.npz'); PV, PF, PUV = d['V'], d['F'], d['UV']                # UVs per corner, rows down
+def skin_weights(near):
+    Wd = np.zeros((len(near), len(names))); np.add.at(Wd, (np.arange(len(near))[:, None].repeat(4, 1), bj[near].astype(int)), bw[near]); return Wd
+def follow_skin(P, dense=False):
+    dist, k = skin_tree.query(P); near = skin_v[k]; t = np.clip((SKIN_FAR - dist) / (SKIN_FAR - SKIN_NEAR), 0, 1)
+    Wd = skin_weights(near)
+    Wd = Wd * t[:, None]; Wd[:, J['Head']] += 1 - t
+    return Wd if dense else top4(Wd)
+def hang_weights(P, hang):
+    """A piece that hangs over the neck and back (a braid): where it lies nearer the neck, shoulders or chest skin
+    (its back) than the head's, it takes that skin's weights, so it moves with the neck and upper back rather than
+    swinging through them with the head. The hand-over runs over hang['blend'] metres of (head distance - body
+    distance), centred where the two are equal; above it the piece follows the head as every piece does. Distances
+    and the skin are taken at the centre of the tube's cross-section (the mean of its vertices in 1 cm of height), so
+    each cross-section moves as one; with hang['tube'] False (hair falling around the neck, a bob) at each vertex."""
+    rv = np.unique(Q[np.isin(region, [RN.index(r) for r in ('Neck', 'Chest', 'Shoulders')])]); rt = cKDTree(V[rv])
+    side = lambda X: np.clip(0.5 + (head_tree.query(X)[0] - rt.query(X)[0]) / hang['blend'], 0, 1)
+    m = (side(P) > 0) & (head_tree.query(P)[0] > SKIN_NEAR); zb = np.round(P[:, 2] / 0.01).astype(int); X = P.copy()   # hair on the scalp follows its skin
+    if hang.get('tube', True):
+        for z in np.unique(zb[m]): sel = m & (zb == z); X[sel, :2] = P[sel, :2].mean(0)
+    kb = rt.query(X)[1]; t = side(X) * m; t = t * t * (3 - 2 * t)                     # 1: follows the body skin under it
+    Wd = follow_skin(P, dense=True) * (1 - t[:, None]) + skin_weights(rv[kb]) * t[:, None]
+    print('%d of %d vertices follow the neck and back (%d in the hand-over)' % ((t > 0.5).sum(), len(P), ((t > 0) & (t < 1)).sum()))
+    return top4(Wd)
+def generated_piece(node, stem, tint_material, hang=None):
+    d = np.load(PIECES + f'work/{stem}.npz'); PV, PF, PUV = d['V'], d['F'], d['UV']             # UVs per corner, rows down
     fnn = np.cross(PV[PF[:, 1]] - PV[PF[:, 0]], PV[PF[:, 2]] - PV[PF[:, 0]]); Np = np.zeros_like(PV)
     for k in range(3): np.add.at(Np, PF[:, k], fnn)
     Np /= np.maximum(np.linalg.norm(Np, axis=1, keepdims=True), 1e-20)                     # smooth across UV seams
@@ -145,19 +167,22 @@ def generated_piece(node, stem, tint_material):
     key = np.concatenate([cv[:, None], np.round(cu * 1e5).astype(np.int64)], 1)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); sv = cv[first]
     near = head_v[head_tree.query(PV[sv])[1]]
-    mat = glb.material(tint_material, txc(f'{stem}.png', f'{tint_material}_BaseColor'), txn(f'{stem}_n.png', f'{tint_material}_Normal'))
-    meshes.append((node, [glb.primitive(PV[sv], Np[sv], cu[first], *follow_skin(PV[sv]), inv.reshape(-1, 3), mat, targets=[dd[near] for dd in FACE_D])]))
+    ptx = lambda f, n, jpeg: glb.texture(PIECES + 'tex/' + f, n, jpeg)
+    mat = glb.material(tint_material, ptx(f'{stem}.png', f'{tint_material}_BaseColor', COLOR_JPEG), ptx(f'{stem}_n.png', f'{tint_material}_Normal', NORMAL_JPEG))
+    weights = hang_weights(PV[sv], hang) if hang else follow_skin(PV[sv])
+    meshes.append((node, [glb.primitive(PV[sv], Np[sv], cu[first], *weights, inv.reshape(-1, 3), mat, targets=[dd[near] for dd in FACE_D])]))
     tri_count[node] = len(PF)
-for style, _, stem in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style)
-for style, _, stem in BEARDS: generated_piece('Beard_' + style, stem, 'Beard_' + style)
+for style, _, stem, hang in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style, hang)
+for style, _, stem, hang in BEARDS: generated_piece('Beard_' + style, stem, 'Beard_' + style, hang)
 # stubble: the face's own quads 0.7 mm above the skin, alpha-blended, shaped like the full beard (stubble.py)
-st = np.load(KIT + 'work/stubble.npz'); s_ids = st['ids']; s_loc = -np.ones(len(V), int); s_loc[s_ids] = np.arange(len(s_ids))
-sq = s_loc[st['quads']]; sT = np.concatenate([sq[:, [0, 1, 2]], sq[:, [0, 2, 3]]])
-m_stubble = glb.material('Beard_Stubble', tx('stubble.png', 'Beard_Stubble_BaseColor'), alpha='BLEND')
-meshes.append(('Beard_Stubble', [glb.primitive(V[s_ids] + N[s_ids] * 0.0007, N[s_ids], st['uv'], bj[s_ids], bw[s_ids], sT, m_stubble,
-                                               targets=[dd[s_ids] for dd in FACE_D])]))
-tri_count['Beard_Stubble'] = len(sT)
-BEARDS.append(('Stubble', 'Stubble', None))
+if HB['stubble']:
+    st = np.load(KIT + 'work/stubble.npz'); s_ids = st['ids']; s_loc = -np.ones(len(V), int); s_loc[s_ids] = np.arange(len(s_ids))
+    sq = s_loc[st['quads']]; sT = np.concatenate([sq[:, [0, 1, 2]], sq[:, [0, 2, 3]]])
+    m_stubble = glb.material('Beard_Stubble', tx('stubble.png', 'Beard_Stubble_BaseColor'), alpha='BLEND')
+    meshes.append(('Beard_Stubble', [glb.primitive(V[s_ids] + N[s_ids] * 0.0007, N[s_ids], st['uv'], bj[s_ids], bw[s_ids], sT, m_stubble,
+                                                   targets=[dd[s_ids] for dd in FACE_D])]))
+    tri_count['Beard_Stubble'] = len(sT)
+    BEARDS.append(('Stubble', 'Stubble', None, None))
 
 # ---------------------------------------------------------------- eyes (rigid to the head): eye white, iris, catchlights
 def tri_mesh(P, faces, facing=np.array([0, -1.0, 0])):
@@ -207,15 +232,16 @@ world_axes = np.eye(3)                                         # work-space orie
 def surface_point(direction, near, radius):                    # farthest body point along `direction` within `radius` of `near`
     Pb = V[np.unique(Q)]; Pb = Pb[np.linalg.norm(Pb - near, axis=1) < radius]; return Pb[np.argmax(Pb @ direction)]
 sockets = collections.OrderedDict()
+Z = BODY['sockets']                                            # socket heights for this body
 sockets['socket_head'] = ('Head', np.array([0, P_['Head'][1], V[:, 2].max()]), world_axes)
-back = surface_point(np.array([0, 1.0, 0]), np.array([0, 0.1, 1.38]), 0.12); chest = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, 1.36]), 0.12)
-sockets['socket_back'] = ('spine_03', np.array([0, back[1], 1.38]), world_axes); sockets['socket_chest'] = ('spine_03', np.array([0, chest[1], 1.36]), world_axes)
-belt = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, 1.09]), 0.12); sockets['socket_belt'] = ('pelvis', np.array([0, belt[1], 1.09]), world_axes)
+back = surface_point(np.array([0, 1.0, 0]), np.array([0, 0.1, Z['back']]), 0.12); chest = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, Z['chest']]), 0.12)
+sockets['socket_back'] = ('spine_03', np.array([0, back[1], Z['back']]), world_axes); sockets['socket_chest'] = ('spine_03', np.array([0, chest[1], Z['chest']]), world_axes)
+belt = surface_point(np.array([0, -1.0, 0]), np.array([0, -0.1, Z['belt']]), 0.12); sockets['socket_belt'] = ('pelvis', np.array([0, belt[1], Z['belt']]), world_axes)
 for side, sx in (('l', 1), ('r', -1)):
     S = np.array([sx, 1, 1.0]); j = lambda n: P_[n + '_' + side]
     top = surface_point(up, j('upperarm') + np.array([0, 0, 0.05]), 0.09); sockets['socket_shoulder_' + side] = ('clavicle_' + side, np.array([j('upperarm')[0], j('upperarm')[1], top[2]]), world_axes)
-    hip = surface_point(S * np.array([1.0, 0, 0]), np.array([sx * 0.15, 0.03, 1.02]), 0.12); sockets['socket_hip_' + side] = ('pelvis', np.array([hip[0], 0.03, 1.02]), world_axes)
-    sockets['socket_back_' + side] = ('spine_03', np.array([sx * 0.12, back[1], 1.36]), world_axes)
+    hip = surface_point(S * np.array([1.0, 0, 0]), np.array([sx * Z['hip_x'], 0.03, Z['hip']]), 0.12); sockets['socket_hip_' + side] = ('pelvis', np.array([hip[0], 0.03, Z['hip']]), world_axes)
+    sockets['socket_back_' + side] = ('spine_03', np.array([sx * Z['back_x'], back[1], Z['chest']]), world_axes)
     # grip: in the palm, between the knuckles and the wrist. Axes: +Y along the gripped shaft towards the thumb side,
     # +Z the way the knuckles point (blade edge), +X out of the back of the hand.
     main = unit(j('middle_01') - j('hand')); radial = unit(j('index_01') - j('pinky_01')); radial = unit(radial - main * (radial @ main))
@@ -288,7 +314,7 @@ print('clips without finger animation, given the Idle hands:', ', '.join(filled)
 glb_path = os.path.join(out_dir, KIT_ID + '.glb'); size = glb.write(glb_path)
 visible = sum(v for k, v in tri_count.items() if not k.startswith(('Brows_', 'Hair_', 'Beard_'))) + tri_count['Brows_' + BROWS[0]]   # bald, one brow set
 manifest = collections.OrderedDict(
-    id=KIT_ID, ancestry='human', body='male', path=f'characters/kits/{KIT_ID}.glb', sole=0.0, top=round(float(V[:, 2].max()), 4),
+    id=KIT_ID, ancestry='human', body=BODY['body'], path=f'characters/kits/{KIT_ID}.glb', sole=0.0, top=round(float(V[:, 2].max()), 4),
     license='LicenseRef-Meshy-Pro-private',
     regions=[n for n, _ in meshes if n.startswith('Body_') or n == 'Trunks'],
     groups=collections.OrderedDict([
@@ -297,13 +323,13 @@ manifest = collections.OrderedDict(
                  [dict(id=n.lower(), label=n, nodes=[], weights=[1.0 if j == i else 0.0 for j in range(len(FACE_NAMES))]) for i, n in enumerate(FACE_NAMES)]),
         ('brows', [dict(id='Brows_' + b, label=b, nodes=['Brows_' + b]) for b in BROWS] + [dict(id='Brows_None', label='None', nodes=[])]),
         # a look that names no option of this kit (such as another kit's hairstyle) falls back to "none"
-        ('hair', [dict(id='none', label='None', nodes=[])] + [dict(id='Hair_' + h, label=lab, nodes=['Hair_' + h]) for h, lab, _ in HAIR]),
-        ('beard', [dict(id='none', label='None', nodes=[])] + [dict(id='Beard_' + b, label=lab, nodes=['Beard_' + b]) for b, lab, _ in BEARDS]),
+        ('hair', [dict(id='none', label='None', nodes=[])] + [dict(id='Hair_' + h, label=lab, nodes=['Hair_' + h]) for h, lab, _, _ in HAIR]),
+        ('beard', [dict(id='none', label='None', nodes=[])] + [dict(id='Beard_' + b, label=lab, nodes=['Beard_' + b]) for b, lab, _, _ in BEARDS]),
     ]),
     materials=collections.OrderedDict([('Skin', dict(tint='skin')), ('Skin_Head', dict(tint='skin')), ('Eye_Iris', dict(tint='eyes'))] +
-                                      [('Brows_' + b, dict(tint='hair')) for b in BROWS] + [('Hair_' + h, dict(tint='hair')) for h, _, _ in HAIR] +
-                                      [('Beard_' + b, dict(tint='facialHair')) for b, _, _ in BEARDS]),
-    morph=None, morphNodes=['Body_Head'] + ['Brows_' + b for b in BROWS] + ['Hair_' + h for h, _, _ in HAIR] + ['Beard_' + b for b, _, _ in BEARDS], eyes='brown', sockets=socket_info,
+                                      [('Brows_' + b, dict(tint='hair')) for b in BROWS] + [('Hair_' + h, dict(tint='hair')) for h, _, _, _ in HAIR] +
+                                      [('Beard_' + b, dict(tint='facialHair')) for b, _, _, _ in BEARDS]),
+    morph=None, morphNodes=['Body_Head'] + ['Brows_' + b for b in BROWS] + ['Hair_' + h for h, _, _, _ in HAIR] + ['Beard_' + b for b, _, _, _ in BEARDS], eyes='brown', sockets=socket_info,
     slots=dict(armor=['head', 'shoulders', 'back', 'chest', 'shirt', 'tabard', 'bracers', 'gloves', 'belt', 'pants', 'boots'], weapons=['mainHand', 'offHand', 'twoHand', 'ranged']),
     triangles=tri_count)
 json.dump(manifest, open(os.path.join(out_dir, 'kit.json'), 'w'), indent=1)

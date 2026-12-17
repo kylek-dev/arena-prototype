@@ -1,0 +1,4 @@
+# The shipped human male, refitted from his raw sculpt (the regression body).
+sculpt: character-sheets/human/male/Meshy_AI_male_human_detailed.glb
+height: 1.81               # to the scalp (ADR 0053)
+kit_body: human-male       # the finished_kit body whose later stages build the kit GLB

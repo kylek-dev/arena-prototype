@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Full rebuild: fit (4096 masters) -> skin paint -> regions -> textures -> faces, brows -> kit GLB + manifest.
+# KIT_BODY picks the body (bodies.py; default human-male). The prep stages (README) run once before this.
 set -euo pipefail; cd "$(dirname "$0")"
 PY=${KIT_PYTHON:-$HOME/dev/warrior/.venv/bin/python}
 ./run_fit.sh 4096

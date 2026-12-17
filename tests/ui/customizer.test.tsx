@@ -134,6 +134,27 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
   expect(screen.queryByRole("radiogroup", { name: "Eyes" })).toBeNull();
 });
 
+it("hides the facial hair picker on a body without beards", () => {
+  const male = finishedKit();
+  const { Beard_Full: _beard, ...materials } = male.materials;
+  characterKits.set([
+    {
+      ...male,
+      id: "meshy-human-female",
+      body: "female",
+      groups: { ...male.groups, beard: [{ id: "none", label: "None", nodes: [] }] },
+      materials,
+    },
+  ]);
+  appearance.set({ ...defaultAppearance, ancestry: "human", body: "female" });
+  customizerVisible.set(true);
+  render(<Customizer />);
+  fireEvent.click(screen.getByRole("tab", { name: "Head" }));
+  expect(screen.getByRole("radiogroup", { name: "Hairstyle" })).toBeTruthy();
+  expect(screen.queryByRole("radiogroup", { name: "Facial hair" })).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Facial hair colour" })).toBeNull();
+});
+
 it("dragging the preview turns the character without selecting text", () => {
   open();
   const stage = screen.getByText(/Drag to turn/).parentElement as HTMLElement;

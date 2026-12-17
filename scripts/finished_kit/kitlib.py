@@ -1,20 +1,22 @@
-"""Shared helpers for the human-male kit build. Work space: Blender axes (Z up, character faces -Y,
-character's left on +X), metres, final game scale (1.81 m to the scalp), soles at z = 0."""
+"""Shared helpers for the finished kit build. Work space: Blender axes (Z up, character faces -Y,
+character's left on +X), metres, final game scale (BODY['height'] to the scalp), soles at z = 0.
+KIT_BODY picks the body (bodies.py); the default is the shipped human male."""
 import json, os, sys
 import numpy as np
 from gltfkit import read_glb, write_glb, accessor, world_matrices, parents, local_matrix, quat_to_mat, mat_to_quat
+from bodies import ART, BODY, KIT, RAW, REF_KIT
 
 # The art workspace holds the raw generator output and every intermediate file; it stays outside Git
 # (docs/ART-PRODUCTION.md, Files). Set PITBORN_ART to move it.
-ART = os.environ.get('PITBORN_ART', os.path.expanduser('~/pitborn-art'))
-KIT = ART + '/human-male-kit/'
-RAW = ART + '/character-sheets/human/male/'
-OLD_KIT = ART + '/build/meshy-human-male/meshy-human-male.glb'    # the first Meshy kit: bind pose and clips
-LOW_GLB = RAW + 'Meshy_AI_male_human.glb'
-DENSE_GLB = RAW + 'Meshy_AI_male_human_detailed.glb'
-GAME_SCALE = 1.81 / 1.70                    # Meshy rigged export is 1.70 m; the kit male is 1.81 m
-DENSE_TO_LOW = (0.8945951500322434, 0.8503527641296387)  # uniform scale, then +z (measured from bounds)
-
+OLD_KIT = ART + '/build/meshy-human-male/meshy-human-male.glb'    # the first Meshy kit: bind pose and clips (every body)
+LOW_GLB = RAW + BODY['low'] if BODY['low'] else None
+DENSE_GLB = RAW + BODY['dense']
+GAME_SCALE = BODY['game_scale']
+DENSE_TO_LOW = BODY['dense_to_low']
+# the fitted body and the scaffold pose in the kit's rest pose (repose.py writes them for a body whose arms differ)
+REST_FIT = KIT + 'work/' + ('fit_rest.npz' if BODY['repose'] else 'fit_eyes.npz')
+REST_POSE = KIT + 'work/' + ('pose_rest.npz' if BODY['repose'] else 'pose.npz')
+REST_FINGERS = KIT + 'work/' + ('fit_rest.npz' if BODY['repose'] else 'fit.npz')
 
 def gltf_to_blender(p):
     p = np.asarray(p, np.float64)
@@ -58,6 +60,25 @@ def vertex_normals(V, F):
     for k in range(F.shape[1] if F.shape[1] == 3 else 3):
         np.add.at(N, F[:, k], n)
     return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-20)
+
+
+def reference_vertices():
+    """The reference body's fitted vertices (the male kit, REF_KIT), or None for the reference body itself.
+    Every body shares its layout, so a vertex or a point on a triangle names the same place on both."""
+    return np.load(REF_KIT + 'work/fit_eyes.npz')['V'] if REF_KIT else None
+
+
+def reference_points(C, T, fi, V):
+    """Points C lying on triangles T[fi] of this body's mesh V, carried to the same place on the reference body by
+    their barycentric coordinates. Zones measured once on the reference head (hair_fit.py, hair_cut.py: hairline,
+    face, ears) then hold on every body. The reference body gets C back unchanged."""
+    Vr = reference_vertices()
+    if Vr is None: return C
+    A, B, D = V[T[fi, 0]], V[T[fi, 1]], V[T[fi, 2]]; e1, e2, p = B - A, D - A, C - A
+    d11, d12, d22 = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1); p1, p2 = (p * e1).sum(1), (p * e2).sum(1)
+    den = np.where(np.abs(d11 * d22 - d12 ** 2) > 1e-30, d11 * d22 - d12 ** 2, 1.0)
+    v = (d22 * p1 - d12 * p2) / den; w = (d11 * p2 - d12 * p1) / den
+    return Vr[T[fi, 0]] * (1 - v - w)[:, None] + Vr[T[fi, 1]] * v[:, None] + Vr[T[fi, 2]] * w[:, None]
 
 
 def quads_to_tris(Q):

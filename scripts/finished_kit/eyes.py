@@ -13,10 +13,10 @@ RECESS = 0.0012        # eye surface sits this far behind the lid margin
 LID_IN = 0.0005        # lid inner edge is pulled this far into the opening
 mh = MH(); body = np.where(mh.body)[0]; loc = -np.ones(len(mh.V), int); loc[body] = np.arange(len(body)); mirror = loc[mh.mirror[body]]
 f = np.load(KIT + 'work/fit.npz'); V = f['V'].copy(); Q = f['Q']
-loops = np.load(KIT + 'work/eye_loops_l.npy')                  # (21, 28) outer skin -> socket
+loops = np.load((REF_KIT or KIT) + 'work/eye_loops_l.npy')     # (21, 28) outer skin -> socket (a second body reuses the male's)
 tg = np.load(KIT + 'work/target.npz'); TV, TF, TC = tg['V'], tg['F'], tg['color']
 # only the front of the face around the left eye is ever queried: a small local mesh keeps the ray casts fast
-_c = TV[TF].mean(1); TF = TF[(np.abs(_c[:, 0] - 0.03) < 0.045) & (np.abs(_c[:, 2] - 1.711) < 0.035) & (_c[:, 1] < -0.03)]
+_c = TV[TF].mean(1); _ex, _eh, _ez, _ezh = BODY['eye_window']; TF = TF[(np.abs(_c[:, 0] - _ex) < _eh) & (np.abs(_c[:, 2] - _ez) < _ezh) & (_c[:, 1] < -0.03)]
 print('local eye-region triangles:', len(TF))
 o = json.load(open(KIT + 'work/eye_outline.json'))
 up = np.array(o['upper']) * 1e-3; lo = np.array(o['lower']) * 1e-3                    # (x, z) metres, inner -> outer corner
@@ -131,7 +131,29 @@ img = np.einsum('nk,nkj->nj', L, TC[TF[fi]]).reshape(RH, RW, 3).astype(np.float3
 px = lambda x, z: ((x - x0) / (x1 - x0) * RW, (z1 - z) / (z1 - z0) * RH)
 mask = np.zeros((RH, RW), np.uint8); cxp, czp = px(*iris_c); cv2.circle(mask, (int(round(cxp)), int(round(czp))), int(np.ceil(iris_r * 1.12 / (x1 - x0) * RW)), 255, -1)
 u8 = (np.clip(img, 0, 1) * 255).astype(np.uint8); white = cv2.inpaint(u8[..., ::-1].copy(), mask, 9, cv2.INPAINT_TELEA)[..., ::-1]
+if REF_KIT:
+    # Same layout as the male kit: its eye-white UVs are kept, and this body's paint is carried onto them (each
+    # texel of a cap triangle in the male UVs takes the paint at the same barycentric point of this body's cap).
+    ref = np.load(REF_KIT + 'work/eye_parts.npz'); cap_UV = ref['cap_UV']
+    T3 = np.concatenate([cap_T, cap_Q[:, [0, 1, 2]], cap_Q[:, [0, 2, 3]]]); tuv = cap_UV[T3].copy(); tuv[..., 1] = 1 - tuv[..., 1]
+    tid_ = np.full((RH, RW), -1); bary_ = np.zeros((RH, RW, 3))
+    for t in range(len(T3)):                                     # a small raster (RW x RH), triangle by triangle
+        X = tuv[t, :, 0] * RW; Y = tuv[t, :, 1] * RH; d_ = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2])
+        if abs(d_) < 1e-12: continue
+        gx_, gy_ = np.meshgrid(np.arange(RW) + 0.5, np.arange(RH) + 0.5)
+        l0 = ((Y[1] - Y[2]) * (gx_ - X[2]) + (X[2] - X[1]) * (gy_ - Y[2])) / d_; l1 = ((Y[2] - Y[0]) * (gx_ - X[2]) + (X[0] - X[2]) * (gy_ - Y[2])) / d_; l2 = 1 - l0 - l1
+        ins = (l0 >= -1e-6) & (l1 >= -1e-6) & (l2 >= -1e-6); tid_[ins] = t; bary_[ins] = np.stack([l0, l1, l2], -1)[ins]
+    ok_ = tid_ >= 0; Pxz = np.einsum('nk,nkj->nj', bary_[ok_], cp[T3[tid_[ok_]]])           # this body's (x, z) per texel
+    mx = np.zeros((RH, RW), np.float32); my = np.zeros((RH, RW), np.float32)
+    mx[ok_] = (Pxz[:, 0] - x0) / (x1 - x0) * RW - 0.5; my[ok_] = (z1 - Pxz[:, 1]) / (z1 - z0) * RH - 0.5
+    from scipy import ndimage
+    near = ndimage.distance_transform_edt(~ok_, return_distances=False, return_indices=True); mx, my = mx[near[0], near[1]], my[near[0], near[1]]
+    u8 = cv2.remap(u8, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); white = cv2.remap(np.ascontiguousarray(white), mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 Image.fromarray(u8).save(KIT + 'work/eye_paint_src.png'); Image.fromarray(white).save(KIT + 'work/eye_white.png')
 np.savez_compressed(KIT + 'work/fit_eyes.npz', V=V, Q=Q, face_keep=face_keep, lid_strip=np.stack([A[MARGIN], A[INNER]]), upper=np.array(upper), lower=np.array(lower))
+if REF_KIT:                                                      # the index choices are the male kit's, exactly
+    ref = np.load(REF_KIT + 'work/fit_eyes.npz')
+    for k_, v_ in dict(Q=Q, lid_strip=np.stack([A[MARGIN], A[INNER]]), upper=np.array(upper), lower=np.array(lower)).items(): assert np.array_equal(ref[k_], v_), k_
+
 np.savez_compressed(KIT + 'work/eye_parts.npz', cap_V=cap_V, cap_Q=cap_Q, cap_T=cap_T, cap_UV=cap_UV, iris_V=iris_V, iris_UV=iris_UV, iris_tris=np.array(tris), iris_quads=np.array(quads), iris_centre=iris_c, iris_radius=iris_r)
 print('eye white %d tris + %d quads, iris %d tris + %d quads per eye' % (len(cap_T), len(cap_Q), len(tris), len(quads)))

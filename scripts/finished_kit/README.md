@@ -1,13 +1,40 @@
-# Finished kit build (human male)
+# Finished kit build (human male, human female)
 
 Offline tooling that rebuilds a generated body into a finished character kit,
 as decided in [ADR 0053](../../docs/decisions/0053-finished-character-kits.md).
-It produces `meshy-human-male.glb` and `kit.json`. Nothing here runs in the
-game build or in the browser: the game ships the built file from
-`assets/characters/kits/meshy-human-male/`.
+It produces `meshy-human-male.glb` (or `meshy-human-female.glb`) and
+`kit.json`. Nothing here runs in the game build or in the browser: the game
+ships the built file from `assets/characters/kits/meshy-human-male/`.
 
-The scripts are written for this one body. Heights, the hand-read eye outline
-and similar constants are specific to it; a second body needs its own values.
+## Bodies
+
+`KIT_BODY` picks the body (default `human-male`); every stage reads it. Each
+body's values (raw file names, heights, the hand-read eye outline, garment
+heights, sockets) live in `bodies.py`; the male's are the values these scripts
+were built with, so the default run is unchanged.
+
+Another body (`layout_from: human-male`) gets exactly the male kit's mesh
+layout: the same vertices in the same order, faces, UVs, regions, eye and
+mouth loops, brow quads, skeleton and sockets. Its stages reuse the male's
+index choices from `human-male-kit/work/` (which must exist) and measure only
+positions and paint. `compare_layout.py MALE.glb OTHER.glb` checks the result.
+
+The female body differs from the male in three ways the scripts handle:
+
+- Meshy gave no rigged or retopologized model, so `meshy_joints.py` estimates
+  `work/meshy_joints.json` from the sculpt (limb tubes traced by plane cuts;
+  the ratios were set on the male, where it lands within 5 cm of the rig) and
+  there is no `bake_low.png` (`Bold` brows are a heavier `Natural`).
+- She is sculpted palms forward, so `repose.py` turns the fitted arms and
+  hands into the male kit's rest pose after the bakes (`fit_rest.npz`,
+  `pose_rest.npz`); later stages use those (`REST_FIT`, `REST_POSE` in
+  `kitlib.py`).
+- She keeps her painted top (`keep_top`): `skin_paint.py` lays it back on the
+  blank skin with a smoothed edge. She has four hairstyles (below) and no
+  beards or stubble (the user's choice).
+
+Set `KIT_CYCLES_DEVICE=CUDA` to run the normal bake on the GPU; the review
+renders take `--gpu` (Cycles on CUDA).
 
 ## What it needs
 
@@ -21,6 +48,9 @@ and similar constants are specific to it; a second body needs its own values.
     asset pack.
   - `human-male-kit/work/mh_base.npz`: the scaffold mesh, exported once from
     a Blender session with MPFB (`export_scaffold.py`).
+  - For the female: `character-sheets/human/female/Meshy_AI_female_human_detailed.glb`,
+    and `human-female-kit/` with `src/rig.game_engine.json`, `src/targets/`
+    and `work/mh_base.npz` copied from the male's.
   - `human-male-kit/work/`, `tex/`, `out/`, `qa/`: intermediate files, final
     textures, the built kit and review renders. All are regenerated.
 - **Python 3.12** with numpy 2.2, scipy 1.18, libigl 2.5, opencv-python-headless
@@ -31,7 +61,8 @@ and similar constants are specific to it; a second body needs its own values.
 ## Build
 
 ```sh
-./run_all.sh          # everything from the raw files, 4096 px masters
+./run_all.sh                          # the male, from the raw files, 4096 px masters
+KIT_BODY=human-female ./run_all.sh    # the female (after her prep stages)
 ```
 
 `run_all.sh` runs `run_fit.sh 4096` and then the texture, face, brow and kit
@@ -40,6 +71,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Stage | Script | Writes |
 | --- | --- | --- |
 | Prep, once | `extract_textures.py`, `prep_target.py`, `dehem.py`, `eye_outline.py` | `src/*.png`, `work/target.npz`, `work/target_clean.npz`, `work/eye_outline.json` |
+| Joints, once, without a rigged model | `meshy_joints.py` (after `prep_target.py`) | `work/meshy_joints.json` |
 | Pose the scaffold | `fit_pose.py` | `work/pose.npz` |
 | Surface fit | `fit_nicp.py` | `work/fit.npz` |
 | Eyes | `eyes.py` | `work/fit_eyes.npz`, `work/eye_parts.npz` |
@@ -49,17 +81,25 @@ stages. To change one thing, re-run its stage and every later stage.
 | Paint transfer | `bake.py RES` | `work/bake_*.png`, `work/bake_*.npz` |
 | Normal map | `bake_normal.py` (Blender), `normal_post.py` | `work/bake_normal.png` |
 | Blank skin, graded to the palette | `skin_paint.py` | `work/tex_skin.png` |
+| Arms into the rest pose (palms-forward bodies) | `repose.py` | `work/fit_rest.npz`, `work/pose_rest.npz` |
 | Final textures | `textures.py` | `tex/*.png` |
 | Face presets | `faces.py` | `work/face_morphs.npz` |
 | Eyebrows | `brows.py` | `work/brows.npz`, `tex/brows_*.png` |
 | Hair and beards, per style (below) | `hair_refs.py` … `hair_tex.py` | `work/<stem>.npz`, `tex/<stem>*.png` |
 | Stubble | `stubble.py` | `work/stubble.npz`, `tex/stubble.png` |
-| Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-male.glb`, `out/kit.json` |
+| Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-<body>.glb`, `out/kit.json` |
 
 ### Hair and beards
 
 Each style is generated in Meshy as a bust (the kit's own head with the style
-on it) and cut out of it. Raw downloads live in `$PITBORN_ART/human-male-hair/`.
+on it) and cut out of it. Raw downloads live in `$PITBORN_ART/human-<body>-hair/`.
+Each body's pieces and the settings each was built with are its `hair` entry in
+`bodies.py`; `run_hair.sh` rebuilds them all (KIT_BODY picks the body). The
+zones the scripts test (the skin used for the fit, the face, the back
+hairline, the ears, the brow box) were measured on the male head; on another
+body they are tested at the same place on the male head through the shared
+layout (`kitlib.reference_points`), so only heights in the body's own space
+(`--zmin`, the chart centre) are per body.
 
 1. `hair_refs.py` (Blender): front, side, back and three-quarter renders of the
    bald kit head on flat grey, the concept edit's input.
@@ -70,16 +110,23 @@ on it) and cut out of it. Raw downloads live in `$PITBORN_ART/human-male-hair/`.
    the kit head (a thick core grown 2 mm into its tapering edge; stricter on
    the face, nothing below the back hairline), carved 6 mm clear of the kit's
    ears. The edge is smoothed and sunk 1.2 mm under the skin beside the ears,
-   never into them.
+   never into them. `--union` keeps the geometry's hair as well as the
+   paint's (a fringe over the brows); `--hang MM` keeps hair hanging over the
+   back (a braid: faces standing MM clear behind the neck and back, not lifted
+   or sunk); `--cover-ears MM` is for a style that covers an ear: an ear the hair
+   covers (seen from the side) is not carved, the hair is pushed out sideways
+   until it passes MM outside it, and an ear tucked behind the hair is carved
+   as usual.
 5. `hair_low.py DENSE.npz LOW.npz NORMAL.png` (Blender): reduced to the
    budget, charts split until each is a disc (a ponytail is a tube),
    direction charts (set `--centre` lower for a beard) unwrapped and packed with 12 px gutters,
-   normal map baked from the dense piece.
+   normal map baked from the dense piece. A hanging piece's tube is charted in
+   three strips along its own centre line instead, cut every 8 cm.
 6. `hair_tex.py LOW.npz DENSE.npz RAW_BASECOLOR.png NORMAL.png tex/hair_<style>`:
    paint moved across by closest point, the generated skin under the edge
    replaced by hair paint, then grey averaging `hairAtlas`.
-7. Copy `LOW.npz` to `work/<stem>.npz` and add the style to `HAIR` or
-   `BEARDS` in `build_kit.py`.
+7. Copy `LOW.npz` to `work/<stem>.npz` (in the body's `pieces` directory) and
+   add the style to the body's `hair` entry in `bodies.py`.
 
 Beards use `hair_fit.py --beard` (fits on the bald scalp and upper face) and
 `hair_cut.py --paint RAW_BASECOLOR.png --beard`. The user preferred the beards
@@ -92,11 +139,25 @@ with `--paint` too: where Meshy painted hair decides the edge. The stubble
 as an alpha-blended layer of the face's quads; it is not generated.
 
 In the kit, a piece follows the head's skin weights within 8 mm of it and is
-rigid on `Head` from 20 mm out (the neck's skin does not count, so a ponytail
-stays rigid).
+rigid on `Head` from 20 mm out (the neck's skin does not count, so the male's
+ponytail stays rigid). A piece with `hang` (her braid) instead takes the
+weights of the neck, shoulder or chest skin nearest the centre of each of its
+cross-sections wherever that skin is nearer than the head's, blended over
+`hang['blend']`, so it follows the neck and upper back in the clips. With
+`tube=False` (her bob, whose ends lie by the jaw and neck) the weights are
+taken at each vertex instead of each cross-section.
+`hair_clips.py KIT.glb OUT [--styles ...] [--render side,back]` measures how
+far each style passes into the body in the clips (vertices inside it more than
+1 mm that were not at rest, by ray parity) and renders clip frames.
+
+For her (the body fitter's head-B kit), run the hair scripts and
+`build_kit.py` in the fitter's stage:
+`PITBORN_ART=$PITBORN_ART/bodyfit/human-female-head/stage KIT_BODY=human-female ./run_hair.sh $PITBORN_ART/bodyfit/human-female-head/kit`
+(`scripts/bodyfit/kit.py` links her hair directories into the stage).
 
 `check_glb.py KIT.glb OUT --hair r,g,b --beard r,g,b --hair-only` renders each hairstyle
-tinted by a hair swatch (the palette colour divided by `hairAtlas`).
+tinted by a hair swatch (the palette colour divided by `hairAtlas`); `--head-z`,
+`--frame`, `--views`, `--brows None` and `--styles` frame another body's head.
 
 `build_kit.py` embeds opaque textures as JPEG (colour quality 90, normals 95 at
 full chroma) and alpha-blended ones as PNG; the PNG masters stay in `tex/`.
@@ -133,11 +194,15 @@ python3 ../prepare_character.py      # ships every kit into web/public
 
 All take the built GLB, which is what the game loads.
 
-- `check_glb.py KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--hair-only]`:
+- `check_glb.py KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--hair-only] [--gpu] [--height H]`:
   structure checks and renders of the body, face, mouth, waist, back and hems.
   `--skin` and `--hair` apply a tint the way the game does; `--hair-only`
-  renders the hairstyles.
-- `clip_sheet.py KIT.glb OUT_DIR [frames] [view]`: frames of every clip.
+  renders the hairstyles. `--gpu` renders with Cycles on CUDA; `--height`
+  moves the shots for a body of another height.
+- `clip_sheet.py KIT.glb OUT_DIR [frames] [view] [--gpu]`: frames of every clip.
+- `compare_layout.py REF.glb KIT.glb`: checks two kits share the mesh layout,
+  skeleton and sockets.
+- `ref_dense.py` (Blender): renders the raw sculpt in the fit's space.
 - `clip_closeups.py`, `hand_track.py`: close-ups that follow a point or a hand
   through a clip.
 - `torso_profile.py KIT.glb`: the torso's outline in the bind pose and Idle.
@@ -155,6 +220,10 @@ All take the built GLB, which is what the game loads.
 - `export_scaffold.py` is the code that was run once in a live Blender; it has
   not been re-run.
 - `run_hair.sh` records the settings each hair and beard piece was built with,
-  but has not been run end to end. The shipped swept-back hairstyle (approved
+  but has not been run end to end. Her four hairstyles were built stage by
+  stage with those settings on 2026-12-17. After the hair settings moved into
+  `bodies.py`, the male's fit and cut of the swept-back, tied-back and full
+  beard pieces and his `build_kit.py` output were checked identical to the
+  code before (and the kit to the installed one) on 2026-12-17. The shipped swept-back hairstyle (approved
   as it is) predates the ear carve in `hair_cut.py` and the chart splitting in
   `hair_low.py`, so a re-run would change it slightly.

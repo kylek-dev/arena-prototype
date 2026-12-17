@@ -3,7 +3,7 @@ head 1024 + 1024 on its own material, trunks 1024 + 1024 (Meshy's cloth paint). 
 import os
 import numpy as np, cv2
 from PIL import Image
-from kitlib import KIT
+from kitlib import KIT, BODY
 import layout
 
 L = layout.compute(); os.makedirs(KIT + 'tex', exist_ok=True)
@@ -26,7 +26,7 @@ rs = lambda img, size: cv2.resize(img, (size, size), interpolation=cv2.INTER_ARE
 save(rs(skin, 2048), 'skin_body.png'); save(rs(nrm, 1024), 'skin_body_n.png', True)
 save(crop(skin, L['crop_head'], 1024), 'skin_head.png'); save(crop(nrm, L['crop_head'], 1024), 'skin_head_n.png', True)
 # The trunks are cloth everywhere, with a plain waistband and leg hems on the piece's own straight edges.
-# Meshy's shorts paint is kept 5.5 cm in from each edge; nearer than that (the old shirt hem, Meshy's own
+# Meshy's shorts paint is kept BODY['trunks_paint_in'] in from each edge (5.5 cm on the male); nearer than that (the old shirt hem, Meshy's own
 # wandering leg hems, skin) the nearest shorts paint is carried over and softened, then the bands are drawn.
 from scipy import ndimage
 aux = np.load(KIT + 'work/bake_aux.npz'); pos = aux['pos'].astype(np.float32); PX = R / 2048
@@ -35,10 +35,11 @@ def above(loop):                                              # height of every 
     P_ = Vf[rg[loop]]; c = P_.mean(0); n = np.linalg.svd(P_ - c)[2][2]; n = n * np.sign(n[2]); return (pos - c.astype(np.float32)) @ n.astype(np.float32)
 edge = np.minimum(Vf[rg['loop_waist'], 2].mean() - pos[..., 2], np.where(pos[..., 0] > 0, above('loop_trunks_hem_L'), above('loop_trunks_hem_R')))   # metres in from the nearest edge
 step = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
-shorts = (aux['cloth'] > 0.9) & cov & (edge > 0.035)
+E0, E1 = BODY['trunks_paint_in']                              # shorts paint is trusted this far in from the edge, then blended
+shorts = (aux['cloth'] > 0.9) & cov & (edge > E0)
 idx = ndimage.distance_transform_edt(~shorts, return_distances=False, return_indices=True)
 near = cloth[idx[0], idx[1]]; soft = cv2.GaussianBlur(near, (0, 0), 10 * PX)
-keep = (step(edge, 0.035, 0.055) * shorts)[..., None]
+keep = (step(edge, E0, E1) * shorts)[..., None]
 trunks_paint = soft * (1 - keep) + near * keep
 BAND = np.where(edge < 0, 0, np.where(Vf[rg['loop_waist'], 2].mean() - pos[..., 2] < 0.06, 0.024, 0.018))          # waistband 24 mm, leg hems 18 mm
 inband = 1 - step(edge, BAND - 0.0012, BAND + 0.0012); seam = np.exp(-((edge - BAND) / 0.0014) ** 2)

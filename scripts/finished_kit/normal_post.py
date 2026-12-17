@@ -2,7 +2,7 @@
 sealed pockets), and keep form only: a light blur removes sub-millimetre noise.   -> work/bake_normal.png"""
 import numpy as np, cv2
 from PIL import Image
-from kitlib import KIT
+from kitlib import KIT, REF_KIT
 n = np.asarray(Image.open(KIT + 'work/bake_normal_raw.png').convert('RGB'), np.float32) / 255
 d = np.load(KIT + 'work/bake_dist.npy'); d = cv2.resize(d, (n.shape[1], n.shape[0]), interpolation=cv2.INTER_LINEAR)
 keep = 1 - np.clip((d - 0.0015) / 0.0015, 0, 1)
@@ -11,7 +11,7 @@ import collections
 from mh import MH
 mh = MH(); body = np.where(mh.body)[0]; loc = -np.ones(len(mh.V), int); loc[body] = np.arange(len(body)); mirror = loc[mh.mirror[body]]
 geo = np.load(KIT + 'work/bake_geo.npz'); tid, bary, T = geo['tid'], geo['bary'], geo['T']
-own = np.zeros(len(body)); loops = np.load(KIT + 'work/eye_loops_l.npy')
+own = np.zeros(len(body)); loops = np.load((REF_KIT or KIT) + 'work/eye_loops_l.npy')
 for k, ring in enumerate(loops):
     w = np.clip(k / 2, 0, 1); own[ring] = np.maximum(own[ring], w); own[mirror[ring]] = np.maximum(own[mirror[ring]], w)
 nbr = collections.defaultdict(set)

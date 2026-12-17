@@ -1,5 +1,6 @@
 """Prepare the fit target from the raw Meshy files: the dense sculpt in work space, welded, with a
-per-vertex cloth mask read from its own paint, plus Meshy's joint positions.  -> work/target.npz"""
+per-vertex cloth mask read from its own paint, plus Meshy's joint positions (from the rigged low export; a
+body without one gets them from meshy_joints.py).  -> work/target.npz, work/meshy_joints.json"""
 import json
 import numpy as np
 from PIL import Image
@@ -23,6 +24,9 @@ acc = np.zeros(len(Vw)); cnt = np.zeros(len(Vw)); np.add.at(acc, inv, cloth_spli
 cloth = acc / np.maximum(cnt, 1) > 0.5
 colw = np.zeros((len(Vw), 3)); np.add.at(colw, inv, col); colw /= np.maximum(cnt, 1)[:, None]
 print('cloth verts', cloth.sum(), 'of', len(Vw), ' z range of cloth', Vw[cloth, 2].min().round(3), Vw[cloth, 2].max().round(3))
+np.savez_compressed(KIT + 'work/target.npz', V=Vw, F=Fw, cloth=cloth, color=colw.astype(np.float32),
+                    corner_uv=UV[F[ok]].astype(np.float32), split_index=F[ok], inv=inv)
+if LOW_GLB is None: sys.exit(0)
 # Meshy joints (rest pose) from the rigged low export
 gl, bl = read_glb(LOW_GLB)
 W = world_matrices(gl); skin = gl['skins'][0]
@@ -30,5 +34,3 @@ joints = {gl['nodes'][j]['name']: low_to_work(W[j][:3, 3]).round(5).tolist() for
 for k in ('pelvis', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'LeftHand_End', 'thigh_l', 'calf_l', 'foot_l', 'ball_l'):
     print(' ', k, joints[k])
 json.dump(joints, open(KIT + 'work/meshy_joints.json', 'w'), indent=1)
-np.savez_compressed(KIT + 'work/target.npz', V=Vw, F=Fw, cloth=cloth, color=colw.astype(np.float32),
-                    corner_uv=UV[F[ok]].astype(np.float32), split_index=F[ok], inv=inv)

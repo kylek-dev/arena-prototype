@@ -4,6 +4,8 @@
    the old neckline and armholes;
  - the painted eyebrows are lifted out (kept as a separate tintable brow texture) and the skin under them
    is filled from the surrounding forehead.
+A body with BODY['keep_top'] wears its painted top over that skin (step 8): Meshy's top paint is laid back on
+with an edge that follows the mesh (a per-vertex mask), down to the trunks' waist, and no nipples are painted.
 work/bake_dense.png -> work/tex_skin.png, work/tex_brow_meshy.png, QA masks"""
 import numpy as np, cv2
 import scipy.sparse as sp
@@ -12,7 +14,8 @@ from PIL import Image
 import igl
 from kitlib import *
 
-Z_WAIST, Z_HEM = 1.092, 0.690      # the old shirt hem / trunks waist, and the old shorts hem on the thigh
+Z_WAIST, Z_HEM = BODY['z_waist'], BODY['z_hem']      # the old shirt hem / trunks waist, and the old shorts hem on the thigh
+KEEP_TOP = BODY['keep_top']
 NATURAL = np.array([0xdb, 0x9e, 0x7a], np.float32) / 255      # palette "skin-natural" = skinAtlas in web/src/domain/appearance.ts
 col = np.asarray(Image.open(KIT + 'work/bake_dense.png').convert('RGB'), np.float32) / 255; R = col.shape[0]; PX = R / 2048   # filter sizes are tuned at 2048
 aux = np.load(KIT + 'work/bake_aux.npz'); pos = aux['pos']; cloth = aux['cloth'].astype(np.float32); band = aux['band'].astype(np.float32); cov = aux['mask']
@@ -31,9 +34,10 @@ def inpaint(img, mask, radius):
     u8 = (np.clip(base, 0, 1) * 255).astype(np.uint8)
     return np.where(bad[..., None], cv2.inpaint(u8[..., ::-1].copy(), bad.astype(np.uint8), int(radius * PX), cv2.INPAINT_TELEA)[..., ::-1].astype(np.float32) / 255, img)
 x_, y_, z = pos[..., 0], pos[..., 1], pos[..., 2]
-hands = (np.abs(x_) > 0.36) & (z < 1.08)
+hands = (np.abs(x_) > BODY['hands'][0]) & (z < BODY['hands'][1])
 tank = cloth > 0.5                 # all painted clothing becomes skin; the trunks are a separate piece with the cloth paint
-skin = (cloth < 0.05) & (band < 0.05) & (z < 1.52) & (z > 0.12) & ((z > 1.14) | (z < 0.64))   # body skin away from hems, face, soles
+_z0, _z1, _c0, _c1 = BODY['skin_z']
+skin = (cloth < 0.05) & (band < 0.05) & (z < _z1) & (z > _z0) & ((z > _c1) | (z < _c0))   # body skin away from hems, face, soles
 L = lum(col)
 # every old garment edge gets a blend zone: neckline and armholes (from the sculpt), waist and leg hems (by height)
 waist = np.clip(1 - np.abs(z - Z_WAIST) / 0.045, 0, 1) * (np.abs(x_) < 0.27); leghem = np.clip(1 - np.abs(z - Z_HEM) / 0.04, 0, 1) * (np.abs(x_) < 0.30)
@@ -92,14 +96,14 @@ print('garment edges: %d vertices re-blended; residue texels cleaned: %d, then %
 # 5. nipples the tank top had covered
 from mh import MH
 mh_ = MH(); body_i = np.where(mh_.body)[0]; nip = mh_.mask('nipple')[body_i]
-for sx in (1, -1):
+for sx in ((1, -1) if not KEEP_TOP else ()):
     c = V[nip & (V[:, 0] * sx > 0)].mean(0); d = np.linalg.norm(pos - c, axis=2)
     a = np.clip(1 - d / 0.011, 0, 1)[..., None] ** 1.5 * cov[..., None]                 # soft 11 mm disc
     out = out * (1 - 0.55 * a) + to_skin(np.full(out.shape[:2], mid[2])) * np.array([1.0, 0.86, 0.84], np.float32) * (0.55 * a)
 out = fill(out, cov)
 
 # 6. eyebrows: lift the painted brows out and fill the skin beneath
-brow_zone = (z > 1.712) & (z < 1.748) & (np.abs(x_) > 0.006) & (np.abs(x_) < 0.064) & (y_ < -0.045) & cov
+_b = BODY['brow_zone']; brow_zone = (z > _b[0]) & (z < _b[1]) & (np.abs(x_) > _b[2]) & (np.abs(x_) < _b[3]) & (y_ < _b[4]) & cov
 brow = brow_zone & (L < 0.52) & (col[..., 0] - col[..., 2] < 0.40)
 brow = cv2.morphologyEx(brow.astype(np.uint8), cv2.MORPH_OPEN, ell(2)); grow = cv2.dilate(brow, ell(13))
 soft = cv2.GaussianBlur(grow.astype(np.float32), (0, 0), 2 * PX)[..., None]
@@ -118,5 +122,30 @@ lab[..., 1] = ref[1] + k * (lab[..., 1] - mean[1]); lab[..., 2] = ref[2] + k * (
 graded = np.clip(cv2.cvtColor(lab, cv2.COLOR_Lab2RGB), 0, 1)
 print('skin average %s -> %s (palette natural %s); chroma x%.2f' % (out[sk].mean(0, dtype=np.float64).round(3), graded[sk].mean(0, dtype=np.float64).round(3), NATURAL.round(3), k))
 out = fill(graded, cov)
+
+# 8. the painted top, worn over the skin. Its edge is the painted edge smoothed in 3D (the share of top paint
+#    within about 12 mm of each texel on the body, so it is smooth across UV seams and triangles and the frayed
+#    paint edge goes); it runs solid to 6 cm under the trunks' waist line, so no skin shows between them. The
+#    paint is the nearest texel of the top's core, and the skin under the old edge is carried in from clean skin.
+if KEEP_TOP:
+    from scipy.spatial import cKDTree
+    rg = np.load((REF_KIT or KIT) + 'work/regions.npz'); z_w = V[rg['loop_waist'], 2].mean()
+    top_tex = tank & (z > Z_WAIST - 0.03) & cov
+    near_edge = (cv2.dilate(top_tex.astype(np.uint8), ell(61)) > 0) & ~(cv2.erode(top_tex.astype(np.uint8), ell(61)) > 0) & cov
+    src = np.zeros_like(cov); src[::4, ::4] = True; src &= cov
+    tree = cKDTree(pos[src]); val = top_tex[src].astype(np.float32)
+    d_, j_ = tree.query(pos[near_edge], k=128, distance_upper_bound=0.012); w_ = np.exp(-(d_ / 0.006) ** 2); w_[~np.isfinite(d_)] = 0
+    f_ = top_tex.astype(np.float32); f_[near_edge] = (w_ * val[np.minimum(j_, len(val) - 1)]).sum(1) / np.maximum(w_.sum(1), 1e-9)
+    f_ = np.maximum(f_, ((z < z_w + 0.012) & (z > z_w - 0.06) & (np.abs(x_) < 0.25)).astype(np.float32))   # down under the trunks waist
+    a_ = np.clip((f_ - 0.4) / 0.2, 0, 1); a_ = (a_ * a_ * (3 - 2 * a_))[..., None] * cov[..., None]
+    core_t = (cv2.erode(top_tex.astype(np.uint8), ell(9)) > 0) & cov & (f_ > 0.8)
+    top_col = fill(col, core_t)
+    frayed = cv2.dilate(((cloth > 0.02) & (z > Z_WAIST - 0.03)).astype(np.uint8), ell(21)) > 0        # any trace of top paint, and a margin
+    under = ((cv2.dilate((a_[..., 0] > 0.01).astype(np.uint8), ell(15)) > 0) | frayed) & cov       # the top and its old frayed paint edge
+    skin_ = cv2.GaussianBlur(fill(out, cov & ~under), (0, 0), 3 * PX)                   # the clean skin around it, carried in
+    out = np.where(under[..., None], skin_, out)
+    out = fill(out * (1 - a_) + top_col * a_, cov)
+    Image.fromarray((a_[..., 0] * 255).astype(np.uint8)).save(KIT + 'qa/mask_top.png')
+    print('top: %.1f%% of the texels under it, waist line at %.3f m' % (100 * (a_ > 0.5).mean(), z_w))
 Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(KIT + 'work/tex_skin.png')
 Image.fromarray((grow * 255).astype(np.uint8)).save(KIT + 'qa/mask_brow.png'); Image.fromarray((tank * 255).astype(np.uint8)).save(KIT + 'qa/mask_tank.png')

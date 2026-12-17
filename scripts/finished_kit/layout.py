@@ -6,7 +6,7 @@ from mh import MH
 
 
 def compute(mh=None, master=4096, pad_px=10):
-    mh = mh or MH(); fit = np.load(KIT + 'work/fit_eyes.npz'); rg = np.load(KIT + 'work/regions.npz')
+    mh = mh or MH(); fit = np.load(REST_FIT); rg = np.load(KIT + 'work/regions.npz')                # REST_FIT: the body in the kit's rest pose
     keep = fit['face_keep']; Q = fit['Q'][keep]; is_body = mh.body[mh.Q].all(1); uvq = mh.loop_uv.reshape(-1, 4, 2)[is_body][keep]
     names = [str(x) for x in rg['names']]; region = rg['region']
     # UV islands: faces connected through a shared (vertex, uv) corner
