@@ -137,7 +137,10 @@ function variantChoices(kit: Kit, material: string) {
 }
 
 function BodyTab({ kits, kit, look, set }: TabProps) {
-  const bodies = unique(kits.map((k) => k.body));
+  // The default look's body (the male) comes first, whatever order the kits were built in.
+  const bodies = unique(kits.map((k) => k.body)).sort(
+    (a, b) => Number(b === defaultAppearance.body) - Number(a === defaultAppearance.body),
+  );
   const ancestries = unique(kits.map((k) => k.ancestry));
   const skin = variantChoices(kit, "Skin");
   return (

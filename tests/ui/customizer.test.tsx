@@ -63,6 +63,17 @@ it("the menu offers no character screen without installed kits", () => {
   expect(screen.queryByRole("button", { name: "Customize character" })).toBeNull();
 });
 
+it("lists the default (male) body first whatever order the kits ship in", () => {
+  // The build lists kit folders by name, so the female kit comes first.
+  const male = finishedKit();
+  characterKits.set([{ ...male, id: "meshy-human-female", body: "female" }, male]);
+  open();
+  const bodies = within(screen.getByRole("radiogroup", { name: "Body type" })).getAllByRole(
+    "radio",
+  );
+  expect(bodies.map((b) => b.textContent)).toEqual(["Male", "Female"]);
+});
+
 it("shows player-facing names and updates the saved look and engine spec", () => {
   customizerVisible.set(true);
   render(<Customizer />);
