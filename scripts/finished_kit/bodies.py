@@ -42,13 +42,18 @@ BODIES = {
         brow_window=(0.004, 0.070, 1.706, 1.752),
         # build_kit.py: socket heights (back, chest, belt, hip, back sides x)
         sockets=dict(back=1.38, chest=1.36, belt=1.09, hip=1.02, hip_x=0.15, back_x=0.12),
+        # ear_fold.py: the ears pressed flat under a helmet. Skin up to `rise` above the head without ears stays; the
+        # rest of the ear is pressed in (leaning `back` mm back per mm in) until its highest point stands `height`
+        # above it (metres); `smooth` rounds of smoothing over the ear
+        ear_fold=dict(rise=0.001, height=0.003, back=0.4, smooth=3),
         hair=dict(
             busts='human-male-hair/', date='2026-11-24',       # raw Meshy busts: <busts><folder>/<date>_model_a.glb (+ _base_color.png)
             work='human-male-hair/work/',                      # run_hair.sh's intermediate files
             pieces=None,                                       # where work/<stem>.npz and tex/<stem>*.png live (None: this kit's build directory)
             # run_hair.sh, per piece: hair_fit.py flags, hair_cut.py flags ({paint}: the bust's base colour), hair_low.py flags,
             # triangles, chart centre, hair_tex.py edge (mm). build_kit.py: node suffix, label, file stem, and
-            # hang (weighting, build_kit.py): None keeps the piece on the head (a ponytail stays rigid on Head)
+            # hang (weighting, build_kit.py): None keeps the piece on the head (a ponytail stays rigid on Head); optional
+            # scalp (build_kit.py): a hair-coloured layer on the scalp under the piece, dict(close=quad rings of gaps closed)
             styles=[
                 dict(node='SweptBack', label='Swept back', stem='hair_swept', folder='swept-back', fit='', cut='', low='',
                      tris=7600, centre='0,0,1.70', edge=6, hang=None),
@@ -94,6 +99,7 @@ BODIES = {
         head_scale=None,                               # read from work/pose.npz
         brow_window=None,                              # from the male brow quads on this body
         sockets=dict(back=1.34, chest=1.32, belt=1.05, hip=0.98, hip_x=0.15, back_x=0.115),   # the male's, 4 cm lower (skeleton.py trunk shift)
+        ear_fold=dict(rise=0.001, height=0.003, back=0.4, smooth=3),
         # hair: the same pieces as the male's (see there), cut from busts of her own bald head (head B). The hairline,
         # face and ear zones of hair_fit.py and hair_cut.py are the male's, carried to her head by the shared layout;
         # what is hers is below: heights in her space (her head sits about 5 cm lower), the cut that suits each style.
@@ -102,17 +108,18 @@ BODIES = {
             busts='human-female-hair/', date='2026-12-17', work='human-female-hair/build/work/', pieces='human-female-hair/build/',
             styles=[
                 # hangs down the upper back: kept where it stands 10 mm clear behind the neck and back; follows them (hang)
-                dict(node='Braid', label='Braid', stem='hair_braid', folder='braid', fit='', cut='--zmin 1.50 --paint {paint} --hang 10',
-                     low='', tris=7600, centre='0,0,1.65', edge=2, hang=dict(blend=0.04)),
-                # covers her right ear (pushed out over it) and is tucked behind the left (carved); its ends by the jaw
+                dict(node='Braid', label='Braid', stem='hair_braid', folder='braid', fit='', cut='--zmin 1.50 --paint {paint} --hang 10 --feather 4',
+                     low='--res 2048 --clean 0.1', tris=7600, centre='0,0,1.65', edge=2, hang=dict(blend=0.04), scalp=dict(close=2)),
+                # covers her right ear (pushed out over it) and is tucked behind the left (--tuck); its ends by the jaw
                 # follow the neck where they lie nearer it than the head, so a nod does not push them into the neck
-                dict(node='Bob', label='Bob', stem='hair_bob', folder='bob', fit='', cut='--zmin 1.50 --paint {paint} --union --cover-ears 3',
-                     low='', tris=7600, centre='0,0,1.65', edge=2, hang=dict(blend=0.04, tube=False)),
+                dict(node='Bob', label='Bob', stem='hair_bob', folder='bob', fit='',
+                     cut='--zmin 1.50 --paint {paint} --union --cover-ears 3 --tuck --feather 4',
+                     low='--res 2048 --clean 0.1', tris=7600, centre='0,0,1.65', edge=8, hang=dict(blend=0.04, tube=False), scalp=dict(close=2)),
                 # paint finds the tapered sides and nape, the geometry the fringe over the brow
-                dict(node='Pixie', label='Pixie', stem='hair_pixie', folder='pixie', fit='', cut='--zmin 1.50 --paint {paint} --union',
-                     low='', tris=7600, centre='0,0,1.65', edge=2, hang=None),
-                dict(node='Bun', label='Bun', stem='hair_bun', folder='bun', fit='', cut='--zmin 1.50',
-                     low='', tris=7600, centre='0,0,1.65', edge=6, hang=None),
+                dict(node='Pixie', label='Pixie', stem='hair_pixie', folder='pixie', fit='', cut='--zmin 1.50 --paint {paint} --union --feather 4',
+                     low='--clean 0.1', tris=7600, centre='0,0,1.65', edge=2, hang=None, scalp=dict(close=2)),
+                dict(node='Bun', label='Bun', stem='hair_bun', folder='bun', fit='', cut='--zmin 1.50 --feather 4',
+                     low='--clean 0.1', tris=7600, centre='0,0,1.65', edge=6, hang=None, scalp=dict(close=2)),
             ],
             beards=[], stubble=None),
     ),

@@ -52,6 +52,9 @@ m_trunks = glb.material('Trunks', txc('trunks.png', 'Trunks_BaseColor'), txn('tr
 m_white = glb.material('Eye_White', tx('eye_white.png', 'Eye_White_BaseColor')); m_iris = glb.material('Eye_Iris', tx('eye_iris.png', 'Eye_Iris_BaseColor'))
 
 fm = np.load(KIT + 'work/face_morphs.npz'); FACE_NAMES = [str(x) for x in fm['names']]; FACE_D = fm['deltas']
+# the ear fold (ear_fold.py): one more target on the head, after the face presets, that the game sets under a helmet
+FOLD = np.load(KIT + 'work/ear_fold.npz')['delta'] if BODY.get('ear_fold') else None
+HEAD_D = list(FACE_D) + ([FOLD] if FOLD is not None else [])
 
 def compact(faces_mask, uv_fn, material, P=V, Nrm=N, morph=False):
     """One primitive from a set of body quads: only the vertices it uses, split at UV seams."""
@@ -60,7 +63,7 @@ def compact(faces_mask, uv_fn, material, P=V, Nrm=N, morph=False):
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1, 4)
     sv = cv[first]; uv = cu[first]; uv = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)
     tris = np.concatenate([inv[:, [0, 1, 2]], inv[:, [0, 2, 3]]])
-    return glb.primitive(P[sv], Nrm[sv], uv, bj[sv], bw[sv], tris, material, targets=[d[sv] for d in FACE_D] if morph else None), len(tris)
+    return glb.primitive(P[sv], Nrm[sv], uv, bj[sv], bw[sv], tris, material, targets=[d[sv] for d in HEAD_D] if morph else None), len(tris)
 
 meshes = []; tri_count = collections.OrderedDict()
 ident = lambda uv: uv; head_uv = lambda uv: layout.remap(uv, L['crop_head']); trunks_uv = lambda uv: layout.remap(uv, L['crop_trunks'])
@@ -80,7 +83,7 @@ for ri, r in enumerate(RN):
         f0 = np.where((region == ri) & L['use_head_tex'] & (Q == lo[nl // 2]).any(1))[0][0]; c0 = list(Q[f0]).index(lo[nl // 2])
         uv0 = head_uv(uvq[f0][c0][None])[0]; uvs = np.tile([uv0[0], 1 - uv0[1]], (2 * nl, 1))
         idx2 = np.concatenate([lo, lo])
-        prims.append(glb.primitive(P, np.tile([0, -1.0, 0], (2 * nl, 1)), uvs, bj[idx2], bw[idx2], tri, m_head, targets=[d[idx2] for d in FACE_D])); n += len(tri)
+        prims.append(glb.primitive(P, np.tile([0, -1.0, 0], (2 * nl, 1)), uvs, bj[idx2], bw[idx2], tri, m_head, targets=[d[idx2] for d in HEAD_D])); n += len(tri)
     meshes.append(('Body_' + r, prims)); tri_count['Body_' + r] = n
 
 # ---------------------------------------------------------------- trunks: the covered skin pushed out 2.5 mm, edges turned in to the skin
@@ -127,7 +130,7 @@ for shape in BROWS:
 # A piece with hang (a braid down the back) follows the neck and upper back instead where it hangs over them:
 # see hang_weights. The pieces of each body, their labels and weighting are in bodies.py (hair).
 HB = BODY['hair']; PIECES = ART + '/' + HB['pieces'] if HB['pieces'] else KIT   # work/<stem>.npz, tex/<stem>*.png
-HAIR = [(h['node'], h['label'], h['stem'], h['hang']) for h in HB['styles']]      # (node suffix, label, file stem, hang)
+HAIR = [(h['node'], h['label'], h['stem'], h['hang'], h.get('scalp')) for h in HB['styles']]   # (node suffix, label, file stem, hang, scalp layer)
 BEARDS = [(h['node'], h['label'], h['stem'], h['hang']) for h in HB['beards']]
 head_v = np.unique(Q[region == RN.index('Head')]); head_tree = cKDTree(V[head_v])
 skin_v = head_v; skin_tree = head_tree
@@ -158,7 +161,7 @@ def hang_weights(P, hang):
     Wd = follow_skin(P, dense=True) * (1 - t[:, None]) + skin_weights(rv[kb]) * t[:, None]
     print('%d of %d vertices follow the neck and back (%d in the hand-over)' % ((t > 0.5).sum(), len(P), ((t > 0) & (t < 1)).sum()))
     return top4(Wd)
-def generated_piece(node, stem, tint_material, hang=None):
+def generated_piece(node, stem, tint_material, hang=None, scalp=None):
     d = np.load(PIECES + f'work/{stem}.npz'); PV, PF, PUV = d['V'], d['F'], d['UV']             # UVs per corner, rows down
     fnn = np.cross(PV[PF[:, 1]] - PV[PF[:, 0]], PV[PF[:, 2]] - PV[PF[:, 0]]); Np = np.zeros_like(PV)
     for k in range(3): np.add.at(Np, PF[:, k], fnn)
@@ -170,9 +173,53 @@ def generated_piece(node, stem, tint_material, hang=None):
     ptx = lambda f, n, jpeg: glb.texture(PIECES + 'tex/' + f, n, jpeg)
     mat = glb.material(tint_material, ptx(f'{stem}.png', f'{tint_material}_BaseColor', COLOR_JPEG), ptx(f'{stem}_n.png', f'{tint_material}_Normal', NORMAL_JPEG))
     weights = hang_weights(PV[sv], hang) if hang else follow_skin(PV[sv])
-    meshes.append((node, [glb.primitive(PV[sv], Np[sv], cu[first], *weights, inv.reshape(-1, 3), mat, targets=[dd[near] for dd in FACE_D])]))
-    tri_count[node] = len(PF)
-for style, _, stem, hang in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style, hang)
+    prims = [glb.primitive(PV[sv], Np[sv], cu[first], *weights, inv.reshape(-1, 3), mat, targets=[dd[near] for dd in FACE_D])]
+    n_scalp = 0
+    if scalp: prims.append(scalp_layer(PV, PF, scalp)); n_scalp = len(prims[-1].pop('_tris'))
+    meshes.append((node, prims))
+    tri_count[node] = len(PF) + n_scalp
+# A scalp layer under a hairstyle (the style's `scalp` setting): the scalp's own quads under the hair, 0.7 mm above the
+# skin, in a flat colour tinted by the hair colour, so a parting or any gap in the hair shows hair, not skin. A quad is
+# under the hair when a ray straight out from each corner meets the piece at least 0.5 mm above the layer (so the layer
+# stays clear of the hair's edge, which is sunk under the skin). Gaps in that footprint up to scalp['close'] quad rings
+# across are closed; the layer fades out over its border quads (a gradient texture), so where a parting opens onto the
+# forehead it does not end in a hard line. One material, Hair_Scalp, for every style.
+SCALP_GREY = 0.6                                                                       # of hairAtlas: a parting reads as shadowed roots
+scalp_v = mh.mask('scalp')[body]; scalp_mat = []
+def scalp_layer(PV, PF, opts):
+    if not scalp_mat:
+        from PIL import Image
+        g = np.array([0.78, 0.78, 0.76]) * SCALP_GREY; ramp = np.linspace(0, 1, 64)
+        img = np.zeros((4, 64, 4)); img[..., :3] = g; img[..., 3] = ramp[None]
+        os.makedirs(PIECES + 'tex', exist_ok=True); Image.fromarray((img * 255 + 0.5).astype(np.uint8)).save(PIECES + 'tex/hair_scalp.png')
+        scalp_mat.append(glb.material('Hair_Scalp', tx_abs(PIECES + 'tex/hair_scalp.png', 'Hair_Scalp_BaseColor'), alpha='BLEND'))
+    hq = np.where(region == RN.index('Head'))[0]; hv = np.unique(Q[hq])           # the whole head, so gaps close only under hair
+    O = V[hv] + N[hv] * 0.0007; A_ = PV[PF[:, 0]]; e1 = PV[PF[:, 1]] - A_; e2 = PV[PF[:, 2]] - A_
+    def first_hit(o, d):                                                               # nearest hit along d (Moller-Trumbore)
+        p_ = np.cross(d, e2); det = (e1 * p_).sum(1); ok = np.abs(det) > 1e-14; iv = np.where(ok, 1 / np.where(ok, det, 1), 0)
+        s_ = o - A_; u = (s_ * p_).sum(1) * iv; q_ = np.cross(s_, e1); v = (q_ @ d) * iv; t = (e2 * q_).sum(1) * iv
+        t = t[ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)]; return t.min() if len(t) else np.inf
+    t = np.array([first_hit(o, n) for o, n in zip(O, N[hv])]); cov_v = np.zeros(len(V), bool); cov_v[hv[(t > 0.0005) & (t < 0.06)]] = True
+    qv = Q[hq]; cov = cov_v[qv].all(1)
+    nb = collections.defaultdict(set)                                                  # scalp quads sharing a vertex
+    for i, q in enumerate(qv):
+        for v in q: nb[v].add(i)
+    adj = [set().union(*(nb[v] for v in q)) - {i} for i, q in enumerate(qv)]
+    grow = lambda m: m | np.array([any(m[j] for j in adj[i]) for i in range(len(qv))])
+    shrink = lambda m: m & np.array([all(m[j] for j in adj[i]) for i in range(len(qv))])
+    m = cov.copy()
+    for _ in range(opts['close']): m = grow(m)
+    for _ in range(opts['close']): m = shrink(m)
+    m = (m | cov) & scalp_v[qv].all(1); lq = qv[m]; ids = np.unique(lq); loc = -np.ones(len(V), int); loc[ids] = np.arange(len(ids))
+    E_ = collections.Counter(tuple(sorted((q[k], q[(k + 1) % 4]))) for q in lq for k in range(4))
+    border = np.zeros(len(V), bool); border[[v for e, c in E_.items() if c == 1 for v in e]] = True
+    uv = np.stack([np.where(border[ids], 0.5 / 64, 63.5 / 64), np.full(len(ids), 0.5)], 1)   # alpha 0 on the border, 1 inside
+    tris = np.concatenate([loc[lq][:, [0, 1, 2]], loc[lq][:, [0, 2, 3]]])
+    print('scalp layer: %d scalp quads under the hair, %d after closing gaps (%d rings)' % ((cov & scalp_v[qv].all(1)).sum(), m.sum(), opts['close']))
+    pr = glb.primitive(V[ids] + N[ids] * 0.0007, N[ids], uv, bj[ids], bw[ids], tris, scalp_mat[0], targets=[dd[ids] for dd in FACE_D])
+    pr['_tris'] = tris; return pr
+tx_abs = lambda path, n: glb.texture(path, n)
+for style, _, stem, hang, scalp in HAIR: generated_piece('Hair_' + style, stem, 'Hair_' + style, hang, scalp)
 for style, _, stem, hang in BEARDS: generated_piece('Beard_' + style, stem, 'Beard_' + style, hang)
 # stubble: the face's own quads 0.7 mm above the skin, alpha-blended, shaped like the full beard (stubble.py)
 if HB['stubble']:
@@ -263,7 +310,9 @@ glb.j['skins'].append(dict(name='Armature', joints=[joint_node[n] for n in names
 mesh_nodes = []
 for name, prims in meshes:
     me = dict(name=name, primitives=prims)
-    if 'targets' in prims[0]: me['weights'] = [0.0] * len(FACE_NAMES); me['extras'] = dict(targetNames=FACE_NAMES)
+    if 'targets' in prims[0]:
+        tn = FACE_NAMES + (['EarFold'] if name == 'Body_Head' and FOLD is not None else [])
+        me['weights'] = [0.0] * len(tn); me['extras'] = dict(targetNames=tn)
     glb.j['meshes'].append(me); mesh_nodes.append(glb.node(name=name, mesh=len(glb.j['meshes']) - 1, skin=0))
 arm = glb.node(name='Armature', children=[joint_node[n] for n in names if sk['parent'][n] is None] + mesh_nodes)
 glb.j['scenes'][0]['nodes'] = [arm]
@@ -323,13 +372,14 @@ manifest = collections.OrderedDict(
                  [dict(id=n.lower(), label=n, nodes=[], weights=[1.0 if j == i else 0.0 for j in range(len(FACE_NAMES))]) for i, n in enumerate(FACE_NAMES)]),
         ('brows', [dict(id='Brows_' + b, label=b, nodes=['Brows_' + b]) for b in BROWS] + [dict(id='Brows_None', label='None', nodes=[])]),
         # a look that names no option of this kit (such as another kit's hairstyle) falls back to "none"
-        ('hair', [dict(id='none', label='None', nodes=[])] + [dict(id='Hair_' + h, label=lab, nodes=['Hair_' + h]) for h, lab, _, _ in HAIR]),
+        ('hair', [dict(id='none', label='None', nodes=[])] + [dict(id='Hair_' + h, label=lab, nodes=['Hair_' + h]) for h, lab, _, _, _ in HAIR]),
         ('beard', [dict(id='none', label='None', nodes=[])] + [dict(id='Beard_' + b, label=lab, nodes=['Beard_' + b]) for b, lab, _, _ in BEARDS]),
     ]),
     materials=collections.OrderedDict([('Skin', dict(tint='skin')), ('Skin_Head', dict(tint='skin')), ('Eye_Iris', dict(tint='eyes'))] +
-                                      [('Brows_' + b, dict(tint='hair')) for b in BROWS] + [('Hair_' + h, dict(tint='hair')) for h, _, _, _ in HAIR] +
+                                      [('Brows_' + b, dict(tint='hair')) for b in BROWS] + [('Hair_' + h, dict(tint='hair')) for h, _, _, _, _ in HAIR] +
+                                      ([('Hair_Scalp', dict(tint='hair'))] if scalp_mat else []) +
                                       [('Beard_' + b, dict(tint='facialHair')) for b, _, _, _ in BEARDS]),
-    morph=None, morphNodes=['Body_Head'] + ['Brows_' + b for b in BROWS] + ['Hair_' + h for h, _, _, _ in HAIR] + ['Beard_' + b for b, _, _, _ in BEARDS], eyes='brown', sockets=socket_info,
+    morph=None, **(dict(earFold=dict(node='Body_Head', target=len(FACE_NAMES))) if FOLD is not None else {}), morphNodes=['Body_Head'] + ['Brows_' + b for b in BROWS] + ['Hair_' + h for h, _, _, _, _ in HAIR] + ['Beard_' + b for b, _, _, _ in BEARDS], eyes='brown', sockets=socket_info,
     slots=dict(armor=['head', 'shoulders', 'back', 'chest', 'shirt', 'tabard', 'bracers', 'gloves', 'belt', 'pants', 'boots'], weapons=['mainHand', 'offHand', 'twoHand', 'ranged']),
     triangles=tri_count)
 json.dump(manifest, open(os.path.join(out_dir, 'kit.json'), 'w'), indent=1)

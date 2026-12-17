@@ -435,6 +435,14 @@ are embedded as JPEG since 2026-11-25; it was 13.9 MB as PNG). It is built by
 - **Tools:** Blender 5.3 and Python (NumPy, SciPy, libigl, OpenCV). Anthropic
   Claude Fable 5.2 (Claude Code) wrote the pipeline, the build and client
   changes and this entry.
+- **Ear fold (2026-12-17):** an `EarFold` morph target on `Body_Head`, made
+  by `ear_fold.py` from the kit's own head (no generation), and
+  `earFold: {node: "Body_Head", target: 3}` in `kit.json`. The game sets it
+  while a head piece is worn. Nothing else in the files changed: every other
+  mesh, texture, skin, clip and material is the same data as before; only
+  `Body_Head` gained the fourth morph target (on its three primitives), its
+  weights list and target names grew by one, and `kit.json` gained `earFold`.
+  Anthropic Claude Opus 5.5 (Claude Code) made the change.
 
 The user reviewed the bald kit in the browser and accepted it on 2026-11-24.
 The user reviewed the swept-back hairstyle in the browser and approved it on
@@ -478,6 +486,15 @@ build are under `~/pitborn-art/human-female-hair/`.
   grey for tinting by hair colour. The braid's hanging part follows her neck
   and upper back rather than the head. No other generation was used. Same
   licence terms as the male kit's Meshy output.
+- **Rebuild, 2026-12-17 (no new generation, no credits):** at the user's
+  review, the hairlines are feathered (cut along a smoothed line, no notches),
+  each style has a hair-coloured scalp layer under it so partings and gaps
+  read as hair (the bun's parting showed bare scalp), the bob is tucked behind
+  her left ear instead of carved around it (it left a tuft on the ear and a
+  dark gap behind it), and the bob and braid are baked at 2048 (31 and 40
+  px/cm; pixie and bun stay at 1024, 23 and 19 px/cm). Triangles now: braid
+  7,580, bob 7,514, pixie 7,600 and bun 7,592, plus each scalp layer. The
+  kit's head also has the `EarFold` morph target (as the male's, above).
 - **Tools:** Blender 5.3 and Python (NumPy, SciPy, libigl). Anthropic Claude
   Opus 5.5 (Claude Code) made the pieces, the pipeline changes and this entry.
 

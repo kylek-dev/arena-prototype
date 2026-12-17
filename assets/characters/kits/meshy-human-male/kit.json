@@ -188,6 +188,10 @@
   }
  },
  "morph": null,
+ "earFold": {
+  "node": "Body_Head",
+  "target": 3
+ },
  "morphNodes": [
   "Body_Head",
   "Brows_Natural",

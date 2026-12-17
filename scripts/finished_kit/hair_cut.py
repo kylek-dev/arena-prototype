@@ -1,7 +1,7 @@
 """Cut the hair (or a beard) out of a fitted bust: the raw surface that stands clear of the kit head.
 The piece's open edge is sunk under the kit skin, so no gap shows at the hairline, and the rest of it is
 kept at least MIN_GAP above the skin, so the scalp never pokes through.
-python hair_cut.py FIT.npz OUT.npz [--cut MM] [--zmin Z] [--smooth N] [--no-ears | --cover-ears MM] [--hang MM]
+python hair_cut.py FIT.npz OUT.npz [--cut MM] [--zmin Z] [--smooth N] [--no-ears | --cover-ears MM [--tuck]] [--hang MM] [--feather MM]
                    [--paint RAW_BASECOLOR.png [--paint-smooth N] [--union] [--beard [--no-nose]]]   (FIT.npz from hair_fit.py)
 By default the piece is found by geometry alone (below). With --paint, where the generator painted hair or skin
 decides instead, for pieces too thin to tell from the generated skin by thickness (a fade, a moustache): build
@@ -39,7 +39,8 @@ no_hair = lambda C: (C[:, 1] > -0.02) & (C[:, 2] < nape_line(C))
 SINK, MIN_GAP, SMOOTH_EDGE = 0.0012, 0.0015, int(opt('--smooth', 8))
 
 mh = MH(); L = layout.compute(mh); KV, KQ, region, RN = L['V'], L['Q'], L['region'], L['names']; Vref = reference_vertices()
-HT = quads_to_tris(KQ[(region == RN.index('Head')) | (region == RN.index('Neck'))])
+HQ_sel = (region == RN.index('Head')) | (region == RN.index('Neck')); HT = quads_to_tris(KQ[HQ_sel])
+HT_neck = np.tile(region[HQ_sel] == RN.index('Neck'), 2)                 # which head triangles are the neck's
 d = np.load(fit_path)
 V, F, inv, ok = weld(d['V'], d['F'], 1e-7)                                  # glTF splits vertices at UV seams; weld for topology
 CUV = d['UV'][d['F'][ok]]                                                   # and keep the UVs per face corner
@@ -154,12 +155,98 @@ if COVER:
         frac = np.mean([ray_hits(KV[v], dv) for v in ev])
         if frac > 0.5: covered.append(sx)
         print('ears: the %s ear is %.0f%% under the hair: %s' % ('left' if sx > 0 else 'right', 100 * frac, 'covered' if frac > 0.5 else 'carved'))
-carve_face = ear_face & ~np.isin(np.sign(KV[HT[:, 0], 0]), covered)
+# --tuck: hair tucked behind an ear the hair does not cover. Carving the hair 6 mm clear of the ear leaves locks of
+# the generated hair passing over and through it (the generated ear was elsewhere) and a ragged hole around it that
+# looks into the hair. With --tuck, that side is not carved: the ear lies on the hair instead. On that side the head is
+# taken without the ear (ears.py: the ear zone replaced by a membrane joining the skin around it), so the hair is
+# lifted off and sunk into that, never off the ear. Seen from the side, within the ear's outline, hair standing in
+# front of the ear goes (TUCK_FRONT over its front), and so does hair where the ear is too low to pass under (near
+# its root); the rest is pressed down to pass TUCK_UNDER under the ear's back, the press spreading smoothly over
+# TUCK_MARGIN around it. With --feather both cuts follow exact lines through the triangles.
+TUCK, TUCK_IN, TUCK_FRONT, TUCK_UNDER, TUCK_MARGIN = '--tuck' in a, 0.0025, 0.0005, 0.0015, 0.010
+tuck_sides = [sx for sx in (1, -1) if sx not in covered] if TUCK and '--no-ears' not in a else []
+tuck_field = np.ones(len(V))                                                # below 0: hair the tuck removes
+if tuck_sides:
+    from scipy.spatial import cKDTree
+    from ears import ear_heights
+    eh = ear_heights(KV, KQ, region, RN); side_R = np.isin(np.sign(KV[eh['R'], 0]), tuck_sides)
+    KVm = KV.copy(); KVm[eh['R'][side_R]] = eh['M'][eh['R'][side_R]]        # the head without the tucked ear
+    rel = side_R & (eh['h'] > 0.001)
+    EVt, EHt, EMx = KV[eh['R'][rel]], eh['h'][rel], np.abs(eh['C'][rel, 0])
+    ear_t = cKDTree(EVt[:, 1:])
+    near_e = ear_t.query_ball_point(EVt[:, 1:], TUCK_IN)                    # the ear's front and back at each ear vertex
+    E_front = np.array([EHt[j].max() for j in near_e]); E_back = np.array([EHt[j].min() for j in near_e])
+    def tuck_at(X):                                                         # yz distance, nearest ear vertex, its side, height
+        d, k = ear_t.query(X[:, 1:]); return d, k, np.sign(X[:, 0]) == np.sign(EVt[k, 0]), np.abs(X[:, 0]) - EMx[k]
+    d_, k_, same_, hv = tuck_at(V)
+    inside = same_ & (d_ < TUCK_IN)
+    f_front = (E_front[k_] + TUCK_FRONT - hv) / 0.001
+    f_root = (E_back[k_] - TUCK_UNDER - MIN_GAP) / 0.001
+    tuck_field = np.where(inside, np.clip(np.minimum(f_front, f_root), -1, 1), 1.0)
+    tucked = piece & (tuck_field[F].mean(1) < 0); piece &= ~tucked
+    print('tuck: the %s ear: removed %d faces in front of it or by its root'
+          % ('/'.join('left' if sx > 0 else 'right' for sx in tuck_sides), tucked.sum()))
+carve_face = ear_face & ~np.isin(np.sign(KV[HT[:, 0], 0]), covered + tuck_sides)
 near_ear = ((np.sqrt(igl.point_mesh_squared_distance(V, KV, HT[carve_face])[0]) < EAR_CLEAR) if carve_face.any() else np.zeros(len(V), bool)) & ('--no-ears' not in a)
 carved = piece & near_ear[F].any(1); piece &= ~carved
 print('ears: %d kit vertices; carved %d faces from around them' % (len(ears), carved.sum()))
 lab_p = -np.ones(len(F), int); ip = np.where(piece)[0]; lab_p[ip] = face_components(F[ip])   # drop slivers the carve cut off
 sz = np.bincount(lab_p[ip]); piece &= np.isin(lab_p, np.where(sz >= 0.01 * sz.max())[0])
+# --feather MM: the cut follows whole triangles and the paint's own noise, so at close range the hairline is a
+# ragged line of notches. Feathering makes it a clean line: the piece's mask (1 inside, -1 outside, per vertex) is
+# blurred over the surface (a Gaussian of MM), and the piece is cut again exactly along the blurred mask's zero line,
+# through the triangles. Only the hairline is feathered, where the hair lies on the skin (within FEATHER_NEAR of it);
+# free ends standing off the head and hanging hair keep their cut. Hair never moves into skin that was left bare on
+# purpose (around a carved ear, below the back hairline or ZMIN), nor onto the neck, whose skin moves under it in the
+# clips (there the hairline is only trimmed).
+FEATHER = opt('--feather', 0.0) / 1e3
+if FEATHER:
+    FEATHER_NEAR = 0.004
+    vin = np.zeros(len(V)); vcnt = np.zeros(len(V))
+    np.add.at(vin, F.ravel(), np.repeat(piece.astype(float), 3)); np.add.at(vcnt, F.ravel(), 1.0)
+    f0 = 2 * vin / np.maximum(vcnt, 1) - 1
+    hang_v = np.zeros(len(V), bool)
+    if HANG: hang_v[F[hang_f].ravel()] = True
+    bare = ~(vin > 0) & (near_ear | no_hair(CK) | (V[:, 2] <= ZMIN))       # bare on purpose
+    bare |= ~(vin > 0) & HT_neck[CKf]                                       # the neck bends under the hair: never grown onto it
+    free_v = (sd < FEATHER_NEAR) & ~hang_v & ~bare
+    Eu = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    h = np.median(np.linalg.norm(V[Eu[:, 0]] - V[Eu[:, 1]], axis=1))
+    Ad = sparse.coo_matrix((np.ones(2 * len(Eu)), (np.r_[Eu[:, 0], Eu[:, 1]], np.r_[Eu[:, 1], Eu[:, 0]])), shape=(len(V), len(V))).tocsr()
+    deg = np.maximum(np.asarray(Ad.sum(1)).ravel(), 1)
+    steps = int(np.ceil(FEATHER ** 2 / (0.5 * h * h)))                       # each half step spreads by about h^2 / 2
+    fixed = np.where(vin > 0, 1.0, -1.0)                                     # off the hairline the cut stays where it was
+    f = np.where(free_v, f0, fixed)
+    for it in range(steps): f = np.where(free_v, 0.5 * f + 0.5 * (Ad @ f) / deg, fixed)
+    f[bare] = -1.0; f = np.minimum(f, tuck_field)                              # the tuck's line is cut exactly too
+    # cut every triangle along f = 0 (corners exactly on it are nudged inside, so no triangle collapses)
+    f = np.where(np.abs(f) < 1e-6, 1e-6, f)
+    pos = f > 0; npos = pos[F].sum(1)
+    keep_f = np.where(npos == 3)[0]; cut_f = np.where((npos == 1) | (npos == 2))[0]
+    newV, edge_id = [], {}
+    def cross(i, j):
+        k = (min(i, j), max(i, j))
+        if k not in edge_id:
+            t = np.clip(f[k[0]] / (f[k[0]] - f[k[1]]), 0.02, 0.98); edge_id[k] = (len(V) + len(newV), t, k[0]); newV.append(V[k[0]] + t * (V[k[1]] - V[k[0]]))
+        n, t, a0 = edge_id[k]; return n, (t if a0 == i else 1 - t)                # t measured from i
+    NF, NC, parent = [F[keep_f]], [CUV[keep_f]], [keep_f]
+    for fi in cut_f:
+        tri, uv = F[fi], CUV[fi]
+        r = int(np.where(pos[tri] != (npos[fi] == 2))[0][0])                     # the corner on its own side
+        a_, b_, c_ = r, (r + 1) % 3, (r + 2) % 3
+        nab, tab = cross(tri[a_], tri[b_]); nac, tac = cross(tri[a_], tri[c_])
+        uab = uv[a_] + tab * (uv[b_] - uv[a_]); uac = uv[a_] + tac * (uv[c_] - uv[a_])
+        if npos[fi] == 1:                                                        # the lone corner is inside: one triangle
+            NF.append([[tri[a_], nab, nac]]); NC.append([[uv[a_], uab, uac]]); parent.append([fi])
+        else:                                                                    # the lone corner is outside: a quad, two triangles
+            NF.append([[nab, tri[b_], tri[c_]], [nab, tri[c_], nac]]); NC.append([[uab, uv[b_], uv[c_]], [uab, uv[c_], uac]]); parent.append([fi, fi])
+    F = np.concatenate([np.asarray(x, np.int64).reshape(-1, 3) for x in NF]); CUV = np.concatenate([np.asarray(x).reshape(-1, 3, 2) for x in NC])
+    parent = np.concatenate([np.asarray(x).ravel() for x in parent]).astype(int)
+    V = np.concatenate([V, np.array(newV).reshape(-1, 3)])
+    if HANG: hang_f = hang_f[parent]
+    lab_p = face_components(F); sz = np.bincount(lab_p); piece = np.isin(lab_p, np.where(sz >= 0.01 * sz.max())[0])   # drop islands
+    print('feather: %.1f mm over %d steps (edges %.2f mm); %d vertices on the hairline free to move; %d triangles cut; piece %d -> %d faces'
+          % (FEATHER * 1e3, steps, h * 1e3, free_v.sum(), len(cut_f), len(ip), piece.sum()))
 Fp = F[piece]; used = np.unique(Fp); remap = -np.ones(len(V), int); remap[used] = np.arange(len(used))
 P = V[used].copy(); T = remap[Fp]
 E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); Es = np.sort(E, 1)
@@ -180,7 +267,27 @@ Nk = fn[fi] * flip                                                          # ou
 # vertices of its hanging faces are neither lifted nor sunk
 hanging = np.zeros(len(P), bool)
 if HANG: hanging[np.unique(T[hang_f[piece]])] = True
+if tuck_sides:                                                              # the tucked side: the head without its ear
+    sdp, fi, C = igl.signed_distance(P, KVm, HT, sign_type=igl.SIGNED_DISTANCE_TYPE_PSEUDONORMAL)[:3]
+    fn_m = np.cross(KVm[HT[:, 1]] - KVm[HT[:, 0]], KVm[HT[:, 2]] - KVm[HT[:, 0]]); fn_m /= np.maximum(np.linalg.norm(fn_m, axis=1, keepdims=True), 1e-20)
+    Nk = fn_m[fi] * flip
 low = ~edge & (sdp < MIN_GAP) & ~hanging; P[low] = C[low] + Nk[low] * MIN_GAP
+if tuck_sides:
+    # hair behind the tucked ear passes under it: pressed in (sideways) to TUCK_UNDER under the ear's back, smoothed
+    # over the surface so locks pressed by different amounts do not crumple, and never less than under the ear needs
+    d_, k_, same_, hp = tuck_at(P)
+    # the edge left by the hair cut away in front of the ear is pressed under the ear with the rest (hidden by it);
+    # only where the ear is too low to pass under does it sink into the head
+    under_e = edge & same_ & (d_ < TUCK_IN + 0.001) & (E_back[k_] - TUCK_UNDER >= MIN_GAP)
+    t_ = np.clip(1 - np.maximum(d_ - TUCK_IN, 0) / TUCK_MARGIN, 0, 1); wf = t_ * t_ * (3 - 2 * t_) * same_ * (~edge | under_e)
+    target = np.minimum(hp, np.maximum(E_back[k_] - TUCK_UNDER, MIN_GAP)); dx = wf * (target - hp)
+    need = np.where(same_ & (d_ < TUCK_IN + 0.001) & (~edge | under_e), target - hp, 0.0)
+    Et = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    At = sparse.coo_matrix((np.ones(len(Et)), (Et[:, 0], Et[:, 1])), shape=(len(P), len(P))).tocsr(); At = ((At + At.T) > 0).astype(float)
+    dg = np.maximum(np.asarray(At.sum(1)).ravel(), 1); zone = wf > 0
+    for it in range(60): dx = np.where(zone, np.minimum(0.5 * dx + 0.5 * (At @ dx) / dg, 0), dx); dx = np.minimum(dx, need)
+    P[:, 0] += np.sign(P[:, 0]) * dx
+    print('tuck: pressed %d vertices under the ear, at most %.1f mm' % ((dx < -1e-5).sum(), -dx.min() * 1e3))
 if COVER and covered:
     # --cover-ears: hair that covers the ears (a bob) is pushed out sideways where a kit ear would show through it, so
     # it passes at least COVER outside the ear (seen from the side, within 4 mm). The push spreads smoothly over
@@ -200,8 +307,12 @@ if COVER and covered:
     print('cover ears: %d verts within %.0f mm of showing an ear; pushed %d verts out, at most %.1f mm' % (len(src), COVER * 1e3, (push > 0).sum(), push.max() * 1e3))
 fn_s = np.cross(KV[HT_skull[:, 1]] - KV[HT_skull[:, 0]], KV[HT_skull[:, 2]] - KV[HT_skull[:, 0]]); fn_s /= np.linalg.norm(fn_s, axis=1, keepdims=True)
 sink = edge & ~hanging
+if tuck_sides: sink &= ~under_e
 _, fi_s, C_s = igl.point_mesh_squared_distance(P[sink], KV, HT_skull)       # the edge sinks into the skin, never into an ear
 P[sink] = C_s - fn_s[fi_s] * flip * SINK
+if tuck_sides:                                                              # beside a tucked ear: into the head without it
+    st = sink & np.isin(np.sign(P[:, 0]), tuck_sides) & (ear_t.query(P[:, 1:])[0] < TUCK_IN + TUCK_MARGIN)
+    _, fi_s, C_s = igl.point_mesh_squared_distance(P[st], KVm, HT); P[st] = C_s - fn_m[fi_s] * flip * SINK
 print('piece: %d verts, %d tris, %d edge verts; lifted %d verts to %.1f mm' % (len(P), len(T), edge.sum(), low.sum(), MIN_GAP * 1e3))
 print('thickness above the skin mm: p5 %.1f p50 %.1f p95 %.1f max %.1f' % tuple(np.quantile(sdp[~edge & ~hanging], [0.05, 0.5, 0.95, 1.0]) * 1e3))
 if HANG: print('hanging: %d verts, lowest at z %.3f' % (hanging.sum(), P[hanging, 2].min()))

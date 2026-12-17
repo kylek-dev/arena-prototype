@@ -85,9 +85,29 @@ stages. To change one thing, re-run its stage and every later stage.
 | Final textures | `textures.py` | `tex/*.png` |
 | Face presets | `faces.py` | `work/face_morphs.npz` |
 | Eyebrows | `brows.py` | `work/brows.npz`, `tex/brows_*.png` |
+| Ear fold (a body's `ear_fold` setting) | `ear_fold.py` | `work/ear_fold.npz` |
 | Hair and beards, per style (below) | `hair_refs.py` … `hair_tex.py` | `work/<stem>.npz`, `tex/<stem>*.png` |
 | Stubble | `stubble.py` | `work/stubble.npz`, `tex/stubble.png` |
 | Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-<body>.glb`, `out/kit.json` |
+
+### Ear fold
+
+`ear_fold.py` makes the `EarFold` morph target on the head (ADR 0129), which
+the game sets to 1 while the head slot holds a piece, so the ears lie flat
+inside a helmet. It is made like the elf test body's fold: the ear zone is
+the gear gate's (measured on the male head, carried to each body by vertex
+through the shared layout), and the fold comes from the body's own shape.
+Under the ears, `ears.py` makes a membrane (the zone's vertices replaced by
+the smoothest surface joining the skin around it, the head without ears);
+each side's ear is pressed in along its mean outward normal, every height
+over `rise` scaled down so the highest point stands `height` above the
+membrane, leaning back by `back` mm per mm pressed; then it is blended in by
+the zone's weight and smoothed `smooth` rounds. Settings are `BODY['ear_fold']`
+(male and female: rise 1 mm, height 3 mm, back 0.4, 3 rounds). `build_kit.py`
+adds the target after the face shapes on every `Body_Head` primitive and
+writes `earFold: {node, target}` to `kit.json` (the game's loader drops glTF
+target names). At 0 the kit is unchanged; a body without the setting gets no
+target.
 
 ### Hair and beards
 
@@ -116,9 +136,20 @@ layout (`kitlib.reference_points`), so only heights in the body's own space
    or sunk); `--cover-ears MM` is for a style that covers an ear: an ear the hair
    covers (seen from the side) is not carved, the hair is pushed out sideways
    until it passes MM outside it, and an ear tucked behind the hair is carved
-   as usual.
+   as usual, or with `--tuck` not carved: on that side the hair is lifted off
+   and sunk into the head without the ear (`ears.py`'s membrane), hair in front
+   of the ear (seen from the side) or where the ear is too low to pass under
+   is cut away, and the rest is pressed in to pass 1.5 mm under the ear's back,
+   smoothed over 10 mm around it, so the ear lies on the hair (her bob's left
+   ear). `--feather MM` smooths the hairline: the piece's mask is blurred over
+   the surface (a Gaussian of MM) where the hair lies on the skin and the piece
+   is cut again exactly along the blurred mask's zero line, through the
+   triangles, so the line has no notches. Hair never grows into skin left bare
+   on purpose or onto the neck (whose skin moves under it in the clips).
 5. `hair_low.py DENSE.npz LOW.npz NORMAL.png` (Blender): reduced to the
-   budget, charts split until each is a disc (a ponytail is a tube),
+   budget (`--clean MM` first dissolves needle triangles shorter than MM,
+   which can unwrap across a whole chart and spoil the bake), charts split
+   until each is a disc (a ponytail is a tube),
    direction charts (set `--centre` lower for a beard) unwrapped and packed with 12 px gutters,
    normal map baked from the dense piece. A hanging piece's tube is charted in
    three strips along its own centre line instead, cut every 8 cm.
@@ -137,6 +168,17 @@ the generated skin by thickness (the close crop's fade, the handlebar) are cut
 with `--paint` too: where Meshy painted hair decides the edge. The stubble
 (`stubble.py BEARD_FULL_DENSE.npz`) is the full beard's footprint on the skin
 as an alpha-blended layer of the face's quads; it is not generated.
+
+A style's `scalp` setting (`dict(close=N)`, all four of hers) adds a scalp
+layer to its piece: the scalp's own quads that lie under the hair (a ray
+straight out from each corner meets the piece), with gaps closed by N rings,
+0.7 mm above the skin, alpha-blended and tinted with the hair colour like the
+hair (material `Hair_Scalp`, alpha fading to 0 at its border). Any parting or
+gap in the hair then reads as hair, not skin. The male's styles have none.
+`run_hair.sh` rebuilds only the styles listed in `HAIR_ONLY` (`braid,bob`)
+when it is set. Her bob and braid are baked at 2048 (`--res 2048`): about 31
+and 40 px/cm, against 19 to 23 for her bun and pixie and 20 to 26 for his
+styles at 1024.
 
 In the kit, a piece follows the head's skin weights within 8 mm of it and is
 rigid on `Head` from 20 mm out (the neck's skin does not count, so the male's

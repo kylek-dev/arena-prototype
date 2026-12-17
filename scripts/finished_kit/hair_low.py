@@ -1,6 +1,6 @@
 """Game mesh for a hair or beard piece: the dense cut (hair_cut.py) reduced to a triangle budget, new UVs with
 wide gutters, and a tangent-space normal map (MikkTSpace, OpenGL +Y) baked from the dense piece.
-blender -b --factory-startup -P hair_low.py -- DENSE.npz OUT.npz NORMAL.png [--tris N] [--res R] [--centre x,y,z | --by-normal] [--no-split]
+blender -b --factory-startup -P hair_low.py -- DENSE.npz OUT.npz NORMAL.png [--tris N] [--res R] [--centre x,y,z | --by-normal] [--no-split] [--clean MM]
 KIT_CYCLES_DEVICE=CUDA bakes on the GPU (the default, CPU, is what the male kit's pieces were baked with).
 -> OUT.npz: V, F (triangles), UV per corner (glTF v down)"""
 import bpy, bmesh, os, sys, math, numpy as np
@@ -22,7 +22,9 @@ activate(low)
 dec = low.modifiers.new('dec', 'DECIMATE'); dec.decimate_type = 'COLLAPSE'; dec.ratio = TRIS / len(d['F']); dec.use_collapse_triangulate = True
 bpy.ops.object.modifier_apply(modifier=dec.name)
 bm = bmesh.new(); bm.from_mesh(low.data)
-bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6); bmesh.ops.triangulate(bm, faces=bm.faces)
+# --clean MM: collapse edges shorter than MM after the reduction (a piece whose cut or tuck left needle triangles, which
+# otherwise unwrap into huge islands); the default collapses only edges under a micrometre
+bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=float(a[a.index('--clean') + 1]) / 1e3 if '--clean' in a else 1e-6); bmesh.ops.triangulate(bm, faces=bm.faces)
 bm.to_mesh(low.data); bm.free()
 for p in low.data.polygons: p.use_smooth = True
 print('low: %d triangles' % len(low.data.polygons))
