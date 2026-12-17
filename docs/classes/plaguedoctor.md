@@ -1,11 +1,15 @@
 # PlagueDoctor
 
-**Role:** Caster · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Caster · **Status:** Built and playable, 2026-12-14 (Phase 3
+slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
+2026-12-16; see [Status](#status)). The changes below marked "proposed, to confirm" were
+taken as recommended while the user was away; see Open questions.
 **Resource:** Mana + Toxicity.
 - **Mana** (0–100) pays for utility, crowd control, defensives and the
-  builders. Starts full, regenerates 2 per second, never decays. It is the
-  long-fight limit: spamming the builders roughly breaks even, and every
-  control or utility button on top drains the pool.
+  strains. Starts full, regenerates 2 per second, never decays. It is the
+  long-fight limit: every strain, control or utility button drains the
+  pool, while Bile Needle, the basic spell, is free (proposed, to
+  confirm).
 - **Toxicity** (0–100) pays for the damage spenders. Starts at 0. Gained
   from the builders (Bile Needle +12, Toxic Dart +15), from every tick of
   the PlagueDoctor's strains on any enemy (+1 per tick per infected
@@ -20,6 +24,67 @@ and purge; close range (6–10 m) for Choke Spores and Resin Bloom.
 schools: **Alchemy** (darts, draughts, flasks, the self-heal; Poison) and
 **Nature** (spores, resin, the wasting disease). Locking out one school
 leaves the other usable.
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+with the faster recipe (2026-12-14). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/plaguedoctor.toml`](../../assets/data/classes/plaguedoctor.toml)
+  holds all 21 class abilities, Mana and Toxicity, the passives Catching
+  Fever and Virulent Load, Bile Needle as its attack and the guide, with
+  the recommendations taken on 2026-12-14 (Open questions 1–7).
+- **Behaviour tests and scenario** (step b):
+  `crates/arena-sim/src/arena_plaguedoctor_tests.rs` covers every ability
+  and the decided rules; a scripted headless scenario
+  (`crates/arena-headless/src/plaguedoctor.rs`) uses every ability.
+- **Bots** (step c): [`assets/data/bots/plaguedoctor.toml`](../../assets/data/bots/plaguedoctor.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
+  proof against the Necromancer. The class is playable.
+- **Looks and clips** (step e): every ability draws a look of its own in
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  PlagueDoctor section): poison in sickly green (pale `leaf` cores over
+  deep `leaf` glows, bile yellow `gold-5` for the darts and spores),
+  alchemy in amber over green (`gold-4` over `leaf-2`); no brown, none of
+  the Necromancer's teal or the Nightblade's violet glow. The strains are
+  its main tell: Sallow Fever a green mist drifting about the chest,
+  Wasting Ague grey-green motes withering low about the legs. Each
+  Catching Fever jump draws a thin thread of the strain's colour from the
+  carrier to the new host; a jumped copy, Fume Flask's Sallow Fever and the
+  Censer Vault smoke's slow only flare on their bearer (no flash, clip or
+  flight from the PlagueDoctor). Contaminated has its own look (bile-yellow
+  motes about the striker's hands), apart from the Shroud's veil on the
+  ally (the registry's new `procs` table,
+  [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)'s
+  PlagueDoctor section). Fume Flask and Censer Vault draw glyphs in their
+  circles; Resin Bloom an amber ring low around the caster; Plague Bell a
+  wide toll ring and a dark green halo. Every spell plays the Cast clip but
+  Censer Vault (none; the run plays from the movement). It holds nothing.
+  Toxicity shows on the unit frames' second-resource bar. Pending human
+  review.
+- **Tooltips and guide** (step f): every tooltip is a template filled from
+  the data, its numbers included (seven placeholders added,
+  [ADR 0121](../decisions/0121-tooltips-from-data.md)'s amendment); a page
+  test snapshots every filled tooltip
+  (`tests/domain/plaguedoctor-tooltips.test.ts`). The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`): its lines carry the data's numbers, and
+  `the_plaguedoctor_guide_matches_its_data` fails when a retune leaves a
+  typed number stale. Pending human review.
+- **Icons** (step d): 24 of 24 painted, none pending: the 21 abilities,
+  the passives Catching Fever and Virulent Load and the class emblem (an
+  alchemist's still dripping bile-green distillate), which the class picker
+  and the guide header show. All were made with Meshy's image-to-image
+  (nano-banana-2-1) from prompts written to the style brief, with the same
+  three style references as the other classes' icons
+  ([assets/README.md](../../assets/README.md), PlagueDoctor icons). Pending
+  human review.
+
+Not built: the faint 5 m ground ring under infected enemies and the
+Plague Bell's toll sound (both in the kit's Readability text), a held
+flask, censer or bell, a flight for Fume Flask's throw, a finisher-style
+mark on the Toxicity bar, and the PlagueDoctor's own clips (see Open
+questions).
 
 ## Identity
 
@@ -94,15 +159,27 @@ Everything else is single target, including Caustic Rupture.
 
 ## Abilities
 
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/plaguedoctor.toml`](../../assets/data/classes/plaguedoctor.toml)
+(the bots' thresholds in [`assets/data/bots/plaguedoctor.toml`](../../assets/data/bots/plaguedoctor.toml);
+shared rules such as the global cooldown, diminishing returns, control
+breaks and area caps in [`combat.toml`](../../assets/data/combat.toml)):
+tune there, not here. The data matches this file as of 2026-12-14, with
+the differences listed under Open questions; where they ever differ, the
+data is what plays.
+
 ### Damage & Burst Kit
 
 #### Bile Needle
 - **Category:** Filler / Builder
 - **Cast:** 1.6 s cast · **Cooldown:** none · **GCD:** normal
-- **Cost:** 3 Mana; generates 12 Toxicity
+- **Cost:** none (proposed, to confirm: was 3 Mana); generates 12
+  Toxicity
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** deals 6% Poison damage. School: Alchemy.
+- **Dispel:** None (nothing lasts).
 - **Use:** the spammable cast between setups; builds Toxicity for Caustic
   Rupture. Weak while being chased, since the cast stops movement.
 - **Icon brief:** a long glass needle dripping yellow-green bile against a
@@ -117,6 +194,7 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** deals 4% Poison damage, then applies **Sallow Fever**, a
   Poison damage-over-time strain: 1.5% every 2 s for 12 s (9% total).
   Refreshing it on the same target resets the duration. School: Alchemy.
+- **Dispel:** Poison (Sallow Fever).
 - **Use:** the opener on every enemy and the instant to press while
   moving; keeps Sallow Fever rolling so Catching Fever has something to
   spread.
@@ -135,6 +213,7 @@ Everything else is single target, including Caustic Rupture.
   damage is dealt at once, increased by 50% (up to 13.5% extra). The
   rupture stays on the target: nearby enemies take nothing and catch no
   strain. School: Alchemy.
+- **Dispel:** None (nothing lasts).
 - **Use:** the hard hit that forces a defensive once the target is
   stunned, rooted or slept elsewhere. Consuming the strain leaves the
   target clean until Toxic Dart or a Catching Fever jump reinfects it.
@@ -150,11 +229,15 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** for 12 s: the PlagueDoctor's Poison and Nature damage is
   increased by 20%; Catching Fever pulses every 1 s instead of every 3 s
   and reaches 8 m instead of 5 m (the cap of 3 enemies per strain does
-  not change); Toxicity costs are halved. A tolling
+  not change); Toxicity costs are halved (rounding down: Fume Flask's 25 costs 12;
+  proposed, to confirm). A tolling
   bell sound and a dark green halo on the caster show the buff to both
   teams.
+- **Dispel:** Magic (a buff).
 - **Use:** the team's main attack window: open it with both strains
-  already spread, then cast Caustic Rupture twice on the kill target.
+  already spread, then one half-cost Caustic Rupture on the kill target
+  (its 12 s cooldown fits one in the bell) and Mercy Dose to finish
+  (proposed, to confirm: was "Caustic Rupture twice").
 - **Icon brief:** a tarnished iron hand bell wrapped in green mist,
   ringing, ominous and still.
 
@@ -171,6 +254,7 @@ Everything else is single target, including Caustic Rupture.
   (up to 12%) and catch Sallow Fever on entering and each second they
   stay (refreshing it). Each tick generates 1 Toxicity per enemy hit (at
   most 3). School: Alchemy.
+- **Dispel:** Poison (the Sallow Fever it leaves).
 - **Use:** thrown on a healer's pillar or on the melee rooted by Resin
   Bloom, between Plague Bell windows; it denies ground and makes stacking
   expensive.
@@ -187,6 +271,7 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** deals 14% Poison damage, plus 3% for each of the
   PlagueDoctor's strains on the target (Sallow Fever, Wasting Ague; up to
   20% total). School: Alchemy.
+- **Dispel:** None (nothing lasts).
 - **Use:** the instant kill shot through healing once a target dips low.
 - **Icon brief:** a small black-glass vial on a silver spoon, one drop
   falling, quiet and final.
@@ -201,6 +286,7 @@ Everything else is single target, including Caustic Rupture.
 - **Area:** single target
 - **Effects:** interrupts the target's cast and locks out that spell's
   school for 4 s. School: Alchemy.
+- **Dispel:** None (the lockout is no aura).
 - **Use:** kick the enemy healer's big heal or a caster's hard-hitter.
 - **Icon brief:** a thin needle piercing a stylised throat silhouette,
   pale skin tones with a green tip, sharp and quick.
@@ -211,8 +297,9 @@ Everything else is single target, including Caustic Rupture.
 - **Cost:** 10 Mana
 - **Range / target:** 25 m, Enemy
 - **Area:** single target
-- **Effects:** Stun for 4 s (a paralytic that locks every muscle).
-  School: Alchemy.
+- **Effects:** Stun for 3 s (a paralytic that locks every muscle;
+  proposed, to confirm: was 4 s). School: Alchemy.
+- **Dispel:** Magic (crowd control).
 - **Use:** on the kill target at the start of a burst window so it cannot
   press defensives while Caustic Rupture lands.
 - **Icon brief:** a grey-violet dart sunk into a stiffened, frost-pale
@@ -229,6 +316,7 @@ Everything else is single target, including Caustic Rupture.
   break it, and Catching Fever does not jump onto a unit under the
   PlagueDoctor's incapacitate. Other players' damage-over-time effects
   still break it. School: Alchemy.
+- **Dispel:** Magic (crowd control).
 - **Use:** sleep the enemy healer for the length of a push. The cost is
   real: it removes your own pressure from that target.
 - **Icon brief:** a lavender phial with a drowsy poppy-head stopper
@@ -245,9 +333,10 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** Silence for 3 s on up to 3 enemies in the cone (a coughing
   fit: no spells, weapon blows allowed). Each unit hit has its own
   diminishing returns for Silence. School: Nature.
-- **Use:** stop two casters at once, or silence a healer and a nearby
+- **Dispel:** Magic (crowd control).
+- **Use:** stop up to three casters at once, or silence a healer and a nearby
   caster to start a push. Shorter than the kit's single-target control
-  (Rigor Dart 4 s on the same 45 s cooldown, Slumber Phial 7 s), because
+  (Rigor Dart 3 s on the same 45 s cooldown, Slumber Phial 7 s), because
   it can catch three enemies.
 - **Icon brief:** a fan of ochre spores bursting from a split seed pod,
   choking yellow-brown cloud, dry and harsh.
@@ -260,6 +349,7 @@ Everything else is single target, including Caustic Rupture.
 - **Area:** single target
 - **Effects:** deals 2% Nature damage and slows movement by 50% for 6 s.
   School: Nature.
+- **Dispel:** Magic (crowd control: the slow).
 - **Use:** kept on melee chasing the PlagueDoctor or its healer, and on
   casters trying to reach a pillar.
 - **Icon brief:** a wooden dart with a gnarled root tip, pale blue numbing
@@ -276,7 +366,8 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** Root for 3 s on up to 3 enemies within 6 m. Damage does
   not break it. Each unit hit has its own diminishing returns for Root.
   School: Nature.
-- **Use:** peel up to two melee off yourself or your healer, then step
+- **Dispel:** Magic (crowd control).
+- **Use:** peel up to three melee off yourself or your healer, then step
   away; or hold two enemies in place inside a Fume Flask so Catching
   Fever can pass between them.
 - **Icon brief:** sticky amber resin erupting in a ring around a pair of
@@ -305,6 +396,7 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** removes all damage-over-time effects on the PlagueDoctor,
   then for 8 s: damage taken reduced by 50% and immune to Poison damage.
   School: Alchemy.
+- **Dispel:** None (it cannot be purged).
 - **Use:** traded against the enemy's major burst cooldown; strongest
   against other poisoners and bleed-heavy melee.
 - **Icon brief:** a cracked clay jar of dark antidote paste with a
@@ -318,6 +410,7 @@ Everything else is single target, including Caustic Rupture.
 - **Area:** single target
 - **Effects:** an absorb shield of 15% of max health for 10 s (the
   physician's waxed oilskin coat sheds the blows). School: Alchemy.
+- **Dispel:** Magic (a buff: the shield).
 - **Use:** traded against a mini-burst or used to finish a Bile Needle
   cast under pressure.
 - **Icon brief:** the shoulder of a long black waxed coat with water-like
@@ -329,8 +422,9 @@ Everything else is single target, including Caustic Rupture.
 - **Cost:** 20 Mana
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** heals the PlagueDoctor for 15% of max health. School:
-  Alchemy.
+- **Effects:** heals the PlagueDoctor for 10% of max health (3,000;
+  proposed, to confirm: was 15%). School: Alchemy.
+- **Dispel:** None (nothing lasts).
 - **Use:** cast behind a pillar when the team's healer is controlled.
   Locking out Alchemy also locks this heal.
 - **Icon brief:** a mortar and pestle holding a glowing amber paste with
@@ -352,6 +446,7 @@ Everything else is single target, including Caustic Rupture.
   started: up to 3 enemies inside are slowed by 30% while they stay
   (weaker than Numbroot Dart's 50%). The smoke deals no damage and
   spreads no strain.
+- **Dispel:** Magic (the smoke's slow).
 - **Use:** break away from melee and make them chase through the smoke,
   or reach a pillar after being forced into the open.
 - **Icon brief:** a swinging brass censer on a chain trailing grey-green
@@ -365,6 +460,7 @@ Everything else is single target, including Caustic Rupture.
 - **Area:** single target
 - **Effects:** removes roots and slows on the caster, then for 4 s:
   movement speed +50% and immune to roots and slows. School: Alchemy.
+- **Dispel:** Magic (a buff).
 - **Use:** cross the arena to a pillar, or escape a root before a melee
   closes in.
 - **Icon brief:** a small vial of liquid silver splashing upward, bright
@@ -380,7 +476,12 @@ Everything else is single target, including Caustic Rupture.
 - **Area:** single target (it is a strain, so it spreads by Catching Fever)
 - **Effects:** applies **Wasting Ague**, a Nature strain for 10 s: healing
   received reduced by 30% and 1% Nature damage every 2 s. Copies spread by
-  Catching Fever keep the 30% but last at most 5 s. School: Nature.
+  Catching Fever keep the 30% but last at most 5 s. Cleansing it (a
+  Poison cleanse, or one of Nature damage over time) takes the damage over
+  time and leaves the healing cut, which is undispellable like every
+  healing reduction (proposed, to confirm). School: Nature.
+- **Dispel:** Poison for the damage over time; None for the healing
+  cut (proposed, to confirm).
 - **Use:** kept on the kill target; when the enemy team stacks, it walks
   onto the healer too.
 - **Icon brief:** a withered grey-green hand with cracked skin and a faint
@@ -395,6 +496,7 @@ Everything else is single target, including Caustic Rupture.
 - **Effects:** deals 3% Poison damage and removes one buff from the
   target: absorb shields first, then heal-over-time effects, then other
   magic buffs. School: Alchemy.
+- **Dispel:** None (nothing lasts).
 - **Use:** burn a shield off the kill target before Caustic Rupture, or
   strip a heal-over-time during a push.
 - **Icon brief:** a splash of white caustic lye eating through a glowing
@@ -408,6 +510,7 @@ Everything else is single target, including Caustic Rupture.
 - **Area:** single target
 - **Effects:** removes all Poison and Nature damage-over-time effects and
   one slow or root from the target. School: Alchemy.
+- **Dispel:** None (nothing lasts).
 - **Use:** clean an ally of enemy poisons or free a rooted healer; the
   PlagueDoctor understands toxins from both sides.
 - **Icon brief:** coarse white salt crystals pouring from a paper sachet
@@ -424,6 +527,7 @@ Everything else is single target, including Caustic Rupture.
   damage for 4 s. Contamination deals no damage and applies no strain,
   so the Shroud does not become a third area damage source. Each enemy
   can be Contaminated once per Shroud. School: Alchemy.
+- **Dispel:** Magic (the shroud and the Contamination).
 - **Use:** on a teammate under a melee train when their own defensives are
   gone; punishes whoever keeps hitting them.
 - **Icon brief:** a translucent green hooded veil draped over a
@@ -442,10 +546,16 @@ Everything else is single target, including Caustic Rupture.
   carrier per strain per pulse. The copy has the carrier's remaining
   duration and the same tick damage (Wasting Ague copies last at most
   5 s). A strain can be on at most 3 enemies at once from one
-  PlagueDoctor (the area damage cap); no ability or buff raises it. Each
-  jump generates 5 Toxicity. Enemy summons count as carriers and hosts
-  and take up a place in the cap. Cleansing a carrier cures only that
-  carrier.
+  PlagueDoctor (the area damage cap); no ability or buff raises it. When
+  a strain is already on 3 enemies and the PlagueDoctor casts it directly
+  on a fourth, the strain leaves the enemy it last cast it on directly
+  (not one it reached by a jump) and lands on the new target; if that
+  enemy no longer carries it, the copy with the least time left goes
+  instead. Recasting a strain on an enemy that already carries it only
+  refreshes it. Each jump generates 5 Toxicity. Enemy summons count as carriers and hosts
+  and take up a place in the cap. Cleansing a carrier takes only that
+  carrier's copy, and leaves Wasting Ague's healing cut (proposed, to
+  confirm: was "cures it").
 - **Readability:** infected enemies wear a sickly green mist and show a
   faint 5 m ring on the ground, visible to both teams; a thin green thread
   draws between carrier and new host on each jump.
@@ -455,8 +565,10 @@ Everything else is single target, including Caustic Rupture.
 
 ### Virulent Load
 - **Category:** passive
-- **Effects:** enemies carrying both Sallow Fever and Wasting Ague take
-  10% more damage from the PlagueDoctor's Poison abilities.
+- **Effects:** enemies carrying both of the PlagueDoctor's own Sallow
+  Fever and Wasting Ague take 10% more Poison damage from it, Sallow
+  Fever's ticks included (proposed, to confirm). Data: the passive effect
+  `TargetAurasDamage` (RULES_VERSION 44).
 - **Use:** rewards keeping both strains up on the kill target before a
   burst window.
 
@@ -469,15 +581,15 @@ from every tick. Bile Needle fills the rest while the opponents decide
 whether to spread out (losing mutual support) or keep stacking.
 
 **Setup and mini-burst.** Around 30–45 s windows: Resin Bloom roots up
-to two melee who closed in, Fume Flask goes on top of them, Censer Vault
-takes the PlagueDoctor out and its smoke slows up to two chasers. The
+to three melee who closed in, Fume Flask goes on top of them, Censer Vault
+takes the PlagueDoctor out and its smoke slows up to three chasers. The
 flask reseeds Sallow Fever every second on up to three enemies and pays
 Toxicity back. Between flasks, the only spreading damage is Catching
 Fever; everything the PlagueDoctor presses is single target.
 
 **Burst window.** Slumber Phial the healer (curing your strains on them),
-Rigor Dart the kill target, ring Plague Bell, then two Caustic Ruptures
-at half cost on the kill target; Mercy Dose finishes anyone under 30%.
+Rigor Dart the kill target, ring Plague Bell, then a half-cost Caustic
+Rupture on the kill target; Mercy Dose finishes anyone under 30%.
 Under the bell, strains jump every second across 8 m (still at most three
 hosts), so a second enemy often ends the window low too.
 
@@ -513,10 +625,10 @@ sustained melee pressure once Censer Vault and Resin Bloom are spent.
   interrupt cue; it only hits the one target.
 - Fume Flask is a visible cloud on a 40 s cooldown that hurts at most
   three enemies: leave it, and once it is spent there is no area damage
-  but the strains. Resin Bloom only reaches 6 m and roots at most two:
-  melee that wait outside it until it is used, or a third melee, can
+  but the strains. Resin Bloom only reaches 6 m and roots at most three:
+  melee that wait outside it until it is used, or a fourth unit, can
   stick afterwards. Choke Spores and the Censer Vault smoke also catch at
-  most two.
+  most three.
 - Lock the Alchemy school to stop the damage and self-heal; the Nature
   school (roots, silences, slows, Wasting Ague) keeps working, so do not
   expect a full shutdown.
@@ -530,7 +642,7 @@ sustained melee pressure once Censer Vault and Resin Bloom are spent.
   70°), around caster (Resin Bloom 6 m); ground-target position
   representation.
 - **Area target caps:** nearest to the centre (or caster) first, 3 for
-  Fume Flask ticks, 2 for Choke Spores and Resin Bloom; for the Censer
+  Fume Flask ticks, Choke Spores and Resin Bloom; for the Censer
   Vault zone, at most 3 enemies affected at a time, the first to enter.
 - **Spreading damage-over-time (Catching Fever):** periodic jump of an
   aura to the nearest unaffected enemy within a radius and line of sight,
@@ -567,14 +679,107 @@ sustained melee pressure once Censer Vault and Resin Bloom are spent.
 
 ## Open questions
 
+Taken as recommended on 2026-12-14 while the user was away (Phase 3 slice
+1), each **proposed, to confirm**:
+
+1. Cleansing Wasting Ague's damage over time leaves its healing cut (the
+   healing reduction is undispellable); was "cleansing a carrier cures it".
+2. Plague Bell fits one Caustic Rupture plus Mercy Dose; was "Caustic
+   Rupture twice".
+3. Rigor Dart's stun is 3 s; was 4 s.
+4. Virulent Load raises Sallow Fever's ticks too (a new data-driven
+   passive effect, `TargetAurasDamage`: +X% damage of a category against a
+   target bearing the dealer's own auras of every listed ability).
+5. Spreading stays as written (the class's signature exception to area
+   caps); to be measured with the balance tool.
+6. Theriac heals 10% (3,000); was 15%.
+7. Bile Needle, the basic spell, costs no Mana (like the Necromancer's
+   Pallid Bolt; at 3 Mana a cast it starved the kit, which lost every
+   measured match). Mana still regenerates 2 a second. The alternative:
+   keep the 3 Mana and regenerate 5 a second.
+
+Defaults taken where the text left a number open (also to confirm):
+health 30,000; the attack input casts Bile Needle; Mana regenerates 2 a
+second; area crowd control caps at 3; strains pulse every 3 s within 5 m
+to at most 3 hosts, Wasting Ague copies lasting 5 s at most; Toxicity +5
+per jump, +1 per strain tick, +1 per Fume Flask tick and enemy (3 at
+most); dispels as listed under each ability (Sallow Fever Poison; crowd
+control, Contamination and buffs Magic; Mithridate undispellable);
+halved costs round down; summons carry strains and count toward the cap.
+
+Proposed defaults of slice 3 (2026-12-14, looks, tooltips and guide; user
+to review, each **proposed, to confirm**):
+
+- *Palette.* Poison sickly green (`leaf-5` to `-7` over `leaf-2`/`-3`),
+  bile yellow over green for Bile Needle, Choke Spores and Contaminated
+  (`gold-5`), alchemy amber over green (`gold-4` over `leaf-2`: Resin
+  Bloom, Theriac; Mithridate gold over green). The kit's ochre spores are
+  drawn bile yellow (ochre is a brown swatch, ADR 0122); the lavender
+  sleep (`arcane-5`) and the numbing blue (`sky-5`) keep a green glow, so
+  no PlagueDoctor look borrows the Necromancer's teal or the Nightblade's
+  violet glow.
+- *Strain marks.* Sallow Fever: six green motes drifting slowly about the
+  chest; Wasting Ague: five grey-green motes low about the legs turning
+  the other way. Both puff small on each tick. Is the difference enough at
+  range, with both on one enemy?
+- *Catching Fever's thread.* Each jump draws a thin ribbon in the
+  strain's colour from the carrier to the new host for 0.7 s, when the
+  viewer sees both; the copy only flares on its host (no flash, clip or
+  flight from the PlagueDoctor). The kit's faint **5 m ground ring** under
+  every infected enemy is not drawn (it needs a per-unit ring, not an area
+  ring); the guide's counterplay says "stand more than 5 m apart (the
+  green mist)" instead of "out of each other's rings".
+- *Zone and proc auras draw no cast.* An aura a zone lays (Fume Flask's
+  Sallow Fever, the Censer smoke's slow) or a reactive proc lays on the
+  striker (Contaminated) used to make the PlagueDoctor flash, play the
+  cast clip and fly a projectile at each bearer every time; now they only
+  flare on the bearer. This applies to every class (the Necromancer's
+  Gravemire mire slow included); a direct cast of the same ability inside
+  the zone still flies and flashes.
+- *Contaminated's own look.* Three bile-yellow motes close about the
+  striker's hands, turning backwards, and a small burst as it lands; the
+  Shroud on the ally is a loose ring of ten pale green motes bobbing from
+  hem to shoulder.
+- *Fume Flask's throw.* An instant ground cast sends no event, so the
+  throw draws no flight or flash; the cloud's nine-pointed glyph appears
+  where it lands. A flask flight would need a cast event for ground
+  spells (a small protocol change).
+- *Plague Bell.* A wide toll ring at chest height (the 8 m reach drawn at
+  4 m) and a dark green halo over the head for 12 s; **no bell sound**
+  (no spell audio exists yet).
+- *Toxicity bar.* Toxicity shows on the unit frames' second-resource bar;
+  it has no mark (the mark is a spend-all finisher's least, and the
+  PlagueDoctor's spenders have fixed costs). A mark at Caustic Rupture's
+  40 is possible: confirm.
+- *Held item and clips.* Empty-handed: no flask, censer or bell model is
+  shipped. The repository's CC0 Quaternius props include potions
+  (`assets/quaternius/props/Exports/glTF/Potion_1.gltf`, `Potion_4.gltf`)
+  that could become a held flask through the finished-weapon build in
+  palette colours (no Meshy); not done. Every spell plays the cast gesture
+  and Censer Vault none. **Missing clips:** a throw (darts, flasks), a
+  censer swing and leap, a bell ring, a drink (Quicksilver Tonic,
+  Mithridate) and a spore-pod burst.
+- *Tooltips.* Seven placeholders state the numbers that were words:
+  `{spread}` ("every 3 seconds within 5 m, on at most 3 enemies at once"),
+  `{copy}`, `{zone_damage}`, `{per_aura}`, `{jump}`, `{cost_cut}` and
+  `{proc_percent}`. "Magic (Magic)" now reads "(Magic)"; Fume Flask and
+  Censer Vault no longer say "within 6 m of you" for a cloud or a patch
+  left behind. Plague Bell says "rounded down" for the halved costs.
+
+Considered after a second review and not applied (offered to the user):
+Slumber Phial 6 s, Numbroot Dart a 12 s cooldown, Mercy Dose capped at
+5,000.
+
+Still open:
+
 - Is a 3-enemy host cap per strain right in 2v2, where it covers the whole
   team plus a pet? Should 2v2 cap at 2?
 - Should Catching Fever pick the nearest enemy, or the one with the fewest
   strains, to make spreading more predictable to read?
 - Does Wasting Ague spreading to the healer make healing reduction too
   easy to maintain? Shorter spread copies (5 s) are the first lever.
-- Is a 4 s ranged stun at 25 m too strong for a caster that also has a
-  7 s spammable incapacitate? Try 3.5 s or 20 m.
+- Is a ranged stun at 25 m too strong for a caster that also has a 7 s
+  spammable incapacitate? **Proposed, to confirm:** 3 s (was 4 s).
 - Now that Caustic Rupture is single target, does consuming Sallow Fever
   feel rewarding, or like a loss with no reseed to make up for it? If it
   feels bad, leave a fresh strain on the target instead of adding a

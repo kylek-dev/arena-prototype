@@ -9,7 +9,9 @@ import {
   type QueueState,
 } from "../../domain/matchmaking";
 import { ratingChangeText } from "../../domain/ranked";
+import { formatAmount } from "../../domain/numbers";
 import { Rewards } from "./Rewards";
+import { DeathRecaps } from "../combat-log/DeathRecaps";
 import { useQueueBarVisible } from "../queue/QueueBar";
 import type { LinkState } from "../../domain/network";
 import {
@@ -74,7 +76,7 @@ function TeamRows({
               key={column.key}
               className={`scoreboard-stat${sort.key === column.key ? " sorted" : ""}`}
             >
-              {row[column.key]}
+              {formatAmount(row[column.key])}
             </td>
           ))}
         </tr>
@@ -88,7 +90,7 @@ function TeamRows({
             key={column.key}
             className={`scoreboard-stat${sort.key === column.key ? " sorted" : ""}`}
           >
-            {totals[column.key]}
+            {formatAmount(totals[column.key])}
           </td>
         ))}
       </tr>
@@ -218,6 +220,7 @@ function ScoreboardModal({
           </table>
         </div>
 
+        <DeathRecaps />
         {rewarded && <Rewards reward={rewarded} />}
 
         <footer className="scoreboard-footer">

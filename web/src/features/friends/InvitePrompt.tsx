@@ -3,6 +3,7 @@ import { IDLE_QUEUE, challengeText, noticeText } from "../../domain/matchmaking"
 import { matchQueue } from "../../state/network";
 import { createStore, useStore } from "../../state/store";
 import { useCenterFree } from "../center/CenterPanel";
+import { ClassSelect } from "../class-picker/ClassPicker";
 import "./friends.css";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
@@ -14,7 +15,8 @@ const NO_QUEUE = createStore(IDLE_QUEUE);
  *
  * Challenges to a 1v1 (ADR 0060) share the place: another player's with
  * Accept (a match follows) and Decline (they are told), one's own while it
- * waits, with Withdraw, and what became of either. */
+ * waits, with Withdraw, and what became of either. Both show the class the
+ * player will play, to change before the match (ADR 0097). */
 export function InvitePrompt() {
   const queue = useStore(matchQueue, (q) => q);
   const invites = useStore(queue?.state ?? NO_QUEUE, (s) => s.invites);
@@ -72,6 +74,8 @@ export function InvitePrompt() {
           <p>
             Your challenge to <strong>{waiting.to}</strong> is waiting for an answer.
           </p>
+          {/* Changed here, the class still counts for this challenge (ADR 0097). */}
+          <ClassSelect label="Your class" />
           <div className="invite-prompt-actions">
             <Button
               size="1"
@@ -95,6 +99,8 @@ export function InvitePrompt() {
           <p>
             <strong>{challenge.from}</strong> challenges you to a 1v1.
           </p>
+          {/* Sent with the answer (ADR 0097). */}
+          <ClassSelect label="Your class" />
           <div className="invite-prompt-actions">
             <Button
               size="1"

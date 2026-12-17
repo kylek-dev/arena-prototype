@@ -4,7 +4,12 @@ import { afterEach, expect, it } from "vitest";
 import type { MatchTicket } from "../../web/src/domain/network";
 import { CustomLobby } from "../../web/src/features/custom-lobby/CustomLobby";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
-import { playTab } from "../../web/src/state/windows";
+import { classGuide, playTab } from "../../web/src/state/windows";
+import { WindowDock } from "../../web/src/features/launcher/WindowDock";
+import { installInput } from "../../web/src/runtime/input-router";
+import { classById, classLabel } from "../../web/src/domain/classes";
+import { classChoice } from "../../web/src/state/class-choice";
+import type { ClassRow } from "../../web/src/generated/spells.js";
 import { QueueBar } from "../../web/src/features/queue/QueueBar";
 import { Scoreboard } from "../../web/src/features/scoreboard/Scoreboard";
 import { createQueue, installPartyLinks, type Queue } from "../../web/src/runtime/matchmaking";
@@ -390,4 +395,58 @@ it("handles non-host controls, spectator notices, kicks, and suppresses auto-ope
   fake.say({ type: "lobby_left", reason: "kicked" });
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByRole("status").textContent).toContain("removed you from the custom lobby");
+});
+
+it("opens the class guide above the lobby, Escape closing the guide first, and closes it with the lobby", async () => {
+  document.body.innerHTML = '<canvas id="arena" tabindex="0"></canvas>';
+  const canvas = document.getElementById("arena") as HTMLCanvasElement;
+  const router = installInput(canvas, () => {});
+  const fake = fakeQueue();
+  matchQueue.set(fake.queue);
+  playTab.set("host");
+  try {
+    render(
+      <>
+        <PlayWindow />
+        <CustomLobby />
+        <WindowDock />
+      </>,
+      { wrapper: TooltipProvider },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Host custom match" }));
+    fake.open();
+    fake.say({
+      type: "lobby",
+      code: "K7P2QX",
+      mode: "1v1",
+      settings: { version: 1, map: "colosseum", round_seconds: 1200 },
+      spectator_slots: 4,
+      you: 1,
+      host: true,
+      can_start: false,
+      members: [{ id: 1, slot: "team_a", host: true, you: true }],
+    });
+    const lobby = screen.getByRole("dialog", { name: /Custom match · 1v1/ });
+    fireEvent.click(within(lobby).getByRole("button", { name: "Change class" }));
+    const chosen = classById(classChoice.get()) as ClassRow;
+    fireEvent.click(within(lobby).getByRole("button", { name: `${classLabel(chosen)} guide` }));
+    expect(classGuide.get()).toBe(chosen.id);
+    // Drawn above the lobby (ADR 0124).
+    const guide = screen.getByRole("dialog", { name: "Class guide" });
+    expect(guide.closest(".window-dock")?.classList.contains("raised")).toBe(true);
+    // Escape closes the guide, not the lobby.
+    canvas.focus();
+    fireEvent.keyDown(window, { key: "Escape", code: "Escape" });
+    expect(classGuide.get()).toBeNull();
+    expect(customLobbyVisible.get()).toBe(true);
+    // Opened again, it closes with the lobby rather than staying behind.
+    fireEvent.click(within(lobby).getByRole("button", { name: `${classLabel(chosen)} guide` }));
+    expect(classGuide.get()).toBe(chosen.id);
+    act(() => customLobbyVisible.set(false));
+    expect(classGuide.get()).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Class guide" })).toBeNull();
+  } finally {
+    router.dispose();
+    classGuide.set(null);
+  }
 });

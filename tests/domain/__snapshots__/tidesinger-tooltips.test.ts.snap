@@ -1,0 +1,258 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Tidesinger's tooltips > fill every ability of its kit from the data 1`] = `
+{
+  "Break Free": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: None",
+    ],
+    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+  },
+  "Breakwater Veil": {
+    "facts": [
+      "Cost: 20 Cadence",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 30 m",
+      "School: Tide",
+      "Dispel: Magic",
+    ],
+    "text": "Raise a wall of water before an ally within 30 m (never yourself): it absorbs 5,400 damage for 8 seconds (Magic). Broken through, the ally moves 30% faster for 3 seconds. Costs 20 Cadence.",
+  },
+  "Brimwater": {
+    "facts": [
+      "Cost: 35 Cadence",
+      "Cast: 2.5 s",
+      "Cooldown: 10 s",
+      "Range: 30 m",
+      "School: Tide",
+      "Area: Up to 3 allies within 8 m of the point",
+    ],
+    "text": "Ground target, radius 8 m. Let a pool brim over at a point within 30 m: up to 3 allies within 8 m of the point, you included, heal 4,200. Costs 35 Cadence.",
+  },
+  "Clearing Refrain": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: 30 m",
+      "School: Song",
+      "Area: Up to 2 allies within 8 m of the point",
+    ],
+    "text": "Ground target, radius 8 m. Sing a rain over a point within 30 m: up to 2 allies within 8 m of the point, you included, lose 1 harmful effect each, a root or slow included, never a stun, incapacitate, fear or silence.",
+  },
+  "Clearwater Rinse": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 8 s",
+      "Range: 30 m",
+      "School: Song",
+    ],
+    "text": "Rinse up to 3 harmful effects off a friend within 30 m: any dispel type, roots and slows too, never a stun, incapacitate, fear or silence. Each one washed away heals them 900 and builds 5 Cadence.",
+  },
+  "Dragging Eddy": {
+    "facts": [
+      "Cost: 15 Cadence",
+      "Cast: Instant",
+      "Cooldown: 12 s",
+      "Range: 35 m",
+      "School: Tide",
+      "Area: Up to 3 enemies within 7 m of the point",
+    ],
+    "text": "Ground target, radius 7 m. Open a whirlpool at a point within 35 m for 6 seconds: up to 3 enemies within 7 m of the point are 50% slower, for 1 second more after leaving (Magic). As it ends, those still inside are dragged 3 m toward its centre. Costs 15 Cadence.",
+  },
+  "Drawn Ashore": {
+    "facts": [
+      "Cost: 15 Cadence",
+      "Cast: Instant",
+      "Cooldown: 90 s",
+      "Range: 30 m",
+      "School: Tide",
+      "Diminishing returns: Displacement",
+    ],
+    "text": "Heal an ally below 30% health within 30 m (never yourself) for 6,000, then a wave carries them up to 10 m toward you. Costs 15 Cadence.",
+  },
+  "Drowned Note": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 24 s",
+      "Range: 25 m",
+      "School: Song",
+    ],
+    "text": "Sing a note that drowns an enemy's voice within 25 m: interrupt its cast and lock out that spell's school for 3 seconds. Off the global cooldown.",
+  },
+  "Floodtide Canticle": {
+    "facts": [
+      "Cost: None",
+      "Cast: Channel 4 s, 8 pulses",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: Song",
+      "Area: Up to 3 allies within 12 m of you",
+    ],
+    "text": "Channel a rising song for 4 seconds, standing: 8 pulses heal up to 3 allies within 12 m of you, you first, 1,200 each. Sung to the end, it washes one harmful effect off each of them (never crowd control) and builds 20 Cadence.",
+  },
+  "Flowing Stride": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Song",
+      "Dispel: Magic",
+    ],
+    "text": "Shake off your roots and slows and ignore new ones for 5 seconds, moving 40% faster (Magic). Off the global cooldown.",
+  },
+  "Freshet": {
+    "facts": [
+      "Cost: 15 Cadence",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Tide",
+    ],
+    "text": "Call up a spring of fresh water: heal yourself for 3,000. Off the global cooldown. Costs 15 Cadence.",
+  },
+  "Hollow of the Wave": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 90 s",
+      "Range: 30 m",
+      "School: Tide",
+      "Dispel: Magic",
+    ],
+    "text": "Shelter a friend within 30 m in the curl of a wave for 6 seconds (Magic): they take 30% less damage, and no knockback or pull moves them.",
+  },
+  "Lilting Rill": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Song",
+      "Dispel: Magic",
+    ],
+    "text": "Sing a slow current around a friend within 30 m: it heals 750 every 1.5 seconds for 9 seconds (4,500 in all; Magic). A recast refreshes it. Builds 12 Cadence.",
+  },
+  "Mounting Swell": {
+    "facts": [
+      "Cost: 25 Cadence",
+      "Cast: 2 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Tide",
+    ],
+    "text": "Raise a heavy swell under a friend within 30 m: heal them 8,400. Costs 25 Cadence.",
+  },
+  "Nacre Mantle": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: Tide",
+      "Dispel: Magic",
+    ],
+    "text": "Draw plates of mother-of-pearl over yourself: take 30% less damage for 8 seconds (Magic). Off the global cooldown.",
+  },
+  "Rolling Breaker": {
+    "facts": [
+      "Cost: 20 Cadence",
+      "Cast: 1.5 s",
+      "Cooldown: 24 s",
+      "Range: 18 m",
+      "School: Tide",
+      "Area: Up to 3 enemies in a line 18 m long and 4 m wide toward the target",
+      "Diminishing returns: Displacement",
+    ],
+    "text": "Roll a breaker toward an enemy within 18 m: it alone takes 2,400 Water damage, and up to 3 enemies in a line 18 m long and 4 m wide toward the target are pushed 5 m away from you. Costs 20 Cadence.",
+  },
+  "Saltlash": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 5 s",
+      "Range: 25 m",
+      "School: Tide",
+      "Dispel: Magic",
+    ],
+    "text": "Crack a whip of seawater at an enemy within 25 m: 2,400 Water damage, and 30% slower for 2 seconds (Magic).",
+  },
+  "Saltmouth": {
+    "facts": [
+      "Cost: 10 Cadence",
+      "Cast: Instant",
+      "Cooldown: 25 s",
+      "Range: 20 m",
+      "School: Tide",
+      "Dispel: Magic",
+      "Diminishing returns: Silence",
+    ],
+    "text": "Fill an enemy's mouth with salt water within 20 m: a silence for 3 seconds, no spells (Magic). Costs 10 Cadence.",
+  },
+  "Shoalsleep Air": {
+    "facts": [
+      "Cost: None",
+      "Cast: 1.7 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Song",
+      "Dispel: Magic",
+      "Diminishing returns: Incapacitate",
+    ],
+    "text": "Sing an enemy within 30 m to sleep on the swell: an incapacitate for 6 seconds; any damage breaks it (Magic). Builds 5 Cadence.",
+  },
+  "Sink Beneath": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 3 min",
+      "Range: Self",
+      "School: Tide",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Melt into a pool for 4 seconds (undispellable): immune to damage and crowd control, moving 40% slower. You cannot cast, and your Cadence neither rises nor fades. Off the global cooldown.",
+  },
+  "Spindrift Ring": {
+    "facts": [
+      "Cost: 20 Cadence",
+      "Cast: Instant",
+      "Cooldown: 25 s",
+      "Range: Self",
+      "School: Tide",
+      "Area: Up to 2 enemies within 8 m of you",
+      "Diminishing returns: Displacement",
+    ],
+    "text": "Burst a ring of spray around you: up to 2 enemies within 8 m of you are thrown 8 m away (Displacement diminishing returns). Costs 20 Cadence.",
+  },
+  "Sunken Bell": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 20 m",
+      "School: Song",
+      "Dispel: Magic",
+      "Diminishing returns: Stun",
+    ],
+    "text": "Ring a drowned bell inside the head of an enemy within 20 m: a stun for 3 seconds (Magic).",
+  },
+  "Wavecrest Glide": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 20 s",
+      "Range: Self",
+      "School: Tide",
+    ],
+    "text": "Ride a wave 12 m the way you are moving (ahead if you stand still). Off the global cooldown.",
+  },
+}
+`;

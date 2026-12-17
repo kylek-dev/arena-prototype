@@ -67,7 +67,9 @@ pub struct DoorConfig {
     /// ended and clears their players' in-match state at once, instead of
     /// waiting out the 21-minute window.
     pub world_status: Option<String>,
-    /// How often the door asks about the matches it seated.
+    /// How often the door asks about the matches it seated: a match's
+    /// result (and so its rewards) reaches the page within this of its
+    /// round's end (ADR 0087).
     pub match_check_every: Duration,
     /// The game page join links open, as players reach it.
     pub page: String,
@@ -109,7 +111,7 @@ impl DoorConfig {
             key,
             world_server,
             world_status: None,
-            match_check_every: Duration::from_secs(5),
+            match_check_every: Duration::from_secs(1),
             page,
             origins: Origins::Any,
             trusted_proxies: Vec::new(),
@@ -331,7 +333,12 @@ async fn create(
         return response;
     }
     let expires = unix_now() + door.config.ticket_ttl.as_secs();
-    let Some(created) = ticket::issue_match(&door.config.key, request.team_size, expires) else {
+    // Link matches are not custom matches: every seat plays the player
+    // default (slice 4.1), never the test class.
+    let seats = vec![arena_sim::classes::Class::PLAYER_DEFAULT; 2 * request.team_size];
+    let Some(created) =
+        ticket::issue_match_with_classes(&door.config.key, request.team_size, &seats, 0, expires)
+    else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     Metrics::add(&door.metrics.issued, 1);

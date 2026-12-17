@@ -1,12 +1,14 @@
 import { InputState } from "../../input.js";
 import { availability, canActivate, canBuffer, isEngineReady } from "../domain/abilities/catalog";
 import { isAbilityId } from "../domain/action-bars/model";
+import { isWeaponAttackSlot, ownKit } from "../domain/classes";
 import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
 import { nameplateNotice, setNameplates } from "./nameplate-feedback";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
 import { inventoryWindowVisible } from "../state/windows";
+import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
 import {
@@ -43,10 +45,14 @@ export function cycleSpectatorCamera(step: 1 | -1) {
   input.requestSpectatorCamera(next);
 }
 export function unitRoster(s: Snapshot, focused: string | null): UnitRoster {
+  // A standing summon or companion may be the target (ADR 0111).
+  const standing = s.summons?.filter((unit) => unit.health > 0) ?? [];
   return {
     player: s.player,
     target: s.roster
-      ? (s.roster.find((unit) => unit.actor === s.selectedActor) ?? null)
+      ? (s.roster.find((unit) => unit.actor === s.selectedActor) ??
+        standing.find((unit) => unit.actor === s.selectedActor) ??
+        null)
       : s.selected
         ? s.selectedPlayer
           ? s.player
@@ -55,6 +61,7 @@ export function unitRoster(s: Snapshot, focused: string | null): UnitRoster {
     focus: focused,
     opponents: s.roster?.filter((unit) => unit.tag.startsWith("Opponent")) ?? [s.target],
     team: s.roster?.filter((unit) => unit.tag.startsWith("Team") && unit.id !== s.player.id) ?? [],
+    summons: standing,
   };
 }
 export function interactUnit(tag: UnitTag, action: "target" | "focus") {
@@ -68,7 +75,9 @@ export function interactEntity(id: string, action: "target" | "focus") {
   const s = engine.get();
   if (draggingSpell.get() || error.get() || blocksGameplay() || !isEngineReady(s)) return;
   if (!s || s.spectating) return;
-  const unit = s.roster?.find((unit) => unit.id === id);
+  const unit =
+    s.roster?.find((unit) => unit.id === id) ??
+    s.summons?.find((unit) => unit.id === id && unit.health > 0);
   if (s.roster ? !unit : s.target.id !== id && s.player.id !== id) return;
   if (action === "focus") focus.set(id);
   else {
@@ -88,6 +97,19 @@ export function activateSlot(id: string) {
   const state = engine.get();
   if (!slot?.ability || !isAbilityId(slot.ability) || !isEngineReady(state) || state?.spectating)
     return;
+  // The attack slot of a class with a weapon (ADR 0125): its attack
+  // input engages the target; the engine answers with its status.
+  if (isWeaponAttackSlot(state, slot.ability)) {
+    if (state.attackStatus !== "Ready") {
+      rejectCast(state.attackStatus);
+      return;
+    }
+    drawWeapon();
+    input.requestAttack();
+    return;
+  }
+  // Another class's spell in the slot: the slot shows empty, and so does nothing.
+  if (!ownKit(state).has(slot.ability)) return;
   const { castBufferMs } = config();
   if (!canActivate(state, slot.ability) && !canBuffer(state, slot.ability, castBufferMs)) {
     rejectCast(availability(state, slot.ability));
@@ -96,11 +118,18 @@ export function activateSlot(id: string) {
   drawWeapon(); // fighting draws the sword from the back
   beginCast(state, slot.ability);
   input.setCastBuffer(castBufferMs);
+  input.setGroundAtCursor(config().groundCastAtCursor);
   input.requestCast(slot.ability);
 }
 /** Whether the local player has an active cast (never while spectating). */
 export function isCasting(s: Snapshot | null = engine.get()) {
   return !!s && !s.spectating && isEngineReady(s) && !!s.player.cast;
+}
+
+/** Whether the local player is aiming a ground spell (ADR 0101): Escape
+ * ends aiming before it stops a cast or opens anything. */
+export function isAiming(s: Snapshot | null = engine.get()) {
+  return !!s && !s.spectating && isEngineReady(s) && !!s.aiming;
 }
 
 /** How long after a stop request Escape stops intercepting (about one round trip). */
@@ -112,9 +141,10 @@ export function stopRecentlyRequested(now = performance.now()) {
   return now - lastStopAt < STOP_CAST_GRACE_MS;
 }
 
-/** Cancels the local player's active cast on the next tick (a no-op when idle). */
+/** Ends ground aiming, or else cancels the local player's active cast, on
+ * the next tick (a no-op when idle). */
 export function stopCasting() {
-  if (!isCasting()) return;
+  if (!isCasting() && !isAiming()) return;
   input.requestStopCast();
   lastStopAt = performance.now();
 }
@@ -125,6 +155,8 @@ export function dispatch(action: string) {
     "settings",
     "spellbook",
     "inventory",
+    "combatLog",
+    "deathRecap",
     "quickBind",
     "layout",
   ].includes(action);
@@ -163,6 +195,12 @@ export function dispatch(action: string) {
         break;
       case "inventory":
         inventoryWindowVisible.set(!inventoryWindowVisible.get());
+        break;
+      case "combatLog":
+        toggleCombatLog();
+        break;
+      case "deathRecap":
+        toggleRecap(null);
         break;
     }
     return;
@@ -211,6 +249,8 @@ export function dispatch(action: string) {
       break;
     case "reset":
       inputReset.set(inputReset.get() + 1);
+      // A practice restart starts a new log (ADR 0123).
+      clearCombatLog();
       nameplateNotice.set(null);
       clearCastFeedback();
       focus.set(null);
@@ -224,6 +264,12 @@ export function dispatch(action: string) {
       break;
     case "inventory":
       inventoryWindowVisible.set(!inventoryWindowVisible.get());
+      break;
+    case "combatLog":
+      toggleCombatLog();
+      break;
+    case "deathRecap":
+      toggleRecap(0);
       break;
     case "quickBind":
       setMode("quick");

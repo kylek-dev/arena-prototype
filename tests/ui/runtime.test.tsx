@@ -10,6 +10,10 @@ import { pendingBinding } from "../../web/src/state/binding-capture";
 import { installInput } from "../../web/src/runtime/input-router";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import { snapshot } from "./fixtures";
+import { SPELLS } from "../../web/src/generated/spells.js";
+
+/** Pulse's cast code: its spell index + 1 (ADR 0093). */
+const PULSE = SPELLS.find((spell) => spell.id === "pulse")!.index + 1;
 
 let router: ReturnType<typeof installInput>;
 let canvas: HTMLCanvasElement;
@@ -248,9 +252,9 @@ describe("production input routing", () => {
 
   it("drains one-shot intent, ignores repeats and consumes repeated Tab", () => {
     key("Digit1");
-    expect(router.sample()[2]).toBe(1);
+    expect(router.sample()[19]).toBe(PULSE);
     key("Digit1", { repeat: true });
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     expect(key("Tab", { repeat: true }).defaultPrevented).toBe(true);
   });
 
@@ -265,6 +269,125 @@ describe("production input routing", () => {
     key("Digit1");
     key("Tab");
     expect(router.sample().slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("casts from bound mouse buttons and wheel turns; unbound, the wheel still zooms", () => {
+    vi.useFakeTimers();
+    render(
+      <Tooltip.Provider>
+        <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+      </Tooltip.Provider>,
+    );
+    const slot = screen.getByRole("button", { name: "Slot 1 Pulse" });
+    const button = (type: string, which: number, target: EventTarget = canvas) => {
+      const event = new MouseEvent(type, { button: which, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+    const turn = (deltaY: number, options: WheelEventInit = {}) => {
+      const event = new WheelEvent("wheel", {
+        deltaY,
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      canvas.dispatchEvent(event);
+      return event;
+    };
+    // The camera's zoom (pointer.ts) listens on the canvas.
+    const zoom = vi.fn();
+    canvas.addEventListener("wheel", zoom);
+    // Unbound: the middle button does nothing, the wheel zooms.
+    expect(button("mousedown", 1).defaultPrevented).toBe(false);
+    turn(-100);
+    expect(zoom).toHaveBeenCalledTimes(1);
+    act(() => {
+      updateConfig((c) => ({
+        ...c,
+        bindings: bind(
+          bind(c.bindings, "slot:bar-1-s1", 1, chord({ code: "MouseMiddle" })),
+          "jump",
+          1,
+          chord({ code: "WheelUp" }),
+        ),
+      }));
+    });
+    // The middle button holds the slot as a key does.
+    act(() => {
+      expect(button("mousedown", 1).defaultPrevented).toBe(true);
+    });
+    expect(slot.classList.contains("key-held")).toBe(true);
+    expect(router.sample()[19]).toBe(PULSE);
+    act(() => {
+      button("mouseup", 1);
+    });
+    expect(slot.classList.contains("key-held")).toBe(false);
+    // Bound, the wheel presses its binding once, not the zoom.
+    const jumped = () => router.sample()[14];
+    act(() => {
+      expect(turn(-100).defaultPrevented).toBe(true);
+    });
+    expect(zoom).toHaveBeenCalledTimes(1);
+    expect(jumped()).toBe(1);
+    // A second turn of the same gesture, even after held input is cancelled
+    // (a panel opening), waits its time.
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+      expect(turn(-100).defaultPrevented).toBe(true);
+    });
+    expect(jumped()).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(150);
+      turn(-100);
+    });
+    expect(jumped()).toBe(1);
+    // Down is not bound: it zooms.
+    turn(100);
+    expect(zoom).toHaveBeenCalledTimes(2);
+    // Over a window, a bound button is the window's.
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    act(() => {
+      expect(button("mousedown", 1, dialog).defaultPrevented).toBe(false);
+    });
+    expect(slot.classList.contains("key-held")).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    canvas.removeEventListener("wheel", zoom);
+    vi.useRealTimers();
+  });
+
+  it("the menu's own mouse button closes it", () => {
+    updateConfig((c) => ({
+      ...c,
+      bindings: bind(c.bindings, "menu", 1, chord({ code: "Mouse4" })),
+    }));
+    canvas.dispatchEvent(
+      new MouseEvent("mousedown", { button: 3, bubbles: true, cancelable: true }),
+    );
+    expect(interaction.get().panel).toBe("menu");
+    canvas.dispatchEvent(new MouseEvent("mouseup", { button: 3, bubbles: true, cancelable: true }));
+    canvas.dispatchEvent(
+      new MouseEvent("mousedown", { button: 3, bubbles: true, cancelable: true }),
+    );
+    expect(interaction.get().panel).toBeNull();
+  });
+
+  it("capture takes a mouse button or a wheel turn; left and right stay clicks", () => {
+    interaction.set({ ...interaction.get(), capture: { action: "clearFocus", entry: 0 } });
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true }));
+    expect(interaction.get().capture).not.toBeNull();
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 3, bubbles: true }));
+    expect(config().bindings.clearFocus[0]).toEqual(chord({ code: "Mouse4" }));
+    interaction.set({ ...interaction.get(), quick: true, hovered: "bar-1-s1" });
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 100, shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(config().bindings["slot:bar-1-s1"][0]).toEqual(
+      chord({ code: "WheelDown", shiftKey: true }),
+    );
   });
 
   it("capture consumes keys before movement, casting, targeting and reset", () => {
@@ -400,7 +523,9 @@ describe("production input routing", () => {
     interaction.set({ ...interaction.get(), panel: "spellbook" });
     key("KeyW");
     key("Digit1");
-    expect(router.sample().slice(0, 3)).toEqual([0, -1, 1]);
+    const frame = router.sample();
+    expect(frame.slice(0, 2)).toEqual([0, -1]);
+    expect(frame[19]).toBe(PULSE);
   });
 
   it("focus remains independent of target and uses current entity state", () => {
@@ -417,19 +542,50 @@ describe("production input routing", () => {
   });
 
   it("slot click and keyboard use the same assignment and authoritative availability", () => {
+    // A caster's attack slot casts its basic spell (ADR 0125).
     activateSlot("bar-1-s1");
-    expect(router.sample()[2]).toBe(1);
+    let frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([0, PULSE]);
     // A recharge beyond the cast buffer's reach blocks the press locally.
     engine.set(snapshot({ cooldown: 2 }));
     activateSlot("bar-1-s1");
     key("Digit1");
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     release("Digit1");
     engine.set(snapshot({ selected: false }));
     key("Digit1");
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     engine.set(snapshot());
+    // Another spell's slot is never the attack input.
     activateSlot("bar-1-s2");
-    expect(router.sample()[2]).toBe(0);
+    frame = router.sample();
+    expect(frame[2]).toBe(0);
+    expect(frame[19]).not.toBe(PULSE);
+  });
+
+  it("a weapon class's attack slot shows the weapon attack, symbol until its icon is prepared", () => {
+    engine.set(snapshot({ playerClass: "test_melee" }));
+    render(
+      <Tooltip.Provider>
+        <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+      </Tooltip.Provider>,
+    );
+    const slot = screen.getByRole("button", { name: "Slot 1 Attack" });
+    // The fixture names no painted icon: the crossed-swords symbol.
+    expect(slot.querySelector(".weapon-attack")?.textContent).toBe("\u2694\uFE0E");
+    expect(slot.querySelector("img")).toBeNull();
+    expect(slot.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("a weapon class's attack slot sends the attack input, not the basic spell (ADR 0125)", () => {
+    engine.set(snapshot({ playerClass: "test_melee" }));
+    activateSlot("bar-1-s1");
+    let frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([1, 0]);
+    // The engine's status refuses it: nothing is sent.
+    engine.set(snapshot({ playerClass: "test_melee", attackStatus: "Weapons rest here" }));
+    activateSlot("bar-1-s1");
+    frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([0, 0]);
   });
 });

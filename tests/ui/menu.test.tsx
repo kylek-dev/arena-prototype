@@ -77,7 +77,8 @@ it("reaches the movable direct-selection layout editor from the menu", async () 
   await user.click(screen.getByRole("button", { name: "Edit focus" }));
   expect(screen.getByText("Selected: Focus frame")).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.getAllByRole("meter")).toHaveLength(16);
+  // Health, resource and the arena class's second resource (ADR 0094).
+  expect(screen.getAllByRole("meter")).toHaveLength(24);
   act(() => {
     interaction.set({ ...interaction.get(), layout: false });
   });
@@ -107,8 +108,9 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
   expect(screen.getByRole("dialog", { name: "Spells" }).closest(".window-dock")).toBeTruthy();
   expect(screen.queryByRole("dialog", { name: "Spellbook" })).toBeNull();
   const spells = screen.getByRole("group", { name: "Known spells" });
-  // The kit and ADR 0064's fourteen effect test spells.
-  expect(spells.querySelectorAll("button")).toHaveLength(18);
+  // The kit, ADR 0064's fourteen effect test spells, ADR 0098's three
+  // condition fixtures and the shared Break Free (ADR 0104).
+  expect(spells.querySelectorAll("button")).toHaveLength(22);
   expect(spells.querySelector("small")).toBeNull();
   fireEvent.keyDown(document.activeElement!, { code: "KeyW", key: "w" });
   expect(router.sample()[1]).toBe(-1);

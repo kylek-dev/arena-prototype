@@ -64,6 +64,17 @@ describe("auras (ADR 0064)", () => {
     }
   });
 
+  it("carry a link as a buff on its bearer's frame (ADR 0113)", () => {
+    const bond = aura({ spell: "test_kinbond", kind: "link", debuff: false, caster: "Party1" });
+    expect(validateAuras([bond])).toEqual([bond]);
+    expect(buffsAndDebuffs([bond, stun]).buffs).toEqual([bond]);
+    // A bond lasting until broken is untimed; only a link may be.
+    const untimed = { ...bond, untimed: true as const };
+    expect(validateAuras([untimed])).toEqual([untimed]);
+    expect(() => validateAuras([{ ...stun, untimed: true }])).toThrow("Invalid unit auras");
+    expect(() => validateAuras([{ ...bond, untimed: false }])).toThrow("Invalid unit auras");
+  });
+
   it("split buffs from debuffs, crowd control first by severity", () => {
     const { buffs, debuffs } = buffsAndDebuffs([aura({}), root, quicken, silence, stun]);
     expect(buffs).toEqual([quicken]);

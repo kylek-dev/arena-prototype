@@ -79,7 +79,7 @@ Healers also keep **1–2 damage abilities** (listed in this block, tagged
 
 - **Healing Reduction Debuff (0–1):** A critical debuff (typically reducing healing received by 25%–50%) maintained on the primary target to make kills possible.
 - **Offensive Purge / Strip (0–1):** An ability that removes beneficial buffs, absorb shields, or heal-over-time effects from an enemy.
-- **Defensive Cleanse (0–2):** Tools to remove harmful magic, poison, curse, or bleed effects from yourself or allies (with healers possessing a fast ~8-second cooldown cleanse).
+- **Defensive Cleanse (0–2):** Tools to remove harmful magic, poison, curse, or bleed effects from yourself or allies (with healers possessing a fast ~8-second cooldown cleanse). See "Dispels" below: magic crowd control can be cleansed; physical, martial and healing-reduction effects cannot; bleeds only by abilities that name them.
 - **Teammate Peel / External Utility (1–2):** Protective abilities (such as damage transfers or group mitigation zones) used to save a teammate who has run out of personal defensives.
 
 The Universal CC Break is one common ability shared by every class,
@@ -87,7 +87,71 @@ The Universal CC Break is one common ability shared by every class,
 removes every loss-of-control effect (stun, incapacitate, fear) on the
 caster. It does not remove roots, slows or silences: classes answer those
 with their own Sprint / Snare Immunity tools. Kits list it as
-"Break Free (shared)" and count it in their totals.
+"Break Free (shared)" and count it in their totals. It is defined once,
+in `combat.toml` `[[shared_abilities]]`, and every playable kit closes
+with it ([ADR 0104](../decisions/0104-immunity-break-free-and-parry.md)).
+Proposed (ADR 0104, for the user): Break Free is also usable while
+silenced (data `usable_while`), so a stun with a silence always has a way
+out; it has no school, so an interrupt's lockout never stops it
+([ADR 0107](../decisions/0107-spell-schools-and-lockouts.md)).
+
+### Dispels (decided 2026-12-12)
+
+Every harmful effect has a **dispel type**: Magic, Poison, Curse, Bleed or
+None (cannot be dispelled). Cleanses remove effects by type; purges remove
+an enemy's buffs. The rules:
+
+- **Physical and martial effects can never be dispelled.** Weapon blows,
+  martial techniques and anything else physical get dispel type None.
+- **Bleed is the one physical exception:** it can be removed, but only by
+  abilities that name Bleed. A cleanse that removes "any type" does not
+  remove bleeds unless it says so.
+  A self-defensive that removes "all damage over time" on its caster
+  (Mithridate) does remove bleeds: its text covers them (the user's
+  decision, 2026-12-12).
+- **Magic crowd control can be dispelled.** Crowd control follows its
+  dispel type like any other effect, so a Magic stun, incapacitate, fear,
+  silence, root or slow can be cleansed. As a generalization, casters' and
+  healers' crowd control is usually Magic; a melee class's crowd control
+  is Magic only when the effect is magical, and physical or martial crowd
+  control is never dispellable. A cleanse may still exclude crowd control
+  in its own text, and kits written before this rule keep their wording.
+- **Healing reduction can never be dispelled**, whatever its source: its
+  dispel type is always None.
+  It can still be **moved**: a transfer that names healing reduction
+  (Bloodbinder's Shoulder the Wound) takes it onto the caster (the user's
+  decision, 2026-12-12).
+- **Each type has a colour, and the game always shows it.** A harmful
+  effect's icon has a full stone edge lined in its type's colour (all four
+  sides, never one edge), and its tooltip names the type in that colour:
+
+  | Type | Colour | Palette swatch |
+  |---|---|---|
+  | Magic | blue | `sky-5` |
+  | Poison | green | `leaf-5` |
+  | Curse | purple | `arcane-5` |
+  | Bleed | red | `ember-3` |
+  | None (cannot be dispelled) | grey | `night-9` |
+
+  The type colour replaces the old ember edge for debuffs and arcane edge
+  for crowd control. The colours are proposed and pending the user's
+  visual review. **The coloured edges are an interface option** ("Colour
+  buffs and debuffs by dispel type", off by default); with it off, edges
+  stay as they were (jade buffs, ember debuffs, arcane crowd control).
+  The tooltip always names the type, whatever the option.
+- **Buffs have a dispel type too:** Magic, or None (cannot be purged).
+  Physical and martial buffs are None, like physical debuffs. Purges remove
+  buffs by type.
+- **Purgeable buffs are marked for players who can purge them.** When the
+  option is on and the player's kit has a purge that could remove an
+  enemy's buff, that buff's icon edge takes the type colour (Magic blue);
+  buffs the player cannot purge keep the jade edge. Players without a purge
+  see no mark. The tooltip says "Magic: you can purge this" or "Cannot be
+  purged".
+- A kit gives each harmful ability's dispel type in its entry (a
+  **Dispel:** line); the loader refuses a physical or martial effect with
+  a type other than None or Bleed, and a healing reduction with any type
+  other than None.
 
 ### Area effects (limited, decided 2026-12-12)
 
@@ -143,7 +207,7 @@ Only melee classes auto attack. Casters and healers do not: their damage
 comes from spells.
 
 - A melee fighter swings at its selected enemy while it is within melee
-  reach (2 m) and in line of sight, and is not casting or channelling.
+  reach (5 m, combat.toml's `melee_reach_mm`) and in line of sight, and is not casting or channelling.
 - **Weapon sets the speed:** two-handed weapons swing slower and harder,
   one-handed weapons faster and lighter, at the same damage per second
   (1% of the reference health a second, 300 at 30,000; the current code's
@@ -205,45 +269,117 @@ Kits use these so they can be built from data later. Source:
 - **Time:** 30 ticks a second. Global cooldown 1.15 s; a spell can be
   off the GCD or use a custom GCD. GCD starts with the cast; the cooldown
   starts when the cast completes; an interrupted cast costs nothing.
-- **Health:** the code still gives every unit 100 health and resources
-  that go to 100. Both are replaced by tunable data (see Tuning below).
-  Kits write damage, healing and shields as a **percentage of the
+- **Health:** each class's pool comes from its data file, 30,000 by
+  default ([ADR 0094](../decisions/0094-health-at-scale.md)); resources
+  stay small (100 or less) and a fighter carries every resource of its
+  class (at most 4). Kits write damage, healing and shields as a **percentage of the
   reference health pool**, so they stay right whatever the pool is.
-- **Auto attacks:** `auto_attacks.rs` swings every 2 s for 2 damage at
-  2 m, but no match calls it yet; per-weapon timing is a new mechanic.
-- **Distances:** millimetres in code; write metres. Melee reach 2 m. Run
+- **Auto attacks:** played from slice 1.2 ([ADR 0099](../decisions/0099-melee-auto-attacks.md)):
+  a class with a weapon swings on its own at the enemy it is engaged
+  with (the last it cast at or swung at), else the nearest enemy in melee
+  reach and sight under no incapacitate or fear (no control that takes the
+  target out of the fight and that damage may break; rooted and stunned
+  units are still swung at, decided 2026-12-13; the server's stand-in for the
+  selected enemy until targets travel), each weapon at its data swing time
+  and damage. No swings in the hub.
+  Swings continue while moving; casting, Disarm, stun, incapacitate and
+  fear stop them, Silence does not. Abilities are weapon blows by their
+  data `weapon` tag. No roster melee class has a kit yet; the
+  `test_melee` test fixture plays them.
+- **Distances:** millimetres in code; write metres. Melee reach 5 m (the
+  user's decision 2026-12-14, was 2 m): a melee ability writes
+  `range_mm = "melee"`, never the number. Run
   speed about 7.2 m/s. Test spells reach 6 m (instant) and 12 m (cast).
 - **Casting:** casts stop movement unless the spell allows casting while
   moving. Range and line of sight are checked at start and at completion.
-- **Targets:** Enemy, Friendly (includes self), Self, plus Ground and Cone
-  from the data draft.
+- **Targets:** Enemy, Friendly (includes self), Friendly (not self) and
+  Self; Ground from the data draft (slice 1.3b).
 - **Effects that exist:** Damage, Heal, DamageOverTime, HealOverTime,
   CrowdControl, MovementSpeed (slow or haste), DamageDone and DamageTaken
   modifiers, Summon, GainResource / ReduceResource, Interrupt (lockout),
   Conditional (target health above/below, target has/lacks an effect,
   caster has an effect, target stunned).
+- **Schools and lockouts (decided 2026-12-12):** Silence never stops
+  Martial abilities. Interrupts never lock out the Weapon school: Disarm is
+  the answer to weapon blows. A spell may trigger effects in different
+  schools (Crucible Blow: a Weapon blow, then a Radiant hit); each effect
+  carries its own school.
+- **Control behaviour is separate from the DR category (decided
+  2026-12-12).** A control effect names its DR category (stun,
+  incapacitate, fear, root, silence, disarm, displacement) and, on its
+  own, how it behaves: whether damage breaks it (never, any damage, or
+  after a threshold of the unit's health), what the unit does (stands
+  still, flees, moves freely) and whether it is immune while held.
+  Defaults by category: incapacitate breaks on any damage, fear and root
+  break after a damage threshold, stun never breaks. A kit may override
+  them: a fear-category effect can hold a unit still, make it immune and
+  never break. Roots also stop knockbacks and pulls (not teleports or
+  swaps). Auto-attack swings pause on a target under a damage-breakable
+  control.
+- **Health differs by class (decided 2026-12-12):** each class has its own
+  health pool as a balance lever; percentages in kits stay relative to the
+  30,000 reference pool.
 - **Crowd control kinds:** Stun, Incapacitate (any damage breaks it), Fear
-  (runs from the caster), Silence (no spells, weapon blows allowed), Root
-  (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
-  control away.
+  (runs from the caster), Silence (no spells; weapon blows and Martial
+  abilities allowed), Root (no walking), Disarm (no weapon blows). Stun, incapacitate and fear take
+  control away. These are the categories' defaults; a control's behaviour
+  is separate from its category (decided 2026-12-12, ADR 0118): an
+  ability may say whether damage breaks it (never, any damage, or past a
+  share of health after a grace; fear and root default to 15% after
+  0.5 s, proposed), whether the unit stands still or flees (from the
+  caster or another unit), and whether it is immune while held, and it
+  still counts toward its category's diminishing returns.
 - **Diminishing returns (current formula):** per target and kind, the
   second application lasts half as long, the third does nothing. The reset
   window is not decided. Knockbacks and pulls share a Displacement kind.
-- **Damage categories:** Physical, Shadow, Poison, Blood, Nature, Pet. A
-  new category (for example Radiant, Arcane, Frost) is a new mechanic.
-- **Interrupt lockout:** a lockout stops a spell school; schools are not
-  fully defined yet, so name the school a spell belongs to.
+- **Damage categories:** Physical, Shadow, Poison, Blood, Nature, Pet,
+  Radiant, Arcane, Water (the last three since slice 1.8). Another
+  category (for example Frost) is a new mechanic.
+- **Interrupt lockout:** an interrupt locks the school of the spell it
+  stopped for the interrupter's lockout; other schools stay castable, each
+  school's lock runs on its own, and an ability with no school (Break
+  Free) is never locked. Every ability names its school; the schools are
+  listed in `combat.toml` (proposed list in
+  [ADR 0107](../decisions/0107-spell-schools-and-lockouts.md)): Martial,
+  Blade and Weapon (physical, so never dispellable), Umbral, Radiant,
+  Shadow, Necromancy, Alchemy, Nature, Arcane, Rift, Beast, Blood, Tide,
+  Song.
 - **Auras:** one caster's aura from one spell refreshes, not stacks.
   Death clears auras.
 
-- **Area effects today:** none in play. The draft data contract has Ground
-  and Cone targets and a passive `BecomeAoE` (turn a spell into a radius),
-  but nothing resolves an area yet, so every area ability needs the new
-  area mechanic: list its shapes under "New mechanics".
+- **Area effects today:** played from slice 1.3a
+  ([ADR 0100](../decisions/0100-area-shapes-caps-and-friendly-rules.md)):
+  around the caster, around the target, cone (from the facing or toward
+  the target), line (a cap of 1 hits only the first unit) and chain, with
+  the target caps and the 15 s area damage cooldown checked on load,
+  nearest to the centre first (or lowest health first), per-unit filters,
+  and each unit its own diminishing returns. Ground circles cast at a
+  point with ground aiming are played from slice 1.3b
+  ([ADR 0101](../decisions/0101-ground-point-targeting.md)). Telegraphs
+  (a delay, then the area acts on who is inside) and circle ground zones
+  (tick, inside, enter, first entry, leave and end effects per side, slots
+  filled nearest first or first in, one zone per spell per caster,
+  outliving the caster; at most 4 such abilities a kit, and at most one
+  team zone, which the loader checks) are played from
+  slice 1.3c ([ADR 0102](../decisions/0102-telegraphs-and-ground-zones.md)).
+  Areas around a summon or following a unit (1.10), per-side caps inside
+  one zone and per-cast application caps are still to come: list those
+  under "New mechanics".
+- **Shields and modifiers.** Absorb shields (a flat amount or a share of
+  maximum or missing health or per summon consumed, stacking up to the
+  data's cap per unit, a recast starting the shield over or adding to it
+  up to its own cap, drained in the data's order, with effects when
+  drained or stripped),
+  stripping shields, healing reduction (every one stacks, summed within the healing limits: decided 2026-12-12) and its
+  refresh by another ability, healing done scaled by missing health, and
+  damage modifiers limited to one category or leaving out their caster are
+  played from slice 1.4
+  ([ADR 0103](../decisions/0103-shields-and-modifiers.md)). Spreading a
+  debuff (1.13) and the summons a shield counts (1.10) are still to come.
 
-Anything else (area effects, absorb shields, immunity, knockback, pull, charge, leap,
-teleport, stealth, dispel/purge/cleanse, healing reduction, damage
-transfer, ground zones, charges, procs, CC break) is a **new mechanic**:
+Anything else (immunity, knockback, pull, charge, leap,
+teleport, stealth, dispel/cleanse of other auras, damage
+transfer, charges, procs, CC break) is a **new mechanic**:
 use it if the kit needs it, and list it in the class file's "New mechanics"
 section so the implementation phase can plan it.
 
@@ -264,7 +400,7 @@ Each class file follows this outline, in this order.
 
 **Role:** Melee | Caster | Healer · **Status:** Proposal, <date>
 **Resource:** <name(s)>: how it is gained, spent and whether it decays.
-**Range:** where the class fights (melee 2 m, mid 20 m, long 30 m...).
+**Range:** where the class fights (melee 5 m, mid 20 m, long 30 m...).
 **Auto attacks:** melee only: weapon (one- or two-handed), swing time,
 damage, resource per swing. Casters and healers omit this line.
 **Damage categories / schools:** ...

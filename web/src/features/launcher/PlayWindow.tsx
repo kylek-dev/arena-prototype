@@ -26,6 +26,7 @@ import { DockWindow } from "../../ui/DockWindow";
 import { Hint } from "../../ui/Tooltip";
 import { OUT_OF_HUB } from "../../domain/hub";
 import { enterHub, leaveHub } from "../../runtime/hub";
+import { ChosenClass, ClassPicker } from "../class-picker/ClassPicker";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 const NO_QUEUE = createStore(IDLE_QUEUE);
@@ -36,6 +37,7 @@ const TABS: readonly { id: PlayTab; label: string; hint: string }[] = [
   { id: "practice", label: "Practice", hint: "Practice against stationary opponents." },
   { id: "queue", label: "Queue", hint: "Join a public queue for 1v1, 2v2 or 3v3." },
   { id: "host", label: "Host", hint: "Host or join a private custom match." },
+  { id: "class", label: "Class", hint: "Choose the class you play in queues and custom matches." },
 ];
 /** Refusals answered in this window; the queue bar reports the rest. */
 const REFUSALS = new Set([
@@ -49,7 +51,38 @@ const REFUSALS = new Set([
   "ranked_unavailable",
   "ranked_needs_account",
   "ranked_locked",
+  "unknown_class",
+  "class_unavailable",
+  "class_custom_only",
+  "party_class_custom_only",
 ]);
+
+/** The chosen class, with a way to the Class tab (ADR 0097). */
+function ClassLine() {
+  return (
+    <div className="play-row play-class" role="group" aria-label="Your class">
+      <span className="play-class-label">Class</span>
+      <ChosenClass />
+      <Button size="1" variant="soft" color="gray" onClick={() => playTab.set("class")}>
+        Change
+      </Button>
+    </div>
+  );
+}
+
+/** The Class tab: the picker, for the next queue, lobby or challenge. */
+function ClassTab() {
+  return (
+    <div className="play-tab stack">
+      <p className="play-status">
+        Your class changes at once in the hub and in practice, so you can set up its action bars and
+        keys there: each class keeps its own. Queues, custom matches and challenges play it from
+        your next match.
+      </p>
+      <ClassPicker />
+    </div>
+  );
+}
 
 function Practice() {
   const size = useStore(engine, (s) => s?.teamSize ?? 1);
@@ -190,6 +223,8 @@ function QueueTab({ queue }: { queue: Queue }) {
           </Button>
         </div>
       )}
+      {/* Every member's own class counts, so members see it too. */}
+      {!state.lobby && <ClassLine />}
       {state.lobby ? (
         <p className="play-status">
           Public queues are unavailable while you are in a custom lobby.
@@ -314,6 +349,7 @@ function HostTab({ queue }: { queue: Queue }) {
         </>
       ) : (
         <>
+          <ClassLine />
           <Hint text="Create a private lobby. You choose the teams, team size and round limit.">
             <Button disabled={searching} onClick={() => queue.createLobby("1v1")}>
               Host custom match
@@ -371,7 +407,7 @@ export function PlayWindow() {
         value={tab}
         onValueChange={(value) => playTab.set(value as PlayTab)}
       >
-        <Tabs.List aria-label="Play" size="2">
+        <Tabs.List className="play-tabs-list" aria-label="Play" size="2">
           {TABS.map((entry) => (
             // The tooltip sits inside the trigger: wrapping the trigger would
             // replace its data-state, which draws the active tab's style.
@@ -383,7 +419,10 @@ export function PlayWindow() {
           ))}
         </Tabs.List>
         <Tabs.Content value={tab} className="play-tab-panel">
-          {inMatch ? (
+          {tab === "class" ? (
+            // A choice for the next match, so it may be made during one.
+            <ClassTab />
+          ) : inMatch ? (
             <p className="play-status">These options are available outside a match.</p>
           ) : tab === "practice" ? (
             <Practice />

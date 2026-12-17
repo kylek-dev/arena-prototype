@@ -30,3 +30,29 @@ The user made a Wooden Training Dummy in the Meshy app and asked for it as the t
 - **Protocol.** A world server and client must run the same rules. A dummy a fear has moved fails the new roster check, so an older server's snapshots are refused by a newer client.
 - **Look.** The dummy is a torso on a post, with no animation, so it does not flinch, cast or fall over. A fallen dummy disappears until it stands up again, as a fallen fighter's body did.
 - **Download.** One 2.1 MB GLB, drawn four times.
+
+## Changed by the user, 2026-12-15: training enemies never fall
+
+The user: "can you make the training dummies still heal to full but never go below 1 hp so it doesn't interrupt rotation spamming a single dummy forever". A training enemy's health stops at 1 where blows land (the damage step), so within the tick it is never taken for fallen: auras landing with a blow, consumes and procs all still work on it. Each blow's number is its whole amount, not capped by the health it had left, so the combat text keeps reading true at 1 health. A late guard (`spare_training_enemies`, before anyone is counted dead) keeps 1 against any other loss. So it never falls, gives no kill (no `Died`, no kill refund, no killing blow) and stays a target. Out of combat (ADR 0112: no blow given or taken for `resources.out_of_combat_ms`, 6 s), it heals to full at the end of the tick its combat timer runs out (`heal_resting_training_enemies`), as it did before by falling and standing up 5 s later. Its auras stay on it, so a damage over time keeps it in combat. Players still fall and stand up as before. Rules version 49.
+
+## Changed by the user, 2026-12-15: healing dummies
+
+The user: "I need healing dummies, that are friendly and health acts opposite of the enemy training dummies, starts 1 and when it reaches 100 will reset back to 1 after a second. make them have a green shade on the training dummy model and add 4 of them to Hub." **Status: proposed** (built on `auto/hub-summons`, for the user's browser check, BROWSER.md scenario 61).
+
+- **Occupant.** `Occupant::HealingDummy`, team 0 (friendly to every player and pet), of the default class, so its pool is the default class's. It never acts. With the training enemies it is a practice post (`Occupant::is_post`): pinned to its post every tick and spared from falling (`pin_posts`, `spare_posts`), so harmful spells are refused at it as at any friend and nothing moves it.
+- **Posts.** Four, `arena_sim::hub::HEALING_POSTS`, a second row in the sand yard behind the training enemies and between them (x −12, −6, 6, 12 m at z −29 m), on open floor clear of the arrival places, facing south. A world's roster is 20 players, 4 training enemies, 4 healing dummies and 36 pet places ([ADR 0110](0110-summons-and-pet-ai.md) amended the same day).
+- **Health.** It starts at 1 and has no natural regeneration or out-of-combat heal to full. When it is full, it stays full for `hub.healing_dummy_reset_ms` (1,000 ms, data, proposed) and then drops back to 1. The timer is the slot's `respawn_at` (no new wire field), set as the tick it becomes full ends and kept only while full: anything that takes health from it within the wait (a friend's health swap, the Bloodbinder's Exchanged Hearts, a share of a link's damage) stops the wait, which starts over the next time it is full (fixed after the fresh-eyes review of 2026-12-16; before, such a dummy failed the roster check and clients refused the world's snapshots). The timer is set as the tick's last step, after everything else that changes health. The drop happens at the start of the tick it names, so it is full for exactly a second of snapshots.
+- **Reset clears it (proposed).** The drop stands it up anew as a fresh fighter of its class, so its heals over time, shields and any other auras go with it.
+- **Look.** The same wooden dummy, its materials shaded toward the palette's `leaf-4` swatch (the palette family for friendly health and healing). The HUD shows it friendly, named Healing Dummy 1–4.
+- **Roster check.** `valid_hub_roster` refuses a healing dummy with a cast or held spell, off its post, at 0 health, or with `respawn_at` while not full.
+- **Wire.** `WireOccupant::HealingDummy` (4). Rules version 51, protocol 45.
+
+## Changed by the user, 2026-12-16: the rows face each other, unnumbered
+
+The user: "place the enemy dummies in opposite positions to the healing dummies so they are lined up and clean, also don't number them, they all can have the same names", then "also make the enemy dummies face the healing dummies". **Status: proposed** (built on `auto/hub-fixes`, for the user's browser check, BROWSER.md scenario 61).
+
+- **Posts.** `TRAINING_POSTS` move to the south edge of the sand yard, each under its healing dummy: x −12, −6, 6, 12 m at z −20 m (west to east), 2 m inside the yard's south edge as the healing dummies stand 2 m inside its north edge (the client draws the yard from z −31 to −18 m, x ±14 m). They stood in a row north of the fountain at x −9, −3, 3, 9 m, z −24 m before.
+- **Facing.** The training enemies face north (facing 0, toward −z), at the healing row; the healing dummies keep facing south, so the two rows face each other. The client turns the dummy model with its fighter, so it needs no change.
+- **Names.** Every training enemy is "Training Dummy" and every healing post "Healing Dummy", no numbers; ids stay apart, and nothing on the page finds a unit by its name.
+- **Never disconnected.** A post (or a pet) has no socket, and the server marks every slot no player holds unattached. The client now counts only a player as disconnected (`Session::receive_world`), and the page never marks a healing dummy so: it showed "Disconnected" on its plate and frame and in the system lines (the user's report of 2026-12-16).
+- Rules version 52 (where units stand); no wire change.

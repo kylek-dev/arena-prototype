@@ -1,0 +1,255 @@
+# The Necromancer's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/necromancer.md and the guide in
+# assets/data/classes/necromancer.toml: keep Soulwither on the enemies for
+# Souls, raise Ghouls with Reaper's Crescent (and Gravetide right after
+# it), Hollow Brand the target, spend Suffering on Requiem Spike (harder
+# on its own Soulwither or into a control); Clutching Dead once a Ghoul
+# is beside the target, Unleash the Starved and Carrion Bloom on the
+# army; Hush of the Grave on casts; Rend the Ward on a buff it takes;
+# Dread Visitation the other enemy;
+# Choir of the Unburied, Gravemire and Weight of Years to peel melee; the
+# ghoul ledger for defence (Ossuary Mantle, Grave Wardens), Sealed
+# Phylactery when nearly dead, Stitch the Vessel when hurt, Ashen Flight
+# out of melee and Funeral March out of slows. The first rule that fires
+# each tick wins; with none, the bot presses its attack input (it casts
+# Pallid Bolt). Every threshold is proposed, user to tune.
+
+class = "necromancer"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- Loss of control, the seal and interrupts --------------------------
+
+# Sealed Phylactery when nearly dead: usable while stunned, so before Break
+# Free.
+[[rules]]
+ability = "sealed_phylactery"
+when = [
+  { type = "HealthBelow", percent = 25 },
+  { type = "InCombat" },
+]
+
+# Sealed, it presses nothing (it cannot act; the Ghouls fight on).
+[[rules]]
+hold = true
+when = [{ type = "HasAura", ability = "sealed_phylactery" }]
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Hush of the Grave any enemy whose cast or channel has run a reaction
+# time (467 ms, 14 ticks): a stopped heal, big cast or Millwheel.
+[[rules]]
+ability = "hush_of_the_grave"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+# ---- Burst: the army -----------------------------------------------------
+
+# Gravetide opens a fight once Soulwither is on the target: two free
+# Ghouls, every Soulwither pulse a Soul.
+[[rules]]
+ability = "gravetide"
+when = [
+  { type = "TargetHasAura", ability = "soulwither" },
+  { type = "InCombat" },
+]
+
+# Unleash the Starved with two Ghouls or more.
+[[rules]]
+ability = "unleash_the_starved"
+when = [{ type = "SummonsAtLeast", unit = "ghoul", count = 2 }]
+
+# Clutching Dead once a Ghoul stands beside the target (the longer stun).
+[[rules]]
+ability = "clutching_dead"
+when = [
+  { type = "SummonNearTarget", unit = "ghoul", within_mm = 5_000 },
+  { type = "TargetFree" },
+]
+
+# Reaper's Crescent on any enemy in its cone, with Souls for two Ghouls.
+[[rules]]
+ability = "reapers_crescent"
+when = [
+  { type = "EnemiesWithin", range_of = "reapers_crescent", at_least = 1 },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
+]
+
+# Requiem Spike into a control.
+[[rules]]
+ability = "requiem_spike"
+when = [{ type = "TargetLostControl" }]
+
+# Carrion Bloom a Ghoul beside the target while another remains.
+[[rules]]
+ability = "carrion_bloom"
+when = [
+  { type = "SummonNearTarget", unit = "ghoul", within_mm = 4_000 },
+  { type = "SummonsAtLeast", unit = "ghoul", count = 2 },
+]
+
+# ---- Defensives: the ghoul ledger ----------------------------------------
+
+# Ossuary Mantle when hurt with Ghouls to eat (two or more), or badly hurt
+# with none.
+[[rules]]
+ability = "ossuary_mantle"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "InCombat" },
+  { type = "SummonsAtLeast", unit = "ghoul", count = 2 },
+]
+
+[[rules]]
+ability = "ossuary_mantle"
+when = [
+  { type = "HealthBelow", percent = 40 },
+  { type = "InCombat" },
+]
+
+# Grave Wardens on an ally below half health.
+[[rules]]
+ability = "grave_wardens"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 50 }]
+
+# Choir of the Unburied when an enemy reached it and it is hurt, or two
+# enemies are within its wail.
+[[rules]]
+ability = "choir_of_the_unburied"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "EnemiesWithin", range_of = "choir_of_the_unburied", at_least = 1 },
+  { type = "TargetFree" },
+]
+
+[[rules]]
+ability = "choir_of_the_unburied"
+when = [{ type = "EnemiesWithin", range_of = "choir_of_the_unburied", at_least = 2 }]
+
+# Ashen Flight out of melee reach when hurt (it drifts the way the bot
+# moves, sideways around its target), the wail spent.
+[[rules]]
+ability = "ashen_flight"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "Cooling", ability = "choir_of_the_unburied" },
+]
+
+# Stitch the Vessel when hurt (two Souls).
+[[rules]]
+ability = "stitch_the_vessel"
+when = [
+  { type = "HealthBelow", percent = 55 },
+  { type = "TargetFree" },
+]
+
+[[rules]]
+ability = "stitch_the_vessel"
+when = [{ type = "HealthBelow", percent = 35 }]
+
+# Funeral March out of a root or slow.
+[[rules]]
+ability = "funeral_march"
+when = [{ type = "Snared" }]
+
+# Rend the Ward on the target when it bears a buff the purge takes (a
+# shield first): a Soul for each take.
+[[rules]]
+ability = "rend_the_ward"
+when = [{ type = "TargetPurgeable" }]
+
+# Requiem Spike on its own Soulwither once the Crescent cools (its 30
+# Suffering spent).
+[[rules]]
+ability = "requiem_spike"
+when = [
+  { type = "TargetHasAura", ability = "soulwither" },
+  { type = "Cooling", ability = "reapers_crescent" },
+]
+
+# ---- Control -------------------------------------------------------------
+
+# Dread Visitation on the other enemy (the healer) while it is free and
+# bears no Soulwither of the bot's, which would break the fear.
+[[rules]]
+ability = "dread_visitation"
+on = "OtherEnemy"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetLacksAura", ability = "soulwither" },
+  { type = "ResourceAtLeast", resource = "Suffering", amount = 30 },
+]
+
+# In a duel, Dread Visitation a melee target on the bot when hurt and the
+# wail is spent.
+[[rules]]
+ability = "dread_visitation"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "TargetWithin", mm = 5_000 },
+  { type = "TargetFree" },
+  { type = "Cooling", ability = "choir_of_the_unburied" },
+]
+
+# Gravemire at the target's feet while it is free.
+[[rules]]
+ability = "gravemire"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetWithin", mm = 12_000 },
+]
+
+# ---- Spenders and upkeep -------------------------------------------------
+
+# Rend the Ward on any other enemy bearing such a buff.
+[[rules]]
+ability = "rend_the_ward"
+on = "AnyEnemy"
+when = [{ type = "TargetPurgeable" }]
+
+# Soulwither on the target, then the other enemy, while they lack it.
+[[rules]]
+ability = "soulwither"
+when = [{ type = "TargetLacksAura", ability = "soulwither" }]
+
+[[rules]]
+ability = "soulwither"
+on = "OtherEnemy"
+when = [{ type = "TargetLacksAura", ability = "soulwither" }]
+
+# Hollow Brand on the target while it lacks it.
+[[rules]]
+ability = "hollow_brand"
+when = [
+  { type = "TargetLacksAura", ability = "hollow_brand" },
+  { type = "ResourceAtLeast", resource = "Suffering", amount = 15 },
+]
+
+# Weight of Years on a free target without it (nor immune to it) that is
+# closing in.
+[[rules]]
+ability = "weight_of_years"
+when = [
+  { type = "TargetLacksAura", ability = "weight_of_years" },
+  { type = "TargetNotImmune" },
+  { type = "TargetFree" },
+  { type = "TargetWithin", mm = 15_000 },
+]
+
+# Requiem Spike from 70 Suffering.
+[[rules]]
+ability = "requiem_spike"
+when = [{ type = "ResourceAtLeast", resource = "Suffering", amount = 70 }]
+
+# Pallid Bolt, the builder (also its attack input).
+[[rules]]
+ability = "pallid_bolt"

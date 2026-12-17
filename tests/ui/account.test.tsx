@@ -411,7 +411,7 @@ it("shows the match history, each match opening into both teams' scores", async 
           standing: "won",
           team: 0,
           seconds: 95,
-          ended: Math.floor(Date.now() / 1000) - 120,
+          ended: Math.floor(Date.now() / 1000) - 150, // 2.5 minutes: "2 minutes ago" with 30 s of clock slack either way
           players: [seat("Rook#0042", 0, true, "won"), seat("Wren#0007", 1, false, "lost")],
         },
       ],

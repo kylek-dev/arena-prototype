@@ -123,7 +123,9 @@ test('a unit frame keeps its size when a cast bar appears, so it never moves', (
   assert.doesNotMatch(css, /\.unit-frame:has\([^)]*cast/);
   const hung = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
   assert.match(hung, /position:\s*absolute/);
-  assert.match(hung, /top:\s*calc\(100% \+ 2px\)/);
+  // Below the box, and below a second resource's trough (ADR 0094), which
+  // a frame shows for as long as its unit has the class, not per cast.
+  assert.match(hung, /top:\s*calc\(100% \+ 2px\);/);
 });
 
 test('frame glows never filter the visible frame art (a filter blurs a scaled frame)', () => {
@@ -235,7 +237,7 @@ test('low resource keeps a steady cue when motion is reduced', () => {
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-  assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--pal-sky-5\)/);
+  assert.match(reduced, /\.unit-frame\.low-resource \.resource-track\s*\{[^}]*border-color:\s*var\(--spark\)/);
 });
 
 test('nameplate settings reach the plates through the layer: scale, colours, target marks', () => {
@@ -289,4 +291,203 @@ test('cast labels sit over the fill, sized to it, and nameplate fills round less
   assert.match(plates, /button\.nameplate::after,\s*\.nameplate-cast::after\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
   assert.match(plates, /\.nameplate-fill,\s*\.nameplate-cast-fill\s*\{[^}]*border-radius:\s*var\(--plate-inner-radius/);
   assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
+});
+
+test('the class picker shows the class colour with full borders and tints, never an edge stripe or a circle (ADR 0097)', () => {
+  // Declarations only: comments may explain what must not be there.
+  const css = readFileSync(
+    new URL('../../web/src/features/class-picker/class-picker.css', import.meta.url),
+    'utf8',
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(css, /border-(left|right|top|bottom)\s*:/);
+  assert.doesNotMatch(css, /inset/);
+  assert.doesNotMatch(css, /border-radius:\s*(50%|999)/);
+  assert.doesNotMatch(css, /(^|[\s;{])transform:/);
+  const chosen = css.match(/\.class-picker-entry\[aria-checked="true"\]\s*\{([^}]*)\}/)[1];
+  assert.match(chosen, /border-color:\s*var\(--class-colour\)/);
+  assert.match(chosen, /background:\s*color-mix\(in srgb, var\(--class-colour\)/);
+  assert.match(css, /\.class-picker-name\s*\{[^}]*color:\s*var\(--class-colour\)/);
+});
+
+test('aura edges take one palette colour per dispel type, all four sides (ADR 0105)', () => {
+  const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
+  const colours = {
+    magic: '--pal-sky-5',
+    poison: '--pal-leaf-5',
+    curse: '--pal-arcane-5',
+    bleed: '--pal-ember-3',
+    none: '--pal-night-9',
+  };
+  for (const [type, colour] of Object.entries(colours)) {
+    assert.match(
+      css,
+      new RegExp(
+        `\\.aura-icon\\[data-dispel="${type}"\\],\\s*\\.dispel-type\\[data-dispel="${type}"\\]\\s*\\{\\s*--aura-line: var\\(${colour}\\);`,
+      ),
+    );
+  }
+  // The line is an inset ring on every side, never a one-edge stripe, and
+  // only palette variables colour it.
+  assert.match(css, /inset 0 0 0 1px var\(--aura-line\)/);
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
+});
+
+test('the Play window keeps its tab row while a tall tab scrolls under it', () => {
+  // A tall panel (the Class tab's picker) once squeezed Radix's tab list,
+  // which scrolls sideways and so may shrink to nothing, and slid over it.
+  const css = readFileSync(new URL('../../web/src/ui/dock.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const rule = (selector) => css.match(new RegExp(`${selector.replaceAll('.', '\\.')}\\s*\\{([^}]*)\\}`))[1];
+  assert.match(rule('.play-tabs'), /flex-direction:\s*column/);
+  assert.match(rule('.play-tabs-list'), /flex:\s*none/);
+  const panel = rule('.play-tab-panel');
+  assert.match(panel, /flex:\s*1 1 0;/);
+  assert.match(panel, /min-height:\s*0/);
+  assert.match(panel, /overflow-y:\s*auto/);
+  const tsx = readFileSync(new URL('../../web/src/features/launcher/PlayWindow.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /<Tabs\.List className="play-tabs-list"/);
+  assert.match(tsx, /<Tabs\.Content [^>]*className="play-tab-panel"/);
+});
+
+test('a crowd control icon fits inside the round portrait socket, above its seconds', () => {
+  const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
+  const icon = css.match(/\.unit-socket \.unit-status\.crowd-control \.spell-icon\s*\{([^}]*)\}/)[1];
+  assert.match(icon, /position:\s*absolute;/);
+  assert.match(icon, /border-radius:\s*50%;/);
+  assert.match(icon, /object-fit:\s*cover;/);
+  const share = (rule, name) => Number(rule.match(new RegExp(`\\b${name}:\\s*([\\d.]+)%;`))[1]);
+  // A share of the socket, inset from every edge so the stone rim stays
+  // clear, centred across it.
+  assert.ok(share(icon, 'left') >= 4 && share(icon, 'top') >= 4);
+  assert.ok(Math.abs(share(icon, 'left') * 2 + share(icon, 'width') - 100) < 0.5, 'centred');
+  // The seconds sit on a tablet at the socket's foot, below the icon, never
+  // over it (the user's request of 2026-12-16).
+  const units = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8');
+  const time = units.match(/\.unit-socket \.unit-status \.status-time\s*\{([^}]*)\}/)[1];
+  assert.match(time, /position:\s*absolute;/);
+  assert.match(time, /white-space|background:/);
+  const iconBottom = share(icon, 'top') + share(icon, 'height');
+  // The tablet: its bottom offset plus at most about a quarter of the
+  // socket's height (13 px text, padding and border; measured in a
+  // headless render of the frame on 2026-12-16, where the two never met).
+  assert.ok(iconBottom <= 100 - share(time, 'bottom') - 26, `icon ends at ${iconBottom}%`);
+  assert.doesNotMatch(css, /\.unit-socket \.unit-status\.crowd-control > span\s*\{[^}]*position:\s*relative/);
+});
+
+test('a unit frame is the same size with and without a second resource (ADR 0094)', () => {
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const art = readFileSync(new URL('../../web/src/features/unit-frames/unit-frame-art.css', import.meta.url), 'utf8');
+  // Every frame keeps room below it for the difference between its form's
+  // height and the tallest form of its kind, so frame plus room is the same
+  // with and without a second resource's trough (the user's art of
+  // 2026-12-15, `.two-resources`).
+  assert.match(
+    css,
+    /\.unit-frame\s*\{[^}]*--second-room:\s*calc\(272px \* var\(--art-share\) \* \(var\(--frame-tall\) - var\(--art-tall\)\)\);[^}]*margin-bottom:\s*var\(--second-room\);/,
+  );
+  const vars = (selector) => {
+    const body = art.match(new RegExp(`(?:^|\\}|\\*/)\\s*${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
+  };
+  for (const [one, two] of [
+    ['\\.unit-frame', '\\.unit-frame\\.two-resources'],
+    ['\\.unit-frame\\.bare', '\\.unit-frame\\.bare\\.two-resources'],
+  ]) {
+    const a = vars(one);
+    const b = { ...a, ...vars(two) };
+    // As wide (the same share), and each form's height plus its room is the
+    // kind's tallest.
+    assert.equal(b['art-share'], a['art-share']);
+    const tallest = Number(a['frame-tall']);
+    assert.ok(tallest >= Number(a['art-tall']) && tallest >= Number(b['art-tall']));
+    assert.equal(tallest, Math.max(Number(a['art-tall']), Number(b['art-tall'])));
+    // The art's height is its ratio's.
+    for (const v of [a, b]) {
+      const [w, h] = v['art-ratio'].split('/').map(Number);
+      assert.ok(Math.abs(h / w - Number(v['art-tall'])) < 1e-4);
+    }
+    // The two-resource form places the second trough's bar.
+    for (const part of ['x', 'y', 'w', 'h']) assert.match(b[`second-${part}`] ?? '', /^\d+\.\d+%$/);
+  }
+  // The two-resource state sets no size of its own on the frame (rules for
+  // parts inside it, such as its bars' text, may).
+  for (const [, selectors, block] of css.matchAll(/(?:^|\})\s*([^{}]*)\{([^}]*)\}/g)) {
+    const onFrame = selectors.split(',').some((selector) => /\.two-resources(::?[\w-]+)?$/.test(selector.trim().split(/\s+/).pop()));
+    if (onFrame) assert.doesNotMatch(block, /(^|[\s;])(margin|padding|height|width|min-height|aspect-ratio)[\w-]*:/);
+  }
+  // The bar sits in the art's third trough, mirrored with its frame.
+  const block = (selector) => css.match(new RegExp(`(?:^|\\})\\s*${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  const trough = block('\\.second-resource');
+  assert.match(trough, /position:\s*absolute;/);
+  assert.match(trough, /left:\s*var\(--second-x\);[^]*top:\s*var\(--second-y\);[^]*width:\s*var\(--second-w\);[^]*height:\s*var\(--second-h\);/);
+  assert.match(block('\\.unit-frame\\.mirrored \\.second-resource'), /left:\s*calc\(100% - var\(--second-x\) - var\(--second-w\)\);/);
+  assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px\);/);
+  assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
+});
+
+test("the Wildkeeper's Life Essence bar has a swatch of its own, not another bar's or the friendly frame glow's (ADR 0108)", () => {
+  // Declarations only: comments may name other swatches.
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const fill = css.match(/:is\(\.resource-track, \.second-resource-track\)\[data-resource="LifeEssence"\]\s*\{([^}]*)\}/)[1];
+  const essence = fill.match(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/)[1];
+  assert.equal(essence, 'leaf-6');
+  const bars = [...css.matchAll(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/g)].map((m) => m[1]);
+  assert.equal(bars.filter((bar) => bar === essence).length, 1);
+  assert.notEqual(css.match(/--side:\s*var\(--pal-([a-z]+-\d+)\)/)[1], essence);
+});
+
+test("every shipped class's resources have a bar colour of their own (the user's request of 2026-12-15)", async () => {
+  const { CLASSES } = await import('../../web/src/generated/spells.js');
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const colour = new Map(
+    [...css.matchAll(/:is\(\.resource-track, \.second-resource-track\)\[data-resource="(\w+)"\]\s*\{([^}]*)\}/g)].map(
+      ([, id, block]) => [id, block.match(/--bar-color:\s*var\(--pal-([a-z]+-\d+)\)/)?.[1]],
+    ),
+  );
+  for (const row of CLASSES.filter((row) => !row.fixture && row.playable && !row.customOnly)) {
+    const ids = row.resources.map((resource) => resource.id);
+    for (const id of ids) assert.ok(colour.get(id), `${row.id}'s ${id} has no bar colour`);
+    // A class's two bars never share a colour, and neither is health's green.
+    assert.equal(new Set(ids.map((id) => colour.get(id))).size, ids.length, `${row.id}'s bars share a colour`);
+    for (const id of ids) assert.notEqual(colour.get(id), 'leaf-4', `${row.id}'s ${id} is health's green`);
+  }
+  // No two different resources share a colour.
+  const used = [...colour.values()];
+  assert.equal(new Set(used).size, used.length);
+});
+
+test("the thin resource bars' text is sized from the bar's own height, inside its trough (the user's report of 2026-12-15)", () => {
+  const css = readFileSync(new URL('../../web/src/features/unit-frames/unit-frames.css', import.meta.url), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const thin = ':is\\(|\\.second-resource-track,\\s*\\.unit-frame\\.two-resources \\.resource-track';
+  assert.match(css, new RegExp(`${thin.split('|')[1]}\\s*\\{[^}]*container-type:\\s*size;`));
+  const text = css.match(
+    /\.second-resource-track \.bar-value,\s*\.unit-frame\.two-resources \.resource-track \.bar-value\s*\{([^}]*)\}/,
+  )?.[1];
+  assert.ok(text, 'no rule for the thin bars\' text');
+  // A share of the bar's height, never a fixed size that spills over thin troughs.
+  assert.match(text, /font-size:\s*\d+cqh;/);
+  assert.doesNotMatch(text, /font-size:\s*[\d.]+px/);
+  // Centred by the digits' own height (cap to baseline), whatever the
+  // system font, with no fixed nudge that suits one font only.
+  assert.match(text, /text-box:\s*trim-both cap alphabetic;/);
+  assert.doesNotMatch(text, /padding/);
+  // The finisher notch keeps to the rims.
+  assert.match(
+    css,
+    /:is\(\.second-resource-track, \.unit-frame\.two-resources \.resource-track\) \.resource-mark\s*\{[^}]*--notch:\s*2px;[^}]*top:\s*-1px;[^}]*bottom:\s*-1px;/,
+  );
 });

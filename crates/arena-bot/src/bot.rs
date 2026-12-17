@@ -7,13 +7,14 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
+use arena_headless::policy::Memory;
 use arena_headless::telemetry::CombatMetrics;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
-    ClientMessage, ErrorCode, FighterState, InputFrame, MAX_FIGHTERS, PROTOCOL_VERSION,
-    ServerMessage, Snapshot, WireAction, WireEvent, WireSpell,
+    ClientMessage, ErrorCode, FighterState, InputFrame, PROTOCOL_VERSION, ServerMessage, Snapshot,
+    Welcome, WireAction, WireEvent,
 };
-use arena_sim::arena::{ActorInput, CastAction, Combatant, MAX_ROUND_TICKS, Position};
+use arena_sim::arena::{ActorInput, CastAction, Combatant, MAX_ROUND_TICKS};
 use arena_sim::map::Layout;
 use futures_util::{SinkExt, StreamExt};
 use tokio::time::Instant;
@@ -138,6 +139,7 @@ pub async fn spectate(spec: Spectator, deadline: Instant) -> SpectatorStats {
         protocol: PROTOCOL_VERSION,
         ticket: spec.ticket,
         appearance: None,
+        class: None,
     }
     .encode();
     if socket.send(Message::binary(hello)).await.is_err() {
@@ -164,6 +166,10 @@ pub async fn spectate(spec: Spectator, deadline: Instant) -> SpectatorStats {
                 };
                 match message {
                     ServerMessage::Welcome(welcome) => {
+                        if let Some(code) = welcome_refusal(&welcome) {
+                            *stats.errors.entry(format!("{code:?}")).or_default() += 1;
+                            break;
+                        }
                         if !welcome.spectator {
                             *stats.errors.entry("NotSpectator".into()).or_default() += 1;
                             break;
@@ -296,6 +302,7 @@ async fn session(
         protocol: PROTOCOL_VERSION,
         ticket: seat.ticket.clone(),
         appearance: None,
+        class: None,
     });
 
     let mut tick_rate = 30u32;
@@ -305,6 +312,7 @@ async fn session(
     let mut bandwidth = BandwidthTracker::default();
     let mut last_snapshot_at: Option<Instant> = None;
     let mut seq = 0u32;
+    let mut memory = Memory::on(&seat.layout);
     let mut pending_cast_ack: Option<u32> = None;
     let mut unacked: VecDeque<(u32, Instant)> = VecDeque::new();
     let mut pings: HashMap<u32, Instant> = HashMap::new();
@@ -346,9 +354,17 @@ async fn session(
                     };
                     match message {
                         ServerMessage::Welcome(welcome) => {
+                            if let Some(code) = welcome_refusal(&welcome) {
+                                stop = Some(End::Error(code));
+                                break;
+                            }
                             welcomed = true;
                             round_ticks = welcome.round_ticks;
                             predictor.set_round_limit(round_ticks);
+                            // Behind the gates the bot only buffs, and
+                            // its prediction stops at them (ADR 0119).
+                            predictor.set_preparation(welcome.preparation_ticks);
+                            memory.preparation_ticks = welcome.preparation_ticks;
                             pacer.reset();
                             measured_rate.reset();
                             interp_delay.reset();
@@ -397,10 +413,11 @@ async fn session(
                                     &snapshot.fighters,
                                     snapshot.tick,
                                     round_ticks,
+                                    memory.preparation_ticks,
                                 ) || snapshot
                                     .scoreboard
                                     .as_ref()
-                                    .is_none_or(|scores| scores.len() != snapshot.fighters.len()))
+                                    .is_none_or(|scores| scores.len() != players(&snapshot.fighters)))
                             {
                                 stats.wrong_results += 1;
                             }
@@ -504,7 +521,7 @@ async fn session(
                 let mut frame = InputFrame {
                     seq,
                     view_tick: if running { last_view_tick } else { 0 },
-                    ..decide(seat.actor, &decision_view, rng)
+                    ..decide(seat.actor, &decision_view, rng, &mut memory)
                 };
                 // Hold still while a newly submitted timed cast is still in flight so the
                 // next tick's movement frame never cancels it before the server acknowledges it.
@@ -514,10 +531,8 @@ async fn session(
                     frame.action = WireAction::None;
                 } else if matches!(
                     frame.action,
-                    WireAction::Cast {
-                        spell: WireSpell::RiftBolt | WireSpell::Mend,
-                        ..
-                    }
+                    WireAction::Cast { spell, .. }
+                        if arena_sim::spells::SpellId::from(spell).spell().cast_ticks > 0
                 ) {
                     pending_cast_ack = Some(seq);
                 }
@@ -594,21 +609,30 @@ pub(crate) fn record_seat_rejections(stats: &mut SeatStats, events: &[arena_prot
     }
 }
 
+/// Why a bot refuses a server's `Welcome`, if it does: a server playing by
+/// other combat data (spell indices and every number differ, ADR 0093) is a
+/// version mismatch, as it is for the browser.
+fn welcome_refusal(welcome: &Welcome) -> Option<ErrorCode> {
+    (welcome.data != arena_protocol::data_version()).then_some(ErrorCode::VersionMismatch)
+}
+
 /// Whether a round result agrees with the fighters' health and authoritative
 /// round clock: a win needs the whole losing team down, a mutual-elimination
 /// draw needs every fighter down, and a time-limit draw needs both teams
-/// standing at or past `round_ticks`.
+/// standing with `round_ticks` of round played: the round clock runs from
+/// the end of the match's `preparation_ticks` (ADR 0119).
 pub fn result_matches(
     result: arena_protocol::WireResult,
     fighters: &[FighterState],
     tick: u64,
     round_ticks: u64,
+    preparation_ticks: u64,
 ) -> bool {
+    // Players decide a round; summons never do (ADR 0110).
     let standing = |team: usize| {
-        fighters
-            .iter()
-            .enumerate()
-            .any(|(index, fighter)| index % 2 == team && fighter.health > 0)
+        fighters.iter().enumerate().any(|(index, fighter)| {
+            index % 2 == team && fighter.unit.is_none() && fighter.health > 0
+        })
     };
     match result {
         arena_protocol::WireResult::Won { team } => {
@@ -620,23 +644,40 @@ pub fn result_matches(
         }
         arena_protocol::WireResult::Draw => !standing(0) && !standing(1),
         arena_protocol::WireResult::TimeLimitDraw => {
-            standing(0) && standing(1) && tick >= round_ticks
+            standing(0) && standing(1) && tick.saturating_sub(preparation_ticks) >= round_ticks
         }
     }
 }
 
+/// How many players lead a match snapshot's fighters (ADR 0110).
+fn players(fighters: &[FighterState]) -> usize {
+    fighters
+        .iter()
+        .take_while(|fighter| fighter.unit.is_none())
+        .count()
+}
+
 /// Bot combat decision delegated to the canonical `arena_headless::policy::decide`.
-/// The server judges everything; the bot omits LOS checks on purpose.
-pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng) -> InputFrame {
-    let count = snapshot.fighters.len().min(MAX_FIGHTERS);
-    let mut fighters = [Combatant::new(Position { x: 0, z: 0 }, 0); MAX_FIGHTERS];
-    for (dst, src) in fighters[..count]
-        .iter_mut()
-        .zip(&snapshot.fighters[..count])
-    {
-        *dst = src.combatant();
-    }
-    let input = arena_headless::policy::decide(actor, snapshot.tick, &fighters[..count], rng);
+/// The server judges everything; the bot omits LOS checks on purpose. The
+/// policy sees every fighter of the snapshot, summons included (ADR 0110),
+/// so a class's priority list may strike an enemy summon or companion
+/// (ADR 0126); it chases players first and never sees an enemy hidden in
+/// stealth (ADR 0112).
+pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Memory) -> InputFrame {
+    let fighters: Vec<Combatant> = snapshot
+        .fighters
+        .iter()
+        .map(|state| {
+            let mut fighter = state.combatant();
+            // An enemy hidden in stealth (ADR 0112) is nowhere to the bot:
+            // the policy passes it by as it would a fallen one.
+            if state.hidden {
+                fighter.health = 0;
+            }
+            fighter
+        })
+        .collect();
+    let input = arena_headless::policy::decide(actor, snapshot.tick, &fighters, rng, memory);
     let movement = input.movement.map_or([0, 0], |axes| [axes.x, axes.z]);
     let facing = input.facing.unwrap_or(0);
     let action = match input.action {
@@ -646,6 +687,13 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng) -> InputFrame {
             spell: spell.into(),
             target: target.and_then(|t| u8::try_from(t).ok()),
         },
+        Some(CastAction::CastAt { spell, point }) => WireAction::CastAt {
+            spell: spell.into(),
+            point: point.into(),
+        },
+        Some(CastAction::Attack { target }) => {
+            u8::try_from(target).map_or(WireAction::None, |target| WireAction::Attack { target })
+        }
     };
     InputFrame {
         seq: 0,
@@ -661,15 +709,17 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng) -> InputFrame {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arena_protocol::{FighterState, WireCast};
+    use arena_protocol::{FighterState, WireCast, WireSpell};
     use arena_sim::spells::SpellId;
 
-    fn fighter(x: i32, z: i32, health: u16) -> FighterState {
+    fn fighter(x: i32, z: i32, health: u32) -> FighterState {
         FighterState {
             x,
             z,
             health,
-            resource: arena_sim::spells::MAX_RESOURCE,
+            resources: arena_protocol::WireResources(arena_sim::arena::Resources::start(
+                arena_sim::classes::Class::DEFAULT,
+            )),
             connected: true,
             ..FighterState::default()
         }
@@ -699,7 +749,7 @@ mod tests {
             fighter(100, 0, 100),
             fighter(0, -1_000, 0),
         ]);
-        let input = decide(0, &far, &mut rng);
+        let input = decide(0, &far, &mut rng, &mut Memory::default());
         assert_eq!(input.action, WireAction::None);
         assert!(input.movement[1] < -700, "{input:?}");
         assert!(
@@ -714,9 +764,9 @@ mod tests {
             input.facing
         );
         let mut near_me = fighter(0, 0, 100);
-        near_me.cooldowns[SpellId::RiftBolt.index()] = 60;
+        near_me.cooldowns[SpellId::named("rift_bolt").index()] = 60;
         let near = snapshot(vec![near_me, fighter(3_000, 0, 100)]);
-        let input = decide(0, &near, &mut rng);
+        let input = decide(0, &near, &mut rng, &mut Memory::default());
         assert_eq!(input.action, InputFrame::pulse(1));
         // Close-range bots strafe laterally instead of standing frozen.
         assert_ne!(input.movement, [0, 0]);
@@ -729,9 +779,13 @@ mod tests {
         );
         // Locked-out close-range bots keep strafing instead of freezing or spamming Pulse.
         let mut locked = fighter(0, 0, 100);
-        locked.lockout_remaining = 40;
+        // Its attack's school locked (ADR 0107).
+        locked
+            .lockouts
+            .0
+            .set(SpellId::attack().spell().school.unwrap(), 40);
         let locked_snap = snapshot(vec![locked, fighter(3_000, 0, 100)]);
-        let locked_input = decide(0, &locked_snap, &mut rng);
+        let locked_input = decide(0, &locked_snap, &mut rng, &mut Memory::default());
         assert_eq!(locked_input.action, WireAction::None);
         assert_ne!(locked_input.movement, [0, 0]);
         // Mid-range (10 m): bot staggers Rift Bolt casts instead of freezing every tick,
@@ -740,10 +794,10 @@ mod tests {
         let mut saw_move = false;
         let mut saw_bolt = false;
         for _ in 0..80 {
-            let step = decide(0, &mid, &mut rng);
+            let step = decide(0, &mid, &mut rng, &mut Memory::default());
             if step.action
                 == (WireAction::Cast {
-                    spell: WireSpell::RiftBolt,
+                    spell: WireSpell::named("rift_bolt"),
                     target: Some(1),
                 })
             {
@@ -759,13 +813,14 @@ mod tests {
         // Actively casting bot stands still so its cast finishes.
         let mut self_casting = fighter(0, 0, 100);
         self_casting.active_cast = Some(WireCast {
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(1),
+            point: None,
             remaining_ticks: 20,
             total_ticks: 45,
         });
         let self_cast_snap = snapshot(vec![self_casting, fighter(10_000, 0, 100)]);
-        let cast_input = decide(0, &self_cast_snap, &mut rng);
+        let cast_input = decide(0, &self_cast_snap, &mut rng, &mut Memory::default());
         assert_eq!(
             (cast_input.action, cast_input.movement),
             (WireAction::None, [0, 0])
@@ -774,40 +829,48 @@ mod tests {
         // casting off-GCD Quell to interrupt while moving.
         let mut early_casting_enemy = fighter(7_000, 0, 100);
         early_casting_enemy.active_cast = Some(WireCast {
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 43,
             total_ticks: 45,
         });
         let early_snap = snapshot(vec![fighter(0, 0, 100), early_casting_enemy]);
         assert_ne!(
-            decide(0, &early_snap, &mut rng).action,
+            decide(0, &early_snap, &mut rng, &mut Memory::default()).action,
             WireAction::Cast {
-                spell: WireSpell::Quell,
+                spell: WireSpell::named("quell"),
                 target: Some(1),
             }
         );
         let mut casting_enemy = fighter(7_000, 0, 100);
         casting_enemy.active_cast = Some(WireCast {
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 20,
             total_ticks: 45,
         });
         let interrupt_snap = snapshot(vec![fighter(0, 0, 100), casting_enemy]);
-        let interrupt_input = decide(0, &interrupt_snap, &mut rng);
+        let interrupt_input = decide(0, &interrupt_snap, &mut rng, &mut Memory::default());
         assert_eq!(
             interrupt_input.action,
             WireAction::Cast {
-                spell: WireSpell::Quell,
+                spell: WireSpell::named("quell"),
                 target: Some(1),
             }
         );
         assert_ne!(interrupt_input.movement, [0, 0]);
         // Nobody left to fight, or no such actor: stand still.
         let alone = snapshot(vec![fighter(0, 0, 100), fighter(9, 9, 0)]);
-        assert_eq!(decide(0, &alone, &mut rng), InputFrame::default());
-        assert_eq!(decide(7, &alone, &mut rng), InputFrame::default());
+        assert_eq!(
+            decide(0, &alone, &mut rng, &mut Memory::default()),
+            InputFrame::default()
+        );
+        assert_eq!(
+            decide(7, &alone, &mut rng, &mut Memory::default()),
+            InputFrame::default()
+        );
     }
 
     #[test]
@@ -821,55 +884,103 @@ mod tests {
             WireResult::Won { team: 0 },
             &team0_only,
             5,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::Won { team: 1 },
             &team0_only,
             5,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::Won { team: 2 },
             &team0_only,
             5,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::Won { team: 0 },
             &both_alive,
             5,
-            100
+            100,
+            0
         ));
 
-        assert!(result_matches(WireResult::Draw, &both_down, 5, 100));
-        assert!(!result_matches(WireResult::Draw, &both_alive, 100, 100));
-        assert!(!result_matches(WireResult::Draw, &team0_only, 5, 100));
+        assert!(result_matches(WireResult::Draw, &both_down, 5, 100, 0));
+        assert!(!result_matches(WireResult::Draw, &both_alive, 100, 100, 0));
+        assert!(!result_matches(WireResult::Draw, &team0_only, 5, 100, 0));
 
         assert!(result_matches(
             WireResult::TimeLimitDraw,
             &both_alive,
             100,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::TimeLimitDraw,
             &both_alive,
             99,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::TimeLimitDraw,
             &both_down,
             100,
-            100
+            100,
+            0
         ));
         assert!(!result_matches(
             WireResult::TimeLimitDraw,
             &team0_only,
             100,
-            100
+            100,
+            0
         ));
+        // The round clock waits for the preparation phase (ADR 0119): a
+        // time-limit draw needs the round's ticks after it.
+        assert!(!result_matches(
+            WireResult::TimeLimitDraw,
+            &both_alive,
+            100,
+            100,
+            450
+        ));
+        assert!(result_matches(
+            WireResult::TimeLimitDraw,
+            &both_alive,
+            550,
+            100,
+            450
+        ));
+    }
+
+    #[test]
+    fn a_server_playing_by_other_combat_data_is_a_version_mismatch() {
+        let welcome = Welcome {
+            protocol: PROTOCOL_VERSION,
+            actor: 0,
+            team_size: 1,
+            tick: 0,
+            tick_rate: 30,
+            round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
+            rules: arena_protocol::RULES_VERSION,
+            data: arena_protocol::data_version(),
+            map: 0,
+            spectator: false,
+            hub: false,
+        };
+        assert_eq!(welcome_refusal(&welcome), None);
+        let other = Welcome {
+            data: arena_protocol::data_version() ^ 1,
+            ..welcome
+        };
+        assert_eq!(welcome_refusal(&other), Some(ErrorCode::VersionMismatch));
     }
 
     #[test]

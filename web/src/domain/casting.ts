@@ -1,31 +1,14 @@
 // Pure casting & resource presentation helpers (ADR 0048).
 // No DOM, React, or engine dependencies.
 
-/** Every spell in the engine's `SpellId` order (cast codes count from 1 in
- * this order: `CAST_CODES` in web/input.js). The first four are the kit;
- * the rest are the effect test spells of ADR 0064. */
-export const SPELL_KEY_LIST = [
-  "pulse",
-  "rift_bolt",
-  "quell",
-  "mend",
-  "haft_strike",
-  "blight",
-  "wellspring",
-  "clout",
-  "slumber",
-  "dread",
-  "hush",
-  "thornbind",
-  "wrench",
-  "hobble",
-  "quicken",
-  "fervor",
-  "mark_of_ruin",
-  "bulwark",
-] as const;
+import { SPELLS, type SpellKey, type SpellRow } from "../generated/spells.js";
 
-export type SpellKey = (typeof SPELL_KEY_LIST)[number];
+export type { SpellKey, SpellRow };
+
+/** Every spell in spell index order, generated from the combat data
+ * (`web/src/generated/spells.js`, ADR 0093). Cast codes count from 1 in this
+ * order (`CAST_CODES` in web/input.js). */
+export const SPELL_KEY_LIST: readonly SpellKey[] = SPELLS.map((spell) => spell.id);
 
 export type ActiveCast = {
   spell: SpellKey;
@@ -33,29 +16,19 @@ export type ActiveCast = {
   totalTicks: number;
 };
 
+const SPELL_ROWS = new Map<SpellKey, SpellRow>(SPELLS.map((spell) => [spell.id, spell]));
 const SPELL_KEYS = new Set<SpellKey>(SPELL_KEY_LIST);
-const TIMED_SPELL_KEYS = new Set<SpellKey>(["rift_bolt", "mend", "slumber", "dread"]);
+/** Spells with a cast time: only these show a cast bar. */
+const TIMED_SPELL_KEYS = new Set<SpellKey>(
+  SPELLS.filter((spell) => spell.castMs > 0).map((spell) => spell.id),
+);
 
-const SPELL_LABELS: Record<SpellKey, string> = {
-  pulse: "Pulse",
-  rift_bolt: "Rift Bolt",
-  quell: "Quell",
-  mend: "Mend",
-  haft_strike: "Haft Strike",
-  blight: "Blight",
-  wellspring: "Wellspring",
-  clout: "Clout",
-  slumber: "Slumber",
-  dread: "Dread",
-  hush: "Hush",
-  thornbind: "Thornbind",
-  wrench: "Wrench",
-  hobble: "Hobble",
-  quicken: "Quicken",
-  fervor: "Fervor",
-  mark_of_ruin: "Mark of Ruin",
-  bulwark: "Bulwark",
-};
+/** A spell's row in the generated table. */
+export function spellRow(spell: SpellKey): SpellRow {
+  const row = SPELL_ROWS.get(spell);
+  if (!row) throw new Error(`Unknown spell ${spell}`);
+  return row;
+}
 
 export function isValidSpellKey(value: unknown): value is SpellKey {
   return typeof value === "string" && SPELL_KEYS.has(value as SpellKey);
@@ -76,7 +49,7 @@ export function isValidActiveCast(value: unknown): value is ActiveCast {
 }
 
 export function spellLabel(spell: SpellKey): string {
-  return SPELL_LABELS[spell];
+  return spellRow(spell).name;
 }
 
 /** Completion ratio in `[0, 1]` for a cast bar (`0` at start, approaching `1` at completion). */
@@ -84,6 +57,36 @@ export function castProgress(cast: ActiveCast): number {
   if (cast.totalTicks <= 0) return 0;
   const elapsed = cast.totalTicks - cast.remainingTicks;
   return Math.min(1, Math.max(0, elapsed / cast.totalTicks));
+}
+
+/** A channel's rules (ADR 0115), or null for a plain cast. */
+export function channelOf(spell: SpellKey): SpellRow["channel"] | null {
+  return spellRow(spell).channel ?? null;
+}
+
+/** How full a cast bar is at `progress` (`0`–`1` of the cast): a cast
+ * fills up, a channel (ADR 0115) drains down from full. */
+export function castFill(spell: SpellKey, progress: number): number {
+  const clamped = Math.min(1, Math.max(0, progress));
+  return channelOf(spell) ? 1 - clamped : clamped;
+}
+
+/** Where an ending cast bar's fill starts, as a fraction of the bar, from
+ * `progress`, the fill it stood at as the cast ended: a cancelled cast
+ * drains back from there, a completed or interrupted one shows full; a
+ * channel (ADR 0115) always starts from its drained fill, never jumping
+ * back to full. */
+export function endingFill(spell: SpellKey, outcome: string, progress: number): number {
+  const clamped = Math.min(1, Math.max(0, progress));
+  return channelOf(spell) || outcome === "cancelled" ? clamped : 1;
+}
+
+/** Where a channel's bar is marked for its pulses, as fractions of the bar
+ * from its left end: one mark between each pair of pulses (the pulses
+ * act evenly, the last as the bar empties). None for a plain cast. */
+export function pulseMarks(spell: SpellKey): number[] {
+  const pulses = channelOf(spell)?.pulses ?? 0;
+  return Array.from({ length: Math.max(0, pulses - 1) }, (_, index) => (index + 1) / pulses);
 }
 
 /** Resource fill percentage in `[0, 100]` for a unit frame meter. */

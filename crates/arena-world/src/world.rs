@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use arena_protocol::{
     ErrorCode, FighterState, InputFrame, Member, PROTOCOL_VERSION, RULES_VERSION, ServerMessage,
-    Snapshot, Tags, TickEvent, Welcome, WireAppearance, WireEvent, WireSlot,
+    Snapshot, Tags, TickEvent, Welcome, WireAppearance, WireEvent, WireOrder, WireSlot,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
@@ -61,6 +61,9 @@ pub struct WorldLimits {
     /// Snapshots per full one on a connection: the rest go as deltas
     /// against the one before (1 sends every snapshot in full).
     pub keyframe_every: u32,
+    /// Ticks after a class change before the next one applies (ADR 0128):
+    /// a choice sent sooner waits for it, the latest one winning.
+    pub class_cooldown: u64,
 }
 impl Default for WorldLimits {
     fn default() -> Self {
@@ -69,6 +72,7 @@ impl Default for WorldLimits {
             grace: 10 * TICKS_PER_SECOND,
             idle: 60 * TICKS_PER_SECOND,
             keyframe_every: KEYFRAME_EVERY,
+            class_cooldown: CLASS_COOLDOWN,
         }
     }
 }
@@ -103,7 +107,14 @@ struct Player {
     sent: Option<Snapshot>,
     /// Ticks until the next full snapshot (at least one a second).
     keyframe_in: u32,
+    /// The world clock of their last class change (ADR 0128), if any.
+    class_changed_at: Option<u64>,
+    /// A class chosen within the cooldown, applied once it is over.
+    class_waiting: Option<arena_sim::classes::Class>,
 }
+
+/// Ticks between a hub player's class changes (ADR 0128): one second.
+pub const CLASS_COOLDOWN: u64 = TICKS_PER_SECOND;
 
 /// Ticks between full snapshots for a connection: deltas in between.
 pub const KEYFRAME_EVERY: u32 = arena_sim::TICKS_PER_SECOND as u32;
@@ -185,13 +196,31 @@ impl World {
         a != b && self.blocks.contains(&pair(a, b))
     }
 
-    /// Slots of the players `viewer` must not see: those blocked either way.
+    /// Slots of the players `viewer` must not see: those blocked either
+    /// way, and their pets (ADR 0110 amended).
     fn hidden_from(&self, viewer: u64) -> Vec<usize> {
-        self.players
+        let owners: Vec<usize> = self
+            .players
             .iter()
             .filter(|other| self.blocked(viewer, other.id))
             .map(|other| other.slot)
-            .collect()
+            .collect();
+        if owners.is_empty() {
+            return owners;
+        }
+        let pets = self
+            .arena
+            .fighters()
+            .iter()
+            .enumerate()
+            .filter(|(slot, fighter)| {
+                self.arena.slots()[*slot].occupant == arena_sim::arena::Occupant::Summon
+                    && fighter
+                        .unit
+                        .is_some_and(|unit| owners.contains(&unit.owner))
+            });
+        let pets: Vec<usize> = pets.map(|(slot, _)| slot).collect();
+        owners.into_iter().chain(pets).collect()
     }
 
     /// Slots player `index` is not shown this tick: those blocked either way.
@@ -247,6 +276,7 @@ impl World {
         handle: Option<arena_protocol::Handle>,
         tags: Tags,
         appearance: Option<WireAppearance>,
+        class: Option<arena_sim::classes::Class>,
     ) -> Vec<Out> {
         if self.ended {
             return vec![Out::Close {
@@ -284,15 +314,24 @@ impl World {
                 existing.ack = 0;
                 existing.pending.clear();
                 existing.over_backlog_since = None;
+                // A different class from the new connection is a change
+                // like any other: it waits out the cooldown.
+                if let Some(class) = class {
+                    self.choose_class(index, class);
+                }
                 index
             }
             None => {
-                let Some(slot) = self.arena.join() else {
+                // Players come first: a roster full of pets frees one's
+                // slot (ADR 0110 amended); what that ends goes out with the
+                // next tick's events.
+                let Some((slot, freed)) = self.arena.arrive() else {
                     return vec![Out::Close {
                         conn,
                         error: Some(ErrorCode::MatchFull),
                     }];
                 };
+                self.pending_events.extend(freed);
                 let member = Member {
                     id: self.arena.slots()[slot].id,
                     handle,
@@ -313,7 +352,16 @@ impl World {
                     evicted: false,
                     sent: None,
                     keyframe_in: 0,
+                    class_changed_at: None,
+                    class_waiting: None,
                 });
+                // An arrival joins as the class it chose (ADR 0128), or
+                // the player default when it names none (slice 4.1), seen
+                // so from its first snapshot.
+                self.arena.change_class(
+                    slot,
+                    class.unwrap_or(arena_sim::classes::Class::PLAYER_DEFAULT),
+                );
                 self.empty_since = None;
                 // Everyone who may see the newcomer hears who they are
                 // before the snapshot that first shows them.
@@ -341,7 +389,9 @@ impl World {
                 tick: self.arena.tick(),
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
+                preparation_ticks: self.arena.preparation_ticks(),
                 rules: RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: self.map,
                 spectator: false,
                 hub: true,
@@ -356,7 +406,8 @@ impl World {
             }
         }
         let hidden = self.unseen_by(index);
-        if let Some(snapshot) = self.view_for(index, &hidden) {
+        let world = self.capture();
+        if let Some(snapshot) = self.view_for(index, &world, &hidden) {
             self.players[index].sent = None;
             let message = self.framed(index, snapshot);
             out.push(Out::Send { conn, message });
@@ -390,6 +441,50 @@ impl World {
         if player.pending.len() > self.limits.queue {
             player.pending.pop_front();
             Metrics::add(&self.metrics.inputs_overflow, 1);
+        }
+    }
+
+    /// The connection's player changes class (ADR 0128): their fighter
+    /// starts over as `class` where they stand ([`Arena::change_class`]),
+    /// seen by everyone from the next tick's snapshot; the events it causes
+    /// (anchors closing) go out with that tick's. Ignored for a replaced
+    /// connection, a class no seat may play or the class already played.
+    /// The caller checks the door would offer it.
+    /// A change within [`WorldLimits::class_cooldown`] of the last one
+    /// waits until it is over (the latest choice winning).
+    pub fn set_class(&mut self, conn: ConnId, class: arena_sim::classes::Class) {
+        let Some(index) = self.players.iter().position(|p| p.conn == Some(conn)) else {
+            return;
+        };
+        self.choose_class(index, class);
+    }
+
+    /// Player `index` chose `class`: it applies now, or waits out the
+    /// cooldown of their last change.
+    fn choose_class(&mut self, index: usize, class: arena_sim::classes::Class) {
+        let clock = self.clock;
+        let cooldown = self.limits.class_cooldown;
+        let player = &mut self.players[index];
+        if player
+            .class_changed_at
+            .is_some_and(|at| clock.saturating_sub(at) < cooldown)
+        {
+            player.class_waiting = Some(class);
+            return;
+        }
+        player.class_waiting = None;
+        if let Some(events) = self.arena.change_class(player.slot, class) {
+            player.class_changed_at = Some(clock);
+            self.pending_events.extend(events);
+        }
+    }
+
+    /// Class choices whose cooldown is over apply (before the tick's inputs).
+    fn apply_waiting_classes(&mut self) {
+        for index in 0..self.players.len() {
+            if let Some(class) = self.players[index].class_waiting {
+                self.choose_class(index, class);
+            }
         }
     }
 
@@ -475,6 +570,7 @@ impl World {
             return out;
         }
         self.clock += 1;
+        self.apply_waiting_classes();
         let mut events = std::mem::take(&mut self.pending_events);
         events.extend(self.leave_the_departed(&mut out));
         if self.players.is_empty() {
@@ -526,12 +622,18 @@ impl World {
             } else {
                 player.over_backlog_since = None;
             }
-            // Nobody aims at someone they cannot see; they are told what
-            // aiming at an empty slot tells them.
-            if let Some(CastAction::Cast {
-                target: Some(target),
-                ..
-            }) = slot.action
+            // Nobody aims at someone they cannot see, by a cast or the
+            // attack input (ADR 0125); they are told what aiming at an
+            // empty slot tells them.
+            let aimed = match slot.action {
+                Some(CastAction::Cast {
+                    target: Some(target),
+                    ..
+                })
+                | Some(CastAction::Attack { target }) => Some(target),
+                _ => None,
+            };
+            if let Some(target) = aimed
                 && hidden.contains(&target)
             {
                 slot.action = None;
@@ -552,6 +654,8 @@ impl World {
         }));
         Metrics::add(&self.metrics.ticks, 1);
 
+        // The world in full once a tick; each player is sent their view.
+        let world = self.capture();
         for index in 0..self.players.len() {
             let Some(conn) = self.players[index].conn else {
                 continue;
@@ -560,15 +664,18 @@ impl World {
             let slot = self.players[index].slot;
             // A world's damage and healing over time can pulse more events
             // in one tick than a snapshot may carry (ADR 0064); the rest are
-            // dropped rather than the snapshot refused.
-            let mine: Vec<TickEvent> = events
+            // dropped rather than the snapshot refused (`fit_events`).
+            let mut mine: Vec<TickEvent> = events
                 .iter()
                 .filter(|event| !names_any(event, &hidden))
                 .filter_map(|event| WireEvent::for_recipient(event, slot))
                 .map(|event| TickEvent { tick, event })
-                .take(arena_protocol::MAX_EVENTS)
                 .collect();
-            if let Some(mut snapshot) = self.view_for(index, &hidden) {
+            arena_protocol::fit_events(&mut mine);
+            if let Some(mut snapshot) = self.view_for(index, &world, &hidden) {
+                // Nothing of what a unit hidden in stealth does (ADR 0112).
+                let unseen = snapshot.sent_hidden();
+                mine.retain(|item| !item.event.reveals(unseen));
                 snapshot.events = mine;
                 let message = self.framed(index, snapshot);
                 out.push(Out::Send { conn, message });
@@ -613,17 +720,35 @@ impl World {
         events
     }
 
-    /// What player `index` may see of the world now (no events): their
-    /// acknowledgement and queue, and every slot in `hidden` shown vacant,
-    /// with aims at it dropped and the hash of what they see.
-    fn view_for(&self, index: usize, hidden: &[usize]) -> Option<Snapshot> {
-        let player = &self.players[index];
+    /// The world now (no events, no acknowledgement), concealed once a
+    /// tick: what [`Self::view_for`] makes each player's view of.
+    fn capture(&self) -> Shown {
         let mut connected = vec![false; self.arena.fighters().len()];
         for other in &self.players {
             connected[other.slot] = other.conn.is_some();
         }
-        let mut snapshot = Snapshot::capture(&self.arena, player.ack, Vec::new(), &connected);
+        let world = Snapshot::capture(&self.arena, 0, Vec::new(), &connected);
+        let full = world.fighters.clone();
+        Shown {
+            shared: world.view(None),
+            full,
+        }
+    }
+
+    /// What player `index` may see of `world` (no events): their
+    /// acknowledgement and queue, only their own fighter's cooldowns and
+    /// buffered cast (ADR 0109), and every slot in `hidden` shown vacant,
+    /// with aims at it dropped and the hash of what they see.
+    fn view_for(&self, index: usize, world: &Shown, hidden: &[usize]) -> Option<Snapshot> {
+        let player = &self.players[index];
+        let mut snapshot = world.shared.clone();
+        // Their own fighter in full; everyone else stays concealed.
+        snapshot.fighters[player.slot] = world.full.get(player.slot)?.clone();
+        snapshot.ack = player.ack;
         snapshot.queued = u8::try_from(player.pending.len()).unwrap_or(u8::MAX);
+        // Stealthed enemies beyond detection in hidden form (ADR 0112);
+        // the shared hash already takes them so.
+        let mut snapshot = snapshot.view(Some(player.slot));
         if hidden.is_empty() {
             return Some(snapshot);
         }
@@ -651,35 +776,55 @@ impl World {
             {
                 held.target = None;
             }
+            // A pet's order or focus on a hidden player is shown gone.
+            if let Some(unit) = fighter.unit.as_mut() {
+                let aim = match unit.order {
+                    WireOrder::Free => None,
+                    WireOrder::Attack(target)
+                    | WireOrder::Guard(target)
+                    | WireOrder::Hold(target) => Some(target),
+                };
+                if aims_hidden(aim) {
+                    unit.order = WireOrder::Free;
+                    unit.order_until = 0;
+                    unit.swing_percent = 0;
+                }
+                if aims_hidden(unit.focus) {
+                    unit.focus = None;
+                }
+            }
+            if fighter
+                .engaged
+                .is_some_and(|engaged| aims_hidden(Some(engaged.actor)))
+            {
+                fighter.engaged = None;
+            }
         }
         // The hash of the world as this player sees it, so their check of
         // it holds. A view the rules could not restore is never sent.
-        snapshot.hash = snapshot.hub_arena()?.state_hash();
+        snapshot.hub_arena()?;
+        snapshot.hash = snapshot.shared_hash();
         Some(snapshot)
     }
 }
 
-/// Whether `event` names any of `slots` (as actor, target or interrupter).
+/// One tick's world as players are sent it (ADR 0109): every fighter
+/// concealed, as a spectator would see it, and every fighter in full, from
+/// which each player's own is swapped in.
+struct Shown {
+    shared: Snapshot,
+    full: Vec<FighterState>,
+}
+
+/// Whether `event` names any of `slots` (as actor, target, interrupter,
+/// killer or any other actor it involves).
 fn names_any(event: &ArenaEvent, slots: &[usize]) -> bool {
-    if slots.is_empty() {
-        return false;
-    }
-    let named: [Option<usize>; 3] = match *event {
-        ArenaEvent::Jumped { actor }
-        | ArenaEvent::Moved { actor }
-        | ArenaEvent::Rejected { actor, .. } => [Some(actor), None, None],
-        ArenaEvent::CastStarted { actor, target, .. }
-        | ArenaEvent::CastCompleted { actor, target, .. } => [Some(actor), target, None],
-        ArenaEvent::CastInterrupted { actor, by, .. } => [Some(actor), by, None],
-        ArenaEvent::Hit { actor, target, .. } | ArenaEvent::Healed { actor, target, .. } => {
-            [Some(actor), Some(target), None]
-        }
-        ArenaEvent::Finished(_) => [None, None, None],
-    };
-    named
-        .into_iter()
-        .flatten()
-        .any(|slot| slots.contains(&slot))
+    !slots.is_empty()
+        && event
+            .actors()
+            .into_iter()
+            .flatten()
+            .any(|slot| slots.contains(&slot))
 }
 
 #[cfg(test)]

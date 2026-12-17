@@ -1,0 +1,478 @@
+# Test class: one test spell per kind of effect (ADR 0064), kept for custom
+# matches (CLASS-KITS-PLAN "Decisions the run may not make"): since slice
+# 4.1 it is `custom_only`, so custom lobbies offer it but queued, ranked
+# and challenge matches, hub worlds, practice and bots never do. It is the
+# rules' default class: a setup naming none (tests, the headless runner,
+# development matches) seats it (ADR 0095); players and bots who choose
+# nothing play the Gladiator (`Class::PLAYER_DEFAULT`). Its kit is
+# today's shared 4-spell arena kit (ADR 0048: Pulse, Rift Bolt, Quell and
+# Mend, defined here once; until the PlagueDoctor's own kit replaced them
+# in its Phase 3 slice 1 they were the PlagueDoctor's, which the test
+# classes included) followed by the test spells below, so a default
+# fighter knows every spell it knew before classes. The melee fixture
+# (`test_melee`) includes this class. Format: docs/ABILITIES.md.
+
+# Spell visuals (ADR 0122): many of these spells name a shared look of
+# assets/data/visuals.toml with `vfx_id`; the rest draw their school's
+# default, so both paths stay exercised.
+
+id = "test"
+name = "Test"
+role = "caster"
+# Custom matches only (slice 4.1, ADR 0095 amendment).
+custom_only = true
+# proposed: a neutral grey for the test class, the user may choose another
+colour = "night-11"
+# Health (ADR 0094): the reference pool. Amounts below are the old ones
+# scaled ×300 with health, so fights keep their proportions; the scaling
+# is proposed (ADR 0094), user to tune.
+# proposed default (ADR 0091), user to tune
+health_pool = 30_000
+# The attack input (ADR 0125): no weapon, so it casts the basic spell.
+attack = { spell = "pulse" }
+# From the header above: the class has no design file.
+summary = "The shared 4-spell kit plus one test spell per kind of effect."
+# The in-game class guide (ADR 0124): a minimal one for this test class,
+# checked against its kit (`checked`).
+[guide]
+role = "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches."
+resource = "Mana (0–100) starts full, regenerates and pays for the spells. Toxicity is carried but nothing spends it yet."
+opener = "Open with Pulse and Rift Bolt; the combat log names every hit."
+burst = "There is no burst plan: each test spell shows one kind of effect. Read its tooltip, then cast it."
+defensive = "Mend heals you; Break Free ends a stun, incapacitate or fear."
+reset = "Step back, let Mana refill and try the next spell."
+strengths = [
+  "Every kind of effect in one kit",
+]
+weaknesses = [
+  "Not a designed class: no plan and no balance",
+]
+counterplay = [
+  "Interrupt Rift Bolt's cast",
+]
+checked = true
+
+# The shared kit's resources (once the PlagueDoctor's), unchanged, so a
+# default fighter holds and pays exactly what it did before classes (slice
+# 0.5).
+[[resources]]
+id = "Mana"
+max = 100
+start = 100
+regen = { amount = 1, every_ms = 100 }
+gains = []
+
+[[resources]]
+id = "Toxicity"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000 }
+gains = []
+
+[auto_attack]
+weapon = "none"
+
+# The shared 4-spell kit (ADR 0048), moved here from plaguedoctor.toml in
+# the PlagueDoctor's Phase 3 slice 1, unchanged. Schools (ADR 0107): the
+# damage spells and the interrupt are Alchemy, the heal Nature, so an
+# interrupted Rift Bolt leaves Mend castable.
+
+[[abilities]]
+id = "pulse"
+# The shared arena kit (ADR 0048): the page starts a new action bar with
+# the abilities so tagged.
+tags = ["shared_kit"]
+name = "Pulse"
+# Its tooltip (ADR 0121): placeholders are filled from the data.
+tooltip = "Release a focused burst at your opponent for {damage} {category} damage. Usable while moving; needs line of sight."
+# Its painted icon, assets/icons/spells/<icon_id>-{128,256}.webp (ADR 0120).
+icon_id = "pulse"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Alchemy"
+# 5% of the pool: the user's decision after the Nightblade measurement
+# (2026-12-13), down from 7,500 (25%, the old ×300 scale of ADR 0094),
+# which outdamaged every built kit as the shared basic spell.
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+# Its spell visual (ADR 0122): a key of assets/data/visuals.toml; this one
+# draws the forking lightning from the caster's hand on each direct hit.
+vfx_id = "lightning"
+
+[[abilities]]
+id = "rift_bolt"
+tags = ["shared_kit"]
+name = "Rift Bolt"
+vfx_id = "heavy-bolt"
+tooltip = "Hurl a heavy bolt at your opponent for {damage} {category} damage. Stand still while casting; moving cancels the cast."
+icon_id = "rift-bolt"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 35
+cast_time_ms = 1_500
+cooldown_ms = 2_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Alchemy"
+# 40% of the pool.
+effects = [{ type = "Damage", amount = 12_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "quell"
+tags = ["shared_kit"]
+name = "Quell"
+vfx_id = "bind"
+tooltip = "Interrupt an opponent's cast and lock out that spell's school for {lockout}. Off the global cooldown."
+icon_id = "quell"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 6_000
+gcd = "Off"
+range_mm = 8_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Interrupt", lockout_ms = 2_000 }]
+
+[[abilities]]
+id = "mend"
+tags = ["shared_kit"]
+name = "Mend"
+vfx_id = "mend"
+tooltip = "Heal your friendly target, or yourself when no ally is targeted, for {heal}. Stand still while casting."
+icon_id = "mend"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 40
+cast_time_ms = 1_500
+cooldown_ms = 3_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Nature"
+# 30% of the pool.
+effects = [{ type = "Heal", amount = 9_000 }]
+
+# Schools (ADR 0107), test values: weapon blows and physical effects
+# Martial (a physical school), other harm Alchemy, help and buffs Nature.
+
+[[abilities]]
+id = "haft_strike"
+name = "Haft Strike"
+vfx_id = "strike"
+# Its tooltip (ADR 0121): placeholders are filled from the data.
+tooltip = "Test spell · weapon blow. Strike an opponent for {damage} {category} damage. A disarm stops it; a silence does not."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 5
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Martial"
+# A weapon blow (ADR 0099), so disarms have something to stop and silences
+# something to leave alone.
+weapon = true
+effects = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }]
+
+[[abilities]]
+id = "blight"
+name = "Blight"
+vfx_id = "hex"
+tooltip = "Test spell · damage over time. Poison an opponent for {total} {category} damage over {duration}, {per_tick} {each}."
+# A painted icon (ADR 0120): optional on the test class, the sample of slice 2.1.
+icon_id = "blight"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"  # proposed (ADR 0105)
+# 1,500 a second for 6 s: 9,000 in all (30% of the pool).
+effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
+
+[[abilities]]
+id = "wellspring"
+name = "Wellspring"
+vfx_id = "mend"
+tooltip = "Test spell · healing over time. Heal your friendly target, or yourself, for {total} over {duration}, {per_tick} {each}."
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+# 1,500 a second for 6 s: 9,000 in all (30% of the pool).
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "HealOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000 }]
+
+[[abilities]]
+id = "clout"
+name = "Clout"
+vfx_id = "bind"
+tooltip = "Test spell · {control}. Stun an opponent for {duration}: no moving, turning, jumping or casting; {breaks}."
+# A painted icon (ADR 0120), the sample of slice 2.1.
+icon_id = "clout"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"  # proposed (ADR 0105)
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_000 }]
+
+[[abilities]]
+id = "slumber"
+name = "Slumber"
+vfx_id = "bind"
+tooltip = "Test spell · {control}. Put an opponent to sleep for {duration}; {breaks}."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 1_500
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Nature"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+[[abilities]]
+id = "dread"
+name = "Dread"
+vfx_id = "bind"
+tooltip = "Test spell · {control}. An opponent flees from you for {duration}, unable to act; {breaks}."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 1_500
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Alchemy"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000 }]
+
+[[abilities]]
+id = "hush"
+name = "Hush"
+vfx_id = "bind"
+tooltip = "Test spell · {control}. An opponent cannot cast spells for {duration}; weapon blows still work."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
+
+[[abilities]]
+id = "thornbind"
+name = "Thornbind"
+vfx_id = "bind"
+tooltip = "Test spell · {control}. Root an opponent in place for {duration}. They can still turn and cast; {breaks}."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 8_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 4_000 }]
+
+[[abilities]]
+id = "wrench"
+name = "Wrench"
+vfx_id = "bind"
+tooltip = "Test spell · {control}. Disarm an opponent for {duration}: no weapon blows."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"  # proposed (ADR 0105)
+effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 5_000 }]
+
+[[abilities]]
+id = "hobble"
+name = "Hobble"
+vfx_id = "hex"
+tooltip = "Test spell · movement. Slow an opponent's movement by {percent} for {duration}."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"  # proposed (ADR 0105)
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
+
+[[abilities]]
+id = "quicken"
+name = "Quicken"
+tooltip = "Test spell · movement. Quicken your own movement by {percent} for {duration}."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "MovementSpeed", percent = 40, duration_ms = 6_000 }]
+
+[[abilities]]
+id = "fervor"
+name = "Fervor"
+vfx_id = "ward"
+tooltip = "Test spell · modifier. Raise the damage you deal by {percent} for {duration}."
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "DamageDone", percent = 25, duration_ms = 10_000 }]
+
+[[abilities]]
+id = "mark_of_ruin"
+name = "Mark of Ruin"
+vfx_id = "hex"
+tooltip = "Test spell · modifier. An opponent takes {percent} more damage for {duration}."
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Curse"  # proposed (ADR 0105)
+effects = [{ type = "DamageTaken", percent = 20, duration_ms = 8_000 }]
+
+[[abilities]]
+id = "bulwark"
+name = "Bulwark"
+vfx_id = "ward"
+tooltip = "Test spell · modifier. Your friendly target, or you, take {percent} less damage for {duration}."
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"  # proposed (ADR 0105)
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
+
+# Slice 1.1 test fixtures (ADR 0098), kept in the test class only: a cast gate with
+# a two-branch `Conditional` (the shape of the Gladiator's Decapitate), a
+# count-scaled amount (the PlagueDoctor's Mercy Dose), a conditional heal
+# on the caster's own aura (the Wildkeeper's Heartwood Mend), and a passive.
+
+[[abilities]]
+id = "test_verdict"
+name = "Test Verdict"
+vfx_id = "heavy-bolt"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+# Usable only above 80% or below 20% health, with a damage per branch.
+conditions = [{ type = "Any", conditions = [{ type = "TargetHealthAbove", percent = 80 }, { type = "TargetHealthBelow", percent = 20 }] }]
+
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHealthAbove", percent = 80 }
+then = [{ type = "Damage", amount = 4_800, categories = ["Shadow"] }]
+else = [{ type = "Damage", amount = 6_600, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_mercy"
+name = "Test Mercy"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+# 4,200 plus 900 for each of Blight and Hobble the caster has on the
+# target, at most 5,700.
+effects = [{ type = "Damage", amount = 4_200, categories = ["Poison"], scale = { per_aura = 900, auras = ["blight", "hobble"], max = 5_700 } }]
+
+[[abilities]]
+id = "test_tend"
+name = "Test Tend"
+vfx_id = "mend"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+
+[[abilities.effects]]
+type = "Conditional"
+condition = { type = "TargetHasAura", ability = "wellspring", own = true }
+then = [{ type = "Heal", amount = 2_400 }]
+else = [{ type = "Heal", amount = 1_200 }]
+
+[[passives]]
+id = "test_keen_verdict"
+name = "Keen Verdict"
+effects = [{ type = "SpellDamage", ability = "test_verdict", percent = 10 }]

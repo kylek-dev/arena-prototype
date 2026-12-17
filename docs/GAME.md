@@ -33,7 +33,7 @@ One caster's aura from one spell refreshes rather than stacks; death clears aura
 
 ## Classes and tuning
 
-[ADR 0091](decisions/0091-class-kits-and-tunable-combat-data.md) (proposed, 2026-12-12): nine classes, three each of melee, caster and healer, built from one [kit template](classes/TEMPLATE.md). Area effects are limited, only melee classes auto attack, and every combat number (health pools in the tens of thousands, resources, damage, cooldowns) is tunable data rather than code.
+[ADR 0091](decisions/0091-class-kits-and-tunable-combat-data.md) (proposed, 2026-12-12): nine classes, three each of melee, caster and healer, built from one [kit template](classes/TEMPLATE.md). Area effects are limited, only melee classes auto attack, and every combat number (health pools in the tens of thousands, resources, damage, cooldowns) is tunable data rather than code. The numbers live in [`assets/data`](../assets/data/combat.toml): `combat.toml` for the global rules and one file per class in `assets/data/classes/` ([ADR 0092](decisions/0092-combat-data-files.md), format in [ABILITIES.md](ABILITIES.md)).
 
 ## Defer
 

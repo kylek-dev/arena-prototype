@@ -1,0 +1,277 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 1`] = `
+{
+  "Anvil Blow": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 5 m",
+      "School: Weapon",
+    ],
+    "text": "Strike your target with the forge hammer for 1,500 Physical damage. Builds 20 Zeal.",
+  },
+  "Anvilfall": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 5 m",
+      "School: Weapon",
+      "Dispel: Cannot be dispelled",
+      "Diminishing returns: Stun",
+    ],
+    "text": "Bring the hammer straight down on your target for 900 Physical damage and stun it for 3 seconds; damage does not break it.",
+  },
+  "Break Free": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: None",
+    ],
+    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+  },
+  "Burn Clean": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 20 m",
+      "School: Radiant",
+    ],
+    "text": "Cauterise a wound on yourself or an ally within 20 m: removes one Poison, Blood, Shadow or Nature damage over time or one bleed, chosen at random.",
+  },
+  "Chain Haul": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 20 m",
+      "School: Weapon",
+      "Dispel: Cannot be dispelled",
+      "Diminishing returns: Displacement, Root",
+    ],
+    "text": "Hook an enemy within 20 m and haul it to just in front of you, then root it for 1 second; it breaks after 0.5 s once damage reaches 15% of their maximum health.",
+  },
+  "Chainbite": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 8 m",
+      "School: Weapon",
+    ],
+    "text": "Snap the chain's hooked end at an enemy within 8 m: interrupts its cast and locks out that spell's school for 3 seconds. Off the global cooldown.",
+  },
+  "Chainsweep": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 8 s",
+      "Range: 5 m",
+      "School: Weapon",
+    ],
+    "text": "Sweep the chain low across your target's legs for 1,500 Physical damage. Builds 15 Zeal, or 25 Zeal if it is slowed or rooted.",
+  },
+  "Chainvault": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 20 s",
+      "Range: 20 m",
+      "School: Weapon",
+    ],
+    "text": "Enemy or friendly target, not yourself. Hook an enemy or an ally within 20 m and haul yourself to its side. Builds 10 Zeal. Blockers stop it, and it cannot be used while rooted.",
+  },
+  "Crucible Blow": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: 5 m",
+      "School: Weapon",
+      "Dispel: Magic",
+    ],
+    "text": "Split your target open: 2,400 Physical damage, then 2,400 Radiant damage, and it takes 10% more damage from all sources for 6 seconds. Builds 30 Zeal.",
+  },
+  "Ember Mend": {
+    "facts": [
+      "Cost: 25 Zeal",
+      "Cast: 1.5 s",
+      "Cooldown: 15 s",
+      "Range: 20 m",
+      "School: Radiant",
+    ],
+    "text": "Cup a warm ember over a wound: heal yourself or an ally within 20 m for 4,200. It takes 1.5 seconds to cast.",
+  },
+  "Hearthring": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: 20 m",
+      "School: Radiant",
+      "Area: Up to 3 allies within 6 m of the point",
+    ],
+    "text": "Ground target, radius 6 m. Draw a ring of embers on the ground for 8 seconds: up to 3 allies within 6 m of the point take 20% less damage while inside, and for a moment after leaving. It does nothing to enemies.",
+  },
+  "Hobbling Chain": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 10 m",
+      "School: Weapon",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Lash the chain around an enemy's ankle within 10 m for 600 Physical damage, slowing its movement by 50% for 6 seconds. Builds 5 Zeal.",
+  },
+  "Kiln Flash": {
+    "facts": [
+      "Cost: None",
+      "Cast: 0.4 s",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: Radiant",
+      "Area: Up to 3 enemies within 6 m of you",
+      "Dispel: Magic",
+      "Diminishing returns: Incapacitate",
+    ],
+    "text": "Gather furnace light for 0.4 seconds, then let it go in a blinding pulse: up to 3 enemies within 6 m of you are each incapacitated for 2.5 seconds; any damage breaks it, your own burns included.",
+  },
+  "Kindled Stride": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Break your roots and slows and ignore new ones for 4 seconds, moving 40% faster on burning footprints. Off the global cooldown.",
+  },
+  "Molten Vigil": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Let the kiln take your hammer for 15 seconds: Radiant damage dealt raised by 20%, Zeal gains raised by 50%, Sun Tithe shields more, and each Searbrand also deals 50% of its damage to up to 2 more enemies within 3 m of its target. A molten glow marks it. Off the global cooldown.",
+  },
+  "Rescue Chain": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: 20 m",
+      "School: Weapon",
+      "Dispel: Cannot be dispelled",
+      "Diminishing returns: Displacement",
+    ],
+    "text": "Wrap the chain around an ally within 20 m and haul it to your side; it takes 20% less damage for 4 seconds. It does not break crowd control, and a root holds the ally in place.",
+  },
+  "Scour": {
+    "facts": [
+      "Cost: 10 Zeal",
+      "Cast: Instant",
+      "Cooldown: 12 s",
+      "Range: 8 m",
+      "School: Radiant",
+    ],
+    "text": "A lash of white flame at an enemy within 8 m: strips 1 Magic shield, heal over time or buff, in that order, at random, then burns it for 900 Radiant damage.",
+  },
+  "Searbrand": {
+    "facts": [
+      "Cost: 35 Zeal",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 5 m",
+      "School: Radiant",
+    ],
+    "text": "Press a white-hot brand into your target for 2,925 Radiant damage. During Molten Vigil it also strikes enemies close to your target.",
+  },
+  "Shackle Wrap": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: 8 m",
+      "School: Weapon",
+      "Dispel: Cannot be dispelled",
+      "Diminishing returns: Disarm",
+    ],
+    "text": "Coil the chain around an enemy's weapon arm within 8 m: a disarm for 2.5 seconds, so it makes no weapon blows.",
+  },
+  "Slagburn": {
+    "facts": [
+      "Cost: 15 Zeal",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 5 m",
+      "School: Radiant",
+      "Dispel: Magic (damage over time), Cannot be dispelled (healing reduction)",
+    ],
+    "text": "Crust your target in smouldering slag: 1,800 Radiant damage over 12 seconds, 300 every 2 seconds, and the healing it receives is lowered by 30%.",
+  },
+  "Slagskin": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 3 min",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Your skin turns to cooling slag for 8 seconds: damage taken lowered by 25%, and each enemy hit taken builds 3 Zeal. Off the global cooldown.",
+  },
+  "Sun Tithe": {
+    "facts": [
+      "Cost: None",
+      "Cast: Passive",
+      "Cooldown: None",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Every Radiant blow you deal puts 20% of its damage into an absorb shield on the most hurt ally within 12 m, never on you; 30% during Molten Vigil. Tithes add to the shield, which lasts 8 seconds, up to 20% of the bearer's maximum health.",
+  },
+  "Sundown": {
+    "facts": [
+      "Cost: 30 Zeal",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: 5 m",
+      "School: Radiant",
+    ],
+    "text": "Only against a target below 30% health: bring the sun down on it for 5,400 Radiant damage.",
+  },
+  "Tempered Hide": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Temper your hide: a shield absorbs 4,500 damage for 8 seconds. Off the global cooldown.",
+  },
+  "White Heat": {
+    "facts": [
+      "Cost: None",
+      "Cast: Passive",
+      "Cooldown: None",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "While you hold 60 Zeal or more, your hammer glows white and your Radiant damage is raised by 10%.",
+  },
+}
+`;

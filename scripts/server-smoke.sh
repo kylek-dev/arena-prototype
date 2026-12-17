@@ -3,7 +3,9 @@
 # server, play bot 2v2 matches through 100 ms of simulated latency with
 # drop-outs and rejoins, then stop the server with SIGTERM. Fails on any bot
 # failure (error, unexpected close, state hash mismatch, failed rejoin) or an
-# unclean server exit. No pre-round countdown (ADR 0061): the bots play from the start.
+# unclean server exit. A one-second preparation phase (ADR 0119), which
+# replaces the pre-round countdown (ADR 0061; `--countdown-seconds 0` is
+# moot with a phase): the bots buff behind the closed gates, then fight.
 #
 # Usage: scripts/server-smoke.sh [debug|release]   (builds must already exist)
 set -euo pipefail
@@ -12,7 +14,8 @@ bin="target/${1:-debug}"
 port="${ARENA_SMOKE_PORT:-18085}"
 log="$(mktemp)"
 
-"$bin/arena-world" --dev --bind "127.0.0.1:$port" --drain-seconds 0 --countdown-seconds 0 2>"$log" &
+"$bin/arena-world" --dev --bind "127.0.0.1:$port" --drain-seconds 0 --countdown-seconds 0 \
+  --preparation-seconds 1 2>"$log" &
 server=$!
 cleanup() {
   kill "$server" 2>/dev/null || true

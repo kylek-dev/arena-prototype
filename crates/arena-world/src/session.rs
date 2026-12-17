@@ -15,8 +15,9 @@ use std::sync::Arc;
 
 use arena_protocol::{
     EncodedSnapshotBody, ErrorCode, FighterScore, FighterState, Handle, InputFrame,
-    MAX_COUNTDOWN_TICKS, MAX_FIGHTERS, PROTOCOL_VERSION, RULES_VERSION, ServerMessage, Snapshot,
-    Tags, TickEvent, Welcome, WireAction, WireAppearance, WireEvent, WireResult,
+    MAX_COUNTDOWN_TICKS, MAX_FIGHTERS, MAX_MATCH_FIGHTERS, PROTOCOL_VERSION, RULES_VERSION,
+    ServerMessage, Snapshot, Tags, TickEvent, Welcome, WireAction, WireAppearance, WireEvent,
+    WireResult,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{ActorInput, Arena, ArenaEvent, MAX_LAG_COMP_TICKS};
@@ -111,8 +112,10 @@ pub(crate) fn apply_frame(
             .min(u64::from(MAX_LAG_COMP_TICKS)) as u8
     };
     match frame.action {
-        WireAction::Cast { .. } => slot.rewind_ticks = rewind,
-        WireAction::CancelCast => slot.rewind_ticks = 0,
+        // A caster's attack casts its basic spell at a unit (ADR 0125).
+        WireAction::Cast { .. } | WireAction::Attack { .. } => slot.rewind_ticks = rewind,
+        // A ground point stands still: no rewind (ADR 0101).
+        WireAction::CastAt { .. } | WireAction::CancelCast => slot.rewind_ticks = 0,
         WireAction::None => {}
     }
 }
@@ -212,9 +215,8 @@ pub struct Session {
 
 impl Session {
     pub fn new(arena: Arena, map: u64, limits: Limits, metrics: Arc<Metrics>) -> Self {
-        let seats = (0..arena.fighters().len())
-            .map(|_| Seat::default())
-            .collect();
+        // One seat a player; summons hold none (ADR 0110).
+        let seats = (0..arena.seats()).map(|_| Seat::default()).collect();
         Self {
             arena,
             seats,
@@ -255,7 +257,11 @@ impl Session {
         Some(crate::results::MatchReport {
             match_id,
             outcome: crate::results::Outcome::of(result),
-            ticks: self.arena.tick(),
+            // The round's ticks, after its preparation phase (ADR 0119).
+            ticks: self
+                .arena
+                .tick()
+                .saturating_sub(self.arena.preparation_ticks()),
             seats: self
                 .seats
                 .iter()
@@ -435,20 +441,20 @@ impl Session {
                 tick: self.arena.tick(),
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
+                preparation_ticks: self.arena.preparation_ticks(),
                 rules: RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: self.map,
                 spectator: false,
                 hub: false,
             }),
         });
+        // A rejoin gets its own kit's cooldowns back (ADR 0109).
         out.push(Out::Send {
             conn,
-            message: ServerMessage::Snapshot(Snapshot::capture(
-                &self.arena,
-                ack,
-                Vec::new(),
-                &self.connected(),
-            )),
+            message: ServerMessage::Snapshot(
+                Snapshot::capture(&self.arena, ack, Vec::new(), &self.connected()).view(Some(seat)),
+            ),
         });
         if let Some(message) = self.countdown_left(0) {
             out.push(Out::Send { conn, message });
@@ -531,7 +537,9 @@ impl Session {
                 tick: welcome_tick,
                 tick_rate: TICKS_PER_SECOND as u8,
                 round_ticks: self.arena.max_round_ticks(),
+                preparation_ticks: self.arena.preparation_ticks(),
                 rules: RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: self.map,
                 spectator: true,
                 hub: false,
@@ -541,12 +549,9 @@ impl Session {
             Phase::Waiting => {
                 out.push(Out::Send {
                     conn,
-                    message: ServerMessage::Snapshot(Snapshot::capture(
-                        &self.arena,
-                        0,
-                        Vec::new(),
-                        &self.connected(),
-                    )),
+                    message: ServerMessage::Snapshot(
+                        Snapshot::capture(&self.arena, 0, Vec::new(), &self.connected()).view(None),
+                    ),
                 });
                 if let Some(message) = self.countdown_left(self.limits.spectator_delay) {
                     out.push(Out::Send { conn, message });
@@ -555,12 +560,9 @@ impl Session {
             Phase::Running if self.limits.spectator_delay == 0 => {
                 out.push(Out::Send {
                     conn,
-                    message: ServerMessage::Snapshot(Snapshot::capture(
-                        &self.arena,
-                        0,
-                        Vec::new(),
-                        &self.connected(),
-                    )),
+                    message: ServerMessage::Snapshot(
+                        Snapshot::capture(&self.arena, 0, Vec::new(), &self.connected()).view(None),
+                    ),
                 });
             }
             Phase::Running | Phase::Finished { .. } => {
@@ -751,18 +753,19 @@ impl Session {
                 let any_seat = self.seats.iter().any(|seat| seat.conn.is_some());
                 let any_spec = !self.spectators.is_empty();
                 if any_seat || any_spec {
-                    let hash = self.arena.state_hash();
+                    let hash = arena_protocol::shared_state_hash(&self.arena);
                     let result = self.arena.result().map(WireResult::from);
-                    let mut fighters = [FighterState::default(); MAX_FIGHTERS];
+                    // The players, then their summons (ADR 0110).
+                    let mut fighters = vec![FighterState::default(); MAX_MATCH_FIGHTERS];
                     let count = self.arena.fighters().len();
                     for (index, fighter) in self.arena.fighters().iter().enumerate() {
                         let connected = self.seats.get(index).is_some_and(|s| s.conn.is_some());
                         fighters[index] = FighterState::new(fighter, connected);
                     }
-                    let has_rejections = events
-                        .iter()
-                        .any(|event| matches!(event, ArenaEvent::Rejected { .. }));
-                    let shared_events: Vec<TickEvent> = if has_rejections && !any_spec {
+                    // Rejections and a stealthed fallen's cleared auras (ADR 0123) go to
+                    // some seats only.
+                    let per_seat = arena_protocol::differs_by_recipient(&events);
+                    let mut shared_events: Vec<TickEvent> = if per_seat && !any_spec {
                         Vec::new()
                     } else {
                         events
@@ -771,12 +774,15 @@ impl Session {
                             .map(|event| TickEvent { tick, event })
                             .collect()
                     };
+                    arena_protocol::fit_events(&mut shared_events);
+                    // One score a player (ADR 0110).
                     let mut scoreboard_buf = [FighterScore::default(); MAX_FIGHTERS];
+                    let seats = self.seats.len();
                     let scoreboard = result.map(|_| {
-                        for (dst, seat) in scoreboard_buf[..count].iter_mut().zip(&self.seats) {
+                        for (dst, seat) in scoreboard_buf[..seats].iter_mut().zip(&self.seats) {
                             *dst = seat.score;
                         }
-                        &scoreboard_buf[..count]
+                        &scoreboard_buf[..seats]
                     });
                     if any_seat {
                         let body = EncodedSnapshotBody::new(
@@ -786,7 +792,7 @@ impl Session {
                             &fighters[..count],
                             scoreboard,
                             None,
-                            (!has_rejections).then_some(shared_events.as_slice()),
+                            (!per_seat).then_some(shared_events.as_slice()),
                         );
                         let mut seat_events = Vec::new();
                         for (index, seat) in self.seats.iter().enumerate() {
@@ -794,7 +800,7 @@ impl Session {
                                 continue;
                             };
                             let queued = u8::try_from(seat.pending.len()).unwrap_or(u8::MAX);
-                            if has_rejections {
+                            if per_seat {
                                 seat_events.clear();
                                 seat_events.extend(
                                     events
@@ -802,12 +808,15 @@ impl Session {
                                         .filter_map(|event| WireEvent::for_recipient(event, index))
                                         .map(|event| TickEvent { tick, event }),
                                 );
+                                arena_protocol::fit_events(&mut seat_events);
                             }
-                            let frame = body.encode_for_seat(seat.ack, queued, &seat_events);
+                            let frame =
+                                body.encode_for_seat(Some(index), seat.ack, queued, &seat_events);
                             emit(EncodedOut::Frame { conn, frame });
                         }
                     }
                     if any_spec {
+                        // Spectators see every fighter concealed (ADR 0109).
                         let snap = Snapshot {
                             tick: self.arena.tick(),
                             ack: 0,
@@ -818,7 +827,8 @@ impl Session {
                             scoreboard: scoreboard.map(|s| s.to_vec()),
                             roster: None,
                             events: shared_events,
-                        };
+                        }
+                        .view(None);
                         self.enqueue_spectator_snapshot(snap);
                     }
                 }
@@ -895,7 +905,14 @@ impl Session {
                 }
                 if self.seats.iter().all(|seat| seat.joined) {
                     // Everyone is in: count down, then start (ADR 0061).
-                    let countdown = self.limits.countdown.min(u64::from(MAX_COUNTDOWN_TICKS));
+                    // A match with a preparation phase starts at once: the
+                    // phase replaces the countdown (the user's decision
+                    // 2026-12-13, ADR 0119).
+                    let countdown = if self.arena.preparation_ticks() > 0 {
+                        0
+                    } else {
+                        self.limits.countdown.min(u64::from(MAX_COUNTDOWN_TICKS))
+                    };
                     match self.starts_at {
                         _ if countdown == 0 => self.phase = Phase::Running,
                         None => {
@@ -983,13 +1000,9 @@ impl Session {
                     Metrics::add(&self.metrics.inputs_folded, folded);
                 }
                 self.metrics.record_arrivals_batch(arrivals);
-                let mut pre_health = [0u16; MAX_FIGHTERS];
-                for (dst, fighter) in pre_health[..count].iter_mut().zip(self.arena.fighters()) {
-                    *dst = fighter.health;
-                }
                 let tick = self.arena.tick();
                 let events = self.arena.advance(&inputs[..count]);
-                self.record_tick_scores(&pre_health[..count], &events);
+                self.record_tick_scores(&events);
                 Metrics::add(&self.metrics.ticks, 1);
                 if let Some(result) = self.arena.result() {
                     self.phase = Phase::Finished { at: self.clock };
@@ -1052,42 +1065,49 @@ impl Session {
         self.end(Some(ErrorCode::ServerShutdown))
     }
 
-    fn record_tick_scores(&mut self, pre_health: &[u16], events: &[ArenaEvent]) {
+    /// Adds one tick's hits, heals and killing blows to the seats' totals.
+    /// The rules name each death's killing blow (`Died`, ADR 0096): the hit,
+    /// in event order, that took the fallen's last health. A summon's blows
+    /// are its owner's (ADR 0110); what summons take, and their deaths, are
+    /// nobody's score.
+    fn record_tick_scores(&mut self, events: &[ArenaEvent]) {
         let count = self.seats.len();
-        let mut remaining = [0u16; MAX_FIGHTERS];
-        remaining[..count].copy_from_slice(pre_health);
-        let mut kill_credited = [false; MAX_FIGHTERS];
+        let fighters = self.arena.fighters();
+        let seat_of = |actor: usize| match fighters.get(actor).and_then(|fighter| fighter.unit) {
+            Some(unit) => unit.owner,
+            None => actor,
+        };
         for event in events {
             match *event {
                 ArenaEvent::Hit {
                     actor,
                     target,
                     damage,
-                } if actor < count && target < count => {
-                    let amount = u32::from(damage);
+                    ..
+                } if seat_of(actor) < count && target < count => {
+                    let actor = seat_of(actor);
+                    let amount = damage;
                     self.seats[actor].score.damage_done =
                         self.seats[actor].score.damage_done.saturating_add(amount);
                     self.seats[target].score.damage_taken =
                         self.seats[target].score.damage_taken.saturating_add(amount);
-                    if damage > 0
-                        && pre_health[target] > 0
-                        && self.arena.fighters()[target].health == 0
-                        && !kill_credited[target]
-                    {
-                        remaining[target] = remaining[target].saturating_sub(damage);
-                        if remaining[target] == 0 {
-                            kill_credited[target] = true;
-                            self.seats[actor].score.killing_blows =
-                                self.seats[actor].score.killing_blows.saturating_add(1);
-                        }
-                    }
+                }
+                ArenaEvent::Died {
+                    actor: fallen,
+                    killer: Some(killer),
+                    ..
+                } if fallen < count && seat_of(killer) < count => {
+                    let killer = seat_of(killer);
+                    self.seats[killer].score.killing_blows =
+                        self.seats[killer].score.killing_blows.saturating_add(1);
                 }
                 ArenaEvent::Healed {
                     actor,
                     target,
                     amount,
+                    ..
                 } if actor < count && target < count => {
-                    let value = u32::from(amount);
+                    let value = amount;
                     self.seats[actor].score.healing_done =
                         self.seats[actor].score.healing_done.saturating_add(value);
                     self.seats[target].score.healing_received = self.seats[target]
@@ -1124,7 +1144,7 @@ impl Session {
         if !any_seat && !any_spec {
             return Vec::new();
         }
-        let hash = self.arena.state_hash();
+        let hash = arena_protocol::shared_state_hash(&self.arena);
         let result = self.arena.result().map(WireResult::from);
         let fighters: Vec<FighterState> = self
             .arena
@@ -1138,10 +1158,10 @@ impl Session {
                 )
             })
             .collect();
-        let has_rejections = events
-            .iter()
-            .any(|event| matches!(event, ArenaEvent::Rejected { .. }));
-        let public_events: Vec<TickEvent> = if has_rejections && !any_spec {
+        // Rejections and a stealthed fallen's cleared auras (ADR 0123) go to
+        // some seats only.
+        let per_seat = arena_protocol::differs_by_recipient(events);
+        let mut public_events: Vec<TickEvent> = if per_seat && !any_spec {
             Vec::new()
         } else {
             events
@@ -1150,48 +1170,57 @@ impl Session {
                 .map(|event| TickEvent { tick, event })
                 .collect()
         };
+        arena_protocol::fit_events(&mut public_events);
         let scoreboard = result.map(|_| self.scoreboard());
         let arena_tick = self.arena.tick();
         if any_spec {
-            self.enqueue_spectator_snapshot(Snapshot {
-                tick: arena_tick,
-                ack: 0,
-                queued: 0,
-                hash,
-                result,
-                fighters: fighters.clone(),
-                scoreboard: scoreboard.clone(),
-                roster: None,
-                events: public_events.clone(),
-            });
+            self.enqueue_spectator_snapshot(
+                Snapshot {
+                    tick: arena_tick,
+                    ack: 0,
+                    queued: 0,
+                    hash,
+                    result,
+                    fighters: fighters.clone(),
+                    scoreboard: scoreboard.clone(),
+                    roster: None,
+                    events: public_events.clone(),
+                }
+                .view(None),
+            );
         }
         self.seats
             .iter()
             .enumerate()
             .filter_map(|(index, seat)| {
                 let conn = seat.conn?;
-                let events = if has_rejections {
-                    events
+                let events = if per_seat {
+                    let mut mine: Vec<TickEvent> = events
                         .iter()
                         .filter_map(|event| WireEvent::for_recipient(event, index))
                         .map(|event| TickEvent { tick, event })
-                        .collect()
+                        .collect();
+                    arena_protocol::fit_events(&mut mine);
+                    mine
                 } else {
                     public_events.clone()
                 };
                 Some(Out::Send {
                     conn,
-                    message: ServerMessage::Snapshot(Snapshot {
-                        tick: arena_tick,
-                        ack: seat.ack,
-                        queued: u8::try_from(seat.pending.len()).unwrap_or(u8::MAX),
-                        hash,
-                        result,
-                        fighters: fighters.clone(),
-                        scoreboard: scoreboard.clone(),
-                        roster: None,
-                        events,
-                    }),
+                    message: ServerMessage::Snapshot(
+                        Snapshot {
+                            tick: arena_tick,
+                            ack: seat.ack,
+                            queued: u8::try_from(seat.pending.len()).unwrap_or(u8::MAX),
+                            hash,
+                            result,
+                            fighters: fighters.clone(),
+                            scoreboard: scoreboard.clone(),
+                            roster: None,
+                            events,
+                        }
+                        .view(Some(index)),
+                    ),
                 })
             })
             .collect()

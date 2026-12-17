@@ -1,9 +1,11 @@
 import { useRef, type CSSProperties, type RefObject } from "react";
 import { PLATE_COLORS, stackPlates, TARGET_PLATE_SCALE } from "../../domain/units/nameplate-style";
 import { spellLabel } from "../../domain/casting";
+import { formatAmount } from "../../domain/numbers";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
+import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import { visibleNameplates } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
@@ -95,11 +97,12 @@ export function Nameplates() {
       }
       aria-label="World health bars"
     >
-      {plates.map(({ tag, unit, x, y, friendly, actor, pressed }) => {
+      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed }) => {
         return (
           <Nameplate
             key={tag}
             tag={tag}
+            summon={summon}
             unit={unit}
             x={x}
             y={y}
@@ -127,6 +130,7 @@ const PLATE_BELOW = 22;
  * bar with how the last cast ended. */
 function Nameplate({
   tag,
+  summon,
   unit,
   x,
   y,
@@ -138,6 +142,8 @@ function Nameplate({
   press,
 }: {
   tag: UnitTag;
+  /** A summon's or companion's smaller plate (ADR 0111). */
+  summon: boolean;
   /** How far up stacking moves it (px, zero or negative). */
   lift: number;
   unit: Entity;
@@ -155,17 +161,21 @@ function Nameplate({
   const lockedOut =
     !unit.disconnected && !activeCast && !ending && (unit.lockoutRemaining ?? 0) > 0;
   const health = Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100));
+  // What shields absorb, past the health it guards (ADR 0103).
+  const shield = unit.disconnected
+    ? null
+    : absorbSegment(unit.health, unit.maxHealth, absorbTotal(unit.auras));
   const { trail, heal, endTrail } = useHealthChanges(unit);
   const lowHealth = useConfigSelector((c) => c.alerts.lowHealth);
   return (
     <button
       type="button"
-      className={`nameplate ${friendly ? "friendly" : "enemy"}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
+      className={`nameplate ${friendly ? "friendly" : "enemy"}${summon ? " summon" : ""}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
       style={{
         left: `${x * 100}%`,
         top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
       }}
-      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${unit.health}/${unit.maxHealth}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
+      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
       aria-pressed={pressed}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
@@ -183,8 +193,9 @@ function Nameplate({
       onContextMenu={(e) => {
         e.preventDefault();
         if (spectating) return;
-        // Enemies focus, as arena frames do; friends open the unit menu.
-        if (friendly)
+        // Enemies focus, as arena frames do (Shift opens their menu, with
+        // their class guide, ADR 0124); friends open the unit menu.
+        if (friendly || e.shiftKey)
           openUnitMenu({ tag, unitId: unit.id, x: e.clientX, y: e.clientY, frame: null });
         else interactUnit(tag, "focus");
       }}
@@ -204,13 +215,20 @@ function Nameplate({
           onAnimationEnd={endTrail}
         />
       )}
+      {shield && (
+        <span
+          className="health-absorb"
+          aria-hidden="true"
+          style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
+        />
+      )}
       <span className="nameplate-name" aria-hidden="true">
         {unit.disconnected ? `${shortName(unit)} · Disconnected` : shortName(unit)}
       </span>
       <UnitCast unitId={unit.id} cast={activeCast} who={unit.name} variant="nameplate" />
       {lockedOut && (
         <span className="nameplate-lockout" aria-hidden="true">
-          Locked
+          {unit.lockoutSchool ? `${unit.lockoutSchool} locked` : "Locked"}
         </span>
       )}
     </button>

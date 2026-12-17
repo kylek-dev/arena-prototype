@@ -14,7 +14,7 @@ use arena_sim::spells::SpellId;
 use serde::Serialize;
 
 /// Version of the `HeadlessReport` JSON schema.
-pub const TELEMETRY_SCHEMA_VERSION: u32 = 1;
+pub const TELEMETRY_SCHEMA_VERSION: u32 = 2;
 
 /// Outcome of a single completed arena round.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -229,26 +229,16 @@ pub struct SpellCounts {
 }
 
 impl SpellCounts {
+    /// Counts `spell`: the bots' four-spell kit by name (the policy plays
+    /// it), every other ability of the data as a test spell until bots play
+    /// the class kits (CLASS-KITS-PLAN Phase 3c).
     pub fn record(&mut self, spell: SpellId) {
-        match spell {
-            SpellId::Pulse => self.pulse += 1,
-            SpellId::RiftBolt => self.rift_bolt += 1,
-            SpellId::Quell => self.quell += 1,
-            SpellId::Mend => self.mend += 1,
-            SpellId::HaftStrike
-            | SpellId::Blight
-            | SpellId::Wellspring
-            | SpellId::Clout
-            | SpellId::Slumber
-            | SpellId::Dread
-            | SpellId::Hush
-            | SpellId::Thornbind
-            | SpellId::Wrench
-            | SpellId::Hobble
-            | SpellId::Quicken
-            | SpellId::Fervor
-            | SpellId::MarkOfRuin
-            | SpellId::Bulwark => self.test_spells += 1,
+        match spell.key() {
+            "pulse" => self.pulse += 1,
+            "rift_bolt" => self.rift_bolt += 1,
+            "quell" => self.quell += 1,
+            "mend" => self.mend += 1,
+            _ => self.test_spells += 1,
         }
     }
 
@@ -276,7 +266,10 @@ pub struct CombatMetrics {
     pub los_cast_interrupts: u64,
     /// Total out-of-range failures (cast rejections + completion interrupts).
     pub out_of_range_blocks: u64,
+    /// Blows that struck their target; a part a link moved to another unit
+    /// (ADR 0113) is `moved_hits`, its damage still in the totals.
     pub hits: u64,
+    pub moved_hits: u64,
     pub total_damage: u64,
     pub damage_by_team: [u64; 2],
     pub heals: u64,
@@ -298,9 +291,47 @@ pub struct CombatMetrics {
 }
 
 impl CombatMetrics {
+    /// Records one tick's events, telling the parts links moved (ADR 0113)
+    /// from the blows that struck.
+    pub fn record_tick(&mut self, events: &[ArenaEvent]) {
+        let moved = arena_sim::resources::moved_hits(events);
+        for (index, event) in events.iter().enumerate() {
+            match *event {
+                ArenaEvent::Hit { actor, damage, .. } if moved.contains(&index) => {
+                    self.record_moved_hit(actor, damage);
+                }
+                _ => self.record_arena_event(event),
+            }
+        }
+    }
+
     pub fn record_arena_event(&mut self, event: &ArenaEvent) {
         match *event {
-            ArenaEvent::Moved { .. } | ArenaEvent::Finished(_) => {}
+            // Aura, control, death and the reserved events (ADR 0096) are
+            // not combat metrics yet.
+            ArenaEvent::Moved { .. }
+            | ArenaEvent::Finished(_)
+            | ArenaEvent::AuraApplied { .. }
+            | ArenaEvent::AuraRefreshed { .. }
+            | ArenaEvent::AuraRemoved { .. }
+            | ArenaEvent::ControlApplied { .. }
+            | ArenaEvent::ControlBroken { .. }
+            | ArenaEvent::ControlResisted { .. }
+            | ArenaEvent::Absorbed { .. }
+            | ArenaEvent::Dispelled { .. }
+            | ArenaEvent::Displaced { .. }
+            | ArenaEvent::DisplacementResisted { .. }
+            | ArenaEvent::Summoned { .. }
+            | ArenaEvent::Despawned { .. }
+            | ArenaEvent::Regrown { .. }
+            | ArenaEvent::Transferred { .. }
+            | ArenaEvent::Spread { .. }
+            | ArenaEvent::Anchor { .. }
+            | ArenaEvent::AreaResolved { .. }
+            | ArenaEvent::Immune { .. }
+            | ArenaEvent::Parried { .. }
+            | ArenaEvent::Died { .. }
+            | ArenaEvent::AuraCleared { .. } => {}
             ArenaEvent::Jumped { .. } => self.record_jump(),
             ArenaEvent::CastStarted { spell, .. } => self.record_cast_started(spell),
             ArenaEvent::CastCompleted { spell, .. } => self.record_cast_completed(spell),
@@ -348,18 +379,28 @@ impl CombatMetrics {
             | InterruptReason::TargetDead
             | InterruptReason::CasterDead
             | InterruptReason::Stunned
-            | InterruptReason::Disarmed => {}
+            | InterruptReason::Disarmed
+            | InterruptReason::Untargetable => {}
         }
     }
 
-    pub fn record_hit(&mut self, actor: usize, damage: u16) {
+    pub fn record_hit(&mut self, actor: usize, damage: u32) {
         self.hits += 1;
         let amount = u64::from(damage);
         self.total_damage += amount;
         self.damage_by_team[actor % 2] += amount;
     }
 
-    pub fn record_heal(&mut self, actor: usize, amount: u16) {
+    /// A part of a blow a link moved to another unit (ADR 0113): its damage
+    /// counts, as no extra hit.
+    pub fn record_moved_hit(&mut self, actor: usize, damage: u32) {
+        self.moved_hits += 1;
+        let amount = u64::from(damage);
+        self.total_damage += amount;
+        self.damage_by_team[actor % 2] += amount;
+    }
+
+    pub fn record_heal(&mut self, actor: usize, amount: u32) {
         self.heals += 1;
         let value = u64::from(amount);
         self.total_healing += value;
@@ -390,6 +431,7 @@ impl CombatMetrics {
         self.los_cast_interrupts += other.los_cast_interrupts;
         self.out_of_range_blocks += other.out_of_range_blocks;
         self.hits += other.hits;
+        self.moved_hits += other.moved_hits;
         self.total_damage += other.total_damage;
         self.damage_by_team[0] += other.damage_by_team[0];
         self.damage_by_team[1] += other.damage_by_team[1];
@@ -434,6 +476,10 @@ pub struct HeadlessReport {
     pub schema_version: u32,
     pub map: String,
     pub map_hash: u64,
+    /// Content hash of the combat data files the matches played by (ADR 0092).
+    pub combat_data_version: String,
+    /// The class of team 0 and of team 1 (ADR 0095).
+    pub classes: [String; 2],
     pub team_size: usize,
     pub tick_rate: u64,
     pub round_ticks: u64,
@@ -446,9 +492,17 @@ pub struct HeadlessReport {
     pub duration: DurationSummary,
     pub combat: CombatMetrics,
     pub tick_compute: TickComputeSummary,
+    /// How often each team's bots used each ability (ADR 0126): team 0's
+    /// and team 1's (their classes are `classes`), by ability id, counting
+    /// every cast the rules accepted (a cast or attack input not refused
+    /// that tick).
+    pub ability_uses: AbilityUses,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub matches: Vec<MatchRecord>,
 }
+
+/// Accepted casts by team, then ability id.
+pub type AbilityUses = [BTreeMap<String, u64>; 2];
 
 impl fmt::Display for HeadlessReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -531,7 +585,25 @@ impl fmt::Display for HeadlessReport {
             self.tick_compute.max_us,
             self.tick_compute.ticks_per_second,
         )?;
+        for (team, uses) in self.ability_uses.iter().enumerate() {
+            let list: Vec<String> = uses
+                .iter()
+                .map(|(ability, count)| format!("{ability} {count}"))
+                .collect();
+            writeln!(
+                f,
+                "uses team {team}    {} ({})",
+                list.join(", "),
+                self.classes[team]
+            )?;
+        }
         writeln!(f, "state hash     {:016x}", self.combined_state_hash)?;
+        writeln!(f, "combat data    {}", self.combat_data_version)?;
+        writeln!(
+            f,
+            "classes        team 0 {}, team 1 {}",
+            self.classes[0], self.classes[1]
+        )?;
         Ok(())
     }
 }
@@ -548,6 +620,7 @@ pub const fn interrupt_reason_key(reason: InterruptReason) -> &'static str {
         InterruptReason::CasterDead => "caster_dead",
         InterruptReason::Stunned => "stunned",
         InterruptReason::Disarmed => "disarmed",
+        InterruptReason::Untargetable => "untargetable",
     }
 }
 
@@ -570,6 +643,18 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::LineOfSight => "line_of_sight",
         Rejection::Stunned => "stunned",
         Rejection::Disarmed => "disarmed",
+        Rejection::NotInKit => "not_in_kit",
+        Rejection::InvalidPoint => "invalid_point",
+        Rejection::Untargetable => "untargetable",
+        Rejection::CannotAct => "cannot_act",
+        Rejection::Rooted => "rooted",
+        Rejection::TooClose => "too_close",
+        Rejection::NoSummons => "no_summons",
+        Rejection::NoCompanion => "no_companion",
+        Rejection::NoBond => "no_bond",
+        Rejection::NoAnchor => "no_anchor",
+        Rejection::Preparation => "preparation",
+        Rejection::NoSwings => "no_swings",
     }
 }
 
@@ -638,42 +723,48 @@ mod tests {
         let mut a = CombatMetrics::default();
         a.record_arena_event(&ArenaEvent::CastStarted {
             actor: 0,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             duration_ticks: 45,
         });
         a.record_arena_event(&ArenaEvent::CastInterrupted {
             actor: 0,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             reason: InterruptReason::LineOfSight,
             by: None,
         });
         a.record_arena_event(&ArenaEvent::CastStarted {
             actor: 1,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             target: Some(1),
             duration_ticks: 45,
         });
         a.record_arena_event(&ArenaEvent::CastInterrupted {
             actor: 1,
-            spell: SpellId::Mend,
+            spell: SpellId::named("mend"),
             reason: InterruptReason::Interrupted,
-            by: Some(0),
+            by: Some(arena_sim::arena::Interrupter {
+                actor: 0,
+                spell: SpellId::named("quell"),
+                lockout_ticks: 60,
+            }),
         });
         a.record_arena_event(&ArenaEvent::CastCompleted {
             actor: 0,
-            spell: SpellId::Pulse,
+            spell: SpellId::named("pulse"),
             target: Some(1),
         });
         a.record_arena_event(&ArenaEvent::Hit {
             actor: 0,
             target: 1,
             damage: 25,
+            source: arena_sim::arena::Source::Spell(SpellId::named("pulse")),
         });
         a.record_arena_event(&ArenaEvent::Healed {
             actor: 1,
             target: 1,
             amount: 20,
+            source: arena_sim::arena::Source::Spell(SpellId::named("mend")),
         });
         a.record_arena_event(&ArenaEvent::Rejected {
             actor: 0,
@@ -716,6 +807,36 @@ mod tests {
         assert_eq!(merged.total_healing, 40);
         assert_eq!(merged.interrupts_landed, 2);
         assert_eq!(merged.rejections_by_reason.get("line_of_sight"), Some(&2));
+    }
+
+    #[test]
+    fn a_part_a_link_moved_counts_its_damage_but_no_extra_hit() {
+        use arena_sim::arena::Source;
+        use arena_sim::links::Transfer;
+        let pulse = Source::Spell(SpellId::named("pulse"));
+        let hit = |target, damage| ArenaEvent::Hit {
+            actor: 1,
+            target,
+            damage,
+            source: pulse,
+        };
+        let mut metrics = CombatMetrics::default();
+        metrics.record_tick(&[
+            hit(2, 6_000),
+            ArenaEvent::Transferred {
+                actor: 1,
+                from: 2,
+                to: 0,
+                amount: 1_500,
+                kind: Transfer::Redirected,
+                link: Some(SpellId::named("test_kinbond")),
+            },
+            hit(0, 1_500),
+            hit(0, 700),
+        ]);
+        assert_eq!((metrics.hits, metrics.moved_hits), (2, 1));
+        assert_eq!(metrics.total_damage, 8_200);
+        assert_eq!(metrics.damage_by_team[1], 8_200);
     }
 
     #[test]

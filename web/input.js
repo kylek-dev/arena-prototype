@@ -1,36 +1,20 @@
 // Deterministic browser intent state. No DOM, renderer, clocks, or game authority.
+import { SPELLS } from './src/generated/spells.js';
+
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'Tab', 'Escape', 'KeyR', 'Space', 'NumLock']);
 
-// Spell order of the engine's `SpellId`, from 1 (SPELL_KEY_LIST in
-// src/domain/casting.ts; ADR 0064 added the test spells after Mend).
-const CAST_CODES = Object.fromEntries(
-  [
-    'pulse',
-    'rift_bolt',
-    'quell',
-    'mend',
-    'haft_strike',
-    'blight',
-    'wellspring',
-    'clout',
-    'slumber',
-    'dread',
-    'hush',
-    'thornbind',
-    'wrench',
-    'hobble',
-    'quicken',
-    'fervor',
-    'mark_of_ruin',
-    'bulwark',
-  ].map((spell, index) => [spell, index + 1]),
-);
+// Cast codes are spell indices from 1 (0 is no cast): the order of the spell
+// table generated from the combat data (src/generated/spells.js, ADR 0093),
+// which the engine embeds too.
+const CAST_CODES = Object.fromEntries(SPELLS.map((spell) => [spell.id, spell.index + 1]));
 
 export class InputState {
   constructor() {
     this.held = new Set();
     this.pointerWasLocked = false;
     this.castBufferMs = 0;
+    this.groundAtCursor = false;
+    this.practiceClass = 0;
     this.cancel();
   }
 
@@ -54,18 +38,31 @@ export class InputState {
   }
 
   keyUp(code) { this.held.delete(code); }
-  requestAttack() { this.requestCast('pulse'); }
+  /** The attack input (ABI field 2, ADR 0125): the engine resolves it by
+   * class, engaging a weapon or casting the basic spell. */
+  requestAttack() { this.attack = true; }
   requestCast(spell) {
     const code = CAST_CODES[spell] ?? 0;
     if (!code) return;
     this.castSpell = code;
-    if (spell === 'pulse') this.attack = true;
   }
   /** The cast buffer setting in ms, sent every frame (ABI field 22, ADR 0058). */
   setCastBuffer(ms) {
     this.castBufferMs = Number.isFinite(ms) && ms >= 0 ? ms : 0;
   }
-  /** Cancels the local player's active cast on the next tick (ABI field 21). */
+  /** Whether ground spells cast at the cursor at once instead of aiming
+   * (ABI field 23, ADR 0101), sent every frame. */
+  setGroundAtCursor(on) {
+    this.groundAtCursor = on === true;
+  }
+  /** The chosen class's wire index (ABI field 24, ADR 0128), sent every
+   * frame as the index plus one (0: none): practice plays it, restarting
+   * the round when it changes. */
+  setPracticeClass(index) {
+    this.practiceClass = Number.isInteger(index) && index >= 0 && index < 255 ? index + 1 : 0;
+  }
+  /** Cancels the local player's active cast, or ends ground aiming first,
+   * on the next tick (ABI field 21). */
   requestStopCast() { this.stopCast = true; }
   requestReset() { this.cancel(); this.reset = true; }
   requestSpectatorCamera(target) {
@@ -152,6 +149,8 @@ export class InputState {
     input.push(this.spectatorCmd);
     input.push(Number(this.stopCast));
     input.push(this.castBufferMs ?? 0);
+    input.push(Number(this.groundAtCursor === true));
+    input.push(this.practiceClass ?? 0);
     this.stopCast = false;
     this.spectatorCmd = -2;
     this.castSpell = 0;

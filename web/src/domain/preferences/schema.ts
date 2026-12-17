@@ -1,6 +1,7 @@
 import {
   ABILITY_IDS,
   type AbilityId,
+  EVERY_CLASS_ABILITIES,
   isAbilityId,
   KIT_ABILITIES,
   newBar,
@@ -9,7 +10,10 @@ import {
   offerAbilities,
   type Bar,
 } from "../action-bars/model";
+import { CLASSES, DEFAULT_CLASS } from "../../generated/spells.js";
+import { classById, kitOf } from "../classes";
 import {
+  actions as GLOBAL_ACTIONS,
   actionList,
   defaults,
   unsupported,
@@ -55,9 +59,19 @@ export type FrameRole =
   | "performance"
   | "chat"
   | "launcher";
+/** A class's own action bars and the keys bound to their slots (ADR 0128). */
+export type ClassBars = { bars: Bar[]; slots: Bindings };
 export type Config = {
+  /** The action bars of the class in `barsClass` (ADR 0128). */
   bars: Bar[];
+  /** Every key binding: the global actions and the slots of `bars`. */
   bindings: Bindings;
+  /** The class whose action bars `bars` are (ADR 0128): the class the
+   * player plays, once the engine reports it. */
+  barsClass: string;
+  /** Every other class's action bars and slot keys, kept while another
+   * class plays (ADR 0128): each class keeps its own. */
+  classBars: Record<string, ClassBars>;
   frames: Record<FrameRole, Layout>;
   /** Show the player's cast bar inside the player frame instead of its own frame. */
   castBarAttached: boolean;
@@ -79,6 +93,14 @@ export type Config = {
   /** How early a spell may be pressed before the GCD or the current cast
    * ends and still be cast the moment it ends (ms; 0 = off; ADR 0058). */
   castBufferMs: number;
+  /** Ground spells cast at the cursor the moment their key is pressed,
+   * instead of showing the reticle to aim first (ADR 0101). */
+  groundCastAtCursor: boolean;
+  /** Buff and debuff edges take their dispel type's colour (ADR 0105):
+   * every debuff's, and an enemy buff's the player can purge. Off: jade
+   * buffs, ember debuffs, arcane crowd control. Tooltips name the type
+   * either way. */
+  auraDispelColours: boolean;
   nameplates: { friendly: boolean; enemy: boolean };
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
@@ -128,15 +150,20 @@ export function defaultConfig(): Config {
   return {
     bars,
     bindings: defaults(bars),
+    barsClass: DEFAULT_CLASS,
+    classBars: {},
     frames: {
       player: unitFrameLayout(0.03, 0.04),
-      // Beside the 272 px player frame, about 30 px from it on a 1920 px
-      // wide screen at 100% interface scale (positions are fractions of the
-      // free width).
-      target: unitFrameLayout(0.215, 0.04),
-      focus: unitFrameLayout(0.7, 0.23),
+      // Right of the 272 px player frame down to 1280 px wide, and below the
+      // top-centre queue bar (positions are fractions of the free space;
+      // tests/unit/default-layout.test.mjs checks 1280×720 to 1920×1080).
+      target: unitFrameLayout(0.32, 0.17),
+      // Left of the opponents list down to 1280 px wide.
+      focus: unitFrameLayout(0.68, 0.23),
       opponents: unitFrameLayout(0.97, 0.24),
-      team: unitFrameLayout(0.03, 0.24),
+      // Under the player frame (and the room for its second resource's
+      // trough), clear of it down to 1280×720 (tests/unit/default-layout.test.mjs).
+      team: unitFrameLayout(0.03, 0.4),
       unitTooltip: layout(1, 1),
       // Centred, just above the default action bar (y 0.92), down to 800×600.
       castBar: layout(0.5, 0.78),
@@ -165,6 +192,8 @@ export function defaultConfig(): Config {
     assignmentsLocked: false,
     showEmptySlots: true,
     castBufferMs: CAST_BUFFER_MS.initial,
+    groundCastAtCursor: false,
+    auraDispelColours: false,
     nameplates: { friendly: true, enemy: true },
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
@@ -226,14 +255,14 @@ function cleanLayout(v: unknown, d: Layout): Layout {
   if (d.portrait !== undefined) l.portrait = bool(r.portrait, d.portrait);
   return l;
 }
-export function validateConfig(value: unknown): Config {
-  const r = record(value),
-    d = defaultConfig();
+/** Saved action bars, checked: at most `MAX_BARS` bars of at most
+ * `MAX_SLOTS` slots, ids unique, unknown abilities emptied. */
+function cleanBars(raw: unknown): Bar[] {
   const used = new Set<string>();
   const bars: Bar[] = [];
-  if (Array.isArray(r.bars))
-    for (const raw of r.bars.slice(0, MAX_BARS)) {
-      const b = record(raw),
+  if (Array.isArray(raw))
+    for (const rawBar of raw.slice(0, MAX_BARS)) {
+      const b = record(rawBar),
         bid = id(b.id);
       if (!bid || used.has(bid)) continue;
       used.add(bid);
@@ -261,6 +290,74 @@ export function validateConfig(value: unknown): Config {
         layout: cleanLayout(b.layout, barLayout()),
       });
     }
+  return bars;
+}
+/** A saved chord pair, or `null` for one that is not a pair. */
+function cleanPair(pair: unknown, seen: Chord[]): [Chord | null, Chord | null] | null {
+  if (!Array.isArray(pair)) return null;
+  return [0, 1].map((i) => {
+    const c = record(pair[i]);
+    const v: Chord = {
+      code: typeof c.code === "string" ? c.code : "",
+      ctrl: c.ctrl === true,
+      alt: c.alt === true,
+      shift: c.shift === true,
+      meta: c.meta === true,
+    };
+    if (unsupported(v) || seen.some((s) => same(s, v))) return null;
+    seen.push(v);
+    return v;
+  }) as [Chord | null, Chord | null];
+}
+/** The slot actions of `bars` (`slot:<id>`). */
+function slotActions(bars: Bar[]) {
+  return bars.flatMap((bar) => bar.slots.map((slot) => `slot:${slot.id}`));
+}
+/** Another class's saved bars and slot keys, checked; `null` without bars. */
+function cleanClassBars(raw: unknown): ClassBars | null {
+  const r = record(raw);
+  const bars = cleanBars(r.bars);
+  if (!bars.length) return null;
+  const saved = record(r.slots);
+  const seen: Chord[] = [];
+  const slots: Bindings = {};
+  for (const action of slotActions(bars))
+    slots[action] = cleanPair(saved[action], seen) ?? [null, null];
+  return { bars, slots };
+}
+/** How many of a class's own abilities (not those every class has) sit on
+ * `bars`. */
+function ownAbilitiesPlaced(bars: Bar[], classId: string) {
+  const kit = new Set(kitOf(classId));
+  const every = new Set<string>(EVERY_CLASS_ABILITIES);
+  return bars
+    .flatMap((bar) => bar.slots)
+    .filter((slot) => slot.ability && kit.has(slot.ability) && !every.has(slot.ability)).length;
+}
+/** The class a layout saved before per-class bars was set up for (ADR
+ * 0128): the class with the most of its own abilities on it, the default
+ * class on a tie or with none. The default bars as a new profile has them
+ * are the default class's, though they carry every class's abilities that
+ * fit (ADR 0064's test bars), so a class with more of them on it (the
+ * Gladiator once the Sunwarden's crowd control took test bar slots) does
+ * not take them. */
+export function barsSetUpFor(bars: Bar[]): string {
+  if (JSON.stringify(bars) === JSON.stringify(defaultConfig().bars)) return DEFAULT_CLASS;
+  let best = DEFAULT_CLASS;
+  let most = ownAbilitiesPlaced(bars, DEFAULT_CLASS);
+  for (const row of CLASSES) {
+    const placed = ownAbilitiesPlaced(bars, row.id);
+    if (placed > most) {
+      best = row.id;
+      most = placed;
+    }
+  }
+  return best;
+}
+export function validateConfig(value: unknown): Config {
+  const r = record(value),
+    d = defaultConfig();
+  const bars = cleanBars(r.bars);
   let safeBars = bars.length ? bars : d.bars;
   const bindings = defaults(safeBars);
   const rawBindings = { ...record(r.bindings) };
@@ -286,7 +383,11 @@ export function validateConfig(value: unknown): Config {
         (pair) => Array.isArray(pair) && pair.some((c) => same(record(c) as Chord, candidate)),
       );
     for (let i = 1; i < KIT_ABILITIES.length; i += 1) {
-      firstBar.slots[i].ability = KIT_ABILITIES[i];
+      // Slots 2-4 are empty (checked above); one past them (Break Free's
+      // slot 5) is filled only if it is there and empty, never overwritten.
+      const slot = firstBar.slots[i];
+      if (!slot || slot.ability !== null) continue;
+      slot.ability = KIT_ABILITIES[i];
       const action = `slot:${firstBar.slots[i].id}`;
       const existing = rawBindings[action];
       const emptyBinding =
@@ -300,10 +401,20 @@ export function validateConfig(value: unknown): Config {
   }
   // Abilities added since the profile was saved (ADR 0064's test spells)
   // are placed once, on empty slots or a bar of their own; profiles from
-  // before the list were offered the kit.
+  // before the list were offered the kit as it was then, without the
+  // abilities every class has since (Break Free, ADR 0104).
   const offered = Array.isArray(r.offeredSpells)
     ? r.offeredSpells.filter(isAbilityId)
-    : KIT_ABILITIES;
+    : KIT_ABILITIES.filter((ability) => !EVERY_CLASS_ABILITIES.includes(ability));
+  // Such an ability goes to its own slot on the first bar (Break Free's is
+  // slot 5, as on a new bar) when that is empty, else to the first empty
+  // slot with the rest.
+  const placed = new Set(safeBars.flatMap((bar) => bar.slots.map((slot) => slot.ability)));
+  for (const [index, ability] of KIT_ABILITIES.entries()) {
+    if (!EVERY_CLASS_ABILITIES.includes(ability) || offered.includes(ability)) continue;
+    const home = safeBars[0]?.slots[index];
+    if (!placed.has(ability) && home && home.ability === null) home.ability = ability;
+  }
   safeBars = offerAbilities(safeBars, offered);
   for (const action of actionList(safeBars)) bindings[action] ??= [null, null];
   // Newly introduced defaults must not steal existing custom chords.
@@ -313,6 +424,8 @@ export function validateConfig(value: unknown): Config {
     "toggleSheath",
     "previousTarget",
     "inventory",
+    "combatLog",
+    "deathRecap",
   ]) {
     if (
       !(action in rawBindings) &&
@@ -359,21 +472,8 @@ export function validateConfig(value: unknown): Config {
   }
   const seen: Chord[] = [];
   for (const action of actionList(safeBars)) {
-    const pair = rawBindings[action];
-    if (!Array.isArray(pair)) continue;
-    bindings[action] = [0, 1].map((i) => {
-      const c = record(pair[i]);
-      const v: Chord = {
-        code: typeof c.code === "string" ? c.code : "",
-        ctrl: c.ctrl === true,
-        alt: c.alt === true,
-        shift: c.shift === true,
-        meta: c.meta === true,
-      };
-      if (unsupported(v) || seen.some((s) => same(s, v))) return null;
-      seen.push(v);
-      return v;
-    }) as Bindings[string];
+    const pair = cleanPair(rawBindings[action], seen);
+    if (pair) bindings[action] = pair;
   }
   // Defaults for missing actions can also collide with imported keys.
   seen.length = 0;
@@ -384,9 +484,23 @@ export function validateConfig(value: unknown): Config {
       return c;
     }) as Bindings[string];
   const frames = record(r.frames);
+  // Per-class bars (ADR 0128): a layout saved before them belongs to the
+  // class it was set up for.
+  const barsClass =
+    typeof r.barsClass === "string" && classById(r.barsClass)
+      ? r.barsClass
+      : barsSetUpFor(safeBars);
+  const classBars: Record<string, ClassBars> = {};
+  for (const [classId, raw] of Object.entries(record(r.classBars))) {
+    if (classId === barsClass || !classById(classId)) continue;
+    const saved = cleanClassBars(raw);
+    if (saved) classBars[classId] = saved;
+  }
   return {
     bars: safeBars,
     bindings,
+    barsClass,
+    classBars,
     frames: {
       player: cleanLayout(frames.player, d.frames.player),
       target: movedDefault(
@@ -430,6 +544,8 @@ export function validateConfig(value: unknown): Config {
     castBufferMs: Math.round(
       num(r.castBufferMs, CAST_BUFFER_MS.initial, CAST_BUFFER_MS.min, CAST_BUFFER_MS.max),
     ),
+    groundCastAtCursor: bool(r.groundCastAtCursor, false),
+    auraDispelColours: bool(r.auraDispelColours, false),
     nameplates: {
       friendly: bool(record(r.nameplates).friendly, true),
       enemy: bool(record(r.nameplates).enemy, true),
@@ -551,4 +667,100 @@ function untouched(_r: Record<string, unknown>, frames: Record<string, unknown>,
     OLD_LAUNCHER.some((old) => sameLayout(launcher, old)) &&
     OLD_CHAT.some((old) => sameLayout(chat, old))
   );
+}
+
+/** A class's first bars (ADR 0128): the current bars' places, sizes and
+ * slots with the class's kit in data order across them, and more bars
+ * (up to `MAX_BARS`, stacked above the first) while the kit needs them. */
+export function barsForClass(current: readonly Bar[], classId: string): Bar[] {
+  const kit = kitOf(classId);
+  const bars: Bar[] = current.map((bar) => ({
+    ...bar,
+    layout: { ...bar.layout },
+    slots: bar.slots.map((slot) => ({ ...slot, ability: null })),
+  }));
+  const taken = new Set(bars.flatMap((bar) => [bar.id, ...bar.slots.map((slot) => slot.id)]));
+  const clashes = (barId: string) =>
+    taken.has(barId) || newBar(barId).slots.some((slot) => taken.has(slot.id));
+  const first = bars[0]?.layout ?? barLayout();
+  let n = bars.length + 1;
+  while (
+    bars.reduce((sum, bar) => sum + bar.slots.length, 0) < kit.length &&
+    bars.length < MAX_BARS
+  ) {
+    while (clashes(`bar-${n}`)) n += 1;
+    const bar = newBar(`bar-${n}`);
+    const above = bars.length;
+    bars.push({
+      ...bar,
+      slots: bar.slots.map((slot) => ({ ...slot, ability: null })),
+      layout: { ...first, y: clamp(first.y - CLASS_BAR_STEP * above, 0, 1) },
+    });
+    taken.add(bar.id);
+    for (const slot of bar.slots) taken.add(slot.id);
+  }
+  const slots = bars.flatMap((bar) => bar.slots);
+  kit.forEach((ability, index) => {
+    if (slots[index]) slots[index].ability = ability;
+  });
+  return bars;
+}
+/** How far above the one before each added bar of a class's first bars
+ * starts (a fraction of the screen's free height). */
+const CLASS_BAR_STEP = 0.06;
+
+/** The bindings of `bars`' slots in `bindings` (unbound where missing). */
+function slotBindings(bindings: Bindings, bars: Bar[]): Bindings {
+  return Object.fromEntries(
+    slotActions(bars).map((action) => [action, bindings[action] ?? [null, null]]),
+  );
+}
+
+/** Whether `bars` and their slot keys are still a new profile's: the
+ * default class's bars as `defaultConfig` makes them, never changed. */
+function untouchedDefault(bars: Bar[], slots: Bindings) {
+  const fresh = defaultConfig();
+  return (
+    JSON.stringify(bars) === JSON.stringify(fresh.bars) &&
+    JSON.stringify(slots) === JSON.stringify(slotBindings(fresh.bindings, fresh.bars))
+  );
+}
+
+/** The configuration with class `classId`'s action bars in play (ADR
+ * 0128): the bars in play and their slot keys are kept for the class they
+ * belong to, and the new class's come back, or, the first time, it gets
+ * the current bars' layout and slot keys with its own kit on them. The
+ * default class's bars as a new profile has them are not kept (a fresh
+ * profile stores nothing for a class never set up): the default class
+ * gets them back from the defaults. Keys of the global actions stay as
+ * they are; a slot key one of them has taken since is left unbound. The
+ * same configuration for the class in play. */
+export function switchClassBars(config: Config, classId: string): Config {
+  if (classId === config.barsClass || !classById(classId)) return config;
+  const kept = { bars: config.bars, slots: slotBindings(config.bindings, config.bars) };
+  const fresh = defaultConfig();
+  const saved =
+    config.classBars[classId] ??
+    (classId === DEFAULT_CLASS
+      ? { bars: fresh.bars, slots: slotBindings(fresh.bindings, fresh.bars) }
+      : undefined);
+  const bars = saved?.bars ?? barsForClass(config.bars, classId);
+  const slots = saved?.slots ?? slotBindings(config.bindings, bars);
+  const global: Bindings = Object.fromEntries(
+    GLOBAL_ACTIONS.map((action) => [action, config.bindings[action] ?? [null, null]]),
+  );
+  const globalChords = Object.values(global).flat();
+  const bindings: Bindings = { ...global };
+  for (const action of slotActions(bars)) {
+    const pair = slots[action] ?? [null, null];
+    bindings[action] = pair.map((chord) =>
+      chord && globalChords.some((taken) => same(taken, chord)) ? null : chord,
+    ) as Bindings[string];
+  }
+  const classBars = { ...config.classBars };
+  if (config.barsClass === DEFAULT_CLASS && untouchedDefault(kept.bars, kept.slots))
+    delete classBars[config.barsClass];
+  else classBars[config.barsClass] = kept;
+  delete classBars[classId];
+  return { ...config, bars, bindings, barsClass: classId, classBars };
 }

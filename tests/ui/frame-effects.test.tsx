@@ -65,6 +65,40 @@ it("shows how a cast ended on the frame's cast bar, then clears it", () => {
   expect(completed.querySelector(".cast-burst")).toBeTruthy();
 });
 
+it("drains a channel's bar and ends it from where it stood, in its own colour (ADR 0115)", () => {
+  const channel = (remainingTicks: number) =>
+    ({ spell: "test_millwheel", remainingTicks, totalTicks: 90 }) as const;
+  const endChannel = (id: number, outcome: CastEnd["outcome"]) =>
+    act(() =>
+      observeCastEnds(
+        snapshot({
+          castEnds: [{ id, unit: "practice-opponent", spell: "test_millwheel", outcome }],
+        }),
+      ),
+    );
+  const { rerender } = render(<UnitFrame role="target" unit={unit({ cast: channel(72) })} />);
+  const live = screen.getByRole("progressbar", { name: "target casting Test Millwheel" });
+  expect(live.classList).toContain("channel");
+  // 18 of 90 ticks gone: the fill has drained to 80%, notched between pulses.
+  expect(live.getAttribute("aria-valuenow")).toBe("80");
+  expect(live.querySelectorAll(".cast-pulse").length).toBeGreaterThan(0);
+  for (const [id, outcome] of [
+    [1, "interrupted"],
+    [2, "completed"],
+  ] as const) {
+    rerender(<UnitFrame role="target" unit={unit({ cast: channel(72) })} />);
+    rerender(<UnitFrame role="target" unit={unit({ cast: null })} />);
+    endChannel(id, outcome);
+    const bar = screen.getByRole("status", {
+      name: `target cast Test Millwheel ${outcome}`,
+    });
+    expect(bar.classList).toContain("channel");
+    // From the drained fill, never back to full.
+    expect(bar.querySelector<HTMLElement>(".cast-fill")?.style.width).toBe("80%");
+    act(() => vi.advanceTimersByTime(ENDING_MS[outcome]));
+  }
+});
+
 it("prefers a new cast over the last one's ending, and ignores other units' endings", () => {
   const { rerender } = render(<UnitFrame role="target" unit={unit({ cast: null })} />);
   ended(1, "completed", "practice-actor-3");
@@ -140,7 +174,7 @@ it("puts the spark on partly filled bars only", () => {
   expect(sparks({ health: 100, resource: 0 })).toEqual([false, false]);
 });
 
-it("mirrors the frame art for the units you face and shows status in its socket", () => {
+it("mirrors the frame art for the units you face and shows a status's badge in its socket", () => {
   const mirrored = (role: Parameters<typeof UnitFrame>[0]["role"]) => {
     const { container, unmount } = render(<UnitFrame role={role} unit={unit()} />);
     const result = container.querySelector(".unit-frame")!.classList.contains("mirrored");
@@ -151,15 +185,85 @@ it("mirrors the frame art for the units you face and shows status in its socket"
     ["player", "teammate", "target", "focus", "opponent"].map((r) => mirrored(r as never)),
   ).toEqual([false, false, true, true, true]);
   const { container } = render(<UnitFrame role="target" unit={unit({ lockoutRemaining: 20 })} />);
-  expect(container.querySelector(".unit-socket")?.textContent).toBe("Locked out");
+  // The socket holds no words (the user's request of 2026-12-16): an icon
+  // and its seconds; the words go across the health bar, on one line.
+  const socket = container.querySelector(".unit-socket")!;
+  expect(socket.querySelector(".status-glyph.locked")).not.toBeNull();
+  expect(socket.textContent).toBe("0.7");
+  const words = container.querySelector(".health-track .bar-value.status")!;
+  expect(words.textContent).toBe("Locked out 0.7");
+  expect(words.getAttribute("data-status")).toBe("locked");
+  // The badge is decorative and a meter's children are not read: the
+  // meter's own text says the status, then the health.
+  expect(container.querySelector(".health-track")?.getAttribute("aria-valuetext")).toMatch(
+    /^Locked out 0\.7, health 80/,
+  );
 });
 
-it("draws the frame without its portrait when hidden, the status in the name plaque", () => {
+it("draws the frame without its portrait when hidden, the status's badge in the name plaque", () => {
   const { container } = render(
     <UnitFrame role="target" unit={unit({ lockoutRemaining: 20 })} portrait={false} />,
   );
   const frame = container.querySelector(".unit-frame")!;
   expect(frame.classList).toContain("bare");
   expect(frame.querySelector(".unit-socket")).toBeNull();
-  expect(frame.querySelector(".unit-heading .unit-status")?.textContent).toBe("Locked out");
+  expect(frame.querySelector(".unit-heading .unit-status")?.textContent).toBe("0.7");
+  expect(frame.querySelector(".health-track .bar-value")?.textContent).toBe("Locked out 0.7");
+});
+
+it("names the school of the longest lockout when the engine says it (ADR 0107)", () => {
+  const { container } = render(
+    <UnitFrame role="target" unit={unit({ lockoutRemaining: 20, lockoutSchool: "Arcane" })} />,
+  );
+  expect(container.querySelector(".health-track .bar-value")?.textContent).toBe(
+    "Arcane locked 0.7",
+  );
+});
+
+it("shows a disconnected unit with empty bars and the word across its health bar", () => {
+  const { container } = render(
+    <UnitFrame role="teammate" unit={unit({ disconnected: true, lockoutRemaining: 20 })} />,
+  );
+  const frame = container.querySelector(".unit-frame")!;
+  expect(frame.classList).toContain("disconnected");
+  // No badge in the socket, no words in it either.
+  expect(frame.querySelector(".unit-socket")?.textContent).toBe("");
+  const words = frame.querySelector(".health-track .bar-value.status")!;
+  expect(words.textContent).toBe("Disconnected");
+  expect(words.getAttribute("data-status")).toBe("disconnected");
+  // Its bars are empty, so the meter reads out the status alone.
+  expect(frame.querySelector(".health-track")?.getAttribute("aria-valuetext")).toBe("Disconnected");
+});
+
+it("names an unseen unit across its health bar, an icon in the socket", () => {
+  const { container } = render(<UnitFrame role="target" unit={unit({ hidden: true })} />);
+  expect(container.querySelector(".unit-socket .status-glyph.unseen")).not.toBeNull();
+  expect(container.querySelector(".health-track .bar-value")?.textContent).toBe("Unseen");
+});
+
+it("draws what shields absorb past the health they guard (ADR 0103)", () => {
+  const ward = (amount: number) => ({
+    spell: "test_ward" as const,
+    kind: "shield" as const,
+    control: null,
+    debuff: false,
+    remainingTicks: 200,
+    durationTicks: 240,
+    amount,
+    caster: "Player",
+  });
+  const { container, rerender } = render(<UnitFrame role="target" unit={unit()} />);
+  expect(container.querySelector(".health-absorb")).toBeNull();
+  rerender(<UnitFrame role="target" unit={unit({ health: 50, auras: [ward(10), ward(5)] })} />);
+  const band = container.querySelector<HTMLElement>(".health-absorb")!;
+  expect([band.style.left, band.style.width]).toEqual(["50%", "15%"]);
+  // Overfull: against the bar's end.
+  rerender(<UnitFrame role="target" unit={unit({ health: 100, auras: [ward(20)] })} />);
+  const full = container.querySelector<HTMLElement>(".health-absorb")!;
+  expect([full.style.left, full.style.width]).toEqual(["80%", "20%"]);
+  // Not on a disconnected unit's frame.
+  rerender(
+    <UnitFrame role="target" unit={unit({ health: 50, auras: [ward(10)], disconnected: true })} />,
+  );
+  expect(container.querySelector(".health-absorb")).toBeNull();
 });

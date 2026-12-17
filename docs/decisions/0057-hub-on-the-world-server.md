@@ -203,3 +203,8 @@ They asked for the better architecture over patching the current one.
   all 40 were already within 40 m of each other, and its 6.4 KB/s per bot is
   the everyone-in-view figure. The player cap (40) bounds the cost; a larger
   hub map or cap would need interest filtering again.
+- **20 players, 2026-12-15 (the user's decision, [ADR 0110](0110-summons-and-pet-ai.md) amended):**
+  `HUB_PLAYER_CAP` falls from 40 to 20 and `MAX_ROSTER` rises from 44 to
+  64, so pets and four healing dummies fit beside the players and the
+  training enemies. The door's world capacity and routing, the bots'
+  `--hub` default and the tests follow the cap.

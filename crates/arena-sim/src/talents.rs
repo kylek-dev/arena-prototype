@@ -25,22 +25,22 @@ pub enum EffectTalent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spells::ARENA_CLASS;
+    use crate::classes::Class;
 
     #[test]
     fn talents_can_reference_prerequisites_and_unlock_spells() {
         let talent = Talent {
             id: TalentId::RiftMastery,
             name: "Rift Mastery",
-            class: ARENA_CLASS,
+            class: Class::DEFAULT,
             required_talents: vec![TalentId::QuickQuell],
-            effects: vec![EffectTalent::UnlockSpell(SpellId::RiftBolt)],
+            effects: vec![EffectTalent::UnlockSpell(SpellId::named("rift_bolt"))],
         };
         assert_eq!(talent.id, TalentId::RiftMastery);
         assert_eq!(talent.required_talents, vec![TalentId::QuickQuell]);
         assert_eq!(
             talent.effects,
-            vec![EffectTalent::UnlockSpell(SpellId::RiftBolt)]
+            vec![EffectTalent::UnlockSpell(SpellId::named("rift_bolt"))]
         );
     }
 }

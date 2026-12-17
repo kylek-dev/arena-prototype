@@ -41,6 +41,7 @@ fn ticket(server: &Running, instance: u64, player: u64) -> Vec<u8> {
             account: None,
             handle: arena_protocol::Handle::new("Rook", player as u16),
             admin: false,
+            class: None,
         },
         now() + 600,
     )
@@ -71,6 +72,7 @@ impl Client {
             protocol: PROTOCOL_VERSION,
             ticket,
             appearance: None,
+            class: None,
         };
         sink.send(Message::binary(hello.encode())).await.unwrap();
         Self { sink, inbox }
@@ -144,7 +146,7 @@ async fn hub_tickets_join_one_world_where_players_see_each_other() {
     let snapshot = first.snapshot().await;
     let world = snapshot.hub_arena().expect("a valid world");
     assert_eq!(world.players(), 2);
-    assert_eq!(snapshot.hash, world.state_hash());
+    assert_eq!(snapshot.hash, snapshot.shared_hash());
     let _ = second.snapshot().await;
 
     // A different instance is a different world.
@@ -326,6 +328,7 @@ async fn an_empty_world_ends_and_the_same_id_starts_a_fresh_one() {
         grace: 2,
         idle: 5,
         keyframe_every: 30,
+        ..Default::default()
     };
     let server = start(config).await.unwrap();
     let mut first = Client::join(server.addr, ticket(&server, 50, 1)).await;

@@ -1,5 +1,6 @@
 /* Buffs and debuffs (ADR 0064): square icons in a dark stone edge with a
-   coloured inner line (jade buffs, ember debuffs, arcane crowd control), a
+   coloured inner line (jade buffs, ember debuffs, arcane crowd control; with
+   the dispel colours option, the dispel type's colour, ADR 0105), a
    shade sweeping down as time runs out, and the time left in sans-serif
    under the icon, never over it. */
 /* A section's empty width never blocks the arena outside the layout editor;
@@ -36,6 +37,38 @@
 }
 .aura-icon[data-control] {
   --aura-line: var(--pal-arcane-4);
+}
+/* Dispel types (ADR 0105; the option, off by default): the whole inner
+   line, all four sides, takes the type's colour, over the debuff and crowd
+   control lines. The tooltip names the type in the same colour. */
+.aura-icon[data-dispel="magic"],
+.dispel-type[data-dispel="magic"] {
+  --aura-line: var(--pal-sky-5);
+  --dispel-colour: var(--pal-sky-5);
+}
+.aura-icon[data-dispel="poison"],
+.dispel-type[data-dispel="poison"] {
+  --aura-line: var(--pal-leaf-5);
+  --dispel-colour: var(--pal-leaf-5);
+}
+.aura-icon[data-dispel="curse"],
+.dispel-type[data-dispel="curse"] {
+  --aura-line: var(--pal-arcane-5);
+  --dispel-colour: var(--pal-arcane-5);
+}
+.aura-icon[data-dispel="bleed"],
+.dispel-type[data-dispel="bleed"] {
+  --aura-line: var(--pal-ember-3);
+  --dispel-colour: var(--pal-ember-3);
+}
+.aura-icon[data-dispel="none"],
+.dispel-type[data-dispel="none"] {
+  --aura-line: var(--pal-night-9);
+  --dispel-colour: var(--pal-night-9);
+}
+.dispel-type {
+  font-weight: 700;
+  color: var(--dispel-colour, inherit);
 }
 .aura-face {
   position: relative;
@@ -134,7 +167,7 @@
 }
 
 /* Crowd control in a unit's portrait socket: the spell's symbol over an
-   arcane glow, what holds them and for how long. */
+   arcane glow, and its seconds; the control's name is on the health bar. */
 /* Crowd control outranks the low health pulse in the socket (the health
    bar keeps its own); decided here, not by stylesheet order. */
 .unit-frame.crowd-controlled .unit-socket,
@@ -142,20 +175,36 @@
   --side: var(--pal-arcane-4);
 }
 .unit-status.crowd-control {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
   color: var(--pal-arcane-6);
-  /* "Incapacitated" is wider than the socket. */
-  font-size: 8px;
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
 }
 .unit-status.crowd-control .spell-symbol {
   font-size: 18px;
   line-height: 1;
   color: var(--pal-stone-7);
   text-transform: none;
+}
+/* A painted control icon sits in the upper part of the socket's round
+   opening, clipped to it, so the stone rim stays clear around it and the
+   seconds' tablet below it never covers it (unit-frames.css). Its size is
+   a share of the socket, so it holds at every scale and in mirrored
+   frames. */
+.unit-socket .unit-status.crowd-control .spell-icon {
+  position: absolute;
+  z-index: 0;
+  inset: auto;
+  left: 23%;
+  top: 9%;
+  width: 54%;
+  height: 54%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.unit-socket .unit-status.crowd-control .spell-symbol {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 22%;
+  text-align: center;
 }
 .unit-heading .unit-status.crowd-control {
   display: inline-flex;
@@ -164,6 +213,14 @@
 }
 .unit-heading .unit-status.crowd-control .spell-symbol {
   font-size: 11px;
+}
+/* Without the portrait, the name keeps the room: a small square icon and
+   the time (the health bar, the frame's button and the tooltip name it). */
+.unit-heading .unit-status.crowd-control .spell-icon {
+  position: static;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .unit-frame.crowd-controlled .unit-socket,

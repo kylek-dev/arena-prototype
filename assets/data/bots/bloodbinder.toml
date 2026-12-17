@@ -1,0 +1,352 @@
+# The Bloodbinder's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/bloodbinder.md and the guide in
+# assets/data/classes/bloodbinder.toml: keep Kinbond on the partner; spend
+# its own health on the cheap heals (Vital Offering, Crimson Font, Clotting
+# Ward), each gated on its own health (`HealthAbove`) so it never pays
+# itself into kill range; turn the Blood that buys into Red Wellspring on
+# whoever is low and Reclaim the Spilled on itself; Communion of Blood
+# into burst, Opened Artery or Exchanged Hearts below 30%; Curdle on
+# casts; Vertigo Bloom, Congealing Pool and Leaden Veins to peel melee
+# (the proof's Necromancer brings Ghouls); Bloodless Swoon the other enemy
+# (never one carrying its own bleed, which would break it), Heartseize,
+# Bursting Vessels and Thinned Blood on the target while healthy; Vein Hook as the
+# filler (the attack input). The first rule that fires each tick wins;
+# with none, the bot presses its attack input (it casts Vein Hook). Every
+# threshold is proposed, user to tune.
+
+class = "bloodbinder"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- Loss of control, defensives and interrupts ------------------------
+
+# Ichor Carapace when nearly dead (60% less damage, health costs paid in
+# Blood; off the global cooldown).
+[[rules]]
+ability = "ichor_carapace"
+when = [
+  { type = "HealthBelow", percent = 35 },
+  { type = "InCombat" },
+]
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Curdle any enemy whose cast or channel has run a reaction time (467 ms,
+# 14 ticks), while it can pay the health.
+[[rules]]
+ability = "curdle"
+on = "AnyEnemy"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "HealthAbove", percent = 20 },
+]
+
+# Heartseize a cast Curdle missed (Curdle spent or the health short).
+[[rules]]
+ability = "heartseize"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "TargetNotImmune" },
+]
+
+# Heartseize a Ghoul on it while hurt.
+[[rules]]
+ability = "heartseize"
+on = "EnemyUnit"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetWithin", mm = 6_000 },
+  { type = "TargetNotImmune" },
+  { type = "HealthBelow", percent = 75 },
+]
+
+# The saves, both off the global cooldown and on one shared cooldown:
+# Exchanged Hearts first when it has plenty of health to give a dying
+# ally, or when it is dying itself beside a healthy ally; else Opened
+# Artery on an ally below 30% (its own gate) while it can pay 20%.
+[[rules]]
+ability = "exchanged_hearts"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 30 },
+  { type = "HealthAbove", percent = 65 },
+]
+
+[[rules]]
+ability = "exchanged_hearts"
+on = "Ally"
+when = [
+  { type = "HealthBelow", percent = 25 },
+  { type = "TargetHealthAbove", percent = 70 },
+  { type = "InCombat" },
+]
+
+[[rules]]
+ability = "opened_artery"
+on = "Ally"
+when = [{ type = "HealthAbove", percent = 40 }]
+
+# Coagulant Skin when hurt in combat (off the global cooldown).
+[[rules]]
+ability = "coagulant_skin"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "InCombat" },
+]
+
+# Reclaim the Spilled, the instant self-heal, when hurt.
+[[rules]]
+ability = "reclaim_the_spilled"
+when = [{ type = "HealthBelow", percent = 70 }]
+
+# Vertigo Bloom when something closes in on it while hurt, or with two
+# enemies (Ghouls count) in reach; never while the target carries its own
+# bleeds, which would break the incapacitate at their next pulse.
+[[rules]]
+ability = "vertigo_bloom"
+when = [
+  { type = "EnemiesWithin", range_of = "vertigo_bloom", at_least = 1 },
+  { type = "TargetLacksAura", ability = "bursting_vessels" },
+  { type = "TargetLacksAura", ability = "thinned_blood" },
+  { type = "HealthBelow", percent = 80 },
+  { type = "HealthAbove", percent = 30 },
+]
+
+[[rules]]
+ability = "vertigo_bloom"
+when = [
+  { type = "EnemiesWithin", range_of = "vertigo_bloom", at_least = 2 },
+  { type = "TargetLacksAura", ability = "bursting_vessels" },
+  { type = "TargetLacksAura", ability = "thinned_blood" },
+  { type = "HealthAbove", percent = 30 },
+]
+
+# Quickened Pulse out of a root or slow (off the global cooldown).
+[[rules]]
+ability = "quickened_pulse"
+when = [
+  { type = "Snared" },
+  { type = "HealthAbove", percent = 25 },
+]
+
+# Quickened Pulse's speed away from melee closing in while hurt.
+[[rules]]
+ability = "quickened_pulse"
+when = [
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "HealthBelow", percent = 70 },
+  { type = "HealthAbove", percent = 30 },
+]
+
+# Threadwalk to the partner: away from melee while hurt, or after a
+# partner who ran off (off the global cooldown; refused without a bond).
+[[rules]]
+ability = "threadwalk"
+when = [
+  { type = "HasBond" },
+  { type = "PartnerBeyond", mm = 10_000 },
+  { type = "EnemiesWithin", within_mm = 6_000, at_least = 1 },
+  { type = "HealthBelow", percent = 60 },
+  { type = "HealthAbove", percent = 20 },
+]
+
+[[rules]]
+ability = "threadwalk"
+when = [
+  { type = "HasBond" },
+  { type = "PartnerBeyond", mm = 28_000 },
+  { type = "HealthAbove", percent = 40 },
+]
+
+# ---- Healing -------------------------------------------------------------
+
+# The bond first: Kinbond the partner while there is none (it lasts until
+# broken, so this fires again only after a purge, a leash break or a
+# death).
+[[rules]]
+ability = "kinbond"
+on = "Ally"
+when = [{ type = "LacksBond" }]
+
+# Communion of Blood into burst: once its own health has fallen (Kinbond
+# moves a fifth of every blow on the partner onto it) in combat, with a
+# partner to link (alone it would pay health for nothing: Lifeprice keeps
+# its heal off the Bloodbinder).
+[[rules]]
+ability = "communion_of_blood"
+when = [
+  { type = "HasBond" },
+  { type = "HealthBelow", percent = 70 },
+  { type = "HealthAbove", percent = 30 },
+  { type = "InCombat" },
+]
+
+# Clotting Ward on a hurt ally in combat.
+[[rules]]
+ability = "clotting_ward"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 85 },
+  { type = "HealthAbove", percent = 45 },
+  { type = "InCombat" },
+]
+
+# Red Wellspring on whoever is low, with the Blood for it.
+[[rules]]
+ability = "red_wellspring"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 55 }]
+
+[[rules]]
+ability = "red_wellspring"
+when = [{ type = "HealthBelow", percent = 55 }]
+
+# Shoulder the Wound: take what hurts the ally onto itself.
+[[rules]]
+ability = "shoulder_the_wound"
+on = "Ally"
+when = [
+  { type = "TargetAfflicted" },
+  { type = "HealthAbove", percent = 50 },
+]
+
+# Crimson Font at a hurt ally's feet.
+[[rules]]
+ability = "crimson_font"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 80 },
+  { type = "HealthAbove", percent = 45 },
+]
+
+# Vital Offering, the bread-and-butter heal, on a hurt ally.
+[[rules]]
+ability = "vital_offering"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 75 },
+  { type = "HealthAbove", percent = 45 },
+]
+
+# ---- Pressure and control --------------------------------------------------
+
+# Heartseize a free target below 50% (casts are above), closing to 16 m
+# for it (`close_in`: the bot keeps 24 m from a caster, past its 20 m).
+[[rules]]
+ability = "heartseize"
+close_in = true
+when = [
+  { type = "TargetFree" },
+  { type = "TargetHealthBelow", percent = 50 },
+  { type = "TargetNotImmune" },
+]
+
+# Bloodless Swoon the other enemy (2v2) while it is free, or the target
+# while it is hurt and alone (1v1: a reset for a self Red Wellspring);
+# never on one carrying its own bleed, which would break it.
+[[rules]]
+ability = "bloodless_swoon"
+on = "OtherEnemy"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetLacksAura", ability = "bursting_vessels" },
+  { type = "TargetLacksAura", ability = "thinned_blood" },
+  { type = "TargetNotImmune" },
+  { type = "ResourceAtLeast", resource = "Blood", amount = 35 },
+]
+
+[[rules]]
+ability = "bloodless_swoon"
+when = [
+  { type = "TargetFree" },
+  { type = "TargetLacksAura", ability = "bursting_vessels" },
+  { type = "TargetLacksAura", ability = "thinned_blood" },
+  { type = "TargetNotImmune" },
+  { type = "HealthBelow", percent = 65 },
+  { type = "ResourceAtLeast", resource = "Blood", amount = 55 },
+]
+
+# Then hold while its own Bloodless Swoon holds the target (any damage
+# breaks it) and the heal the swoon bought is still to cast: the heals
+# above still fire. Once the Blood for Red Wellspring is spent, or it is
+# healthy again, the hold ends and Vein Hook (Blood) resumes.
+[[rules]]
+hold = true
+when = [
+  { type = "TargetHasAura", ability = "bloodless_swoon" },
+  { type = "ResourceAtLeast", resource = "Blood", amount = 40 },
+  { type = "HealthBelow", percent = 65 },
+]
+
+# Congealing Pool under a melee chasing it (Ghouls count).
+[[rules]]
+ability = "congealing_pool"
+when = [
+  { type = "TargetWithin", mm = 8_000 },
+  { type = "TargetNotImmune" },
+]
+
+[[rules]]
+ability = "congealing_pool"
+on = "EnemyUnit"
+when = [
+  { type = "TargetWithin", mm = 8_000 },
+  { type = "TargetNotImmune" },
+]
+
+# Leaden Veins on a free melee closing in, or a Ghoul, not already slowed.
+[[rules]]
+ability = "leaden_veins"
+when = [
+  { type = "TargetWithin", mm = 12_000 },
+  { type = "TargetLacksAura", ability = "leaden_veins" },
+  { type = "TargetNotImmune" },
+  { type = "HealthAbove", percent = 50 },
+]
+
+[[rules]]
+ability = "leaden_veins"
+on = "EnemyUnit"
+when = [
+  { type = "TargetWithin", mm = 12_000 },
+  { type = "TargetLacksAura", ability = "leaden_veins" },
+  { type = "TargetNotImmune" },
+  { type = "HealthAbove", percent = 50 },
+]
+
+# Bursting Vessels with Blood to spare, or on a target below 50%.
+[[rules]]
+ability = "bursting_vessels"
+when = [
+  { type = "ResourceAtLeast", resource = "Blood", amount = 60 },
+  { type = "TargetLacksAura", ability = "bloodless_swoon" },
+  { type = "HealthAbove", percent = 65 },
+]
+
+[[rules]]
+ability = "bursting_vessels"
+when = [
+  { type = "TargetHealthBelow", percent = 50 },
+  { type = "TargetLacksAura", ability = "bloodless_swoon" },
+]
+
+# Thinned Blood kept on the target while it is healthy (hurt, it lets
+# the bleeds fall off so Bloodless Swoon can buy a self-heal).
+[[rules]]
+ability = "thinned_blood"
+when = [
+  { type = "TargetLacksAura", ability = "thinned_blood" },
+  { type = "TargetLacksAura", ability = "bloodless_swoon" },
+  { type = "ResourceAtLeast", resource = "Blood", amount = 25 },
+  { type = "HealthAbove", percent = 65 },
+]
+
+# Vein Hook (the attack input) fills the rest.

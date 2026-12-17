@@ -11,9 +11,15 @@ import {
 import { engine, focus } from "../state/session";
 import { interactEntity, unitRoster } from "./commands";
 
-/** The living enemies, with where they stand when the engine says so. */
-function enemies(s: Snapshot): (Entity & { x?: number; z?: number })[] {
-  return unitRoster(s, focus.get()).opponents.filter((unit) => unit.health > 0);
+/** The living enemies, with where they stand when the engine says so:
+ * the players, then the enemy summons and companions that may be targeted
+ * (ADR 0111), ranked after them. */
+function enemies(s: Snapshot): (Entity & { x?: number; z?: number; rank?: number })[] {
+  const roster = unitRoster(s, focus.get());
+  const summons = (roster.summons ?? [])
+    .filter((unit) => !unit.friendly && !unit.untargetable)
+    .map((unit) => ({ ...unit, rank: 1 }));
+  return [...roster.opponents, ...summons].filter((unit) => unit.health > 0);
 }
 
 function view(s: Snapshot): TabView {
@@ -24,7 +30,7 @@ function candidates(s: Snapshot): TabCandidate[] | null {
   const units = enemies(s);
   const placed = units.flatMap((unit) =>
     typeof unit.x === "number" && typeof unit.z === "number"
-      ? [{ id: unit.id, x: unit.x, z: unit.z }]
+      ? [{ id: unit.id, x: unit.x, z: unit.z, rank: unit.rank ?? 0 }]
       : [],
   );
   // Older engines report no positions: fall back to cycling every enemy.

@@ -28,6 +28,8 @@ const NAMES: Record<string, string> = {
   settings: "Settings",
   spellbook: "Spells",
   inventory: "Inventory",
+  combatLog: "Combat log",
+  deathRecap: "Death recap",
   quickBind: "Quick binding",
   layout: "Edit layout",
   toggleEnemyNameplates: "Toggle enemy nameplates",
@@ -65,6 +67,8 @@ const GROUPS: { id: string; title: string; actions: string[] }[] = [
       "settings",
       "spellbook",
       "inventory",
+      "combatLog",
+      "deathRecap",
       "quickBind",
       "layout",
       "toggleEnemyNameplates",
@@ -185,12 +189,14 @@ export function BindingsEditor() {
         </div>
       </div>
       <p role="status" className="bindings-status">
-        {capture ? `Press a key for ${actionName(capture.action, bars)} · Escape cancels` : message}
+        {capture
+          ? `Press a key, the middle or a side mouse button, or turn the wheel for ${actionName(capture.action, bars)} · Escape cancels`
+          : message}
       </p>
       {capture && (
         <Modal
           title={`Bind ${actionName(capture.action, bars)}`}
-          description={`Press a physical key for the ${capture.entry === 0 ? "primary" : "secondary"} binding. Shift chords are supported. ${capture.action === "menu" ? "Escape can be assigned here; use Cancel to leave." : "Escape cancels."} Browser/OS shortcuts remain reserved.`}
+          description={`Press a physical key, the middle or a side mouse button, or turn the mouse wheel for the ${capture.entry === 0 ? "primary" : "secondary"} binding. Shift chords are supported. ${capture.action === "menu" ? "Escape can be assigned here; use Cancel to leave." : "Escape cancels."} Browser/OS shortcuts remain reserved.`}
           className="capture-dialog"
           escapeBlocked
           close={() => interaction.set({ ...interaction.get(), capture: null })}

@@ -1,7 +1,9 @@
 use super::*;
 use arena_protocol::{Handle, WireAction, WireOccupant};
 
-const TRAINING_ENEMIES: usize = arena_sim::hub::TRAINING_POSTS.len();
+/// The first player's slot: after the training enemies and the healing
+/// dummies (ADR 0075 amended 2026-12-15).
+const FIRST_PLAYER: usize = arena_sim::hub::POSTS;
 
 /// Every snapshot in full, so tests read each tick's alone; deltas have
 /// tests of their own.
@@ -10,6 +12,7 @@ const LIMITS: WorldLimits = WorldLimits {
     grace: 5,
     idle: 20,
     keyframe_every: 1,
+    class_cooldown: 6,
 };
 
 fn world() -> World {
@@ -32,6 +35,10 @@ fn closed(out: &[Out], to: ConnId) -> Option<Option<ErrorCode>> {
     })
 }
 
+/// `player` joins as the test class: these tests play its kit (Pulse, Rift
+/// Bolt and its test spells), an explicit setup the server never offers a
+/// player (slice 4.1). A join naming no class plays the player default
+/// (`an_arrival_naming_no_class_plays_the_player_default`).
 fn join(world: &mut World, player: u64, conn: ConnId) -> Vec<Out> {
     world.attach(
         player,
@@ -39,6 +46,7 @@ fn join(world: &mut World, player: u64, conn: ConnId) -> Vec<Out> {
         Handle::new("Rook", player as u16),
         Tags::default(),
         None,
+        Some(arena_sim::classes::Class::DEFAULT),
     )
 }
 
@@ -84,17 +92,20 @@ fn arrivals_are_welcomed_into_a_slot_and_hear_who_is_there() {
         panic!("welcome first: {messages:?}");
     };
     assert!(welcome.hub && !welcome.spectator);
-    assert_eq!(usize::from(welcome.actor), TRAINING_ENEMIES);
+    assert_eq!(usize::from(welcome.actor), FIRST_PLAYER);
     assert_eq!(welcome.team_size, 0);
-    let first_id = world.arena().slots()[TRAINING_ENEMIES].id;
+    let first_id = world.arena().slots()[FIRST_PLAYER].id;
     assert_eq!(member_ids(&messages), vec![first_id]);
     let snapshot = snapshot_for(&out, 10);
     assert!(snapshot.hub_arena().is_some());
-    assert_eq!(snapshot.hash, world.arena().state_hash());
+    assert_eq!(
+        snapshot.hash,
+        arena_protocol::shared_state_hash(world.arena())
+    );
 
     // The second arrival: the first hears of them, they hear of both.
     let out = join(&mut world, 2, 20);
-    let second_id = world.arena().slots()[TRAINING_ENEMIES + 1].id;
+    let second_id = world.arena().slots()[FIRST_PLAYER + 1].id;
     assert_eq!(member_ids(&sent(&out, 10)), vec![second_id]);
     assert_eq!(member_ids(&sent(&out, 20)), vec![first_id, second_id]);
     assert_eq!(world.report().players, vec![1, 2]);
@@ -231,7 +242,7 @@ fn blocked_players_never_see_each_other() {
         30,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(b as u8),
             },
             ..input(1, 0)
@@ -242,7 +253,7 @@ fn blocked_players_never_see_each_other() {
         10,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(b as u8),
             },
             ..input(1, 0)
@@ -273,19 +284,142 @@ fn blocked_players_never_see_each_other() {
         )]
     );
     // What A sees is a world the rules could hold, and the hash is its own.
-    assert_eq!(seen_by_a.hash, seen_by_a.hub_arena().unwrap().state_hash());
-    assert_ne!(seen_by_a.hash, world.arena().state_hash());
+    assert_eq!(seen_by_a.hash, seen_by_a.shared_hash());
+    assert_ne!(
+        seen_by_a.hash,
+        arena_protocol::shared_state_hash(world.arena())
+    );
     let decoded = ServerMessage::decode(&ServerMessage::Snapshot(seen_by_a).encode());
     assert!(decoded.is_ok());
     // C sees everyone, with the true hash.
     let seen_by_c = snapshot_for(&out, 30);
-    assert_eq!(seen_by_c.hash, world.arena().state_hash());
+    assert_eq!(
+        seen_by_c.hash,
+        arena_protocol::shared_state_hash(world.arena())
+    );
     assert!(!seen_by_c.events.is_empty());
 
     // Unblocked: they see each other again.
     let out = world.set_blocks(block_set([]));
     assert_eq!(member_ids(&sent(&out, 10)), vec![b_id]);
     assert_eq!(member_ids(&sent(&out, 20)), vec![a_id]);
+}
+
+/// A blocked player's pets (ADR 0110 amended, 2026-12-15) are hidden with
+/// them, and another pet's order and focus aimed at the hidden player are
+/// shown gone; what is sent is still a world the rules could hold.
+#[test]
+fn a_blocked_players_pets_are_hidden_with_them() {
+    use arena_sim::classes::Class;
+    use arena_sim::summons::Order;
+    let mut world = world();
+    let attach = |world: &mut World, player: u64, conn: ConnId, class: Class| {
+        world.attach(
+            player,
+            conn,
+            Handle::new("Rook", player as u16),
+            Tags::default(),
+            None,
+            Some(class),
+        )
+    };
+    attach(&mut world, 1, 10, Class::Wildkeeper);
+    attach(&mut world, 2, 20, Class::DEFAULT);
+    attach(&mut world, 3, 30, Class::Wildkeeper);
+    let (a, c) = (world.players[0].slot, world.players[2].slot);
+    // Their hounds rise as the next tick begins.
+    world.tick();
+    let pet_of = |world: &World, owner: usize| {
+        (0..world.arena().fighters().len())
+            .find(|&slot| {
+                world.arena().fighters()[slot]
+                    .unit
+                    .is_some_and(|unit| unit.owner == owner)
+            })
+            .expect("a hound")
+    };
+    let (a_pet, c_pet) = (pet_of(&world, a), pet_of(&world, c));
+    // C's hound guards A, its eye on A.
+    let mut fighters = world.arena().fighters().to_vec();
+    let unit = fighters[c_pet].unit.as_mut().unwrap();
+    unit.order = Order::Guard { ally: a };
+    unit.order_until = world.arena().tick() + 300;
+    unit.focus = Some(a);
+    world.arena = Arena::restore_hub(
+        world.arena().tick(),
+        world.arena().slots().to_vec(),
+        fighters,
+        world.arena().next_id(),
+    )
+    .expect("a world the rules could hold");
+
+    world.set_blocks(block_set([(2, 1)]));
+    let out = world.tick();
+    let seen_by_b = snapshot_for(&out, 20);
+    let roster = seen_by_b.roster.as_ref().unwrap();
+    assert_eq!(roster.slots[a].occupant, WireOccupant::Vacant);
+    assert_eq!(
+        roster.slots[a_pet].occupant,
+        WireOccupant::Vacant,
+        "A's hound too"
+    );
+    assert_eq!(
+        seen_by_b.fighters[a_pet],
+        FighterState::new(&vacant_fighter(), false)
+    );
+    assert_eq!(roster.slots[c_pet].occupant, WireOccupant::Summon);
+    let unit = seen_by_b.fighters[c_pet].unit.unwrap();
+    assert_eq!(unit.order, WireOrder::Free, "no order at a hidden player");
+    assert_eq!((unit.order_until, unit.swing_percent), (0, 0));
+    assert_eq!(unit.focus, None);
+    assert_eq!(seen_by_b.hash, seen_by_b.shared_hash());
+    let Ok(ServerMessage::Snapshot(decoded)) =
+        ServerMessage::decode(&ServerMessage::Snapshot(seen_by_b).encode())
+    else {
+        panic!("decodes");
+    };
+    assert!(decoded.hub_arena().is_some());
+    // C sees A, A's hound and its own hound's order.
+    let seen_by_c = snapshot_for(&out, 30);
+    let roster = seen_by_c.roster.as_ref().unwrap();
+    assert_eq!(roster.slots[a_pet].occupant, WireOccupant::Summon);
+    assert_eq!(
+        seen_by_c.fighters[c_pet].unit.unwrap().order,
+        WireOrder::Guard(a as u8)
+    );
+}
+
+/// The attack input (ADR 0125) at a blocked player is refused before the
+/// rules see it, as a cast at them is: only an empty slot's refusal.
+#[test]
+fn the_attack_input_never_reaches_a_blocked_player() {
+    let mut world = world();
+    join(&mut world, 1, 10);
+    join(&mut world, 2, 20);
+    let (a, b) = (world.players[0].slot, world.players[1].slot);
+    world.set_blocks(block_set([(2, 1)]));
+    world.receive(
+        10,
+        InputFrame {
+            action: WireAction::Attack { target: b as u8 },
+            ..input(1, 0)
+        },
+    );
+    let out = world.tick();
+    let fighter = &world.arena().fighters()[a];
+    assert!(fighter.active_cast.is_none());
+    assert_eq!(fighter.engaged, None);
+    assert_eq!(fighter.gcd_remaining, 0);
+    assert_eq!(
+        snapshot_for(&out, 10)
+            .events
+            .iter()
+            .map(|item| item.event)
+            .collect::<Vec<_>>(),
+        vec![WireEvent::Rejected(
+            arena_protocol::WireRejection::InvalidTarget
+        )]
+    );
 }
 
 #[test]
@@ -347,7 +481,7 @@ fn a_block_ends_casts_between_the_pair() {
         10,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(b as u8),
             },
             ..input(1, 0)
@@ -380,7 +514,7 @@ fn a_hidden_players_auras_on_others_are_hidden_too() {
         20,
         InputFrame {
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Wellspring,
+                spell: arena_protocol::WireSpell::named("wellspring"),
                 target: Some(c as u8),
             },
             ..input(1, 0)
@@ -401,7 +535,7 @@ fn a_hidden_players_auras_on_others_are_hidden_too() {
         seen_by_a.fighters[c].auras.0.is_empty(),
         "nothing of B shows"
     );
-    assert_eq!(seen_by_a.hash, seen_by_a.hub_arena().unwrap().state_hash());
+    assert_eq!(seen_by_a.hash, seen_by_a.shared_hash());
     let seen_by_c = snapshot_for(&out, 30);
     assert_eq!(seen_by_c.fighters[c].auras.0.len(), 1);
 }
@@ -498,7 +632,7 @@ fn snapshots_go_as_deltas_between_keyframes_and_in_full_after_a_drop() {
             other => panic!("{other:?}"),
         }
         assert_eq!(Some(&client), world.players[0].sent.as_ref());
-        assert_eq!(client.hash, client.hub_arena().unwrap().state_hash());
+        assert_eq!(client.hash, client.shared_hash());
         if seq == 6 {
             // The connection could not take a frame: the next goes in full.
             world.resend_full(10);
@@ -599,7 +733,7 @@ fn a_delta_chain_follows_someone_out_of_view_and_back() {
             ServerMessage::Snapshot(snapshot) => client_a = snapshot,
             other => panic!("{other:?}"),
         }
-        assert_eq!(client_a.hash, client_a.hub_arena().unwrap().state_hash());
+        assert_eq!(client_a.hash, client_a.shared_hash());
         let shown = client_a.roster.as_ref().unwrap().slots[b].occupant != WireOccupant::Vacant;
         if !shown {
             assert!(
@@ -613,4 +747,277 @@ fn a_delta_chain_follows_someone_out_of_view_and_back() {
         seen.push(shown);
     }
     assert_eq!(seen, [true, true, false, false, true, true]);
+}
+
+/// Gives every fighter in `slots` a Quell cooldown of `300 + slot` ticks
+/// (ADR 0109).
+fn cool_down(world: &mut World, slots: &[usize]) {
+    let quell = arena_sim::spells::SpellId::named("quell").index();
+    let mut fighters = world.arena.fighters().to_vec();
+    for &slot in slots {
+        fighters[slot].cooldowns[quell] = 300 + slot as u32;
+    }
+    world.arena = Arena::restore_hub(
+        world.arena.tick(),
+        world.arena.slots().to_vec(),
+        fighters,
+        world.arena.next_id(),
+    )
+    .unwrap();
+}
+
+fn quell_of(snapshot: &Snapshot, slot: usize) -> u32 {
+    snapshot.fighters[slot].cooldowns[arena_sim::spells::SpellId::named("quell").index()]
+}
+
+#[test]
+fn each_player_is_sent_only_their_own_kit_cooldowns_also_after_a_rejoin() {
+    let mut world = World::new(
+        1,
+        Arc::default(),
+        None,
+        WorldLimits {
+            keyframe_every: 4,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    let mut clients = Vec::new();
+    for player in 1..=3u64 {
+        let out = join(&mut world, player, 10 + player);
+        clients.push(snapshot_for(&out, 10 + player));
+    }
+    let slots: Vec<usize> = world.players.iter().map(|player| player.slot).collect();
+    cool_down(&mut world, &slots);
+    for _ in 0..6 {
+        let out = world.tick();
+        let hash = arena_protocol::shared_state_hash(world.arena());
+        for (index, client) in clients.iter_mut().enumerate() {
+            let conn = 11 + index as ConnId;
+            *client = match sent(&out, conn).pop().unwrap() {
+                ServerMessage::Snapshot(snapshot) => snapshot,
+                ServerMessage::WorldDelta(delta) => delta.apply(client).unwrap(),
+                other => panic!("{other:?}"),
+            };
+            for (other, &slot) in slots.iter().enumerate() {
+                assert_eq!(quell_of(client, slot) > 0, other == index);
+            }
+            // Every player gets the same hash and can check it.
+            assert_eq!(client.hash, hash);
+            assert_eq!(client.shared_hash(), hash);
+        }
+    }
+    // A rejoin's first snapshot carries the player's own cooldowns again.
+    world.detach(12);
+    world.tick();
+    let out = join(&mut world, 2, 99);
+    let back = snapshot_for(&out, 99);
+    assert_eq!(
+        quell_of(&back, slots[1]),
+        world.arena().fighters()[slots[1]].cooldowns
+            [arena_sim::spells::SpellId::named("quell").index()]
+    );
+    assert!(quell_of(&back, slots[1]) > 0);
+    assert_eq!(quell_of(&back, slots[0]), 0);
+    assert_eq!(
+        ServerMessage::decode(&ServerMessage::Snapshot(back.clone()).encode()),
+        Ok(ServerMessage::Snapshot(back))
+    );
+}
+
+#[test]
+fn a_class_choice_swaps_the_players_fighter_at_once() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    join(&mut world, 1, 10);
+    join(&mut world, 2, 20);
+    let (a, b) = (world.players[0].slot, world.players[1].slot);
+    // A lays healing over time on B, a neighbour, and is hurt.
+    world.receive(
+        10,
+        InputFrame {
+            action: WireAction::Cast {
+                spell: arena_protocol::WireSpell::named("wellspring"),
+                target: Some(b as u8),
+            },
+            ..input(1, 0)
+        },
+    );
+    world.tick();
+    assert!(
+        world.arena().fighters()[b]
+            .auras
+            .iter()
+            .any(|aura| aura.caster == a),
+        "neighbours in range"
+    );
+    let mut fighters = world.arena.fighters().to_vec();
+    fighters[a].health /= 2;
+    world.arena = Arena::restore_hub(
+        world.arena.tick(),
+        world.arena.slots().to_vec(),
+        fighters,
+        world.arena.next_id(),
+    )
+    .unwrap();
+
+    world.set_class(10, Class::Gladiator);
+    let out = world.tick();
+    // Everyone sees the new class from the next snapshot: full health, and
+    // nothing of the old kit on others.
+    for conn in [10, 20] {
+        let snapshot = snapshot_for(&out, conn);
+        let fighter = &snapshot.fighters[a];
+        assert_eq!(fighter.class.0, Class::Gladiator);
+        assert_eq!(
+            fighter.health,
+            arena_sim::arena::max_health(Class::Gladiator)
+        );
+        assert!(fighter.auras.0.is_empty());
+        assert!(snapshot.fighters[b].auras.0.is_empty());
+        assert!(snapshot.hub_arena().is_some());
+    }
+    // The world's training enemies and the other player keep their class.
+    assert_eq!(world.arena().fighters()[b].class, Class::DEFAULT);
+
+    // A choice from a connection that is no longer the player's changes
+    // nothing; nor does one for a class no seat may play. (The new
+    // connection names no class, so joining changes nothing either.)
+    world.attach(1, 11, Handle::new("Rook", 1), Tags::default(), None, None);
+    for _ in 0..LIMITS.class_cooldown {
+        world.tick();
+    }
+    world.set_class(10, Class::DEFAULT);
+    assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    if let Some(unplayable) = Class::ALL
+        .into_iter()
+        .find(|&class| !arena_sim::spells::class_kit(class).playable)
+    {
+        world.set_class(11, unplayable);
+        assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    }
+    world.set_class(11, Class::DEFAULT);
+    assert_eq!(world.arena().fighters()[a].class, Class::DEFAULT);
+}
+
+#[test]
+fn class_changes_wait_out_their_cooldown_and_the_latest_choice_wins() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    join(&mut world, 1, 10);
+    let a = world.players[0].slot;
+    world.set_class(10, Class::Gladiator);
+    assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    // Sooner than the cooldown: the choices wait, the last one winning.
+    world.set_class(10, Class::Nightblade);
+    world.set_class(10, Class::DEFAULT);
+    world.set_class(10, Class::Nightblade);
+    for _ in 1..LIMITS.class_cooldown {
+        world.tick();
+        assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+    }
+    let out = world.tick();
+    assert_eq!(world.arena().fighters()[a].class, Class::Nightblade);
+    assert_eq!(
+        snapshot_for(&out, 10).fighters[a].class.0,
+        Class::Nightblade
+    );
+    // Within the next cooldown, the latest choice again waits for it.
+    world.set_class(10, Class::Nightblade);
+    world.set_class(10, Class::Gladiator);
+    assert_eq!(world.arena().fighters()[a].class, Class::Nightblade);
+    for _ in 0..LIMITS.class_cooldown {
+        world.tick();
+    }
+    assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
+}
+
+#[test]
+fn every_offered_class_is_one_a_hub_player_may_change_to() {
+    use arena_sim::classes::Class;
+    let offered: Vec<Class> = Class::ALL
+        .into_iter()
+        .filter(|&class| arena_sim::data::CombatData::embedded().is_offered(class))
+        .collect();
+    assert!(offered.contains(&Class::Sunwarden));
+    let mut world = world();
+    join(&mut world, 1, 10);
+    let a = world.players[0].slot;
+    for class in offered {
+        for _ in 0..LIMITS.class_cooldown {
+            world.tick();
+        }
+        world.set_class(10, class);
+        world.tick();
+        let fighter = &world.arena().fighters()[a];
+        assert_eq!(fighter.class, class);
+        assert_eq!(fighter.health, arena_sim::arena::max_health(class));
+    }
+}
+
+/// A player whose `Hello` names no class joins as the player default
+/// (slice 4.1), never the test class.
+#[test]
+fn an_arrival_naming_no_class_plays_the_player_default() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    let out = world.attach(1, 10, Handle::new("Rook", 1), Tags::default(), None, None);
+    let a = world.players[0].slot;
+    let snapshot = snapshot_for(&out, 10);
+    assert_eq!(snapshot.fighters[a].class.0, Class::PLAYER_DEFAULT);
+    assert_ne!(Class::PLAYER_DEFAULT, Class::DEFAULT);
+    assert_eq!(
+        snapshot.fighters[a].health,
+        arena_sim::arena::max_health(Class::PLAYER_DEFAULT)
+    );
+}
+
+#[test]
+fn an_arrival_joins_as_its_class_and_a_change_goes_out_as_a_delta() {
+    use arena_sim::classes::Class;
+    let mut world = World::new(
+        1,
+        Arc::default(),
+        None,
+        WorldLimits {
+            keyframe_every: 30,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    let out = world.attach(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        None,
+        Some(Class::Gladiator),
+    );
+    let a = world.players[0].slot;
+    // Its first snapshot already shows the class, at full health.
+    let mut client = snapshot_for(&out, 10);
+    assert_eq!(client.fighters[a].class.0, Class::Gladiator);
+    assert_eq!(
+        client.fighters[a].health,
+        arena_sim::arena::max_health(Class::Gladiator)
+    );
+    for _ in 0..LIMITS.class_cooldown {
+        world.tick();
+    }
+    world.resend_full(10);
+    let out = world.tick();
+    client = snapshot_for(&out, 10);
+    world.set_class(10, Class::Nightblade);
+    let out = world.tick();
+    let ServerMessage::WorldDelta(delta) = sent(&out, 10).pop().unwrap() else {
+        panic!("a delta between keyframes");
+    };
+    let next = delta.apply(&client).unwrap();
+    assert_eq!(next.fighters[a].class.0, Class::Nightblade);
+    assert_eq!(
+        next.fighters[a].health,
+        arena_sim::arena::max_health(Class::Nightblade)
+    );
+    assert_eq!(Some(&next), world.players[0].sent.as_ref());
+    assert!(next.hub_arena().is_some());
 }

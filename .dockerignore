@@ -6,5 +6,6 @@
 !rust-toolchain.toml
 !crates/
 !assets/maps/
+!assets/data/
 !assets/props/catalog.json
 crates/**/target/

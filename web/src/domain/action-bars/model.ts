@@ -1,28 +1,37 @@
 import type { SpellKey } from "../casting";
+import { SPELLS } from "../../generated/spells.js";
 import { barLayout, type Layout } from "../layout/model";
 export type AbilityId = SpellKey;
-/** The arena kit: a new bar starts with these. */
-export const KIT_ABILITIES: readonly AbilityId[] = ["pulse", "rift_bolt", "quell", "mend"];
-/** Effect test spells (ADR 0064) other than crowd control. */
-export const EFFECT_TEST_ABILITIES: readonly AbilityId[] = [
-  "haft_strike",
-  "blight",
-  "wellspring",
-  "hobble",
-  "quicken",
-  "fervor",
-  "mark_of_ruin",
-  "bulwark",
-];
-/** Crowd control test spells (ADR 0064). */
-export const CROWD_CONTROL_TEST_ABILITIES: readonly AbilityId[] = [
-  "clout",
-  "slumber",
-  "dread",
-  "hush",
-  "thornbind",
-  "wrench",
-];
+const ids = (rows: typeof SPELLS) => rows.map((spell) => spell.id);
+const crowdControl = (spell: (typeof SPELLS)[number]) =>
+  spell.effects.some((effect) => effect.type === "ApplyCC");
+/** The tag the shared arena kit's abilities carry in the data (ADR 0048:
+ * Pulse, Rift Bolt, Quell and Mend, the test class's since the
+ * PlagueDoctor's own kit replaced them). */
+export const SHARED_KIT_TAG = "shared_kit";
+/** The shared arena kit's spells and the abilities every playable class
+ * has (no class of their own: Break Free, ADR 0104). */
+export const isSharedKitSpell = (spell: (typeof SPELLS)[number]): boolean =>
+  spell.class === null || (spell.tags ?? []).includes(SHARED_KIT_TAG);
+const shared = isSharedKitSpell;
+/** The shared arena kit, in data order: a new bar starts with these, Break
+ * Free in slot 5 (its default slot may move with the action bar work of
+ * phase 2). */
+export const KIT_ABILITIES: readonly AbilityId[] = ids(SPELLS.filter(shared));
+/** The abilities every playable class has, with no class of their own
+ * (Break Free, ADR 0104): part of the kit, added after it was first offered. */
+export const EVERY_CLASS_ABILITIES: readonly AbilityId[] = ids(
+  SPELLS.filter((spell) => spell.class === null),
+);
+/** The other abilities (the effect test spells of ADR 0064) other than
+ * crowd control, in data order. */
+export const EFFECT_TEST_ABILITIES: readonly AbilityId[] = ids(
+  SPELLS.filter((spell) => !shared(spell) && !crowdControl(spell)),
+);
+/** The other crowd control abilities (ADR 0064), in data order. */
+export const CROWD_CONTROL_TEST_ABILITIES: readonly AbilityId[] = ids(
+  SPELLS.filter((spell) => !shared(spell) && crowdControl(spell)),
+);
 /** Every ability, in the spellbook's order. */
 export const ABILITY_IDS: readonly AbilityId[] = [
   ...KIT_ABILITIES,

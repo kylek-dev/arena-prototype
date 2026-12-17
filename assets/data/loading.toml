@@ -1,0 +1,13 @@
+# How the browser client spreads its loading out (presentation only; the
+# rules never read this file).
+#
+# The user's report of 2026-12-14: loading everything at once saturated the
+# browser and their PC's audio crackled and dropped out while the loading
+# screen was up. The hub's town models (about 150 MB of GLB with their
+# embedded textures) were all requested at startup alongside the arena's
+# own assets, and each one's parsing and texture decoding runs on the page's
+# only thread. Now they start only once the arena is ready, a few at a time.
+
+# Hub models loading at once. Each is fetched, parsed and has its textures
+# decoded before the next one starts in its place. At least 1.
+hub_models_at_once = 2

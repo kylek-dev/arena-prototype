@@ -5,7 +5,7 @@ import {
   type ActiveCast,
   type SpellKey,
 } from "../domain/casting";
-import { snapshotRemainingSeconds } from "../domain/round-clock";
+import { preparationSecondsLeft, snapshotRemainingSeconds } from "../domain/round-clock";
 import { aurasDiffer, type Aura, validateAuras } from "../domain/units/auras";
 import {
   expectedActorTag,
@@ -13,13 +13,21 @@ import {
   isValidScoreboardEntry,
   type ScoreboardEntry,
 } from "../domain/scoreboard";
-import type { Entity } from "../domain/units/selection";
-import type { UnitTag } from "../domain/units/tags";
+import type { Entity, UnitResource } from "../domain/units/selection";
+import type { SummonUnit, UnitTag } from "../domain/units/tags";
+import {
+  CLASSES,
+  SCHOOLS as SCHOOL_ROWS,
+  SPELLS as SPELL_ROWS,
+  UNITS,
+  type ClassRow,
+} from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
 export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
 import type { NameplateProjection } from "../domain/units/nameplates";
 import { validCombatText, type CombatTextProjection } from "../domain/units/combat-text";
+import { type LogEvent, validateCombatLog } from "../domain/combat-log";
 export type RoundResult = "won" | "lost" | "draw" | "time_limit_draw";
 export type CastOutcome = "completed" | "cancelled" | "interrupted";
 /** How a unit's timed cast just ended (from the authoritative events); each
@@ -29,11 +37,20 @@ export type CastEnd = { id: number; unit: string; spell: SpellKey; outcome: Cast
 export type SpellSnapshot = {
   cooldown: number;
   maxCooldown: number;
+  /** Seconds left on the lock of the spell's school that stops it (an
+   * interrupt's, ADR 0107); 0 when none does. */
+  lockout: number;
   status: string;
   cost: number;
   range: number;
   castTime: number;
   power: number;
+  /** Uses held now and at most (ADR 0114), for a spell with charges. */
+  charges?: number;
+  maxCharges?: number;
+  /** A buff of the player's changes it now (ADR 0114): its cost, cast
+   * time or cooldown above already count it. */
+  modified?: true;
 };
 export type Snapshot = {
   tick: number;
@@ -51,16 +68,26 @@ export type Snapshot = {
   hub?: boolean;
   selectedActor?: number | null;
   roster?: RosterEntry[];
+  /** A match's standing summons and companions after the players, and each
+   * companion waiting to regrow (ADR 0111); absent from older engines. */
+  summons?: SummonUnit[];
   /** A network match: the roster reports which players are attached. */
   networked?: boolean;
   /** True when watching a network match as a read-only spectator. */
   spectating?: boolean;
   /** Followed actor index when spectating in follow-cam, or null in free-cam. */
   spectatorFollow?: number | null;
+  /** The ground spell being aimed (ADR 0101) and whether the cursor's point
+   * may take it (`null` with the cursor off the floor); `null` when not
+   * aiming. Escape ends aiming before it opens anything. */
+  aiming?: { spell: SpellKey; placeable: boolean | null } | null;
   nameplates?: NameplateProjection[];
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
   castEnds?: CastEnd[];
+  /** The combat log's recent events (ADR 0123), each repeated for about a
+   * second (record each id once); absent from older clients. */
+  combatLog?: LogEvent[];
   /** The engine's entity and asset counts, for the debug overlay. */
   counts?: { entities: number; meshes: number; materials: number; images: number };
   distance: number;
@@ -75,12 +102,19 @@ export type Snapshot = {
   scoreboard?: ScoreboardEntry[] | null;
   /** Total authoritative ticks in the round before a time-limit draw. */
   maxRoundTicks?: number;
+  /** The match's preparation phase (ADR 0119): its first ticks, behind
+   * closed gates with friendly spells only, before the round clock runs;
+   * 0 for none. Absent from older clients. */
+  preparationTicks?: number;
   /** Server ticks per real second, to a tenth: the rules rate, or in a
    * network session the rate measured on this clock (a drifting server
    * clock hands out fewer), so every timer shows real seconds. */
   tickRate?: number;
   /** Maximum primary resource pool; absent from older clients. */
   maxResource?: number;
+  /** The arena class's resources in a unit's order: each one's data id and
+   * maximum (ADR 0094); absent from older clients. */
+  resourceKinds?: ResourceKind[];
   character: { status: string };
   /** Render warmup behind the loading screen; absent from older clients. */
   startup?: StartupState;
@@ -88,7 +122,94 @@ export type Snapshot = {
   pulse: { damage: number; cooldown: number; range: number };
   /** Per-spell authoritative cooldowns, costs, ranges and readiness; absent from older clients. */
   spells?: Record<SpellKey, SpellSnapshot>;
+  /** The data id of the player's class (ADR 0095), whose kit the action
+   * bars and spellbook show (ADR 0097); absent from older engines. */
+  playerClass?: string;
 };
+
+/** One resource of the class every unit plays: its data id and maximum. */
+export type ResourceKind = { id: string; max: number };
+
+/** Health, damage, healing and resources are 32-bit in the rules and on the
+ * wire (ADR 0094): nothing the engine reports may exceed this. */
+export const MAX_U32 = 0xffff_ffff;
+/** Most resources one class (and so one unit) has (`MAX_RESOURCES`). */
+export const MAX_RESOURCES = 4;
+const RESOURCE_ID_RE = /^[A-Za-z]{1,32}$/;
+
+/** What a unit is checked and sized against: its health pool, its primary
+ * resource's maximum and its resource kinds. */
+type UnitLimits = {
+  maxHealth: number;
+  maxResource: number | undefined;
+  kinds: ResourceKind[] | undefined;
+  /** The unit's class data id, when the engine names it (ADR 0124: the
+   * class guide opens on it). */
+  classId?: string;
+};
+
+/** The limits of a unit of class index `raw` (ADR 0095), from the generated
+ * class table: its pool, resources and the maximum of its primary resource,
+ * the first its class file lists (ADR 0121: no resource is assumed by
+ * name). A unit that names no class (older engines)
+ * keeps `fallback`, the player's class. A class the table does not have or
+ * no seat may play is corrupt. */
+function unitLimits(raw: unknown, fallback: UnitLimits, classes: readonly ClassRow[]): UnitLimits {
+  if (raw === undefined) return fallback;
+  const row = Number.isInteger(raw) ? classes.find((entry) => entry.index === raw) : undefined;
+  if (!row || !row.playable || row.resources.length < 1 || row.resources.length > MAX_RESOURCES)
+    throw new Error("Invalid unit class");
+  const kinds = row.resources.map(({ id, max }) => ({ id, max }));
+  return {
+    maxHealth: row.healthPool,
+    maxResource: kinds[0].max,
+    kinds,
+    classId: row.id,
+  };
+}
+
+/** A whole, non-negative amount that fits 32 bits. */
+export function isAmount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_U32;
+}
+
+/** The engine's resource kinds: 1 to `MAX_RESOURCES`, distinct ids, each
+ * with a maximum of at least 1. */
+function validateResourceKinds(raw: unknown): ResourceKind[] {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_RESOURCES)
+    throw new Error("Invalid resource kinds");
+  const kinds: ResourceKind[] = [];
+  for (const value of raw as Record<string, unknown>[]) {
+    const id = value?.id;
+    const max = value?.max;
+    if (
+      typeof id !== "string" ||
+      !RESOURCE_ID_RE.test(id) ||
+      kinds.some((kind) => kind.id === id) ||
+      !isAmount(max) ||
+      max < 1
+    )
+      throw new Error("Invalid resource kind");
+    kinds.push({ id, max });
+  }
+  return kinds;
+}
+
+/** A unit's resources: one value per kind, each within its maximum. */
+function validateResources(raw: unknown, kinds: ResourceKind[] | undefined): UnitResource[] {
+  if (!kinds || !Array.isArray(raw) || raw.length !== kinds.length)
+    throw new Error("Invalid unit resources");
+  return kinds.map((kind, index) => {
+    const value: unknown = raw[index];
+    if (!isAmount(value) || value > kind.max) throw new Error("Invalid unit resources");
+    return { id: kind.id, value, max: kind.max };
+  });
+}
+
+/** A unit's health: a 32-bit amount within the pool. */
+function isHealth(value: unknown, maxHealth: number): value is number {
+  return isAmount(value) && value <= maxHealth;
+}
 
 /** Highest `tickRate` accepted: the rules run at 30 and the engine keeps a
  * measured rate within 15% of that; anything near this is corrupt. */
@@ -122,13 +243,96 @@ const STARTUP_PHASES = new Set(["assets", "render", "warming", "ready"]);
 const CAST_OUTCOMES = new Set<CastOutcome>(["completed", "cancelled", "interrupted"]);
 const ROUND_RESULTS = new Set<RoundResult>(["won", "lost", "draw", "time_limit_draw"]);
 const CHARACTER_STATUSES = new Set(["ready", "failed", "placeholder", "loading"]);
-const HOVERED_UNIT_RE = /^(Player|Opponent[1-3]|Team[1-2])$/;
-const NAMEPLATE_TAG_RE = /^(Opponent|Team)[1-3]$/;
-const SPECTATOR_NAMEPLATE_TAG_RE = /^(Player|(Opponent|Team)[1-3])$/;
-/** A hub world (ADR 0057) holds up to 44 fighters: 40 players and the
- * training enemies, tagged by team in the engine's order. */
-const MAX_WORLD_FIGHTERS = 44;
-const WORLD_TAG_RE = /^(Opponent|Team)([1-9]|[1-3]\d|4[0-3])$/;
+const HOVERED_UNIT_RE = /^(Player|Opponent[1-3]|Team[1-2]|Summon([2-9]|[1-3]\d|4[0-3]))$/;
+const NAMEPLATE_TAG_RE = /^((Opponent|Team)[1-3]|Summon([2-9]|[1-3]\d|4[0-3]))$/;
+const SPECTATOR_NAMEPLATE_TAG_RE = /^(Player|(Opponent|Team)[1-3]|Summon([2-9]|[1-3]\d|4[0-3]))$/;
+/** A match holds its players and their summons within the roster (ADR
+ * 0110): the engine's `MAX_ROSTER`. */
+const MAX_MATCH_FIGHTERS = 44;
+const SUMMON_ORDERS = new Set(["Heel", "Harry", "Free", "Attack", "Guard", "Hold"]);
+const UNIT_BY_ID = new Map(UNITS.map((unit) => [unit.id, unit]));
+
+/** A match's summons (ADR 0111): after the `players` seats, each on its
+ * owner's side (actor parity), owned by a player, of a unit the data
+ * defines, its health within its kind's pool; a companion's order is Heel
+ * or Harry rather than Free or Attack, and only a companion waits to
+ * regrow (no health, time left). A hub world's pets (ADR 0110 amended,
+ * 2026-12-15; `world` holds its roster's actors) take any slot outside
+ * the roster, owned by an actor of it, all friendly. */
+function validateSummons(raw: unknown, players: number, world?: ReadonlySet<number>): SummonUnit[] {
+  const most = world ? MAX_WORLD_FIGHTERS : MAX_MATCH_FIGHTERS;
+  if (!Array.isArray(raw) || raw.length > most - players) throw new Error("Invalid summons");
+  const seen = new Set<number>();
+  return raw.map((value) => {
+    const unit = value as Record<string, unknown>;
+    const actor = unit?.actor;
+    const owner = unit?.owner;
+    const row = typeof unit?.kind === "string" ? UNIT_BY_ID.get(unit.kind) : undefined;
+    const companion = unit?.companion;
+    const regrowMs = unit?.regrowMs;
+    const placed = world
+      ? !world.has(actor as number) && world.has(owner as number)
+      : (actor as number) >= players &&
+        (owner as number) >= 0 &&
+        (owner as number) < players &&
+        (owner as number) % 2 === (actor as number) % 2;
+    if (
+      !row ||
+      !Number.isInteger(actor) ||
+      (actor as number) < 1 ||
+      (actor as number) >= most ||
+      seen.has(actor as number) ||
+      unit.tag !== `Summon${actor}` ||
+      !Number.isInteger(owner) ||
+      !placed ||
+      typeof companion !== "boolean" ||
+      companion !== (row.regrowMs !== undefined) ||
+      typeof unit.order !== "string" ||
+      !SUMMON_ORDERS.has(unit.order) ||
+      (companion
+        ? unit.order === "Free" || unit.order === "Attack"
+        : unit.order === "Heel" || unit.order === "Harry") ||
+      unit.maxHealth !== row.maxHealth ||
+      !isHealth(unit.health, row.maxHealth) ||
+      !isNonNegativeSafeInt(regrowMs) ||
+      regrowMs > 0 !== (unit.health === 0) ||
+      // At most a tick past its regrowth time.
+      (regrowMs > 0 && (!companion || regrowMs > (row.regrowMs ?? 0) + 1000)) ||
+      unit.untargetable !== (row.untargetable === true) ||
+      !Number.isSafeInteger(unit.x) ||
+      !Number.isSafeInteger(unit.z)
+    )
+      throw new Error("Invalid summon");
+    seen.add(actor as number);
+    return {
+      id: `summon-${actor}`,
+      name: row.name,
+      actor: actor as number,
+      tag: `Summon${actor as number}` as const,
+      kind: row.id,
+      owner: owner as number,
+      // The player's side is even (local actor 0's); a world's pets are
+      // all friendly.
+      friendly: world !== undefined || (actor as number) % 2 === 0,
+      order: unit.order,
+      companion,
+      regrowMs,
+      untargetable: unit.untargetable === true,
+      health: unit.health as number,
+      maxHealth: row.maxHealth,
+      x: unit.x as number,
+      z: unit.z as number,
+      ...(unit.auras !== undefined ? { auras: validateAuras(unit.auras) } : {}),
+    };
+  });
+}
+/** A hub world (ADR 0057) holds up to 64 fighters (ADR 0110 amended,
+ * 2026-12-15): 20 players, 4 training enemies, 4 healing dummies and their
+ * pets, tagged by team in the engine's order, pets by actor. */
+const MAX_WORLD_FIGHTERS = 64;
+const WORLD_TAG_RE = /^(Opponent|Team)([1-9]|[1-5]\d|6[0-3])$/;
+const WORLD_SUMMON_TAG_RE = /^Summon([1-9]|[1-5]\d|6[0-3])$/;
+const worldTag = (tag: string) => WORLD_TAG_RE.test(tag) || WORLD_SUMMON_TAG_RE.test(tag);
 
 function isNonNegativeFinite(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -165,40 +369,46 @@ function validatePosition(unit: { x?: unknown; z?: unknown }): { x?: number; z?:
 function validateCombatFields(
   unit: {
     resource?: unknown;
+    resources?: unknown;
     gcdRemaining?: unknown;
     lockoutRemaining?: unknown;
+    lockoutSchool?: unknown;
     cast?: unknown;
     auras?: unknown;
   },
   maxResource: number | undefined,
+  kinds: ResourceKind[] | undefined,
 ): {
   resource?: number;
   maxResource?: number;
+  resources?: UnitResource[];
   gcdRemaining?: number;
   lockoutRemaining?: number;
+  lockoutSchool?: string | null;
   cast?: ActiveCast | null;
   auras?: Aura[];
 } {
   const out: {
     resource?: number;
     maxResource?: number;
+    resources?: UnitResource[];
     gcdRemaining?: number;
     lockoutRemaining?: number;
+    lockoutSchool?: string | null;
     cast?: ActiveCast | null;
     auras?: Aura[];
   } = {};
   // Buffs and debuffs (ADR 0064); absent from older engines.
   if (unit.auras !== undefined) out.auras = validateAuras(unit.auras);
   if (unit.resource !== undefined) {
-    if (
-      !isNonNegativeSafeInt(unit.resource) ||
-      (maxResource !== undefined && unit.resource > maxResource)
-    ) {
+    if (!isAmount(unit.resource) || (maxResource !== undefined && unit.resource > maxResource)) {
       throw new Error("Invalid unit resource");
     }
     out.resource = unit.resource;
     if (maxResource !== undefined) out.maxResource = maxResource;
   }
+  // Every resource of the class (ADR 0094); absent from older engines.
+  if (unit.resources !== undefined) out.resources = validateResources(unit.resources, kinds);
   if (unit.gcdRemaining !== undefined) {
     if (!isNonNegativeSafeInt(unit.gcdRemaining)) throw new Error("Invalid unit GCD");
     out.gcdRemaining = unit.gcdRemaining;
@@ -206,6 +416,17 @@ function validateCombatFields(
   if (unit.lockoutRemaining !== undefined) {
     if (!isNonNegativeSafeInt(unit.lockoutRemaining)) throw new Error("Invalid unit lockout");
     out.lockoutRemaining = unit.lockoutRemaining;
+  }
+  // The longest lock's school (ADR 0107), a school of the data or null;
+  // absent from older engines.
+  if (unit.lockoutSchool !== undefined) {
+    if (
+      unit.lockoutSchool !== null &&
+      !SCHOOL_ROWS.some((school) => school.id === unit.lockoutSchool)
+    ) {
+      throw new Error("Invalid unit lockout school");
+    }
+    out.lockoutSchool = unit.lockoutSchool as string | null;
   }
   if (unit.cast !== undefined) {
     if (unit.cast !== null && !isValidActiveCast(unit.cast)) {
@@ -229,22 +450,34 @@ function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
       typeof entry !== "object" ||
       !isNonNegativeFinite(entry.cooldown) ||
       !isNonNegativeFinite(entry.maxCooldown) ||
+      !isNonNegativeFinite(entry.lockout) ||
       typeof entry.status !== "string" ||
       !isNonNegativeSafeInt(entry.cost) ||
       !isNonNegativeFinite(entry.range) ||
       !isNonNegativeFinite(entry.castTime) ||
-      !isNonNegativeSafeInt(entry.power)
+      !isNonNegativeSafeInt(entry.power) ||
+      (entry.maxCharges !== undefined &&
+        (!isNonNegativeSafeInt(entry.maxCharges) ||
+          !isNonNegativeSafeInt(entry.charges) ||
+          (entry.charges ?? 0) > entry.maxCharges)) ||
+      (entry.maxCharges === undefined && entry.charges !== undefined) ||
+      (entry.modified !== undefined && entry.modified !== true)
     ) {
       throw new Error("Invalid spell metadata");
     }
     out[key] = {
       cooldown: entry.cooldown,
       maxCooldown: entry.maxCooldown,
+      lockout: entry.lockout,
       status: entry.status,
       cost: entry.cost,
       range: entry.range,
       castTime: entry.castTime,
       power: entry.power,
+      ...(entry.maxCharges !== undefined
+        ? { charges: entry.charges, maxCharges: entry.maxCharges }
+        : {}),
+      ...(entry.modified ? { modified: true as const } : {}),
     };
   }
   return out;
@@ -259,20 +492,41 @@ function spellCooldownEdgesDiffer(
     const a = previous[key];
     const b = next[key];
     if (b.cooldown > a.cooldown || (b.cooldown === 0) !== (a.cooldown === 0)) return true;
+    // A school locked, locked longer or freed shows at once (ADR 0107).
+    if (b.lockout > a.lockout || (b.lockout === 0) !== (a.lockout === 0)) return true;
+    // So do a charge spent or back and a modifier on or off (ADR 0114).
+    if (a.charges !== b.charges || a.modified !== b.modified) return true;
   }
   return false;
 }
 
-function combatEdgesDiffer(
-  previous: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
-  next: { cast?: ActiveCast | null; lockoutRemaining?: number; auras?: Aura[] } | undefined,
-) {
+type CombatEdges = {
+  cast?: ActiveCast | null;
+  lockoutRemaining?: number;
+  lockoutSchool?: string | null;
+  auras?: Aura[];
+};
+
+function combatEdgesDiffer(previous: CombatEdges | undefined, next: CombatEdges | undefined) {
   return (
     Boolean(next?.cast) !== Boolean(previous?.cast) ||
     next?.cast?.spell !== previous?.cast?.spell ||
     (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0 ||
+    (next?.lockoutSchool ?? null) !== (previous?.lockoutSchool ?? null) ||
     // A buff or debuff landing or ending shows at once (ADR 0064).
     aurasDiffer(previous?.auras, next?.auras)
+  );
+}
+
+/** A ground aim from the engine (ADR 0101): a ground spell of the data and
+ * whether the cursor's point may take it, or null off the floor. */
+function validAiming(aiming: unknown): boolean {
+  if (typeof aiming !== "object" || aiming === null) return false;
+  const { spell, placeable } = aiming as { spell?: unknown; placeable?: unknown };
+  return (
+    isValidSpellKey(spell) &&
+    SPELL_ROWS.some((row) => row.id === spell && row.target === "Ground") &&
+    (placeable === null || typeof placeable === "boolean")
   );
 }
 
@@ -284,12 +538,15 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.selectedActor !== previous.selectedActor ||
     next.spectating !== previous.spectating ||
     next.spectatorFollow !== previous.spectatorFollow ||
+    next.aiming?.spell !== previous.aiming?.spell ||
     next.won !== previous.won ||
     next.roundResult !== previous.roundResult ||
     Boolean(next.scoreboard) !== Boolean(previous.scoreboard) ||
     next.maxRoundTicks !== previous.maxRoundTicks ||
+    next.preparationTicks !== previous.preparationTicks ||
     next.tickRate !== previous.tickRate ||
     snapshotRemainingSeconds(next) !== snapshotRemainingSeconds(previous) ||
+    preparationSecondsLeft(next) !== preparationSecondsLeft(previous) ||
     next.startup?.ready !== previous.startup?.ready ||
     next.startup?.hub?.ready !== previous.startup?.hub?.ready ||
     next.startup?.hub?.loaded !== previous.startup?.hub?.loaded ||
@@ -298,6 +555,7 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.startup?.loaded !== previous.startup?.loaded ||
     next.startup?.warm !== previous.startup?.warm ||
     next.hoveredUnit !== previous.hoveredUnit ||
+    (next.summons?.length ?? 0) !== (previous.summons?.length ?? 0) ||
     next.cooldown > previous.cooldown ||
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
     spellCooldownEdgesDiffer(previous.spells, next.spells) ||
@@ -321,8 +579,8 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
  * tag once. */
 function worldRoster(
   raw: unknown,
-  maxHealth: number,
-  maxResource: number | undefined,
+  fallback: UnitLimits,
+  classes: readonly ClassRow[],
 ): RosterEntry[] {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_WORLD_FIGHTERS)
     throw new Error("Invalid world roster");
@@ -332,6 +590,7 @@ function worldRoster(
   for (const unit of raw as Record<string, unknown>[]) {
     const actor = unit?.actor;
     const tag = unit?.tag;
+    const { maxHealth, maxResource, kinds, classId } = unitLimits(unit?.class, fallback, classes);
     if (
       !Number.isInteger(actor) ||
       (actor as number) <= previous ||
@@ -339,11 +598,9 @@ function worldRoster(
       typeof tag !== "string" ||
       (actor === 0 ? tag !== "Player" : !WORLD_TAG_RE.test(tag)) ||
       tags.has(tag) ||
-      typeof unit.health !== "number" ||
-      !Number.isFinite(unit.health) ||
-      unit.health < 0 ||
-      unit.health > maxHealth ||
-      (unit.connected !== undefined && typeof unit.connected !== "boolean")
+      !isHealth(unit.health, maxHealth) ||
+      (unit.connected !== undefined && typeof unit.connected !== "boolean") ||
+      (unit.healingDummy !== undefined && (unit.healingDummy !== true || !tag.startsWith("Team")))
     )
       throw new Error("Invalid world unit");
     if (roster.length === 0 && actor !== 0) throw new Error("Invalid world roster");
@@ -353,19 +610,29 @@ function worldRoster(
     roster.push({
       actor: actor as number,
       tag: tag as UnitTag,
-      health: unit.health,
+      health: unit.health as number,
       maxHealth,
-      ...validateCombatFields(unit, maxResource),
+      ...validateCombatFields(unit, maxResource, kinds),
       ...validatePosition(unit),
+      ...(classId ? { classId } : {}),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
-      // Players are named by the relayed handles (`withHandles`).
+      // Players are named by the relayed handles (`withHandles`). The
+      // practice posts (ADR 0075 amended) share one name each, no numbers
+      // (the user's request of 2026-12-16); their ids stay apart.
       name:
         actor === 0
           ? "Player"
           : tag.startsWith("Opponent")
-            ? `Training Dummy ${number}`
-            : `Player ${number}`,
-      ...(unit.connected === false && tag.startsWith("Team") ? { disconnected: true } : {}),
+            ? "Training Dummy"
+            : unit.healingDummy === true
+              ? "Healing Dummy"
+              : `Player ${number}`,
+      // Only a player is ever disconnected: a healing dummy is a post with
+      // no socket (the user's report of 2026-12-16), as are the training
+      // dummies (Opponent tags) and pets (their own list).
+      ...(unit.connected === false && tag.startsWith("Team") && unit.healingDummy !== true
+        ? { disconnected: true }
+        : {}),
     });
   }
   return roster;
@@ -407,7 +674,9 @@ function validateCastEnds(raw: unknown, roster: RosterEntry[] | undefined): Cast
   return ends;
 }
 
-export function adaptSnapshot(raw: unknown): Snapshot {
+/** The engine's snapshot, checked. Each unit is checked and sized by its own
+ * class from `classes` (the generated table; tests pass their own). */
+export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASSES): Snapshot {
   if (!raw || typeof raw !== "object") throw new Error("Invalid engine snapshot");
   const r = raw as Snapshot;
   if (
@@ -449,30 +718,32 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     (r.hoveredUnit !== undefined &&
       r.hoveredUnit !== null &&
       !(r.hub === true
-        ? r.hoveredUnit === "Player" || WORLD_TAG_RE.test(r.hoveredUnit)
+        ? r.hoveredUnit === "Player" || worldTag(r.hoveredUnit)
         : HOVERED_UNIT_RE.test(r.hoveredUnit))) ||
     typeof r.won !== "boolean" ||
     (r.roundResult !== undefined && r.roundResult !== null && !ROUND_RESULTS.has(r.roundResult)) ||
     (r.roundResult !== undefined && r.won !== (r.roundResult !== null)) ||
     (r.maxRoundTicks !== undefined &&
       (!Number.isSafeInteger(r.maxRoundTicks) || r.maxRoundTicks < 1)) ||
+    (r.preparationTicks !== undefined &&
+      (!Number.isSafeInteger(r.preparationTicks) || r.preparationTicks < 0)) ||
     (r.tickRate !== undefined &&
       (typeof r.tickRate !== "number" ||
         !Number.isFinite(r.tickRate) ||
         r.tickRate < 1 ||
         r.tickRate > MAX_TICK_RATE)) ||
     typeof r.feedback !== "string" ||
-    typeof r.attackStatus !== "string"
+    typeof r.attackStatus !== "string" ||
+    (r.aiming !== undefined && r.aiming !== null && !validAiming(r.aiming))
   )
     throw new Error("Invalid engine snapshot flags");
   const maxHealth = (raw as { maxHealth?: number }).maxHealth;
   const maxResource = (raw as { maxResource?: unknown }).maxResource;
-  if (
-    maxResource !== undefined &&
-    (typeof maxResource !== "number" || !Number.isSafeInteger(maxResource) || maxResource < 1)
-  ) {
+  if (maxResource !== undefined && (!isAmount(maxResource) || maxResource < 1)) {
     throw new Error("Invalid maximum resource");
   }
+  const rawKinds = (raw as { resourceKinds?: unknown }).resourceKinds;
+  const resourceKinds = rawKinds !== undefined ? validateResourceKinds(rawKinds) : undefined;
   if (r.combatText !== undefined) {
     if (!Array.isArray(r.combatText) || r.combatText.length > 32)
       throw new Error("Invalid combat text projections");
@@ -491,19 +762,22 @@ export function adaptSnapshot(raw: unknown): Snapshot {
   if (r.hub !== undefined && typeof r.hub !== "boolean") throw new Error("Invalid hub flag");
   if (hub && r.spectating === true) throw new Error("Hub worlds have no spectators");
   if (r.nameplates !== undefined) {
-    if (!Array.isArray(r.nameplates) || r.nameplates.length > (hub ? MAX_WORLD_FIGHTERS - 1 : 6))
+    if (
+      !Array.isArray(r.nameplates) ||
+      r.nameplates.length > (hub ? MAX_WORLD_FIGHTERS - 1 : MAX_MATCH_FIGHTERS)
+    )
       throw new Error("Invalid nameplate projections");
-    const tagRe = hub
-      ? WORLD_TAG_RE
-      : r.spectating === true
-        ? SPECTATOR_NAMEPLATE_TAG_RE
-        : NAMEPLATE_TAG_RE;
+    const tagOk = hub
+      ? worldTag
+      : (tag: string) =>
+          (r.spectating === true ? SPECTATOR_NAMEPLATE_TAG_RE : NAMEPLATE_TAG_RE).test(tag);
     const len = r.nameplates.length;
     for (let i = 0; i < len; i += 1) {
       const plate = r.nameplates[i];
       if (
         !plate ||
-        !tagRe.test(plate.tag) ||
+        typeof plate.tag !== "string" ||
+        !tagOk(plate.tag) ||
         !Number.isFinite(plate.x) ||
         !Number.isFinite(plate.y) ||
         plate.x < 0 ||
@@ -517,16 +791,32 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       }
     }
   }
-  if (!Number.isFinite(maxHealth) || !maxHealth || maxHealth < 1)
-    throw new Error("Invalid maximum health");
+  if (!isAmount(maxHealth) || maxHealth < 1) throw new Error("Invalid maximum health");
+  // The page-level limits are the player's class's (older engines send no
+  // class and size every unit by them).
+  const fallback: UnitLimits = { maxHealth, maxResource, kinds: resourceKinds };
+  const playerLimits = unitLimits((r.player as { class?: unknown }).class, fallback, classes);
+  if (playerLimits.maxHealth !== maxHealth) throw new Error("Invalid player class");
+  const targetLimits = unitLimits((r.target as { class?: unknown }).class, fallback, classes);
   let roster: RosterEntry[] | undefined;
+  let summons: SummonUnit[] | undefined;
   let networked = false;
   if (r.roster !== undefined && hub) {
-    roster = worldRoster(r.roster, maxHealth, maxResource);
+    roster = worldRoster(r.roster, fallback, classes);
     networked = true;
+    // A world's pets (ADR 0110 amended, 2026-12-15).
+    const actors = new Set(roster.map((unit) => unit.actor));
+    summons =
+      (raw as { summons?: unknown }).summons !== undefined
+        ? validateSummons((raw as { summons?: unknown }).summons, roster.length, actors)
+        : undefined;
     if (
       r.selectedActor !== null &&
-      (!Number.isInteger(r.selectedActor) || !roster.some((unit) => unit.actor === r.selectedActor))
+      (!Number.isInteger(r.selectedActor) ||
+        !(
+          actors.has(r.selectedActor as number) ||
+          summons?.some((unit) => unit.actor === r.selectedActor && unit.health > 0)
+        ))
     )
       throw new Error("Invalid selected actor");
     if (r.selected !== (r.selectedActor !== null) || r.selectedPlayer !== (r.selectedActor === 0))
@@ -552,23 +842,29 @@ export function adaptSnapshot(raw: unknown): Snapshot {
     for (let actor = 0; actor < r.roster.length; actor += 1) {
       const unit = r.roster[actor];
       const tag = expectedActorTag(actor);
+      const limits = unitLimits((unit as { class?: unknown }).class, fallback, classes);
+      if (unit.actor !== actor || unit.tag !== tag || !isHealth(unit.health, limits.maxHealth))
+        throw new Error("Invalid practice unit");
+      const hidden = (unit as { hidden?: unknown }).hidden;
+      const stealthed = (unit as { stealthed?: unknown }).stealthed;
+      // Stealth (ADR 0112): a unit is hidden or seen stealthed, never both,
+      // and a player is never hidden from itself. Which other units may be
+      // hidden is the server's to say (its enemies, by the rules' teams).
       if (
-        unit.actor !== actor ||
-        unit.tag !== tag ||
-        !Number.isFinite(unit.health) ||
-        unit.health < 0 ||
-        unit.health > maxHealth
+        (hidden !== undefined && (hidden !== true || (actor === 0 && r.spectating !== true))) ||
+        (stealthed !== undefined && (stealthed !== true || hidden !== undefined))
       )
         throw new Error("Invalid practice unit");
       const conn = (unit as { connected?: boolean }).connected;
-      const combat = validateCombatFields(unit, maxResource);
+      const combat = validateCombatFields(unit, limits.maxResource, limits.kinds);
       roster[actor] = {
         actor,
         tag: tag as UnitTag,
         health: unit.health,
-        maxHealth,
+        maxHealth: limits.maxHealth,
         ...combat,
         ...validatePosition(unit as { x?: unknown; z?: unknown }),
+        ...(limits.classId ? { classId: limits.classId } : {}),
         id:
           actor === 0
             ? "practice-player"
@@ -588,21 +884,30 @@ export function adaptSnapshot(raw: unknown): Snapshot {
                   ? `Opponent ${Math.floor(actor / 2) + 1}`
                   : `Enemy Bot${actor === 1 ? "" : ` ${Math.floor(actor / 2) + 1}`}`,
         ...(conn === false ? { disconnected: true } : {}),
+        ...(hidden === true ? { hidden: true } : {}),
+        ...(stealthed === true ? { stealthed: true } : {}),
       };
     }
+    // A standing summon may be selected too (ADR 0111).
+    summons =
+      (raw as { summons?: unknown }).summons !== undefined
+        ? validateSummons((raw as { summons?: unknown }).summons, roster.length)
+        : undefined;
     if (
       r.selectedActor !== null &&
       (!Number.isInteger(r.selectedActor) ||
         (r.selectedActor as number) < 0 ||
-        (r.selectedActor as number) >= roster.length)
+        ((r.selectedActor as number) >= roster.length &&
+          !summons?.some((unit) => unit.actor === r.selectedActor && unit.health > 0)))
     )
       throw new Error("Invalid selected actor");
     if (r.selected !== (r.selectedActor !== null) || r.selectedPlayer !== (r.selectedActor === 0))
       throw new Error("Inconsistent selection");
   }
   if (
-    r.player.health > maxHealth ||
-    r.target.health > maxHealth ||
+    !isHealth(r.player.health, playerLimits.maxHealth) ||
+    !isHealth(r.target.health, targetLimits.maxHealth) ||
+    !isAmount(r.pulse.damage) ||
     r.pulse.damage <= 0 ||
     r.pulse.cooldown <= 0
   ) {
@@ -640,33 +945,43 @@ export function adaptSnapshot(raw: unknown): Snapshot {
       }
     }
   }
-  const playerCombat = validateCombatFields(r.player, maxResource);
+  const playerCombat = validateCombatFields(r.player, playerLimits.maxResource, playerLimits.kinds);
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
-  const targetCombat = validateCombatFields(r.target, maxResource);
+  const targetCombat = validateCombatFields(r.target, targetLimits.maxResource, targetLimits.kinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
   const castEnds = r.castEnds !== undefined ? validateCastEnds(r.castEnds, roster) : undefined;
+  const combatLog = r.combatLog !== undefined ? validateCombatLog(r.combatLog) : undefined;
+  const playerClass = classes.find(
+    (row) => row.index === (r.player as { class?: unknown }).class,
+  )?.id;
   return {
     ...r,
+    ...(playerClass !== undefined ? { playerClass } : {}),
     ...(maxResource !== undefined ? { maxResource } : {}),
+    ...(resourceKinds !== undefined ? { resourceKinds } : {}),
     ...(spells !== undefined ? { spells } : {}),
     ...(scoreboard !== undefined ? { scoreboard } : {}),
     ...(castEnds !== undefined ? { castEnds } : {}),
+    ...(combatLog !== undefined ? { combatLog } : {}),
     roster,
+    summons,
     networked,
     player: {
       ...r.player,
       ...playerCombat,
       maxHealth,
+      ...(playerLimits.classId ? { classId: playerLimits.classId } : {}),
       id: "practice-player",
       name: roster?.[0]?.name ?? "Player",
     },
     target: {
       ...r.target,
       ...targetCombat,
-      maxHealth,
+      maxHealth: targetLimits.maxHealth,
+      ...(targetLimits.classId ? { classId: targetLimits.classId } : {}),
       id: "practice-opponent",
       name: opponent?.name ?? "Enemy Bot",
       ...(opponent?.disconnected ? { disconnected: true } : {}),

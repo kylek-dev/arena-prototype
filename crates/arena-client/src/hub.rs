@@ -29,6 +29,8 @@ use bevy::prelude::*;
 
 use arena_sim::hub as rules;
 
+use crate::palette;
+
 /// Whether the plaza stands in for the venue.
 #[derive(Resource, Default)]
 pub struct Hub {
@@ -512,8 +514,71 @@ fn limit_draw_reach(
     }
 }
 
-/// The plaza's materials and models, loaded once at startup so entering a
-/// hub world spawns them at once.
+/// How the hub's models load (`assets/data/loading.toml`).
+const LOADING_TOML: &str = include_str!("../../../assets/data/loading.toml");
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoadingSettings {
+    hub_models_at_once: usize,
+}
+
+/// Hub models loading at once, from `assets/data/loading.toml` (at least 1).
+fn models_at_once() -> usize {
+    toml::from_str::<LoadingSettings>(LOADING_TOML)
+        .expect("assets/data/loading.toml is valid")
+        .hub_models_at_once
+        .max(1)
+}
+
+/// Models waiting to load and those loading, at most `limit` at a time:
+/// loading the whole town at once held the page's only thread for long
+/// stretches and starved the user's audio (their report of 2026-12-14).
+#[derive(Debug)]
+pub(crate) struct ModelQueue {
+    waiting: std::collections::VecDeque<usize>,
+    loading: Vec<usize>,
+    limit: usize,
+}
+
+impl ModelQueue {
+    pub(crate) fn new(models: impl IntoIterator<Item = usize>, limit: usize) -> Self {
+        Self {
+            waiting: models.into_iter().collect(),
+            loading: Vec::new(),
+            limit: limit.max(1),
+        }
+    }
+
+    /// Forgets the loads that have `finished` and returns the models to
+    /// start now, in order, so no more than `limit` are loading.
+    pub(crate) fn next(&mut self, finished: impl Fn(usize) -> bool) -> Vec<usize> {
+        self.loading.retain(|&model| !finished(model));
+        let mut start = Vec::new();
+        while self.loading.len() < self.limit {
+            let Some(model) = self.waiting.pop_front() else {
+                break;
+            };
+            self.loading.push(model);
+            start.push(model);
+        }
+        start
+    }
+
+    /// Whether every model has started and finished loading.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.waiting.is_empty() && self.loading.is_empty()
+    }
+}
+
+/// A placed hub model's entity: its scene is attached once the model's
+/// load has started (`load_models`), so the plaza can be spawned before.
+#[derive(Component)]
+pub(crate) struct HubModel(Model);
+
+/// The plaza's materials and models. The materials and floor textures load
+/// at startup; the models only once the arena is ready, a few at a time
+/// ([`ModelQueue`]), so entering a hub world early waits behind its cover.
 #[derive(Resource)]
 pub(crate) struct HubAssets {
     flagstone: Handle<StandardMaterial>,
@@ -524,8 +589,13 @@ pub(crate) struct HubAssets {
     grass: Handle<StandardMaterial>,
     /// The town wall's black stone, with its normal map.
     wall: Handle<StandardMaterial>,
-    /// Every model's scene, loaded only where one is placed.
-    models: Vec<Handle<WorldAsset>>,
+    /// Every model's scene, once its load has started; only placed models
+    /// load.
+    models: Vec<Option<Handle<WorldAsset>>>,
+    /// The placed models (indices into `models`), every one counted by the
+    /// hub cover's progress.
+    placed: Vec<usize>,
+    queue: ModelQueue,
     /// The procedural scenery, one mesh per surface, built at startup.
     scenery: Vec<(
         crate::scenery::Surface,
@@ -535,11 +605,7 @@ pub(crate) struct HubAssets {
 }
 
 impl HubAssets {
-    pub(crate) fn new(
-        server: &AssetServer,
-        materials: &mut Assets<StandardMaterial>,
-        meshes: &mut Assets<Mesh>,
-    ) -> Self {
+    pub(crate) fn new(materials: &mut Assets<StandardMaterial>, meshes: &mut Assets<Mesh>) -> Self {
         let scenery = scenery()
             .build()
             .into_parts()
@@ -562,6 +628,14 @@ impl HubAssets {
                 ..default()
             })
         };
+        // The layout's and buildings' models, and those the code places
+        // (the planters' tree, the training dummy), in model order.
+        let mut wanted: Vec<Model> = placed_models().into_iter().map(|(m, _)| m).collect();
+        wanted.extend(CODE_PLACED.map(Model::named));
+        let placed: Vec<usize> = Model::all()
+            .filter(|model| wanted.contains(model))
+            .map(|model| model.0)
+            .collect();
         Self {
             flagstone: painted(),
             cobble: painted(),
@@ -570,25 +644,28 @@ impl HubAssets {
             mosaic: painted(),
             grass: painted(),
             wall: painted(),
-            models: {
-                // The layout's and buildings' models, and those the code
-                // places (the planters' tree, the training dummy).
-                let mut placed: Vec<Model> = placed_models().into_iter().map(|(m, _)| m).collect();
-                placed.extend(CODE_PLACED.map(Model::named));
-                Model::all()
-                    .map(|model| {
-                        if placed.contains(&model) {
-                            server.load(
-                                GltfAssetLabel::Scene(0)
-                                    .from_asset(format!("hub/models/{}.glb", model.id())),
-                            )
-                        } else {
-                            Handle::default()
-                        }
-                    })
-                    .collect()
-            },
+            models: Model::all().map(|_| None).collect(),
+            queue: ModelQueue::new(placed.iter().copied(), models_at_once()),
+            placed,
             scenery,
+        }
+    }
+
+    /// Starts the models `queue` lets start now, given which have finished.
+    fn load_next(&mut self, server: &AssetServer) {
+        let models = &self.models;
+        let finished = |model: usize| {
+            models[model]
+                .as_ref()
+                .is_none_or(|handle| model_finished(server, handle))
+        };
+        for model in self.queue.next(finished) {
+            self.models[model] = Some(
+                server.load(
+                    GltfAssetLabel::Scene(0)
+                        .from_asset(format!("hub/models/{}.glb", Model(model).id())),
+                ),
+            );
         }
     }
 
@@ -629,29 +706,62 @@ impl HubAssets {
         sets
     }
 
-    fn model(&self, model: Model) -> Handle<WorldAsset> {
+    fn model(&self, model: Model) -> Option<Handle<WorldAsset>> {
         self.models[model.0].clone()
     }
 
     /// How many of the placed models have loaded with everything they use
-    /// (or failed to), of how many: the hub cover waits for them all.
+    /// (or failed to), of how many: the hub cover waits for them all,
+    /// including those not yet started.
     pub(crate) fn progress(&self, server: &AssetServer) -> (usize, usize) {
-        let mut total = 0;
-        let mut done = 0;
-        for handle in &self.models {
-            let Some(state) = server.get_load_state(handle.id()) else {
-                continue;
-            };
-            total += 1;
-            let failed = state.is_failed()
-                || server
-                    .get_recursive_dependency_load_state(handle.id())
-                    .is_some_and(|state| state.is_failed());
-            if failed || server.is_loaded_with_dependencies(handle.id()) {
-                done += 1;
-            }
+        let done = self
+            .placed
+            .iter()
+            .filter(|&&model| {
+                self.models[model]
+                    .as_ref()
+                    .is_some_and(|handle| model_finished(server, handle))
+            })
+            .count();
+        (done, self.placed.len())
+    }
+}
+
+/// Whether a model has loaded with everything it uses, or failed to.
+fn model_finished(server: &AssetServer, handle: &Handle<WorldAsset>) -> bool {
+    let Some(state) = server.get_load_state(handle.id()) else {
+        return false;
+    };
+    state.is_failed()
+        || server
+            .get_recursive_dependency_load_state(handle.id())
+            .is_some_and(|state| state.is_failed())
+        || server.is_loaded_with_dependencies(handle.id())
+}
+
+/// Loads the hub's models a few at a time once the arena's own startup is
+/// done (its loading screen is down), and gives each placed entity its
+/// scene as soon as that model's load has started.
+pub(crate) fn load_models(
+    mut commands: Commands,
+    startup: Res<crate::startup::State>,
+    server: Res<AssetServer>,
+    assets: Option<ResMut<HubAssets>>,
+    waiting: Query<(Entity, &HubModel), Without<WorldAssetRoot>>,
+) {
+    let Some(mut assets) = assets else {
+        return;
+    };
+    if !startup.ready() {
+        return;
+    }
+    if !assets.queue.is_empty() {
+        assets.load_next(&server);
+    }
+    for (entity, model) in &waiting {
+        if let Some(handle) = assets.model(model.0) {
+            commands.entity(entity).insert(WorldAssetRoot(handle));
         }
-        (done, total)
     }
 }
 
@@ -712,15 +822,22 @@ pub fn world(at: arena_sim::arena::Position) -> Vec3 {
     Vec3::new(at.x as f32 / 1000.0, 0.0, at.z as f32 / 1000.0)
 }
 
-/// A training dummy drawn for one of a hub world's training enemies, a child
-/// of that actor's fighter visual (ADR 0075).
+/// A training dummy drawn for one of a hub world's practice posts, a child
+/// of that actor's fighter visual (ADR 0075): `true` for a healing dummy,
+/// shaded green (amended 2026-12-15).
 #[derive(Component)]
-pub(crate) struct DummyModel(usize);
+pub(crate) struct DummyModel(usize, bool);
 
-/// In a hub world, draws each training enemy as the wooden dummy: its
+/// The swatch a healing dummy's wood is shaded toward (ADR 0075 amended
+/// 2026-12-15, the user's request: a green shade), and how far.
+const HEALING_SHADE: palette::Swatch = palette::LEAF_4;
+const HEALING_SHADE_AMOUNT: f32 = 0.55;
+
+/// In a hub world, draws each practice post as the wooden dummy: its
 /// humanoid body is hidden and the dummy model stands in its place, turned
-/// to its facing (built models face +z, fighters -z). Elsewhere, and for
-/// players, the bodies show and no dummy is left.
+/// to its facing (built models face +z, fighters -z); a healing dummy's is
+/// shaded green. Elsewhere, and for players and pets, the bodies show and
+/// no dummy is left.
 pub(crate) fn dress_training_dummies(
     mut commands: Commands,
     hub: Res<Hub>,
@@ -730,18 +847,19 @@ pub(crate) fn dress_training_dummies(
     mut bodies: Query<(&crate::appearance::FighterBody, &mut Visibility)>,
     dummies: Query<(Entity, &DummyModel)>,
 ) {
-    let Some(assets) = assets else {
+    if assets.is_none() {
         return;
-    };
+    }
     let slots = practice.arena.slots();
-    let is_dummy = |actor: usize| {
-        hub.active
-            && slots
-                .get(actor)
-                .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::TrainingEnemy)
+    // `Some(healing)` for a practice post.
+    let post = |actor: usize| {
+        slots
+            .get(actor)
+            .filter(|slot| hub.active && slot.occupant.is_post())
+            .map(|slot| slot.occupant == arena_sim::arena::Occupant::HealingDummy)
     };
     for (body, mut visibility) in &mut bodies {
-        visibility.set_if_neq(if is_dummy(body.0) {
+        visibility.set_if_neq(if post(body.0).is_some() {
             Visibility::Hidden
         } else {
             Visibility::Inherited
@@ -749,24 +867,78 @@ pub(crate) fn dress_training_dummies(
     }
     let mut dressed = [false; crate::MAX_ACTORS];
     for (entity, dummy) in &dummies {
-        if is_dummy(dummy.0) && !dressed[dummy.0] {
+        if post(dummy.0) == Some(dummy.1) && !dressed[dummy.0] {
             dressed[dummy.0] = true;
         } else {
             commands.entity(entity).despawn();
         }
     }
     for (entity, visual) in &visuals {
-        if visual.0 < dressed.len() && is_dummy(visual.0) && !dressed[visual.0] {
+        let Some(healing) = post(visual.0) else {
+            continue;
+        };
+        if visual.0 < dressed.len() && !dressed[visual.0] {
             commands.entity(entity).with_children(|parent| {
-                parent.spawn((
-                    DummyModel(visual.0),
-                    Name::new("Training dummy"),
-                    WorldAssetRoot(assets.model(Model::named(DUMMY))),
+                let mut model = parent.spawn((
+                    DummyModel(visual.0, healing),
+                    Name::new(if healing {
+                        "Healing dummy"
+                    } else {
+                        "Training dummy"
+                    }),
+                    HubModel(Model::named(DUMMY)),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
                 ));
+                if healing {
+                    model.observe(shade_healing_dummy);
+                }
             });
         }
     }
+}
+
+/// A healing dummy's model, once spawned: each of its materials replaced by
+/// a copy shaded toward [`HEALING_SHADE`] (one copy per source material).
+fn shade_healing_dummy(
+    ready: On<bevy::world_serialization::WorldInstanceReady>,
+    children: Query<&Children>,
+    mut handles: Query<&mut MeshMaterial3d<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let mut shaded: Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)> = Vec::new();
+    for descendant in children.iter_descendants(ready.entity) {
+        let Ok(mut handle) = handles.get_mut(descendant) else {
+            continue;
+        };
+        let source = handle.0.id();
+        if let Some((_, copy)) = shaded.iter().find(|(id, _)| *id == source) {
+            handle.0 = copy.clone();
+            continue;
+        }
+        let Some(mut material) = materials.get(source).cloned() else {
+            continue;
+        };
+        material.base_color = shade(material.base_color);
+        let copy = materials.add(material);
+        handle.0 = copy.clone();
+        shaded.push((source, copy));
+    }
+}
+
+/// `base` shaded toward [`HEALING_SHADE`]: a multiply by the swatch,
+/// mixed in by [`HEALING_SHADE_AMOUNT`], alpha kept.
+fn shade(base: Color) -> Color {
+    let base = base.to_linear();
+    let tint = palette::color(HEALING_SHADE).to_linear();
+    let mix = |channel: f32, toward: f32| {
+        channel * (1.0 - HEALING_SHADE_AMOUNT) + channel * toward * HEALING_SHADE_AMOUNT * 2.0
+    };
+    Color::LinearRgba(LinearRgba {
+        red: mix(base.red, tint.red),
+        green: mix(base.green, tint.green),
+        blue: mix(base.blue, tint.blue),
+        alpha: base.alpha,
+    })
 }
 
 /// Where a planter's tree stands: on the planter's soil, its front (glTF
@@ -1135,7 +1307,7 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         let mut placed = commands.spawn((
             Plaza,
             Name::new(format!("Hub {}", model.id())),
-            WorldAssetRoot(assets.model(model)),
+            HubModel(model),
             transform,
         ));
         if let Some(reach) = draw_reach(model.size()) {
@@ -1207,7 +1379,7 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         commands.spawn((
             Plaza,
             Name::new("Hub tree"),
-            WorldAssetRoot(assets.model(Model::named(TREE))),
+            HubModel(Model::named(TREE)),
             tree_transform(*column),
         ));
     }
@@ -1216,6 +1388,103 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn models_load_a_few_at_a_time_in_order() {
+        let mut queue = ModelQueue::new([4, 7, 9, 12, 15], 2);
+        // Nothing has finished: the first two start, and no more while they
+        // are loading.
+        assert_eq!(queue.next(|_| false), vec![4, 7]);
+        assert_eq!(queue.next(|_| false), Vec::<usize>::new());
+        // One finishing (or failing) frees one place, taken in order.
+        assert_eq!(queue.next(|model| model == 7), vec![9]);
+        assert_eq!(queue.next(|model| model == 4 || model == 9), vec![12, 15]);
+        assert!(!queue.is_empty());
+        assert_eq!(queue.next(|_| true), Vec::<usize>::new());
+        assert!(queue.is_empty());
+        // A limit of 0 still loads, one at a time.
+        let mut single = ModelQueue::new([1, 2], 0);
+        assert_eq!(single.next(|_| false), vec![1]);
+    }
+
+    #[test]
+    fn the_loading_data_asks_for_a_few_models_at_once() {
+        assert!((1..=8).contains(&models_at_once()), "{}", models_at_once());
+    }
+
+    #[test]
+    fn hub_models_wait_for_the_arena_then_load_a_few_at_a_time_past_failures() {
+        use bevy::asset::AssetPlugin;
+        // An empty folder: every model's file is missing, as a 404 would be.
+        let empty = std::env::temp_dir().join(format!("pitborn-hub-models-{}", std::process::id()));
+        std::fs::create_dir_all(&empty).unwrap();
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin {
+                file_path: empty.to_string_lossy().into_owned(),
+                ..default()
+            },
+            bevy::world_serialization::WorldSerializationPlugin,
+            bevy::mesh::MeshPlugin,
+            AnimationPlugin,
+            bevy::gltf::GltfPlugin::default(),
+        ))
+        .init_asset::<Image>()
+        .init_asset::<StandardMaterial>()
+        .init_resource::<crate::startup::State>()
+        .add_systems(Update, load_models);
+        app.finish();
+        app.cleanup();
+        let assets = {
+            let world = app.world_mut();
+            world.resource_scope(|world, mut materials: Mut<Assets<StandardMaterial>>| {
+                HubAssets::new(&mut materials, &mut world.resource_mut::<Assets<Mesh>>())
+            })
+        };
+        let placed = assets.placed.len();
+        let limit = models_at_once();
+        assert!(placed > limit);
+        app.insert_resource(assets);
+        // A model the plaza places, waiting for its scene.
+        let tree = app.world_mut().spawn(HubModel(Model::named(TREE))).id();
+        let server = app.world().resource::<AssetServer>().clone();
+        for _ in 0..3 {
+            app.update();
+        }
+        // Before the arena is ready nothing starts, yet the cover counts
+        // every placed model.
+        let hub = app.world().resource::<HubAssets>();
+        assert!(hub.models.iter().all(Option::is_none));
+        assert_eq!(hub.progress(&server), (0, placed));
+        assert!(app.world().get::<WorldAssetRoot>(tree).is_none());
+        app.world_mut()
+            .resource_mut::<crate::startup::State>()
+            .finish_for_tests();
+        // Ready: `limit` start; each failed load frees its place for the
+        // next, never more than `limit` unfinished at once.
+        let mut started = 0;
+        for _ in 0..100_000 {
+            app.update();
+            let hub = app.world().resource::<HubAssets>();
+            started = hub.models.iter().flatten().count();
+            let (done, _) = hub.progress(&server);
+            assert!(started - done <= limit, "{started} started, {done} done");
+            if done == placed {
+                break;
+            }
+            std::thread::yield_now();
+        }
+        assert_eq!(started, placed, "every model started past the failures");
+        assert_eq!(
+            app.world().resource::<HubAssets>().progress(&server),
+            (placed, placed)
+        );
+        app.update();
+        // The waiting entity got its scene once its model started.
+        assert!(app.world().get::<WorldAssetRoot>(tree).is_some());
+        let _ = std::fs::remove_dir(&empty);
+    }
 
     /// How far bodies reach: their centres stop a radius short of the
     /// edge, so their surfaces reach the edge itself.

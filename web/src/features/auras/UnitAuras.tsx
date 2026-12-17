@@ -34,6 +34,14 @@ export function UnitAuras({
   editing: boolean;
 }) {
   const tickRate = useStore(engine, (s) => s?.tickRate ?? 30);
+  // An enemy's buffs say whether the player can purge them (ADR 0105).
+  const hostile = useStore(engine, (s) => {
+    if (role === "opponent") return true;
+    if (role === "teammate" || !unit) return false;
+    if (s?.roster) return s.roster.some((e) => e.id === unit.id && e.tag.startsWith("Opponent"));
+    // Practice: everyone but the player is the enemy.
+    return !!s && unit.id !== s.player.id;
+  });
   const large = LARGE.has(role);
   const source = editing
     ? large
@@ -54,6 +62,7 @@ export function UnitAuras({
           label={`${name} debuffs`}
           showTime={large}
           tooltips={!editing}
+          hostile={hostile}
         />
       )}
       {buffs.length > 0 && (
@@ -64,6 +73,7 @@ export function UnitAuras({
           label={`${name} buffs`}
           showTime={large}
           tooltips={!editing}
+          hostile={hostile}
         />
       )}
     </div>

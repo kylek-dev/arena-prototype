@@ -9,14 +9,32 @@ import { Placed } from "../../ui/Placed";
 import { controlLabel, priorityControl } from "../../domain/units/auras";
 import { isAuraFrameRole, UnitAuras } from "../auras/UnitAuras";
 import { UnitFrame } from "./UnitFrame";
+import { PetFrames } from "./PetFrames";
 import { SAMPLE_CAST } from "../cast-bar/PlayerCastBar";
 import { hoveredFrame } from "../../runtime/unit-hover";
 import { IDLE_QUEUE } from "../../domain/matchmaking";
 import { matchQueue } from "../../state/network";
 import { createStore } from "../../state/store";
 import { openUnitMenu } from "../../state/unit-menu";
+import { DEFAULT_HEALTH, DEFAULT_RESOURCES } from "../../generated/spells.js";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
+/** Layout previews show the arena class's pools from the combat data (ADR
+ * 0094): health at three quarters, the first resource full. */
+const SAMPLE_MAX_RESOURCE = DEFAULT_RESOURCES[0]?.max ?? 0;
+/** Every resource of the arena class, the first full and the others half
+ * (ADR 0094), so every role's preview shows a second resource's trough
+ * when the class has one. */
+const SAMPLE_RESOURCES = DEFAULT_RESOURCES.map((kind, index) => ({
+  id: kind.id,
+  value: index === 0 ? kind.max : Math.round(kind.max / 2),
+  max: kind.max,
+}));
+const SAMPLE_RESOURCE = {
+  resource: SAMPLE_MAX_RESOURCE,
+  maxResource: SAMPLE_MAX_RESOURCE,
+  resources: SAMPLE_RESOURCES,
+};
 const NONE: readonly (string | null)[] = [];
 
 function TaggedFrame({
@@ -81,15 +99,16 @@ function TaggedFrame({
       onClick={() => interactUnit(tag, "target")}
       onContextMenu={(e) => {
         e.preventDefault();
-        // Arena (enemy) frames focus; the others open the unit menu.
-        if (role === "opponent") interactUnit(tag, "focus");
+        // Arena (enemy) frames focus, Shift opening their menu (with their
+        // class guide, ADR 0124); the others open the unit menu.
+        if (role === "opponent" && !e.shiftKey) interactUnit(tag, "focus");
         else
           openUnitMenu({
             tag,
             unitId: unit?.id ?? "",
             x: e.clientX,
             y: e.clientY,
-            frame: role === "teammate" ? "team" : role,
+            frame: role === "teammate" ? "team" : role === "opponent" ? "opponents" : role,
           });
       }}
     >
@@ -116,15 +135,15 @@ function PartyMate({ handle, portrait }: { handle: string | null; portrait: bool
         <span className="unit-name">
           <strong title={handle ?? undefined}>{handle ?? "Party member"}</strong>
         </span>
-        {!portrait && <span className="unit-status">Not in this match</span>}
       </div>
-      {portrait && (
-        <span className="unit-socket">
-          <span className="unit-status">Not in this match</span>
+      {portrait && <span className="unit-socket" />}
+      {/* Empty bars fill the art's troughs; the words go across the health
+          bar, on one line (the user's request of 2026-12-16). */}
+      <div className="health-track">
+        <span className="bar-value status" data-status="away">
+          Not in this match
         </span>
-      )}
-      {/* Empty bars fill the art's troughs. */}
-      <div className="health-track" aria-hidden="true" />
+      </div>
       <div className="resource-track" aria-hidden="true" />
     </section>
   );
@@ -174,15 +193,26 @@ export function Frames() {
         const tag = { player: "Player", target: "Target", focus: "Focus" }[role] as UnitTag;
         const liveUnit = state ? resolveUnit(tag, unitRoster(state, focused)) : null;
         if (!editing && role !== "player" && !liveUnit) return null;
-        const maximum = state?.player.maxHealth ?? 100;
+        // Layout samples: the player's own pool for the player frame, the
+        // default class's for the sample enemy (each unit has its own class).
+        const maximum =
+          role === "player" ? (state?.player.maxHealth ?? DEFAULT_HEALTH) : DEFAULT_HEALTH;
         const unit = editing
           ? {
               id: `sample-${role}`,
               name: role === "player" ? "Player" : "Enemy Bot",
               health: Math.round(maximum * 0.75),
               maxHealth: maximum,
-              resource: 100,
-              maxResource: 100,
+              ...SAMPLE_RESOURCE,
+              // The player's own resources, where the engine reports them.
+              ...(role === "player" && state?.player.resources
+                ? {
+                    resource: state.player.resources[0].value,
+                    maxResource: state.player.resources[0].max,
+                    resources: state.player.resources,
+                    classId: state.player.classId,
+                  }
+                : {}),
               // The attached player cast bar previews inside the player frame.
               cast: role === "player" && castBarAttached ? SAMPLE_CAST : null,
             }
@@ -203,6 +233,8 @@ export function Frames() {
               showCast={role !== "player" || castBarAttached}
               portrait={frames[role].portrait !== false}
             />
+            {/* The player's summons and companion (ADR 0111). */}
+            {role === "player" && !editing && <PetFrames />}
           </Placed>
         );
       })}
@@ -211,10 +243,9 @@ export function Frames() {
           ? Array.from({ length: side === "team" ? 2 : 3 }, (_, index) => ({
               id: `sample-${side}-${index}`,
               name: side === "team" ? `Teammate ${index + 1}` : `Enemy Bot ${index + 1}`,
-              health: 75,
-              maxHealth: 100,
-              resource: 100,
-              maxResource: 100,
+              health: Math.round(DEFAULT_HEALTH * 0.75),
+              maxHealth: DEFAULT_HEALTH,
+              ...SAMPLE_RESOURCE,
             }))
           : state
             ? unitRoster(state, focused)[side].filter(

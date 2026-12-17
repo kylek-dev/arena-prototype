@@ -111,6 +111,8 @@ Open http://localhost:8000. Keep that terminal running; Ctrl+C stops the server.
 - Scripted original headless example: `cargo run -p arena-headless`.
 - Headless combat telemetry (deterministic zero-network Arena batches with duration, draw rate, LOS blocks, spell/interrupt counts, and `Arena::advance` tick compute time):
   `cargo run --release -p arena-headless -- --matches 20 --team-size 2 --json` (pass `--per-match` for individual match records and `--map assets/maps/colosseum.json` for custom layouts).
+- Balance batch (class pairs bot vs bot, 1v1 and 2v2, seeds 1–4, one thread a core; per-class tables and win matrices, time to kill, damage, healing, mitigation, control, starvation; `--out` Markdown and `--csv` reports; [BALANCE.md](BALANCE.md)):
+  `cargo run --release -p arena-headless --locked -- balance --brief --out balance.md` (every class from both sides, about 14 s), or `-- balance --classes nightblade,gladiator`.
 
 ### World server (no browser client yet)
 

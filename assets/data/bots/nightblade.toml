@@ -1,0 +1,343 @@
+# The Nightblade's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/nightblade.md and the guide in
+# assets/data/classes/nightblade.toml: draw the Veil out of combat and
+# open with an ambush (Shadeslip behind the target, Twinfang Cut for the
+# Dread From the Dark gives); build Dread with Twinfang Cut, Crescent Toss,
+# Twilight Reel and Nightburst; spend it at thresholds on Hiltfall, Hollow
+# Rend and Quiet Severance from 50 Dread, with Moonless Hour and Umbral
+# Double as soon as the target is in reach; Severed Word on casts; trade defensives at low health and reset
+# through Become the Dark or Shroud the Eyes into the Veil. The first rule
+# that fires each tick wins; with none, the bot presses its attack input
+# (its paired blades engage the target). Every threshold is proposed, user
+# to tune, except the user's balance decision after the Nightblade
+# measurement (2026-12-13): spend Dread from 50 (was 70, 90 into a
+# control), and never hold the burst for a stun the enemy will break
+# (Moonless Hour and Umbral Double waited for Hiltfall's stun, which Break
+# Free ended).
+
+class = "nightblade"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- Loss of control and interrupts ------------------------------------
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Severed Word any enemy in reach whose cast or channel has run a reaction
+# time (467 ms, 14 ticks), even from the Veil: a stopped heal is worth it.
+[[rules]]
+ability = "severed_word"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+# ---- Defensives --------------------------------------------------------
+
+# Become the Dark against a major burst.
+[[rules]]
+ability = "become_the_dark"
+when = [
+  { type = "HealthBelow", percent = 30 },
+  { type = "InCombat" },
+]
+
+# Feast of Fear turns spare Dread into health (its own least spend: 40).
+[[rules]]
+ability = "feast_of_fear"
+when = [{ type = "HealthBelow", percent = 50 }]
+
+# A reset when low, before Become the Dark: Shroud the Eyes on the target,
+# then the Veil (below) while it holds.
+[[rules]]
+ability = "shroud_the_eyes"
+when = [
+  { type = "HealthBelow", percent = 40 },
+  { type = "TargetFree" },
+  { type = "LacksAura", ability = "become_the_dark" },
+  { type = "Ready", ability = "draw_the_veil" },
+]
+
+# Inside Become the Dark no damage breaks the Veil: draw it for the reset.
+[[rules]]
+ability = "draw_the_veil"
+when = [
+  { type = "InCombat" },
+  { type = "HasAura", ability = "become_the_dark" },
+]
+
+# Crossed Blades against a mini-burst at close quarters; not inside Become
+# the Dark.
+[[rules]]
+ability = "crossed_blades"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "LacksAura", ability = "become_the_dark" },
+]
+
+# Moonrun out of roots and slows while the target is out of reach.
+[[rules]]
+ability = "moonrun"
+when = [
+  { type = "Snared" },
+  { type = "TargetBeyond", range_of = "twinfang_cut" },
+]
+
+# ---- Team ----------------------------------------------------------------
+
+# Shade Pact on a hurt teammate while the Nightblade can take the share.
+[[rules]]
+ability = "shade_pact"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 50 },
+  { type = "HealthAbove", percent = 50 },
+]
+
+# Pall of Night at a hurt teammate's feet, close enough to cover both.
+[[rules]]
+ability = "pall_of_night"
+on = "Ally"
+when = [
+  { type = "TargetHealthBelow", percent = 40 },
+  { type = "TargetWithin", mm = 5_000 },
+]
+
+# Alone, Pall of Night at its own feet when low.
+[[rules]]
+ability = "pall_of_night"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 40 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+]
+
+# Become the Dark ends on a hostile ability: while it lasts, hold every
+# rule below it (the bot keeps moving). The rules above still fire: Break
+# Free, Severed Word (a stopped cast is worth ending it), the self
+# defensives and the team rules.
+[[rules]]
+hold = true
+when = [{ type = "HasAura", ability = "become_the_dark" }]
+
+# ---- The Veil and the ambush -------------------------------------------
+
+# Out of combat, into the Veil (no cooldown there).
+[[rules]]
+ability = "draw_the_veil"
+when = [
+  { type = "OutOfCombat" },
+  { type = "LacksAura", ability = "draw_the_veil" },
+]
+
+# A reset: with the target under its Shroud the Eyes, back into the Veil.
+[[rules]]
+ability = "draw_the_veil"
+when = [
+  { type = "InCombat" },
+  { type = "HealthBelow", percent = 60 },
+  { type = "TargetHasAura", ability = "shroud_the_eyes" },
+]
+
+# From the Veil, Shroud the Eyes on the other enemy (the healer) in reach:
+# instant there, and it keeps the Veil.
+[[rules]]
+ability = "shroud_the_eyes"
+on = "OtherEnemy"
+when = [
+  { type = "HasAura", ability = "draw_the_veil" },
+  { type = "TargetFree" },
+]
+
+# Shadeslip behind the target, keeping the Veil, when it is out of the
+# blades' reach (was beyond 3 m, inside the 5 m melee reach of the user's
+# decision 2026-12-14).
+[[rules]]
+ability = "shadeslip"
+when = [
+  { type = "HasAura", ability = "draw_the_veil" },
+  { type = "TargetBeyond", range_of = "twinfang_cut" },
+]
+
+# The ambush: Dusk Verdict on a target below its window, else Twinfang Cut
+# (both gain From the Dark's Dread); not while its own Shroud holds the
+# target.
+[[rules]]
+ability = "dusk_verdict"
+when = [
+  { type = "HasAura", ability = "draw_the_veil" },
+  { type = "TargetLacksAura", ability = "shroud_the_eyes" },
+]
+
+[[rules]]
+ability = "twinfang_cut"
+when = [
+  { type = "HasAura", ability = "draw_the_veil" },
+  { type = "TargetLacksAura", ability = "shroud_the_eyes" },
+]
+
+# Otherwise keep the Veil for the ambush (and the target's Shroud the
+# Eyes unbroken).
+[[rules]]
+hold = true
+when = [{ type = "HasAura", ability = "draw_the_veil" }]
+
+# ---- Burst and finishers -----------------------------------------------
+
+# Moonless Hour and Umbral Double as soon as the target is in reach, not
+# held for a stun the enemy will break (the user's decision, 2026-12-13).
+[[rules]]
+ability = "moonless_hour"
+when = [{ type = "TargetWithin", range_of = "twinfang_cut" }]
+
+[[rules]]
+ability = "umbral_double"
+when = [{ type = "TargetWithin", range_of = "twinfang_cut" }]
+
+# Dusk Verdict whenever its window is open (its own condition: the target
+# below 30%).
+[[rules]]
+ability = "dusk_verdict"
+
+# With its window open and Dusk Verdict ready, pool the Energy for it.
+[[rules]]
+hold = true
+when = [
+  { type = "TargetHealthBelow", percent = 30 },
+  { type = "Ready", ability = "dusk_verdict" },
+  { type = "ResourceBelow", resource = "Energy", amount = 40 },
+]
+
+# Dread is spent from 50 (the user's decision, 2026-12-13).
+# Hiltfall at 50 Dread or more: a 3 s stun, 4 s from 70, 5 s at 100.
+[[rules]]
+ability = "hiltfall"
+when = [
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
+  { type = "TargetFree" },
+]
+
+# Hollow Rend's wound kept on the target while Hiltfall cools.
+[[rules]]
+ability = "hollow_rend"
+when = [
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
+  { type = "TargetLacksAura", ability = "hollow_rend" },
+  { type = "TargetHealthAbove", percent = 30 },
+  { type = "Cooling", ability = "hiltfall" },
+]
+
+# Quiet Severance as the core spender while Hiltfall cools, or into a
+# control (when Hiltfall must wait for a free target).
+[[rules]]
+ability = "quiet_severance"
+when = [
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
+  { type = "Cooling", ability = "hiltfall" },
+]
+
+[[rules]]
+ability = "quiet_severance"
+when = [
+  { type = "ResourceAtLeast", resource = "Dread", amount = 50 },
+  { type = "TargetLostControl" },
+]
+
+# ---- Control and peel --------------------------------------------------
+
+# Nightburst scatters the enemies on it when low.
+[[rules]]
+ability = "nightburst"
+when = [
+  { type = "HealthBelow", percent = 50 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "TargetFree" },
+]
+
+# Shroud the Eyes a second enemy that closes in when hurt.
+[[rules]]
+ability = "shroud_the_eyes"
+on = "OtherEnemy"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "TargetFree" },
+]
+
+# Pinned Shadows on a target that runs out of the blades' reach (5 m, the
+# same as melee reach since the user's decision 2026-12-14; now read from
+# it).
+[[rules]]
+ability = "pinned_shadows"
+when = [
+  { type = "TargetBeyond", range_of = "twinfang_cut" },
+  { type = "TargetFree" },
+]
+
+# Pinned Shadows a second enemy closing in when hurt.
+[[rules]]
+ability = "pinned_shadows"
+on = "OtherEnemy"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "TargetWithin", mm = 8_000 },
+]
+
+# Nightburst as an area builder with two enemies on it.
+[[rules]]
+ability = "nightburst"
+when = [
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 2 },
+  { type = "ResourceBelow", resource = "Dread", amount = 70 },
+  { type = "TargetFree" },
+]
+
+# ---- Closing the gap ---------------------------------------------------
+
+# Shadeslip onto a target far off.
+[[rules]]
+ability = "shadeslip"
+when = [{ type = "TargetBeyond", mm = 8_000 }]
+
+# Moonrun as a sprint once Shadeslip is spent.
+[[rules]]
+ability = "moonrun"
+when = [
+  { type = "TargetBeyond", mm = 10_000 },
+  { type = "Cooling", ability = "shadeslip" },
+]
+
+# ---- Builders ----------------------------------------------------------
+
+# Gloomscar on a target without it, with Energy to spare (Twinfang Cut then
+# keeps it running).
+[[rules]]
+ability = "gloomscar"
+when = [
+  { type = "TargetLacksAura", ability = "gloomscar" },
+  { type = "ResourceAtLeast", resource = "Energy", amount = 50 },
+]
+
+# Twilight Reel builds Dread for each enemy it strikes.
+[[rules]]
+ability = "twilight_reel"
+when = [{ type = "ResourceBelow", resource = "Dread", amount = 70 }]
+
+# Crescent Toss on a target out of reach.
+[[rules]]
+ability = "crescent_toss"
+when = [{ type = "TargetBeyond", range_of = "twinfang_cut" }]
+
+# Twinfang Cut, the builder.
+[[rules]]
+ability = "twinfang_cut"
+
+# With the target out of reach, cut at a summon or companion in reach.
+[[rules]]
+ability = "twinfang_cut"
+on = "EnemyUnit"

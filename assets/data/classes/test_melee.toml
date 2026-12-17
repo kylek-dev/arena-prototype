@@ -1,0 +1,2960 @@
+# Test melee class: a test fixture (ADR 0099), not a roster class. Every
+# melee class of the roster waits for its kit (`playable = false`), so this
+# class lets tests, `arena-headless --classes` and custom matches
+# (`/dev/match?classes=`) play auto attacks before then: the shared
+# 4-spell kit (`includes` the test class with `include_tags`: only the
+# shared kit, moved there from the PlagueDoctor's file in its Phase 3
+# slice 1, not the test spells) and a sap, with a one-handed weapon. Since
+# slice 1.3a it also carries the area fixtures (ADR 0100), one per area
+# shape, kept off the default `test` class so default gameplay is unchanged,
+# since slice 1.3b the ground-target fixtures (ADR 0101), and since slice
+# 1.3c the telegraph and zone fixtures (ADR 0102), since slice 1.4 the
+# shield and modifier fixtures (ADR 0103), since slice 1.5 the
+# immunity, removal and parry fixtures (ADR 0104), since slice 1.6 the
+# dispel fixtures (ADR 0105), since slice 1.7 the movement fixtures
+# (ADR 0106), since slice 1.8 the school fixtures (ADR 0107), since
+# slice 1.9 the resource fixtures (ADR 0108), and the later slices' (up
+# to 1.14's ground anchor fixtures and their `test_tear` kind, ADR 0117;
+# `test_step` steps to a Tear since then). Every
+# ability names its school (`school`; the choices are test values: weapon
+# blows and physical damage Martial, other harm Alchemy, help Nature, a few
+# shaped after a kit ability its kit's school, and `test_ground_mend` none,
+# a schoolless cast no interrupt locks). Every ability that leaves a debuff names its
+# dispel type (`dispel`; the choices are test values, within the rules:
+# physical and martial effects and healing reductions are `None`). Like every playable
+# class its kit closes with the shared Break Free (combat.toml).
+# `fixture = true` keeps it out of the class picker and away from bots.
+# Format: docs/ABILITIES.md.
+
+# Spell visuals (ADR 0122): many of these spells name a shared look of
+# assets/data/visuals.toml with `vfx_id`; the rest draw their school's
+# default, so both paths stay exercised.
+
+id = "test_melee"
+name = "Test Melee"
+role = "melee"
+playable = true
+fixture = true
+# proposed: a neutral grey for test classes, the user may choose another
+colour = "night-11"
+# Health (ADR 0094): the reference pool.
+health_pool = 30_000
+# The attack input (ADR 0125): it has a weapon, so the input engages the
+# target and the weapon swings at it (ADR 0099).
+attack = { weapon = true }
+# The kit starts with every ability of these classes, in their order.
+includes = ["test"]
+# Only the shared arena kit (Pulse, Rift Bolt, Quell, Mend), not the test
+# class's test spells or passive: the kit it had before the PlagueDoctor's
+# own kit replaced the shared one.
+include_tags = ["shared_kit"]
+summary = "A test fixture: the shared 4-spell kit, a sap, and the area, ground, zone, shield, modifier, immunity, parry, dispel, movement, school and resource test spells, with a one-handed weapon."
+# The in-game class guide (ADR 0124): a minimal one for this test class,
+# checked against its kit (`checked`).
+[guide]
+role = "A test fixture for auto attacks and the mechanics of each slice; never offered in the class picker."
+resource = "Mana pays for the included spells; its other resources are there for the resource fixtures."
+opener = "Stand within melee reach of an enemy: the weapon swings on its own."
+burst = "Each fixture shows one mechanic; cast it and read the combat log."
+defensive = "Break Free ends a stun, incapacitate or fear."
+reset = "Step back and let Mana refill."
+strengths = [
+  "Every mechanic fixture in one kit",
+]
+weaknesses = [
+  "Not a designed class: no plan and no balance",
+]
+counterplay = [
+  "Disarm stops its swings",
+]
+checked = true
+
+# The test class's Mana, unchanged, so the included kit costs what it
+# costs the test class.
+[[resources]]
+id = "Mana"
+max = 100
+start = 100
+regen = { amount = 1, every_ms = 100 }
+gains = []
+
+# Built by swings, so the resource gained per swing shows, by Test
+# Floodtide when its channel runs its full length (ADR 0115: Floodtide
+# Canticle's "generates 20 Cadence when the channel completes"), and by
+# each jump of Test Fever (ADR 0116).
+[[resources]]
+id = "Energy"
+max = 100
+start = 0
+gains = [
+  { trigger = "OnSwing", amount = 4 },
+  { trigger = "OnSpellCompleted", amount = 20, abilities = ["test_floodtide"] },
+  # Catching Fever's Toxicity per jump (ADR 0116).
+  { trigger = "OnStrainJump", amount = 5, abilities = ["test_fever"] },
+]
+
+# Slice 1.9 (ADR 0108): resource systems. Momentum is the finishers' and
+# rate modifiers' resource: built by Test Offering, by Test Burst's hits (5
+# an enemy, at most 10 a cast), by Test Crucible's weapon blows and enemy
+# swings that strike it (3 each, the Gladiator's rule), by Test Nova's
+# control (10 a unit) and on the beat (8 for a spell
+# answering another school within 3 s); it decays 10 a second only out of
+# combat. Test values, not a design.
+[[resources]]
+id = "Momentum"
+max = 100
+start = 0
+decay = { amount = 10, every_ms = 1_000, when = "OutOfCombat" }
+gains = [
+  { trigger = "OnHit", amount = 5, abilities = ["test_burst"], max_per_cast = 10 },
+  { trigger = "OnWeaponBlowTaken", amount = 3, abilities = ["test_crucible"] },
+  { trigger = "OnSwingTaken", amount = 3 },
+  { trigger = "OnControlLanded", amount = 10, abilities = ["test_nova"] },
+  { trigger = "OnBeat", amount = 8, window_ms = 3_000 },
+  { trigger = "OnPetHit", amount = 2 },
+  { trigger = "OnPetDeath", amount = 10 },
+]
+
+# Blood: 1 for each 1% of health Test Offering costs (Lifeprice's shape),
+# and 1 for every second pulse of Test Venom, every pulse while the
+# fighter bears Test Command (Soulwither under Gravetide's shape),
+# decaying 3 a second after 8 s with none gained; at 80 or more the
+# fighter bears Test Brimming (passive `test_brimming_passive`).
+[[resources]]
+id = "Blood"
+max = 100
+start = 0
+decay = { amount = 3, every_ms = 1_000, when = "NoGain", after_ms = 8_000 }
+gains = [
+  { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["test_offering"] },
+  # Exchanged Hearts' shape (ADR 0113): health a swap takes, 1 Blood per
+  # 1%, at most 30 from one swap.
+  { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["test_hearts"], caps = [{ ability = "test_hearts", max = 30 }] },
+  { trigger = "OnDotTick", amount = 1, abilities = ["test_venom"], every_pulse = 2, unless_aura = "test_command" },
+  { trigger = "OnDotTick", amount = 1, abilities = ["test_venom"], while_aura = "test_command" },
+]
+
+[[passives]]
+id = "test_brimming_passive"
+name = "Test Brimming"
+effects = [{ type = "Threshold", resource = "Blood", at_least = 80, ability = "test_brimming" }]
+
+# The one-handed row of TEMPLATE.md "Auto attacks": a swing every 1 s for 1%
+# of the reference pool.
+[auto_attack]
+weapon = "one_handed"
+swing_ms = 1_000
+damage = 300
+
+# A fixture ability: an instant incapacitate in melee reach, so tests can
+# show a fighter's own control is not broken by its swings (ADR 0099).
+[[abilities]]
+id = "test_melee_sap"
+name = "Test Sap"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = false
+school = "Alchemy"
+dispel = "None"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# Area fixtures (ADR 0100): one ability per area shape, cap, order, filter
+# and target rule, for tests, the headless area scenario and custom
+# matches. Not a design: their numbers are arbitrary test values. They cost
+# nothing so tests need not manage resources.
+
+# Around the caster: area crowd control, each enemy its own DR.
+[[abilities]]
+id = "test_nova"
+name = "Test Nova"
+vfx_id = "nova"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Around the target: area damage, the target first.
+[[abilities]]
+id = "test_burst"
+name = "Test Burst"
+vfx_id = "nova"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundTarget", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A cone along the caster's facing.
+[[abilities]]
+id = "test_cone"
+name = "Test Cone"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+effects = [{ type = "Damage", amount = 1_500, categories = ["Physical"] }]
+
+[abilities.area]
+shape = { type = "Cone", radius_mm = 10_000, angle_degrees = 90, aim = "Facing" }
+affects = "Enemies"
+max_targets = 3
+
+# A cone toward the target: a slow of enemies, which counts as area crowd
+# control.
+[[abilities]]
+id = "test_sweep"
+name = "Test Sweep"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 10_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "None"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
+
+[abilities.area]
+shape = { type = "Cone", radius_mm = 10_000, angle_degrees = 120, aim = "Target" }
+affects = "Enemies"
+max_targets = 3
+
+# A line toward the target.
+[[abilities]]
+id = "test_line"
+name = "Test Line"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 18_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 1_500, categories = ["Nature"] }]
+
+[abilities.area]
+shape = { type = "Line", length_mm = 18_000, width_mm = 4_000, aim = "Target" }
+affects = "Enemies"
+max_targets = 3
+
+# A line along the facing that hits only the first enemy in it (a cap of
+# one), so it is not area damage and needs no long cooldown.
+[[abilities]]
+id = "test_lance"
+name = "Test Lance"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 6_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+effects = [{ type = "Damage", amount = 2_400, categories = ["Physical"] }]
+
+[abilities.area]
+shape = { type = "Line", length_mm = 18_000, width_mm = 2_000, aim = "Facing" }
+affects = "Enemies"
+max_targets = 1
+
+# A chain from the target: two jumps at most (a cap of three).
+[[abilities]]
+id = "test_chain"
+name = "Test Chain"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 1_200, categories = ["Nature"] }]
+
+[abilities.area]
+shape = { type = "Chain", jump_radius_mm = 8_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A single-target debuff the next fixture's filter looks for.
+[[abilities]]
+id = "test_brand"
+name = "Test Brand"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "DamageTaken", percent = 10, duration_ms = 10_000 }]
+
+# Around the caster, only enemies that carry the caster's own brand.
+[[abilities]]
+id = "test_reap"
+name = "Test Reap"
+vfx_id = "nova"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]
+
+# An area heal around the caster: the caster and its allies, nearest first.
+[[abilities]]
+id = "test_mend_ring"
+name = "Test Mend Ring"
+vfx_id = "mend"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Heal", amount = 1_500 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Allies"
+max_targets = 3
+
+# The lowest-health ally within reach (M12), the caster included.
+[[abilities]]
+id = "test_tithe"
+name = "Test Tithe"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Heal", amount = 3_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Allies"
+max_targets = 1
+order = "LowestHealth"
+
+# "Friendly (not self)" (M12): heals an ally, never the caster.
+[[abilities]]
+id = "test_succor"
+name = "Test Succor"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Heal", amount = 1_500 }]
+
+# Ground fixtures (ADR 0101): cast at a point on the floor the player aims
+# at, the area a circle at that point. For tests, the headless ground
+# scenario and custom matches. Test values, not a design; they cost nothing.
+
+# Instant area damage at a point.
+[[abilities]]
+id = "test_ground_blast"
+name = "Test Ground Blast"
+vfx_id = "nova"
+tooltip = "Test spell · ground area. Blast {area} for {damage} {category} damage."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A timed area heal at a point: range and sight to the point are checked
+# again when the cast completes.
+[[abilities]]
+id = "test_ground_mend"
+name = "Test Ground Mend"
+tooltip = "Test spell · ground area. Heal {area} for {heal}. Stand still while casting."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "None"
+effects = [{ type = "Heal", amount = 1_500 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Allies"
+max_targets = 3
+
+# A slow at a point that reaches only the enemies carrying the caster's
+# brand (an area filter).
+[[abilities]]
+id = "test_ground_snare"
+name = "Test Ground Snare"
+tooltip = "Test spell · ground area. Slow {area} that bear your brand by {percent} for {duration}."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 4_000 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [{ type = "TargetHasAura", ability = "test_brand", own = true }]
+
+# Telegraph and zone fixtures (ADR 0102): a delayed blast, a zone after a
+# telegraph, a heal zone and a first-in zone with an end trigger. For tests,
+# the headless zone scenario and custom matches. Test values, not a design;
+# they cost nothing. A kit holds at most four such abilities.
+
+# A telegraphed blast: a marker for 1 s (its last 0.3 s a warning), then
+# damage to the enemies inside it at that moment.
+[[abilities]]
+id = "test_ground_flare"
+name = "Test Ground Flare"
+vfx_id = "nova"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 1_000
+warn_ms = 300
+
+# A team zone after a short telegraph: enemies inside move slower and allies
+# inside take less damage, neither after leaving; an enemy is hit each time
+# it takes a slot and slowed a moment when it loses one; at most three units
+# at a time, nearest to the centre first (one side per rule).
+[[abilities]]
+id = "test_ground_mire"
+name = "Test Ground Mire"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Both"
+max_targets = 3
+delay_ms = 600
+
+[abilities.area.zone]
+duration_ms = 4_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+affects = "Enemies"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+affects = "Allies"
+effects = [{ type = "DamageTaken", percent = -20, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "Enter"
+affects = "Enemies"
+effects = [{ type = "Damage", amount = 300, categories = ["Shadow"] }]
+
+[[abilities.area.zone.rules]]
+when = "Leave"
+affects = "Enemies"
+effects = [{ type = "MovementSpeed", percent = -20, duration_ms = 500 }]
+
+# A heal zone: allies inside are healed every second, at most three at a
+# time.
+[[abilities]]
+id = "test_ground_font"
+name = "Test Ground Font"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 3_000
+interval_ms = 1_000
+
+[[abilities.area.zone.rules]]
+when = "Tick"
+effects = [{ type = "Heal", amount = 600 }]
+
+# A first-in zone with two slots: the first two enemies to enter are slowed
+# (for 1 s more after leaving), rooted once per cast as they first enter,
+# and hit when the zone ends; a slot frees when its holder leaves.
+[[abilities]]
+id = "test_ground_eddy"
+name = "Test Ground Eddy"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 2
+
+[abilities.area.zone]
+duration_ms = 3_000
+slots = "FirstIn"
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+linger = true
+effects = [{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "FirstEnter"
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "End"
+# Dragging Eddy's end pull since slice 1.7 (ADR 0106): those still inside
+# are drawn toward the centre.
+effects = [
+  { type = "Damage", amount = 900, categories = ["Shadow"] },
+  { type = "Pull", to = "Centre", distance_mm = 3_000, speed_mm_per_s = 30_000 },
+]
+
+# Shield and modifier fixtures (ADR 0103): one ability per shield, trigger,
+# healing and filtered-damage rule, for tests, the headless shield scenario
+# and custom matches. Not a design: their numbers are arbitrary test values,
+# and they cost nothing so tests need not manage resources.
+
+# A plain absorb shield on a friend (20% of the reference pool).
+[[abilities]]
+id = "test_ward"
+name = "Test Ward"
+vfx_id = "ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "Shield", amount = 6_000, duration_ms = 8_000 }]
+
+# A shield with break triggers: used up by damage, its caster gains Energy;
+# stripped by an effect, its bearer is quickened.
+[[abilities]]
+id = "test_clot_ward"
+name = "Test Clot Ward"
+vfx_id = "ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+
+dispel = "Magic"
+[[abilities.effects]]
+type = "Shield"
+amount = 3_000
+duration_ms = 8_000
+on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Energy", amount = 10 }] }
+on_removed = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30, duration_ms = 3_000 }] }
+
+# A shield scaled by the caster's maximum health (15%).
+[[abilities]]
+id = "test_hide"
+name = "Test Hide"
+vfx_id = "ward"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
+
+# Healing reduction: 30% less healing received for 12 s; a spread copy
+# would last at most 5 s (spreading comes with slice 1.13).
+[[abilities]]
+id = "test_sear"
+name = "Test Sear"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "None"
+effects = [{ type = "HealingTaken", percent = -30, duration_ms = 12_000, spread_max_ms = 5_000 }]
+
+# A blow that starts the caster's Test Sear on the target over.
+[[abilities]]
+id = "test_reopen"
+name = "Test Reopen"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Damage", amount = 300, categories = ["Physical"] },
+  { type = "RefreshAura", ability = "test_sear" },
+]
+
+# Healing done raised 1% for every 4% of the caster's health missing, at
+# most 20%.
+[[abilities]]
+id = "test_bled_thin"
+name = "Test Bled Thin"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "HealingDone", percent = 0, duration_ms = 10_000, missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
+
+# Filtered damage modifiers: the target deals 30% less damage to everyone
+# but the caster, and takes 20% more Shadow damage.
+[[abilities]]
+id = "test_challenge"
+name = "Test Challenge"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "None"
+effects = [
+  { type = "DamageDone", percent = -30, duration_ms = 6_000, except_caster = true },
+  { type = "DamageTaken", percent = 20, duration_ms = 6_000, category = "Shadow" },
+]
+
+# Two purges in priority (ADR 0105): every Magic absorb shield on the
+# target, then one other Magic buff drawn at random, then a hit. (The
+# Gladiator's Guardbreaker breaks shields instead: Test Shatter.)
+[[abilities]]
+id = "test_guardbreak"
+name = "Test Guardbreak"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Purge", types = ["Magic"], priority = ["Shields"] },
+  { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
+  { type = "Damage", amount = 1_800, categories = ["Physical"] },
+]
+
+# A shield each cast adds to (Sun Tithe's rule): a recast tops the caster's
+# shield up rather than starting it over, at most 20% of the bearer's
+# maximum health (6,000 of the reference pool).
+[[abilities]]
+id = "test_tithe_ward"
+name = "Test Tithe Ward"
+vfx_id = "ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "Shield", amount = 2_500, duration_ms = 8_000, stack = "Add", max_percent = 20 }]
+
+# Immunity, removal and parry fixtures (ADR 0104): one ability per immunity
+# rule, for tests, the headless immunity scenario and custom matches. Not a
+# design: their numbers are arbitrary test values, and they cost nothing so
+# tests need not manage resources.
+
+# A Poison damage over time, for category immunity and its removal.
+[[abilities]]
+id = "test_venom"
+name = "Test Venom"
+vfx_id = "hex"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+effects = [{ type = "DamageOverTime", amount = 1_500, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
+
+# A weapon blow in melee reach, for the parry stance.
+[[abilities]]
+id = "test_cleave"
+name = "Test Cleave"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [{ type = "Damage", amount = 1_800, categories = ["Physical"] }]
+
+# A stun, for Break Free and immunity to crowd control.
+[[abilities]]
+id = "test_bash"
+name = "Test Bash"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "None"
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }]
+
+# A root and a slow, for their removal and immunity.
+[[abilities]]
+id = "test_pin"
+name = "Test Pin"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "ApplyCC", category = "Root", duration_ms = 4_000 },
+  { type = "MovementSpeed", percent = -50, duration_ms = 6_000 },
+]
+
+# Become the Dark's rules: immune to damage and new harmful effects, a
+# quickening, and casting anything hostile ends it.
+[[abilities]]
+id = "test_vanish"
+name = "Test Vanish"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+effects = [
+  { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], ends_on_hostile = true },
+  { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
+]
+
+# Sealed Phylactery's rules: immune to damage and new harmful effects, no
+# moving, casting or swinging, usable while stunned, and pressing it again
+# ends it.
+[[abilities]]
+id = "test_seal"
+name = "Test Seal"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+usable_while = ["Stun", "Incapacitate", "Fear"]
+dispel = "None"
+effects = [{ type = "Immunity", duration_ms = 6_000, to = ["Damage", "Harmful"], cannot_cast = true, cannot_move = true, cancel_on_recast = true }]
+
+# Interstice's rules: immune to damage and crowd control, untargetable by
+# enemies, damage over time paused, no casting or swinging, slowed, and
+# pressing it again ends it.
+[[abilities]]
+id = "test_interstice"
+name = "Test Interstice"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "None"
+effects = [
+  { type = "Immunity", duration_ms = 5_000, to = ["Damage", "Control"], untargetable = true, pause_periodic = true, cannot_cast = true, cancel_on_recast = true },
+  { type = "MovementSpeed", percent = -50, duration_ms = 5_000 },
+]
+
+# Mithridate's rules: all of the bearer's damage over time removed, bleeds
+# included, as the kit text says (a self-defensive removal, not a dispel:
+# decided 2026-12-12, ADR 0105), then immune to Poison damage and taking
+# less of the rest.
+[[abilities]]
+id = "test_antidote"
+name = "Test Antidote"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "None"
+effects = [
+  { type = "RemovePeriodicDamage" },
+  { type = "Immunity", duration_ms = 8_000, category = "Poison" },
+  { type = "DamageTaken", percent = -50, duration_ms = 8_000 },
+]
+
+# Unchained's rules: roots and slows removed, immune to them, quickened.
+# Funeral March's shape too (ADR 0110): the caster's Test Ghouls get the
+# same.
+[[abilities]]
+id = "test_unchain"
+name = "Test Unchain"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+summons = { unit = "test_ghoul", share = true }
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
+]
+
+# Champion's Guard's rules: enemy weapon blows from the front half are
+# parried, and other damage is reduced.
+[[abilities]]
+id = "test_guard"
+name = "Test Guard"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+effects = [
+  { type = "Parry", duration_ms = 6_000, arc_degrees = 180 },
+  { type = "DamageTaken", percent = -30, duration_ms = 6_000 },
+]
+
+# Dispel fixtures (ADR 0105): dispel types, ally cleanses (by type, by
+# damage category, roots and slows, a transfer) and enemy purges (by
+# priority, newest first). For tests, the headless dispel scenario and
+# custom matches. Not a design: their numbers and types are arbitrary test
+# values, and they cost nothing so tests need not manage resources.
+
+# A Magic damage over time (Shadow), a third Magic debuff beside Test Brand
+# and Test Sear.
+[[abilities]]
+id = "test_hex"
+name = "Test Hex"
+vfx_id = "hex"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "DamageOverTime", amount = 300, duration_ms = 8_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]
+
+# A Bleed damage over time (Blood), and a healing reduction with it, which
+# is never dispellable (its own `dispel = "None"`).
+[[abilities]]
+id = "test_gash"
+name = "Test Gash"
+vfx_id = "hex"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Bleed"
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Blood"] },
+  { type = "HealingTaken", percent = -20, duration_ms = 6_000, dispel = "None" },
+]
+
+# A heal over time on a friend, for a purge's second tier.
+[[abilities]]
+id = "test_renew"
+name = "Test Renew"
+vfx_id = "mend"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "HealOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000 }]
+
+# Clearwater Rinse's shape: up to two Magic effects, newest first; each one
+# taken heals the friend and gives the caster Energy.
+[[abilities]]
+id = "test_rinse"
+name = "Test Rinse"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+
+[[abilities.effects]]
+type = "Cleanse"
+types = ["Magic"]
+max = 2
+on_each = [
+  { to = "Bearer", effects = [{ type = "Heal", amount = 900 }] },
+  { to = "Caster", effects = [{ type = "GainResource", resource = "Energy", amount = 5 }] },
+]
+
+# Purging Salts' shape: every Poison and Nature damage over time, and one
+# slow or root.
+[[abilities]]
+id = "test_salts"
+name = "Test Salts"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [
+  { type = "Cleanse", categories = ["Poison", "Nature"] },
+  { type = "Cleanse", roots_and_slows = true, max = 1 },
+]
+
+# Lye Wash's shape: one buff, absorb shields first, then heals over time,
+# then any other buff.
+[[abilities]]
+id = "test_lye"
+name = "Test Lye"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 }]
+
+# Pare Away's shape: the newest buff, or an absorb shield if there is one.
+[[abilities]]
+id = "test_pare"
+name = "Test Pare"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1 }]
+
+# Shoulder the Wound's shape (the Bloodbinder's, once Draw the Taint): up to
+# two harmful non-control effects of any type (slows included, crowd
+# control left, healing reduction moved too: decided 2026-12-12) move from
+# a friend onto the caster with half their time left; the original caster
+# stays their caster.
+[[abilities]]
+id = "test_shoulder"
+name = "Test Shoulder"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 2, transfer_percent = 50, include_healing_reduction = true }]
+
+# Movement fixtures (ADR 0106): knockbacks and pulls (timed moves of
+# another unit, Displacement diminishing returns on enemies), the caster's
+# charge, leap and dash (timed moves of itself), teleports and swaps. For
+# tests, the headless movement scenario and custom matches. Test values,
+# not a design; they cost nothing.
+
+# Broadside's and Repulse Seam's shape: enemies around the caster pushed
+# straight away from it.
+[[abilities]]
+id = "test_shove"
+name = "Test Shove"
+vfx_id = "nova"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Knockback", from = "Caster", distance_mm = 6_000, speed_mm_per_s = 20_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Chain Haul's shape: the target pulled to the point 2 m in front of the
+# caster over 0.3 s, then rooted for 1 s from the landing (`after_move`; a
+# root does not stop a forced move).
+[[abilities]]
+id = "test_haul"
+name = "Test Haul"
+vfx_id = "bind"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Pull", to = "CasterFront", stop_mm = 2_000, distance_mm = 25_000, duration_ms = 300 },
+  { type = "ApplyCC", category = "Root", duration_ms = 1_000, after_move = true },
+]
+
+# Rescue Chain's shape: a friend pulled toward the caster, no diminishing
+# returns.
+[[abilities]]
+id = "test_rescue"
+name = "Test Rescue"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Pull", to = "Caster", stop_mm = 1_500, distance_mm = 20_000, duration_ms = 400 }]
+
+# Seam Collapse's and Dragging Eddy's shape: enemies near a point pulled
+# toward it.
+[[abilities]]
+id = "test_vortex"
+name = "Test Vortex"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Pull", to = "Centre", distance_mm = 5_000, speed_mm_per_s = 30_000 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Headlong's shape: a rush along the ground to a target 8 to 25 m away,
+# refused while rooted or too close.
+[[abilities]]
+id = "test_rush"
+name = "Test Rush"
+vfx_id = "rush"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 25_000
+min_range_mm = 8_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Charge", stop_mm = 1_500, speed_mm_per_s = 30_000 }]
+
+# Vaulting Strike's leap: to a point 6 to 18 m away over 0.6 s, its circle the landing
+# marker the reticle shows. (Its landing damage is a telegraph with
+# `delay_ms` equal to the flight, ADR 0106; this fixture leaves it out, as
+# the fixture kit already holds the most telegraphed or zone abilities.)
+[[abilities]]
+id = "test_vault"
+name = "Test Vault"
+vfx_id = "rush"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 18_000
+min_range_mm = 6_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Leap", to = "Point", duration_ms = 600 }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 1
+
+# Ashen Flight's shape: 14 m in the movement direction over 0.5 s,
+# untargetable in flight, usable while rooted and freeing roots.
+[[abilities]]
+id = "test_ashen"
+name = "Test Ashen"
+vfx_id = "rush"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [
+  { type = "Dash", distance_mm = 14_000, duration_ms = 500, untargetable = true, blocked_by_root = false },
+  { type = "RemoveControls", controls = ["Root"] },
+]
+
+# A teleport to a point on the floor.
+[[abilities]]
+id = "test_blink"
+name = "Test Blink"
+vfx_id = "blink"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Teleport", to = "Point" }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 1_000 }
+affects = "Allies"
+max_targets = 1
+
+# Stepthrough's shape: to the caster's newest Test Tear within 30 m,
+# which closes (slice 1.14, ADR 0117); with none in reach, 10 m forward,
+# stopped by walls. Usable while rooted and freeing roots.
+[[abilities]]
+id = "test_step"
+name = "Test Step"
+vfx_id = "blink"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [
+  { type = "Teleport", to = "Anchor", distance_mm = 10_000 },
+  { type = "RemoveControls", controls = ["Root"] },
+]
+
+[abilities.anchor]
+kind = "test_tear"
+within_mm = 30_000
+consume = true
+required = false
+
+# Shadeslip's shape: 1.5 m behind an enemy or a friend (never oneself),
+# facing it; beside it when a wall stands behind.
+[[abilities]]
+id = "test_shadestep"
+name = "Test Shadestep"
+vfx_id = "blink"
+target_type = "EnemyOrFriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 25_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
+
+# Misplace's shape until Tears (slice 1.14): the enemy teleported to the
+# point 3 m in front of the caster (Displacement diminishing returns: the
+# second lands halfway).
+[[abilities]]
+id = "test_misplace"
+name = "Test Misplace"
+vfx_id = "blink"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "TeleportTarget", offset_mm = 3_000 }]
+
+# Crossing Seam's shape: the caster and a friend swap places.
+[[abilities]]
+id = "test_crossing"
+name = "Test Crossing"
+vfx_id = "blink"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Swap" }]
+
+# Hollow of the Wave's shape: a friend immune to knockbacks and pulls and
+# taking less damage.
+[[abilities]]
+id = "test_hollow"
+name = "Test Hollow"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "Immunity", duration_ms = 6_000, to = ["Displacement"] },
+  { type = "DamageTaken", percent = -30, duration_ms = 6_000 },
+]
+
+# Chainvault's shape: the caster pulled over 0.4 s to 1.5 m short of an
+# enemy (a gap closer) or a friend (an escape). Moving oneself counts no
+# diminishing returns either way.
+[[abilities]]
+id = "test_chainvault"
+name = "Test Chainvault"
+vfx_id = "rush"
+target_type = "EnemyOrFriendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [{ type = "Charge", stop_mm = 1_500, duration_ms = 400 }]
+
+# Slice 1.8 (ADR 0107): spell schools. Pommel Crack's shape: a Martial
+# interrupt with its own lockout (3 s, longer than Quell's), so tests show a
+# lockout's length comes from the interrupter and two schools lock
+# independently. Martial is a physical school: its blow is never
+# dispellable.
+[[abilities]]
+id = "test_kick"
+name = "Test Kick"
+vfx_id = "strike"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Off"
+range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Damage", amount = 600, categories = ["Physical"] },
+  { type = "Interrupt", lockout_ms = 3_000 },
+]
+
+# A hound command's rules (the Wildkeeper's, until companions arrive in
+# slice 1.10): the Beast school, usable while silenced, so a silence does
+# not stop it and a Nature lockout does not either; a Beast lockout does.
+[[abilities]]
+id = "test_command"
+name = "Test Command"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+usable_while = ["Silence"]
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = 20, duration_ms = 3_000 }]
+
+# Slice 1.9 (ADR 0108): resource systems. Test values, not a design. The
+# beat and the Martial silence rule use Test Cone (Martial) and Pulse
+# (Alchemy); few new abilities, since each one costs every fighter of a
+# full hub world's snapshot its cooldown.
+
+# Quiet Severance, Hollow Rend and Hiltfall's shapes in one: spends all
+# Momentum (at least 40) on 30 damage a point, a bleed of 5 a point each
+# 2 s pulse, and a stun of 1 s and 20 ms more a point (Hiltfall's steps,
+# linear).
+[[abilities]]
+id = "test_sever"
+name = "Test Sever"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+spend_all = { resource = "Momentum", min = 40 }
+effects = [
+  { type = "Damage", amount = 0, per_spent = 30, categories = ["Physical"] },
+  { type = "DamageOverTime", amount = 0, per_spent = 5, duration_ms = 6_000, tick_interval_ms = 2_000, categories = ["Physical"] },
+  { type = "ApplyCC", category = "Stun", duration_ms = 1_000, per_spent_steps = [{ at_least = 60, add_ms = 1_000 }, { at_least = 80, add_ms = 2_000 }] },
+]
+
+# Feast of Fear and Roar of the Stands' shapes in one: spends all Momentum
+# (at least 20) to heal the caster 50 a point, then doubles its Momentum
+# gains for 10 s.
+[[abilities]]
+id = "test_feast"
+name = "Test Feast"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+spend_all = { resource = "Momentum", min = 20 }
+effects = [
+  { type = "Heal", amount = 0, per_spent = 50 },
+  { type = "ResourceRates", resource = "Momentum", duration_ms = 10_000, gain_percent = 100 },
+]
+
+# Vital Offering's shape: a 1.5 s heal on a friend paid in 1,800 health
+# (6%), which becomes 6 Blood; and 20 Momentum to its caster (an ability's
+# gain is its caster's, not its target's).
+[[abilities]]
+id = "test_offering"
+name = "Test Offering"
+vfx_id = "mend"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+health_cost = 1_800
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = false
+school = "Blood"
+# Test Bell pays its health cost in Mana (ADR 0114).
+tags = ["test_costly"]
+effects = [
+  { type = "Heal", amount = 3_000 },
+  { type = "GainResource", resource = "Momentum", amount = 20 },
+]
+# Sink Beneath's shape: for 6 s Momentum neither decays nor is gained, and
+# Mana regenerates half as fast.
+[[abilities]]
+id = "test_sink"
+name = "Test Sink"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 1_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "ResourceRates", resource = "Momentum", duration_ms = 6_000, gain_percent = -100, pause_decay = true },
+  { type = "ResourceRates", resource = "Mana", duration_ms = 6_000, regen_percent = -50 },
+]
+
+# Brimming's shape, held by `test_brimming_passive` while Blood is 80 or
+# more: +15% damage done, and 300 damage a second that never kills.
+[[abilities]]
+id = "test_brimming"
+name = "Test Brimming"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+passive = true
+dispel = "None"
+effects = [
+  { type = "DamageDone", percent = 15, duration_ms = 1_000 },
+  { type = "DamageOverTime", amount = 300, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Arcane"], non_lethal = true },
+]
+
+# Crucible Blow's shape (decided 2026-12-12): a 1 s Weapon-school cast, an
+# 8% Physical weapon blow, then an 8% Radiant hit in its own school. An
+# interrupt stops it but locks nothing (Weapon is not lockable); a parry
+# turns the blow, not the Radiant hit.
+[[abilities]]
+id = "test_crucible"
+name = "Test Crucible"
+vfx_id = "heavy-bolt"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = false
+school = "Weapon"
+weapon = true
+effects = [
+  { type = "Damage", amount = 2_400, categories = ["Physical"] },
+  { type = "Damage", amount = 2_400, categories = ["Radiant"], school = "Radiant" },
+]
+
+# Slice 1.10b (ADR 0110): summons. Test values, not a design. Test Ghoul is
+# the Ghoul's shape (20% of the reference pool, 7.2 m/s, a 2 m claw every
+# 1.5 s for 2% as Pet damage, 20 s), its cap 3 raised by 2 while the owner
+# bears Test Command (Gravetide's shape).
+[[units]]
+id = "test_ghoul"
+name = "Test Ghoul"
+health_percent = 20
+speed_percent = 100
+lifetime_ms = 20_000
+cap = 3
+cap_raised_by = [{ ability = "test_command", add = 2 }]
+leash_mm = 30_000
+follow_mm = 3_000
+model = "ghoul"
+school = "Necromancy"
+attack = { reach_mm = "melee", swing_ms = 1_500, damage = 600, categories = ["Pet"] }
+# Grave Wardens' transfer (ADR 0113): Test Ghouls guarding an ally within
+# 10 m of it (proposed: the kit names no range) take 40% of each blow on
+# it between them, after its reductions.
+guard = { percent = 40, stage = "AfterReductions", range_mm = 10_000 }
+
+# Raise Dead's shape: one Test Ghoul beside the caster.
+[[abilities]]
+id = "test_raise"
+name = "Test Raise"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_ghoul" }]
+
+# Grasping Hands' shape: a Test Ghoul rises beside each enemy hit, up to 3.
+# Reaper's Crescent's too: each costs 10 Momentum (one not paid for does
+# not rise), and at least two rise when it hits anyone.
+[[abilities]]
+id = "test_hands"
+name = "Test Hands"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_ghoul", at = "Target", cost = { resource = "Momentum", amount = 10 }, min_total = 2 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Unleash the Starved's shape: the caster's Test Ghouls attack the target
+# for 6 s, swinging 50% faster; it needs at least one.
+[[abilities]]
+id = "test_unleash"
+name = "Test Unleash"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+summons = { unit = "test_ghoul", at_least = 1 }
+effects = [{ type = "CommandSummons", unit = "test_ghoul", order = "Attack", duration_ms = 6_000, swing_percent = 50 }]
+
+# Grave Wardens' shape: two of the caster's Test Ghouls guard an ally for
+# 8 s; with none, one rises beside the ally first (and guards).
+[[abilities]]
+id = "test_wardens"
+name = "Test Wardens"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [
+  { type = "Conditional", condition = { type = "CasterSummons", unit = "test_ghoul", at_most = 0 }, then = [{ type = "Summon", unit = "test_ghoul", at = "Target" }] },
+  { type = "CommandSummons", unit = "test_ghoul", order = "Guard", duration_ms = 8_000, max = 2 },
+]
+
+# Ossuary Mantle's shape: consumes every Test Ghoul for a shield of 3 plus
+# 8% of the caster's maximum health per ghoul, 24% at most.
+[[abilities]]
+id = "test_ossuary"
+name = "Test Ossuary"
+vfx_id = "ward"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+dispel = "Magic"
+summons = { unit = "test_ghoul", at_least = 1, consume_all = true }
+effects = [{ type = "Shield", amount = 3, duration_ms = 12_000, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
+
+# Clutching Dead's shape: a 2.5 s stun, 4 s while one of the caster's Test
+# Ghouls stands within 3 m of the target; that Ghoul (the nearest) holds
+# the target meanwhile and does not claw (ADR 0111).
+[[abilities]]
+id = "test_clutch"
+name = "Test Clutch"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 30_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "Magic"
+effects = [
+  { type = "Conditional", condition = { type = "SummonWithin", unit = "test_ghoul", within_mm = 3_000 }, then = [{ type = "ApplyCC", category = "Stun", duration_ms = 4_000 }, { type = "CommandSummons", unit = "test_ghoul", order = "Hold", duration_ms = 4_000, max = 1, within_mm = 3_000 }], else = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_500 }] },
+]
+
+# Slice 1.10c (ADR 0111): the companion, relays and the mirror. Test
+# values, not a design. Test Hound is the Rootbound Hound's shape: a
+# companion with the full reference pool, 30% less damage taken and 50%
+# less from areas, regrowing 25 s after it is killed, a 40 m leash, 3 m
+# behind its owner, a 2 m bite every 2 s for 2% as Pet damage. This
+# fixture raises it with Test Call Hound; a roster class gets its
+# companion at round start from a `Companion` passive instead (which would
+# raise one for every melee fixture in every test).
+[[units]]
+id = "test_hound"
+name = "Test Hound"
+health_percent = 100
+damage_taken_percent = -30
+speed_percent = 100
+lifetime_ms = 0
+cap = 1
+leash_mm = 40_000
+follow_mm = 3_000
+model = "hound"
+school = "Beast"
+attack = { reach_mm = "melee", swing_ms = 2_000, damage = 600, categories = ["Pet"] }
+companion = { regrow_ms = 25_000, area_taken_percent = -50 }
+# Send the Hound's Guard (ADR 0113): the hound, within 10 m of the ally it
+# guards (proposed: the kit keeps it within 3 m), takes 15% of each blow
+# on it, after the ally's reductions.
+guard = { percent = 15, stage = "AfterReductions", range_mm = 10_000 }
+
+# Umbral Double's shape: an untargetable shade beside the target for 8 s
+# that repeats the owner's Test Cleave on that target at 40% as Shadow
+# damage, fading once the target is more than 25 m from the owner.
+[[units]]
+id = "test_shade"
+name = "Test Shade"
+health_percent = 10
+speed_percent = 100
+lifetime_ms = 8_000
+cap = 1
+leash_mm = 25_000
+follow_mm = 0
+model = "shade"
+school = "Umbral"
+untargetable = true
+attack = { reach_mm = "melee", swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
+mirror = { percent = 40, abilities = ["test_cleave", "test_reel"], categories = ["Shadow"] }
+
+# Raises the Test Hound beside the caster (a new one replaces the old).
+[[abilities]]
+id = "test_call_hound"
+name = "Test Call Hound"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_hound" }]
+
+# Send the Hound's shape: Harry an enemy, Guard an ally, Heel on the
+# caster, until another order; a Beast command, usable while silenced.
+[[abilities]]
+id = "test_send"
+name = "Test Send"
+target_type = "EnemyOrFriendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+effects = [{ type = "CommandSummons", unit = "test_hound", order = "ByTarget" }]
+
+# Through the Hound's shape: a 1 s heal of 10% at 30 m that reaches an
+# ally out of the caster's range or sight within 15 m of the hound and in
+# its sight, checked at the start and the end of the cast.
+[[abilities]]
+id = "test_relay_mend"
+name = "Test Relay Mend"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Nature"
+dispel = "None"
+relay = { unit = "test_hound", mode = "Fallback", range_mm = 15_000 }
+effects = [{ type = "Heal", amount = 3_000 }]
+
+# Bowl Over's shape: the hound leaps to an enemy within 30 m of it and in
+# its sight and stuns it for 3 s with 3% Pet damage; refused while the
+# hound is down or has lost control; usable while silenced.
+[[abilities]]
+id = "test_bowl"
+name = "Test Bowl"
+vfx_id = "rush"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+relay = { unit = "test_hound" }
+effects = [
+  { type = "Leap", to = "Target", stop_mm = 1_000, speed_mm_per_s = 60_000, blocked_by_root = false, by = "Companion" },
+  { type = "ApplyCC", category = "Stun", duration_ms = 3_000 },
+  { type = "Damage", amount = 900, categories = ["Pet"] },
+]
+
+# Pack Oath's shape: a 4 s ring of 8 m around the hound (around the caster
+# while the hound is down), moving with it, healing up to 3 allies, the
+# caster included and never the hound, 500 a second.
+[[abilities]]
+id = "test_oath"
+name = "Test Oath"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "None"
+relay = { unit = "test_hound", mode = "Fallback" }
+effects = []
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 8_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 4_000
+interval_ms = 1_000
+rules = [{ when = "Tick", effects = [{ type = "Heal", amount = 500 }] }]
+
+# Trade Ground's shape: the caster and its hound within 40 m (no sight
+# needed) swap places.
+[[abilities]]
+id = "test_trade"
+name = "Test Trade"
+vfx_id = "blink"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 40_000
+cast_while_moving = true
+school = "None"
+dispel = "None"
+relay = { unit = "test_hound" }
+effects = [{ type = "Swap", with = "Companion" }]
+
+# Sink to the Roots' rising: the caster teleports beside its hound if it
+# stands in control (else nothing happens).
+[[abilities]]
+id = "test_rise"
+name = "Test Rise"
+vfx_id = "blink"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+dispel = "None"
+relay = { unit = "test_hound", mode = "Fallback" }
+effects = [{ type = "Teleport", to = "Companion", offset_mm = 1_000 }]
+
+# Gnaw Away's shape: an enemy within 6 m of the hound loses one absorb
+# shield, or if none, its newest buff.
+[[abilities]]
+id = "test_gnaw"
+name = "Test Gnaw"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+usable_while = ["Silence"]
+relay = { unit = "test_hound" }
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1, order = "Newest" }]
+
+# Umbral Double's shape: a Test Shade rises beside the target.
+[[abilities]]
+id = "test_umbral"
+name = "Test Umbral"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Summon", unit = "test_shade", at = "Target" }]
+
+# Carrion Bloom's shape: the caster's Test Ghoul nearest the target within
+# 40 m swells for 0.5 s, then bursts for 10% to up to 3 enemies within 5 m
+# of it (none if it falls meanwhile) and is spent.
+[[abilities]]
+id = "test_bloom"
+name = "Test Bloom"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Necromancy"
+dispel = "None"
+effects = [{ type = "Damage", amount = 3_000, categories = ["Shadow"] }]
+
+[abilities.area]
+shape = { type = "AroundSummon", unit = "test_ghoul", radius_mm = 5_000, consume = true }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 500
+warn_ms = 200
+
+# Slice 1.11 (ADR 0112): stealth. Test values shaped after the
+# Nightblade's Veil, not a design. Test Veil is Draw the Veil's shape:
+# drawn out of combat it lasts until broken, drawn in combat 6 s; enemies
+# beyond 2.5 m cannot see or target the bearer; 15% slower; it breaks on a
+# hostile ability, on damage dealt, and on damage taken after 1 s. No
+# cooldown out of combat, 120 s in combat.
+[[abilities]]
+id = "test_veil"
+name = "Test Veil"
+vfx_id = "veil"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+combat_cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000, speed_percent = -15 }]
+
+# Shroud the Eyes' shape: a 1.5 s cast of a 6 s incapacitate in melee
+# reach, instant from stealth, and it keeps stealth.
+[[abilities]]
+id = "test_shroud"
+name = "Test Shroud"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = false
+school = "Umbral"
+dispel = "Magic"
+keeps_stealth = true
+instant_in_stealth = true
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# An opener usable only from stealth: a 5% Physical weapon blow in melee
+# reach.
+[[abilities]]
+id = "test_ambush"
+name = "Test Ambush"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+conditions = [{ type = "CasterStealthed" }]
+effects = [{ type = "Damage", amount = 1_500, categories = ["Physical"] }]
+
+# Dusk Verdict's shape: 12% Physical, 16% from behind the target or from
+# stealth.
+[[abilities]]
+id = "test_dusk"
+name = "Test Dusk"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+effects = [
+  { type = "Conditional", condition = { type = "Any", conditions = [{ type = "CasterBehind" }, { type = "CasterStealthed" }] }, then = [{ type = "Damage", amount = 4_800, categories = ["Physical"] }], else = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }] },
+]
+
+# From the Dark's shape: an ambush deals 50% more and grants 40 Momentum;
+# Test Ambush and Test Dusk cast from behind their target grant 10.
+[[passives]]
+id = "test_from_the_dark"
+name = "Test From the Dark"
+effects = [
+  { type = "AmbushDamage", percent = 50 },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnAmbush", amount = 40 } },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnSpellFromBehind", amount = 10, abilities = ["test_ambush", "test_dusk"] } },
+]
+
+# Slice 1.12 (ADR 0113): links and bonds. Test values, not a design.
+# Kinbond's shape: a bond on another friend, one at a time, breaking after
+# 3 s more than 40 m apart or when the caster falls; 20% of every blow on
+# the ally moves to the caster before the ally's reductions, and healing
+# past full flows across it.
+[[abilities]]
+id = "test_kinbond"
+name = "Test Kinbond"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Blood"
+dispel = "None"
+effects = [
+  { type = "Link", leash = { range_mm = 40_000, break_ms = 3_000 }, one_per_caster = true, redirect = { percent = 20, stage = "BeforeReductions", to = "Caster" }, overheal = true },
+]
+
+# Communion's shape: for 8 s the caster and up to 2 allies within 30 m
+# share every blow evenly among those within 40 m of the struck one, and
+# the caster's heals on one of them echo at 40% to the others.
+[[abilities]]
+id = "test_communion"
+name = "Test Communion"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Blood"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 8_000, share = true, echo_percent = 40, reach_mm = 40_000 },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 30_000 }
+affects = "Allies"
+max_targets = 3
+
+# Shade Pact's shape: for 6 s 30% of every blow on the ally moves to the
+# caster after the ally's reductions.
+[[abilities]]
+id = "test_shade_pact"
+name = "Test Shade Pact"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 6_000, redirect = { percent = 30, stage = "AfterReductions", to = "Caster" } },
+]
+
+# Stand Over's shape: for 6 s 40% of every blow on the ally moves to the
+# caster's companion (the Test Hound), whose own reductions apply.
+[[abilities]]
+id = "test_stand_over"
+name = "Test Stand Over"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 40_000
+cast_while_moving = true
+school = "Beast"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 6_000, redirect = { percent = 40, stage = "AfterReductions", to = "Companion" } },
+]
+
+# Exchanged Hearts' shape: the caster and a friend within 20 m swap
+# current health (Blood for the loss: see the Blood rules).
+[[abilities]]
+id = "test_hearts"
+name = "Test Hearts"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Blood"
+dispel = "None"
+effects = [{ type = "SwapHealth", mode = "Values" }]
+
+# Vein Hook's shape: 8% Physical, healing the caster for half the damage
+# dealt.
+[[abilities]]
+id = "test_vein_hook"
+name = "Test Vein Hook"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Blood"
+effects = [{ type = "Damage", amount = 2_400, categories = ["Physical"], leech_percent = 50 }]
+
+# Threadwalk's shape: the caster teleports beside its bond partner within
+# 35 m, in sight.
+[[abilities]]
+id = "test_threadwalk"
+name = "Test Threadwalk"
+vfx_id = "blink"
+target_type = "BondPartner"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 35_000
+cast_while_moving = true
+school = "Blood"
+effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]
+
+# Slice 1.13a (ADR 0114): procs, ability modifiers, costs and cooldowns.
+# Test values, not a design.
+# Grit's and Champion's Guard's shape for 6 s: each direct enemy blow
+# taken grants 5 Momentum (at most once a second), each parry 10, and each
+# Physical blow dealt shields the caster for 50% of it.
+[[abilities]]
+id = "test_retort"
+name = "Test Retort"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 6_000, on = "OnHitTaken", direct = true, cooldown_ms = 1_000, effects = [{ type = "GainResource", resource = "Momentum", amount = 5 }] },
+  { type = "Proc", duration_ms = 6_000, on = "OnParry", effects = [{ type = "GainResource", resource = "Momentum", amount = 10 }] },
+  { type = "Proc", duration_ms = 6_000, on = "OnDamageDealt", category = "Physical", effects = [{ type = "Shield", amount = 0, duration_ms = 4_000, scale = { type = "Trigger", percent = 50 }, stack = "Add" }] },
+]
+
+# Cooldown procs for 10 s: each enemy cast the caster interrupts ends Test
+# Lunge's cooldown, and each control it lands takes 2 s off it.
+[[abilities]]
+id = "test_drill"
+name = "Test Drill"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 10_000, on = "OnInterrupt", effects = [{ type = "ReduceCooldown", abilities = ["test_lunge"], reset = true }] },
+  { type = "Proc", duration_ms = 10_000, on = "OnControlLanded", effects = [{ type = "ReduceCooldown", abilities = ["test_lunge"], by_ms = 2_000 }] },
+]
+
+# Quarantine Shroud's shape: for 8 s each enemy whose direct blow strikes
+# the ally deals 20% less damage for 4 s, once per enemy per shroud.
+[[abilities]]
+id = "test_quarantine"
+name = "Test Quarantine"
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "Proc", duration_ms = 8_000, on = "OnHitTaken", to = "Other", direct = true, once_per_unit = true, effects = [{ type = "DamageDone", percent = -20, duration_ms = 4_000, dispel = "Magic" }] },
+]
+
+# Roar of the Stands' and Molten Vigil's shape for 10 s: Test Quickdraw
+# casts at once, deals 50% more, splashes 50% of its damage onto up to 2
+# enemies within 3 m of its target, and its extra effect turns on. When
+# the rally runs out (not when it is dispelled), the caster heals 1,000,
+# gains 10 Momentum and rises beside its companion if it stands within
+# 40 m (Sink to the Roots).
+# Casting it takes 2 s off Test Lunge's cooldown.
+[[abilities]]
+id = "test_rally"
+name = "Test Rally"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 10_000, abilities = ["test_quickdraw"], instant = true, amount_percent = 50, splash = { radius_mm = 3_000, max_targets = 2, percent = 50 } },
+  { type = "Proc", duration_ms = 10_000, on = "OnExpire", range_mm = 40_000, effects = [{ type = "Heal", amount = 1_000 }, { type = "GainResource", resource = "Momentum", amount = 10 }, { type = "Teleport", to = "Companion", offset_mm = 1_000 }] },
+  { type = "ReduceCooldown", abilities = ["test_lunge"], by_ms = 2_000 },
+]
+
+# Plague Bell's and Ichor Carapace's shape for 10 s: abilities tagged
+# `test_costly` cost half their Mana, cool down in at most 2 s, and pay
+# health costs in Mana (1 per 1% of the reference pool). While it lasts
+# the Test Reflexes procs and the capped Momentum rule act.
+[[abilities]]
+id = "test_bell"
+name = "Test Bell"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 10_000, tags = ["test_costly"], resource = "Mana", cost_percent = -50, cooldown_ms = 2_000, pay_health_in = { resource = "Mana", per_percent = 1 } },
+]
+
+# Charges: two uses, each back 6 s after it was spent; a 1.5 s cast with
+# an extra 500 damage while a modifier names it (`Empowered`).
+[[abilities]]
+id = "test_quickdraw"
+name = "Test Quickdraw"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 6_000
+charges = 2
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Martial"
+effects = [
+  { type = "Damage", amount = 1_000, categories = ["Physical"] },
+  { type = "Conditional", condition = { type = "Empowered" }, then = [{ type = "Damage", amount = 500, categories = ["Physical"] }] },
+]
+
+# Score the Air's and Shadeslip's shape: a 10 s cooldown that leaves Test
+# Quickdraw no charge for 3 s (a shared cooldown), its Mana back if
+# its target dies within 1 s, and one cast ignoring the cooldown at an
+# enemy under the caster's Test Challenge.
+[[abilities]]
+id = "test_lunge"
+name = "Test Lunge"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+tags = ["test_costly"]
+shared_cooldown = { abilities = ["test_quickdraw"], ms = 3_000 }
+refund_on_kill = { within_ms = 1_000 }
+free_at_aura = "test_challenge"
+effects = [{ type = "Damage", amount = 1_200, categories = ["Physical"] }]
+
+# Passive procs while Test Bell lasts: Sun Tithe's shape (each Physical
+# blow dealt shields the lowest-health ally within 12 m for 40% of it,
+# adding up to 20% of its health; 60% under Test Rally), Hollow Brand's
+# refresh by the Test Ghoul's claws, Harry's slowing bite (the Test
+# Hound's swings under an Attack order slow by 50% for 2 s), and each
+# control landed takes 2 s off Test Lunge's cooldown.
+[[abilities]]
+id = "test_reflexes"
+name = "Test Reflexes"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+passive = true
+dispel = "None"
+effects = [
+  { type = "Proc", on = "OnDamageDealt", category = "Physical", to = "LowestHealthAlly", range_mm = 12_000, while_aura = "test_bell", unless_aura = "test_rally", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 40 }, stack = "Add", max_percent = 20 }] },
+  { type = "Proc", on = "OnDamageDealt", category = "Physical", to = "LowestHealthAlly", range_mm = 12_000, while_aura = "test_rally", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 60 }, stack = "Add", max_percent = 20 }] },
+  { type = "Proc", on = "OnPetHit", units = ["test_ghoul"], to = "Other", while_aura = "test_bell", effects = [{ type = "RefreshAura", ability = "test_venom" }] },
+  { type = "Proc", on = "OnPetHit", units = ["test_hound"], order = "Attack", to = "Other", while_aura = "test_bell", effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 2_000, dispel = "None" }] },
+]
+
+# The passives of slice 1.13a: Test Reflexes' procs, heals 10% stronger
+# while the companion is down, and Champion's Challenge's shape (while
+# Test Bell lasts, each blow taken from an enemy under the caster's Test
+# Challenge grants 4 Momentum, at most 6 a second).
+[[passives]]
+id = "test_reflexes_passive"
+name = "Test Reflexes"
+effects = [
+  { type = "Proc", ability = "test_reflexes" },
+  { type = "HealingDone", percent = 10, companion_down = true },
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnDamageTaken", amount = 4, from_aura = "test_challenge", while_aura = "test_bell", per_second = 6 } },
+]
+
+# Slice 1.13b (ADR 0115): channels and casting while moving. Test values,
+# not a design.
+#
+# Millwheel's shape: a 3 s channel at an enemy within 4 m (its start
+# condition), walked at 70% speed, paid and cooling down as it starts,
+# whose four pulses strike, within 4 m of the caster wherever it stands
+# then, its target and up to 2 other enemies bearing the caster's Test Pin
+# or Test Venom (the Gladiator's debuffs' stand-ins), the target first.
+[[abilities]]
+id = "test_millwheel"
+name = "Test Millwheel"
+vfx_id = "nova"
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 30
+cast_time_ms = 3_000
+cooldown_ms = 35_000
+gcd = "Normal"
+range_mm = 4_000
+cast_while_moving = true
+school = "Martial"
+effects = [{ type = "Damage", amount = 900, categories = ["Physical"] }]
+
+[abilities.channel]
+pulses = 4
+move_percent = 70
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+filters = [
+  { type = "Any", conditions = [
+    { type = "IsCastTarget" },
+    { type = "TargetHasAura", ability = "test_pin", own = true },
+    { type = "TargetHasAura", ability = "test_venom", own = true },
+  ] },
+]
+
+# Floodtide Canticle's shape: a 4 s channel that must stand still, eight
+# pulses healing the caster and its two nearest allies within 12 m, and
+# only if it runs its full length one harmful effect off each of them
+# (any dispel type, no crowd control) and 20 Energy (the class's gain
+# rule above).
+[[abilities]]
+id = "test_floodtide"
+name = "Test Floodtide"
+vfx_id = "mend"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 4_000
+cooldown_ms = 120_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = false
+school = "Song"
+effects = [{ type = "Heal", amount = 1_200 }]
+
+[abilities.channel]
+pulses = 8
+on_complete = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 1 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Allies"
+max_targets = 3
+
+# A channel whose pulses stay where it began: 2 s, walked at full speed,
+# two pulses on up to 3 enemies within 3 m of where the caster stood as
+# it started.
+[[abilities]]
+id = "test_wake"
+name = "Test Wake"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 2_000
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+effects = [{ type = "Damage", amount = 600, categories = ["Shadow"] }]
+
+[abilities.channel]
+pulses = 2
+follow = false
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Sap Draught's "usable while moving" on a timed cast: a 1 s self-heal
+# that walking does not stop (Sap Draught itself is instant, and an
+# instant is always usable while moving).
+[[abilities]]
+id = "test_draught"
+name = "Test Draught"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_000
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "Heal", amount = 3_600 }]
+
+# Slice 1.13c (ADR 0116): spreading and consuming damage over time. Test
+# values, not a design. Test Fever is Catching Fever's shape on one strain:
+# a poison and a healing reduction that every 3 s jump from each enemy
+# bearing them to the nearest enemy within 5 m in sight, while fewer than
+# 3 enemies bear them; a copy keeps its carrier's time left, at most 4 s
+# (and the healing reduction at most 2 s, its own `spread_max_ms`). Each
+# jump grants its caster 5 Energy.
+[[abilities]]
+id = "test_fever"
+name = "Test Fever"
+vfx_id = "hex"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+spread = { every_ms = 3_000, radius_mm = 5_000, max_hosts = 3, copy_max_ms = 4_000 }
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 12_000, tick_interval_ms = 1_000, categories = ["Poison"] },
+  { type = "HealingTaken", percent = -30, duration_ms = 12_000, spread_max_ms = 2_000, dispel = "None" },
+]
+
+# Caustic Rupture's shape: a blow, then if the target carries the
+# caster's Test Fever it is consumed and what its pulses had left is dealt
+# at once, at 150% (in a branch, as the kit words it: a consume of nothing
+# does nothing either way).
+[[abilities]]
+id = "test_rupture"
+name = "Test Rupture"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+effects = [
+  { type = "Damage", amount = 1_000, categories = ["Poison"] },
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "test_fever", own = true }, then = [{ type = "ConsumeAura", ability = "test_fever", percent = 150 }] },
+]
+
+# Plague Bell's shape on spreading: for 10 s the caster's Test Fever
+# jumps every 1 s and reaches 8 m (its host cap stays 3).
+[[abilities]]
+id = "test_toll"
+name = "Test Toll"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 10_000, abilities = ["test_fever"], spread = { every_ms = 1_000, radius_mm = 8_000 } },
+]
+
+# Ground anchors (slice 1.14, ADR 0117): the Riftcaller's Tears, with the
+# kit's numbers (15 s, at most 2, 3 during Test Rend).
+[[anchors]]
+id = "test_tear"
+name = "Test Tear"
+lifetime_ms = 15_000
+cap = 2
+cap_raised_by = [{ ability = "test_rend", add = 1 }]
+model = "tear"
+
+# Score the Air's shape: a Test Tear at a point in sight, no area effect
+# (the circle only names the point, as Test Blink's does).
+[[abilities]]
+id = "test_score"
+name = "Test Score"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 8_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "OpenAnchor", anchor = "test_tear", at = "Point" }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 1_000 }
+affects = "Allies"
+max_targets = 1
+
+# Seam Collapse's shape: every Test Tear flares for 0.4 s, then up to 3
+# enemies within 5 m of one (each by its nearest) take damage and are
+# pulled to its centre, and every Tear closes.
+[[abilities]]
+id = "test_collapse"
+name = "Test Collapse"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+effects = [
+  { type = "Damage", amount = 4_200, categories = ["Arcane"] },
+  { type = "Pull", to = "Centre", distance_mm = 5_000, duration_ms = 300 },
+]
+
+[abilities.anchor]
+kind = "test_tear"
+pick = "All"
+consume = true
+
+[abilities.area]
+shape = { type = "AroundAnchors", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 400
+warn_ms = 400
+
+# Misplace's shape: the enemy teleported to the caster's newest Test Tear
+# within 20 m of it, which closes once it moves, then rooted 2 s from the
+# landing (Displacement diminishing returns: the second lands halfway,
+# the third does not move it and keeps the Tear).
+[[abilities]]
+id = "test_rift"
+name = "Test Rift"
+vfx_id = "blink"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "TeleportTarget", to = "Anchor" },
+  { type = "ApplyCC", category = "Root", duration_ms = 2_000 },
+]
+
+[abilities.anchor]
+kind = "test_tear"
+within_mm = 20_000
+from = "Target"
+consume = true
+
+# Seamrend's shape on Tears: for 12 s the caster holds 3 Test Tears and
+# Test Score cools down in 4 s.
+[[abilities]]
+id = "test_rend"
+name = "Test Rend"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 500
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 12_000, abilities = ["test_score"], cooldown_ms = 4_000 },
+]
+
+# Slice 1.15 (ADR 0118): control behaviour apart from the DR category, and
+# aura rules (M63, M64). Test values, not a design; they cost nothing.
+
+# A fear-category hold: the target stands still, immune to damage and to
+# harmful effects and untargetable by enemies, and damage never breaks it.
+# It counts toward Fear diminishing returns.
+[[abilities]]
+id = "test_hold"
+name = "Test Hold"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "ApplyCC", category = "Fear", duration_ms = 4_000, motion = "Still", breaks = { type = "Never" }, immune = { to = ["Damage", "Harmful"], untargetable = true } },
+]
+
+# A fear any damage breaks.
+[[abilities]]
+id = "test_startle"
+name = "Test Startle"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000, breaks = { type = "AnyDamage" } }]
+
+# Bloodless Swoon's and Slumber Phial's rules on one incapacitate: on one
+# unit at a time per caster (a new cast ends the old one), and landing
+# cures the caster's own damage over time on the unit.
+[[abilities]]
+id = "test_swoon"
+name = "Test Swoon"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+one_target = true
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 7_000, cure_own_periodic = true }]
+
+# Bristling Howl's shape: up to 3 enemies within 8 m of the hound (of the
+# caster while it is down) flee for 3 s from the hound (from the caster
+# while it is down).
+[[abilities]]
+id = "test_howl"
+name = "Test Howl"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Beast"
+dispel = "Magic"
+usable_while = ["Silence"]
+relay = { unit = "test_hound", mode = "Fallback" }
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 3_000, flee_from = "Companion" }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 8_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Fume Flask's shape: a 6 s zone of 6 m at a point; up to 3 enemies inside
+# take 450 Poison a second and catch Test Fever's poison (its effect 0, the
+# same strain, spreading as it does) on entering and each second.
+[[abilities]]
+id = "test_flask"
+name = "Test Flask"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+interval_ms = 1_000
+rules = [
+  { when = "Enter", effects = [{ type = "ApplyAura", ability = "test_fever", effect = 0 }] },
+  { when = "Tick", effects = [{ type = "Damage", amount = 450, categories = ["Poison"] }, { type = "ApplyAura", ability = "test_fever", effect = 0 }] },
+]
+
+# A shield its ability makes undispellable by type (`None`): a purge never
+# takes it; only a shield break does (ADR 0105).
+[[abilities]]
+id = "test_iron_ward"
+name = "Test Iron Ward"
+vfx_id = "ward"
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "Shield", amount = 3_000, duration_ms = 8_000 }]
+
+# Guardbreaker's rules (the user's decision 2026-12-13): breaks every absorb
+# shield on the target whatever its dispel type (not a dispel), then purges
+# one Magic buff at random, then hits it.
+[[abilities]]
+id = "test_shatter"
+name = "Test Shatter"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "BreakShields" },
+  { type = "Purge", types = ["Magic"], priority = ["Buffs"], max = 1 },
+  { type = "Damage", amount = 1_800, categories = ["Physical"] },
+]
+
+# Nightblade step a (ADR 0118 and ADR 0115, amended): an ability that puts
+# on another ability's aura directly, and an area whose main target takes
+# more. Test values, not a design.
+
+# Hollow Rend's shape: a Magic shadow wound of 300 a second for 6 s that
+# puts on Test Sear's healing reduction (its effect 0, the same aura: a
+# recast of either starts it over, never a second).
+[[abilities]]
+id = "test_wound"
+name = "Test Wound"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Shadow"] },
+  { type = "ApplyAura", ability = "test_sear", effect = 0 },
+]
+
+# Twilight Reel's shape: up to 3 enemies within 3 m of the target, the
+# target first; the cast's target takes 2,400 and each other 1,200.
+[[abilities]]
+id = "test_reel"
+name = "Test Reel"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Conditional", condition = { type = "IsCastTarget" }, then = [{ type = "Damage", amount = 2_400, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_200, categories = ["Shadow"] }] },
+]
+
+[abilities.area]
+shape = { type = "AroundTarget", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Immune to Shadow damage for 4 s only: a shade's Shadow copy is refused
+# while its owner's Physical blow lands (ADR 0111, amended).
+[[abilities]]
+id = "test_shadow_ward"
+name = "Test Shadow Ward"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Immunity", duration_ms = 4_000, category = "Shadow" }]
+
+# The shield fixtures' blow (ADR 0103): more than the ward, less than the
+# ward and the clot ward together. Pulse was that blow until the user cut
+# it to 1,500 (2026-12-13); this keeps its old 7,500.
+[[abilities]]
+id = "test_strike"
+name = "Test Strike"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]

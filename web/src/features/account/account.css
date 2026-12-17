@@ -84,7 +84,7 @@
   gap: 6px;
 }
 .account-handle {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 .account-confirm {
   display: grid;
@@ -108,7 +108,7 @@
 }
 .account-name-field input {
   width: 17ch;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 /* Match history (ADR 0087): the record, then one row per match that opens

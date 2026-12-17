@@ -68,13 +68,31 @@
   outline-offset: 2px;
   filter: none;
 }
+/* The slot's key, readable over any icon (the user's request of
+   2026-12-15): bold sans-serif scaled with the slot, the bars' text tone
+   with their outline; only the first binding, shortened (the tooltip
+   names both in full). */
 .action-slot kbd {
   display: block;
   position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: 10px;
+  top: 3px;
+  right: 4px;
   z-index: 2;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: max(12px, calc(var(--action-slot-size, 64px) * 0.24));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--pal-night-12);
+  text-shadow:
+    0 0 1px var(--pal-night-1),
+    0 0 1px var(--pal-night-1),
+    0 0 2px var(--pal-night-1),
+    1px 1px 1px var(--pal-night-1);
+  pointer-events: none;
 }
 .spell-symbol {
   font-size: 33px;
@@ -134,11 +152,68 @@
 .cooldown[hidden] {
   display: none;
 }
+/* A school locked by an interrupt (ADR 0107): the spell is greyed under a
+   dark veil with an arcane edge, its school's name above the time left.
+   Proposed, pending human review (docs/UI-REVIEW.md). */
+.action-slot[data-locked="true"] {
+  border-color: var(--pal-arcane-3);
+}
+/* A buff changes the spell now (ADR 0114): a rim in the palette accent,
+   unless a lockout or an unusable state already marks the rim. */
+.action-slot[data-modified="true"]:not([data-locked="true"]):not([data-unusable]) {
+  border-color: var(--pal-gold-5);
+}
+/* Charges held (ADR 0114), bottom right over the icon. */
+.spell-charges {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  z-index: 2;
+  font-size: max(11px, calc(var(--action-slot-size, 64px) * 0.2));
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-gold-5);
+  text-shadow: 0 1px 2px var(--pal-obsidian-5);
+}
+.school-lockout {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  border-radius: max(0px, calc(var(--radius-2) - 2px));
+  background: color-mix(in srgb, var(--pal-night-1) 73%, transparent);
+  color: var(--pal-night-12);
+  text-shadow: 0 0 3px var(--pal-night-1);
+  pointer-events: none;
+}
+.school-lockout-school {
+  font-size: max(9px, calc(var(--action-slot-size, 64px) * 0.16));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--pal-arcane-5);
+  text-transform: uppercase;
+}
+.school-lockout-time {
+  font-size: max(14px, calc(var(--action-slot-size, 64px) * 0.3));
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
 .spellbook-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   align-content: start;
+}
+/* The player's class guide (ADR 0124), under the spells. */
+.spellbook-guide {
+  display: flex;
+  justify-content: flex-end;
 }
 .spellbook-icon {
   width: min(var(--action-slot-size, 64px), 100%);

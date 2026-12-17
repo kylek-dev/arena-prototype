@@ -1,18 +1,61 @@
 # Gladiator
 
-**Role:** Melee · **Status:** Proposal, 2026-12-12 (revised: area limits)
+**Role:** Melee · **Status:** Built and playable, 2026-12-13 (Phase 3 pilot,
+steps a–g; see [Status](#status)); proposed 2026-12-12 (revised: area limits)
 **Resource:** Momentum (0–100, starts at 0). Gained by landing weapon blows
-(+8), by builder and gap-closer abilities, by being struck by enemy weapon
-blows or melee abilities (+3 per hit) and by landing control in front of the
-crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
+(+8), by builder abilities and its gap closer Headlong (Vaulting Strike
+builds none), by being struck by enemy weapon blows or melee abilities (+3
+per hit) and by landing control in front of the crowd (passive Spectacle). Spent on hard hits, control and self-heal. Decays
 by 10 per second after 6 s without dealing or taking damage, so a Gladiator
 who disengages loses the charge built up in the fight.
 **Auto attacks:** two-handed greatsword: every 3 s for 3% Physical damage,
 +8 Momentum per swing (passive Two-Handed Arc).
-**Range:** melee 2 m; Broadside's cone reaches 4 m and Fistful of Sand 5 m;
+**Range:** melee reach, 5 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 5 m since the user's decision 2026-12-14, was 2 m); Broadside's cone reaches 6 m (the user's decision 2026-12-14, was 4 m) and Fistful of Sand 5 m (now equal to it);
 gap closers reach 25 m.
 **Damage categories / schools:** all damage is Physical. All abilities belong
 to the **Martial** school for interrupt lockouts (see Open questions).
+
+## Status
+
+Built in Phase 3 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)
+as the pilot (2026-12-13). What is implemented:
+
+- **Data** (step a): [`assets/data/classes/gladiator.toml`](../../assets/data/classes/gladiator.toml)
+  holds all 19 class abilities, the passive Spectacle, Two-Handed Arc as
+  its `[auto_attack]`, the Momentum rules and its health pool (33,000,
+  proposed); the shared Break Free closes the kit. Every lasting effect is
+  undispellable (Martial); Guardbreaker uses `BreakShields`.
+- **Rules and tests** (step b): the attack input swings the greatsword for a
+  class with a weapon ([ADR 0125](../decisions/0125-attack-input-per-class.md));
+  24 behaviour tests cover every ability and the kit's signature rules, and
+  `cargo run -p arena-headless` plays a scripted Gladiator scenario.
+- **Bots and playability** (step c): bots play the kit from
+  [`assets/data/bots/gladiator.toml`](../../assets/data/bots/gladiator.toml)
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)); a seed-swept
+  proof sees every ability used. The class is **playable**: the class picker
+  offers it and bots pick it.
+- **Icons** (step d): 22 of 22 painted, none pending: the 19 abilities,
+  the weapon attack (Two-Handed Arc), the passive Spectacle and the class
+  emblem, which the class picker and the guide header now show. The last
+  7 (Vaulting Strike, Serrated Draw, Guardbreaker, Champion's Challenge,
+  Spectacle, the emblem and a reworked Champion's Guard) were made by the
+  user in the Gemini web app from the same prompts and references
+  ([assets/README.md](../../assets/README.md), part 3). Pending human
+  review.
+- **Looks** (step e): every ability and the swings have a look of their own
+  in `assets/data/visuals.toml`, and the Gladiator alone holds its
+  greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  The clips are placeholders: strikes and swings play the kits' unarmed
+  Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.
+- **Tooltips and guide** (step f): every ability's tooltip is a template
+  filled from the data, its numbers included (placeholders added for gains,
+  conditional amounts, health windows, the purge and a channel's speed, [ADR 0121](../decisions/0121-tooltips-from-data.md)'s
+  amendment); a page test snapshots every filled tooltip. The in-game guide
+  ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
+  data (`checked = true`). Pending human review.
+
+Not built: two-handed animation clips, Vaulting Strike's colour-changing
+landing marker, tooltip text for passives (see Open questions).
 
 ## Identity
 
@@ -72,17 +115,26 @@ opponents can see the 80% and 20% windows coming.
 
 **Totals:** 20 actives (19 class abilities plus the shared Break Free),
 2 passives (Two-Handed Arc, Spectacle). **Area abilities (3):**
-- **Area damage (2, melee limit 1–2):** Millwheel (around caster 4 m; only
+- **Area damage (2, melee limit 1–2):** Millwheel (around caster 6 m; only
   the main target and enemies carrying one of the Gladiator's debuffs; cap 3;
   35 s), Vaulting Strike (landing circle 3 m; only during Roar of the Stands;
   cap 3; 45 s).
 - **Area crowd control (1, melee limit 0–1):** Broadside (cone knockback, cap
-  2, Displacement diminishing returns).
+  3, Displacement diminishing returns).
 - **Team zone:** none.
 
 No spammable area damage: the filler and the weapon blows hit one target.
 
 ## Abilities
+
+**Numbers:** the amounts below are the design intent, written as
+percentages of the 30,000 reference pool. The source of every number in
+play is [`assets/data/classes/gladiator.toml`](../../assets/data/classes/gladiator.toml)
+(shared rules such as the global cooldown, diminishing returns and the
+6 s out-of-combat wait in [`combat.toml`](../../assets/data/combat.toml)):
+tune there, not here. The data matches this file as of 2026-12-13, with the
+additions listed under Open questions; where they ever differ, the data is
+what plays.
 
 ### Damage & Burst
 
@@ -90,9 +142,10 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** 4.5 s · **GCD:** normal
 - **Cost:** generates 15 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 6% Physical damage.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the bread-and-butter swing that fills the bar between spenders.
 - **Icon brief:** a greatsword blade trailing a pale arc of sand, warm ochre
   on dark stone, motion-blurred and confident.
@@ -101,10 +154,11 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Core Spender / Hard-Hitter
 - **Cast:** instant · **Cooldown:** 6 s · **GCD:** normal
 - **Cost:** 40 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 14% Physical damage. If the target is stunned, 18% instead
   (Conditional: target stunned).
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the main spender; save it for Skull Ringer to force a defensive.
 - **Icon brief:** a two-handed overhead blow seen from below, blade
   silhouetted against a bright arena sky, gold highlights.
@@ -128,16 +182,17 @@ No spammable area damage: the filler and the weapon blows hit one target.
   damage)
 - **Cast:** channel 3 s (can move at 70% speed) · **Cooldown:** 35 s · **GCD:** normal
 - **Cost:** 30 Momentum
-- **Range / target:** Self; needs the current enemy target within 4 m to start
-- **Area:** around caster 4 m; hits the current target plus up to 2 other
+- **Range / target:** Self; needs the current enemy target within 6 m to start (the user's decision 2026-12-14, was 4 m)
+- **Area:** around caster 6 m (the user's decision 2026-12-14, was 4 m); hits the current target plus up to 2 other
   enemies that carry one of the Gladiator's debuffs (Heel Cutter's slow,
   Serrated Draw or Champion's Challenge), nearest first; cap 3; not
   telegraphed, but the spin is plainly visible for its whole duration and
   the qualifying debuffs show on the enemies
 - **Effects:** 4 pulses, one every 0.75 s, each dealing 3% Physical damage
-  to each qualifying enemy within 4 m (12% per enemy in total). Unmarked
+  to each qualifying enemy within 6 m (12% per enemy in total). Unmarked
   enemies other than the current target are not hit. Interrupting or
   stunning the Gladiator ends the channel.
+- **Dispel:** None (physical: weapon blows, nothing lasts).
 - **Use:** pressure between Roar windows on the kill target; it reaches a
   second enemy only if the Gladiator set it up first, for example the
   challenged attacker drawn onto it by Champion's Challenge or a slowed
@@ -149,10 +204,13 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Execute / Finisher (secondary: opener)
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
 - **Cost:** 30 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** usable only when the target is above 80% or below 20%
-  health. Above 80%: 16% Physical damage. Below 20%: 22% Physical damage.
+  health. Above 80%: 16% Physical damage. Below 20%: about 17% Physical
+  damage (5,000; the user's decision after the Nightblade measurement,
+  2026-12-13; was 22%, 6,600).
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** the bookend: open a fight on a fresh target with Headlong,
   Sweeping Cut, Decapitate; finish a beaten one through healing.
 - **Icon brief:** a greatsword edge level with a helmet's neckline, a
@@ -164,10 +222,11 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** off
 - **Cost:** none
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 2% Physical damage; interrupts the current cast and locks
   out that spell's school for 3 s.
+- **Dispel:** None (physical: a weapon blow; the lockout is not an effect).
 - **Use:** stop a big heal or a crowd-control cast; it is on a short
   cooldown, so press it often.
 - **Icon brief:** a heavy round pommel striking a gauntleted wrist, sparks,
@@ -177,9 +236,10 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Hard Stun
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** 20 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage and a 4 s Stun.
+- **Dispel:** None (a martial stun is never dispellable).
 - **Use:** lock the kill target during Roar of the Stands so it cannot press
   defensives; follow with Crowd-Pleaser.
 - **Icon brief:** a hilt cracking against a dented helm, concentric ringing
@@ -192,6 +252,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Range / target:** 5 m, Enemy
 - **Area:** single target
 - **Effects:** Incapacitate (blinded) for 3 s; any damage breaks it.
+- **Dispel:** None (a martial blind is never dispellable).
 - **Use:** peel an attacker off a teammate, or blind the healer before a
   Roar window. Millwheel can break it if the blinded enemy carries one of
   the Gladiator's debuffs, so blind an unmarked enemy.
@@ -202,9 +263,10 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Snare / Slow
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 10 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage; 50% movement slow for 8 s.
+- **Dispel:** None (a physical slow is never dispellable).
 - **Use:** keep a kiting caster in reach; refresh it before it expires. A
   slowed second enemy also qualifies for Millwheel.
 - **Icon brief:** a low greatsword swipe at an armoured heel, a smear of
@@ -214,13 +276,14 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Root / Knockback / Pull (area crowd control)
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** none
-- **Range / target:** 4 m, Cone 120°
-- **Area:** cone 4 m/120°; up to 3 enemies (nearest to the caster first);
+- **Range / target:** 6 m, Cone 120° (the user's decision 2026-12-14, was 4 m)
+- **Area:** cone 6 m/120°; up to 3 enemies (nearest to the caster first);
   not telegraphed (instant, readable from the caster's facing)
 - **Effects:** knockback of 5 m directly away from the caster; no damage.
   Knockbacks share the Displacement diminishing returns kind: each enemy
   hit gets its own diminishing returns, so a second displacement within the
   window moves it 2.5 m and a third does not move it.
+- **Dispel:** None (a physical knockback; nothing lasts).
 - **Use:** swat melee attackers off a healer, push enemies out of a
   team's zone or across a line-of-sight blocker.
 - **Icon brief:** the flat of a broad blade striking like a door slamming,
@@ -273,7 +336,9 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Cost:** 40 Momentum
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** heals 10% instantly and 10% more over 8 s (heal over time).
+- **Effects:** heals 7% instantly and about 7% more over 8 s (heal over
+  time; the user's decision 2026-12-14: every Gladiator self-heal 30% lower,
+  was 10% and 10%; 262 a second, 2,096 in all).
 - **Use:** stabilise when the healer is controlled; costs the Momentum that
   would have been a Crowd-Pleaser.
 - **Icon brief:** a battered tin flask raised in salute, liquid catching
@@ -305,6 +370,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Effects:** leaps to the chosen point over low obstacles. Outside Roar
   of the Stands it deals no damage. During Roar of the Stands, on landing,
   4% Physical damage to up to 3 enemies within 3 m.
+- **Dispel:** None (physical landing damage; nothing lasts).
 - **Use:** escape a melee or a zone at any time; during Roar, land on the
   enemy group around their healer to open the window. Enemies who read the
   gold marker can step out.
@@ -329,10 +395,11 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Healing Reduction Debuff
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 10 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** 4% Physical damage; debuff for 10 s: healing received
   reduced by 35%.
+- **Dispel:** None (physical, and healing reduction is never dispellable).
 - **Use:** keep it on the kill target before and during every burst
   window.
 - **Icon brief:** the serrated back edge of a greatsword dragged across
@@ -342,10 +409,12 @@ No spammable area damage: the filler and the weapon blows hit one target.
 - **Category:** Offensive Purge / Strip
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 20 Momentum
-- **Range / target:** 2 m, Enemy
+- **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
-- **Effects:** removes every absorb shield and the most recently applied
-  buff from the target, then deals 6% Physical damage.
+- **Effects:** breaks every absorb shield on the target, whatever its
+  dispel type (a shield break, not a dispel), and purges one Magic buff
+  drawn at random from its purgeable buffs, then deals 6% Physical damage.
+- **Dispel:** None (physical: a weapon blow, nothing lasts).
 - **Use:** tear off a healer's shield or an external save before the
   Crowd-Pleaser lands.
 - **Icon brief:** a greatsword point shattering a translucent shield into
@@ -361,6 +430,7 @@ No spammable area damage: the filler and the weapon blows hit one target.
   marker: the target deals 30% less damage to everyone except the
   Gladiator. Each of its hits on the Gladiator grants 5 Momentum. The
   challenged enemy qualifies for Millwheel.
+- **Dispel:** None (a martial debuff is never dispellable).
 - **Use:** call out the enemy bursting a teammate: it must fight you or do
   much less damage.
 - **Icon brief:** a greatsword pointed straight at the viewer, a thrown
@@ -439,10 +509,10 @@ and never give Decapitate a window.
   spells, or simply wait 6 s.
 - Millwheel is a visible spin: only the Gladiator's target and enemies
   showing its slow, Serrated Draw or challenge marker are hit, so marked
-  enemies step out of its 4 m radius.
+  enemies step out of its 6 m radius.
 - Vaulting Strike shows its landing marker during the flight, gold when it
   will deal damage.
-- Broadside is a 4 m cone from the front and moves at most three enemies:
+- Broadside is a 6 m cone from the front and moves at most three enemies:
   stay out of the Gladiator's facing near ledges and blockers.
 - Healers can top a target above 20% to close the execute window; a
   fresh target can take a small hit before the opener to close the 80%
@@ -450,7 +520,7 @@ and never give Decapitate a window.
 
 ## New mechanics
 
-- **Area resolution:** cone with a 2-enemy cap (Broadside); around caster
+- **Area resolution:** cone with a 3-enemy cap (Broadside); around caster
   with a per-enemy filter "carries one of the caster's listed debuffs" plus
   the current target and a 3-enemy cap (Millwheel); ground circle at a
   landing point gated by a caster aura, 3-enemy cap (Vaulting Strike);
@@ -473,7 +543,8 @@ and never give Decapitate a window.
   diminishing returns kind (Broadside).
 - **Frontal parry:** facing check that negates melee damage from the front
   (Champion's Guard).
-- **Absorb shields and their removal, plus purging one buff** (Guardbreaker).
+- **Absorb shields and breaking every one whatever its dispel type, plus
+  purging one random buff** (Guardbreaker).
 - **Healing reduction** debuff (Serrated Draw).
 - **Target-conditional damage modifier:** less damage to everyone except
   the caster of the debuff (Champion's Challenge).
@@ -486,9 +557,84 @@ and never give Decapitate a window.
 
 ## Open questions
 
-- Should Silence and interrupt lockouts stop Martial abilities, or only
-  weapon blows via Disarm? The current rule says Silence allows weapon blows;
-  Martial abilities sit between the two.
+- ~~Should Silence stop Martial abilities?~~ Decided 2026-12-12: no.
+  Silence allows weapon blows and Martial abilities.
+- ~~What does the attack input do for a class without a basic spell?~~
+  Decided 2026-12-13: for a class with a weapon, the attack input starts
+  its auto attack; casters keep a per-class basic spell. Built in step b
+  ([ADR 0125](../decisions/0125-attack-input-per-class.md)): the
+  Gladiator's `attack = { weapon = true }` engages its target with the
+  greatsword. Playable since step c (2026-12-13), when its bots learned the
+  kit from a priority list in data
+  ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md),
+  `assets/data/bots/gladiator.toml`). Balance information from the bot
+  proof (seeds 1 to 4, 2026-12-13), not judged: its bots lost every 1v1
+  (16 of 16, about 13 s) and every 2v2 (16 of 16, about 15 s) against the
+  test class's bots, whose shared four-spell kit is not a roster kit; 1v1
+  mirrors end in mutual draws.
+- ~~How do Guardbreaker's shield break and purge work?~~ Decided
+  2026-12-13: it breaks every absorb shield whatever its dispel type (a
+  shield break, not a dispel) and purges one Magic buff drawn at random.
+- ~~How many enemies does Broadside move?~~ Decided 2026-12-13: at most 3.
+- ~~Balance against the test class (its bots lost every match to the test
+  class's Pulse)?~~ Decided by the user after the Nightblade measurement
+  (2026-12-13): the shared Pulse 7,500 to 1,500, and Decapitate's execute
+  6,600 to 5,000. Re-measured with `cargo run -p arena-headless --
+  balance` ([BALANCE.md](../BALANCE.md)), seeds 1 to 4, not judged: the
+  Gladiator now wins every 1v1 and 2v2 against the test class (was none)
+  and 11 of 16 in each format against the Nightblade (was all); 1v1
+  mirrors still end in mutual draws. So the proof still sees Vaulting
+  Strike in 1v1, its bot rule also closes a 6–8 m gap Headlong cannot
+  (proposed, `assets/data/bots/gladiator.toml`).
+- ~~Does Vaulting Strike build Momentum like Headlong?~~ Decided
+  2026-12-13: no; only Headlong does.
+- ~~What do classes without a weapon hold, and which clip comes first?~~
+  Decided 2026-12-13: they hold nothing; the two-handed swing is the first
+  clip to make ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+
+Found while building (2026-12-13), open for the user:
+
+- **Health pool:** 33,000, 10% above the 30,000 reference, proposed in
+  step a because the Gladiator stands and trades blows in melee with no
+  full immunity (Champion's Guard turns only melee from the front).
+- **Bot thresholds:** every threshold in `assets/data/bots/gladiator.toml`
+  (when to interrupt, how much Momentum to bank before Roar of the Stands,
+  to keep debuffs up and to spend, the health at which each defensive is
+  pressed) is proposed ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)).
+- **Engaging while controlled:** a stunned or controlled Gladiator may
+  still switch its weapon's target with the attack input; the swings wait
+  for the control to end (proposed default,
+  [ADR 0125](../decisions/0125-attack-input-per-class.md)).
+- **Numbers the kit does not give**, proposed in the data: Headlong's pace
+  (30 m/s) and where it stops (1.5 m short of the target), and Broadside's
+  0.3 s flight.
+- **Missing clips:** strikes and swings play the unarmed Attack (a punch)
+  at 1.3× and shouts and stances the Cast gesture until clips exist: a
+  two-handed swing (first), an overhead chop, a spin for Millwheel, a leap
+  with height for Vaulting Strike, a charge for Headlong, a roar, a guard
+  pose and a drink ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  The looks' numbers and tints are proposed there too.
+- **Vaulting Strike's marker and height:** the kit's landing marker "gold
+  when it will deal damage" is not built: the landing glyph of its look is
+  gold on every leap, empowered or not. A leap also has no height in the
+  rules: it follows the ground path and walls stop it (there are no low
+  obstacles to clear yet, [ADR 0106](../decisions/0106-movement.md)), and
+  it plays the run clip with no arc.
+- **Icons:** all 22 are painted; the open points are for review
+  ([UI-REVIEW.md](../UI-REVIEW.md)): Two-Handed Arc and Sweeping Cut look
+  alike at 40 px, the greatsword is painted short in most icons, and
+  Vaulting Strike, Champion's Challenge and the emblem share an upright
+  planted sword.
+- **Passive text:** Two-Handed Arc and Spectacle have no tooltip (passives
+  have no text field yet, ADR 0121); the guide lists Spectacle by icon and
+  name only, and Two-Handed Arc is the attack slot's icon.
+- **Guide numbers are typed:** the guide has no placeholders, so retuning
+  Momentum, Decapitate's windows or Crowd-Pleaser's cost means editing the
+  guide too; a test (`the_gladiator_guide_matches_its_data`) fails until
+  it is.
+
+Design questions from the proposal, for playtests:
+
 - Is the 80% opener window too strong at the start of every round, when every
   target is above 80%? A fixed opener of Headlong, Sweeping Cut and
   Decapitate deals about 22% damage in two seconds.

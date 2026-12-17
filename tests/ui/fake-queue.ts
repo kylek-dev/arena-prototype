@@ -15,7 +15,14 @@ type Fake = {
 };
 
 /** A real queue over fake sockets, clock and storage, for social tests. */
-export function fakeQueue(clock: () => number = () => 1000) {
+export function fakeQueue(
+  clock: () => number = () => 1000,
+  options: {
+    classChoice?: () => string | null;
+    customClass?: () => string | null;
+    onLobbyLeft?: () => void;
+  } = {},
+) {
   const sockets: Fake[] = [];
   /** Tickets handed to `onMatch` (matches and hub worlds). */
   const tickets: MatchTicket[] = [];
@@ -48,6 +55,9 @@ export function fakeQueue(clock: () => number = () => 1000) {
     onWorldLeft: () => {
       worldsLeft += 1;
     },
+    classChoice: options.classChoice,
+    customClass: options.customClass,
+    onLobbyLeft: options.onLobbyLeft,
   });
   const latest = () => sockets[sockets.length - 1];
   return {

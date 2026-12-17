@@ -1,15 +1,21 @@
 //! Bevy presentation adapter for the shared arena rules. DOM integration is
 //! isolated in `platform`; rules remain usable in native headless tests.
+mod aiming;
+mod anchor_markers;
 mod animation;
 mod appearance;
+mod bond_tether;
 pub mod builder;
 mod camera;
 mod cast_ends;
 mod character;
 mod character_animation;
+mod combat_log;
 mod combat_text;
 mod fire;
 mod graphics;
+mod ground_areas;
+mod ground_reticle;
 mod held_weapon;
 mod heraldry;
 mod hover;
@@ -23,10 +29,13 @@ mod occlusion;
 mod palette;
 mod prism;
 mod props;
+mod relay_thread;
 pub mod scenery;
 mod sky;
 mod skylight;
+mod spell_vfx;
 mod startup;
+mod stealth_shimmer;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod target_marker;
@@ -37,12 +46,11 @@ mod weapons;
 use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
-    ARENA_HASTE_PERCENTAGE, ATTACK_COOLDOWN, ATTACK_DAMAGE, ATTACK_RANGE, ActiveCastState,
-    ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant, Position,
+    ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
+    CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
 };
-use arena_sim::spells::{
-    GcdType, MAX_RESOURCE, MEND_HEAL, RIFT_BOLT_DAMAGE, SpellId, SpellTarget, calculate_gcd_ticks,
-};
+use arena_sim::classes::Class;
+use arena_sim::spells::{Attack, GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -52,6 +60,9 @@ pub(crate) const MAX_ACTORS: usize = arena_protocol::MAX_WORLD_FIGHTERS;
 /// hub world has more fighters (each is a whole procedural body the
 /// animator poses every frame).
 const STARTING_VISUALS: usize = 6;
+/// How large a summon's placeholder body is drawn beside a player's (ADR
+/// 0110), until summons have models of their own.
+const SUMMON_SCALE: f32 = 0.75;
 
 /// Builds fighter visuals for a hub world's extra fighters as they first
 /// appear (up to [`MAX_ACTORS`]); they stay for later worlds. Hidden when
@@ -105,6 +116,11 @@ fn grow_fighter_visuals(
 #[derive(Resource)]
 struct Practice {
     arena: Arena,
+    /// The class the player plays in a practice round (ADR 0128): the
+    /// class they chose when it is one practice offers, else the player
+    /// default (slice 4.1); their teammates and opponents play the player
+    /// default too, never the test class.
+    player_class: Class,
     previous: Vec<Vec3>,
     movement: Vec2,
     facing: f32,
@@ -112,6 +128,20 @@ struct Practice {
     facings: Vec<f32>,
     selected: Option<usize>,
     cast: Option<SpellId>,
+    /// The attack input of a class with a weapon (ADR 0125): engage the
+    /// selected enemy on the next tick (a caster's attack input is a
+    /// `cast` of its basic spell).
+    attack: bool,
+    /// A ground spell to cast at a point on the next tick (ADR 0101).
+    cast_at: Option<(SpellId, Position)>,
+    /// The ground spell being aimed (ADR 0101).
+    aim: aiming::Aim,
+    /// Where the cursor meets the floor while aiming, and whether the aimed
+    /// spell may be placed there (in range, open floor, in sight).
+    aim_point: Option<(Position, bool)>,
+    /// Aiming ended in a cast on the last frame: an Escape the page sent
+    /// while its state still said "aiming" is not meant for that cast.
+    aim_confirmed: bool,
     /// "Stop casting" was pressed: cancel the active cast on the next tick.
     stop_cast: bool,
     /// The player's cast buffer in ticks (ADR 0058), from the settings.
@@ -120,60 +150,126 @@ struct Practice {
     feedback: &'static str,
     /// Active spell lightning bolts currently on screen.
     zaps: Vec<lightning::Zap>,
+    /// The spell visuals events started (ADR 0122).
+    vfx: spell_vfx::Effects,
     frames: u32,
     combat_text: combat_text::CombatText,
     /// How each unit's timed cast just ended, for the frames' cast bars.
     cast_ends: cast_ends::CastEnds,
+    /// The combat log's feed (ADR 0123).
+    combat_log: combat_log::CombatLog,
     /// In a network match: interpolated authoritative positions to draw,
     /// replacing the local fixed-step interpolation.
     remote: Option<Vec<Vec3>>,
     /// In a network match: whether each local actor's player is attached.
     connected: Option<Vec<bool>>,
+    /// In a network match: the stealthed enemies the server hides from this
+    /// player (ADR 0112), in local actor order. Never drawn, picked or
+    /// plated.
+    hidden: Vec<bool>,
     /// In a network match: authoritative per-seat end-of-match totals in local actor order.
     scoreboard: Option<Vec<arena_protocol::FighterScore>>,
     /// Practice time the fixed-step loop lost while the tab was hidden.
     catch_up: CatchUp,
+    /// A heading (radians) the rules turned the player to (a teleport
+    /// behind its target faces it, ADR 0106), for the camera to follow
+    /// on the next frame: steering would otherwise turn the player back.
+    turned: Option<f32>,
 }
 impl Default for Practice {
+    /// The first practice round: everyone the player default class (slice
+    /// 4.1) until the page names the chosen class.
     fn default() -> Self {
-        Self::new(&arena_map::colosseum(), 1)
+        Self::playing(&arena_map::colosseum(), 1, Class::PLAYER_DEFAULT)
     }
 }
 impl Practice {
-    /// A fresh round on `map`, which must already be valid.
+    /// A fresh round on `map`, which must already be valid, everyone
+    /// playing the rules' default class (the test kit): tests play its
+    /// spells. Players never get it ([`Self::playing`]).
+    #[cfg(test)]
     fn new(map: &MapFile, size: usize) -> Self {
-        let arena =
-            Arena::practice(map.layout.clone(), size).expect("validated map and practice size");
+        Self::seated(map, vec![Class::DEFAULT; size * 2])
+    }
+
+    /// A fresh round on `map` in which the player (actor 0) plays
+    /// `class` (ADR 0128) and everyone else the player default class. A
+    /// class practice does not offer (in development, a test fixture, or
+    /// kept for custom matches like the test class; slice 4.1) plays the
+    /// player default instead.
+    fn playing(map: &MapFile, size: usize, class: Class) -> Self {
+        let mut classes = vec![Class::PLAYER_DEFAULT; size * 2];
+        if let Some(player) = classes.first_mut() {
+            *player = practice_class(class);
+        }
+        Self::seated(map, classes)
+    }
+
+    /// A fresh round on `map` seating `classes` (the player first).
+    fn seated(map: &MapFile, classes: Vec<Class>) -> Self {
+        let class = classes[0];
+        let arena = Arena::seated(map.layout.clone(), &classes)
+            .expect("validated map, practice size and offered class");
         let facings = spawn_facings(arena.fighters());
         let previous = fighter_positions(&arena);
         Self {
             arena,
+            player_class: class,
             previous,
             movement: Vec2::ZERO,
             facing: facings[0],
             facings,
             selected: None,
             cast: None,
+            attack: false,
+            cast_at: None,
+            aim: aiming::Aim::default(),
+            aim_point: None,
+            aim_confirmed: false,
             stop_cast: false,
             cast_buffer_ticks: 0,
             jump: false,
             feedback: "Select the opponent to begin",
             zaps: Vec::new(),
+            vfx: spell_vfx::Effects::default(),
             frames: 0,
             combat_text: default(),
             cast_ends: default(),
+            combat_log: default(),
             remote: None,
             connected: None,
+            hidden: Vec::new(),
             scoreboard: None,
             catch_up: CatchUp::default(),
+            turned: None,
         }
     }
 
+    /// Whether `actor` is hidden from this player in stealth (ADR 0112).
+    fn hidden(&self, actor: usize) -> bool {
+        self.hidden.get(actor).copied().unwrap_or(false)
+    }
+
+    /// Whether `actor` is drawn and listed: present, and not hidden.
+    fn shows(&self, actor: usize) -> bool {
+        actor_present(&self.arena, actor) && !self.hidden(actor)
+    }
+
+    /// Whether `actor` may be picked: selectable, and not hidden.
+    fn can_pick(&self, actor: usize) -> bool {
+        actor_selectable(&self.arena, actor) && !self.hidden(actor)
+    }
+
     fn push_zap(&mut self, zap: lightning::Zap) {
-        if self.zaps.len() >= lightning::MAX_ZAPS {
-            self.zaps.remove(0);
-        }
-        self.zaps.push(zap);
+        spell_vfx::push_zap(&mut self.zaps, zap);
+    }
+
+    /// Drops the bolts on screen whose caster or target slipped into
+    /// hiding from this player (ADR 0112).
+    fn drop_hidden_zaps(&mut self) {
+        let mut zaps = std::mem::take(&mut self.zaps);
+        zaps.retain(|zap| self.shows(zap.actor) && self.shows(zap.target));
+        self.zaps = zaps;
     }
 }
 
@@ -364,13 +460,26 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 held_weapon::read,
                 held_weapon::attach,
                 held_weapon::place,
-                textures::attach_arena_textures,
-                textures::mip_model_textures,
+                // One mip budget a frame: arena textures first, models
+                // take what is left.
+                (
+                    textures::attach_arena_textures,
+                    textures::mip_model_textures,
+                )
+                    .chain(),
                 occlusion::apply,
                 sky::attach,
-                startup::update,
+                (startup::update, hub::load_models).chain(),
                 present,
-                target_marker::place,
+                (
+                    target_marker::place,
+                    ground_reticle::place,
+                    ground_areas::place,
+                    anchor_markers::place,
+                    relay_thread::place,
+                    bond_tether::place,
+                    stealth_shimmer::place,
+                ),
                 animation::animate,
                 character_animation::animate,
                 weapons::fit_to_body,
@@ -390,6 +499,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 // This frame's animated hand, before visibility is resolved.
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+                // Effects follow this frame's drawn units (ADR 0122).
+                spell_vfx::draw
+                    .after(bevy::transform::TransformSystems::Propagate)
+                    .after(bevy::camera::CameraUpdateSystems)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
                 // The hub's fires face this frame's camera.
                 fire::draw
@@ -435,7 +549,7 @@ fn binary_angle(yaw: f32) -> u16 {
 fn world(position: Position) -> Vec3 {
     Vec3::new(position.x as f32 / 1000.0, 0.0, position.z as f32 / 1000.0)
 }
-fn fighter_world(fighter: Combatant) -> Vec3 {
+fn fighter_world(fighter: &Combatant) -> Vec3 {
     world(fighter.position) + Vec3::Y * (fighter.height as f32 / 1000.0)
 }
 fn material(materials: &mut Assets<StandardMaterial>, color: Color) -> Handle<StandardMaterial> {
@@ -484,8 +598,9 @@ fn setup(
     // active map by `rebuild_venue`; its materials and textures load once.
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
     // The hub's floor tiles load with the venue's, so the loading screen
-    // waits for both; its models load in the background.
-    let hub_assets = hub::HubAssets::new(&asset_server, &mut materials, &mut meshes);
+    // waits for both; its models load after it, a few at a time
+    // (`hub::load_models`).
+    let hub_assets = hub::HubAssets::new(&mut materials, &mut meshes);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
         venue_assets
@@ -502,7 +617,7 @@ fn setup(
     let character_meshes = graphics::CharacterMeshes::new(&mut meshes);
     let painted = textures::PaintedTextures::new(&mut images);
     // A 3v3's fighters now; a hub world's others as they arrive
-    // (`grow_fighter_visuals`), so practice never builds and poses 44.
+    // (`grow_fighter_visuals`), so practice never builds and poses 64.
     for index in 0..STARTING_VISUALS {
         let accent = if index % 2 == 0 {
             teal.clone()
@@ -545,7 +660,14 @@ fn setup(
     commands.insert_resource(character_meshes);
     commands.insert_resource(painted);
     lightning::spawn(&mut commands, &mut meshes, &mut materials);
+    spell_vfx::spawn(&mut commands, &mut meshes, &mut materials);
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
+    ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
+    commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(anchor_markers::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
+    commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {
@@ -647,10 +769,22 @@ fn rebuild_venue(
     // The previous eye may now be inside new geometry.
     orbit.eye = None;
 }
-/// Starts a fresh round on `map`, keeping the team size, with the camera
-/// behind the player's spawn heading.
+/// The class a practice round gives the player for the chosen `class`:
+/// that class when practice offers it, else the player default (ADR 0128,
+/// slice 4.1): never a fixture or the test class, kept for custom matches.
+fn practice_class(class: Class) -> Class {
+    if arena_sim::data::CombatData::embedded().is_offered(class) {
+        class
+    } else {
+        Class::PLAYER_DEFAULT
+    }
+}
+
+/// Starts a fresh round on `map`, keeping the team size and the player's
+/// class, with the camera behind the player's spawn heading.
 fn restart(practice: &mut Practice, orbit: &mut Orbit, map: &MapFile, size: usize) {
-    *practice = Practice::new(map, size);
+    let class = practice.player_class;
+    *practice = Practice::playing(map, size, class);
     *orbit = Orbit {
         yaw: practice.facing,
         ..default()
@@ -679,6 +813,15 @@ fn read_controls(
     if net.session.is_some() {
         input.reset = false;
         input.team_size = None;
+        input.practice_class = None;
+    }
+    // Choosing another class restarts the practice round with it (ADR
+    // 0128); a choice it cannot offer plays the default class.
+    if let Some(class) = input.practice_class.map(practice_class)
+        && class != practice.player_class
+    {
+        practice.player_class = class;
+        input.reset = true;
     }
     if spectating {
         let actor_count = practice.arena.fighters().len();
@@ -718,6 +861,10 @@ fn read_controls(
         }
         practice.selected = None;
         practice.cast = None;
+        practice.attack = false;
+        practice.cast_at = None;
+        practice.aim.end();
+        practice.aim_point = None;
         practice.stop_cast = false;
         practice.jump = false;
         practice.movement = Vec2::ZERO;
@@ -726,6 +873,9 @@ fn read_controls(
     if preview.open {
         // The character stands still for the close-up; only a reset or mode
         // change from the menu, or stopping a cast begun before it, applies.
+        // Aiming ends.
+        practice.aim.end();
+        practice.aim_point = None;
         input = Input {
             team_size: input.team_size,
             reset: input.reset,
@@ -745,8 +895,24 @@ fn read_controls(
     orbit.yaw -= input.orbit_x * 0.005;
     orbit.pitch = camera::pitch(orbit.pitch, input.orbit_y * 0.004);
     orbit.distance = camera::zoom(orbit.distance, input.zoom * 0.01);
+    // The rules turned the player: the camera swings behind it, so
+    // steering keeps the new heading.
+    if let Some(heading) = practice.turned.take() {
+        practice.facing = heading;
+        orbit.yaw = heading;
+    }
     update_movement(&mut practice, &orbit, &input);
     update_selection(&mut practice, &input);
+    // Ground aiming (ADR 0101) takes the clicks, Escape and spell presses
+    // it needs before they select, focus or cast as usual.
+    let floor_at = |cursor: Vec2| {
+        cameras
+            .single()
+            .ok()
+            .and_then(|(camera, view)| camera.viewport_to_world(view, cursor).ok())
+            .and_then(aiming::floor_point)
+    };
+    update_aim(&mut practice, &mut input, floor_at, platform::read_hover());
     if input.click.is_some() || input.focus_click.is_some() {
         // The arena's pillars hide units in a match; the plaza is open.
         let open: Vec<prism::Prism> = Vec::new();
@@ -757,7 +923,7 @@ fn read_controls(
         };
         let actor_count = practice.arena.fighters().len();
         let present: Vec<bool> = (0..actor_count)
-            .map(|actor| actor_present(&practice.arena, actor))
+            .map(|actor| practice.can_pick(actor))
             .collect();
         let pick = |cursor| {
             cameras.single().ok().and_then(|(camera, view)| {
@@ -780,15 +946,108 @@ fn read_controls(
             }
         }
     }
-    if let Some(spell) = input.cast.or(input.attack.then_some(SpellId::Pulse)) {
-        practice.cast = Some(spell);
-    }
     practice.stop_cast |= input.stop_cast;
     practice.jump |= input.jump;
     if let Some(ticks) = input.cast_buffer_ticks {
         practice.cast_buffer_ticks = ticks;
     }
 }
+/// Ground aiming (ADR 0101, `aiming`): while a ground spell is aimed, a
+/// left click casts it at the clicked point, and a right click or Escape
+/// (the page's stop-cast press) ends aiming instead of focusing or stopping
+/// a cast; those inputs are taken from `input`. Then the spell press: a
+/// ground spell aims (or casts at the cursor), any other casts as usual.
+/// Last, the floor point under `hover` and whether the aimed spell may be
+/// placed there, for the reticle. `floor_at` maps a cursor to the floor.
+fn update_aim(
+    practice: &mut Practice,
+    input: &mut Input,
+    floor_at: impl Fn(Vec2) -> Option<Position>,
+    hover: Option<Vec2>,
+) {
+    // An Escape that arrives the frame after a confirm was sent while the
+    // page still saw the aim: it ended the aim, not the cast just started.
+    if std::mem::take(&mut practice.aim_confirmed) && practice.aim.spell().is_none() {
+        input.stop_cast = false;
+    }
+    // The defeated, a finished round, and a class that no longer has the
+    // spell, stop aiming.
+    let player = &practice.arena.fighters()[0];
+    let over = practice.arena.result().is_some();
+    if practice
+        .aim
+        .spell()
+        .is_some_and(|spell| over || player.health == 0 || !player.knows(spell))
+    {
+        practice.aim.end();
+    }
+    if practice.aim.spell().is_some() {
+        if input.focus_click.take().is_some() || std::mem::take(&mut input.stop_cast) {
+            practice.aim.end();
+        } else if let Some(cursor) = input.click.take()
+            && let Some(spell) = practice.aim.click()
+        {
+            cast_at_point(practice, spell, floor_at(cursor));
+        }
+    }
+    // The attack input (ADR 0125): a caster presses its basic spell, a
+    // weapon engages the selected enemy with no cast.
+    let attack = input
+        .attack
+        .then(|| practice.arena.fighters()[0].class_kit().attack)
+        .flatten();
+    if input.cast.is_none() && attack == Some(Attack::Weapon) {
+        // Like a unit spell's key, it ends ground aiming.
+        practice.aim.end();
+        practice.attack = true;
+    }
+    let basic = match attack {
+        Some(Attack::Spell(spell)) => Some(spell),
+        _ => None,
+    };
+    if let Some(spell) = input.cast.or(basic) {
+        match practice.aim.press(spell, input.ground_at_cursor) {
+            aiming::Press::Cast(spell) => practice.cast = Some(spell),
+            aiming::Press::AtCursor(spell) => {
+                let point = hover.and_then(&floor_at);
+                cast_at_point(practice, spell, point);
+            }
+            aiming::Press::Aiming => {}
+        }
+    }
+    practice.aim_point = practice.aim.spell().and_then(|spell| {
+        let point = hover.and_then(&floor_at)?;
+        Some((point, placeable(&practice.arena, spell, point)))
+    });
+}
+
+/// Sends `spell` at `point` on the next tick and ends aiming; with no point
+/// (the cursor off the floor) the player is told and keeps aiming.
+fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position>) {
+    match point {
+        Some(point) => {
+            practice.aim_confirmed = practice.aim.end();
+            practice.cast = None;
+            practice.cast_at = Some((spell, point));
+        }
+        None => practice.feedback = NO_POINT_FEEDBACK,
+    }
+}
+
+/// Whether the player may place the ground `spell` at `point` as far as
+/// the point goes (range, minimum range, open floor, sight; ADR 0101,
+/// ADR 0106), for the reticle's
+/// colour. Timers and costs are the action bar's business.
+fn placeable(arena: &Arena, spell: SpellId, point: Position) -> bool {
+    !matches!(
+        arena.can_cast_at(0, spell, point),
+        Err(arena_sim::arena::Rejection::OutOfRange
+            | arena_sim::arena::Rejection::TooClose
+            | arena_sim::arena::Rejection::InvalidPoint
+            | arena_sim::arena::Rejection::LineOfSight)
+    )
+}
+
 // Both buttons use the same rendered-unit/pillar picker. Focus is browser-owned
 // identity state, independent of selection; a right-click miss leaves it alone.
 fn update_world_clicks(
@@ -821,9 +1080,10 @@ fn update_selection(practice: &mut Practice, input: &Input) {
         practice.selected = Some(0);
         practice.feedback = "Player selected";
     }
-    if let Some(actor) = input.select_actor.filter(|actor| {
-        *actor < practice.arena.fighters().len() && actor_present(&practice.arena, *actor)
-    }) {
+    if let Some(actor) = input
+        .select_actor
+        .filter(|actor| *actor < practice.arena.fighters().len() && practice.can_pick(*actor))
+    {
         practice.selected = Some(actor);
     }
     if input.clear {
@@ -843,6 +1103,11 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
 }
 
 fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -> Option<usize> {
+    // A spell at the bond partner (ADR 0113) goes where the rules aim it,
+    // whoever is selected.
+    if spell.definition().bond_partner {
+        return Some(0);
+    }
     match spell.definition().target {
         // Friendly spells auto-self-cast when targeting an enemy or nobody:
         // friends are the player's team (actor parity in a match, the
@@ -853,11 +1118,28 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
             }
             _ => Some(0),
         },
+        // "Friendly (not self)" (ADR 0100) goes to a selected friend; with
+        // none it is sent at the player, so the server's refusal names why.
+        SpellTarget::FriendlyNotSelf => match selected {
+            Some(actor)
+                if actor != 0
+                    && arena.team(actor).is_some()
+                    && arena.team(actor) == arena.team(0) =>
+            {
+                Some(actor)
+            }
+            _ => Some(0),
+        },
         // Self buffs (Quicken, Fervor) go to the player whoever is
         // selected; the rules aim them at the caster anyway. `None` would
         // read as "no target" and the press would never be sent.
         SpellTarget::SelfTarget | SpellTarget::NoTarget => Some(0),
-        SpellTarget::Enemy => selected,
+        SpellTarget::Enemy | SpellTarget::EnemyOrFriendly => selected,
+        // Either side but the player (ADR 0106): with the player selected
+        // it is sent anyway, so the server's refusal names why.
+        SpellTarget::EnemyOrFriendlyNotSelf => selected,
+        // Ground spells are cast at a point (ADR 0101), never at a unit.
+        SpellTarget::Ground => None,
     }
 }
 
@@ -868,6 +1150,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         // through `network_receive`.
         let jump = std::mem::take(&mut practice.jump);
         let mut action = take_stop_cast(&mut practice);
+        if let Some(attack) = take_attack(&mut practice) {
+            action = Some(attack);
+        }
         if let Some(spell) = std::mem::take(&mut practice.cast) {
             if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
                 action = Some(CastAction::Cast {
@@ -877,6 +1162,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             } else {
                 practice.feedback = "Select a target first";
             }
+        }
+        if let Some((spell, point)) = practice.cast_at.take() {
+            action = Some(CastAction::CastAt { spell, point });
         }
         let movement = [
             (practice.movement.x * 1000.0) as i16,
@@ -904,6 +1192,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         rewind_ticks: 0,
         cast_buffer_ticks: practice.cast_buffer_ticks,
     };
+    if let Some(attack) = take_attack(&mut practice) {
+        input.action = Some(attack);
+    }
     if let Some(spell) = std::mem::take(&mut practice.cast) {
         if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
             input.action = Some(CastAction::Cast {
@@ -914,8 +1205,26 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             practice.feedback = "Select a target first";
         }
     }
+    if let Some((spell, point)) = practice.cast_at.take() {
+        input.action = Some(CastAction::CastAt { spell, point });
+    }
     let events = practice.arena.advance(&[input]);
     apply_practice_events(&mut practice, events);
+}
+
+/// A pending weapon attack press (ADR 0125) as this tick's intent at the
+/// selected enemy; with none selected the player is told. A spell pressed
+/// on the same tick replaces it (one combat action per tick).
+fn take_attack(practice: &mut Practice) -> Option<CastAction> {
+    if !std::mem::take(&mut practice.attack) {
+        return None;
+    }
+    // The rules judge the side; the player is never its own target.
+    let target = practice.selected.filter(|&target| target != 0);
+    if target.is_none() {
+        practice.feedback = "Select an enemy first";
+    }
+    target.map(|target| CastAction::Attack { target })
 }
 
 /// A pending "Stop casting" press as this tick's cancel intent. A spell
@@ -1006,58 +1315,131 @@ fn practice_catch_up(
 
 /// Every fighter's world position, for fixed-step interpolation.
 fn fighter_positions(arena: &Arena) -> Vec<Vec3> {
-    arena
-        .fighters()
-        .iter()
-        .copied()
-        .map(fighter_world)
-        .collect()
+    arena.fighters().iter().map(fighter_world).collect()
 }
 
 /// Turns one practice tick's events into combat text, bolts and feedback.
 fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
+    // The events happened on the tick before the one the arena is at now.
+    let tick = practice.arena.tick().saturating_sub(1);
     for event in events {
+        practice
+            .combat_log
+            .record_event(tick, event, practice.arena.fighters());
         match event {
             ArenaEvent::Hit {
                 actor,
                 target,
                 damage,
+                source,
+            } => show_hit(practice, actor, target, damage, source),
+            ArenaEvent::Absorbed {
+                actor,
+                target,
+                amount,
+                source,
+                ..
+            } => practice.combat_text.absorb(actor, target, amount, source),
+            ArenaEvent::Immune {
+                actor,
+                target,
+                source,
+            } => practice
+                .combat_text
+                .avoid(actor, target, source, combat_text::Avoided::Immune),
+            ArenaEvent::Parried {
+                actor,
+                target,
+                source,
             } => {
                 practice
                     .combat_text
-                    .record(actor, target, -i32::from(damage));
-                practice.feedback = hit_feedback(damage);
-                let tick = practice.arena.tick();
-                practice.push_zap(lightning::Zap::new(actor, target, tick));
+                    .avoid(actor, target, source, combat_text::Avoided::Parry);
+                spell_vfx::on_parried(practice, actor, target, source);
             }
             ArenaEvent::Healed {
                 actor,
                 target,
                 amount,
-            } => {
-                practice
-                    .combat_text
-                    .record(actor, target, i32::from(amount));
-                if actor == 0 {
-                    practice.feedback = heal_feedback(amount);
-                }
-            }
+                source,
+            } => show_heal(practice, actor, target, amount, source),
             ArenaEvent::CastCompleted { actor, spell, .. } => {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::Completed);
+                spell_vfx::on_completed(practice, actor, spell);
+            }
+            // A summon's rising and eating draw their looks (ADR 0127).
+            ArenaEvent::Summoned { unit, .. } => spell_vfx::on_summoned(practice, unit),
+            ArenaEvent::Despawned { actor, why } => spell_vfx::on_despawned(practice, actor, why),
+            // An aura started over draws as one laid, unless a claw did it
+            // (ADR 0127).
+            ArenaEvent::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            } => spell_vfx::on_refreshed(practice, actor, target, spell, Some(effect)),
+            // An aura or control landing draws its spell (ADR 0122).
+            ArenaEvent::AuraApplied {
+                actor,
+                target,
+                spell,
+                effect,
+                ..
+            } => spell_vfx::on_applied(practice, actor, target, spell, Some(effect)),
+            ArenaEvent::ControlApplied {
+                actor,
+                target,
+                spell,
+                ..
+            } => spell_vfx::on_applied(practice, actor, target, spell, None),
+            // A strain's jump draws its thread (ADR 0127: Catching Fever).
+            ArenaEvent::Spread {
+                actor,
+                from,
+                to,
+                spell,
+            } => spell_vfx::on_spread(practice, actor, (from, to), spell),
+            // A link moving health pulses along it (ADR 0113, 0127:
+            // Kinbond, Communion of Blood, Exchanged Hearts).
+            ArenaEvent::Transferred { from, to, link, .. } => {
+                spell_vfx::on_transferred(practice, (from, to), link);
+            }
+            ArenaEvent::Displaced {
+                actor,
+                target,
+                spell,
+                kind,
+                from,
+                to,
+            } => {
+                let teleport = kind == arena_sim::arena::Displacement::Teleport;
+                // A teleport behind the target faces it (ADR 0106): the
+                // player's heading takes the turn, or the next tick's
+                // input would turn it straight back.
+                if teleport && target == 0 && spell.teleport_faces_target() {
+                    let heading = network::yaw(practice.arena.fighters()[0].facing);
+                    practice.facing = heading;
+                    practice.turned = Some(heading);
+                }
+                spell_vfx::on_displaced(practice, Some(actor), target, spell, teleport, (from, to));
             }
             ArenaEvent::CastInterrupted {
                 actor,
                 spell,
                 reason,
-                ..
+                by,
             } => {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::interrupted(reason));
                 if actor == 0 {
                     practice.feedback = interrupt_feedback(reason);
+                }
+                if let Some(by) = by {
+                    spell_vfx::on_interrupt(practice, by, actor);
                 }
             }
             ArenaEvent::Finished(arena_sim::arena::RoundResult::TimeLimitDraw) => {
@@ -1084,14 +1466,25 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
             _ => (),
         }
     }
+    // Each fighter's health as the next tick begins, for its deaths.
+    practice
+        .combat_log
+        .end_tick(tick, practice.arena.fighters());
 }
 /// The action bar's status for the local player (actor 0) casting `spell`.
 fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'static str {
-    let resolved = resolve_cast_target(arena, spell, target);
-    let Some(target) = resolved else {
-        return "Select a target";
+    // A ground spell (ADR 0101) is judged as if cast where the player
+    // stands: "Ready" means everything but the point, which aiming shows.
+    let check = if spell.targets_ground() {
+        arena.can_cast_at(0, spell, arena.fighters()[0].position)
+    } else {
+        let resolved = resolve_cast_target(arena, spell, target);
+        let Some(target) = resolved else {
+            return "Select a target";
+        };
+        arena.can_cast(0, spell, Some(target))
     };
-    match arena.can_cast(0, spell, Some(target)) {
+    match check {
         Ok(()) => "Ready",
         Err(arena_sim::arena::Rejection::OutOfRange) => "Out of range",
         Err(arena_sim::arena::Rejection::Cooldown) => "Recharging",
@@ -1101,9 +1494,28 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::Silenced) => "Locked out",
         Err(arena_sim::arena::Rejection::Stunned) => "Lost control",
         Err(arena_sim::arena::Rejection::Disarmed) => "Disarmed",
+        Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
+        Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
+        Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+        Err(arena_sim::arena::Rejection::CannotAct) => "Can't act now",
+        Err(arena_sim::arena::Rejection::Rooted) => "Rooted",
+        // A ground spell's point is the reticle's business, judged where
+        // the player stands here: never too close on the bar.
+        Err(arena_sim::arena::Rejection::TooClose) if spell.targets_ground() => "Ready",
+        Err(arena_sim::arena::Rejection::TooClose) => "Too close",
+        // A spell that needs the caster's summons (ADR 0110).
+        Err(arena_sim::arena::Rejection::NoSummons) => "No summons",
+        // A spell relayed through the caster's companion (ADR 0111).
+        Err(arena_sim::arena::Rejection::NoCompanion) => "No companion",
+        Err(arena_sim::arena::Rejection::NoBond) => "No bond",
+        // A spell that needs one of the caster's ground anchors (ADR 0117).
+        Err(arena_sim::arena::Rejection::NoAnchor) => "None in reach",
+        // Before the round only friendly spells (ADR 0119).
+        Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
+        Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1111,26 +1523,73 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
 }
 
 /// The action bar's status for the local player (actor 0) attacking
-/// `target`.
+/// `target` (ADR 0125): its basic spell's status for a caster, the
+/// engagement's for a weapon.
 fn attack_status(arena: &Arena, target: usize) -> &'static str {
-    spell_status(arena, SpellId::Pulse, Some(target))
+    match arena.fighters()[0].class_kit().attack {
+        Some(Attack::Spell(spell)) => spell_status(arena, spell, Some(target)),
+        Some(Attack::Weapon) => match arena.can_attack(0, target) {
+            Ok(()) => "Ready",
+            Err(arena_sim::arena::Rejection::InvalidTarget) => "Select an enemy",
+            Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+            Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
+            Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
+            Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
+            Err(_) => "Round complete",
+        },
+        None => "Not in your kit",
+    }
 }
 
 /// Feedback when a defeated player tries to act while the round goes on.
 const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
 
-fn hit_feedback(damage: u16) -> &'static str {
-    match damage {
-        RIFT_BOLT_DAMAGE => "Rift Bolt hit · 40 damage",
-        ATTACK_DAMAGE => "Pulse hit · 25 damage",
-        _ => "Spell hit",
+/// Feedback when the server refuses a ground cast's point (ADR 0101).
+const INVALID_POINT_FEEDBACK: &str = "Can't target that location";
+
+/// Feedback when a ground cast is confirmed with the cursor off the floor.
+const NO_POINT_FEEDBACK: &str = "Aim at the ground";
+
+/// A hit as the player sees it (ADR 0096): a floating number naming its
+/// spell, the player's own feedback line, and the spell's visual (its
+/// `vfx_id` look, ADR 0122).
+fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, source: Source) {
+    practice.combat_text.hit(actor, target, damage, source);
+    if actor == 0 {
+        practice.feedback = source_feedback(source, false);
     }
+    spell_vfx::on_blow(practice, actor, target, source);
 }
 
-fn heal_feedback(amount: u16) -> &'static str {
-    match amount {
-        MEND_HEAL => "Mend healed · 30 health",
-        _ => "Spell healed",
+/// A heal as the player sees it: a floating number naming its spell, the
+/// player's own feedback line, and the spell's visual (ADR 0122).
+fn show_heal(practice: &mut Practice, actor: usize, target: usize, amount: u32, source: Source) {
+    practice
+        .combat_text
+        .record(actor, target, i64::from(amount), source);
+    if actor == 0 {
+        practice.feedback = source_feedback(source, true);
+    }
+    spell_vfx::on_blow(practice, actor, target, source);
+}
+
+/// The player's feedback line for a hit or heal from `source`, named from
+/// the combat data (`Rift Bolt hit`, `Mend healed`), made once per spell.
+fn source_feedback(source: Source, heal: bool) -> &'static str {
+    static LINES: std::sync::OnceLock<Vec<[String; 2]>> = std::sync::OnceLock::new();
+    let lines = LINES.get_or_init(|| {
+        SpellId::all()
+            .iter()
+            .map(|spell| {
+                let name = &spell.spell().name;
+                [format!("{name} hit"), format!("{name} healed")]
+            })
+            .collect()
+    });
+    match source.spell() {
+        Some(spell) => lines[spell.index()][usize::from(heal)].as_str(),
+        None if heal => "Healed",
+        None => "Hit",
     }
 }
 
@@ -1155,7 +1614,28 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Silenced => "Casting locked out",
         arena_sim::arena::Rejection::Stunned => "You can't act while crowd controlled",
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
+        arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
+        // A ground cast's point off the open floor (ADR 0101).
+        arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
+        // An immunity (ADR 0104): the target's, or the player's own.
+        arena_sim::arena::Rejection::Untargetable => "That target can't be targeted now",
+        arena_sim::arena::Rejection::CannotAct => "You can't act now",
+        // A charge or leap while rooted (ADR 0106).
+        arena_sim::arena::Rejection::Rooted => "You can't do that while rooted",
+        // A charge or a leap needs a run-up (ADR 0106).
+        arena_sim::arena::Rejection::TooClose => "Too close · back off",
+        // Too few of the caster's summons (ADR 0110).
+        arena_sim::arena::Rejection::NoSummons => "You have no summons for that",
+        // A companion down or out of control (ADR 0111).
+        arena_sim::arena::Rejection::NoCompanion => "Your companion can't do that now",
+        arena_sim::arena::Rejection::NoBond => "You have no bond",
+        // None of the caster's ground anchors in reach (ADR 0117).
+        arena_sim::arena::Rejection::NoAnchor => "Nothing of yours in reach for that",
+        // Before the round only friendly spells (ADR 0119).
+        arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
+        // A weapon's attack in the hub (ADR 0125): nobody swings there.
+        arena_sim::arena::Rejection::NoSwings => "Weapons don't swing here",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
@@ -1243,6 +1723,12 @@ fn network_receive(
         practice.facing = heading;
         orbit.yaw = heading;
     }
+    // A teleport behind its target turned the player to face it (ADR
+    // 0106): the heading it sends from now on keeps the turn.
+    if let Some(heading) = session.take_turn() {
+        practice.facing = heading;
+        orbit.yaw = heading;
+    }
     if let Some(frame) = session.ping(now) {
         platform::send_network(&frame);
     }
@@ -1269,6 +1755,19 @@ fn network_receive(
             view.fighters[0].momentum = predicted.momentum;
             view.fighters[0].facing = predicted.facing;
         }
+        // The free casts this player spent (ADR 0114): the wire carries no
+        // ledger, so the rebuilt fighter takes the session's record, and
+        // the action bar shows a spent one cooling down as the server has.
+        if !session.is_spectator() && !view.fighters.is_empty() {
+            // Only units still on the roster (a summon there may be gone).
+            let len = view.fighters.len();
+            let own = &mut view.fighters[0];
+            own.ledger.entries = session
+                .spent_free_casts(view.tick)
+                .into_iter()
+                .filter(|entry| entry.other < len)
+                .collect();
+        }
         if let Some((slots, next_id)) = view.world.clone() {
             // A hub world (ADR 0057): its own rules and plaza.
             if practice.arena.tick() != view.tick
@@ -1289,23 +1788,39 @@ fn network_receive(
                     {
                         practice.selected = None;
                     }
+                    // Clips asked in another world, or of a slot's former
+                    // holder, are not this one's (ADR 0127).
+                    if world.tick() < practice.arena.tick()
+                        || (0..world.slots().len())
+                            .any(|actor| held(&practice.arena, actor) != held(&world, actor))
+                    {
+                        practice.vfx.forget_gestures();
+                    }
                     practice.arena = world;
                 }
             }
         } else if practice.arena.tick() != view.tick
             || practice.arena.rules() != arena_sim::arena::Rules::Match
             || practice.arena.max_round_ticks() != session.round_ticks()
+            || practice.arena.preparation_ticks() != session.preparation_ticks()
             || practice.arena.fighters() != view.fighters.as_slice()
             || practice.arena.result() != view.result
         {
+            // A new match: clips asked in the last one are not this one's.
+            if view.tick < practice.arena.tick() {
+                practice.vfx.forget_gestures();
+            }
             practice.arena =
                 Arena::restore(map.0.layout.clone(), view.tick, view.fighters, view.result)
                     .and_then(|arena| arena.with_round_limit(session.round_ticks()))
+                    .and_then(|arena| arena.with_preparation(session.preparation_ticks()))
                     .expect("the session only keeps complete rosters and valid round limits");
         }
+        // A target that slips into hiding (ADR 0112) is dropped too.
+        practice.hidden = view.hidden.clone();
         if practice
             .selected
-            .is_some_and(|actor| !actor_present(&practice.arena, actor))
+            .is_some_and(|actor| !practice.can_pick(actor))
         {
             practice.selected = None;
         }
@@ -1326,44 +1841,65 @@ fn network_receive(
         practice.remote = Some(view.positions);
         practice.connected = Some(view.connected);
         practice.scoreboard = view.scoreboard;
+        for (tick, logged) in view.logged {
+            practice.combat_log.record(tick, logged);
+        }
         for shown in view.shown {
             match shown {
                 network::Shown::Hit {
                     actor,
                     target,
                     damage,
+                    source,
+                } => show_hit(&mut practice, actor, target, damage, source),
+                network::Shown::Absorbed {
+                    actor,
+                    target,
+                    amount,
+                    source,
+                } => practice.combat_text.absorb(actor, target, amount, source),
+                // A summon's rising and eating draw their looks (ADR 0127).
+                network::Shown::Summoned { unit } => spell_vfx::on_summoned(&mut practice, unit),
+                network::Shown::Despawned { actor, why } => {
+                    spell_vfx::on_despawned(&mut practice, actor, why);
+                }
+                network::Shown::Avoided {
+                    actor,
+                    target,
+                    source,
+                    parried,
                 } => {
-                    practice
-                        .combat_text
-                        .record(actor, target, -i32::from(damage));
-                    if actor == 0 {
-                        practice.feedback = hit_feedback(damage);
+                    practice.combat_text.avoid(
+                        actor,
+                        target,
+                        source,
+                        if parried {
+                            combat_text::Avoided::Parry
+                        } else {
+                            combat_text::Avoided::Immune
+                        },
+                    );
+                    if parried {
+                        spell_vfx::on_parried(&mut practice, actor, target, source);
                     }
-                    let tick = practice.arena.tick();
-                    practice.push_zap(lightning::Zap::new(actor, target, tick));
                 }
                 network::Shown::Healed {
                     actor,
                     target,
                     amount,
-                } => {
-                    practice
-                        .combat_text
-                        .record(actor, target, i32::from(amount));
-                    if actor == 0 {
-                        practice.feedback = heal_feedback(amount);
-                    }
-                }
+                    source,
+                } => show_heal(&mut practice, actor, target, amount, source),
                 network::Shown::CastCompleted { actor, spell, .. } => {
                     practice
                         .cast_ends
                         .record(actor, spell, cast_ends::Outcome::Completed);
+                    spell_vfx::on_completed(&mut practice, actor, spell);
                 }
                 network::Shown::CastInterrupted {
                     actor,
                     spell,
                     reason,
-                    ..
+                    by,
                 } => {
                     practice.cast_ends.record(
                         actor,
@@ -1373,6 +1909,32 @@ fn network_receive(
                     if actor == 0 {
                         practice.feedback = interrupt_feedback(reason);
                     }
+                    if let Some(by) = by {
+                        spell_vfx::on_interrupt(&mut practice, by, actor);
+                    }
+                }
+                network::Shown::Applied {
+                    actor,
+                    target,
+                    spell,
+                    effect,
+                    refreshed: false,
+                } => spell_vfx::on_applied(&mut practice, actor, target, spell, effect),
+                network::Shown::Applied {
+                    actor,
+                    target,
+                    spell,
+                    effect,
+                    refreshed: true,
+                } => spell_vfx::on_refreshed(&mut practice, actor, target, spell, effect),
+                network::Shown::Spread {
+                    actor,
+                    from,
+                    to,
+                    spell,
+                } => spell_vfx::on_spread(&mut practice, actor, (from, to), spell),
+                network::Shown::Transferred { from, to, link } => {
+                    spell_vfx::on_transferred(&mut practice, (from, to), link);
                 }
                 network::Shown::Finished { outcome } => {
                     practice.feedback = match outcome {
@@ -1384,6 +1946,30 @@ fn network_receive(
                         }
                     };
                 }
+                // The veil drops every enemy's target on its bearer, near
+                // or far (ADR 0112).
+                network::Shown::Veiled { target } => {
+                    if practice.selected == Some(target)
+                        && arena_sim::arena::enemies(practice.arena.slots(), 0, target)
+                    {
+                        practice.selected = None;
+                    }
+                }
+                network::Shown::Displaced {
+                    actor,
+                    target,
+                    spell,
+                    teleport,
+                    from,
+                    to,
+                } => spell_vfx::on_displaced(
+                    &mut practice,
+                    actor,
+                    target,
+                    spell,
+                    teleport,
+                    (from, to),
+                ),
                 network::Shown::Jumped { .. } | network::Shown::CastStarted { .. } => {}
             }
         }
@@ -1443,7 +2029,7 @@ fn present(
             let count = fighters.len().min(positions.len());
             let overstep = fixed.overstep_fraction();
             for i in 0..count {
-                positions[i] = practice.previous[i].lerp(fighter_world(fighters[i]), overstep);
+                positions[i] = practice.previous[i].lerp(fighter_world(&fighters[i]), overstep);
             }
             count
         }
@@ -1468,6 +2054,7 @@ fn present(
     }
     practice.combat_text.advance(time.delta_secs());
     practice.cast_ends.advance(time.delta_secs());
+    practice.combat_log.advance(time.delta_secs());
     let mut hidden_actor: Option<usize> = None;
     if let Ok(mut camera) = cameras.single_mut()
         && preview.open
@@ -1534,7 +2121,7 @@ fn present(
     for (fighter, mut transform, mut visibility) in &mut fighters {
         *visibility = if fighter.0 < positions.len()
             && hidden_actor != Some(fighter.0)
-            && actor_present(&practice.arena, fighter.0)
+            && practice.shows(fighter.0)
         {
             Visibility::Inherited
         } else {
@@ -1544,6 +2131,20 @@ fn present(
             continue;
         }
         transform.translation = positions[fighter.0];
+        // A summon (ADR 0110) is drawn as a smaller body of its team's
+        // colour until it has a model of its own.
+        transform.scale = Vec3::splat(
+            if practice
+                .arena
+                .fighters()
+                .get(fighter.0)
+                .is_some_and(|unit| unit.unit.is_some())
+            {
+                SUMMON_SCALE
+            } else {
+                1.0
+            },
+        );
         transform.rotation = Quat::from_rotation_y(if fighter.0 == 0 && !spectating {
             practice.facing
         } else {
@@ -1602,14 +2203,14 @@ fn publish(
     // A hub world (ADR 0057): tags by team, vacant slots left out.
     let in_world = !practice.arena.slots().is_empty();
     let tags = unit_tags(&practice.arena);
-    let player = fighters[0];
-    let target = fighters[1];
-    let selected_target = fighters[practice.selected.unwrap_or(1)];
+    let player = &fighters[0];
+    let target = &fighters[1];
+    let selected_target = &fighters[practice.selected.unwrap_or(1)];
     let distance =
         (player.position.distance_squared(selected_target.position) as f64).sqrt() / 1000.0;
     let rate = page_tick_rate(net.as_ref().and_then(|net| net.session.as_ref()));
     let cooldown = player
-        .cooldown_remaining(SpellId::Pulse)
+        .cooldown_remaining(SpellId::attack())
         .max(player.gcd_remaining) as f64
         / rate;
     let attack_status = attack_status(&practice.arena, practice.selected.unwrap_or(1));
@@ -1623,10 +2224,7 @@ fn publish(
         .unwrap_or(Vec2::splat(-1.0));
     let mut visual_positions = [None::<Vec3>; MAX_ACTORS];
     for (unit, transform) in &visuals {
-        if unit.0 < fighters.len()
-            && unit.0 < visual_positions.len()
-            && actor_present(&practice.arena, unit.0)
-        {
+        if unit.0 < fighters.len() && unit.0 < visual_positions.len() && practice.shows(unit.0) {
             visual_positions[unit.0] = Some(transform.translation());
         }
     }
@@ -1676,7 +2274,12 @@ fn publish(
     let _ = write!(
         json,
         r#","teamSize":{},"selectedActor":"#,
-        if in_world { 3 } else { fighters.len() / 2 },
+        // Players only: summons follow them (ADR 0110).
+        if in_world {
+            3
+        } else {
+            arena_sim::arena::seats_of(fighters) / 2
+        },
     );
     match practice.selected {
         Some(actor) => {
@@ -1684,10 +2287,12 @@ fn publish(
         }
         None => json.push_str("null"),
     }
+    write_aiming_json(&mut json, &practice);
     json.push_str(r#","roster":["#);
     let mut first_unit = true;
     for (actor, fighter) in fighters.iter().enumerate() {
-        if tags[actor].is_empty() {
+        // Players only: summons have their own list (ADR 0111).
+        if tags[actor].is_empty() || fighter.unit.is_some() {
             continue;
         }
         if !first_unit {
@@ -1696,17 +2301,22 @@ fn publish(
         first_unit = false;
         let _ = write!(
             json,
-            r#"{{"actor":{},"tag":"{}","x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+            r#"{{"actor":{},"tag":"{}","class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
             actor,
             tags[actor],
+            // The page sizes and checks each unit by its own class (ADR 0095).
+            fighter.class.index(),
             // Ground position (mm), for the page's tab targeting cone.
             fighter.position.x,
             fighter.position.z,
             fighter.health,
-            fighter.resource,
+            primary_resource(fighter),
             fighter.gcd_remaining,
-            fighter.lockout_remaining,
+            fighter.lockouts.longest(),
+            lockout_school_json(fighter),
         );
+        write_resources_json(&mut json, fighter);
+        json.push_str(r#","cast":"#);
         write_active_cast_json(&mut json, fighter.active_cast);
         json.push_str(r#","auras":"#);
         write_auras_json(&mut json, &fighter.auras, &tags);
@@ -1718,20 +2328,44 @@ fn publish(
         {
             let _ = write!(json, r#","connected":{connected}"#);
         }
+        // A hub world's healing dummy (ADR 0075 amended): friendly, named
+        // apart from the players.
+        if practice
+            .arena
+            .slots()
+            .get(actor)
+            .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::HealingDummy)
+        {
+            json.push_str(r#","healingDummy":true"#);
+        }
+        // Stealth (ADR 0112): a unit hidden from this player (no plate, no
+        // place: its frame shows it unseen), and a stealthed one it sees.
+        if practice.hidden(actor) {
+            json.push_str(r#","hidden":true"#);
+        } else if arena_sim::stealth::is_stealthed(&fighter.auras) {
+            json.push_str(r#","stealthed":true"#);
+        }
         json.push('}');
     }
+    json.push(']');
+    // A hub world's pets too (ADR 0110 amended, 2026-12-15).
+    write_summons_json(&mut json, &practice.arena, &tags);
     let _ = write!(
         json,
-        r#"],"tick":{},"frames":{},"player":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+        r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
         practice.arena.tick(),
         practice.frames,
+        player.class.index(),
         player.position.x,
         player.position.z,
         player.health,
-        player.resource,
+        primary_resource(player),
         player.gcd_remaining,
-        player.lockout_remaining,
+        player.lockouts.longest(),
+        lockout_school_json(player),
     );
+    write_resources_json(&mut json, player);
+    json.push_str(r#","cast":"#);
     write_active_cast_json(&mut json, player.active_cast);
     json.push_str(r#","auras":"#);
     write_auras_json(&mut json, &player.auras, &tags);
@@ -1739,15 +2373,19 @@ fn publish(
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
         json,
-        r#","yaw":{}}},"target":{{"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"cast":"#,
+        r#","yaw":{}}},"target":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
         practice.facing,
+        target.class.index(),
         target.position.x,
         target.position.z,
         target.health,
-        target.resource,
+        primary_resource(target),
         target.gcd_remaining,
-        target.lockout_remaining,
+        target.lockouts.longest(),
+        lockout_school_json(target),
     );
+    write_resources_json(&mut json, target);
+    json.push_str(r#","cast":"#);
     write_active_cast_json(&mut json, target.active_cast);
     json.push_str(r#","auras":"#);
     write_auras_json(&mut json, &target.auras, &tags);
@@ -1769,7 +2407,7 @@ fn publish(
         json,
         r#","distance":{:.2},"range":{},"cooldown":{:.3},"attackStatus":"{}","feedback":"{}","won":{},"roundResult":{},"scoreboard":"#,
         distance,
-        ATTACK_RANGE / 1000,
+        attack_range() / 1000,
         cooldown,
         attack_status,
         practice.feedback,
@@ -1779,19 +2417,22 @@ fn publish(
     write_scoreboard_json(&mut json, practice.scoreboard.as_deref());
     let _ = write!(
         json,
-        r#","maxRoundTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
+        r#","maxRoundTicks":{},"preparationTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"resourceKinds":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
         practice.arena.max_round_ticks(),
+        practice.arena.preparation_ticks(),
         rate,
         orbit.yaw,
         orbit.pitch,
         orbit.distance,
         character.status(),
         character.meshes,
-        arena_sim::arena::MAX_HEALTH,
-        MAX_RESOURCE,
-        ATTACK_DAMAGE,
-        ATTACK_RANGE / 1000,
-        ATTACK_COOLDOWN as f64 / TICKS_PER_SECOND as f64,
+        // The page's bars are sized for the player's own class (ADR 0095).
+        player.max_health(),
+        primary_resource_max(player.class),
+        resource_kinds_json(player.class),
+        attack_damage(),
+        attack_range() / 1000,
+        attack_cooldown() as f64 / TICKS_PER_SECOND as f64,
     );
     write_spells_json(&mut json, &practice.arena, practice.selected, rate);
     json.push_str(r#"},"nameplates":["#);
@@ -1803,6 +2444,10 @@ fn publish(
             let Some(pos) = *pos else {
                 continue;
             };
+            // No plate for a unit the page has no tag for (a summon).
+            if tags[actor].is_empty() {
+                continue;
+            }
             let Some(point) = nameplates::anchor(camera, view, pos) else {
                 continue;
             };
@@ -1824,6 +2469,9 @@ fn publish(
             let Some(pos) = visual_positions.get(entry.target).copied().flatten() else {
                 continue;
             };
+            if tags.get(entry.target).is_none_or(String::is_empty) {
+                continue;
+            }
             let Some(point) =
                 nameplates::anchor(camera, view, pos + Vec3::Y * (0.25 + entry.age * 0.7))
             else {
@@ -1833,12 +2481,25 @@ fn publish(
                 json.push(',');
             }
             first = false;
+            // The spell by its data id (the page's generated tables name
+            // it), or null for a source without one.
+            let spell = entry.source.spell().map_or_else(
+                || "null".to_owned(),
+                |spell| format!(r#""{}""#, spell.key()),
+            );
             let _ = write!(
                 json,
-                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"x":{},"y":{},"progress":{}}}"#,
+                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"avoided":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
                 entry.id,
                 tags.get(entry.target).map_or("", String::as_str),
                 entry.delta,
+                entry.absorbed,
+                entry.avoided.map_or_else(
+                    || "null".to_owned(),
+                    |avoided| format!(r#""{}""#, avoided.as_str())
+                ),
+                spell,
+                entry.source.is_periodic(),
                 point.x,
                 point.y,
                 entry.age / 1.2
@@ -1847,6 +2508,8 @@ fn publish(
     }
     json.push_str(r#"],"castEnds":["#);
     write_cast_ends_json(&mut json, &practice.cast_ends, &tags);
+    json.push_str(r#"],"combatLog":["#);
+    combat_log::write_json(&mut json, &practice.combat_log);
     // What the engine holds, for the debug overlay: a count that keeps
     // growing over a session shows what is piling up.
     let _ = write!(
@@ -1887,7 +2550,7 @@ fn write_cast_ends_json(json: &mut String, ends: &cast_ends::CastEnds, tags: &[S
             r#"{{"id":{},"actor":{},"spell":"{}","outcome":"{}"}}"#,
             entry.id,
             entry.actor,
-            spell_key_str(entry.spell),
+            entry.spell.key(),
             entry.outcome.as_str(),
         );
     }
@@ -1929,40 +2592,25 @@ fn write_scoreboard_json(json: &mut String, scoreboard: Option<&[arena_protocol:
     json.push(']');
 }
 
-fn spell_key_str(spell: SpellId) -> &'static str {
-    match spell {
-        SpellId::Pulse => "pulse",
-        SpellId::RiftBolt => "rift_bolt",
-        SpellId::Quell => "quell",
-        SpellId::Mend => "mend",
-        SpellId::HaftStrike => "haft_strike",
-        SpellId::Blight => "blight",
-        SpellId::Wellspring => "wellspring",
-        SpellId::Clout => "clout",
-        SpellId::Slumber => "slumber",
-        SpellId::Dread => "dread",
-        SpellId::Hush => "hush",
-        SpellId::Thornbind => "thornbind",
-        SpellId::Wrench => "wrench",
-        SpellId::Hobble => "hobble",
-        SpellId::Quicken => "quicken",
-        SpellId::Fervor => "fervor",
-        SpellId::MarkOfRuin => "mark_of_ruin",
-        SpellId::Bulwark => "bulwark",
-    }
-}
-
 /// Remaining and full duration of the timer gating `spell` on the action bar.
 /// While the global cooldown outlasts the spell's own cooldown, the GCD is the
 /// timer shown, so its full length (not the spell's cooldown) scales the sweep;
 /// otherwise every button would sweep a different fraction of the same GCD.
+/// A `free` cast (ADR 0114: Shadeslip to the unit under the player's Shade
+/// Pact) neither waits for its cooldown nor starts it, so none shows: the
+/// slot is ready (the user's report of 2026-12-16).
 fn effective_cooldown(
     player: &Combatant,
     spell: SpellId,
     spell_cooldown_ticks: u32,
     uses_gcd: bool,
+    free: bool,
 ) -> (u32, u32) {
-    let raw_cd = player.cooldown_remaining(spell);
+    let raw_cd = if free {
+        0
+    } else {
+        player.cooldown_remaining(spell)
+    };
     if uses_gcd && player.gcd_remaining > raw_cd {
         let gcd_ticks = calculate_gcd_ticks(ARENA_HASTE_PERCENTAGE, 100);
         (player.gcd_remaining, gcd_ticks.max(player.gcd_remaining))
@@ -1988,51 +2636,145 @@ fn page_tick_rate(session: Option<&network::Session>) -> f64 {
 /// `rate` converts the live timers (remaining and full cooldowns) to real
 /// seconds; a spell's own cast time stays in rules seconds, as its tooltip
 /// describes the spell.
+/// The ground spell being aimed for the page (ADR 0101), so Escape ends
+/// aiming before it opens anything: `,"aiming":{"spell":"key","placeable":
+/// true}` (`placeable` null with the cursor off the floor), or null.
+fn write_aiming_json(json: &mut String, practice: &Practice) {
+    use std::fmt::Write;
+    json.push_str(r#","aiming":"#);
+    match practice.aim.spell() {
+        Some(spell) => {
+            let placeable = practice
+                .aim_point
+                .map_or("null", |(_, ok)| if ok { "true" } else { "false" });
+            let _ = write!(
+                json,
+                r#"{{"spell":"{}","placeable":{placeable}}}"#,
+                spell.key()
+            );
+        }
+        None => json.push_str("null"),
+    }
+}
+
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
-    let player = arena.fighters()[0];
+    let player = &arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
-    for (idx, spell) in SpellId::ALL.into_iter().enumerate() {
+    for (idx, &spell) in SpellId::all().iter().enumerate() {
         if idx > 0 {
             json.push(',');
         }
-        let def = spell.definition();
-        let cost: u16 = def.resource_costs.iter().map(|cost| cost.amount).sum();
+        // As the player casts it now (ADR 0114): its modifiers change its
+        // cost, cast time and cooldown.
+        let def = player.spell(spell);
+        let modified = arena_sim::procs::modifiers_of(&player.auras, spell)
+            .next()
+            .is_some();
+        let cost: u32 = def.resource_costs.iter().map(|cost| cost.amount).sum();
+        // Free at the target it would go to (ADR 0114), as the rules say.
+        let free = !spell.targets_ground()
+            && arena.is_free_cast(0, spell, resolve_cast_target(arena, spell, selected));
         let (effective_cd, max_cd_ticks) = effective_cooldown(
-            &player,
+            player,
             spell,
             def.cooldown_ticks,
             !matches!(def.gcd, GcdType::OffGcd),
+            free,
         );
         let status = spell_status(arena, spell, selected);
+        // The lock on the spell's school, if one stops it (ADR 0107): the
+        // action bar greys the school's spells with this timer.
+        let lockout = player.lockouts.against(&def);
         let _ = write!(
             json,
-            r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
-            spell_key_str(spell),
+            r#""{}":{{"cooldown":{:.3},"maxCooldown":{:.3},"lockout":{:.3},"status":"{}","cost":{},"range":{},"castTime":{:.2},"power":{}}}"#,
+            spell.key(),
             effective_cd as f64 / rate,
             max_cd_ticks as f64 / rate,
+            lockout as f64 / rate,
             status,
             cost,
             def.range / 1000,
             def.cast_ticks as f64 / tps,
             spell_power(&def),
         );
+        // Charges held (ADR 0114), and a modifier at work, only when so.
+        json.pop();
+        if def.charges > 0 {
+            let _ = write!(
+                json,
+                r#","charges":{},"maxCharges":{}"#,
+                player.charges(spell),
+                def.charges
+            );
+        }
+        if modified {
+            json.push_str(r#","modified":true"#);
+        }
+        json.push('}');
     }
 }
 
 /// The damage or healing a spell deals in all (over time included), for the
-/// action bar's tooltip; `0` for spells that do neither.
-fn spell_power(def: &arena_sim::spells::Spell) -> u16 {
-    use arena_sim::spells::SpellEffect;
-    def.effects
-        .iter()
-        .map(|effect| match *effect {
-            SpellEffect::Damage { amount, .. } | SpellEffect::Heal { amount } => amount,
-            SpellEffect::DamageOverTime { total_damage, .. } => total_damage,
-            SpellEffect::HealOverTime { total_heal, .. } => total_heal,
-            _ => 0,
-        })
-        .sum()
+/// action bar's tooltip; `0` for spells that do neither. A `Conditional`
+/// counts its larger branch, a scaled amount its cap (ADR 0098).
+fn spell_power(def: &arena_sim::spells::Spell) -> u32 {
+    def.power()
+}
+
+/// A fighter's resources for the page (ADR 0094): one value per resource of
+/// its class, in the order of [`resource_kinds_json`].
+/// The school of a unit's longest lockout as a JSON string, `null` when
+/// none is locked: unit frames and nameplates name it (ADR 0107).
+fn lockout_school_json(fighter: &arena_sim::arena::Combatant) -> String {
+    fighter.lockouts.longest_school().map_or_else(
+        || "null".to_owned(),
+        |school| format!(r#""{}""#, school.key()),
+    )
+}
+
+fn write_resources_json(json: &mut String, fighter: &arena_sim::arena::Combatant) {
+    use std::fmt::Write;
+    json.push('[');
+    for (index, value) in fighter.resources.as_slice().iter().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let _ = write!(json, "{value}");
+    }
+    json.push(']');
+}
+
+/// A fighter's primary resource, the one its unit frame's bar shows: the
+/// first its class file lists (ADR 0121; none is assumed by name). 0 for a
+/// class without resources.
+fn primary_resource(fighter: &arena_sim::arena::Combatant) -> u32 {
+    fighter.resources.as_slice().first().copied().unwrap_or(0)
+}
+
+/// The maximum of a class's primary resource (see [`primary_resource`]).
+fn primary_resource_max(class: arena_sim::classes::Class) -> u32 {
+    arena_sim::spells::class_kit(class)
+        .resources
+        .first()
+        .map_or(0, |kit| kit.max)
+}
+
+/// `class`'s resources for the page, in a fighter's order: each resource's
+/// data id and maximum (`[{"id":"Mana","max":100},...]`). Made once per
+/// class.
+fn resource_kinds_json(class: arena_sim::classes::Class) -> &'static str {
+    static JSON: [std::sync::OnceLock<String>; arena_sim::classes::Class::ALL.len()] =
+        [const { std::sync::OnceLock::new() }; arena_sim::classes::Class::ALL.len()];
+    JSON[usize::from(class.index())].get_or_init(|| {
+        let kinds: Vec<String> = arena_sim::spells::class_kit(class)
+            .resources
+            .iter()
+            .map(|kit| format!(r#"{{"id":"{}","max":{}}}"#, kit.resource.name(), kit.max))
+            .collect();
+        format!("[{}]", kinds.join(","))
+    })
 }
 
 fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
@@ -2043,7 +2785,7 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
             let _ = write!(
                 json,
                 r#"{{"spell":"{}","remainingTicks":{},"totalTicks":{}}}"#,
-                spell_key_str(cast.spell),
+                cast.spell.key(),
                 cast.remaining_ticks,
                 cast.total_ticks,
             );
@@ -2054,11 +2796,20 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
 /// A unit's buffs and debuffs for the page (ADR 0064), in the order they
 /// landed: the spell, what kind of effect it is (and which crowd control),
 /// whether it is a debuff, the ticks it has left (it acts this many ticks
-/// more after the current one) and its full duration, and who cast it (their
-/// unit tag, `null` when nobody holds that slot now).
+/// more after the current one) and its full duration, who cast it (their
+/// unit tag, `null` when nobody holds that slot now), and its dispel type
+/// from the data (ADR 0105; `null` if the data names none).
+///
+/// The page's contract is strict (`web/src/domain/units/auras.ts`): only a
+/// shield publishes its `amount` (what it still absorbs); every other aura
+/// publishes 0, whatever the rules keep there (a scaled or ambush damage
+/// over time's pulse, a leashed link's ticks apart, a threshold control's
+/// grace mark or damage count). An aura never has more time left than its
+/// published duration: one lengthened past its data duration (a finisher's
+/// stepped control, ADR 0108; a control held through a move, ADR 0106)
+/// publishes its time left as its duration.
 fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[String]) {
-    use arena_sim::auras::AuraEffect;
-    use arena_sim::spells::{Control, Polarity};
+    use arena_sim::spells::Polarity;
     use std::fmt::Write;
     json.push('[');
     let mut first = true;
@@ -2066,23 +2817,7 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         let Some(spec) = aura.spec() else {
             continue;
         };
-        let (kind, control) = match spec.effect {
-            AuraEffect::DamageOverTime { .. } => ("damageOverTime", None),
-            AuraEffect::HealOverTime { .. } => ("healOverTime", None),
-            AuraEffect::Control(control) => (
-                "control",
-                Some(match control {
-                    Control::Stun => "stun",
-                    Control::Incapacitate => "incapacitate",
-                    Control::Fear => "fear",
-                    Control::Silence => "silence",
-                    Control::Root => "root",
-                    Control::Disarm => "disarm",
-                }),
-            ),
-            AuraEffect::MovementSpeed(_) => ("movement", None),
-            AuraEffect::DamageDone(_) | AuraEffect::DamageTaken(_) => ("modifier", None),
-        };
+        let (kind, control) = combat_log::aura_kind(spec.effect);
         if !first {
             json.push(',');
         }
@@ -2090,7 +2825,7 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         let _ = write!(
             json,
             r#"{{"spell":"{}","kind":"{}","control":"#,
-            spell_key_str(aura.spell),
+            aura.spell.key(),
             kind
         );
         match control {
@@ -2101,16 +2836,34 @@ fn write_auras_json(json: &mut String, auras: &arena_sim::auras::Auras, tags: &[
         }
         let _ = write!(
             json,
-            r#","debuff":{},"remainingTicks":{},"durationTicks":{},"caster":"#,
+            r#","debuff":{},"remainingTicks":{},"durationTicks":{},"amount":{},"caster":"#,
             spec.polarity == Polarity::Debuff,
             aura.remaining_ticks,
-            spec.duration_ticks,
+            // A stealth holds the duration it was put on with (ADR 0112):
+            // its own time, not the amount a shield holds.
+            if kind == "stealth" {
+                aura.amount.max(aura.remaining_ticks).max(1)
+            } else {
+                spec.duration_ticks.max(aura.remaining_ticks)
+            },
+            if kind == "shield" { aura.amount } else { 0 },
         );
         match tags.get(aura.caster).filter(|tag| !tag.is_empty()) {
             Some(tag) => {
                 let _ = write!(json, r#""{tag}""#);
             }
             None => json.push_str("null"),
+        }
+        json.push_str(r#","dispel":"#);
+        match arena_sim::dispel::dispel_type(aura) {
+            Some(kind) => {
+                let _ = write!(json, r#""{}""#, kind.name());
+            }
+            None => json.push_str("null"),
+        }
+        // A link lasting until broken (ADR 0113) has no clock worth showing.
+        if kind == "link" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
+            json.push_str(r#","untimed":true"#);
         }
         json.push('}');
     }
@@ -2122,7 +2875,7 @@ fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {
         None => json.push_str("null"),
         Some(buffered) => {
             json.push('"');
-            json.push_str(spell_key_str(buffered.spell));
+            json.push_str(buffered.spell.key());
             json.push('"');
         }
     }
@@ -2134,30 +2887,120 @@ fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {
 fn cast_buffer_ticks(ms: Option<f64>) -> Option<u8> {
     let ms = ms.filter(|ms| ms.is_finite() && *ms >= 0.0)?;
     let ticks = (ms * TICKS_PER_SECOND as f64 / 1000.0).round();
-    Some(ticks.min(f64::from(arena_sim::arena::MAX_CAST_BUFFER_TICKS)) as u8)
+    Some(ticks.min(f64::from(arena_sim::arena::max_cast_buffer_ticks())) as u8)
 }
 
 /// Whether `actor` is someone to draw and list: always in a match; in a hub
 /// world, unless the slot is vacant.
 fn actor_present(arena: &Arena, actor: usize) -> bool {
-    arena
-        .slots()
+    // A summon that is gone (ADR 0110) leaves no body.
+    let gone = arena
+        .fighters()
         .get(actor)
-        .is_none_or(|slot| slot.occupant != arena_sim::arena::Occupant::Vacant)
+        .is_some_and(|fighter| fighter.unit.is_some() && fighter.health == 0);
+    !gone
+        && arena
+            .slots()
+            .get(actor)
+            .is_none_or(|slot| slot.occupant != arena_sim::arena::Occupant::Vacant)
+}
+
+/// Whether `actor` may be picked, by a click or the page: present. A
+/// standing summon or companion may be (ADR 0111: it has a tag, a plate
+/// and a frame); a cast at an untargetable one (a shade) is still refused.
+fn actor_selectable(arena: &Arena, actor: usize) -> bool {
+    actor_present(arena, actor) && actor < arena.fighters().len()
+}
+
+/// A match's or hub world's summons for the page (ADR 0110, ADR 0111),
+/// after the roster:
+/// each standing one (and each companion waiting to regrow, with the time
+/// left) with its tag, kind, owner, place, health, order and auras, so the
+/// page can plate, list and target it.
+fn write_summons_json(json: &mut String, arena: &Arena, tags: &[String]) {
+    use arena_sim::summons::Order;
+    use std::fmt::Write;
+    json.push_str(r#","summons":["#);
+    let mut first = true;
+    for (actor, fighter) in arena.fighters().iter().enumerate() {
+        let Some(unit) = fighter.unit else {
+            continue;
+        };
+        let waiting = unit.awaits_regrowth(fighter.health);
+        if fighter.health == 0 && !waiting {
+            continue;
+        }
+        let def = unit.kind.unit();
+        let companion = def.is_companion();
+        // A companion's free order is Heel and its attack Harry (ADR 0111).
+        let order = match (unit.order_at(arena.tick()), companion) {
+            (Order::Free, true) => "Heel",
+            (Order::Free, false) => "Free",
+            (Order::Attack { .. }, true) => "Harry",
+            (Order::Attack { .. }, false) => "Attack",
+            (Order::Guard { .. }, _) => "Guard",
+            (Order::Hold { .. }, _) => "Hold",
+        };
+        let regrow_ms = if waiting {
+            unit.expires.saturating_sub(arena.tick()) * 1000 / TICKS_PER_SECOND
+        } else {
+            0
+        };
+        if !first {
+            json.push(',');
+        }
+        first = false;
+        let _ = write!(
+            json,
+            r#"{{"actor":{actor},"tag":"Summon{actor}","kind":"{}","name":"{}","owner":{},"x":{},"z":{},"health":{},"maxHealth":{},"order":"{order}","companion":{companion},"regrowMs":{regrow_ms},"untargetable":{},"auras":"#,
+            arena_sim::data::CombatData::embedded().units()[unit.kind.index()].id,
+            arena_sim::data::CombatData::embedded().units()[unit.kind.index()].name,
+            unit.owner,
+            fighter.position.x,
+            fighter.position.z,
+            fighter.health,
+            def.max_health,
+            def.untargetable,
+        );
+        write_auras_json(json, &fighter.auras, tags);
+        json.push('}');
+    }
+    json.push(']');
 }
 
 /// Each local actor's unit tag for the page: in a match by parity (local
 /// `2k` is `Team{k}`, `2k + 1` is `Opponent{k + 1}`); in a hub world by
-/// team, counting the players (`Team1`, `Team2`, …) and the training
-/// enemies (`Opponent1`, …) in local order, and empty for a vacant slot.
+/// team, counting the players and healing dummies (`Team1`, `Team2`, …)
+/// and the training enemies (`Opponent1`, …) in local order, pets as
+/// `Summon{actor}`, and empty for a vacant slot or a gone pet.
 fn unit_tags(arena: &Arena) -> Vec<String> {
     if arena.slots().is_empty() {
-        return (0..arena.fighters().len()).map(unit_tag_string).collect();
+        // A match's summons are `Summon{actor}` (ADR 0111): the page lists
+        // them apart from the players, and one gone has no tag.
+        return arena
+            .fighters()
+            .iter()
+            .enumerate()
+            .map(|(actor, fighter)| match fighter.unit {
+                Some(_) if fighter.health == 0 => String::new(),
+                Some(_) => format!("Summon{actor}"),
+                None => unit_tag_string(actor),
+            })
+            .collect();
     }
     let (mut friends, mut enemies) = (0, 0);
     (0..arena.fighters().len())
         .map(|actor| match (actor, arena.team(actor)) {
             (0, _) => "Player".to_owned(),
+            // A hub world's pets (ADR 0110 amended) are tagged as a
+            // match's: the page lists them apart from the players.
+            (_, Some(_)) if arena.slots()[actor].occupant == arena_sim::arena::Occupant::Summon => {
+                if actor_present(arena, actor) {
+                    format!("Summon{actor}")
+                } else {
+                    String::new()
+                }
+            }
             (_, Some(0)) => {
                 friends += 1;
                 format!("Team{friends}")
@@ -2218,6 +3061,12 @@ struct Input {
     stop_cast: bool,
     /// The cast buffer setting in ticks; `None` from shells without field 22.
     cast_buffer_ticks: Option<u8>,
+    /// "Cast ground spells at the cursor" (field 23, ADR 0101): a ground
+    /// spell's key casts at once instead of aiming.
+    ground_at_cursor: bool,
+    /// The class the player chose (field 24, ADR 0128), for practice;
+    /// `None` from shells without the field.
+    practice_class: Option<Class>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -2349,8 +3198,9 @@ mod platform {
             x: number(0),
             z: number(1),
             attack: number(2) != 0.0,
-            // Cast codes are `SpellId` order from 1 (`CAST_CODES` in
-            // web/input.js); 0 is no cast.
+            // Cast codes are spell indices from 1 (`CAST_CODES` in
+            // web/input.js, from the generated spell table, ADR 0093); 0 is
+            // no cast.
             cast: a
                 .get(19)
                 .as_f64()
@@ -2386,6 +3236,11 @@ mod platform {
             stop_cast: a.get(21).as_f64() == Some(1.0),
             // Field 22: the cast buffer in milliseconds (ADR 0058).
             cast_buffer_ticks: super::cast_buffer_ticks(a.get(22).as_f64()),
+            // Field 23: cast ground spells at the cursor (ADR 0101); older
+            // shells send nothing, which aims.
+            ground_at_cursor: a.get(23).as_f64() == Some(1.0),
+            // Field 24: the chosen class's wire index plus one (0: none).
+            practice_class: super::practice_class_field(a.get(24).as_f64()),
         }
     }
     pub fn focus_unit(tag: &str) {
@@ -2396,6 +3251,15 @@ mod platform {
     }
 }
 
+/// Input field 24 (ADR 0128): a class's wire index plus one; anything
+/// else (0, missing, fractional, past the last class) is no choice.
+#[cfg(any(target_arch = "wasm32", test))]
+fn practice_class_field(value: Option<f64>) -> Option<Class> {
+    value
+        .filter(|n| n.fract() == 0.0 && *n >= 1.0 && *n <= f64::from(u8::MAX))
+        .and_then(|n| Class::from_index(n as u8 - 1))
+}
+
 #[cfg(any(target_arch = "wasm32", test))]
 fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
     (x.is_finite() && y.is_finite() && x >= 0.0 && y >= 0.0).then_some(Vec2::new(x, y))
@@ -2404,9 +3268,9 @@ fn focus_cursor(x: f32, y: f32) -> Option<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arena_sim::spells::{
-        MEND_COOLDOWN_TICKS, PULSE_COOLDOWN_TICKS, QUELL_COOLDOWN_TICKS, RIFT_BOLT_COOLDOWN_TICKS,
-    };
+    /// The default class's basic spell (its attack input, ADR 0125).
+    const PULSE: &str = "pulse";
+    use arena_sim::spells::SpellId;
 
     #[test]
     fn page_timers_follow_the_measured_server_rate() {
@@ -2418,19 +3282,47 @@ mod tests {
         let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         arena.step(&[ArenaCommand::Cast {
             actor: 0,
-            spell: SpellId::Quicken,
+            spell: SpellId::named("quicken"),
             target: Some(0),
         }]);
-        let ticks = arena.fighters()[0].cooldown_remaining(SpellId::Quicken);
+        let ticks = arena.fighters()[0].cooldown_remaining(SpellId::named("quicken"));
         assert!(ticks > 0, "Quicken went on cooldown");
         let mut json = String::new();
         write_spells_json(&mut json, &arena, Some(1), 27.0);
         let quicken = format!(
             r#""quicken":{{"cooldown":{:.3},"maxCooldown":{:.3},"#,
             ticks as f64 / 27.0,
-            SpellId::Quicken.definition().cooldown_ticks as f64 / 27.0,
+            SpellId::named("quicken").definition().cooldown_ticks as f64 / 27.0,
         );
         assert!(json.contains(&quicken), "{json}");
+    }
+
+    /// A lockout of a school greys that school's spells with its timer
+    /// (ADR 0107); other schools' spells show none.
+    #[test]
+    fn a_school_lockout_is_published_on_that_schools_spells() {
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let mut fighters = arena.fighters().to_vec();
+        let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+        fighters[0].lockouts.lock(bolt, 60);
+        arena = Arena::restore(arena_map::colosseum().layout, 0, fighters, None).unwrap();
+        let mut json = String::new();
+        write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
+        let max =
+            |key: &str| SpellId::named(key).spell().cooldown_ticks as f64 / TICKS_PER_SECOND as f64;
+        let bolt_json = format!(
+            r#""rift_bolt":{{"cooldown":0.000,"maxCooldown":{:.3},"lockout":2.000,"#,
+            max("rift_bolt")
+        );
+        assert!(json.contains(&bolt_json), "{json}");
+        let mend = format!(
+            r#""mend":{{"cooldown":0.000,"maxCooldown":{:.3},"lockout":0.000,"#,
+            max("mend")
+        );
+        assert!(json.contains(&mend), "{json}");
+        // Unit frames name the longest lock's school.
+        assert_eq!(lockout_school_json(&arena.fighters()[0]), r#""Alchemy""#);
+        assert_eq!(lockout_school_json(&arena.fighters()[1]), "null");
     }
 
     #[test]
@@ -2438,11 +3330,17 @@ mod tests {
         let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         let mut json = String::new();
         write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
-        for spell in SpellId::ALL {
-            assert!(json.contains(&format!(r#""{}":{{"#, spell_key_str(spell))));
+        for &spell in SpellId::all() {
+            assert!(json.contains(&format!(r#""{}":{{"#, spell.key())));
         }
+        // Blight's power is its damage over time, from the data.
+        let blight = SpellId::named("blight").spell();
         assert!(
-            json.contains(r#""cost":15,"range":12,"castTime":0.00,"power":30}"#),
+            json.contains(&format!(
+                r#""blight":{{"cooldown":0.000,"maxCooldown":0.000,"lockout":0.000,"status":"Out of range","cost":{},"range":12,"castTime":0.00,"power":{}}}"#,
+                blight.cost(arena_sim::classes::Resource::Mana),
+                spell_power(blight)
+            )),
             "Blight: {json}"
         );
     }
@@ -2452,16 +3350,25 @@ mod tests {
         use arena_sim::auras::{Aura, Auras};
         let auras = Auras::from_list(&[
             Aura {
-                spell: SpellId::Clout,
+                spell: SpellId::named("clout"),
                 effect: 0,
                 caster: 1,
                 remaining_ticks: 40,
+                amount: 0,
             },
             Aura {
-                spell: SpellId::Quicken,
+                spell: SpellId::named("quicken"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 3,
+                amount: 0,
+            },
+            Aura {
+                spell: SpellId::named("test_ward"),
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 200,
+                amount: 4_500,
             },
         ])
         .unwrap();
@@ -2471,14 +3378,83 @@ mod tests {
             json,
             concat!(
                 r#"[{"spell":"clout","kind":"control","control":"stun","debuff":true,"#,
-                r#""remainingTicks":40,"durationTicks":60,"caster":null},"#,
+                r#""remainingTicks":40,"durationTicks":60,"amount":0,"caster":null,"#,
+                // Its dispel type from the data (ADR 0105): a physical stun.
+                r#""dispel":"None"},"#,
                 r#"{"spell":"quicken","kind":"movement","control":null,"debuff":false,"#,
-                r#""remainingTicks":3,"durationTicks":180,"caster":"Player"}]"#
+                r#""remainingTicks":3,"durationTicks":180,"amount":0,"caster":"Player","#,
+                r#""dispel":"Magic"},"#,
+                // A shield says what it still holds (ADR 0103).
+                r#"{"spell":"test_ward","kind":"shield","control":null,"debuff":false,"#,
+                r#""remainingTicks":200,"durationTicks":240,"amount":4500,"caster":"Player","#,
+                r#""dispel":"Magic"}]"#
             )
         );
         json.clear();
         write_auras_json(&mut json, &Auras::EMPTY, &[]);
         assert_eq!(json, "[]");
+        // A bond lasting until broken is untimed (ADR 0113); a timed link
+        // is not.
+        let link = |spell: &str| Aura {
+            spell: SpellId::named(spell),
+            effect: 0,
+            caster: 0,
+            remaining_ticks: 90,
+            amount: 0,
+        };
+        let auras = Auras::from_list(&[link("test_kinbond"), link("test_shade_pact")]).unwrap();
+        json.clear();
+        write_auras_json(&mut json, &auras, &["Player".into()]);
+        assert_eq!(json.matches(r#""kind":"link""#).count(), 2, "{json}");
+        assert_eq!(json.matches(r#""untimed":true"#).count(), 1, "{json}");
+        assert!(json.contains(r#""spell":"test_kinbond""#), "{json}");
+        let bond_end = json.find("test_shade_pact").unwrap();
+        assert!(json[..bond_end].contains(r#""untimed":true"#), "{json}");
+    }
+
+    /// The auras the rules keep with an `amount` or time the page refuses
+    /// (`isValidAura`: an amount only on a shield, time left within the
+    /// duration) publish within its contract. The page's own test
+    /// (`tests/domain/aura-contract.test.ts`) validates the same fixture.
+    #[test]
+    fn auras_publish_within_the_page_contract() {
+        use arena_sim::auras::{Aura, Auras, GRACE_MARK};
+        let aura = |spell: &str, caster: usize, remaining_ticks: u32, amount: u32| Aura {
+            spell: SpellId::named(spell),
+            effect: 0,
+            caster,
+            remaining_ticks,
+            amount,
+        };
+        let auras = Auras::from_list(&[
+            // Hollow Rend spent Dread (or came from ambush): the rules keep
+            // its pulse in `amount` (ADR 0108, ADR 0112).
+            aura("hollow_rend", 0, 300, 3_000),
+            // A leashed link counts the ticks its ends are apart (ADR 0113).
+            aura("test_kinbond", 1, 90, 30),
+            // A fear or root breaking past a threshold marks its grace
+            // (ADR 0118); this root, held through a pull (ADR 0106), has
+            // more left than its 1 s duration.
+            // (Its root is its second effect, after the pull.)
+            Aura {
+                effect: 1,
+                ..aura("test_haul", 0, 40, GRACE_MARK | 25)
+            },
+            // Hiltfall at 100 Dread: 3 s stepped up to 5 s (ADR 0108).
+            aura("hiltfall", 0, 150, 0),
+            // A shield still says what it holds (ADR 0103).
+            aura("test_ward", 1, 200, 4_500),
+        ])
+        .unwrap();
+        assert!(auras.is_valid(2), "auras the rules can hold");
+        let mut json = String::new();
+        write_auras_json(&mut json, &auras, &["Player".into(), "Opponent1".into()]);
+        let written: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/domain/fixtures/aura-contract.json"
+        ))
+        .unwrap();
+        assert_eq!(written, fixture, "{json}");
     }
 
     #[test]
@@ -2488,26 +3464,175 @@ mod tests {
         player.gcd_remaining = gcd - 5;
         // Each GCD spell reports the same remaining/full pair, so their sweeps match.
         for (spell, own) in [
-            (SpellId::Pulse, PULSE_COOLDOWN_TICKS),
-            (SpellId::RiftBolt, RIFT_BOLT_COOLDOWN_TICKS),
-            (SpellId::Mend, MEND_COOLDOWN_TICKS),
+            (
+                SpellId::named(PULSE),
+                SpellId::named(PULSE).spell().cooldown_ticks,
+            ),
+            (
+                SpellId::named("rift_bolt"),
+                SpellId::named("rift_bolt").spell().cooldown_ticks,
+            ),
+            (
+                SpellId::named("mend"),
+                SpellId::named("mend").spell().cooldown_ticks,
+            ),
         ] {
             assert_eq!(
-                effective_cooldown(&player, spell, own, true),
+                effective_cooldown(&player, spell, own, true, false),
                 (gcd - 5, gcd)
             );
         }
         // Off-GCD spells ignore it.
         assert_eq!(
-            effective_cooldown(&player, SpellId::Quell, QUELL_COOLDOWN_TICKS, false),
-            (0, QUELL_COOLDOWN_TICKS)
+            effective_cooldown(
+                &player,
+                SpellId::named("quell"),
+                SpellId::named("quell").spell().cooldown_ticks,
+                false,
+                false
+            ),
+            (0, SpellId::named("quell").spell().cooldown_ticks)
         );
         // A personal cooldown longer than the GCD keeps its own full length.
-        player.cooldowns[SpellId::Mend.index()] = MEND_COOLDOWN_TICKS - 1;
+        player.cooldowns[SpellId::named("mend").index()] =
+            SpellId::named("mend").spell().cooldown_ticks - 1;
         assert_eq!(
-            effective_cooldown(&player, SpellId::Mend, MEND_COOLDOWN_TICKS, true),
-            (MEND_COOLDOWN_TICKS - 1, MEND_COOLDOWN_TICKS)
+            effective_cooldown(
+                &player,
+                SpellId::named("mend"),
+                SpellId::named("mend").spell().cooldown_ticks,
+                true,
+                false
+            ),
+            (
+                SpellId::named("mend").spell().cooldown_ticks - 1,
+                SpellId::named("mend").spell().cooldown_ticks
+            )
         );
+    }
+
+    /// The user's report of 2026-12-16: Shadeslip at the healing dummy under
+    /// their Shade Pact showed its cooldown. In a network hub session the
+    /// slot shows no cooldown and is ready while the free cast is there
+    /// (ADR 0114), and shows it again once the free cast is spent, which
+    /// the client tells from the server's events (no ledger on the wire).
+    #[test]
+    fn a_free_shadeslip_shows_ready_until_spent_in_a_network_hub() {
+        use arena_protocol::{ServerMessage, Snapshot, TickEvent, Welcome, WireEvent};
+        use arena_sim::arena::{ActorInput, CastAction, Position};
+        let slip = SpellId::named("shadeslip");
+        let pact = SpellId::named("shade_pact");
+        let dummy = arena_sim::hub::TRAINING_POSTS.len();
+        let (post, _) = arena_sim::hub::HEALING_POSTS[0];
+        let mut world = Arena::hub();
+        let me = world.join().unwrap();
+        world
+            .change_class(me, arena_sim::classes::Class::Nightblade)
+            .unwrap();
+        let mut fighters = world.fighters().to_vec();
+        fighters[me].position = Position {
+            x: post.x,
+            z: post.z + 3_000,
+        };
+        let mut world = Arena::restore_hub(
+            world.tick(),
+            world.slots().to_vec(),
+            fighters,
+            world.next_id(),
+        )
+        .unwrap();
+        let order = network::world_order(me, world.fighters().len());
+        let local_of = |server: usize| order.iter().position(|&a| a == server).unwrap();
+        let mut session = network::Session::default();
+        let welcome = ServerMessage::Welcome(Welcome {
+            protocol: arena_protocol::PROTOCOL_VERSION,
+            actor: me as u8,
+            team_size: 0,
+            tick: 0,
+            tick_rate: 30,
+            round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+            preparation_ticks: 0,
+            rules: arena_protocol::RULES_VERSION,
+            data: arena_protocol::data_version(),
+            map: 7,
+            spectator: false,
+            hub: true,
+        })
+        .encode();
+        let layout = arena_map::colosseum().layout;
+        let mut frames = vec![welcome];
+        let mut now = 0.0;
+        // One server tick, `spell` cast at the dummy (if any), sent.
+        let mut step =
+            |world: &mut Arena, session: &mut network::Session, spell: Option<SpellId>| {
+                let mut inputs = vec![ActorInput::default(); world.fighters().len()];
+                inputs[me].action = spell.map(|spell| CastAction::Cast {
+                    spell,
+                    target: Some(dummy),
+                });
+                let events = world.advance(&inputs);
+                let wire: Vec<TickEvent> = events
+                    .iter()
+                    .filter_map(|event| WireEvent::for_recipient(event, me))
+                    .map(|event| TickEvent {
+                        tick: world.tick(),
+                        event,
+                    })
+                    .collect();
+                let connected = vec![true; world.fighters().len()];
+                frames.push(
+                    ServerMessage::Snapshot(Snapshot::capture(world, 0, wire, &connected)).encode(),
+                );
+                now += 1.0 / 30.0;
+                session.receive(
+                    &network::Feed {
+                        generation: 1,
+                        frames: std::mem::take(&mut frames),
+                    },
+                    now,
+                    &layout,
+                );
+            };
+        // The bar as the client builds it: the world in local order, the
+        // player's spent free casts on its rebuilt fighter.
+        let bar = |world: &Arena, session: &network::Session| {
+            let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+            let mut fighters: Vec<Combatant> = order
+                .iter()
+                .map(|&slot| {
+                    let mut fighter = world.fighters()[slot].clone();
+                    fighter.ledger = Default::default();
+                    fighter.auras.remap_casters(&local_of);
+                    fighter
+                })
+                .collect();
+            fighters[0].ledger.entries = session.spent_free_casts(world.tick());
+            let local = Arena::restore_hub(world.tick(), slots, fighters, world.next_id()).unwrap();
+            let mut json = String::from("{");
+            write_spells_json(&mut json, &local, Some(local_of(dummy)), 30.0);
+            json.push('}');
+            let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            (
+                value["shadeslip"]["cooldown"].as_f64().unwrap(),
+                value["shadeslip"]["status"].as_str().unwrap().to_owned(),
+            )
+        };
+        // Shadeslip at the dummy with no pact: it cools down.
+        step(&mut world, &mut session, Some(slip));
+        let (cooldown, status) = bar(&world, &session);
+        assert!(cooldown > 0.0);
+        assert_eq!(status, "Recharging");
+        // Shade Pact on the dummy: Shadeslip to it is free, so ready.
+        step(&mut world, &mut session, Some(pact));
+        assert!(world.fighters()[me].cooldown_remaining(slip) > 0);
+        assert_eq!(bar(&world, &session), (0.0, "Ready".to_owned()));
+        // The free one spent: the cooldown shows again, as the server
+        // would refuse the next.
+        step(&mut world, &mut session, Some(slip));
+        assert!(!world.is_free_cast(me, slip, Some(dummy)));
+        let (cooldown, status) = bar(&world, &session);
+        assert!(cooldown > 0.0);
+        assert_eq!(status, "Recharging");
     }
 
     #[test]
@@ -2521,7 +3646,7 @@ mod tests {
         assert_eq!(cast_buffer_ticks(Some(0.0)), Some(0));
         assert_eq!(
             cast_buffer_ticks(Some(5_000.0)),
-            Some(arena_sim::arena::MAX_CAST_BUFFER_TICKS)
+            Some(arena_sim::arena::max_cast_buffer_ticks())
         );
         for bad in [None, Some(-1.0), Some(f64::NAN), Some(f64::INFINITY)] {
             assert_eq!(cast_buffer_ticks(bad), None);
@@ -2531,8 +3656,9 @@ mod tests {
         write_buffered_cast_json(
             &mut json,
             Some(BufferedCast {
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(1),
+                point: None,
             }),
         );
         assert_eq!(json, r#"null"rift_bolt""#);
@@ -2540,13 +3666,13 @@ mod tests {
         // Practice: a second Mend on self pressed 12 ticks before the first
         // lands is held, not rejected.
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.cast_buffer_ticks = 12;
-            practice.cast = Some(SpellId::Mend);
+            practice.cast = Some(SpellId::named("mend"));
         }
         app.world_mut().run_schedule(FixedUpdate);
         while app.world().resource::<Practice>().arena.fighters()[0]
@@ -2557,14 +3683,15 @@ mod tests {
         {
             app.world_mut().run_schedule(FixedUpdate);
         }
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::Mend);
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named("mend"));
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert_eq!(
             practice.arena.fighters()[0].buffered_cast,
             Some(BufferedCast {
-                spell: SpellId::Mend,
+                spell: SpellId::named("mend"),
                 target: Some(0),
+                point: None,
             })
         );
     }
@@ -2572,22 +3699,22 @@ mod tests {
     #[test]
     fn stop_casting_cancels_the_active_cast_and_is_harmless_when_idle() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         // Mend on self (no target needed); the pool is not spent at start.
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::Mend);
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named("mend"));
         app.world_mut().run_schedule(FixedUpdate);
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert!(practice.arena.fighters()[0].active_cast.is_some());
-        let pool = practice.arena.fighters()[0].resource;
+        let pool = practice.arena.fighters()[0].resources;
 
         app.world_mut().resource_mut::<Practice>().stop_cast = true;
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert!(practice.arena.fighters()[0].active_cast.is_none());
-        assert_eq!(practice.arena.fighters()[0].resource, pool);
+        assert_eq!(practice.arena.fighters()[0].resources, pool);
         assert_eq!(practice.feedback, "Cast cancelled");
         assert!(!practice.stop_cast, "the press is consumed");
 
@@ -2602,7 +3729,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.stop_cast = true;
-            practice.cast = Some(SpellId::Mend);
+            practice.cast = Some(SpellId::named("mend"));
         }
         for _ in 0..30 {
             app.world_mut().run_schedule(FixedUpdate);
@@ -2614,7 +3741,7 @@ mod tests {
             }
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.stop_cast = true;
-            practice.cast = Some(SpellId::Mend);
+            practice.cast = Some(SpellId::named("mend"));
         }
         assert!(
             app.world().resource::<Practice>().arena.fighters()[0]
@@ -2656,7 +3783,7 @@ mod tests {
         let build = || {
             let mut app = App::new();
             app.add_plugins(MinimalPlugins)
-                .init_resource::<Practice>()
+                .insert_resource(Practice::new(&arena_map::colosseum(), 1))
                 .init_resource::<Net>()
                 .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND as f64))
                 .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
@@ -2667,7 +3794,7 @@ mod tests {
             {
                 let mut practice = app.world_mut().resource_mut::<Practice>();
                 let mut fighters = practice.arena.fighters().to_vec();
-                fighters[0].resource = 0;
+                fighters[0].set_resource(arena_sim::classes::Resource::Mana, 0);
                 let layout = practice.arena.layout().clone();
                 practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
             }
@@ -2687,8 +3814,21 @@ mod tests {
             (TICKS_PER_SECOND * 10 - 1..=TICKS_PER_SECOND * 10).contains(&advanced),
             "{advanced}"
         );
-        // +1 every 3 ticks: about 100 over ten seconds.
-        assert!(practice.arena.fighters()[0].resource >= 95);
+        // Ten seconds of regeneration (capped at the pool), give or take a
+        // tick's worth.
+        let regen = arena_sim::spells::class_kit(arena_sim::classes::Class::DEFAULT)
+            .resource(arena_sim::classes::Resource::Mana)
+            .and_then(|kit| kit.regen)
+            .unwrap();
+        let ten_seconds = (u64::from(regen.amount) * TICKS_PER_SECOND * 10 / regen.every_ticks)
+            .min(u64::from(arena_sim::spells::max_resource(
+                arena_sim::classes::Class::DEFAULT,
+                arena_sim::classes::Resource::Mana,
+            )));
+        assert!(
+            u64::from(practice.arena.fighters()[0].resource(arena_sim::classes::Resource::Mana))
+                >= ten_seconds * 95 / 100
+        );
         assert!(practice.catch_up.debt_secs < 1.0 / TICKS_PER_SECOND as f64);
 
         // Slow frames behind the loading overlay are not time away.
@@ -2756,7 +3896,7 @@ mod tests {
         );
         // Local practice keeps TimeLimitDraw feedback on subsequent idle ticks.
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
@@ -2821,22 +3961,23 @@ mod tests {
         // Practice (a 1v1) builds nothing more.
         app.update();
         assert_eq!(count(&mut app), STARTING_VISUALS);
-        // A world of four training enemies and six players needs ten.
+        // A world of four training enemies, four healing dummies and six
+        // players needs fourteen.
         let mut world = Arena::hub();
         for _ in 0..6 {
             world.join().unwrap();
         }
         app.world_mut().resource_mut::<Practice>().arena = world;
         app.update();
-        assert_eq!(count(&mut app), 10);
+        assert_eq!(count(&mut app), 14);
         app.update();
-        assert_eq!(count(&mut app), 10, "built once");
+        assert_eq!(count(&mut app), 14, "built once");
     }
 
     #[test]
     fn self_buffs_are_ready_and_cast_on_oneself_with_any_target_or_none() {
         let mut practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
-        for spell in [SpellId::Quicken, SpellId::Fervor] {
+        for spell in [SpellId::named("quicken"), SpellId::named("fervor")] {
             for selected in [None, Some(0), Some(1)] {
                 assert_eq!(resolve_cast_target(&practice, spell, selected), Some(0));
                 assert_eq!(
@@ -2846,10 +3987,10 @@ mod tests {
                 );
             }
         }
-        let target = resolve_cast_target(&practice, SpellId::Quicken, Some(1));
+        let target = resolve_cast_target(&practice, SpellId::named("quicken"), Some(1));
         let events = practice.step(&[ArenaCommand::Cast {
             actor: 0,
-            spell: SpellId::Quicken,
+            spell: SpellId::named("quicken"),
             target,
         }]);
         assert!(
@@ -2862,7 +4003,7 @@ mod tests {
             practice.fighters()[0]
                 .auras
                 .iter()
-                .any(|aura| aura.spell == SpellId::Quicken)
+                .any(|aura| aura.spell == SpellId::named("quicken"))
         );
     }
 
@@ -2871,15 +4012,15 @@ mod tests {
         // A match: even actors are friends.
         let practice = Arena::practice(arena_map::colosseum().layout, 3).unwrap();
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::Mend, Some(2)),
+            resolve_cast_target(&practice, SpellId::named("mend"), Some(2)),
             Some(2)
         );
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::Mend, Some(1)),
+            resolve_cast_target(&practice, SpellId::named("mend"), Some(1)),
             Some(0)
         );
         assert_eq!(
-            resolve_cast_target(&practice, SpellId::Pulse, Some(1)),
+            resolve_cast_target(&practice, SpellId::named(PULSE), Some(1)),
             Some(1)
         );
         // A hub world: other players at odd locals are friends too, and a
@@ -2889,15 +4030,21 @@ mod tests {
         let other = world.join().unwrap();
         let order = network::world_order(me, world.fighters().len());
         let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
-        let fighters: Vec<_> = order.iter().map(|&slot| world.fighters()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| world.fighters()[slot].clone())
+            .collect();
         let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
         let friend = order.iter().position(|&slot| slot == other).unwrap();
         assert_eq!(friend % 2, 1, "an odd local index");
         assert_eq!(
-            resolve_cast_target(&local, SpellId::Mend, Some(friend)),
+            resolve_cast_target(&local, SpellId::named("mend"), Some(friend)),
             Some(friend)
         );
-        assert_eq!(resolve_cast_target(&local, SpellId::Mend, Some(2)), Some(0));
+        assert_eq!(
+            resolve_cast_target(&local, SpellId::named("mend"), Some(2)),
+            Some(0)
+        );
     }
 
     #[test]
@@ -2910,26 +4057,84 @@ mod tests {
         // Local order puts this player first; the rest by slot.
         let order = network::world_order(me, world.fighters().len());
         let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
-        let fighters: Vec<_> = order.iter().map(|&slot| world.fighters()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| world.fighters()[slot].clone())
+            .collect();
         let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
         let tags = unit_tags(&local);
         assert_eq!(tags[0], "Player");
-        // Training enemies are the opponents, other players the team.
+        // Training enemies are the opponents; healing dummies (ADR 0075
+        // amended) and other players the team.
         assert_eq!(
-            &tags[1..5],
-            &["Opponent1", "Opponent2", "Opponent3", "Opponent4"]
+            &tags[1..9],
+            &[
+                "Opponent1",
+                "Opponent2",
+                "Opponent3",
+                "Opponent4",
+                "Team1",
+                "Team2",
+                "Team3",
+                "Team4"
+            ]
         );
         let at = |slot: usize| order.iter().position(|&s| s == slot).unwrap();
-        assert_eq!(tags[at(other)], "Team1");
+        assert_eq!(tags[at(other)], "Team5");
         assert_eq!(tags[at(gone)], "", "a vacant slot has no tag");
         assert!(!actor_present(&local, at(gone)));
         assert!(actor_present(&local, at(other)));
     }
 
     #[test]
+    fn a_hub_worlds_pets_are_tagged_and_listed_by_their_slot() {
+        // A Wildkeeper's hound rises beside it at the next tick (ADR 0110
+        // amended 2026-12-15).
+        let mut world = Arena::hub();
+        let me = world.join().unwrap();
+        world.change_class(me, Class::Wildkeeper).unwrap();
+        world.advance(&[]);
+        let pet = (0..world.fighters().len())
+            .find(|&slot| {
+                world.fighters()[slot]
+                    .unit
+                    .is_some_and(|unit| unit.owner == me)
+            })
+            .expect("the hound rose");
+        let order = network::world_order(me, world.fighters().len());
+        let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| {
+                // As `receive_world` remaps it: a fresh hound has no order
+                // or focus, only its owner.
+                let mut fighter = world.fighters()[slot].clone();
+                if let Some(unit) = fighter.unit.as_mut() {
+                    unit.owner = order.iter().position(|&s| s == unit.owner).unwrap();
+                }
+                fighter
+            })
+            .collect();
+        let local = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
+        let at = order.iter().position(|&slot| slot == pet).unwrap();
+        let tags = unit_tags(&local);
+        assert_eq!(tags[at], format!("Summon{at}"));
+        let mut json = String::new();
+        write_summons_json(&mut json, &local, &tags);
+        assert!(
+            json.contains(&format!(r#""actor":{at},"tag":"Summon{at}""#)),
+            "{json}"
+        );
+        assert!(
+            json.contains(r#""owner":0"#),
+            "owned by the local player: {json}"
+        );
+    }
+
+    #[test]
     fn practice_rosters_present_all_active_actors_and_hide_unused_models() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
             .init_resource::<appearance::Preview>()
@@ -2986,7 +4191,7 @@ mod tests {
                 if actor < size * 2 {
                     assert_eq!(
                         app.world().get::<Transform>(*entity).unwrap().translation,
-                        fighter_world(app.world().resource::<Practice>().arena.fighters()[actor])
+                        fighter_world(&app.world().resource::<Practice>().arena.fighters()[actor])
                     );
                 }
             }
@@ -3008,7 +4213,7 @@ mod tests {
     fn network_matches_show_the_servers_state_from_this_seat_and_send_only_intent() {
         use arena_protocol::{ClientMessage, ServerMessage, Snapshot, Welcome};
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
@@ -3040,7 +4245,9 @@ mod tests {
                 tick: 0,
                 tick_rate: 30,
                 round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+                preparation_ticks: 0,
                 rules: arena_protocol::RULES_VERSION,
+                data: arena_protocol::data_version(),
                 map: network::fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()),
                 spectator: false,
                 hub: false,
@@ -3076,7 +4283,7 @@ mod tests {
             assert_eq!(practice.connected, Some(vec![true, false]));
             assert_eq!(
                 practice.remote.as_ref().unwrap()[1],
-                fighter_world(shown.fighters()[0])
+                fighter_world(&shown.fighters()[0])
             );
         }
         // Attacking the selected enemy sends intent naming server actor 0
@@ -3084,7 +4291,7 @@ mod tests {
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.selected = Some(1);
-            practice.cast = Some(SpellId::Pulse);
+            practice.cast = Some(SpellId::named(PULSE));
         }
         app.world_mut().run_schedule(FixedUpdate);
         let inputs: Vec<_> = sent()
@@ -3103,6 +4310,44 @@ mod tests {
         );
         assert_eq!(app.world().resource::<Practice>().arena.tick(), 3);
         assert!(platform::NETWORK_STATUS.lock().unwrap().is_some());
+        // A step behind its target turns this player (ADR 0106): the heading
+        // and the camera take the server's turn, and so does the next input.
+        app.world_mut().resource_mut::<Practice>().facing = 0.3;
+        app.world_mut().resource_mut::<Orbit>().yaw = 0.3;
+        server.step(&[]);
+        let turned = server.fighters()[1].facing;
+        feed(vec![
+            ServerMessage::Snapshot(Snapshot::capture(
+                &server,
+                1,
+                vec![arena_protocol::TickEvent {
+                    tick: server.tick() - 1,
+                    event: arena_protocol::WireEvent::Displaced {
+                        actor: 1,
+                        target: 1,
+                        spell: arena_protocol::WireSpell::named("test_shadestep"),
+                        kind: arena_protocol::WireDisplacement::Teleport,
+                        from: [0, 0],
+                        to: [0, 1_500],
+                    },
+                }],
+                &[false, true],
+            ))
+            .encode(),
+        ]);
+        app.world_mut().run_schedule(PreUpdate);
+        let heading = network::yaw(turned);
+        assert!((app.world().resource::<Practice>().facing - heading).abs() < 1e-6);
+        assert!((app.world().resource::<Orbit>().yaw - heading).abs() < 1e-6);
+        app.world_mut().run_schedule(FixedUpdate);
+        let facings: Vec<_> = sent()
+            .iter()
+            .filter_map(|frame| match ClientMessage::decode(frame) {
+                Ok(ClientMessage::Input(input)) => Some(input.facing),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(facings.last(), Some(&turned), "{facings:?}");
         // When the runtime ends the match, a fresh local practice round starts.
         *platform::NETWORK.lock().unwrap() = None;
         app.world_mut().run_schedule(PreUpdate);
@@ -3151,6 +4396,64 @@ mod tests {
     }
 
     #[test]
+    fn a_step_behind_the_target_keeps_the_player_facing_it() {
+        // Shadeslip lands behind the target facing it (ADR 0106). The
+        // player's heading takes the turn, so the next tick's input (which
+        // carries that heading) leaves the Nightblade facing the target.
+        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Nightblade);
+        assert_eq!(practice.player_class, Class::Nightblade);
+        let shadeslip = SpellId::named("shadeslip");
+        assert!(shadeslip.teleport_faces_target());
+        assert!(!SpellId::named("test_blink").teleport_faces_target());
+        let toward = |practice: &Practice| {
+            let (me, it) = (&practice.arena.fighters()[0], &practice.arena.fighters()[1]);
+            let forward = Quat::from_rotation_y(network::yaw(me.facing)) * Vec3::NEG_Z;
+            let toward = (world(it.position) - world(me.position)).normalize();
+            forward.dot(toward)
+        };
+        let step = |practice: &mut Practice, action| {
+            let input = ActorInput {
+                movement: Some(Axes { x: 0, z: 0 }),
+                facing: Some(binary_angle(practice.facing)),
+                action,
+                ..default()
+            };
+            let events = practice.arena.advance(&[input]);
+            apply_practice_events(practice, events);
+        };
+        // Walk into range of the target.
+        let gap = |practice: &Practice| {
+            let fighters = practice.arena.fighters();
+            fighters[0].position.distance_squared(fighters[1].position)
+        };
+        while gap(&practice) > 20_000i64.pow(2) && practice.arena.tick() < 1_200 {
+            let input = ActorInput {
+                movement: Some(Axes { x: 0, z: -1_000 }),
+                facing: Some(binary_angle(practice.facing)),
+                ..default()
+            };
+            practice.arena.advance(&[input]);
+        }
+        assert!(gap(&practice) <= 20_000i64.pow(2), "in range");
+        // Turned away from the target.
+        practice.facing += std::f32::consts::PI;
+        step(&mut practice, None);
+        assert!(toward(&practice) < -0.9, "{}", toward(&practice));
+        step(
+            &mut practice,
+            Some(CastAction::Cast {
+                spell: shadeslip,
+                target: Some(1),
+            }),
+        );
+        assert!(toward(&practice) > 0.99, "turned: {}", toward(&practice));
+        let heading = practice.turned.expect("the camera follows the turn");
+        assert!((heading - practice.facing).abs() < 1e-6);
+        step(&mut practice, None);
+        assert!(toward(&practice) > 0.99, "kept: {}", toward(&practice));
+    }
+
+    #[test]
     fn simulate_sends_the_player_heading_as_authoritative_facing() {
         use std::f32::consts::{FRAC_PI_2, PI, TAU};
         assert_eq!(binary_angle(0.0), 0);
@@ -3164,7 +4467,7 @@ mod tests {
             "rounding wraps, never saturates"
         );
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         app.world_mut().resource_mut::<Practice>().facing = -FRAC_PI_2;
@@ -3173,6 +4476,79 @@ mod tests {
         assert_eq!(practice.arena.fighters()[0].facing, 0xC000);
         // Opponents keep their rule-owned spawn heading.
         assert_eq!(practice.arena.fighters()[1].facing, 0x8000);
+    }
+
+    #[test]
+    fn lightning_fires_only_for_direct_hits_of_spells_whose_look_asks_for_it() {
+        let lightning = |spell: SpellId| {
+            spell_vfx::registry::Registry::embedded()
+                .look(spell)
+                .parts
+                .beam
+                .is_some()
+        };
+        let all = SpellId::all();
+        assert!(
+            all.iter().any(|&spell| lightning(spell)),
+            "some spell draws the lightning"
+        );
+        for &spell in all {
+            for source in [Source::Spell(spell), Source::Periodic(spell)] {
+                let mut practice = Practice::new(&arena_map::colosseum(), 1);
+                apply_practice_events(
+                    &mut practice,
+                    vec![ArenaEvent::Hit {
+                        actor: 0,
+                        target: 1,
+                        damage: 7,
+                        source,
+                    }],
+                );
+                let drawn = source == Source::Spell(spell) && lightning(spell);
+                assert_eq!(practice.zaps.len(), usize::from(drawn), "{source:?}");
+                // The line and the number name the spell, whatever the amount.
+                assert_eq!(practice.feedback, format!("{} hit", spell.spell().name));
+                let entry = &practice.combat_text.entries[0];
+                assert_eq!((entry.delta, entry.source), (-7, source));
+            }
+        }
+        // No spell, no bolt, and a plain line.
+        for source in [Source::AutoAttack, Source::Environment] {
+            let mut practice = Practice::new(&arena_map::colosseum(), 1);
+            apply_practice_events(
+                &mut practice,
+                vec![
+                    ArenaEvent::Hit {
+                        actor: 0,
+                        target: 1,
+                        damage: 7,
+                        source,
+                    },
+                    ArenaEvent::Healed {
+                        actor: 0,
+                        target: 1,
+                        amount: 3,
+                        source,
+                    },
+                ],
+            );
+            assert!(practice.zaps.is_empty());
+            assert_eq!(practice.feedback, "Healed");
+        }
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        apply_practice_events(
+            &mut practice,
+            vec![ArenaEvent::Healed {
+                actor: 0,
+                target: 1,
+                amount: 3,
+                source: Source::Periodic(SpellId::named("wellspring")),
+            }],
+        );
+        assert_eq!(
+            practice.feedback,
+            format!("{} healed", SpellId::named("wellspring").spell().name)
+        );
     }
 
     #[test]
@@ -3185,24 +4561,28 @@ mod tests {
             vec![
                 ArenaEvent::CastCompleted {
                     actor: 1,
-                    spell: SpellId::RiftBolt,
+                    spell: SpellId::named("rift_bolt"),
                     target: Some(0),
                 },
                 // An instant interrupt reports CastCompleted: no cast bar.
                 ArenaEvent::CastCompleted {
                     actor: 0,
-                    spell: SpellId::Quell,
+                    spell: SpellId::named("quell"),
                     target: Some(3),
                 },
                 ArenaEvent::CastInterrupted {
                     actor: 3,
-                    spell: SpellId::Mend,
+                    spell: SpellId::named("mend"),
                     reason: InterruptReason::Interrupted,
-                    by: Some(0),
+                    by: Some(arena_sim::arena::Interrupter {
+                        actor: 0,
+                        spell: SpellId::named("quell"),
+                        lockout_ticks: SpellId::named("quell").spell().interrupt_lockout_ticks(),
+                    }),
                 },
                 ArenaEvent::CastInterrupted {
                     actor: 2,
-                    spell: SpellId::RiftBolt,
+                    spell: SpellId::named("rift_bolt"),
                     reason: InterruptReason::Moved,
                     by: None,
                 },
@@ -3224,7 +4604,7 @@ mod tests {
             &mut practice,
             vec![ArenaEvent::CastInterrupted {
                 actor: 0,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Moved,
                 by: None,
             }],
@@ -3246,13 +4626,13 @@ mod tests {
     #[test]
     fn combat_numbers_come_from_successful_hits_not_attempts_and_reset_clears_them() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             practice.selected = Some(1);
-            practice.cast = Some(SpellId::Pulse);
+            practice.cast = Some(SpellId::named(PULSE));
         }
         app.world_mut().run_schedule(FixedUpdate);
         assert!(
@@ -3266,27 +4646,27 @@ mod tests {
             let mut practice = app.world_mut().resource_mut::<Practice>();
             let fighters = practice.arena.fighters();
             let gap = fighters[0].position.z - fighters[1].position.z;
-            for _ in 0..(gap - ATTACK_RANGE) / arena_sim::arena::MOVE_PER_TICK + 1 {
+            for _ in 0..(gap - attack_range()) / arena_sim::arena::MOVE_PER_TICK + 1 {
                 practice.arena.step(&[ArenaCommand::Move {
                     actor: 0,
                     x: 0,
                     z: -1000,
                 }]);
             }
-            practice.cast = Some(SpellId::Pulse);
+            practice.cast = Some(SpellId::named(PULSE));
         }
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries[0].delta,
-            -25
+            -i64::from(arena_sim::arena::attack_damage())
         );
-        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::Pulse);
+        app.world_mut().resource_mut::<Practice>().cast = Some(SpellId::named(PULSE));
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             app.world().resource::<Practice>().combat_text.entries.len(),
             1
         );
-        *app.world_mut().resource_mut::<Practice>() = Practice::default();
+        *app.world_mut().resource_mut::<Practice>() = Practice::new(&arena_map::colosseum(), 1);
         assert!(
             app.world()
                 .resource::<Practice>()
@@ -3330,6 +4710,364 @@ mod tests {
         assert_eq!(practice.selected, Some(0));
         update_world_clicks(&mut practice, &input, |_| None);
         assert_eq!(practice.selected, None);
+    }
+
+    /// A practice round whose player plays the melee fixture, which has
+    /// the ground spells (ADR 0101).
+    fn ground_practice() -> Practice {
+        Practice {
+            arena: Arena::seated(
+                arena_map::colosseum().layout,
+                &[
+                    arena_sim::classes::Class::TestMelee,
+                    arena_sim::classes::Class::Test,
+                ],
+            )
+            .unwrap(),
+            ..default()
+        }
+    }
+
+    #[test]
+    fn ground_aiming_takes_the_key_the_click_and_escape() {
+        let blast = SpellId::named("test_ground_blast");
+        let player = ground_practice().arena.fighters()[0].position;
+        let point = Position {
+            x: player.x + 4_000,
+            z: player.z,
+        };
+        let floor = |_: Vec2| Some(point);
+        let hover = Some(Vec2::new(10.0, 20.0));
+        // The key aims: nothing is cast yet, the reticle has its point.
+        let mut practice = ground_practice();
+        let mut input = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut input, floor, hover);
+        assert_eq!(practice.aim.spell(), Some(blast));
+        assert_eq!((practice.cast, practice.cast_at), (None, None));
+        assert_eq!(practice.aim_point, Some((point, true)));
+        // A left click casts at the clicked point and is not a selection.
+        let mut click = Input {
+            click: Some(Vec2::new(5.0, 5.0)),
+            ..default()
+        };
+        update_aim(&mut practice, &mut click, floor, hover);
+        assert_eq!(practice.cast_at, Some((blast, point)));
+        assert_eq!(practice.aim.spell(), None);
+        assert_eq!(click.click, None, "the click is taken");
+        // The same key twice casts at the cursor.
+        let mut practice = ground_practice();
+        for _ in 0..2 {
+            let mut input = Input {
+                cast: Some(blast),
+                ..default()
+            };
+            update_aim(&mut practice, &mut input, floor, hover);
+        }
+        assert_eq!(practice.cast_at, Some((blast, point)));
+        assert_eq!(practice.aim.spell(), None);
+        // A right click or Escape ends aiming and does nothing else.
+        for cancel in [
+            Input {
+                focus_click: Some(Vec2::ZERO),
+                ..default()
+            },
+            Input {
+                stop_cast: true,
+                ..default()
+            },
+        ] {
+            let mut practice = ground_practice();
+            let mut press = Input {
+                cast: Some(blast),
+                ..default()
+            };
+            update_aim(&mut practice, &mut press, floor, hover);
+            let mut cancel = cancel;
+            update_aim(&mut practice, &mut cancel, floor, hover);
+            assert_eq!(practice.aim.spell(), None);
+            assert_eq!(practice.aim_point, None);
+            assert_eq!(practice.cast_at, None);
+            assert_eq!((cancel.focus_click, cancel.stop_cast), (None, false));
+        }
+        // Without aiming, clicks and Escape pass through untouched.
+        let mut practice = ground_practice();
+        let mut idle = Input {
+            click: Some(Vec2::ZERO),
+            focus_click: Some(Vec2::ZERO),
+            stop_cast: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut idle, floor, hover);
+        assert!(idle.click.is_some() && idle.focus_click.is_some() && idle.stop_cast);
+        // A unit spell's key ends aiming and casts as usual.
+        let mut practice = ground_practice();
+        let mut press = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut press, floor, hover);
+        // The melee fixture's attack key (ADR 0125) engages with its weapon:
+        // no cast, aiming ended.
+        let mut swing = Input {
+            attack: true,
+            ..default()
+        };
+        assert_eq!(practice.aim.spell(), Some(blast));
+        update_aim(&mut practice, &mut swing, floor, hover);
+        assert_eq!(practice.aim.spell(), None);
+        assert!(practice.attack);
+        assert_ne!(practice.cast, Some(SpellId::attack()));
+        // A caster's attack key presses its basic spell.
+        let mut caster = Practice {
+            selected: Some(1),
+            ..Practice::new(&arena_map::colosseum(), 1)
+        };
+        let mut pulse = Input {
+            attack: true,
+            ..default()
+        };
+        update_aim(&mut caster, &mut pulse, floor, hover);
+        assert_eq!(caster.cast, Some(SpellId::attack()));
+        assert!(!caster.attack);
+    }
+
+    #[test]
+    fn an_escape_sent_while_the_page_saw_the_aim_spares_the_cast_just_confirmed() {
+        let blast = SpellId::named("test_ground_blast");
+        let player = ground_practice().arena.fighters()[0].position;
+        let point = Position {
+            x: player.x + 4_000,
+            z: player.z,
+        };
+        let floor = |_: Vec2| Some(point);
+        let mut practice = ground_practice();
+        for press in [
+            Input {
+                cast: Some(blast),
+                ..default()
+            },
+            Input {
+                click: Some(Vec2::ZERO),
+                ..default()
+            },
+        ] {
+            let mut press = press;
+            update_aim(&mut practice, &mut press, floor, Some(Vec2::ZERO));
+        }
+        assert_eq!(practice.cast_at, Some((blast, point)));
+        // The page's Escape, sent while it still saw the aim, arrives next
+        // frame: swallowed. One more frame on, Escape stops casts again.
+        for swallowed in [true, false] {
+            let mut escape = Input {
+                stop_cast: true,
+                ..default()
+            };
+            update_aim(&mut practice, &mut escape, floor, Some(Vec2::ZERO));
+            assert_eq!(escape.stop_cast, !swallowed);
+        }
+        // Cancelling (not confirming) does not swallow the next Escape.
+        let mut practice = ground_practice();
+        for press in [
+            Input {
+                cast: Some(blast),
+                ..default()
+            },
+            Input {
+                focus_click: Some(Vec2::ZERO),
+                ..default()
+            },
+        ] {
+            let mut press = press;
+            update_aim(&mut practice, &mut press, floor, Some(Vec2::ZERO));
+        }
+        let mut escape = Input {
+            stop_cast: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut escape, floor, Some(Vec2::ZERO));
+        assert!(escape.stop_cast);
+    }
+
+    #[test]
+    fn a_finished_round_ends_aiming() {
+        let blast = SpellId::named("test_ground_blast");
+        let mut practice = ground_practice();
+        practice.aim.press(blast, false);
+        let mut fighters = practice.arena.fighters().to_vec();
+        fighters[1].health = 0;
+        practice.arena =
+            Arena::restore(practice.arena.layout().clone(), 0, fighters, None).unwrap();
+        practice.arena.advance(&[]);
+        assert!(practice.arena.result().is_some());
+        update_aim(&mut practice, &mut Input::default(), |_| None, None);
+        assert_eq!(practice.aim.spell(), None);
+    }
+
+    #[test]
+    fn ground_aiming_needs_the_floor_and_colours_the_placement() {
+        let blast = SpellId::named("test_ground_blast");
+        let player = ground_practice().arena.fighters()[0].position;
+        let far = Position {
+            x: player.x,
+            z: player.z + i32::from(blast.spell().range) + 1_000,
+        };
+        // Out of range: the reticle says so; the cast still goes to the
+        // server, which names the refusal.
+        let mut practice = ground_practice();
+        let mut press = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut press, |_| Some(far), Some(Vec2::ZERO));
+        assert_eq!(practice.aim_point, Some((far, false)));
+        // Inside a leap's minimum range too (ADR 0106); past it, placeable.
+        // The action bar still calls it ready: the point is the reticle's.
+        let vault = SpellId::named("test_vault");
+        let min = i32::from(vault.spell().min_range);
+        // Toward the middle of the arena, from the player's spawn.
+        let inward = if player.z > 0 { -1 } else { 1 };
+        for (z, placeable) in [(min - 1_000, false), (min + 1_000, true)] {
+            let point = Position {
+                x: player.x,
+                z: player.z + inward * z,
+            };
+            let mut practice = ground_practice();
+            let mut press = Input {
+                cast: Some(vault),
+                ..default()
+            };
+            update_aim(&mut practice, &mut press, |_| Some(point), Some(Vec2::ZERO));
+            assert_eq!(practice.aim_point, Some((point, placeable)));
+            assert_eq!(spell_status(&practice.arena, vault, None), "Ready");
+        }
+        // The cursor off the floor: told to aim at the ground, still aiming.
+        let mut confirm = Input {
+            cast: Some(blast),
+            ..default()
+        };
+        update_aim(&mut practice, &mut confirm, |_| None, Some(Vec2::ZERO));
+        assert_eq!(practice.cast_at, None);
+        assert_eq!(practice.aim.spell(), Some(blast));
+        assert_eq!(practice.feedback, NO_POINT_FEEDBACK);
+        assert_eq!(practice.aim_point, None);
+        // Quick casting: the key casts at the cursor without aiming.
+        let mut practice = ground_practice();
+        let near = Position {
+            x: player.x,
+            z: player.z + 2_000,
+        };
+        let mut quick = Input {
+            cast: Some(blast),
+            ground_at_cursor: true,
+            ..default()
+        };
+        update_aim(&mut practice, &mut quick, |_| Some(near), Some(Vec2::ZERO));
+        assert_eq!(practice.cast_at, Some((blast, near)));
+        assert_eq!(practice.aim.spell(), None);
+        // A class without the spell stops aiming it.
+        let mut practice = ground_practice();
+        practice.aim.press(blast, false);
+        practice.arena = Practice::new(&arena_map::colosseum(), 1).arena;
+        update_aim(&mut practice, &mut Input::default(), |_| Some(near), None);
+        assert_eq!(practice.aim.spell(), None);
+    }
+
+    #[test]
+    fn a_ground_cast_resolves_in_practice_and_its_refusals_are_named() {
+        let mut app = App::new();
+        app.insert_resource(ground_practice())
+            .init_resource::<Net>()
+            .add_systems(FixedUpdate, simulate);
+        let blast = SpellId::named("test_ground_blast");
+        let player = app.world().resource::<Practice>().arena.fighters()[0].position;
+        // The action bar reads a ground spell as ready: only the point is
+        // left to judge.
+        let mut json = String::new();
+        write_spells_json(
+            &mut json,
+            &app.world().resource::<Practice>().arena,
+            None,
+            TICKS_PER_SECOND as f64,
+        );
+        assert!(
+            json.contains(r#""test_ground_blast":{"cooldown":0.000"#)
+                && json.contains(r#""status":"Ready","cost":0,"range":30"#),
+            "{json}"
+        );
+        // Beyond the spell's range: the rules refuse and the player is
+        // told why.
+        app.world_mut().resource_mut::<Practice>().cast_at = Some((
+            blast,
+            Position {
+                x: player.x,
+                z: player.z + 100_000,
+            },
+        ));
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(
+            app.world().resource::<Practice>().feedback,
+            "Out of range · move closer"
+        );
+        // Beside the player's spawn room, past its side wall: in range,
+        // not open floor.
+        let wall = Position {
+            x: player.x + 6_000,
+            z: player.z,
+        };
+        assert!(
+            !app.world()
+                .resource::<Practice>()
+                .arena
+                .layout()
+                .walkable(wall)
+        );
+        app.world_mut().resource_mut::<Practice>().cast_at = Some((blast, wall));
+        let distance = player.distance_squared(wall);
+        assert!(
+            distance <= i64::from(blast.spell().range).pow(2),
+            "{distance}"
+        );
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(
+            app.world().resource::<Practice>().feedback,
+            INVALID_POINT_FEEDBACK
+        );
+        // On the floor near the player: the cast lands and cools down.
+        app.world_mut().resource_mut::<Practice>().cast_at = Some((
+            blast,
+            Position {
+                x: player.x,
+                z: player.z + 2_000,
+            },
+        ));
+        for _ in 0..40 {
+            app.world_mut().run_schedule(FixedUpdate);
+        }
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(practice.cast_at, None);
+        assert!(practice.arena.fighters()[0].cooldown_remaining(blast) > 0);
+        // The page hears what is aimed.
+        let mut practice = ground_practice();
+        let mut json = String::new();
+        write_aiming_json(&mut json, &practice);
+        assert_eq!(json, r#","aiming":null"#);
+        practice.aim.press(blast, false);
+        json.clear();
+        write_aiming_json(&mut json, &practice);
+        assert_eq!(
+            json,
+            r#","aiming":{"spell":"test_ground_blast","placeable":null}"#
+        );
+        practice.aim_point = Some((player, true));
+        json.clear();
+        write_aiming_json(&mut json, &practice);
+        assert_eq!(
+            json,
+            r#","aiming":{"spell":"test_ground_blast","placeable":true}"#
+        );
     }
 
     #[test]
@@ -3381,7 +5119,7 @@ mod tests {
     #[test]
     fn presentation_retracts_and_recovers_without_changing_requested_zoom() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<SpectatorCamera>()
             .insert_resource(Orbit {
@@ -3441,7 +5179,7 @@ mod tests {
     #[test]
     fn first_person_sits_at_eye_level_hides_the_player_and_looks_along_the_boom() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<SpectatorCamera>()
             .insert_resource(Orbit {
@@ -3489,7 +5227,7 @@ mod tests {
             .init_resource::<MapEdits>()
             .init_resource::<props::PropModels>()
             .init_asset::<WorldAsset>()
-            .init_resource::<Practice>()
+            .insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
@@ -3617,9 +5355,79 @@ mod tests {
     }
 
     #[test]
+    fn practice_plays_the_chosen_class_and_the_default_class_otherwise() {
+        // The player (actor 0) plays the chosen class; everyone else, the
+        // practice opponents included, the player default (ADR 0128, slice
+        // 4.1).
+        for size in 1..=3 {
+            let practice = Practice::playing(&arena_map::colosseum(), size, Class::Nightblade);
+            let classes: Vec<Class> = practice.arena.fighters().iter().map(|f| f.class).collect();
+            assert_eq!(classes[0], Class::Nightblade);
+            assert!(
+                classes[1..]
+                    .iter()
+                    .all(|&class| class == Class::PLAYER_DEFAULT)
+            );
+            assert_eq!(practice.player_class, Class::Nightblade);
+        }
+        // A class practice does not offer (a test fixture, the test class
+        // kept for custom matches, or one in development) falls back to
+        // the player default.
+        let fixture = Practice::playing(&arena_map::colosseum(), 1, Class::TestMelee);
+        assert_eq!(fixture.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
+        assert!(
+            Practice::default()
+                .arena
+                .fighters()
+                .iter()
+                .all(|f| f.class == Class::PLAYER_DEFAULT)
+        );
+        let test = Practice::playing(&arena_map::colosseum(), 1, Class::Test);
+        assert_eq!(test.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
+        assert!(test.arena.fighters().iter().all(|f| f.class != Class::Test));
+        if let Some(unplayable) = Class::ALL
+            .into_iter()
+            .find(|&class| !arena_sim::spells::class_kit(class).playable)
+        {
+            let practice = Practice::playing(&arena_map::colosseum(), 1, unplayable);
+            assert_eq!(practice.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
+        }
+        // A restart keeps the round's class.
+        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Gladiator);
+        let mut orbit = Orbit::default();
+        restart(&mut practice, &mut orbit, &arena_map::colosseum(), 2);
+        assert_eq!(practice.arena.fighters()[0].class, Class::Gladiator);
+        assert_eq!(practice.arena.fighters().len(), 4);
+    }
+
+    #[test]
+    fn the_practice_class_field_is_a_class_index_plus_one() {
+        let gladiator = f64::from(Class::Gladiator.index()) + 1.0;
+        assert_eq!(
+            practice_class_field(Some(gladiator)),
+            Some(Class::Gladiator)
+        );
+        let last = Class::ALL.len() as f64;
+        assert_eq!(
+            practice_class_field(Some(last)),
+            Some(Class::ALL[Class::ALL.len() - 1])
+        );
+        for value in [
+            None,
+            Some(0.0),
+            Some(-1.0),
+            Some(1.5),
+            Some(last + 1.0),
+            Some(f64::NAN),
+        ] {
+            assert_eq!(practice_class_field(value), None, "{value:?}");
+        }
+    }
+
+    #[test]
     fn queued_jump_drains_once_and_presentation_uses_rule_height() {
         let mut app = App::new();
-        app.init_resource::<Practice>()
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
             .add_systems(FixedUpdate, simulate);
         {
@@ -3630,9 +5438,9 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
         let practice = app.world().resource::<Practice>();
         assert!(!practice.jump);
-        let fighter = practice.arena.fighters()[0];
+        let fighter = practice.arena.fighters()[0].clone();
         assert_eq!(fighter.height, arena_sim::arena::JUMP_SPEED);
-        assert_eq!(fighter_world(fighter).y, fighter.height as f32 / 1000.0);
+        assert_eq!(fighter_world(&fighter).y, fighter.height as f32 / 1000.0);
         assert_eq!(practice.previous[0].y, 0.0);
         app.world_mut().resource_mut::<Practice>().movement = Vec2::ZERO;
         app.world_mut().run_schedule(FixedUpdate);
@@ -3646,7 +5454,7 @@ mod tests {
 
     #[test]
     fn frame_selection_supports_self_without_authorizing_self_damage() {
-        let mut practice = Practice::default();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
         update_selection(
             &mut practice,
             &Input {
@@ -3693,10 +5501,12 @@ mod tests {
 
     #[test]
     fn pulse_presentation_metadata_matches_the_practice_rules() {
-        let health = arena_sim::arena::MAX_HEALTH;
-        assert_eq!(health.div_ceil(ATTACK_DAMAGE), 4);
-        assert_eq!(ATTACK_RANGE / 1000, 6);
-        assert_eq!(ATTACK_COOLDOWN as f64 / TICKS_PER_SECOND as f64, 1.0);
+        let health = arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT);
+        // 20 Pulses fell a fighter since the user cut Pulse to 1,500
+        // (2026-12-13; 4 at 7,500).
+        assert_eq!(health.div_ceil(attack_damage()), 20);
+        assert_eq!(attack_range() / 1000, 6);
+        assert_eq!(attack_cooldown() as f64 / TICKS_PER_SECOND as f64, 1.0);
     }
 
     #[test]
@@ -3727,7 +5537,7 @@ mod tests {
 
     #[test]
     fn movement_after_camera_orbit_and_stopping_uses_character_heading() {
-        let mut practice = Practice::default();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
         let orbit = Orbit {
             yaw: 1.0,
             ..default()
@@ -3749,7 +5559,7 @@ mod tests {
 
     #[test]
     fn steering_turns_character_and_subsequent_movement() {
-        let mut practice = Practice::default();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
         let orbit = Orbit {
             yaw: 1.0,
             ..default()

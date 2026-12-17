@@ -1,6 +1,14 @@
 import type { Slot } from "../../domain/action-bars/model";
-import { SPELLS, actionTint, availability, spellCooldown } from "../../domain/abilities/catalog";
-import { label } from "../../domain/bindings/model";
+import {
+  SPELLS,
+  actionTint,
+  iconImage,
+  availability,
+  spellCooldown,
+  spellLockout,
+  spellSchool,
+} from "../../domain/abilities/catalog";
+import { label, shortLabel } from "../../domain/bindings/model";
 import { useConfigSelector } from "../../state/config";
 import { engine, heldSlots, interaction, spellDragPreview } from "../../state/session";
 import { useStore } from "../../state/store";
@@ -11,15 +19,28 @@ import { beginSpellPress } from "../../runtime/spell-drag";
 import { useRef } from "react";
 import { Cooldown } from "./Cooldown";
 import { SpellIcon } from "../abilities/SpellIcon";
+import { isWeaponAttackSlot, ownKit, weaponAttackIcon } from "../../domain/classes";
 export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const state = useStore(engine, (s) => s),
     mode = useStore(interaction, (s) => s);
   const locked = useConfigSelector((c) => c.assignmentsLocked),
     pair = useConfigSelector((c) => c.bindings[`slot:${slot.id}`]);
-  const ability = slot.ability;
+  // A spell outside the player's own kit (ADR 0097) shows as an empty
+  // slot; the profile keeps it for a class that has it.
+  // The attack slot of a class with a weapon (ADR 0125) holds its weapon
+  // attack, not the basic spell the profile keeps there.
+  const weapon = isWeaponAttackSlot(state, slot.ability);
+  const ability = !weapon && slot.ability && ownKit(state).has(slot.ability) ? slot.ability : null;
+  const weaponStatus = weapon ? (state?.attackStatus ?? "") : "";
+  // Its painted icon once step d prepares it; the crossed swords until then.
+  const weaponIcon = weapon ? iconImage(weaponAttackIcon(state)) : undefined;
   const meta = ability ? SPELLS[ability] : null;
   const status = ability ? availability(state, ability) : "";
   const cooling = !!ability && spellCooldown(state, ability) > 0;
+  // Its school locked by an interrupt (ADR 0107): greyed with the timer.
+  const lockout = ability ? spellLockout(state, ability) : 0;
+  // Charges held and a modifier at work (ADR 0114).
+  const live = ability ? state?.spells?.[ability] : undefined;
   const eligibility = useRef({ pointer: false, focus: false });
   const dropTarget = useStore(spellDragPreview, (preview) => preview?.target === slot.id);
   const keyHeld = useStore(heldSlots, (slots) => slots.has(slot.id));
@@ -36,7 +57,14 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   return (
     <Hint
       text={
-        ability ? (
+        weapon ? (
+          <TooltipCard
+            title="Attack"
+            shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
+            description="Engage your target with your weapon: your swings go to it whenever it is in reach. No cast and no global cooldown."
+            footer={weaponStatus === "Ready" ? undefined : weaponStatus}
+          />
+        ) : ability ? (
           <SpellDetails
             ability={ability}
             state={state}
@@ -58,13 +86,22 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
       }
     >
       <button
-        className={`action-slot ${mode.quick && mode.hovered === slot.id ? "binding-hover" : ""} ${dropTarget ? "drop-target" : ""} ${ability ? "" : "empty"} ${keyHeld ? "key-held" : ""}`}
+        className={`action-slot ${mode.quick && mode.hovered === slot.id ? "binding-hover" : ""} ${dropTarget ? "drop-target" : ""} ${ability || weapon ? "" : "empty"} ${keyHeld ? "key-held" : ""}`}
         data-spell-drop-slot={slot.id}
-        data-unusable={ability ? actionTint(state, ability) : undefined}
+        data-unusable={
+          ability
+            ? actionTint(state, ability)
+            : weapon && weaponStatus !== "Ready"
+              ? "unavailable"
+              : undefined
+        }
+        data-weapon-attack={weapon ? "true" : undefined}
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
+        data-locked={lockout > 0 ? "true" : undefined}
+        data-modified={live?.modified ? "true" : undefined}
         data-spell-draggable={!locked && !!ability && !mode.quick && !mode.layout}
-        aria-label={`Slot ${number} ${meta ? meta.name : "empty"}`}
-        aria-disabled={!ability || status !== "Ready"}
+        aria-label={`Slot ${number} ${weapon ? "Attack" : meta ? meta.name : "empty"}`}
+        aria-disabled={weapon ? weaponStatus !== "Ready" : !ability || status !== "Ready"}
         draggable={false}
         onMouseEnter={() => hover("pointer", true)}
         onMouseLeave={() => hover("pointer", false)}
@@ -78,15 +115,41 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         }}
         onDragStart={(event) => event.preventDefault()}
       >
-        <kbd>{pair?.filter(Boolean).map(label).join(" / ")}</kbd>
-        {meta ? (
+        <kbd>{shortLabel(pair?.find(Boolean) ?? null)}</kbd>
+        {weapon && weaponIcon ? (
+          <img
+            className="spell-icon"
+            src={weaponIcon.x1}
+            srcSet={`${weaponIcon.x1} 1x, ${weaponIcon.x2} 2x`}
+            alt=""
+            draggable={false}
+          />
+        ) : weapon ? (
+          <span className="spell-symbol weapon-attack" aria-hidden="true">
+            {"\u2694\uFE0E"}
+          </span>
+        ) : meta ? (
           <SpellIcon spell={meta} />
         ) : (
           <span className="spell-symbol" aria-hidden="true">
             ·
           </span>
         )}
-        {ability && cooling && <Cooldown ability={ability} />}
+        {ability && cooling && lockout === 0 && <Cooldown ability={ability} />}
+        {live?.maxCharges !== undefined && (
+          <span
+            className="spell-charges"
+            aria-label={`${live.charges} of ${live.maxCharges} charges`}
+          >
+            {live.charges}
+          </span>
+        )}
+        {ability && lockout > 0 && (
+          <span className="school-lockout" aria-hidden="true">
+            <span className="school-lockout-school">{spellSchool(ability)}</span>
+            <span className="school-lockout-time">{lockout.toFixed(1)}</span>
+          </span>
+        )}
       </button>
     </Hint>
   );

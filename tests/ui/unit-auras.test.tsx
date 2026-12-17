@@ -84,19 +84,39 @@ it("puts a unit's debuffs, then buffs, under the target and enemy frames, never 
   expect(within(player).queryByRole("group", { name: /debuffs/ })).toBeNull();
 });
 
+it("shows no clock on a bond that lasts until broken (ADR 0113)", () => {
+  const bond: Aura = {
+    ...bulwark,
+    spell: "test_kinbond",
+    kind: "link",
+    remainingTicks: 36_000,
+    durationTicks: 36_000,
+    untimed: true,
+  };
+  show([], [bond]);
+  const target = document.querySelector(".unit-frame.target")?.parentElement as HTMLElement;
+  const buffs = within(target).getByRole("group", { name: "Enemy Bot buffs" });
+  const icon = within(buffs).getAllByRole("img")[0];
+  expect(icon.getAttribute("aria-label")).toBe("Test Kinbond, buff: Linked, until broken");
+  expect(icon.querySelector(".aura-time")).toBeNull();
+});
+
 it("shows the most severe crowd control in each portrait, over a lockout", () => {
   show([root], [blight, stun]);
   const target = document.querySelector(".unit-frame.target") as HTMLElement;
   expect(target.classList).toContain("crowd-controlled");
   const socket = target.querySelector(".unit-socket") as HTMLElement;
   expect(socket.querySelector("[data-control]")?.getAttribute("data-control")).toBe("stun");
-  expect(socket.textContent).toContain("Stunned 1.4");
+  expect(socket.textContent).toBe("1.4");
+  expect(target.querySelector(".health-track .bar-value")?.textContent).toBe("Stunned 1.4");
   const player = document.querySelector(".unit-frame.player") as HTMLElement;
-  expect(player.querySelector(".unit-socket")?.textContent).toContain("Rooted 3");
+  expect(player.querySelector(".unit-socket .status-time")?.textContent).toBe("3");
+  expect(player.querySelector(".health-track .bar-value")?.textContent).toBe("Rooted 3");
   // Without crowd control, no highlight.
   show([], [blight]);
   expect(document.querySelector(".unit-frame.target")?.classList).not.toContain("crowd-controlled");
-  // A frame without its portrait says it in the name plaque.
+  // A frame without its portrait shows the badge in the name plaque and
+  // the words on the health bar.
   act(() =>
     updateConfig((c) => ({
       ...c,
@@ -105,7 +125,8 @@ it("shows the most severe crowd control in each portrait, over a lockout", () =>
   );
   show([], [stun]);
   const bare = document.querySelector(".unit-frame.target") as HTMLElement;
-  expect(bare.querySelector(".unit-heading")?.textContent).toContain("Stunned");
+  expect(bare.querySelector(".unit-heading .unit-status")?.textContent).toBe("1.4");
+  expect(bare.querySelector(".health-track .bar-value")?.textContent).toBe("Stunned 1.4");
 });
 
 it("shows sample rows without tooltips while the layout is edited", () => {

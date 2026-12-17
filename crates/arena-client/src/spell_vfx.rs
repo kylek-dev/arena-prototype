@@ -1,0 +1,2183 @@
+//! Spell visuals (ADR 0122): every spell's look comes from the registry
+//! (`assets/data/visuals.toml`, [`registry`]) by its data `vfx_id`, or its
+//! school's default. Presentation only: the rules have already resolved
+//! everything drawn here, and nothing feeds back into the simulation.
+//!
+//! Two sources drive it. Events start short effects kept in [`Effects`]:
+//! a spell landing on a unit (a hit or heal, an aura or control it lays,
+//! an interrupt; drawn once a tick however many of these it sends) flies a
+//! projectile or bursts, a hit may draw the lightning beam
+//! ([`crate::lightning`]), an instant cast flashes on the caster's hand and
+//! a teleport leaves a streak, a strain's jump threads from the carrier to
+//! its new host (ADR 0116), a link moving health pulses from the unit that
+//! moved it to the one that received it (ADR 0113: Kinbond, Communion of
+//! Blood, Exchanged Hearts), and a cast paid in health bleeds on its caster
+//! (the registry's `costs`, ADR 0108). An aura its caster did not just cast (a zone's,
+//! a reactive proc's on the unit that set it off, a jumped copy) only
+//! flares on its bearer, a proc's in the registry's `procs` look. The
+//! server's state drives the lasting parts each frame: a cast glow while a
+//! unit casts or channels, motes while it bears an aura, a glyph in each
+//! ground area (and in a timed cast's circle at its ground point while it
+//! runs: Brimwater), a trail while a unit is moved, and the registry's
+//! `tempo.beat` motes under a fighter while its beat is open (ADR 0108:
+//! the Tidesinger's Call and Response). Every effect list has a
+//! fixed capacity from the registry's limits (the oldest goes first), and
+//! all of it is written into one additive, unlit mesh rebuilt in reused
+//! buffers: no entity or allocation churn, no lights (WebGL2 keeps one),
+//! one draw.
+//!
+//! A look may also sweep a weapon's arc around its caster, tint itself
+//! apart from its school and ask the caster's character for a clip
+//! (ADR 0127); a class's weapon swings draw their own look the same way,
+//! and so do a summoned unit's (its claw), with a burst as it rises and
+//! motes marking its body while it stands (the registry's `units`); a
+//! companion's order shows as a sign above it to everyone, and to its
+//! owner also as motes on the unit the order marks and a burst as each
+//! order is given (ADR 0111). An instant zone spell that neither hits nor
+//! heals itself gestures on its zone's first pulse; each later pulse
+//! bursts like a pulse over time, with no flash or gesture from its caster.
+//!
+//! Hiding (ADR 0109, 0112): nothing is drawn for a unit this player must
+//! not see. The server already drops events naming a hidden unit; here a
+//! projectile and a beam also need their caster shown (both ways, for one
+//! that returns), an impact its unit, and a cast glow, swing, aura or trail
+//! its unit. A ground glyph follows its area's ring: everyone sees a ground
+//! area where it was placed, a hidden owner's included (ADR 0112). So do
+//! ground anchors (ADR 0117): an anchor's look's motes about it, and a
+//! flaring anchor's spell glyph round it (the Riftcaller's Tears).
+mod geometry;
+pub(crate) mod registry;
+#[cfg(test)]
+mod tests;
+
+use arena_sim::{
+    arena::{Despawn, Interrupter, Position, Source},
+    auras::AuraEffect,
+    classes::Class,
+    spells::{SpellId, SpellType, SummonId},
+    summons::Order,
+    zones::Phase,
+};
+use bevy::{
+    asset::RenderAssetUsages,
+    camera::visibility::NoFrustumCulling,
+    light::{NotShadowCaster, NotShadowReceiver},
+    mesh::PrimitiveTopology,
+    prelude::*,
+};
+
+use crate::{FighterVisual, Practice, lightning, world};
+use geometry::Geometry;
+use registry::{ClipName, Limits, Look, Registry};
+
+/// Points a movement trail keeps (one sampled per few centimetres moved).
+const TRAIL_POINTS: usize = 16;
+/// A trail samples a new point once its unit has moved this far (m).
+const TRAIL_STEP: f32 = 0.12;
+/// Shortest projectile flight (s), so a point-blank one still shows.
+const MIN_FLIGHT: f32 = 0.04;
+/// How far ground glyphs sit above the floor: over the ground areas'
+/// decals (ADR 0102), under the reticle.
+const GLYPH_LIFT: f32 = 0.018;
+/// A diamond's width against its length.
+const DIAMOND_ASPECT: f32 = 0.38;
+/// A crescent projectile's span (radians) and turns a second as it flies.
+const CRESCENT_SPAN: f32 = 3.5;
+const CRESCENT_SPIN: f32 = 3.0;
+/// Points along a crescent.
+const CRESCENT_POINTS: usize = 7;
+/// Points along a swing's arc.
+const ARC_POINTS: usize = 12;
+/// Share of a swing's life its leading edge takes to cross the arc.
+const SWING_SWEEP: f32 = 0.45;
+
+/// Whose look an effect draws: a spell's, a class's weapon swings', or a
+/// summoned unit's own (its swings or its rising).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Of {
+    Spell(SpellId),
+    Weapon(Class),
+    Claw(SummonId),
+    Rise(SummonId),
+    /// An aura a spell's proc laid on the unit that set it off, in the
+    /// registry's `procs` look for it (Contaminated).
+    Proc(SpellId),
+    /// A caster paying a spell's health cost, in the registry's
+    /// `costs.health` look (ADR 0108: the Bloodbinder's Lifeprice).
+    HealthCost,
+    /// A companion's order as its owner gives it (ADR 0111: the Rootbound
+    /// Hound's Guard, Harry and Heel), in its unit's look for that order.
+    Order(SummonId, Cue),
+}
+
+/// Which order of a companion a look marks (the registry's `units`
+/// `guard`, `harry` and `heel`, on the unit the order marks, and
+/// `guard_sign` and `harry_sign`, above the companion).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cue {
+    Guard,
+    Harry,
+    Heel,
+    GuardSign,
+    HarrySign,
+}
+
+impl Registry {
+    /// The look `of` draws (a class without a swing look, or a unit
+    /// without the look, draws nothing).
+    pub(crate) fn look_of(&self, of: Of) -> Option<&Look> {
+        match of {
+            Of::Spell(spell) => Some(self.look(spell)),
+            Of::Weapon(class) => self.swing(class),
+            Of::Claw(kind) => self.unit(kind).and_then(|unit| unit.swing.as_ref()),
+            Of::Rise(kind) => self.unit(kind).and_then(|unit| unit.rise.as_ref()),
+            Of::Proc(spell) => self.proc_look(spell),
+            Of::HealthCost => self.health_cost(),
+            Of::Order(kind, cue) => self.unit(kind).and_then(|unit| match cue {
+                Cue::Guard => unit.guard.as_ref(),
+                Cue::Harry => unit.harry.as_ref(),
+                Cue::Heel => unit.heel.as_ref(),
+                Cue::GuardSign => unit.guard_sign.as_ref(),
+                Cue::HarrySign => unit.harry_sign.as_ref(),
+            }),
+        }
+    }
+}
+
+/// A projectile in flight from `actor` to `target`; its impact waits for
+/// it. One whose look `returns` flies back to `actor` afterwards (`back`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Projectile {
+    pub actor: usize,
+    pub target: usize,
+    pub spell: SpellId,
+    seed: u32,
+    age: f32,
+    /// Seconds to arrive, measured on the first frame it is drawn.
+    flight: Option<f32>,
+    /// On its way back from `target` to `actor`'s hand.
+    pub back: bool,
+}
+
+/// A burst on `unit`, following it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Impact {
+    pub unit: usize,
+    pub of: Of,
+    /// Of the part's size: 1 for a direct blow, less for a pulse.
+    pub scale: f32,
+    seed: u32,
+    age: f32,
+}
+
+/// A teleport's or swap's streak from where `unit` left to where it landed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Streak {
+    pub unit: usize,
+    pub spell: SpellId,
+    pub from: Vec3,
+    pub to: Vec3,
+    age: f32,
+}
+
+/// The ribbon behind a unit a spell moves (a knockback, pull, charge, leap
+/// or dash), sampled from where it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Trail {
+    pub unit: usize,
+    pub spell: SpellId,
+    points: [Vec3; TRAIL_POINTS],
+    len: usize,
+    /// Seconds since the move ended; `None` while it lasts.
+    ended: Option<f32>,
+}
+
+/// A brief glow on the hand of a unit that just cast an instant spell.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Flash {
+    pub unit: usize,
+    pub spell: SpellId,
+    age: f32,
+}
+
+/// A weapon's arc swept around `unit`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Swing {
+    pub unit: usize,
+    pub of: Of,
+    age: f32,
+}
+
+/// The clip a look asked `unit`'s character to play, on `tick`
+/// (`character_animation` plays each tick's once).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Gesture {
+    pub tick: u64,
+    pub clip: ClipName,
+}
+
+/// One blow drawn this tick, so the several events of one spell landing
+/// (a hit, its aura, its control) draw it once.
+type Struck = (u64, usize, usize, SpellId);
+
+/// The short effects events started, each list capped by the registry.
+#[derive(Clone, Debug)]
+pub(crate) struct Effects {
+    limits: Limits,
+    pub(crate) projectiles: Vec<Projectile>,
+    pub(crate) impacts: Vec<Impact>,
+    pub(crate) streaks: Vec<Streak>,
+    pub(crate) trails: Vec<Trail>,
+    pub(crate) flashes: Vec<Flash>,
+    pub(crate) swings: Vec<Swing>,
+    /// The latest clip asked of each unit's character, by actor.
+    gestures: Vec<Option<Gesture>>,
+    /// The blows (caster, target, spell) and flashes (caster, caster,
+    /// spell) already drawn, by tick.
+    struck: Vec<Struck>,
+    /// Projectiles that arrived this frame, their impacts still to start.
+    arrived: Vec<Impact>,
+    /// Projectiles that arrived this frame and fly back, still to start.
+    returning: Vec<Projectile>,
+    /// This tick's swings of a summon (its owner, its target) and casts
+    /// (caster, spell: a timed one completed, an instant one flashing),
+    /// with their tick: a summon's blow that starts its owner's aura over
+    /// draws no cast (The Hollow Host), and a cast that eats summons draws
+    /// each flying to its caster.
+    claws: Vec<(u64, usize, usize)>,
+    completed: Vec<(u64, usize, SpellId)>,
+    /// This tick's strain jumps (caster, new host, spell, ADR 0116): the
+    /// copy's aura draws no cast.
+    spreads: Vec<Struck>,
+    /// Where each unit was last drawn, by actor: a summon eaten this tick
+    /// is gone from the drawing.
+    seen: Vec<Option<Vec3>>,
+    /// The order each standing companion of this player last held, by
+    /// actor (its kind and owner too, so a place another unit takes
+    /// starts afresh), and the tick it held until: a change bursts its
+    /// order's look ([`note_orders`]).
+    orders: Vec<Option<(SummonId, usize, Order, u64)>>,
+}
+
+impl Default for Effects {
+    fn default() -> Self {
+        Self::new(Registry::embedded().limits)
+    }
+}
+
+/// Pushes `item`, dropping the oldest when `list` is at `cap`; the list
+/// never grows past the capacity reserved for it.
+fn push_capped<T>(list: &mut Vec<T>, cap: usize, item: T) {
+    if list.len() >= cap {
+        list.remove(0);
+    }
+    list.push(item);
+}
+
+impl Effects {
+    pub(crate) fn new(limits: Limits) -> Self {
+        Self {
+            limits,
+            projectiles: Vec::with_capacity(limits.projectiles),
+            impacts: Vec::with_capacity(limits.impacts),
+            streaks: Vec::with_capacity(limits.trails),
+            trails: Vec::with_capacity(limits.trails),
+            flashes: Vec::with_capacity(limits.flashes),
+            swings: Vec::with_capacity(limits.swings),
+            gestures: vec![None; crate::MAX_ACTORS],
+            struck: Vec::with_capacity(limits.projectiles + limits.flashes),
+            arrived: Vec::with_capacity(limits.projectiles),
+            returning: Vec::with_capacity(limits.projectiles),
+            claws: Vec::with_capacity(crate::MAX_ACTORS),
+            completed: Vec::with_capacity(crate::MAX_ACTORS),
+            spreads: Vec::with_capacity(crate::MAX_ACTORS),
+            seen: vec![None; crate::MAX_ACTORS],
+            orders: vec![None; crate::MAX_ACTORS],
+        }
+    }
+
+    /// Notes a swing of `owner`'s summon at `target` on `tick`; older
+    /// ticks' are forgotten.
+    fn note_claw(&mut self, tick: u64, owner: usize, target: usize) {
+        self.claws.retain(|seen| seen.0 == tick);
+        if !self.claws.contains(&(tick, owner, target)) {
+            push_capped(&mut self.claws, crate::MAX_ACTORS, (tick, owner, target));
+        }
+    }
+
+    /// Notes `actor`'s cast of `spell` on `tick`; older ticks' are
+    /// forgotten.
+    fn note_completed(&mut self, tick: u64, actor: usize, spell: SpellId) {
+        self.completed.retain(|seen| seen.0 == tick);
+        if !self.completed.contains(&(tick, actor, spell)) {
+            push_capped(&mut self.completed, crate::MAX_ACTORS, (tick, actor, spell));
+        }
+    }
+
+    /// Notes a jump of `actor`'s strain `spell` to `to` on `tick`; older
+    /// ticks' are forgotten.
+    fn note_spread(&mut self, key: Struck) {
+        self.spreads.retain(|seen| seen.0 == key.0);
+        if !self.spreads.contains(&key) {
+            push_capped(&mut self.spreads, crate::MAX_ACTORS, key);
+        }
+    }
+
+    /// Whether a summon of `owner` struck `target` on `tick`.
+    fn clawed(&self, tick: u64, owner: usize, target: usize) -> bool {
+        self.claws.contains(&(tick, owner, target))
+    }
+
+    /// Whether `key` is new this tick, remembering it; older ticks' keys
+    /// are forgotten.
+    fn first(&mut self, key: Struck) -> bool {
+        self.struck.retain(|seen| seen.0 == key.0);
+        if self.struck.contains(&key) {
+            return false;
+        }
+        let cap = self.limits.projectiles + self.limits.flashes;
+        push_capped(&mut self.struck, cap, key);
+        true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.projectiles.is_empty()
+            && self.impacts.is_empty()
+            && self.streaks.is_empty()
+            && self.trails.is_empty()
+            && self.flashes.is_empty()
+            && self.swings.is_empty()
+    }
+
+    /// The clip last asked of `actor`'s character, and on which tick.
+    pub(crate) fn gesture(&self, actor: usize) -> Option<Gesture> {
+        self.gestures.get(actor).copied().flatten()
+    }
+
+    /// Forgets every clip asked so far: the world they were asked in was
+    /// replaced (a new match or hub, or a slot taken by someone else).
+    pub(crate) fn forget_gestures(&mut self) {
+        self.gestures.fill(None);
+        self.orders.fill(None);
+    }
+
+    fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
+        if let Some(slot) = self.gestures.get_mut(actor) {
+            *slot = Some(Gesture { tick, clip });
+        }
+    }
+
+    fn swing(&mut self, unit: usize, of: Of) {
+        push_capped(
+            &mut self.swings,
+            self.limits.swings,
+            Swing { unit, of, age: 0.0 },
+        );
+    }
+
+    fn impact(&mut self, unit: usize, of: Of, scale: f32, seed: u32) {
+        push_capped(
+            &mut self.impacts,
+            self.limits.impacts,
+            Impact {
+                unit,
+                of,
+                scale,
+                seed,
+                age: 0.0,
+            },
+        );
+    }
+}
+
+/// What a hit or heal from `source` on `target` draws (ADR 0122): the
+/// caster's flash for an instant spell, the lightning beam, then the blow
+/// ([`strike`]); a pulse over time only its smaller impact, when the look
+/// asks; a weapon swing its class's swing look ([`weapon_blow`]). The
+/// world draws nothing here.
+pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, source: Source) {
+    if source == Source::AutoAttack {
+        weapon_blow(practice, actor, Some(target));
+        return;
+    }
+    let Some(spell) = source.spell() else {
+        return;
+    };
+    let look = Registry::embedded().look(spell);
+    // A pulse of a lasting zone (Pack Oath, Crimson Font, Ashfall Breach,
+    // Fume Flask: an instant spell whose own effects neither hit nor heal,
+    // so no `CastCompleted` shows it) is its cast's only gesture on its
+    // first pulse; every later one bursts like a pulse over time, with no
+    // flash or gesture from its caster each second.
+    let later_pulse = zone_pulse(spell) && !first_pulse(practice, actor, spell);
+    if matches!(source, Source::Periodic(_)) || later_pulse {
+        if let Some(impact) = look.parts.impact
+            && impact.periodic > 0.0
+            && practice.shows(target)
+        {
+            let seed = seed(practice.arena.tick(), actor, target, spell);
+            practice
+                .vfx
+                .impact(target, Of::Spell(spell), impact.periodic, seed);
+        }
+        return;
+    }
+    flash(practice, actor, spell);
+    if look.parts.beam.is_some()
+        && actor != target
+        && practice.shows(actor)
+        && practice.shows(target)
+    {
+        let tick = practice.arena.tick();
+        practice.push_zap(lightning::Zap::new(actor, target, tick));
+    }
+    strike(practice, actor, target, spell);
+}
+
+/// Whether a direct blow of `spell` can only be a pulse of its lasting
+/// zone: its zone's rules hit or heal and its own effects do neither.
+fn zone_pulse(spell: SpellId) -> bool {
+    use arena_sim::spells::SpellEffect;
+    let blow = |effect: &SpellEffect| {
+        matches!(
+            effect,
+            SpellEffect::Damage { .. } | SpellEffect::Heal { .. }
+        )
+    };
+    let def = spell.spell();
+    def.zone_rules().flat_map(|rule| &rule.effects).any(&blow)
+        && !def.effects.iter().any(|effect| match effect {
+            SpellEffect::Conditional {
+                effects, otherwise, ..
+            } => effects.iter().chain(otherwise).any(&blow),
+            other => blow(other),
+        })
+}
+
+/// Whether a pulse of `actor`'s zone of `spell` comes within its first
+/// interval (its first `Tick`, or an `Enter` before it): the zone the arena
+/// holds now has run no longer than that, or, gone already, never could.
+fn first_pulse(practice: &Practice, actor: usize, spell: SpellId) -> bool {
+    let Some(zone) = spell
+        .spell()
+        .area
+        .as_ref()
+        .and_then(|area| area.zone.as_ref())
+    else {
+        return false;
+    };
+    let interval = zone.interval_ticks.max(1);
+    let mut held = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .into_iter()
+        .flat_map(|fighter| &fighter.areas)
+        .filter(|area| area.spell == spell && area.stage == arena_sim::zones::Stage::Zone)
+        .peekable();
+    if held.peek().is_none() {
+        return zone.duration_ticks <= interval;
+    }
+    held.any(|area| zone.duration_ticks.saturating_sub(area.remaining_ticks) <= interval)
+}
+
+/// What an aura or a control `actor`'s `spell` laid on `target` draws
+/// (`AuraApplied`, `AuraRefreshed`, `ControlApplied`): so a spell that
+/// neither damages nor heals (a control, a buff, a curse) still shows. The
+/// caster's flash for an instant spell, then the blow on another unit; a
+/// passive ability's aura draws nothing unless it names a look of its own.
+/// An aura its caster did not cast just now ([`uncast`]: a zone's, a
+/// reactive proc's, a strain's jumped copy) only flares on its bearer.
+/// `effect` is the aura's effect number (`None` for a control: its aura's
+/// own event says).
+pub(crate) fn on_applied(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+    effect: Option<u8>,
+) {
+    if unnamed_passive(Registry::embedded(), spell) {
+        return;
+    }
+    if let Some(of) = uncast(practice, actor, target, spell, effect) {
+        flare(practice, actor, target, spell, of);
+        return;
+    }
+    flash(practice, actor, spell);
+    if actor != target {
+        strike(practice, actor, target, spell);
+    }
+}
+
+/// What an aura started over draws (`AuraRefreshed`): as one laid
+/// ([`on_applied`]), except one that a swing of its caster's summon
+/// started over this tick (The Hollow Host's claw on Hollow Brand): that
+/// only flares on its bearer at its look's `periodic` scale, once a tick.
+/// The claw draws its own look; its owner neither flashes nor gestures
+/// for each claw. (A recast of the same aura on that unit in a tick one of
+/// its claws lands draws so too: the brand needs no recast while Ghouls
+/// claw.)
+pub(crate) fn on_refreshed(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+    effect: Option<u8>,
+) {
+    let tick = practice.arena.tick();
+    if !practice.vfx.clawed(tick, actor, target) {
+        on_applied(practice, actor, target, spell, effect);
+        return;
+    }
+    let look = Registry::embedded().look(spell);
+    if let Some(impact) = look.parts.impact
+        && impact.periodic > 0.0
+        && practice.shows(target)
+        && practice.vfx.first((tick, actor, target, spell))
+    {
+        let seed = seed(tick, actor, target, spell);
+        practice
+            .vfx
+            .impact(target, Of::Spell(spell), impact.periodic, seed);
+    }
+}
+
+/// Whether `actor`'s aura of `spell` on `target` came without a cast of
+/// it this moment, and what its flare then draws (ADR 0127): a copy of a
+/// strain that jumped this tick (Catching Fever, ADR 0116), one a zone
+/// lays (Censer Vault's smoke, or an aura of another ability a zone of
+/// the caster's lays, Fume Flask's Sallow Fever: a direct cast of that
+/// ability bursts with its own blow first), each in the spell's look; or
+/// one a proc lays on the unit that set it off (Quarantine Shroud's
+/// Contaminated), in the registry's `procs` look for it when there is one.
+fn uncast(
+    practice: &Practice,
+    actor: usize,
+    target: usize,
+    spell: SpellId,
+    effect: Option<u8>,
+) -> Option<Of> {
+    let tick = practice.arena.tick();
+    if practice.vfx.spreads.contains(&(tick, actor, target, spell)) {
+        return Some(Of::Spell(spell));
+    }
+    let def = spell.spell();
+    if let Some(effect) = effect
+        && let Some(leaf) = def.leaves().get(usize::from(effect)).copied()
+    {
+        let laid_by_zone = def
+            .zone_rules()
+            .flat_map(|rule| &rule.effects)
+            .any(|e| std::ptr::eq(e, leaf));
+        if laid_by_zone {
+            return Some(Of::Spell(spell));
+        }
+        if laid_by_proc(spell, effect) {
+            return Some(match Registry::embedded().proc_look(spell) {
+                Some(_) => Of::Proc(spell),
+                None => Of::Spell(spell),
+            });
+        }
+    }
+    let zone_lays = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .is_some_and(|fighter| {
+            fighter.areas.iter().any(|area| {
+                area.stage == arena_sim::zones::Stage::Zone
+                    && area.spell != spell
+                    && area.spell.spell().zone_rules().any(|rule| {
+                        rule.effects.iter().any(|e| {
+                            matches!(e, arena_sim::spells::SpellEffect::ApplyAura { spell: of, .. } if *of == spell)
+                        })
+                    })
+            })
+        });
+    zone_lays.then_some(Of::Spell(spell))
+}
+
+/// Whether effect number `effect` of `spell` is one its proc lays on the
+/// unit that set it off (`to = "Other"`, ADR 0114: Contaminated).
+fn laid_by_proc(spell: SpellId, effect: u8) -> bool {
+    let def = spell.spell();
+    let Some(leaf) = def.leaves().get(usize::from(effect)).copied() else {
+        return false;
+    };
+    def.effects.iter().any(|e| match e {
+        arena_sim::spells::SpellEffect::Proc { rule, .. } => {
+            rule.to == arena_sim::data::ProcRecipient::Other
+                && rule.effects.iter().any(|e| std::ptr::eq(e, leaf))
+        }
+        _ => false,
+    })
+}
+
+/// The look an aura's motes draw: its spell's, or for one its proc laid
+/// on the unit that set it off, the registry's `procs` look when there is
+/// one (Contaminated, apart from the Shroud on the ally).
+fn aura_look(registry: &Registry, spell: SpellId, effect: u8) -> (&Look, bool) {
+    match registry.proc_look(spell) {
+        Some(look) if laid_by_proc(spell, effect) => (look, true),
+        _ => (registry.look(spell), false),
+    }
+}
+
+/// An aura laid without a cast ([`uncast`]): a burst on its bearer at its
+/// look's `periodic` scale (a proc's own look at full scale), once a tick;
+/// no flash, no clip, nothing flying.
+fn flare(practice: &mut Practice, actor: usize, target: usize, spell: SpellId, of: Of) {
+    if !practice.shows(target) {
+        return;
+    }
+    let Some(look) = Registry::embedded().look_of(of) else {
+        return;
+    };
+    let Some(impact) = look.parts.impact else {
+        return;
+    };
+    let scale = match of {
+        Of::Proc(_) => 1.0,
+        _ => impact.periodic,
+    };
+    let tick = practice.arena.tick();
+    if scale <= 0.0 || !practice.vfx.first((tick, actor, target, spell)) {
+        return;
+    }
+    let seed = seed(tick, actor, target, spell);
+    practice.vfx.impact(target, of, scale, seed);
+}
+
+/// What a strain's jump draws (`Spread`, ADR 0116, ADR 0127: Catching
+/// Fever): a thread of the strain's `trail` from the carrier `from` to the
+/// new host `to`, when the viewer sees both; the copy's aura that follows
+/// then draws no cast ([`uncast`]).
+pub(crate) fn on_spread(
+    practice: &mut Practice,
+    actor: usize,
+    (from, to): (usize, usize),
+    spell: SpellId,
+) {
+    let tick = practice.arena.tick();
+    practice.vfx.note_spread((tick, actor, to, spell));
+    if !practice.shows(from) || !practice.shows(to) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let at = |unit: usize| {
+        practice
+            .vfx
+            .seen
+            .get(unit)
+            .copied()
+            .flatten()
+            .or_else(|| fighters.get(unit).map(|fighter| world(fighter.position)))
+    };
+    let (Some(start), Some(end)) = (at(from), at(to)) else {
+        return;
+    };
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: to,
+            spell,
+            from: start,
+            to: end,
+            age: 0.0,
+        },
+    );
+}
+
+/// A passive ability drawing only its school's default: its auras and
+/// procs draw nothing (a passive's state is no event to show). One that
+/// names a look of its own draws it like any ability (ADR 0127, the
+/// Sunwarden's Sun Tithe and White Heat).
+fn unnamed_passive(registry: &Registry, spell: SpellId) -> bool {
+    spell.spell().spell_type == SpellType::Passive && registry.look(spell).fallback
+}
+
+/// What an interrupt draws: the interrupter's flash and its blow on the
+/// unit whose cast it stopped.
+pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usize) {
+    flash(practice, by.actor, by.spell);
+    if by.actor != target {
+        strike(practice, by.actor, target, by.spell);
+    }
+}
+
+/// What a completed cast draws: the flash of an instant one (a whiffed
+/// interrupt included); a timed cast's glow has just ended. Noted for the
+/// tick, so the summons it eats draw as its own. A cast paid in health
+/// also bursts the registry's `costs.health` look on its caster (ADR
+/// 0108: a small bleed as the Bloodbinder pays), once a tick per spell;
+/// none when an aura moved the cost to a resource (Ichor Carapace).
+pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let tick = practice.arena.tick();
+    practice.vfx.note_completed(tick, actor, spell);
+    flash(practice, actor, spell);
+    paid_in_health(practice, actor, spell);
+}
+
+/// The burst of a health cost on `actor` as its cast of `spell` completes,
+/// when it paid one (its definition as it casts it: an aura paying the
+/// cost in a resource leaves none) and the viewer sees it. The waiver is
+/// read from the caster's auras as the event arrives (no event carries
+/// what a cast paid): a cast completing on the tick Ichor Carapace lands
+/// or fades, or a snapshot a tick off its event online, may show or miss
+/// the bleed (a known cosmetic edge, UI-REVIEW.md).
+fn paid_in_health(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let Some(look) = Registry::embedded().health_cost() else {
+        return;
+    };
+    if look.parts.impact.is_none() || !practice.shows(actor) {
+        return;
+    }
+    let paid = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .is_some_and(|fighter| fighter.health > 0 && fighter.spell(spell).health_cost > 0);
+    if !paid {
+        return;
+    }
+    // Keyed apart from the blows and the flash (no unit has these
+    // indices).
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, usize::MAX - 1, spell)) {
+        return;
+    }
+    let seed = hash(
+        tick as u32,
+        (actor as u32) ^ 0x5b_0000 ^ ((spell.index() as u32) << 8),
+    );
+    practice.vfx.impact(actor, Of::HealthCost, 1.0, seed);
+}
+
+/// What a link moving health draws (`Transferred`, ADR 0113, 0127): a
+/// pulse along the link from the unit `from` to `to` in the link
+/// ability's `trail`, once a tick per pair: a share of a blow (Kinbond's,
+/// Communion of Blood's split) from the struck unit to the one that takes
+/// the share, a heal's echo or a bond's overheal from the unit healed to
+/// the one that gains it, Exchanged Hearts' swap from the unit that lost
+/// health to the one that gained it; when the viewer sees both ends. A transfer without a
+/// link ability, or one whose look has no trail, draws nothing.
+pub(crate) fn on_transferred(
+    practice: &mut Practice,
+    (from, to): (usize, usize),
+    link: Option<SpellId>,
+) {
+    let Some(spell) = link else {
+        return;
+    };
+    if from == to || !practice.shows(from) || !practice.shows(to) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    // Keyed apart from the blows (whose caster is never this index).
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, usize::MAX - 2 - from, to, spell)) {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let at = |unit: usize| {
+        practice
+            .vfx
+            .seen
+            .get(unit)
+            .copied()
+            .flatten()
+            .or_else(|| fighters.get(unit).map(|fighter| world(fighter.position)))
+    };
+    let (Some(start), Some(end)) = (at(from), at(to)) else {
+        return;
+    };
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: to,
+            spell,
+            from: start,
+            to: end,
+            age: 0.0,
+        },
+    );
+}
+
+/// What a unit rising draws (`Summoned`, ADR 0110): its kind's rising
+/// burst on it, when the viewer sees it.
+pub(crate) fn on_summoned(practice: &mut Practice, unit: usize) {
+    let Some(kind) = practice
+        .arena
+        .fighters()
+        .get(unit)
+        .and_then(|fighter| fighter.unit)
+        .map(|summon| summon.kind)
+    else {
+        return;
+    };
+    if Registry::embedded().look_of(Of::Rise(kind)).is_none() || !practice.shows(unit) {
+        return;
+    }
+    let tick = practice.arena.tick();
+    let seed = hash(tick as u32, (unit as u32) ^ 0xa5_0000);
+    practice.vfx.impact(unit, Of::Rise(kind), 1.0, seed);
+}
+
+/// What a unit gone without being killed draws (`Despawned`, ADR 0110):
+/// one its owner's cast ate this tick (Ossuary Mantle) streaks from where
+/// it was last drawn to its owner along that cast's trail, when the viewer
+/// sees the owner. Any other end (expired, replaced, its owner fallen, or
+/// spent by an area, Carrion Bloom's burst) draws nothing of its own.
+pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
+    if why != Despawn::Consumed {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let Some(owner) = fighters
+        .get(unit)
+        .and_then(|fighter| fighter.unit)
+        .map(|summon| summon.owner)
+    else {
+        return;
+    };
+    if !practice.shows(owner) {
+        return;
+    }
+    let tick = practice.arena.tick();
+    let data = arena_sim::data::CombatData::embedded();
+    let eater = practice
+        .vfx
+        .completed
+        .iter()
+        .filter(|&&(at, actor, _)| at == tick && actor == owner)
+        .map(|&(_, _, spell)| spell)
+        .find(|&spell| {
+            data.ability(spell)
+                .summons
+                .as_ref()
+                .is_some_and(|summons| summons.consume > 0 || summons.consume_all)
+        });
+    let Some(spell) = eater else {
+        return;
+    };
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    let at = |actor: usize| {
+        practice
+            .vfx
+            .seen
+            .get(actor)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| world(fighters[actor].position))
+    };
+    let (from, to) = (at(unit), at(owner));
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: owner,
+            spell,
+            from,
+            to,
+            age: 0.0,
+        },
+    );
+}
+
+/// What a parried blow draws (`Parried`, ADR 0104): the burst of the
+/// parrier's parry stance look on the parrier (its glint), and a parried
+/// weapon swing its arc on the attacker, with no burst.
+pub(crate) fn on_parried(practice: &mut Practice, actor: usize, parrier: usize, source: Source) {
+    if source == Source::AutoAttack {
+        weapon_blow(practice, actor, None);
+    }
+    if !practice.shows(parrier) {
+        return;
+    }
+    let stance = practice.arena.fighters().get(parrier).and_then(|fighter| {
+        fighter
+            .auras
+            .iter()
+            .find(|aura| {
+                matches!(
+                    aura.spec().map(|s| s.effect),
+                    Some(AuraEffect::Parry { .. })
+                )
+            })
+            .map(|aura| aura.spell)
+    });
+    let Some(spell) = stance else {
+        return;
+    };
+    if Registry::embedded().look(spell).parts.impact.is_none() {
+        return;
+    }
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, parrier, spell)) {
+        return;
+    }
+    let seed = seed(tick, actor, parrier, spell);
+    practice.vfx.impact(parrier, Of::Spell(spell), 1.0, seed);
+}
+
+/// A weapon swing of `actor` (its auto attack) landing on `target`, or
+/// turned (`None`): its class's swing look sweeps its arc and asks its
+/// clip, and bursts on a shown target. A summoned unit's swing draws its
+/// unit's `swing` look the same way (a Ghoul's claw) and is noted for the
+/// tick; a summon or a class without one draws nothing.
+fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
+    let Some(fighter) = practice.arena.fighters().get(actor) else {
+        return;
+    };
+    let tick = practice.arena.tick();
+    let (of, look) = match fighter.unit {
+        Some(summon) => {
+            if let Some(target) = target {
+                practice.vfx.note_claw(tick, summon.owner, target);
+            }
+            let of = Of::Claw(summon.kind);
+            match Registry::embedded().look_of(of) {
+                Some(look) => (of, look),
+                None => return,
+            }
+        }
+        None => {
+            let class = fighter.class;
+            match Registry::embedded().swing(class) {
+                Some(look) => (Of::Weapon(class), look),
+                None => return,
+            }
+        }
+    };
+    if practice.shows(actor) {
+        if look.parts.swing.is_some() {
+            practice.vfx.swing(actor, of);
+        }
+        if let Some(clip) = look.parts.clip {
+            practice.vfx.ask(actor, tick, clip);
+        }
+    }
+    if let Some(target) = target
+        && look.parts.impact.is_some()
+        && practice.shows(target)
+    {
+        let seed = hash(
+            tick as u32,
+            (actor as u32) ^ ((target as u32) << 8) ^ 0xff_0000,
+        );
+        practice.vfx.impact(target, of, 1.0, seed);
+    }
+}
+
+fn seed(tick: u64, actor: usize, target: usize, spell: SpellId) -> u32 {
+    hash(
+        tick as u32,
+        (actor as u32) ^ ((target as u32) << 8) ^ ((spell.index() as u32) << 16),
+    )
+}
+
+/// What `actor`'s instant `spell` draws on its caster, once a tick, when
+/// the viewer sees the caster: the brief hand glow of its cast part, the
+/// sweep of its swing part, and the clip its look asks for.
+fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
+    if spell.spell().cast_ticks > 0 || !practice.shows(actor) {
+        return;
+    }
+    let tick = practice.arena.tick();
+    practice.vfx.note_completed(tick, actor, spell);
+    let parts = &Registry::embedded().look(spell).parts;
+    if parts.cast.is_none() && parts.swing.is_none() && parts.clip.is_none() {
+        return;
+    }
+    // Keyed apart from the blows (no unit has this index), so an instant
+    // spell striking its own caster still draws its impact.
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, usize::MAX, spell)) {
+        return;
+    }
+    if parts.cast.is_some() {
+        let limit = practice.vfx.limits.flashes;
+        push_capped(
+            &mut practice.vfx.flashes,
+            limit,
+            Flash {
+                unit: actor,
+                spell,
+                age: 0.0,
+            },
+        );
+    }
+    if parts.swing.is_some() {
+        practice.vfx.swing(actor, Of::Spell(spell));
+    }
+    if let Some(clip) = parts.clip {
+        practice.vfx.ask(actor, tick, clip);
+    }
+}
+
+/// `actor`'s `spell` landing on `target`, once a tick however many events
+/// say so: a projectile from a shown caster for a single-target spell
+/// (its impact waits for it; an area's blows burst where they land, and
+/// nothing flies at oneself), else the impact. Nothing on a unit hidden
+/// from the viewer.
+fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    if !practice.shows(target) {
+        return;
+    }
+    let look = Registry::embedded().look(spell);
+    if look.parts.projectile.is_none() && look.parts.impact.is_none() {
+        return;
+    }
+    let tick = practice.arena.tick();
+    if !practice.vfx.first((tick, actor, target, spell)) {
+        return;
+    }
+    let seed = seed(tick, actor, target, spell);
+    let flies = actor != target && practice.shows(actor) && spell.spell().area.is_none();
+    if look.parts.projectile.is_some() && flies {
+        let limit = practice.vfx.limits.projectiles;
+        push_capped(
+            &mut practice.vfx.projectiles,
+            limit,
+            Projectile {
+                actor,
+                target,
+                spell,
+                seed,
+                age: 0.0,
+                flight: None,
+                back: false,
+            },
+        );
+        return;
+    }
+    if look.parts.impact.is_some() {
+        practice.vfx.impact(target, Of::Spell(spell), 1.0, seed);
+    }
+}
+
+/// What a displacement draws: the mover's instant cast (a charge, a leap
+/// or a knockback that neither damages nor lays an aura still flashes,
+/// sweeps and asks its clip, once a tick, ADR 0127), and a teleport's or
+/// swap's streak from where `target` left to where it landed. Timed moves
+/// draw their trail from the state instead.
+pub(crate) fn on_displaced(
+    practice: &mut Practice,
+    actor: Option<usize>,
+    target: usize,
+    spell: SpellId,
+    teleport: bool,
+    (from, to): (Position, Position),
+) {
+    if let Some(actor) = actor {
+        flash(practice, actor, spell);
+    }
+    if !teleport || !practice.shows(target) {
+        return;
+    }
+    if Registry::embedded().look(spell).parts.trail.is_none() {
+        return;
+    }
+    let limit = practice.vfx.limits.trails;
+    push_capped(
+        &mut practice.vfx.streaks,
+        limit,
+        Streak {
+            unit: target,
+            spell,
+            from: world(from),
+            to: world(to),
+            age: 0.0,
+        },
+    );
+}
+
+/// Pushes a lightning bolt, dropping the oldest past the registry's cap.
+pub(crate) fn push_zap(zaps: &mut Vec<lightning::Zap>, zap: lightning::Zap) {
+    push_capped(zaps, Registry::embedded().limits.lightning, zap);
+}
+
+/// The one mesh every spell visual is drawn into.
+#[derive(Component)]
+pub(crate) struct Batch(Handle<Mesh>);
+
+pub(crate) fn spawn(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+) {
+    // Start from a real star so the mesh is never empty and its vertex
+    // layout matches every later frame.
+    let mut sample = Geometry::default();
+    sample.star(
+        Vec3::Y,
+        (Vec3::X, Vec3::Y),
+        0.1,
+        Vec3::ONE,
+        Vec3::ONE,
+        1.0,
+        0.0,
+    );
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    sample.write(&mut mesh);
+    let mesh = meshes.add(mesh);
+    commands.spawn((
+        Name::new("Spell visuals"),
+        Batch(mesh.clone()),
+        Mesh3d(mesh),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            // Vertex colours carry the school's HDR tint; additive blending
+            // scales them by their alpha. Unlit: no light is involved.
+            base_color: Color::WHITE,
+            alpha_mode: AlphaMode::Add,
+            unlit: true,
+            double_sided: true,
+            cull_mode: None,
+            fog_enabled: false,
+            ..default()
+        })),
+        // Vertices are written in world space every frame.
+        Transform::default(),
+        NoFrustumCulling,
+        NotShadowCaster,
+        NotShadowReceiver,
+        Visibility::Hidden,
+    ));
+}
+
+/// Where each unit is drawn this frame, by actor.
+#[derive(Default)]
+pub(crate) struct Drawn(Vec<Option<GlobalTransform>>);
+
+impl Drawn {
+    fn at(&self, actor: usize) -> Option<&GlobalTransform> {
+        self.0.get(actor).and_then(Option::as_ref)
+    }
+}
+
+/// The camera's eye and its right and up directions, for billboards.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct View {
+    pub eye: Vec3,
+    pub right: Vec3,
+    pub up: Vec3,
+}
+
+impl View {
+    fn axes(&self) -> (Vec3, Vec3) {
+        (self.right, self.up)
+    }
+}
+
+/// Builds this frame's spell visuals into one mesh. Runs after transform
+/// propagation so effects follow this frame's drawn units.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw(
+    mut practice: ResMut<Practice>,
+    startup: Res<crate::startup::State>,
+    time: Res<Time>,
+    mut batches: Query<(&Batch, &mut Visibility)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    cameras: Query<&GlobalTransform, With<Camera3d>>,
+    fighters: Query<(&FighterVisual, &GlobalTransform)>,
+    mut geometry: Local<Geometry>,
+    mut drawn: Local<Drawn>,
+) {
+    let Ok((batch, mut visibility)) = batches.single_mut() else {
+        return;
+    };
+    let Ok(camera) = cameras.single() else {
+        return;
+    };
+    let view = View {
+        eye: camera.translation(),
+        right: camera.right().into(),
+        up: camera.up().into(),
+    };
+    drawn.0.clear();
+    for (visual, transform) in &fighters {
+        if drawn.0.len() <= visual.0 {
+            drawn.0.resize(visual.0 + 1, None);
+        }
+        drawn.0[visual.0] = Some(*transform);
+    }
+    geometry.clear();
+    build(
+        &mut practice,
+        Registry::embedded(),
+        &mut drawn,
+        view,
+        (time.delta_secs(), time.elapsed_secs()),
+        &mut geometry,
+    );
+    // Behind the loading overlay a sample star is drawn so the pipeline is
+    // compiled before the first real spell.
+    if geometry.is_empty() && startup.sweep().is_some() {
+        geometry.star(
+            view.eye + Vec3::from(camera.forward()) * 4.0,
+            view.axes(),
+            0.05,
+            Vec3::ONE,
+            Vec3::ONE,
+            0.01,
+            0.0,
+        );
+    }
+    let next = if geometry.is_empty() {
+        Visibility::Hidden
+    } else {
+        if let Some(mut mesh) = meshes.get_mut(&batch.0) {
+            geometry.write(&mut mesh);
+        }
+        Visibility::Visible
+    };
+    if *visibility != next {
+        *visibility = next;
+    }
+}
+
+/// The companion at `actor`, while it stands, if its kind has order looks
+/// (ADR 0111): its kind, its owner, its order now and the tick that order
+/// holds until.
+fn companion_order(
+    practice: &Practice,
+    registry: &Registry,
+    actor: usize,
+) -> Option<(SummonId, usize, Order, u64)> {
+    let fighter = practice.arena.fighters().get(actor)?;
+    let unit = fighter.unit?;
+    if fighter.health == 0 {
+        return None;
+    }
+    let looks = registry.unit(unit.kind)?;
+    let ordered = [
+        &looks.guard,
+        &looks.harry,
+        &looks.heel,
+        &looks.guard_sign,
+        &looks.harry_sign,
+    ];
+    if ordered.iter().all(|look| look.is_none()) {
+        return None;
+    }
+    let order = unit.order_at(practice.arena.tick());
+    Some((unit.kind, unit.owner, order, unit.order_until))
+}
+
+/// The look of `order` on a companion of `kind`, and the unit it marks:
+/// the ally guarded, the enemy harried, or the companion called to heel.
+fn order_mark(kind: SummonId, order: Order, companion: usize) -> Option<(Of, usize)> {
+    match order {
+        Order::Guard { ally } => Some((Of::Order(kind, Cue::Guard), ally)),
+        Order::Attack { target } => Some((Of::Order(kind, Cue::Harry), target)),
+        Order::Free => Some((Of::Order(kind, Cue::Heel), companion)),
+        Order::Hold { .. } => None,
+    }
+}
+
+/// The sign above a companion of `kind` holding `order`, for everyone:
+/// Guard's or Harry's; at heel or holding an enemy, none.
+const fn order_sign(kind: SummonId, order: Order) -> Option<Of> {
+    match order {
+        Order::Guard { .. } => Some(Of::Order(kind, Cue::GuardSign)),
+        Order::Attack { .. } => Some(Of::Order(kind, Cue::HarrySign)),
+        Order::Free | Order::Hold { .. } => None,
+    }
+}
+
+/// Whether `order`, held until `until` by a companion of `kind` owned by
+/// `owner`, has run out by itself now, the way the rules end it (ADR
+/// 0111): its time up, its unit fallen, gone or hidden, or a harried unit
+/// beyond the companion's leash from its owner. A companion back at heel
+/// after such an order was not called back.
+fn lapsed(
+    practice: &Practice,
+    kind: SummonId,
+    owner: usize,
+    (order, until): (Order, u64),
+    shows: &impl Fn(usize) -> bool,
+) -> bool {
+    let aim = match order {
+        Order::Attack { target } | Order::Hold { target } => target,
+        Order::Guard { ally } => ally,
+        Order::Free => return true,
+    };
+    let fighters = practice.arena.fighters();
+    let (Some(aimed), Some(owner)) = (fighters.get(aim), fighters.get(owner)) else {
+        return true;
+    };
+    let leash = u64::from(kind.unit().leash_mm);
+    practice.arena.tick() >= until
+        || aimed.health == 0
+        || !shows(aim)
+        || (matches!(order, Order::Attack { .. })
+            && owner
+                .position
+                .distance_squared(aimed.position)
+                .unsigned_abs()
+                > leash.pow(2))
+}
+
+/// Bursts the look of each new order this player gives its companions
+/// (ADR 0111) on the unit it marks, when the viewer sees it: Guard on the
+/// ally, Harry on the enemy, Heel on the companion. A companion back at
+/// heel because its order ran out ([`lapsed`]) was not called and does not
+/// burst. A companion first seen, one regrown or one in a place another
+/// unit held starts afresh, unburst.
+fn note_orders(practice: &mut Practice, registry: &Registry, shows: &impl Fn(usize) -> bool) {
+    let count = practice
+        .arena
+        .fighters()
+        .len()
+        .min(practice.vfx.orders.len());
+    for actor in 0..count {
+        let now = companion_order(practice, registry, actor).filter(|held| held.1 == 0);
+        let before = practice.vfx.orders[actor];
+        practice.vfx.orders[actor] = now;
+        let (Some((kind, owner, order, _)), Some((was, was_owner, was_order, was_until))) =
+            (now, before)
+        else {
+            continue;
+        };
+        if was != kind || was_owner != owner || was_order == order {
+            continue;
+        }
+        if order == Order::Free && lapsed(practice, kind, owner, (was_order, was_until), shows) {
+            continue;
+        }
+        let Some((of, unit)) = order_mark(kind, order, actor) else {
+            continue;
+        };
+        if registry
+            .look_of(of)
+            .and_then(|look| look.parts.impact)
+            .is_none()
+            || !shows(unit)
+        {
+            continue;
+        }
+        let tick = practice.arena.tick();
+        let seed = hash(
+            tick as u32,
+            (actor as u32) ^ ((unit as u32) << 8) ^ 0x0d_0000,
+        );
+        practice.vfx.impact(unit, of, 1.0, seed);
+    }
+}
+
+/// The hand a unit's cast glows in and its projectiles leave from.
+fn hand(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
+    let [right, up, forward] = registry.body.hand;
+    // Models face their local −Z.
+    unit.translation() + unit.rotation() * Vec3::new(right, up, -forward)
+}
+
+/// The point a blow strikes on a unit: its chest.
+fn chest(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
+    unit.translation() + Vec3::Y * registry.body.chest
+}
+
+/// One frame of every spell visual into `out`, aging the effects by
+/// `clock.0` seconds; `clock.1` (elapsed seconds) drives pulses and spins.
+pub(crate) fn build(
+    practice: &mut Practice,
+    registry: &Registry,
+    drawn: &mut Drawn,
+    view: View,
+    (dt, now): (f32, f32),
+    out: &mut Geometry,
+) {
+    let limits = registry.limits;
+    // A unit this player must not see is not drawn at all (ADR 0112).
+    for (actor, slot) in drawn.0.iter_mut().enumerate() {
+        if !practice.shows(actor) {
+            *slot = None;
+        }
+    }
+    let drawn = &*drawn;
+    let shows = |actor: usize| drawn.at(actor).is_some();
+    // Where each shown unit stands this frame, for a summon eaten before
+    // the next (`on_despawned`).
+    for (actor, slot) in practice.vfx.seen.iter_mut().enumerate() {
+        if let Some(unit) = drawn.at(actor) {
+            *slot = Some(unit.translation());
+        }
+    }
+    note_orders(practice, registry, &shows);
+    let fighters = practice.arena.fighters();
+
+    // Cast glows: on the hand of each shown unit casting or channelling.
+    let mut casts = 0;
+    for (actor, fighter) in fighters.iter().enumerate() {
+        let (Some(cast), Some(unit)) = (fighter.active_cast, drawn.at(actor)) else {
+            continue;
+        };
+        if !shows(actor) || casts >= limits.casts {
+            continue;
+        }
+        let look = registry.look(cast.spell);
+        let Some(part) = look.parts.cast else {
+            continue;
+        };
+        let progress = if cast.total_ticks == 0 {
+            1.0
+        } else {
+            1.0 - cast.remaining_ticks as f32 / cast.total_ticks as f32
+        };
+        let pulse = 1.0 + 0.15 * (now * part.pulse_hz * std::f32::consts::TAU).sin();
+        out.star(
+            hand(registry, unit),
+            view.axes(),
+            part.size * (0.45 + 0.55 * progress) * pulse,
+            look.core * part.brightness,
+            look.glow * part.brightness,
+            0.6 + 0.4 * progress,
+            now * 0.8,
+        );
+        casts += 1;
+    }
+
+    // Channelled swings: a weapon's arc turning about each shown unit for
+    // as long as it channels a spell whose swing spins, at most
+    // `limits.swings` a frame.
+    let mut turning = 0;
+    for (actor, fighter) in fighters.iter().enumerate() {
+        if turning >= limits.swings {
+            break;
+        }
+        let (Some(cast), Some(unit)) = (fighter.active_cast, drawn.at(actor)) else {
+            continue;
+        };
+        let look = registry.look(cast.spell);
+        let Some(part) = look.parts.swing.filter(|part| part.spin != 0.0) else {
+            continue;
+        };
+        if !shows(actor) {
+            continue;
+        }
+        let head = now * part.spin * 360.0;
+        let tail = head - part.arc.copysign(part.spin);
+        arc(out, look, &part, unit, (tail, head), (0.1, 0.9), view);
+        turning += 1;
+    }
+
+    // Swings: an instant strike's arc swept once around its unit, its
+    // leading edge crossing from one end to the other, then fading.
+    practice.vfx.swings.retain_mut(|swing| {
+        let Some(look) = registry.look_of(swing.of) else {
+            return false;
+        };
+        let (Some(part), Some(unit)) = (look.parts.swing, drawn.at(swing.unit)) else {
+            return false;
+        };
+        swing.age += dt;
+        let life = part.duration_ms as f32 / 1000.0;
+        if swing.age >= life || !shows(swing.unit) {
+            return false;
+        }
+        let t = swing.age / life;
+        let lead = (t / SWING_SWEEP).min(1.0);
+        let fade = if t <= SWING_SWEEP {
+            1.0
+        } else {
+            1.0 - (t - SWING_SWEEP) / (1.0 - SWING_SWEEP)
+        };
+        let half = part.arc * 0.5;
+        // From the right (or overhead) end towards the other.
+        let head = half - part.arc * lead;
+        arc(
+            out,
+            look,
+            &part,
+            unit,
+            (half, head),
+            (0.1 * fade, fade),
+            view,
+        );
+        true
+    });
+
+    // Flashes: an instant cast's brief glow on the hand, fading.
+    practice.vfx.flashes.retain_mut(|flash| {
+        let look = registry.look(flash.spell);
+        let (Some(part), Some(unit)) = (look.parts.cast, drawn.at(flash.unit)) else {
+            return false;
+        };
+        flash.age += dt;
+        let life = part.flash_ms as f32 / 1000.0;
+        if flash.age >= life {
+            return false;
+        }
+        let fade = 1.0 - flash.age / life;
+        out.star(
+            hand(registry, unit),
+            view.axes(),
+            part.size * (0.6 + 0.4 * fade),
+            look.core * part.brightness,
+            look.glow * part.brightness,
+            fade,
+            now * 0.8,
+        );
+        true
+    });
+
+    // Auras: motes circling each shown, standing unit, a few spells each.
+    // Real auras come first for every unit; a summon's own mark (the
+    // registry's `units` `body`, the Ghoul's eyes) takes a slot only from
+    // what is left, its unit's and the frame's.
+    let mut auras = 0;
+    let mut marked: Vec<(usize, usize)> = Vec::new();
+    // The units this player's companions' orders mark (ADR 0111), seen by
+    // their owner alone: (the unit, its order's look, its slot once its
+    // own auras are drawn).
+    let mut ordered: Vec<(usize, Of, usize)> = (0..fighters.len())
+        .filter_map(|actor| {
+            let (kind, owner, order, _) = companion_order(practice, registry, actor)?;
+            let (of, unit) = order_mark(kind, order, actor)?;
+            (owner == 0 && unit != actor).then_some((unit, of, usize::MAX))
+        })
+        .collect();
+    for (actor, fighter) in fighters.iter().enumerate() {
+        let Some(unit) = drawn.at(actor) else {
+            continue;
+        };
+        if !shows(actor) || fighter.health == 0 {
+            continue;
+        }
+        let mut seen: [Option<(SpellId, bool)>; 8] = [None; 8];
+        let mut slot = 0;
+        for aura in fighter.auras.iter() {
+            if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
+                break;
+            }
+            let spell = aura.spell;
+            let (look, by_proc) = aura_look(registry, spell, aura.effect);
+            if seen[..slot].contains(&Some((spell, by_proc))) || unnamed_passive(registry, spell) {
+                continue;
+            }
+            let Some(part) = look.parts.aura else {
+                continue;
+            };
+            seen[slot] = Some((spell, by_proc));
+            motes(out, look, &part, unit.translation(), slot, view, now);
+            slot += 1;
+            auras += 1;
+        }
+        if fighter.unit.is_some() {
+            marked.push((actor, slot));
+        }
+        for mark in ordered.iter_mut().filter(|mark| mark.0 == actor) {
+            mark.2 = slot;
+        }
+    }
+    for (actor, slot) in marked {
+        if auras >= limits.auras {
+            break;
+        }
+        if slot >= limits.auras_per_unit.min(8) {
+            continue;
+        }
+        let (Some(unit), Some(look)) = (
+            drawn.at(actor),
+            fighters[actor]
+                .unit
+                .and_then(|summon| registry.unit(summon.kind))
+                .and_then(|unit| unit.body.as_ref()),
+        ) else {
+            continue;
+        };
+        let Some(part) = look.parts.aura else {
+            continue;
+        };
+        motes(out, look, &part, unit.translation(), slot, view, now);
+        auras += 1;
+    }
+    // Every companion's order as a sign above it, for everyone (ADR 0111:
+    // anyone may read it), at its own height whatever its auras.
+    for actor in 0..fighters.len() {
+        if auras >= limits.auras {
+            break;
+        }
+        let Some((kind, _, order, _)) = companion_order(practice, registry, actor) else {
+            continue;
+        };
+        let (Some(unit), Some(look)) = (
+            drawn.at(actor).filter(|_| shows(actor)),
+            order_sign(kind, order).and_then(|of| registry.look_of(of)),
+        ) else {
+            continue;
+        };
+        let Some(part) = look.parts.aura else {
+            continue;
+        };
+        motes(out, look, &part, unit.translation(), 0, view, now);
+        auras += 1;
+    }
+    // Then the orders' marks on the units they mark, from what slots are
+    // left (a unit not drawn above, hidden or fallen, has none).
+    for (actor, of, slot) in ordered {
+        if auras >= limits.auras {
+            break;
+        }
+        if slot >= limits.auras_per_unit.min(8) {
+            continue;
+        }
+        let (Some(unit), Some(look)) = (drawn.at(actor), registry.look_of(of)) else {
+            continue;
+        };
+        let Some(part) = look.parts.aura else {
+            continue;
+        };
+        motes(out, look, &part, unit.translation(), slot, view, now);
+        auras += 1;
+    }
+
+    // The beat (ADR 0108, Call and Response): the registry's `tempo.beat`
+    // motes lying under each shown, standing fighter while its beat is
+    // open, pulsing, for every viewer as the rules show the beat to all;
+    // at the feet (slot 0) whatever auras it bears, within the frame's cap.
+    if let Some(look) = registry.beat()
+        && let Some(part) = look.parts.aura
+    {
+        let pulse = 0.75 + 0.25 * (now * 2.0 * std::f32::consts::TAU).sin();
+        let part = registry::AuraPart {
+            brightness: part.brightness * pulse,
+            ..part
+        };
+        for (actor, fighter) in fighters.iter().enumerate() {
+            if auras >= limits.auras {
+                break;
+            }
+            let Some(unit) = drawn.at(actor) else {
+                continue;
+            };
+            if fighter.tempo.beat.is_none() || !shows(actor) || fighter.health == 0 {
+                continue;
+            }
+            motes(out, look, &part, unit.translation(), 0, view, now);
+            auras += 1;
+        }
+    }
+
+    // Ground glyphs: inside each circle area, gated as the ground areas'
+    // rings are (ADR 0102): every area the state holds. A hidden owner's
+    // areas still come, where everyone saw them placed (ADR 0112); the
+    // glyph tells where the area is, never where its owner stands.
+    let mut glyphs = 0;
+    'owners: for fighter in fighters {
+        for area in &fighter.areas {
+            if glyphs >= limits.ground {
+                break 'owners;
+            }
+            let look = registry.look(area.spell);
+            let (Some(part), Some(radius_mm)) =
+                (look.parts.ground, crate::ground_areas::radius(area))
+            else {
+                continue;
+            };
+            let phase = match area.phase() {
+                Phase::Telegraph => part.phases[0],
+                Phase::Warning => part.phases[1],
+                Phase::Zone => part.phases[2],
+            };
+            out.glyph(
+                world(area.centre) + Vec3::Y * GLYPH_LIFT,
+                radius_mm as f32 / 1000.0 * part.size,
+                part.points,
+                part.width,
+                now * part.spin * std::f32::consts::TAU,
+                (look.core * part.brightness, look.glow * part.brightness),
+                phase.min(1.0),
+            );
+            glyphs += 1;
+        }
+    }
+    // And inside each cast's circle while a shown unit's timed cast at a
+    // ground point runs (Brimwater; its ring is ground_areas::casting),
+    // at the glyph's telegraph brightness.
+    for (actor, fighter) in fighters.iter().enumerate() {
+        if glyphs >= limits.ground {
+            break;
+        }
+        let Some(cast) = fighter.active_cast else {
+            continue;
+        };
+        let (Some(point), true) = (cast.point, cast.total_ticks > 0) else {
+            continue;
+        };
+        let radius = cast
+            .spell
+            .spell()
+            .area
+            .as_ref()
+            .and_then(|area| match area.shape {
+                arena_sim::area::Shape::Circle {
+                    centre: arena_sim::area::Centre::Point,
+                    radius,
+                } => Some(radius),
+                _ => None,
+            });
+        let look = registry.look(cast.spell);
+        let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+            continue;
+        };
+        if !shows(actor) || fighter.health == 0 {
+            continue;
+        }
+        out.glyph(
+            world(point) + Vec3::Y * GLYPH_LIFT,
+            radius_mm as f32 / 1000.0 * part.size,
+            part.points,
+            part.width,
+            now * part.spin * std::f32::consts::TAU,
+            (look.core * part.brightness, look.glow * part.brightness),
+            part.phases[0].min(1.0),
+        );
+        glyphs += 1;
+    }
+
+    // Ground anchors (ADR 0117), seen by every viewer as the rules show
+    // them to both teams, a hidden owner's included: the motes of their
+    // kind's look drifting about each (the Tear's sparks; its sliver is
+    // anchor_markers.rs), and while one flares, its flaring spell's glyph
+    // at that spell's radius round it (Seam Collapse's 5 m), at the
+    // glyph's warning brightness: where the collapse will catch.
+    'anchors: for fighter in fighters {
+        for anchor in &fighter.anchors {
+            let at = world(anchor.centre);
+            if let Some(look) = registry.anchor(anchor.kind)
+                && let Some(part) = look.parts.aura
+                && auras < limits.auras
+            {
+                motes(out, look, &part, at, 0, view, now);
+                auras += 1;
+            }
+            let Some(flare) = anchor.flare else {
+                continue;
+            };
+            if glyphs >= limits.ground {
+                break 'anchors;
+            }
+            let look = registry.look(flare.spell);
+            let radius = flare
+                .spell
+                .spell()
+                .area
+                .as_ref()
+                .and_then(|area| match area.shape {
+                    arena_sim::area::Shape::Circle { radius, .. } => Some(radius),
+                    _ => None,
+                });
+            let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+                continue;
+            };
+            out.glyph(
+                at + Vec3::Y * GLYPH_LIFT,
+                radius_mm as f32 / 1000.0 * part.size,
+                part.points,
+                part.width,
+                now * part.spin * std::f32::consts::TAU,
+                (look.core * part.brightness, look.glow * part.brightness),
+                part.phases[1].min(1.0),
+            );
+            glyphs += 1;
+        }
+    }
+
+    // Movement trails: sampled while a spell moves a shown unit, fading
+    // once the move ends.
+    let effects = &mut practice.vfx;
+    for trail in &mut effects.trails {
+        let moving = fighters
+            .get(trail.unit)
+            .and_then(|fighter| fighter.motion)
+            .is_some_and(|motion| motion.spell == trail.spell);
+        if !moving && trail.ended.is_none() {
+            trail.ended = Some(0.0);
+        }
+    }
+    for (actor, fighter) in fighters.iter().enumerate() {
+        let (Some(motion), Some(unit)) = (fighter.motion, drawn.at(actor)) else {
+            continue;
+        };
+        let look = registry.look(motion.spell);
+        let Some(part) = look.parts.trail else {
+            continue;
+        };
+        if !shows(actor) {
+            continue;
+        }
+        let point = unit.translation() + Vec3::Y * part.height;
+        let live = effects
+            .trails
+            .iter_mut()
+            .find(|trail| trail.unit == actor && trail.ended.is_none());
+        match live {
+            Some(trail) => trail.sample(point),
+            None => {
+                let mut trail = Trail {
+                    unit: actor,
+                    spell: motion.spell,
+                    points: [point; TRAIL_POINTS],
+                    len: 1,
+                    ended: None,
+                };
+                trail.sample(point);
+                push_capped(&mut effects.trails, limits.trails, trail);
+            }
+        }
+    }
+    effects.trails.retain_mut(|trail| {
+        let look = registry.look(trail.spell);
+        let Some(part) = look.parts.trail else {
+            return false;
+        };
+        if !shows(trail.unit) {
+            return false;
+        }
+        let fade = match &mut trail.ended {
+            Some(age) => {
+                *age += dt;
+                1.0 - *age / (part.duration_ms as f32 / 1000.0)
+            }
+            None => 1.0,
+        };
+        if fade <= 0.0 {
+            return false;
+        }
+        out.ribbon(
+            &trail.points[..trail.len],
+            view.eye,
+            part.width,
+            (look.core * part.brightness, look.glow * part.brightness),
+            (0.0, fade),
+        );
+        true
+    });
+
+    // Teleport streaks: a fading line from the start to the landing, a
+    // flash at each end.
+    effects.streaks.retain_mut(|streak| {
+        let look = registry.look(streak.spell);
+        let Some(part) = look.parts.trail else {
+            return false;
+        };
+        streak.age += dt;
+        let life = part.duration_ms as f32 / 1000.0;
+        if streak.age >= life || !shows(streak.unit) {
+            return false;
+        }
+        let fade = 1.0 - streak.age / life;
+        let lift = Vec3::Y * part.height;
+        let colors = (look.core * part.brightness, look.glow * part.brightness);
+        out.ribbon(
+            &[streak.from + lift, streak.to + lift],
+            view.eye,
+            part.width,
+            colors,
+            (0.2 * fade, fade),
+        );
+        for (end, size) in [(streak.from, 0.6), (streak.to, 1.0)] {
+            out.star(
+                end + lift,
+                view.axes(),
+                part.width * 2.5 * size,
+                colors.0,
+                colors.1,
+                fade,
+                now,
+            );
+        }
+        true
+    });
+
+    // Projectiles: from the caster's hand to the target's chest, arcing;
+    // on arrival their impact starts, and a returning one turns back to
+    // the hand (bursting nothing there).
+    let mut arrived = std::mem::take(&mut effects.arrived);
+    arrived.clear();
+    let mut returning = std::mem::take(&mut effects.returning);
+    returning.clear();
+    effects.projectiles.retain_mut(|shot| {
+        let look = registry.look(shot.spell);
+        let Some(part) = look.parts.projectile else {
+            return false;
+        };
+        let (Some(caster), Some(target)) = (drawn.at(shot.actor), drawn.at(shot.target)) else {
+            return false;
+        };
+        if !shows(shot.actor) || !shows(shot.target) {
+            return false;
+        }
+        let (from, to) = if shot.back {
+            (chest(registry, target), hand(registry, caster))
+        } else {
+            (hand(registry, caster), chest(registry, target))
+        };
+        let flight = *shot.flight.get_or_insert_with(|| {
+            (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
+        });
+        shot.age += dt;
+        if shot.age >= flight {
+            if shot.back {
+                return false;
+            }
+            if look.parts.impact.is_some() {
+                arrived.push(Impact {
+                    unit: shot.target,
+                    of: Of::Spell(shot.spell),
+                    scale: 1.0,
+                    seed: shot.seed,
+                    age: 0.0,
+                });
+            }
+            if part.returns {
+                returning.push(Projectile {
+                    age: 0.0,
+                    flight: None,
+                    back: true,
+                    ..*shot
+                });
+            }
+            return false;
+        }
+        let along =
+            |t: f32| from.lerp(to, t) + Vec3::Y * part.arc * (t * std::f32::consts::PI).sin();
+        let t = shot.age / flight;
+        let head = along(t);
+        let colors = (look.core * part.brightness, look.glow * part.brightness);
+        // The tail: back along the path, at most `tail` metres.
+        let span = from.distance(to).max(0.01);
+        let back = (part.tail / span).min(t);
+        if back > 0.0 {
+            let points: [Vec3; 6] =
+                std::array::from_fn(|k| along(t - back + back * k as f32 / 5.0));
+            out.ribbon(&points, view.eye, part.size * 1.2, colors, (0.0, 0.8));
+        }
+        let heading =
+            (along((t + 0.02).min(1.0)) - along((t - 0.02).max(0.0))).normalize_or(to - from);
+        match part.shape {
+            registry::ProjectileShape::Orb => out.star(
+                head,
+                view.axes(),
+                part.size * 2.0,
+                colors.0,
+                colors.1,
+                1.0,
+                now * 6.0,
+            ),
+            registry::ProjectileShape::Shard => out.diamond(
+                head,
+                heading,
+                view.eye,
+                part.size * 2.0,
+                part.size * 2.0 * DIAMOND_ASPECT,
+                colors.0,
+                colors.1,
+                1.0,
+            ),
+            registry::ProjectileShape::Crescent => {
+                // Spinning flat, its leading tip brightest.
+                let turn = now * CRESCENT_SPIN * std::f32::consts::TAU;
+                let points: [Vec3; CRESCENT_POINTS] = std::array::from_fn(|k| {
+                    let angle = turn + CRESCENT_SPAN * k as f32 / (CRESCENT_POINTS - 1) as f32;
+                    head + Vec3::new(angle.cos(), 0.0, angle.sin()) * part.size * 2.0
+                });
+                out.ribbon(&points, view.eye, part.size, colors, (0.15, 1.0));
+            }
+        }
+        true
+    });
+    for shot in returning.drain(..) {
+        push_capped(&mut effects.projectiles, limits.projectiles, shot);
+    }
+    effects.returning = returning;
+
+    // Impacts: a flash and shards flying out from the struck unit's chest.
+    effects.impacts.retain_mut(|impact| {
+        let Some(look) = registry.look_of(impact.of) else {
+            return false;
+        };
+        let Some(part) = look.parts.impact else {
+            return false;
+        };
+        let Some(unit) = drawn.at(impact.unit) else {
+            return false;
+        };
+        impact.age += dt;
+        let life = part.duration_ms as f32 / 1000.0;
+        if impact.age >= life || !shows(impact.unit) {
+            return false;
+        }
+        let t = impact.age / life;
+        let fade = 1.0 - t;
+        let size = part.size * impact.scale;
+        let centre = chest(registry, unit);
+        let colors = (look.core * part.brightness, look.glow * part.brightness);
+        out.star(
+            centre,
+            view.axes(),
+            size * (0.5 + 0.5 * t),
+            colors.0,
+            colors.1,
+            fade * fade,
+            (impact.seed % 628) as f32 / 100.0,
+        );
+        let mut rng = Rng::new(impact.seed);
+        let travel = 1.0 - fade * fade;
+        for _ in 0..part.shards {
+            let direction =
+                Vec3::new(rng.signed(), rng.signed() * 0.8, rng.signed()).normalize_or(Vec3::Y);
+            let reach = size * (0.6 + 0.4 * rng.unit());
+            out.diamond(
+                centre + direction * reach * travel,
+                direction,
+                view.eye,
+                size * 0.5 * fade,
+                size * 0.5 * fade * DIAMOND_ASPECT,
+                colors.0,
+                colors.1,
+                fade,
+            );
+        }
+        true
+    });
+    // Arrivals start their bursts now, to age from the next frame.
+    for impact in arrived.drain(..) {
+        push_capped(&mut effects.impacts, limits.impacts, impact);
+    }
+    effects.arrived = arrived;
+}
+
+/// A swing's arc around `unit` from angle `from` to `to` (degrees from
+/// its facing, in the plane the part's tilt turns), brightest at `to`.
+fn arc(
+    out: &mut Geometry,
+    look: &Look,
+    part: &registry::SwingPart,
+    unit: &GlobalTransform,
+    (from, to): (f32, f32),
+    alphas: (f32, f32),
+    view: View,
+) {
+    let rotation = unit.rotation();
+    // Models face their local −Z.
+    let forward = rotation * Vec3::NEG_Z;
+    let right = rotation * Vec3::X;
+    let (sin, cos) = part.tilt.to_radians().sin_cos();
+    let side = right * cos + Vec3::Y * sin;
+    let centre = unit.translation() + Vec3::Y * part.height;
+    let points: [Vec3; ARC_POINTS] = std::array::from_fn(|k| {
+        let angle = (from + (to - from) * k as f32 / (ARC_POINTS - 1) as f32).to_radians();
+        centre + (forward * angle.cos() + side * angle.sin()) * part.radius
+    });
+    out.ribbon(
+        &points,
+        view.eye,
+        part.width,
+        (look.core * part.brightness, look.glow * part.brightness),
+        alphas,
+    );
+}
+
+/// An aura's motes around a unit standing at `feet`: `slot` lifts and
+/// turns each further aura so two never overlap.
+fn motes(
+    out: &mut Geometry,
+    look: &Look,
+    part: &registry::AuraPart,
+    feet: Vec3,
+    slot: usize,
+    view: View,
+    now: f32,
+) {
+    let colors = (look.core * part.brightness, look.glow * part.brightness);
+    let count = part.motes.max(1);
+    for mote in 0..count {
+        let share = mote as f32 / count as f32;
+        let angle = (now * part.spin + share + slot as f32 * 0.17) * std::f32::consts::TAU;
+        let bob = part.bob * (now * 1.7 + share * std::f32::consts::TAU).sin();
+        let at = feet
+            + Vec3::new(
+                angle.cos() * part.radius,
+                part.height + slot as f32 * 0.25 + bob,
+                angle.sin() * part.radius,
+            );
+        out.diamond(
+            at,
+            Vec3::Y,
+            view.eye,
+            part.size * 2.0,
+            part.size * 2.0 * DIAMOND_ASPECT * 1.4,
+            colors.0,
+            colors.1,
+            0.9,
+        );
+    }
+}
+
+impl Trail {
+    /// Moves the head to `point`, keeping a new point once the head is far
+    /// enough from the one before; the oldest point goes when full.
+    fn sample(&mut self, point: Vec3) {
+        if self.len >= 2 && self.points[self.len - 2].distance(point) < TRAIL_STEP {
+            self.points[self.len - 1] = point;
+            return;
+        }
+        if self.len == TRAIL_POINTS {
+            self.points.copy_within(1.., 0);
+            self.len -= 1;
+        }
+        self.points[self.len] = point;
+        self.len += 1;
+    }
+}
+
+/// A small xorshift generator: decoration only.
+struct Rng(u32);
+
+impl Rng {
+    fn new(seed: u32) -> Self {
+        Self(hash(seed, 0x9e37_79b9) | 1)
+    }
+    fn next(&mut self) -> u32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        self.0
+    }
+    /// In [0, 1).
+    fn unit(&mut self) -> f32 {
+        (self.next() >> 8) as f32 / (1u32 << 24) as f32
+    }
+    /// In [-1, 1).
+    fn signed(&mut self) -> f32 {
+        self.unit() * 2.0 - 1.0
+    }
+}
+
+fn hash(a: u32, b: u32) -> u32 {
+    let mut x = a.wrapping_mul(0x85eb_ca6b) ^ b.wrapping_mul(0xc2b2_ae35).rotate_left(16);
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb_352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846c_a68b);
+    x ^ (x >> 16)
+}

@@ -194,7 +194,7 @@ pub(crate) fn animate(
         if actor >= practice.arena.fighters().len() {
             continue;
         }
-        let unit = practice.arena.fighters()[actor];
+        let unit = practice.arena.fighters()[actor].clone();
         let mut pose = animator.step(
             fighter.translation,
             fighter.rotation,

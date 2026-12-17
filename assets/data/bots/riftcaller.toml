@@ -1,0 +1,305 @@
+# The Riftcaller's bot priority list (ADR 0126; format: docs/BOTS.md),
+# from its gameplay loop in docs/classes/riftcaller.md and the guide in
+# assets/data/classes/riftcaller.toml: Tears placed where the enemy
+# stands while it is still far off, so a melee that closes in can be
+# thrown back onto one (Misplace) or the Riftcaller can step back out to
+# one (Stepthrough); Seam Collapse once an enemy stands beside a Tear;
+# Rift Bolt to build Flux, Sundering Lance and Fold Shut to spend it,
+# Seamrend with Tears out; Unthread and Soundless Rift on casts, Pare
+# Away on a buff it takes; Pocket Fold, Elsewhere, Stretched Mile and
+# Repulse Seam to control and peel; Warp Mantle, Reknit and Interstice
+# when hurt, Frictionless out of slows; Crossing Seam and Bent Haven for
+# a hurt ally. The first rule that fires each tick wins: spenders and
+# control first, Rift Bolt (the attack input) only when none fires.
+# Every threshold is proposed, user to tune.
+
+class = "riftcaller"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# ---- The gap between places, loss of control and interrupts ----------------
+
+# Interstice when nearly dead.
+[[rules]]
+ability = "interstice"
+when = [
+  { type = "HealthBelow", percent = 25 },
+  { type = "InCombat" },
+]
+
+# Inside it, it presses nothing (it cannot cast).
+[[rules]]
+hold = true
+when = [{ type = "HasAura", ability = "interstice" }]
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time (667 ms, 20 ticks).
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Unthread any enemy whose cast or channel has run a reaction time (467
+# ms, 14 ticks); Soundless Rift the same while Unthread cools.
+[[rules]]
+ability = "unthread"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+[[rules]]
+ability = "soundless_rift"
+on = "AnyEnemy"
+when = [
+  { type = "TargetCasting", at_least_ms = 467 },
+  { type = "Cooling", ability = "unthread" },
+]
+
+# ---- Defence -------------------------------------------------------------
+
+# Warp Mantle when hurt in combat.
+[[rules]]
+ability = "warp_mantle"
+when = [
+  { type = "HealthBelow", percent = 60 },
+  { type = "InCombat" },
+]
+
+# A melee on it: throw it back onto a Tear far from the bot (Misplace
+# takes the newest Tear within 20 m of it), rooted there while the bot
+# casts.
+[[rules]]
+ability = "misplace"
+when = [
+  { type = "TargetWithin", mm = 6_000 },
+  { type = "AnchorNearTarget", anchor = "tear", within_mm = 20_000 },
+]
+
+# Else Repulse Seam once an enemy reaches melee reach.
+[[rules]]
+ability = "repulse_seam"
+when = [{ type = "EnemiesWithin", within_mm = 5_000, at_least = 1 }]
+
+# Or fold it into a pocket (a 3 s stun) to cast in peace.
+[[rules]]
+ability = "pocket_fold"
+when = [
+  { type = "TargetWithin", mm = 6_000 },
+  { type = "TargetFree" },
+  { type = "Cooling", ability = "repulse_seam" },
+]
+
+# Or silence it (its chains, flash and heal; not its weapon) while the
+# fold cools.
+[[rules]]
+ability = "soundless_rift"
+when = [
+  { type = "TargetWithin", mm = 6_000 },
+  { type = "TargetFree" },
+  { type = "Cooling", ability = "pocket_fold" },
+]
+
+# Or step out to a Tear (or 10 m on) when hurt with a melee on it.
+[[rules]]
+ability = "stepthrough"
+when = [
+  { type = "HealthBelow", percent = 70 },
+  { type = "EnemiesWithin", within_mm = 5_000, at_least = 1 },
+  { type = "Cooling", ability = "repulse_seam" },
+]
+
+# Frictionless out of a root or slow (not its own Interstice's).
+[[rules]]
+ability = "frictionless"
+when = [
+  { type = "Snared" },
+  { type = "LacksAura", ability = "interstice" },
+]
+
+# Reknit when hurt (40 Flux, its cost).
+[[rules]]
+ability = "reknit"
+when = [{ type = "HealthBelow", percent = 55 }]
+
+# Crossing Seam with an ally below half health; Bent Haven at a hurt
+# ally's feet, or at its own when hurt in combat.
+[[rules]]
+ability = "crossing_seam"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 50 }]
+
+[[rules]]
+ability = "bent_haven"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 60 }]
+
+[[rules]]
+ability = "bent_haven"
+on = "Self"
+when = [
+  { type = "HealthBelow", percent = 50 },
+  { type = "InCombat" },
+]
+
+# In a duel, Elsewhere the target when hurt and Reknit, Pocket Fold and
+# Stepthrough are spent, to win time (then hold while it is gone, below; any damage would break it).
+[[rules]]
+ability = "elsewhere"
+when = [
+  { type = "HealthBelow", percent = 40 },
+  { type = "TargetFree" },
+  { type = "Cooling", ability = "reknit" },
+  { type = "Cooling", ability = "pocket_fold" },
+  { type = "Cooling", ability = "stepthrough" },
+]
+
+[[rules]]
+hold = true
+when = [
+  { type = "TargetHasAura", ability = "elsewhere" },
+  { type = "HealthBelow", percent = 80 },
+]
+
+# ---- Burst and spenders (before the filler) ------------------------------
+
+# Seamrend in combat with a Tear out and Flux for two Lances inside it
+# (they cost half there), once the target is held so the 2 s casts
+# complete: opened on a free melee its interrupts (Chainbite, Severed
+# Word) and stuns broke 17 of 21 Lances.
+[[rules]]
+ability = "seamrend"
+when = [
+  { type = "InCombat" },
+  { type = "AnchorsAtLeast", anchor = "tear", count = 1 },
+  { type = "ResourceAtLeast", resource = "Flux", amount = 40 },
+  { type = "HealthAbove", percent = 35 },
+  { type = "TargetLostControl" },
+]
+
+# Or with the target 12 m off or more (thrown back by Misplace or Repulse
+# Seam, or still closing), where the first Lance completes out of reach.
+[[rules]]
+ability = "seamrend"
+when = [
+  { type = "InCombat" },
+  { type = "AnchorsAtLeast", anchor = "tear", count = 1 },
+  { type = "ResourceAtLeast", resource = "Flux", amount = 40 },
+  { type = "HealthAbove", percent = 35 },
+  { type = "TargetBeyond", mm = 12_000 },
+]
+
+# Inside Seamrend, Sundering Lance into a control, or from beyond 8 m (out
+# of a melee's interrupt), with the Flux of its full cost (Seamrend may
+# end during the cast).
+[[rules]]
+ability = "sundering_lance"
+when = [
+  { type = "HasAura", ability = "seamrend" },
+  { type = "TargetLostControl" },
+  { type = "ResourceAtLeast", resource = "Flux", amount = 40 },
+]
+
+[[rules]]
+ability = "sundering_lance"
+when = [
+  { type = "HasAura", ability = "seamrend" },
+  { type = "TargetBeyond", mm = 8_000 },
+  { type = "ResourceAtLeast", resource = "Flux", amount = 40 },
+]
+
+# Fold Shut below its threshold (its own cast condition).
+[[rules]]
+ability = "fold_shut"
+
+# Seam Collapse once an enemy stands beside a Tear (any of them).
+[[rules]]
+ability = "seam_collapse"
+when = [{ type = "EnemyNearAnchor", anchor = "tear", within_mm = 4_500 }]
+
+# In Seamrend's window, Elsewhere the other enemy (the healer) while it
+# is free and out of melee reach.
+[[rules]]
+ability = "elsewhere"
+on = "OtherEnemy"
+when = [
+  { type = "HasAura", ability = "seamrend" },
+  { type = "TargetFree" },
+  { type = "TargetBeyond", mm = 8_000 },
+]
+
+# Pare Away a buff the purge takes (a shield first), not while the target
+# is held (Sundering Lance or Rift Bolt then), keeping a Lance's 40 Flux
+# after its 15.
+[[rules]]
+ability = "pare_away"
+when = [
+  { type = "TargetPurgeable" },
+  { type = "TargetFree" },
+  { type = "ResourceAtLeast", resource = "Flux", amount = 55 },
+]
+
+# Ashfall Breach on a target that cannot walk out: rooted or slowed, or
+# stunned, incapacitated or feared.
+[[rules]]
+ability = "ashfall_breach"
+when = [{ type = "TargetSnared" }]
+
+[[rules]]
+ability = "ashfall_breach"
+when = [{ type = "TargetLostControl" }]
+
+# Sundering Lance with 40 Flux into a control, else Rift Bolt into it:
+# the timed casts a melee cannot interrupt.
+[[rules]]
+ability = "sundering_lance"
+when = [
+  { type = "TargetLostControl" },
+  { type = "ResourceAtLeast", resource = "Flux", amount = 40 },
+]
+
+[[rules]]
+ability = "riftcaller_rift_bolt"
+when = [{ type = "TargetLostControl" }]
+
+# ---- Tears, slows and Flux ---------------------------------------------
+
+# A Tear at the target's feet while the bot holds fewer than two and the
+# target is still 12 m off or more: once a melee closes in, Misplace
+# throws it back there (within 20 m of it) and Stepthrough leaves for
+# there. A Tear at a melee's feet would put both at the bot's own.
+[[rules]]
+ability = "score_the_air"
+when = [
+  { type = "AnchorsBelow", anchor = "tear", count = 2 },
+  { type = "TargetBeyond", mm = 12_000 },
+  { type = "TargetWithin", mm = 28_000 },
+]
+
+# Stretched Mile a free target without it.
+[[rules]]
+ability = "stretched_mile"
+when = [
+  { type = "TargetWithin", mm = 15_000 },
+  { type = "TargetFree" },
+  { type = "TargetLacksAura", ability = "stretched_mile" },
+]
+
+# Sundering Lance from 60 Flux, out of a melee's interrupt reach.
+[[rules]]
+ability = "sundering_lance"
+when = [
+  { type = "ResourceAtLeast", resource = "Flux", amount = 60 },
+  { type = "TargetBeyond", mm = 8_000 },
+]
+
+# A Tear wherever the target stands when the bot holds none (Seamrend,
+# Seam Collapse and Misplace need one; kept in melee too, where Seam
+# Collapse strikes beside it: measured better than none, 2026-12-14).
+[[rules]]
+ability = "score_the_air"
+when = [{ type = "AnchorsBelow", anchor = "tear", count = 1 }]
+
+# With no rule firing the bot presses its attack input, Rift Bolt: the
+# filler, cast standing (a timed basic cast, docs/BOTS.md), keeping to 80%
+# of its 30 m (24 m) and never at a target a pillar hides.

@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use arena_headless::telemetry::{CombatMetrics, DurationSummary, OutcomeSummary};
-use arena_protocol::{FighterScore, Snapshot, WireEvent};
+use arena_protocol::{FighterScore, Snapshot, WireEvent, WireTransfer};
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::RoundResult;
 use serde::{Deserialize, Serialize};
@@ -40,6 +40,22 @@ use bot::{Seat, SeatStats, Spectator, SpectatorStats};
 use fairness::{FairnessStats, TargetingFairnessReport};
 use link::{Link, Rng};
 use stats::{Samples, Summary};
+
+/// The class a bot plays (ADR 0097): one the combat data offers players
+/// outside custom matches (a seat may play it, it is not a test fixture,
+/// ADR 0099, and not kept for custom matches like the test class, slice
+/// 4.1), chosen from `seed`, so a run with the same seed picks the same
+/// classes. The server checks it like a player's choice.
+pub fn pick_class(seed: u64) -> arena_sim::classes::Class {
+    use arena_sim::classes::Class;
+    let data = arena_sim::data::CombatData::embedded();
+    let playable: Vec<Class> = Class::ALL
+        .into_iter()
+        .filter(|&class| data.is_offered(class))
+        .collect();
+    // The data refuses a player default it does not offer, so one is left.
+    playable[(seed % playable.len() as u64) as usize]
+}
 
 #[derive(Clone, Debug)]
 pub struct Scenario {
@@ -162,8 +178,41 @@ impl Shared {
                 snapshot.hash,
                 has_public_events,
             ) {
+                // Parts of blows links moved (ADR 0113): each `Transferred`
+                // precedes its receiver's `Hit` from the same dealer.
+                let mut moving: Vec<(u8, u8)> = Vec::new();
                 for tick_event in &snapshot.events {
                     match tick_event.event {
+                        WireEvent::Transferred {
+                            actor,
+                            to,
+                            kind: WireTransfer::Redirected | WireTransfer::Shared,
+                            ..
+                        } => moving.push((actor, to)),
+                        WireEvent::Hit {
+                            actor,
+                            target,
+                            damage,
+                            ..
+                        } if moving.contains(&(actor, target)) => {
+                            if let Some(at) =
+                                moving.iter().position(|&pair| pair == (actor, target))
+                            {
+                                moving.remove(at);
+                            }
+                            state
+                                .public_combat
+                                .record_moved_hit(usize::from(actor), damage);
+                        }
+                        WireEvent::Immune { actor, target, .. }
+                            if moving.contains(&(actor, target)) =>
+                        {
+                            if let Some(at) =
+                                moving.iter().position(|&pair| pair == (actor, target))
+                            {
+                                moving.remove(at);
+                            }
+                        }
                         WireEvent::Jumped { .. } => state.public_combat.record_jump(),
                         WireEvent::CastStarted { spell, .. } => {
                             state.public_combat.record_cast_started(spell.into());
@@ -184,6 +233,29 @@ impl Shared {
                         }
                         // `Finished` is tracked per `match_id` below; `Rejected` is private per seat.
                         WireEvent::Finished(_) | WireEvent::Rejected(_) => {}
+                        // Auras, crowd control, deaths and the reserved events
+                        // (ADR 0096) are not combat metrics yet.
+                        WireEvent::AuraApplied { .. }
+                        | WireEvent::AuraRefreshed { .. }
+                        | WireEvent::AuraRemoved { .. }
+                        | WireEvent::ControlApplied { .. }
+                        | WireEvent::ControlBroken { .. }
+                        | WireEvent::ControlResisted { .. }
+                        | WireEvent::Absorbed { .. }
+                        | WireEvent::Dispelled { .. }
+                        | WireEvent::Displaced { .. }
+                        | WireEvent::DisplacementResisted { .. }
+                        | WireEvent::Summoned { .. }
+                        | WireEvent::Despawned { .. }
+                        | WireEvent::Transferred { .. }
+                        | WireEvent::Spread { .. }
+                        | WireEvent::Anchor { .. }
+                        | WireEvent::Regrown { .. }
+                        | WireEvent::AreaResolved { .. }
+                        | WireEvent::Immune { .. }
+                        | WireEvent::Parried { .. }
+                        | WireEvent::Died { .. }
+                        | WireEvent::AuraCleared { .. } => {}
                     }
                 }
             }
@@ -617,13 +689,26 @@ async fn run_group(
     let mut totals = Totals::default();
     let mut rng = Rng::new(scenario.seed ^ group.wrapping_mul(0xA24B_AED4_963E_E407));
     while Instant::now() < deadline {
+        // Every seat a playable class, from the seed (ADR 0097); the
+        // server checks them as it checks a player's choice.
+        let round = totals.rounds_started;
+        let classes: Vec<&str> = (0..2 * scenario.team_size as u64)
+            .map(|seat| {
+                pick_class(scenario.seed ^ group.rotate_left(32) ^ round.rotate_left(16) ^ seat)
+                    .id()
+            })
+            .collect();
+        let classes = classes.join(",");
         let path = if scenario.spectators_per_match > 0 {
             format!(
-                "/dev/match?team_size={}&spectators={}",
+                "/dev/match?team_size={}&spectators={}&classes={classes}",
                 scenario.team_size, scenario.spectators_per_match
             )
         } else {
-            format!("/dev/match?team_size={}", scenario.team_size)
+            format!(
+                "/dev/match?team_size={}&classes={classes}",
+                scenario.team_size
+            )
         };
         let (status, body) = http(&scenario.server, "POST", &path).await?;
         if status != 200 {
@@ -1129,13 +1214,16 @@ mod tests {
                         actor: 0,
                         target: 1,
                         damage: 25,
+                        source: arena_protocol::WireSource::Spell(
+                            arena_protocol::WireSpell::named("pulse"),
+                        ),
                     },
                 },
                 TickEvent {
                     tick: 44,
                     event: WireEvent::CastInterrupted {
                         actor: 1,
-                        spell: WireSpell::RiftBolt,
+                        spell: WireSpell::named("rift_bolt"),
                         reason: WireInterruptReason::LineOfSight,
                         by: None,
                     },
@@ -1205,6 +1293,9 @@ mod tests {
                     actor: 1,
                     target: 0,
                     damage: 30,
+                    source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
+                        "pulse",
+                    )),
                 },
             }],
         };
@@ -1246,6 +1337,9 @@ mod tests {
                     actor: 0,
                     target: 1,
                     damage: 99,
+                    source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
+                        "pulse",
+                    )),
                 },
             }],
         };

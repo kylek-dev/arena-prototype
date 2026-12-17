@@ -1,6 +1,8 @@
 use super::*;
-use arena_protocol::{PROTOCOL_VERSION, Snapshot, TickEvent, Welcome, WireRejection, WireResult};
-use arena_sim::arena::{ActorInput, Arena, ArenaCommand, Axes};
+use arena_protocol::{
+    PROTOCOL_VERSION, Snapshot, TickEvent, Welcome, WireEvent, WireRejection, WireResult,
+};
+use arena_sim::arena::{ActorInput, Arena, ArenaCommand, ArenaEvent, Axes};
 
 fn layout() -> Layout {
     arena_map::colosseum().layout
@@ -18,7 +20,9 @@ fn welcome_with_limit(actor: u8, team_size: u8, round_ticks: u64) -> Vec<u8> {
         tick: 0,
         tick_rate: 30,
         round_ticks,
+        preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: false,
         hub: false,
@@ -154,7 +158,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             0x4000,
             false,
             Some(arena_sim::arena::CastAction::Cast {
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(1),
             }),
             0.01,
@@ -168,7 +172,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             facing: 0x4000,
             jump: false,
             action: arena_protocol::WireAction::Cast {
-                spell: arena_protocol::WireSpell::RiftBolt,
+                spell: arena_protocol::WireSpell::named("rift_bolt"),
                 target: Some(0),
             },
             view_tick: 0,
@@ -181,7 +185,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             0x4000,
             false,
             Some(arena_sim::arena::CastAction::Cast {
-                spell: SpellId::Mend,
+                spell: SpellId::named("mend"),
                 target: Some(0),
             }),
             0.02,
@@ -195,13 +199,40 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             facing: 0x4000,
             jump: false,
             action: arena_protocol::WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(1),
             },
             view_tick: 0,
             cast_buffer: 12,
         }))
     );
+    // A ground cast's point is a world position, sent as it is with the
+    // buffer (ADR 0101).
+    let point = arena_sim::arena::Position {
+        x: -4_250,
+        z: 9_000,
+    };
+    let ground = session
+        .input_action(
+            [0, 0],
+            0x4000,
+            false,
+            Some(arena_sim::arena::CastAction::CastAt {
+                spell: SpellId::named("test_ground_blast"),
+                point,
+            }),
+            0.025,
+        )
+        .unwrap();
+    assert!(matches!(
+        ClientMessage::decode(&ground),
+        Ok(ClientMessage::Input(InputFrame {
+            action: arena_protocol::WireAction::CastAt { spell, point: sent },
+            cast_buffer: 12,
+            ..
+        })) if spell == arena_protocol::WireSpell::named("test_ground_blast")
+            && arena_sim::arena::Position::from(sent) == point
+    ));
     // A frame without a cast never carries the buffer.
     let idle = session
         .input_action([0, 0], 0x4000, false, None, 0.03)
@@ -299,6 +330,9 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
                         actor: 0,
                         target: 1,
                         damage: 25,
+                        source: arena_protocol::WireSource::Periodic(
+                            arena_protocol::WireSpell::named("blight"),
+                        ),
                     },
                 },
                 TickEvent {
@@ -326,8 +360,112 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
         vec![Shown::Hit {
             actor: 1,
             target: 0,
-            damage: 25
+            damage: 25,
+            // The source carries through as sent: a pulse of Blight.
+            source: arena_sim::arena::Source::Periodic(SpellId::named("blight")),
         }]
+    );
+}
+
+#[test]
+fn a_stealth_landing_shows_as_a_veil_and_other_auras_as_applied() {
+    use arena_protocol::WireSpell;
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let mut frames = Vec::new();
+    for tick in 0..10u64 {
+        server.step(&[]);
+        let applied = |spell| TickEvent {
+            tick,
+            event: WireEvent::AuraApplied {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named(spell),
+                effect: 0,
+                duration_ticks: 90,
+            },
+        };
+        let events = if tick == 8 {
+            vec![applied("test_veil"), applied("test_nova")]
+        } else {
+            vec![]
+        };
+        frames.push(snapshot(&server, 0, events, &[true, true]));
+    }
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let mut shown = Vec::new();
+    for frame in 0..=6 {
+        let now = f64::from(frame) / 30.0;
+        shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
+    }
+    // Server actor 0 is the opponent here (local 1): the veil, and the
+    // other aura for its visual (ADR 0122).
+    assert_eq!(
+        shown,
+        vec![
+            Shown::Veiled { target: 1 },
+            Shown::Applied {
+                actor: 1,
+                target: 1,
+                spell: SpellId::named("test_nova"),
+                effect: Some(0),
+                refreshed: false,
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_displacement_shows_with_its_spell_and_ends_for_the_spell_visuals() {
+    // ADR 0122: a teleport's streak needs where it left and landed.
+    use arena_protocol::{WireDisplacement, WireSpell};
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let mut frames = Vec::new();
+    for tick in 0..10u64 {
+        server.step(&[]);
+        let moved = |spell, kind| TickEvent {
+            tick,
+            event: WireEvent::Displaced {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named(spell),
+                kind,
+                from: [1_000, -2_000],
+                to: [3_000, 4_000],
+            },
+        };
+        let events = if tick == 8 {
+            vec![
+                moved("test_blink", WireDisplacement::Teleport),
+                moved("test_shove", WireDisplacement::Knockback),
+            ]
+        } else {
+            vec![]
+        };
+        frames.push(snapshot(&server, 0, events, &[true, true]));
+    }
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let mut shown = Vec::new();
+    for frame in 0..=6 {
+        let now = f64::from(frame) / 30.0;
+        shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
+    }
+    let landed = |spell, teleport| Shown::Displaced {
+        // Server actor 0 is the opponent here (local 1).
+        actor: Some(1),
+        target: 1,
+        spell: SpellId::named(spell),
+        teleport,
+        from: arena_sim::arena::Position {
+            x: 1_000,
+            z: -2_000,
+        },
+        to: arena_sim::arena::Position { x: 3_000, z: 4_000 },
+    };
+    assert_eq!(
+        shown,
+        vec![landed("test_blink", true), landed("test_shove", false)]
     );
 }
 
@@ -348,21 +486,23 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     // resource on a global cooldown.
     let mut fighters = server.fighters().to_vec();
     let cast = |target| ActiveCastState {
-        spell: SpellId::RiftBolt,
+        spell: SpellId::named("rift_bolt"),
         target: Some(target),
+        point: None,
         remaining_ticks: 45,
         total_ticks: 45,
     };
     fighters[0].active_cast = Some(cast(1));
     fighters[0].gcd_remaining = 45;
-    fighters[0].resource -= 10;
+    let mana = fighters[0].resource(arena_sim::classes::Resource::Mana);
+    fighters[0].set_resource(arena_sim::classes::Resource::Mana, mana - 10);
     fighters[1].active_cast = Some(cast(0));
     let newest = Arena::restore(layout(), 10, fighters.clone(), None).unwrap();
     let started = |actor| TickEvent {
         tick: 9,
         event: WireEvent::CastStarted {
             actor,
-            spell: WireSpell::RiftBolt,
+            spell: WireSpell::named("rift_bolt"),
             target: Some(1 - actor),
             duration_ticks: 45,
         },
@@ -380,12 +520,12 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     assert_eq!(view.tick, 7);
     assert_eq!(view.fighters[0].active_cast, fighters[0].active_cast);
     assert_eq!(view.fighters[0].gcd_remaining, 45);
-    assert_eq!(view.fighters[0].resource, fighters[0].resource);
+    assert_eq!(view.fighters[0].resources, fighters[0].resources);
     assert_eq!(
         view.shown,
         vec![Shown::CastStarted {
             actor: 0,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
             duration_ticks: 45,
         }]
@@ -401,7 +541,7 @@ fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
         shown,
         vec![Shown::CastStarted {
             actor: 1,
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(0),
             duration_ticks: 45,
         }]
@@ -520,6 +660,41 @@ fn results_and_errors_are_reported_from_this_players_side() {
 }
 
 /// A running 1v1 seen from seat 0: one server tick so far.
+#[test]
+fn a_server_playing_by_other_combat_data_is_refused() {
+    let other = ServerMessage::Welcome(Welcome {
+        protocol: PROTOCOL_VERSION,
+        actor: 0,
+        team_size: 1,
+        tick: 0,
+        tick_rate: 30,
+        round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+        preparation_ticks: 0,
+        rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version() ^ 1,
+        map: 7,
+        spectator: false,
+        hub: false,
+    })
+    .encode();
+    let arena = Arena::practice(layout(), 1).unwrap();
+    let mut session = Session::default();
+    // Nothing after the welcome is read: spell indices would mean other spells.
+    session.receive(
+        &feed(
+            1,
+            vec![other, snapshot(&arena, 0, Vec::new(), &[true, true])],
+        ),
+        0.0,
+        &layout(),
+    );
+    assert_eq!(session.phase, Phase::Closed(ErrorCode::VersionMismatch));
+    assert!(!session.joined());
+    // A new connection to a server with the same data joins.
+    session.receive(&feed(2, vec![welcome(0, 1)]), 0.0, &layout());
+    assert_eq!(session.phase, Phase::Waiting);
+}
+
 fn running_session() -> (Session, Arena) {
     let mut server = Arena::practice(layout(), 1).unwrap();
     server.step(&[]);
@@ -569,7 +744,7 @@ fn the_players_own_fighter_moves_at_once_and_agrees_with_the_server() {
     assert_eq!(session.stats.predicted_ticks, 0);
     assert_eq!(session.own().unwrap().current, own.current);
     assert_eq!(session.own().unwrap().offset, Vec3::ZERO);
-    assert_eq!(session.predicted(), Some(server.fighters()[0]));
+    assert_eq!(session.predicted(), Some(server.fighters()[0].clone()));
     // The HUD and rendering show the predicted fighter, not the delayed view.
     let view = session.view(0.0, 0.05).unwrap();
     assert_ne!(view.positions[0], own.current, "the view itself is delayed");
@@ -642,7 +817,7 @@ fn nothing_is_predicted_while_waiting_and_a_new_socket_starts_over() {
     );
     assert_eq!(session.phase, Phase::Playing);
     assert_eq!(session.stats.corrections, 0);
-    assert_eq!(session.predicted(), Some(server.fighters()[0]));
+    assert_eq!(session.predicted(), Some(server.fighters()[0].clone()));
     let (mut session, _) = running_session();
     session.input([0, -1000], 0, false, None, 0.0).unwrap();
     assert!(session.own().is_some());
@@ -868,6 +1043,55 @@ fn a_new_match_hands_over_the_servers_heading_once_per_seat() {
 }
 
 #[test]
+fn a_teleport_behind_the_target_hands_over_the_servers_turn_once() {
+    // The rules turn a caster stepping behind its target to face it (ADR
+    // 0106); the client sends its own heading every input, so it must take
+    // the turn or its next input turns the player straight back.
+    use arena_protocol::{WireDisplacement, WireSpell};
+    let server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let moved = |tick, target, spell| TickEvent {
+        tick,
+        event: WireEvent::Displaced {
+            actor: target,
+            target,
+            spell: WireSpell::named(spell),
+            kind: WireDisplacement::Teleport,
+            from: [0, 0],
+            to: [0, 1_500],
+        },
+    };
+    let frames = vec![
+        // Another fighter's step behind, and the player's plain blink.
+        snapshot(
+            &server,
+            0,
+            vec![moved(1, 0, "test_shadestep")],
+            &[true, true],
+        ),
+        snapshot(&server, 0, vec![moved(2, 1, "test_blink")], &[true, true]),
+    ];
+    session.receive(&feed(1, frames), 0.0, &layout());
+    assert_eq!(session.take_turn(), None, "nothing turned this player");
+    session.receive(
+        &feed(
+            1,
+            vec![snapshot(
+                &server,
+                0,
+                vec![moved(3, 1, "test_shadestep")],
+                &[true, true],
+            )],
+        ),
+        0.0,
+        &layout(),
+    );
+    let heading = session.take_turn().expect("the step behind turned it");
+    assert!((heading - yaw(server.fighters()[1].facing)).abs() < 1e-6);
+    assert_eq!(session.take_turn(), None, "only once");
+}
+
+#[test]
 fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numbering() {
     use arena_protocol::{WireInterruptReason, WireSpell};
     use arena_sim::arena::{ActiveCastState, InterruptReason};
@@ -876,14 +1100,16 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
     let mut server = Arena::practice(layout(), 1).unwrap();
     let mut fighters = server.fighters().to_vec();
     fighters[0].active_cast = Some(ActiveCastState {
-        spell: SpellId::RiftBolt,
+        spell: SpellId::named("rift_bolt"),
         target: Some(1),
+        point: None,
         remaining_ticks: 20,
         total_ticks: 45,
     });
     fighters[0].buffered_cast = Some(arena_sim::arena::BufferedCast {
-        spell: SpellId::Pulse,
+        spell: SpellId::named("pulse"),
         target: Some(1),
+        point: None,
     });
     server = Arena::restore(layout(), 1, fighters, None).unwrap();
     // Join as seat 1: server actor 1 -> local 0, server actor 0 -> local 1.
@@ -893,7 +1119,7 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
             tick: 0,
             event: WireEvent::CastStarted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
                 duration_ticks: 45,
             },
@@ -902,9 +1128,13 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
             tick: 0,
             event: WireEvent::CastInterrupted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 reason: WireInterruptReason::Interrupted,
-                by: Some(1),
+                by: Some(arena_protocol::WireInterrupter {
+                    actor: 1,
+                    spell: WireSpell::named("quell"),
+                    lockout_ticks: 60,
+                }),
             },
         },
     ];
@@ -923,15 +1153,20 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
         vec![
             Shown::CastStarted {
                 actor: 1,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 target: Some(0),
                 duration_ticks: 45,
             },
             Shown::CastInterrupted {
                 actor: 1,
-                spell: SpellId::RiftBolt,
+                spell: SpellId::named("rift_bolt"),
                 reason: InterruptReason::Interrupted,
-                by: Some(0),
+                // The interrupter is renumbered like every other actor.
+                by: Some(arena_sim::arena::Interrupter {
+                    actor: 0,
+                    spell: SpellId::named("quell"),
+                    lockout_ticks: 60,
+                }),
             },
         ]
     );
@@ -1119,7 +1354,9 @@ fn finished_scoreboard_is_renumbered_into_local_order_and_cleared_on_rematch() {
         tick: 10,
         tick_rate: 30,
         round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: false,
         hub: false,
@@ -1208,7 +1445,9 @@ fn spectator_session_keeps_server_order_never_sends_inputs_and_reports_spectator
         tick: 0,
         tick_rate: 30,
         round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: true,
         hub: false,
@@ -1319,7 +1558,9 @@ fn hub_welcome(slot: u8) -> Vec<u8> {
         tick: 0,
         tick_rate: 30,
         round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 7,
         spectator: false,
         hub: true,
@@ -1465,6 +1706,232 @@ fn a_reused_slot_is_drawn_where_its_new_holder_stands() {
     }
 }
 
+/// The user's report of 2026-12-16: healing dummies showed "Disconnected"
+/// and the latency "…". A hub player sits past the eight practice posts;
+/// its round trip is measured and reported with its seat, and only a
+/// player is ever unattached.
+#[test]
+fn a_hub_player_measures_its_round_trip_and_posts_are_never_disconnected() {
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    world.advance(&[]);
+    assert!(me >= arena_sim::hub::POSTS, "a player sits past the posts");
+    // The server marks only attached players connected.
+    let mut connected = vec![false; world.fighters().len()];
+    connected[me] = true;
+    let mut session = Session::default();
+    session.receive(
+        &feed(
+            1,
+            vec![
+                hub_welcome(me as u8),
+                snapshot(&world, 0, Vec::new(), &connected),
+            ],
+        ),
+        0.0,
+        &layout(),
+    );
+    let frame = session.ping(0.0).expect("a hub player pings");
+    let Ok(ClientMessage::Ping { nonce }) = ClientMessage::decode(&frame) else {
+        panic!("a ping");
+    };
+    session.receive(
+        &feed(1, vec![ServerMessage::Pong { nonce }.encode()]),
+        0.02,
+        &layout(),
+    );
+    let status: serde_json::Value = serde_json::from_str(&session.status_json()).unwrap();
+    assert_eq!(status["seat"].as_u64(), Some(me as u64));
+    assert!(
+        (status["rttMs"].as_f64().unwrap() - 20.0).abs() < 0.5,
+        "{status}"
+    );
+    let newest = session.snapshots.back().unwrap();
+    let (slots, _) = newest.world.as_ref().unwrap();
+    let mut posts = 0;
+    for (local, slot) in slots.iter().enumerate() {
+        if slot.occupant == Occupant::Player {
+            continue;
+        }
+        posts += usize::from(slot.occupant != Occupant::Vacant);
+        assert!(newest.connected[local], "{local}: {:?}", slot.occupant);
+    }
+    assert_eq!(posts, arena_sim::hub::POSTS);
+    // A player whose socket is gone still shows as such.
+    let other = world.join().unwrap();
+    world.advance(&[]);
+    let mut connected = vec![false; world.fighters().len()];
+    connected[me] = true;
+    session.receive(
+        &feed(1, vec![snapshot(&world, 0, Vec::new(), &connected)]),
+        0.05,
+        &layout(),
+    );
+    let newest = session.snapshots.back().unwrap();
+    let (slots, _) = newest.world.as_ref().unwrap();
+    let local = slots
+        .iter()
+        .position(|slot| slot.id == world.slots()[other].id)
+        .unwrap();
+    assert!(!newest.connected[local]);
+}
+
+/// A Nightblade's hub world for the free cast tests (ADR 0114): the
+/// player near the first healing dummy, welcomed and sent the world.
+fn nightblade_hub() -> (Arena, usize, usize, Session) {
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    world
+        .change_class(me, arena_sim::classes::Class::Nightblade)
+        .unwrap();
+    let (post, _) = arena_sim::hub::HEALING_POSTS[0];
+    let mut fighters = world.fighters().to_vec();
+    fighters[me].position = arena_sim::arena::Position {
+        x: post.x,
+        z: post.z + 3_000,
+    };
+    let world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    let mut session = Session::default();
+    session.receive(
+        &feed(1, vec![hub_welcome(me as u8), world_snapshot(&world, 0)]),
+        0.0,
+        &layout(),
+    );
+    (world, me, arena_sim::hub::TRAINING_POSTS.len(), session)
+}
+
+/// One server tick, `spell` cast at `target` (if any), sent to `session`.
+fn hub_tick(world: &mut Arena, session: &mut Session, me: usize, cast: Option<(SpellId, usize)>) {
+    let mut inputs = vec![ActorInput::default(); world.fighters().len()];
+    inputs[me].action = cast.map(|(spell, target)| arena_sim::arena::CastAction::Cast {
+        spell,
+        target: Some(target),
+    });
+    let events = world.advance(&inputs);
+    let wire = events
+        .iter()
+        .filter_map(|event| WireEvent::for_recipient(event, me))
+        .map(|event| TickEvent {
+            tick: world.tick(),
+            event,
+        })
+        .collect();
+    let at = world.tick() as f64 / 30.0;
+    session.receive(
+        &feed(
+            1,
+            vec![snapshot(
+                world,
+                0,
+                wire,
+                &vec![true; world.fighters().len()],
+            )],
+        ),
+        at,
+        &layout(),
+    );
+}
+
+/// Whether the client, with its record of spent free casts on its rebuilt
+/// fighter, takes `spell` at the dummy as free now.
+fn free_for_client(
+    world: &Arena,
+    session: &Session,
+    me: usize,
+    spell: SpellId,
+    dummy: usize,
+) -> bool {
+    let order = world_order(me, world.fighters().len());
+    let local = |server: usize| order.iter().position(|&a| a == server).unwrap();
+    let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+    let mut fighters: Vec<Combatant> = order
+        .iter()
+        .map(|&slot| {
+            let mut fighter = world.fighters()[slot].clone();
+            fighter.ledger = Default::default();
+            fighter.auras.remap_casters(&local);
+            fighter
+        })
+        .collect();
+    fighters[0].ledger.entries = session.spent_free_casts(world.tick());
+    Arena::restore_hub(world.tick(), slots, fighters, world.next_id())
+        .unwrap()
+        .is_free_cast(0, spell, Some(local(dummy)))
+}
+
+/// ADR 0114 amended 2026-12-16: a free Shadeslip while Shadeslip is ready
+/// leaves its cooldown at 0, and the client still records it spent; a
+/// fresh pact makes it free again; a new Welcome or connection forgets the
+/// record.
+#[test]
+fn a_ready_free_cast_is_recorded_spent_until_a_fresh_pact_or_a_new_connection() {
+    let slip = SpellId::named("shadeslip");
+    let pact = SpellId::named("shade_pact");
+    let (mut world, me, dummy, mut session) = nightblade_hub();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    assert!(free_for_client(&world, &session, me, slip, dummy));
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert_eq!(
+        world.fighters()[me].cooldown_remaining(slip),
+        0,
+        "free: not started"
+    );
+    assert_eq!(session.spent_free_casts(world.tick()).len(), 1);
+    assert!(!world.is_free_cast(me, slip, Some(dummy)));
+    assert!(!free_for_client(&world, &session, me, slip, dummy), "spent");
+    // A fresh pact (its cooldown cleared for the test) is free again.
+    for _ in 0..45 {
+        hub_tick(&mut world, &mut session, me, None);
+    }
+    let mut fighters = world.fighters().to_vec();
+    fighters[me].cooldowns[pact.index()] = 0;
+    world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    assert!(world.is_free_cast(me, slip, Some(dummy)));
+    assert!(
+        free_for_client(&world, &session, me, slip, dummy),
+        "a fresh pact"
+    );
+    // Spent again, then a Welcome forgets the record, as does a new socket.
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert!(!session.spent_free_casts(world.tick()).is_empty());
+    session.receive(&feed(1, vec![hub_welcome(me as u8)]), 10.0, &layout());
+    assert!(session.spent_free_casts(world.tick()).is_empty());
+    let (mut world, me, dummy, mut session) = nightblade_hub();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert!(!session.spent_free_casts(world.tick()).is_empty());
+    session.receive(&feed(2, vec![]), 10.0, &layout());
+    assert!(session.spent_free_casts(world.tick()).is_empty());
+}
+
+/// Without the snapshot of the tick before, the evidence is not certain:
+/// nothing is recorded (the fresh-eyes review of 2026-12-16).
+#[test]
+fn a_free_cast_seen_across_a_gap_is_not_recorded() {
+    let slip = SpellId::named("shadeslip");
+    let pact = SpellId::named("shade_pact");
+    let (mut world, me, dummy, mut session) = nightblade_hub();
+    hub_tick(&mut world, &mut session, me, Some((pact, dummy)));
+    // A tick the client never hears of.
+    world.advance(&[]);
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    assert_eq!(world.fighters()[me].cooldown_remaining(slip), 0);
+    assert!(session.spent_free_casts(world.tick()).is_empty());
+}
+
 #[test]
 fn world_deltas_apply_to_the_last_snapshot_and_wait_for_a_full_one_otherwise() {
     use arena_protocol::delta::SnapshotDelta;
@@ -1545,4 +2012,391 @@ fn a_countdown_is_reported_while_waiting_and_cleared_at_the_start() {
     );
     again.receive(&feed(1, vec![welcome(0, 1)]), 0.5, &layout());
     assert_eq!(countdown_ms(&again), None);
+}
+
+/// ADR 0106: a correction while the predicted fighter is under a timed
+/// move eases however large; otherwise a large one snaps. A remote
+/// fighter snaps where a teleport or swap put it (its `Displaced` event of
+/// kind `Teleport`), and a charge's goal names the unit in local order.
+#[test]
+fn timed_moves_ease_and_teleports_snap() {
+    use arena_protocol::{WireDisplacement, WireSpell};
+    use arena_sim::forced::{ForcedMotion, MotionGoal};
+    let mut fighter = Arena::practice(layout(), 1).unwrap().fighters()[0].clone();
+    let big = Vec3::new(CORRECTION_SNAP + 1.0, 0.0, 0.0);
+    let small = Vec3::new(CORRECTION_SNAP / 2.0, 0.0, 0.0);
+    assert_eq!(settle(big, Some(&fighter)), Vec3::ZERO);
+    assert_eq!(settle(small, Some(&fighter)), small);
+    assert_eq!(settle(big, None), Vec3::ZERO);
+    fighter.motion = Some(ForcedMotion {
+        kind: arena_sim::arena::Displacement::Dash,
+        spell: SpellId::named("test_ashen"),
+        goal: MotionGoal::Point(arena_sim::arena::Position { x: 0, z: 0 }),
+        step_mm: 900,
+        remaining_ticks: 10,
+        untargetable: true,
+    });
+    assert_eq!(settle(big, Some(&fighter)), big);
+
+    let displaced = |target: u8, kind: WireDisplacement| TickEvent {
+        tick: 1,
+        event: WireEvent::Displaced {
+            actor: 0,
+            target,
+            spell: WireSpell::named("test_misplace"),
+            kind,
+            from: [0, 0],
+            to: [0, 0],
+        },
+    };
+    let events = [
+        displaced(1, WireDisplacement::Teleport),
+        displaced(2, WireDisplacement::Pull),
+        displaced(3, WireDisplacement::Teleport),
+    ];
+    // Server actors 1 and 3 teleported; locally the order is reversed.
+    assert_eq!(teleported(&events, Some), 0b1010);
+    assert_eq!(teleported(&events, |server| Some(3 - server)), 0b0101);
+    assert_eq!(teleported(&events, |_| None), 0);
+    // A charge at server actor 3 follows local unit 0.
+    let mut charger = fighter.clone();
+    charger.motion = Some(ForcedMotion {
+        kind: arena_sim::arena::Displacement::Charge,
+        spell: SpellId::named("test_rush"),
+        goal: MotionGoal::Unit {
+            actor: 3,
+            stop_mm: 1_500,
+        },
+        step_mm: 1_000,
+        remaining_ticks: 90,
+        untargetable: false,
+    });
+    remap_motion(&mut charger, |server| Some(3 - server));
+    assert_eq!(
+        charger.motion.unwrap().goal,
+        MotionGoal::Unit {
+            actor: 0,
+            stop_mm: 1_500
+        }
+    );
+}
+
+#[test]
+fn a_seat_sees_its_own_kit_cooldowns_and_checks_the_shared_hash() {
+    // ADR 0109: only the recipient's fighter carries its kit's cooldowns;
+    // the hash covers what everyone is sent, so the check still holds.
+    let quell = arena_sim::spells::SpellId::named("quell").index();
+    let practice = Arena::practice(layout(), 1).unwrap();
+    let mut fighters = practice.fighters().to_vec();
+    fighters[0].cooldowns[quell] = 120;
+    fighters[1].cooldowns[quell] = 240;
+    let server = Arena::restore(layout(), 3, fighters, None).unwrap();
+    assert_ne!(
+        arena_protocol::shared_state_hash(&server),
+        server.state_hash()
+    );
+    let mut session = joined(1, 1);
+    let sent = Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(1));
+    session.receive(
+        &feed(1, vec![ServerMessage::Snapshot(sent).encode()]),
+        0.0,
+        &layout(),
+    );
+    assert_eq!(session.phase, Phase::Playing);
+    assert_eq!(session.stats.hash_mismatches, 0);
+    let view = session.view(0.0, 0.0).unwrap();
+    // Local 0 is server actor 1: its own Quell; the enemy's is not sent.
+    assert_eq!(view.fighters[0].cooldowns[quell], 240);
+    assert_eq!(view.fighters[1].cooldowns[quell], 0);
+}
+
+/// A match snapshot with summons (ADR 0110) is taken in: the players in the
+/// local order, then each summon in a place of its team's local parity (a
+/// pair swapped, and a gone summon padding, for an odd seat), its owner,
+/// engagement and the casts at it renumbered, so the local roster restores.
+#[test]
+fn summons_are_placed_by_their_team_in_local_numbering() {
+    use arena_sim::classes::Class;
+    let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+    // Seat 0 raises one Test Ghoul: server places 2 (its) and 3 (a pad
+    // would come only with the next).
+    server.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: arena_sim::spells::SpellId::named("test_raise"),
+        target: Some(0),
+    }]);
+    assert_eq!(server.fighters().len(), 3);
+    for seat in [0u8, 1] {
+        let mut session = joined(seat, 1);
+        let frame = ServerMessage::Snapshot(
+            Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(usize::from(seat))),
+        )
+        .encode();
+        session.receive(&feed(1, vec![frame]), 0.0, &layout());
+        let view = session.view(0.0, 1.0).expect("the snapshot was taken");
+        let fighters = &view.fighters;
+        let owner = usize::from(seat != 0);
+        let unit = if seat == 0 { 2 } else { 3 };
+        assert_eq!(fighters.len(), if seat == 0 { 3 } else { 4 });
+        assert_eq!(fighters[unit].unit.unwrap().owner, owner);
+        assert!(fighters[unit].health > 0);
+        assert_eq!(unit % 2, owner % 2, "on its owner's local team");
+        if seat == 1 {
+            assert_eq!(fighters[2].health, 0, "a gone summon pads");
+        }
+        Arena::restore(layout(), view.tick, fighters.clone(), None)
+            .expect("the local roster restores");
+    }
+}
+
+#[test]
+fn engagements_with_summons_are_renumbered_for_an_odd_seat() {
+    use arena_sim::arena::Engaged;
+    use arena_sim::classes::Class;
+    let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+    server.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: arena_sim::spells::SpellId::named("test_raise"),
+        target: Some(0),
+    }]);
+    // Seat 0's ghoul (server 2) claws seat 1, who swings back at it.
+    let mut fighters = server.fighters().to_vec();
+    assert_eq!(fighters.len(), 3);
+    fighters[2].engaged = Some(Engaged {
+        actor: 1,
+        chosen: false,
+    });
+    fighters[1].engaged = Some(Engaged {
+        actor: 2,
+        chosen: true,
+    });
+    let server = Arena::restore(layout(), server.tick(), fighters, None).unwrap();
+    let mut session = joined(1, 1);
+    let frame =
+        ServerMessage::Snapshot(Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(1)))
+            .encode();
+    session.receive(&feed(1, vec![frame]), 0.0, &layout());
+    let view = session.view(0.0, 1.0).expect("the snapshot was taken");
+    let fighters = &view.fighters;
+    // Locally seat 1 is 0, seat 0 is 1, and the ghoul is 3 (2 pads).
+    assert_eq!(fighters.len(), 4);
+    assert_eq!(fighters[3].unit.unwrap().owner, 1);
+    assert_eq!(
+        fighters[3].engaged,
+        Some(Engaged {
+            actor: 0,
+            chosen: false
+        })
+    );
+    assert_eq!(
+        fighters[0].engaged,
+        Some(Engaged {
+            actor: 3,
+            chosen: true
+        })
+    );
+    Arena::restore(layout(), view.tick, fighters.clone(), None).expect("the local roster restores");
+}
+
+/// A cast at a summon (ADR 0111) names its server actor, from either
+/// team's seat: an enemy's and a friend's.
+#[test]
+fn casts_at_summons_name_their_server_actors_from_either_seat() {
+    use arena_sim::classes::Class;
+    let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+    for actor in [0, 1] {
+        server.step(&[ArenaCommand::Cast {
+            actor,
+            spell: SpellId::named("test_raise"),
+            target: Some(actor),
+        }]);
+    }
+    // Seat 0's ghoul is server 2, seat 1's server 3.
+    assert_eq!(server.fighters().len(), 4);
+    assert_eq!(server.fighters()[2].unit.unwrap().owner, 0);
+    assert_eq!(server.fighters()[3].unit.unwrap().owner, 1);
+    for seat in [0u8, 1] {
+        let mut session = joined(seat, 1);
+        let frame = ServerMessage::Snapshot(
+            Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(usize::from(seat))),
+        )
+        .encode();
+        session.receive(&feed(1, vec![frame]), 0.0, &layout());
+        let view = session.view(0.0, 1.0).expect("the snapshot was taken");
+        // Locally the own ghoul is 2 and the enemy's 3, whichever the seat.
+        assert_eq!(view.fighters[2].unit.unwrap().owner, 0);
+        assert_eq!(view.fighters[3].unit.unwrap().owner, 1);
+        let (own, enemy) = if seat == 0 { (2u8, 3u8) } else { (3, 2) };
+        for (local, expected) in [(3, enemy), (2, own)] {
+            let sent = session
+                .input_action(
+                    [0, 0],
+                    0,
+                    false,
+                    Some(arena_sim::arena::CastAction::Cast {
+                        spell: SpellId::named("test_cleave"),
+                        target: Some(local),
+                    }),
+                    0.01,
+                )
+                .unwrap();
+            let Ok(ClientMessage::Input(input)) = ClientMessage::decode(&sent) else {
+                panic!("an input frame");
+            };
+            assert_eq!(
+                input.action,
+                arena_protocol::WireAction::Cast {
+                    spell: arena_protocol::WireSpell::named("test_cleave"),
+                    target: Some(expected),
+                },
+                "seat {seat}, local {local}"
+            );
+        }
+        // Past the roster: nothing is sent.
+        let sent = session
+            .input_action(
+                [0, 0],
+                0,
+                false,
+                Some(arena_sim::arena::CastAction::Cast {
+                    spell: SpellId::named("test_cleave"),
+                    target: Some(9),
+                }),
+                0.02,
+            )
+            .unwrap();
+        let Ok(ClientMessage::Input(input)) = ClientMessage::decode(&sent) else {
+            panic!("an input frame");
+        };
+        assert_eq!(input.action, arena_protocol::WireAction::None);
+    }
+}
+
+/// A one-sided companion roster (ADR 0111: only one player's class has a
+/// companion) maps local and server places both ways from either seat:
+/// seat 1's hound in place 3 behind a pad in 2, and seat 0's hound in 2
+/// with no pad.
+#[test]
+fn one_sided_companion_rosters_map_both_ways_from_either_seat() {
+    use arena_sim::classes::Class;
+    let hound = arena_sim::spells::SummonId::named("test_hound").unwrap();
+    for (classes, owner, server_place) in [
+        ([Class::Test, Class::TestMelee], 1usize, 3usize),
+        ([Class::TestMelee, Class::Test], 0, 2),
+    ] {
+        let mut server = Arena::seated(layout(), &classes).unwrap();
+        server.raise_companions_by(|class| (class == Class::TestMelee).then_some(hound));
+        let len = server.fighters().len();
+        assert_eq!(len, server_place + 1);
+        assert_eq!(server.fighters()[server_place].unit.unwrap().owner, owner);
+        for seat in [0u8, 1] {
+            let mut session = joined(seat, 1);
+            let frame = ServerMessage::Snapshot(
+                Snapshot::capture(&server, 0, vec![], &[true, true]).view(Some(usize::from(seat))),
+            )
+            .encode();
+            session.receive(&feed(1, vec![frame]), 0.0, &layout());
+            let order = session.order.clone();
+            let places = SummonPlaces::new(&order, len);
+            // The hound lies on its owner's local parity.
+            let local_owner = places.local(&order, owner).unwrap();
+            let local = places.local(&order, server_place).unwrap();
+            assert_eq!(local % 2, local_owner % 2, "seat {seat}");
+            assert_eq!(places.server(&order, local), Some(server_place));
+            assert_eq!(session.server_actor(local), Some(server_place));
+            // Every place maps back to itself, a pad to nothing.
+            for (at, server_actor) in places.server_order(&order).into_iter().enumerate() {
+                assert_eq!(places.server(&order, at), server_actor, "seat {seat}, {at}");
+                if let Some(server_actor) = server_actor {
+                    assert_eq!(places.local(&order, server_actor), Some(at));
+                }
+            }
+            let view = session.view(0.0, 1.0).expect("the snapshot was taken");
+            let unit = view.fighters[local].unit.expect("the hound");
+            assert_eq!(unit.kind, hound);
+            assert_eq!(unit.owner, local_owner);
+            assert!(view.fighters[local].health > 0);
+            Arena::restore(layout(), view.tick, view.fighters.clone(), None)
+                .expect("the local roster restores");
+        }
+    }
+}
+
+#[test]
+fn the_combat_log_queue_keeps_order_caps_and_clears_on_a_new_match() {
+    // ADR 0123: the log's copy of the events, in the order sent, released
+    // as the view passes their tick, at most 512 held, and nothing of the
+    // last match after a new one greets.
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(0, 1);
+    let hit = |tick, damage| TickEvent {
+        tick,
+        event: WireEvent::Hit {
+            actor: 0,
+            target: 1,
+            damage,
+            source: arena_protocol::WireSource::Periodic(arena_protocol::WireSpell::named(
+                "blight",
+            )),
+        },
+    };
+    let mut frames = Vec::new();
+    for _ in 0..300u32 {
+        server.step(&[]);
+        let tick = server.tick();
+        let damage = u32::try_from(tick).unwrap() * 2;
+        frames.push(snapshot(
+            &server,
+            0,
+            vec![hit(tick, damage), hit(tick, damage + 1)],
+            &[true, true],
+        ));
+    }
+    let health = server.fighters()[1].health;
+    server.step(&[]);
+    let died = TickEvent {
+        tick: server.tick(),
+        event: WireEvent::Died {
+            actor: 1,
+            killer: Some(0),
+            source: Some(arena_protocol::WireSource::Spell(
+                arena_protocol::WireSpell::named("pulse"),
+            )),
+        },
+    };
+    frames.push(snapshot(&server, 0, vec![died], &[true, true]));
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let cap = 4 * crate::combat_log::CAPACITY;
+    assert_eq!(session.logged.len(), cap);
+    let amounts: Vec<u32> = session
+        .logged
+        .iter()
+        .filter_map(|(_, logged)| match logged.event {
+            ArenaEvent::Hit { damage, .. } => Some(damage),
+            _ => None,
+        })
+        .collect();
+    // The oldest dropped; the rest in the order sent, two a tick.
+    assert_eq!(amounts.len(), cap - 1);
+    assert!(
+        amounts.windows(2).all(|pair| pair[1] == pair[0] + 1),
+        "{amounts:?}"
+    );
+    assert_eq!(*amounts.last().unwrap(), 601);
+    // The death carries the fallen's health from the tick before.
+    let (_, last) = session.logged.back().unwrap();
+    assert!(matches!(last.event, ArenaEvent::Died { actor: 1, .. }));
+    assert_eq!(last.health, Some(health));
+
+    // The view releases the entries whose tick it passed, oldest first.
+    let view = session.view(0.0, 0.0).unwrap();
+    assert!(!view.logged.is_empty());
+    assert!(view.logged.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+    let held = session.logged.len();
+    assert_eq!(held + view.logged.len(), cap);
+
+    // A new match greeting from tick 0: nothing of the old one is kept.
+    session.receive(&feed(2, vec![welcome(0, 1)]), 1.0, &layout());
+    assert!(session.logged.is_empty());
+    assert!(session.log_health.is_none());
 }

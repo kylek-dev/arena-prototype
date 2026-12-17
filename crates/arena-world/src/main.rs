@@ -1,9 +1,13 @@
 //! `arena-world [--bind ADDR] [--dev] [--debug-json] [--drain-seconds N]
 //!  [--allow-origin URL]... [--any-origin] [--trusted-proxy CIDR]...
-//!  [--connections-per-address N] [--countdown-seconds N]`
+//!  [--connections-per-address N] [--countdown-seconds N] [--preparation-seconds N]`
 //!
-//! A match counts down `--countdown-seconds` (default 5, `0` to `60`) once
-//! every seat has joined before its round starts (ADR 0061).
+//! A match's preparation phase (ADR 0119) runs once every seat has joined:
+//! `--preparation-seconds` (`0` to `60`) or, without it, the combat data's
+//! `round.preparation_ms`. It replaces the frozen countdown (the user's
+//! decision 2026-12-13): only a match with no phase counts down
+//! `--countdown-seconds` (default 5, `0` to `60`) before its round starts
+//! (ADR 0061).
 //!
 //! The signing key comes from `ARENA_TICKET_KEY` (hex, at least 32 bytes),
 //! shared with whatever issues tickets (the front door, `arena-door`). With
@@ -38,8 +42,10 @@ use tracing::Instrument;
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 const USAGE: &str = "usage: arena-world [--bind ADDR] [--dev] [--debug-json] [--drain-seconds N] \
 [--round-seconds N] [--spectator-delay-seconds N] [--max-spectators N] [--allow-origin URL]... \
-[--any-origin] [--trusted-proxy CIDR]... [--connections-per-address N] [--countdown-seconds N]";
-/// The pre-round countdown when `--countdown-seconds` is not given.
+[--any-origin] [--trusted-proxy CIDR]... [--connections-per-address N] [--countdown-seconds N] \
+[--preparation-seconds N]";
+/// The pre-round countdown when `--countdown-seconds` is not given, for a
+/// match with no preparation phase (ADR 0061, ADR 0119).
 const DEFAULT_COUNTDOWN_SECONDS: u64 = 5;
 /// How often a drain reports the matches it is waiting for.
 const DRAIN_REPORT: Duration = Duration::from_secs(10);
@@ -49,6 +55,18 @@ fn main() -> ExitCode {
     // exporter blocks, which an async context must not do.
     let telemetry = arena_world::logging::init("arena-world");
     let profiler = arena_world::profiling::start("arena-world");
+    // Fail fast on invalid combat data (ADR 0092) instead of at the first match.
+    use arena_sim::data::{CLASSES, COMBAT, CombatData};
+    if let Err(errors) = CombatData::from_sources(COMBAT, &CLASSES) {
+        tracing::error!(reason = %errors.join("; "), "arena-world has invalid combat data");
+        profiler.stop();
+        telemetry.shutdown();
+        return ExitCode::FAILURE;
+    }
+    tracing::info!(
+        combat_data = %CombatData::embedded().version_hex(),
+        "combat data loaded"
+    );
     let code = match tokio::runtime::Runtime::new() {
         Ok(runtime) => {
             let result = runtime.block_on(run());
@@ -120,6 +138,7 @@ async fn run() -> Result<(), String> {
     let mut round_seconds = None;
     let mut spectator_delay_seconds: Option<u64> = None;
     let mut countdown_seconds = DEFAULT_COUNTDOWN_SECONDS;
+    let mut preparation_seconds: Option<u64> = None;
     let mut max_spectators: Option<usize> = None;
     let mut allowed = Vec::new();
     let mut any_origin = false;
@@ -172,6 +191,20 @@ async fn run() -> Result<(), String> {
                         .ok_or(format!(
                             "invalid --countdown-seconds {value}: expected 0 to 60"
                         ))?;
+            }
+            "--preparation-seconds" => {
+                let value = args.next().ok_or(USAGE)?;
+                preparation_seconds = Some(
+                    value
+                        .parse()
+                        .ok()
+                        .filter(|seconds| {
+                            *seconds <= arena_sim::arena::MAX_PREPARATION_TICKS / TICKS_PER_SECOND
+                        })
+                        .ok_or(format!(
+                            "invalid --preparation-seconds {value}: expected 0 to 60"
+                        ))?,
+                );
             }
             "--max-spectators" => {
                 let value = args.next().ok_or(USAGE)?;
@@ -230,6 +263,16 @@ async fn run() -> Result<(), String> {
         config.limits.spectator_delay = delay * TICKS_PER_SECOND;
     }
     config.limits.countdown = countdown_seconds * TICKS_PER_SECOND;
+    // The preparation phase (ADR 0119): the data's unless told otherwise.
+    config.preparation_ticks = preparation_seconds.map_or_else(
+        || {
+            arena_sim::data::CombatData::embedded()
+                .rules()
+                .round
+                .preparation_ticks()
+        },
+        |seconds| seconds * TICKS_PER_SECOND,
+    );
     if let Some(cap) = max_spectators {
         config.limits.max_spectators = cap;
     }

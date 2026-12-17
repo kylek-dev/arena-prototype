@@ -12,8 +12,10 @@ import { PlayerCastBar } from "../../web/src/features/cast-bar/PlayerCastBar";
 import { engine, error, focus, interaction, selectedLayout } from "../../web/src/state/session";
 import { LayoutSettings } from "../../web/src/features/layout-editor/LayoutSettings";
 import { snapshot } from "./fixtures";
+import { SPELLS } from "../../web/src/generated/spells.js";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import {
+  beginCast,
   castError,
   clearCastFeedback,
   observeCastResult,
@@ -39,10 +41,12 @@ it("gives every live and sample frame separate health and resource bars", () => 
   for (const role of ["player", "target", "focus", "opponent"]) {
     const health = screen.getByRole("meter", { name: `${role} health` });
     expect(within(health).getByText(role === "player" ? "100/100" : "75/100")).toBeTruthy();
+    // No resource reported: a placeholder bar with no number, and no pool
+    // size assumed (ADR 0094).
     const resource = screen.getByRole("meter", { name: `${role} resource` });
-    expect(within(resource).getByText("100/100")).toBeTruthy();
-    expect(resource.getAttribute("aria-valuenow")).toBe("100");
-    expect(resource.getAttribute("aria-valuetext")).toContain("not implemented");
+    expect(within(resource).getByText("—")).toBeTruthy();
+    expect(resource.getAttribute("aria-valuenow")).toBe("0");
+    expect(resource.getAttribute("aria-valuetext")).toBe("No resource reported");
   }
   expect(screen.queryByText(/Practice opponent|Equalized practice|selected|Defeated/)).toBeNull();
   expect(document.querySelector(".unit-frame .eyebrow")).toBeNull();
@@ -52,7 +56,8 @@ it("gives every live and sample frame separate health and resource bars", () => 
     engine.set(null);
     interaction.set({ ...interaction.get(), layout: true });
   });
-  expect(screen.getAllByRole("meter")).toHaveLength(16);
+  // Health, resource and the arena class's second resource (ADR 0094).
+  expect(screen.getAllByRole("meter")).toHaveLength(24);
 });
 
 it("renders live unit resources, active cast bars, and lockout badges when present", () => {
@@ -94,7 +99,8 @@ it("renders live unit resources, active cast bars, and lockout badges when prese
   expect(screen.getAllByRole("progressbar")).toHaveLength(1);
   const targetResource = screen.getByRole("meter", { name: "target resource" });
   expect(within(targetResource).getByText("40/100")).toBeTruthy();
-  expect(screen.getAllByText("Locked out").length).toBeGreaterThanOrEqual(1);
+  // The lockout's words run across the health bar, its icon in the socket.
+  expect(screen.getAllByText(/^Locked out /).length).toBeGreaterThanOrEqual(1);
 });
 
 it("shows errors only after an attempted cast, refreshes repeated errors and expires them", () => {
@@ -149,6 +155,29 @@ it("reports authoritative rejections only for submitted casts, not passive feedb
   activateSlot("bar-1-s1");
   observeCastResult(snapshot({ tick: 0 }));
   expect(castError.get()).toBeNull();
+});
+
+it("waits while a ground spell is aimed and names its refusals (ADR 0101)", () => {
+  const aimed = { spell: "test_ground_blast" as const, placeable: true };
+  // Aiming: nothing cast yet, no error, however long it takes.
+  beginCast(snapshot({ tick: 30 }), "test_ground_blast");
+  observeCastResult(snapshot({ tick: 31, aiming: aimed }));
+  observeCastResult(snapshot({ tick: 40, aiming: { ...aimed, placeable: false } }));
+  expect(castError.get()).toBeNull();
+  // Confirming off the floor: told at once, and still aiming.
+  observeCastResult(
+    snapshot({ tick: 41, aiming: { ...aimed, placeable: null }, feedback: "Aim at the ground" }),
+  );
+  expect(castError.get()?.message).toBe("Aim at the ground");
+  // Still watched: the server's refusal of the point, once aiming ends.
+  observeCastResult(snapshot({ tick: 42, feedback: "Can't target that location" }));
+  expect(castError.get()?.message).toBe("Can't target that location");
+  clearCastFeedback();
+  // Escape ends the aim before anything else, then goes on as usual.
+  engine.set(snapshot({ aiming: aimed }));
+  const stop = vi.spyOn(input, "requestStopCast");
+  dispatch("stopCasting");
+  expect(stop).toHaveBeenCalledTimes(1);
 });
 
 it("sends a press blocked by the GCD to the cast buffer and watches it until it fires", () => {
@@ -222,7 +251,16 @@ it("shares attempted-cast errors for clicks and keys, excluding empty slots and 
     </Tooltip.Provider>,
   );
   const area = screen.getByRole("status", { name: "Combat errors" });
-  act(() => activateSlot("bar-crowd-control-s12"));
+  // An empty slot (emptied here: the offered abilities may fill every
+  // default slot as kits grow).
+  updateConfig((c) => ({
+    ...c,
+    bars: c.bars.map((bar) => ({
+      ...bar,
+      slots: bar.slots.map((slot) => (slot.id === "bar-1-s12" ? { ...slot, ability: null } : slot)),
+    })),
+  }));
+  act(() => activateSlot("bar-1-s12"));
   expect(area.textContent).toBe("");
   fireEvent.click(screen.getByRole("button", { name: "Slot 1 Pulse" }));
   expect(area.textContent).toBe("Line of sight blocked");
@@ -242,16 +280,18 @@ it("shares attempted-cast errors for clicks and keys, excluding empty slots and 
 });
 
 it("activates all four default action-bar spells and allows Mend without an enemy target", () => {
+  // A cast code is the spell's index + 1 (ADR 0093).
+  const code = (id: string) => (SPELLS.find((spell) => spell.id === id)?.index ?? -2) + 1;
   engine.set(snapshot());
   activateSlot("bar-1-s1");
-  expect(input.readInput()[19]).toBe(1);
+  expect(input.readInput()[19]).toBe(code("pulse"));
   activateSlot("bar-1-s2");
-  expect(input.readInput()[19]).toBe(2);
+  expect(input.readInput()[19]).toBe(code("rift_bolt"));
   activateSlot("bar-1-s3");
-  expect(input.readInput()[19]).toBe(3);
+  expect(input.readInput()[19]).toBe(code("quell"));
   engine.set(snapshot({ selected: false }));
   activateSlot("bar-1-s4");
-  expect(input.readInput()[19]).toBe(4);
+  expect(input.readInput()[19]).toBe(code("mend"));
 });
 
 it("moves the player's cast bar into the player frame when attached, leaving other bars alone", () => {

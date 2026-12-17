@@ -16,7 +16,11 @@ const MEASURE_EVERY_MS = 500;
  * file at least as wide as the frame is drawn, in device pixels (its
  * transforms included), so the browser barely shrinks it. `null` before
  * the first measurement (the stylesheet's default art shows). */
-export function useFrameArt(ref: RefObject<HTMLElement | null>, bare: boolean): string | null {
+export function useFrameArt(
+  ref: RefObject<HTMLElement | null>,
+  bare: boolean,
+  two = false,
+): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const measured = useRef(Number.NEGATIVE_INFINITY);
   const measure = useRef(() => {});
@@ -26,7 +30,7 @@ export function useFrameArt(ref: RefObject<HTMLElement | null>, bare: boolean): 
     measured.current = performance.now();
     const width = element.getBoundingClientRect().width * (window.devicePixelRatio || 1);
     const share = Number(getComputedStyle(element).getPropertyValue("--art-share")) || 1;
-    setUrl(pickFrameArt(frameLadder(FILES, bare, share), width));
+    setUrl(pickFrameArt(frameLadder(FILES, bare, share, two), width));
   };
   // Frames render often (each HUD snapshot): measure at most twice a second,
   // and once more at the end of a skipped window, so a scale change that
@@ -43,8 +47,9 @@ export function useFrameArt(ref: RefObject<HTMLElement | null>, bare: boolean): 
       }, MEASURE_EVERY_MS - since);
     }
   });
-  // A new bare setting measures at once.
-  useLayoutEffect(() => measure.current(), [bare]);
+  // A new bare setting, or a second resource gained or lost, measures at
+  // once.
+  useLayoutEffect(() => measure.current(), [bare, two]);
   // The window's size, or the screen density (a move to another monitor,
   // which does not always fire `resize`).
   useEffect(() => {

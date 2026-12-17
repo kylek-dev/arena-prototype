@@ -99,6 +99,42 @@
   width: var(--resource-w);
   height: var(--resource-h);
 }
+/* A class's second resource (ADR 0094: Dread, Toxicity...): a unit with
+   one wears the frame painted with a third trough (the user's art of
+   2026-12-15; unit-frame-art.css, `.two-resources`), as wide as the
+   one-resource frame and nearly as tall. Every unit frame keeps room below
+   it for the difference between its form and the tallest of its kind
+   (`--second-room`, a bottom margin the layout measures): a frame's place
+   is a fraction of the free space, so its size must not change with the
+   unit it shows. */
+.unit-frame {
+  --second-room: calc(272px * var(--art-share) * (var(--frame-tall) - var(--art-tall)));
+  margin-bottom: var(--second-room);
+}
+.unit-frame.two-resources::before,
+.unit-frame.two-resources::after {
+  background-image: var(--frame-art, url("../../../../assets/ui/unit-frame-two.webp"));
+}
+.unit-frame.bare.two-resources::before,
+.unit-frame.bare.two-resources::after {
+  background-image: var(--frame-art, url("../../../../assets/ui/unit-frame-bare-two.webp"));
+}
+.second-resource {
+  position: absolute;
+  left: var(--second-x);
+  top: var(--second-y);
+  width: var(--second-w);
+  height: var(--second-h);
+  pointer-events: none;
+}
+.unit-frame.mirrored .second-resource {
+  left: calc(100% - var(--second-x) - var(--second-w));
+}
+.unit-frame .second-resource-track {
+  position: absolute;
+  margin: 0;
+  inset: 0;
+}
 .unit-frame.mirrored .unit-heading {
   left: calc(100% - var(--plaque-x) - var(--plaque-w));
 }
@@ -167,9 +203,37 @@
   box-sizing: border-box;
   text-shadow: 1px 1px 0 var(--pal-night-1);
 }
-.unit-frame.disconnected {
-  filter: grayscale(1);
-  opacity: 0.6;
+/* Disconnected (the user's request of 2026-12-16): the frame art at full
+   strength, its bars empty troughs, the word across the health bar and the
+   name dimmed. A party member away from the match looks the same. */
+.unit-frame:is(.disconnected, .party-away) .unit-heading strong {
+  opacity: 0.5;
+}
+.unit-frame:is(.disconnected, .party-away)
+  :is(
+    .health-fill,
+    .health-trail,
+    .health-absorb,
+    .resource-fill,
+    .resource-mark,
+    .second-resource-fill,
+    .second-resource .resource-mark
+  ) {
+  visibility: hidden;
+}
+.unit-frame:is(.disconnected, .party-away) :is(.resource-track, .second-resource-track) .bar-value {
+  visibility: hidden;
+}
+.unit-frame:is(.disconnected, .party-away) .unit-socket {
+  background: none;
+}
+/* Stealth (ADR 0112): an enemy hidden from the player fades out of its
+   frame; a stealthed unit it sees is a little translucent. */
+.unit-frame.unseen {
+  opacity: 0.55;
+}
+.unit-frame.stealthed {
+  opacity: 0.8;
 }
 /* The socket glows softly in the unit's side's colour (teal friends,
    ember foes) and shows its status. */
@@ -201,18 +265,117 @@
     filter: brightness(1.4);
   }
 }
+/* A status's badge (the user's request of 2026-12-16): an icon with a
+   short number, never words (they wrapped in the round socket); the words
+   go across the health bar (`.bar-value.status`). */
 .unit-status {
-  max-width: 80%;
+  position: relative;
+  display: grid;
+  place-items: center;
   color: var(--gray-11);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.15;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
 .unit-status.locked-out {
   color: var(--pal-ember-5);
+}
+.unit-status.unseen {
+  color: var(--pal-night-11);
+}
+.status-glyph {
+  display: block;
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px var(--pal-night-1));
+}
+/* In the socket the badge fills it: the icon in the upper part of the
+   opening, the number below it on a small black stone tablet at the
+   socket's foot, never over the icon. Sizes are shares of the socket, so
+   they hold at every scale and in mirrored frames. */
+.unit-socket .unit-status {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.unit-socket .status-glyph {
+  position: absolute;
+  left: 31%;
+  top: 17%;
+  width: 38%;
+  height: 38%;
+}
+.unit-socket .unit-status .status-time {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 6%;
+  translate: -50% 0;
+  min-width: 20px;
+  padding: 2px 4px 1px;
+  box-sizing: border-box;
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+  background: linear-gradient(180deg, var(--pal-obsidian-4), var(--pal-obsidian-1));
+  border: 1px solid var(--pal-night-1);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--pal-obsidian-9) 45%, transparent),
+    0 1px 2px var(--pal-night-1);
+  text-shadow:
+    -1px 0 0 var(--pal-night-1),
+    1px 0 0 var(--pal-night-1),
+    0 -1px 0 var(--pal-night-1),
+    0 1px 0 var(--pal-night-1);
+}
+/* Beside the name (a bare frame): the icon small, the number after it. */
+.unit-heading .unit-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.unit-heading .status-glyph {
+  width: 13px;
+  height: 13px;
+}
+/* The status in words, on one line across the health bar in place of its
+   number, sized to fit the bar at the smallest frame scale; shown even
+   when the bar text waits for the mouse. */
+/* Health bar text sits above the fill's edge and spark, outlined so it
+   reads on the fill and on the empty trough alike. */
+.health-track .bar-value {
+  z-index: 6;
+  text-shadow:
+    -1px 0 0 var(--pal-night-1),
+    1px 0 0 var(--pal-night-1),
+    0 -1px 0 var(--pal-night-1),
+    0 1px 0 var(--pal-night-1),
+    0 0 3px var(--pal-night-1);
+}
+.health-track .bar-value.status {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.unit-frame.bar-text-hover .health-track .bar-value.status {
+  opacity: 1;
+}
+.health-track .bar-value.status[data-status="control"] {
+  color: var(--pal-arcane-6);
+}
+.health-track .bar-value.status[data-status="locked"] {
+  color: var(--pal-ember-5);
+}
+.health-track .bar-value.status[data-status="unseen"] {
+  color: var(--pal-night-11);
 }
 .unit-heading strong {
   font-size: 12px;
@@ -235,6 +398,7 @@
    spike can rise past it. */
 .health-track,
 .resource-track,
+.second-resource-track,
 .cast-track {
   position: relative;
   background: color-mix(in srgb, var(--pal-ash-1) 77%, transparent);
@@ -244,6 +408,7 @@
 }
 .health-track::before,
 .resource-track::before,
+.second-resource-track::before,
 .cast-track::before {
   content: "";
   position: absolute;
@@ -296,6 +461,7 @@
    on top, and a sand grain overlaid on the fill. */
 .health-fill,
 .resource-fill,
+.second-resource-fill,
 .cast-fill {
   position: relative;
   height: 100%;
@@ -309,7 +475,8 @@
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pal-night-12) 15%, transparent);
 }
 .health-fill::after,
-.resource-fill::after {
+.resource-fill::after,
+.second-resource-fill::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -322,11 +489,151 @@
   --bar-color: var(--pal-leaf-4);
   --spark: var(--pal-leaf-6);
 }
-.resource-fill {
+/* Every resource's own colour, by its data id, on whichever bar shows it
+   (the user's request of 2026-12-15: each class's bar coloured). Set on
+   the track, so its fill, spark and lit notch all take it. Each keeps
+   apart from a healthy health bar's leaf green (leaf-4), a low one's
+   crimson (ember-3), the cast bar's gold and the channel's teal beneath,
+   and from the other bar of its own class. A resource not named here is
+   sky on the first bar and teal on the second. */
+.resource-track {
   --bar-color: var(--pal-sky-4);
   --spark: var(--pal-sky-6);
 }
-
+.second-resource-track {
+  --bar-color: var(--pal-teal-3);
+  --spark: var(--pal-teal-5);
+}
+/* Mana (the PlagueDoctor) is the sky blue. */
+:is(.resource-track, .second-resource-track)[data-resource="Mana"] {
+  --bar-color: var(--pal-sky-4);
+  --spark: var(--pal-sky-6);
+}
+/* Momentum (the Gladiator) is battle fire: a hot ember, lighter and
+   yellower than a low health bar's crimson. */
+:is(.resource-track, .second-resource-track)[data-resource="Momentum"] {
+  --bar-color: var(--pal-ember-4);
+  --spark: var(--pal-gold-5);
+}
+/* Energy (the Nightblade) is a pale moon-yellow over its violet Dread. */
+:is(.resource-track, .second-resource-track)[data-resource="Energy"] {
+  --bar-color: var(--pal-gold-5);
+  --spark: var(--pal-gold-6);
+}
+/* Dread (the Nightblade) is violet. */
+:is(.resource-track, .second-resource-track)[data-resource="Dread"] {
+  --bar-color: var(--pal-arcane-4);
+  --spark: var(--pal-arcane-5);
+}
+/* Zeal (the Sunwarden) is forge gold: deeper and oranger than Energy. */
+:is(.resource-track, .second-resource-track)[data-resource="Zeal"] {
+  --bar-color: var(--pal-gold-3);
+  --spark: var(--pal-gold-6);
+}
+/* Suffering (the Necromancer) is a deep grave violet; its Souls beneath
+   are spectral teal, as its souls are drawn (ADR 0127). */
+:is(.resource-track, .second-resource-track)[data-resource="Suffering"] {
+  --bar-color: var(--pal-arcane-3);
+  --spark: var(--pal-arcane-5);
+}
+:is(.resource-track, .second-resource-track)[data-resource="Souls"] {
+  --bar-color: var(--pal-teal-4);
+  --spark: var(--pal-teal-5);
+}
+/* Toxicity (the PlagueDoctor) is venom green with a bile-yellow spark,
+   brighter than a healthy health bar's leaf green. */
+:is(.resource-track, .second-resource-track)[data-resource="Toxicity"] {
+  --bar-color: var(--pal-leaf-5);
+  --spark: var(--pal-ochre-1);
+}
+/* Flux (the Riftcaller) is the rifts' pale white-blue, far lighter than
+   Mana's sky. */
+:is(.resource-track, .second-resource-track)[data-resource="Flux"] {
+  --bar-color: var(--pal-arcane-6);
+  --spark: var(--pal-sky-7);
+}
+/* Blood is garnet (the Bloodbinder, ADR 0127), darker than a low health
+   bar's crimson (ember-3) so the two never read alike. */
+:is(.resource-track, .second-resource-track)[data-resource="Blood"] {
+  --bar-color: var(--pal-ember-2);
+  --spark: var(--pal-ember-6);
+}
+/* Cadence is the deep sea (the Tidesinger, ADR 0127): cerulean with a
+   sea-foam spark, apart from Mana's sky and a shield's pale sky stripes. */
+:is(.resource-track, .second-resource-track)[data-resource="Cadence"] {
+  --bar-color: var(--pal-cerulean-1);
+  --spark: var(--pal-teal-5);
+}
+/* Life Essence is pale lichen (the Wildkeeper, ADR 0127): a light
+   green-grey with a pollen-gold spark, far lighter than a healthy health
+   bar's leaf green (leaf-4) above it, and apart from the friendly frame
+   glow's teal and the cast bar's gold beneath (the Wildkeeper never
+   channels, so the channel bar's teal never sits under it). */
+:is(.resource-track, .second-resource-track)[data-resource="LifeEssence"] {
+  --bar-color: var(--pal-leaf-6);
+  --spark: var(--pal-gold-5);
+}
+/* In a frame painted with both resources the two resource troughs are
+   thin (about 6.5 px at the frame's base size). Their text is sized from
+   the bar's own height (each track is a size container), so its digits sit
+   inside the trough at any scale instead of spilling over its rims (the
+   user's report of 2026-12-15), and a tight dark outline, not a drop
+   shadow, keeps them clear over any fill colour. */
+.second-resource-track,
+.unit-frame.two-resources .resource-track {
+  container-type: size;
+}
+.second-resource-track .bar-value,
+.unit-frame.two-resources .resource-track .bar-value {
+  /* The text's box is trimmed to its digits (cap height to baseline), so
+     they are centred in the trough by their own height whatever font the
+     system gives (Inter, Segoe UI...: each puts its digits at a different
+     height in the line; the user's report of 2026-12-15). They fill about
+     nine tenths of the trough's inside. */
+  font-size: 125cqh;
+  text-box: trim-both cap alphabetic;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow:
+    0 0 1px var(--pal-night-1),
+    0 0 1px var(--pal-night-1),
+    0 0 2px var(--pal-night-1);
+}
+/* Their notches keep to the rims, clear of the text between. */
+:is(.second-resource-track, .unit-frame.two-resources .resource-track) .resource-mark {
+  --notch: 2px;
+  top: -1px;
+  bottom: -1px;
+}
+/* Where the class's finishers open (the least one spends), where a
+   threshold passive turns on (Brimming at 80 Flux, on either bar), where
+   a health-paying class's resource spells open (10 Blood), or where a
+   class keeping a beat can spend (10 Cadence): a quiet
+   notch, a pale 1.5 px line across the trough's top and bottom edges only,
+   mostly on the rim (the text between stays clear), brighter once the bar
+   reaches it. */
+.resource-mark {
+  --notch: 4px;
+  position: absolute;
+  z-index: 4;
+  top: -3px;
+  bottom: -3px;
+  width: 1.5px;
+  translate: -50% 0;
+  background: linear-gradient(
+    180deg,
+    var(--mark) 0 var(--notch),
+    transparent var(--notch) calc(100% - var(--notch)),
+    var(--mark) calc(100% - var(--notch))
+  );
+  --mark: color-mix(in srgb, var(--pal-night-12) 60%, transparent);
+  pointer-events: none;
+}
+.second-resource-track.ready .resource-mark,
+.resource-track.ready .resource-mark {
+  --mark: var(--pal-night-12);
+  filter: drop-shadow(0 0 2px var(--spark));
+}
 /* The spark on a fill's leading edge: a short tapered streak, a small
    vertical spike just past the bar and a soft halo, flickering. Kept small
    (the user's note of 2026-11-29): about 60% of its first size. */
@@ -381,7 +688,10 @@
 .cast-fill .bar-spark {
   width: 22px;
 }
-.resource-fill .bar-spark::after,
+.second-resource-fill .bar-spark {
+  width: 16px;
+}
+:is(.resource-fill, .second-resource-fill) .bar-spark::after,
 .cast-fill .bar-spark::after {
   height: calc(100% + 2px);
 }
@@ -437,6 +747,23 @@
   pointer-events: none;
   animation: health-trail-drain 900ms ease-in 250ms forwards;
 }
+/* What shields absorb (ADR 0103): a pale sky band past the health it
+   guards, hatched so it never reads as health; against the bar's end when
+   health and shields overfill it. */
+.health-absorb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pal-sky-7) 55%, transparent) 0 3px,
+    color-mix(in srgb, var(--pal-sky-5) 35%, transparent) 3px 6px
+  );
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--pal-sky-6) 70%, transparent),
+    0 0 6px color-mix(in srgb, var(--pal-sky-5) 50%, transparent);
+}
 @keyframes health-trail-drain {
   to {
     width: 0;
@@ -473,6 +800,8 @@
 
 /* Low resource (an alert in Settings → Interface): the resource bar's edge
    pulses a cold blue, slower than low health's heartbeat. */
+/* The low resource pulse glows in the bar's own colour (its track's
+   spark), not one colour for every resource. */
 .unit-frame.low-resource .resource-track {
   animation: resource-low-pulse 1.6s ease-in-out infinite;
 }
@@ -483,12 +812,12 @@
     border-color: var(--pal-night-1);
   }
   20% {
-    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--pal-sky-5) 70%, transparent);
-    border-color: var(--pal-sky-5);
+    box-shadow: 0 0 10px 1px color-mix(in srgb, var(--spark) 70%, transparent);
+    border-color: var(--spark);
   }
   45% {
-    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--pal-sky-5) 35%, transparent);
-    border-color: var(--pal-sky-3);
+    box-shadow: 0 0 4px 0 color-mix(in srgb, var(--spark) 35%, transparent);
+    border-color: var(--bar-color);
   }
 }
 
@@ -558,6 +887,60 @@
 .cast-fill {
   --bar-color: var(--pal-ochre-1);
   --spark: var(--pal-gold-6);
+}
+/* A channel (ADR 0115) drains from full instead of filling, in deep to
+   bright teal rather than the cast's gold, so the two never read alike;
+   the frame bar is marked between its pulses. */
+:is(.cast-track, .nameplate-cast).channel :is(.cast-fill, .nameplate-cast-fill) {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pal-night-12) 24%, transparent) 0%,
+      transparent 42%,
+      color-mix(in srgb, var(--pal-night-1) 45%, transparent) 100%
+    ),
+    linear-gradient(
+      90deg,
+      var(--pal-teal-2) 0%,
+      var(--pal-teal-3) 55%,
+      var(--pal-teal-4) 88%,
+      var(--pal-teal-5) 100%
+    );
+}
+.cast-track.channel .cast-fill {
+  --spark: var(--pal-teal-5);
+}
+/* A completed channel flashes and bursts in teal, not the cast's gold. */
+.cast-ending.completed.channel .cast-tint {
+  background: var(--pal-teal-5);
+}
+.cast-ending.channel .cast-burst {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--pal-teal-5) 30%,
+    var(--pal-night-12) 50%,
+    var(--pal-teal-5) 70%,
+    transparent
+  );
+  filter: drop-shadow(0 0 4px var(--pal-teal-4));
+}
+.cast-pulses {
+  position: absolute;
+  inset: calc(var(--cast-s) * var(--cast-trough-top)) calc(var(--cast-s) * var(--cast-trough-right))
+    calc(var(--cast-s) * var(--cast-trough-bottom)) calc(var(--cast-s) * var(--cast-trough-left));
+  z-index: 2;
+  pointer-events: none;
+}
+/* A notch between pulses: a dark hairline with a faint lit edge. */
+.cast-pulse {
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  width: 1px;
+  translate: -50% 0;
+  background: color-mix(in srgb, var(--pal-night-1) 75%, transparent);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--pal-night-12) 16%, transparent);
 }
 /* The cast's name and time sit over the fill itself, not the whole trough
    (the fill is inset more at the top than the bottom), in type sized to the
@@ -785,8 +1168,13 @@
 }
 /* In the team and opponent lists every frame keeps room below for its
    cast bar, so a cast never pushes the frames under it or resizes the list. */
+/* A layout preview's frame holds its margin (the second resource's room),
+   so its aura rows stay below it. */
+.unit-entry-preview {
+  display: flow-root;
+}
 .opponent-list .unit-frame {
-  margin-bottom: 33px;
+  margin-bottom: calc(33px + var(--second-room));
 }
 
 /* Endless motion stops for players who ask for less; one-off reactions
@@ -798,19 +1186,16 @@
   .unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent)::after {
     animation: none;
   }
-  /* Without the pulse, low resource keeps a steady blue edge. */
+  /* Without the pulse, low resource keeps a steady edge in its bar's
+     colour. */
   .unit-frame.low-resource .resource-track {
-    border-color: var(--pal-sky-5);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--pal-sky-5) 50%, transparent);
+    border-color: var(--spark);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--spark) 50%, transparent);
   }
 }
 .placed > div > .rt-Button,
 .placed > div > .row {
   margin-top: 7px;
 }
-/* A party member who is not in this match: with the team, greyed out. */
-.unit-frame.party-away {
-  /* Greyed like a disconnected frame. */
-  filter: grayscale(1);
-  opacity: 0.6;
-}
+/* A party member who is not in this match: with the team, drawn like a
+   disconnected frame (above). */

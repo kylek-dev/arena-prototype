@@ -20,12 +20,16 @@ const WAIT: Duration = Duration::from_secs(8);
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn world_server(key: TicketKey) -> Running {
+    start(world_config(key)).await.unwrap()
+}
+
+fn world_config(key: TicketKey) -> Config {
     let mut config = Config::new(key);
     config.bind = SocketAddr::from(([127, 0, 0, 1], 0));
     config.tick = Duration::from_millis(5);
     config.connections_per_address = 0;
     config.world_limits.grace = 4;
-    start(config).await.unwrap()
+    config
 }
 
 async fn door_for(server: Option<&Running>, key: TicketKey) -> door::DoorRunning {
@@ -104,6 +108,7 @@ async fn enter(server: &str, ticket: &str) -> WorldSocket {
         protocol: PROTOCOL_VERSION,
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
+        class: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     socket
@@ -384,4 +389,228 @@ async fn an_accepted_challenge_takes_both_players_into_a_1v1() {
     )
     .await;
     assert_eq!(refusal(&mut bo).await, "challenge_gone");
+}
+
+/// The class each seat of `ticket`'s match plays, checked with `key`.
+fn seat_classes(key: &TicketKey, ticket: &str) -> Vec<arena_sim::classes::Class> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    key.verify(&from_hex(ticket).unwrap(), now)
+        .unwrap()
+        .seat_classes()
+        .unwrap()
+}
+
+/// Challenges take the class choice (ADR 0097) with `challenge` and
+/// `answer_challenge`: a class nobody may play refuses the request, which
+/// then changes nothing; the accepted 1v1 signs each player's choice.
+#[tokio::test]
+async fn a_challenge_seats_each_player_in_the_class_they_chose() {
+    use arena_sim::classes::Class;
+    let key = TicketKey::random();
+    let server = world_server(key.clone()).await;
+    let door = door_for(Some(&server), key.clone()).await;
+    // Guests 31 and 32 are Guest#0032 and Guest#0033.
+    let mut ann = connect(door.addr, 31).await;
+    let mut bo = connect(door.addr, 32).await;
+    let _ann_world = in_world(&mut ann).await;
+    let _bo_world = in_world(&mut bo).await;
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    let unbuilt = Class::ALL
+        .into_iter()
+        .find(|&class| !arena_world::ticket::is_seatable(class));
+
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"nope"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut ann).await, "unknown_class");
+    if let Some(unbuilt) = unbuilt {
+        say(
+            &mut ann,
+            format!(
+                r#"{{"type":"challenge","handle":"Guest#0033","class":"{}"}}"#,
+                unbuilt.id()
+            ),
+        )
+        .await;
+        assert_eq!(refusal(&mut ann).await, "class_unavailable");
+    }
+    // A test fixture is never offered at the door (ADR 0099).
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"test_melee"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut ann).await, "class_unavailable");
+    // Nor is the test class, kept for custom matches (slice 4.1).
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"test"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut ann).await, "class_custom_only");
+    // The refused requests challenged nobody: the next one is the first.
+    say(
+        &mut ann,
+        r#"{"type":"challenge","handle":"Guest#0033","class":"plaguedoctor"}"#.into(),
+    )
+    .await;
+    until(&mut bo, |m| {
+        matches!(m, QueueMessage::Challenged { .. }).then_some(())
+    })
+    .await;
+    // The challenger changes class while the challenge waits: the newer
+    // choice is the one the match plays. A refused `set_class` after it
+    // proves the door has taken it (one connection's requests keep order).
+    say(
+        &mut ann,
+        r#"{"type":"set_class","class":"nightblade"}"#.into(),
+    )
+    .await;
+    say(&mut ann, r#"{"type":"set_class","class":"nope"}"#.into()).await;
+    assert_eq!(refusal(&mut ann).await, "unknown_class");
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"nope"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut bo).await, "unknown_class");
+    // Nor may an accepter holding the test class (slice 4.1), with the
+    // answer naming it or not.
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"test"}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut bo).await, "class_custom_only");
+    say(&mut bo, r#"{"type":"set_class","class":"test"}"#.into()).await;
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true}"#.into(),
+    )
+    .await;
+    assert_eq!(refusal(&mut bo).await, "class_custom_only");
+    // Still open: a refused answer did not answer it.
+    say(
+        &mut bo,
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"plaguedoctor"}"#
+            .into(),
+    )
+    .await;
+    let mut tickets = Vec::new();
+    for socket in [&mut ann, &mut bo] {
+        tickets.push(
+            until(socket, |m| match m {
+                QueueMessage::Match { seat, ticket, .. } => Some((seat, ticket)),
+                QueueMessage::Refused { code } => panic!("refused: {code}"),
+                _ => None,
+            })
+            .await,
+        );
+    }
+    let classes = seat_classes(&key, &tickets[0].1);
+    assert_eq!(
+        classes[tickets[0].0],
+        Class::Nightblade,
+        "the challenger's latest choice, made after challenging"
+    );
+    assert_eq!(
+        classes[tickets[1].0],
+        Class::PlagueDoctor,
+        "the accepter's choice"
+    );
+}
+
+/// The class this player chooses applies in the hub at once (ADR 0128):
+/// the world swaps their fighter on `SetClass`, one the door would offer;
+/// a class it does not offer (the test class, kept for custom matches;
+/// slice 4.1) is refused with `ClassNotOffered`, in the `Hello` or later.
+#[tokio::test]
+async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
+    use arena_protocol::WireClass;
+    use arena_sim::classes::Class;
+    let key = TicketKey::random();
+    let mut config = world_config(key.clone());
+    // Every snapshot in full, so each one tells the class.
+    config.world_limits.keyframe_every = 1;
+    let server = start(config).await.unwrap();
+    let door = door_for(Some(&server), key).await;
+    let mut ann = connect(door.addr, 1).await;
+    let (_, play, ticket) = world_ticket(&mut ann).await;
+    // The Hello names the class to join as.
+    let (mut world, _) = connect_async(play.as_str()).await.unwrap();
+    let hello = ClientMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        ticket: from_hex(&ticket).unwrap(),
+        appearance: None,
+        class: Some(WireClass(Class::Nightblade)),
+    };
+    world.send(Message::binary(hello.encode())).await.unwrap();
+    let ServerMessage::Welcome(welcome) = next_world(&mut world).await else {
+        panic!("welcome first");
+    };
+    let actor = usize::from(welcome.actor);
+    loop {
+        if let ServerMessage::Snapshot(first) = next_world(&mut world).await {
+            assert_eq!(first.fighters[actor].class.0, Class::Nightblade);
+            break;
+        }
+    }
+    let choose = |class| {
+        Message::binary(
+            ClientMessage::SetClass {
+                class: WireClass(class),
+            }
+            .encode(),
+        )
+    };
+    world.send(choose(Class::Gladiator)).await.unwrap();
+    loop {
+        let ServerMessage::Snapshot(snapshot) = next_world(&mut world).await else {
+            continue;
+        };
+        let fighter = &snapshot.fighters[actor];
+        if fighter.class.0 == Class::Gladiator {
+            assert_eq!(
+                fighter.health,
+                arena_sim::arena::max_health(Class::Gladiator)
+            );
+            break;
+        }
+    }
+    // The test class is refused, and the connection closed (slice 4.1).
+    world.send(choose(Class::Test)).await.unwrap();
+    loop {
+        match next_world(&mut world).await {
+            ServerMessage::Error(code) => {
+                assert_eq!(code, arena_protocol::ErrorCode::ClassNotOffered);
+                break;
+            }
+            ServerMessage::Snapshot(snapshot) => {
+                assert_eq!(snapshot.fighters[actor].class.0, Class::Gladiator);
+            }
+            _ => {}
+        }
+    }
+    drop(world);
+    // So is a `Hello` naming it, or a fixture (the same hub ticket).
+    for refused in [Class::Test, Class::TestMelee] {
+        let (mut world, _) = connect_async(play.as_str()).await.unwrap();
+        let hello = ClientMessage::Hello {
+            protocol: PROTOCOL_VERSION,
+            ticket: from_hex(&ticket).unwrap(),
+            appearance: None,
+            class: Some(WireClass(refused)),
+        };
+        world.send(Message::binary(hello.encode())).await.unwrap();
+        assert_eq!(
+            next_world(&mut world).await,
+            ServerMessage::Error(arena_protocol::ErrorCode::ClassNotOffered),
+            "{refused:?}"
+        );
+    }
 }

@@ -11,6 +11,7 @@
 use arena_protocol::{Handle, MAX_TICKET};
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::MAX_ROUND_TICKS;
+use arena_sim::classes::Class;
 use arena_sim::map::MAX_TEAM;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
@@ -83,6 +84,143 @@ impl MatchSettings {
     }
 }
 
+/// Every seat's class in a match (ADR 0095), as [`Class::index`] bytes in
+/// seat order; seats past the match's are the default class. The server
+/// decides classes when it issues tickets, and every seat's ticket carries
+/// all of them, since whichever arrives first starts the match.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeatClasses([u8; MAX_TEAM * 2]);
+
+impl Default for SeatClasses {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl SeatClasses {
+    /// Every seat the default class ([`Class::DEFAULT`]).
+    pub const DEFAULT: Self = Self([Class::DEFAULT.index(); MAX_TEAM * 2]);
+
+    /// Raw class index bytes, unchecked: only for tests that sign claims
+    /// the server never issues (an index past the last class, a class
+    /// nobody may play) and expect them refused.
+    #[doc(hidden)]
+    pub const fn unchecked_for_tests(indices: [u8; MAX_TEAM * 2]) -> Self {
+        Self(indices)
+    }
+
+    /// `classes` for the first seats, the default class for the rest;
+    /// `None` for more than a match's seats or a class nobody may play.
+    pub fn new(classes: &[Class]) -> Option<Self> {
+        if classes.len() > MAX_TEAM * 2 || !classes.iter().all(|&class| is_seatable(class)) {
+            return None;
+        }
+        let mut out = Self::default();
+        for (slot, class) in out.0.iter_mut().zip(classes) {
+            *slot = class.index();
+        }
+        Some(out)
+    }
+
+    /// The classes of the first `seats` seats, if every one is a class a
+    /// seat may play and every seat past them is the default class.
+    pub fn seats(self, seats: usize) -> Option<Vec<Class>> {
+        if seats > MAX_TEAM * 2
+            || self.0[seats..]
+                .iter()
+                .any(|&index| index != Class::DEFAULT.index())
+        {
+            return None;
+        }
+        self.0[..seats]
+            .iter()
+            .map(|&index| Class::from_index(index).filter(|&class| is_seatable(class)))
+            .collect()
+    }
+}
+
+/// Whether a seat may play `class`: the combat data marks it playable.
+pub fn is_seatable(class: Class) -> bool {
+    arena_sim::data::CombatData::embedded().is_playable(class)
+}
+
+/// Why a requested class cannot be given to a seat.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClassError {
+    /// No class has this id.
+    Unknown(String),
+    /// The class exists but cannot be played yet (its kit is not built).
+    NotPlayable(Class),
+    /// A test fixture (ADR 0099): seated only by id on development and
+    /// custom paths, never chosen at the door.
+    NotOffered(Class),
+    /// Kept for custom matches (`custom_only`, slice 4.1): a custom lobby
+    /// may seat it; a queue, a challenge or the hub may not.
+    CustomOnly(Class),
+}
+
+impl std::fmt::Display for ClassError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unknown(id) => write!(f, "unknown class {id:?}"),
+            Self::NotPlayable(class) => write!(f, "class {} cannot be played yet", class.id()),
+            Self::NotOffered(class) => write!(f, "class {} is a test fixture", class.id()),
+            Self::CustomOnly(class) => {
+                write!(f, "class {} is kept for custom matches", class.id())
+            }
+        }
+    }
+}
+
+/// The class a seat asked for by data id (ADR 0095): none is the default
+/// class; an unknown id or a class that cannot be played is refused, never
+/// silently swapped. A test fixture (`test_melee`, ADR 0099) is playable, so
+/// this development and custom path (`/dev/match?classes=`, issued tickets)
+/// seats it; the door asks [`offered_class`] instead.
+pub fn seat_class(id: Option<&str>) -> Result<Class, ClassError> {
+    let Some(id) = id else {
+        return Ok(Class::DEFAULT);
+    };
+    let class = Class::from_id(id).ok_or_else(|| ClassError::Unknown(id.to_owned()))?;
+    if is_seatable(class) {
+        Ok(class)
+    } else {
+        Err(ClassError::NotPlayable(class))
+    }
+}
+
+/// The class a player chose at the door for a queued, ranked or challenge
+/// match (ADR 0097): as [`custom_class`], and a class kept for custom
+/// matches (the test class, slice 4.1) is refused too. None is the player
+/// default ([`Class::PLAYER_DEFAULT`]).
+pub fn offered_class(id: Option<&str>) -> Result<Class, ClassError> {
+    let class = custom_class(id)?;
+    if arena_sim::data::CombatData::embedded().is_custom_only(class) {
+        Err(ClassError::CustomOnly(class))
+    } else {
+        Ok(class)
+    }
+}
+
+/// The class a player chose at the door for a custom lobby or as their
+/// standing choice (`set_class`; ADR 0097): as [`seat_class`], and a test
+/// fixture is refused too (ADR 0099), so no client, modified or not, plays
+/// one in a match it formed there. A class kept for custom matches is
+/// allowed; each queue, challenge and its match check it again
+/// ([`offered_class`], the door's queue task). None is the player default
+/// ([`Class::PLAYER_DEFAULT`]).
+pub fn custom_class(id: Option<&str>) -> Result<Class, ClassError> {
+    let Some(id) = id else {
+        return Ok(Class::PLAYER_DEFAULT);
+    };
+    let class = seat_class(Some(id))?;
+    if arena_sim::data::CombatData::embedded().is_offered_in_custom(class) {
+        Ok(class)
+    } else {
+        Err(ClassError::NotOffered(class))
+    }
+}
+
 /// The connection's signed role inside a match. Player seat tickets and
 /// spectator tickets are distinct variants and never interchangeable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -117,15 +255,20 @@ pub struct Claims {
     /// The account holds the admin role (from deploy configuration when the
     /// ticket was issued); shown as a tag beside the handle.
     pub admin: bool,
+    /// Every seat's class (ADR 0095); the default class throughout for hub
+    /// worlds.
+    pub classes: SeatClasses,
 }
 
-/// Who a ticket is for: the logged-in account, the handle to show, and
-/// whether the account is an admin.
+/// Who a ticket is for: the logged-in account, the handle to show, whether
+/// the account is an admin, and the class the seat plays (`None` is the
+/// default class; slice 0.7 fills it from the player's choice).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Holder {
     pub account: Option<u64>,
     pub handle: Option<Handle>,
     pub admin: bool,
+    pub class: Option<Class>,
 }
 
 impl Claims {
@@ -153,6 +296,7 @@ impl Claims {
             (1..=MAX_TEAM).contains(&usize::from(self.team_size))
         };
         if !team_size_valid
+            || self.seat_classes().is_none()
             || !self.settings.is_none_or(MatchSettings::is_valid)
             || self.account == Some(0)
             || !self.handle.is_none_or(|handle| handle.is_valid())
@@ -165,6 +309,11 @@ impl Claims {
             Role::Spectator => self.settings.is_none_or(|s| s.allow_spectators),
             Role::Hub => true,
         }
+    }
+    /// Every seat's class, in seat order (none for a hub world), if each
+    /// is a class a seat may play.
+    pub fn seat_classes(&self) -> Option<Vec<Class>> {
+        self.classes.seats(2 * usize::from(self.team_size))
     }
     /// Whether the claims describe a playable place: a match seat or a hub
     /// world (never true for spectators).
@@ -232,6 +381,37 @@ pub fn issue_custom_match_with_spectators(
     issue_match_full(key, team_size, Some(settings), spectators, expires)
 }
 
+/// Issues seat tickets (and `spectators` spectator tickets) for a match
+/// whose seat `i` plays `classes[i]` (the default class past the list;
+/// ADR 0095). `None` when the team size is invalid, there are more classes
+/// than seats, or a class cannot be played.
+pub fn issue_match_with_classes(
+    key: &TicketKey,
+    team_size: usize,
+    classes: &[Class],
+    spectators: usize,
+    expires: u64,
+) -> Option<NewMatch> {
+    if classes.len() > 2 * team_size {
+        return None;
+    }
+    let seats: Vec<Holder> = classes
+        .iter()
+        .map(|&class| Holder {
+            class: Some(class),
+            ..Holder::default()
+        })
+        .collect();
+    issue_seats(
+        key,
+        team_size,
+        None,
+        &seats,
+        &vec![Holder::default(); spectators],
+        expires,
+    )
+}
+
 fn issue_match_full(
     key: &TicketKey,
     team_size: usize,
@@ -251,7 +431,9 @@ fn issue_match_full(
 
 /// Issues a ticket per seat, carrying `seats[i]`'s account and handle
 /// (missing entries get none), and one spectator ticket per entry of
-/// `spectators`. `None` when the team size or settings are invalid, or when
+/// `spectators`. Every ticket carries every seat's class (`seats[i].class`,
+/// the default class where missing; ADR 0095). `None` when the team size or
+/// settings are invalid, when a seat's class cannot be played, or when
 /// spectators are asked for while `settings` forbids them.
 pub fn issue_seats(
     key: &TicketKey,
@@ -267,6 +449,15 @@ pub fn issue_seats(
     {
         return None;
     }
+    let seat_classes: Vec<Class> = (0..2 * team_size)
+        .map(|seat| {
+            seats
+                .get(seat)
+                .and_then(|holder| holder.class)
+                .unwrap_or(Class::DEFAULT)
+        })
+        .collect();
+    let classes = SeatClasses::new(&seat_classes)?;
     // Account 0 is never issued (treated as a guest); invalid handles drop.
     // Admin only with an account.
     let holder = |slot: Option<&Holder>| {
@@ -291,6 +482,7 @@ pub fn issue_seats(
                 account: holder(seats.get(seat)).0,
                 handle: holder(seats.get(seat)).1,
                 admin: holder(seats.get(seat)).2,
+                classes,
             }))
         })
         .collect();
@@ -307,6 +499,7 @@ pub fn issue_seats(
                 account: holder(Some(spectator)).0,
                 handle: holder(Some(spectator)).1,
                 admin: holder(Some(spectator)).2,
+                classes,
             }))
         })
         .collect();
@@ -340,6 +533,7 @@ pub fn issue_hub(
         account,
         handle: holder.handle.filter(Handle::is_valid),
         admin: holder.admin && account.is_some(),
+        classes: SeatClasses::default(),
     })
 }
 
@@ -477,6 +671,7 @@ mod tests {
         account: None,
         handle: None,
         admin: false,
+        classes: SeatClasses::DEFAULT,
     };
 
     #[test]
@@ -521,6 +716,7 @@ mod tests {
             account,
             handle,
             admin: account == Some(0xabc),
+            class: None,
         };
         let rook = Handle::new("Rook", 7);
         let created = issue_seats(
@@ -715,6 +911,7 @@ mod tests {
                 account: Some(5),
                 handle,
                 admin: true,
+                class: None,
             },
             1_000,
         );
@@ -736,6 +933,7 @@ mod tests {
                 account: Some(0),
                 handle: None,
                 admin: true,
+                class: None,
             },
             1_000,
         );
@@ -782,5 +980,124 @@ mod tests {
         assert!(!key(1).verify_signed("world-directory", b"{ }", &tag));
         assert!(!key(1).verify_signed("world-directory", b"{}", "zz"));
         assert!(!key(1).verify_signed("world-directory", b"{}", &tag[..10]));
+    }
+
+    /// Each seat's class travels signed in every seat's ticket (ADR 0095):
+    /// the server issues only classes a seat may play, a missing one is the
+    /// default class, and claims naming anything else are refused.
+    #[test]
+    fn seat_classes_are_issued_signed_and_checked() {
+        assert_eq!(seat_class(None), Ok(Class::DEFAULT));
+        assert_eq!(seat_class(Some("plaguedoctor")), Ok(Class::PlagueDoctor));
+        assert_eq!(seat_class(Some("test")), Ok(Class::Test));
+        // A test fixture is seated by id on the development path, never
+        // offered at the door (ADR 0099).
+        assert_eq!(seat_class(Some("test_melee")), Ok(Class::TestMelee));
+        assert_eq!(
+            offered_class(Some("test_melee")),
+            Err(ClassError::NotOffered(Class::TestMelee))
+        );
+        assert_eq!(
+            custom_class(Some("test_melee")),
+            Err(ClassError::NotOffered(Class::TestMelee))
+        );
+        // A player who chose none plays the player default (slice 4.1).
+        assert_eq!(offered_class(None), Ok(Class::PLAYER_DEFAULT));
+        assert_eq!(custom_class(None), Ok(Class::PLAYER_DEFAULT));
+        // The test class: custom lobbies only (slice 4.1).
+        assert_eq!(custom_class(Some("test")), Ok(Class::Test));
+        assert_eq!(
+            offered_class(Some("test")),
+            Err(ClassError::CustomOnly(Class::Test))
+        );
+        assert_eq!(offered_class(Some("plaguedoctor")), Ok(Class::PlagueDoctor));
+        // Playable since its bots play its kit (ADR 0126).
+        assert_eq!(offered_class(Some("gladiator")), Ok(Class::Gladiator));
+        assert_eq!(offered_class(Some("nightblade")), Ok(Class::Nightblade));
+        // A class whose kit is not built yet would be refused; every
+        // roster class is offered since the Wildkeeper, the Bloodbinder
+        // and the Tidesinger.
+        assert_eq!(offered_class(Some("bloodbinder")), Ok(Class::Bloodbinder));
+        assert_eq!(offered_class(Some("wildkeeper")), Ok(Class::Wildkeeper));
+        assert_eq!(
+            seat_class(Some("paladin")),
+            Err(ClassError::Unknown("paladin".into()))
+        );
+        assert_eq!(seat_class(Some("gladiator")), Ok(Class::Gladiator));
+        assert_eq!(seat_class(Some("nightblade")), Ok(Class::Nightblade));
+        assert_eq!(seat_class(Some("tidesinger")), Ok(Class::Tidesinger));
+
+        let created = issue_match_with_classes(
+            &key(1),
+            2,
+            &[Class::PlagueDoctor, Class::Test, Class::PlagueDoctor],
+            1,
+            100,
+        )
+        .unwrap();
+        for ticket in created.tickets.iter().chain(&created.spectator_tickets) {
+            let claims = key(1).verify(&from_hex(ticket).unwrap(), 0).unwrap();
+            assert!(claims.is_valid());
+            // The fourth seat was given none: the default class.
+            assert_eq!(
+                claims.seat_classes(),
+                Some(vec![
+                    Class::PlagueDoctor,
+                    Class::Test,
+                    Class::PlagueDoctor,
+                    Class::DEFAULT
+                ])
+            );
+        }
+        // More classes than seats issue nothing (a class nobody may play
+        // would too; every roster class is playable now).
+        assert!(issue_match_with_classes(&key(1), 1, &[Class::Test; 3], 0, 100).is_none());
+        // Plain matches and hub worlds are the default class throughout.
+        let plain = issue_match(&key(1), 1, 100).unwrap();
+        let claims = key(1)
+            .verify(&from_hex(&plain.tickets[0]).unwrap(), 0)
+            .unwrap();
+        assert_eq!(claims.seat_classes(), Some(vec![Class::DEFAULT; 2]));
+        let hub = key(1)
+            .verify(&issue_hub(&key(1), 5, 6, Holder::default(), 100), 0)
+            .unwrap();
+        assert!(hub.is_valid());
+        assert_eq!(hub.seat_classes(), Some(Vec::new()));
+
+        // Claims the server never issues are refused: an index past the
+        // last class, a class on a seat past the match's, and a hub ticket
+        // with a class.
+        let claims = key(1)
+            .verify(&from_hex(&plain.tickets[0]).unwrap(), 0)
+            .unwrap();
+        let mut bytes = [Class::DEFAULT.index(); MAX_TEAM * 2];
+        for (seat, index) in [
+            (0, u8::try_from(Class::ALL.len()).unwrap()),
+            (2, Class::PlagueDoctor.index()),
+        ] {
+            let mut bad = bytes;
+            bad[seat] = index;
+            let bad = Claims {
+                classes: SeatClasses(bad),
+                ..claims
+            };
+            assert!(!bad.is_valid(), "seat {seat} class {index}");
+            assert_eq!(bad.seat_classes(), None);
+        }
+        bytes[0] = Class::PlagueDoctor.index();
+        assert!(
+            !Claims {
+                classes: SeatClasses(bytes),
+                ..hub
+            }
+            .is_valid()
+        );
+        assert!(
+            Claims {
+                classes: SeatClasses(bytes),
+                ..claims
+            }
+            .is_valid()
+        );
     }
 }

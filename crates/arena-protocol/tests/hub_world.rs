@@ -36,7 +36,7 @@ fn a_world_snapshot_round_trips_and_rebuilds_the_world() {
         arena.advance(&[]);
     }
     let sent = snapshot(&arena);
-    assert_eq!(sent.hash, arena.state_hash());
+    assert_eq!(sent.hash, arena_protocol::shared_state_hash(&arena));
     let frame = ServerMessage::Snapshot(sent.clone()).encode();
     assert!(frame.len() <= MAX_SERVER_FRAME);
     let Ok(ServerMessage::Snapshot(received)) = ServerMessage::decode(&frame) else {
@@ -44,7 +44,7 @@ fn a_world_snapshot_round_trips_and_rebuilds_the_world() {
     };
     assert_eq!(received, sent);
     let rebuilt = received.hub_arena().expect("a valid world");
-    assert_eq!(rebuilt.state_hash(), received.hash);
+    assert_eq!(received.shared_hash(), received.hash);
     assert_eq!(rebuilt.slots(), arena.slots());
     assert_eq!(rebuilt.fighters(), arena.fighters());
     assert_eq!(
@@ -57,9 +57,46 @@ fn a_world_snapshot_round_trips_and_rebuilds_the_world() {
     assert!(snapshot(&practice).hub_arena().is_none());
 }
 
+/// A world's pets and healing dummies (ADR 0110 and 0075 amended
+/// 2026-12-15) go on the wire as slots of their own and rebuild the world.
+#[test]
+fn a_world_with_pets_and_healing_dummies_round_trips() {
+    let (mut arena, players) = world(2);
+    arena
+        .change_class(players[0], arena_sim::classes::Class::Wildkeeper)
+        .unwrap();
+    for _ in 0..3 {
+        arena.advance(&[]);
+    }
+    let pet = (0..arena.fighters().len())
+        .find(|&slot| arena.fighters()[slot].unit.is_some())
+        .expect("the hound rose");
+    let sent = snapshot(&arena);
+    let roster = sent.roster.as_ref().unwrap();
+    assert_eq!(roster.slots[pet].occupant, WireOccupant::Summon);
+    let healing = roster
+        .slots
+        .iter()
+        .filter(|slot| slot.occupant == WireOccupant::HealingDummy)
+        .count();
+    assert_eq!(healing, arena_sim::hub::HEALING_POSTS.len());
+    let Ok(ServerMessage::Snapshot(received)) = decode(sent.clone()) else {
+        panic!("decodes");
+    };
+    assert_eq!(received, sent);
+    let rebuilt = received.hub_arena().expect("a valid world");
+    assert_eq!(rebuilt.slots(), arena.slots());
+    assert_eq!(rebuilt.fighters(), arena.fighters());
+    assert_eq!(received.shared_hash(), received.hash);
+    // A pet slot whose fighter is no pet is refused.
+    let mut wrong = sent.clone();
+    wrong.fighters[pet].unit = None;
+    assert!(refused(wrong));
+}
+
 #[test]
 fn world_snapshots_stay_small() {
-    // A full world without events: 44 fighters and their slots, sent in
+    // A full world without events: 28 fighters and their slots, sent in
     // full once a second (deltas between).
     let (arena, _) = world(HUB_PLAYER_CAP);
     let size = ServerMessage::Snapshot(snapshot(&arena)).encode().len();
@@ -101,8 +138,9 @@ fn inconsistent_world_snapshots_are_refused() {
     // A training enemy with a cast would act.
     let mut casting = good.clone();
     casting.fighters[0].active_cast = Some(WireCast {
-        spell: WireSpell::RiftBolt,
+        spell: WireSpell::named("rift_bolt"),
         target: Some(players[0] as u8),
+        point: None,
         remaining_ticks: 1,
         total_ticks: 45,
     });
@@ -111,8 +149,9 @@ fn inconsistent_world_snapshots_are_refused() {
     // Nothing may aim at a vacant slot.
     let mut aimed = good.clone();
     aimed.fighters[players[0]].active_cast = Some(WireCast {
-        spell: WireSpell::Mend,
+        spell: WireSpell::named("mend"),
         target: Some(players[2] as u8),
+        point: None,
         remaining_ticks: 1,
         total_ticks: 45,
     });
@@ -131,28 +170,28 @@ fn inconsistent_world_snapshots_are_refused() {
     // Past the largest roster.
     let (full, _) = world(HUB_PLAYER_CAP);
     let mut over = snapshot(&full);
-    // An extra vacant slot, valid in every other way.
-    over.fighters.push(arena_protocol::FighterState::new(
-        &arena_sim::arena::vacant_fighter(),
-        false,
-    ));
-    let roster = over.roster.as_mut().unwrap();
-    roster.slots.push(arena_sim::arena::Slot::VACANT.into());
-    assert!(over.fighters.len() > MAX_WORLD_FIGHTERS);
+    // Vacant slots past the most, valid in every other way.
+    while over.fighters.len() <= MAX_WORLD_FIGHTERS {
+        over.fighters.push(arena_protocol::FighterState::new(
+            &arena_sim::arena::vacant_fighter(),
+            false,
+        ));
+        let roster = over.roster.as_mut().unwrap();
+        roster.slots.push(arena_sim::arena::Slot::VACANT.into());
+    }
     assert!(refused(over));
 
     // A match snapshot keeps its own rules: an odd roster is refused.
     let practice = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
     let mut odd = snapshot(&practice);
-    odd.fighters.push(odd.fighters[0]);
+    odd.fighters.push(odd.fighters[0].clone());
     assert!(refused(odd));
 }
 
 #[test]
 fn events_name_any_slot_of_a_world() {
-    let (_, players) = world(HUB_PLAYER_CAP);
-    let last = *players.last().unwrap();
-    assert_eq!(last, MAX_WORLD_FIGHTERS - 1);
+    // The last slot a world may have (a pet's, ADR 0110 amended).
+    let last = MAX_WORLD_FIGHTERS - 1;
     let event = ArenaEvent::Jumped { actor: last };
     assert_eq!(
         WireEvent::for_recipient(&event, last),
@@ -172,7 +211,9 @@ fn hub_welcome() -> Welcome {
         tick: 9,
         tick_rate: 30,
         round_ticks: MAX_ROUND_TICKS,
+        preparation_ticks: 0,
         rules: RULES_VERSION,
+        data: arena_protocol::data_version(),
         map: 1,
         spectator: false,
         hub: true,
@@ -203,6 +244,7 @@ fn hub_welcomes_are_checked() {
     }));
     assert!(!ok(Welcome {
         round_ticks: 600,
+        preparation_ticks: 0,
         ..hub_welcome()
     }));
     assert!(!ok(Welcome {
@@ -273,7 +315,7 @@ fn prediction_in_a_world_replays_unacknowledged_movement_exactly() {
     for _ in 4..10 {
         server.advance(&inputs);
     }
-    assert_eq!(predictor.predicted(), Some(server.fighters()[me]));
+    assert_eq!(predictor.predicted(), Some(server.fighters()[me].clone()));
     assert_eq!(predictor.pending(), 6);
 
     let mut at_ten = snapshot(&server);
@@ -368,7 +410,7 @@ fn a_corrected_world_prediction_counts_the_correction() {
     let moved = predictor.reconcile_hub(&now, me).unwrap();
     assert!(moved > 0);
     assert_eq!(predictor.corrections(), 1);
-    assert_eq!(predictor.predicted(), Some(server.fighters()[me]));
+    assert_eq!(predictor.predicted(), Some(server.fighters()[me].clone()));
 }
 
 // Deltas for worlds (ADR 0057's last step).
@@ -433,9 +475,9 @@ fn world_deltas_rebuild_the_next_snapshot_exactly() {
 }
 
 #[test]
-fn a_world_of_forty_fits_in_a_frame() {
+fn a_full_world_of_players_fits_in_a_frame() {
     let (arena, _) = world(HUB_PLAYER_CAP);
-    assert_eq!(HUB_PLAYER_CAP, 40);
+    assert_eq!(HUB_PLAYER_CAP, 20);
     let full = ServerMessage::Snapshot(snapshot(&arena)).encode();
     assert!(full.len() < MAX_SERVER_FRAME / 4, "{}", full.len());
 }

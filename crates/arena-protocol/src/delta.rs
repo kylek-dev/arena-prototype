@@ -6,36 +6,75 @@
 //! [`crate::ServerMessage::WorldDelta`] (ADR 0057's last step), where a
 //! world's snapshots, filtered per player, are the larger stream.
 
-use arena_sim::spells::SpellId;
 use serde::{Deserialize, Serialize};
 
+use crate::cooldowns::{CooldownList, take_cooldown_list};
 use crate::{
-    DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_FIGHTERS, MAX_SERVER_FRAME,
-    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAuras, WireBufferedCast, WireCast, WireResult,
-    WireRoster, valid_snapshot,
+    DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_MATCH_FIGHTERS, MAX_SERVER_FRAME,
+    MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAnchors, WireAreas, WireAuras, WireBufferedCast,
+    WireCast, WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult,
+    WireRoster, WireTempo, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
 /// bits 0..=6 so ordinary ground-combat ticks encode the mask as 1 varint byte.
-pub const MASK_DX: u16 = 1 << 0;
-pub const MASK_DZ: u16 = 1 << 1;
-pub const MASK_DFACING: u16 = 1 << 2;
-pub const MASK_RESOURCE: u16 = 1 << 3;
-pub const MASK_HEALTH: u16 = 1 << 4;
-pub const MASK_GCD: u16 = 1 << 5;
-pub const MASK_COOLDOWNS: u16 = 1 << 6;
-pub const MASK_ACTIVE_CAST: u16 = 1 << 7;
-pub const MASK_DHEIGHT: u16 = 1 << 8;
-pub const MASK_DVEL: u16 = 1 << 9;
-pub const MASK_DMOMENTUM: u16 = 1 << 10;
-pub const MASK_LOCKOUT: u16 = 1 << 11;
-pub const MASK_CONNECTED_FLIP: u16 = 1 << 12;
-pub const MASK_BUFFERED_CAST: u16 = 1 << 13;
+pub const MASK_DX: u32 = 1 << 0;
+pub const MASK_DZ: u32 = 1 << 1;
+pub const MASK_DFACING: u32 = 1 << 2;
+/// Any resource changed: the whole resource list follows (ADR 0094).
+pub const MASK_RESOURCE: u32 = 1 << 3;
+pub const MASK_HEALTH: u32 = 1 << 4;
+pub const MASK_GCD: u32 = 1 << 5;
+pub const MASK_COOLDOWNS: u32 = 1 << 6;
+pub const MASK_ACTIVE_CAST: u32 = 1 << 7;
+pub const MASK_DHEIGHT: u32 = 1 << 8;
+pub const MASK_DVEL: u32 = 1 << 9;
+pub const MASK_DMOMENTUM: u32 = 1 << 10;
+/// The lockouts differ from the previous snapshot's after plain countdown
+/// (an interrupt locked a school; the whole list follows, ADR 0107,
+/// protocol 29).
+pub const MASK_LOCKOUT: u32 = 1 << 11;
+pub const MASK_CONNECTED_FLIP: u32 = 1 << 12;
+pub const MASK_BUFFERED_CAST: u32 = 1 << 13;
 /// Auras differ from the previous snapshot's after plain decay (ADR 0064).
-pub const MASK_AURAS: u16 = 1 << 14;
-/// Mask bits a decoder accepts.
-const MASK_KNOWN: u16 = (1 << 15) - 1;
-const _: () = assert!(SpellId::COUNT <= 32, "cooldown masks are u32");
+pub const MASK_AURAS: u32 = 1 << 14;
+/// The class changed (a hub slot holding someone new, ADR 0095); encoded
+/// first, before the fields it gives meaning to.
+pub const MASK_CLASS: u32 = 1 << 15;
+/// Diminishing returns differ from the previous snapshot's after plain
+/// decay (ADR 0098, protocol 20; the mask became a `u32`, whose varint is
+/// byte for byte the old `u16`'s below this bit).
+pub const MASK_DR: u32 = 1 << 16;
+/// The swing timer did not simply count down (a swing restarted it;
+/// ADR 0099, protocol 21).
+pub const MASK_SWING: u32 = 1 << 17;
+/// The enemy the fighter's weapon is engaged with changed (ADR 0099,
+/// protocol 21).
+pub const MASK_ENGAGED: u32 = 1 << 18;
+/// The telegraphs and zones differ from the previous snapshot's after plain
+/// countdown (one acted, began, ended, or its slots changed; ADR 0102,
+/// protocol 24).
+pub const MASK_AREAS: u32 = 1 << 19;
+/// The timed move differs from the previous snapshot's after plain
+/// countdown (one began, ended early or changed; ADR 0106, protocol 28).
+pub const MASK_MOTION: u32 = 1 << 20;
+/// The resource timing differs from the previous snapshot's after plain
+/// countdown (a hold restarted, a beat began or ended early; ADR 0108,
+/// protocol 30).
+pub const MASK_TEMPO: u32 = 1 << 21;
+/// A summon's own state changed, or the fighter became or stopped being one
+/// (ADR 0110, protocol 32).
+pub const MASK_UNIT: u32 = 1 << 22;
+/// The fighter became or stopped being hidden from the recipient (a
+/// stealthed enemy beyond its detection radius, ADR 0112, protocol 35):
+/// the flag flips; its fields change as any field does.
+pub const MASK_HIDDEN_FLIP: u32 = 1 << 23;
+/// The ground anchors differ from the previous snapshot's after plain
+/// countdown (one opened, closed or began to flare; ADR 0117, protocol
+/// 38).
+pub const MASK_ANCHORS: u32 = 1 << 24;
+/// Every bit a mask may set.
+const MASK_ALL: u32 = (MASK_ANCHORS << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,22 +127,33 @@ pub struct DeltaSize {
 /// Lossless delta for one fighter relative to `prev` after `tick_delta` ticks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FighterDelta {
-    pub mask: u16,
+    pub mask: u32,
+    pub class: WireClass,
     pub dx: i32,
     pub dz: i32,
     pub dfacing: i32,
-    pub resource: u16,
-    pub health: u16,
+    /// Every resource value, sent whole when any changed.
+    pub resources: WireResources,
+    pub health: u32,
     pub gcd_remaining: u32,
-    pub cooldown_mask: u32,
-    pub cooldown_values: [u32; SpellId::COUNT],
+    /// `(spell index, ticks)` for every cooldown that did not simply count
+    /// down, in index order (a cooldown list on the wire, ADR 0093).
+    pub cooldown_changes: Vec<(usize, u32)>,
     pub active_cast: Option<WireCast>,
     pub dheight: i32,
     pub dvel: i32,
     pub dmomentum: [i32; 2],
-    pub lockout_remaining: u32,
+    pub lockouts: WireLockouts,
     pub buffered_cast: Option<WireBufferedCast>,
     pub auras: WireAuras,
+    pub diminishing: WireDiminishing,
+    pub swing_remaining: u32,
+    pub engaged: Option<crate::WireEngaged>,
+    pub areas: WireAreas,
+    pub motion: Option<WireMotion>,
+    pub tempo: WireTempo,
+    pub unit: Option<crate::WireUnit>,
+    pub anchors: WireAnchors,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -182,20 +232,115 @@ fn expected_auras(prev: WireAuras, tick_delta: u64) -> WireAuras {
     WireAuras(arena_sim::auras::Auras::from_list(&decayed).unwrap_or_default())
 }
 
+/// `prev`'s telegraphs and zones after `tick_delta` ticks of plain
+/// countdown (ADR 0102): each `tick_delta` shorter, those that would reach
+/// 0 gone (what they became is sent).
+fn expected_areas(prev: &WireAreas, tick_delta: u64) -> WireAreas {
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    WireAreas(
+        prev.0
+            .iter()
+            .filter(|area| area.remaining_ticks > dt)
+            .map(|area| arena_sim::zones::GroundArea {
+                remaining_ticks: area.remaining_ticks - dt,
+                ..*area
+            })
+            .collect(),
+    )
+}
+
+/// `prev`'s ground anchors after `tick_delta` ticks of plain countdown
+/// (ADR 0117): an idle anchor's lifetime, a flaring one's flare, each
+/// `tick_delta` shorter, those that would reach 0 gone (what closing them
+/// did is sent).
+fn expected_anchors(prev: &WireAnchors, tick_delta: u64) -> WireAnchors {
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    WireAnchors(
+        prev.0
+            .iter()
+            .filter_map(|anchor| match anchor.flare {
+                // `then`, not `then_some`: the subtraction must wait for
+                // the test, or a move or flare ending this tick underflows.
+                Some(flare) => (flare.remaining_ticks > dt).then(|| arena_sim::anchors::Anchor {
+                    flare: Some(arena_sim::anchors::Flare {
+                        remaining_ticks: flare.remaining_ticks - dt,
+                        ..flare
+                    }),
+                    ..*anchor
+                }),
+                None => (anchor.remaining_ticks > dt).then(|| arena_sim::anchors::Anchor {
+                    remaining_ticks: anchor.remaining_ticks - dt,
+                    ..*anchor
+                }),
+            })
+            .collect(),
+    )
+}
+
+/// `prev`'s timed move after `tick_delta` ticks of plain countdown
+/// (ADR 0106): `tick_delta` shorter, gone once it would reach 0 (a move
+/// that ends early, on arrival or at a wall, is sent).
+fn expected_motion(prev: Option<WireMotion>, tick_delta: u64) -> Option<WireMotion> {
+    let motion = prev?;
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    (motion.remaining_ticks > dt).then(|| WireMotion {
+        remaining_ticks: motion.remaining_ticks - dt,
+        ..motion
+    })
+}
+
+/// `prev`'s resource timing after `tick_delta` ticks of plain countdown
+/// (ADR 0108): every hold `tick_delta` shorter (not below 0), the beat
+/// too, gone once it would reach 0.
+fn expected_tempo(prev: WireTempo, tick_delta: u64) -> WireTempo {
+    WireTempo(prev.0.after(tick_delta))
+}
+
+/// `prev`'s lockouts after `tick_delta` ticks of plain countdown
+/// (ADR 0107): each `tick_delta` shorter, those that would reach 0 gone.
+fn expected_lockouts(prev: WireLockouts, tick_delta: u64) -> WireLockouts {
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    let mut locks = arena_sim::schools::Lockouts::EMPTY;
+    for (school, ticks) in prev.0.active() {
+        locks.set(school, ticks.saturating_sub(dt));
+    }
+    WireLockouts(locks)
+}
+
+/// `prev`'s diminishing returns after `tick_delta` ticks of plain decay: a
+/// window at `t` runs on while `t > tick_delta`, `tick_delta` shorter, and
+/// resets otherwise (ADR 0098).
+fn expected_diminishing(prev: WireDiminishing, tick_delta: u64) -> WireDiminishing {
+    let mut dr = arena_sim::diminishing::Diminishing::EMPTY;
+    let dt = u32::try_from(tick_delta).unwrap_or(u32::MAX);
+    for (kind, entry) in prev.0.active() {
+        if entry.ticks_left > dt {
+            dr.set(
+                kind,
+                arena_sim::diminishing::DrEntry {
+                    ticks_left: entry.ticks_left - dt,
+                    ..entry
+                },
+            );
+        }
+    }
+    WireDiminishing(dr)
+}
+
 impl SnapshotDelta {
     /// Builds a lossless delta from `prev` to `curr` and returns per-field
     /// change counts. Returns `None` if `curr.tick < prev.tick`, the roster
     /// size changed, one is a hub world's and the other not, or the fighter
-    /// count is out of bounds (`2..=MAX_FIGHTERS` and even for a match,
-    /// `1..=MAX_WORLD_FIGHTERS` for a world) — caller must send a full
-    /// keyframe instead.
+    /// count is out of bounds (`2..=MAX_MATCH_FIGHTERS` for a match, its
+    /// summons included, `1..=MAX_WORLD_FIGHTERS` for a world) — caller must
+    /// send a full keyframe instead.
     pub fn from_pair(prev: &Snapshot, curr: &Snapshot) -> Option<(Self, FieldChangeCounts)> {
         let count = curr.fighters.len();
         let world = curr.roster.is_some();
         let bounded = if world {
             (1..=MAX_WORLD_FIGHTERS).contains(&count)
         } else {
-            (2..=MAX_FIGHTERS).contains(&count) && count.is_multiple_of(2)
+            (2..=MAX_MATCH_FIGHTERS).contains(&count)
         };
         if curr.tick < prev.tick
             || prev.roster.is_some() != world
@@ -216,6 +361,10 @@ impl SnapshotDelta {
         for (p, c) in prev.fighters.iter().zip(&curr.fighters) {
             counts.fighter_ticks += 1;
             let mut d = FighterDelta::default();
+            if c.class != p.class {
+                d.mask |= MASK_CLASS;
+                d.class = c.class;
+            }
             if c.x != p.x {
                 d.mask |= MASK_DX;
                 d.dx = c.x.wrapping_sub(p.x);
@@ -233,9 +382,9 @@ impl SnapshotDelta {
                 d.dfacing = i32::from(c.facing.wrapping_sub(p.facing) as i16);
                 counts.facing_changed += 1;
             }
-            if c.resource != p.resource {
+            if c.resources != p.resources {
                 d.mask |= MASK_RESOURCE;
-                d.resource = c.resource;
+                d.resources = c.resources;
                 counts.resource_changed += 1;
             }
             if c.health != p.health {
@@ -244,8 +393,12 @@ impl SnapshotDelta {
                 counts.health_changed += 1;
             }
 
+            // Both snapshots hold one cooldown per spell of the same data.
+            if c.cooldowns.0.len() != p.cooldowns.0.len() {
+                return None;
+            }
             let raw_timer_changed = c.gcd_remaining != p.gcd_remaining
-                || c.lockout_remaining != p.lockout_remaining
+                || c.lockouts != p.lockouts
                 || c.cooldowns != p.cooldowns;
             if raw_timer_changed {
                 counts.timers_raw_changed += 1;
@@ -256,21 +409,18 @@ impl SnapshotDelta {
                 d.gcd_remaining = c.gcd_remaining;
                 unexpected_timer = true;
             }
-            if c.lockout_remaining != expected_timer(p.lockout_remaining, tick_delta) {
+            if c.lockouts != expected_lockouts(p.lockouts, tick_delta) {
                 d.mask |= MASK_LOCKOUT;
-                d.lockout_remaining = c.lockout_remaining;
+                d.lockouts = c.lockouts;
                 unexpected_timer = true;
             }
-            let mut cd_mask = 0u32;
-            for idx in 0..SpellId::COUNT {
-                if c.cooldowns[idx] != expected_timer(p.cooldowns[idx], tick_delta) {
-                    cd_mask |= 1u32 << idx;
-                    d.cooldown_values[idx] = c.cooldowns[idx];
+            for (idx, (&now, &before)) in c.cooldowns.0.iter().zip(&p.cooldowns.0).enumerate() {
+                if now != expected_timer(before, tick_delta) {
+                    d.cooldown_changes.push((idx, now));
                 }
             }
-            if cd_mask != 0 {
+            if !d.cooldown_changes.is_empty() {
                 d.mask |= MASK_COOLDOWNS;
-                d.cooldown_mask = cd_mask;
                 unexpected_timer = true;
             }
             if unexpected_timer {
@@ -316,9 +466,44 @@ impl SnapshotDelta {
                 d.mask |= MASK_AURAS;
                 d.auras = c.auras;
             }
+            if c.diminishing != expected_diminishing(p.diminishing, tick_delta) {
+                d.mask |= MASK_DR;
+                d.diminishing = c.diminishing;
+            }
+            if c.swing_remaining != expected_timer(p.swing_remaining, tick_delta) {
+                d.mask |= MASK_SWING;
+                d.swing_remaining = c.swing_remaining;
+            }
+            if c.engaged != p.engaged {
+                d.mask |= MASK_ENGAGED;
+                d.engaged = c.engaged;
+            }
+            if c.areas != expected_areas(&p.areas, tick_delta) {
+                d.mask |= MASK_AREAS;
+                d.areas = c.areas.clone();
+            }
+            if c.motion != expected_motion(p.motion, tick_delta) {
+                d.mask |= MASK_MOTION;
+                d.motion = c.motion;
+            }
+            if c.tempo != expected_tempo(p.tempo, tick_delta) {
+                d.mask |= MASK_TEMPO;
+                d.tempo = c.tempo;
+            }
+            if c.unit != p.unit {
+                d.mask |= MASK_UNIT;
+                d.unit = c.unit;
+            }
+            if c.anchors != expected_anchors(&p.anchors, tick_delta) {
+                d.mask |= MASK_ANCHORS;
+                d.anchors = c.anchors.clone();
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
+            }
+            if c.hidden != p.hidden {
+                d.mask |= MASK_HIDDEN_FLIP;
             }
             fighters.push(d);
         }
@@ -360,6 +545,9 @@ impl SnapshotDelta {
         .expect("delta header always encodes");
         for f in &self.fighters {
             out = postcard::to_extend(&f.mask, out).expect("mask encodes");
+            if f.mask & MASK_CLASS != 0 {
+                out = postcard::to_extend(&f.class, out).expect("class encodes");
+            }
             if f.mask & MASK_DX != 0 {
                 out = postcard::to_extend(&f.dx, out).expect("dx encodes");
             }
@@ -370,7 +558,7 @@ impl SnapshotDelta {
                 out = postcard::to_extend(&f.dfacing, out).expect("dfacing encodes");
             }
             if f.mask & MASK_RESOURCE != 0 {
-                out = postcard::to_extend(&f.resource, out).expect("resource encodes");
+                out = postcard::to_extend(&f.resources, out).expect("resources encode");
             }
             if f.mask & MASK_HEALTH != 0 {
                 out = postcard::to_extend(&f.health, out).expect("health encodes");
@@ -379,13 +567,8 @@ impl SnapshotDelta {
                 out = postcard::to_extend(&f.gcd_remaining, out).expect("gcd encodes");
             }
             if f.mask & MASK_COOLDOWNS != 0 {
-                out = postcard::to_extend(&f.cooldown_mask, out).expect("cd_mask encodes");
-                for idx in 0..SpellId::COUNT {
-                    if f.cooldown_mask & (1u32 << idx) != 0 {
-                        out = postcard::to_extend(&f.cooldown_values[idx], out)
-                            .expect("cd value encodes");
-                    }
-                }
+                out = postcard::to_extend(&CooldownList(&f.cooldown_changes), out)
+                    .expect("cooldowns encode");
             }
             if f.mask & MASK_ACTIVE_CAST != 0 {
                 out = postcard::to_extend(&f.active_cast, out).expect("cast encodes");
@@ -400,13 +583,37 @@ impl SnapshotDelta {
                 out = postcard::to_extend(&f.dmomentum, out).expect("dmomentum encodes");
             }
             if f.mask & MASK_LOCKOUT != 0 {
-                out = postcard::to_extend(&f.lockout_remaining, out).expect("lockout encodes");
+                out = postcard::to_extend(&f.lockouts, out).expect("lockouts encode");
             }
             if f.mask & MASK_BUFFERED_CAST != 0 {
                 out = postcard::to_extend(&f.buffered_cast, out).expect("buffered cast encodes");
             }
             if f.mask & MASK_AURAS != 0 {
                 out = postcard::to_extend(&f.auras, out).expect("auras encode");
+            }
+            if f.mask & MASK_DR != 0 {
+                out = postcard::to_extend(&f.diminishing, out).expect("DR encodes");
+            }
+            if f.mask & MASK_SWING != 0 {
+                out = postcard::to_extend(&f.swing_remaining, out).expect("swing encodes");
+            }
+            if f.mask & MASK_ENGAGED != 0 {
+                out = postcard::to_extend(&f.engaged, out).expect("engagement encodes");
+            }
+            if f.mask & MASK_AREAS != 0 {
+                out = postcard::to_extend(&f.areas, out).expect("areas encode");
+            }
+            if f.mask & MASK_MOTION != 0 {
+                out = postcard::to_extend(&f.motion, out).expect("motion encodes");
+            }
+            if f.mask & MASK_TEMPO != 0 {
+                out = postcard::to_extend(&f.tempo, out).expect("tempo encodes");
+            }
+            if f.mask & MASK_UNIT != 0 {
+                out = postcard::to_extend(&f.unit, out).expect("unit encodes");
+            }
+            if f.mask & MASK_ANCHORS != 0 {
+                out = postcard::to_extend(&f.anchors, out).expect("anchors encode");
             }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
@@ -428,6 +635,9 @@ impl SnapshotDelta {
         let hash_bytes = postcard_len(&self.hash);
         for f in &self.fighters {
             total += postcard_len(&f.mask);
+            if f.mask & MASK_CLASS != 0 {
+                total += postcard_len(&f.class);
+            }
             if f.mask & MASK_DX != 0 {
                 total += postcard_len(&f.dx);
             }
@@ -438,7 +648,7 @@ impl SnapshotDelta {
                 total += postcard_len(&f.dfacing);
             }
             if f.mask & MASK_RESOURCE != 0 {
-                total += postcard_len(&f.resource);
+                total += postcard_len(&f.resources);
             }
             if f.mask & MASK_HEALTH != 0 {
                 total += postcard_len(&f.health);
@@ -447,12 +657,7 @@ impl SnapshotDelta {
                 total += postcard_len(&f.gcd_remaining);
             }
             if f.mask & MASK_COOLDOWNS != 0 {
-                total += postcard_len(&f.cooldown_mask);
-                for idx in 0..SpellId::COUNT {
-                    if f.cooldown_mask & (1u32 << idx) != 0 {
-                        total += postcard_len(&f.cooldown_values[idx]);
-                    }
-                }
+                total += postcard_len(&CooldownList(&f.cooldown_changes));
             }
             if f.mask & MASK_ACTIVE_CAST != 0 {
                 total += postcard_len(&f.active_cast);
@@ -467,13 +672,37 @@ impl SnapshotDelta {
                 total += postcard_len(&f.dmomentum);
             }
             if f.mask & MASK_LOCKOUT != 0 {
-                total += postcard_len(&f.lockout_remaining);
+                total += postcard_len(&f.lockouts);
             }
             if f.mask & MASK_BUFFERED_CAST != 0 {
                 total += postcard_len(&f.buffered_cast);
             }
             if f.mask & MASK_AURAS != 0 {
                 total += postcard_len(&f.auras);
+            }
+            if f.mask & MASK_DR != 0 {
+                total += postcard_len(&f.diminishing);
+            }
+            if f.mask & MASK_SWING != 0 {
+                total += postcard_len(&f.swing_remaining);
+            }
+            if f.mask & MASK_ENGAGED != 0 {
+                total += postcard_len(&f.engaged);
+            }
+            if f.mask & MASK_MOTION != 0 {
+                total += postcard_len(&f.motion);
+            }
+            if f.mask & MASK_TEMPO != 0 {
+                total += postcard_len(&f.tempo);
+            }
+            if f.mask & MASK_UNIT != 0 {
+                total += postcard_len(&f.unit);
+            }
+            if f.mask & MASK_AREAS != 0 {
+                total += postcard_len(&f.areas);
+            }
+            if f.mask & MASK_ANCHORS != 0 {
+                total += postcard_len(&f.anchors);
             }
         }
         let events_bytes = postcard_len(&self.events);
@@ -526,7 +755,7 @@ impl SnapshotDelta {
         let limit = if prev.roster.is_some() {
             MAX_WORLD_FIGHTERS
         } else {
-            MAX_FIGHTERS
+            MAX_MATCH_FIGHTERS
         };
         if count != prev.fighters.len() || count > limit {
             return Err(DecodeError::OverLimit);
@@ -547,20 +776,39 @@ impl SnapshotDelta {
         let mut fighters = Vec::with_capacity(count);
         for base in &prev.fighters {
             let (mask, next) =
-                postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
+                postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Reject unknown reserved mask bits.
-            if mask & !MASK_KNOWN != 0 {
+            // Every bit up to `MASK_ANCHORS` names a field; a higher one is
+            // not a mask this protocol writes.
+            if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
             }
             let mut f = FighterState {
                 gcd_remaining: expected_timer(base.gcd_remaining, tick_delta),
-                lockout_remaining: expected_timer(base.lockout_remaining, tick_delta),
-                cooldowns: std::array::from_fn(|i| expected_timer(base.cooldowns[i], tick_delta)),
+                lockouts: expected_lockouts(base.lockouts, tick_delta),
+                cooldowns: crate::WireCooldowns(
+                    base.cooldowns
+                        .0
+                        .iter()
+                        .map(|&cd| expected_timer(cd, tick_delta))
+                        .collect(),
+                ),
                 active_cast: expected_cast(base.active_cast, tick_delta),
                 auras: expected_auras(base.auras, tick_delta),
-                ..*base
+                diminishing: expected_diminishing(base.diminishing, tick_delta),
+                swing_remaining: expected_timer(base.swing_remaining, tick_delta),
+                areas: expected_areas(&base.areas, tick_delta),
+                motion: expected_motion(base.motion, tick_delta),
+                tempo: expected_tempo(base.tempo, tick_delta),
+                anchors: expected_anchors(&base.anchors, tick_delta),
+                ..base.clone()
             };
+            if mask & MASK_CLASS != 0 {
+                let (class, next) = postcard::take_from_bytes::<WireClass>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.class = class;
+            }
             if mask & MASK_DX != 0 {
                 let (dx, next) =
                     postcard::take_from_bytes::<i32>(rest).map_err(|_| DecodeError::Malformed)?;
@@ -583,14 +831,14 @@ impl SnapshotDelta {
                 f.facing = f.facing.wrapping_add(dfacing as i16 as u16);
             }
             if mask & MASK_RESOURCE != 0 {
-                let (resource, next) =
-                    postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
+                let (resources, next) = postcard::take_from_bytes::<WireResources>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
-                f.resource = resource;
+                f.resources = resources;
             }
             if mask & MASK_HEALTH != 0 {
                 let (health, next) =
-                    postcard::take_from_bytes::<u16>(rest).map_err(|_| DecodeError::Malformed)?;
+                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.health = health;
             }
@@ -601,20 +849,12 @@ impl SnapshotDelta {
                 f.gcd_remaining = gcd;
             }
             if mask & MASK_COOLDOWNS != 0 {
-                let (cd_mask, next) =
-                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
-                rest = next;
-                if cd_mask & !((1u32 << SpellId::COUNT) - 1) != 0 {
+                // Bounded by the base's spells; the bit means at least one.
+                let (count, next) = take_cooldown_list(rest, &mut f.cooldowns.0, true)?;
+                if count == 0 {
                     return Err(DecodeError::Malformed);
                 }
-                for idx in 0..SpellId::COUNT {
-                    if cd_mask & (1u32 << idx) != 0 {
-                        let (cd, next) = postcard::take_from_bytes::<u32>(rest)
-                            .map_err(|_| DecodeError::Malformed)?;
-                        rest = next;
-                        f.cooldowns[idx] = cd;
-                    }
-                }
+                rest = next;
             }
             if mask & MASK_ACTIVE_CAST != 0 {
                 let (cast, next) = postcard::take_from_bytes::<Option<WireCast>>(rest)
@@ -644,10 +884,10 @@ impl SnapshotDelta {
                 ];
             }
             if mask & MASK_LOCKOUT != 0 {
-                let (lockout, next) =
-                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
+                let (lockouts, next) = postcard::take_from_bytes::<WireLockouts>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
-                f.lockout_remaining = lockout;
+                f.lockouts = lockouts;
             }
             if mask & MASK_BUFFERED_CAST != 0 {
                 let (buffered, next) = postcard::take_from_bytes::<Option<WireBufferedCast>>(rest)
@@ -661,8 +901,59 @@ impl SnapshotDelta {
                 rest = next;
                 f.auras = auras;
             }
+            if mask & MASK_DR != 0 {
+                let (dr, next) = postcard::take_from_bytes::<WireDiminishing>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.diminishing = dr;
+            }
+            if mask & MASK_SWING != 0 {
+                let (swing, next) =
+                    postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.swing_remaining = swing;
+            }
+            if mask & MASK_ENGAGED != 0 {
+                let (engaged, next) = postcard::take_from_bytes::<Option<crate::WireEngaged>>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.engaged = engaged;
+            }
+            if mask & MASK_AREAS != 0 {
+                let (areas, next) = postcard::take_from_bytes::<WireAreas>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.areas = areas;
+            }
+            if mask & MASK_MOTION != 0 {
+                let (motion, next) = postcard::take_from_bytes::<Option<WireMotion>>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.motion = motion;
+            }
+            if mask & MASK_TEMPO != 0 {
+                let (tempo, next) = postcard::take_from_bytes::<WireTempo>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.tempo = tempo;
+            }
+            if mask & MASK_UNIT != 0 {
+                let (unit, next) = postcard::take_from_bytes::<Option<crate::WireUnit>>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.unit = unit;
+            }
+            if mask & MASK_ANCHORS != 0 {
+                let (anchors, next) = postcard::take_from_bytes::<WireAnchors>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.anchors = anchors;
+            }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
+            }
+            if mask & MASK_HIDDEN_FLIP != 0 {
+                f.hidden = !f.hidden;
             }
             fighters.push(f);
         }
@@ -705,13 +996,69 @@ mod tests {
     use super::*;
     use crate::{ServerMessage, WireEvent};
     use arena_sim::arena::{ActorInput, Arena, Axes, CastAction};
+    use arena_sim::spells::SpellId;
+
+    /// A timed move with fewer ticks left than the delta's step is simply
+    /// expected gone; computing what it would hold must not underflow (a
+    /// Gladiator bot's leap ending between two snapshots once did).
+    /// An anchor, or its flare, with fewer ticks left than the step is
+    /// expected gone (or closed) without underflowing; one that outlives
+    /// the step is expected that much shorter.
+    #[test]
+    fn an_anchor_or_flare_ending_within_the_step_is_expected_gone() {
+        use arena_sim::anchors::{Anchor, AnchorKind, Flare};
+        let anchor = Anchor {
+            kind: AnchorKind::named("test_tear").expect("the fixture anchor"),
+            centre: arena_sim::arena::Position { x: 0, z: 0 },
+            remaining_ticks: 1,
+            flare: None,
+        };
+        let flaring = Anchor {
+            remaining_ticks: 90,
+            flare: Some(Flare {
+                spell: SpellId::named("test_collapse"),
+                remaining_ticks: 1,
+            }),
+            ..anchor
+        };
+        let lasting = Anchor {
+            remaining_ticks: 90,
+            ..anchor
+        };
+        let expected = expected_anchors(&WireAnchors(vec![anchor, flaring, lasting]), 2);
+        assert_eq!(
+            expected.0,
+            [Anchor {
+                remaining_ticks: 88,
+                ..lasting
+            }]
+        );
+    }
+
+    #[test]
+    fn a_move_ending_within_the_step_is_expected_gone() {
+        let motion = WireMotion {
+            kind: crate::WireDisplacement::Leap,
+            spell: crate::WireSpell::named("vaulting_strike"),
+            goal: crate::WireMotionGoal::Point([0, 0]),
+            step_mm: 100,
+            remaining_ticks: 1,
+            untargetable: false,
+        };
+        assert_eq!(expected_motion(Some(motion), 2), None);
+        assert_eq!(
+            expected_motion(Some(motion), 0).map(|motion| motion.remaining_ticks),
+            Some(1)
+        );
+    }
 
     #[test]
     fn lossless_delta_round_trips_full_combat_and_matches_zero_alloc_size() {
         let layout = arena_map::colosseum().layout;
         let mut arena = Arena::practice(layout, 3).unwrap();
         let connected = [true, true, true, true, false, true];
-        let mut prev = Snapshot::capture(&arena, 0, Vec::new(), &connected);
+        // Actor 2's view (ADR 0109): its held Mend is sent, others concealed.
+        let mut prev = Snapshot::capture(&arena, 0, Vec::new(), &connected).view(Some(2));
         let mut prev_every_2 = prev.clone();
         let mut total_full = 0usize;
         let mut total_delta = 0usize;
@@ -719,7 +1066,7 @@ mod tests {
         let mut buffered_ticks = 0;
 
         for step in 1u32..=120 {
-            let mut slots = [ActorInput::default(); MAX_FIGHTERS];
+            let mut slots = [ActorInput::default(); crate::MAX_FIGHTERS];
             for (actor, slot) in slots.iter_mut().enumerate() {
                 slot.movement = Some(Axes {
                     x: if actor % 2 == 0 { 600 } else { -600 },
@@ -732,7 +1079,7 @@ mod tests {
                 if step == 20 && actor == 0 {
                     slot.movement = Some(Axes { x: 0, z: 0 });
                     slot.action = Some(CastAction::Cast {
-                        spell: SpellId::RiftBolt,
+                        spell: SpellId::named("rift_bolt"),
                         target: Some(1),
                     });
                 }
@@ -741,7 +1088,7 @@ mod tests {
                 }
                 if step == 35 && actor == 1 {
                     slot.action = Some(CastAction::Cast {
-                        spell: SpellId::Quell,
+                        spell: SpellId::named("quell"),
                         target: Some(0),
                     });
                 }
@@ -756,7 +1103,7 @@ mod tests {
                 }
                 if step == 70 && actor == 2 {
                     slot.action = Some(CastAction::Cast {
-                        spell: SpellId::Mend,
+                        spell: SpellId::named("mend"),
                         target: Some(2),
                     });
                 }
@@ -776,7 +1123,7 @@ mod tests {
             if step >= 50 {
                 conn[4] = true;
             }
-            let curr = Snapshot::capture(&arena, step, events, &conn);
+            let curr = Snapshot::capture(&arena, step, events, &conn).view(Some(2));
             buffered_ticks += usize::from(curr.fighters[2].buffered_cast.is_some());
 
             // Verify zero-alloc full size helper equals `ServerMessage::encode`.
@@ -819,32 +1166,39 @@ mod tests {
     fn timer_and_cast_decay_prediction_omits_steady_countdown_fields() {
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         prev.tick = 10;
         prev.fighters[0].gcd_remaining = 20;
-        prev.fighters[0].lockout_remaining = 50;
-        prev.fighters[0].cooldowns[..4].copy_from_slice(&[30, 60, 180, 90]);
-        prev.fighters[0].cooldowns[SpellId::Bulwark.index()] = 300;
+        // Two schools locked (ADR 0107), one running out this tick.
+        let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+        let mend = SpellId::named("mend").spell().school.unwrap();
+        prev.fighters[0].lockouts.0.set(bolt, 50);
+        prev.fighters[0].lockouts.0.set(mend, 1);
+        prev.fighters[0].cooldowns.0[..4].copy_from_slice(&[30, 60, 180, 90]);
+        prev.fighters[0].cooldowns.0[SpellId::named("bulwark").index()] = 300;
         prev.fighters[1].auras = WireAuras(
             arena_sim::auras::Auras::from_list(&[
                 arena_sim::auras::Aura {
-                    spell: SpellId::Blight,
+                    spell: SpellId::named("blight"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 100,
+                    amount: 0,
                 },
                 arena_sim::auras::Aura {
-                    spell: SpellId::Hobble,
+                    spell: SpellId::named("hobble"),
                     effect: 0,
                     caster: 0,
                     remaining_ticks: 0,
+                    amount: 0,
                 },
             ])
             .unwrap(),
         );
         prev.fighters[0].active_cast = Some(WireCast {
-            spell: SpellId::RiftBolt.into(),
+            spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
+            point: None,
             remaining_ticks: 40,
             total_ticks: 45,
         });
@@ -853,22 +1207,25 @@ mod tests {
         curr.tick = 11;
         curr.ack = 2;
         curr.fighters[0].gcd_remaining = 19;
-        curr.fighters[0].lockout_remaining = 49;
-        curr.fighters[0].cooldowns[..4].copy_from_slice(&[29, 59, 179, 89]);
-        curr.fighters[0].cooldowns[SpellId::Bulwark.index()] = 299;
+        curr.fighters[0].lockouts.0.set(bolt, 49);
+        curr.fighters[0].lockouts.0.set(mend, 0);
+        curr.fighters[0].cooldowns.0[..4].copy_from_slice(&[29, 59, 179, 89]);
+        curr.fighters[0].cooldowns.0[SpellId::named("bulwark").index()] = 299;
         // The expired Hobble is gone and Blight ticked down: plain decay.
         curr.fighters[1].auras = WireAuras(
             arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
-                spell: SpellId::Blight,
+                spell: SpellId::named("blight"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 99,
+                amount: 0,
             }])
             .unwrap(),
         );
         curr.fighters[0].active_cast = Some(WireCast {
-            spell: SpellId::RiftBolt.into(),
+            spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
+            point: None,
             remaining_ticks: 39,
             total_ticks: 45,
         });
@@ -885,6 +1242,20 @@ mod tests {
         let bytes = delta.encode();
         assert_eq!(SnapshotDelta::apply(&prev, &bytes), Ok(curr.clone()));
 
+        // A new lock (an interrupt) sends the whole list, and round-trips.
+        let mut locked = prev.clone();
+        locked.tick = 11;
+        locked.fighters[0] = curr.fighters[0].clone();
+        locked.fighters[1] = curr.fighters[1].clone();
+        locked.fighters[0].lockouts.0.set(mend, 90);
+        let (lock_delta, _) = SnapshotDelta::from_pair(&prev, &locked).unwrap();
+        assert_eq!(lock_delta.fighters[0].mask, MASK_LOCKOUT);
+        assert_eq!(lock_delta.fighters[0].lockouts, locked.fighters[0].lockouts);
+        assert_eq!(
+            SnapshotDelta::apply(&prev, &lock_delta.encode()),
+            Ok(locked)
+        );
+
         // Several auras expiring across a multi-tick gap need no bits either.
         let gap = |held: &[(usize, u32)]| {
             WireAuras(
@@ -892,10 +1263,11 @@ mod tests {
                     &held
                         .iter()
                         .map(|&(caster, remaining_ticks)| arena_sim::auras::Aura {
-                            spell: SpellId::Blight,
+                            spell: SpellId::named("blight"),
                             effect: 0,
                             caster,
                             remaining_ticks,
+                            amount: 0,
                         })
                         .collect::<Vec<_>>(),
                 )
@@ -912,8 +1284,8 @@ mod tests {
         let mut refreshed = curr.clone();
         refreshed.tick += 1;
         refreshed.fighters[0].gcd_remaining -= 1;
-        refreshed.fighters[0].lockout_remaining -= 1;
-        for cd in &mut refreshed.fighters[0].cooldowns {
+        refreshed.fighters[0].lockouts.0.decay();
+        for cd in &mut refreshed.fighters[0].cooldowns.0 {
             *cd = cd.saturating_sub(1);
         }
         refreshed.fighters[0]
@@ -923,10 +1295,11 @@ mod tests {
             .remaining_ticks -= 1;
         refreshed.fighters[1].auras = WireAuras(
             arena_sim::auras::Auras::from_list(&[arena_sim::auras::Aura {
-                spell: SpellId::Blight,
+                spell: SpellId::named("blight"),
                 effect: 0,
                 caster: 0,
                 remaining_ticks: 179,
+                amount: 0,
             }])
             .unwrap(),
         );
@@ -941,17 +1314,17 @@ mod tests {
         // Natural cast completion (`remaining_ticks == 1` decaying to `None`) also needs zero mask bits.
         let mut completing_prev = prev.clone();
         completing_prev.fighters[0].active_cast = Some(WireCast {
-            spell: SpellId::RiftBolt.into(),
+            spell: SpellId::named("rift_bolt").into(),
             target: Some(1),
+            point: None,
             remaining_ticks: 1,
             total_ticks: 45,
         });
         let mut completed_curr = completing_prev.clone();
         completed_curr.tick += 1;
         completed_curr.fighters[0].gcd_remaining = completing_prev.fighters[0].gcd_remaining - 1;
-        completed_curr.fighters[0].lockout_remaining =
-            completing_prev.fighters[0].lockout_remaining - 1;
-        for cd in &mut completed_curr.fighters[0].cooldowns {
+        completed_curr.fighters[0].lockouts.0.decay();
+        for cd in &mut completed_curr.fighters[0].cooldowns.0 {
             *cd = cd.saturating_sub(1);
         }
         completed_curr.fighters[1].auras = expected_auras(completing_prev.fighters[1].auras, 1);
@@ -972,22 +1345,37 @@ mod tests {
         let layout = arena_map::colosseum().layout;
         let a1 = Arena::practice(layout.clone(), 1).unwrap();
         let a2 = Arena::practice(layout, 2).unwrap();
-        let mut s1 = Snapshot::capture(&a1, 1, Vec::new(), &[true, true]);
+        let mut s1 = Snapshot::capture(&a1, 1, Vec::new(), &[true, true]).view(Some(0));
         s1.tick = 5;
         let mut rewind = s1.clone();
         rewind.tick = 4;
         assert!(SnapshotDelta::from_pair(&s1, &rewind).is_none());
 
-        let s2 = Snapshot::capture(&a2, 1, Vec::new(), &[true; 4]);
+        let s2 = Snapshot::capture(&a2, 1, Vec::new(), &[true; 4]).view(Some(0));
         assert!(SnapshotDelta::from_pair(&s1, &s2).is_none());
 
-        // Oversized or odd/empty rosters are refused by `from_pair`.
+        // Oversized or empty rosters are refused by `from_pair` (a match's
+        // summons may make its roster odd, ADR 0110).
         let mut oversized = s1.clone();
-        oversized.fighters = vec![FighterState::default(); MAX_FIGHTERS + 2];
+        oversized.fighters = vec![FighterState::default(); MAX_MATCH_FIGHTERS + 1];
         assert!(SnapshotDelta::from_pair(&oversized, &oversized).is_none());
-        let mut odd = s1.clone();
-        odd.fighters = vec![FighterState::default(); 3];
-        assert!(SnapshotDelta::from_pair(&odd, &odd).is_none());
+        let mut empty = s1.clone();
+        empty.fighters = Vec::new();
+        assert!(SnapshotDelta::from_pair(&empty, &empty).is_none());
+
+        // Snapshots whose fighters hold different cooldown counts (data
+        // with another spell list) are not diffed: the sender falls back to
+        // a full snapshot, which still encodes.
+        let mut fewer = s1.clone();
+        fewer.tick = 6;
+        fewer.fighters[1].cooldowns.0.pop();
+        assert!(SnapshotDelta::from_pair(&s1, &fewer).is_none());
+        let mut more = s1.clone();
+        more.tick = 6;
+        more.fighters[0].cooldowns.0.push(0);
+        assert!(SnapshotDelta::from_pair(&s1, &more).is_none());
+        assert!(full_snapshot_encoded_len(&fewer) > 0);
+        assert!(SnapshotDelta::from_pair(&s1, &s1).is_some());
 
         assert_eq!(SnapshotDelta::apply(&s1, &[]), Err(DecodeError::Empty));
         assert_eq!(
@@ -1025,21 +1413,63 @@ mod tests {
                 Err(DecodeError::Malformed)
             );
         }
-        // Unknown reserved mask bit.
+        // A class change travels under its bit (a PlagueDoctor holds the
+        // same resources as the default class, so the state stays valid).
+        let mut reclassed = s1.clone();
+        reclassed.tick += 1;
+        reclassed.fighters[0].class = crate::WireClass(arena_sim::classes::Class::PlagueDoctor);
+        let (change, _) = SnapshotDelta::from_pair(&s1, &reclassed).unwrap();
+        assert_eq!(change.fighters[0].mask, MASK_CLASS);
+        assert_eq!(change.fighters[1].mask, 0);
+        assert_eq!(SnapshotDelta::apply(&s1, &change.encode()), Ok(reclassed));
+        // Every mask bit is in use since the class bit (protocol 18): a
+        // class byte past the last class is malformed, and a class the
+        // data cannot seat (or whose resources differ: the Gladiator's Rage,
+        // now that every roster class is playable) fails validation.
         let mut bad = good.clone();
-        bad.fighters[0].mask = 1u16 << 15;
+        bad.fighters[0].mask = MASK_CLASS;
+        bad.fighters[0].class = crate::WireClass(arena_sim::classes::Class::Gladiator);
+        let mut frame = bad.encode();
         assert_eq!(
-            SnapshotDelta::apply(&s1, &bad.encode()),
+            SnapshotDelta::apply(&s1, &frame),
+            Err(DecodeError::OverLimit)
+        );
+        // The class byte follows fighter 0's mask.
+        let mask = postcard::to_allocvec(&MASK_CLASS).unwrap();
+        let at = frame
+            .windows(mask.len())
+            .position(|window| window == mask)
+            .expect("fighter 0's mask")
+            + mask.len();
+        assert_eq!(frame[at], arena_sim::classes::Class::Gladiator.index());
+        frame[at] = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
+        assert_eq!(
+            SnapshotDelta::apply(&s1, &frame),
             Err(DecodeError::Malformed)
         );
-        // Reserved cooldown submask bit (`1 << SpellId::COUNT`).
+        // Cooldown lists (ADR 0093): an index past the data's spells, and
+        // an empty list under the cooldown bit.
         let mut bad_cd = good.clone();
         bad_cd.fighters[0].mask = MASK_COOLDOWNS;
-        bad_cd.fighters[0].cooldown_mask = 1u32 << SpellId::COUNT;
+        bad_cd.fighters[0].cooldown_changes = vec![(SpellId::count(), 5)];
         assert_eq!(
             SnapshotDelta::apply(&s1, &bad_cd.encode()),
             Err(DecodeError::Malformed)
         );
+        bad_cd.fighters[0].cooldown_changes = Vec::new();
+        assert_eq!(
+            SnapshotDelta::apply(&s1, &bad_cd.encode()),
+            Err(DecodeError::Malformed)
+        );
+        // The last spell may change, and so may every one at once.
+        let mut last = good.clone();
+        last.fighters[0].mask = MASK_COOLDOWNS;
+        last.fighters[0].cooldown_changes = vec![(SpellId::count() - 1, 5)];
+        let applied = SnapshotDelta::apply(&s1, &last.encode()).unwrap();
+        assert_eq!(applied.fighters[0].cooldowns.0[SpellId::count() - 1], 5);
+        last.fighters[0].cooldown_changes = (0..SpellId::count()).map(|i| (i, 7)).collect();
+        let applied = SnapshotDelta::apply(&s1, &last.encode()).unwrap();
+        assert!(applied.fighters[0].cooldowns.0.iter().all(|&cd| cd == 7));
         // Invalid `result_changed` (`Won { team: 2 }`).
         let mut bad_result = good.clone();
         bad_result.result_changed = Some(Some(WireResult::Won { team: 2 }));
@@ -1075,10 +1505,11 @@ mod tests {
             SnapshotDelta::apply(&s1, &trailing),
             Err(DecodeError::Malformed)
         );
-        // Invalid health (> MAX_HEALTH) rejected by `valid_snapshot`.
+        // Invalid health (> max_health(arena_sim::classes::Class::DEFAULT)) rejected by `valid_snapshot`.
         let mut invalid_hp = good;
         invalid_hp.fighters[0].mask = MASK_HEALTH;
-        invalid_hp.fighters[0].health = 9999;
+        invalid_hp.fighters[0].health =
+            arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) + 1;
         assert_eq!(
             SnapshotDelta::apply(&s1, &invalid_hp.encode()),
             Err(DecodeError::OverLimit)
@@ -1089,7 +1520,7 @@ mod tests {
     fn delta_round_trips_finished_snapshot_with_scoreboard() {
         let layout = arena_map::colosseum().layout;
         let arena = Arena::practice(layout, 1).unwrap();
-        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]);
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
         let mut finished = prev.clone();
         finished.tick = 42;
         finished.ack = 40;
@@ -1116,5 +1547,261 @@ mod tests {
         let bytes = delta.encode();
         assert_eq!(delta.encoded_size().total_bytes, bytes.len());
         assert_eq!(SnapshotDelta::apply(&prev, &bytes), Ok(finished));
+    }
+
+    /// A change to a later resource alone (Toxicity, slot 1) travels and
+    /// lands in its own slot, the others untouched (ADR 0094).
+    #[test]
+    fn a_change_to_the_second_resource_alone_round_trips() {
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout, 1).unwrap();
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
+        assert!(
+            prev.fighters[1].resources.0.len() >= 2,
+            "the class has two resources"
+        );
+        let mut next = prev.clone();
+        next.tick += 1;
+        next.fighters[1].resources.0.as_mut_slice()[1] += 7;
+        let (delta, counts) = SnapshotDelta::from_pair(&prev, &next).unwrap();
+        assert_eq!(counts.resource_changed, 1);
+        assert_eq!(counts.health_changed, 0);
+        let bytes = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, bytes.len());
+        let applied = SnapshotDelta::apply(&prev, &bytes).unwrap();
+        assert_eq!(applied, next);
+        assert_eq!(
+            applied.fighters[1].resources.0.as_slice()[0],
+            prev.fighters[1].resources.0.as_slice()[0]
+        );
+    }
+
+    /// Health past 16 bits (70,000) is written whole in a snapshot and a
+    /// delta: the full snapshot round-trips through postcard, and the delta
+    /// is read to the end and then refused only because the embedded data's
+    /// pool (30,000) is smaller, never misread as a truncated `u16`. A pool
+    /// of 70,000 itself is covered by the rules' `from_sources` tests, since
+    /// the wire checks against the embedded data.
+    #[test]
+    fn health_past_sixteen_bits_travels_whole() {
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout, 1).unwrap();
+        let prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
+        let mut big = prev.clone();
+        big.tick += 1;
+        big.fighters[1].health = 70_000;
+        let bytes = postcard::to_allocvec(&big).unwrap();
+        let back: Snapshot = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(back.fighters[1].health, 70_000);
+
+        let (delta, counts) = SnapshotDelta::from_pair(&prev, &big).unwrap();
+        assert_eq!(counts.health_changed, 1);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        // 70,000 as a varint is three bytes; a `u16` could not hold it.
+        assert!(frame.windows(3).any(|w| w == [0xF0, 0xA2, 0x04]));
+        assert_eq!(
+            SnapshotDelta::apply(&prev, &frame),
+            Err(DecodeError::OverLimit)
+        );
+
+        // The largest health the data allows round-trips through a delta.
+        let mut full = prev.clone();
+        full.tick += 1;
+        full.fighters[0].health = arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT);
+        full.fighters[1].health =
+            arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) - 1;
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &full).unwrap();
+        assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(full));
+    }
+
+    /// The swing timer travels in a delta only when a swing restarted it
+    /// (ADR 0099): counting down costs nothing, and a timer the fighter's
+    /// class cannot hold is refused.
+    #[test]
+    fn the_swing_timer_travels_only_when_a_swing_restarts_it() {
+        use arena_sim::classes::Class;
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::seated(layout, &[Class::TestMelee, Class::Test]).unwrap();
+        let swing = arena_sim::spells::class_kit(Class::TestMelee)
+            .auto_attack
+            .unwrap()
+            .swing_ticks;
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
+        prev.fighters[0].swing_remaining = 10;
+        let mut decayed = prev.clone();
+        decayed.tick += 4;
+        decayed.fighters[0].swing_remaining = 6;
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &decayed).unwrap();
+        assert!(delta.fighters.iter().all(|f| f.mask & MASK_SWING == 0));
+        assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(decayed));
+
+        let mut restarted = prev.clone();
+        restarted.tick += 4;
+        restarted.fighters[0].swing_remaining = swing;
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &restarted).unwrap();
+        assert_eq!(delta.fighters[0].mask & MASK_SWING, MASK_SWING);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        assert_eq!(SnapshotDelta::apply(&prev, &frame), Ok(restarted.clone()));
+
+        for (fighter, timer) in [(0, swing + 1), (1, 1)] {
+            let mut bad = restarted.clone();
+            bad.fighters[fighter].swing_remaining = timer;
+            let (delta, _) = SnapshotDelta::from_pair(&prev, &bad).unwrap();
+            assert!(SnapshotDelta::apply(&prev, &delta.encode()).is_err());
+        }
+
+        // The engagement travels when it changes; one on a friend or on a
+        // fighter without a weapon is refused.
+        let mut engaged = restarted.clone();
+        engaged.fighters[0].engaged = Some(crate::WireEngaged {
+            actor: 1,
+            chosen: true,
+        });
+        let (delta, _) = SnapshotDelta::from_pair(&restarted, &engaged).unwrap();
+        assert_eq!(delta.fighters[0].mask & MASK_ENGAGED, MASK_ENGAGED);
+        assert_eq!(delta.fighters[1].mask & MASK_ENGAGED, 0);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        assert_eq!(
+            SnapshotDelta::apply(&restarted, &frame),
+            Ok(engaged.clone())
+        );
+        for (fighter, actor) in [(0, 0), (1, 0)] {
+            let mut bad = engaged.clone();
+            bad.fighters[fighter].engaged = Some(crate::WireEngaged {
+                actor,
+                chosen: false,
+            });
+            let (delta, _) = SnapshotDelta::from_pair(&restarted, &bad).unwrap();
+            assert!(SnapshotDelta::apply(&restarted, &delta.encode()).is_err());
+        }
+    }
+
+    /// Diminishing returns travel in a delta only when they differ from
+    /// plain decay (ADR 0098): a window counting down costs nothing, a new
+    /// application or a reset before its time sets `MASK_DR`, and a mask
+    /// bit past `MASK_DR` is refused.
+    #[test]
+    fn diminishing_returns_travel_only_when_they_differ_from_decay() {
+        use arena_sim::diminishing::{DrEntry, DrKind};
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout, 1).unwrap();
+        let mut prev = Snapshot::capture(&arena, 1, Vec::new(), &[true, true]).view(Some(0));
+        prev.fighters[1].diminishing.0.set(
+            DrKind::Stun,
+            DrEntry {
+                applications: 1,
+                ticks_left: 10,
+            },
+        );
+        // Plain decay: four ticks later the window reads 6; then it resets.
+        let mut decayed = prev.clone();
+        decayed.tick += 4;
+        decayed.fighters[1].diminishing = expected_diminishing(prev.fighters[1].diminishing, 4);
+        assert_eq!(
+            decayed.fighters[1]
+                .diminishing
+                .0
+                .entry(DrKind::Stun)
+                .ticks_left,
+            6
+        );
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &decayed).unwrap();
+        assert!(delta.fighters.iter().all(|f| f.mask & MASK_DR == 0));
+        assert_eq!(SnapshotDelta::apply(&prev, &delta.encode()), Ok(decayed));
+        let mut reset = prev.clone();
+        reset.tick += 10;
+        reset.fighters[1].diminishing = expected_diminishing(prev.fighters[1].diminishing, 10);
+        assert!(reset.fighters[1].diminishing.0.is_empty());
+
+        // A second application (and a new kind) travels whole.
+        let mut again = prev.clone();
+        again.tick += 1;
+        again.fighters[1].diminishing.0.set(
+            DrKind::Stun,
+            DrEntry {
+                applications: 2,
+                ticks_left: 600,
+            },
+        );
+        again.fighters[1].diminishing.0.set(
+            DrKind::Displacement,
+            DrEntry {
+                applications: 1,
+                ticks_left: 600,
+            },
+        );
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
+        assert_eq!(delta.fighters[1].mask & MASK_DR, MASK_DR);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        assert_eq!(SnapshotDelta::apply(&prev, &frame), Ok(again.clone()));
+
+        // A state the rules could not hold is refused (three landed stuns
+        // with two landing steps).
+        let mut impossible = again.clone();
+        impossible.fighters[1].diminishing.0.set(
+            DrKind::Stun,
+            DrEntry {
+                applications: 3,
+                ticks_left: 600,
+            },
+        );
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &impossible).unwrap();
+        assert!(SnapshotDelta::apply(&prev, &delta.encode()).is_err());
+
+        // A mask bit no field names.
+        let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
+        delta.fighters[0].mask |= MASK_ANCHORS << 1;
+        assert_eq!(
+            SnapshotDelta::apply(&prev, &delta.encode()),
+            Err(DecodeError::Malformed)
+        );
+    }
+}
+
+#[cfg(test)]
+mod tempo_tests {
+    use super::*;
+    use arena_sim::resources::{Beat, Tempo};
+
+    /// The resource timing (ADR 0108) travels only when it did not simply
+    /// count down, and round-trips when it does.
+    #[test]
+    fn tempo_travels_only_when_it_differs_from_countdown() {
+        let arena = arena_sim::arena::Arena::seated(
+            arena_map::colosseum().layout,
+            &[arena_sim::classes::Class::TestMelee; 2],
+        )
+        .unwrap();
+        let prev =
+            Snapshot::capture(&arena, 1, Vec::new(), &[true; crate::MAX_FIGHTERS]).view(Some(0));
+        let school = arena_sim::spells::SpellId::named("test_cone")
+            .spell()
+            .school
+            .unwrap();
+        let mut curr = prev.clone();
+        curr.tick += 3;
+        for fighter in &mut curr.fighters {
+            fighter.tempo = WireTempo(fighter.tempo.0.after(3));
+        }
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &curr).unwrap();
+        assert!(delta.fighters.iter().all(|f| f.mask & MASK_TEMPO == 0));
+        // A hold restarted and a beat began.
+        curr.fighters[1].tempo = WireTempo(Tempo {
+            beat: Some(Beat {
+                school,
+                ticks_left: 20,
+            }),
+            ..prev.fighters[1].tempo.0
+        });
+        let (delta, _) = SnapshotDelta::from_pair(&prev, &curr).unwrap();
+        assert_eq!(delta.fighters[1].mask & MASK_TEMPO, MASK_TEMPO);
+        let frame = delta.encode();
+        assert_eq!(delta.encoded_size().total_bytes, frame.len());
+        let applied = SnapshotDelta::apply(&prev, &frame).unwrap();
+        assert_eq!(applied.fighters, curr.fighters);
     }
 }

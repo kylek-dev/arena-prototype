@@ -67,6 +67,20 @@ pub(super) enum Report {
         page: String,
         /// From navigation to the engine's first state report.
         first_state_ms: u32,
+        /// From navigation to the arena being ready behind the loading
+        /// screen, and the long tasks (50 ms or more) on the page's main
+        /// thread before then: how many, the longest, and the share of the
+        /// time they held it (0–100). Absent from a page left before ready
+        /// and from older pages. The schema stays closed, so this door must
+        /// deploy before pages that send them (docs/PROTOCOL.md).
+        #[serde(default)]
+        ready_ms: Option<u32>,
+        #[serde(default)]
+        long_tasks: Option<u32>,
+        #[serde(default)]
+        longest_task_ms: Option<u32>,
+        #[serde(default)]
+        blocked_pct: Option<f64>,
     },
     MatchSummary {
         page: String,
@@ -232,12 +246,24 @@ pub(super) async fn receive(
         Report::Startup {
             page,
             first_state_ms,
+            ready_ms,
+            long_tasks,
+            longest_task_ms,
+            blocked_pct,
         } => {
+            let Ok(blocked_pct) = bounded(blocked_pct, 100.0) else {
+                Metrics::add(&door.metrics.browser_rejected, 1);
+                return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+            };
             tracing::info!(
                 target: "arena_door::browser",
                 kind = name,
                 page = %scrub(&page),
                 first_state_ms,
+                ready_ms,
+                long_tasks,
+                longest_task_ms,
+                blocked_pct,
                 "browser started the engine"
             );
         }
@@ -336,6 +362,19 @@ mod tests {
         // Counts are unsigned and bounded by their type.
         assert!(parse(r#"{"kind":"startup","page":"/","first_state_ms":-1}"#).is_err());
         assert!(parse(r#"{"kind":"startup","page":"/","first_state_ms":1e12}"#).is_err());
+        // Startup's loading figures are optional (older pages, a page left
+        // before ready) and unsigned.
+        assert!(parse(r#"{"kind":"startup","page":"/","first_state_ms":900}"#).is_ok());
+        assert!(
+            parse(
+                r#"{"kind":"startup","page":"/","first_state_ms":900,"ready_ms":20000,"long_tasks":12,"longest_task_ms":180,"blocked_pct":7.5}"#
+            )
+            .is_ok()
+        );
+        assert!(
+            parse(r#"{"kind":"startup","page":"/","first_state_ms":900,"long_tasks":-1}"#).is_err()
+        );
+        assert_eq!(bounded(Some(100.5), 100.0), Err(()));
         assert_eq!(bounded(Some(f64::NAN), 240.0), Err(()));
         assert_eq!(bounded(Some(241.0), 240.0), Err(()));
         assert_eq!(bounded(Some(29.9), 240.0), Ok(Some(29.9)));

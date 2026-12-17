@@ -34,6 +34,15 @@ button.nameplate {
   overflow: visible;
   touch-action: none;
 }
+/* A summon's or companion's plate (ADR 0111): the same bar, smaller, in
+   its side's colour. */
+button.nameplate.summon {
+  width: 64px;
+  height: 9px;
+}
+button.nameplate.summon .nameplate-name {
+  font-size: 0.85em;
+}
 button.nameplate::after,
 .nameplate-cast::after {
   content: "";
@@ -111,6 +120,11 @@ button.nameplate[aria-pressed="true"]::before {
   animation: none;
 }
 
+/* A disconnected unit's "Name · Disconnected" runs past its plate on one
+   line rather than lose the word to the ellipsis (2026-12-16). */
+button.nameplate.disconnected .nameplate-name {
+  max-width: none;
+}
 .nameplate-name {
   position: absolute;
   left: 0;

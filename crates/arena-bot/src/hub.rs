@@ -201,6 +201,7 @@ async fn wander(door: String, guest: u128, seed: u64, until: Instant) -> One {
         protocol: PROTOCOL_VERSION,
         ticket,
         appearance: None,
+        class: None,
     };
     if world.send(Message::binary(hello.encode())).await.is_err() {
         one.closed = true;
@@ -274,7 +275,8 @@ async fn wander(door: String, guest: u128, seed: u64, until: Instant) -> One {
                                 arena_protocol::delta::full_snapshot_encoded_len(&snapshot) as u64;
                             match snapshot.hub_arena() {
                                 Some(arena) => {
-                                    if arena.state_hash() != snapshot.hash {
+                                    // What every recipient is sent (ADR 0109).
+                                    if snapshot.shared_hash() != snapshot.hash {
                                         one.hash_mismatches += 1;
                                     }
                                     one.largest_view =

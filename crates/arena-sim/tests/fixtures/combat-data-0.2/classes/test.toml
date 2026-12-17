@@ -1,0 +1,251 @@
+# Test class: one test spell per kind of effect (ADR 0064), kept for custom
+# matches (CLASS-KITS-PLAN "Decisions the run may not make"). Until per-player
+# kits arrive (slice 0.5) every fighter is a PlagueDoctor and knows these too,
+# paying with the PlagueDoctor's Mana. Format: docs/ABILITIES.md.
+
+id = "test"
+name = "Test"
+role = "caster"
+# proposed: a neutral grey for the test class, the user may choose another
+colour = "night-11"
+health_pool = 100
+# The attack input (ADR 0125): no weapon, so it casts the basic spell.
+attack = { spell = "pulse" }
+# Added in slice 0.5 (ADR 0095): the default class's kit opens with the
+# shared 4-spell kit, as it does in assets/data.
+includes = ["plaguedoctor"]
+summary = "A synthetic class summary."
+# The class guide (ADR 0124, added in slice 2.5).
+[guide]
+role = "A synthetic role."
+resource = "A synthetic resource."
+opener = "A synthetic opener."
+burst = "A synthetic burst window."
+defensive = "A synthetic defensive trade."
+reset = "A synthetic reset."
+strengths = ["A synthetic strength"]
+weaknesses = ["A synthetic weakness"]
+counterplay = ["A synthetic counter"]
+
+[[resources]]
+id = "Mana"
+max = 100
+start = 100
+regen = { amount = 1, every_ms = 100 }
+gains = []
+
+[auto_attack]
+weapon = "none"
+
+[[abilities]]
+id = "haft_strike"
+name = "Haft Strike"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 5
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Martial"
+# A weapon blow (ADR 0099), so disarms have something to stop and silences
+# something to leave alone.
+weapon = true
+effects = [{ type = "Damage", amount = 12, categories = ["Physical"] }]
+
+[[abilities]]
+id = "blight"
+name = "Blight"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Poison"
+# 5 a second for 6 s: 30 in all.
+effects = [{ type = "DamageOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Poison"] }]
+
+[[abilities]]
+id = "wellspring"
+name = "Wellspring"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "HealOverTime", amount = 5, duration_ms = 6_000, tick_interval_ms = 1_000 }]
+
+[[abilities]]
+id = "clout"
+name = "Clout"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_000 }]
+
+[[abilities]]
+id = "slumber"
+name = "Slumber"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 1_500
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+[[abilities]]
+id = "dread"
+name = "Dread"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 20
+cast_time_ms = 1_500
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = false
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 4_000 }]
+
+[[abilities]]
+id = "hush"
+name = "Hush"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
+
+[[abilities]]
+id = "thornbind"
+name = "Thornbind"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 8_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 4_000 }]
+
+[[abilities]]
+id = "wrench"
+name = "Wrench"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 6_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 5_000 }]
+
+[[abilities]]
+id = "hobble"
+name = "Hobble"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Martial"
+dispel = "None"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
+
+[[abilities]]
+id = "quicken"
+name = "Quicken"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = 40, duration_ms = 6_000 }]
+
+[[abilities]]
+id = "fervor"
+name = "Fervor"
+target_type = "Self"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Magic"
+effects = [{ type = "DamageDone", percent = 25, duration_ms = 10_000 }]
+
+[[abilities]]
+id = "mark_of_ruin"
+name = "Mark of Ruin"
+target_type = "Enemy"
+resource = "Mana"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Alchemy"
+dispel = "Curse"
+effects = [{ type = "DamageTaken", percent = 20, duration_ms = 8_000 }]
+
+[[abilities]]
+id = "bulwark"
+name = "Bulwark"
+target_type = "Friendly"
+resource = "Mana"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 12_000
+cast_while_moving = true
+school = "Nature"
+dispel = "Magic"
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]

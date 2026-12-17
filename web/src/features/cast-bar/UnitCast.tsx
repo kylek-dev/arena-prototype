@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { castProgress, spellLabel, type ActiveCast } from "../../domain/casting";
+import { castFill, castProgress, spellLabel, type ActiveCast } from "../../domain/casting";
 import { castEndings } from "../../runtime/cast-endings";
 import { useStore } from "../../state/store";
 import { CastBar } from "./CastBar";
@@ -42,9 +42,10 @@ export function UnitCast({
     );
   if (!ending) return null;
   const seen = last.current;
+  // Where the bar stood: a channel's had drained (ADR 0115).
   const progress =
     seen && seen.unitId === unitId && seen.cast.spell === ending.spell
-      ? castProgress(seen.cast)
+      ? castFill(seen.cast.spell, castProgress(seen.cast))
       : 0;
   return (
     <CastEndingBar

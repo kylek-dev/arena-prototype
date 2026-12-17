@@ -395,6 +395,9 @@ pub struct Predictor {
     arena: Option<Arena>,
     actor: usize,
     round_ticks: Option<u64>,
+    /// The match's preparation phase (ADR 0119), from `Welcome`: closed
+    /// gates hold a replayed walk as the server's do.
+    preparation_ticks: u64,
     pending: VecDeque<(u32, ActorInput)>,
     corrections: u64,
 }
@@ -410,11 +413,21 @@ impl Predictor {
             }
         }
     }
+    /// Configures the match's preparation phase announced by `Welcome`
+    /// (ADR 0119). Ignores values past `MAX_PREPARATION_TICKS`.
+    pub fn set_preparation(&mut self, ticks: u64) {
+        if ticks <= arena_sim::arena::MAX_PREPARATION_TICKS {
+            self.preparation_ticks = ticks;
+            if let Some(arena) = self.arena.as_mut() {
+                arena.set_preparation(ticks);
+            }
+        }
+    }
     /// The predicted state of this player's fighter, once reconciled once.
     pub fn predicted(&self) -> Option<Combatant> {
         self.arena
             .as_ref()
-            .and_then(|arena| arena.fighters().get(self.actor).copied())
+            .and_then(|arena| arena.fighters().get(self.actor).cloned())
     }
     /// Inputs sent but not yet acknowledged: how far ahead the prediction runs.
     pub fn pending(&self) -> usize {
@@ -456,16 +469,17 @@ impl Predictor {
         let actor = self.actor;
         let arena = self.arena.as_mut()?;
         step(arena, actor, input);
-        arena.fighters().get(actor).copied()
+        arena.fighters().get(actor).cloned()
     }
 
     /// Rebuilds from the server's state (`fighters` in server actor order,
     /// `actor` this player's seat, `ack` the last input it applied) and
     /// replays the inputs it has not applied yet. Active casts, held spells
     /// and auras other than crowd control and movement speed are stripped
-    /// from the local prediction arena so timed cast completions, held casts
-    /// firing, damage, kills, resources, the GCD and round endings are never
-    /// client-predicted (ADR 0048, ADR 0064).
+    /// from the local prediction arena, and weapons do not swing in it, so
+    /// timed cast completions, held casts firing, damage, kills, resources,
+    /// the GCD and round endings are never client-predicted (ADR 0048,
+    /// ADR 0064, ADR 0099).
     /// Returns how far the prediction moved, in millimetres, or `None` if
     /// there was none yet.
     pub fn reconcile(
@@ -481,8 +495,9 @@ impl Predictor {
             self.pending.pop_front();
         }
         let before = self.predicted();
-        let valid =
-            (2..=crate::MAX_FIGHTERS).contains(&fighters.len()) && fighters.len().is_multiple_of(2);
+        // A match's players, then their summons (ADR 0110); the restore
+        // below checks the roster's shape.
+        let valid = (2..=crate::MAX_MATCH_FIGHTERS).contains(&fighters.len());
         if !valid {
             return None;
         }
@@ -500,18 +515,24 @@ impl Predictor {
             Some(mut existing) if existing.layout() == layout => {
                 if !existing.restore_in_place(tick, &fighters, result)
                     || !existing.set_round_limit(round_ticks)
+                    || !existing.set_preparation(self.preparation_ticks)
                 {
                     return None;
                 }
                 existing
             }
             _ => Arena::restore(layout.clone(), tick, fighters, result)?
-                .with_round_limit(round_ticks)?,
+                .with_round_limit(round_ticks)?
+                .with_preparation(self.preparation_ticks)?,
         };
+        // Nor swings (ADR 0099): their damage and kills are the server's.
+        arena.set_auto_attacks(false);
+        // A channel kept to slow the walk only counts down (ADR 0115).
+        arena.set_replaying(true);
         for (_, input) in &self.pending {
             step(&mut arena, actor, *input);
         }
-        let after = arena.fighters()[actor];
+        let after = arena.fighters()[actor].clone();
         self.arena = Some(arena);
         self.actor = actor;
         let moved = before.map(|before| distance(before, after))?;
@@ -526,11 +547,24 @@ impl Predictor {
 /// in progress or held spell, and of its auras only crowd control and
 /// movement speed, which change how it moves. Damage and healing over time
 /// and damage modifiers are left to the server, so a replay never pulses
-/// damage or predicts a kill.
+/// damage or predicts a kill. A channel that slows its caster's walk
+/// (ADR 0115) stays, and the replay only counts it down
+/// (`Arena::set_replaying`), so walking while channelling predicts the
+/// server's pace.
 fn strip_unpredicted(fighter: &mut Combatant) {
     use arena_sim::auras::AuraEffect;
-    fighter.active_cast = None;
+    if !fighter
+        .channel()
+        .is_some_and(|channel| channel.move_percent < 100)
+    {
+        fighter.active_cast = None;
+    }
     fighter.buffered_cast = None;
+    // Telegraphs and zones act on others (ADR 0102): never replayed; nor
+    // are ground anchors, whose flares act and which close on their own
+    // (ADR 0117).
+    fighter.areas.clear();
+    fighter.anchors.clear();
     fighter.auras.remove_where(|aura| {
         !matches!(
             aura.spec().map(|spec| spec.effect),
@@ -562,14 +596,18 @@ impl Predictor {
         for fighter in &mut stripped.fighters {
             let mut combatant = fighter.combatant();
             strip_unpredicted(&mut combatant);
-            fighter.active_cast = None;
+            fighter.active_cast = combatant.active_cast.map(Into::into);
             fighter.buffered_cast = None;
             fighter.auras = crate::WireAuras(combatant.auras);
+            fighter.areas = crate::WireAreas::default();
+            fighter.anchors = crate::WireAnchors::default();
         }
         let Some(mut arena) = stripped.hub_arena() else {
             self.arena = None;
             return None;
         };
+        arena.set_auto_attacks(false);
+        arena.set_replaying(true);
         if arena.slots().get(actor).map(|slot| slot.occupant)
             != Some(arena_sim::arena::Occupant::Player)
         {
@@ -579,7 +617,7 @@ impl Predictor {
         for (_, input) in &self.pending {
             step(&mut arena, actor, *input);
         }
-        let after = arena.fighters()[actor];
+        let after = arena.fighters()[actor].clone();
         self.arena = Some(arena);
         self.actor = actor;
         let moved = before.map(|before| distance(before, after))?;
@@ -668,7 +706,283 @@ mod tests {
         }
         assert_eq!(predictor.corrections(), 0);
         // Attacks are left to the server: the opponent was never hurt.
-        assert_eq!(server.fighters()[1].health, 100);
+        assert_eq!(
+            server.fighters()[1].health,
+            arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT)
+        );
+    }
+
+    /// ADR 0110: a roster with summons after the players (an odd count)
+    /// is still predicted from, and the player's walking agrees with the
+    /// server's while its ghoul follows it.
+    #[test]
+    fn a_roster_with_summons_is_predicted_from() {
+        use arena_sim::arena::ArenaCommand;
+        use arena_sim::classes::Class;
+        let mut server = Arena::seated(layout(), &[Class::TestMelee; 2]).unwrap();
+        server.set_auto_attacks(false);
+        server.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: arena_sim::spells::SpellId::named("test_raise"),
+            target: Some(0),
+        }]);
+        assert_eq!(server.fighters().len(), 3);
+        let mut predictor = Predictor::default();
+        predictor.reconcile(
+            &layout(),
+            server.tick(),
+            server.fighters().to_vec(),
+            None,
+            0,
+            0,
+        );
+        let walk = ActorInput {
+            movement: Some(Axes { x: 0, z: -1000 }),
+            ..ActorInput::default()
+        };
+        for seq in 1..=10 {
+            let predicted = predictor.apply(seq, walk).expect("a prediction");
+            server_tick(&mut server, Some(walk));
+            let moved = predictor.reconcile(
+                &layout(),
+                server.tick(),
+                server.fighters().to_vec(),
+                None,
+                0,
+                seq,
+            );
+            assert_eq!(moved, Some(0), "tick {seq}");
+            assert_eq!(predicted.position, server.fighters()[0].position);
+        }
+    }
+
+    /// ADR 0106: a knockback the server started carries the predicted
+    /// fighter along its path in the replay, the player's walking ignored
+    /// as the server ignores it, so the prediction never rubber-bands.
+    #[test]
+    fn a_timed_move_is_replayed_without_correction() {
+        use arena_sim::arena::{CastAction, Position};
+        use arena_sim::classes::Class;
+        use arena_sim::spells::SpellId;
+        let mut server = Arena::seated(layout(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+        server.set_auto_attacks(false);
+        let at = server.fighters()[0].position;
+        let mut fighters = server.fighters().to_vec();
+        fighters[1].position = Position {
+            x: at.x,
+            z: at.z + 2_000,
+        };
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        server.set_auto_attacks(false);
+        let walk = |seq: u32| ActorInput {
+            movement: Some(Axes { x: 1000, z: 0 }),
+            facing: Some(0),
+            ..walk(seq).1
+        };
+        let walk = |seq: u32| ActorInput {
+            action: None,
+            jump: false,
+            ..walk(seq)
+        };
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let mut sent = Vec::new();
+        let mut moved_by_shove = false;
+        for seq in 1..=40 {
+            let input = walk(seq);
+            predictor.apply(seq, input).unwrap();
+            sent.push(input);
+            if seq > 2 {
+                let applied = sent[(seq - 3) as usize];
+                // The opponent shoves the player once, early on.
+                let shove = (seq == 4).then_some(CastAction::Cast {
+                    spell: SpellId::named("test_shove"),
+                    target: Some(1),
+                });
+                server.advance(&[
+                    applied,
+                    ActorInput {
+                        action: shove,
+                        ..ActorInput::default()
+                    },
+                ]);
+                moved_by_shove |= server.fighters()[0].motion.is_some();
+                let before = predictor.predicted().unwrap();
+                predictor.reconcile(
+                    &layout(),
+                    server.tick(),
+                    server.fighters().to_vec(),
+                    None,
+                    0,
+                    seq - 2,
+                );
+                // The replay from the server's state matches the server
+                // stepping the same inputs.
+                let mut ahead = server.clone();
+                for input in &sent[(seq - 2) as usize..] {
+                    ahead.advance(&[*input, ActorInput::default()]);
+                }
+                let predicted = predictor.predicted().unwrap();
+                assert_eq!(
+                    predicted.position,
+                    ahead.fighters()[0].position,
+                    "tick {seq}"
+                );
+                // Once the move is known, nothing pulls the player back.
+                if seq > 6 {
+                    assert_eq!(before.position, predicted.position, "tick {seq}");
+                }
+            }
+        }
+        assert!(moved_by_shove);
+    }
+
+    /// ADR 0106 (changed 2026-12-15): Shadeslip cast mid-jump lands the
+    /// server's fighter on the ground. The cast is never predicted, so the
+    /// prediction learns the landing from the snapshot (height and rise or
+    /// fall 0) and replays the inputs since from there: a jump pressed
+    /// right after the cast is predicted from the ground, as the server
+    /// steps it.
+    #[test]
+    fn a_grounded_teleport_mid_jump_is_replayed_from_the_ground() {
+        use arena_sim::arena::{CastAction, Combatant, Position};
+        use arena_sim::classes::Class;
+        use arena_sim::spells::SpellId;
+        let server = Arena::seated(layout(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+        let at = server.fighters()[0].position;
+        let mut fighters = server.fighters().to_vec();
+        fighters[0] = Combatant::of_class(Class::Nightblade, at, 0);
+        fighters[1].position = Position {
+            x: at.x,
+            z: at.z + 5_000,
+        };
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        server.set_auto_attacks(false);
+        let shadeslip = SpellId::named("shadeslip");
+        // Jump, rise for two ticks, Shadeslip mid-air, then jump again.
+        let input = |seq: u32| ActorInput {
+            jump: seq == 1 || seq == 5,
+            action: (seq == 4).then_some(CastAction::Cast {
+                spell: shadeslip,
+                target: Some(1),
+            }),
+            ..ActorInput::default()
+        };
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let mut sent = Vec::new();
+        let mut slipped = false;
+        for seq in 1..=30 {
+            predictor.apply(seq, input(seq)).unwrap();
+            sent.push(input(seq));
+            if seq > 2 {
+                let acked = seq - 2;
+                let before = server.fighters()[0].position;
+                server.advance(&[sent[(acked - 1) as usize], ActorInput::default()]);
+                if acked == 4 {
+                    let me = &server.fighters()[0];
+                    assert_ne!(me.position, before, "Shadeslip landed");
+                    assert_eq!((me.height, me.vertical_velocity), (0, 0));
+                    slipped = true;
+                }
+                predictor.reconcile(
+                    &layout(),
+                    server.tick(),
+                    server.fighters().to_vec(),
+                    None,
+                    0,
+                    acked,
+                );
+                // The replay matches the server stepping the inputs not yet
+                // acknowledged (as sent, casts dropped as the replay drops
+                // them).
+                let mut ahead = server.clone();
+                for input in &sent[acked as usize..] {
+                    let input = ActorInput {
+                        action: None,
+                        ..*input
+                    };
+                    ahead.advance(&[input, ActorInput::default()]);
+                }
+                let predicted = predictor.predicted().unwrap();
+                let expected = &ahead.fighters()[0];
+                assert_eq!(predicted.position, expected.position, "seq {seq}");
+                assert_eq!(predicted.height, expected.height, "seq {seq}");
+                assert_eq!(
+                    predicted.vertical_velocity, expected.vertical_velocity,
+                    "seq {seq}"
+                );
+                // Once the landing is known, the jump after it is predicted
+                // from the ground: two ticks into a fresh jump.
+                if acked == 4 {
+                    use arena_sim::arena::{GRAVITY, JUMP_SPEED};
+                    assert_eq!(
+                        (predicted.height, predicted.vertical_velocity),
+                        (2 * JUMP_SPEED - GRAVITY, JUMP_SPEED - 2 * GRAVITY),
+                        "jumped again: {predicted:?}"
+                    );
+                }
+            }
+        }
+        assert!(slipped);
+    }
+
+    /// ADR 0115: walking while channelling a channel that slows its
+    /// caster is replayed at the channel's pace, so once the server's
+    /// channel is known the prediction never rubber-bands, through to the
+    /// channel's end and the full speed after it.
+    #[test]
+    fn walking_while_channelling_is_replayed_at_the_channels_pace() {
+        use arena_sim::arena::{CastAction, Position};
+        use arena_sim::classes::{Class, Resource};
+        use arena_sim::spells::SpellId;
+        let millwheel = SpellId::named("test_millwheel");
+        let server = Arena::seated(layout(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+        let at = server.fighters()[0].position;
+        let mut fighters = server.fighters().to_vec();
+        fighters[1].position = Position {
+            x: at.x,
+            z: at.z + 2_000,
+        };
+        fighters[0].set_resource(Resource::Momentum, 100);
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        server.set_auto_attacks(false);
+        let walk = |seq: u32| ActorInput {
+            movement: Some(Axes { x: 1000, z: 0 }),
+            facing: Some(0),
+            action: (seq == 1).then_some(CastAction::Cast {
+                spell: millwheel,
+                target: Some(1),
+            }),
+            ..ActorInput::default()
+        };
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let mut sent = Vec::new();
+        let mut known = None;
+        let total = millwheel.spell().cast_ticks;
+        for seq in 1..=total + 20 {
+            let input = walk(seq);
+            predictor.apply(seq, input).unwrap();
+            sent.push(input);
+            if seq > 2 {
+                server_tick(&mut server, Some(sent[(seq - 3) as usize]));
+                predictor.reconcile(
+                    &layout(),
+                    server.tick(),
+                    server.fighters().to_vec(),
+                    None,
+                    0,
+                    seq - 2,
+                );
+                if server.fighters()[0].active_cast.is_some() && known.is_none() {
+                    known = Some(predictor.corrections());
+                }
+            }
+        }
+        let known = known.expect("the server started the channel");
+        assert!(server.fighters()[0].active_cast.is_none(), "it ended");
+        assert_eq!(predictor.corrections(), known);
     }
 
     #[test]
@@ -691,7 +1005,7 @@ mod tests {
             .unwrap();
         assert_eq!(moved, arena_sim::arena::MOVE_PER_TICK as u64);
         assert_eq!(predictor.corrections(), 1);
-        assert_eq!(predictor.predicted(), Some(server.fighters()[0]));
+        assert_eq!(predictor.predicted(), Some(server.fighters()[0].clone()));
     }
 
     #[test]
@@ -731,7 +1045,7 @@ mod tests {
         for result in [RoundResult::Draw, RoundResult::TimeLimitDraw] {
             let mut over = Predictor::default();
             over.reconcile(&layout(), 0, server.fighters().to_vec(), Some(result), 0, 0);
-            assert_eq!(over.apply(1, walk(1).1), Some(server.fighters()[0]));
+            assert_eq!(over.apply(1, walk(1).1), Some(server.fighters()[0].clone()));
         }
         // A seat outside the roster predicts nothing.
         let mut lost = Predictor::default();
@@ -740,6 +1054,62 @@ mod tests {
             None
         );
         assert_eq!(lost.predicted(), None);
+    }
+
+    #[test]
+    fn prediction_holds_the_walk_behind_a_closed_gate() {
+        // ADR 0119: the server's preparation phase holds actor 0 behind
+        // its start room's gate; a predictor told the phase's length
+        // predicts the same stop, and the walk through the opening once
+        // the gates open, with no corrections.
+        let preparation = 40;
+        let mut server = Arena::practice(layout(), 1)
+            .unwrap()
+            .with_preparation(preparation)
+            .unwrap();
+        let mut predictor = Predictor::default();
+        predictor.set_preparation(preparation);
+        predictor.reconcile(&layout(), 0, server.fighters().to_vec(), None, 0, 0);
+        let room = layout()
+            .room_holding(server.fighters()[0].position)
+            .cloned()
+            .expect("actor 0 starts in a room");
+        let gate = layout().gated_region(&room);
+        let mut held = false;
+        for seq in 1..=80 {
+            let (_, input) = walk(seq);
+            let input = ActorInput {
+                action: None,
+                ..input
+            };
+            predictor.apply(seq, input);
+            server.advance(&[input]);
+            if server.preparing() {
+                assert!(gate.contains(server.fighters()[0].position));
+                held |= server.fighters()[0].position.z == gate.min.z;
+            }
+            let moved = predictor.reconcile(
+                &layout(),
+                server.tick(),
+                server.fighters().to_vec(),
+                server.result(),
+                0,
+                seq,
+            );
+            assert_eq!(moved, Some(0), "seq {seq}");
+            assert_eq!(predictor.predicted().as_ref(), server.fighters().first());
+        }
+        assert!(held, "the walk met the gate");
+        assert!(!gate.contains(server.fighters()[0].position));
+        assert_eq!(predictor.corrections(), 0);
+        // A predictor never told of the phase would walk through the gate.
+        let mut unaware = Predictor::default();
+        let fresh = Arena::practice(layout(), 1).unwrap();
+        unaware.reconcile(&layout(), 0, fresh.fighters().to_vec(), None, 0, 0);
+        for seq in 1..=40 {
+            unaware.apply(seq, walk(seq).1);
+        }
+        assert!(!gate.contains(unaware.predicted().unwrap().position));
     }
 
     #[test]
@@ -764,9 +1134,9 @@ mod tests {
                 replay.advance(&[*input]);
             }
             assert_eq!(replay.result(), Some(RoundResult::TimeLimitDraw));
-            replay.fighters()[0]
+            replay.fighters()[0].clone()
         };
-        assert_eq!(predictor.predicted(), Some(expected_after_4));
+        assert_eq!(predictor.predicted(), Some(expected_after_4.clone()));
         // Reconciling at tick 3 (one tick left) replays the remaining pending inputs
         // and still stops cleanly at tick 4 with zero corrections.
         for input in sent.iter().take(3) {
@@ -796,14 +1166,18 @@ mod tests {
             effect: 0,
             caster: 1,
             remaining_ticks,
+            amount: 0,
         };
         let mut fighters = Arena::practice(layout(), 1).unwrap().fighters().to_vec();
         fighters[0].position = Position { x: 0, z: 0 };
         fighters[1].position = Position { x: 0, z: -3_000 };
         // One health left and a Blight pulse due in the replay, slowed.
         fighters[0].health = 1;
-        fighters[0].auras =
-            Auras::from_list(&[aura(SpellId::Blight, 31), aura(SpellId::Hobble, 100)]).unwrap();
+        fighters[0].auras = Auras::from_list(&[
+            aura(SpellId::named("blight"), 31),
+            aura(SpellId::named("hobble"), 100),
+        ])
+        .unwrap();
         let mut predictor = Predictor::default();
         predictor.reconcile(&layout(), 10, fighters.clone(), None, 0, 0);
         for seq in 1..=2 {
@@ -820,7 +1194,7 @@ mod tests {
         assert_eq!(predicted.auras.len(), 1);
 
         // Rooted: the replay stands still.
-        fighters[0].auras = Auras::from_list(&[aura(SpellId::Thornbind, 100)]).unwrap();
+        fighters[0].auras = Auras::from_list(&[aura(SpellId::named("thornbind"), 100)]).unwrap();
         let mut predictor = Predictor::default();
         predictor.reconcile(&layout(), 10, fighters, None, 0, 0);
         for seq in 1..=2 {
@@ -844,14 +1218,16 @@ mod tests {
         fighters[0].health = 30;
         fighters[1].health = 30;
         fighters[0].active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(1),
+            point: None,
             remaining_ticks: 1,
             total_ticks: 45,
         });
         fighters[1].active_cast = Some(ActiveCastState {
-            spell: SpellId::RiftBolt,
+            spell: SpellId::named("rift_bolt"),
             target: Some(0),
+            point: None,
             remaining_ticks: 1,
             total_ticks: 45,
         });
@@ -881,8 +1257,12 @@ mod tests {
         // An instant spell held while walking, and one with a cast time held
         // while standing (moving refuses it anyway).
         let cases = [
-            (SpellId::Pulse, true, -3 * arena_sim::arena::MOVE_PER_TICK),
-            (SpellId::RiftBolt, false, 0),
+            (
+                SpellId::named("pulse"),
+                true,
+                -3 * arena_sim::arena::MOVE_PER_TICK,
+            ),
+            (SpellId::named("rift_bolt"), false, 0),
         ];
         for (spell, walking, moved_z) in cases {
             // Movement only, as `apply` sends it.
@@ -909,19 +1289,21 @@ mod tests {
             fighters[0].buffered_cast = Some(BufferedCast {
                 spell,
                 target: Some(1),
+                point: None,
             });
-            let resource = fighters[0].resource;
+            let resource = fighters[0].resource(arena_sim::classes::Resource::Mana);
 
             // The bug this guards: replayed with the held spell kept, the
             // same movement fires it (a spend and a new GCD).
             let mut unstripped = Arena::restore(layout(), 10, fighters.clone(), None).unwrap();
             step(&mut unstripped, 0, input(1));
             step(&mut unstripped, 0, input(2));
-            let fired = unstripped.fighters()[0];
+            let fired = unstripped.fighters()[0].clone();
             assert!(
                 fired.buffered_cast.is_none()
                     && fired.gcd_remaining > 0
-                    && (fired.resource < resource || fired.active_cast.is_some()),
+                    && (fired.resource(arena_sim::classes::Resource::Mana) < resource
+                        || fired.active_cast.is_some()),
                 "{spell:?}: the held spell fires when replayed unstripped: {fired:?}"
             );
 
@@ -934,7 +1316,8 @@ mod tests {
             assert_eq!(predicted.buffered_cast, None, "{spell:?}");
             assert_eq!(predicted.active_cast, None, "{spell:?}");
             assert_eq!(
-                predicted.resource, resource,
+                predicted.resource(arena_sim::classes::Resource::Mana),
+                resource,
                 "{spell:?}: no predicted spend"
             );
             assert_eq!(predicted.gcd_remaining, 0, "{spell:?}: no predicted GCD");
@@ -943,6 +1326,52 @@ mod tests {
                 "{spell:?}: movement is still predicted"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod swing_tests {
+    use super::*;
+    use arena_sim::arena::{Axes, Position};
+    use arena_sim::classes::Class;
+
+    /// A replay never swings (ADR 0099): a melee player standing over an
+    /// enemy with one swing of health left keeps walking in its prediction
+    /// instead of predicting the kill and the end of the round.
+    #[test]
+    fn a_replay_never_predicts_a_swing() {
+        let layout = arena_map::colosseum().layout;
+        let seated = Arena::seated(layout.clone(), &[Class::TestMelee, Class::Test]).unwrap();
+        let mut fighters = seated.fighters().to_vec();
+        fighters[1].position = Position {
+            x: fighters[0].position.x + 500,
+            z: fighters[0].position.z,
+        };
+        let damage = arena_sim::spells::class_kit(Class::TestMelee)
+            .auto_attack
+            .unwrap()
+            .damage;
+        fighters[1].health = damage;
+        let walk = ActorInput {
+            movement: Some(Axes { x: 0, z: -1000 }),
+            ..ActorInput::default()
+        };
+        // The server's own arena swings and wins on the first tick.
+        let mut server = Arena::restore(layout.clone(), 0, fighters.clone(), None).unwrap();
+        step(&mut server, 0, walk);
+        assert!(server.result().is_some());
+        // The prediction does not.
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout, 0, fighters.clone(), None, 0, 0);
+        for seq in 1..=3 {
+            predictor.apply(seq, walk);
+        }
+        let predicted = predictor.predicted().unwrap();
+        assert_eq!(
+            predicted.position.z,
+            fighters[0].position.z - 3 * arena_sim::arena::MOVE_PER_TICK
+        );
+        assert_eq!(predicted.swing_remaining, 0, "no swing replayed");
     }
 }
 

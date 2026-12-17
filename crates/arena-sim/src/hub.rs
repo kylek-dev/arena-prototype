@@ -9,8 +9,10 @@ use crate::map::{Layout, Pillar, Rect};
 
 /// The plaza is a square floor `2 × PLAZA_HALF` on a side (80 m).
 pub const PLAZA_HALF: i32 = 40_000;
-/// Arrival places are laid out for this many players: a full hub world
-/// (`arena::HUB_PLAYER_CAP`, checked at compile time).
+/// Arrival places are laid out for this many players: at least a full hub
+/// world (`arena::HUB_PLAYER_CAP`, 20 since 2026-12-15; checked at compile
+/// time); laid out for the 40 a world held before. Arrivals take them in
+/// turn by fighter id.
 pub const MAX_HUB_PLAYERS: usize = 40;
 
 /// A solid round column standing on the plaza.
@@ -121,37 +123,79 @@ pub fn plaza_digest() -> u64 {
 }
 
 /// Where a hub world's training enemies stand, and their facing: a row
-/// north of the fountain, facing the arrivals in the south.
+/// along the south edge of the training yard, west to east, each under
+/// its healing dummy across the sand and facing it (north, facing 0), so
+/// the two rows face each other (the user's request of 2026-12-16; they
+/// stood in a row north of the fountain facing the arrivals before).
 pub const TRAINING_POSTS: [(Position, u16); 4] = [
     (
         Position {
-            x: -9_000,
-            z: -24_000,
+            x: -12_000,
+            z: -20_000,
+        },
+        0,
+    ),
+    (
+        Position {
+            x: -6_000,
+            z: -20_000,
+        },
+        0,
+    ),
+    (
+        Position {
+            x: 6_000,
+            z: -20_000,
+        },
+        0,
+    ),
+    (
+        Position {
+            x: 12_000,
+            z: -20_000,
+        },
+        0,
+    ),
+];
+
+/// Where a hub world's healing dummies stand, and their facing (ADR 0075
+/// amended 2026-12-15, the user's request): friendly posts to heal, a row
+/// along the north edge of the training yard, facing south toward the
+/// training enemies across the sand (amended 2026-12-16).
+pub const HEALING_POSTS: [(Position, u16); 4] = [
+    (
+        Position {
+            x: -12_000,
+            z: -29_000,
         },
         HALF_TURN,
     ),
     (
         Position {
-            x: -3_000,
-            z: -24_000,
+            x: -6_000,
+            z: -29_000,
         },
         HALF_TURN,
     ),
     (
         Position {
-            x: 3_000,
-            z: -24_000,
+            x: 6_000,
+            z: -29_000,
         },
         HALF_TURN,
     ),
     (
         Position {
-            x: 9_000,
-            z: -24_000,
+            x: 12_000,
+            z: -29_000,
         },
         HALF_TURN,
     ),
 ];
+
+/// Every practice post of a hub world (training enemies, then healing
+/// dummies): the slots a fresh world fills first, in this order.
+pub const POSTS: usize = TRAINING_POSTS.len() + HEALING_POSTS.len();
 
 /// Where arrivals appear: rows south of the fountain, one place per player
 /// of a full instance, so a crowd arriving together does not stand in one
@@ -266,6 +310,59 @@ mod tests {
             assert!(!inside_a_column(at), "{raw:?} -> {at:?}");
             assert_eq!(settle(at), at, "settling is stable");
         }
+    }
+
+    #[test]
+    fn healing_posts_stand_on_open_floor_apart_from_everyone() {
+        let town = plaza();
+        let arrivals: Vec<_> = (0..MAX_HUB_PLAYERS as u32).map(spawn_point).collect();
+        for (post, facing) in HEALING_POSTS {
+            assert!(town.walkable(post), "{post:?}");
+            assert!(!inside_a_column(post));
+            assert_eq!(facing, HALF_TURN);
+            for (other, _) in TRAINING_POSTS.iter().chain(&HEALING_POSTS) {
+                if *other != post {
+                    assert!(post.distance_squared(*other) >= i64::from(4 * BODY_RADIUS).pow(2));
+                }
+            }
+            for arrival in &arrivals {
+                assert!(post.distance_squared(*arrival) >= 10_000_i64.pow(2));
+            }
+        }
+    }
+
+    /// The user's request of 2026-12-16: each training enemy stands under
+    /// its healing dummy across the yard, west to east, the rows facing
+    /// each other.
+    #[test]
+    fn training_posts_line_up_under_the_healing_posts_facing_them() {
+        let town = plaza();
+        let arrivals: Vec<_> = (0..MAX_HUB_PLAYERS as u32).map(spawn_point).collect();
+        for (&(post, facing), &(healer, healer_facing)) in TRAINING_POSTS.iter().zip(&HEALING_POSTS)
+        {
+            assert!(town.walkable(post), "{post:?}");
+            assert!(!inside_a_column(post));
+            assert_eq!(post.x, healer.x, "under its healing dummy");
+            assert!(post.z > healer.z, "south of it");
+            // Each looks at the other.
+            let (x, z) = crate::area::facing_direction(facing);
+            assert!(x == 0 && z < 0, "faces north: {facing}");
+            let (x, z) = crate::area::facing_direction(healer_facing);
+            assert!(x == 0 && z > 0, "faces south: {healer_facing}");
+            for (other, _) in TRAINING_POSTS.iter().chain(&HEALING_POSTS) {
+                if *other != post {
+                    assert!(post.distance_squared(*other) >= i64::from(4 * BODY_RADIUS).pow(2));
+                }
+            }
+            for arrival in &arrivals {
+                assert!(post.distance_squared(*arrival) >= 10_000_i64.pow(2));
+            }
+        }
+        assert!(
+            TRAINING_POSTS
+                .windows(2)
+                .all(|pair| pair[0].0.x < pair[1].0.x)
+        );
     }
 
     #[test]

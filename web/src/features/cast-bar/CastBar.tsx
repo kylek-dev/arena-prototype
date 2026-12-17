@@ -1,6 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
 import { CastTimeline } from "../../domain/cast-bar";
-import { castProgress, spellLabel, type ActiveCast } from "../../domain/casting";
+import {
+  castFill,
+  castProgress,
+  channelOf,
+  pulseMarks,
+  spellLabel,
+  type ActiveCast,
+} from "../../domain/casting";
 import { castBarAnimator } from "../../runtime/cast-bar-animation";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
@@ -10,7 +17,8 @@ import { useStore } from "../../state/store";
  * duration, instead of jumping with each throttled HUD snapshot. It mounts
  * when a cast starts and unmounts when it ends or is interrupted, so both
  * snap immediately. `frame` is the unit-frame bar; `nameplate` the compact
- * world bar.
+ * world bar. A channel (ADR 0115) drains from full in its own colour, the
+ * frame bar marked between its pulses.
  */
 export function CastBar(
   props:
@@ -26,13 +34,17 @@ export function CastBar(
   const time = useRef<HTMLSpanElement>(null);
   const paint = useRef((now: number) => {
     const visual = timeline.current!.visual(now);
-    if (fill.current) fill.current.style.width = `${visual.progress * 100}%`;
+    const shown = castFill(spellRef.current, visual.progress);
+    if (fill.current) fill.current.style.width = `${shown * 100}%`;
     const text = `${visual.remaining.toFixed(1)}s`;
     if (time.current && time.current.textContent !== text) time.current.textContent = text;
     return visual.active && !visual.settled;
   });
 
   const { spell, remainingTicks, totalTicks } = cast;
+  const spellRef = useRef(spell);
+  spellRef.current = spell;
+  const channel = channelOf(spell) !== null;
   useLayoutEffect(() => {
     timeline.current!.observe(
       { cast: { spell, remainingTicks, totalTicks }, tickRate },
@@ -45,7 +57,7 @@ export function CastBar(
 
   if (props.variant === "nameplate") {
     return (
-      <span className="nameplate-cast" aria-hidden="true">
+      <span className={`nameplate-cast${channel ? " channel" : ""}`} aria-hidden="true">
         <span ref={fill} className="nameplate-cast-fill">
           <span className="bar-spark" />
         </span>
@@ -55,16 +67,23 @@ export function CastBar(
   }
   return (
     <div
-      className="cast-track"
+      className={`cast-track${channel ? " channel" : ""}`}
       role="progressbar"
       aria-label={props.label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(castProgress(cast) * 100)}
+      aria-valuenow={Math.round(castFill(spell, castProgress(cast)) * 100)}
     >
       <div ref={fill} className="cast-fill">
         <span className="bar-spark" aria-hidden="true" />
       </div>
+      {channel && (
+        <span className="cast-pulses" aria-hidden="true">
+          {pulseMarks(spell).map((at) => (
+            <span key={at} className="cast-pulse" style={{ left: `${at * 100}%` }} />
+          ))}
+        </span>
+      )}
       <span className="cast-label">
         <span>{spellLabel(spell)}</span>
         <span ref={time} />

@@ -1,0 +1,726 @@
+# Sunwarden: radiant zealot with hammer and chain.
+# The class design is docs/classes/sunwarden.md; this file is its kit
+# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c): every
+# ability and passive of the kit file, amounts written against the 30,000
+# reference pool (a kit's 1% is 300, ADR 0094). Playable since its bots
+# play the kit (ADR 0126: assets/data/bots/sunwarden.toml); the shared
+# Break Free closes its kit. Format: docs/ABILITIES.md.
+#
+# The user's decisions for the Sunwarden (2026-12-13, planning/BACKLOG.md):
+# Radiant effects are Magic and Weapon effects None (below); Molten Vigil
+# raises every Zeal gain by 50% (`ResourceRates`); Kiln Flash breaks on
+# any damage, the Sunwarden's own Slagburn pulses included (the
+# incapacitate default); Rescue Chain may pull a stunned ally (roots still
+# stop it, ADR 0106); the Vigil splash lands on every Searbrand; Sun Tithe
+# shields the lowest-health ally within 12 m and never the Sunwarden
+# (`LowestHealthAllyNotSelf`, ADR 0114; the user's decision 2026-12-14:
+# allies only, so with no ally near it shields no one); Chainvault is
+# refused while rooted (a `Charge`'s default); Slagskin counts every enemy
+# hit, swings and damage over time included (`OnDamageTaken`).
+#
+# Proposed defaults of this slice (user to tune): health 30,000, the
+# reference; Witness grants at most 5 Zeal a second (`per_second`) and
+# counts only health lost (absorbed damage is no health lost), summons
+# included; a tithe is sized by the whole blow, the absorbed part
+# included; Molten Vigil does not pause Zeal decay; Kiln Flash takes at
+# most 3; Scour purges before it strikes; Crucible Blow's debuff does not
+# raise its own hits (modifiers read the state before the tick);
+# Chainvault onto an ally gives its Zeal too, and never onto oneself;
+# Hearthring holds up to 3 allies and lingers 0.5 s after one leaves; White
+# Heat's glow cannot be purged.
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): the
+# hammer and chain techniques are school Weapon and weapon blows (`weapon =
+# true`: a disarm stops every one of them and a silence none; Weapon is
+# physical and never locked out), so what they leave is never dispelled
+# (None). Radiant abilities are spells (a silence or a Radiant lockout stops
+# them), so their auras are Magic: Kiln Flash, Slagburn's burn (its healing
+# reduction stays None by rule), Molten Vigil, Slagskin, Tempered Hide,
+# Kindled Stride, Hearthring and Sun Tithe's shields. Crucible Blow is a
+# Weapon blow then a Radiant hit and debuff in their own school (ADR 0107
+# as amended here), so the debuff is Magic.
+#
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Sunwarden section, step e): its
+# parts, palette tint and character clip; the two passive abilities name
+# theirs too (Sun Tithe's thread, White Heat's glow). Presentation only;
+# the rules never read it. The icons (slice 2, step d) are named below.
+
+id = "sunwarden"
+name = "Sunwarden"
+role = "melee"
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "gold-4"
+# Its emblem (ADR 0120): the painted icon the class picker and guide show
+# once prepared (step d).
+emblem = "sunwarden-emblem"
+# Health (ADR 0094): the reference pool, proposed (Phase 3a), user to tune.
+health_pool = 30_000
+# The attack input (ADR 0125): it has a weapon, so the input engages the
+# target and the forge hammer swings at it (ADR 0099); its action-bar icon
+# is the forge hammer's (ADR 0120, step d).
+attack = { weapon = true, icon_id = "forge-hammer" }
+# The first sentence of the Identity section of docs/classes/sunwarden.md.
+summary = "The Sunwarden is a zealot of the kiln: someone who believes the sun is a furnace and that a fighter is metal to be tempered in it."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/sunwarden.md (Identity, Resource, Gameplay loop, and
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in step f (`checked`); `the_sunwarden_guide_matches_its_data`
+# fails when a retune leaves one of its typed numbers stale.
+[guide]
+role = "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge."
+resource = "Zeal 0–100: swings +3, Anvil Blow +20, Chainsweep +15 (+25 if snared), Crucible Blow +30, Chainvault +10, Hobbling Chain +5, +1 per 2% health a near ally loses, +3 a hit in Slagskin; Vigil +50%. Decays 10 a second after 5 s with no gain."
+opener = "Chainvault in (onto an enemy, or an ally near the target), Anvil Blow and Hobbling Chain to reach 35 Zeal, and Slagburn the kill target early. Hold Chain Haul for a caster or healer in cover."
+burst = "Anvilfall the target, Molten Vigil, Crucible Blow, then Searbrand as often as Zeal allows, above 60 for White Heat. Scour a shield first; Sundown below 30%. Sun Tithe shields the lowest ally nearby."
+defensive = "On yourself, Slagskin or Tempered Hide. On the team, Hearthring over the target, Rescue Chain to pull them in, Kiln Flash on up to three attackers, Shackle Wrap on a diver, Chainbite on a key cast."
+reset = "Keep Zeal alive with Anvil Blow and Chainsweep. Ember Mend behind cover if your healer is controlled, Burn Clean a dangerous damage over time, and keep Slagburn up."
+strengths = [
+  "Guarding a partner from melee dives: pulls, disarm, incapacitate, a zone and shields",
+  "Steady pressure with healing reduction and a purge",
+  "Reach for a melee class: 5–10 m lashes, 20 m hauls and vault",
+]
+weaknesses = [
+  "Lower burst than the Gladiator, and slower to start",
+  "Little area damage outside Molten Vigil",
+  "A Radiant lockout or a silence strips most of its kit",
+  "Zeal decays while it is kited or controlled",
+]
+counterplay = [
+  "A white-glowing hammer is 60+ Zeal: expect Searbrand",
+  "Molten arm glow: trade a defensive or leave the 3 m splash",
+  "Interrupt Kiln Flash's 0.4 s cast or step out of 6 m",
+  "Kite it away from its allies; purge the tithe shields",
+]
+checked = true
+
+# Zeal, 0–100, starts at 0 (docs/classes/sunwarden.md). Gained by landing
+# hammer swings (+3 a swing) and the builders' blows (`GainResource` in
+# their effects), by Witness: 1 for every 2% of an ally's health that
+# enemies take while it stands within 12 m (health lost only, summons
+# included), at most 5 a second (proposed), and by each enemy hit taken
+# under Slagskin (+3: swings and damage over time included, the user's
+# decision). Molten Vigil raises every gain by 50%. Decays by 10 a second,
+# but only after 5 s with no Zeal gained; the Vigil does not pause it.
+[[resources]]
+id = "Zeal"
+max = 100
+start = 0
+decay = { amount = 10, every_ms = 1_000, when = "NoGain", after_ms = 5_000 }
+gains = [
+  { trigger = "OnSwing", amount = 3 },
+  # Witness.
+  { trigger = "OnAllyDamagedNearby", amount = 1, every_percent = 2, range_mm = 12_000, per_second = 5 },
+  # Slagskin: each enemy hit taken while it lasts.
+  { trigger = "OnDamageTaken", amount = 3, while_aura = "slagskin" },
+]
+
+# Sun Tithe (signature): each blow of Radiant damage the Sunwarden deals
+# (direct, over time or the Vigil's splash) puts 20% of it, 30% during
+# Molten Vigil (the user's decision, 2026-12-13: halved from 40% and 60%),
+# as an absorb shield on the friend with the lowest share of
+# health within 12 m, never the Sunwarden itself: with no friend that near
+# (in 1v1, always) it shields no one (the user's decision 2026-12-14; it
+# fell back to the Sunwarden before). The shield lasts 8 s, new tithes add to it, and it holds
+# at most 20% of its bearer's health. Its procs are the passive ability
+# `sun_tithe` below.
+[[passives]]
+id = "sun_tithe_passive"
+name = "Sun Tithe"
+icon_id = "sun-tithe"
+effects = [{ type = "Proc", ability = "sun_tithe" }]
+
+# White Heat: while Zeal is 60 or more, Radiant damage done +10% (the
+# passive ability `white_heat` below, held by the threshold).
+[[passives]]
+id = "white_heat_passive"
+name = "White Heat"
+icon_id = "white-heat"
+effects = [{ type = "Threshold", resource = "Zeal", at_least = 60, ability = "white_heat" }]
+
+# The forge hammer (the kit's auto attacks): one-handed, a swing every 1 s
+# for 1% of the reference pool (TEMPLATE.md "Auto attacks"), one target, no
+# cleave; its 3 Zeal a swing is the `OnSwing` gain above.
+[auto_attack]
+weapon = "one_handed"
+swing_ms = 1_000
+damage = 300
+
+# ---- Damage & Burst ----------------------------------------------------
+
+# Filler / Builder: 5%, 20 Zeal.
+[[abilities]]
+id = "anvil_blow"
+name = "Anvil Blow"
+icon_id = "anvil-blow"
+vfx_id = "anvil-blow"
+tooltip = "Strike your target with the forge hammer for {damage} {category} damage. Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+effects = [
+  { type = "Damage", amount = 1_500, categories = ["Physical"] },
+  { type = "GainResource", resource = "Zeal", amount = 20 },
+]
+
+# Filler / Builder: 5% from 5 m, 15 Zeal, or 25 against a slowed or
+# rooted target (`TargetSlowedOrRooted`, ADR 0098 as amended here).
+[[abilities]]
+id = "chainsweep"
+name = "Chainsweep"
+icon_id = "chainsweep"
+vfx_id = "chainsweep"
+tooltip = "Sweep the chain low across your target's legs for {damage} {category} damage. Builds {else}, or {then} if it is slowed or rooted."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 8_000
+gcd = "Normal"
+range_mm = 5_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+effects = [
+  { type = "Damage", amount = 1_500, categories = ["Physical"] },
+  { type = "Conditional", condition = { type = "TargetSlowedOrRooted" }, then = [{ type = "GainResource", resource = "Zeal", amount = 25 }], else = [{ type = "GainResource", resource = "Zeal", amount = 15 }] },
+]
+
+# Core Spender: 9.75% Radiant for 35 Zeal (the user's decision 2026-12-14:
+# 25% less, from 13%). During Molten Vigil it splashes
+# (the Vigil's modifier).
+[[abilities]]
+id = "searbrand"
+name = "Searbrand"
+icon_id = "searbrand"
+vfx_id = "searbrand"
+tooltip = "Press a white-hot brand into your target for {damage} {category} damage. During Molten Vigil it also strikes enemies close to your target."
+target_type = "Enemy"
+resource = "Zeal"
+resource_cost = 35
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Radiant"
+effects = [{ type = "Damage", amount = 2_925, categories = ["Radiant"] }]
+
+# Major Burst Cooldown (secondary: area damage): for 15 s Radiant damage
+# done +20%, every Zeal gain +50% (the user's decision), Sun Tithe at 30%
+# (its proc's `while_aura`), and every Searbrand splashes 50% of its damage
+# onto the 2 enemies nearest its target within 3 m (the user's decision:
+# every Searbrand, no limit; ADR 0114).
+[[abilities]]
+id = "molten_vigil"
+name = "Molten Vigil"
+icon_id = "molten-vigil"
+vfx_id = "molten-vigil"
+tooltip = "Let the kiln take your hammer for {duration}: Radiant damage dealt raised by {percent}, Zeal gains raised by {rate}, Sun Tithe shields more, and each Searbrand also deals {splash}. A molten glow marks it. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Radiant"
+dispel = "Magic"
+effects = [
+  { type = "DamageDone", percent = 20, duration_ms = 15_000, category = "Radiant" },
+  { type = "ResourceRates", resource = "Zeal", duration_ms = 15_000, gain_percent = 50 },
+  { type = "ModifyAbilities", duration_ms = 15_000, abilities = ["searbrand"], splash = { radius_mm = 3_000, max_targets = 2, percent = 50 } },
+]
+
+# Mini-Burst / Setup: an 8% Physical weapon blow, then an 8% Radiant hit
+# and a 10% damage-taken debuff for 6 s, both in the Radiant school (ADR
+# 0107 as amended: the debuff is Magic); 30 Zeal. Its debuff does not
+# raise its own hits (it lands with them).
+[[abilities]]
+id = "crucible_blow"
+name = "Crucible Blow"
+icon_id = "crucible-blow"
+vfx_id = "crucible-blow"
+tooltip = "Split your target open: {damage.1} {category.1} damage, then {damage.2} {category.2} damage, and it takes {percent} more damage from all sources for {duration}. Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 2_400, categories = ["Physical"] },
+  { type = "Damage", amount = 2_400, categories = ["Radiant"], school = "Radiant" },
+  { type = "DamageTaken", percent = 10, duration_ms = 6_000, school = "Radiant", dispel = "Magic" },
+  { type = "GainResource", resource = "Zeal", amount = 30 },
+]
+
+# Execute / Finisher: 18% Radiant for 30 Zeal, only below 30% health.
+[[abilities]]
+id = "sundown"
+name = "Sundown"
+icon_id = "sundown"
+vfx_id = "sundown"
+tooltip = "Only against a target below {below} health: bring the sun down on it for {damage} {category} damage."
+target_type = "Enemy"
+resource = "Zeal"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Radiant"
+conditions = [{ type = "TargetHealthBelow", percent = 30 }]
+effects = [{ type = "Damage", amount = 5_400, categories = ["Radiant"] }]
+
+# ---- Crowd Control & Disruption ----------------------------------------
+
+# Interrupt: from 8 m, interrupts and locks out the stopped spell's school
+# for 3 s.
+[[abilities]]
+id = "chainbite"
+name = "Chainbite"
+icon_id = "chainbite"
+vfx_id = "chainbite"
+tooltip = "Snap the chain's hooked end at an enemy within {range}: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Off"
+range_mm = 8_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+effects = [{ type = "Interrupt", lockout_ms = 3_000 }]
+
+# Hard Stun: 3% and a 3 s stun (never broken by damage, the stun default;
+# the user's decision 2026-12-14: down from 4 s).
+[[abilities]]
+id = "anvilfall"
+name = "Anvilfall"
+icon_id = "anvilfall"
+vfx_id = "anvilfall"
+tooltip = "Bring the hammer straight down on your target for {damage} {category} damage and {control} it for {duration}; {breaks}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 900, categories = ["Physical"] },
+  { type = "ApplyCC", category = "Stun", duration_ms = 3_000 },
+]
+
+# Instant / Micro-CC (secondary: area crowd control): a 0.4 s cast, then
+# around the caster 6 m, at most 3 enemies, nearest first, each
+# incapacitated 2.5 s (its own diminishing returns); any damage breaks it,
+# the Sunwarden's own Slagburn pulses too (the incapacitate default, the
+# user's decision).
+[[abilities]]
+id = "kiln_flash"
+name = "Kiln Flash"
+icon_id = "kiln-flash"
+vfx_id = "kiln-flash"
+tooltip = "Gather furnace light for {cast}, then let it go in a blinding pulse: {area} are each {control}d for {duration}; {breaks}, your own burns included."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 400
+cooldown_ms = 60_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = false
+school = "Radiant"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 2_500 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Instant / Micro-CC: a 2.5 s disarm from 8 m (the user's decision,
+# 2026-12-13: down from 4 s).
+[[abilities]]
+id = "shackle_wrap"
+name = "Shackle Wrap"
+icon_id = "shackle-wrap"
+vfx_id = "shackle-wrap"
+tooltip = "Coil the chain around an enemy's weapon arm within {range}: a {control} for {duration}, so it makes no weapon blows."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Normal"
+range_mm = 8_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+dispel = "None"
+effects = [{ type = "ApplyCC", category = "Disarm", duration_ms = 2_500 }]
+
+# Snare / Slow: 2% and a 50% slow for 6 s from 10 m; 5 Zeal.
+[[abilities]]
+id = "hobbling_chain"
+name = "Hobbling Chain"
+icon_id = "hobbling-chain"
+vfx_id = "hobbling-chain"
+tooltip = "Lash the chain around an enemy's ankle within {range} for {damage} {category} damage, slowing its movement by {percent} for {duration}. Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 10_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 600, categories = ["Physical"] },
+  { type = "MovementSpeed", percent = -50, duration_ms = 6_000 },
+  { type = "GainResource", resource = "Zeal", amount = 5 },
+]
+
+# Root / Knockback / Pull: from 20 m in sight, the target pulled to 2 m in
+# front of the Sunwarden over 0.3 s (the shared Displacement diminishing
+# returns), then rooted 1 s from the landing (`after_move`). The pull's
+# reach is the range plus the stop (proposed). A parry stops none of it
+# (it deals no damage).
+[[abilities]]
+id = "chain_haul"
+name = "Chain Haul"
+icon_id = "chain-haul"
+vfx_id = "chain-haul"
+tooltip = "Hook an enemy within {range} and haul it to just in front of you, then {control} it for {duration}; {breaks}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Pull", to = "CasterFront", stop_mm = 2_000, distance_mm = 22_000, duration_ms = 300 },
+  { type = "ApplyCC", category = "Root", duration_ms = 1_000, after_move = true },
+]
+
+# ---- Defensives & Anti-CC (Break Free is shared, combat.toml) ----------
+
+# Major Defensive: 25% less damage taken for 8 s (the user's decision
+# 2026-12-14: halved from 50%); each enemy hit taken
+# meanwhile builds 3 Zeal (the gain rule `while_aura = "slagskin"`).
+[[abilities]]
+id = "slagskin"
+name = "Slagskin"
+icon_id = "slagskin"
+vfx_id = "slagskin"
+tooltip = "Your skin turns to cooling slag for {duration}: damage taken lowered by {percent}, and each enemy hit taken builds {aura_gain}. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 180_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Radiant"
+dispel = "Magic"
+effects = [{ type = "DamageTaken", percent = -25, duration_ms = 8_000 }]
+
+# Minor Defensive: an absorb shield of 15% of the Sunwarden's health for
+# 8 s.
+[[abilities]]
+id = "tempered_hide"
+name = "Tempered Hide"
+icon_id = "tempered-hide"
+vfx_id = "tempered-hide"
+tooltip = "Temper your hide: a shield absorbs {absorb} damage for {duration}. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Radiant"
+dispel = "Magic"
+effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
+
+# Self-Sustain / Off-Heal: a 1.5 s cast healing 14% on a friend within
+# 20 m or the Sunwarden; 25 Zeal.
+[[abilities]]
+id = "ember_mend"
+name = "Ember Mend"
+icon_id = "ember-mend"
+vfx_id = "ember-mend"
+tooltip = "Cup a warm ember over a wound: heal yourself or an ally within {range} for {heal}. It takes {cast} to cast."
+target_type = "Friendly"
+resource = "Zeal"
+resource_cost = 25
+cast_time_ms = 1_500
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = false
+school = "Radiant"
+effects = [{ type = "Heal", amount = 4_200 }]
+
+# ---- Mobility & Positioning --------------------------------------------
+
+# Gap Closer / Escape: the Sunwarden pulled over 0.4 s to 1.5 m short of
+# an enemy or an ally within 20 m in sight, 10 Zeal either way (proposed:
+# onto an ally too); never onto itself; refused while rooted (the user's
+# decision: a `Charge`'s `blocked_by_root` default).
+[[abilities]]
+id = "chainvault"
+name = "Chainvault"
+icon_id = "chainvault"
+vfx_id = "chainvault"
+tooltip = "Hook an enemy or an ally within {range} and haul yourself to its side. Builds {gain}. Blockers stop it, and it cannot be used while rooted."
+target_type = "EnemyOrFriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+effects = [
+  { type = "Charge", stop_mm = 1_500, duration_ms = 400 },
+  { type = "GainResource", resource = "Zeal", amount = 10 },
+]
+
+# Sprint / Snare Immunity: removes roots and slows, 4 s immune to them and
+# 40% faster.
+[[abilities]]
+id = "kindled_stride"
+name = "Kindled Stride"
+icon_id = "kindled-stride"
+vfx_id = "kindled-stride"
+tooltip = "Break your roots and slows and ignore new ones for {duration}, moving {percent} faster on burning footprints. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Radiant"
+dispel = "Magic"
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 40, duration_ms = 4_000 },
+]
+
+# ---- Buffs, Debuffs & Team Utility -------------------------------------
+
+# Healing Reduction: a Radiant burn of 1% every 2 s for 12 s (Magic; its
+# pulses feed Sun Tithe) and healing received 30% lower for 12 s (None, a
+# healing reduction); 15 Zeal.
+[[abilities]]
+id = "slagburn"
+name = "Slagburn"
+icon_id = "slagburn"
+vfx_id = "slagburn"
+tooltip = "Crust your target in smouldering slag: {total} {category} damage over {duration}, {per_tick} {each}, and the healing it receives is lowered by {percent}."
+target_type = "Enemy"
+resource = "Zeal"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Radiant"
+dispel = "Magic"
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Radiant"] },
+  { type = "HealingTaken", percent = -30, duration_ms = 12_000, dispel = "None" },
+]
+
+# Offensive Purge: one Magic buff from 8 m, absorb shields first, then
+# heals over time, then any other (at random within a group), taken before
+# the 3% Radiant hit lands (purges act before the tick's blows).
+[[abilities]]
+id = "scour"
+name = "Scour"
+icon_id = "scour"
+vfx_id = "scour"
+tooltip = "A lash of white flame at an enemy within {range}: strips {purge}, then burns it for {damage} {category} damage."
+target_type = "Enemy"
+resource = "Zeal"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 8_000
+cast_while_moving = true
+school = "Radiant"
+effects = [
+  { type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 },
+  { type = "Damage", amount = 900, categories = ["Radiant"] },
+]
+
+# Defensive Cleanse: one harmful damage over time at random from a friend
+# within 20 m or the Sunwarden: Poison, Blood, Shadow or Nature, or a bleed
+# (ADR 0105: a bleed only by naming `Bleed`); no crowd control.
+[[abilities]]
+id = "burn_clean"
+name = "Burn Clean"
+icon_id = "burn-clean"
+vfx_id = "burn-clean"
+tooltip = "Cauterise a wound on yourself or an ally within {range}: removes one Poison, Blood, Shadow or Nature damage over time or one bleed, chosen at random."
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Radiant"
+effects = [{ type = "Cleanse", types = ["Bleed"], categories = ["Poison", "Blood", "Shadow", "Nature"], include_control = false, max = 1 }]
+
+# Teammate Peel: an ally within 20 m in sight pulled over 0.4 s to 1.5 m
+# from the Sunwarden (a friend's move: no diminishing returns), then 20%
+# less damage taken for 4 s (None: a Weapon technique). It may pull a
+# stunned ally; a root stops the pull (the user's decision, ADR 0106).
+[[abilities]]
+id = "rescue_chain"
+name = "Rescue Chain"
+icon_id = "rescue-chain"
+vfx_id = "rescue-chain"
+tooltip = "Wrap the chain around an ally within {range} and haul it to your side; it takes {percent} less damage for {duration}. It does not break crowd control, and a root holds the ally in place."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Weapon"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Pull", to = "Caster", stop_mm = 1_500, distance_mm = 22_000, duration_ms = 400 },
+  { type = "DamageTaken", percent = -20, duration_ms = 4_000 },
+]
+
+# Teammate Peel (secondary: the team zone): a 6 m ring at a point within
+# 20 m for 8 s; allies inside (at most 3, the Sunwarden included,
+# proposed) take 20% less damage, which ends 0.5 s after one leaves
+# (`linger` on a 0.5 s aura); nothing for enemies (ADR 0102).
+[[abilities]]
+id = "hearthring"
+name = "Hearthring"
+icon_id = "hearthring"
+vfx_id = "hearthring"
+tooltip = "Draw a ring of embers on the ground for {zone}: {area} take {zone_percent} less damage while inside, and for a moment after leaving. It does nothing to enemies."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Radiant"
+dispel = "Magic"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 8_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+linger = true
+effects = [{ type = "DamageTaken", percent = -20, duration_ms = 500 }]
+
+# ---- Passive abilities (never cast) ------------------------------------
+
+# Sun Tithe's procs (the passive `sun_tithe_passive` above, ADR 0114): each
+# Radiant blow dealt shields the lowest-health friend within 12 m (never
+# the Sunwarden: no one when none, the user's decision 2026-12-14) for 20%
+# of it, the absorbed part counted, or 30%
+# during Molten Vigil (the user's decision, 2026-12-13); tithes add to the shield, at most 20% of the
+# bearer's health, for 8 s. Magic (the user's decision).
+[[abilities]]
+id = "sun_tithe"
+name = "Sun Tithe"
+vfx_id = "sun-tithe"
+tooltip = "Every Radiant blow you deal puts {share.1} of its damage into an absorb shield on the most hurt ally within {reach.1}, never on you; {share.2} during Molten Vigil. Tithes add to the shield, which lasts {proc_duration.1}, up to {stack_cap.1}."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Radiant"
+passive = true
+dispel = "None"
+effects = [
+  { type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAllyNotSelf", range_mm = 12_000, unless_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 20 }, stack = "Add", max_percent = 20, dispel = "Magic" }] },
+  { type = "Proc", on = "OnDamageDealt", category = "Radiant", to = "LowestHealthAllyNotSelf", range_mm = 12_000, while_aura = "molten_vigil", effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "Trigger", percent = 30 }, stack = "Add", max_percent = 20, dispel = "Magic" }] },
+]
+
+# White Heat's aura (the passive `white_heat_passive` above, ADR 0108):
+# Radiant damage done +10% while Zeal is 60 or more. A passive state, so it
+# cannot be purged (proposed).
+[[abilities]]
+id = "white_heat"
+name = "White Heat"
+vfx_id = "white-heat"
+tooltip = "While you hold 60 Zeal or more, your hammer glows white and your Radiant damage is raised by {percent}."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Radiant"
+passive = true
+dispel = "None"
+effects = [{ type = "DamageDone", percent = 10, duration_ms = 1_000, category = "Radiant" }]

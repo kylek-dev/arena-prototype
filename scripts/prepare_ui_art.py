@@ -17,7 +17,10 @@ cropped to itself. Then:
   the name plaque and the round socket, as fractions of the art
   (``unit-frame-art.css``). It comes in two, both as painted: with the
   round portrait socket (``unit-frame.webp``) and without it
-  (``unit-frame-bare.webp``).
+  (``unit-frame-bare.webp``). A unit with a second resource (ADR 0094)
+  wears a frame painted with a third trough for it, in both forms
+  (``unit-frame-two.webp``, ``unit-frame-bare-two.webp``; the user's art
+  of 2026-12-15), drawn as wide as its one-resource form.
 - The cast bar frame is a 9-slice border image: its gold ends and edges keep
   their shape while its middle stretches to any bar length. This measures
   the slices, which end where the dark trough inside begins
@@ -48,6 +51,9 @@ UNIT_FRAME = {
     # is scaled so its health trough is as tall as the portrait frame's.
     "master": "unit-frame.png",
     "bare": "unit-frame-bare.png",
+    # The same two with a third trough, for a unit with a second resource.
+    "two": "unit-frame-two.png",
+    "bare_two": "unit-frame-bare-two.png",
     # Shown at 336 CSS px wide (272 in lists) with the portrait: 2.5x for
     # sharp high-DPI screens. The bare frame keeps the same pixel density.
     "width": 840,
@@ -69,9 +75,22 @@ UNIT_FRAME = {
             "resource": (92, 259, 908, 319),
             "plaque": (215, 26, 775, 80),
         },
+        "two": {
+            "health": (875, 417, 2310, 556),
+            "resource": (869, 658, 2320, 715),
+            "second": (869, 782, 2323, 838),
+            "plaque": (946, 151, 2248, 302),
+        },
+        "bare_two": {
+            "health": (247, 321, 2313, 497),
+            "resource": (238, 627, 2330, 705),
+            "second": (238, 790, 2337, 867),
+            "plaque": (544, 62, 2013, 209),
+        },
     },
-    # The portrait's dark socket, inside its ring (portrait frame only).
+    # The portrait's dark socket, inside its ring (portrait frames only).
     "socket": (86, 141, 317, 389),
+    "socket_two": (185, 303, 675, 834),
     # Pre-shrunk sizes (portrait frame widths; the bare frame in step): the
     # page picks the smallest at least as wide as a frame is drawn, in
     # device pixels, so the browser never shrinks the art much (its quick
@@ -189,7 +208,7 @@ def write_css(path, lines):
 def unit_frame():
     spec = UNIT_FRAME
     frames = {}
-    for name in ("master", "bare"):
+    for name in ("master", "bare", "two", "bare_two"):
         color, lum, alpha = cut_out(spec[name], crack=CRACK)
         boxes = {n: part_box(lum, seed, limit, n) for n, (seed, limit) in spec["parts"].items()}
         frames[name] = (color, alpha, bbox(alpha > 0), {**boxes, **spec["boxes"][name]})
@@ -203,30 +222,50 @@ def unit_frame():
     to_master = trough_height(boxes) / trough_height(bare_boxes)
     share = (bare[2] - bare[0]) * to_master / (full[2] - full[0])
     save(bare_color, bare_alpha, bare, round(spec["width"] * share), OUT / "unit-frame-bare.webp")
+    # The frames with a second resource's trough, each as wide as its
+    # one-resource form.
+    two_color, two_alpha, two, two_boxes = frames["two"]
+    bare_two_color, bare_two_alpha, bare_two, bare_two_boxes = frames["bare_two"]
+    save(two_color, two_alpha, two, spec["width"], OUT / "unit-frame-two.webp")
+    save(
+        bare_two_color,
+        bare_two_alpha,
+        bare_two,
+        round(spec["width"] * share),
+        OUT / "unit-frame-bare-two.webp",
+    )
     # The pre-shrunk ladder (`useFrameArt` in the page picks one per frame).
     ladder = OUT / "frame"
     ladder.mkdir(exist_ok=True)
     for old in ladder.glob("unit-frame*.webp"):
         old.unlink()
     for width in spec["ladder"]:
-        save(color, alpha, full, width, ladder / f"unit-frame-{width}.webp", sharpen=True)
-        save(
-            bare_color,
-            bare_alpha,
-            bare,
-            round(width * share),
-            ladder / f"unit-frame-bare-{width}.webp",
-            sharpen=True,
-        )
+        for kind, (c, a, crop, wide) in {
+            "": (color, alpha, full, width),
+            "bare-": (bare_color, bare_alpha, bare, round(width * share)),
+            "two-": (two_color, two_alpha, two, width),
+            "bare-two-": (bare_two_color, bare_two_alpha, bare_two, round(width * share)),
+        }.items():
+            save(c, a, crop, wide, ladder / f"unit-frame-{kind}{width}.webp", sharpen=True)
 
     def pct(value, total):
         return f"{100 * value / total:.3f}%"
 
-    def block(selector, crop, parts, share):
+    def tall(crop):
+        return (crop[3] - crop[1]) / (crop[2] - crop[0])
+
+    def block(selector, crop, parts, share, frame_tall=None):
         x0, y0, x1, y1 = crop
         cw, ch = x1 - x0, y1 - y0
         share_text = f"{share:.4f}".rstrip("0").rstrip(".")
         lines = [f"{selector} {{", f"  --art-ratio: {cw} / {ch};", f"  --art-share: {share_text};"]
+        # Its height as a share of its width, and the tallest of its kind's
+        # forms (with and without a second trough): every frame keeps room
+        # below it for the difference, so its size never changes with the
+        # unit it shows.
+        lines += [f"  --art-tall: {tall(crop):.5f};"]
+        if frame_tall is not None:
+            lines += [f"  --frame-tall: {frame_tall:.5f};"]
         for name, (bx0, by0, bx1, by1) in parts.items():
             lines += [
                 f"  --{name}-x: {pct(bx0 - x0, cw)};",
@@ -238,10 +277,15 @@ def unit_frame():
 
     lines = [
         "/* Where the unit frame art's parts sit, as fractions of the art: with",
-        "   the portrait, and without it (`.bare`, narrower by --art-share). */",
+        "   the portrait, and without it (`.bare`, narrower by --art-share);",
+        "   and each with a second resource's trough (`.two-resources`). */",
     ]
-    lines += block(".unit-frame", full, {**boxes, "socket": spec["socket"]}, 1)
-    lines += block(".unit-frame.bare", bare, bare_boxes, share)
+    lines += block(
+        ".unit-frame", full, {**boxes, "socket": spec["socket"]}, 1, max(tall(full), tall(two))
+    )
+    lines += block(".unit-frame.bare", bare, bare_boxes, share, max(tall(bare), tall(bare_two)))
+    lines += block(".unit-frame.two-resources", two, {**two_boxes, "socket": spec["socket_two"]}, 1)
+    lines += block(".unit-frame.bare.two-resources", bare_two, bare_two_boxes, share)
     write_css(STYLES / "unit-frame-art.css", lines)
 
 

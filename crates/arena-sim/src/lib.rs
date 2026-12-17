@@ -192,19 +192,34 @@ mod tests {
     }
 }
 
+pub mod anchors;
+pub mod area;
 pub mod arena;
 pub mod auras;
 pub mod auto_attacks;
 pub mod casting;
 pub mod classes;
 pub mod combat_state;
+pub mod conditions;
+pub mod data;
+pub mod diminishing;
+pub mod dispel;
 pub mod effects;
+pub mod forced;
 pub mod formulas;
 pub mod hub;
 pub mod hub_plan;
+pub mod links;
 pub mod map;
 pub mod motion;
+pub mod procs;
+pub mod resources;
+pub mod schools;
 pub mod specs;
 pub mod spells;
 pub mod stat_templates;
+pub mod stealth;
+pub mod summons;
 pub mod talents;
+pub mod tooltip;
+pub mod zones;

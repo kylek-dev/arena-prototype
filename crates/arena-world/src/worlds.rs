@@ -76,11 +76,19 @@ pub(crate) enum WorldCommand {
         handle: Option<Handle>,
         tags: Tags,
         appearance: Option<Box<WireAppearance>>,
+        /// The class to join as (ADR 0128), already checked as one the
+        /// door would offer.
+        class: Option<arena_sim::classes::Class>,
         out: mpsc::Sender<Outbound>,
     },
     Input {
         conn: ConnId,
         frame: InputFrame,
+    },
+    /// The connection's player chose a class the door offers (ADR 0128).
+    SetClass {
+        conn: ConnId,
+        class: arena_sim::classes::Class,
     },
     Detach {
         conn: ConnId,
@@ -145,7 +153,11 @@ impl App {
         );
         drop(worlds);
         Metrics::add(&self.metrics.worlds_active, 1);
-        tracing::info!(match_id = %MatchId(id), "hub world started by its first connection");
+        tracing::info!(
+            match_id = %MatchId(id),
+            combat_data = %arena_sim::data::CombatData::embedded().version_hex(),
+            "hub world started by its first connection"
+        );
         tokio::spawn(run_world(self.clone(), id, world, receiver, report));
         Ok(sender)
     }
@@ -228,13 +240,25 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
             handle,
             tags,
             appearance,
+            class,
             out,
         } => {
             insert_conn(conns, conn, out);
-            world.attach(player, conn, handle, tags, appearance.map(|look| *look))
+            world.attach(
+                player,
+                conn,
+                handle,
+                tags,
+                appearance.map(|look| *look),
+                class,
+            )
         }
         WorldCommand::Input { conn, frame } => {
             world.receive(conn, frame);
+            Vec::new()
+        }
+        WorldCommand::SetClass { conn, class } => {
+            world.set_class(conn, class);
             Vec::new()
         }
         WorldCommand::Detach { conn } => {

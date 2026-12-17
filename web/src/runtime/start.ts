@@ -15,6 +15,7 @@ import {
 } from "../state/appearance";
 import { observeCastResult } from "./cast-feedback";
 import { observeCastEnds } from "./cast-endings";
+import { clearCombatLog, observeCombatLog } from "./combat-log";
 import {
   customLobbyVisible,
   engine,
@@ -24,12 +25,23 @@ import {
   nameplateScene,
 } from "../state/session";
 import { reconcileFocus } from "../domain/units/selection";
+import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
 import { installUnitHover } from "./unit-hover";
-import { interactUnit } from "./commands";
+import { input, interactUnit } from "./commands";
+import { classById } from "../domain/classes";
+import { classChoice } from "../state/class-choice";
+import { installPerClassBars } from "./class-bars";
 import { installInput } from "./input-router";
 import { installSpellDragging } from "./spell-drag";
-import { debugEnabled, measureFrames, metrics, recordError, recordState } from "./diagnostics";
+import {
+  debugEnabled,
+  measureFrames,
+  metrics,
+  recordError,
+  recordStartup,
+  recordState,
+} from "./diagnostics";
 import { browserLink, installJoinLinks, takeJoinFragment } from "./network";
 import { browserQueue, installPartyLinks } from "./matchmaking";
 import { browserAccount } from "./account";
@@ -61,11 +73,20 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   window.addEventListener("unhandledrejection", (e) => fail(String(e.reason?.message ?? e.reason)));
   const link = browserLink();
   networkLink.set(link);
+  // Practice plays the chosen class (ADR 0128): the engine restarts the
+  // round when it changes.
+  const practiceClass = () => input.setPracticeClass(classById(classChoice.get())?.index ?? null);
+  practiceClass();
+  const stopPracticeClass = classChoice.subscribe(practiceClass);
+  // Each class keeps its own action bars (ADR 0128).
+  const stopClassBars = installPerClassBars(engine);
   // A seat found by the queue is joined like any other, leaving the home
   // screen if the player is still there.
   const queue = browserQueue(
     (ticket) => {
       clearPostMatchScoreboard();
+      // A new match or world: the last one's log and recaps go (ADR 0123).
+      clearCombatLog();
       customLobbyVisible.set(false);
       interaction.set({ panel: null, quick: false, layout: false, hovered: null, capture: null });
       if (beforeMatch.get() || customizerVisible.get()) enterArena(() => {});
@@ -133,15 +154,17 @@ export function startRuntime(canvas: HTMLCanvasElement) {
           ),
           previous = engine.get();
         recordState(next.frames);
+        recordStartup(next.startup);
         observeCastResult(next);
         observeCastEnds(next);
+        observeCombatLog(next);
         nameplateScene.set(next);
         const currentFocus = focus.get();
         if (currentFocus !== null) {
           focus.set(
             reconcileFocus(
               currentFocus,
-              next.roster ?? [next.player, next.target],
+              focusableUnits(next),
               !!previous && (next.tick < previous.tick || next.teamSize !== previous.teamSize),
             ),
           );
@@ -178,6 +201,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     fail(String(e.message ?? e), e);
   });
   return () => {
+    stopPracticeClass();
+    stopClassBars();
     stopJoinWatch();
     telemetry.stop();
     stopJoinLinks();
@@ -195,6 +220,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     remoteHandles.set(null);
     remoteTags.set(null);
     clearPostMatchScoreboard();
+    clearCombatLog();
     customLobbyVisible.set(false);
     stopFrameTiming();
     router.dispose();

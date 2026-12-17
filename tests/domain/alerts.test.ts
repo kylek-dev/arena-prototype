@@ -32,6 +32,14 @@ describe("low alerts", () => {
     expect(isLowResource(unit({ resource: 30, maxResource: 200 }), on(20))).toBe(true);
     expect(isLowResource({ health: 100, maxHealth: 100 }, on(50))).toBe(false);
     expect(isLowResource(unit({ resource: 0, health: 0 }), on(20))).toBe(false);
+    // Without its maximum a resource never alerts (no 100 is assumed).
+    expect(isLowResource({ health: 100, maxHealth: 100, resource: 1 }, on(50))).toBe(false);
+  });
+
+  it("judges health in the tens of thousands as a share of the pool", () => {
+    const big = { health: 7_500, maxHealth: 30_000 };
+    expect(isLowHealth(big, on(25))).toBe(true);
+    expect(isLowHealth({ ...big, health: 7_501 }, on(25))).toBe(false);
   });
 
   it("defaults both on (25% and 20%) and cleans saved values", () => {
@@ -51,4 +59,30 @@ describe("low alerts", () => {
       lowResource: { enabled: true, threshold: 10 },
     });
   });
+});
+
+it("only a pool the class spends down alerts when low: Energy does, an empty Momentum or Zeal does not", () => {
+  const at = (classId: string, id: string, resource: number) => ({
+    health: 100,
+    maxHealth: 100,
+    resource,
+    maxResource: 100,
+    classId,
+    resources: [{ id }],
+  });
+  const on = { enabled: true, threshold: 20 };
+  expect(isLowResource(at("nightblade", "Energy", 10), on)).toBe(true);
+  expect(isLowResource(at("plaguedoctor", "Mana", 0), on)).toBe(true);
+  for (const [classId, id] of [
+    ["gladiator", "Momentum"],
+    ["sunwarden", "Zeal"],
+    ["riftcaller", "Flux"],
+    ["necromancer", "Suffering"],
+    ["bloodbinder", "Blood"],
+    ["tidesinger", "Cadence"],
+    ["wildkeeper", "LifeEssence"],
+  ])
+    expect([classId, isLowResource(at(classId, id, 0), on)]).toEqual([classId, false]);
+  // A class or resource the tables do not know keeps the alert.
+  expect(isLowResource(at("unknown", "Ire", 0), on)).toBe(true);
 });

@@ -1,6 +1,7 @@
 use super::*;
-use arena_protocol::{FighterState, WireRejection};
-use arena_sim::arena::{ATTACK_COOLDOWN, ArenaCommand, MAX_ROUND_TICKS};
+use arena_protocol::{FighterState, WireInterrupter, WireRejection};
+use arena_sim::arena::{ArenaCommand, MAX_ROUND_TICKS, attack_cooldown, attack_damage, max_health};
+use arena_sim::spells::SpellId;
 
 const LIMITS: Limits = Limits {
     queue: 3,
@@ -53,8 +54,8 @@ fn snapshot(out: &[Out], to: ConnId) -> Option<&Snapshot> {
     })
 }
 
-/// A 1v1 arena where actor 0 stands in range of actor 1, who has 25 health
-/// and actor 0's cooldown is ready.
+/// A 1v1 arena where actor 0 stands in range of actor 1, who has one Pulse
+/// of health left, and actor 0's cooldown is ready.
 fn one_hit_from_victory() -> Arena {
     let mut arena = arena(1);
     while arena.can_attack(0, 1).is_err() {
@@ -65,16 +66,16 @@ fn one_hit_from_victory() -> Arena {
         }]);
         assert!(arena.tick() < 1_000, "actor 0 should reach range");
     }
-    for _ in 0..3 {
+    while arena.fighters()[1].health > attack_damage() {
         arena.step(&[ArenaCommand::Attack {
             actor: 0,
             target: 1,
         }]);
-        for _ in 0..ATTACK_COOLDOWN {
+        for _ in 0..attack_cooldown() {
             arena.step(&[]);
         }
     }
-    assert_eq!(arena.fighters()[1].health, 25);
+    assert_eq!(arena.fighters()[1].health, attack_damage());
     arena
 }
 
@@ -156,7 +157,10 @@ fn inputs_apply_one_per_tick_in_order_and_only_to_their_seat() {
         replay.advance(&[slot]);
         assert_eq!(session.arena(), &replay);
         let own = snapshot(&out, conn(0)).unwrap();
-        assert_eq!((own.ack, own.hash), (expected_ack, replay.state_hash()));
+        assert_eq!(
+            (own.ack, own.hash),
+            (expected_ack, arena_protocol::shared_state_hash(&replay))
+        );
         assert_eq!(
             own.fighters[0],
             FighterState::new(&replay.fighters()[0], true)
@@ -181,7 +185,7 @@ fn clumps_drain_one_per_tick_and_only_a_lasting_backlog_is_folded() {
     session.attach(1, conn(1));
     session.tick();
     // Nothing arrived: the fighter stands still, and the tick counts as starved.
-    let start = session.arena().fighters()[0];
+    let start = session.arena().fighters()[0].clone();
     session.tick();
     assert_eq!(session.arena().fighters()[0].position, start.position);
     assert_eq!(Metrics::get(&session.metrics.inputs_starved), 2);
@@ -248,7 +252,7 @@ fn stale_foreign_and_overflowing_inputs_are_dropped() {
         let out = session.tick();
         assert_eq!(snapshot(&out, conn(0)).unwrap().ack, expected);
     }
-    let fighter = session.arena().fighters()[0];
+    let fighter = session.arena().fighters()[0].clone();
     assert_eq!(
         fighter.height, 0,
         "the dropped oldest input carried the jump"
@@ -320,7 +324,10 @@ fn rejections_reach_only_the_actor_that_was_refused() {
     };
     assert!(rejected(conn(1)));
     assert!(!rejected(conn(0)));
-    assert_eq!(session.arena().fighters()[0].health, 100);
+    assert_eq!(
+        session.arena().fighters()[0].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
 }
 
 #[test]
@@ -353,9 +360,9 @@ fn a_finished_match_reports_its_result_holders_and_scores() {
     assert!(winner.joined && winner.connected);
     assert_eq!(
         (winner.score.damage_done, winner.score.killing_blows),
-        (25, 1)
+        (attack_damage(), 1)
     );
-    assert_eq!(loser.score.damage_taken, 25);
+    assert_eq!(loser.score.damage_taken, attack_damage());
 }
 
 /// Ranked lockouts, losses and rewards read `connected` (ADR 0089, 0090):
@@ -411,7 +418,7 @@ fn finished_matches_report_the_result_linger_then_close() {
     let out = session.tick();
     let expected_board = vec![
         FighterScore {
-            damage_done: 25,
+            damage_done: attack_damage(),
             damage_taken: 0,
             healing_done: 0,
             healing_received: 0,
@@ -419,7 +426,7 @@ fn finished_matches_report_the_result_linger_then_close() {
         },
         FighterScore {
             damage_done: 0,
-            damage_taken: 25,
+            damage_taken: attack_damage(),
             healing_done: 0,
             healing_received: 0,
             killing_blows: 0,
@@ -515,7 +522,7 @@ fn disconnected_seats_are_reported_idle_and_never_forfeit() {
     let mut session = running(arena(1));
     session.receive(0, conn(0), frame(1));
     session.tick();
-    let walked = session.arena().fighters()[0];
+    let walked = session.arena().fighters()[0].clone();
     session.detach(0, conn(0));
     let out = session.tick();
     let seen = snapshot(&out, conn(1)).unwrap();
@@ -528,7 +535,7 @@ fn disconnected_seats_are_reported_idle_and_never_forfeit() {
     }
     assert_eq!(session.phase(), Phase::Running);
     assert_eq!(session.arena().result(), None);
-    let idle = session.arena().fighters()[0];
+    let idle = session.arena().fighters()[0].clone();
     assert_eq!(
         (idle.position, idle.height, idle.health),
         (walked.position, walked.height, walked.health)
@@ -911,14 +918,14 @@ fn round_clock_expiry_finishes_session_as_time_limit_draw_lingers_and_closes() {
 fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preservation() {
     use arena_protocol::{WireAction, WireInterruptReason, WireSpell};
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::{INTERRUPT_LOCKOUT_TICKS, RIFT_BOLT_CAST_TICKS};
+    use arena_sim::spells::SpellId;
 
     // A part-spent pool, so the reconnect check below proves it is preserved
     // verbatim rather than merely refilled.
-    const POOL: u16 = 70;
+    const POOL: u32 = 70;
     let layout = arena_map::colosseum().layout;
     let mut caster = Combatant::new(Position { x: 0, z: 2_500 }, 0);
-    caster.resource = POOL;
+    caster.set_resource(arena_sim::classes::Resource::Mana, POOL);
     let fighters = vec![
         caster,
         Combatant::new(Position { x: 0, z: -2_500 }, arena_sim::arena::HALF_TURN),
@@ -933,7 +940,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
         InputFrame {
             seq: 1,
             action: WireAction::Cast {
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 target: Some(1),
             },
             ..InputFrame::default()
@@ -944,19 +951,25 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let snap1 = snapshot(&out, conn(1)).unwrap();
     assert_eq!(snap0.hash, snap1.hash);
     // Timed casts charge on completion, so starting spends nothing (rules v6).
-    assert_eq!(snap0.fighters[0].resource, POOL);
+    assert_eq!(
+        snap0.fighters[0]
+            .combatant()
+            .resource(arena_sim::classes::Resource::Mana),
+        POOL
+    );
     assert_eq!(
         snap0.fighters[0].active_cast.unwrap().remaining_ticks,
-        RIFT_BOLT_CAST_TICKS
+        SpellId::named("rift_bolt").spell().cast_ticks
     );
     assert!(snap1.events.iter().any(|e| matches!(
         e.event,
         WireEvent::CastStarted {
             actor: 0,
-            spell: WireSpell::RiftBolt,
+            spell,
             target: Some(1),
-            duration_ticks: RIFT_BOLT_CAST_TICKS,
-        }
+            duration_ticks,
+        } if spell == WireSpell::named("rift_bolt")
+            && duration_ticks == SpellId::named("rift_bolt").spell().cast_ticks
     )));
 
     // Seat 1 interrupts with Quell; Seat 0 gets locked out.
@@ -966,7 +979,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
         InputFrame {
             seq: 1,
             action: WireAction::Cast {
-                spell: WireSpell::Quell,
+                spell: WireSpell::named("quell"),
                 target: Some(0),
             },
             ..InputFrame::default()
@@ -976,16 +989,23 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let snap0 = snapshot(&out, conn(0)).unwrap();
     assert_eq!(snap0.fighters[0].active_cast, None);
     assert_eq!(
-        snap0.fighters[0].lockout_remaining,
-        INTERRUPT_LOCKOUT_TICKS - 1
+        snap0.fighters[0]
+            .lockouts
+            .0
+            .remaining(SpellId::named("rift_bolt").spell().school.unwrap()),
+        SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
     );
     assert!(snap0.events.iter().any(|e| {
         e.event
             == WireEvent::CastInterrupted {
                 actor: 0,
-                spell: WireSpell::RiftBolt,
+                spell: WireSpell::named("rift_bolt"),
                 reason: WireInterruptReason::Interrupted,
-                by: Some(1),
+                by: Some(WireInterrupter {
+                    actor: 1,
+                    spell: WireSpell::named("quell"),
+                    lockout_ticks: SpellId::named("quell").spell().interrupt_lockout_ticks(),
+                }),
             }
     }));
 
@@ -993,11 +1013,19 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
     let reconnect = session.attach(0, 900);
     let restored = snapshot(&reconnect, 900).unwrap();
     assert_eq!(
-        restored.fighters[0].lockout_remaining,
-        INTERRUPT_LOCKOUT_TICKS - 1
+        restored.fighters[0]
+            .lockouts
+            .0
+            .remaining(SpellId::named("rift_bolt").spell().school.unwrap()),
+        SpellId::named("quell").spell().interrupt_lockout_ticks() - 1
     );
     // The interrupted cast spent nothing.
-    assert_eq!(restored.fighters[0].resource, POOL);
+    assert_eq!(
+        restored.fighters[0]
+            .combatant()
+            .resource(arena_sim::classes::Resource::Mana),
+        POOL
+    );
 
     // Attempting to cast while locked out returns Silenced to Seat 0 ONLY.
     session.receive(
@@ -1028,7 +1056,7 @@ fn session_enforces_authoritative_casts_interrupts_lockout_and_reconnect_preserv
 
 #[test]
 fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
-    use arena_sim::arena::{ATTACK_DAMAGE, ATTACK_RANGE, Combatant, Position};
+    use arena_sim::arena::{Combatant, Position, attack_damage, attack_range};
     let layout = arena_map::colosseum().layout;
     // Start fighters at 5,800 mm apart (within Pulse 6,000 mm range).
     let fighters = vec![
@@ -1147,7 +1175,7 @@ fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
         );
         honest.tick();
     }
-    assert!(honest.arena().fighters()[1].position.x > ATTACK_RANGE);
+    assert!(honest.arena().fighters()[1].position.x > attack_range());
     honest.receive(
         0,
         conn(0),
@@ -1165,14 +1193,15 @@ fn session_enforces_monotonic_bounded_view_tick_for_targeting_lag_comp() {
         WireEvent::Hit {
             actor: 0,
             target: 1,
-            damage
-        } if damage == ATTACK_DAMAGE
+            damage,
+            ..
+        } if damage == attack_damage()
     )));
 }
 
 #[test]
 fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries() {
-    use arena_sim::arena::{ATTACK_DAMAGE, Combatant, MAX_LAG_COMP_TICKS, Position};
+    use arena_sim::arena::{Combatant, MAX_LAG_COMP_TICKS, Position, attack_damage};
     let layout = arena_map::colosseum().layout;
 
     // 1. view_tick == 0 yields 0 rewind without modifying max_view_tick, so a
@@ -1238,13 +1267,18 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
             WireEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage
-            } if damage == ATTACK_DAMAGE
+                damage,
+                ..
+            } if damage == attack_damage()
         )
     }));
 
     // Advance past MAX_LAG_COMP_TICKS + 2 ticks and reset Pulse cooldown so we test the cap.
-    for _ in 0..(arena_sim::spells::PULSE_COOLDOWN_TICKS + u32::from(MAX_LAG_COMP_TICKS)) {
+    for _ in 0..(arena_sim::spells::SpellId::named("pulse")
+        .spell()
+        .cooldown_ticks
+        + u32::from(MAX_LAG_COMP_TICKS))
+    {
         session.tick();
     }
     session.receive(
@@ -1329,7 +1363,7 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
             },
         );
     }
-    assert!(folding.arena().fighters()[1].position.x > arena_sim::arena::ATTACK_RANGE);
+    assert!(folding.arena().fighters()[1].position.x > arena_sim::arena::attack_range());
     // Clear existing idle frames and set up exact fold: 2 frames to fold + MAX_BACKLOG trailing.
     let drain = folding.seats[0].pending.len();
     for _ in 0..drain {
@@ -1376,8 +1410,9 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
             WireEvent::Hit {
                 actor: 0,
                 target: 1,
-                damage
-            } if damage == ATTACK_DAMAGE
+                damage,
+                ..
+            } if damage == attack_damage()
         )
     }));
 }
@@ -1386,7 +1421,7 @@ fn session_view_tick_zero_cap_and_backlog_folding_preserve_lag_comp_boundaries()
 fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
     use arena_protocol::WireSpell;
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::MEND_CAST_TICKS;
+    use arena_sim::spells::SpellId;
 
     let layout = arena_map::colosseum().layout;
     let fighters = vec![
@@ -1428,24 +1463,26 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
                     actor,
                     target,
                     damage,
+                    ..
                 } => {
-                    dmg_done[usize::from(actor)] += u32::from(damage);
-                    dmg_taken[usize::from(target)] += u32::from(damage);
+                    dmg_done[usize::from(actor)] += damage;
+                    dmg_taken[usize::from(target)] += damage;
                 }
                 WireEvent::Healed {
                     actor,
                     target,
                     amount,
+                    ..
                 } => {
-                    heal_done[usize::from(actor)] += u32::from(amount);
-                    heal_recv[usize::from(target)] += u32::from(amount);
+                    heal_done[usize::from(actor)] += amount;
+                    heal_recv[usize::from(target)] += amount;
                 }
                 _ => {}
             }
         }
     };
 
-    // Seat 0 hits seat 1 with Pulse (25 dmg -> 75 HP).
+    // Seat 0 hits seat 1 with Pulse (a share of the pool read from the data).
     seq[0] += 1;
     session.receive(
         0,
@@ -1474,14 +1511,14 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         InputFrame {
             seq: seq[1],
             action: WireAction::Cast {
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 target: Some(1),
             },
             ..InputFrame::default()
         },
     );
-    // 1 tick to start the timed cast in Phase 4b, plus MEND_CAST_TICKS in Phase 4a to complete.
-    for _ in 0..=MEND_CAST_TICKS {
+    // 1 tick to start the timed cast in Phase 4b, plus SpellId::named("mend").spell().cast_ticks in Phase 4a to complete.
+    for _ in 0..=SpellId::named("mend").spell().cast_ticks {
         let out = session.tick();
         observe(
             &out,
@@ -1491,8 +1528,17 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             &mut observed_healing_received,
         );
     }
-    assert_eq!(session.arena().fighters()[1].health, 100);
-    assert_eq!(observed_healing_done[1], 25, "overheal is excluded");
+    // Mend heals more than a Pulse took, so only the Pulse's worth counts.
+    assert!(SpellId::named("mend").spell().heal() > attack_damage());
+    assert_eq!(
+        session.arena().fighters()[1].health,
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
+    assert_eq!(
+        observed_healing_done[1],
+        attack_damage(),
+        "overheal is excluded"
+    );
 
     // Seat 0 casts Mend at full health (0 effective healing).
     seq[0] += 1;
@@ -1502,13 +1548,13 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         InputFrame {
             seq: seq[0],
             action: WireAction::Cast {
-                spell: WireSpell::Mend,
+                spell: WireSpell::named("mend"),
                 target: Some(0),
             },
             ..InputFrame::default()
         },
     );
-    for _ in 0..=MEND_CAST_TICKS {
+    for _ in 0..=SpellId::named("mend").spell().cast_ticks {
         let out = session.tick();
         observe(
             &out,
@@ -1530,7 +1576,13 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
     );
     seq[0] = 0;
 
-    // Seat 1 hits seat 0 once (25 dmg) and seat 0 finishes seat 1 with 4 Pulses (100 dmg).
+    // Seat 1 hits seat 0 once and seat 0 finishes seat 1 with as many
+    // Pulses as its whole pool takes.
+    let pulses = max_health(arena_sim::classes::Class::DEFAULT) / attack_damage();
+    assert_eq!(
+        pulses * attack_damage(),
+        max_health(arena_sim::classes::Class::DEFAULT)
+    );
     seq[1] += 1;
     session.receive(
         1,
@@ -1542,7 +1594,7 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         },
     );
     let mut final_out = Vec::new();
-    for round in 0..4 {
+    for round in 0..pulses {
         seq[0] += 1;
         session.receive(
             0,
@@ -1561,11 +1613,11 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
             &mut observed_healing_done,
             &mut observed_healing_received,
         );
-        if round == 3 {
+        if round == pulses - 1 {
             final_out = out;
             break;
         }
-        for _ in 0..ATTACK_COOLDOWN {
+        for _ in 0..attack_cooldown() {
             let out = session.tick();
             observe(
                 &out,
@@ -1591,17 +1643,17 @@ fn scoreboard_tracks_damage_effective_healing_killing_blows_and_reconnects() {
         board,
         &vec![
             FighterScore {
-                damage_done: 125,
-                damage_taken: 25,
+                damage_done: (pulses + 1) * attack_damage(),
+                damage_taken: attack_damage(),
                 healing_done: 0,
                 healing_received: 0,
                 killing_blows: 1,
             },
             FighterScore {
-                damage_done: 25,
-                damage_taken: 125,
-                healing_done: 25,
-                healing_received: 25,
+                damage_done: attack_damage(),
+                damage_taken: (pulses + 1) * attack_damage(),
+                healing_done: attack_damage(),
+                healing_received: attack_damage(),
                 killing_blows: 0,
             },
         ]
@@ -1623,15 +1675,16 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
 
     let layout = arena_map::colosseum().layout;
 
-    // 1. 2v2 combined lethal hits: enemy 1 has 40 HP; seat 0 (25) + seat 2 (25) both hit
-    // on the same tick. Seat 2 brings remaining HP from 15 -> 0 and gets the single KB.
+    // 1. 2v2 combined lethal hits: enemy 1 has 1.6 Pulses of health; seat 0 and seat 2
+    // both hit on the same tick. Seat 2 brings the rest to 0 and gets the single KB.
+    let hit = attack_damage();
     let mut fighters = vec![
         Combatant::new(Position { x: 0, z: 0 }, 0),
         Combatant::new(Position { x: 2_000, z: 0 }, 0),
         Combatant::new(Position { x: 4_000, z: 0 }, 0),
         Combatant::new(Position { x: 20_000, z: 0 }, 0),
     ];
-    fighters[1].health = 40;
+    fighters[1].health = hit * 8 / 5;
     fighters[3].health = 0;
     let mut combined = running(Arena::restore(layout.clone(), 0, fighters, None).unwrap());
     for seat in [0, 2] {
@@ -1653,12 +1706,12 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         .unwrap();
     assert_eq!(board[0].killing_blows, 0);
     assert_eq!(board[2].killing_blows, 1);
-    assert_eq!(board[0].damage_done, 25);
-    assert_eq!(board[2].damage_done, 25);
-    assert_eq!(board[1].damage_taken, 50);
+    assert_eq!(board[0].damage_done, hit);
+    assert_eq!(board[2].damage_done, hit);
+    assert_eq!(board[1].damage_taken, 2 * hit);
     assert_eq!(board.iter().map(|s| s.killing_blows).sum::<u16>(), 1);
 
-    // 2. Simultaneous overkill hits: enemy 1 has 20 HP; both seat 0 and seat 2 hit for 20.
+    // 2. Simultaneous overkill hits: enemy 1 has less than a Pulse; both seats hit.
     // Exactly one KB is credited (no double-counting a single death).
     let mut fighters = vec![
         Combatant::new(Position { x: 0, z: 0 }, 0),
@@ -1666,7 +1719,7 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         Combatant::new(Position { x: 4_000, z: 0 }, 0),
         Combatant::new(Position { x: 20_000, z: 0 }, 0),
     ];
-    fighters[1].health = 20;
+    fighters[1].health = hit * 4 / 5;
     fighters[3].health = 0;
     let mut overkill = running(Arena::restore(layout.clone(), 0, fighters, None).unwrap());
     for seat in [0, 2] {
@@ -1690,13 +1743,13 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
     assert_eq!(board[2].killing_blows, 0);
     assert_eq!(board.iter().map(|s| s.killing_blows).sum::<u16>(), 1);
 
-    // 3. 1v1 mutual elimination draw: both fighters at 25 HP strike each other on the same tick.
+    // 3. 1v1 mutual elimination draw: both fighters at one Pulse strike each other on the same tick.
     let mut fighters = vec![
         Combatant::new(Position { x: 0, z: 0 }, 0),
         Combatant::new(Position { x: 2_000, z: 0 }, 0),
     ];
-    fighters[0].health = 25;
-    fighters[1].health = 25;
+    fighters[0].health = hit;
+    fighters[1].health = hit;
     let mut mutual = running(Arena::restore(layout.clone(), 0, fighters, None).unwrap());
     mutual.receive(
         0,
@@ -1742,8 +1795,14 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         Combatant::new(Position { x: 4_000, z: 0 }, 0),
         Combatant::new(Position { x: 20_000, z: 0 }, 0),
     ];
-    fighters[1].health = 25;
-    fighters[2].health = 60;
+    let mend = arena_sim::spells::SpellId::named("mend").spell().heal();
+    let wounded = max_health(arena_sim::classes::Class::DEFAULT) * 3 / 5;
+    assert!(
+        wounded + mend <= max_health(arena_sim::classes::Class::DEFAULT),
+        "the whole Mend lands"
+    );
+    fighters[1].health = hit;
+    fighters[2].health = wounded;
     fighters[3].health = 0;
     let mut team_heal = running(Arena::restore(layout, 0, fighters, None).unwrap());
     team_heal.receive(
@@ -1752,16 +1811,16 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         InputFrame {
             seq: 1,
             action: WireAction::Cast {
-                spell: arena_protocol::WireSpell::Mend,
+                spell: arena_protocol::WireSpell::named("mend"),
                 target: Some(2),
             },
             ..InputFrame::default()
         },
     );
-    for _ in 0..=arena_sim::spells::MEND_CAST_TICKS {
+    for _ in 0..=arena_sim::spells::SpellId::named("mend").spell().cast_ticks {
         team_heal.tick();
     }
-    assert_eq!(team_heal.arena().fighters()[2].health, 90);
+    assert_eq!(team_heal.arena().fighters()[2].health, wounded + mend);
     // Seat 2 finishes enemy 1 to end the match and inspect the final scoreboard.
     team_heal.receive(
         2,
@@ -1780,12 +1839,12 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         .unwrap();
     assert_eq!(
         (board[0].healing_done, board[0].healing_received),
-        (30, 0),
+        (mend, 0),
         "healer gets healing_done only"
     );
     assert_eq!(
         (board[2].healing_done, board[2].healing_received),
-        (0, 30),
+        (0, mend),
         "recipient gets healing_received only"
     );
     assert_eq!(board[2].killing_blows, 1);
@@ -2203,30 +2262,41 @@ fn session_spectator_tick_encoded_drains_when_empty_refuses_stale_finished_and_h
 #[test]
 fn idle_seats_keep_regenerating_on_the_servers_clock() {
     use arena_sim::arena::{Combatant, Position};
-    use arena_sim::spells::{RESOURCE_REGEN_AMOUNT, RESOURCE_REGEN_INTERVAL};
 
     // Online play never depends on a client's frames: a seat whose browser
     // tab is hidden sends nothing, yet its pool refills with the server's
     // ticks (ADR 0051 contrasts this with practice mode).
     let layout = arena_map::colosseum().layout;
     let mut idle = Combatant::new(Position { x: 0, z: 2_500 }, 0);
-    idle.resource = 40;
+    idle.set_resource(arena_sim::classes::Resource::Mana, 40);
     let fighters = vec![
         idle,
         Combatant::new(Position { x: 0, z: -2_500 }, arena_sim::arena::HALF_TURN),
     ];
     let mut session = running(Arena::restore(layout, 0, fighters, None).unwrap());
     let start = session.arena.tick();
-    let start_resource = session.arena.fighters()[0].resource;
-    let ticks = 30 * RESOURCE_REGEN_INTERVAL;
+    let start_resource = session.arena.fighters()[0].resource(arena_sim::classes::Resource::Mana);
+    let regen = arena_sim::spells::class_kit(arena_sim::classes::Class::DEFAULT)
+        .resource(arena_sim::classes::Resource::Mana)
+        .and_then(|kit| kit.regen)
+        .expect("arena resource regenerates");
+    let ticks = 30 * regen.every_ticks;
     let mut last = None;
     for _ in 0..ticks {
         last = snapshot(&session.tick(), conn(0)).cloned().or(last);
     }
     assert_eq!(session.arena.tick(), start + ticks);
-    let expected = start_resource + 30 * RESOURCE_REGEN_AMOUNT;
-    assert_eq!(session.arena.fighters()[0].resource, expected);
-    assert_eq!(last.unwrap().fighters[0].resource, expected);
+    let expected = start_resource + 30 * regen.amount;
+    assert_eq!(
+        session.arena.fighters()[0].resource(arena_sim::classes::Resource::Mana),
+        expected
+    );
+    assert_eq!(
+        last.unwrap().fighters[0]
+            .combatant()
+            .resource(arena_sim::classes::Resource::Mana),
+        expected
+    );
 }
 
 fn countdowns(out: &[Out]) -> Vec<(ConnId, u16)> {
@@ -2300,4 +2370,540 @@ fn without_a_countdown_a_full_match_starts_at_once() {
     let out = session.tick();
     assert!(countdowns(&out).is_empty());
     assert_eq!(session.phase(), Phase::Running);
+}
+
+/// The server decides each seat's class and casts only from that seat's
+/// kit (ADR 0095): a PlagueDoctor seat asking for a test-class spell is
+/// refused with `NotInKit`, privately, and the snapshot names every
+/// fighter's class.
+#[test]
+fn a_seat_cannot_cast_outside_its_class_kit() {
+    use arena_protocol::{WireAction, WireClass, WireSpell};
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let mut arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[Class::PlagueDoctor, Class::Test],
+    )
+    .unwrap();
+    // Close enough for every spell, standing still.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[1].position = arena_sim::arena::Position {
+        x: fighters[0].position.x,
+        z: fighters[0].position.z - 3_000,
+    };
+    arena.restore_in_place(0, &fighters, None);
+    let mut session = running(arena);
+    let blight = SpellId::named("blight");
+    let cast = |seq| InputFrame {
+        seq,
+        action: WireAction::Cast {
+            spell: WireSpell::from(blight),
+            target: Some(1),
+        },
+        ..InputFrame::default()
+    };
+    session.receive(0, conn(0), cast(1));
+    let out = session.tick();
+    let mine = snapshot(&out, conn(0)).unwrap();
+    assert_eq!(mine.fighters[0].class, WireClass(Class::PlagueDoctor));
+    assert_eq!(mine.fighters[1].class, WireClass(Class::Test));
+    assert!(
+        mine.events
+            .iter()
+            .any(|e| e.event == WireEvent::Rejected(WireRejection::NotInKit)),
+        "{:?}",
+        mine.events
+    );
+    assert!(mine.fighters[1].auras.0.is_empty());
+    assert!(
+        !snapshot(&out, conn(1))
+            .unwrap()
+            .events
+            .iter()
+            .any(|e| matches!(e.event, WireEvent::Rejected(_)))
+    );
+    // The test seat's kit has it.
+    session.receive(
+        1,
+        conn(1),
+        InputFrame {
+            action: WireAction::Cast {
+                spell: WireSpell::from(blight),
+                target: Some(0),
+            },
+            ..cast(1)
+        },
+    );
+    let out = session.tick();
+    let theirs = snapshot(&out, conn(1)).unwrap();
+    assert!(
+        !theirs
+            .events
+            .iter()
+            .any(|e| matches!(e.event, WireEvent::Rejected(_))),
+        "{:?}",
+        theirs.events
+    );
+    assert!(!theirs.fighters[0].auras.0.is_empty());
+}
+
+/// A 3v3 where every fighter, at half health, carries a full set of auras
+/// that all act on the same tick: Blight and Wellspring from every fighter
+/// pulse and expire, an incapacitate and a root break, and the rest
+/// expire. The busiest tick auras can make.
+fn every_aura_acts_at_once() -> Arena {
+    use arena_sim::auras::{Aura, Auras, MAX_AURAS};
+    use arena_sim::spells::SpellId;
+    let mut fighters = arena(3).fighters().to_vec();
+    for (index, fighter) in fighters.iter_mut().enumerate() {
+        let enemy = (index + 1) % 6;
+        let mut list: Vec<Aura> = Vec::new();
+        for caster in 0..6 {
+            for spell in ["blight", "wellspring"] {
+                list.push(Aura {
+                    spell: SpellId::named(spell),
+                    effect: 0,
+                    caster,
+                    remaining_ticks: 0,
+                    amount: 0,
+                });
+            }
+        }
+        for spell in ["slumber", "hobble", "mark_of_ruin", "thornbind"] {
+            list.push(Aura {
+                spell: SpellId::named(spell),
+                effect: 0,
+                caster: enemy,
+                remaining_ticks: 0,
+                amount: 0,
+            });
+        }
+        assert_eq!(list.len(), MAX_AURAS);
+        fighter.auras = Auras::from_list(&list).unwrap();
+        fighter.health = fighter.max_health() / 2;
+    }
+    Arena::restore(arena_map::colosseum().layout, 0, fighters, None).unwrap()
+}
+
+#[test]
+fn a_tick_of_many_pulsing_and_expiring_auras_stays_decodable_for_everyone() {
+    // The rules alone: every aura makes its events in one tick (per fighter
+    // 6 hits, 6 heals, 14 expiries, and the incapacitate's and the root's
+    // breaks, each with its control event: the six pulses pass the root's
+    // threshold, ADR 0118).
+    let mut rules = every_aura_acts_at_once();
+    let expected = rules.step(&[]).len();
+    assert_eq!(expected, 6 * (6 + 6 + 14 + 2 + 2));
+
+    let mut session = session_with(every_aura_acts_at_once());
+    let mut encoded = session_with(every_aura_acts_at_once());
+    for seat in 0..6 {
+        session.attach(seat, conn(seat));
+        encoded.attach(seat, conn(seat));
+    }
+    session.attach_spectator(1, 900);
+    encoded.attach_spectator(1, 900);
+    let mut busiest = 0;
+    for _ in 0..3 {
+        let out = session.tick();
+        let mut frames = Vec::new();
+        encoded.tick_encoded(|out| match out {
+            EncodedOut::Frame { conn, frame } => frames.push((conn, frame)),
+            EncodedOut::SharedFrame { conn, frame } => frames.push((conn, frame.to_vec())),
+            EncodedOut::Close { .. } => panic!("unexpected close"),
+        });
+        for (conn, frame) in &frames {
+            let Ok(ServerMessage::Snapshot(snapshot)) = ServerMessage::decode(frame) else {
+                // Countdowns and other messages are not snapshots.
+                continue;
+            };
+            assert!(snapshot.events.len() <= arena_protocol::MAX_EVENTS);
+            busiest = busiest.max(snapshot.events.len());
+            assert!(
+                out.iter()
+                    .any(|sent| matches!(sent, Out::Send { conn: to, .. } if to == conn)),
+                "both paths send to {conn}"
+            );
+        }
+        for sent in &out {
+            if let Out::Send { message, .. } = sent {
+                assert!(
+                    ServerMessage::decode(&message.encode()).is_ok(),
+                    "{message:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(busiest, expected, "the busy tick reached every seat whole");
+}
+
+/// Swings score like any hit (ADR 0099): the melee test fixture, standing
+/// over an enemy with two swings of health left, is credited the damage and
+/// the killing blow, and the snapshots carry `AutoAttack` hits that decode.
+#[test]
+fn auto_attacks_credit_damage_and_the_killing_blow() {
+    use arena_sim::arena::Position;
+    use arena_sim::classes::Class;
+    let layout = arena_map::colosseum().layout;
+    let seated = Arena::seated(layout.clone(), &[Class::TestMelee, Class::Test]).unwrap();
+    let damage = arena_sim::spells::class_kit(Class::TestMelee)
+        .auto_attack
+        .unwrap()
+        .damage;
+    let mut fighters = seated.fighters().to_vec();
+    fighters[1].position = Position {
+        x: fighters[0].position.x + 1_000,
+        z: fighters[0].position.z,
+    };
+    fighters[1].health = 2 * damage;
+    let mut session = running(Arena::restore(layout, 0, fighters, None).unwrap());
+    let mut swings = 0;
+    for _ in 0..120 {
+        let out = session.tick();
+        if let Some(snapshot) = snapshot(&out, conn(1)) {
+            let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+            assert!(ServerMessage::decode(&frame).is_ok(), "{snapshot:?}");
+            swings += snapshot
+                .events
+                .iter()
+                .filter(|item| {
+                    matches!(
+                        item.event,
+                        WireEvent::Hit {
+                            actor: 0,
+                            source: arena_protocol::WireSource::AutoAttack,
+                            ..
+                        }
+                    )
+                })
+                .count();
+        }
+        if session.arena().result().is_some() {
+            break;
+        }
+    }
+    assert_eq!(
+        session.arena().result(),
+        Some(arena_sim::arena::RoundResult::Won { team: 0 })
+    );
+    assert_eq!(swings, 2);
+    let board = session.scoreboard();
+    assert_eq!(board[0].damage_done, 2 * damage);
+    assert_eq!(board[0].killing_blows, 1);
+    assert_eq!(board[1].damage_taken, 2 * damage);
+    assert_eq!(board[1].killing_blows, 0);
+    // Each match is a new round: its session starts every weapon ready and
+    // engaged with nobody, whatever the last match left.
+    assert!(session.arena().fighters()[0].engaged.is_some());
+    let next = running(
+        Arena::seated(
+            arena_map::colosseum().layout,
+            &[Class::TestMelee, Class::Test],
+        )
+        .unwrap(),
+    );
+    for fighter in next.arena().fighters() {
+        assert_eq!(fighter.swing_remaining, 0);
+        assert_eq!(fighter.engaged, None);
+    }
+}
+
+/// A 2v2 where every fighter has a kit spell (and seat 0 its attack)
+/// cooling down (ADR 0109).
+fn cooling(team_size: usize) -> Arena {
+    let arena = arena(team_size);
+    let mut fighters = arena.fighters().to_vec();
+    for (index, fighter) in fighters.iter_mut().enumerate() {
+        fighter.cooldowns[SpellId::named("quell").index()] = 300 + index as u32;
+    }
+    fighters[0].cooldowns[SpellId::attack().index()] = 300;
+    Arena::restore(arena.layout().clone(), 0, fighters, None).unwrap()
+}
+
+/// What `seat` was sent of each fighter's Quell cooldown.
+fn quells(snapshot: &Snapshot) -> Vec<u32> {
+    let quell = SpellId::named("quell").index();
+    snapshot
+        .fighters
+        .iter()
+        .map(|fighter| fighter.cooldowns[quell])
+        .collect()
+}
+
+#[test]
+fn each_seat_is_sent_only_its_own_kit_cooldowns_and_every_seat_the_same_hash() {
+    let mut session = running(cooling(2));
+    let mut encoded = running(cooling(2));
+    let spectator = 900;
+    session.attach_spectator(7, spectator);
+    encoded.attach_spectator(7, spectator);
+    for _ in 0..3 {
+        let out = session.tick();
+        let mut frames = Vec::new();
+        encoded.tick_encoded(|out| match out {
+            EncodedOut::Frame { conn, frame } => frames.push((conn, frame)),
+            EncodedOut::SharedFrame { conn, frame } => frames.push((conn, frame.to_vec())),
+            EncodedOut::Close { .. } => panic!("unexpected close"),
+        });
+        let hash = arena_protocol::shared_state_hash(session.arena());
+        assert_ne!(hash, session.arena().state_hash(), "cooldowns left out");
+        for seat in 0..4 {
+            let sent = snapshot(&out, conn(seat)).unwrap();
+            let cooling = quells(sent);
+            for (index, &ticks) in cooling.iter().enumerate() {
+                assert_eq!(ticks > 0, index == seat, "seat {seat}: {cooling:?}");
+            }
+            // Seat 0's attack cooldown is everyone's (the cast clip's cue).
+            assert!(sent.fighters[0].cooldowns[SpellId::attack().index()] > 0);
+            // The hash is the same for every seat, and each can check it.
+            assert_eq!(sent.hash, hash);
+            assert_eq!(sent.shared_hash(), hash);
+            // The encoded path sends the same bytes.
+            let frame = &frames.iter().find(|(to, _)| *to == conn(seat)).unwrap().1;
+            assert_eq!(*frame, ServerMessage::Snapshot(sent.clone()).encode());
+        }
+        // A spectator sees no fighter's kit cooldowns.
+        let watched = snapshot(&out, spectator).unwrap();
+        assert_eq!(quells(watched), vec![0; 4]);
+        assert!(watched.fighters.iter().all(FighterState::is_concealed));
+        assert_eq!(watched.hash, hash);
+        let frame = &frames.iter().find(|(to, _)| *to == spectator).unwrap().1;
+        assert_eq!(*frame, ServerMessage::Snapshot(watched.clone()).encode());
+    }
+}
+
+#[test]
+fn a_rejoining_seat_gets_its_own_cooldowns_back() {
+    let mut session = running(cooling(1));
+    session.tick();
+    session.detach(1, conn(1));
+    session.tick();
+    let out = session.attach(1, 555);
+    let sent = snapshot(&out, 555).unwrap();
+    let cooling = quells(sent);
+    assert_eq!(cooling[0], 0, "not the other seat's");
+    assert_eq!(
+        cooling[1],
+        session.arena().fighters()[1].cooldowns[SpellId::named("quell").index()]
+    );
+    assert!(cooling[1] > 0);
+    // It decodes: only its own fighter is in full.
+    let frame = ServerMessage::Snapshot(sent.clone()).encode();
+    assert_eq!(
+        ServerMessage::decode(&frame),
+        Ok(ServerMessage::Snapshot(sent.clone()))
+    );
+}
+
+/// A 1v1 of the melee fixture where seat 0 has raised two Test Ghouls
+/// (ADR 0110) standing in reach of seat 1, who has one claw of health
+/// left; seat 0 stands well out of its own weapon's reach. The nearer
+/// ghoul has 1 health, so seat 1's swing kills it.
+fn ghouls_at_the_kill() -> Arena {
+    use arena_sim::arena::Position;
+    use arena_sim::classes::Class;
+    let layout = arena_map::colosseum().layout;
+    let mut arena = Arena::seated(layout.clone(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+    let raise = ArenaCommand::Cast {
+        actor: 0,
+        spell: SpellId::named("test_raise"),
+        target: Some(0),
+    };
+    arena.step(&[raise]);
+    for _ in 0..30 {
+        arena.step(&[]);
+    }
+    arena.step(&[raise]);
+    let mut fighters = arena.fighters().to_vec();
+    let units: Vec<usize> = (2..fighters.len())
+        .filter(|&actor| fighters[actor].unit.is_some() && fighters[actor].health > 0)
+        .collect();
+    assert_eq!(units.len(), 2, "{fighters:?}");
+    let at = fighters[1].position;
+    fighters[0].position = Position {
+        x: at.x + 10_000,
+        z: at.z,
+    };
+    fighters[units[0]].position = Position {
+        x: at.x - 1_000,
+        z: at.z,
+    };
+    fighters[units[0]].health = 1;
+    fighters[units[1]].position = Position {
+        x: at.x,
+        z: at.z + 1_500,
+    };
+    fighters[1].health = 1;
+    for fighter in &mut fighters {
+        fighter.swing_remaining = 0;
+        fighter.engaged = None;
+    }
+    Arena::restore(layout, arena.tick(), fighters, None).unwrap()
+}
+
+#[test]
+fn summons_score_for_their_owner_and_their_deaths_score_nobody() {
+    let arena = ghouls_at_the_kill();
+    let units: Vec<usize> = (2..arena.fighters().len())
+        .filter(|&actor| arena.fighters()[actor].health > 0)
+        .collect();
+    let mut session = session_with(arena);
+    assert_eq!(session.seats.len(), 2, "one seat a player");
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    let mut claws = 0;
+    let mut kills = Vec::new();
+    let mut last = None;
+    for _ in 0..90 {
+        let out = session.tick();
+        if let Some(snapshot) = snapshot(&out, conn(0)) {
+            let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+            assert_eq!(
+                ServerMessage::decode(&frame),
+                Ok(ServerMessage::Snapshot(snapshot.clone())),
+                "{snapshot:?}"
+            );
+            for item in &snapshot.events {
+                match item.event {
+                    WireEvent::Hit {
+                        actor, target: 1, ..
+                    } if units.contains(&usize::from(actor)) => claws += 1,
+                    WireEvent::Died { actor, killer, .. } => kills.push((actor, killer)),
+                    _ => {}
+                }
+            }
+            last = Some(snapshot.clone());
+        }
+        if session.arena().result().is_some() {
+            break;
+        }
+    }
+    assert_eq!(
+        session.arena().result(),
+        Some(arena_sim::arena::RoundResult::Won { team: 0 })
+    );
+    assert!(claws > 0, "a ghoul clawed seat 1");
+    // Seat 1 killed the frail ghoul; a ghoul killed seat 1.
+    let died = |who: usize| kills.iter().find(|(actor, _)| usize::from(*actor) == who);
+    assert_eq!(
+        died(units[0]),
+        Some(&(units[0] as u8, Some(1))),
+        "{kills:?}"
+    );
+    let (_, killer) = died(1).unwrap();
+    assert!(units.contains(&usize::from(killer.unwrap())), "{kills:?}");
+    // The final snapshot carries one score a seat, and the ghouls' blows
+    // and killing blow are their owner's; the ghoul's death is nobody's.
+    let last = last.unwrap();
+    let board = last.scoreboard.as_ref().unwrap();
+    assert_eq!(board.len(), 2);
+    assert_eq!(board, &session.scoreboard());
+    assert!(board[0].damage_done > 0);
+    assert_eq!(board[0].damage_done, board[1].damage_taken);
+    assert_eq!(board[0].killing_blows, 1);
+    assert_eq!(board[1].damage_done, 0, "{board:?}");
+    assert_eq!(board[1].killing_blows, 0);
+    assert_eq!(board[0].damage_taken, 0);
+}
+
+/// The preparation phase (ADR 0119) on the server: every `Welcome` names
+/// its length, a seat rejoining mid-phase is welcomed with it and the tick,
+/// so its client knows the gates are still closed; an attack in the phase
+/// is refused to its sender alone as `Preparation`; the round clock waits.
+#[test]
+fn a_seat_rejoining_mid_preparation_is_told_the_phase() {
+    let preparation = 12;
+    let prepared = arena(1)
+        .with_round_limit(30)
+        .unwrap()
+        .with_preparation(preparation)
+        .unwrap();
+    let mut session = session_with(prepared);
+    let welcome = |out: &[Out], to: ConnId| {
+        out.iter()
+            .find_map(|out| match out {
+                Out::Send {
+                    conn,
+                    message: ServerMessage::Welcome(welcome),
+                } if *conn == to => Some(*welcome),
+                _ => None,
+            })
+            .expect("a welcome")
+    };
+    let first = welcome(&session.attach(0, conn(0)), conn(0));
+    assert_eq!(first.preparation_ticks, preparation);
+    assert_eq!(first.tick, 0);
+    session.attach(1, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Running);
+    session.receive(
+        1,
+        conn(1),
+        InputFrame {
+            seq: 1,
+            action: InputFrame::pulse(0),
+            ..InputFrame::default()
+        },
+    );
+    let out = session.tick();
+    let refused = |to| {
+        snapshot(&out, to)
+            .unwrap()
+            .events
+            .iter()
+            .any(|event| event.event == WireEvent::Rejected(WireRejection::Preparation))
+    };
+    assert!(refused(conn(1)));
+    assert!(!refused(conn(0)));
+    for _ in 0..4 {
+        session.tick();
+    }
+    assert!(session.arena().preparing());
+    session.detach(0, conn(0));
+    let out = session.attach(0, 200);
+    let again = welcome(&out, 200);
+    assert_eq!(again.preparation_ticks, preparation);
+    assert_eq!(again.tick, session.arena().tick());
+    assert!(again.tick < preparation);
+    assert_eq!(snapshot(&out, 200).unwrap().tick, again.tick);
+    assert_eq!(session.arena().remaining_ticks(), 30);
+    while session.arena().preparing() {
+        session.tick();
+    }
+    assert_eq!(session.arena().remaining_ticks(), 30);
+    session.tick();
+    assert_eq!(session.arena().remaining_ticks(), 29);
+    // The report counts the round's ticks, not the phase before it.
+    while session.arena().result().is_none() {
+        session.tick();
+    }
+    let report = session.report(5).expect("a result");
+    assert_eq!(report.ticks, 30);
+    assert_eq!(session.arena().tick(), preparation + 30);
+}
+
+/// The preparation phase replaces the frozen countdown (the user's
+/// decision 2026-12-13, ADR 0119): a match with one starts its rules as
+/// soon as everyone is in, the phase's first tick next.
+#[test]
+fn a_match_with_a_preparation_phase_skips_the_countdown() {
+    let prepared = arena(1).with_preparation(12).unwrap();
+    let mut session = Session::new(
+        prepared,
+        42,
+        Limits {
+            countdown: 4,
+            ..LIMITS
+        },
+        Arc::default(),
+    );
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    let out = session.tick();
+    assert!(countdowns(&out).is_empty());
+    assert_eq!(session.phase(), Phase::Running);
+    session.tick();
+    assert_eq!(session.arena().tick(), 1);
+    assert!(session.arena().preparing());
 }

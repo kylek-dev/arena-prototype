@@ -1,12 +1,105 @@
-import type { Snapshot } from "../../bridge/snapshot";
+import type { ReactNode } from "react";
+import type { SpellSnapshot, Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../../domain/action-bars/model";
 import { SPELLS, availability } from "../../domain/abilities/catalog";
-import { TooltipCard } from "../../ui/Tooltip";
+import {
+  contextFor,
+  type SpellFact,
+  spellDescription,
+  spellFacts,
+  type TooltipContext,
+} from "../../domain/abilities/tooltip-template";
+import { type SpellRow, spellRow } from "../../domain/casting";
+import { resourceLabel } from "../../domain/classes";
+import { formatAmount } from "../../domain/numbers";
+import { type TooltipFact, TooltipCard } from "../../ui/Tooltip";
+import { SpellIcon } from "./SpellIcon";
 
-/** Spells whose power is healing (over time included). */
-const HEALS: ReadonlySet<AbilityId> = new Set(["mend", "wellspring"]);
+/** The facts with their colours: the cost in its resource's (health for a
+ * spell paid only in health), the school in its own. */
+function toned(spell: SpellRow, facts: readonly SpellFact[]): TooltipFact[] {
+  const resource =
+    spell.cost > 0 && spell.resource !== "None"
+      ? spell.resource
+      : spell.spendAll
+        ? spell.spendAll.resource
+        : spell.healthCost
+          ? "Health"
+          : undefined;
+  return facts.map((fact) =>
+    fact.label === "Cost" && resource
+      ? { ...fact, tone: { resource } }
+      : fact.label === "School" && spell.school && spell.school !== "None"
+        ? { ...fact, tone: { school: spell.school } }
+        : fact,
+  );
+}
 
-// Shared by spellbook and slotted spells. Combat values only come from the engine.
+/** The facts as the player casts the spell now: a buff of theirs that
+ * changes it (ADR 0114) shows its live cost, cast time and cooldown from
+ * the engine; otherwise the data's. */
+function liveFacts(spell: SpellRow, spec: SpellSnapshot | undefined): SpellFact[] {
+  const facts = spellFacts(spell);
+  if (!spec?.modified) return facts;
+  return facts.map((fact) => {
+    if (fact.label === "Cost" && spell.cost > 0 && spell.resource !== "None")
+      return { ...fact, value: `${formatAmount(spec.cost)} ${resourceLabel(spell.resource)}` };
+    if (fact.label === "Cast" && !spell.channel && !spell.passive)
+      return { ...fact, value: spec.castTime > 0 ? `${spec.castTime} s` : "Instant" };
+    if (fact.label === "Cooldown" && spell.charges === undefined)
+      return { ...fact, value: spec.maxCooldown > 0 ? `${spec.maxCooldown} s` : "None" };
+    return fact;
+  });
+}
+
+/** A spell's tooltip from its data (ADR 0121): name, description, the
+ * facts block, its status and a footer. Pure, so tests render it with
+ * fixture rows. */
+export function SpellTooltip({
+  spell,
+  context,
+  facts = spellFacts(spell),
+  shortcut,
+  status,
+  footer,
+  icon = true,
+}: {
+  spell: SpellRow;
+  context: TooltipContext;
+  facts?: readonly SpellFact[];
+  shortcut?: ReactNode;
+  status?: ReactNode;
+  footer?: ReactNode;
+  /** Whether the card shows the icon (false where its row already does). */
+  icon?: boolean;
+}) {
+  const meta = icon ? SPELLS[spell.id] : undefined;
+  return (
+    <TooltipCard
+      variant="spell"
+      title={spell.name}
+      icon={meta ? <SpellIcon spell={meta} /> : undefined}
+      school={spell.school && spell.school !== "None" ? spell.school : undefined}
+      shortcut={shortcut}
+      description={spellDescription(spell, context)}
+      facts={toned(spell, facts)}
+      status={status}
+      ready={readiness(status)}
+      footer={footer}
+    />
+  );
+}
+
+/** A status's badge: ready, or blocked; none for a moment's wait (the
+ * global cooldown, a cast of the player's own), which every cast brings. */
+function readiness(status: ReactNode): boolean | undefined {
+  if (typeof status !== "string") return undefined;
+  if (status === "Ready") return true;
+  return /^(Global cooldown|Casting)/.test(status) ? undefined : false;
+}
+
+// Shared by spellbook and slotted spells: the text and facts come from the
+// data, read at the player's own class's pool; the status from the engine.
 export function SpellDetails({
   ability = "pulse",
   state,
@@ -18,35 +111,13 @@ export function SpellDetails({
   shortcut?: string;
   instruction: string;
 }) {
-  const meta = SPELLS[ability];
-  const spec = state?.spells?.[ability];
-  const facts = state
-    ? spec
-      ? [
-          ...(ability === "quell"
-            ? [{ label: "Lockout", value: "2 s" }]
-            : spec.power > 0
-              ? [{ label: HEALS.has(ability) ? "Heal" : "Damage", value: spec.power }]
-              : []),
-          { label: "Cost", value: `${spec.cost} mana` },
-          { label: "Range", value: spec.range > 0 ? `${spec.range} m` : "Self" },
-          { label: "Cast", value: spec.castTime > 0 ? `${spec.castTime} s` : "Instant" },
-          { label: "Recharge", value: spec.maxCooldown > 0 ? `${spec.maxCooldown} s` : "None" },
-        ]
-      : ability === "pulse"
-        ? [
-            { label: "Damage", value: state.pulse.damage },
-            { label: "Range", value: `${state.pulse.range} m` },
-            { label: "Recharge", value: `${state.pulse.cooldown} s` },
-          ]
-        : undefined
-    : undefined;
+  const spell = spellRow(ability);
   return (
-    <TooltipCard
-      title={meta.name}
+    <SpellTooltip
+      spell={spell}
+      context={contextFor(state?.playerClass ?? spell.class)}
+      facts={liveFacts(spell, state?.spells?.[ability])}
       shortcut={shortcut}
-      description={meta.description}
-      facts={facts}
       status={availability(state, ability)}
       footer={instruction}
     />

@@ -349,6 +349,1154 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## PlagueDoctor icons (2026-12-16)
+
+`assets/icons/spells/{bile-needle,toxic-dart,caustic-rupture,plague-bell,fume-flask,mercy-dose,catching-fever,virulent-load,throat-needle,rigor-dart,slumber-phial,choke-spores,numbroot-dart,resin-bloom,mithridate,waxed-coat,theriac,censer-vault,quicksilver-tonic,wasting-ague,lye-wash,purging-salts,quarantine-shroud,plaguedoctor-emblem}-{128,256}.webp`:
+all 24 of the PlagueDoctor's icons (its 21 abilities, Bile Needle, its basic
+spell, among them; the passives Catching Fever and Virulent Load; and the
+class emblem), so **24 of 24 are painted and none are pending**; Break Free
+is shared and already painted. The PlagueDoctor has no weapon, so there is
+no separate attack icon. All 24 were made with Meshy's image-to-image, not
+with `agy` or the Gemini web app, from one prompt per icon written for the
+set (needles and darts in 5 of the 24, each in its own composition; glass
+vessels only in Fume Flask, Toxic Dart's reservoir and the emblem, none a
+vial tipping over like the Blight sample; no beaked mask, which would read
+as a face; the class colour ochre written as bright gold or bile yellow,
+never ochre, tan or brown).
+
+- **Every prompt** was the brief's template, word for word as for the
+  Necromancer ("Square game ability icon, a hand-painted stylized fantasy
+  digital painting with visible painterly brushwork, ... No text, no
+  letters, no numbers, no runes, ... no border, no frame, no ring, no
+  circle, no circular halo, no badge, no UI elements, no watermark, no
+  characters or faces, no brown, no wood, no leather. ... Background: ...
+  filling the whole square edge to edge, darkest toward the corners, soft
+  mottled brush texture, no shapes or objects in it. Match only the
+  painting style, brushwork, lighting and full-bleed framing of the
+  reference icons; paint the new subject above, not theirs."), sent with
+  the same three style references as the other classes' icons
+  (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), with
+  (subject; light; ground):
+  - Bile Needle (basic spell): a long slender needle of clear glass standing
+    point down and slightly tilted, shown whole from its blunt top end to
+    its fine steel tip and not cropped, its hollow glass barrel filled with
+    glowing bile, one heavy drop of bile swelling at the steel tip and a
+    second drop falling below it; glowing bile yellow-green inside the glass
+    and in the drops, never ochre, tan or brown; deep crimson (damage).
+  - Toxic Dart: a short heavy steel throwing dart with three small iron fins
+    and a little green glass reservoir set into its shaft, flying fast and
+    level from the right edge toward the left, shown whole and not cropped,
+    a dart and not an arrow, poison sloshing inside the reservoir, a long
+    straight trail of vapour streaming behind it; sickly bright green poison
+    in the reservoir and a pale green vapour trail; deep crimson.
+  - Caustic Rupture: a thick slab of dark iron plate bulging outward and
+    rupturing from behind, a violent burst of caustic liquid spraying out
+    toward the viewer through the jagged torn hole, the torn iron edges
+    melting and dripping, smoke curling off them; bright caustic green and
+    yellow-green spray and hissing green smoke; deep crimson.
+  - Plague Bell: a heavy dark iron hand bell with a short iron handle,
+    swinging hard to the left mid-toll, its iron clapper striking the inside
+    of the rim, a thick mist rolling out of its mouth and spilling downward,
+    not hanging from anything and not a lamp; a sickly green mist and a
+    shiver of pale green light along the bell's rim; deep crimson.
+  - Fume Flask: a towering column of thick poison fumes billowing up from
+    the bottom of the square to the top edge and rolling outward at the top,
+    rising from a small squat flask of dark green glass lying smashed on
+    dark flagstones at its base, the column of fumes the main shape and the
+    flask small; thick glowing sickly green fumes, brightest at the base;
+    deep crimson.
+  - Mercy Dose: a long slender dosing spoon of pale grey steel floating
+    level across the square, no hand holding it, a single heavy dark drop
+    falling from the tip of its small bowl, quiet and still; a dark green
+    drop glowing pale green at its heart; deep crimson.
+  - Catching Fever (passive): three short squat pillars of dark slate stone
+    standing in a row and receding from the lower left toward the upper
+    right, a thin bright thread of fever mist leaping in arcs from the
+    nearest pillar to the middle one and on to the farthest, a sickly haze
+    clinging around the middle of each pillar, nothing burning on their
+    tops; a bright sickly green thread and a pale green haze; deep crimson.
+  - Virulent Load (passive): two thick ropes of liquid poison rising from
+    the bottom of the square and twisting tightly around each other into one
+    heavy braided cord, swelling and dripping as they twist, the braid open
+    at the top and never closing into a loop; one rope bright sickly green
+    and the other dull grey-green, glowing where the two touch; deep
+    crimson.
+  - Throat Needle: an empty steel gorget, the curved collar of armour that
+    guards the throat, seen from the front at a slight angle with no one
+    inside it, pierced clean through by a single long thin steel needle, a
+    small puff of vapour bursting from the hole; a bright green needle tip
+    and a puff of pale green vapour; deep violet (crowd control).
+  - Rigor Dart: a short heavy grey steel dart buried point-first at a slant
+    in a slab of dark slate, the slab crazed by uneven branching veins of
+    pale crystal spreading out from the dart, lopsided, not symmetrical and
+    not a star, a few droplets frozen still in mid-air around it; pale
+    green-white crystal veins and frosty white glints; deep violet.
+  - Slumber Phial: a single unripe poppy seed head, pale grey-green with a
+    flat crowned top, on a long curved stem drooping to the left as if
+    nodding off to sleep, a slow heavy haze exhaling from its crown and
+    sinking downward in soft curls, no flower petals; a soft pale
+    lavender-white haze with a faint green glow at the seed head, never
+    brown; deep violet.
+  - Choke Spores: a pale grey-green toadstool with a broad cap, tilted to
+    the right, its gills blasting a thick fan-shaped cloud of spores out to
+    the right, the cloud dense near the cap and spreading into choking dust;
+    bright bile-yellow spores with a green glow, never ochre, tan or brown;
+    deep violet.
+  - Numbroot Dart: a dark iron dart drifting slowly from left to right, its
+    head a twisted knot of pale grey-green root with fine rootlets trailing
+    back from it, a thick stream of numbing mist sagging heavily downward
+    behind it like syrup, the whole dart drooping as if slowed; a cold pale
+    blue numbing mist and frost glints on the rootlets, a faint green glow
+    in the root; deep violet.
+  - Resin Bloom: thick glossy resin bursting up out of cracked dark
+    flagstones in tall sticky globs and strands across the lower half of the
+    square, like a splash caught frozen mid-burst, a few flying chips of
+    stone stuck fast in it, not a ring; bright translucent golden-yellow
+    resin glowing from within with a green edge, never tan, orange-brown or
+    brown; deep violet.
+  - Mithridate: a single long curved chalk-white venom fang snapping in two
+    in mid-air, its two halves flying apart, its venom splashing away
+    harmlessly into nothing, a bright glow at the break; a bright gold and
+    green glow at the break and splashing green venom, bright saturated
+    gold, never tan or brown; dark slate blue-grey (defensive).
+  - Waxed Coat: the high shoulder and upturned collar of a long black waxed
+    coat, empty with no one inside, seen at a three-quarter angle, its
+    surface glossy as wet slate, heavy drops of poison beading on it and
+    sliding off in bright runnels, not leather; a pale gold-green sheen on
+    the black coat and bright green drops sliding off it, never tan or
+    brown; dark slate blue-grey.
+  - Theriac: a heavy dark slate stone mortar seen from the side at a slight
+    angle, a stone pestle leaning in it, heaped with glowing paste, soft
+    healing motes rising from it; glowing honey-gold paste and soft green
+    healing motes, bright saturated gold, never tan or brown; dark slate
+    blue-grey.
+  - Censer Vault: a squat black iron censer, a lidded pot pierced with small
+    holes, swung on a short thick iron chain in a wide fast arc from the
+    lower left up to the upper right, a long billowing ribbon of smoke
+    pouring from it and trailing back along the arc, no flame and not a
+    lantern; pale grey-white smoke with a sickly green glow and bile-yellow
+    embers glowing through the censer's holes, never tan or brown; deep teal
+    (mobility).
+  - Quicksilver Tonic: a single long splash of liquid quicksilver leaping
+    forward from the lower left to the upper right like a running drop, its
+    mirror surface bright, its tail breaking into small racing beads; bright
+    mirror silver with white glints and a faint green sheen; deep teal.
+  - Wasting Ague: a long curved shard of healing crystal standing on a
+    slant, its upper tip still glowing bright, the rest withering and
+    crumbling into ash as a dull rot creeps up it from the bottom, flakes
+    drifting down; a bright green glow at the tip dimming into dull
+    grey-green rot and ash; deep royal blue (team utility).
+  - Lye Wash: a flat upright kite-shaped shield made of translucent bright
+    gold light, seen face on, not round, a thick splash of milky white lye
+    flying in from the left and striking it, hissing white foam and smoke
+    where it lands, the gold eaten through in ragged holes and flaking away
+    into falling sparks; milky white lye foam and a pale gold ward flaking
+    away, bright saturated gold, never tan or brown; deep royal blue. Remade
+    from this tightened prompt (below).
+  - Purging Salts: coarse white salt crystals pouring in a sparkling stream
+    from a tipped dark iron scoop at the upper left onto a spreading poison
+    stain on dark stone, the stain fading and steaming away where the salt
+    lands; sparkling white salt and a sickly green stain fading into clean
+    white steam; deep royal blue.
+  - Quarantine Shroud: a tall hanging veil of translucent vapour filling the
+    middle of the square, a steel sword thrust into it from the right, level
+    and horizontal, its blade fouled and blackening with corrosion where it
+    entered the veil; a translucent pale green vapour veil and green
+    corrosion creeping along the blade; deep royal blue.
+  - The emblem `plaguedoctor-emblem`: an alchemist's still of dark iron and
+    smoky glass, a pear-shaped belly on a small iron tripod with a long
+    curved swan neck reaching out and down to the right, a single bead of
+    glowing distillate dripping from the tip of its neck, as a proud class
+    emblem; glowing bile-yellow and sickly green distillate, bright
+    saturated colours, never ochre, tan or brown; near-black cool blue-black
+    night (the emblem ground).
+- **Generated** by Claude on 2026-12-16 with Meshy's image-to-image, model
+  `nano-banana-2-1` (4 credits an image), through the Meshy API on the
+  user's Meshy account, at the user's request: all 24 by the same resumable
+  batch script as the Necromancer's 20, calling the same API
+  (`/openapi/v1/image-to-image`). One square (1:1) image per call, each sent
+  with the three references above as separate images. Meshy returns PNG;
+  each was saved as a JPEG master (quality 95). The prompts as first
+  written closed with a sentence for one attached picture of three icons
+  side by side; it was replaced at send time with the template's "Match
+  only the painting style ..." sentence quoted above.
+- **Remade (1):** after review, one first take was remade once from a
+  tightened prompt: **Lye Wash**'s gold ward first came out as a pale
+  cream and tan curved pane that read like a slab of cheese, against the
+  no-tan rule (its first subject was "a thick splash of milky white lye
+  flying in from the left and striking a curved translucent pane of pale
+  gold protective ward, hissing white foam and smoke where it lands, the
+  gold eaten through in ragged holes and flaking away"); it is now a flat
+  kite shield of bright gold light. The first take was not kept as a
+  master (SHA-256 `c04fb30a0212775f3b68fc39ff0cf19c5f91c20b95706b98ca34435408d2c725`,
+  outside the repository, unused; its task id was not kept). The other 23
+  are first takes.
+- **Retouched (1):** the emblem's first take, the master kept, had a faint
+  signature-like scribble low on the right. Claude painted it out by
+  blurring the box x 800–920, y 870–920 of the 1024 px master into the
+  surrounding ground; nothing else was changed. The untouched original
+  (SHA-256 `d2bb031a6d5f78c041d9a47e685f7f8da9483903dade118c646f1505ce044694`)
+  is outside the repository, unused; the hash below is the retouched
+  master's.
+- **Meshy task ids** (image-to-image) of all 24 (Lye Wash's is the
+  remake's):
+  `bile-needle` `01a27df5-c4aa-7440-8c2a-11d384f290cc`,
+  `toxic-dart` `01a27df5-c4aa-73f9-b8d1-71e6cea22fc2`,
+  `caustic-rupture` `01a27df5-c4ac-73db-b91e-76c4fa415218`,
+  `plague-bell` `01a27df5-c4c7-73a0-a5eb-7bd3fa268ebe`,
+  `fume-flask` `01a27df6-1358-77de-99ca-059503bbd59e`,
+  `mercy-dose` `01a27df6-262a-737a-bb8b-7ca29611c587`,
+  `catching-fever` `01a27df6-3816-770a-acec-857d22accacf`,
+  `virulent-load` `01a27df6-384c-7271-8a83-0134a8f7a343`,
+  `throat-needle` `01a27df6-62b6-74e3-b7d1-28e0c88f326b`,
+  `rigor-dart` `01a27df6-7401-76d1-8462-61d0fbc534c1`,
+  `slumber-phial` `01a27df6-7500-7675-a48f-b2b8a52cb286`,
+  `choke-spores` `01a27df6-8807-7552-9ab7-c9088e57bce3`,
+  `numbroot-dart` `01a27df6-b18b-7313-b900-446950286c61`,
+  `resin-bloom` `01a27df6-b19c-7501-b02e-190741ecacc6`,
+  `mithridate` `01a27df6-d628-74c8-8689-a8a74d5a2e28`,
+  `waxed-coat` `01a27df7-0092-7035-a216-5058eeef9f6a`,
+  `theriac` `01a27df7-0f20-76b6-98e2-4e8818c50db8`,
+  `censer-vault` `01a27df7-37a6-7100-b29c-524596d9c5c6`,
+  `quicksilver-tonic` `01a27df7-48f2-76e2-84c0-3d10ab49ad85`,
+  `wasting-ague` `01a27df7-4f7d-70c4-af9a-ccd426b3f3ae`,
+  `lye-wash` `01a27df8-808f-74ae-b115-537ac5a1e946`,
+  `purging-salts` `01a27df7-9772-747e-82a0-8dde1d49be64`,
+  `quarantine-shroud` `01a27df7-9f21-74c1-a3d1-2d1f7c756fa4`,
+  `plaguedoctor-emblem` `01a27df7-ad97-77ba-a66c-bc711cef8505`.
+- Claude looked at each master against the rejection checklist and the
+  prompt list's watch list (Fume Flask drifting toward the Blight sample;
+  gold and yellow drifting to ochre, tan or brown; the poppy head and the
+  toadstool going brown; the bell or the censer reading as a hanging lamp;
+  Toxic Dart reading as an arrow; Rigor Dart's veins forming a symmetric
+  star; the coat turning to leather; grey on grey at 40 px), and on a
+  128/40 px contact sheet. `nano-banana` models are Google's Gemini image
+  models, so the output probably carries Google's invisible SynthID
+  watermark (not checked). AI assistance does not establish exclusive
+  rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/plaguedoctor/`,
+  all 1024² JPEG:
+  `bile-needle.jpg` `f3dd13c9a417684312402cd749973ceb43d80f60b260ad1c0174ee5f1c2144b1`,
+  `toxic-dart.jpg` `eb57f1c4e55d49040d41ff887cdabf8777573c9701c6ca2ce25b4d7a937d4d51`,
+  `caustic-rupture.jpg` `aa28ec15b03ab176057b3809f5d75d85755a15f19aba71fa750956901bc181c2`,
+  `plague-bell.jpg` `a32b3f93b6cd9262d2181b2314e5087e32bba5fbd0cac3645c5e21267422b838`,
+  `fume-flask.jpg` `79bdfcf0e65f8b5ae9739ddde7c95b516389fe5f0de1e22e7e1bd80ca0573038`,
+  `mercy-dose.jpg` `57b3386bc85a1ca855a7672e32f160a50b0d22e5364758477352fa7dbb15f2c4`,
+  `catching-fever.jpg` `61e71efca440a7d2aa327ee556c9f5b6d6715cc1a48ed9dc5db3e19b3c4397da`,
+  `virulent-load.jpg` `37584c94cc504486993d16158cec5bc64e871ad07d5cb5753176661f33e22194`,
+  `throat-needle.jpg` `2cccbdd52ec825c1e7414c365657524d57e69e9798439d9bb077cf6424b424bd`,
+  `rigor-dart.jpg` `dfbf62f80c41e5a7c53a317654b619d37bf9f184e72e48c94b5867c3f6779734`,
+  `slumber-phial.jpg` `a381ee7858e468d078fbed4be9d9768e90dfd2941202a3f8841791f527c8a5a0`,
+  `choke-spores.jpg` `127aed1a2461372cef9f31778afbe014b573c9fce0c58f8f30ffaae1bc39fdaf`,
+  `numbroot-dart.jpg` `a70f5125062176365332a9e9b9202ba7d5b0f9f0c311bf9bb4ab8baa1dae5a94`,
+  `resin-bloom.jpg` `96274029b60f156dd6f519ea3bb40bd5751db151a93205305174ca5cda827787`,
+  `mithridate.jpg` `b06fe9196d9f5f5d5aae2a1aa3a4ad45450b4eab0f1387f80b6b83887f4df3fe`,
+  `waxed-coat.jpg` `a015cf16680886c4e6e57811167617687b33a382a7d0b243e3d467854d36a3e5`,
+  `theriac.jpg` `3bc6ccdd6a153c379dd80b3f37b4d4b9988bf0e72a2821c3e5fbbdc89f92cf53`,
+  `censer-vault.jpg` `52d6c771cf3f4f7dfc16b90424dea93583c933459b3652e44147de2e4b03f1c0`,
+  `quicksilver-tonic.jpg` `4ecebe3e7d39623ae755e98d5c450c12e159ef5ff0949cf0b0839080c23dc33d`,
+  `wasting-ague.jpg` `da67a5fef10158d45aa0a26ea1bf706b457bc98bc01316be31106431f904baae`,
+  `lye-wash.jpg` `1bd57a817a6e741a5325505c63002dc160038fcea4f54e17480b3aa0e19a7ed9`,
+  `purging-salts.jpg` `c64583473ae1e65fcfc2d2fc2765130362480fbb31f061e6be5e0ecf839e5c4e`,
+  `quarantine-shroud.jpg` `2bf5cb9dc45b15d4eafa3f3fa931e181b290ad164ef25d79cf1836a6567b777e`,
+  `plaguedoctor-emblem.jpg` `7a64162532486a0c62de617d7de28f17361910fcbf3dcbb0f0aca559b2288e9e`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** every icon paints its own ability's subject.
+  Seen on the 128/40 px sheet: **Waxed Coat** is a glossy black coat with
+  a pale gold sheen on its edges that could read as leather (its prompt
+  says not leather), for the user's judgement; **Mercy Dose** is a thin
+  spoon, slight at 40 px; **Catching Fever**'s arcs look like lightning
+  leaping between three pillars rather than a thread of mist;
+  **Toxic Dart**'s finned dart with its spear-shaped head may read as a
+  small rocket; **Censer Vault**'s smoke ribbon curls back on itself
+  almost into a ring at 40 px; **Throat Needle**'s gorget is a round
+  collar seen at an angle; **Virulent Load**'s braid rises out of a round
+  iron drain grate the prompt did not ask for, its rim a ring cut by the
+  bottom edge; **Quarantine Shroud**'s sword grip is cut by the right edge
+  (the prompt's thrust from the right allows it); **Theriac**'s paste is a saturated orange gold
+  and **Resin Bloom**'s resin golden with orange at its core, neither tan;
+  **Slumber Phial** (a pale grey poppy head on violet) and **Numbroot
+  Dart** are the lowest in contrast of the violet set. No bell or censer
+  reads as a lamp, Fume Flask's column of fumes is the subject with a
+  small flask, and Rigor Dart's veins are lopsided. All accepted as they
+  are, pending the user's review.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Necromancer icons (2026-12-16)
+
+`assets/icons/spells/{pallid-bolt,soulwither,requiem-spike,reapers-crescent,gravetide,unleash-the-starved,carrion-bloom,ledger-of-souls,the-hollow-host,hush-of-the-grave,clutching-dead,dread-visitation,choir-of-the-unburied,weight-of-years,gravemire,sealed-phylactery,ossuary-mantle,stitch-the-vessel,ashen-flight,funeral-march,hollow-brand,rend-the-ward,grave-wardens,necromancer-emblem}-{128,256}.webp`:
+all 24 of the Necromancer's icons (its 21 abilities, Pallid Bolt, its basic
+spell, among them; the passives Ledger of Souls and The Hollow Host; and the
+class emblem), so **24 of 24 are painted and none are pending**; Break Free
+is shared and already painted. The Necromancer has no weapon, so there is
+no separate attack icon. All 24 were made with Meshy's image-to-image, not
+with `agy` or the Gemini web app, from one prompt per icon written for the
+set (bone is the subject in 12 of the 24; no skulls, no faces and no Ghoul
+bodies anywhere; the emblem is a bone quill, not the scythe).
+
+- **Every prompt** was the brief's template, word for word as for the
+  Sunwarden ("Square game ability icon, a hand-painted stylized fantasy
+  digital painting with visible painterly brushwork, ... No text, no
+  letters, no numbers, no runes, ... no border, no frame, no ring, no
+  circle, no circular halo, no badge, no UI elements, no watermark, no
+  characters or faces, no brown, no wood, no leather. ... Background: ...
+  filling the whole square edge to edge, darkest toward the corners, soft
+  mottled brush texture, no shapes or objects in it. Match only the
+  painting style, brushwork, lighting and full-bleed framing of the
+  reference icons; paint the new subject above, not theirs."), sent with
+  the same three style references as the other classes' icons
+  (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), with
+  (subject; light; ground):
+  - Pallid Bolt (basic spell): one long thin splinter of chalk-white bone
+    flying diagonally from the lower left to the upper right, shown whole,
+    slightly curved like a sliver, not an arrow (no arrowhead, no
+    fletching), a long trail of grey-violet smoke and tiny flakes of bone
+    breaking off; a cold violet glow along the splinter, the bone never
+    yellowed, tan or brown; deep crimson (damage).
+  - Soulwither: an upright cracked ribcage of greying chalk-white bone seen
+    from the front, ribs and breastbone only, no skull, no spine above it
+    and no body, a translucent wisp of soul-light drawn up out of its hollow
+    and unravelling thread by thread toward the top edge; violet soul-light
+    fraying into pale lilac threads; deep crimson.
+  - Requiem Spike: a long four-sided spike of blackened iron driving
+    steeply down from the upper right, shown whole, about six times as long
+    as it is wide, its edges glinting bone-white, its point plunging into a
+    bank of pale grey mist that tears open round it; a cold violet glow down
+    its edges, flaring at the point; deep crimson.
+  - Reaper's Crescent: the long curved blade of a spectral scythe of
+    translucent chalk-white bone, with a short stub of black iron haft,
+    sweeping level through the lower half from right to left, leaving one
+    wide open arc of light that never closes into a circle, soul-motes
+    rising from it; a bright cold grave-teal wake; deep crimson.
+  - Gravetide: a tall curling wave of grey grave ash and broken chalk-white
+    bones (ribs, long bones, finger bones, no skulls) rearing up from the
+    lower left and cresting to the right like a sea wave about to break;
+    bright grave-teal soul-light foaming along the crest; deep crimson.
+  - Unleash the Starved: three long hooked claws of chalk-white bone, the
+    bare finger bones of three gaunt hands with no arms or bodies, lunging
+    together from the lower left to the upper right, each trailing a streak
+    of soul-light, the streaks meeting in a small ragged burst; grave-teal
+    streaks and a violet-white burst; deep crimson.
+  - Carrion Bloom: a swollen bud of overlapping grey bone plates bursting
+    open from inside like a flower, lopsided, not symmetrical and not a
+    star, a gout of soul-light, violet petals and bone shards blasting out
+    of its heart toward the upper right; a grave-teal burst and deep violet
+    petals; deep crimson.
+  - Ledger of Souls (passive): a black iron balance scale from the side on
+    a short iron post, its beam tipped steeply, two shallow pans on rigid
+    iron rods with no chains and nothing hanging, the lower pan heaped with
+    five small teardrop soul-gems, the higher empty, no flames or candles;
+    five glowing violet soul-gems with pale lilac-white hearts; deep
+    crimson.
+  - The Hollow Host (passive): a heavy plain slab of dark grave stone
+    shoved half off an open stone tomb, seen at a three-quarter angle from
+    slightly above, cracked and uncarved, a thick column of soul-light and
+    grey ash spilling up out of the gap; cold grave-teal soul-light; deep
+    crimson.
+  - Hush of the Grave: long strips of grey burial linen whipping in from
+    left and right and binding tight round a flaring burst of pale spell
+    light, choking it, the light squeezed out in thin streaks between the
+    wrappings, no writing or symbols; pale blue light choked into bright
+    lilac-white streaks and sparks; deep violet (crowd control).
+  - Clutching Dead: two gaunt skeletal hands of chalk-white bone bursting
+    up through cracked black flagstones in the lower half, fingers hooked
+    and clenching on empty air, chips of stone flying; cold grave-teal
+    soul-light in the cracks and along the bones; deep violet.
+  - Dread Visitation: one flat sheet of tattered grey burial cloth flying
+    straight at the viewer, spread wide like a torn sail, an empty rag with
+    nothing under it (no figure, body, head shape, hood, arms, sleeves, face
+    or eyes), its lower edge torn into long finger-like tatters reaching
+    past the edges; a cold pale lilac glow in its folds and thin violet mist
+    from the tatters; deep violet. Remade from this tightened prompt
+    (below).
+  - Choir of the Unburied: five long hollow bones of different heights
+    standing upright side by side like organ pipes, chalk-white and
+    cracked, a howling blast of pale mist bursting from their open tops and
+    streaming away left and right in jagged gusts, not a ring; pale
+    lilac-white mist with a cold violet glow; deep violet.
+  - Weight of Years: a heavy squat block of blackened iron, a plain scale
+    weight with a short bar on top, crashing down onto a dark flagstone
+    that cracks under it, ash-grey dust and fine grey sand streaming off its
+    sides as though it had lain untouched for centuries; a cold violet glow
+    in the cracks, the sand never tan, yellow or brown; deep violet.
+  - Gravemire: a wide pool of black bog mud at a low angle across the lower
+    half, thick ropes of glistening mud stretching up like grasping tendrils
+    and dragging back down, chalk-white bones half sunk in it, light glowing
+    up from beneath; a bright lilac-violet glow, the mud black, never
+    brown; deep violet.
+  - Sealed Phylactery: a long six-sided crystal like a narrow coffin-shaped
+    gem standing on its lower point, bound by three bands of black iron, a
+    bright soul-light sealed inside, a few fine cracks, not hanging, no
+    chain, no flame and not a lantern; grave-teal soul-light with a deep
+    violet edge; dark slate blue-grey (defensive).
+  - Ossuary Mantle: an empty high-collared mantle of overlapping chalk-white
+    bone plates (shoulder blades and flat rib slabs layered like armour
+    scales) standing upright on its own with no one inside, at a
+    three-quarter angle, no skulls; cold grave-teal light in the seams;
+    dark slate.
+  - Stitch the Vessel: a long curved needle of chalk-white bone mid-stitch,
+    drawing a glowing thread through the edges of a ragged gash in a sheet
+    of dark grey cloth, the stitched end pulled shut and the far end still
+    gaping, the thread trailing in a loose curve; a bright grave-teal thread
+    and a soft teal glow where the gash has closed; dark slate.
+  - Ashen Flight: a long streak of pale grey grave ash and cinders sweeping
+    fast and low from the lower left to the upper right like a gust, dense
+    and bright at its head and thinning to drifting flakes at its tail, no
+    figure in it; pale bone-white ash with bright cyan-white soul-light on
+    its edges; deep teal (mobility).
+  - Funeral March: a tall plain grey funeral banner on a black iron pole
+    leaning forward to the right, the long ragged cloth streaming straight
+    back in a strong wind, ash flakes and motion streaks blowing past, no
+    emblem, marks or writing; a bright pale cyan-white glow on its torn
+    edges; deep teal.
+  - Hollow Brand: a black iron branding rod on a diagonal, shown whole, its
+    head a hollow open square of white-hot metal (not a circle) pressed into
+    a pool of soft green healing light that hisses away into grey smoke,
+    leaving a dark hollow mark; a violet-white hot brand and green light
+    turning to grey smoke; deep royal blue (team utility).
+  - Rend the Ward: a flat upright kite-shaped shield of translucent pale
+    gold glass-like light seen face on (not an egg, not a shell, not
+    round), ripped in two from top to bottom by a jagged tear, its halves
+    peeling apart, the gold draining from the torn edges and the falling
+    fragments turning ash-grey, one small violet soul-light flying out of
+    the tear; bright saturated gold, never tan or brown, fading to ash grey;
+    deep royal blue. Remade from this tightened prompt (below).
+  - Grave Wardens: two tall narrow coffin-shaped shields of fused
+    chalk-white bone standing upright side by side and overlapping like a
+    wall, a hard blow from the right glancing off their face in white
+    sparks; a cold grave-teal shield-light along their seam and edges; deep
+    royal blue.
+  - The emblem `necromancer-emblem`: a long quill pen with a shaft of
+    chalk-white bone and a ragged pale grey-white feather on a steep
+    diagonal, point down, its black iron nib dripping one bead of glowing
+    soul-ink, no page and no writing, as a proud class emblem; a glowing
+    violet soul-ink drop and a pale violet glow along the bone; near-black
+    cool blue-black night (the emblem ground).
+- **Generated** by Claude on 2026-12-16 with Meshy's image-to-image, model
+  `nano-banana-2-1` (4 credits an image), through the Meshy API on the
+  user's Meshy account, at the user's request: Pallid Bolt, Hush of the
+  Grave, Ashen Flight and the emblem first, as tests, through the
+  image-to-image tool of the local `@meshy-ai/meshy-mcp-server` 0.7.0; the
+  other 20 by a resumable batch
+  script calling the same API (`/openapi/v1/image-to-image`) with the same
+  account. One square (1:1) image per call, each sent with the three
+  references above as separate images. Meshy returns PNG; each was saved
+  as a JPEG master. The prompts as first written closed with a sentence
+  for one attached picture of three icons side by side; it was replaced at
+  send time with the template's "Match only the painting style ..."
+  sentence quoted above.
+- **The four tests took several rounds** while the way of sending the
+  references was settled: a first round through Meshy's hosted MCP server
+  with the three references joined into one picture (`01a27de2-593f…`,
+  `-6a72…`, `-7b3a…`, `-8c3a…`) and one more Pallid Bolt with a single
+  reference by link (`01a27de9-f5d0…`) came back as cut-outs on transparent
+  grounds (the hosted server ran them as text-to-image) and were dropped;
+  the kept masters are the last round, through the local server with the
+  three references sent separately: Pallid Bolt
+  `01a27def-d473-7388-8a1f-65447fd2ec15`, Hush of the Grave
+  `01a27def-e62b-72b1-ab95-5bec403aa93f`, Ashen Flight
+  `01a27def-f7b9-718e-86c0-0f7d5b23edff`, the emblem
+  `01a27df0-0950-7663-93de-c0f477abcd62`.
+- **Remade (2):** after review, two first takes were remade once each
+  from a tightened prompt: **Dread Visitation** first came out as a hooded
+  figure (its first subject was "a tall tattered grey burial shroud
+  billowing toward the viewer out of the dark, with no one inside it, no
+  head, no hood, no face and no eyes, its ragged hem and torn edges
+  stretching forward into long finger-like tatters"); it is now an empty
+  flying sheet. **Rend the Ward** first read as a cracked egg (its first
+  subject was "a curved translucent pane of pale gold protective ward,
+  like a piece of glass shell, ripped in two from top to bottom"); it is
+  now a torn kite shield of gold light. The first takes were not kept as
+  masters (SHA-256 `6dd4a5c0f6584eb15afede6bcb957e98f38722d317a07c8749b88d467ef3bd56`
+  and `8bcf6009f9c1ca716e21a33967e9dd9132f2912f9f9bf1a971e83723f3513a68`,
+  outside the repository, unused). The other 18 are first takes.
+- **Meshy task ids** (image-to-image) of the 20 made by the batch script
+  (Dread Visitation's and Rend the Ward's are the remakes'; the four tests'
+  are above):
+  `soulwither` `01a27df2-ffc1-7313-bd44-3bafa8e59a26`,
+  `requiem-spike` `01a27df2-ffc6-7416-a4de-04c322aa3985`,
+  `reapers-crescent` `01a27df2-ffc0-70f9-a8a1-8cf53d0ce1fc`,
+  `gravetide` `01a27df2-ffc0-705d-bd4a-719acfe9d933`,
+  `unleash-the-starved` `01a27df3-3de1-7738-847c-08eded1c527a`,
+  `carrion-bloom` `01a27df3-3e99-7520-9c03-366696d78a6e`,
+  `ledger-of-souls` `01a27df3-60b9-7682-b402-9388053613fc`,
+  `the-hollow-host` `01a27df3-622e-711a-8ef0-f9d5726be9c8`,
+  `clutching-dead` `01a27df3-a000-7153-a763-46590c3fcea7`,
+  `dread-visitation` `01a27df5-6293-7754-8e0d-445992e5af92`,
+  `choir-of-the-unburied` `01a27df3-d433-75fe-aa09-79466c0e5c1a`,
+  `weight-of-years` `01a27df3-f20f-70b2-bcee-baf84df88e34`,
+  `gravemire` `01a27df3-fccb-73db-b6d1-a8c22626bd50`,
+  `sealed-phylactery` `01a27df4-29ea-7585-9f96-f81f6a1d05bb`,
+  `ossuary-mantle` `01a27df4-3620-7524-83ba-52bc95ed4701`,
+  `stitch-the-vessel` `01a27df4-3a23-73a1-8733-d1be1e92d84c`,
+  `funeral-march` `01a27df4-421f-7127-9008-b9f126aa50d0`,
+  `hollow-brand` `01a27df4-91f9-73d5-b919-119dec306b8e`,
+  `rend-the-ward` `01a27df5-6289-7442-b74e-0bf025885293`,
+  `grave-wardens` `01a27df4-a08b-7410-a046-26d1c15b6cd0`.
+- Claude looked at each master against the rejection checklist and the
+  prompt list's watch list (bone drifting to yellow or tan, skulls or faces,
+  a closed ring, a symmetric star, hanging pans, a lantern, grey on grey at
+  40 px), and on a 128/40 px contact sheet. `nano-banana` models are
+  Google's Gemini image models, so the output probably carries Google's
+  invisible SynthID watermark (not checked). AI assistance does not
+  establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/necromancer/`,
+  all 1024² JPEG:
+  `pallid-bolt.jpg` `5be7a8aa65835d2f4dce66bbeff8ad72e32535aeb8dbbebd9f0cf8d73f2705fc`,
+  `soulwither.jpg` `2f9c63bd81da08e4a0e8aa8d797304a18641510cb03afba530043ef099bcebc6`,
+  `requiem-spike.jpg` `0de589df2915608bf6f70c53ad844b9a6075dbbf452e1d154c7b00e2f5a67fc1`,
+  `reapers-crescent.jpg` `447a07584d0f4f0ea1f500d46bd8170e81f4b1180ae9a328a6fec7554d8c7618`,
+  `gravetide.jpg` `bd8470a8bb79532741e7cecc97803074e0fccc64126f889a6d63c610c2a79e1c`,
+  `unleash-the-starved.jpg` `12adc453d871b8550cccc43e3734e6120cd357d3c1dedaf3751cdc2e34b43025`,
+  `carrion-bloom.jpg` `56b0b485d4e7127ea18870b25aee5cb930d3a55c0723119f6dc0d684b2815f21`,
+  `ledger-of-souls.jpg` `77b7f89981fc874c3f467d9dbccef23ee053bc6418ed07187175976da8038678`,
+  `the-hollow-host.jpg` `d3b6b29638dc04b02b4a8f80921f881b132e26bc1abb4e3cc1de84270f955549`,
+  `hush-of-the-grave.jpg` `bc04be39b908f8a3963a41091ff84103cf94e7b0e0866a8dbebd333d921eef4e`,
+  `clutching-dead.jpg` `4035ef9ceeb61961c01fa3e6a29b5c0f82e97848f4b6d8781ffa0b4d30931965`,
+  `dread-visitation.jpg` `fdbf6d96022e026b2d5e24fd327e121bf70771a5eb9fa5214db2bdf3a94334ba`,
+  `choir-of-the-unburied.jpg` `60ffe5d98357c7cd820c9a9ea72049b1ecdd2f0cbad59eb8cf8f2bc3e7c596a4`,
+  `weight-of-years.jpg` `5026d6d52bcab388b8edd7c5dbaccd93b52022eccc96ab82b929153ec442b280`,
+  `gravemire.jpg` `8316658255dfbe0114f047665563ab8eb6277d26c56e218bcaf2ad7a4bf17eda`,
+  `sealed-phylactery.jpg` `584e870098034c1378f0c37f18a776919771c8d9fb0a2eb8144960e5ec108f09`,
+  `ossuary-mantle.jpg` `853d0cf4b46aab974fc0e0cf6379f8bd08aa4717a51134b5e694b61dbafc387c`,
+  `stitch-the-vessel.jpg` `03752d8f5c3d0550057601983bb7b15cda19cc11e0aba2116a3f9275cc2004a1`,
+  `ashen-flight.jpg` `ee9f1c97f5337d60cf754eec8c6ee60fad43aa9d22e52d21f1979ca0b5012825`,
+  `funeral-march.jpg` `ffb0ee3bee2c719b2d744270147152427fbfbd65c8993f3e5b77ecc94c526c59`,
+  `hollow-brand.jpg` `40f3457b542ddeacda6d57b04870d57b72b67d7f815d5823934c3140244e1bf9`,
+  `rend-the-ward.jpg` `965410c5cff3174580fcf6833c53269df7816738bc86a0de372f786e9dba37c7`,
+  `grave-wardens.jpg` `129b6e068907fc3a4873d568c171ac12a6fe8a9d650dcca192af87b1e83ef6d2`,
+  `necromancer-emblem.jpg` `a38027535dbfda24de0e92019317ae0c6b9a141d1a9e28cded8aea56d291120f`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** every icon paints its own ability's subject.
+  Seen on the 128/40 px sheet: **Ledger of Souls**' pans hang from the beam
+  on thin rods like a common balance rather than standing rigid; **Rend
+  the Ward**'s shield is a pale cream gold with a grey rim, to check
+  against the no-tan rule; **Choir of the Unburied**'s bones stand in an
+  iron band on a stone base and its mist streams mostly one way;
+  **Stitch the Vessel** is the busiest at 40 px; **Dread Visitation**,
+  **Hush of the Grave** and **Gravemire** set grey or black on the violet
+  ground and are the lowest in contrast of the violet set; **Ashen
+  Flight** may read as a comet; the emblem's thin quill is slight at
+  40 px. All accepted as they are, pending the user's review.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Sunwarden icons (2026-12-14 and 2026-12-15)
+
+`assets/icons/spells/{forge-hammer,anvil-blow,chainsweep,searbrand,molten-vigil,crucible-blow,sundown,white-heat,chainbite,anvilfall,kiln-flash,shackle-wrap,hobbling-chain,chain-haul,slagskin,tempered-hide,ember-mend,chainvault,kindled-stride,slagburn,scour,burn-clean,rescue-chain,hearthring,sun-tithe,sunwarden-emblem}-{128,256}.webp`:
+all 26 of the Sunwarden's icons (its 22 abilities, the weapon attack's forge
+hammer, the passives White Heat and Sun Tithe and the class emblem), so
+**26 of 26 are painted and none are pending**; Break Free is shared and
+already painted. Thirteen were made with `agy`, thirteen by the user in the
+Gemini web app, all from one prompt per icon written for the set (seven of
+the 26 show the hammer or the chain; the emblem is an anvil; no sun discs).
+
+- **Every prompt** asked for a square (1:1) image with the same three style
+  references as the Gladiator's and the Nightblade's (`test/clout.jpg`,
+  `test/blight.jpg`, `shared/break-free.jpg`), and was the brief's template
+  as for the Gladiator and the Nightblade ("Square game ability
+  icon, a hand-painted stylized fantasy digital painting with visible
+  painterly brushwork, ... No text, no letters, no numbers, no runes, ... no
+  border, no frame, no ring, no circle, no circular halo, no badge, no UI
+  elements, no watermark, no characters or faces, no brown, no wood, no
+  leather. ... Background: ... filling the whole square edge to edge,
+  darkest toward the corners, soft mottled brush texture, no shapes or
+  objects in it. Match only the painting style, brushwork, lighting and
+  full-bleed framing of the reference icons; paint the new subject above,
+  not theirs."), with (subject; light; ground):
+  - Forge hammer (weapon attack): a one-handed forge hammer swinging
+    diagonally, shown whole, a square-faced dark iron head with a short
+    tapered peen, a long all-iron haft bound with iron bands, a pale motion
+    arc behind the head; a dull orange forge glow on the striking face and
+    white-gold sparks, never tan or brown; deep crimson (damage).
+  - Anvil Blow: a fountain of sparks bursting up and out in a wide fan from
+    one point at the bottom centre as a heavy blow strikes hot iron, no
+    hammer or anvil, flying flakes of glowing scale; orange and white-gold
+    sparks; deep crimson.
+  - Chainsweep: a blackened iron chain whipping low and nearly level across
+    the lower half in a long shallow wave, links blurred, a flat streak of
+    sparks skimming the stone floor; dull gold and orange sparks; deep
+    crimson.
+  - Searbrand: a thick dark iron plate seen at a steep angle with a brand
+    seared into it, an uneven splashing flare of molten sunfire with jagged
+    rays of different lengths (not a star, cross or disc), the metal
+    bubbling, white smoke rising; molten white-gold fading to orange; deep
+    crimson.
+  - Molten Vigil: an empty iron gauntlet and vambrace raised and clenched,
+    no arm, sheathed in molten white-gold metal dripping from the knuckles
+    and wrist; molten white-gold and yellow-white heat; deep crimson.
+  - Crucible Blow: a squat dark stone crucible split in two from the rim
+    down by an unseen blow, molten white-gold metal bursting out of the
+    split; molten white-gold and orange; deep crimson.
+  - Sundown: a jagged black ridge across the lower third, a last flare of
+    sunfire bursting up from behind it in long straight shafts, no sun
+    disc; white-gold shafts fading to deep orange; deep crimson.
+  - White Heat (passive): a thick iron bar lying on a slight diagonal,
+    white-hot at both ends and fading through yellow and orange to dark
+    iron in the middle, heat shimmer, bright flakes of scale; white-hot to
+    orange glow; deep crimson.
+  - Chainbite: two serrated iron jaws snapping shut from left and right on
+    a swirling knot of pale blue spell light, crushing it into fragments
+    and sparks, no writing or symbols; pale blue light breaking into white
+    sparks; deep violet (crowd control).
+  - Anvilfall: a forge hammer driving straight down head first, its long
+    haft running up toward the top edge, the iron head crashing into dark
+    stone, a flat jagged burst of light and a sideways spray of dust and
+    chips; a jagged white and amber flash; deep violet.
+  - Kiln Flash: a squat dark stone kiln with an arched mouth, a blinding
+    blast of white furnace light exploding out of it in long straight rays;
+    white shading to pale yellow; deep violet.
+  - Shackle Wrap: a steel sword tumbling away on a steep diagonal, point
+    down to the lower left and never upright, a blackened chain coiled three
+    times round its grip yanking it away; faint orange heat on the links and
+    a cold glint on the blade; deep violet.
+  - Hobbling Chain: an empty iron greave with a heavy spiked iron cuff
+    clamped round its ankle, dragged backward and scraping a trail of sparks
+    along the stone; dull orange sparks; deep violet.
+  - Chain Haul: a large iron pauldron on the left, a hooked barb bitten
+    into its edge, the barb's chain pulled taut toward the right edge, the
+    pauldron yanked off balance with motion streaks; ember-orange heat in
+    the barb and chain; deep violet.
+  - Slagskin: an upright craggy slab of cooling black-grey slag armour
+    cracked into plates by glowing seams, thin smoke curling up;
+    red-orange heat in the cracks; dark slate blue-grey (defensive).
+  - Tempered Hide: a tall kite-shaped plate of hammered blue steel, point
+    down, freshly quenched, white steam billowing off it, a thin shimmer of
+    pale gold across its face; pale gold shimmer and white steam; dark
+    slate.
+  - Ember Mend: an empty iron gauntlet held palm up, no arm, cradling one
+    glowing ember, motes of healing light rising; a warm orange ember and
+    soft gold-green motes; dark slate.
+  - Chainvault: a three-pronged iron grappling hook bitten into a dark
+    stone ledge at the upper right, its chain stretched taut to the lower
+    left corner, speed streaks rushing up the chain; white-gold streaks;
+    deep teal (mobility).
+  - Kindled Stride: three burning footprints pressed into dark stone in a
+    rising diagonal, each larger and brighter than the last, flames and a
+    rush of sparks; white-gold and orange flames; deep teal.
+  - Slagburn: a small bright green leaf-shaped sprout of healing light half
+    smothered under creeping clots of black slag with dull red cracks, its
+    glow choked; green glow dimming under dull red heat; deep royal blue
+    (team utility).
+  - Scour: a curved translucent shard of pale blue protective ward, like a
+    piece of glass shell, torn off and shattered by a lashing whip of white
+    flame; white-gold flame and pale blue fragments; deep royal blue.
+  - Burn Clean: a jagged iron barb dripping sickly green venom, wrapped in a
+    clean white-gold flame that boils the venom away as green smoke; a clean
+    white-gold flame and fading green smoke; deep royal blue.
+  - Rescue Chain: an empty iron gauntlet lifted up and back toward the
+    upper left by a blackened chain wrapped twice round its wrist, a warm
+    protective glow along the links; bright saturated gold, never tan or
+    brown; deep royal blue.
+  - Hearthring: a wide low iron fire basket on short iron legs on dark
+    flagstones, heaped with glowing embers, its light spreading across the
+    stones and holding back the dark; warm white-gold and orange; deep royal
+    blue.
+  - Sun Tithe (passive): a single heavy drop of molten white-gold sunfire in
+    the upper centre, three thin gold threads running down and out from it,
+    each ending in a small curved shard of translucent gold light like a
+    scale of armour; molten white-gold and fine gold threads; deep royal
+    blue. Regenerated from a tightened prompt (below).
+  - The emblem `sunwarden-emblem`: a black iron anvil seen from the side at
+    a slight angle, a fierce plume of sunfire flaring straight up from its
+    face in long tongues of flame, no sun disc, as a proud class emblem;
+    white-gold sunfire with bright gold edges; near-black cool blue-black
+    night (the emblem ground).
+- **Generated with `agy` (13):** Forge hammer, Anvil Blow, Chainsweep,
+  Searbrand, Molten Vigil, Crucible Blow, Sundown, White Heat, Chainbite,
+  Anvilfall, Kiln Flash, Shackle Wrap and Hobbling Chain, by Claude (the
+  step d implementer) on 2026-12-14 with `scripts/gen-image.sh`: Google
+  Gemini image generation (Nano Banana) through the Antigravity CLI (`agy`,
+  its image-generator subagent, default orchestrating model) on the user's
+  Gemini subscription, authorised for this plan; one image per call. A
+  resumable batch script made the first seven and Hobbling Chain between
+  00:26 and 00:37 local, then hit the image quota (HTTP 429
+  `RESOURCE_EXHAUSTED`); its rerun made White Heat at 05:36 and Chainbite,
+  Anvilfall, Kiln Flash and Shackle Wrap between 05:37 and 05:40, then hit
+  the quota again (its messages gave resets from about 4 h 40 min to
+  117 h away).
+- **Generated by the user in the Gemini web app (13):** Chain Haul,
+  Slagskin, Tempered Hide, Ember Mend, Chainvault, Kindled Stride, Slagburn,
+  Scour, Burn Clean, Rescue Chain, Hearthring, Sun Tithe and the emblem,
+  made by hand in the Gemini web app (Google Gemini image generation on the
+  user's consumer Gemini subscription) on 2026-12-15 at about 23:51 local,
+  from the same prompts (published to the user as a prompt page) and the
+  same three references. Gemini saved each as
+  `Gemini_Generated_Image_*.jpeg` (kept in
+  `assets/icons/source/sunwarden/new/`); Claude matched each file to its
+  ability by what it shows and copied it to its icon id, otherwise byte for
+  byte (the hashes below match the files in `new/`). Claude flagged the
+  first Sun Tithe as reading like a hanging lamp with arrowheads rather
+  than a drop feeding scales of armour; the user regenerated it at about
+  23:56 from a tightened prompt (a free-floating drop with no stem; the
+  shards scale-armour plates, not arrowheads). The first attempt stays in
+  `new/` as `Gemini_Generated_Image_bs5u30bs5u30bs5u.jpeg` (SHA-256
+  `1fb8de7c473865479b02cb790708c46f1fd524b7d5d8cbab3d7cd7bf2934a2e7`),
+  unused.
+- Claude looked at each master against the rejection checklist (none
+  rejected but the first Sun Tithe) and on a 128/40 px contact sheet.
+  Gemini output carries Google's invisible SynthID watermark. AI assistance
+  does not establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/sunwarden/`;
+  `agy`'s are 1024² JPEG, the web app's 2048² JPEG:
+  `forge-hammer.jpg` `6ad9a5b311ae19896cffd85f36be196eba30b83d4f31ad541ed66e018a3aafad`,
+  `anvil-blow.jpg` `39a2bc5dae811bbd26c06c69311c03a60ee5ff20a3fa7a7d6b8757379cd0d103`,
+  `chainsweep.jpg` `bb6fb0d4b1b5e24ed447696ba2fddb4b16295fa34c2a84218201770b9b1753a6`,
+  `searbrand.jpg` `202cbfad5d6f8e1dd43a964b5c07e5559a0b69b28f174a644bc2205687d3c177`,
+  `molten-vigil.jpg` `316486bf89e3645c19bc4c640ea5ac60f096649363422b9def60e1a11d9dddca`,
+  `crucible-blow.jpg` `9664c18e117572d743592650dced2fc1ca957b02ec9922dc0583ec82c88a9cec`,
+  `sundown.jpg` `54465aeff6fa65e90b866504055cec0fbbca2ee35dd177e500fb1bdab0c2f06a`,
+  `white-heat.jpg` `a325a5eba05603b83a9dacfee15775f0273bb90716894fbd095030c39c585f50`,
+  `chainbite.jpg` `973b11185899fe93f7abd3cf2629cd0afc86ec4e91eeda0ba2ed536215556fcb`,
+  `anvilfall.jpg` `cc0ea84a4a126f1646517f72e44aab2d427d4bf58373f37ecbd18d8b992416a6`,
+  `kiln-flash.jpg` `02249d39d6c87b0ad5764d34188860d235d3d5c24c3f0c348a18b5e820599ddd`,
+  `shackle-wrap.jpg` `ab5743b197ffc415f525a58a72e4ba1633a22ce9dfbf15b8210326837a36d180`,
+  `hobbling-chain.jpg` `db7113a223e37c476904934ff465da58aa22463e779e843bc98852282b4a6daa`,
+  `chain-haul.jpg` `73184b2e8fcd27eb5c04a197b7ab1d6928858941e53729909b124e8c11031d34`,
+  `slagskin.jpg` `024953b418a5cfa7205b29167d89a52746b85237c17ed8c0bb1f4b026d7eef09`,
+  `tempered-hide.jpg` `97d29da87099b95106f7810284951c39981a125c99f2c587385c2b4037d022f0`,
+  `ember-mend.jpg` `7b68a45218ae9d45cbd6415ed3f034648e165b9c70477f06815ef98839c8d9e4`,
+  `chainvault.jpg` `e9b83bca746123a426b072c1b97cd11744337d5f66db2b7fd3ca6c089a45e616`,
+  `kindled-stride.jpg` `37803066ba7706f534954c2fb0ad30da102f497151d7b391ab298bf3001a12b3`,
+  `slagburn.jpg` `a4921c62fe5dbad52193e5fec87ef2b989d39c656a8cd82419e98acfc0d35574`,
+  `scour.jpg` `6b6cad32f8f26a5a3fc9eda4b43cd489c82e9843dd253235fa22b3d26d39d470`,
+  `burn-clean.jpg` `e7940a01bab05acb8a967a8a4924d2f904f0d456ae9df5c360f4bde15f35167e`,
+  `rescue-chain.jpg` `258d1c931954bcb65829a8e92badd01240146b59644d74b4c7b9968e48ed6fdd`,
+  `hearthring.jpg` `9f057f3a7d8761dd1c07e90146eadbe568a880f1ad83243235ee7f876f66d10e`,
+  `sun-tithe.jpg` `0076c48380e5b607c6c606c719ec71d222e12b45f95ebd2e61b54884b9d843dc`,
+  `sunwarden-emblem.jpg` `b35b832b6853116f708431e7fb3ffc4a152b99ed952dabf01bbdb4632af717b7`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (whole square, any master size, straight to the linear-light downscale).
+- **Notes from the review:** Tempered Hide's steam softens the shield's
+  outline at 40 px; the emblem's flame is plain orange fire rather than
+  white-gold sunfire; both accepted as they are, pending the user's review.
+  Also seen on the 40 px sheet: Chainsweep's thin chain arcs rather than
+  skimming level and is the faintest of the crimson set; Searbrand's brand
+  is close to the symmetric star its prompt ruled out; White Heat glows hot
+  at one end only, and that end may read as a gold ingot; Chainbite's two
+  jaws close into a round shape; Shackle Wrap's chain coils look rust-red
+  at the grip; Rescue Chain's chain is gold metal rather than blackened
+  iron with a glow. Every icon paints its own ability's subject.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Nightblade icons (2026-12-13)
+
+`assets/icons/spells/{paired-blades,twinfang-cut,quiet-severance,hollow-rend,moonless-hour,umbral-double,twilight-reel,dusk-verdict,from-the-dark,severed-word,hiltfall,shroud-the-eyes,nightburst,crescent-toss,pinned-shadows,become-the-dark,crossed-blades,feast-of-fear,shadeslip,draw-the-veil,moonrun,gloomscar,shade-pact,pall-of-night,nightblade-emblem}-{128,256}.webp`:
+all 25 of the Nightblade's icons (its 22 abilities, the weapon attack
+Paired Blades, the passive From the Dark and the class emblem), so **25 of
+25 are painted and none are pending**; Break Free is shared and already
+painted. These were not made with `agy` or `scripts/gen-image.sh`.
+
+- **Generated** by the user, by hand, in the Gemini web app (Google Gemini
+  image generation on the user's consumer Gemini subscription) on 2026-12-13
+  between about 20:30 and 20:59 local. Each prompt asked for a square (1:1)
+  image and came with the same three style references as the Gladiator's
+  (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`). Claude wrote
+  the prompts from the brief's template, word for word as in the Gladiator's
+  parts 1 to 3 ("Square game ability icon, a hand-painted stylized fantasy
+  digital painting with visible painterly brushwork, ... No text, no letters,
+  no numbers, no runes, ... no border, no frame, no ring, no circle, no
+  circular halo, no badge, no UI elements, no watermark, no characters or
+  faces, no brown, no wood, no leather. ... Background: ... filling the whole
+  square edge to edge, darkest toward the corners, soft mottled brush
+  texture, no shapes or objects in it. Match only the painting style,
+  brushwork, lighting and full-bleed framing of the reference icons; paint
+  the new subject above, not theirs."), with (subject; light; ground):
+  - Paired Blades (weapon attack): two short curved steel blades held in
+    reverse grip, mirrored left and right, hilts high and points sweeping
+    down and outward like a pair of fangs, apart and not crossing, each long
+    and slender; pale silver moonlight glints along both edges; deep crimson
+    (damage).
+  - Twinfang Cut: two parallel curved slash marks of light raking
+    diagonally from upper right to lower left like a pair of fang strikes,
+    no weapon, a spray of fine steel sparks; two crisp pale silver-white
+    slash trails; deep crimson.
+  - Quiet Severance: a tall block of dark slate stone sliced cleanly through
+    on a steep diagonal, the upper half sliding away, no weapon, the cut
+    faces glowing; one bright red-white glow along the cut; deep crimson.
+  - Hollow Rend: a dark iron breastplate with a ragged diagonal gash glowing
+    from inside, black smoke seeping out and curling upward; deep violet
+    glow and violet-black smoke; deep crimson.
+  - Moonless Hour: a dark iron hourglass, its falling sand black smoke
+    flecked with violet sparks, the bulbs going dark from the top, one last
+    glint of moonlight on the glass; violet sparks and a cold moonlight
+    glint; deep crimson.
+  - Umbral Double: a pale steel curved dagger striking diagonally down from
+    upper right to lower left, a second identical dagger of translucent
+    violet-black shadow smoke following just behind it like an echo; pale
+    steel glints and a violet glow in the copy; deep crimson.
+  - Twilight Reel: a whirling open spiral of violet-black shadow smoke seen
+    from above, laced with pale steel-silver blade trails, not closing into
+    a loop; violet-black smoke and pale silver streaks; deep crimson.
+  - Dusk Verdict: a single long curved blade raised point-up for a final
+    blow, seen from below, a black silhouette against a blazing band of dusk
+    light rising from the lower edge, no sun disc; a deep orange-to-black
+    dusk glow; deep crimson.
+  - From the Dark (passive): the front half of a curved short blade
+    thrusting horizontally out of a wall of violet-black smoke on the left,
+    point to the right, the steel lit by cold moonlight while its back half
+    dissolves into the smoke; cold pale moonlight and violet-black smoke;
+    deep crimson.
+  - Severed Word: a long curling ribbon of glowing spell light like a spoken
+    incantation, cut cleanly in two in the middle, the cut ends fraying into
+    sparks, no writing or symbols on it; pale blue-white light fraying into
+    white sparks; deep violet (crowd control).
+  - Hiltfall: two heavy steel dagger pommels crashing together from left and
+    right, the blades out of frame above, a jagged white impact flash and a
+    shockwave of violet-black smoke; a jagged white-yellow flash; deep
+    violet.
+  - Shroud the Eyes: a black silk blindfold floating on its own, knotted at
+    the back, its tails trailing into violet-black smoke, no head or face
+    inside it; a pale lilac moonlight sheen and violet smoke; deep violet.
+  - Nightburst: a burst of absolute black exploding outward from the centre
+    in jagged spiky rays like a dark star, each ray rimmed with a thin edge
+    of light, flecks of shadow flung outward; pale lilac-white rim light;
+    deep violet.
+  - Crescent Toss: a crescent-shaped polished steel throwing blade spinning
+    in mid-air, one curved silver trail sweeping out behind it and hooking
+    back, not closing into a loop; a silver-white trail with a faint
+    frost-blue tint; deep violet.
+  - Pinned Shadows: seen from directly above, a short dagger driven
+    point-down into a ragged splash of violet-black shadow on pale stone,
+    only its crossguard and pommel showing as a cross shape, shadow tendrils
+    writhing around it and held fast; a moonlit glint on the hilt and violet
+    light in the shadow; deep violet.
+  - Become the Dark: a tall twisting pillar of violet-black smoke, two iron
+    crossbow bolts passing straight through it untouched, nothing solid
+    inside; a cold violet glow and pale glints on the bolts; dark slate
+    blue-grey (defensive).
+  - Crossed Blades: two steel daggers crossed in a bold X filling the
+    square, a blow striking the crossing point from above and glancing off
+    in sparks; amber-gold and white sparks; dark slate.
+  - Feast of Fear: a dark iron goblet with a tall stem, wisps of pale violet
+    mist spiralling down into its bowl, the liquid glowing as it fills; pale
+    violet mist turning to a soft green-violet healing glow; dark slate.
+  - Shadeslip: two tall narrow vertical rifts of black darkness, one large
+    and near on the left, one small and far on the right, a ribbon of
+    violet-black smoke arcing from the near rift into the far one; violet
+    edges and smoke; deep teal (mobility).
+  - Draw the Veil: an iron lantern whose flame is smothered by violet-black
+    smoke pouring in through its panes, the last light going out; a dying
+    pale gold flame swallowed by smoke; deep teal.
+  - Moonrun: a trail of glowing footprints racing diagonally across dark
+    stone from lower left to upper right, each step longer than the last,
+    long streaks of moonlight trailing them; pale silver-white moonlight;
+    deep teal.
+  - Gloomscar: a small glass vial of glowing green healing light, a jagged
+    violet-black crack across the glass, the glow leaking out and dimming; a
+    bright green glow dimming at the crack; deep royal blue (team utility).
+  - Shade Pact: two dark steel gauntlets clasping each other at the wrist, a
+    thin thread of violet-black shadow wound round both wrists binding them,
+    wisps of smoke rising; a violet glow along the thread; deep royal blue.
+  - Pall of Night: a low bank of deep indigo mist rolling across dark stone,
+    full of tiny faint pale stars, settling like a blanket, moonlight along
+    its upper edge; faint starlight and soft silver moonlight; deep royal
+    blue.
+  - The emblem `nightblade-emblem`: an empty deep hood of dark slate-grey
+    cloth seen from the front, its opening pure black shadow with nothing
+    inside, no face or eyes, its lower edges dissolving into violet-black
+    smoke, as a proud class emblem; a cold violet rim light along the hood;
+    near-black cool blue-black night (the emblem ground).
+
+  Gemini saved each image as `Gemini_Generated_Image_*.jpeg`; the
+  orchestrator matched each file to its prompt by what it shows (they were
+  saved in prompt order except From the Dark, Severed Word, Dusk Verdict and
+  Twilight Reel, which came shuffled) and moved it to its icon id, otherwise
+  byte for byte as saved (the hashes below match the user's files). Claude
+  looked at each master against the rejection checklist (none rejected) and
+  on a 128/40 px contact sheet. Gemini output carries Google's invisible
+  SynthID watermark. AI assistance does not establish exclusive rights.
+- **Masters** (2048² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/nightblade/`:
+  `paired-blades.jpg` `cb761c2f3219ea3e3b464b8ca968e5e911dc94b32f9314b6cf26a94a6f417bf7`,
+  `twinfang-cut.jpg` `23fe9df057a3ed6f14af35e2fefdbd2537ff8ea5c2f5d1602724d9294802ec66`,
+  `quiet-severance.jpg` `f1d059054db216797290a33f66ab0626384878e37577916230b2fa8c02a9eb3b`,
+  `hollow-rend.jpg` `a317009bd31a416535be188c3fe7896700c973fa661b072fc729d9637118934a`,
+  `moonless-hour.jpg` `233fbaada41915e7caf5cefb5063c0ecd707dd8757c4ec92e11177ba51a01dbb`,
+  `umbral-double.jpg` `fb24c0e069a9aac1dd38243570695ef277e55afcda241d508647ceb8bbd82c55`,
+  `from-the-dark.jpg` `e6a8a2db0aa2e90be4bf71aca8c2596b7b7420af098012aa1fa246029e228723`,
+  `severed-word.jpg` `4992bd81cf549821a2fa38a31f6c6ac252c4b4787cfe2266caf064e20c57eaa8`,
+  `dusk-verdict.jpg` `fbe5e0d21b51400b0c402b9f504ce98c159331e6de33bdeb54fba14d7fd3e9ae`,
+  `twilight-reel.jpg` `a52604207fac62aa4bffa316cd11d285f0016b07c6495551b0c3beaa3718ecde`,
+  `hiltfall.jpg` `df02f47cea3dbefcf19d609ea7ff600349269da5d02ba23d953064420b892a32`,
+  `shroud-the-eyes.jpg` `c44d27f3b39af91183f5ac84b202ea798b06353e40db394c45c860225895e8c4`,
+  `nightburst.jpg` `12e3dfc67283907393e079976fc1e583eda595da1a05b5094adc67280dbf4c9d`,
+  `crescent-toss.jpg` `4970dffc6acd7e0dde90477887422e21f7fc423879731bd00ac59ff7013c1c88`,
+  `pinned-shadows.jpg` `45fb1f86203d451dc42633346e64929cc088a265fcceb6bad2ebad7f06c6c90e`,
+  `become-the-dark.jpg` `a378cbc24d241ea31108fc73cc0a8731882843bae1c0375f34e512774a9afdcc`,
+  `crossed-blades.jpg` `ed187d09cde481195b37c55fd1babb6b6da8fddd7c572c1aea5cdda358ae1e24`,
+  `feast-of-fear.jpg` `d04e30a64d800885d9623a3d4a281a23a48e15ee186a5161aa9d84f607a89ad3`,
+  `shadeslip.jpg` `636f2ec919396af0bee6d9c9caa9f092f622e40ca755602d8eae6807dfc5e623`,
+  `draw-the-veil.jpg` `7cab999e73dbeccfac2b7520ef04eacb0f2bf4f03943150b93546b502978024d`,
+  `moonrun.jpg` `74b60adc16a4f33032f3e62d8127bb48f91f5d790848ee1fdaf4e243d0e326a8`,
+  `gloomscar.jpg` `36b19b0e81eb653153e24c3572c7b3ad32a8b835b8a20c256cb710cf1031ccbb`,
+  `shade-pact.jpg` `f234b791947fd069186d640f4c3e3cb01d51c81d8aca33fc61252de6a5971eee`,
+  `pall-of-night.jpg` `2c4748d2ab911ef31651600ae9c3ddab68dca12d364c9d9aecbe212894d45ec7`,
+  `nightblade-emblem.jpg` `f2ab84117db682592b89d03158ddcdd1017a8e7a85d7921da225079d24337d53`.
+- **Prepared** by `scripts/prepare_icons.py` as in the Gladiator's part 1
+  (the 2048 px masters go straight to the linear-light downscale, with no
+  resize step); `prepare_icons.py --check` finds all 54 masters.
+- **Notes from the review:** Pinned Shadows paints what its prompt asked
+  for, but the top-down hilt reads as an upright cross on a round patch of
+  pale warm stone, so at 40 px it may read as a holy symbol or a grave
+  marker rather than a pinned shadow. Pall of Night is a soft grey-violet
+  mist on blue, the lowest-contrast icon of the set; its stars are a few
+  faint specks that vanish below 128 px. Become the Dark (dark smoke on
+  slate, thin bolts) and Draw the Veil (a busy lantern with a small flame)
+  are busier at 40 px than the rest, and Hiltfall's two pommels read as
+  clubs or fists. Gloomscar (a cracked vial of green light) is close to the
+  Blight sample (a green-glowing glass vial), told apart by ground (blue,
+  crimson); Feast of Fear's goblet has a green-violet glow too, while
+  Hollow Rend's gash is violet, not green. Dusk Verdict paints its dusk
+  glow as flames. Paired Blades, Umbral Double, Dusk Verdict and From the
+  Dark are four blades on the crimson ground in four compositions.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Gladiator icons, part 3 (2026-12-13)
+
+`assets/icons/spells/{vaulting-strike,serrated-draw,guardbreaker,champions-challenge,spectacle,gladiator-emblem,champions-guard}-{128,256}.webp`:
+the last 7 of the Gladiator's 22 icons, so **22 of 22 are painted and none
+are pending**. These were not made with `agy` or `scripts/gen-image.sh`.
+
+- **Generated** by the user, by hand, in the Gemini web app (Google Gemini
+  image generation on the user's consumer Gemini subscription) on 2026-12-13
+  at about 19:46 local. Each prompt asked for a square (1:1) image and came
+  with the same three style references as parts 1 and 2 (`test/clout.jpg`,
+  `test/blight.jpg`, `shared/break-free.jpg`). Claude wrote the prompts: the
+  brief's template from parts 1 and 2 ("Square game ability icon, a
+  hand-painted stylized fantasy digital painting with visible painterly
+  brushwork, ... No text, no letters, no numbers, no runes, ... no border, no
+  frame, no ring, no circle, no circular halo, no badge, no UI elements, no
+  watermark, no characters or faces, no brown, no wood, no leather. ...
+  Background: ... filling the whole square edge to edge, darkest toward the
+  corners, soft mottled brush texture, no shapes or objects in it. Match only
+  the painting style, brushwork, lighting and full-bleed framing of the
+  reference icons; paint the new subject above, not theirs."), with
+  (subject; light; ground):
+  - Vaulting Strike: a greatsword plunging point-down from above, seen from
+    a low angle, cracked ground and sand bursting up beneath its tip;
+    gold-white impact burst; deep teal (mobility).
+  - Serrated Draw: the serrated saw-toothed back edge of a greatsword
+    dragged across a piece of chain mail, leaving a ragged glowing red line;
+    ragged crimson line; deep royal blue (team utility).
+  - Guardbreaker: a greatsword point shattering a curved translucent pane of
+    magic shield into glass-like shards; cool cyan light in the shards; deep
+    royal blue.
+  - Champion's Challenge: a steel gauntlet thrown down on the ground with a
+    greatsword planted upright behind it, a fierce glow of defiance; fierce
+    red and gold glow; deep royal blue.
+  - Spectacle (passive): a single blazing iron torch raised high, showered by
+    a burst of golden sparks and tossed red rose petals, like the tribute of
+    a cheering arena crowd; golden sparks, firelight and red petals; deep
+    royal blue.
+  - The emblem `gladiator-emblem`: a greatsword planted point-down, a long
+    coral-red crest plume streaming from its crossguard like a banner, as a
+    proud class emblem; warm coral-red glow on the plume and a white glint on
+    the blade; near-black cool blue-black night (the emblem ground).
+  - Champion's Guard (reworked subject after part 2's rejection): a long
+    two-handed greatsword held perfectly level and horizontal across the
+    square like a barrier, seen face-on, with two other blades striking its
+    edge from above and glancing off in bursts of sparks, the level blade
+    spanning nearly the full width; white-gold glints and sparks; dark slate
+    blue-grey (defensive).
+
+  Three files were saved under each other's names; the orchestrator renamed
+  them by what they show (the user's `champions-challenge.jpeg` is
+  `guardbreaker.jpg`, `guardbreaker.jpeg` is `spectacle.jpg`, and
+  `spectacle.jpeg` is `champions-challenge.jpg`), otherwise the files are
+  byte for byte as saved (the hashes below match the user's files). Claude
+  looked at each master against the rejection checklist (none rejected) and
+  on a 128/40 px contact sheet. Gemini output carries Google's invisible
+  SynthID watermark. AI assistance does not establish exclusive rights.
+- **Masters** (2048² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/gladiator/`:
+  `vaulting-strike.jpg` `13191df55961d0b4f9c8919f29f8fddecff4bc6bb5b952376338c2e1653dc53b`,
+  `serrated-draw.jpg` `65ff18a187a3e10eb47dcd1175cac5dc65be0c425a0574f26fcaeaee16db5e41`,
+  `guardbreaker.jpg` `bb751ab971d01626014bca795cca0f452f354d772a231341b64335018ff8b52f`,
+  `champions-challenge.jpg` `2373860c1793b8fa4c4dfc249e0895887c85050ca3a12930b909cc123b749071`,
+  `spectacle.jpg` `c653eb434216bdaa9ca469b666fb2630c89272ce0afdc5defe80d27f799f1a62`,
+  `gladiator-emblem.jpg` `963a1f9f6c96ee084293395fd70e08c6b65ff8e1709a18f6eedf775b43fb4b12`,
+  `champions-guard.jpg` `ead6979aea1ff4376d59ba5a5d11f562417db5266167fa6e601912c93875b4fa`.
+- **Prepared** by `scripts/prepare_icons.py` as in part 1 (the script takes
+  the whole square at any size, so the 2048 px masters go straight to the
+  linear-light downscale, with no resize step).
+- **Notes from the review:** Vaulting Strike's sword stands upright rather
+  than plunging from a low angle, and with Champion's Challenge and the
+  emblem it is a third vertical planted sword (their grounds and lights
+  differ: teal and gold burst, blue and flames, night and the red plume).
+  Champion's Challenge paints its glow as flames. Serrated Draw and
+  Guardbreaker are cropped close (the blade runs off the frame) rather than
+  centred at three quarters; both still read at 40 px. Champion's Guard's
+  level blade spans about 85–90% of the width, and its three blades
+  are busier at 40 px than the rest.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Gladiator icons, part 2 (2026-12-13)
+
+`assets/icons/spells/{skull-ringer,heel-cutter,broadside,grit,victors-draught,headlong,unchained}-{128,256}.webp`:
+7 more of the Gladiator's 22 icons, so 15 are painted. Same tool, settings,
+style references and prompt template as part 1 (below); made by the
+orchestrator rerunning the step d implementer's batch script unchanged after
+the quota reset (2026-12-13, about 16:07–16:15 local), and checked by the
+implementer against the rejection checklist and on a 128/40 px contact sheet.
+Prompts (subject; light; ground):
+
+- Skull Ringer: a sword hilt cracking against the side of an empty dented
+  steel helmet, a jagged white-yellow impact flash and little dazed stars;
+  white-yellow flash; deep violet (control).
+- Heel Cutter: a greatsword edge slashing low across the heel of an armoured
+  steel boot, a smear of bright red in pale sand beneath it; bright red
+  slash; deep violet.
+- Broadside: the broad flat of a greatsword swung sideways like a slamming
+  door, a white shockwave of force and dust blasting away; white-blue
+  shockwave; deep violet.
+- Grit: a scarred, dented steel breastplate with a deep scratch, sparks
+  glancing off it, unbroken; orange-gold sparks; dark slate (defensive).
+- Victor's Draught: a battered pewter hip flask tilted up in salute, glowing
+  golden liquid splashing from its mouth; warm gold with a healing shimmer;
+  dark slate.
+- Headlong: a greatsword carried low and level, rushing forward with long
+  speed streaks and sand kicked up behind; pale teal-white streaks; deep teal
+  (mobility).
+- Unchained: an armoured steel boot striding forward, bursting through and
+  snapping a tangle of thorny binding roots; bright teal-white light; deep
+  teal.
+
+Gemini output carries Google's invisible SynthID watermark. AI assistance
+does not establish exclusive rights.
+
+- **Masters** (1024² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/gladiator/`:
+  `skull-ringer.jpg` `a1a65cff74901f5eeae0863e5398666aa9964c59a63801a662db23fd4875a6f7`,
+  `heel-cutter.jpg` `d59b7b1a3528e9691a89deeeded24a16056889701e9920c4a0398998d86fcfd4`,
+  `broadside.jpg` `e74927987fde7a8e30acac6b147e955353897bf9acd21f2953f5cd48fa0f4123`,
+  `grit.jpg` `e330a4c43df9ea8defb78413acdb370c59622b6e2e5e7efeef9f73fbeb6991e6`,
+  `victors-draught.jpg` `f21b0501f8125f98c1b913b763932fb551adb4410cd1b47901835389127d5f63`,
+  `headlong.jpg` `93310e4ba10c3875800b0946e8c11c4f497f1f747c18c3b63b752d6f41e03a95`,
+  `unchained.jpg` `b2950e5472ef7e081323cd2a94c30a3ebe750e952b8248f54b1531ee8165afbd`.
+- **Prepared** by `scripts/prepare_icons.py` as in part 1.
+- **Rejected:** Champion's Guard (prompt: a polished steel greatsword held
+  crosswise as a barrier filling the square, glints and sparks where blows
+  deflect; white-gold glints; dark slate). Painted as a diagonal sword with two
+  glints: not held crosswise, so it does not read as a guard, and its
+  silhouette repeats Two-Handed Arc's. Kept as
+  `assets/icons/source/rejected/champions-guard-2026-12-13-attempt1.jpg`
+  (SHA-256 `1d92b1ddbab42a1ec8b147d5bf43d15296478883aadaa25b811c814974e925b0`);
+  one regeneration remains under the plan's retry rule.
+- **Not generated (quota):** Vaulting Strike, Serrated Draw, Guardbreaker,
+  Champion's Challenge, the passive Spectacle and the emblem `gladiator-emblem`
+  failed with HTTP 429 again (reset about 4 h 50 min after 19:35 EST). With
+  Champion's Guard, 7 of 22 are pending and show their text symbols. Their
+  planned subjects follow the kit file's icon briefs (docs/classes/gladiator.md)
+  rewritten to the brief (no figures or faces, no brown). Part 3, above,
+  painted all seven.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Gladiator icons, part 1 (2026-12-13)
+
+`assets/icons/spells/{two-handed-arc,sweeping-cut,crowd-pleaser,roar-of-the-stands,millwheel,decapitate,pommel-crack,fistful-of-sand}-{128,256}.webp`:
+the first 8 of the Gladiator's 22 icons (Phase 3 Gladiator step d of the class
+kits plan; [ADR 0120](../docs/decisions/0120-icon-ids-and-the-icon-pipeline.md)
+as amended), painted to the brief in
+[ART-PRODUCTION.md](../docs/ART-PRODUCTION.md) "Spell icons". `two-handed-arc`
+is the weapon attack's icon (the class file's passive Two-Handed Arc).
+
+- **Generated** by Claude (the step d implementer) on 2026-12-13 with
+  `scripts/gen-image.sh`: Google Gemini image generation (Nano Banana) through
+  the Antigravity CLI (`agy` 1.5.30, its image-generator subagent, default
+  orchestrating model) on the user's Gemini subscription, authorised for this
+  plan. One image per call, 1:1, with three reference images for style only
+  (the sample masters `test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`,
+  all from the same tool), the prompt ending "Match only the painting style,
+  brushwork, lighting and full-bleed framing of the reference icons; paint the
+  new subject above, not theirs." Every prompt is the brief's template with
+  (subject; light; ground):
+  - Two-Handed Arc: a heavy greatsword swung diagonally down with one long
+    curved slash trail; pale white-gold trail; deep crimson (damage).
+  - Sweeping Cut: a greatsword slashing sideways in a wide low sweep, trailing
+    a fan of glittering pale gold sand; gold glitter and a white edge glint;
+    deep crimson.
+  - Crowd-Pleaser: a greatsword raised straight up for an overhead blow, seen
+    from below, dark against a blazing burst; gold and white sunburst; deep
+    crimson.
+  - Roar of the Stands: a greatsword held point-up in triumph, wrapped in a
+    rising swirl of gold dust; gold dust; deep crimson.
+  - Millwheel: a greatsword spinning flat seen from above, sweeping a spiral
+    whirlwind of flung pale sand; pale gold sand and white streaks; deep
+    crimson.
+  - Decapitate: an empty dented steel helmet from the side, a greatsword edge
+    cutting level across its neckline with one thin scarlet line of light;
+    deep crimson.
+  - Pommel Crack: a greatsword's pommel smashing a small wisp of blue-white
+    magic into sparks; blue-white sparks and a white flash; deep violet
+    (control).
+  - Fistful of Sand (made later the same day, 2026-12-13, when the
+    orchestrator reran the implementer's batch script unchanged, before the
+    quota ran out again): a spray of glittering golden sand flung at the
+    viewer from a steel gauntlet at the lower edge, bursting into a blinding
+    cloud; golden sand and a hazy glare; deep violet. Painted as an open
+    steel gauntlet with the sand bursting from the palm; a thin strip of
+    leather shows at the wrist (accepted: small, not brown-dominant).
+  Each master was looked at against the rejection checklist (none rejected)
+  and on a contact sheet at 128 and 40 px. Gemini output carries Google's
+  invisible SynthID watermark. AI assistance does not establish exclusive
+  rights.
+- **Masters** (1024² JPEG, gitignored), SHA-256, under
+  `assets/icons/source/gladiator/`:
+  `two-handed-arc.jpg` `214127ff7acd5efb7cb8429951c87944e5a1f82ec4b2f7aca3cb8408770dcdd7`,
+  `sweeping-cut.jpg` `f70df229009be5e844151422fa1764e30edd73196a6c0d1093e8d26866f06651`,
+  `crowd-pleaser.jpg` `180031998d8977f4d05173024b76947451729a594f5b10c64857a54bb8b4fd9c`,
+  `roar-of-the-stands.jpg` `934e6215697bf93705909c4b512b19ac609d465eba75c7867c28d6993f2b7211`,
+  `millwheel.jpg` `310274685bf12f1ceb132081f15ab891ec4df8175ff2e79ccc1f842dbe7a4cad`,
+  `decapitate.jpg` `e464240e4b6de388f445536c563a264e0e6d9b0b059da4ecdd8e6454b526d768`,
+  `pommel-crack.jpg` `4bf7d292ffaedaf31470c8b7c71786f476f1bb2ca48c0127d59566fc97a32940`,
+  `fistful-of-sand.jpg` `8c3abb8bd56aca64542c93d2a35c84ffd004a43cbf7914ece52e32137eeb654c`.
+- **Prepared** by `scripts/prepare_icons.py`: the whole square, darkest tones
+  lifted to palette `night-1`, Lanczos downscale in linear light to 128 px and
+  256 px, WebP quality 90.
+- **Not generated in part 1 (failures):** Skull Ringer failed twice (first
+  call and one retry): the subscription's image quota was exhausted (HTTP 429
+  `RESOURCE_EXHAUSTED`, reset in about 4 h 50 min). The rerun made Fistful of
+  Sand, then hit the quota again. Part 2, above, painted most of the rest.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
+## Spell icons: Break Free, Blight and Clout (2026-12-13)
+
+`assets/icons/spells/{break-free,blight,clout}-{128,256}.webp`: the first
+icons painted to the style brief in
+[ART-PRODUCTION.md](../docs/ART-PRODUCTION.md) "Spell icons" (slice 2.1 of the
+class kits plan, [ADR 0120](../docs/decisions/0120-icon-ids-and-the-icon-pipeline.md)):
+Break Free (the shared ability, defensive ground), and the test class's Blight
+(damage ground) and Clout (control ground).
+
+- **Generated** by Claude (the slice 2.1 implementer) on 2026-12-13 with
+  `scripts/gen-image.sh`: Google Gemini image generation (Nano Banana) through
+  the Antigravity CLI (`agy` 1.5.30, its image-generator subagent, default
+  orchestrating model) on the user's Gemini subscription, authorised for this
+  plan. One image per call, 1:1, no reference image. Every prompt is the brief's
+  prompt template with:
+  - Break Free: one large broken iron shackle close up, its chain snapped with
+    links flying apart; a pale white-gold flash at the break; a dark slate
+    blue-grey ground. (Second attempt: the first, kept as
+    `assets/icons/source/rejected/break-free-2026-12-13-attempt1.jpg`, read as
+    grey on grey at 40 px.)
+  - Blight: a cracked glass vial tipping over, poison vapour and drops pouring
+    out; acid green glow; a deep crimson ground.
+  - Clout: a heavy iron mace head smashing down, a concussion burst at the
+    impact; white-yellow flash and sparks; a deep violet ground.
+  Gemini output carries Google's invisible SynthID watermark. AI assistance
+  does not establish exclusive rights.
+- **Masters** (1024² JPEG, gitignored), SHA-256:
+  `shared/break-free.jpg` `283b7742589ad14e2852830006c97de1f575aeb256775779c17b4265825166e3`,
+  `test/blight.jpg` `90170345debb23a243fa72a0b3cc721ae04bd5d77e1236d7879f4ea188ee80f1`,
+  `test/clout.jpg` `c5b52ce722f447d35f251a5173f78bd269c80157af2efdb010b5827e90866115`
+  (under `assets/icons/source/`).
+- **Prepared** by `scripts/prepare_icons.py`: the whole square, darkest tones
+  lifted to palette `night-1`, Lanczos downscale in linear light to 128 px and
+  256 px, WebP quality 90.
+- **Status:** pending human review ([UI-REVIEW.md](../docs/UI-REVIEW.md)).
+
 ## Spell icons: Pulse, Rift Bolt, Quell and Mend (2026-11-26)
 
 `assets/icons/spells/{pulse,rift-bolt,quell,mend}-{128,256}.webp`: the action
@@ -365,7 +1513,12 @@ drag preview.
   invisible SynthID watermark. AI assistance does not establish exclusive
   rights.
 - **Masters** (2048² JPEG, kept out of Git in the gitignored
-  `assets/icons/source/`), SHA-256:
+  `assets/icons/source/`; since 2026-12-13 copied unchanged to
+  `plaguedoctor/{pulse,rift-bolt,quell,mend}.jpg`, the paths the icon
+  pipeline read, ADR 0120; since the PlagueDoctor got its own kit
+  (2026-12-14) the four belong to the `test` class, so the pipeline reads
+  them from `test/` and the copies must move there before the next run),
+  SHA-256:
   `spell-pulse.jpg` `393355f52f45d406878155788fd8e8938cd214f91b06fa77474ef53e04e5d56e`,
   `spell-riftbolt.jpg` `34c90035104874293d947b261ce05c8c7ed08c7af965ec631af84a23713fd937`,
   `spell-quell.jpg` `344182bf1f160f2411a1c256d28d5ed1643651114c5b40ba32f16473b2add5d2`,

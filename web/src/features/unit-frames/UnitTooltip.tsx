@@ -1,5 +1,7 @@
 import { resolveUnit } from "../../domain/units/tags";
 import { barText } from "../../domain/units/bar-text";
+import { absorbTotal } from "../../domain/units/auras";
+import { formatAmount } from "../../domain/numbers";
 import type { Entity } from "../../domain/units/selection";
 import { unitRoster } from "../../runtime/commands";
 import { hoveredFrame } from "../../runtime/unit-hover";
@@ -8,6 +10,7 @@ import { draggingSpell, engine, error, focus, interaction } from "../../state/se
 import { useStore } from "../../state/store";
 import { Placed } from "../../ui/Placed";
 import { TooltipCard } from "../../ui/Tooltip";
+import { DEFAULT_HEALTH } from "../../generated/spells.js";
 
 export function UnitTooltip() {
   const state = useStore(engine, (s) => s);
@@ -20,7 +23,12 @@ export function UnitTooltip() {
   const textStyle = useConfigSelector((c) => c.barText.style);
   const activeTag = tag ?? state?.hoveredUnit;
   const unit: Entity | null = mode.layout
-    ? { id: "sample-tooltip", name: "Enemy Bot", health: 75, maxHealth: 100 }
+    ? {
+        id: "sample-tooltip",
+        name: "Enemy Bot",
+        health: Math.round(DEFAULT_HEALTH * 0.75),
+        maxHealth: DEFAULT_HEALTH,
+      }
     : state && activeTag
       ? resolveUnit(activeTag, unitRoster(state, focused))
       : null;
@@ -50,20 +58,28 @@ export function UnitTooltip() {
           title={unit.name}
           facts={[
             { label: "Health", value: barText(unit.health, unit.maxHealth, textStyle) },
-            {
-              label: "Resource",
-              value:
-                typeof unit.resource === "number"
-                  ? barText(unit.resource, unit.maxResource ?? 100, textStyle)
-                  : barText(100, 100, textStyle),
-            },
+            // What its shields absorb before health (ADR 0103), if any.
+            ...(absorbTotal(unit.auras) > 0
+              ? [{ label: "Absorb", value: formatAmount(absorbTotal(unit.auras)) }]
+              : []),
+            // Every resource of the unit's class (ADR 0094), else its one
+            // resource, else nothing to show.
+            ...(unit.resources?.length
+              ? unit.resources.map((r) => ({
+                  label: r.id,
+                  value: barText(r.value, r.max, textStyle),
+                }))
+              : typeof unit.resource === "number" && typeof unit.maxResource === "number"
+                ? [
+                    {
+                      label: "Resource",
+                      value: barText(unit.resource, unit.maxResource, textStyle),
+                    },
+                  ]
+                : []),
           ]}
           status={unit.health === 0 ? "Defeated" : undefined}
-          footer={
-            mode.layout
-              ? "Unit tooltip · layout preview"
-              : "Resource placeholder · no resource costs or regeneration yet"
-          }
+          footer={mode.layout ? "Unit tooltip · layout preview" : undefined}
         />
       </div>
     </Placed>

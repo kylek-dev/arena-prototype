@@ -15,6 +15,13 @@
 //! - Host-only custom lobby controls: `move_lobby_member`, `kick_lobby_member`,
 //!   `transfer_lobby_host`, `set_lobby_mode`, `set_lobby_settings`, and
 //!   `start_lobby` (rate-limited per client address via `door.creations`).
+//! - `{"type":"set_class","class":"plaguedoctor"}`: the class (a data id) the
+//!   player plays in its next matches (ADR 0097). `queue`, `create_lobby`,
+//!   `join_lobby`, `challenge` and `answer_challenge` take the same optional
+//!   `class`. A class no class file has is refused `unknown_class`, one whose
+//!   kit is not built yet (`playable = false`) `class_unavailable`, and the
+//!   request then changes nothing. Without a choice a seat plays the default
+//!   class (ADR 0095).
 //!
 //! From the door:
 //! - `party` describes the player's party whenever it changes.
@@ -63,6 +70,7 @@ use crate::matchmaker::{
 use crate::metrics::Metrics;
 use crate::ticket::{self, Holder, MatchSettings};
 use arena_protocol::Handle;
+use arena_sim::classes::Class;
 
 /// Largest message a queue client may send: room for 200 characters of chat
 /// even when each is a 4-byte character escaped by the client.
@@ -90,6 +98,10 @@ enum FromClient {
     LeaveParty {},
     Queue {
         mode: String,
+        /// The class to play (a data id, ADR 0097); kept for the
+        /// connection's later matches too.
+        #[serde(default)]
+        class: Option<String>,
     },
     Cancel {},
     Accept {},
@@ -97,9 +109,13 @@ enum FromClient {
     CreateLobby {
         #[serde(default)]
         mode: Option<String>,
+        #[serde(default)]
+        class: Option<String>,
     },
     JoinLobby {
         code: String,
+        #[serde(default)]
+        class: Option<String>,
     },
     LeaveLobby {},
     SetLobbySlot {
@@ -156,14 +172,24 @@ enum FromClient {
     /// hub world to a 1v1 (ADR 0060).
     Challenge {
         handle: String,
+        #[serde(default)]
+        class: Option<String>,
     },
     /// Answer the challenge from the player named `from`.
     AnswerChallenge {
         from: String,
         accept: bool,
+        #[serde(default)]
+        class: Option<String>,
     },
     /// Take back this player's open challenge.
     WithdrawChallenge {},
+    /// Play `class` (a data id) in this connection's next matches (ADR
+    /// 0097): checked like the `class` of an entry request, and answered
+    /// only with a refusal.
+    SetClass {
+        class: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -431,6 +457,12 @@ pub(super) enum Command {
     WithdrawChallenge {
         conn: QueueConn,
     },
+    /// The connection's player plays `class` in its next matches (ADR
+    /// 0097); already checked by the connection.
+    SetClass {
+        conn: QueueConn,
+        class: Class,
+    },
     /// The world server's instance directory answered exchange
     /// `generation` (`None` when it did not).
     Directory {
@@ -439,8 +471,9 @@ pub(super) enum Command {
     },
     /// The world server reports these matches ended: their players and
     /// spectators are no longer in a match (presence, whispers, chat).
-    /// `reports` holds the signed results of those played out to one
-    /// (ADR 0087).
+    /// `reports` holds the signed results of those played out to one, and
+    /// of live matches whose round is decided (ADR 0087), which `ids` does
+    /// not name: they stay seated until they end.
     MatchesEnded {
         ids: Vec<u64>,
         reports: Vec<crate::results::MatchReport>,
@@ -726,6 +759,25 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                         .in_scope(|| mm.join_party(conn, &code, now))
                 }
                 Some(Command::LeaveParty { conn }) => mm.leave_party(conn, now),
+                // A party whose member holds a class kept for custom
+                // matches does not queue (slice 4.1): `class_custom_only`
+                // when it is the requester's own class,
+                // `party_class_custom_only` when another member's.
+                Some(Command::Queue { conn, .. })
+                    if holds_custom_only(&holders, conn)
+                        || mm
+                            .party_members(conn)
+                            .iter()
+                            .any(|&member| holds_custom_only(&holders, member)) =>
+                {
+                    let code = if holds_custom_only(&holders, conn) {
+                        "class_custom_only"
+                    } else {
+                        "party_class_custom_only"
+                    };
+                    send(&conns, conn, ToClient::Refused { code: code.into() });
+                    Vec::new()
+                }
                 Some(Command::Queue { conn, mode }) => {
                     queued_conn = Some(conn);
                     // Ranked takes logged-in parties only, matched by rating
@@ -835,6 +887,8 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                                     |guest| super::auth::guest_handle_for(*guest),
                                 )),
                                 admin: false,
+                                // The class choice is the player's, not the account's.
+                                class: holder.class,
                             };
                             renamed.push(*conn);
                         }
@@ -1025,6 +1079,17 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     }
                     Vec::new()
                 }
+                // Nor does a challenge, sent or accepted (slice 4.1).
+                Some(Command::Challenge { conn, .. }) if holds_custom_only(&holders, conn) => {
+                    send(&conns, conn, ToClient::Refused { code: "class_custom_only".into() });
+                    Vec::new()
+                }
+                Some(Command::AnswerChallenge {
+                    conn, accept: true, ..
+                }) if holds_custom_only(&holders, conn) => {
+                    send(&conns, conn, ToClient::Refused { code: "class_custom_only".into() });
+                    Vec::new()
+                }
                 Some(Command::Challenge { conn, handle }) => {
                     challenge(&mut mm, &worlds, &conns, &holders, &chat, now, conn, &handle)
                 }
@@ -1036,6 +1101,15 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     now,
                 ),
                 Some(Command::WithdrawChallenge { conn }) => mm.withdraw_challenge(conn),
+                Some(Command::SetClass { conn, class }) => {
+                    // Signed into the seat tickets of this player's next
+                    // match (`issue_seats`); a match already issued keeps
+                    // the class it was issued with.
+                    if let Some(holder) = holders.get_mut(&conn) {
+                        holder.class = Some(class);
+                    }
+                    Vec::new()
+                }
                 Some(Command::Directory { generation, reply }) => {
                     if let Some(reply) = &reply {
                         directory.draining = reply.draining;
@@ -1511,8 +1585,11 @@ fn load_ratings(door: &Arc<Door>, store: Arc<crate::results::store::MatchStore>,
 }
 
 /// Asks the world server about each seated match and reports those that
-/// ended, with the signed result of each played out to one. Unknown matches (no one has joined yet, or a restarted server)
-/// stay seated until the in-match window runs out.
+/// ended, and the signed result of each whose round is decided: a live
+/// match lingering on its scoreboard reports it too (ADR 0088, amended
+/// 2026-12-14), and stays seated until it ends. Unknown matches (no one
+/// has joined yet, or a restarted server) stay seated until the in-match
+/// window runs out.
 async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
     let (Some(client), Some(base)) = (&door.world_status, &door.config.world_status) else {
         return;
@@ -1541,19 +1618,22 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
                 .map(str::to_owned);
             let body = reply.bytes().await.map_err(|_| ())?;
             let status: crate::MatchStatus = serde_json::from_slice(&body).map_err(|_| ())?;
-            if status.state != crate::MatchState::Ended {
-                return Ok(None);
-            }
-            // The result counts only when the world server signed it.
+            let ended = status.state == crate::MatchState::Ended;
+            // The result counts only when the world server signed it. A
+            // live match lingering on its scoreboard has it too, from the
+            // tick its round was decided (rewards need not wait out the
+            // linger); the match stays seated until it ends.
             let report = crate::results::verified(&key, id, &body, tag.as_deref(), status.result);
-            Ok(Some((id, report)))
+            Ok((ended || report.is_some()).then_some((id, ended, report)))
         });
     }
     let (mut ended, mut reports, mut failed) = (Vec::new(), Vec::new(), 0);
     while let Some(answer) = asks.join_next().await {
         match answer {
-            Ok(Ok(Some((id, report)))) => {
-                ended.push(id);
+            Ok(Ok(Some((id, over, report)))) => {
+                if over {
+                    ended.push(id);
+                }
                 reports.extend(report);
             }
             Ok(Ok(None)) => {}
@@ -1563,7 +1643,7 @@ async fn check_matches(door: Arc<Door>, ids: Vec<u64>) {
     if failed > 0 {
         warn_unanswered(failed);
     }
-    if !ended.is_empty() {
+    if !ended.is_empty() || !reports.is_empty() {
         let _ = door
             .queue
             .send(Command::MatchesEnded {
@@ -2485,7 +2565,7 @@ fn start_match(
     let expires = unix_now() + door.config.ticket_ttl.as_secs();
     let seat_accounts: Vec<Holder> = seats
         .iter()
-        .map(|conn| holders.get(conn).copied().unwrap_or_default())
+        .map(|conn| door_seat(holders.get(conn).copied().unwrap_or_default(), false))
         .collect();
     let created = ticket::issue_seats(
         &door.config.key,
@@ -2570,7 +2650,10 @@ fn start_custom_match(
         &door.config.key,
         mode.team_size(),
         Some(settings),
-        &seats.iter().map(account_of).collect::<Vec<_>>(),
+        &seats
+            .iter()
+            .map(|conn| door_seat(account_of(conn), true))
+            .collect::<Vec<_>>(),
         &spectators.iter().map(account_of).collect::<Vec<_>>(),
         expires,
     )
@@ -2658,6 +2741,7 @@ pub(super) async fn upgrade(
         admin: account
             .zip(door.identity.as_ref())
             .is_some_and(|(account, identity)| identity.is_admin(account.id)),
+        class: None,
     };
     ws.max_message_size(MAX_MESSAGE)
         .max_frame_size(MAX_MESSAGE)
@@ -2715,21 +2799,21 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
             code: String::new(),
         },
         FromClient::LeaveParty {} => Command::LeaveParty { conn },
-        FromClient::Queue { mode } => Command::Queue {
+        FromClient::Queue { mode, .. } => Command::Queue {
             conn,
             mode: Queue::from_id(&mode).ok_or("Unknown queue.")?,
         },
         FromClient::Cancel {} => Command::Cancel { conn },
         FromClient::Accept {} => Command::Accept { conn },
         FromClient::Decline {} => Command::Decline { conn },
-        FromClient::CreateLobby { mode } => Command::CreateLobby {
+        FromClient::CreateLobby { mode, .. } => Command::CreateLobby {
             conn,
             mode: match mode {
                 Some(id) => Mode::from_id(&id).ok_or("Unknown match size.")?,
                 None => Mode::Duel,
             },
         },
-        FromClient::JoinLobby { code } if code.trim().len() == CODE_LENGTH => {
+        FromClient::JoinLobby { code, .. } if code.trim().len() == CODE_LENGTH => {
             Command::JoinLobby { conn, code }
         }
         FromClient::JoinLobby { .. } => Command::JoinLobby {
@@ -2768,14 +2852,14 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
         FromClient::WorldJoin { .. } => return Err("Join the hub through the connection."),
         FromClient::WorldLeave {} => Command::WorldLeave { conn },
         // No handle is longer; such a name matches nobody.
-        FromClient::Challenge { handle } if handle.len() <= MAX_HANDLE_TEXT => {
+        FromClient::Challenge { handle, .. } if handle.len() <= MAX_HANDLE_TEXT => {
             Command::Challenge { conn, handle }
         }
         FromClient::Challenge { .. } => Command::Challenge {
             conn,
             handle: String::new(),
         },
-        FromClient::AnswerChallenge { from, accept } if from.len() <= MAX_HANDLE_TEXT => {
+        FromClient::AnswerChallenge { from, accept, .. } if from.len() <= MAX_HANDLE_TEXT => {
             Command::AnswerChallenge { conn, from, accept }
         }
         FromClient::AnswerChallenge { accept, .. } => Command::AnswerChallenge {
@@ -2784,7 +2868,77 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
             accept,
         },
         FromClient::WithdrawChallenge {} => Command::WithdrawChallenge { conn },
+        // Checked by the connection first (`requested_class`).
+        FromClient::SetClass { .. } => return Err("Set the class through the connection."),
     })
+}
+
+/// The class a request asks to play (ADR 0097): `set_class`, or the
+/// optional `class` of an entry request (queue, custom lobby, challenge).
+fn requested_class(message: &FromClient) -> Option<&str> {
+    match message {
+        FromClient::SetClass { class } => Some(class),
+        FromClient::Queue { class, .. }
+        | FromClient::CreateLobby { class, .. }
+        | FromClient::JoinLobby { class, .. }
+        | FromClient::Challenge { class, .. }
+        | FromClient::AnswerChallenge { class, .. } => class.as_deref(),
+        _ => None,
+    }
+}
+
+/// The refusal for a class nobody may play: `unknown_class` for an id no
+/// class has, `class_unavailable` for a class whose kit is not built yet or
+/// a test fixture (ADR 0099), `class_custom_only` for a class kept for
+/// custom matches (the test class, slice 4.1) asked for a queue or a
+/// challenge.
+fn class_refusal(error: &ticket::ClassError) -> &'static str {
+    match error {
+        ticket::ClassError::Unknown(_) => "unknown_class",
+        ticket::ClassError::NotPlayable(_) | ticket::ClassError::NotOffered(_) => {
+            "class_unavailable"
+        }
+        ticket::ClassError::CustomOnly(_) => "class_custom_only",
+    }
+}
+
+/// The class a request may ask for (slice 4.1): a custom lobby request and
+/// the standing choice (`set_class`) may name a class kept for custom
+/// matches; a queue or challenge request may not.
+fn checked_class(message: &FromClient, id: &str) -> Result<Class, ticket::ClassError> {
+    match message {
+        FromClient::SetClass { .. }
+        | FromClient::CreateLobby { .. }
+        | FromClient::JoinLobby { .. } => ticket::custom_class(Some(id)),
+        _ => ticket::offered_class(Some(id)),
+    }
+}
+
+/// Whether `conn`'s held class is kept for custom matches (slice 4.1), so
+/// it may not enter a queue or a challenge with it.
+fn holds_custom_only(holders: &HashMap<QueueConn, Holder>, conn: QueueConn) -> bool {
+    holders
+        .get(&conn)
+        .and_then(|holder| holder.class)
+        .is_some_and(|class| arena_sim::data::CombatData::embedded().is_custom_only(class))
+}
+
+/// The class a seat of a door-formed match plays (slice 4.1): the held
+/// choice, or the player default ([`Class::PLAYER_DEFAULT`]) for a player
+/// who chose none. Outside a custom match (`custom` false) a class kept for
+/// custom matches is never played: the queue and challenge requests refuse
+/// it first, and a choice changed to it after them plays the player default.
+fn door_seat(holder: Holder, custom: bool) -> Holder {
+    let class = match holder.class {
+        Some(class) if custom || !arena_sim::data::CombatData::embedded().is_custom_only(class) => {
+            class
+        }
+        _ => Class::PLAYER_DEFAULT,
+    };
+    Holder {
+        class: Some(class),
+        ..holder
+    }
 }
 
 /// The friend to join beside: the handle asked for, and the friend's account
@@ -3051,6 +3205,33 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                     }
                     other => other,
                 };
+                // A class to play is checked here (ADR 0097): one nobody may
+                // play, a test fixture (ADR 0099), or a class kept for
+                // custom matches with a queue or challenge request (slice
+                // 4.1) refuses the whole request, which then changes
+                // nothing; an offered one is the player's before the
+                // request runs.
+                if let Ok(asked) = &message
+                    && let Some(id) = requested_class(asked)
+                {
+                    match checked_class(asked, id) {
+                        Err(error) => {
+                            let code = class_refusal(&error);
+                            if !say(socket, &ToClient::Refused { code: code.into() }).await {
+                                break;
+                            }
+                            continue;
+                        }
+                        Ok(class) => {
+                            if door.queue.send(Command::SetClass { conn, class }).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                    if matches!(asked, FromClient::SetClass { .. }) {
+                        continue;
+                    }
+                }
                 let command = match message.map_err(|()| "Unreadable message.").and_then(|m| command(conn, m)) {
                     Ok(command) => command,
                     Err(why) => {
@@ -3171,6 +3352,7 @@ mod tests {
             account: Some(account),
             handle: Handle::new(name, number),
             admin: false,
+            class: None,
         };
         let holders: HashMap<QueueConn, Holder> = [
             (1, holder(10, "Rook", 42)),
@@ -3258,6 +3440,68 @@ mod tests {
         assert_eq!(parse_guest(&"0".repeat(33)), None);
         assert_eq!(parse_guest(&format!("+{}", "0".repeat(31))), None);
         assert_eq!(parse_guest(&"g".repeat(32)), None);
+    }
+
+    #[test]
+    fn class_choices_ride_on_entry_requests_and_are_checked() {
+        let parse = |text: &str| serde_json::from_str::<FromClient>(text).unwrap();
+        // Every entry request may name a class; without one it asks none.
+        for (text, class) in [
+            (
+                r#"{"type":"queue","mode":"1v1","class":"test"}"#,
+                Some("test"),
+            ),
+            (r#"{"type":"queue","mode":"1v1"}"#, None),
+            (
+                r#"{"type":"create_lobby","mode":"2v2","class":"plaguedoctor"}"#,
+                Some("plaguedoctor"),
+            ),
+            (r#"{"type":"create_lobby"}"#, None),
+            (
+                r#"{"type":"join_lobby","code":"K7P2QX","class":"gladiator"}"#,
+                Some("gladiator"),
+            ),
+            (
+                r#"{"type":"challenge","handle":"Rook#0042","class":"nope"}"#,
+                Some("nope"),
+            ),
+            (
+                r#"{"type":"answer_challenge","from":"Rook#0042","accept":true,"class":"test"}"#,
+                Some("test"),
+            ),
+            (r#"{"type":"set_class","class":"test"}"#, Some("test")),
+            (r#"{"type":"cancel"}"#, None),
+        ] {
+            assert_eq!(requested_class(&parse(text)), class, "{text}");
+        }
+        // The class still rides to the request it came with.
+        assert!(matches!(
+            command(3, parse(r#"{"type":"queue","mode":"2v2","class":"test"}"#)),
+            Ok(Command::Queue { conn: 3, .. })
+        ));
+        // `set_class` is the connection's alone.
+        assert!(command(3, parse(r#"{"type":"set_class","class":"test"}"#)).is_err());
+        for bad in [
+            r#"{"type":"set_class"}"#,
+            r#"{"type":"set_class","class":3}"#,
+            r#"{"type":"set_class","class":"test","seat":1}"#,
+            r#"{"type":"queue","mode":"1v1","class":4}"#,
+            r#"{"type":"accept","class":"test"}"#,
+        ] {
+            assert!(serde_json::from_str::<FromClient>(bad).is_err(), "{bad}");
+        }
+        // Refusal codes: unknown ids and unbuilt kits apart.
+        let unknown = ticket::seat_class(Some("nope")).unwrap_err();
+        assert_eq!(class_refusal(&unknown), "unknown_class");
+        // Any class the data marks unplayable (none once every kit is built).
+        if let Some(unbuilt) = Class::ALL.into_iter().find(|&c| !ticket::is_seatable(c)) {
+            let error = ticket::seat_class(Some(unbuilt.id())).unwrap_err();
+            assert_eq!(class_refusal(&error), "class_unavailable");
+        }
+        assert_eq!(ticket::seat_class(Some("test")), Ok(Class::DEFAULT));
+        // A test fixture is never offered at the door (ADR 0099).
+        let fixture = ticket::offered_class(Some("test_melee")).unwrap_err();
+        assert_eq!(class_refusal(&fixture), "class_unavailable");
     }
 
     #[test]

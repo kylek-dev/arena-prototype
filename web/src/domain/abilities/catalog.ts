@@ -1,18 +1,34 @@
 import type { Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../action-bars/model";
-// Prepared by scripts/prepare_icons.py; Vite fingerprints the URLs.
-import pulseIcon1x from "../../../../assets/icons/spells/pulse-128.webp";
-import pulseIcon2x from "../../../../assets/icons/spells/pulse-256.webp";
-import riftBoltIcon1x from "../../../../assets/icons/spells/rift-bolt-128.webp";
-import riftBoltIcon2x from "../../../../assets/icons/spells/rift-bolt-256.webp";
-import quellIcon1x from "../../../../assets/icons/spells/quell-128.webp";
-import quellIcon2x from "../../../../assets/icons/spells/quell-256.webp";
-import mendIcon1x from "../../../../assets/icons/spells/mend-128.webp";
-import mendIcon2x from "../../../../assets/icons/spells/mend-256.webp";
+import { SPELLS as GENERATED_SPELLS } from "../../generated/spells.js";
+import { contextFor, spellDescription } from "./tooltip-template";
 
 /** A painted icon at 1x and 2x for the 64 px slot. Spells without one fall back to `symbol`
  * (the test spells' symbols end in U+FE0E so they draw as text, never colour emoji). */
 export type SpellIconImage = { x1: string; x2: string };
+
+/** The prepared icons (`scripts/prepare_icons.py`, ADR 0120), by path; Vite
+ * fingerprints the URLs. */
+const ICON_FILES = import.meta.glob("../../../../assets/icons/spells/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+
+/** The painted icon the data names (`icon_id`, the table's `icon`), when
+ * both its sizes are prepared; otherwise none, and the spell shows its
+ * symbol. */
+export function iconImage(
+  icon: string | null,
+  files: Record<string, string> = ICON_FILES,
+): SpellIconImage | undefined {
+  if (!icon) return undefined;
+  const url = (size: number) =>
+    Object.entries(files).find(([path]) => path.endsWith(`/${icon}-${size}.webp`))?.[1];
+  const x1 = url(128);
+  const x2 = url(256);
+  return x1 && x2 ? { x1, x2 } : undefined;
+}
 
 export type SpellMeta = {
   id: AbilityId;
@@ -23,143 +39,61 @@ export type SpellMeta = {
   friendly?: boolean;
 };
 
-export const SPELLS: Record<AbilityId, SpellMeta> = {
-  pulse: {
-    id: "pulse",
-    name: "Pulse",
-    symbol: "ϟ",
-    icon: { x1: pulseIcon1x, x2: pulseIcon2x },
-    description:
-      "Release a focused burst at your selected opponent. Instant, usable while moving, requires range and line of sight.",
-  },
-  rift_bolt: {
-    id: "rift_bolt",
-    name: "Rift Bolt",
-    symbol: "✦",
-    icon: { x1: riftBoltIcon1x, x2: riftBoltIcon2x },
-    description:
-      "Channel a heavy arcane bolt at your selected opponent. Stand still while casting; moving cancels the cast.",
-  },
-  quell: {
-    id: "quell",
-    name: "Quell",
-    symbol: "⊘",
-    icon: { x1: quellIcon1x, x2: quellIcon2x },
-    description:
-      "Off-GCD interrupt against a casting opponent. Cancels their cast and locks out casting for 2 seconds.",
-  },
-  mend: {
-    id: "mend",
-    name: "Mend",
-    symbol: "✚",
-    icon: { x1: mendIcon1x, x2: mendIcon2x },
-    description:
-      "Channel a restorative heal on your friendly target, or yourself when no ally is targeted. Stand still while casting.",
-    friendly: true,
-  },
-  haft_strike: {
-    id: "haft_strike",
-    name: "Haft Strike",
-    symbol: "⚔\uFE0E",
-    description:
-      "Test spell · weapon blow. Strike an opponent within 5 m for 12 Physical damage. Instant. A disarm stops it; a silence does not.",
-  },
-  blight: {
-    id: "blight",
-    name: "Blight",
-    symbol: "☣\uFE0E",
-    description:
-      "Test spell · damage over time (debuff). Poison an opponent for 30 damage over 6 seconds, 5 each second. Instant.",
-  },
-  wellspring: {
-    id: "wellspring",
-    name: "Wellspring",
-    symbol: "❀\uFE0E",
-    description:
-      "Test spell · healing over time (buff). Heal your friendly target, or yourself, for 30 over 6 seconds, 5 each second. Instant.",
-    friendly: true,
-  },
-  hobble: {
-    id: "hobble",
-    name: "Hobble",
-    symbol: "⇊\uFE0E",
-    description:
-      "Test spell · movement (debuff). Slow an opponent's movement by 50% for 6 seconds. Instant.",
-  },
-  quicken: {
-    id: "quicken",
-    name: "Quicken",
-    symbol: "⇈\uFE0E",
-    description:
-      "Test spell · movement (buff). Quicken your own movement by 40% for 6 seconds. Instant.",
-    friendly: true,
-  },
-  fervor: {
-    id: "fervor",
-    name: "Fervor",
-    symbol: "✪\uFE0E",
-    description:
-      "Test spell · modifier (buff). Raise the damage you deal by 25% for 10 seconds. Instant.",
-    friendly: true,
-  },
-  mark_of_ruin: {
-    id: "mark_of_ruin",
-    name: "Mark of Ruin",
-    symbol: "◎\uFE0E",
-    description:
-      "Test spell · modifier (debuff). An opponent takes 20% more damage for 8 seconds. Instant.",
-  },
-  bulwark: {
-    id: "bulwark",
-    name: "Bulwark",
-    symbol: "▣\uFE0E",
-    description:
-      "Test spell · modifier (buff). Your friendly target, or you, take 30% less damage for 6 seconds. Instant.",
-    friendly: true,
-  },
-  clout: {
-    id: "clout",
-    name: "Clout",
-    symbol: "✹\uFE0E",
-    description:
-      "Test spell · stun (debuff). Stun an opponent within 6 m for 2 seconds: no moving, turning, jumping or casting. Instant.",
-  },
-  slumber: {
-    id: "slumber",
-    name: "Slumber",
-    symbol: "☾\uFE0E",
-    description:
-      "Test spell · incapacitate (debuff). Put an opponent to sleep for 6 seconds; any damage wakes them. 1.5 s cast.",
-  },
-  dread: {
-    id: "dread",
-    name: "Dread",
-    symbol: "☠\uFE0E",
-    description:
-      "Test spell · fear (debuff). An opponent flees from you for 4 seconds, unable to act. 1.5 s cast.",
-  },
-  hush: {
-    id: "hush",
-    name: "Hush",
-    symbol: "∅\uFE0E",
-    description:
-      "Test spell · silence (debuff). An opponent cannot cast spells for 3 seconds; weapon blows still work. Instant.",
-  },
-  thornbind: {
-    id: "thornbind",
-    name: "Thornbind",
-    symbol: "♣\uFE0E",
-    description:
-      "Test spell · root (debuff). Root an opponent in place for 4 seconds; they can still turn and cast. Instant.",
-  },
-  wrench: {
-    id: "wrench",
-    name: "Wrench",
-    symbol: "⚒\uFE0E",
-    description:
-      "Test spell · disarm (debuff). Disarm an opponent within 6 m for 5 seconds: no weapon blows. Instant.",
-  },
+/** Shown for a spell without its own symbol or icon. */
+export const FALLBACK_SYMBOL = "✧\uFE0E";
+
+/** How a spell reads without a painted icon (ADR 0120): a text symbol.
+ * Names, targets, icons, tooltip text (ADR 0121) and every number come
+ * from the generated spell table (ADR 0093); a spell without an entry
+ * shows `FALLBACK_SYMBOL`. The test spells' symbols end in U+FE0E so they
+ * draw as text, never colour emoji. */
+export const SPELL_SYMBOLS: Partial<Record<AbilityId, string>> = {
+  pulse: "ϟ",
+  rift_bolt: "✦",
+  quell: "⊘",
+  mend: "✚",
+  // Shared by every playable class (ADR 0104).
+  break_free: "⛓\uFE0E",
+  haft_strike: "⚔\uFE0E",
+  blight: "☣\uFE0E",
+  wellspring: "❀\uFE0E",
+  hobble: "⇊\uFE0E",
+  quicken: "⇈\uFE0E",
+  fervor: "✪\uFE0E",
+  mark_of_ruin: "◎\uFE0E",
+  bulwark: "▣\uFE0E",
+  clout: "✹\uFE0E",
+  slumber: "☾\uFE0E",
+  dread: "☠\uFE0E",
+  hush: "∅\uFE0E",
+  thornbind: "♣\uFE0E",
+  wrench: "⚒\uFE0E",
+  test_ground_blast: "✺\uFE0E",
+  test_ground_mend: "❉\uFE0E",
+  test_ground_snare: "⌗\uFE0E",
 };
+
+/** Every spell of the generated table with its look and its description
+ * from the data, read at its own class's pool (ADR 0121): the caster's, as
+ * where an aura's tooltip shows another unit's spell. The player's own
+ * spell tooltips (`SpellDetails`) fill it again at the player's class's
+ * pool. Its template
+ * filled in, or a description from its effects, opened by how it is aimed
+ * (ADR 0101) and closed by its cooldown rules (ADR 0114). */
+export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
+  GENERATED_SPELLS.map((spell) => {
+    const meta: SpellMeta = {
+      id: spell.id,
+      name: spell.name,
+      symbol: SPELL_SYMBOLS[spell.id] ?? FALLBACK_SYMBOL,
+      description: spellDescription(spell, contextFor(spell.class)),
+    };
+    const icon = iconImage(spell.icon);
+    if (icon) meta.icon = icon;
+    if (spell.target !== "Enemy") meta.friendly = true;
+    return [spell.id, meta];
+  }),
+) as Record<AbilityId, SpellMeta>;
 
 export const PULSE = SPELLS.pulse;
 
@@ -169,6 +103,16 @@ export function isEngineReady(state: Snapshot | null): state is Snapshot {
     state.frames > 10 &&
     ["ready", "failed", "placeholder"].includes(state.character.status)
   );
+}
+
+/** A spell's school from the data (ADR 0107), "None" for a schoolless one. */
+export function spellSchool(ability: AbilityId): string {
+  return GENERATED_SPELLS.find((spell) => spell.id === ability)?.school ?? "None";
+}
+
+/** Seconds left on the lock of `ability`'s school that stops it (ADR 0107). */
+export function spellLockout(state: Snapshot | null, ability: AbilityId): number {
+  return state?.spells?.[ability]?.lockout ?? 0;
 }
 
 export function spellCooldown(state: Snapshot | null, ability: AbilityId = "pulse"): number {
@@ -190,6 +134,10 @@ export function availability(state: Snapshot | null, ability: AbilityId = "pulse
   if (state.won) return "Round complete";
   const spec = state.spells?.[ability];
   if (spec) {
+    // Its school locked by an interrupt (ADR 0107): which, and how long.
+    if (spec.lockout > 0) {
+      return `${spellSchool(ability)} locked out · ${spec.lockout.toFixed(1)} s`;
+    }
     if (spec.cooldown > 0) return `Recharging · ${spec.cooldown.toFixed(1)} s`;
     return spec.status;
   }
@@ -240,7 +188,7 @@ export function actionTint(
       ((state.roster?.find((unit) => unit.actor === state.selectedActor) ?? state.target).health ===
         0 ||
         state.distance > (spec?.range ?? state.range))) ||
-    ["Invalid target", "Out of range", "Line of sight blocked"].includes(status)
+    ["Invalid target", "Out of range", "Too close", "Line of sight blocked"].includes(status)
   )
     return "target";
   return canActivate(state, ability) ? undefined : "unavailable";

@@ -3,6 +3,7 @@ import type { Snapshot } from "../../bridge/snapshot";
 import {
   type CombatTextProjection,
   assignLanes,
+  combatTextLabel,
   laneOffset,
   ownOutgoingText,
 } from "../../domain/units/combat-text";
@@ -44,7 +45,17 @@ export function CombatText() {
         return (
           <span
             key={entry.id}
-            className={entry.delta > 0 ? "healing" : "damage"}
+            className={
+              entry.avoided
+                ? entry.avoided
+                : entry.delta > 0
+                  ? "healing"
+                  : (entry.absorbed ?? 0) > 0
+                    ? "absorbed"
+                    : "damage"
+            }
+            data-spell={entry.spell ?? undefined}
+            data-periodic={entry.periodic ? "" : undefined}
             style={{
               left: `${entry.x * 100}%`,
               top: `${entry.y * 100}%`,
@@ -53,8 +64,7 @@ export function CombatText() {
               ["--lane-y" as string]: `${offset.y}px`,
             }}
           >
-            {entry.delta > 0 ? "+" : ""}
-            {Math.abs(entry.delta)}
+            {combatTextLabel(entry.delta, entry.absorbed, entry.avoided)}
           </span>
         );
       })}

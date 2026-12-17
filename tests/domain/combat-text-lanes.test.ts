@@ -4,9 +4,12 @@ import {
   LANE_STEP_Y,
   MAX_LANES,
   assignLanes,
+  combatTextLabel,
   laneOffset,
+  validCombatText,
   type CombatTextProjection,
 } from "../../web/src/domain/units/combat-text";
+import { MAX_AMOUNT } from "../../web/src/generated/spells.js";
 
 // Floating numbers never cover each other (the user's request, 2026-11-28),
 // judged on screen, so camera distance does not matter.
@@ -60,4 +63,29 @@ it("draws lanes a line apart, alternately right and left", () => {
   expect(laneOffset(0)).toEqual({ x: 0, y: 0 });
   expect(laneOffset(1)).toEqual({ x: LANE_STEP_X, y: -LANE_STEP_Y });
   expect(laneOffset(2)).toEqual({ x: -LANE_STEP_X, y: -2 * LANE_STEP_Y });
+});
+
+it("labels numbers short, healing with a plus (ADR 0094)", () => {
+  expect(combatTextLabel(-25)).toBe("25");
+  expect(combatTextLabel(-7_500)).toBe("7,500");
+  expect(combatTextLabel(-12_500)).toBe("12.5k");
+  expect(combatTextLabel(9_000)).toBe("+9,000");
+  expect(combatTextLabel(30_000)).toBe("+30k");
+});
+
+it("accepts amounts up to the data's limit and refuses larger ones (ADR 0094)", () => {
+  const entry = {
+    id: 1,
+    source: "Player",
+    target: "Opponent1",
+    delta: -7_500,
+    x: 0,
+    y: 0,
+    progress: 0,
+  };
+  expect(MAX_AMOUNT).toBe(4_000_000);
+  for (const delta of [-7_500, 30_000, MAX_AMOUNT, -MAX_AMOUNT])
+    expect(validCombatText({ ...entry, delta })).toBe(true);
+  for (const delta of [MAX_AMOUNT + 1, -MAX_AMOUNT - 1, 0xffff_ffff, 0, 1.5])
+    expect(validCombatText({ ...entry, delta })).toBe(false);
 });

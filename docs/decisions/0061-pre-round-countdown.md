@@ -9,6 +9,14 @@ match, now world, server and its waiting phase) and
 [ADR 0048](0048-server-authoritative-casting-and-resources.md) (prediction
 of movement only).
 
+**Amended 2026-12-13 by [ADR 0119](0119-preparation-phase.md)** (the
+user's decision): a match with a preparation phase (15 s by default) does
+not count down. The phase replaces the frozen wait, so play (behind closed
+gates) starts as soon as every seat has joined; the total wait is the
+phase's 15 s. A match with no phase (`round.preparation_ms = 0` or
+`--preparation-seconds 0`) still counts down as below. The `Countdown`
+message and `--countdown-seconds` are unchanged.
+
 ## Context
 
 A match waits until every seat has joined and starts on the next tick. The

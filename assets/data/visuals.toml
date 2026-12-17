@@ -1,0 +1,2385 @@
+# Spell visuals registry (ADR 0122, slice 2.3 of the class kits plan).
+#
+# Presentation only: the client reads this file, the rules never do, and it
+# is not part of the hashed combat data, so retuning a look never changes
+# the data version. An ability names its look with `vfx_id` in its class
+# file (docs/ABILITIES.md); one without draws its school's `fallback`.
+#
+# A look is built from a few reusable parts, each optional, all tinted by
+# the casting ability's school (the `[schools]` table: two palette swatches
+# from docs/palette.json, a bright `core` and a softer `glow`) unless the
+# look has its own `tint` (ADR 0127). Every part is
+# drawn additive and unlit into one shared mesh: no lights, no shadows, the
+# same on WebGPU and WebGL2. Sizes are metres, times milliseconds,
+# `brightness` multiplies the swatch so values above 1 feed the bloom.
+#
+#   cast        a glow on the caster's hand while a timed cast or channel
+#               runs; grows with the cast's progress and pulses. An instant
+#               cast flashes it for `flash_ms` instead.
+#   projectile  a short flight from the caster to the target of a
+#               single-target spell when it lands on another unit: a hit, a
+#               heal, an aura or control it lays, an interrupt (once however
+#               many of these one landing sends). The rules have no
+#               travel time: the hit has landed, so the flight is quick and
+#               the impact waits for it. `shape` is "orb" (a soft star),
+#               "shard" (a diamond along its path) or "crescent" (a thrown
+#               blade's short arc spinning flat). With `returns` set it
+#               flies back to the caster's hand after it lands, bursting
+#               nothing there (a blade returning to the hand).
+#   beam        instead of a projectile, an instant link from the caster's
+#               hand to the target on each direct hit: `shape = "lightning"`
+#               is the forking bolt (crates/arena-client/src/lightning.rs),
+#               which keeps its own colours and timing.
+#   impact      a burst on the unit a spell lands on: a flash and `shards`
+#               flying outward. `periodic` (0 to 1, default 0: none) also
+#               bursts, at that scale, on each pulse of a damage or heal
+#               over time, and on the bearer of an aura laid without a cast
+#               (a zone's, a strain's jumped copy), which draws no flash,
+#               clip or flight from its caster.
+#   aura        `motes` diamonds circling a unit while it bears the
+#               ability's aura (passive abilities' auras never draw).
+#   ground      a star glyph of `points` tips inside the ground area's ring
+#               (ADR 0102; the ring and its fill stay the side's colour),
+#               turning slowly, its brightness by phase: `phases` is
+#               [telegraph, warning, zone].
+#   trail       a ribbon behind a unit moved by the ability (knockback,
+#               pull, charge, leap, dash), or a streak from where a teleport
+#               or swap left to where it landed, or a strain's thread from
+#               the carrier to the new host on each jump (ADR 0116), or a
+#               link's pulse from the unit it took health from to the unit
+#               it gave it to (ADR 0113: a share of a blow, a split, an
+#               echo, an overheal, a swap).
+#   swing       a weapon's arc around the caster (ADR 0127): swept once,
+#               from one end to the other, on an instant cast or a weapon
+#               swing; `arc` degrees centred on the facing, `radius` out
+#               from the body at `height`, its plane turned `tilt` degrees
+#               about the facing (0 sweeps level from the right, 90 chops
+#               down from overhead, 180 sweeps level back from the left).
+#               With `spin` (turns a second) it turns for as long as the
+#               spell is channelled instead.
+#
+# A look may also carry (ADR 0127):
+#
+#   tint        `{ core, glow }`, two palette swatches replacing its
+#               school's, so one school's abilities can differ in colour.
+#   clip        the character clip its caster plays on an instant cast or
+#               a weapon swing: "attack" (the strike) or "cast" (the cast
+#               gesture). Timed casts and channels play the cast clip
+#               anyway; charges and leaps play the run from their movement.
+#
+# Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
+# hidden in stealth has no cast glow, auras or trail, a projectile needs
+# both ends shown, and an impact its unit.
+
+# Caps on effects drawn at once; past them the oldest goes.
+[limits]
+projectiles = 24
+impacts = 32
+trails = 12
+lightning = 12
+flashes = 16
+swings = 16
+# Per frame: units casting, auras drawn (and per unit), ground glyphs.
+casts = 16
+auras = 48
+auras_per_unit = 3
+ground = 16
+
+# Where effects sit on a body, in metres from a unit's feet: the struck
+# point (the chest), and the hand a cast glows in and a projectile leaves
+# from (right, up, forward of the unit's facing).
+[body]
+chest = 1.2
+hand = [-0.18, 1.3, 0.4]
+
+# Every school of assets/data/combat.toml, and "None" for schoolless
+# abilities: its two swatches and the look an ability without `vfx_id`
+# draws. Proposed, user to review: each class gets its own looks in
+# Phase 3. No brown swatches (wood, ochre, the darker sands).
+[schools]
+None = { core = "stone-7", glow = "stone-5", fallback = "bolt" }
+Martial = { core = "sand-7", glow = "gold-3", fallback = "strike" }
+Blade = { core = "night-12", glow = "night-10", fallback = "strike" }
+Umbral = { core = "arcane-5", glow = "arcane-2", fallback = "bolt" }
+Radiant = { core = "gold-6", glow = "gold-4", fallback = "bolt" }
+Weapon = { core = "sand-8", glow = "gold-4", fallback = "strike" }
+Shadow = { core = "arcane-6", glow = "arcane-3", fallback = "bolt" }
+Necromancy = { core = "teal-5", glow = "teal-2", fallback = "bolt" }
+Alchemy = { core = "leaf-6", glow = "gold-4", fallback = "bolt" }
+Nature = { core = "leaf-5", glow = "leaf-3", fallback = "bolt" }
+Arcane = { core = "arcane-5", glow = "arcane-4", fallback = "bolt" }
+Rift = { core = "sky-6", glow = "arcane-4", fallback = "bolt" }
+Beast = { core = "gold-6", glow = "leaf-4", fallback = "strike" }
+Blood = { core = "ember-5", glow = "ember-2", fallback = "bolt" }
+Tide = { core = "teal-5", glow = "cerulean-1", fallback = "bolt" }
+Song = { core = "sky-7", glow = "sky-4", fallback = "bolt" }
+Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
+
+# The weapon a fighter holds in its right hand (ADR 0053, 0127): its
+# class's `weapon` below. A class without one holds nothing (the user's
+# decision 2026-12-13); `default = "weapons/<name>.glb"` here would give
+# every such class that model instead.
+[held]
+
+# Per class (ADR 0127): `weapon`, the model in hand (served path, built in
+# the hand socket's frame); `swing`, the look each weapon swing (its auto
+# attack, ADR 0099) draws, for a class whose weapon swings.
+[classes.gladiator]
+weapon = "weapons/gladiator-greatsword.glb"
+swing = "gladiator-arc"
+
+# The Nightblade's paired blades swing (ADR 0099) but no blade model exists
+# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
+# their steel arcs alone until the pair is made.
+[classes.nightblade]
+swing = "nightblade-blades"
+
+# The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
+# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
+# their hot-iron arcs alone until the hammer and chain are made.
+[classes.sunwarden]
+swing = "sunwarden-hammer"
+
+# The shared looks. Phase 3 adds each class's own.
+
+# A spell's default: hand glow, a soft star flying to the target, a burst,
+# a faint aura and a ground glyph.
+[vfx.bolt]
+cast = { size = 0.16, pulse_hz = 2.5, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.14, speed = 30.0, max_flight_ms = 380, arc = 0.25, tail = 0.9, brightness = 2.4 }
+impact = { shards = 6, size = 0.55, duration_ms = 300, brightness = 2.0 }
+aura = { motes = 2, radius = 0.5, height = 1.1, size = 0.07, spin = 0.35, bob = 0.08, brightness = 1.3 }
+ground = { points = 6, size = 0.7, width = 0.05, spin = 0.05, phases = [0.5, 1.0, 0.7], brightness = 1.2 }
+trail = { width = 0.22, duration_ms = 320, height = 0.9, brightness = 1.5 }
+
+# A weapon school's default: a burst on the struck unit, no flight.
+[vfx.strike]
+cast = { size = 0.14, pulse_hz = 0.0, flash_ms = 160, brightness = 1.6 }
+impact = { shards = 5, size = 0.45, duration_ms = 220, brightness = 1.8 }
+trail = { width = 0.3, duration_ms = 260, height = 0.6, brightness = 1.2 }
+
+# Pulse's forking lightning (ADR 0096); it carries its own flares.
+[vfx.lightning]
+cast = { size = 0.12, pulse_hz = 0.0, flash_ms = 160, brightness = 1.8 }
+beam = { shape = "lightning" }
+
+# A heavy cast bolt: a bright diamond in flight, a large burst.
+[vfx.heavy-bolt]
+cast = { size = 0.24, pulse_hz = 3.0, flash_ms = 220, brightness = 2.4 }
+projectile = { shape = "shard", size = 0.34, speed = 24.0, max_flight_ms = 450, arc = 0.4, tail = 1.4, brightness = 2.8 }
+impact = { shards = 9, size = 0.8, duration_ms = 380, brightness = 2.4 }
+
+# A heal: hand glow, rising motes on the healed unit.
+[vfx.mend]
+cast = { size = 0.2, pulse_hz = 1.5, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.12, speed = 18.0, max_flight_ms = 420, arc = 0.6, tail = 0.7, brightness = 1.8 }
+impact = { shards = 6, size = 0.6, duration_ms = 420, periodic = 0.6, brightness = 1.6 }
+aura = { motes = 3, radius = 0.45, height = 1.0, size = 0.06, spin = 0.25, bob = 0.2, brightness = 1.4 }
+
+# A curse or damage over time: dim motes while it lasts, a small burst on
+# each pulse.
+[vfx.hex]
+cast = { size = 0.14, pulse_hz = 2.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 380, arc = 0.2, tail = 0.6, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.6, brightness = 1.4 }
+aura = { motes = 4, radius = 0.4, height = 0.7, size = 0.06, spin = -0.4, bob = 0.05, brightness = 1.2 }
+
+# A shield or protective buff: a soft burst as it lands, larger, slower
+# motes while it lasts.
+[vfx.ward]
+impact = { shards = 5, size = 0.5, duration_ms = 320, brightness = 1.4 }
+cast = { size = 0.18, pulse_hz = 1.0, flash_ms = 220, brightness = 1.6 }
+aura = { motes = 5, radius = 0.65, height = 1.0, size = 0.09, spin = 0.2, bob = 0.12, brightness = 1.5 }
+
+# Crowd control: a quick dart and a tight burst, motes at head height.
+[vfx.bind]
+cast = { size = 0.16, pulse_hz = 4.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.2, speed = 34.0, max_flight_ms = 320, arc = 0.15, tail = 0.8, brightness = 2.2 }
+impact = { shards = 7, size = 0.5, duration_ms = 260, brightness = 2.0 }
+aura = { motes = 3, radius = 0.35, height = 1.9, size = 0.07, spin = 0.6, bob = 0.04, brightness = 1.5 }
+
+# An area burst: no flight, a wide burst on each unit, a bold glyph, and a
+# trail behind each unit it throws.
+[vfx.nova]
+cast = { size = 0.22, pulse_hz = 2.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 8, size = 0.7, duration_ms = 340, brightness = 2.0 }
+ground = { points = 8, size = 0.85, width = 0.07, spin = 0.12, phases = [0.6, 1.2, 0.8], brightness = 1.4 }
+trail = { width = 0.3, duration_ms = 300, height = 0.9, brightness = 1.4 }
+
+# Movement: a wide trail behind a charge, leap or dash.
+[vfx.rush]
+cast = { size = 0.14, pulse_hz = 0.0, flash_ms = 180, brightness = 1.6 }
+trail = { width = 0.5, duration_ms = 420, height = 0.8, brightness = 1.8 }
+impact = { shards = 5, size = 0.5, duration_ms = 240, brightness = 1.6 }
+
+# A teleport or swap: a bright streak from the start to the landing.
+[vfx.blink]
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
+trail = { width = 0.35, duration_ms = 360, height = 1.0, brightness = 2.2 }
+
+# Stealth: the stealth shimmer (ADR 0112) is the look; nothing more.
+[vfx.veil]
+cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
+
+# ---- The Gladiator (Phase 3 step e; docs/classes/gladiator.md) ----------
+#
+# Every Gladiator ability is Martial (sand-7 and gold-3): strikes sweep the
+# greatsword's arc and play the strike clip; shouts, stances and the
+# draught play the cast gesture. Tints keep to the palette with no browns:
+# sand is the pale sands and golds, bleeds the embers, steel the stones.
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Two-Handed Arc: each weapon swing (its auto attack), a level sweep and
+# a small burst.
+[vfx.gladiator-arc]
+clip = "attack"
+swing = { arc = 140.0, radius = 1.3, width = 0.28, height = 1.15, tilt = 15.0, duration_ms = 260, brightness = 1.3 }
+impact = { shards = 4, size = 0.35, duration_ms = 200, brightness = 1.4 }
+
+# Sweeping Cut: a broad level sweep.
+[vfx.sweeping-cut]
+clip = "attack"
+swing = { arc = 170.0, radius = 1.5, width = 0.4, height = 1.1, tilt = 8.0, duration_ms = 300, brightness = 1.9 }
+impact = { shards = 6, size = 0.5, duration_ms = 240, brightness = 1.8 }
+
+# Crowd-Pleaser: an overhead chop in the crowd's gold, a heavy burst.
+[vfx.crowd-pleaser]
+tint = { core = "gold-5", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 150.0, radius = 1.4, width = 0.5, height = 1.3, tilt = 90.0, duration_ms = 340, brightness = 2.4 }
+impact = { shards = 10, size = 0.85, duration_ms = 380, brightness = 2.4 }
+
+# Decapitate: a steep diagonal cut, pale steel edged in crimson.
+[vfx.decapitate]
+tint = { core = "sand-8", glow = "ember-3" }
+clip = "attack"
+swing = { arc = 160.0, radius = 1.5, width = 0.55, height = 1.35, tilt = 55.0, duration_ms = 360, brightness = 2.8 }
+impact = { shards = 12, size = 0.9, duration_ms = 420, brightness = 2.6 }
+
+# Millwheel: the blade's arc turning about the Gladiator for the whole
+# channel; a burst on each enemy each pulse.
+[vfx.millwheel]
+swing = { arc = 220.0, radius = 1.9, width = 0.45, height = 1.0, tilt = 4.0, duration_ms = 300, spin = -1.6, brightness = 1.8 }
+impact = { shards = 5, size = 0.45, duration_ms = 220, brightness = 1.6 }
+
+# Pommel Crack: a short rising jab, a tight burst.
+[vfx.pommel-crack]
+clip = "attack"
+swing = { arc = 70.0, radius = 0.9, width = 0.25, height = 1.3, tilt = 120.0, duration_ms = 200, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 220, brightness = 2.0 }
+
+# Skull Ringer: a short downward blow, gold stars circling the head while
+# the stun lasts.
+[vfx.skull-ringer]
+tint = { core = "gold-5", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 90.0, radius = 1.1, width = 0.3, height = 1.5, tilt = 95.0, duration_ms = 240, brightness = 2.0 }
+impact = { shards = 7, size = 0.55, duration_ms = 300, brightness = 2.2 }
+aura = { motes = 4, radius = 0.3, height = 1.95, size = 0.07, spin = 0.8, bob = 0.03, brightness = 1.8 }
+
+# Fistful of Sand: a low toss of pale sand, a spray on the face, grit
+# hanging about the eyes while the blind lasts.
+[vfx.fistful-of-sand]
+tint = { core = "sand-7", glow = "gold-6" }
+clip = "attack"
+projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 260, arc = 0.15, tail = 1.0, brightness = 1.6 }
+impact = { shards = 12, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 6, radius = 0.25, height = 1.75, size = 0.04, spin = 0.5, bob = 0.05, brightness = 1.3 }
+
+# Heel Cutter: a low slash at the ankles; the bleed's drops circle the
+# feet while the slow lasts.
+[vfx.heel-cutter]
+tint = { core = "ember-3", glow = "ember-2" }
+clip = "attack"
+swing = { arc = 110.0, radius = 1.2, width = 0.3, height = 0.35, tilt = -10.0, duration_ms = 240, brightness = 1.9 }
+impact = { shards = 6, size = 0.4, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 3, radius = 0.35, height = 0.15, size = 0.06, spin = -0.3, bob = 0.04, brightness = 1.4 }
+
+# Serrated Draw: a backhand drag across the body; a slow bleed at the
+# chest while the healing it receives is lowered.
+[vfx.serrated-draw]
+tint = { core = "ember-3", glow = "ember-2" }
+clip = "attack"
+swing = { arc = 130.0, radius = 1.3, width = 0.35, height = 1.15, tilt = 150.0, duration_ms = 300, brightness = 2.0 }
+impact = { shards = 7, size = 0.45, duration_ms = 300, brightness = 1.9 }
+aura = { motes = 4, radius = 0.42, height = 0.95, size = 0.06, spin = -0.25, bob = 0.18, brightness = 1.3 }
+
+# Broadside: a wide level swat with the flat of the blade; a trail behind
+# each enemy it throws.
+[vfx.broadside]
+tint = { core = "stone-7", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 120.0, radius = 2.4, width = 0.6, height = 1.0, tilt = 0.0, duration_ms = 320, brightness = 2.0 }
+trail = { width = 0.4, duration_ms = 340, height = 0.9, brightness = 1.6 }
+
+# Guardbreaker: a heavy cut and a wide shatter of glassy shards, the
+# shields it broke.
+[vfx.guardbreaker]
+tint = { core = "stone-7", glow = "sky-4" }
+clip = "attack"
+swing = { arc = 140.0, radius = 1.4, width = 0.45, height = 1.25, tilt = 70.0, duration_ms = 320, brightness = 2.2 }
+impact = { shards = 16, size = 1.0, duration_ms = 420, brightness = 2.6 }
+
+# Champion's Guard: a steel glint on the hand, two glints crossing before
+# the chest while the parry lasts, and a bright glint each time it turns a
+# blow (its burst, drawn on each parry).
+[vfx.champions-guard]
+tint = { core = "sand-8", glow = "stone-6" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.4 }
+aura = { motes = 2, radius = 0.32, height = 1.3, size = 0.1, spin = 1.4, bob = 0.02, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 220, brightness = 3.0 }
+
+# Grit: iron-grey motes, close and slow, while it lasts.
+[vfx.grit]
+tint = { core = "stone-7", glow = "stone-5" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+aura = { motes = 4, radius = 0.5, height = 1.0, size = 0.08, spin = -0.2, bob = 0.06, brightness = 1.3 }
+
+# Roar of the Stands: a burst of gold, then gold dust drifting wide around
+# the Gladiator for the 12 s.
+[vfx.roar-of-the-stands]
+tint = { core = "gold-5", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.32, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+aura = { motes = 12, radius = 0.9, height = 1.2, size = 0.05, spin = 0.15, bob = 0.35, brightness = 1.6 }
+
+# Victor's Draught: a pale gold glow and rising motes, a soft burst on
+# each pulse of the heal.
+[vfx.victors-draught]
+tint = { core = "gold-6", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 260, brightness = 1.8 }
+impact = { shards = 6, size = 0.6, duration_ms = 420, periodic = 0.5, brightness = 1.6 }
+aura = { motes = 3, radius = 0.45, height = 1.0, size = 0.06, spin = 0.25, bob = 0.22, brightness = 1.4 }
+
+# Headlong: a wide trail along the rush (the run clip plays from the
+# movement itself).
+[vfx.headlong]
+cast = { size = 0.14, pulse_hz = 0.0, flash_ms = 180, brightness = 1.6 }
+trail = { width = 0.6, duration_ms = 460, height = 0.8, brightness = 2.0 }
+
+# Vaulting Strike: a gold trail through the leap, a bold glyph in the
+# landing circle and, empowered, a burst on each enemy it lands on.
+[vfx.vaulting-strike]
+tint = { core = "gold-5", glow = "gold-3" }
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+trail = { width = 0.5, duration_ms = 480, height = 1.1, brightness = 2.0 }
+ground = { points = 8, size = 0.85, width = 0.07, spin = 0.1, phases = [0.7, 1.3, 0.8], brightness = 1.5 }
+impact = { shards = 9, size = 0.7, duration_ms = 360, brightness = 2.2 }
+
+# Unchained: quick pale motes about the feet while it lasts.
+[vfx.unchained]
+tint = { core = "sand-8", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
+aura = { motes = 5, radius = 0.45, height = 0.2, size = 0.06, spin = 1.2, bob = 0.05, brightness = 1.5 }
+
+# Champion's Challenge: a burst on the challenged enemy and an ember mark
+# turning over its head while the challenge lasts.
+[vfx.champions-challenge]
+tint = { core = "ember-5", glow = "gold-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 2.0 }
+aura = { motes = 3, radius = 0.22, height = 2.15, size = 0.08, spin = 0.4, bob = 0.03, brightness = 1.7 }
+
+# ---- The Nightblade (Phase 3 step e; docs/classes/nightblade.md) --------
+#
+# Blade abilities are steel (night-12 and night-10, the pale greys), Umbral
+# ones violet-black smoke and moonlight (the arcane violets, the pale
+# arcane-6 and sky-7 for moonlight). Every part is additive, so "black"
+# smoke is drawn as dim deep violet; the stealth shimmer (ADR 0112) is the
+# Veil itself. Blade strikes sweep a short, quick arc and play the strike
+# clip; thrown blades fly and play it too (no throw clip yet); shadow
+# techniques play the cast gesture; Shadeslip and Moonrun play none (no
+# blink or sprint clip; the run plays from the movement).
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Paired Blades: each weapon swing (its auto attack, every second), a
+# short quick steel arc and a small burst.
+[vfx.nightblade-blades]
+tint = { core = "night-12", glow = "night-10" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.0, width = 0.16, height = 1.1, tilt = 25.0, duration_ms = 200, brightness = 1.1 }
+impact = { shards = 3, size = 0.28, duration_ms = 160, brightness = 1.2 }
+
+# Twinfang Cut: a quick slanted cut in steel.
+[vfx.twinfang-cut]
+clip = "attack"
+swing = { arc = 120.0, radius = 1.1, width = 0.22, height = 1.15, tilt = 30.0, duration_ms = 220, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 220, brightness = 1.8 }
+
+# Quiet Severance: one thin, bright line, a red-white seam where it passed.
+[vfx.quiet-severance]
+tint = { core = "night-12", glow = "ember-3" }
+clip = "attack"
+swing = { arc = 110.0, radius = 1.3, width = 0.12, height = 1.2, tilt = 20.0, duration_ms = 260, brightness = 3.0 }
+impact = { shards = 8, size = 0.6, duration_ms = 320, brightness = 2.6 }
+
+# Hollow Rend: a rising tear in dark violet; shadow seeping at the chest
+# while the wound lasts, a soft burst on each pulse.
+[vfx.hollow-rend]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.1, width = 0.35, height = 1.0, tilt = 135.0, duration_ms = 280, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, periodic = 0.5, brightness = 1.8 }
+aura = { motes = 5, radius = 0.35, height = 1.0, size = 0.06, spin = -0.2, bob = 0.15, brightness = 1.2 }
+
+# Moonless Hour: the kit's tell, a dark halo over the head for the 15 s, a
+# pale moonlit rim on violet-black.
+[vfx.moonless-hour]
+tint = { core = "arcane-6", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+aura = { motes = 10, radius = 0.4, height = 2.15, size = 0.05, spin = 0.25, bob = 0.02, brightness = 1.4 }
+
+# Umbral Double: a pale violet glow on the hand as the shade rises (the
+# shade is the look; its copied blows draw their own looks on it).
+[vfx.umbral-double]
+tint = { core = "arcane-6", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+
+# Twilight Reel: a full spin through the target's space, both blades
+# trailing violet; a burst on each enemy struck.
+[vfx.twilight-reel]
+tint = { core = "arcane-5", glow = "arcane-3" }
+clip = "attack"
+swing = { arc = 340.0, radius = 1.6, width = 0.45, height = 1.0, tilt = 6.0, duration_ms = 380, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 260, brightness = 1.8 }
+
+# Dusk Verdict: a heavy falling blow, dusk orange fading into violet.
+[vfx.dusk-verdict]
+tint = { core = "ember-4", glow = "arcane-2" }
+clip = "attack"
+swing = { arc = 140.0, radius = 1.4, width = 0.5, height = 1.4, tilt = 80.0, duration_ms = 340, brightness = 2.6 }
+impact = { shards = 12, size = 0.85, duration_ms = 400, brightness = 2.6 }
+
+# Severed Word: a short rising pommel jab, cold grey; broken fragments
+# scatter from the throat.
+[vfx.severed-word]
+tint = { core = "stone-6", glow = "night-11" }
+clip = "attack"
+swing = { arc = 60.0, radius = 0.8, width = 0.2, height = 1.45, tilt = 110.0, duration_ms = 180, brightness = 1.8 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.2 }
+
+# Hiltfall: both hilts brought down, a white star-burst, then pale stars
+# turning over the stunned head.
+[vfx.hiltfall]
+tint = { core = "night-12", glow = "stone-6" }
+clip = "attack"
+swing = { arc = 90.0, radius = 1.0, width = 0.35, height = 1.6, tilt = 90.0, duration_ms = 240, brightness = 2.2 }
+impact = { shards = 10, size = 0.7, duration_ms = 340, brightness = 2.8 }
+aura = { motes = 4, radius = 0.3, height = 1.95, size = 0.07, spin = 0.8, bob = 0.03, brightness = 1.8 }
+
+# Shroud the Eyes: a violet glow through the cast (none from the Veil: an
+# unseen caster draws nothing), a soft burst and ribbons of shadow wound
+# about the head while the incapacitate lasts.
+[vfx.shroud-the-eyes]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 6, size = 0.45, duration_ms = 300, brightness = 1.6 }
+aura = { motes = 6, radius = 0.22, height = 1.75, size = 0.05, spin = -0.6, bob = 0.04, brightness = 1.4 }
+
+# Nightburst: a pulse of dark, a low violet ring swept around the
+# Nightblade, a burst on each enemy and fear motes over its head.
+[vfx.nightburst]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 360.0, radius = 2.4, width = 0.6, height = 0.4, tilt = 0.0, duration_ms = 320, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 1.8 }
+aura = { motes = 3, radius = 0.35, height = 1.9, size = 0.06, spin = 1.0, bob = 0.06, brightness = 1.3 }
+
+# Crescent Toss: a silver crescent spinning out and back to the hand, a
+# burst on the target and steel motes at its feet while the slow lasts.
+[vfx.crescent-toss]
+tint = { core = "night-12", glow = "sky-6" }
+clip = "attack"
+projectile = { shape = "crescent", size = 0.16, speed = 26.0, max_flight_ms = 420, arc = 0.3, tail = 0.8, brightness = 2.2, returns = true }
+impact = { shards = 5, size = 0.4, duration_ms = 240, brightness = 1.8 }
+aura = { motes = 3, radius = 0.4, height = 0.15, size = 0.05, spin = -0.3, bob = 0.03, brightness = 1.1 }
+
+# Pinned Shadows: a thrown dagger (a light violet shard), and still violet motes
+# staking the feet while the root lasts.
+[vfx.pinned-shadows]
+tint = { core = "arcane-5", glow = "arcane-1" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.18, speed = 32.0, max_flight_ms = 340, arc = 0.2, tail = 0.9, brightness = 2.2 }
+impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 5, radius = 0.45, height = 0.05, size = 0.07, spin = 0.0, bob = 0.0, brightness = 1.3 }
+
+# Become the Dark: living shadow, many dim violet motes rising from the
+# feet up and about the body for the 4 s.
+[vfx.become-the-dark]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+aura = { motes = 10, radius = 0.45, height = 0.6, size = 0.07, spin = 0.35, bob = 0.5, brightness = 1.2 }
+
+# Crossed Blades: a steel glint on the hand and two glints crossing before
+# the chest while the guard lasts.
+[vfx.crossed-blades]
+tint = { core = "night-12", glow = "stone-6" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.2 }
+aura = { motes = 2, radius = 0.3, height = 1.25, size = 0.1, spin = 1.2, bob = 0.02, brightness = 1.8 }
+
+# Feast of Fear: pale violet wisps drawn in, a soft burst on the healed
+# Nightblade.
+[vfx.feast-of-fear]
+tint = { core = "arcane-6", glow = "arcane-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 420, brightness = 1.8 }
+
+# Shadeslip: a violet streak from where it stepped into the dark to where
+# it stepped out, a star at each end and a glint on the hand (no clip:
+# the blink is missing). It keeps the Veil, so a viewer the Nightblade is
+# hidden from sees none of it.
+[vfx.shadeslip]
+tint = { core = "arcane-5", glow = "arcane-1" }
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
+trail = { width = 0.3, duration_ms = 320, height = 1.0, brightness = 1.6 }
+
+# Draw the Veil: a dim violet glint as it fades, then a faint low smoke at
+# the feet under the stealth shimmer while it lasts. Seen only by those
+# who see the Nightblade: itself, its allies, and an enemy within the
+# Veil's few steps; to every other enemy it is gone.
+[vfx.draw-the-veil]
+tint = { core = "arcane-4", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 260, brightness = 1.4 }
+aura = { motes = 4, radius = 0.5, height = 0.15, size = 0.06, spin = 0.15, bob = 0.1, brightness = 0.7 }
+
+# Moonrun: quick pale moonlit motes about the feet for the 4 s (no clip:
+# the run plays from the movement; it keeps the Veil).
+[vfx.moonrun]
+tint = { core = "sky-7", glow = "arcane-5" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+aura = { motes = 5, radius = 0.45, height = 0.2, size = 0.06, spin = 1.4, bob = 0.05, brightness = 1.5 }
+
+# Gloomscar: a dark violet scar at the chest, slow motes while it lasts.
+[vfx.gloomscar]
+tint = { core = "arcane-4", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 3, radius = 0.38, height = 1.05, size = 0.07, spin = -0.15, bob = 0.05, brightness = 1.2 }
+
+# Shade Pact: a pale violet mote flying to the ally, a burst, and slow
+# motes about it while the pact holds (the bond's tether draws the link).
+[vfx.shade-pact]
+tint = { core = "arcane-6", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.12, speed = 22.0, max_flight_ms = 420, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 5, size = 0.45, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 3, radius = 0.55, height = 0.9, size = 0.07, spin = -0.2, bob = 0.1, brightness = 1.2 }
+
+# Pall of Night: a slow moonlit star in the 6 m circle, deep blue at its
+# edge, and low motes about each ally inside.
+[vfx.pall-of-night]
+tint = { core = "arcane-6", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 1.8 }
+ground = { points = 5, size = 0.9, width = 0.06, spin = 0.03, phases = [0.6, 1.0, 0.8], brightness = 1.2 }
+aura = { motes = 3, radius = 0.5, height = 0.4, size = 0.06, spin = 0.1, bob = 0.08, brightness = 1.0 }
+
+# ---- The Sunwarden (Phase 3 step e; docs/classes/sunwarden.md) ---------
+#
+# Hammer blows are hot iron (stone-7 into gold), the chain cold iron with
+# an orange edge (night-11 into ember-4), Radiant arts white heat and gold
+# (sand-8, the gold ramp's light end), molten ones ember into gold, slag a
+# dim grey with red cracks. Hammer blows sweep an arc and play the strike
+# clip; chain throws fly a fast iron shard (no chain model or throw clip
+# yet) and play it too; Radiant self arts and heals play the cast gesture;
+# Kindled Stride plays none (no sprint clip; the run plays from the
+# movement). Its two passives name looks of their own (ADR 0127, the
+# Sunwarden section): Sun Tithe's thread to the shielded ally and White
+# Heat's white glow are the kit file's visible tells.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Forge hammer: each weapon swing (its auto attack, every second), a short
+# hot-iron arc and a few sparks.
+[vfx.sunwarden-hammer]
+tint = { core = "stone-7", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.0, width = 0.2, height = 1.2, tilt = 40.0, duration_ms = 240, brightness = 1.1 }
+impact = { shards = 4, size = 0.3, duration_ms = 180, brightness = 1.3 }
+
+# Anvil Blow: a solid hammer blow, a shower of forge sparks.
+[vfx.anvil-blow]
+tint = { core = "stone-7", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 110.0, radius = 1.1, width = 0.3, height = 1.25, tilt = 55.0, duration_ms = 260, brightness = 1.7 }
+impact = { shards = 8, size = 0.45, duration_ms = 260, brightness = 2.0 }
+
+# Chainsweep: the blackened chain whipped low across the legs, dull gold
+# streaks, a burst at the target.
+[vfx.chainsweep]
+tint = { core = "night-11", glow = "gold-3" }
+clip = "attack"
+swing = { arc = 150.0, radius = 2.2, width = 0.22, height = 0.35, tilt = 0.0, duration_ms = 260, brightness = 1.6 }
+impact = { shards = 5, size = 0.4, duration_ms = 220, brightness = 1.6 }
+
+# Searbrand: the hammer face pressed in, a white-hot sun-shaped brand; in
+# Molten Vigil the same burst on each enemy splashed.
+[vfx.searbrand]
+tint = { core = "sand-8", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 90.0, radius = 1.1, width = 0.4, height = 1.3, tilt = 70.0, duration_ms = 240, brightness = 2.4 }
+impact = { shards = 10, size = 0.7, duration_ms = 340, brightness = 2.8 }
+
+# Molten Vigil: the burst tell, a molten glow covering the hammer and the
+# arms for the 15 s (motes close about the hands and chest).
+[vfx.molten-vigil]
+tint = { core = "ember-4", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+aura = { motes = 10, radius = 0.32, height = 1.2, size = 0.07, spin = 0.5, bob = 0.12, brightness = 1.8 }
+
+# Crucible Blow: a heavy blow cracking the target like a crucible, molten
+# spill at the chest while the 6 s debuff lasts.
+[vfx.crucible-blow]
+tint = { core = "ember-4", glow = "gold-5" }
+clip = "attack"
+swing = { arc = 120.0, radius = 1.2, width = 0.45, height = 1.3, tilt = 60.0, duration_ms = 300, brightness = 2.2 }
+impact = { shards = 9, size = 0.65, duration_ms = 340, brightness = 2.4 }
+aura = { motes = 5, radius = 0.32, height = 1.0, size = 0.07, spin = -0.25, bob = 0.18, brightness = 1.5 }
+
+# Sundown: the execute, a sun falling from overhead, the kit's biggest
+# arc and burst.
+[vfx.sundown]
+tint = { core = "gold-6", glow = "ember-4" }
+clip = "attack"
+swing = { arc = 150.0, radius = 1.5, width = 0.6, height = 1.6, tilt = 90.0, duration_ms = 360, brightness = 3.0 }
+impact = { shards = 14, size = 1.0, duration_ms = 440, brightness = 3.0 }
+
+# Chainbite: the hooked end snapping out, a thin, bright, fast line (told
+# apart from Shackle Wrap's heavier, darker coil), iron fragments at the
+# throat.
+[vfx.chainbite]
+tint = { core = "night-12", glow = "ember-5" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.11, speed = 46.0, max_flight_ms = 240, arc = 0.0, tail = 2.0, brightness = 2.6 }
+impact = { shards = 7, size = 0.4, duration_ms = 240, brightness = 2.2 }
+
+# Anvilfall: an overhead hammer chop like a falling anvil, a heavy burst,
+# then sparks turning over the stunned head.
+[vfx.anvilfall]
+tint = { core = "stone-7", glow = "gold-4" }
+clip = "attack"
+swing = { arc = 100.0, radius = 1.1, width = 0.5, height = 1.7, tilt = 90.0, duration_ms = 280, brightness = 2.4 }
+impact = { shards = 12, size = 0.8, duration_ms = 380, brightness = 2.6 }
+aura = { motes = 4, radius = 0.3, height = 1.95, size = 0.07, spin = 0.8, bob = 0.03, brightness = 1.8 }
+
+# Kiln Flash: a swelling white glow through its 0.4 s cast, then a burst
+# of furnace light on each enemy caught and a dazzle of white motes over
+# its eyes while the incapacitate lasts.
+[vfx.kiln-flash]
+tint = { core = "sand-8", glow = "gold-5" }
+clip = "cast"
+cast = { size = 0.42, pulse_hz = 3.0, flash_ms = 300, brightness = 3.0 }
+impact = { shards = 10, size = 0.75, duration_ms = 320, brightness = 3.0 }
+aura = { motes = 5, radius = 0.25, height = 1.75, size = 0.06, spin = 0.6, bob = 0.04, brightness = 2.0 }
+
+# Shackle Wrap: a heavier, darker length of chain flying out and coiling
+# the weapon arm, iron motes wound tight about the hand while the disarm
+# lasts.
+[vfx.shackle-wrap]
+tint = { core = "night-10", glow = "ember-2" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.2, speed = 30.0, max_flight_ms = 320, arc = 0.2, tail = 0.9, brightness = 1.6 }
+impact = { shards = 5, size = 0.35, duration_ms = 220, brightness = 1.6 }
+aura = { motes = 4, radius = 0.22, height = 1.25, size = 0.06, spin = 1.2, bob = 0.02, brightness = 1.5 }
+
+# Hobbling Chain: a chain cast at the legs, iron motes dragging at the
+# feet while the slow lasts.
+[vfx.hobbling-chain]
+tint = { core = "night-10", glow = "ember-3" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.14, speed = 34.0, max_flight_ms = 320, arc = 0.05, tail = 1.4, brightness = 1.8 }
+impact = { shards = 5, size = 0.35, duration_ms = 220, brightness = 1.6 }
+aura = { motes = 4, radius = 0.4, height = 0.15, size = 0.06, spin = -0.25, bob = 0.02, brightness = 1.2 }
+
+# Chain Haul: the chain flies out, the target drags in along a ribbon,
+# and iron motes stake its feet for the 1 s root.
+[vfx.chain-haul]
+tint = { core = "night-11", glow = "ember-4" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.16, speed = 38.0, max_flight_ms = 300, arc = 0.05, tail = 1.6, brightness = 2.0 }
+impact = { shards = 6, size = 0.45, duration_ms = 240, brightness = 1.8 }
+trail = { width = 0.3, duration_ms = 340, height = 0.9, brightness = 1.6 }
+aura = { motes = 4, radius = 0.4, height = 0.05, size = 0.07, spin = 0.0, bob = 0.0, brightness = 1.3 }
+
+# Slagskin: the skin cooling to grey slag, red cracks glowing through it
+# for the 8 s: many small, slow, dim grey motes all over the body (told
+# apart from Molten Vigil's bright ember glow close about the hands).
+[vfx.slagskin]
+tint = { core = "stone-6", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.0 }
+aura = { motes = 12, radius = 0.45, height = 0.9, size = 0.05, spin = 0.05, bob = 0.5, brightness = 0.9 }
+
+# Tempered Hide: a quench of steel-blue mist and pale gold, slow motes
+# about the chest while the shield holds.
+[vfx.tempered-hide]
+tint = { core = "gold-5", glow = "sky-6" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 4, radius = 0.5, height = 1.1, size = 0.08, spin = 0.2, bob = 0.1, brightness = 1.3 }
+
+# Ember Mend: an ember cupped in the hand through the 1.5 s cast, a warm
+# mote drifting to the healed ally, a soft burst.
+[vfx.ember-mend]
+tint = { core = "ember-5", glow = "gold-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.5, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 18.0, max_flight_ms = 420, arc = 0.6, tail = 0.8, brightness = 1.8 }
+impact = { shards = 7, size = 0.6, duration_ms = 420, brightness = 1.8 }
+
+# Chainvault: the chain hooks the target and the Sunwarden flies along it,
+# a ribbon behind it, sunset orange on iron.
+[vfx.chainvault]
+tint = { core = "night-11", glow = "ember-4" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.16, speed = 40.0, max_flight_ms = 300, arc = 0.05, tail = 1.6, brightness = 2.0 }
+impact = { shards = 4, size = 0.35, duration_ms = 200, brightness = 1.4 }
+trail = { width = 0.35, duration_ms = 380, height = 1.0, brightness = 1.8 }
+
+# Kindled Stride: burning footprints, gold and ember motes low at the feet
+# for the 4 s (no clip: the run plays from the movement).
+[vfx.kindled-stride]
+tint = { core = "gold-4", glow = "ember-4" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+aura = { motes = 6, radius = 0.35, height = 0.05, size = 0.07, spin = 0.9, bob = 0.02, brightness = 1.6 }
+
+# Slagburn: a smouldering crust struck on with the hammer, a red glow
+# under it at the chest for the 12 s, a small burst each tick.
+[vfx.slagburn]
+tint = { core = "ember-3", glow = "night-8" }
+clip = "attack"
+swing = { arc = 80.0, radius = 1.0, width = 0.3, height = 1.2, tilt = 35.0, duration_ms = 240, brightness = 1.6 }
+impact = { shards = 6, size = 0.45, duration_ms = 280, periodic = 0.5, brightness = 1.8 }
+aura = { motes = 4, radius = 0.36, height = 1.0, size = 0.06, spin = -0.15, bob = 0.06, brightness = 1.1 }
+
+# Scour: a lash of white flame flung at the target, peeling a shield off
+# like a shell (a bright scatter).
+[vfx.scour]
+tint = { core = "sand-8", glow = "sky-6" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.2, speed = 34.0, max_flight_ms = 320, arc = 0.15, tail = 1.2, brightness = 2.6 }
+impact = { shards = 11, size = 0.7, duration_ms = 320, brightness = 2.6 }
+
+# Burn Clean: a clean white flame sent to the ally, a bright burst as the
+# rot burns away.
+[vfx.burn-clean]
+tint = { core = "sand-8", glow = "gold-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.12, speed = 24.0, max_flight_ms = 380, arc = 0.4, tail = 0.8, brightness = 2.0 }
+impact = { shards = 9, size = 0.55, duration_ms = 340, brightness = 2.4 }
+
+# Rescue Chain: the chain loops the ally and hauls it in along a warm
+# ribbon; gold motes about it for the 4 s it takes less damage.
+[vfx.rescue-chain]
+tint = { core = "gold-5", glow = "night-11" }
+clip = "attack"
+projectile = { shape = "shard", size = 0.16, speed = 36.0, max_flight_ms = 320, arc = 0.1, tail = 1.6, brightness = 1.8 }
+impact = { shards = 5, size = 0.45, duration_ms = 260, brightness = 1.6 }
+trail = { width = 0.35, duration_ms = 380, height = 0.9, brightness = 1.8 }
+aura = { motes = 3, radius = 0.5, height = 1.0, size = 0.07, spin = 0.3, bob = 0.08, brightness = 1.3 }
+
+# Hearthring: a ring of embers on the ground, a slow eight-rayed sun in
+# the 6 m circle, and low warm motes about each ally inside.
+[vfx.hearthring]
+tint = { core = "gold-4", glow = "ember-4" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+ground = { points = 8, size = 0.9, width = 0.06, spin = 0.03, phases = [0.6, 1.0, 0.8], brightness = 1.4 }
+aura = { motes = 3, radius = 0.5, height = 0.35, size = 0.06, spin = 0.15, bob = 0.08, brightness = 1.1 }
+
+# Sun Tithe (passive): a faint gold thread (a thin fast mote) from the
+# Sunwarden to the shielded ally on each tithe, and slow gold motes about
+# the bearer while the shield holds. No flash and no clip.
+[vfx.sun-tithe]
+tint = { core = "gold-5", glow = "gold-3" }
+projectile = { shape = "orb", size = 0.06, speed = 36.0, max_flight_ms = 320, arc = 0.3, tail = 1.8, brightness = 1.3 }
+impact = { shards = 3, size = 0.25, duration_ms = 200, brightness = 1.2 }
+aura = { motes = 3, radius = 0.55, height = 1.2, size = 0.06, spin = 0.2, bob = 0.06, brightness = 1.0 }
+
+# White Heat (passive): the hammer head glows white while Zeal is 60 or
+# more, two white motes close about the hand (opponents' tell that the
+# next Searbrand is dangerous). No flash and no clip.
+[vfx.white-heat]
+tint = { core = "sand-8", glow = "gold-6" }
+aura = { motes = 2, radius = 0.25, height = 1.3, size = 0.08, spin = 1.0, bob = 0.02, brightness = 2.0 }
+
+# ---- The Necromancer (Phase 3 step e; docs/classes/necromancer.md) ------
+#
+# Shadow arts are bone and grave violet: a bone-white core (the pale
+# obsidian greys, obsidian-10 to -12) over a deep violet glow (arcane-1
+# to -3), darker and greyer than the Nightblade's violet smoke and
+# moonlight. Necromancy is soul-light: a cold grave teal (teal-4, -5) over
+# a deep teal glow (teal-2, -3), or bone over teal for the Ghouls' own
+# arts. Rend the Ward alone shows the pale gold of the ward it tears.
+# Every spell plays the cast gesture; Reaper's Crescent sweeps a scythe and
+# plays the strike; Ashen Flight and Funeral March play none (no dash or
+# sprint clip; the run plays from the movement). It holds nothing: a
+# caster with no weapon of its own (ADR 0127), and no weapon swings.
+# The Ghoul has looks of its own (the `units` table below): its claw, its
+# rising and the soul-light of its eyes; a Ghoul an ability eats flies to
+# its caster along that ability's trail (Ossuary Mantle).
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Pallid Bolt: the basic cast, a thin bone-white shard trailing grey-violet
+# smoke, a small cold burst.
+[vfx.pallid-bolt]
+tint = { core = "obsidian-12", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.15, speed = 32.0, max_flight_ms = 380, arc = 0.15, tail = 1.6, brightness = 2.2 }
+impact = { shards = 5, size = 0.4, duration_ms = 260, brightness = 1.8 }
+
+# Soulwither: a slow bone-and-violet wisp, then a soul pulled thread by
+# thread from the chest for the 12 s: a narrow column of bone-white wisps
+# rising and falling high over the chest (told apart from the Nightblade's
+# turning violet rings, Hollow Rend and Gloomscar) and a small burst on
+# each pulse (the Souls it tears out, Ledger of Souls).
+[vfx.soulwither]
+tint = { core = "obsidian-12", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.1, speed = 20.0, max_flight_ms = 420, arc = 0.5, tail = 0.9, brightness = 1.7 }
+impact = { shards = 4, size = 0.35, duration_ms = 300, periodic = 0.7, brightness = 1.5 }
+aura = { motes = 7, radius = 0.16, height = 1.45, size = 0.045, spin = 0.05, bob = 0.5, brightness = 1.1 }
+
+# Requiem Spike: the hard cast, a long black-iron spike driven straight in
+# (the kit's biggest flight and burst), bone at its edge.
+[vfx.requiem-spike]
+tint = { core = "obsidian-11", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 3.0, flash_ms = 240, brightness = 2.4 }
+projectile = { shape = "shard", size = 0.36, speed = 24.0, max_flight_ms = 450, arc = 0.0, tail = 2.4, brightness = 2.8 }
+impact = { shards = 12, size = 0.9, duration_ms = 400, brightness = 2.6 }
+
+# Reaper's Crescent: a pale spectral scythe swept through the 90° cone in
+# bone and soul-light, a burst on each enemy cut; the Ghouls rising beside
+# them draw their own rising.
+[vfx.reapers-crescent]
+tint = { core = "obsidian-12", glow = "teal-3" }
+clip = "attack"
+swing = { arc = 90.0, radius = 3.2, width = 0.7, height = 1.1, tilt = 15.0, duration_ms = 340, brightness = 2.4 }
+impact = { shards = 8, size = 0.6, duration_ms = 300, brightness = 2.0 }
+
+# Gravetide: the burst tell, a crown of drifting ash over the head for the
+# 15 s, grey ash over grave teal (told apart from the Nightblade's still
+# violet halo by its drift and colour).
+[vfx.gravetide]
+tint = { core = "obsidian-10", glow = "teal-2" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+aura = { motes = 8, radius = 0.3, height = 2.05, size = 0.06, spin = 0.12, bob = 0.25, brightness = 1.6 }
+
+# Unleash the Starved: the pack's order, a fast soul-light streak to the
+# prey, and hunger circling its waist while it takes more Pet damage.
+[vfx.unleash-the-starved]
+tint = { core = "teal-4", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "shard", size = 0.13, speed = 44.0, max_flight_ms = 300, arc = 0.0, tail = 2.4, brightness = 2.4 }
+impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 5, radius = 0.55, height = 0.85, size = 0.06, spin = 1.0, bob = 0.06, brightness = 1.4 }
+
+# Carrion Bloom: the Ghoul's 5 m circle glows as it swells (its 0.5 s
+# telegraph), then a burst of violet petals and bone on each enemy caught.
+[vfx.carrion-bloom]
+tint = { core = "teal-4", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 14, size = 0.85, duration_ms = 380, brightness = 2.4 }
+ground = { points = 7, size = 0.9, width = 0.08, spin = 0.2, phases = [1.2, 1.8, 0.6], brightness = 1.6 }
+
+# Hush of the Grave: a thin, fast grey dart and a ring of silence
+# scattering from the throat (told apart from Pallid Bolt's bone shard by
+# its speed, its size and its darker grey).
+[vfx.hush-of-the-grave]
+tint = { core = "obsidian-10", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.09, speed = 50.0, max_flight_ms = 240, arc = 0.0, tail = 1.8, brightness = 2.0 }
+impact = { shards = 9, size = 0.45, duration_ms = 280, brightness = 2.0 }
+
+# Clutching Dead: hands bursting from the ground beneath the target (no
+# flight), bone-white motes gripping the feet while the stun lasts.
+[vfx.clutching-dead]
+tint = { core = "obsidian-12", glow = "teal-2" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 12, size = 0.7, duration_ms = 340, brightness = 2.2 }
+aura = { motes = 5, radius = 0.3, height = 0.1, size = 0.08, spin = 0.0, bob = 0.25, brightness = 1.6 }
+
+# Dread Visitation: a dim visitor drifting high and slow to the target
+# through the 1.8 s cast, then a guttering violet candle over its head
+# while the fear lasts.
+[vfx.dread-visitation]
+tint = { core = "obsidian-11", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 1.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.16, speed = 14.0, max_flight_ms = 520, arc = 1.0, tail = 1.2, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 3, radius = 0.2, height = 2.0, size = 0.07, spin = 0.2, bob = 0.08, brightness = 1.4 }
+
+# Choir of the Unburied: a pale wail, a wide ring at head height swept
+# around the Necromancer through the 8 m, a burst on each enemy feared and
+# a wide, loose ring of bone-and-violet faces wailing up and down about
+# its head while the fear lasts, turning backwards (told apart from Dread
+# Visitation's small slow candle, and from the Nightblade's Hiltfall: a
+# tight, quick pale ring of stun stars over the head).
+[vfx.choir-of-the-unburied]
+tint = { core = "obsidian-12", glow = "arcane-3" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+swing = { arc = 360.0, radius = 3.6, width = 0.45, height = 1.6, tilt = 0.0, duration_ms = 480, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 1.8 }
+aura = { motes = 7, radius = 0.5, height = 1.75, size = 0.05, spin = -0.45, bob = 0.22, brightness = 1.4 }
+
+# Weight of Years: a slow grey grain sinking to the target, and grey sand
+# chained at its feet while the slow lasts.
+[vfx.weight-of-years]
+tint = { core = "obsidian-10", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.11, speed = 18.0, max_flight_ms = 420, arc = 0.1, tail = 0.6, brightness = 1.6 }
+impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.4 }
+aura = { motes = 4, radius = 0.3, height = 0.05, size = 0.05, spin = -0.1, bob = 0.02, brightness = 1.2 }
+
+# Gravemire: a slow ten-pointed glyph of bone and grave violet in the 7 m
+# circle, brightest in its 1 s warning, dim while the mire lasts; still
+# pale motes thick about the feet of each enemy rooted or slowed.
+[vfx.gravemire]
+tint = { core = "obsidian-11", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+ground = { points = 10, size = 0.95, width = 0.07, spin = 0.02, phases = [0.8, 1.5, 0.6], brightness = 1.4 }
+aura = { motes = 8, radius = 0.42, height = 0.05, size = 0.06, spin = 0.0, bob = 0.12, brightness = 1.2 }
+
+# Sealed Phylactery: the life drawn into a crystal, a tight, bright shell
+# of soul-light motes about the whole body for up to 5 s.
+[vfx.sealed-phylactery]
+tint = { core = "teal-5", glow = "arcane-2" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 12, radius = 0.55, height = 1.0, size = 0.06, spin = 0.6, bob = 0.5, brightness = 1.8 }
+
+# Ossuary Mantle: each Ghoul it eats streaks to the Necromancer as bone
+# (its trail, from where the Ghoul stood), then large, slow bone plates
+# turn about the chest while the shield holds.
+[vfx.ossuary-mantle]
+tint = { core = "obsidian-12", glow = "teal-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 8, radius = 0.6, height = 1.1, size = 0.1, spin = 0.2, bob = 0.15, brightness = 1.4 }
+trail = { width = 0.3, duration_ms = 420, height = 1.0, brightness = 1.8 }
+
+# Stitch the Vessel: a needle of soul-light glowing through the 1.5 s
+# cast, a teal burst as the wound closes.
+[vfx.stitch-the-vessel]
+tint = { core = "teal-4", glow = "obsidian-11" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.5, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 7, size = 0.6, duration_ms = 420, brightness = 1.8 }
+
+# Ashen Flight: a cloud of grave ash, a wide grey ribbon along the 14 m
+# with soul-light teal edges (no clip: the run plays from the movement).
+[vfx.ashen-flight]
+tint = { core = "obsidian-10", glow = "teal-2" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+trail = { width = 0.7, duration_ms = 520, height = 1.0, brightness = 1.6 }
+
+# Funeral March: quick grey motes at the feet of the Necromancer and each
+# of its Ghouls for the 4 s (no clip: the run plays from the movement).
+[vfx.funeral-march]
+tint = { core = "obsidian-11", glow = "teal-2" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 6, radius = 0.45, height = 0.08, size = 0.06, spin = 1.0, bob = 0.03, brightness = 1.4 }
+
+# Hollow Brand: a grey brand burned straight in (no flight), a slow tight
+# ring of dim motes at the chest while healing is lowered; a Ghoul's claw
+# that starts it over flares it small (its `periodic` scale).
+[vfx.hollow-brand]
+tint = { core = "obsidian-11", glow = "arcane-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 8, size = 0.5, duration_ms = 300, periodic = 0.35, brightness = 1.8 }
+aura = { motes = 6, radius = 0.22, height = 1.15, size = 0.05, spin = -0.08, bob = 0.0, brightness = 1.1 }
+
+# Rend the Ward: grey fingers flung at the target and a wide shatter of
+# pale gold turning grey, the ward it tore.
+[vfx.rend-the-ward]
+tint = { core = "gold-6", glow = "obsidian-10" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.18, speed = 36.0, max_flight_ms = 320, arc = 0.1, tail = 1.0, brightness = 2.2 }
+impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+
+# Grave Wardens: a pale mote flying to the ally and two large shield-lights
+# turning about it while the guard lasts (its mark); the Ghouls run there.
+[vfx.grave-wardens]
+tint = { core = "obsidian-12", glow = "teal-3" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 22.0, max_flight_ms = 420, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 2, radius = 0.75, height = 1.0, size = 0.11, spin = 0.3, bob = 0.06, brightness = 1.6 }
+
+# The Ghoul's own looks (The Hollow Host): a short, low claw swipe in bone
+# and teal and a small burst on what it strikes; a burst of soul-light as
+# it rises; two faint soul-light eyes while it stands.
+[vfx.ghoul-claw]
+tint = { core = "obsidian-11", glow = "teal-2" }
+clip = "attack"
+swing = { arc = 75.0, radius = 0.7, width = 0.14, height = 0.8, tilt = 60.0, duration_ms = 180, brightness = 1.0 }
+impact = { shards = 3, size = 0.22, duration_ms = 160, brightness = 1.0 }
+
+[vfx.ghoul-rise]
+tint = { core = "teal-4", glow = "obsidian-11" }
+impact = { shards = 10, size = 0.75, duration_ms = 480, brightness = 2.0 }
+
+[vfx.ghoul-eyes]
+tint = { core = "teal-4", glow = "teal-2" }
+aura = { motes = 2, radius = 0.09, height = 1.2, size = 0.035, spin = 0.15, bob = 0.02, brightness = 1.4 }
+
+# Per summoned unit (ADR 0110, 0127): `swing`, the look each of its swings
+# draws (its claw); `rise`, the burst drawn on it as it rises; `body`, a
+# look whose motes circle it for as long as it stands (its own mark until
+# it has a model). A unit without an entry draws none of these.
+[units.ghoul]
+swing = "ghoul-claw"
+rise = "ghoul-rise"
+body = "ghoul-eyes"
+
+# ---- The Riftcaller (Phase 3 step e; docs/classes/riftcaller.md) -------
+#
+# Rifts are cold seams of white-blue light: a white core (sky-7, sky-8)
+# over a deep sky-blue glow (sky-2 to -4), colder and bluer than the
+# Nightblade's violet moonlight and the Necromancer's bone. Its arcane fire
+# burns along those seams: the damage arts (Rift Bolt, Sundering Lance,
+# Seam Collapse, Fold Shut), Seamrend and Brimming keep a white or ember
+# core over an ember glow (ember-3 to -5), and Ashfall Breach rains ember
+# over amber (ember-5 over gold-3), told apart from the Sunwarden's forge
+# gold by its colder rift-white edges elsewhere in the kit and its own
+# shapes. A Tear (its anchor, below) is a white-blue seam with a violet
+# glow inside an edge of its side's colour, seen by both teams.
+# Every spell plays the cast gesture; Stepthrough and Frictionless play
+# none (no step or sprint clip; the run plays from the movement). It holds
+# nothing: a caster with no weapon of its own (ADR 0127), and no swings.
+# Moves read by their parts: a teleport or swap streaks from where its unit
+# left to where it landed (Stepthrough, Misplace, Crossing Seam), a
+# knockback or pull leaves a ribbon behind the unit moved (Repulse Seam,
+# Seam Collapse).
+# Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Rift Bolt: the basic cast, an ember bolt flying from a slit in the air,
+# white at its heart, a small burst of sparks.
+[vfx.rift-bolt]
+tint = { core = "sky-8", glow = "ember-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.5, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.16, speed = 34.0, max_flight_ms = 360, arc = 0.1, tail = 1.8, brightness = 2.4 }
+impact = { shards = 6, size = 0.42, duration_ms = 260, brightness = 2.0 }
+
+# Score the Air: a quick scratch of white-blue at the hand; the Tear it
+# opens draws its own look (the anchor, below).
+[vfx.score-the-air]
+tint = { core = "sky-8", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+
+# Sundering Lance: the 2 s heavy cast, a long lance of folded space with
+# an ember edge (the kit's biggest flight), and frayed ember seams slowly
+# drifting about the chest while Unravelled lowers healing.
+[vfx.sundering-lance]
+tint = { core = "sky-8", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 3.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "shard", size = 0.38, speed = 26.0, max_flight_ms = 440, arc = 0.0, tail = 2.6, brightness = 3.0 }
+impact = { shards = 12, size = 0.95, duration_ms = 420, brightness = 2.8 }
+aura = { motes = 5, radius = 0.26, height = 1.05, size = 0.05, spin = -0.12, bob = 0.04, brightness = 1.2 }
+
+# Seam Collapse: a five-pointed ember glyph burns in each Tear's 5 m
+# circle as it flares (its 0.4 s warning, drawn round each flaring Tear),
+# then a burst on each enemy caught and an ember ribbon behind each one
+# pulled in.
+[vfx.seam-collapse]
+tint = { core = "sky-8", glow = "ember-4" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.4 }
+impact = { shards = 10, size = 0.75, duration_ms = 340, brightness = 2.4 }
+ground = { points = 5, size = 0.95, width = 0.1, spin = -0.4, phases = [1.0, 2.0, 0.8], brightness = 1.8 }
+trail = { width = 0.35, duration_ms = 360, height = 0.9, brightness = 2.0 }
+
+# Seamrend: the burst tell, bright split seams of white and ember turning
+# wide and quick about the whole body for the 12 s.
+[vfx.seamrend]
+tint = { core = "sky-8", glow = "ember-5" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 8, radius = 0.5, height = 1.15, size = 0.07, spin = 0.75, bob = 0.45, brightness = 2.0 }
+
+# Ashfall Breach: a slow nine-pointed glyph of ember and amber in the 4 m
+# ring for the 4 s, and a burst of falling embers on each enemy struck
+# each second.
+[vfx.ashfall-breach]
+tint = { core = "ember-5", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 8, size = 0.55, duration_ms = 300, periodic = 0.45, brightness = 2.0 }
+ground = { points = 9, size = 0.92, width = 0.08, spin = 0.08, phases = [0.8, 1.6, 1.3], brightness = 1.6 }
+
+# Fold Shut: the execute, no flight; space snaps shut on the target in
+# the kit's widest burst, white over ember.
+[vfx.fold-shut]
+tint = { core = "sky-8", glow = "ember-5" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 4.0, flash_ms = 240, brightness = 2.6 }
+impact = { shards = 16, size = 1.0, duration_ms = 440, brightness = 3.0 }
+
+# Unthread: a thin, fast white thread pulled to the caster's throat and a
+# small scatter (told apart from Rift Bolt's ember shard by its speed, size
+# and colour).
+[vfx.unthread]
+tint = { core = "sky-7", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.08, speed = 52.0, max_flight_ms = 240, arc = 0.0, tail = 2.0, brightness = 2.2 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.0 }
+
+# Pocket Fold: the stun, a folded pocket of space; a burst on the target,
+# then a wide shell of white-blue motes slowly turning and rising about the
+# whole body for the 3 s.
+[vfx.pocket-fold]
+tint = { core = "sky-8", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 10, size = 0.7, duration_ms = 320, brightness = 2.2 }
+aura = { motes = 9, radius = 0.62, height = 0.9, size = 0.06, spin = -0.3, bob = 0.5, brightness = 1.5 }
+
+# Elsewhere: the 1.7 s cast, a slow pale orb drifting high to the target,
+# then the target half out of the world: faint motes high and loose
+# about it, rising and falling, while it is incapacitated.
+[vfx.elsewhere]
+tint = { core = "sky-7", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.2, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.15, speed = 16.0, max_flight_ms = 500, arc = 0.9, tail = 1.0, brightness = 1.6 }
+impact = { shards = 6, size = 0.52, duration_ms = 340, brightness = 1.6 }
+aura = { motes = 5, radius = 0.48, height = 1.6, size = 0.06, spin = 0.12, bob = 0.62, brightness = 1.0 }
+
+# Soundless Rift: a small fast ring at the throat, the sound swallowed,
+# for the 3 s silence.
+[vfx.soundless-rift]
+tint = { core = "sky-7", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 7, size = 0.4, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 4, radius = 0.17, height = 1.55, size = 0.045, spin = 1.3, bob = 0.0, brightness = 1.4 }
+
+# Stretched Mile: a slow pale grain to the target, and long white-blue
+# motes drawn out about its feet, barely turning, while the slow lasts.
+[vfx.stretched-mile]
+tint = { core = "sky-7", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.11, speed = 20.0, max_flight_ms = 400, arc = 0.2, tail = 1.4, brightness = 1.6 }
+impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.4 }
+aura = { motes = 6, radius = 0.55, height = 0.05, size = 0.05, spin = -0.05, bob = 0.0, brightness = 1.1 }
+
+# Repulse Seam: space bursting out, a wide low ring swept round the
+# Riftcaller through the 6 m, a white-blue ribbon behind each enemy thrown
+# and quick motes at its feet while slowed (told apart from Stretched
+# Mile's long still ones).
+[vfx.repulse-seam]
+tint = { core = "sky-8", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 360.0, radius = 3.0, width = 0.6, height = 0.6, tilt = 0.0, duration_ms = 380, brightness = 2.2 }
+impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
+aura = { motes = 3, radius = 0.32, height = 0.12, size = 0.06, spin = 0.9, bob = 0.1, brightness = 1.3 }
+trail = { width = 0.4, duration_ms = 420, height = 1.0, brightness = 2.0 }
+
+# Misplace: the signature, a bright streak from where the enemy stood to
+# the Tear it is thrown onto (the Tear closes), and a thick still ring of
+# motes pinning its feet while the root lasts.
+[vfx.misplace]
+tint = { core = "sky-8", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 9, size = 0.6, duration_ms = 320, brightness = 2.0 }
+aura = { motes = 10, radius = 0.36, height = 0.05, size = 0.05, spin = 0.0, bob = 0.0, brightness = 1.4 }
+trail = { width = 0.6, duration_ms = 520, height = 1.0, brightness = 2.4 }
+
+# Interstice: in the gap between places, a dim, loose cloud of motes about
+# the whole body, rising and falling, for up to 4 s.
+[vfx.interstice]
+tint = { core = "sky-7", glow = "sky-1" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.4 }
+aura = { motes = 12, radius = 0.7, height = 1.0, size = 0.055, spin = 0.2, bob = 0.65, brightness = 0.9 }
+
+# Warp Mantle: three large bent panes of space slowly turning about the
+# chest while the mantle holds.
+[vfx.warp-mantle]
+tint = { core = "sky-6", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+aura = { motes = 3, radius = 0.72, height = 1.3, size = 0.12, spin = -0.45, bob = 0.08, brightness = 1.4 }
+
+# Reknit: torn seams stitched shut, a white-blue burst as it heals at once,
+# a smaller one on each pulse, and quick stitches at the chest while it
+# heals over time.
+[vfx.reknit]
+tint = { core = "sky-7", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 7, size = 0.6, duration_ms = 400, periodic = 0.4, brightness = 1.8 }
+aura = { motes = 4, radius = 0.22, height = 1.25, size = 0.05, spin = 0.55, bob = 0.25, brightness = 1.3 }
+
+# Stepthrough: a white-blue streak from where it stood to the Tear it
+# steps out of, or 10 m forward (no clip: the run plays from the movement).
+[vfx.stepthrough]
+tint = { core = "sky-8", glow = "sky-3" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+trail = { width = 0.55, duration_ms = 480, height = 1.0, brightness = 2.2 }
+
+# Frictionless: many quick, small white motes skating round the feet for
+# the 5 s (no clip: the run plays from the movement).
+[vfx.frictionless]
+tint = { core = "sky-8", glow = "sky-4" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 8, radius = 0.4, height = 0.14, size = 0.045, spin = 2.0, bob = 0.02, brightness = 1.5 }
+
+# Pare Away: a thin shard of space and a wide shatter of white on the
+# target, the layer it peels off.
+[vfx.pare-away]
+tint = { core = "sky-8", glow = "sky-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.14, speed = 40.0, max_flight_ms = 300, arc = 0.05, tail = 1.2, brightness = 2.2 }
+impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+
+# Crossing Seam: both units streak along the seam they swap through, then
+# four white-blue panes turn backwards high about the ally's shoulders
+# while it takes less damage.
+[vfx.crossing-seam]
+tint = { core = "sky-7", glow = "sky-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+aura = { motes = 4, radius = 0.62, height = 1.5, size = 0.09, spin = -0.6, bob = 0.2, brightness = 1.5 }
+trail = { width = 0.45, duration_ms = 480, height = 1.0, brightness = 2.2 }
+
+# Bent Haven: a slow eight-pointed glyph of white-blue in the 5 m dome for
+# the 6 s, and a few motes bending about each unit it holds, ally or
+# enemy, at the waist.
+[vfx.bent-haven]
+tint = { core = "sky-7", glow = "sky-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+ground = { points = 8, size = 0.97, width = 0.07, spin = 0.03, phases = [0.8, 1.4, 1.1], brightness = 1.4 }
+aura = { motes = 3, radius = 0.5, height = 0.75, size = 0.06, spin = 0.25, bob = 0.3, brightness = 1.1 }
+
+# Brimming (its hidden passive ability): at 80 Flux or more, ember sparks
+# crackling quick and jumping about the head and shoulders, the tell that a
+# spender is coming.
+[vfx.brimming]
+tint = { core = "ember-6", glow = "ember-4" }
+aura = { motes = 6, radius = 0.3, height = 1.5, size = 0.045, spin = 1.8, bob = 0.35, brightness = 1.8 }
+
+# A Tear's own look (the anchor): its white-blue core over a violet glow
+# (the edge round it stays its side's colour, anchor_markers.rs), and a few
+# sparks drifting about it while it hangs.
+[vfx.tear]
+tint = { core = "sky-8", glow = "arcane-4" }
+aura = { motes = 3, radius = 0.3, height = 0.85, size = 0.04, spin = 0.25, bob = 0.35, brightness = 1.4 }
+
+# Per ground anchor kind (ADR 0117, 0127): `look`, the look whose tint
+# colours the anchor's core (its edge stays the colour of its owner's
+# side, so both teams tell whose it is) and whose motes drift about it
+# while it stands. Every viewer sees every anchor (the rules show them to
+# both teams). A kind without an entry draws its edge alone.
+[anchors.tear]
+look = "tear"
+
+# ---- The PlagueDoctor (Phase 3 step e; docs/classes/plaguedoctor.md) -----
+#
+# Poison is sickly green: a pale green core (leaf-5 to -7) over a deep
+# green glow (leaf-2, -3), or bile yellow (gold-5) over green for the
+# darts and spores; alchemy is amber over green (gold-4 over leaf-2), the
+# resin, the draughts and the antidote. Nothing of the PlagueDoctor is
+# brown (the kit's ochre spores are drawn bile yellow) and none of it
+# borrows the Necromancer's grave teal or the Nightblade's violet: the
+# lavender sleep and the numbing frost keep the class's green glow.
+# The two strains are the class's main tell. Sallow Fever: a sickly green
+# mist drifting about the chest; Wasting Ague: grey-green motes withering
+# low about the legs, turning the other way. A strain's jump (Catching
+# Fever) draws a thin thread of its colour from the carrier to the new
+# host (its `trail`, spell_vfx::on_spread); a copy that jumped, a strain a
+# Fume Flask lays and the smoke's slow flare on their bearer without a
+# cast (no flash, clip or flight from the PlagueDoctor). Contaminated, the
+# Shroud's reaction on whoever strikes the ally, has its own look (the
+# `procs` table below), apart from the Shroud's veil on the ally.
+# Every spell plays the cast gesture; Censer Vault plays none (no leap
+# clip with a censer; the run plays from the movement). It holds nothing:
+# no flask, censer or bell model exists (ADR 0127, docs/ART-PRODUCTION.md),
+# and no weapon swings.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes, thread or trail (spell_vfx.rs, ADR 0109,
+# 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Bile Needle: the basic cast, a long thin glass needle of yellow bile,
+# fast and straight, a small wet burst.
+[vfx.bile-needle]
+tint = { core = "gold-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.13, speed = 38.0, max_flight_ms = 340, arc = 0.05, tail = 1.8, brightness = 2.2 }
+impact = { shards = 5, size = 0.38, duration_ms = 260, brightness = 1.8 }
+
+# Toxic Dart: a brass dart with a green reservoir and a faint vapour tail,
+# then Sallow Fever, the first strain: a sickly green mist drifting about
+# the chest for its 12 s, a small puff on each tick, and a thin green
+# thread to each enemy it jumps to.
+[vfx.toxic-dart]
+tint = { core = "leaf-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.17, speed = 30.0, max_flight_ms = 380, arc = 0.25, tail = 1.2, brightness = 2.0 }
+impact = { shards = 6, size = 0.45, duration_ms = 280, periodic = 0.35, brightness = 1.8 }
+aura = { motes = 6, radius = 0.42, height = 1.25, size = 0.07, spin = 0.12, bob = 0.3, brightness = 1.2 }
+trail = { width = 0.07, duration_ms = 700, height = 1.2, brightness = 1.8 }
+
+# Caustic Rupture: the hard cast, a heavy green orb lobbed in and the
+# kit's biggest burst, green caustic spray on the one target.
+[vfx.caustic-rupture]
+tint = { core = "leaf-6", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 3.0, flash_ms = 240, brightness = 2.4 }
+projectile = { shape = "orb", size = 0.3, speed = 22.0, max_flight_ms = 460, arc = 0.6, tail = 1.0, brightness = 2.6 }
+impact = { shards = 15, size = 1.0, duration_ms = 420, brightness = 2.8 }
+
+# Plague Bell: the burst tell, the bell's toll swept wide around the
+# PlagueDoctor at chest height, then a dark green halo turning over its
+# head for the 12 s.
+[vfx.plague-bell]
+tint = { core = "leaf-5", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+swing = { arc = 360.0, radius = 4.0, width = 0.35, height = 1.3, tilt = 0.0, duration_ms = 600, brightness = 1.6 }
+aura = { motes = 6, radius = 0.5, height = 2.1, size = 0.06, spin = 0.5, bob = 0.02, brightness = 1.6 }
+
+# Fume Flask: a slow nine-pointed glyph of green fumes in the 6 m cloud for
+# its 8 s, and a small puff on each enemy its ticks hit. The flask's throw
+# draws no flight (an instant ground cast sends no event to draw it by).
+[vfx.fume-flask]
+tint = { core = "leaf-5", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 5, size = 0.4, duration_ms = 280, periodic = 0.4, brightness = 1.6 }
+ground = { points = 9, size = 0.9, width = 0.1, spin = 0.04, phases = [1.0, 1.4, 1.1], brightness = 1.5 }
+
+# Mercy Dose: one small, slow dark drop and a quiet burst.
+[vfx.mercy-dose]
+tint = { core = "leaf-7", glow = "night-7" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.09, speed = 20.0, max_flight_ms = 420, arc = 0.4, tail = 0.5, brightness = 1.6 }
+impact = { shards = 9, size = 0.6, duration_ms = 380, brightness = 2.2 }
+
+# Throat Needle: the thinnest, fastest needle of the kit, pale with a green
+# tip, a sharp burst at the throat.
+[vfx.throat-needle]
+tint = { core = "leaf-7", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.08, speed = 52.0, max_flight_ms = 240, arc = 0.0, tail = 1.6, brightness = 2.0 }
+impact = { shards = 8, size = 0.4, duration_ms = 260, brightness = 2.0 }
+
+# Rigor Dart: a pale grey dart, then a still, tight ring of pale motes
+# locked about the chest while the stun lasts (no turn, no drift).
+[vfx.rigor-dart]
+tint = { core = "stone-7", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.15, speed = 34.0, max_flight_ms = 340, arc = 0.1, tail = 1.2, brightness = 2.0 }
+impact = { shards = 10, size = 0.6, duration_ms = 320, brightness = 2.2 }
+aura = { motes = 5, radius = 0.2, height = 1.3, size = 0.06, spin = 0.0, bob = 0.0, brightness = 1.4 }
+
+# Slumber Phial: a slow lavender phial through the 1.7 s cast, then a
+# soft lavender haze bobbing slowly over the head while the sleep lasts.
+[vfx.slumber-phial]
+tint = { core = "arcane-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.8, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.16, speed = 16.0, max_flight_ms = 480, arc = 0.9, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 360, brightness = 1.4 }
+aura = { motes = 4, radius = 0.25, height = 1.95, size = 0.08, spin = 0.08, bob = 0.2, brightness = 1.2 }
+
+# Choke Spores: a puff of bile-yellow spores swept through the 70° cone,
+# then quick yellow motes coughing about the head while the silence lasts.
+[vfx.choke-spores]
+tint = { core = "gold-5", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+swing = { arc = 70.0, radius = 4.5, width = 0.8, height = 1.5, tilt = 0.0, duration_ms = 380, brightness = 1.8 }
+impact = { shards = 7, size = 0.45, duration_ms = 300, brightness = 1.8 }
+aura = { motes = 5, radius = 0.3, height = 1.7, size = 0.05, spin = 0.9, bob = 0.15, brightness = 1.4 }
+
+# Numbroot Dart: a root-tipped dart of pale numbing blue, and pale blue
+# motes creeping slowly at the feet while the slow lasts.
+[vfx.numbroot-dart]
+tint = { core = "sky-5", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "shard", size = 0.14, speed = 30.0, max_flight_ms = 360, arc = 0.15, tail = 1.0, brightness = 1.8 }
+impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.5 }
+aura = { motes = 4, radius = 0.3, height = 0.08, size = 0.05, spin = 0.15, bob = 0.02, brightness = 1.2 }
+
+# Resin Bloom: amber resin bursting from the ground in a low ring around
+# the PlagueDoctor through the 6 m, a burst on each enemy caught, and
+# thick still amber about the feet of each one rooted.
+[vfx.resin-bloom]
+tint = { core = "gold-4", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+swing = { arc = 360.0, radius = 3.0, width = 0.6, height = 0.15, tilt = 0.0, duration_ms = 420, brightness = 1.8 }
+impact = { shards = 10, size = 0.6, duration_ms = 340, brightness = 2.0 }
+aura = { motes = 9, radius = 0.4, height = 0.06, size = 0.08, spin = 0.0, bob = 0.06, brightness = 1.4 }
+
+# Mithridate: the antidote, a bright gold-and-green shell of motes turning
+# fast about the whole body for its 8 s.
+[vfx.mithridate]
+tint = { core = "gold-5", glow = "leaf-2" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 12, radius = 0.6, height = 1.0, size = 0.06, spin = 0.7, bob = 0.5, brightness = 1.8 }
+
+# Waxed Coat: a few large pale plates of wax sheen turning slowly about the
+# shoulders while the shield holds.
+[vfx.waxed-coat]
+tint = { core = "gold-6", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 4, radius = 0.5, height = 1.5, size = 0.11, spin = 0.15, bob = 0.05, brightness = 1.2 }
+
+# Theriac: amber paste glowing through the 1.5 s cast, a warm burst as it
+# heals.
+[vfx.theriac]
+tint = { core = "gold-4", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.5, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 7, size = 0.6, duration_ms = 420, brightness = 1.8 }
+
+# Censer Vault: the swung censer's smoke, a wide grey-green ribbon along
+# the 12 m leap; the smoke patch's five-pointed glyph where it began, and
+# slow grey-green motes about the feet of each enemy it slows (no clip:
+# the run plays from the movement).
+[vfx.censer-vault]
+tint = { core = "night-11", glow = "leaf-3" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.5, brightness = 1.4 }
+aura = { motes = 6, radius = 0.6, height = 0.15, size = 0.07, spin = -0.2, bob = 0.2, brightness = 1.1 }
+ground = { points = 5, size = 0.85, width = 0.12, spin = -0.06, phases = [1.0, 1.4, 1.0], brightness = 1.3 }
+trail = { width = 0.7, duration_ms = 600, height = 1.0, brightness = 1.4 }
+
+# Quicksilver Tonic: liquid silver, quick bright motes at the feet for the
+# 4 s (the cast gesture until a drink clip exists).
+[vfx.quicksilver-tonic]
+tint = { core = "night-12", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 7, radius = 0.3, height = 0.1, size = 0.05, spin = 1.8, bob = 0.04, brightness = 1.6 }
+
+# Wasting Ague: the second strain, grey-green motes withering low about the
+# legs and turning the other way from Sallow Fever's mist, a faint puff on
+# each tick and its own grey-green thread on each jump.
+[vfx.wasting-ague]
+tint = { core = "leaf-6", glow = "night-8" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.12, speed = 24.0, max_flight_ms = 400, arc = 0.4, tail = 0.8, brightness = 1.6 }
+impact = { shards = 5, size = 0.4, duration_ms = 300, periodic = 0.3, brightness = 1.5 }
+aura = { motes = 5, radius = 0.3, height = 0.7, size = 0.06, spin = -0.25, bob = 0.06, brightness = 1.1 }
+trail = { width = 0.06, duration_ms = 700, height = 0.8, brightness = 1.6 }
+
+# Lye Wash: a splash of white lye flung at the target and a wide shatter
+# of the gold it eats through.
+[vfx.lye-wash]
+tint = { core = "leaf-7", glow = "gold-4" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.15, speed = 34.0, max_flight_ms = 320, arc = 0.3, tail = 0.8, brightness = 2.0 }
+impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+
+# Purging Salts: white salt flying to the friend (or a burst on the
+# PlagueDoctor itself), clean and bright.
+[vfx.purging-salts]
+tint = { core = "night-12", glow = "leaf-4" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 26.0, max_flight_ms = 400, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 10, size = 0.6, duration_ms = 360, brightness = 2.0 }
+
+# Quarantine Shroud: a green veil flying to the ally, then a loose ring of
+# pale green vapour slowly wrapping it from the hem up for the 8 s.
+[vfx.quarantine-shroud]
+tint = { core = "leaf-6", glow = "leaf-3" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 22.0, max_flight_ms = 420, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 10, radius = 0.6, height = 0.6, size = 0.07, spin = 0.1, bob = 0.6, brightness = 1.2 }
+
+# Contaminated (Quarantine Shroud's reaction): a small bile-yellow burst on
+# whoever struck the shrouded ally, and yellow-green motes clinging close
+# about its hands while it deals less damage.
+[vfx.contaminated]
+tint = { core = "gold-5", glow = "leaf-2" }
+impact = { shards = 5, size = 0.35, duration_ms = 280, brightness = 1.6 }
+aura = { motes = 3, radius = 0.32, height = 1.1, size = 0.05, spin = -0.6, bob = 0.08, brightness = 1.2 }
+
+# Per ability (ADR 0127): the look of the auras its proc lays on the unit
+# that set it off (`to = "Other"`), drawn on that unit instead of the
+# ability's own, and the burst as each lands. An ability without an entry
+# draws its own look there too.
+[procs]
+quarantine_shroud = "contaminated"
+
+# ---- The Bloodbinder (Phase 3 step e; docs/classes/bloodbinder.md) -----
+#
+# Blood magic in crimson and dark garnet with pale bone-white highlights:
+# its heals, wards and bonds (Lifeblood) a crimson core (ember-3) over a
+# deep garnet glow (ember-1), the brightest heals a pale blood-white core
+# (ember-6) over garnet (ember-2, -3); its damage and control (Blood) dark
+# garnet (ember-2) over the deepest garnet (ember-1), or a bone-white core
+# (obsidian-12) over garnet for the hook, the interrupt, the swoon and the
+# hardened-blood plates. Told apart from the Gladiator's bleeds (ember-3
+# over ember-2, at the feet and the chest) by the garnet glow and its own
+# motion (drops falling at the chest, a thin trickle, heavy still motes at
+# the feet), from the Sunwarden's ember by having no gold or orange
+# (ember-4, -5) at all, and from the Riftcaller's fire by having no sky.
+# Nothing is brown.
+# Its links read to both sides: the bond tether (bond_tether.rs, ADR
+# 0113) stays the side's colour (teal for the viewer's team, ember for the
+# other); each time a link moves health (Kinbond's share of a blow, a
+# bond's overheal, Communion of Blood's split and echo, Exchanged Hearts'
+# swap) a thin crimson pulse runs along it (the link ability's `trail`,
+# spell_vfx::on_transferred): a share of a blow from the struck unit to
+# the one that takes the share, a heal's echo or a bond's overheal from
+# the unit healed to the one that gains it, the swap from the unit that
+# lost health to the one that gained it. Every spell it pays in health bursts a small
+# crimson bleed at its chest as the cast completes (`costs.health`
+# below, for every class; none while Ichor Carapace pays in Blood).
+# Every spell plays the cast gesture; Threadwalk and Quickened Pulse play
+# none (no step or sprint clip; the run plays from the movement). It holds
+# nothing: a caster with no weapon of its own (ADR 0127), and no swings.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, flight, motes, pulse or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Lifeprice: a small crimson bleed at the chest as a caster pays a spell's
+# health cost (`costs.health`), a few drops flying out.
+[vfx.lifeprice]
+tint = { core = "ember-3", glow = "ember-1" }
+impact = { shards = 5, size = 0.32, duration_ms = 280, brightness = 1.7 }
+
+# Vital Offering: a heartbeat glow in the hand through the 1.5 s cast, a
+# slow crimson drop arcing to the ally and a soft burst.
+[vfx.vital-offering]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 1.2, flash_ms = 220, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.13, speed = 18.0, max_flight_ms = 440, arc = 0.6, tail = 1.0, brightness = 2.2 }
+impact = { shards = 6, size = 0.6, duration_ms = 420, brightness = 2.0 }
+
+# Crimson Font: a slow seven-pointed glyph of blood in the 5 m pool for its
+# 6 s, a small crimson welling on each ally it heals each second.
+[vfx.crimson-font]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+impact = { shards = 5, size = 0.45, duration_ms = 340, periodic = 0.5, brightness = 1.8 }
+ground = { points = 7, size = 0.85, width = 0.1, spin = 0.03, phases = [1.0, 1.2, 1.2], brightness = 1.6 }
+
+# Red Wellspring: the big heal, a pale-hearted fountain of blood: a bright
+# glow growing through the 2.5 s cast, a high arcing orb and the kit's
+# largest healing burst.
+[vfx.red-wellspring]
+tint = { core = "ember-6", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 1.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "orb", size = 0.22, speed = 16.0, max_flight_ms = 480, arc = 0.9, tail = 1.2, brightness = 2.6 }
+impact = { shards = 12, size = 0.9, duration_ms = 480, brightness = 2.6 }
+
+# Communion of Blood: a wide crimson flash, three slow crimson motes about
+# each linked unit's chest for the 8 s (the red web), and a thin crimson
+# pulse along the tether each time a blow is split or a heal echoes.
+[vfx.communion-of-blood]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
+impact = { shards = 8, size = 0.7, duration_ms = 420, brightness = 2.2 }
+aura = { motes = 3, radius = 0.55, height = 1.2, size = 0.08, spin = 0.2, bob = 0.1, brightness = 1.6 }
+trail = { width = 0.08, duration_ms = 500, height = 1.1, brightness = 2.0 }
+
+# Clotting Ward: a pale bone-gloss drop to the ally, then six plates of
+# hardened blood turning about it while the shield holds.
+[vfx.clotting-ward]
+tint = { core = "obsidian-12", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 24.0, max_flight_ms = 400, arc = 0.4, tail = 0.8, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 340, brightness = 1.8 }
+aura = { motes = 6, radius = 0.55, height = 0.95, size = 0.1, spin = 0.3, bob = 0.05, brightness = 1.4 }
+
+# Opened Artery: the emergency save, a thick fast spurt of pale blood to
+# the ally and a wide, bright burst.
+[vfx.opened-artery]
+tint = { core = "ember-6", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "shard", size = 0.22, speed = 40.0, max_flight_ms = 320, arc = 0.25, tail = 2.0, brightness = 3.0 }
+impact = { shards = 14, size = 1.0, duration_ms = 440, brightness = 2.8 }
+
+# Vein Hook: the basic cast, a bone-white barbed hook trailing garnet; it
+# bursts small on the enemy and flies back to the hand with the life it
+# leeches.
+[vfx.vein-hook]
+tint = { core = "obsidian-12", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.9 }
+projectile = { shape = "shard", size = 0.16, speed = 32.0, max_flight_ms = 380, arc = 0.15, tail = 1.4, brightness = 2.2, returns = true }
+impact = { shards = 6, size = 0.42, duration_ms = 260, brightness = 2.0 }
+
+# Bursting Vessels: no flight, the veins burst from within: a wide dark
+# burst on the enemy, then six drops falling slowly at the chest while it
+# bleeds, a small burst each second.
+[vfx.bursting-vessels]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 14, size = 0.85, duration_ms = 400, periodic = 0.35, brightness = 2.6 }
+aura = { motes = 6, radius = 0.25, height = 0.6, size = 0.05, spin = 0.05, bob = 0.4, brightness = 1.2 }
+
+# Curdle: the interrupt, a thin bone-white needle, the fastest flight of
+# the kit, and a sharp burst at the throat.
+[vfx.curdle]
+tint = { core = "obsidian-12", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.1, speed = 50.0, max_flight_ms = 260, arc = 0.0, tail = 1.4, brightness = 2.0 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.2 }
+
+# Heartseize: a crimson orb and a heavy burst, then two large motes held
+# still and tight at the chest while the stun lasts (the gripped heart).
+[vfx.heartseize]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.16, speed = 30.0, max_flight_ms = 340, arc = 0.2, tail = 1.0, brightness = 2.4 }
+impact = { shards = 10, size = 0.65, duration_ms = 340, brightness = 2.4 }
+aura = { motes = 2, radius = 0.18, height = 1.25, size = 0.1, spin = 0.0, bob = 0.02, brightness = 2.0 }
+
+# Bloodless Swoon: the colour drained: a slow pale orb through the 1.7 s
+# cast, then four dim pale motes drifting slowly over the head while the
+# incapacitate lasts.
+[vfx.bloodless-swoon]
+tint = { core = "obsidian-12", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.8, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.15, speed = 16.0, max_flight_ms = 480, arc = 0.7, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 360, brightness = 1.4 }
+aura = { motes = 4, radius = 0.28, height = 1.95, size = 0.07, spin = 0.06, bob = 0.22, brightness = 1.0 }
+
+# Vertigo Bloom: a pale crimson ring swept round the Bloodbinder at head
+# height through the 7 m, a burst on each enemy caught, and three quick
+# dizzy motes about each head while it lasts.
+[vfx.vertigo-bloom]
+tint = { core = "ember-6", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+swing = { arc = 360.0, radius = 3.5, width = 0.4, height = 1.4, tilt = 0.0, duration_ms = 480, brightness = 1.8 }
+impact = { shards = 7, size = 0.45, duration_ms = 300, brightness = 1.8 }
+aura = { motes = 3, radius = 0.3, height = 1.85, size = 0.06, spin = 1.2, bob = 0.1, brightness = 1.4 }
+
+# Leaden Veins: a heavy dark shard, and six heavy garnet motes barely
+# turning in a wide ring at the feet while the slow lasts.
+[vfx.leaden-veins]
+tint = { core = "ember-2", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.16, speed = 26.0, max_flight_ms = 380, arc = 0.3, tail = 1.0, brightness = 2.4 }
+impact = { shards = 5, size = 0.4, duration_ms = 280, brightness = 2.2 }
+aura = { motes = 6, radius = 0.5, height = 0.1, size = 0.08, spin = 0.05, bob = 0.02, brightness = 1.5 }
+
+# Congealing Pool: a five-pointed garnet glyph in the 5 m puddle, brightest
+# as it sets (its warning) and still while it holds, a burst on each enemy
+# rooted, and eight thick still motes clotted about the feet.
+[vfx.congealing-pool]
+tint = { core = "ember-2", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 8, size = 0.5, duration_ms = 320, brightness = 2.2 }
+aura = { motes = 8, radius = 0.38, height = 0.05, size = 0.08, spin = 0.0, bob = 0.03, brightness = 1.6 }
+ground = { points = 5, size = 0.85, width = 0.12, spin = 0.0, phases = [0.8, 1.5, 1.1], brightness = 1.6 }
+
+# Ichor Carapace: the major defence, a bright crimson flash and a dense
+# shell of ten motes about the whole body for its 6 s.
+[vfx.ichor-carapace]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
+aura = { motes = 10, radius = 0.65, height = 1.0, size = 0.09, spin = 0.25, bob = 0.45, brightness = 1.8 }
+
+# Coagulant Skin: three large pale plates turning slowly high about the
+# shoulders for its 8 s.
+[vfx.coagulant-skin]
+tint = { core = "obsidian-12", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 3, radius = 0.5, height = 1.45, size = 0.12, spin = 0.08, bob = 0.04, brightness = 1.3 }
+
+# Reclaim the Spilled: spilled blood drawn back in, a rising crimson burst
+# on the Bloodbinder.
+[vfx.reclaim-the-spilled]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 10, size = 0.7, duration_ms = 440, brightness = 2.2 }
+
+# Threadwalk: a crimson streak along the bond from where the Bloodbinder
+# left to beside its partner (no clip: no step clip exists).
+[vfx.threadwalk]
+tint = { core = "ember-3", glow = "ember-2" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+trail = { width = 0.3, duration_ms = 420, height = 1.1, brightness = 2.4 }
+
+# Quickened Pulse: a quick pale pulse at the feet, seven small motes
+# racing close round them for the 4 s (no clip: the run plays from the
+# movement).
+[vfx.quickened-pulse]
+tint = { core = "ember-6", glow = "ember-3" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 7, radius = 0.22, height = 0.12, size = 0.045, spin = 1.9, bob = 0.05, brightness = 1.7 }
+
+# Thinned Blood: a thin crimson thread to the enemy, then five fine motes
+# trickling up and down close about the chest for its 12 s, a faint burst
+# on each tick of the bleed.
+[vfx.thinned-blood]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
+projectile = { shape = "shard", size = 0.1, speed = 30.0, max_flight_ms = 380, arc = 0.2, tail = 1.2, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.3, brightness = 1.6 }
+aura = { motes = 5, radius = 0.2, height = 1.1, size = 0.04, spin = 0.4, bob = 0.5, brightness = 1.0 }
+
+# Shoulder the Wound: a pale drop to the ally and a wide shatter of the
+# harm it lifts.
+[vfx.shoulder-the-wound]
+tint = { core = "obsidian-12", glow = "ember-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.12, speed = 26.0, max_flight_ms = 400, arc = 0.5, tail = 0.8, brightness = 1.8 }
+impact = { shards = 11, size = 0.6, duration_ms = 360, brightness = 2.0 }
+
+# Kinbond: a thin crimson thread flying to the ally, two small crimson
+# motes knotted about its chest for as long as the bond holds, and a thin
+# crimson pulse along the tether each time a share of a blow or an
+# overheal crosses it.
+[vfx.kinbond]
+tint = { core = "ember-3", glow = "ember-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.08, speed = 28.0, max_flight_ms = 420, arc = 0.3, tail = 2.2, brightness = 2.0 }
+impact = { shards = 5, size = 0.4, duration_ms = 300, brightness = 1.6 }
+aura = { motes = 2, radius = 0.4, height = 1.1, size = 0.07, spin = 0.15, bob = 0.05, brightness = 1.3 }
+trail = { width = 0.06, duration_ms = 450, height = 1.1, brightness = 2.0 }
+
+# Exchanged Hearts: a bright pale flash, and a wide pale pulse running
+# from the one who gave health to the one who took it (the swap draws no
+# flight: it lands without a blow).
+[vfx.exchanged-hearts]
+tint = { core = "ember-6", glow = "ember-2" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.6 }
+trail = { width = 0.16, duration_ms = 600, height = 1.2, brightness = 2.6 }
+
+# What a cast costs, for every class (ADR 0108): `health`, the burst on a
+# caster as it pays a spell's health cost.
+[costs]
+health = "lifeprice"
+
+# ---- The Tidesinger (Phase 3 step e; docs/classes/tidesinger.md) -------
+#
+# The sea in deep blue-green and foam white, with pearl highlights: every
+# look glows over the deep sea, cerulean (cerulean-1), the deep slate
+# swell (stone-1) or the abyss (teal-1), under a foam-white (night-12),
+# spray (stone-7), sea-foam (teal-5) or pearl-nacre (arcane-6) core. Her
+# Tide (moving water: heals that cost Cadence, damage, displacement,
+# defences) is mostly foam and sea-foam over cerulean; her Song (the
+# voice: Lilting Rill, the cleanses, sleep, stun, the interrupt) mostly
+# pearl over cerulean or slate. Told apart from the Riftcaller's cold
+# white-blue by having no sky swatch at all (its glows are sky, ours are
+# cerulean, slate and abyss), and from the Necromancer's grave-teal by
+# never using its teal glows (teal-2, -3) or its arcane violet; where a
+# mote's colours still sit near another class's, its motion differs
+# (`marks_apart`). Nothing is brown.
+# Her peels read as water moving: Spindrift Ring a ring of spray swept
+# about her, Rolling Breaker and Dragging Eddy's pull a foam ribbon
+# behind each unit moved, Drawn Ashore a wide wave carrying the ally,
+# Wavecrest Glide the crest she rides; Dragging Eddy a whirlpool glyph
+# turning in its circle for its 6 s. Brimwater's 8 m ring and Rolling
+# Breaker's 18 m strip show on the ground while each is cast, as every
+# timed ground or line cast's footprint does (ground_areas.rs: the side's
+# colour, teal for the viewer's team, ember for the other), with
+# Brimwater's glyph inside. Call and Response's beat: a ring of droplets
+# under a Tidesinger while her beat is open (`tempo.beat` below), for
+# every viewer.
+# Every spell plays the cast gesture; Wavecrest Glide and Flowing Stride
+# play none (the run plays from the movement), nor does Sink Beneath (no
+# melt clip exists). It holds nothing: a caster with no weapon of its own
+# (ADR 0127), and no swings. Nothing here changes who sees what: a unit
+# hidden from a viewer draws no flash, flight, motes or trail
+# (spell_vfx.rs, ADR 0109, 0112). Proposed, pending the user's review
+# (docs/UI-REVIEW.md).
+
+# Lilting Rill: a small pearl note arcing high to the ally, four motes
+# curling slowly about its middle while the current heals, a faint burst
+# on each pulse.
+[vfx.lilting-rill]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.11, speed = 20.0, max_flight_ms = 440, arc = 0.8, tail = 1.1, brightness = 1.8 }
+impact = { shards = 5, size = 0.4, duration_ms = 300, periodic = 0.4, brightness = 1.6 }
+aura = { motes = 4, radius = 0.45, height = 0.9, size = 0.06, spin = 0.5, bob = 0.3, brightness = 1.3 }
+
+# Mounting Swell: a sea-foam glow rising in the hand through the 2 s cast,
+# a heavy orb climbing to the ally and a tall burst.
+[vfx.mounting-swell]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.8, flash_ms = 260, brightness = 2.4 }
+projectile = { shape = "orb", size = 0.2, speed = 16.0, max_flight_ms = 480, arc = 1.0, tail = 1.2, brightness = 2.4 }
+impact = { shards = 12, size = 0.85, duration_ms = 460, brightness = 2.4 }
+
+# Brimwater: a slow swelling glow through the 2.5 s cast, an eight-pointed
+# glyph inside its ring on the ground while it is cast (the ring is the
+# side's, ground_areas.rs), and a burst on each ally it heals.
+[vfx.brimwater]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.6, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 9, size = 0.7, duration_ms = 420, brightness = 2.2 }
+ground = { points = 8, size = 0.85, width = 0.1, spin = 0.05, phases = [1.0, 1.3, 1.0], brightness = 1.6 }
+
+# Floodtide Canticle: a foam-white column of water turning about the
+# singer for as long as she sings (the channel's swing), and a burst on
+# each ally every pulse.
+[vfx.floodtide-canticle]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 1.2, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 300.0, radius = 1.3, width = 0.7, height = 1.1, tilt = 0.0, duration_ms = 400, spin = 0.6, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 360, brightness = 1.8 }
+
+# Breakwater Veil: a spray-white orb to the ally, then six motes standing
+# as a curved wall about it while the shield holds (and its speed after).
+[vfx.breakwater-veil]
+tint = { core = "stone-7", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.15, speed = 26.0, max_flight_ms = 400, arc = 0.4, tail = 0.9, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 340, brightness = 1.9 }
+aura = { motes = 6, radius = 0.78, height = 1.0, size = 0.1, spin = -0.25, bob = 0.06, brightness = 1.4 }
+
+# Drawn Ashore: the save, a fast foam shard, a wide burst, then a broad
+# low wave behind the ally as it is carried to her.
+[vfx.drawn-ashore]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 260, brightness = 2.6 }
+projectile = { shape = "shard", size = 0.2, speed = 40.0, max_flight_ms = 320, arc = 0.3, tail = 1.8, brightness = 2.6 }
+impact = { shards = 14, size = 0.95, duration_ms = 440, brightness = 2.6 }
+trail = { width = 0.7, duration_ms = 600, height = 0.5, brightness = 2.2 }
+
+# Saltlash: the basic spell, a sea-foam lash over the slate swell, a sharp
+# burst, and six salt motes skipping quickly about the feet while the
+# slow lasts.
+[vfx.saltlash]
+tint = { core = "teal-5", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.15, speed = 36.0, max_flight_ms = 340, arc = 0.15, tail = 1.6, brightness = 2.2 }
+impact = { shards = 7, size = 0.45, duration_ms = 260, brightness = 2.0 }
+aura = { motes = 6, radius = 0.32, height = 0.12, size = 0.045, spin = 0.9, bob = 0.15, brightness = 1.3 }
+
+# Drowned Note: the interrupt, a pearl needle, the kit's fastest flight,
+# and a sharp burst at the throat.
+[vfx.drowned-note]
+tint = { core = "arcane-6", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.1, speed = 48.0, max_flight_ms = 260, arc = 0.0, tail = 1.4, brightness = 2.0 }
+impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.2 }
+
+# Sunken Bell: a heavy spray orb, a ringing burst, then two large still
+# motes held close at the head while the stun lasts (the bell inside it).
+[vfx.sunken-bell]
+tint = { core = "stone-7", glow = "teal-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.17, speed = 26.0, max_flight_ms = 360, arc = 0.25, tail = 0.9, brightness = 2.2 }
+impact = { shards = 12, size = 0.7, duration_ms = 380, brightness = 2.2 }
+aura = { motes = 2, radius = 0.2, height = 1.75, size = 0.12, spin = 0.0, bob = 0.0, brightness = 1.7 }
+
+# Shoalsleep Air: a soft pearl glow through the 1.7 s cast, a slow drifting
+# orb, then five dim motes rocking over the head while the sleep lasts.
+[vfx.shoalsleep-air]
+tint = { core = "arcane-6", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.7, flash_ms = 240, brightness = 1.6 }
+projectile = { shape = "orb", size = 0.13, speed = 15.0, max_flight_ms = 500, arc = 0.8, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 380, brightness = 1.4 }
+aura = { motes = 5, radius = 0.45, height = 2.05, size = 0.07, spin = 0.12, bob = 0.4, brightness = 0.9 }
+
+# Saltmouth: a foam shard, a small choking burst, and five salt motes
+# turning tight about the mouth while the silence lasts.
+[vfx.saltmouth]
+tint = { core = "night-12", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+projectile = { shape = "shard", size = 0.13, speed = 34.0, max_flight_ms = 340, arc = 0.1, tail = 1.2, brightness = 2.2 }
+impact = { shards = 7, size = 0.4, duration_ms = 280, brightness = 2.0 }
+aura = { motes = 5, radius = 0.14, height = 1.6, size = 0.045, spin = 0.9, bob = 0.03, brightness = 1.4 }
+
+# Dragging Eddy: a whirlpool, a six-armed sea-foam glyph turning fast in
+# its 7 m circle for its 6 s; five motes swirling the other way about the
+# feet of each enemy it slows; a foam ribbon behind each one it drags in.
+[vfx.dragging-eddy]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+aura = { motes = 5, radius = 0.55, height = 0.06, size = 0.06, spin = -1.4, bob = 0.02, brightness = 1.4 }
+ground = { size = 0.9, points = 6, width = 0.14, spin = 0.35, phases = [0.8, 1.2, 1.1], brightness = 1.7 }
+trail = { width = 0.3, duration_ms = 420, height = 0.4, brightness = 2.0 }
+
+# Spindrift Ring: a ring of foam swept round her at knee height through
+# its 8 m, a burst on each enemy thrown, and a spray ribbon behind each.
+[vfx.spindrift-ring]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
+swing = { arc = 360.0, radius = 4.0, width = 0.7, height = 0.5, tilt = 0.0, duration_ms = 420, brightness = 2.2 }
+impact = { shards = 8, size = 0.5, duration_ms = 300, brightness = 2.0 }
+trail = { width = 0.45, duration_ms = 450, height = 0.9, brightness = 2.2 }
+
+# Rolling Breaker: a slate-and-foam glow through the 1.5 s cast while its
+# strip shows on the ground (ground_areas.rs), a heavy burst on the enemy
+# it names, and a breaking-wave ribbon behind each enemy pushed.
+[vfx.rolling-breaker]
+tint = { core = "night-12", glow = "stone-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 1.0, flash_ms = 260, brightness = 2.2 }
+impact = { shards = 10, size = 0.65, duration_ms = 360, brightness = 2.2 }
+trail = { width = 0.55, duration_ms = 480, height = 0.6, brightness = 2.2 }
+
+# Sink Beneath: she melts into a pool: a wide burst, then nine dark motes
+# lying flat and still about her feet for its 4 s (no clip: no melt clip
+# exists).
+[vfx.sink-beneath]
+tint = { core = "teal-5", glow = "stone-1" }
+cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+impact = { shards = 10, size = 0.8, duration_ms = 420, brightness = 2.0 }
+aura = { motes = 9, radius = 0.72, height = 0.03, size = 0.08, spin = 0.1, bob = 0.0, brightness = 1.2 }
+
+# Nacre Mantle: four large pearl plates turning slowly about the shoulders
+# for its 8 s.
+[vfx.nacre-mantle]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.2 }
+aura = { motes = 4, radius = 0.46, height = 1.4, size = 0.12, spin = 0.15, bob = 0.04, brightness = 1.4 }
+
+# Freshet: a spring of fresh water, a rising sea-foam burst on her.
+[vfx.freshet]
+tint = { core = "teal-5", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+impact = { shards = 9, size = 0.6, duration_ms = 400, brightness = 2.2 }
+
+# Wavecrest Glide: a broad foam crest under her as she rides 12 m (no
+# clip: the run plays from the movement).
+[vfx.wavecrest-glide]
+tint = { core = "night-12", glow = "cerulean-1" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
+trail = { width = 0.65, duration_ms = 480, height = 0.35, brightness = 2.4 }
+
+# Flowing Stride: a splash at the feet and six small motes racing close
+# round them for its 5 s (no clip: the run plays from the movement).
+[vfx.flowing-stride]
+tint = { core = "teal-5", glow = "stone-1" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 6, radius = 0.26, height = 0.14, size = 0.045, spin = 1.7, bob = 0.12, brightness = 1.6 }
+
+# Clearwater Rinse: a clear foam orb to the friend and a wide bright
+# shatter of the harm it washes away.
+[vfx.clearwater-rinse]
+tint = { core = "night-12", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 28.0, max_flight_ms = 380, arc = 0.45, tail = 0.9, brightness = 2.0 }
+impact = { shards = 12, size = 0.65, duration_ms = 380, brightness = 2.2 }
+
+# Clearing Refrain: a pearl flash as the rain is sung, and a soft burst on
+# each ally it rinses.
+[vfx.clearing-refrain]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 8, size = 0.55, duration_ms = 420, brightness = 1.7 }
+
+# Hollow of the Wave: a spray orb to the friend, then seven motes curling
+# high over it, the hollow of the wave, for its 6 s.
+[vfx.hollow-of-the-wave]
+tint = { core = "stone-7", glow = "cerulean-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.15, speed = 24.0, max_flight_ms = 420, arc = 0.6, tail = 1.0, brightness = 2.0 }
+impact = { shards = 9, size = 0.6, duration_ms = 380, brightness = 2.0 }
+aura = { motes = 7, radius = 0.72, height = 1.25, size = 0.07, spin = -0.35, bob = 0.5, brightness = 1.3 }
+
+# Call and Response's beat (`tempo.beat`): a ring of eight pearl droplets
+# lying wide under a Tidesinger, pulsing, while her beat is open (the next
+# spell of her other school is on the beat).
+[vfx.on-the-beat]
+tint = { core = "arcane-6", glow = "cerulean-1" }
+aura = { motes = 8, radius = 0.95, height = 0.04, size = 0.05, spin = 0.3, bob = 0.0, brightness = 1.3 }
+
+# A fighter's tempo (ADR 0108), for every class: `beat`, the ring under a
+# fighter while its beat is open (the Tidesinger's Call and Response).
+[tempo]
+beat = "on-the-beat"
+
+# ---- The Wildkeeper (Phase 3 step e; docs/classes/wildkeeper.md) -------
+#
+# The deep woods: a pale lichen core (leaf-6, -7), pollen and sap gold
+# (gold-5, -6) or pale heartwood (sand-7) over a deep moss shade (leaf-1),
+# amber sap (gold-3) or black bark (night-5). Apart from the PlagueDoctor's
+# poison (bright green over the mid greens leaf-2 to -4, bile yellow over
+# green): no glow of the Wildkeeper is a mid green, and none of it
+# borrows the Necromancer's teal, the Tidesinger's sea or the Riftcaller's
+# sky. Nothing is brown: bark is drawn black (night-5), heartwood pale.
+# Its relayed heals keep the relay thread (relay_thread.rs) from the hound
+# to the ally; the hound's commands burst on their target with no flight
+# from the keeper (the hound acts, not the keeper's hand), and its leaps
+# (Bowl Over, Stand Over) leave a ribbon behind the hound. Stand Over's
+# link pulses from the friend to the hound each time it takes a share of a
+# blow (ADR 0113), along the same ribbon look. Every spell and command
+# plays the cast gesture (a call to the hound); Sink to the Roots, Trade
+# Ground and Loping Stride play none (no sink clip; the run plays from the
+# movement). It holds nothing: a caster with no weapon of its own (ADR
+# 0127), and no weapon swings.
+# The Rootbound Hound has looks of its own (the `units` entry below): its
+# bite, its regrowth, its lichen eyes on the placeholder body, and its
+# orders, which only its keeper sees: a ward ring on the ally it guards, a
+# snapping ring at the feet of the enemy it harries, and a burst on the
+# hound as it comes back to heel. Enemies see the hound's bites, leaps and
+# the controls it lays like anything else.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).
+
+# Seedbloom: a small lichen seed lobbed to the ally, then four buds turning
+# slowly about the waist for the 12 s, a small bloom on each pulse.
+[vfx.seedbloom]
+tint = { core = "leaf-6", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 420, arc = 0.7, tail = 0.6, brightness = 1.8 }
+impact = { shards = 4, size = 0.35, duration_ms = 320, periodic = 0.5, brightness = 1.6 }
+aura = { motes = 4, radius = 0.38, height = 0.65, size = 0.05, spin = 0.25, bob = 0.15, brightness = 1.2 }
+
+# Heartwood Mend: the big heal, a gold sap glow growing through the 2 s
+# cast, a heavy arcing drop of sap and the kit's largest healing burst.
+[vfx.heartwood-mend]
+tint = { core = "gold-6", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.28, pulse_hz = 1.5, flash_ms = 260, brightness = 2.2 }
+projectile = { shape = "orb", size = 0.18, speed = 18.0, max_flight_ms = 460, arc = 0.6, tail = 1.2, brightness = 2.2 }
+impact = { shards = 11, size = 0.85, duration_ms = 440, brightness = 2.2 }
+
+# Pack Oath: an eight-pointed glyph of moss turning slowly in the 8 m ring
+# that follows the hound, a small bloom on each ally it heals each second,
+# and a low ring of lichen motes about the hound while the ring is on it.
+[vfx.pack-oath]
+tint = { core = "leaf-7", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 300, brightness = 2.2 }
+impact = { shards = 4, size = 0.4, duration_ms = 320, periodic = 0.5, brightness = 1.6 }
+ground = { points = 8, size = 0.9, width = 0.08, spin = 0.05, phases = [1.0, 1.2, 1.0], brightness = 1.5 }
+aura = { motes = 6, radius = 0.72, height = 0.3, size = 0.06, spin = 0.15, bob = 0.05, brightness = 1.2 }
+
+# Lichen Mantle: pale lichen plates on black bark, nine large motes close
+# about the body, turning backwards, while the shield holds.
+[vfx.lichen-mantle]
+tint = { core = "leaf-7", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+projectile = { shape = "orb", size = 0.13, speed = 24.0, max_flight_ms = 400, arc = 0.4, tail = 0.8, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 360, brightness = 1.8 }
+aura = { motes = 9, radius = 0.38, height = 1.0, size = 0.08, spin = -0.25, bob = 0.3, brightness = 1.2 }
+
+# Stand Over: the hound's leap to the friend leaves a pale heartwood
+# ribbon, a burst as they are healed, two guard-lights over them while
+# the link lasts, and a pulse from the friend to the hound along the link
+# for each share of a blow it takes.
+[vfx.stand-over]
+tint = { core = "sand-7", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 9, size = 0.7, duration_ms = 400, brightness = 2.0 }
+aura = { motes = 2, radius = 0.85, height = 1.35, size = 0.1, spin = 0.9, bob = 0.05, brightness = 1.6 }
+trail = { width = 0.45, duration_ms = 420, height = 0.9, brightness = 1.8 }
+
+# Briarcut: the basic cast, a thorned pale-green shard on a black trail, a
+# small burst of thorns.
+[vfx.briarcut]
+tint = { core = "leaf-7", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.8 }
+projectile = { shape = "shard", size = 0.16, speed = 34.0, max_flight_ms = 380, arc = 0.05, tail = 1.8, brightness = 2.2 }
+impact = { shards = 6, size = 0.45, duration_ms = 280, brightness = 1.8 }
+
+# Gnawing Brambles: black brambles burst from the ground under the enemy
+# (no flight) and climb its legs for the 6 s, turning the other way, a
+# small burst of thorns on each pulse.
+[vfx.gnawing-brambles]
+tint = { core = "leaf-6", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+impact = { shards = 7, size = 0.5, duration_ms = 300, periodic = 0.4, brightness = 1.8 }
+aura = { motes = 6, radius = 0.3, height = 0.45, size = 0.06, spin = -0.3, bob = 0.3, brightness = 1.2 }
+
+# Sharp Bark: a hound command; the keeper calls, the bark bursts on the
+# enemy whose cast it stops (no flight: the hound barks, not the hand).
+[vfx.sharp-bark]
+tint = { core = "gold-5", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
+impact = { shards = 10, size = 0.5, duration_ms = 280, brightness = 2.0 }
+
+# Bowl Over: the hound's leap leaves a ribbon of black bark, a heavy burst
+# as it knocks the enemy flat, and a tight quick ring of pale stars over
+# its head while the stun lasts.
+[vfx.bowl-over]
+tint = { core = "sand-7", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 12, size = 0.85, duration_ms = 380, brightness = 2.4 }
+aura = { motes = 5, radius = 0.18, height = 2.2, size = 0.05, spin = 0.8, bob = 0.15, brightness = 1.6 }
+trail = { width = 0.4, duration_ms = 380, height = 0.6, brightness = 1.8 }
+
+# Drowsing Pollen: a slow drift of gold pollen through the 1.7 s cast,
+# floating high to the enemy, then dim pollen rocking over its head
+# while it sleeps.
+[vfx.drowsing-pollen]
+tint = { core = "gold-5", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 1.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.15, speed = 12.0, max_flight_ms = 520, arc = 0.8, tail = 0.8, brightness = 1.6 }
+impact = { shards = 6, size = 0.5, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 6, radius = 0.35, height = 1.95, size = 0.05, spin = 0.1, bob = 0.35, brightness = 0.9 }
+
+# Bristling Howl: a four-pointed glyph round the hound, brightest in its
+# 0.4 s warning (the telegraph enemies can read), a burst on each enemy
+# feared and a ring of gold motes whirling backwards about their heads
+# while the fear lasts.
+[vfx.bristling-howl]
+tint = { core = "gold-6", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+impact = { shards = 7, size = 0.55, duration_ms = 320, brightness = 1.8 }
+ground = { points = 4, size = 1.0, width = 0.1, spin = 0.0, phases = [1.4, 2.0, 0.6], brightness = 1.8 }
+aura = { motes = 5, radius = 0.45, height = 1.7, size = 0.06, spin = -0.6, bob = 0.2, brightness = 1.4 }
+
+# Send the Hound: the keeper's call, a brief gold flash; the order itself
+# is the hound's own mark (its `units` entry), seen by its keeper.
+[vfx.send-the-hound]
+tint = { core = "gold-5", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+
+# Heaving Roots: a ring of roots swept all round the keeper at the feet,
+# low ribbons behind each enemy thrown, and still root motes gripping the
+# feet while the root lasts.
+[vfx.heaving-roots]
+tint = { core = "sand-7", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+swing = { arc = 360.0, radius = 3.0, width = 0.5, height = 0.3, tilt = 0.0, duration_ms = 380, brightness = 1.8 }
+impact = { shards = 8, size = 0.6, duration_ms = 320, brightness = 1.8 }
+aura = { motes = 8, radius = 0.5, height = 0.05, size = 0.07, spin = 0.0, bob = 0.08, brightness = 1.3 }
+trail = { width = 0.35, duration_ms = 380, height = 0.4, brightness = 1.6 }
+
+# Sink to the Roots: a wide, still bed of lichen motes where the keeper
+# sank for the 4 s, and a streak from there to the hound as it rises
+# beside it (no clip: no sink clip exists).
+[vfx.sink-to-the-roots]
+tint = { core = "leaf-7", glow = "leaf-1" }
+cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
+impact = { shards = 4, size = 0.35, duration_ms = 300, periodic = 0.4, brightness = 1.4 }
+aura = { motes = 10, radius = 0.75, height = 0.04, size = 0.07, spin = 0.08, bob = 0.0, brightness = 1.3 }
+trail = { width = 0.5, duration_ms = 520, height = 0.3, brightness = 1.6 }
+
+# Mossguard: moss and bark plates about the arms, eight motes turning
+# slowly at the chest for the 8 s.
+[vfx.mossguard]
+tint = { core = "leaf-6", glow = "night-5" }
+clip = "cast"
+cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
+aura = { motes = 8, radius = 0.6, height = 1.15, size = 0.09, spin = 0.5, bob = 0.1, brightness = 1.2 }
+
+# Sap Draught: a gold glint at the hand and a warm sap burst on the
+# keeper.
+[vfx.sap-draught]
+tint = { core = "gold-6", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+impact = { shards = 7, size = 0.55, duration_ms = 360, brightness = 1.8 }
+
+# Trade Ground: a lichen streak each way as the keeper and the hound swap
+# (no clip: no swap clip exists).
+[vfx.trade-ground]
+tint = { core = "leaf-7", glow = "leaf-1" }
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+trail = { width = 0.4, duration_ms = 460, height = 1.0, brightness = 1.8 }
+
+# Loping Stride: quick gold motes at the feet of the keeper and the hound
+# for the 4 s (no clip: the run plays from the movement).
+[vfx.loping-stride]
+tint = { core = "gold-5", glow = "leaf-1" }
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+aura = { motes = 5, radius = 0.4, height = 0.08, size = 0.05, spin = 1.6, bob = 0.03, brightness = 1.4 }
+
+# Gnaw Away: the hound tears at the enemy, a wide shatter of heartwood and
+# sap, the ward it rips off (the kit's widest burst).
+[vfx.gnaw-away]
+tint = { core = "sand-7", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
+impact = { shards = 14, size = 0.9, duration_ms = 380, brightness = 2.2 }
+
+# Draw Out the Venom: a quick pale mote to the ally and a burst of lichen
+# and amber as the venom is drawn.
+[vfx.draw-out-the-venom]
+tint = { core = "leaf-7", glow = "gold-3" }
+clip = "cast"
+cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 1.8 }
+projectile = { shape = "orb", size = 0.12, speed = 26.0, max_flight_ms = 380, arc = 0.4, tail = 0.8, brightness = 1.8 }
+impact = { shards = 8, size = 0.55, duration_ms = 340, brightness = 1.8 }
+
+# Sheltering Canopy: a broad nine-pointed leaf glyph in the 6 m circle,
+# shown while it is cast and while it stands, and five broad leaves
+# drifting wide and high over each ally inside.
+[vfx.sheltering-canopy]
+tint = { core = "leaf-6", glow = "leaf-1" }
+clip = "cast"
+cast = { size = 0.26, pulse_hz = 1.0, flash_ms = 280, brightness = 2.0 }
+ground = { points = 9, size = 0.95, width = 0.07, spin = 0.02, phases = [1.0, 1.2, 0.9], brightness = 1.5 }
+aura = { motes = 5, radius = 0.85, height = 2.4, size = 0.09, spin = -0.1, bob = 0.15, brightness = 1.2 }
+
+# Harry (the hound's slowing bite while it harries): a small snap on the
+# bitten enemy and gold motes snapping at its feet while the slow lasts.
+[vfx.harry]
+tint = { core = "gold-5", glow = "night-5" }
+impact = { shards = 4, size = 0.35, duration_ms = 260, periodic = 0.6, brightness = 1.6 }
+aura = { motes = 7, radius = 0.3, height = 0.05, size = 0.05, spin = -1.2, bob = 0.05, brightness = 1.2 }
+
+# The Rootbound Hound's own looks: a short low bite in lichen and black
+# bark and a small burst on what it bites; a burst of lichen as it
+# regrows; two lichen-green eyes while it stands, low (a hound's head);
+# and its orders: a sign above it for everyone, a ring on the unit an
+# order marks for its keeper.
+[vfx.hound-bite]
+tint = { core = "leaf-6", glow = "night-5" }
+clip = "attack"
+swing = { arc = 65.0, radius = 0.8, width = 0.14, height = 0.7, tilt = 60.0, duration_ms = 180, brightness = 1.0 }
+impact = { shards = 3, size = 0.22, duration_ms = 160, brightness = 1.0 }
+
+[vfx.hound-regrow]
+tint = { core = "leaf-7", glow = "leaf-1" }
+impact = { shards = 10, size = 0.75, duration_ms = 480, brightness = 2.0 }
+
+[vfx.hound-eyes]
+tint = { core = "leaf-6", glow = "leaf-1" }
+aura = { motes = 2, radius = 0.09, height = 1.0, size = 0.035, spin = 0.15, bob = 0.02, brightness = 1.4 }
+
+# Guard: a slow ward ring of heartwood lights at the guarded ally's waist,
+# a burst as the order is given.
+[vfx.hound-guard]
+tint = { core = "sand-7", glow = "gold-3" }
+impact = { shards = 5, size = 0.45, duration_ms = 320, brightness = 1.6 }
+aura = { motes = 3, radius = 0.7, height = 0.5, size = 0.07, spin = 0.3, bob = 0.04, brightness = 1.3 }
+
+# Harry: a quick gold ring snapping at the harried enemy's feet, turning
+# backwards, a burst as the order is given.
+[vfx.hound-harry]
+tint = { core = "gold-5", glow = "night-5" }
+impact = { shards = 5, size = 0.4, duration_ms = 300, brightness = 1.6 }
+aura = { motes = 3, radius = 0.5, height = 0.15, size = 0.06, spin = -0.9, bob = 0.04, brightness = 1.3 }
+
+# Heel: a burst of lichen on the hound as its keeper calls it back.
+[vfx.hound-heel]
+tint = { core = "leaf-7", glow = "leaf-1" }
+impact = { shards = 4, size = 0.4, duration_ms = 300, brightness = 1.6 }
+
+# The order above the hound, for everyone (the kit's shield and fang, as
+# motes until it has icons): Guard, a steady square of four heartwood
+# lights turning slowly over its back; Harry, two gold points spinning
+# fast the other way, like bared teeth.
+[vfx.hound-guard-sign]
+tint = { core = "sand-7", glow = "gold-3" }
+aura = { motes = 4, radius = 0.13, height = 1.45, size = 0.06, spin = 0.2, bob = 0.03, brightness = 1.5 }
+
+[vfx.hound-harry-sign]
+tint = { core = "gold-5", glow = "night-5" }
+aura = { motes = 2, radius = 0.09, height = 1.4, size = 0.065, spin = -1.55, bob = 0.05, brightness = 1.5 }
+
+# Per summoned unit (ADR 0110, 0127; the Ghoul's above): and for a
+# companion (ADR 0111), its order as a sign above it for everyone
+# (`guard_sign`, `harry_sign`), and its orders' marks for its owner alone:
+# `guard`, motes on the ally it guards; `harry`, motes on the enemy it
+# harries (an `Attack` order); each bursting on that unit as the order is
+# given; `heel`, a burst on the companion as its owner calls it back.
+[units.rootbound_hound]
+swing = "hound-bite"
+rise = "hound-regrow"
+body = "hound-eyes"
+guard = "hound-guard"
+harry = "hound-harry"
+heel = "hound-heel"
+guard_sign = "hound-guard-sign"
+harry_sign = "hound-harry-sign"

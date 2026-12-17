@@ -32,7 +32,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arena_protocol::{
     ClientMessage, ErrorCode, InputFrame, PROTOCOL_VERSION, ServerMessage, WireAppearance,
-    peek_hello_protocol,
+    WireClass, peek_hello_protocol,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{Arena, MAX_ROUND_TICKS};
@@ -80,6 +80,11 @@ pub struct Config {
     pub limits: Limits,
     /// Total ticks in a round before a time-limit draw (`1..=MAX_ROUND_TICKS`).
     pub round_ticks: u64,
+    /// The preparation phase before each match's round (ADR 0119), in
+    /// ticks (`0..=MAX_PREPARATION_TICKS`). `0` here, so tests and tools
+    /// start at once unless they ask; the `arena-world` binary plays the
+    /// combat data's (`round.preparation_ms`) unless told otherwise.
+    pub preparation_ticks: u64,
     /// Hub world limits (ADR 0057).
     pub world_limits: world::WorldLimits,
     pub key: TicketKey,
@@ -100,6 +105,7 @@ impl Config {
             connections_per_address: 12,
             limits: Limits::default(),
             round_ticks: MAX_ROUND_TICKS,
+            preparation_ticks: 0,
             world_limits: world::WorldLimits::default(),
             key,
         }
@@ -154,6 +160,10 @@ const COMMAND_QUEUE: usize = 1024;
 #[derive(Default)]
 struct Registry {
     live: HashMap<u64, mpsc::Sender<Command>>,
+    /// Live matches whose round has its result (ADR 0087): reported to the
+    /// door at once, while the match still lingers on its scoreboard, so
+    /// rewards arrive with it rather than after the linger.
+    decided: HashMap<u64, Arc<results::MatchReport>>,
     /// Ended matches, kept until their tickets expire (and at least
     /// [`ENDED_KEPT`], for the door to hear of the end).
     ended: HashMap<u64, Ended>,
@@ -210,10 +220,12 @@ pub struct MatchStatus {
     pub result: Option<results::MatchReport>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CreateError {
     Draining,
     InvalidTeamSize,
+    /// A seat asked for a class it may not play (ADR 0095).
+    InvalidClass(ticket::ClassError),
 }
 
 impl App {
@@ -281,6 +293,32 @@ impl App {
             .ok_or(CreateError::InvalidTeamSize)
     }
 
+    /// Issues seat tickets where seat `i` plays the class with data id
+    /// `classes[i]` (ADR 0095): a missing entry or `None` is the default
+    /// class; an unknown id or a class that cannot be played yet refuses the
+    /// whole match, as do more classes than seats.
+    pub fn issue_match_with_classes(
+        &self,
+        team_size: usize,
+        spectators: usize,
+        classes: &[Option<&str>],
+    ) -> Result<NewMatch, CreateError> {
+        if self.is_draining() {
+            return Err(CreateError::Draining);
+        }
+        if !(1..=arena_sim::map::MAX_TEAM).contains(&team_size) || classes.len() > 2 * team_size {
+            return Err(CreateError::InvalidTeamSize);
+        }
+        let classes = classes
+            .iter()
+            .map(|id| ticket::seat_class(*id))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(CreateError::InvalidClass)?;
+        let expires = unix_now() + self.config.ticket_ttl.as_secs();
+        ticket::issue_match_with_classes(&self.config.key, team_size, &classes, spectators, expires)
+            .ok_or(CreateError::InvalidTeamSize)
+    }
+
     /// The match a verified ticket names, starting it if this is the first
     /// ticket to arrive. Must be called inside the Tokio runtime.
     fn match_for(self: &Arc<Self>, claims: &Claims) -> Result<mpsc::Sender<Command>, ErrorCode> {
@@ -309,8 +347,12 @@ impl App {
             }
             None => (self.layout.clone(), self.map, self.config.round_ticks),
         };
-        let arena = Arena::practice(layout, team_size)
+        // The server decided every seat's class when it issued the tickets
+        // (ADR 0095); `is_valid` checked each is one a seat may play.
+        let classes = claims.seat_classes().ok_or(ErrorCode::BadTicket)?;
+        let arena = Arena::seated(layout, &classes)
             .and_then(|arena| arena.with_round_limit(round_ticks))
+            .and_then(|arena| arena.with_preparation(self.config.preparation_ticks))
             .ok_or(ErrorCode::BadTicket)?;
         let (sender, receiver) = mpsc::channel(COMMAND_QUEUE);
         matches.live.insert(claims.match_id, sender.clone());
@@ -328,7 +370,13 @@ impl App {
             result = tracing::field::Empty
         );
         span.in_scope(|| {
-            tracing::info!(match_id = %MatchId(id), team_size, "match started by its first connection");
+            // The combat data version (ADR 0092) names the numbers the match plays by.
+            tracing::info!(
+                match_id = %MatchId(id),
+                team_size,
+                combat_data = %arena_sim::data::CombatData::embedded().version_hex(),
+                "match started by its first connection"
+            );
         });
         let session = Session::new(arena, map_hash, self.config.limits, self.metrics.clone());
         tokio::spawn(run_match(
@@ -352,6 +400,7 @@ impl App {
         let now = unix_now();
         let mut matches = self.matches.lock().expect("match registry lock");
         matches.live.remove(&id);
+        matches.decided.remove(&id);
         matches.ended.retain(|_, ended| ended.expires > now);
         let expires = expires.max(now + ENDED_KEPT);
         matches.ended.insert(
@@ -364,13 +413,26 @@ impl App {
         );
     }
 
-    /// Match `id`'s result report, while the server remembers it.
+    /// Live match `id`'s round has its result: the door may hear it before
+    /// the match lingers out (ADR 0087).
+    fn decide_match(&self, id: u64, report: results::MatchReport) {
+        let mut matches = self.matches.lock().expect("match registry lock");
+        if matches.live.contains_key(&id) {
+            matches.decided.insert(id, Arc::new(report));
+        }
+    }
+
+    /// Match `id`'s result report, while the server remembers it: from
+    /// when its round is decided, through its linger, until it is
+    /// forgotten.
     pub fn match_report(&self, id: u64) -> Option<Arc<results::MatchReport>> {
         let matches = self.matches.lock().expect("match registry");
-        matches
-            .ended
-            .get(&id)
-            .and_then(|ended| ended.report.clone())
+        matches.decided.get(&id).cloned().or_else(|| {
+            matches
+                .ended
+                .get(&id)
+                .and_then(|ended| ended.report.clone())
+        })
     }
 }
 
@@ -479,6 +541,7 @@ async fn run_match(
     // flow measured on the server's clock, to diagnose pacing.
     let mut report_at = Instant::now() + Duration::from_secs(5);
     let mut report_from = Instant::now();
+    let mut decided = false;
     loop {
         let mut ticked: Option<(Instant, bool)> = None;
         let mut frames_dropped = 0u64;
@@ -608,6 +671,12 @@ async fn run_match(
                 report_from = started;
                 report_at = started + Duration::from_secs(5);
             }
+        }
+        // The round's result is final once reached: the door may pay it
+        // while the scoreboard lingers.
+        if !decided && let Some(report) = session.report(id) {
+            app.decide_match(id, report);
+            decided = true;
         }
         if session.is_ended() {
             break;
@@ -844,10 +913,9 @@ async fn match_status(State(app): State<Arc<App>>, Path(id): Path<String>) -> Re
     let Some(state) = app.match_state(id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let result = (state == MatchState::Ended)
-        .then(|| app.match_report(id))
-        .flatten()
-        .map(|report| (*report).clone());
+    // The result as soon as the round has one (ADR 0087): a live match
+    // still lingering on its scoreboard reports it too.
+    let result = app.match_report(id).map(|report| (*report).clone());
     let Ok(body) = serde_json::to_vec(&MatchStatus { state, result }) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
@@ -894,6 +962,9 @@ async fn render_metrics(State(app): State<Arc<App>>) -> String {
 struct DevMatchQuery {
     team_size: Option<usize>,
     spectators: Option<usize>,
+    /// Each seat's class by data id, comma-separated in seat order (ADR
+    /// 0095); an empty entry or a missing one is the default class.
+    classes: Option<String>,
 }
 
 async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuery>) -> Response {
@@ -901,11 +972,25 @@ async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuer
     if spectators > 64 {
         return (StatusCode::BAD_REQUEST, "spectators must be at most 64").into_response();
     }
-    match app.issue_match_with_spectators(query.team_size.unwrap_or(1), spectators) {
+    let classes: Vec<Option<&str>> = query
+        .classes
+        .as_deref()
+        .map(|list| {
+            list.split(',')
+                .map(|id| Some(id.trim()).filter(|id| !id.is_empty()))
+                .collect()
+        })
+        .unwrap_or_default();
+    match app.issue_match_with_classes(query.team_size.unwrap_or(1), spectators, &classes) {
         Ok(created) => axum::Json(created).into_response(),
         Err(CreateError::Draining) => (StatusCode::SERVICE_UNAVAILABLE, "draining").into_response(),
-        Err(CreateError::InvalidTeamSize) => {
-            (StatusCode::BAD_REQUEST, "team_size must be 1, 2 or 3").into_response()
+        Err(CreateError::InvalidTeamSize) => (
+            StatusCode::BAD_REQUEST,
+            "team_size must be 1, 2 or 3, with at most one class per seat",
+        )
+            .into_response(),
+        Err(CreateError::InvalidClass(error)) => {
+            (StatusCode::BAD_REQUEST, error.to_string()).into_response()
         }
     }
 }
@@ -984,15 +1069,20 @@ impl RateWindow {
     }
 }
 
+/// What a `Hello` asks for: its ticket bytes, optional appearance choice
+/// and optional class choice.
+pub type Hello = (Vec<u8>, Option<WireAppearance>, Option<WireClass>);
+
 /// Validates the first frame as a current-version `Hello` and returns its
-/// ticket bytes and optional appearance choice.
-pub fn read_hello(frame: &[u8]) -> Result<(Vec<u8>, Option<WireAppearance>), ErrorCode> {
+/// ticket bytes, optional appearance choice and optional class choice.
+pub fn read_hello(frame: &[u8]) -> Result<Hello, ErrorCode> {
     match ClientMessage::decode(frame) {
         Ok(ClientMessage::Hello {
             protocol,
             ticket,
             appearance,
-        }) if protocol == PROTOCOL_VERSION => Ok((ticket, appearance.map(|look| *look))),
+            class,
+        }) if protocol == PROTOCOL_VERSION => Ok((ticket, appearance.map(|look| *look), class)),
         Ok(ClientMessage::Hello { .. }) => Err(ErrorCode::VersionMismatch),
         Ok(_) => Err(ErrorCode::Malformed),
         Err(_) => match peek_hello_protocol(frame) {
@@ -1027,6 +1117,27 @@ static REFUSALS: [SharedThrottle; 3] = [
 /// hundreds of matches still writes one line per window.
 static OVERRUNS: SharedThrottle = SharedThrottle::new(anomaly::REPORT_EVERY);
 static DROPS: SharedThrottle = SharedThrottle::new(anomaly::REPORT_EVERY);
+static OVERSIZED: SharedThrottle = SharedThrottle::new(anomaly::REPORT_EVERY);
+
+/// Whether a frame fits the protocol's server frame limit. One that does
+/// not is never sent (the client would drop the connection, ADR 0100): it
+/// is counted in `frames_oversized` and logged as an error.
+fn fits_frame(frame: &[u8], metrics: &Metrics) -> bool {
+    if frame.len() <= arena_protocol::MAX_SERVER_FRAME {
+        return true;
+    }
+    Metrics::add(&metrics.frames_oversized, 1);
+    if let Some(suppressed) = OVERSIZED.allow(std::time::Instant::now()) {
+        tracing::error!(
+            frame_bytes = frame.len(),
+            limit_bytes = arena_protocol::MAX_SERVER_FRAME,
+            suppressed_reports = suppressed,
+            reason = "oversized_frame",
+            "did not send a frame over the protocol's frame limit"
+        );
+    }
+    false
+}
 
 async fn reject(socket: &mut WebSocket, app: &App, code: ErrorCode) {
     app.metrics.record_error(code);
@@ -1054,6 +1165,9 @@ async fn reject(socket: &mut WebSocket, app: &App, code: ErrorCode) {
 /// Sends one message from the match; `false` once the connection is done.
 async fn forward(socket: &mut WebSocket, app: &App, outgoing: Outbound) -> bool {
     match outgoing {
+        // Every frame to a client passes here: one over the limit is
+        // skipped, and the connection stays.
+        Outbound::Frame(frame) if !fits_frame(&frame, &app.metrics) => true,
         Outbound::Frame(frame) => socket.send(Message::Binary(frame)).await.is_ok(),
         Outbound::Close(Some(code)) => {
             reject(socket, app, code).await;
@@ -1104,7 +1218,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
         outcome = tracing::field::Empty
     );
     let admitted = hello_span.in_scope(|| -> Result<_, ErrorCode> {
-        let (ticket, appearance) = read_hello(&frame)?;
+        let (ticket, appearance, class) = read_hello(&frame)?;
         let claims = app
             .config
             .key
@@ -1125,14 +1239,23 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                 "hello"
             );
         }
+        // A hub world seats only a class it offers (slice 4.1): the test
+        // class is kept for custom matches, and a fixture or a class not
+        // playable yet is no one's to join as. A match ignores the field.
+        if claims.is_hub()
+            && class
+                .is_some_and(|class| !arena_sim::data::CombatData::embedded().is_offered(class.0))
+        {
+            return Err(ErrorCode::ClassNotOffered);
+        }
         let link = if claims.is_hub() {
             Link::World(app.world_for(&claims)?)
         } else {
             Link::Match(app.match_for(&claims)?)
         };
-        Ok((claims, appearance, link))
+        Ok((claims, appearance, class, link))
     });
-    let (claims, appearance, link) = match admitted {
+    let (claims, appearance, class, link) = match admitted {
         Ok(admitted) => {
             hello_span.record("outcome", "admitted");
             admitted
@@ -1161,6 +1284,8 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                     admin: claims.admin,
                 },
                 appearance: appearance.map(Box::new),
+                // Joins as the chosen class (ADR 0128), checked above.
+                class: class.map(|class| class.0),
                 out: out_sender,
             };
             world.send(attach).await.is_ok()
@@ -1235,11 +1360,13 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                         ClientMessage::Hello {
                             protocol,
                             appearance,
+                            class,
                             ..
                         } => ClientMessage::Hello {
                             protocol: *protocol,
                             ticket: Vec::new(),
                             appearance: appearance.clone(),
+                            class: *class,
                         }
                         .to_debug_json()
                         .replacen("\"ticket\":[]", "\"ticket\":\"<redacted>\"", 1),
@@ -1274,6 +1401,23 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                                     break;
                                 }
                             }
+                            break;
+                        }
+                    }
+                    // A class choice (ADR 0128) applies at once in a hub
+                    // world; one it does not offer (kept for custom
+                    // matches, a fixture, not playable yet; slice 4.1) is
+                    // refused and the connection closed. A match plays the
+                    // class its ticket names, so there it waits for the
+                    // next match (the door has it).
+                    ClientMessage::SetClass { class } => {
+                        let Link::World(world) = &link else { continue };
+                        if !arena_sim::data::CombatData::embedded().is_offered(class.0) {
+                            reject(socket, &app, ErrorCode::ClassNotOffered).await;
+                            break;
+                        }
+                        let command = worlds::WorldCommand::SetClass { conn, class: class.0 };
+                        if world.send(command).await.is_err() {
                             break;
                         }
                     }
@@ -1344,6 +1488,15 @@ pub async fn start(config: Config) -> io::Result<Running> {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("round_ticks must be between 1 and {MAX_ROUND_TICKS}"),
+        ));
+    }
+    if config.preparation_ticks > arena_sim::arena::MAX_PREPARATION_TICKS {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "preparation_ticks must be at most {}",
+                arena_sim::arena::MAX_PREPARATION_TICKS
+            ),
         ));
     }
     let listener = tokio::net::TcpListener::bind(config.bind).await?;
@@ -1428,6 +1581,19 @@ pub fn fnv1a(bytes: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
+    /// A frame over the protocol's limit is never sent, and is counted
+    /// (ADR 0100); one at the limit is.
+    #[test]
+    fn frames_over_the_limit_are_not_sent_and_are_counted() {
+        let metrics = Metrics::default();
+        let limit = arena_protocol::MAX_SERVER_FRAME;
+        assert!(fits_frame(&vec![0; limit], &metrics));
+        assert_eq!(metrics.frames_oversized.load(Ordering::Relaxed), 0);
+        assert!(!fits_frame(&vec![0; limit + 1], &metrics));
+        assert_eq!(metrics.frames_oversized.load(Ordering::Relaxed), 1);
+        assert!(metrics.render().contains("frames_oversized_total 1"));
+    }
+
     #[test]
     fn match_state_reads_the_registry() {
         let app = App::new(Config::new(TicketKey::random()));
@@ -1453,6 +1619,17 @@ mod tests {
             ticks: 30,
             seats: Vec::new(),
         };
+        // A live match reports its result once its round is decided, while
+        // it lingers on the scoreboard (rewards need not wait out the
+        // linger); only a live match is decided.
+        app.decide_match(10, report.clone());
+        assert_eq!(app.match_report(10), None, "not live");
+        let (sender, _receiver) = mpsc::channel(1);
+        app.matches.lock().unwrap().live.insert(8, sender);
+        assert_eq!(app.match_report(8), None, "not decided yet");
+        app.decide_match(8, report.clone());
+        assert_eq!(app.match_state(8), Some(MatchState::Live));
+        assert_eq!(app.match_report(8).as_deref(), Some(&report));
         // A match closed by a server stop is not reported ended, and its
         // result is not kept: it may start again on the next process.
         app.end_match(8, 0, false, Some(report.clone()));
@@ -1479,10 +1656,14 @@ mod tests {
                 protocol,
                 ticket: vec![1, 2],
                 appearance: None,
+                class: None,
             }
             .encode()
         };
-        assert_eq!(read_hello(&hello(PROTOCOL_VERSION)), Ok((vec![1, 2], None)));
+        assert_eq!(
+            read_hello(&hello(PROTOCOL_VERSION)),
+            Ok((vec![1, 2], None, None))
+        );
         assert_eq!(
             read_hello(&hello(PROTOCOL_VERSION + 1)),
             Err(ErrorCode::VersionMismatch)

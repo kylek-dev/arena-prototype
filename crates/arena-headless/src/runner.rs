@@ -5,12 +5,16 @@ use std::time::Instant;
 
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{ActorInput, Arena, MAX_ROUND_TICKS, RoundResult};
+use arena_sim::classes::Class;
 use arena_sim::map::{Edge, Layout, MAX_TEAM};
 
-use crate::policy::{Rng, decide};
+use crate::policy::{Memory, Rng, decide};
+use arena_sim::arena::{ArenaEvent, CastAction, Combatant};
+use arena_sim::spells::{Attack, SpellId};
+
 use crate::telemetry::{
-    CombatMetrics, DurationSummary, HeadlessReport, MatchOutcome, MatchRecord, OutcomeSummary,
-    TELEMETRY_SCHEMA_VERSION, TickTimings,
+    AbilityUses, CombatMetrics, DurationSummary, HeadlessReport, MatchOutcome, MatchRecord,
+    OutcomeSummary, TELEMETRY_SCHEMA_VERSION, TickTimings,
 };
 
 /// Upper bound on batch size to keep CLI invocations bounded.
@@ -25,6 +29,8 @@ pub struct HeadlessConfig {
     pub seed: u64,
     pub map_name: String,
     pub include_per_match: bool,
+    /// The class every member of team 0 and of team 1 plays (ADR 0095).
+    pub classes: [Class; 2],
 }
 
 impl Default for HeadlessConfig {
@@ -36,6 +42,7 @@ impl Default for HeadlessConfig {
             seed: 1,
             map_name: "Colosseum".into(),
             include_per_match: false,
+            classes: [Class::DEFAULT; 2],
         }
     }
 }
@@ -60,6 +67,14 @@ impl HeadlessConfig {
                 self.round_ticks
             ));
         }
+        for class in self.classes {
+            if !arena_sim::spells::class_kit(class).playable {
+                return Err(format!(
+                    "class {} cannot be played yet (its kit is not built)",
+                    class.id()
+                ));
+            }
+        }
         Ok(())
     }
 }
@@ -70,6 +85,29 @@ impl HeadlessConfig {
 /// The simulation itself stays pure and clock-free; only wall-clock time
 /// around `Arena::advance` is measured for `tick_compute`.
 pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessReport, String> {
+    run_matches_observed(layout, config, &mut ())
+}
+
+/// Watches a batch tick by tick (the balance batch, [`crate::balance`]):
+/// each match's arena as it starts, the arena and every actor's cast
+/// intent before each tick, the tick's events and the arena after it, and
+/// the arena once the match is over. It sees, never steers.
+pub trait MatchObserver {
+    fn start(&mut self, _arena: &Arena) {}
+    fn before(&mut self, _arena: &Arena, _used: &[Used]) {}
+    fn after(&mut self, _arena: &Arena, _used: &[Used], _events: &[ArenaEvent]) {}
+    fn finish(&mut self, _arena: &Arena) {}
+}
+
+/// Watches nothing.
+impl MatchObserver for () {}
+
+/// [`run_matches`], with `observer` watching every match.
+pub fn run_matches_observed(
+    layout: &Layout,
+    config: &HeadlessConfig,
+    observer: &mut impl MatchObserver,
+) -> Result<HeadlessReport, String> {
     config.validate()?;
     let mut results: Vec<RoundResult> = Vec::with_capacity(config.matches);
     let mut durations: Vec<u64> = Vec::with_capacity(config.matches);
@@ -81,6 +119,7 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         Vec::new()
     };
 
+    let mut ability_uses = AbilityUses::default();
     let mut combined_hash: u64 = 0xcbf2_9ce4_8422_2325;
     let map_hash = layout_digest(layout);
     let actor_count = config.team_size * 2;
@@ -93,7 +132,11 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         let mut actor_rngs: [Rng; MAX_TEAM * 2] =
             std::array::from_fn(|_| Rng::new(match_rng.next_u64()));
 
-        let mut arena = Arena::practice(layout.clone(), config.team_size)
+        // Even actors are team 0, odd actors team 1.
+        let classes: Vec<Class> = (0..actor_count)
+            .map(|actor| config.classes[actor % 2])
+            .collect();
+        let mut arena = Arena::seated(layout.clone(), &classes)
             .ok_or_else(|| {
                 format!(
                     "layout cannot host {}v{} matches (check starting room spawns)",
@@ -105,20 +148,39 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
 
         let mut match_combat = CombatMetrics::default();
         let mut inputs = [ActorInput::default(); MAX_TEAM * 2];
+        let mut memories: [Memory; MAX_TEAM * 2] = std::array::from_fn(|_| Memory::on(layout));
+        observer.start(&arena);
 
         while arena.result().is_none() {
             let tick = arena.tick();
             let fighters = arena.fighters();
             for actor in 0..actor_count {
-                inputs[actor] = decide(actor, tick, fighters, &mut actor_rngs[actor]);
+                inputs[actor] = decide(
+                    actor,
+                    tick,
+                    fighters,
+                    &mut actor_rngs[actor],
+                    &mut memories[actor],
+                );
             }
+            let used: Vec<Used> = (0..actor_count)
+                .filter_map(|actor| {
+                    cast_of(&fighters[actor], inputs[actor].action).map(|spell| Used {
+                        actor,
+                        spell,
+                        jumped: inputs[actor].jump,
+                    })
+                })
+                .collect();
+            observer.before(&arena, &used);
             let started = Instant::now();
             let events = arena.advance(&inputs[..actor_count]);
             tick_timings.record(started.elapsed());
-            for event in &events {
-                match_combat.record_arena_event(event);
-            }
+            match_combat.record_tick(&events);
+            record_uses(&mut ability_uses, &used, &events);
+            observer.after(&arena, &used, &events);
         }
+        observer.finish(&arena);
 
         let round_result = arena.result().expect("loop exited with result");
         let outcome = MatchOutcome::from(round_result);
@@ -155,6 +217,8 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         schema_version: TELEMETRY_SCHEMA_VERSION,
         map: config.map_name.clone(),
         map_hash,
+        combat_data_version: arena_sim::data::CombatData::embedded().version_hex(),
+        classes: config.classes.map(|class| class.id().to_owned()),
         team_size: config.team_size,
         tick_rate: TICKS_PER_SECOND,
         round_ticks: config.round_ticks,
@@ -165,8 +229,71 @@ pub fn run_matches(layout: &Layout, config: &HeadlessConfig) -> Result<HeadlessR
         duration: DurationSummary::from_ticks(durations, TICKS_PER_SECOND),
         combat: aggregate_combat,
         tick_compute: tick_timings.summary(),
+        ability_uses,
         matches: match_records,
     })
+}
+
+/// The spell `action` casts for `fighter`: a cast's or ground cast's
+/// spell, or a caster's attack input's basic spell (ADR 0125); a weapon's
+/// attack input casts nothing.
+pub fn cast_of(fighter: &Combatant, action: Option<CastAction>) -> Option<SpellId> {
+    match action? {
+        CastAction::Cast { spell, .. } | CastAction::CastAt { spell, .. } => Some(spell),
+        CastAction::Attack { .. } => match fighter.class_kit().attack {
+            Some(Attack::Spell(spell)) => Some(spell),
+            _ => None,
+        },
+        CastAction::Cancel => None,
+    }
+}
+
+/// A cast an actor's input sent this tick, and whether it also jumped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Used {
+    pub actor: usize,
+    pub spell: SpellId,
+    pub jumped: bool,
+}
+
+/// Counts each of `used` the rules did not refuse in `events` (see
+/// [`refusals`]), under the actor's team (even actors are team 0).
+pub fn record_uses(uses: &mut AbilityUses, used: &[Used], events: &[ArenaEvent]) {
+    for one in used {
+        if refusals(one, events).is_empty() {
+            *uses[one.actor % 2]
+                .entry(one.spell.key().to_owned())
+                .or_default() += 1;
+        }
+    }
+}
+
+/// What the rules refused of `used` in its tick's `events`: empty when the
+/// cast was accepted. A jump refused the same tick (in the air, or unable
+/// to act) is the jump's refusal, not the cast's.
+pub fn refusals(used: &Used, events: &[ArenaEvent]) -> Vec<arena_sim::arena::Rejection> {
+    use arena_sim::arena::Rejection;
+    let mut refusals: Vec<Rejection> = events
+        .iter()
+        .filter_map(|event| match event {
+            ArenaEvent::Rejected { actor: who, reason } if *who == used.actor => Some(*reason),
+            _ => None,
+        })
+        .collect();
+    if used.jumped
+        && let Some(jump) = refusals.iter().position(|reason| {
+            matches!(
+                reason,
+                Rejection::Airborne
+                    | Rejection::Stunned
+                    | Rejection::CannotAct
+                    | Rejection::InvalidActor
+            )
+        })
+    {
+        refusals.remove(jump);
+    }
+    refusals
 }
 
 fn layout_digest(layout: &Layout) -> u64 {
@@ -232,6 +359,7 @@ mod tests {
             seed: 42,
             map_name: map.name.clone(),
             include_per_match: true,
+            classes: [Class::DEFAULT; 2],
         };
         let first = run_matches(&map.layout, &config).unwrap();
         let second = run_matches(&map.layout, &config).unwrap();
@@ -268,6 +396,7 @@ mod tests {
             seed: 9,
             map_name: map.name.clone(),
             include_per_match: true,
+            classes: [Class::DEFAULT; 2],
         };
         let report = run_matches(&map.layout, &config).unwrap();
         assert_eq!(report.outcomes.matches_finished, 3);
@@ -330,6 +459,7 @@ mod tests {
                 seed: 1,
                 map_name: map.name.clone(),
                 include_per_match: false,
+                classes: [Class::DEFAULT; 2],
             },
         )
         .unwrap();
@@ -342,6 +472,7 @@ mod tests {
                 seed: 2,
                 map_name: map.name.clone(),
                 include_per_match: false,
+                classes: [Class::DEFAULT; 2],
             },
         )
         .unwrap();
@@ -425,6 +556,7 @@ mod tests {
                 seed: 5,
                 map_name: "Center Pillar".into(),
                 include_per_match: false,
+                classes: [Class::DEFAULT; 2],
             },
         )
         .unwrap();
@@ -447,5 +579,65 @@ mod tests {
                 .copied()
                 .unwrap_or(0)
         );
+    }
+
+    /// Two different classes play each other (ADR 0095): a PlagueDoctor
+    /// team against the test class, and the reverse, each fighter seated
+    /// with its own class and casting only from its kit.
+    #[test]
+    fn a_plaguedoctor_team_plays_the_test_class() {
+        let map = arena_map::colosseum();
+        for classes in [
+            [Class::PlagueDoctor, Class::Test],
+            [Class::Test, Class::PlagueDoctor],
+        ] {
+            let config = HeadlessConfig {
+                matches: 3,
+                team_size: 2,
+                round_ticks: 120 * TICKS_PER_SECOND,
+                seed: 5,
+                map_name: map.name.clone(),
+                include_per_match: false,
+                classes,
+            };
+            let report = run_matches(&map.layout, &config).unwrap();
+            assert_eq!(report.classes, classes.map(|class| class.id().to_owned()));
+            assert_eq!(report.outcomes.matches_finished, 3);
+            assert!(report.combat.hits > 0, "bots of both classes fight");
+            assert_eq!(
+                report
+                    .combat
+                    .rejections_by_reason
+                    .get("not_in_kit")
+                    .copied()
+                    .unwrap_or(0),
+                0,
+                "bots never try a spell outside their kit"
+            );
+            let again = run_matches(&map.layout, &config).unwrap();
+            assert_eq!(report.combined_state_hash, again.combined_state_hash);
+        }
+        // The same seed with other classes plays a different match record.
+        let base = HeadlessConfig {
+            matches: 1,
+            team_size: 1,
+            round_ticks: 60 * TICKS_PER_SECOND,
+            seed: 5,
+            map_name: map.name.clone(),
+            include_per_match: false,
+            classes: [Class::DEFAULT; 2],
+        };
+        let mixed = HeadlessConfig {
+            classes: [Class::PlagueDoctor, Class::Test],
+            ..base.clone()
+        };
+        assert_ne!(
+            run_matches(&map.layout, &base).unwrap().combined_state_hash,
+            run_matches(&map.layout, &mixed)
+                .unwrap()
+                .combined_state_hash
+        );
+        // A class without a kit would be refused; every roster class has
+        // one since the Wildkeeper, the Bloodbinder and the Tidesinger.
     }
 }

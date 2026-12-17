@@ -21,8 +21,17 @@ export const SECRET_HEX = 16;
 export type Report =
   | { kind: "error" | "rejection" | "wasm_panic"; page: string; message: string }
   | { kind: "webgl_context_lost"; page: string }
-  | { kind: "startup"; page: string; first_state_ms: number }
+  | ({ kind: "startup"; page: string; first_state_ms: number } & Partial<StartupLoading>)
   | ({ kind: "match_summary"; page: string } & MatchSummary);
+
+/** How loading went up to the arena being ready (`domain/loading-trace`). */
+export type StartupLoading = {
+  ready_ms: number;
+  long_tasks: number;
+  longest_task_ms: number;
+  /** The share of loading long tasks held the main thread, 0–100. */
+  blocked_pct: number;
+};
 
 export type MatchSummary = {
   spectator: boolean;
