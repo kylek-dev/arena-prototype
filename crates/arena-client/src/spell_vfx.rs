@@ -579,6 +579,16 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
             practice
                 .vfx
                 .impact(target, Of::Spell(spell), impact.periodic, seed);
+            // Each fall of a zone is a blow to the ear; damage over time
+            // is not.
+            if later_pulse {
+                let landed = crate::audio::Moment::Landed {
+                    unit: target,
+                    from: practice.shows(actor).then_some(actor),
+                    spell,
+                };
+                crate::audio::note(&mut practice.vfx.moments, landed);
+            }
         }
         return;
     }
@@ -1332,6 +1342,13 @@ pub(crate) fn on_displaced(
             age: 0.0,
         },
     );
+    let passed = crate::audio::Moment::Passed {
+        unit: target,
+        by: actor.filter(|&actor| practice.shows(actor)),
+        spell,
+        at: world(from),
+    };
+    crate::audio::note(&mut practice.vfx.moments, passed);
     // Through one of its caster's anchors (Stepthrough, Misplace).
     let arena = &practice.arena;
     if let Some(used) = spell.spell().anchor.filter(|used| used.consume) {
@@ -1763,7 +1780,8 @@ pub(crate) fn build(
             .map(|transform| fx::body_point((at, hand), transform, &registry.body))
     });
     let vfx = &mut practice.vfx;
-    vfx.edges.watch(&practice.arena, registry, drawn);
+    vfx.edges
+        .watch(&practice.arena, registry, drawn, &mut vfx.moments);
     build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
     practice.vfx.edges.play(registry, drawn, &mut fx, dt);
     practice.vfx.fx = fx;

@@ -5,13 +5,14 @@
 //!
 //! A unit the viewer is not shown has no place here ([`Place`]), and without
 //! one nothing of it starts and what plays of it stops (ADR 0112).
+use arena_sim::anchors::AnchorKind;
 use arena_sim::spells::SpellId;
 use bevy::math::Vec3;
 
-use super::sounds::{Cue, Kind, Share, Sounds};
+use super::sounds::{Cue, Kind, Of, Share, Sounds};
 
 /// A moment of a spell that the visuals just drew (`spell_vfx`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Moment {
     /// `actor`'s cast of `spell` completed, or an instant was cast.
     Released { actor: usize, spell: SpellId },
@@ -22,10 +23,56 @@ pub(crate) enum Moment {
         from: Option<usize>,
         spell: SpellId,
     },
+    /// `spell` of `by`, when the viewer is shown who, took `unit` from
+    /// `at` at once, and it came out where it is.
+    Passed {
+        unit: usize,
+        by: Option<usize>,
+        spell: SpellId,
+        at: Vec3,
+    },
+    /// An aura of `spell` was laid on `unit`, or is gone from it.
+    Aura {
+        edge: Edge,
+        unit: usize,
+        spell: SpellId,
+    },
+    /// A ground area of `spell` opened or ended about `at`, laid by `by`
+    /// when the viewer is shown who: everyone sees the area itself.
+    Ground {
+        edge: Edge,
+        by: Option<usize>,
+        spell: SpellId,
+        at: Vec3,
+    },
+    /// An anchor at `at`, which everyone sees too.
+    Anchor {
+        edge: AnchorEdge,
+        by: Option<usize>,
+        kind: AnchorKind,
+        at: Vec3,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Edge {
+    Start,
+    End,
+    /// Gone without an ending of its own: with its owner, say.
+    Cut,
+}
+
+/// What an anchor does: the spell is what it flares for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnchorEdge {
+    Open,
+    Flare(SpellId),
+    Crush(SpellId),
+    Close,
 }
 
 /// Moments kept until the mixer takes them; past it the oldest goes.
-const MOMENTS: usize = 64;
+const MOMENTS: usize = 128;
 
 /// Notes `moment` for the mixer's next frame.
 pub(crate) fn note(moments: &mut Vec<Moment>, moment: Moment) {
@@ -129,10 +176,11 @@ struct Voice {
     /// The cue's play this layer belongs to; later plays have higher ones.
     group: u32,
     sound: u16,
-    spell: SpellId,
+    of: Of,
     kind: Kind,
-    /// Whose sound it is: it stops when that unit hides.
-    unit: usize,
+    /// Whose sound it is: it stops when that unit hides. `None` for one of
+    /// a place everyone sees.
+    unit: Option<usize>,
     at: Vec3,
     near: f32,
     far: f32,
@@ -281,7 +329,7 @@ impl Mixer {
     /// their casts and flights: coming out again starts anew.
     fn hide(&mut self, sounds: &Sounds, frame: &Frame) {
         let hidden = |unit: usize| frame.place(unit) == Place::Hidden;
-        self.stop_where(sounds.fades.hide, |voice| hidden(voice.unit));
+        self.stop_where(sounds.fades.hide, |voice| voice.unit.is_some_and(hidden));
         for i in (0..self.lasting.len()).rev() {
             let lasting = self.lasting[i];
             if hidden(lasting.actor) || lasting.flight.is_some_and(|(target, _)| hidden(target)) {
@@ -376,8 +424,8 @@ impl Mixer {
                 let started = self.start(
                     sounds,
                     frame,
-                    (cast.spell, Kind::Charge, cue),
-                    (cast.actor, at),
+                    (Of::Spell(cast.spell), Kind::Charge, cue),
+                    (Some(cast.actor), at),
                     who,
                     Some(cast.left),
                 );
@@ -473,8 +521,8 @@ impl Mixer {
             let started = self.start(
                 sounds,
                 frame,
-                (shot.spell, Kind::Flight, cue),
-                (shot.actor, shot.at),
+                (Of::Spell(shot.spell), Kind::Flight, cue),
+                (Some(shot.actor), shot.at),
                 who,
                 None,
             );
@@ -493,33 +541,105 @@ impl Mixer {
     }
 
     fn moment(&mut self, sounds: &Sounds, frame: &Frame, moment: Moment) {
-        let (unit, spell, who, kinds): (_, _, _, &[Kind]) = match moment {
+        let me = frame.me;
+        match moment {
             Moment::Released { actor, spell } => {
                 let aimed = self.aimed.get(actor).copied().flatten();
                 let target = aimed
                     .filter(|&(cast, _)| cast == spell)
                     .and_then(|(_, target)| target);
-                (
-                    actor,
-                    spell,
-                    share(sounds, frame.me, Some(actor), target),
-                    &[Kind::Release],
-                )
+                let who = share(sounds, me, Some(actor), target);
+                self.on_unit(sounds, frame, (spell, Kind::Release), actor, who);
             }
-            Moment::Landed { unit, from, spell } => (
+            Moment::Landed { unit, from, spell } => {
+                let who = share(sounds, me, from, Some(unit));
+                self.on_unit(sounds, frame, (spell, Kind::Hit), unit, who);
+                self.on_unit(sounds, frame, (spell, Kind::Aftermath), unit, who);
+            }
+            Moment::Passed {
                 unit,
+                by,
                 spell,
-                share(sounds, frame.me, from, Some(unit)),
-                &[Kind::Hit, Kind::Aftermath],
-            ),
-        };
-        let Some(at) = frame.shown(unit) else {
-            return;
-        };
-        for &kind in kinds {
-            if let Some(cue) = sounds.cue(spell, kind) {
-                self.start(sounds, frame, (spell, kind, cue), (unit, at), who, None);
+                at,
+            } => {
+                // Where it was is heard only of a unit that is shown now.
+                if frame.shown(unit).is_none() {
+                    return;
+                }
+                let who = share(sounds, me, by, Some(unit));
+                let left = (Of::Spell(spell), Kind::Leave);
+                self.sound(sounds, frame, left, (Some(unit), at), who);
+                self.on_unit(sounds, frame, (spell, Kind::Arrive), unit, who);
             }
+            Moment::Aura { edge, unit, spell } => {
+                let kind = match edge {
+                    Edge::Start => Kind::AuraStart,
+                    Edge::End => Kind::AuraEnd,
+                    Edge::Cut => return,
+                };
+                let who = share(sounds, me, Some(unit), None);
+                self.on_unit(sounds, frame, (spell, kind), unit, who);
+            }
+            Moment::Ground {
+                edge,
+                by,
+                spell,
+                at,
+            } => {
+                let (of, who) = (Of::Spell(spell), share(sounds, me, by, None));
+                let kind = match edge {
+                    Edge::Start => Kind::GroundOpen,
+                    Edge::End | Edge::Cut => {
+                        // What still sounds of its opening goes with it.
+                        self.stop_where(sounds.fades.cancel, |voice| {
+                            (voice.of, voice.kind, voice.at) == (of, Kind::GroundOpen, at)
+                        });
+                        Kind::GroundEnd
+                    }
+                };
+                if edge != Edge::Cut {
+                    self.sound(sounds, frame, (of, kind), (None, at), who);
+                }
+            }
+            Moment::Anchor { edge, by, kind, at } => {
+                let which = match edge {
+                    AnchorEdge::Open => (Of::Anchor(kind), Kind::Open),
+                    AnchorEdge::Close => (Of::Anchor(kind), Kind::Close),
+                    AnchorEdge::Flare(spell) => (Of::Spell(spell), Kind::Flare),
+                    AnchorEdge::Crush(spell) => (Of::Spell(spell), Kind::Crush),
+                };
+                let who = share(sounds, me, by, None);
+                self.sound(sounds, frame, which, (None, at), who);
+            }
+        }
+    }
+
+    /// Plays `spell`'s cue for `kind`, if it has one, at `unit`, if it is
+    /// shown.
+    fn on_unit(
+        &mut self,
+        sounds: &Sounds,
+        frame: &Frame,
+        (spell, kind): (SpellId, Kind),
+        unit: usize,
+        who: Share,
+    ) {
+        if let Some(at) = frame.shown(unit) {
+            let which = (Of::Spell(spell), kind);
+            self.sound(sounds, frame, which, (Some(unit), at), who);
+        }
+    }
+
+    fn sound(
+        &mut self,
+        sounds: &Sounds,
+        frame: &Frame,
+        (of, kind): (Of, Kind),
+        place: (Option<usize>, Vec3),
+        who: Share,
+    ) {
+        if let Some(cue) = sounds.cue_of(of, kind) {
+            self.start(sounds, frame, (of, kind, cue), place, who, None);
         }
     }
 
@@ -534,8 +654,8 @@ impl Mixer {
         &mut self,
         sounds: &Sounds,
         frame: &Frame,
-        (spell, kind, cue): (SpellId, Kind, &Cue),
-        (unit, at): (usize, Vec3),
+        (of, kind, cue): (Of, Kind, &Cue),
+        (unit, at): (Option<usize>, Vec3),
         who: Share,
         left: Option<f32>,
     ) -> Started {
@@ -544,7 +664,7 @@ impl Mixer {
             return Started::Inaudible;
         }
         let importance = cue.priority + who.priority;
-        if !self.make_room(sounds, (spell, kind), cue, importance) {
+        if !self.make_room(sounds, (of, kind), cue, importance) {
             return Started::Refused;
         }
         self.next_group += 1;
@@ -568,7 +688,7 @@ impl Mixer {
                 id,
                 group,
                 sound,
-                spell,
+                of,
                 kind,
                 unit,
                 at,
@@ -617,11 +737,11 @@ impl Mixer {
     fn make_room(
         &mut self,
         sounds: &Sounds,
-        cue_of: (SpellId, Kind),
+        cue_of: (Of, Kind),
         cue: &Cue,
         importance: i32,
     ) -> bool {
-        let same = |voice: &Voice| (voice.spell, voice.kind) == cue_of;
+        let same = |voice: &Voice| (voice.of, voice.kind) == cue_of;
         // Plays of this cue: their first layers.
         let mut plays = 0;
         for (i, voice) in self.voices.iter().enumerate() {

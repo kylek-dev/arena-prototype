@@ -1,6 +1,6 @@
 # ADR 0135: Game audio, spell sounds first
 
-Date: 2026-12-18. **Status: accepted for implementation**, as the user's request for spell sounds; how it sounds in the game is pending the user's own listening.
+Date: 2026-12-18. **Status: accepted for implementation**, as the user's request for spell sounds; the user listened to the first three spells in the game and accepted their sounds, timing and level the same day. Amended the same day with the moments of what lasts, opens and goes through (below). The user has since picked the sounds of Seam Collapse and Seamrend; the other Riftcaller spells stay silent until theirs are picked.
 
 ## Context
 
@@ -18,15 +18,23 @@ The game has been silent. The user approved generated sounds for Sundering Lance
 
 ### What plays is data, decided apart from the browser
 
-- **`assets/data/sounds.toml`** holds every number: the cues of each ability (charge, release, flight, hit, aftermath), their layers and variations, distances, priorities, voice limits, fades, the mix and the limiter. It is read and range-checked as the client starts, and a wrong entry is refused by name. It is presentation only, outside the hashed combat data. A spell joins by adding a block there and its files to the private folder.
+- **`assets/data/sounds.toml`** holds every number: the cues of each ability (charge, release, flight, hit, aftermath, and those [below](#what-lasts-opens-and-goes-through)), their layers and variations, distances, priorities, voice limits, fades, the mix and the limiter. It is read and range-checked as the client starts, and a wrong entry is refused by name. It is presentation only, outside the hashed combat data. A spell joins by adding a block there and its files to the private folder.
 - **`crates/arena-client/src/audio/mixer.rs`** takes what the player is shown this frame and returns commands: start, move, stop, silence. It knows nothing of a browser. `audio.rs` fills the frame from the visuals and hands the commands on as numbers in one reused buffer.
 - **`web/src/runtime/audio.ts`** carries them out with the Web Audio API, which mixes on the browser's own thread, so a slow frame cannot make it crackle. `bevy_audio` was not used: its browser output is fed from the game's thread. A native client would carry out the same commands with a library of its own.
 
 ### When
 
-- Sounds start from the moments the visuals draw (`spell_vfx`): the release as the cast completes, the hit **as the projectile is seen to land**, not when the server says so. Damage over time is not a hit.
+- Sounds start from the moments the visuals draw (`spell_vfx`): the release as the cast completes, the hit **as the projectile is seen to land**, not when the server says so. Damage over time is not a hit; each fall of a lasting area (Ashfall Breach's, every second) is.
 - **A charge ends with its cast.** Its sounds are as long as the usual cast; a shorter one (haste) joins partway, and when a pushback moves the end by more than 160 ms it crosses over to the right place in 90 ms. Its speed, and so its pitch, never changes. An interrupt, a cancel, a death or the caster vanishing fades it in about a tenth of a second.
 - A new round, another match, the hub or a loading screen silences what was playing. What happened while the tab was away is not played in a burst on return.
+
+### What lasts, opens and goes through
+
+- **An aura** is heard as it is laid (`aura_start`) and as it is gone (`aura_end`), **a ground area** as it opens and ends (`ground_open`, `ground_end`), from the same comparison of one frame's state with the last that draws their endings ([ADR 0132](0132-cinematic-spell-vfx.md), `spell_vfx/edges.rs`), whether or not the look draws one. So the same things are silent: an aura or area started over, a death, a round starting or the gates opening, another world, a reconnect, a new unit in the slot, the tab returning.
+- **Nothing sounds for as long as an aura or an area lasts.** A dozen quiet loops would be a constant drone in a 3v3, and tell nothing that its start and end do not. An opening's sound may run on for a few seconds (Ashfall Breach's 4 s), and stops if the area goes first.
+- **A teleport or swap** is heard where the unit was (`leave`) and where it came out (`arrive`).
+- **An anchor** (a Tear, [ADR 0136](0136-the-tear.md)) has sounds of its kind as it opens and shuts (`[anchors.tear]`), the same whichever spell opened or used it, and those of the spell it flares for (`flare`, `crush`: Seam Collapse). Why one shut is not told apart, as it is not drawn apart. Its moments pass the same test as the edges above (`Edges::continues`), so a new round does not shut every Tear of the last one.
+- A cue for a moment its ability can never have (an aura's end of a spell that lays none) is refused by name as the client starts.
 
 ### Where
 
@@ -37,7 +45,7 @@ The game has been silent. The user approved generated sounds for Sundering Lance
 
 ### Fairness
 
-The mixer gets a place only for units the viewer is shown, by the same test the visuals use. A unit hidden from it (ADR 0112) has none: nothing of it starts, what was playing of it stops within 60 ms, even if its cast or a blow on it reached this client. Where a hidden caster's blow lands on someone visible, it is heard there, as it is drawn there, from no one. Tests cover this in the mixer and through the real event path.
+The mixer gets a place only for units the viewer is shown, by the same test the visuals use. A unit hidden from it (ADR 0112) has none: nothing of it starts, what was playing of it stops within 60 ms, even if its cast or a blow on it reached this client. Where a hidden caster's blow lands on someone visible, it is heard there, as it is drawn there, from no one. A ground area or an anchor of a hidden owner is drawn for everyone, so it is heard by everyone, at its place and as no one's: it plays at the level of someone else's spell, and its sound does not stop as its owner hides, which would tell of it. An aura that a unit carries out of hiding did not start then. Tests cover this in the mixer and through the real event path.
 
 ### Settings and loading
 

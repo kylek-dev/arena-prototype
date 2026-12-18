@@ -80,3 +80,19 @@ onset = true
 
 [sounds."fold-shut/aftermath-3"]
 take = "fold-shut/aftermath-3.mp3"
+
+# seam-collapse: version 3, as the user picked.
+[sounds."seam-collapse/flare-3"]
+take = "seam-collapse/flare-3.mp3"
+onset = true
+keep_ms = 430
+swell = [0.35, 1.0]
+
+[sounds."seam-collapse/crush-3"]
+take = "seam-collapse/crush-3.mp3"
+onset = true
+
+# seamrend: version 1, as the user picked.
+[sounds."seamrend/release-1"]
+take = "seamrend/release-1.mp3"
+onset = true

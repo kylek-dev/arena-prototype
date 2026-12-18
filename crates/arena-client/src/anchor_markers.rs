@@ -30,7 +30,9 @@ use bevy::{
 };
 
 use crate::{
-    Practice, palette,
+    Practice,
+    audio::{AnchorEdge, Moment, note},
+    palette,
     spell_vfx::registry::{AnchorBurst, Look, Registry},
     world,
 };
@@ -79,6 +81,7 @@ pub(crate) struct Marker {
     pub(crate) kind: AnchorKind,
     pub(crate) hostile: bool,
     pub(crate) flaring: Option<SpellId>,
+    owner: usize,
     /// Ticks it has stood, and ticks it has left.
     age: u32,
     left: u32,
@@ -99,6 +102,7 @@ pub(crate) fn markers(arena: &Arena) -> Vec<Marker> {
                 kind: anchor.kind,
                 hostile,
                 flaring: anchor.flare.map(|flare| flare.spell),
+                owner,
                 age: anchor
                     .kind
                     .kit()
@@ -125,6 +129,8 @@ pub(crate) struct Rift {
     gone: Option<f32>,
     /// No anchor: only what a body went through ([`Rifts::pass`]).
     passing: bool,
+    /// Whose it is; a passing one is no one's.
+    owner: Option<usize>,
 }
 
 /// A burst at an anchor's place ([`AnchorBurst`]).
@@ -144,6 +150,8 @@ pub(crate) struct Burst {
 pub(crate) struct Rifts {
     rifts: Vec<Rift>,
     pub(crate) bursts: Vec<Burst>,
+    /// What the last [`Rifts::follow`] saw happen to them, for the sounds.
+    heard: Vec<(AnchorEdge, Rift)>,
 }
 
 /// How a rift stands: all 0 to 1 but `width`, which overshoots.
@@ -203,6 +211,7 @@ impl Rifts {
     /// Follows `markers` over a frame of `dt` seconds.
     fn follow(&mut self, markers: &[Marker], dt: f32) {
         const TICK: f32 = 1.0 / arena_sim::TICKS_PER_SECOND as f32;
+        self.heard.clear();
         for rift in &mut self.rifts {
             rift.age += dt;
             if rift.flaring.is_some() {
@@ -231,26 +240,33 @@ impl Rifts {
             });
             if let Some(i) = held {
                 standing[i] = true;
-                self.rifts[i].left = left;
-                self.rifts[i].flaring = marker.flaring.or(self.rifts[i].flaring);
+                let rift = &mut self.rifts[i];
+                rift.left = left;
+                if let (None, Some(spell)) = (rift.flaring, marker.flaring) {
+                    self.heard.push((AnchorEdge::Flare(spell), *rift));
+                }
+                rift.flaring = marker.flaring.or(rift.flaring);
                 continue;
             }
             let age = marker.age as f32 * TICK;
             let fresh = age < FRESH;
+            let rift = Rift {
+                at: marker.at,
+                kind: marker.kind,
+                hostile: marker.hostile,
+                age: if fresh { 0.0 } else { age },
+                left,
+                flare: 0.0,
+                flaring: marker.flaring,
+                gone: None,
+                passing: false,
+                owner: Some(marker.owner),
+            };
             if self.rifts.len() < RIFTS {
-                self.rifts.push(Rift {
-                    at: marker.at,
-                    kind: marker.kind,
-                    hostile: marker.hostile,
-                    age: if fresh { 0.0 } else { age },
-                    left,
-                    flare: 0.0,
-                    flaring: marker.flaring,
-                    gone: None,
-                    passing: false,
-                });
+                self.rifts.push(rift);
             }
             if fresh {
+                self.heard.push((AnchorEdge::Open, rift));
                 self.burst(marker.at, marker.kind, AnchorBurst::Open, None);
             }
         }
@@ -261,11 +277,27 @@ impl Rifts {
             }
             rift.gone = Some(0.0);
             let (at, kind, spell) = (rift.at, rift.kind, rift.flaring);
-            let which = match spell {
-                Some(_) => AnchorBurst::Crush,
-                None => AnchorBurst::Close,
+            let (which, edge) = match spell {
+                Some(spell) => (AnchorBurst::Crush, AnchorEdge::Crush(spell)),
+                None => (AnchorBurst::Close, AnchorEdge::Close),
             };
+            self.heard.push((edge, *rift));
             self.burst(at, kind, which, spell);
+        }
+    }
+
+    /// Tells the sounds (ADR 0135) what the last frame saw. The anchors
+    /// themselves are everyone's to see and hear; whose one is goes along
+    /// only for an owner the viewer is `shown`.
+    fn hear(&self, moments: &mut Vec<Moment>, shown: impl Fn(usize) -> bool) {
+        for &(edge, rift) in &self.heard {
+            let moment = Moment::Anchor {
+                edge,
+                by: rift.owner.filter(|&owner| shown(owner)),
+                kind: rift.kind,
+                at: rift.at,
+            };
+            note(moments, moment);
         }
     }
 
@@ -289,6 +321,7 @@ impl Rifts {
                     flaring: None,
                     gone: None,
                     passing: true,
+                    owner: None,
                 });
             }
         }
@@ -608,7 +641,15 @@ pub(crate) fn place(
     };
     let markers = markers(&practice.arena);
     if !markers.is_empty() || !practice.vfx.rifts.rifts.is_empty() {
+        let practice = &mut *practice;
         practice.vfx.rifts.follow(&markers, time.delta_secs());
+        // Not what differs only because the world does, or time jumped.
+        if practice.vfx.edges.continues(&practice.arena) {
+            let mut moments = std::mem::take(&mut practice.vfx.moments);
+            let shown = |owner| practice.shows(owner);
+            practice.vfx.rifts.hear(&mut moments, shown);
+            practice.vfx.moments = moments;
+        }
     }
     let rifts = &practice.vfx.rifts.rifts;
     let sample = startup
@@ -731,6 +772,7 @@ mod tests {
             kind,
             hostile: false,
             flaring: None,
+            owner: 0,
             age: kind.kit().lifetime_ticks - left,
             left,
         }
@@ -882,6 +924,53 @@ mod tests {
             assert!(rifts.rifts.is_empty());
             assert_eq!(rifts.bursts.len(), 1);
         }
+    }
+
+    /// The sounds hear it open, flare once, and go; whose it is only of an
+    /// owner the viewer is shown. A body's own wounds say nothing here.
+    #[test]
+    fn what_happens_to_one_is_told_to_the_sounds_once() {
+        let seam = SpellId::named("seam_collapse");
+        let flaring = Marker {
+            flaring: Some(seam),
+            ..marker(200)
+        };
+        let told = |rifts: &Rifts, shown: bool| {
+            let mut moments = Vec::new();
+            rifts.hear(&mut moments, |_| shown);
+            moments
+        };
+        let anchor = |edge, by| Moment::Anchor {
+            edge,
+            by,
+            kind: tear(),
+            at: marker(200).at,
+        };
+        let mut rifts = Rifts::default();
+        rifts.follow(&[marker(lifetime())], TICK);
+        assert_eq!(told(&rifts, true), [anchor(AnchorEdge::Open, Some(0))]);
+        assert_eq!(told(&rifts, false), [anchor(AnchorEdge::Open, None)]);
+        rifts.follow(&[marker(200)], TICK);
+        assert!(told(&rifts, true).is_empty());
+        rifts.follow(&[flaring], TICK);
+        let flare = anchor(AnchorEdge::Flare(seam), Some(0));
+        assert_eq!(told(&rifts, true), [flare]);
+        rifts.follow(&[flaring], TICK);
+        assert!(told(&rifts, true).is_empty());
+        rifts.follow(&[], TICK);
+        let crush = anchor(AnchorEdge::Crush(seam), Some(0));
+        assert_eq!(told(&rifts, true), [crush]);
+        rifts.pass(tear(), false, (Vec3::X * 9.0, Vec3::Z * 9.0));
+        for _ in 0..40 {
+            rifts.follow(&[], TICK);
+            assert!(told(&rifts, true).is_empty());
+        }
+        // One that stood before it was first seen did not open.
+        let mut rifts = Rifts::default();
+        rifts.follow(&[marker(200)], TICK);
+        assert!(told(&rifts, true).is_empty());
+        rifts.follow(&[], TICK);
+        assert_eq!(told(&rifts, true), [anchor(AnchorEdge::Close, Some(0))]);
     }
 
     #[test]
