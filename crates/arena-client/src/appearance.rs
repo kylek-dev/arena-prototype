@@ -203,7 +203,10 @@ pub fn kit_profile(kit: &KitRef) -> &'static Profile {
 pub struct Desired {
     revision: Option<f64>,
     specs: [Option<Spec>; MAX_FIGHTERS],
-    /// Bumped per actor whenever that actor's spec changes, so only that fighter re-applies.
+    /// Whose look an actor wears instead of its own: a mirror's, its
+    /// owner's ([`lend`]).
+    lent: [Option<usize>; MAX_FIGHTERS],
+    /// Bumped per actor whenever the look it wears changes, so only that fighter re-applies.
     generations: [u64; MAX_FIGHTERS],
 }
 
@@ -212,14 +215,30 @@ impl Default for Desired {
         Self {
             revision: None,
             specs: std::array::from_fn(|_| None),
+            lent: [None; MAX_FIGHTERS],
             generations: [0; MAX_FIGHTERS],
         }
     }
 }
 
 impl Desired {
+    /// The look `actor` wears: its own, or the one it is lent.
     pub fn spec_for(&self, actor: usize) -> Option<&Spec> {
-        self.specs.get(actor).and_then(Option::as_ref)
+        let from = self.lent.get(actor).copied().flatten().unwrap_or(actor);
+        self.specs.get(from).and_then(Option::as_ref)
+    }
+
+    /// Lends `actor` the look of `from`, or (`None`) gives it back its own.
+    /// Whether that changed whose it wears.
+    pub fn lend(&mut self, actor: usize, from: Option<usize>) -> bool {
+        match self.lent.get_mut(actor) {
+            Some(lent) if *lent != from => {
+                *lent = from;
+                self.generations[actor] += 1;
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn generation_for(&self, actor: usize) -> u64 {
@@ -236,6 +255,11 @@ impl Desired {
             if self.specs[actor] != spec {
                 self.specs[actor] = spec;
                 self.generations[actor] += 1;
+                for (borrower, from) in self.lent.iter().enumerate() {
+                    if *from == Some(actor) {
+                        self.generations[borrower] += 1;
+                    }
+                }
             }
         }
     }
@@ -342,6 +366,67 @@ pub fn read(mut desired: ResMut<Desired>, mut preview: ResMut<Preview>, time: Re
     match parse_roster(&json) {
         Some(roster) => desired.set_roster(roster),
         None => warn!("Ignoring malformed character appearance"),
+    }
+}
+
+/// Dresses each mirror (Umbral Double's shade, ADR 0111) in its owner's
+/// look: the same kit, parts, colours and face, in a body of its own. Its
+/// weapons follow from its class, which is its owner's. A gone shade keeps
+/// the body for the next one in its place; when another kind of unit, with
+/// no look of its own, takes that place, the kit goes and the placeholder
+/// body is back.
+pub fn lend(
+    mut commands: Commands,
+    mut desired: ResMut<Desired>,
+    practice: Res<crate::Practice>,
+    instances: Query<(Entity, &KitInstance)>,
+    mut fallbacks: Query<(&FallbackActor, &mut Visibility)>,
+    mut carriers: Query<&mut crate::animation::Animator>,
+) {
+    for (actor, fighter) in practice
+        .arena
+        .fighters()
+        .iter()
+        .enumerate()
+        .take(MAX_FIGHTERS)
+    {
+        let owner = crate::shade::caster_of(fighter);
+        // Read first: most frames change nothing.
+        if desired.lent[actor] == owner || !desired.lend(actor, owner) {
+            continue;
+        }
+        // Its owner's kit is there to be spawned again: the placeholder is
+        // not seen in the frames until it has.
+        let dressed = owner.is_some_and(|owner| {
+            let worn = |kit: &KitInstance| kit.actor == owner && kit.applied.is_some();
+            instances.iter().any(|(_, kit)| worn(kit))
+        });
+        let undressed = owner.is_none() && desired.spec_for(actor).is_none();
+        if !dressed && !undressed {
+            continue;
+        }
+        for (fallback, mut visibility) in &mut fallbacks {
+            if fallback.0 == actor {
+                *visibility = if dressed {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                };
+            }
+        }
+        if dressed {
+            continue;
+        }
+        for (kit, instance) in &instances {
+            if instance.actor == actor {
+                commands.entity(kit).despawn();
+            }
+        }
+        for mut carrier in &mut carriers {
+            if carrier.actor == actor {
+                carrier.authored = false;
+            }
+        }
     }
 }
 
@@ -961,6 +1046,96 @@ mod tests {
         assert!(materials.get(old).is_none(), "an unworn look is dropped");
         assert!(materials.get(&restyled).is_some());
         assert!(materials.get(&shared).is_some());
+    }
+
+    /// Umbral Double's shade wears its owner's look, follows its changes and
+    /// keeps its kit between casts; another summon in its place is the
+    /// placeholder body again, and no other unit is lent anything.
+    #[test]
+    fn a_shade_is_dressed_as_its_owner_and_other_summons_are_not() {
+        use arena_sim::arena::{Arena, Combatant};
+        use arena_sim::spells::SummonId;
+        let seat = |app: &mut App, unit: &str| {
+            let mut practice = app.world_mut().resource_mut::<crate::Practice>();
+            let mut fighters = practice.arena.fighters()[..2].to_vec();
+            let owner = fighters[0].clone();
+            fighters.push(Combatant::summoned(
+                SummonId::named(unit).unwrap(),
+                0,
+                owner.class,
+                (owner.position, owner.facing),
+                0,
+            ));
+            let layout = practice.arena.layout().clone();
+            practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+        };
+        let mut app = App::new();
+        let mut desired = Desired::default();
+        desired.set_roster([Spec::parse(SPEC), Spec::parse(SPEC_FEMALE)]);
+        app.insert_resource(desired)
+            .insert_resource(crate::Practice::new(&arena_map::colosseum(), 1))
+            .add_systems(Update, lend);
+        let fallback = app
+            .world_mut()
+            .spawn((FallbackActor(2), Visibility::Inherited))
+            .id();
+        seat(&mut app, "ghoul");
+        app.update();
+        let desired = app.world().resource::<Desired>();
+        assert_eq!(desired.spec_for(2), None);
+        assert_eq!(desired.generation_for(2), 0);
+
+        let mut worn = KitInstance::new_for(0, "characters/kits/human-male.glb");
+        worn.applied = Some(1);
+        app.world_mut().spawn(worn);
+        seat(&mut app, "umbral_shade");
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(fallback),
+            Some(&Visibility::Hidden),
+            "no placeholder while its kit spawns"
+        );
+        let desired = app.world().resource::<Desired>();
+        assert!(desired.spec_for(2).is_some());
+        assert_eq!(desired.spec_for(2), desired.spec_for(0));
+        assert_eq!(desired.spec_for(1), Spec::parse(SPEC_FEMALE).as_ref());
+        let worn = desired.generation_for(2);
+        app.update();
+        assert_eq!(app.world().resource::<Desired>().generation_for(2), worn);
+
+        // Its owner changes look: so does it.
+        let mut desired = app.world_mut().resource_mut::<Desired>();
+        desired.set_roster([Spec::parse(SPEC_FEMALE), Spec::parse(SPEC_FEMALE)]);
+        assert!(desired.generation_for(2) > worn);
+        assert_eq!(desired.spec_for(2), Spec::parse(SPEC_FEMALE).as_ref());
+
+        // What `switch_kit` and `apply` left there for the shade.
+        let kit = app
+            .world_mut()
+            .spawn(KitInstance::new_for(2, "characters/kits/human-male.glb"))
+            .id();
+        let carrier = app
+            .world_mut()
+            .spawn(crate::animation::Animator::new(2))
+            .id();
+        app.world_mut()
+            .get_mut::<crate::animation::Animator>(carrier)
+            .unwrap()
+            .authored = true;
+        app.update();
+        assert!(app.world().get_entity(kit).is_ok());
+
+        seat(&mut app, "ghoul");
+        app.update();
+        let world = app.world();
+        assert_eq!(world.resource::<Desired>().spec_for(2), None);
+        assert!(world.get_entity(kit).is_err(), "the shade's kit is gone");
+        assert_eq!(
+            world.get::<Visibility>(fallback),
+            Some(&Visibility::Inherited)
+        );
+        let animator = world.get::<crate::animation::Animator>(carrier);
+        assert!(!animator.unwrap().authored);
     }
 
     #[test]

@@ -38,12 +38,12 @@ mod props;
 mod relay_thread;
 mod render_counts;
 pub mod scenery;
+mod shade;
 mod sky;
 mod skylight;
 mod spell_clips;
 mod spell_vfx;
 mod startup;
-mod stealth_shimmer;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod target_marker;
@@ -70,7 +70,8 @@ pub(crate) const MAX_ACTORS: usize = arena_protocol::MAX_WORLD_FIGHTERS;
 /// animator poses every frame).
 const STARTING_VISUALS: usize = 6;
 /// How large a summon's placeholder body is drawn beside a player's (ADR
-/// 0110), until summons have models of their own.
+/// 0110), until summons have models of their own. Umbral Double's shade is
+/// its owner's body at its full size (`shade`).
 const SUMMON_SCALE: f32 = 0.75;
 
 /// Builds fighter visuals for a hub world's extra fighters as they first
@@ -444,7 +445,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
-        .add_plugins((spell_vfx::fx::FxPlugin, anchor_markers::RiftPlugin))
+        .add_plugins((
+            spell_vfx::fx::FxPlugin,
+            anchor_markers::RiftPlugin,
+            shade::ShadePlugin,
+        ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(audio::AudioPlugin)
@@ -483,6 +488,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 rebuild_venue.run_if(resource_changed::<ActiveMap>),
                 (character::resolve_assets, character::check_loading).chain(),
+                appearance::lend,
                 appearance::switch_kit,
                 appearance::apply,
                 held_weapon::read,
@@ -511,7 +517,6 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     anchor_markers::place,
                     relay_thread::place,
                     bond_tether::place,
-                    stealth_shimmer::place,
                 ),
                 animation::animate,
                 character_animation::animate,
@@ -709,7 +714,6 @@ fn setup(
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
-    commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {
@@ -2231,13 +2235,14 @@ fn present(
         }
         transform.translation = positions[fighter.0];
         // A summon (ADR 0110) is drawn as a smaller body of its team's
-        // colour until it has a model of its own.
+        // colour until it has a model of its own; a mirror is its owner's
+        // shadow, as large as its owner.
         transform.scale = Vec3::splat(
             if practice
                 .arena
                 .fighters()
                 .get(fighter.0)
-                .is_some_and(|unit| unit.unit.is_some())
+                .is_some_and(|unit| unit.unit.is_some() && shade::caster_of(unit).is_none())
             {
                 SUMMON_SCALE
             } else {
@@ -5487,6 +5492,49 @@ mod tests {
                 < 0.001
         );
         assert_eq!(app.world().resource::<Orbit>().distance, 13.0);
+    }
+
+    #[test]
+    fn a_shade_stands_as_tall_as_its_owner_and_other_summons_are_drawn_smaller() {
+        use arena_sim::spells::SummonId;
+        for (unit, size) in [
+            ("umbral_shade", 1.0),
+            ("ghoul", SUMMON_SCALE),
+            ("rootbound_hound", SUMMON_SCALE),
+        ] {
+            let mut practice = Practice::new(&arena_map::colosseum(), 1);
+            let mut fighters = practice.arena.fighters().to_vec();
+            fighters.push(Combatant::summoned(
+                SummonId::named(unit).unwrap(),
+                0,
+                fighters[0].class,
+                (fighters[1].position, 0),
+                0,
+            ));
+            let layout = practice.arena.layout().clone();
+            practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+            let mut app = App::new();
+            app.insert_resource(practice)
+                .init_resource::<Net>()
+                .init_resource::<SpectatorCamera>()
+                .init_resource::<Orbit>()
+                .init_resource::<Time>()
+                .init_resource::<Time<Fixed>>()
+                .init_resource::<startup::State>()
+                .init_resource::<appearance::Preview>()
+                .add_systems(Update, present);
+            let drawn = app
+                .world_mut()
+                .spawn((FighterVisual(2), Transform::default(), Visibility::Hidden))
+                .id();
+            app.world_mut().run_schedule(Update);
+            let at = app.world().get::<Transform>(drawn).unwrap();
+            assert_eq!(at.scale, Vec3::splat(size), "{unit}");
+            assert_eq!(
+                app.world().get::<Visibility>(drawn),
+                Some(&Visibility::Inherited)
+            );
+        }
     }
 
     #[test]

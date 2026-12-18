@@ -520,11 +520,13 @@ pub(crate) fn animate(
             continue;
         };
         let held = practice.vfx.holds(actor);
-        // Its class's stance, while its weapons are in its hands.
+        // Its class's stance, while its weapons are in its hands; a mirror
+        // stands in its owner's.
         let sheathed = sheathed.as_deref().is_some_and(|sheathed| sheathed.0);
         let stance = Registry::embedded()
             .stance(fighter.class)
-            .filter(|_| fighter.unit.is_none() && controller.performs())
+            .filter(|_| fighter.unit.is_none() || crate::shade::caster_of(&fighter).is_some())
+            .filter(|_| controller.performs())
             .filter(|_| held_weapon::carry(actor, sheathed, true) == held_weapon::Carry::Hand);
         let playback = controller.step(Sample {
             position: transform.translation,
@@ -1321,6 +1323,56 @@ mod tests {
                 let after = playing(&app, to).unwrap();
                 assert!((after - before).abs() < 1e-4, "{before} {after}");
             }
+        }
+    }
+
+    #[test]
+    fn a_shade_stands_in_its_owners_stance_and_other_summons_do_not() {
+        use crate::character::QUATERNIUS_FEMALE;
+        use arena_sim::{classes::Class, spells::SummonId};
+        let nightblade = Class::from_id("nightblade").unwrap();
+        for (unit, clip) in [
+            ("umbral_shade", Clip::DaggerIdle),
+            ("ghoul", Clip::Idle),
+            ("rootbound_hound", Clip::Idle),
+        ] {
+            let mut practice = crate::Practice::new(&arena_map::colosseum(), 1);
+            let layout = arena_map::colosseum().layout;
+            let seated = Arena::seated(layout.clone(), &[nightblade; 2]).unwrap();
+            let mut fighters = seated.fighters().to_vec();
+            fighters.push(Combatant::summoned(
+                SummonId::named(unit).unwrap(),
+                0,
+                nightblade,
+                (fighters[0].position, 0),
+                0,
+            ));
+            practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+            let nodes: Vec<_> = (0..armed_clips::node_count(Clip::ALL.len()))
+                .map(AnimationNodeIndex::new)
+                .collect();
+            let mut app = App::new();
+            // Its owner's weapons put away change nothing: it holds its own.
+            app.insert_resource(crate::character::CharacterModel::ready(&QUATERNIUS_FEMALE))
+                .init_resource::<Time>()
+                .init_resource::<Time<Fixed>>()
+                .insert_resource(held_weapon::Sheathed(true))
+                .insert_resource(practice)
+                .add_systems(Update, animate);
+            app.world_mut()
+                .spawn((crate::FighterVisual(2), Transform::default()));
+            let player = app
+                .world_mut()
+                .spawn((
+                    Controller::new_for(2, QUATERNIUS_FEMALE.timing, nodes.clone()),
+                    AnimationPlayer::default(),
+                    AnimationTransitions::new(),
+                ))
+                .id();
+            app.world_mut().run_schedule(Update);
+            let transitions = app.world().get::<AnimationTransitions>(player).unwrap();
+            let playing = transitions.get_main_animation();
+            assert_eq!(playing, Some(nodes[clip as usize]), "{unit}");
         }
     }
 

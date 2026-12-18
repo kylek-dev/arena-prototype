@@ -17,8 +17,9 @@
 //! caster for spells on a friend, resources are full, and a class that
 //! opens anchors has one of its own beside the enemy (a Riftcaller's Tear).
 //! The cast goes through the practice round's own inputs, so the look plays
-//! from the real events. `]` and `[` step
-//! through the looks, Space holds the current one.
+//! from the real events. After a mirror rose (Umbral Double, ADR 0111) its
+//! owner strikes once more, so the shade is seen to repeat it ([`mirrored`]).
+//! `]` and `[` step through the looks, Space holds the current one.
 use arena_sim::anchors::{Anchor, AnchorKind};
 use arena_sim::area::{Centre, Shape};
 use arena_sim::arena::{ActiveCastState, ActorInput, Arena, CastAction, Position};
@@ -69,6 +70,9 @@ pub(crate) struct Lab {
 
 /// Seconds after a loop's seating that its cast is sent.
 pub(crate) const CAST_AT: f32 = 0.5;
+/// Seconds after its seating that a loop whose cast raised a mirror sends
+/// a blow for it to repeat.
+const FOLLOW_AT: f32 = 2.2;
 /// Seconds each loop runs after the cast is released: at least three after
 /// the slowest projectile lands, for a long aftermath.
 const AFTER: f32 = 4.0;
@@ -337,12 +341,44 @@ fn drive(
         lab.cast_sent = false;
         return;
     }
+    let before = lab.clock;
     lab.clock += time.delta_secs();
+    if before < FOLLOW_AT
+        && lab.clock >= FOLLOW_AT
+        && let Some(blow) = mirrored(&practice, lab.current())
+    {
+        practice.selected = Some(staging.cast_by().1);
+        practice.cast = Some(blow);
+    }
     if !lab.cast_sent && lab.clock >= CAST_AT {
         lab.cast_sent = true;
         let entry = lab.current().clone();
         cast(&mut practice, &entry, *staging);
     }
+}
+
+/// The blow a loop's caster follows with when `entry` raised a mirror
+/// (Umbral Double, ADR 0111), so that its shade is seen to repeat it: the
+/// first of its abilities that reaches the one it stands by.
+fn mirrored(practice: &Practice, entry: &Entry) -> Option<SpellId> {
+    let fighters = practice.arena.fighters();
+    let unit = fighters
+        .iter()
+        .filter(|fighter| fighter.health > 0)
+        .find_map(|fighter| fighter.unit.filter(|unit| unit.owner == 0))?;
+    let mirror = unit.kind.unit().mirror.as_ref()?;
+    if fighters[0].class != entry.class {
+        return None;
+    }
+    let apart = fighters[0]
+        .position
+        .distance_squared(fighters[1].position)
+        .unsigned_abs();
+    mirror
+        .spells
+        .iter()
+        .copied()
+        .find(|spell| u64::from(spell.definition().range).pow(2) >= apart)
 }
 
 /// A fresh round for `entry`: the caster, its enemy and an ally placed
@@ -1302,6 +1338,39 @@ mod tests {
         let rules = practice.arena.fighters()[seated].facing;
         let drawn = crate::drawn_facing(&practice, seated);
         assert_eq!(crate::binary_angle(drawn), rules);
+    }
+
+    #[test]
+    fn a_loop_that_raised_a_mirror_follows_with_a_blow_it_repeats() {
+        let map = arena_map::colosseum();
+        let raised = |look: &str| {
+            let lab = Lab::resolve(look).unwrap();
+            let entry = lab.current().clone();
+            let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+            let mut orbit = Orbit::default();
+            seat(&mut practice, &mut orbit, &map, &entry, Staging::default());
+            assert_eq!(
+                mirrored(&practice, &entry),
+                None,
+                "{look}: nothing rose yet"
+            );
+            practice.arena.advance(&[ActorInput {
+                action: Some(CastAction::Cast {
+                    spell: entry.spell,
+                    target: Some(1),
+                }),
+                ..default()
+            }]);
+            (practice, entry)
+        };
+        let (practice, entry) = raised("umbral-double");
+        let blow = mirrored(&practice, &entry).expect("a blow in reach");
+        let shade = practice.arena.fighters().last().unwrap().unit.unwrap();
+        let mirror = shade.kind.unit().mirror.as_ref().unwrap();
+        assert!(mirror.spells.contains(&blow));
+        // A look that raises nothing is followed by nothing.
+        let (practice, entry) = raised("draw-the-veil");
+        assert_eq!(mirrored(&practice, &entry), None);
     }
 
     #[test]
