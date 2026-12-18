@@ -88,6 +88,12 @@ pause_ms = 120
 "sundering-lance/hit-crack-2" = { length_ms = 729 }
 "sundering-lance/hit-crack-3" = { length_ms = 664 }
 "sundering-lance/aftermath-1" = { length_ms = 3480 }
+"rift-bolt/charge-1" = { length_ms = 1500 }
+"rift-bolt/release-1" = { length_ms = 568 }
+"rift-bolt/hit-1" = { length_ms = 934 }
+"fold-shut/charge-3" = { length_ms = 1000 }
+"fold-shut/hit-3" = { length_ms = 1932 }
+"fold-shut/aftermath-3" = { length_ms = 2480 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -143,4 +149,62 @@ priority = 10
 voices = 2
 layers = [
   { sounds = ["sundering-lance/aftermath-1"], gain = 0.3, delay_ms = 620, pitch = 0.04, volume_db = 1.0 },
+]
+
+# Rift Bolt, version 1 (the user's pick, 2026-12-18): the frequent spell, so
+# lighter than the lance and varied more from cast to cast.
+[spells.riftcaller_rift_bolt.charge]
+near = 8
+far = 40
+priority = 35
+voices = 4
+layers = [
+  { sounds = ["rift-bolt/charge-1"], gain = 0.4, volume_db = 1.0 },
+]
+
+[spells.riftcaller_rift_bolt.release]
+near = 8
+far = 45
+priority = 30
+voices = 4
+layers = [
+  { sounds = ["rift-bolt/release-1"], gain = 0.5, pitch = 0.06, volume_db = 1.0 },
+]
+
+[spells.riftcaller_rift_bolt.hit]
+near = 10
+far = 60
+priority = 40
+voices = 4
+layers = [
+  { sounds = ["rift-bolt/hit-1"], gain = 0.7, pitch = 0.06, volume_db = 1.0 },
+]
+
+# Fold Shut, version 3 (the user's pick, 2026-12-18). It snaps shut as the
+# cast completes, with no flight: its release is its hit.
+[spells.fold_shut.charge]
+near = 10
+far = 50
+priority = 50
+voices = 4
+layers = [
+  { sounds = ["fold-shut/charge-3"], gain = 0.5, volume_db = 0.5 },
+]
+
+[spells.fold_shut.hit]
+near = 14
+far = 85
+priority = 55
+voices = 4
+layers = [
+  { sounds = ["fold-shut/hit-3"], gain = 1.0, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.fold_shut.aftermath]
+near = 8
+far = 35
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["fold-shut/aftermath-3"], gain = 0.3, delay_ms = 620, pitch = 0.04, volume_db = 1.0 },
 ]

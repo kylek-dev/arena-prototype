@@ -55,3 +55,28 @@ onset = true
 
 [sounds."sundering-lance/aftermath-1"]
 take = "sundering-lance/aftermath-1.mp3"
+
+# Rift Bolt: version 1, as the user picked on 2026-12-18.
+[sounds."rift-bolt/charge-1"]
+take = "rift-bolt/charge-1.mp3"
+keep_ms = 1500
+
+[sounds."rift-bolt/release-1"]
+take = "rift-bolt/release-1.mp3"
+onset = true
+
+[sounds."rift-bolt/hit-1"]
+take = "rift-bolt/hit-1.mp3"
+onset = true
+
+# Fold Shut: version 3, as the user picked on 2026-12-18.
+[sounds."fold-shut/charge-3"]
+take = "fold-shut/charge-3.mp3"
+keep_ms = 1000
+
+[sounds."fold-shut/hit-3"]
+take = "fold-shut/hit-3.mp3"
+onset = true
+
+[sounds."fold-shut/aftermath-3"]
+take = "fold-shut/aftermath-3.mp3"

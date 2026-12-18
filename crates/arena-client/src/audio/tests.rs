@@ -624,6 +624,28 @@ fn a_real_cast_is_heard_to_charge_release_and_land_when_its_projectile_does() {
 }
 
 #[test]
+fn a_spell_without_a_flight_is_heard_to_land_as_its_cast_completes() {
+    let fold = SpellId::named("fold_shut");
+    let mut round = Round::new();
+    round.apply(vec![
+        ArenaEvent::CastCompleted {
+            actor: ENEMY,
+            spell: fold,
+            target: Some(ME),
+        },
+        ArenaEvent::Hit {
+            actor: ENEMY,
+            target: ME,
+            damage: 1,
+            source: Source::Spell(fold),
+        },
+    ]);
+    crate::spell_vfx::step_for_tests(&mut round.practice, &PLACES, 0.001);
+    let heard = names(&round.hear());
+    assert!(heard.contains(&"fold-shut/hit-3"), "{heard:?}");
+}
+
+#[test]
 fn a_real_interrupt_cuts_the_charge() {
     let mut round = Round::new();
     round.enemy_casts(30);
