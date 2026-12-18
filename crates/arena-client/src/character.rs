@@ -255,6 +255,15 @@ impl CharacterModel {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Whether a kit part is too small, or sits too deep in the head, for its
+/// shadow to show: the eyes (inside the head, six primitives), the brows
+/// and the stubble (flat on the face). Each would otherwise be drawn again
+/// in every shadow cascade (ADR 0065, amended 2026-12-17). The part still
+/// receives shadows.
+pub(crate) fn casts_no_shadow(part: &str) -> bool {
+    part == "Eyes" || part.starts_with("Brows_") || part == "Beard_Stubble"
+}
+
 pub fn on_ready(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
@@ -269,6 +278,7 @@ pub fn on_ready(
     desired: Option<Res<crate::appearance::Desired>>,
     scenes: Query<&WorldAssetRoot>,
     mut instances: Query<&mut crate::appearance::KitInstance>,
+    names: Query<&Name>,
 ) {
     if let Ok(mut instance) = instances.get_mut(ready.entity) {
         let actor = instance.actor;
@@ -319,6 +329,20 @@ pub fn on_ready(
             );
             return;
         }
+        // Small parts throw no shadow worth a draw in every cascade.
+        for part in children.iter_descendants(ready.entity) {
+            if names
+                .get(part)
+                .is_ok_and(|name| casts_no_shadow(name.as_str()))
+            {
+                commands.entity(part).insert(bevy::light::NotShadowCaster);
+                for piece in children.iter_descendants(part) {
+                    if meshes.contains(piece) {
+                        commands.entity(piece).insert(bevy::light::NotShadowCaster);
+                    }
+                }
+            }
+        }
         let entity = player_entities[0];
         let mut player = players.get_mut(entity).expect("queried animation player");
         let mut transitions = AnimationTransitions::new();
@@ -331,6 +355,7 @@ pub fn on_ready(
             AnimationGraphHandle(graph),
             transitions,
             Controller::new_for(actor, profile.timing, nodes),
+            crate::animation_lod::AnimationLod::default(),
         ));
         instance.ready = true;
         instance.meshes = mesh_count;
@@ -526,6 +551,34 @@ pub fn check_loading(
 mod tests {
     use super::*;
     use bevy::world_serialization::WorldInstanceSpawner;
+
+    /// The kit's eyes, brows and stubble throw no shadow; its body, hair,
+    /// beards and trunks do.
+    #[test]
+    fn only_small_kit_parts_cast_no_shadow() {
+        let kits =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/characters/kits");
+        let mut seen = 0;
+        for kit in std::fs::read_dir(&kits).unwrap() {
+            let path = kit.unwrap().path().join("kit.json");
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let kit: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let Some(parts) = kit["triangles"].as_object() else {
+                continue;
+            };
+            for part in parts.keys() {
+                let small = part == "Eyes" || part.starts_with("Brows_") || part == "Beard_Stubble";
+                assert_eq!(casts_no_shadow(part), small, "{part} in {}", path.display());
+                seen += usize::from(small);
+            }
+        }
+        assert!(seen >= 5, "the kits name their eyes and brows ({seen})");
+        for part in ["Body_Head", "Hair_SweptBack", "Beard_Full", "Trunks"] {
+            assert!(!casts_no_shadow(part), "{part}");
+        }
+    }
 
     #[test]
     #[ignore = "requires python3 scripts/prepare_character.py and local CC0 sources"]

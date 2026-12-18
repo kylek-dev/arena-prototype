@@ -4,7 +4,12 @@ import {
   needsImmediateDelivery,
   type SpellSnapshot,
 } from "../../web/src/bridge/snapshot";
-import { availability, spellLockout, spellSchool } from "../../web/src/domain/abilities/catalog";
+import {
+  actionTint,
+  availability,
+  spellLockout,
+  spellSchool,
+} from "../../web/src/domain/abilities/catalog";
 import { SPELL_KEY_LIST } from "../../web/src/domain/casting";
 import { SCHOOLS, SPELLS } from "../../web/src/generated/spells.js";
 import { snapshot } from "../ui/fixtures";
@@ -102,5 +107,43 @@ describe("spell schools (ADR 0107)", () => {
     expect(needsImmediateDelivery(named("Alchemy", 34), named("Nature", 35))).toBe(true);
     expect(needsImmediateDelivery(named("Alchemy", 34), named("Alchemy", 35))).toBe(false);
     expect(needsImmediateDelivery(later, { ...free, tick: 33 })).toBe(true);
+  });
+});
+
+// The engine publishes the player's own kit only (ADR 0109): the page
+// reads a spell left out as one the kit lacks.
+describe("a published kit", () => {
+  const kit = (keys: string[]) =>
+    Object.fromEntries(keys.map((key) => [key, spec()])) as Record<string, SpellSnapshot>;
+
+  it("is accepted without the spells outside it, which read as not in the kit", () => {
+    const state = adaptSnapshot({ ...snapshot(), maxHealth: 100, spells: kit(["rift_bolt"]) });
+    expect(Object.keys(state.spells ?? {})).toEqual(["rift_bolt"]);
+    expect(availability(state, "rift_bolt")).toBe("Ready");
+    expect(availability(state, "mend")).toBe("Not in your kit");
+    expect(actionTint(state, "mend")).toBe("unavailable");
+    // Keys the page does not know are ignored; a broken entry is not.
+    expect(
+      adaptSnapshot({ ...snapshot(), maxHealth: 100, spells: { ...kit(["mend"]), gone: spec() } })
+        .spells,
+    ).toEqual({ mend: spec() });
+    expect(() =>
+      adaptSnapshot({
+        ...snapshot(),
+        maxHealth: 100,
+        spells: { mend: { ...spec(), status: 1 } },
+      }),
+    ).toThrow("Invalid spell metadata");
+  });
+
+  it("delivers a change of kit at once", () => {
+    const before = snapshot({ tick: 40, spells: kit(["rift_bolt"]) });
+    const same = snapshot({ tick: 41, spells: kit(["rift_bolt"]) });
+    const joined = snapshot({ tick: 41, spells: kit(["rift_bolt", "mend"]) });
+    const swapped = snapshot({ tick: 41, spells: kit(["mend"]) });
+    expect(needsImmediateDelivery(before, same)).toBe(false);
+    expect(needsImmediateDelivery(before, joined)).toBe(true);
+    expect(needsImmediateDelivery(joined, before)).toBe(true);
+    expect(needsImmediateDelivery(before, swapped)).toBe(true);
   });
 });

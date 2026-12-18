@@ -275,8 +275,8 @@ impl Preview {
 
 /// Marks a spawned kit scene root: which fighter owns it, which kit it is,
 /// whether its glTF scene has finished instantiating, mesh count, the spec
-/// generation it shows, and its per-fighter deduplicated `(source, handle)`
-/// material overrides.
+/// generation it shows, and its material overrides per slot: the source
+/// glTF material's id and value, and the shared overridden handle it wears.
 #[derive(Component)]
 pub struct KitInstance {
     pub actor: usize,
@@ -284,8 +284,26 @@ pub struct KitInstance {
     pub ready: bool,
     pub meshes: usize,
     pub applied: Option<u64>,
-    slot_materials: HashMap<String, (StandardMaterial, Handle<StandardMaterial>)>,
+    slot_materials: HashMap<
+        String,
+        (
+            AssetId<StandardMaterial>,
+            StandardMaterial,
+            Handle<StandardMaterial>,
+        ),
+    >,
 }
+
+/// One overridden material: its source glTF material, the tint's bits and
+/// the replacement texture.
+type LookKey = (AssetId<StandardMaterial>, [u32; 3], Option<String>);
+
+/// Overridden kit materials shared between fighters: fighters wearing the
+/// same look wear the same material, so their draws can batch. A look no
+/// fighter wears any longer is dropped. Never edited in place: a changed
+/// look is another material.
+#[derive(Default)]
+pub struct SharedLooks(HashMap<LookKey, Handle<StandardMaterial>>);
 impl KitInstance {
     pub fn new_for(actor: usize, path: &str) -> Self {
         Self {
@@ -404,7 +422,9 @@ pub fn apply(
     mut morphs: Query<(&Name, &mut MorphWeights)>,
     mut fallback_actors: Query<(&FallbackActor, &mut Visibility), Without<CharacterFallback>>,
     mut player_fallback: Query<&mut Visibility, With<CharacterFallback>>,
+    mut shared: Local<SharedLooks>,
 ) {
+    let mut restyled = false;
     for (root, mut instance) in &mut instances {
         if !instance.ready {
             continue;
@@ -423,6 +443,7 @@ pub fn apply(
             continue;
         }
         instance.applied = Some(generation);
+        restyled = true;
         // Restore CharacterModel if actor 0 reverted back to an already-ready kit
         // while a replacement kit was still loading (or had failed).
         if actor == 0
@@ -476,40 +497,44 @@ pub fn apply(
                 handle.0 = shared_slot_handle.clone();
                 continue;
             }
-            // Share one overridden StandardMaterial handle per material slot on
-            // this fighter, keeping the original glTF StandardMaterial alongside
-            // it so re-applying never depends on child iteration order or mutates
+            // One overridden material per look, shared by every fighter
+            // wearing it. The source glTF material is kept beside it, so
+            // re-applying never depends on child iteration order or mutates
             // the shared glTF asset.
-            let slot_handle = if let Some((base, existing_handle)) =
-                instance.slot_materials.get(&material_name.0).cloned()
-            {
-                let next = overridden(base, change, &server);
-                if let Some(mut existing) = materials.get_mut(&existing_handle) {
-                    *existing = next;
-                    existing_handle
-                } else {
-                    let fresh = materials.add(next);
-                    instance
-                        .slot_materials
-                        .get_mut(&material_name.0)
-                        .expect("slot exists")
-                        .1 = fresh.clone();
-                    fresh
+            let (source, base) = match instance.slot_materials.get(&material_name.0) {
+                Some((source, base, _)) => (*source, base.clone()),
+                None => {
+                    let Some(original) = materials.get(&handle.0).cloned() else {
+                        continue;
+                    };
+                    (handle.0.id(), original)
                 }
-            } else {
-                let Some(original) = materials.get(&handle.0).cloned() else {
-                    continue;
-                };
-                let next = overridden(original.clone(), change, &server);
-                let fresh = materials.add(next);
-                instance
-                    .slot_materials
-                    .insert(material_name.0.clone(), (original, fresh.clone()));
-                fresh
             };
+            let key = (
+                source,
+                change.tint.map(f32::to_bits),
+                change.texture.clone(),
+            );
+            let slot_handle = shared
+                .0
+                .entry(key)
+                .or_insert_with(|| materials.add(overridden(base.clone(), change, &server)))
+                .clone();
+            instance
+                .slot_materials
+                .insert(material_name.0.clone(), (source, base, slot_handle.clone()));
             handle.0 = slot_handle.clone();
             updated_slots.insert(material_name.0.clone(), slot_handle);
         }
+    }
+    // Drop the looks no fighter wears any longer.
+    if restyled {
+        let worn: std::collections::HashSet<AssetId<StandardMaterial>> = instances
+            .iter()
+            .flat_map(|(_, instance)| instance.slot_materials.values())
+            .map(|(_, _, handle)| handle.id())
+            .collect();
+        shared.0.retain(|_, handle| worn.contains(&handle.id()));
     }
 }
 
@@ -848,16 +873,14 @@ mod tests {
             own0_a, own0_b,
             "same fighter shares one handle per material slot"
         );
-        assert_ne!(
-            own0_a, own1,
-            "distinct fighters keep isolated material handles"
-        );
+        assert_ne!(own0_a, own1, "distinct looks keep distinct materials");
         let materials = world.resource::<Assets<StandardMaterial>>();
         assert_eq!(materials.get(&shared).unwrap().base_color, Color::WHITE);
         assert!((materials.get(own0_a).unwrap().base_color.to_srgba().red - 0.8).abs() < 1e-4);
         assert!((materials.get(own1).unwrap().base_color.to_srgba().red - 0.4).abs() < 1e-4);
 
-        // Re-applying generation 2 edits actor 0's material handle in place without affecting actor 1.
+        // Re-applying generation 2 gives actor 0 the new look's material,
+        // never editing the one it wore, and leaves actor 1 alone.
         let own0_handle = own0_a.clone();
         let own1_handle = own1.clone();
         app.update();
@@ -868,36 +891,76 @@ mod tests {
         }
         app.update();
         let world = app.world();
+        let restyled = world
+            .get::<MeshMaterial3d<StandardMaterial>>(skin0_a)
+            .unwrap()
+            .0
+            .clone();
+        assert_ne!(restyled, own0_handle);
         assert_eq!(
             world
-                .get::<MeshMaterial3d<StandardMaterial>>(skin0_a)
+                .get::<MeshMaterial3d<StandardMaterial>>(skin0_b)
                 .unwrap()
                 .0,
-            own0_handle
+            restyled
         );
-        let materials = world.resource::<Assets<StandardMaterial>>();
-        assert!(
-            (materials
-                .get(&own0_handle)
+        let red = |handle: &Handle<StandardMaterial>| {
+            world
+                .resource::<Assets<StandardMaterial>>()
+                .get(handle)
                 .unwrap()
                 .base_color
                 .to_srgba()
                 .red
-                - 0.5)
-                .abs()
-                < 1e-4
-        );
+        };
+        assert!((red(&restyled) - 0.5).abs() < 1e-4);
         assert!(
-            (materials
-                .get(&own1_handle)
-                .unwrap()
-                .base_color
-                .to_srgba()
-                .red
-                - 0.4)
-                .abs()
-                < 1e-4
+            (red(&own0_handle) - 0.8).abs() < 1e-4,
+            "never edited in place"
         );
+        assert!((red(&own1_handle) - 0.4).abs() < 1e-4);
+
+        // Actor 1 takes actor 0's kit and look: both wear one material.
+        {
+            let mut desired = app.world_mut().resource_mut::<Desired>();
+            let look = desired.specs[0].clone();
+            desired.specs[1] = look;
+            desired.generations[1] += 1;
+        }
+        let mut skin1_male = Entity::PLACEHOLDER;
+        let mut inst1_male = KitInstance::new_for(1, "characters/kits/human-male.glb");
+        inst1_male.ready = true;
+        app.world_mut()
+            .spawn((inst1_male, Visibility::Hidden))
+            .with_children(|root| {
+                skin1_male = root
+                    .spawn((
+                        GltfMaterialName("Skin".into()),
+                        MeshMaterial3d(shared.clone()),
+                    ))
+                    .id();
+            });
+        app.update();
+        app.update();
+        let world = app.world();
+        assert_eq!(
+            world
+                .get::<MeshMaterial3d<StandardMaterial>>(skin1_male)
+                .unwrap()
+                .0,
+            restyled,
+            "the same look on two fighters is one material"
+        );
+        // Actor 0's old look is worn by no one: it goes once the test's own
+        // handle does.
+        let old = own0_handle.id();
+        drop(own0_handle);
+        app.update();
+        app.update();
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        assert!(materials.get(old).is_none(), "an unworn look is dropped");
+        assert!(materials.get(&restyled).is_some());
+        assert!(materials.get(&shared).is_some());
     }
 
     #[test]

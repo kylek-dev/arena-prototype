@@ -89,7 +89,15 @@ export type Snapshot = {
    * second (record each id once); absent from older clients. */
   combatLog?: LogEvent[];
   /** The engine's entity and asset counts, for the debug overlay. */
-  counts?: { entities: number; meshes: number; materials: number; images: number };
+  counts?: {
+    entities: number;
+    meshes: number;
+    materials: number;
+    images: number;
+    /** Last frame's meshes and draw calls per render pass; absent from
+     * older engines. */
+    draws?: Record<"opaque" | "prepass" | "shadow" | "transparent", PassCount>;
+  };
   distance: number;
   range: number;
   cooldown: number;
@@ -120,12 +128,19 @@ export type Snapshot = {
   startup?: StartupState;
   camera: { yaw: number; pitch: number; distance: number };
   pulse: { damage: number; cooldown: number; range: number };
-  /** Per-spell authoritative cooldowns, costs, ranges and readiness; absent from older clients. */
-  spells?: Record<SpellKey, SpellSnapshot>;
+  /** The player's own kit (ADR 0109): each spell's cooldown, cost, range
+   * and readiness as the engine predicts them for display; the server
+   * judges every real cast. A spell left out is not in the kit. Absent
+   * from older clients. */
+  spells?: SpellSnapshots;
   /** The data id of the player's class (ADR 0095), whose kit the action
    * bars and spellbook show (ADR 0097); absent from older engines. */
   playerClass?: string;
 };
+
+/** One render pass's count (debug overlay): the views it drew (a camera, a
+ * shadow cascade), the meshes queued and the draw calls they took. */
+export type PassCount = { views: number; meshes: number; draws: number };
 
 /** One resource of the class every unit plays: its data id and maximum. */
 export type ResourceKind = { id: string; max: number };
@@ -437,14 +452,23 @@ function validateCombatFields(
   return out;
 }
 
-const SPELL_KEYS: readonly SpellKey[] = SPELL_KEY_LIST;
+/** The spells of the player's kit by data id; a spell not in the kit has
+ * no entry. */
+export type SpellSnapshots = Partial<Record<SpellKey, SpellSnapshot>>;
 
-function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
+const SPELL_KEYS: ReadonlySet<string> = new Set(SPELL_KEY_LIST);
+
+/** The engine publishes the player's kit only (ADR 0109): each entry it
+ * sends must be whole and valid; a spell it leaves out is not in the kit,
+ * and a key the page does not know is ignored. */
+function validateSpells(value: unknown): SpellSnapshots {
   if (!value || typeof value !== "object") throw new Error("Invalid spell metadata");
   const raw = value as Record<string, unknown>;
-  const out = {} as Record<SpellKey, SpellSnapshot>;
-  for (const key of SPELL_KEYS) {
-    const entry = raw[key] as SpellSnapshot | undefined;
+  const out: SpellSnapshots = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (!SPELL_KEYS.has(name)) continue;
+    const key = name as SpellKey;
+    const entry = value as SpellSnapshot | undefined;
     if (
       !entry ||
       typeof entry !== "object" ||
@@ -484,19 +508,24 @@ function validateSpells(value: unknown): Record<SpellKey, SpellSnapshot> {
 }
 
 function spellCooldownEdgesDiffer(
-  previous: Record<SpellKey, SpellSnapshot> | undefined,
-  next: Record<SpellKey, SpellSnapshot> | undefined,
+  previous: SpellSnapshots | undefined,
+  next: SpellSnapshots | undefined,
 ) {
   if (!previous || !next) return Boolean(previous) !== Boolean(next);
-  for (const key of SPELL_KEYS) {
-    const a = previous[key];
-    const b = next[key];
+  for (const key in next) {
+    const a = previous[key as SpellKey];
+    const b = next[key as SpellKey];
+    if (!b) continue;
+    // A spell joining the kit (a new class) shows at once.
+    if (!a) return true;
     if (b.cooldown > a.cooldown || (b.cooldown === 0) !== (a.cooldown === 0)) return true;
     // A school locked, locked longer or freed shows at once (ADR 0107).
     if (b.lockout > a.lockout || (b.lockout === 0) !== (a.lockout === 0)) return true;
     // So do a charge spent or back and a modifier on or off (ADR 0114).
     if (a.charges !== b.charges || a.modified !== b.modified) return true;
   }
+  // So does one leaving it.
+  for (const key in previous) if (!(key in next)) return true;
   return false;
 }
 
