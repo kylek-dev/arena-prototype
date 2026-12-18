@@ -9,6 +9,10 @@
 //! and its age before and after the frame, so the same frames give the
 //! same particles; the pool is a capped ring (the oldest go first), and
 //! every buffer is reserved once, so steady play allocates nothing.
+//!
+//! ADR 0132 adds flipbook sheets (a second texture array), ribbons, marks
+//! along a line, a pool of point lights ([`light`]) and warps, which bend
+//! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
 use std::collections::VecDeque;
 
 use bevy::{
@@ -85,6 +89,9 @@ pub(crate) struct Ctx {
     /// chest, an aura's feet), so particles there may follow it; `Origin`
     /// for a point that is no part of a body (a flight's head).
     pub origin_at: At,
+    /// Its unit's hand now: right, up and forward of its feet
+    /// (`Body::hand`, or a performance's).
+    pub hand: [f32; 3],
     /// Where a one-off moment began, for emitters that stay there (`pin`);
     /// `None` for a lasting one, whose emitters all follow it.
     pub pin: Option<Place>,
@@ -138,6 +145,7 @@ impl Ctx {
             colors,
             seed,
             origin_at: At::Origin,
+            hand: [0.0; 3],
             pin: None,
             flight: None,
         }
@@ -197,13 +205,24 @@ impl Ctx {
             rotation,
             forward: rotation * Vec3::NEG_Z,
             origin_at,
+            hand: body.hand,
             ..Self::at(origin, colors, seed)
         }
     }
 
     /// The point `at` names.
     fn point(&self, at: At, body: &Body) -> Vec3 {
-        point(at, self.feet, self.rotation, (self.origin, self.path), body)
+        let body = Body {
+            hand: self.hand,
+            ..*body
+        };
+        point(
+            at,
+            self.feet,
+            self.rotation,
+            (self.origin, self.path),
+            &body,
+        )
     }
 
     /// Right, up and forward of the moment, level.
@@ -236,10 +255,15 @@ fn point(
 
 /// Body point `at` (the hand, chest, head or feet; anything else the
 /// feet) of a unit standing at `transform`: where a following particle's
-/// anchor is this frame.
-pub(crate) fn body_point(at: At, transform: &GlobalTransform, body: &Body) -> Vec3 {
+/// anchor is this frame, its unit's hand where it was born (`Ctx::hand`).
+pub(crate) fn body_point(
+    (at, hand): (At, [f32; 3]),
+    transform: &GlobalTransform,
+    body: &Body,
+) -> Vec3 {
     let feet = transform.translation();
-    point(at, feet, transform.rotation(), (feet, (feet, feet)), body)
+    let body = Body { hand, ..*body };
+    point(at, feet, transform.rotation(), (feet, (feet, feet)), &body)
 }
 
 /// Right, up and forward of a level frame facing `forward`.
@@ -272,6 +296,7 @@ pub(crate) struct Particle {
     emitter: u16,
     unit: u16,
     at: At,
+    hand: [f32; 3],
     local: bool,
     body: [Vec3; 4],
     hot: Vec3,
@@ -349,6 +374,9 @@ pub(crate) struct Fx {
     caps: (usize, usize),
     /// The brightest lights asked for this frame, at most [`LIGHTS`].
     lights: Vec<Glow>,
+    /// Whether this renderer can read back what is behind a warp; without
+    /// (WebGL2) it is drawn as faint added light.
+    bends: bool,
     /// Reused for putting what covers back to front: how far each is, and
     /// which it is ([`Fx::write`]).
     order: Vec<(f32, u32)>,
@@ -365,6 +393,7 @@ impl Fx {
             meshes: Vec::with_capacity(meshes),
             caps: (sprites, meshes),
             lights: Vec::with_capacity(LIGHTS),
+            bends: !crate::graphics::webgl2(),
             order: Vec::with_capacity(particles + sprites + meshes),
         }
     }
@@ -408,12 +437,21 @@ impl Fx {
 
     /// Room reserved, which steady play never grows past.
     #[cfg(test)]
-    pub(crate) fn capacity(&self) -> (usize, usize, usize) {
-        (
+    pub(crate) fn capacity(&self) -> [usize; 5] {
+        [
             self.particles.capacity(),
             self.sprites.capacity(),
             self.meshes.capacity(),
-        )
+            self.lights.capacity(),
+            self.order.capacity(),
+        ]
+    }
+
+    /// This system on a renderer that cannot bend what is behind a warp.
+    #[cfg(test)]
+    pub(crate) fn without_bending(mut self) -> Self {
+        self.bends = false;
+        self
     }
 
     /// This frame's lights.
@@ -456,7 +494,7 @@ impl Fx {
         &mut self,
         dt: f32,
         emitters: &[Emitter],
-        anchor: impl Fn(usize, At) -> Option<Vec3>,
+        anchor: impl Fn(usize, At, [f32; 3]) -> Option<Vec3>,
     ) {
         self.sprites.clear();
         self.meshes.clear();
@@ -467,7 +505,7 @@ impl Fx {
                 return false;
             }
             if p.unit != NONE {
-                match anchor(usize::from(p.unit), p.at) {
+                match anchor(usize::from(p.unit), p.at, p.hand) {
                     Some(point) if p.local => p.origin = point,
                     Some(_) => {}
                     None => return false,
@@ -663,6 +701,7 @@ impl Fx {
                 .unit
                 .map_or(NONE, |unit| unit.min(usize::from(NONE) - 1) as u16),
             at: on_body,
+            hand: ctx.hand,
             local,
             body,
             hot: e.hot.resolve(&ctx.colors),
@@ -776,6 +815,9 @@ impl Fx {
         order.clear();
         order.extend(self.elements().filter_map(|(id, emitter, at)| {
             let e = emitters.get(usize::from(emitter))?;
+            if e.blend == Blend::Warp && self.bends {
+                return None;
+            }
             let depth = at.distance_squared(view.eye);
             match (e.on_floor(), e.covers()) {
                 (true, true) => Some((FLOOR * 2.0 + depth, id)),
@@ -790,13 +832,40 @@ impl Fx {
         }
         self.order = order;
         for (id, emitter, _) in self.elements() {
-            if emitters
-                .get(usize::from(emitter))
-                .is_some_and(|e| !e.on_floor() && !e.covers())
-            {
+            if emitters.get(usize::from(emitter)).is_some_and(|e| {
+                !e.on_floor() && !e.covers() && !(e.blend == Blend::Warp && self.bends)
+            }) {
                 self.element(registry, shapes, view, now, id, out);
             }
         }
+    }
+
+    /// Writes this frame's warps into `out`, a mesh of their own: they read
+    /// the scene behind them, so they are drawn before everything in
+    /// [`Self::write`]. Nothing on a renderer that cannot bend.
+    pub(crate) fn write_warps(
+        &mut self,
+        registry: &Registry,
+        shapes: &Shapes,
+        view: &View,
+        now: f32,
+        out: &mut FxGeometry,
+    ) {
+        if !self.bends {
+            return;
+        }
+        let emitters = registry.emitters();
+        let mut order = std::mem::take(&mut self.order);
+        order.clear();
+        order.extend(self.elements().filter_map(|(id, emitter, at)| {
+            let e = emitters.get(usize::from(emitter))?;
+            (e.blend == Blend::Warp).then(|| (at.distance_squared(view.eye), id))
+        }));
+        order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+        for &(_, id) in &order {
+            self.element(registry, shapes, view, now, id, out);
+        }
+        self.order = order;
     }
 
     /// Everything alive this frame: its number for [`Self::element`], its
@@ -822,6 +891,7 @@ impl Fx {
         id: u32,
         out: &mut FxGeometry,
     ) {
+        let first = out.params.len();
         let emitter = |index: u16| &registry.emitters()[usize::from(index)];
         if id >= MESHES {
             let d = &self.meshes[(id - MESHES) as usize];
@@ -837,6 +907,16 @@ impl Fx {
         } else {
             let p = &self.particles[id as usize];
             particle_quad(out, emitter(p.emitter), p, view);
+        }
+        if !self.bends {
+            let warp = match id {
+                MESHES.. => self.meshes[(id - MESHES) as usize].emitter,
+                SPRITES.. => self.sprites[(id - SPRITES) as usize].emitter,
+                _ => self.particles[id as usize].emitter,
+            };
+            if emitter(warp).blend == Blend::Warp {
+                out.faint(first);
+            }
         }
     }
 }
@@ -926,7 +1006,7 @@ fn sheet_cells(e: &Emitter, age: f32, t: f32) -> [u8; 4] {
 /// does, a sheet's unless it is given a `spin` (a tumbling puff of smoke,
 /// which then also starts turned at random).
 fn upright(e: &Emitter) -> bool {
-    e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
+    e.align == Align::Upright || e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
 }
 
 fn frame_of(e: &Emitter, age: f32, t: f32) -> u32 {
@@ -951,17 +1031,26 @@ struct Look {
 fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), light: f32) -> Look {
     let brightness = e.brightness.at(t) * light;
     let alpha = e.alpha.at(t).clamp(0.0, 1.0);
+    // A warp's colours are what it tints and lights its rim with; how much
+    // is its own number.
+    let shown = if e.blend == Blend::Warp {
+        light
+    } else {
+        brightness
+    };
     Look {
-        body: (body * brightness).extend(alpha).to_array(),
-        hot: (hot * brightness).extend(e.edge).to_array(),
+        body: (body * shown).extend(alpha).to_array(),
+        hot: (hot * shown).extend(e.edge).to_array(),
         params: [
-            f32::from(e.layer),
+            // `fx.wesl` unpacks the two.
+            f32::from(e.layer) + f32::from(e.bend) * 256.0,
             e.dissolve.at(t),
             e.distort,
-            if e.blend == Blend::Alpha {
-                2.0 + e.wash
-            } else {
-                e.cover
+            match e.blend {
+                Blend::Alpha => 2.0 + e.wash,
+                Blend::Add => e.cover,
+                // How far it tints what it bends.
+                Blend::Warp => brightness,
             },
         ],
         sheet: sheet_cells(e, age, t),
@@ -1008,7 +1097,7 @@ fn axes(
 ) -> (Vec3, Vec3) {
     let half = size * 0.5;
     match align {
-        Align::Camera => {
+        Align::Camera | Align::Upright => {
             let (sin, cos) = rot.sin_cos();
             (
                 (view.right * cos + view.up * sin) * half,
@@ -1416,13 +1505,16 @@ impl Shapes {
     }
 }
 
+/// How bright a warp with no tint is drawn where it cannot bend anything.
+const FAINT: f32 = 0.15;
+
 /// The vertex buffers of the effect mesh, kept between frames.
 #[derive(Default)]
 pub(crate) struct FxGeometry {
     pub(crate) positions: Vec<[f32; 3]>,
     pub(crate) uvs: Vec<[f32; 2]>,
     noise_uvs: Vec<[f32; 2]>,
-    bodies: Vec<[f32; 4]>,
+    pub(crate) bodies: Vec<[f32; 4]>,
     hots: Vec<[f32; 4]>,
     pub(crate) params: Vec<[f32; 4]>,
     sheets: Vec<[u8; 4]>,
@@ -1457,6 +1549,27 @@ impl FxGeometry {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.indices.is_empty()
+    }
+
+    /// Turns the warps written from vertex `first` on into faint added
+    /// light, for a renderer that cannot bend what is behind them.
+    fn faint(&mut self, first: usize) {
+        for (body, params) in self.bodies[first..]
+            .iter_mut()
+            .zip(&mut self.params[first..])
+        {
+            let strength = FAINT + (1.0 - FAINT) * params[3].min(1.0);
+            for channel in &mut body[..3] {
+                *channel *= strength;
+            }
+            params[3] = 0.0;
+            params[0] %= 256.0;
+        }
+        for hot in &mut self.hots[first..] {
+            for channel in &mut hot[..3] {
+                *channel *= FAINT;
+            }
+        }
     }
 
     /// Into `mesh`, reusing its buffers.
@@ -1499,6 +1612,7 @@ impl FxGeometry {
 
 /// The effect material: the painted layers, sampled by `fx.wesl`.
 #[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
+#[bind_group_data(FxKey)]
 pub(crate) struct FxMaterial {
     #[texture(0, dimension = "2d_array")]
     #[sampler(1)]
@@ -1507,6 +1621,23 @@ pub(crate) struct FxMaterial {
     #[texture(2, dimension = "2d_array")]
     #[sampler(3)]
     pub sheets: Handle<Image>,
+    /// Draws the warps: reads the scene behind them (never on WebGL2).
+    pub warp: bool,
+}
+
+/// What an [`FxMaterial`]'s pipeline depends on.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct FxKey {
+    warp: bool,
+}
+
+impl From<&FxMaterial> for FxKey {
+    fn from(material: &FxMaterial) -> Self {
+        Self {
+            warp: material.warp,
+        }
+    }
 }
 
 const SHADER: &str = "embedded://arena_client/spell_vfx/fx.wesl";
@@ -1526,6 +1657,10 @@ impl Material for FxMaterial {
         AlphaMode::Premultiplied
     }
 
+    fn reads_view_transmission_texture(&self) -> bool {
+        self.warp
+    }
+
     fn enable_prepass() -> bool {
         false
     }
@@ -1538,8 +1673,13 @@ impl Material for FxMaterial {
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
-        _key: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.bind_group_data.warp
+            && let Some(fragment) = descriptor.fragment.as_mut()
+        {
+            fragment.shader_defs.push("WARP".into());
+        }
         let vertex = layout.0.get_layout(&[
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
             Mesh::ATTRIBUTE_UV_0.at_shader_location(1),
@@ -1559,6 +1699,11 @@ impl Material for FxMaterial {
 #[derive(Component)]
 pub(crate) struct FxBatch(pub(crate) Handle<Mesh>);
 
+/// The warps' mesh, drawn with [`FxMaterial::warp`]. Hidden whenever it is
+/// empty: while it shows, the renderer copies the scene for it.
+#[derive(Component)]
+pub(crate) struct WarpBatch(pub(crate) Handle<Mesh>);
+
 /// A copy of the effect mesh as spawned, never changed or drawn. The effect
 /// mesh's vertex layout is its own, so it would sit alone in its GPU slab:
 /// rewritten every frame an effect plays, it would empty that slab, and
@@ -1575,7 +1720,7 @@ pub(crate) struct Layers {
     sheets: Stack,
     /// Made once the layers' array exists: a material bound to a
     /// placeholder would bind a 2D image where the shader wants an array.
-    pub material: Option<Handle<FxMaterial>>,
+    pub materials: Option<[Handle<FxMaterial>; 2]>,
     /// The sheets' array, once it is whole.
     flipbooks: Option<Handle<Image>>,
 }
@@ -1691,16 +1836,30 @@ pub(crate) fn spawn(
     );
     geometry.write(&mut mesh);
     commands.insert_resource(SlabKeeper(meshes.add(mesh.clone())));
+    let unlit = || {
+        (
+            Transform::default(),
+            NoFrustumCulling,
+            NotShadowCaster,
+            NotShadowReceiver,
+            Visibility::Hidden,
+        )
+    };
+    if !crate::graphics::webgl2() {
+        let mesh = meshes.add(mesh.clone());
+        commands.spawn((
+            Name::new("Spell warps"),
+            WarpBatch(mesh.clone()),
+            Mesh3d(mesh),
+            unlit(),
+        ));
+    }
     let mesh = meshes.add(mesh);
     commands.spawn((
         Name::new("Spell effects"),
         FxBatch(mesh.clone()),
         Mesh3d(mesh),
-        Transform::default(),
-        NoFrustumCulling,
-        NotShadowCaster,
-        NotShadowReceiver,
-        Visibility::Hidden,
+        unlit(),
     ));
 }
 
@@ -1754,6 +1913,9 @@ pub(crate) fn light(
     }
 }
 
+/// The effect mesh or the warps'.
+type EitherBatch = Or<(With<FxBatch>, With<WarpBatch>)>;
+
 /// Builds the mipmapped arrays from the stacked PNGs once they have loaded
 /// (and again whenever they change: the lab's reload), a few rows at a
 /// time within the frame's mip budget: a browser has one thread for it.
@@ -1763,7 +1925,7 @@ pub(crate) fn build_layers(
     mut layers: ResMut<Layers>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<FxMaterial>>,
-    batches: Query<Entity, With<FxBatch>>,
+    batches: Query<(Entity, Has<WarpBatch>), EitherBatch>,
     mut changed: Local<Vec<AssetId<Image>>>,
 ) {
     changed.clear();
@@ -1789,14 +1951,16 @@ pub(crate) fn build_layers(
     if sheets.is_some() {
         state.flipbooks.clone_from(&sheets);
     }
-    match &state.material {
-        Some(material) if painted.is_some() || sheets.is_some() => {
-            if let Some(mut material) = materials.get_mut(material) {
-                if let Some(painted) = painted {
-                    material.layers = painted;
-                }
-                if let Some(sheets) = sheets {
-                    material.sheets = sheets;
+    match &state.materials {
+        Some(made) if painted.is_some() || sheets.is_some() => {
+            for material in made {
+                if let Some(mut material) = materials.get_mut(material) {
+                    if let Some(painted) = &painted {
+                        material.layers = painted.clone();
+                    }
+                    if let Some(sheets) = &sheets {
+                        material.sheets = sheets.clone();
+                    }
                 }
             }
         }
@@ -1806,17 +1970,23 @@ pub(crate) fn build_layers(
                 return;
             };
             // Until the sheets are whole, what draws them draws nothing.
-            let sheets = state.flipbooks.clone();
-            let material = materials.add(FxMaterial {
-                layers: painted,
-                sheets: sheets.unwrap_or_else(|| images.add(empty_array())),
+            let sheets = state
+                .flipbooks
+                .clone()
+                .unwrap_or_else(|| images.add(empty_array()));
+            let made = [false, true].map(|warp| {
+                materials.add(FxMaterial {
+                    layers: painted.clone(),
+                    sheets: sheets.clone(),
+                    warp,
+                })
             });
-            for batch in &batches {
+            for (batch, warp) in &batches {
                 commands
                     .entity(batch)
-                    .insert(MeshMaterial3d(material.clone()));
+                    .insert(MeshMaterial3d(made[usize::from(warp)].clone()));
             }
-            state.material = Some(material);
+            state.materials = Some(made);
         }
     }
 }
@@ -1880,7 +2050,10 @@ impl MipWork {
         let layer_bytes = (0..levels)
             .map(|level| level_bytes(side as usize, level))
             .sum();
-        let made = padded(layers, crate::graphics::webgl2()) as usize;
+        // The native lab may draw through GL too (Mesa under WSL), with the
+        // same guess; an empty layer costs it nothing that matters.
+        let by_shape = crate::graphics::webgl2() || cfg!(not(target_arch = "wasm32"));
+        let made = padded(layers, by_shape) as usize;
         Some(Self {
             side: side as usize,
             layers: layers as usize,
@@ -1911,8 +2084,9 @@ impl MipWork {
             let rows = here[row * stride..to * stride].chunks_exact_mut(stride);
             for (pair, row) in above[row * stride * 4..].chunks_exact(stride * 4).zip(rows) {
                 let (top, bottom) = pair.split_at(stride * 2);
-                let texels = top.chunks_exact(8).zip(bottom.chunks_exact(8));
-                for (texel, (a, b)) in row.chunks_exact_mut(4).zip(texels) {
+                let (above, below) = (top.as_chunks::<8>().0, bottom.as_chunks::<8>().0);
+                let texels = above.iter().zip(below);
+                for (texel, (a, b)) in row.as_chunks_mut::<4>().0.iter_mut().zip(texels) {
                     for c in 0..4 {
                         let sum = [a[c], a[c + 4], b[c], b[c + 4]].map(u32::from);
                         texel[c] = ((sum.iter().sum::<u32>() + 2) / 4) as u8;
@@ -2084,7 +2258,7 @@ mod tests {
     fn stream(fx: &mut Fx, list: &[u16], seconds: f32, dt: f32) {
         let mut now = 0.0;
         while now < seconds - 1e-4 {
-            fx.update(dt, registry().emitters(), |_, _| None);
+            fx.update(dt, registry().emitters(), |_, _, _| None);
             fx.run(registry(), list, &ctx(7), (now, now + dt), Run::Lasting);
             now += dt;
         }
@@ -2162,7 +2336,7 @@ mod tests {
         let list = [emitter("rc-fold-sparks")];
         let mut first = Vec::new();
         for moment in 0..20 {
-            fx.update(0.001, registry().emitters(), |_, _| None);
+            fx.update(0.001, registry().emitters(), |_, _, _| None);
             fx.run(registry(), &list, &ctx(moment), (0.0, 0.001), Run::Once);
             if moment == 0 {
                 first = fx.particles().map(|p| p.seed).collect();
@@ -2175,7 +2349,7 @@ mod tests {
         assert_eq!(fx.capacity(), before);
         // Sprites and meshes past their caps a frame are skipped.
         let sprites = [emitter("rc-hand-glow")];
-        let meshes = [emitter("rc-gather-seam")];
+        let meshes = [emitter("rc-tear-seam")];
         for unit in 0..10 {
             fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
             fx.run(registry(), &meshes, &ctx(unit), (0.0, 0.1), Run::Lasting);
@@ -2205,7 +2379,7 @@ mod tests {
         let mut fx = Fx::new(1200, 192, 48);
         let mut out = FxGeometry::default();
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
-            fx.update(1.0 / 60.0, registry().emitters(), |_, _| None);
+            fx.update(1.0 / 60.0, registry().emitters(), |_, _, _| None);
             fx.run(
                 registry(),
                 &list,
@@ -2250,12 +2424,12 @@ mod tests {
         assert!(fx.particle_count() > 0);
         assert!(fx.particles().all(|p| p.unit() == Some(3)));
         // Local particles follow it...
-        fx.update(0.01, registry().emitters(), |_, _| {
+        fx.update(0.01, registry().emitters(), |_, _, _| {
             Some(Vec3::new(5.0, 0.0, 2.0))
         });
         assert!(fx.particles().all(|p| (p.position().x - 5.0).abs() < 1.0));
         // ...and go with it.
-        fx.update(0.01, registry().emitters(), |_, _| None);
+        fx.update(0.01, registry().emitters(), |_, _, _| None);
         assert_eq!(fx.particle_count(), 0);
     }
     /// The CPU cost of a frame at every cap: run with `cargo test -p
@@ -2285,8 +2459,8 @@ mod tests {
         let mut out = FxGeometry::default();
         let dt = 1.0 / 60.0;
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
-            fx.update(dt, registry().emitters(), |_, _| None);
-            for unit in 0..12 {
+            fx.update(dt, registry().emitters(), |_, _, _| None);
+            for unit in 0..(limits.particles as u32 / 100) {
                 fx.run(
                     registry(),
                     &streams,
@@ -2464,7 +2638,7 @@ mod sheet_tests {
             assert_eq!(padded(layers, false), layers);
             let made = padded(layers, true);
             assert!(made == layers || made == layers + 1);
-            assert!(made > 1 && made % 6 != 0, "{layers}");
+            assert!(made > 1 && !made.is_multiple_of(6), "{layers}");
         }
         let empty = empty_array();
         assert_eq!(empty.texture_descriptor.size.depth_or_array_layers, 2);

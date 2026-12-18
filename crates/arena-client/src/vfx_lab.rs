@@ -4,8 +4,8 @@
 //! look id>` on the web build, or natively with `cargo run -p
 //! arena-proclab -- --vfx-lab <id> --window` (which also reloads
 //! assets/data/visuals.toml and the effect textures when they change on
-//! disk). `--out sheet.png` takes frames of every look offscreen into a
-//! contact sheet instead, and `--film DIR` draws one whole loop of a look
+//! disk, or the file `ARENA_VISUALS` names). `--out sheet.png` takes frames
+//! of every look offscreen into a contact sheet instead, and `--film DIR` draws one whole loop of a look
 //! frame by frame, with a strip of its moments ([`film`]). The native lab's
 //! fighters wear the real character kits ([`kits`]) and its camera is the
 //! game's own by default.

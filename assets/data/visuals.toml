@@ -87,10 +87,10 @@ auras = 48
 auras_per_unit = 3
 ground = 16
 # The second generation (ADR 0130): live particles at once (the oldest
-# goes), and sprites and mesh effects drawn a frame (the rest skipped).
-particles = 1200
-fx_sprites = 192
-fx_meshes = 48
+# goes), and sprites, and meshes and ribbons, drawn a frame (the rest skipped).
+particles = 2400
+fx_sprites = 384
+fx_meshes = 96
 
 # The second generation's sprites and effect shapes (ADR 0130): `texture`
 # is `layers` squares of `layer_size` pixels stacked top to bottom
@@ -128,6 +128,17 @@ sheet_layers = [
 chest = 1.2
 hand = [-0.18, 1.3, 0.4]
 head = 1.7
+
+# The same point for a caster playing a performance of its own (ADR 0134):
+# `hold` while the cast fills, `strike` for its flash, its projectile and
+# the line of its blow. The throw's right hand; between the hands for the
+# other two. Measured on the male kit, the female's within 5 cm
+# (assets/animations/casting/README.md). A model without those clips keeps
+# `hand`.
+[body.hands]
+cast_throw = { hold = [0.50, 1.20, 0.15], strike = [0.21, 1.45, 0.86] }
+cast_heavy = { hold = [0.04, 1.17, 0.29], strike = [0.00, 1.36, 0.90] }
+cast_crush = { hold = [0.00, 1.40, 0.37], strike = [0.00, 1.25, 0.46] }
 
 # Every school of assets/data/combat.toml, and "None" for schoolless
 # abilities: its two swatches and the look an ability without `vfx_id`
@@ -1128,8 +1139,9 @@ body = "ghoul-eyes"
 # - mobility streaks: a beam of light from where it was to where it is,
 #   a seam at each end, motes skating at the feet;
 # - utility marks the ground or the ally: circles, domes, panes, a shatter.
-# Every spell plays the cast gesture; Stepthrough and Frictionless play
-# none (no step or sprint clip; the run plays from the movement). It holds
+# Every spell plays the cast gesture, but Rift Bolt, Sundering Lance and
+# Fold Shut, each a performance of its own (ADR 0134); Stepthrough and
+# Frictionless play none (the run plays from the movement). It holds
 # nothing: a caster with no weapon of its own (ADR 0127), and no swings.
 # Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
@@ -1140,7 +1152,7 @@ body = "ghoul-eyes"
 [fx.rift-bolt]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_throw"
 cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 projectile = { emit = ["rc-bolt-core", "rc-bolt-tail", "rc-bolt-flame", "rc-bolt-sparks"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
 impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-embers"], duration_ms = 320 }
@@ -1162,10 +1174,10 @@ cast = { emit = ["rc-scratch", "rc-scratch-motes"], flash_ms = 300 }
 [fx.sundering-lance]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-3" }
-clip = "cast"
-cast = { emit = ["sl-rip", "sl-rip-edge", "sl-gather-core", "sl-gather-scraps", "sl-gather-sparks", "sl-gather-dust", "sl-gather-light"], flash = ["sl-loose-flash", "sl-loose-streaks", "sl-loose-sparks", "sl-loose-light"], flash_ms = 320 }
+clip = "cast_heavy"
+cast = { emit = ["sl-rip-bend", "sl-rip", "sl-rip-edge", "sl-gather-core", "sl-gather-scraps", "sl-gather-sparks", "sl-gather-dust", "sl-gather-light"], flash = ["sl-loose-flash", "sl-loose-streaks", "sl-loose-sparks", "sl-loose-light"], flash_ms = 320, shake = 0.18 }
 projectile = { emit = ["sl-spear", "sl-sleeve", "sl-sleeve-cold", "sl-head", "sl-head-glow", "sl-wake-sparks", "sl-flight-light"], speed = 48.0, max_flight_ms = 380 }
-impact = { emit = ["sl-hit-flash", "sl-hit-streaks", "sl-blast", "sl-blast-side", "sl-hit-sparks", "sl-hit-flecks", "sl-hit-glass", "sl-hit-shock", "sl-hit-smoke", "sl-hit-dust", "sl-after-spear", "sl-after-sleeve", "sl-scar", "sl-scar-embers", "sl-hit-light", "sl-scar-light"], duration_ms = 4200 }
+impact = { emit = ["sl-hit-bend", "sl-hit-flash", "sl-hit-streaks", "sl-blast", "sl-blast-side", "sl-hit-sparks", "sl-hit-flecks", "sl-hit-glass", "sl-hit-smoke", "sl-hit-dust", "sl-after-sleeve", "sl-scar", "sl-scar-two", "sl-scar-embers", "sl-hit-light", "sl-scar-light"], duration_ms = 4200, shake = 0.55, hit_pause_ms = 70 }
 aura = { emit = ["sl-fray", "sl-fray-embers"] }
 
 # Seam Collapse: each Tear's 5 m circle flares as a burning ring with
@@ -1207,7 +1219,7 @@ impact = { emit = ["rc-ash-flare", "rc-ash-burst"], duration_ms = 360, periodic 
 [fx.fold-shut]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_crush"
 cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 impact = { emit = ["rc-fold-shell", "rc-fold-flare", "rc-fold-sparks", "rc-hit-cracks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 560 }
 
@@ -1401,6 +1413,41 @@ look = "tear"
 # `accent`, `white`, or a palette swatch. Sizes are metres across; curves
 # run over a particle's life (or a cast's progress, `over = "progress"`).
 # Sprites are layers of `[fx_assets]`; the shapes are assets/vfx/shapes.glb.
+#
+# Since ADR 0132 an emitter may also have:
+#
+#   delay_ms    starts it that long after its moment (cast.flash, impact,
+#               swing and trail only), and `pin = true` leaves it where the
+#               moment began.
+#   sprite      a flipbook sheet of `sheet_layers`: `fps = 0` plays it once
+#               over the life, above 0 loops it.
+#   cover       0 to 1: an added element also hides that much of what is
+#               behind it, so its colour holds on the pale floor. `wash`,
+#               0 to 1: `hot` falls on a painted one (smoke) as light.
+#   kind        "ribbon": a strip along the moment's line, or with `arc`
+#               (degrees) and `radius` swept round its point. `size` and
+#               `color` run from head to tail. `length` (metres from the
+#               head, 0 for all of it), `tip` (metres the head takes to
+#               widen), `uv_metres` (metres a tile of the sprite covers),
+#               `wobble`, `wobble_speed`, `tail_dissolve`.
+#               "light": a point light. `size` its range in metres,
+#               `brightness` 1 about two thirds of the sun at 4 m. Put it
+#               off the body (`offset`): from inside one it lights only the
+#               floor and others.
+#   align       "path": a sprite laid on the floor along the moment's line.
+#   blend       "warp": bends the scene behind by `distort`; `brightness`
+#               (0 unless given) tints it toward `color`, `edge` lights its
+#               rim in `hot`. `bend` names the layer whose slope bends it
+#               ("glass"; the noise unless given), sized by `noise_scale`.
+#               A faint added sprite on WebGL2.
+#
+# and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
+# its `cast` a `shake`.
+
+
+
+
+
 
 
 # >>> Sundering Lance
@@ -1408,53 +1455,49 @@ look = "tear"
 
 # The rip: a razor-thin white line torn open upright between the hands.
 [emitters.sl-rip]
-kind = "mesh"
-mesh = "seam"
-sprite = "rift-cut"
+kind = "sprite"
+sprite = "seam-line"
 at = "hand"
-offset = [0.15, -0.65, 0.35]
-orient = "camera"
+offset = [0.0, 0.25, 0.0]
+align = "upright"
 over = "progress"
-size = [0.25, 0.9, 1.5, 1.75]
-scale = [2.2, 1.0, 1.0]
-color = ["sky-5"]
+size = [0.4, 1.3, 2.0, 2.2]
+color = ["gold-4"]
 hot = "white"
-brightness = [2.0, 5.0, 7.0]
-distort = 0.04
+brightness = [2.0, 5.0, 8.0]
+distort = 0.03
 scroll = [0.0, 1.5]
 cover = 0.5
 
 # Strands of fire standing along its edges.
 [emitters.sl-rip-edge]
-kind = "mesh"
-mesh = "seam"
-sprite = "ribbon-fire"
+kind = "sprite"
+sprite = "seam-line"
 at = "hand"
-offset = [0.15, -0.65, 0.33]
-orient = "camera"
+offset = [0.0, 0.25, 0.0]
+align = "upright"
 over = "progress"
-size = [0.2, 0.8, 1.35, 1.6]
-scale = [5.0, 1.0, 1.0]
-color = ["gold-3"]
-hot = "core"
-brightness = [0.6, 1.6, 2.8]
-dissolve = [0.75, 0.35, 0.15]
-distort = 0.1
-scroll = [0.4, 1.2]
-uv_scroll = [1.6, 0.0]
-cover = 0.6
+size = [0.5, 1.5, 2.3, 2.6]
+color = ["ember-4"]
+hot = "gold-3"
+brightness = [1.0, 2.5, 4.0]
+distort = 0.07
+noise_scale = 1.6
+scroll = [0.0, 1.8]
+dissolve = [0.4, 0.2, 0.1]
+cover = 0.7
 
 [emitters.sl-gather-core]
 kind = "sprite"
 sprite = "flash"
 at = "hand"
-offset = [0.15, 0.1, 0.36]
+offset = [0.0, 0.1, 0.01]
 over = "progress"
-size = [0.1, 0.3, 0.55]
+size = [0.1, 0.25, 0.5]
 spin = [2.0, 2.0]
-color = ["gold-3"]
-hot = "white"
-brightness = [1.5, 3.0, 5.0]
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [2.0, 4.0, 7.0]
 distort = 0.12
 scroll = [0.6, 0.9]
 cover = 0.4
@@ -1464,28 +1507,28 @@ cover = 0.4
 kind = "particles"
 sprite = "flame-scrap"
 at = "hand"
-offset = [0.15, 0.1, 0.35]
+offset = [0.0, 0.1, 0.0]
 shape = "sphere"
-radius = 1.7
+radius = 1.3
 direction = "in"
-rate = 34
-life = [0.38, 0.55]
+rate = 62
+life = [0.24, 0.4]
 speed = [2.0, 3.2]
 align = "velocity"
-stretch = 0.08
-size = [0.3, 0.62, 0.3]
+stretch = 0.02
+size = [0.12, 0.32, 0.14]
 size_jitter = 0.4
-color = ["ember-4", "gold-3"]
-hot = "core"
-brightness = [0.4, 2.0, 3.5]
+color = ["ember-4"]
+hot = "gold-3"
+brightness = [1.0, 2.2, 3.4]
 dissolve = [0.7, 0.15, 0.0]
-cover = 0.7
+cover = 0.6
 
 [emitters.sl-gather-sparks]
 kind = "particles"
 sprite = "spark-streak"
 at = "hand"
-offset = [0.15, 0.1, 0.35]
+offset = [0.0, 0.1, 0.0]
 shape = "sphere"
 radius = 2.2
 direction = "in"
@@ -1495,8 +1538,8 @@ speed = [3.0, 5.0]
 align = "velocity"
 stretch = 0.06
 size = [0.08, 0.16, 0.05]
-color = ["gold-3", "gold-5"]
-hot = "white"
+color = ["gold-3", "gold-2"]
+hot = "gold-5"
 brightness = [1.0, 4.0]
 
 # Cold dust lifted off the floor toward the rip.
@@ -1523,21 +1566,21 @@ alpha = [0.0, 0.34, 0.0]
 [emitters.sl-gather-light]
 kind = "light"
 at = "hand"
-offset = [0.15, 0.2, 0.6]
+offset = [0.0, 0.1, 0.25]
 over = "progress"
 size = [3.0, 7.0]
-color = ["gold-3"]
-brightness = [0.1, 0.5, 1.2]
+color = ["gold-2"]
+brightness = [0.2, 0.9, 2.0]
 
 # The release: a hard flash at the hands, streaks thrown forward.
 [emitters.sl-loose-flash]
 kind = "sprite"
 sprite = "flash"
 at = "hand"
-offset = [0.15, 0.1, 0.4]
-life = [0.1, 0.1]
+offset = [0.0, 0.1, 0.05]
+life = [0.08, 0.08]
 size = [0.9, 1.7]
-color = ["gold-4"]
+color = ["gold-3"]
 hot = "white"
 brightness = [7.0, 3.0]
 alpha = [1.0, 0.0]
@@ -1547,12 +1590,12 @@ cover = 0.4
 kind = "sprite"
 sprite = "burst-streaks"
 at = "hand"
-offset = [0.15, 0.1, 0.4]
+offset = [0.0, 0.1, 0.05]
 life = [0.22, 0.22]
 size = [0.8, 2.2, 2.6]
-color = ["gold-3", "ember-4"]
-hot = "core"
-brightness = [5.0, 2.5, 0.8]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [9.0, 5.0, 1.5]
 dissolve = [0.0, 0.4, 0.95]
 cover = 0.6
 
@@ -1570,18 +1613,18 @@ gravity = 6.0
 align = "velocity"
 stretch = 0.045
 size = [0.2, 0.04]
-color = ["gold-5", "ember-4"]
+color = ["gold-3", "gold-2"]
 hot = "white"
 brightness = [5.0, 1.5]
 
 [emitters.sl-loose-light]
 kind = "light"
 at = "hand"
-offset = [0.0, 0.2, 0.8]
+offset = [0.0, 0.1, 0.45]
 life = [0.28, 0.28]
 size = [9.0]
-color = ["gold-4"]
-brightness = [2.6, 0.6, 0.0]
+color = ["gold-2"]
+brightness = [3.6, 1.0, 0.0]
 
 # In flight: the white-hot line itself.
 [emitters.sl-spear]
@@ -1592,7 +1635,7 @@ size = [0.3, 0.26, 0.12]
 tip = 1.0
 uv_metres = 1.6
 uv_scroll = [-9.0, 0.0]
-color = ["gold-5", "gold-4"]
+color = ["gold-5", "gold-3"]
 hot = "white"
 brightness = [8.0]
 tail_dissolve = 0.5
@@ -1603,46 +1646,47 @@ cover = 0.4
 kind = "ribbon"
 sprite = "ribbon-fire"
 life = [0.4, 0.4]
-size = [0.75, 1.05, 0.6]
+size = [0.55, 0.9, 0.5]
 tip = 1.6
 uv_metres = 2.4
 uv_scroll = [-6.0, 0.0]
-color = ["gold-3", "ember-4", "ember-3"]
-hot = "core"
-brightness = [3.0]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [6.0]
 dissolve = [0.12]
 tail_dissolve = 0.8
-wobble = 0.16
+wobble = 0.09
 wobble_speed = 3.0
 distort = 0.06
 scroll = [1.0, 2.0]
-cover = 0.75
+cover = 0.8
 
 # Folded space shearing off it: cold, wide, thin.
 [emitters.sl-sleeve-cold]
 kind = "ribbon"
 sprite = "ribbon-energy"
 life = [0.4, 0.4]
-size = [0.5, 1.5, 1.1]
+size = [0.4, 1.2, 1.5]
 tip = 2.4
 uv_metres = 3.2
 uv_scroll = [-3.5, 0.0]
-color = ["sky-5", "sky-4"]
-hot = "sky-8"
-brightness = [1.3]
-dissolve = [0.3]
+color = ["stone-6"]
+hot = "stone-7"
+brightness = [0.9]
+dissolve = [0.35]
 tail_dissolve = 0.6
-wobble = 0.28
+wobble = 0.12
 wobble_speed = 2.0
 cover = 0.35
+alpha = [0.6]
 
 [emitters.sl-head]
 kind = "sprite"
 sprite = "bolt-head"
 align = "velocity"
 life = [0.2, 0.2]
-size = [1.5]
-color = ["gold-4"]
+size = [1.3]
+color = ["gold-3"]
 hot = "white"
 brightness = [7.0]
 cover = 0.5
@@ -1651,10 +1695,10 @@ cover = 0.5
 kind = "sprite"
 sprite = "glow"
 life = [0.2, 0.2]
-size = [1.6]
-color = ["ember-4"]
-hot = "gold-4"
-brightness = [1.4]
+size = [1.3]
+color = ["gold-2"]
+hot = "gold-3"
+brightness = [2.2]
 
 [emitters.sl-wake-sparks]
 kind = "particles"
@@ -1669,7 +1713,7 @@ gravity = 5.0
 align = "velocity"
 stretch = 0.05
 size = [0.17, 0.03]
-color = ["gold-5", "ember-4"]
+color = ["gold-3", "gold-2"]
 hot = "white"
 brightness = [4.5, 1.2]
 
@@ -1677,17 +1721,17 @@ brightness = [4.5, 1.2]
 kind = "light"
 life = [0.4, 0.4]
 size = [7.0]
-color = ["gold-3"]
-brightness = [1.5]
+color = ["gold-2"]
+brightness = [2.6]
 
 # The blow: a white frame, streaks, then fire thrown out behind.
 [emitters.sl-hit-flash]
 kind = "sprite"
 sprite = "flash"
 pin = true
-life = [0.09, 0.09]
-size = [1.5, 2.6]
-color = ["gold-5"]
+life = [0.075, 0.075]
+size = [1.3, 2.1]
+color = ["gold-4"]
 hot = "white"
 brightness = [9.0, 4.0]
 alpha = [1.0, 0.0]
@@ -1700,9 +1744,9 @@ pin = true
 delay_ms = 25
 life = [0.26, 0.26]
 size = [1.4, 3.6, 4.4]
-color = ["gold-4", "ember-4"]
-hot = "white"
-brightness = [6.0, 3.0, 1.0]
+color = ["gold-2", "ember-4"]
+hot = "gold-4"
+brightness = [7.0, 3.0, 1.0]
 dissolve = [0.0, 0.35, 0.95]
 cover = 0.55
 
@@ -1713,20 +1757,20 @@ sprite = "fire-burst"
 pin = true
 delay_ms = 15
 align = "velocity"
-offset = [0.0, 0.15, 1.3]
-life = [0.75, 0.75]
+offset = [0.0, 0.2, 2.1]
+life = [0.62, 0.62]
 size = [5.2, 6.4]
-color = ["gold-3", "ember-4", "ember-2"]
-hot = "gold-6"
-brightness = [4.5, 3.0, 1.4]
-cover = 0.85
+color = ["gold-2", "ember-4", "gold-2", "gold-1"]
+hot = "gold-3"
+brightness = [4.0, 2.6, 2.6, 1.6]
+cover = 0.9
 
 [emitters.sl-blast-side]
 kind = "particles"
 sprite = "fire-burst"
 pin = true
 delay_ms = 40
-burst = 5
+burst = 4
 direction = "forward"
 cone = 48.0
 life = [0.45, 0.7]
@@ -1735,16 +1779,17 @@ drag = 3.0
 align = "velocity"
 size = [1.8, 3.2]
 size_jitter = 0.35
-color = ["gold-3", "ember-4", "ember-2"]
-hot = "gold-6"
-brightness = [3.5, 2.2, 0.9]
-cover = 0.8
+color = ["gold-2", "ember-4", "gold-2", "gold-1"]
+hot = "gold-3"
+brightness = [3.5, 2.2, 2.2, 1.3]
+cover = 0.85
+offset = [0.0, 0.1, 0.5]
 
 [emitters.sl-hit-sparks]
 kind = "particles"
 sprite = "spark-streak"
 pin = true
-burst = 48
+burst = 64
 direction = "forward"
 cone = 62.0
 life = [0.35, 0.95]
@@ -1755,9 +1800,9 @@ align = "velocity"
 stretch = 0.04
 size = [0.26, 0.04]
 size_jitter = 0.5
-color = ["gold-6", "gold-3", "ember-4"]
+color = ["gold-4", "gold-3", "ember-4"]
 hot = "white"
-brightness = [6.0, 3.5, 1.0]
+brightness = [6.0, 4.0, 2.0]
 
 # Dark torn flecks flung with them.
 [emitters.sl-hit-flecks]
@@ -1776,7 +1821,7 @@ spin = [-9.0, 9.0]
 size = [0.5, 0.4]
 size_jitter = 0.5
 color = ["night-4"]
-hot = "ember-4"
+hot = "gold-2"
 alpha = [0.95, 0.9, 0.0]
 
 # Space breaking like dark glass.
@@ -1786,27 +1831,12 @@ sprite = "shatter"
 pin = true
 delay_ms = 20
 blend = "alpha"
-life = [0.95, 0.95]
-size = [3.0, 4.6]
-color = ["sky-6"]
-hot = "white"
-brightness = [1.6, 1.0]
-alpha = [1.0, 0.9, 0.0]
-
-[emitters.sl-hit-shock]
-kind = "sprite"
-sprite = "shockwave"
-at = "feet"
-align = "ground"
-pin = true
-delay_ms = 30
-life = [0.42, 0.42]
-size = [1.0, 5.0, 7.5]
-color = ["stone-7"]
-hot = "white"
-brightness = [2.0, 1.0, 0.4]
-alpha = [0.9, 0.5, 0.0]
-cover = 0.5
+life = [0.6, 0.6]
+size = [2.2, 3.6]
+color = ["night-5"]
+hot = "sky-6"
+brightness = [1.1, 0.8]
+alpha = [0.9, 0.8, 0.0]
 
 [emitters.sl-hit-smoke]
 kind = "particles"
@@ -1814,10 +1844,10 @@ sprite = "smoke-puff"
 pin = true
 delay_ms = 110
 blend = "alpha"
-burst = 5
+burst = 7
 direction = "forward"
 cone = 60.0
-life = [0.9, 1.5]
+life = [1.1, 1.9]
 speed = [1.0, 3.0]
 drag = 2.2
 gravity = -0.5
@@ -1825,9 +1855,9 @@ spin = [-0.4, 0.4]
 size = [1.4, 2.8, 3.4]
 size_jitter = 0.3
 color = ["stone-1", "stone-2"]
-hot = "ember-4"
-wash = 0.4
-alpha = [0.0, 0.55, 0.3, 0.0]
+hot = "gold-2"
+wash = 0.25
+alpha = [0.0, 0.6, 0.34, 0.0]
 
 # Cold dust rolled out along the floor.
 [emitters.sl-hit-dust]
@@ -1849,40 +1879,26 @@ align = "velocity"
 size = [0.7, 1.6, 1.9]
 size_jitter = 0.3
 color = ["stone-6"]
-hot = "gold-3"
+hot = "stone-7"
 wash = 0.2
 alpha = [0.0, 0.42, 0.18, 0.0]
 
 # The line hangs a moment after the blow, then tears away.
-[emitters.sl-after-spear]
-kind = "ribbon"
-sprite = "ribbon-energy"
-pin = true
-life = [0.2, 0.2]
-size = [0.22, 0.2, 0.1]
-uv_metres = 1.6
-uv_scroll = [-6.0, 0.0]
-color = ["gold-5"]
-hot = "white"
-brightness = [7.0, 4.0, 1.0]
-dissolve = [0.0, 0.4, 0.95]
-cover = 0.4
-
 [emitters.sl-after-sleeve]
 kind = "ribbon"
 sprite = "ribbon-fire"
 pin = true
-life = [0.5, 0.5]
-size = [1.0, 1.1, 0.8]
+life = [0.32, 0.32]
+size = [0.6, 0.6, 0.4]
 uv_metres = 2.4
 uv_scroll = [-2.0, 0.0]
-color = ["gold-3", "ember-4"]
-hot = "core"
-brightness = [2.6, 1.6, 0.8]
+color = ["gold-2", "ember-4"]
+hot = "gold-3"
+brightness = [5.0, 2.4, 1.0]
 dissolve = [0.2, 0.5, 0.95]
 tail_dissolve = 0.5
-wobble = 0.35
-distort = 0.1
+wobble = 0.08
+distort = 0.06
 scroll = [0.3, 1.0]
 edge = 1.0
 cover = 0.7
@@ -1894,11 +1910,26 @@ sprite = "scorch-line"
 align = "path"
 pin = true
 life = [4.1, 4.1]
-size = [1.5]
-uv_metres = 4.5
-color = ["night-2"]
-hot = "gold-3"
-brightness = [5.0, 2.2, 0.7, 0.0]
+size = [3.0]
+uv_metres = 5.0
+color = ["night-1"]
+hot = "gold-2"
+brightness = [12.0, 6.5, 2.2, 0.0]
+alpha = [1.0, 1.0, 0.85, 0.0]
+cover = 0.9
+
+# A second run of cracks over it, out of step, so the line never breaks.
+[emitters.sl-scar-two]
+kind = "sprite"
+sprite = "scorch-line"
+align = "path"
+pin = true
+life = [4.1, 4.1]
+size = [2.1]
+uv_metres = 3.4
+color = ["night-1"]
+hot = "gold-2"
+brightness = [12.0, 6.5, 2.2, 0.0]
 alpha = [1.0, 1.0, 0.85, 0.0]
 cover = 0.9
 
@@ -1911,14 +1942,14 @@ shape = "line"
 offset = [0.0, -1.1, 0.0]
 direction = "up"
 cone = 35.0
-rate = 24
-emit_ms = 1500
+rate = 40
+emit_ms = 2200
 life = [0.5, 1.1]
 speed = [0.3, 1.1]
 gravity = -0.4
-size = [0.09, 0.02]
+size = [0.12, 0.03]
 size_jitter = 0.5
-color = ["gold-4", "ember-4"]
+color = ["gold-3", "gold-2"]
 hot = "white"
 brightness = [3.5, 1.0]
 
@@ -1927,9 +1958,9 @@ kind = "light"
 pin = true
 offset = [0.0, 0.5, 0.6]
 life = [0.5, 0.5]
-size = [12.0]
-color = ["gold-5", "gold-3", "ember-4"]
-brightness = [5.0, 2.2, 0.8, 0.0]
+size = [10.0]
+color = ["gold-2"]
+brightness = [3.6, 2.4, 1.0, 0.0]
 
 [emitters.sl-scar-light]
 kind = "light"
@@ -1938,9 +1969,9 @@ pin = true
 delay_ms = 300
 offset = [0.0, 0.5, -0.8]
 life = [2.0, 2.0]
-size = [4.5]
-color = ["ember-4"]
-brightness = [0.4, 0.25, 0.0]
+size = [4.0]
+color = ["gold-2"]
+brightness = [0.7, 0.4, 0.0]
 
 # Unravelled: short splits of cold light at the chest, ember at the edge.
 [emitters.sl-fray]
@@ -1955,7 +1986,7 @@ rate = 4
 life = [0.6, 1.0]
 speed = [0.05, 0.15]
 spin = [-0.4, 0.4]
-size = [0.2, 0.55, 0.4]
+size = [0.3, 0.7, 0.5]
 size_jitter = 0.3
 color = ["sky-5"]
 hot = "white"
@@ -1980,6 +2011,32 @@ size = [0.08, 0.02]
 color = ["gold-4", "ember-4"]
 hot = "white"
 brightness = [3.0, 0.8]
+
+# Space itself bent: round the rip, along the spear and out from the blow.
+[emitters.sl-rip-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+bend = "glass"
+at = "hand"
+align = "upright"
+over = "progress"
+size = [0.4, 1.6, 2.6]
+distort = 0.06
+noise_scale = 0.8
+scroll = [0.0, 0.35]
+
+[emitters.sl-hit-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+bend = "glass"
+pin = true
+life = [0.34, 0.34]
+size = [1.2, 5.0, 6.5]
+distort = 0.1
+noise_scale = 0.7
+alpha = [1.0, 0.7, 0.0]
 
 # <<< Sundering Lance
 

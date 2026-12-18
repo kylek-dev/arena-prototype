@@ -69,7 +69,6 @@ impl Default for CameraShake {
 
 impl CameraShake {
     /// Shakes the view for a blow of `amount` (0 to 1) landing `at`.
-    #[allow(dead_code, reason = "the spell looks call it once they name a shake")]
     pub(crate) fn add(&mut self, amount: f32, at: Vec3) {
         let felt = amount.clamp(0.0, 1.0) * falloff(at.distance(self.focus));
         // Also drops a blow that is not a number.

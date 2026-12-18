@@ -3010,6 +3010,10 @@ proprietary game animations or motion capture. The authoring script scales
 analytic leg poses to reference limb lengths and bakes ordinary glTF keys.
 Source mannequins/downloads are not modified. No QAL race data is redistributed.
 See [reuse instructions, hash, provenance and validation](animations/README.md).
+
+### Casting clips (2026-12-17)
+
+`assets/animations/casting/meshy-human-male.glb` and `meshy-human-female.glb`: six original keyframed clips each (a charge and a release for Rift Bolt, Sundering Lance and Fold Shut) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/cast_clips.py`, `cast_clip_keys.py`, Blender 5.3 headless), at the user's request, after concept frames the user approved; no motion capture, generated motion or paid service. New curves MIT; the skeleton and the Idle pose they start from are Quaternius', CC0. See [the casting clips' README](animations/casting/README.md) and [ADR 0134](../docs/decisions/0134-spell-performances.md).
 AI assistance does not establish exclusive rights. Human browser review is
 pending despite numerical checks and Blender pose inspection.
 
