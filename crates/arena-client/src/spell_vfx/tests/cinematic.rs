@@ -357,3 +357,251 @@ size = [1.0]
     let errors = refused(&with_sheets(&format!("{base}frames = 4\n"), SHEETS));
     assert!(errors.contains("has its own cells"), "{errors}");
 }
+
+/// The points down the middle of the one ribbon in `out`, head first, and
+/// its width at each.
+fn strip(out: &fx::FxGeometry) -> Vec<(Vec3, f32)> {
+    out.positions
+        .chunks_exact(2)
+        .map(|pair| {
+            let (a, b) = (Vec3::from(pair[0]), Vec3::from(pair[1]));
+            (a.midpoint(b), a.distance(b))
+        })
+        .collect()
+}
+
+/// What `list` of `registry` draws for one lasting or one-off moment at
+/// `ctx`, `age` seconds in.
+fn drawn_once(registry: &Registry, list: &[u16], ctx: &Ctx, age: f32, run: Run) -> fx::FxGeometry {
+    let mut fx = Fx::new(64, 8, 8);
+    fx.run(registry, list, ctx, (age - 0.01, age), run);
+    let mut out = fx::FxGeometry::default();
+    let view = fx::View {
+        eye: Vec3::new(8.0, 5.0, 0.0),
+        right: Vec3::NEG_Z,
+        up: Vec3::Y,
+    };
+    fx.write(registry, &fx::Shapes::default(), &view, age, &mut out);
+    out
+}
+
+const RIBBONS: &str = r#"
+[emitters.t-strand]
+kind = "ribbon"
+sprite = "streak"
+length = 2.0
+size = [0.0, 0.4, 0.2, 0.0]
+tail_dissolve = 1.0
+uv_metres = 0.5
+
+[emitters.t-whole]
+kind = "ribbon"
+sprite = "streak"
+size = [0.3]
+wobble = 0.5
+
+[emitters.t-sweep]
+kind = "ribbon"
+sprite = "streak"
+at = "chest"
+arc = 180.0
+radius = 2.0
+size = [0.3]
+life = [1.0, 1.0]
+"#;
+
+#[test]
+fn a_ribbon_follows_its_flights_arc_back_from_the_head() {
+    let text = text(RIBBONS, r#""t-strand", "t-whole", "t-sweep""#, 600, "");
+    let (registry, [strand, whole, _]) = demo(&text, ["t-strand", "t-whole", "t-sweep"]);
+    let flight = fx::Flight {
+        from: Vec3::new(0.0, 1.0, 4.0),
+        to: Vec3::new(0.0, 1.0, -4.0),
+        arc: 1.5,
+        at: 0.5,
+    };
+    let mut ctx = Ctx::at(flight.point(0.5), [Vec3::ONE; 3], 3);
+    ctx.path = (flight.from, ctx.origin);
+    ctx.flight = Some(flight);
+    let points = strip(&drawn_once(&registry, &[strand], &ctx, 0.1, Run::Lasting));
+    assert!(points.len() > 24, "at least 24 segments");
+    // From the head, at the top of the arc, 2 m back, each point on it.
+    assert!(points[0].0.abs_diff_eq(Vec3::new(0.0, 2.5, 0.0), 1e-3));
+    for (point, _) in &points {
+        let t = (4.0 - point.z) / 8.0;
+        assert!(point.abs_diff_eq(flight.point(t), 1e-3), "{point}");
+    }
+    let long: f32 = points.windows(2).map(|p| p[0].0.distance(p[1].0)).sum();
+    assert!((1.8..2.2).contains(&long), "{long}");
+    // Pointed at both ends, widest between.
+    let widest = points.iter().map(|p| p.1).fold(0.0, f32::max);
+    assert!(points[0].1 < 1e-4 && points[points.len() - 1].1 < 1e-4 && widest > 0.35);
+    // Without a length, the whole way back to the caster; its wander is
+    // none at the head and at most its metres at the tail.
+    let points = strip(&drawn_once(&registry, &[whole], &ctx, 0.1, Run::Lasting));
+    assert!(points[0].0.abs_diff_eq(flight.point(0.5), 1e-3));
+    let tail = points[points.len() - 1].0;
+    let strayed = tail.distance(flight.from);
+    assert!(strayed > 0.0 && strayed < 0.75, "{strayed}");
+}
+
+#[test]
+fn a_ribbon_lies_along_a_blows_line_and_draws_nothing_without_one() {
+    let text = text(RIBBONS, r#""t-strand", "t-whole", "t-sweep""#, 600, "");
+    let (registry, [_, whole, _]) = demo(&text, ["t-strand", "t-whole", "t-sweep"]);
+    let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], 3);
+    assert!(drawn_once(&registry, &[whole], &ctx, 0.1, Run::Once).is_empty());
+    ctx.strike_from(Vec3::new(0.0, 1.3, 6.0), Vec3::new(0.0, 1.2, 0.0));
+    let points = strip(&drawn_once(&registry, &[whole], &ctx, 0.1, Run::Once));
+    // The head at the struck chest, the tail at the caster's hand.
+    assert!(points[0].0.abs_diff_eq(Vec3::new(0.0, 1.2, 0.0), 1e-3));
+    assert!((points[points.len() - 1].0.z - 6.0).abs() < 0.1);
+}
+
+#[test]
+fn a_swept_ribbon_leads_with_its_head_and_its_tail_catches_up() {
+    let text = text(RIBBONS, r#""t-strand", "t-whole", "t-sweep""#, 600, "");
+    let (registry, [_, _, sweep]) = demo(&text, ["t-strand", "t-whole", "t-sweep"]);
+    let ctx = Ctx::on(
+        0,
+        &GlobalTransform::IDENTITY,
+        (At::Feet, Vec3::ZERO),
+        &registry.body,
+        [Vec3::ONE; 3],
+        3,
+    );
+    // Where its ends are: 90° to the right of forward to 90° to the left.
+    let ends = |age: f32| {
+        let points = strip(&drawn_once(&registry, &[sweep], &ctx, age, Run::Once));
+        for (point, _) in &points {
+            let flat = Vec2::new(point.x, point.z);
+            assert!((flat.length() - 2.0).abs() < 0.05, "{point}");
+            assert!((point.y - registry.body.chest).abs() < 0.05);
+        }
+        let angle = |p: Vec3| p.x.atan2(-p.z).to_degrees();
+        (angle(points[0].0), angle(points[points.len() - 1].0))
+    };
+    let (head, tail) = ends(0.3);
+    assert!(
+        (head - 0.0).abs() < 2.0 && (tail - 90.0).abs() < 2.0,
+        "{head} {tail}"
+    );
+    let (head, tail) = ends(0.8);
+    assert!(
+        (head + 90.0).abs() < 2.0 && (-60.0..0.0).contains(&tail),
+        "{head} {tail}"
+    );
+}
+
+#[test]
+fn a_ribbon_is_refused_where_it_has_no_line() {
+    let strand = "\n[emitters.t-strand]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n";
+    let flash = EMBEDDED.replacen(
+        FLASH,
+        &FLASH.replacen("\"rc-slit\"", "\"t-strand\", \"rc-slit\"", 1),
+        1,
+    );
+    let errors = refused(&format!("{flash}{strand}"));
+    assert!(errors.contains("lies along its moment's line"), "{errors}");
+    // With an arc it goes round its point, and may.
+    demo(
+        &format!("{flash}{strand}arc = 120.0\nradius = 1.5\n"),
+        ["t-strand"],
+    );
+    for (more, problem) in [
+        ("arc = 120.0\n", "needs a `radius`"),
+        ("at = \"feet\"\n", "`at` places only one with an `arc`"),
+        ("mesh = \"ring\"\n", "names a `mesh`"),
+        ("tail_dissolve = 2.0\n", "tail_dissolve` 2"),
+        ("wash = 0.5\n", "needs `blend"),
+    ] {
+        let errors = refused(&text(&format!("{strand}{more}"), "\"t-strand\"", 600, ""));
+        assert!(errors.contains(problem), "{problem}: {errors}");
+    }
+    let sprite =
+        "\n[emitters.t-sprite]\nkind = \"sprite\"\nsprite = \"glow\"\nsize = [0.2]\nwobble = 0.1\n";
+    let errors = refused(&text(sprite, "\"t-sprite\"", 600, ""));
+    assert!(
+        errors.contains("only `kind = \"ribbon\"` takes `wobble`"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn what_covers_is_drawn_back_to_front_before_what_only_adds() {
+    let sprite = |id: &str, depth: f32, more: &str| {
+        format!(
+            "\n[emitters.{id}]\nkind = \"sprite\"\nsprite = \"glow\"\nsize = [1.0]\noffset = [0.0, 0.0, {depth}]\n{more}\n"
+        )
+    };
+    let emitters = [
+        sprite("t-near-add", 4.0, ""),
+        sprite("t-near-cover", 3.0, "cover = 0.5"),
+        sprite("t-mid-smoke", 2.0, "blend = \"alpha\""),
+        sprite("t-far-cover", 1.0, "cover = 1.0"),
+        sprite("t-far-add", 0.0, ""),
+        sprite("t-floor-glow", 5.0, "align = \"ground\""),
+        sprite(
+            "t-floor-soot",
+            6.0,
+            "align = \"ground\"\nblend = \"alpha\"\nwash = 0.25",
+        ),
+    ]
+    .concat();
+    let names = [
+        "t-near-add",
+        "t-near-cover",
+        "t-mid-smoke",
+        "t-far-cover",
+        "t-far-add",
+        "t-floor-glow",
+        "t-floor-soot",
+    ];
+    let listed = names.map(|name| format!("\"{name}\"")).join(", ");
+    let (registry, list) = demo(&text(&emitters, &listed, 600, ""), names);
+    // Forward is toward the camera, so a larger offset is nearer.
+    let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], 3);
+    ctx.forward = Vec3::Z;
+    let mut fx = Fx::new(64, 16, 8);
+    fx.run(&registry, &list, &ctx, (0.0, 0.1), Run::Once);
+    let mut out = fx::FxGeometry::default();
+    let view = fx::View {
+        eye: Vec3::new(0.0, 1.0, 20.0),
+        right: Vec3::X,
+        up: Vec3::Y,
+    };
+    fx.write(&registry, &fx::Shapes::default(), &view, 0.1, &mut out);
+    let order: Vec<(f32, f32)> = out
+        .positions
+        .chunks_exact(4)
+        .zip(out.params.chunks_exact(4))
+        .map(|(quad, params)| {
+            let z = quad.iter().map(|p| p[2]).sum::<f32>() / 4.0;
+            (z.round(), params[0][3])
+        })
+        .collect();
+    // The floor first, soot under glow; then what covers, farthest first;
+    // then what only adds. Each says how much it covers, the soot how much
+    // light it takes.
+    assert_eq!(
+        order,
+        [
+            (6.0, 2.25),
+            (5.0, 0.0),
+            (1.0, 1.0),
+            (2.0, 2.0),
+            (3.0, 0.5),
+            (4.0, 0.0),
+            (0.0, 0.0),
+        ]
+    );
+    // Paint covers in full already, and no element covers more than that.
+    for (more, problem) in [
+        ("cover = 0.5\nblend = \"alpha\"", "covers in full already"),
+        ("cover = 1.5", "cover` 1.5"),
+    ] {
+        let bad = text(&sprite("t-bad", 0.0, more), "\"t-bad\"", 600, "");
+        let errors = refused(&bad);
+        assert!(errors.contains(problem), "{errors}");
+    }
+}

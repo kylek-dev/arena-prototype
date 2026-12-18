@@ -18,13 +18,15 @@ use crate::palette;
 
 /// Bounds the new form's numbers are checked against.
 const MAX_SIZE: f32 = 12.0;
+/// A ribbon's longest, past any spell's reach.
+const MAX_LENGTH: f32 = 60.0;
 const MAX_SPEED: f32 = 200.0;
 const MAX_MS: u32 = 5_000;
 const MAX_LIFE: f32 = 5.0;
 const MAX_RATE: f32 = 400.0;
 const MAX_BURST: u32 = 128;
 const MAX_BRIGHTNESS: f32 = 16.0;
-const MAX_EMITTERS: usize = 8;
+const MAX_EMITTERS: usize = 16;
 /// Most flipbook sheets: each 2048 px one is 22 MB on the GPU.
 const MAX_SHEETS: usize = 12;
 /// Keys a curve may have.
@@ -195,6 +197,10 @@ pub(crate) enum Kind {
     Particles,
     Sprite,
     Mesh,
+    /// A smooth strip facing the camera, along its moment's line (a
+    /// flight's from its head back, a blow's, a streak's) or, with an
+    /// `arc`, swept round its point.
+    Ribbon,
 }
 
 /// How an element blends: added light, or painted over (smoke).
@@ -488,6 +494,42 @@ pub(crate) struct EmitterFile {
     pub uv_scroll: [f32; 2],
     #[serde(default = "unit_tile")]
     pub uv_tile: [f32; 2],
+    /// A ribbon's longest, in metres from its head; 0 for its whole line.
+    #[serde(default)]
+    pub length: f32,
+    /// Metres a ribbon's head takes to widen from its point; 0 for a head
+    /// as wide as `size` says.
+    #[serde(default)]
+    pub tip: f32,
+    /// Metres of a ribbon one tile of its sprite covers, so a strand keeps
+    /// its grain however long the line; 0 to spread `uv_tile` over it all.
+    #[serde(default)]
+    pub uv_metres: f32,
+    /// How far a ribbon strays from its line, in metres at its tail (none
+    /// at its head), and how fast that moves.
+    #[serde(default)]
+    pub wobble: f32,
+    #[serde(default = "one")]
+    pub wobble_speed: f32,
+    /// How much further a ribbon's tail is dissolved than its head, 0 to 1
+    /// (gone): a torn end.
+    #[serde(default)]
+    pub tail_dissolve: f32,
+    /// Degrees a ribbon sweeps round its point at `radius`, from the right
+    /// of the moment's forward to the left (negative: left to right), its
+    /// head leading over its life and its tail catching up.
+    #[serde(default)]
+    pub arc: f32,
+    /// How much an added element also covers what is behind it, 0 to 1, so
+    /// its colour holds against a bright scene instead of washing out; its
+    /// white-hot heart covers half as much. A `blend = "alpha"` one always
+    /// covers in full.
+    #[serde(default)]
+    pub cover: f32,
+    /// How much of the `hot` colour falls as light on an alpha-blended
+    /// element, 0 to 1, where its sheet's blue channel is lit.
+    #[serde(default)]
+    pub wash: f32,
 }
 
 const fn cone() -> f32 {
@@ -648,9 +690,36 @@ pub(crate) struct Emitter {
     pub phase: f32,
     pub uv_scroll: [f32; 2],
     pub uv_tile: [f32; 2],
+    pub length: f32,
+    pub tip: f32,
+    pub uv_metres: f32,
+    pub wobble: f32,
+    pub wobble_speed: f32,
+    pub tail_dissolve: f32,
+    /// Radians.
+    pub arc: f32,
+    pub cover: f32,
+    pub wash: f32,
 }
 
 impl Emitter {
+    /// Whether it lies on the floor, under everything that stands there.
+    pub(crate) fn on_floor(&self) -> bool {
+        matches!(self.kind, Kind::Particles | Kind::Sprite) && self.align == Align::Ground
+    }
+
+    /// Whether it lies along its moment's line rather than at its point.
+    pub(crate) fn along_line(&self) -> bool {
+        (self.kind == Kind::Ribbon && self.arc == 0.0)
+            || (self.kind == Kind::Mesh && self.orient == Orient::Path)
+    }
+
+    /// Whether it covers any of what is behind it, so it must be drawn in
+    /// its turn, back to front.
+    pub(crate) fn covers(&self) -> bool {
+        self.blend == Blend::Alpha || self.cover > 0.0
+    }
+
     /// The body colour at `t` of its life in a look of `colors`.
     pub(crate) fn color_at(&self, colors: &[Vec3; 3], t: f32) -> Vec3 {
         let len = usize::from(self.colors.max(1));
@@ -823,6 +892,15 @@ pub(crate) fn resolve_emitters(
             phase: e.phase,
             uv_scroll: e.uv_scroll,
             uv_tile: e.uv_tile,
+            length: e.length,
+            tip: e.tip,
+            uv_metres: e.uv_metres,
+            wobble: e.wobble,
+            wobble_speed: e.wobble_speed,
+            tail_dissolve: e.tail_dissolve,
+            arc: e.arc.to_radians(),
+            cover: e.cover,
+            wash: e.wash,
         });
     }
     (out, index)
@@ -1028,11 +1106,73 @@ pub(crate) fn check_emitter(
         (Kind::Mesh, None) => {
             errors.push(format!("{PATH}: `{at}`: a mesh emitter names its `mesh`"))
         }
-        (Kind::Particles | Kind::Sprite, Some(_)) => errors.push(format!(
+        (Kind::Particles | Kind::Sprite | Kind::Ribbon, Some(_)) => errors.push(format!(
             "{PATH}: `{at}`: only `kind = \"mesh\"` names a `mesh`"
         )),
         _ => {}
     }
+    if e.kind == Kind::Ribbon {
+        if e.arc != 0.0 && e.radius <= 0.0 {
+            errors.push(format!("{PATH}: `{at}`: an `arc` needs a `radius`"));
+        }
+        if e.arc == 0.0 && e.at != At::Origin {
+            errors.push(format!(
+                "{PATH}: `{at}`: a ribbon lies along its moment's line; `at` places only one with an `arc`"
+            ));
+        }
+    } else {
+        for (field, set) in [
+            ("length", e.length != 0.0),
+            ("tip", e.tip != 0.0),
+            ("uv_metres", e.uv_metres != 0.0),
+            ("wobble", e.wobble != 0.0),
+            ("tail_dissolve", e.tail_dissolve != 0.0),
+            ("arc", e.arc != 0.0),
+        ] {
+            if set {
+                errors.push(format!(
+                    "{PATH}: `{at}`: only `kind = \"ribbon\"` takes `{field}`"
+                ));
+            }
+        }
+    }
+    if e.cover != 0.0 && e.blend != Blend::Add {
+        errors.push(format!(
+            "{PATH}: `{at}`: `cover` is how much an added element covers; a painted one covers in full already"
+        ));
+    }
+    range(errors, &format!("{at}.cover"), e.cover, 0.0, 1.0);
+    if e.wash != 0.0 && e.blend != Blend::Alpha {
+        errors.push(format!(
+            "{PATH}: `{at}`: `wash` lights a painted element; it needs `blend = \"alpha\"`"
+        ));
+    }
+    range(errors, &format!("{at}.length"), e.length, 0.0, MAX_LENGTH);
+    range(errors, &format!("{at}.tip"), e.tip, 0.0, MAX_SIZE);
+    range(
+        errors,
+        &format!("{at}.uv_metres"),
+        e.uv_metres,
+        0.0,
+        MAX_LENGTH,
+    );
+    range(errors, &format!("{at}.wobble"), e.wobble, 0.0, 4.0);
+    range(
+        errors,
+        &format!("{at}.wobble_speed"),
+        e.wobble_speed,
+        0.0,
+        20.0,
+    );
+    range(
+        errors,
+        &format!("{at}.tail_dissolve"),
+        e.tail_dissolve,
+        0.0,
+        1.0,
+    );
+    range(errors, &format!("{at}.arc"), e.arc, -720.0, 720.0);
+    range(errors, &format!("{at}.wash"), e.wash, 0.0, 1.0);
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
             "{PATH}: `{at}`: particles need a `rate` or a `burst`"
@@ -1287,9 +1427,24 @@ pub(crate) fn check_look(
                         "{PATH}: `{at}.{which}` `{name}`: `over = \"progress\"` follows a cast's progress and draws only in `cast.emit`"
                     ));
                 }
-                Some(e) => check_start(&format!("{at}.{which}"), name, e, lasts, errors),
+                Some(e) => {
+                    let at = format!("{at}.{which}");
+                    check_start(&at, name, e, lasts, errors);
+                    check_line(&at, which, name, e, errors);
+                }
             }
         }
+    }
+}
+
+/// Checks that an element lying along its moment's line runs in a moment
+/// that has one.
+fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
+    let lies = e.kind == Kind::Ribbon && e.arc == 0.0;
+    if lies && !["projectile.emit", "impact.emit", "trail.emit"].contains(&which) {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact` and `trail` have one"
+        ));
     }
 }
 

@@ -45,8 +45,10 @@ const GROUND_LIFT: f32 = 0.03;
 /// colour is RGBA.
 pub(crate) const ATTRIBUTE_HOT: MeshVertexAttribute =
     MeshVertexAttribute::new("FxHot", 0x5f0e_0001, VertexFormat::Float32x4);
-/// Layer (or sheet), dissolve threshold, noise distortion, alpha blend (0
-/// adds).
+/// Layer (or sheet), dissolve threshold, noise distortion, and how it
+/// blends: 0 to 1 adds, covering what is behind by that much; 2 to 3 paints
+/// over, the part above 2 being how much of the hot colour falls on it as
+/// light.
 pub(crate) const ATTRIBUTE_PARAMS: MeshVertexAttribute =
     MeshVertexAttribute::new("FxParams", 0x5f0e_0002, VertexFormat::Float32x4);
 /// A flipbook sheet's cells a side (0 for a painted layer, and [`TILED`]
@@ -86,6 +88,27 @@ pub(crate) struct Ctx {
     /// Where a one-off moment began, for emitters that stay there (`pin`);
     /// `None` for a lasting one, whose emitters all follow it.
     pub pin: Option<Place>,
+    /// A flight under way, whose line bends; `path` runs straight from its
+    /// start to its head.
+    pub flight: Option<Flight>,
+}
+
+/// How far along its arc a flight is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Flight {
+    pub from: Vec3,
+    pub to: Vec3,
+    /// Metres its middle rises above the straight line.
+    pub arc: f32,
+    /// Its head's share of the way, 0 to 1.
+    pub at: f32,
+}
+
+impl Flight {
+    /// The point `t` of the way along it.
+    pub(crate) fn point(&self, t: f32) -> Vec3 {
+        self.from.lerp(self.to, t) + Vec3::Y * self.arc * (t * std::f32::consts::PI).sin()
+    }
 }
 
 /// Where a moment stood at some time: its unit's feet and turn, its point
@@ -116,6 +139,7 @@ impl Ctx {
             seed,
             origin_at: At::Origin,
             pin: None,
+            flight: None,
         }
     }
 
@@ -278,8 +302,11 @@ impl Particle {
 struct Draw {
     emitter: u16,
     at: Vec3,
+    /// What it is sorted by: its point, or the middle of its line.
+    middle: Vec3,
     forward: Vec3,
     path: (Vec3, Vec3),
+    flight: Option<Flight>,
     /// Along its curves, 0 to 1, and seconds into its life (a looping
     /// one's wraps).
     t: f32,
@@ -301,7 +328,8 @@ pub(crate) struct Fx {
     sprites: Vec<Draw>,
     meshes: Vec<Draw>,
     caps: (usize, usize),
-    /// Reused for sorting alpha-blended particles back to front.
+    /// Reused for putting what covers back to front: how far each is, and
+    /// which it is ([`Fx::write`]).
     order: Vec<(f32, u32)>,
 }
 
@@ -315,7 +343,7 @@ impl Fx {
             sprites: Vec::with_capacity(sprites),
             meshes: Vec::with_capacity(meshes),
             caps: (sprites, meshes),
-            order: Vec::with_capacity(particles),
+            order: Vec::with_capacity(particles + sprites + meshes),
         }
     }
 
@@ -440,7 +468,9 @@ impl Fx {
             };
             match e.kind {
                 Kind::Particles => self.emit(registry, index, e, ctx, (t0, t1), run),
-                Kind::Sprite | Kind::Mesh => self.queue(registry, index, e, ctx, t1, run),
+                Kind::Sprite | Kind::Mesh | Kind::Ribbon => {
+                    self.queue(registry, index, e, ctx, t1, run)
+                }
             }
         }
     }
@@ -632,13 +662,29 @@ impl Fx {
         };
         let fit = if e.fit { ctx.radius } else { 1.0 };
         let (right, up, forward) = ctx.frame();
-        let at = ctx.point(e.at, &registry.body)
-            + (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
+        let offset = (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
+        let at = ctx.point(e.at, &registry.body) + offset;
+        // A ribbon's offset moves its whole line.
+        let shift = if e.kind == Kind::Ribbon {
+            offset
+        } else {
+            Vec3::ZERO
+        };
         let draw = Draw {
             emitter: index,
             at,
+            middle: if e.along_line() {
+                ctx.path.0.midpoint(ctx.path.1)
+            } else {
+                at
+            },
             forward: ctx.forward,
-            path: ctx.path,
+            path: (ctx.path.0 + shift, ctx.path.1 + shift),
+            flight: ctx.flight.map(|flight| Flight {
+                from: flight.from + shift,
+                to: flight.to + shift,
+                ..flight
+            }),
             t,
             age,
             clock: t1,
@@ -648,7 +694,7 @@ impl Fx {
             seed: hash(ctx.seed, u32::from(index)),
         };
         let (list, cap) = match e.kind {
-            Kind::Mesh => (&mut self.meshes, self.caps.1),
+            Kind::Mesh | Kind::Ribbon => (&mut self.meshes, self.caps.1),
             _ => (&mut self.sprites, self.caps.0),
         };
         if list.len() < cap {
@@ -656,9 +702,10 @@ impl Fx {
         }
     }
 
-    /// Writes everything alive this frame into `out`: alpha-blended
-    /// particles back to front, then the added ones, then sprites and
-    /// meshes (each blend in that order too).
+    /// Writes everything alive this frame into `out`, all of it one draw:
+    /// first what lies on the floor, then everything that covers what is
+    /// behind it (smoke, and added elements with some `cover`), back to
+    /// front whatever its kind, then what only adds light, over it all.
     pub(crate) fn write(
         &mut self,
         registry: &Registry,
@@ -668,45 +715,83 @@ impl Fx {
         out: &mut FxGeometry,
     ) {
         let emitters = registry.emitters();
-        self.order.clear();
-        for (i, p) in self.particles.iter().enumerate() {
+        let mut order = std::mem::take(&mut self.order);
+        order.clear();
+        order.extend(self.elements().filter_map(|(id, emitter, at)| {
+            let e = emitters.get(usize::from(emitter))?;
+            let depth = at.distance_squared(view.eye);
+            match (e.on_floor(), e.covers()) {
+                (true, true) => Some((FLOOR * 2.0 + depth, id)),
+                (true, false) => Some((FLOOR + depth, id)),
+                (false, true) => Some((depth, id)),
+                (false, false) => None,
+            }
+        }));
+        order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+        for &(_, id) in &order {
+            self.element(registry, shapes, view, now, id, out);
+        }
+        self.order = order;
+        for (id, emitter, _) in self.elements() {
             if emitters
-                .get(usize::from(p.emitter))
-                .is_some_and(|e| e.blend == Blend::Alpha)
+                .get(usize::from(emitter))
+                .is_some_and(|e| !e.on_floor() && !e.covers())
             {
-                let depth = (p.position() - view.eye).length_squared();
-                self.order.push((depth, i as u32));
-            }
-        }
-        self.order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
-        for &(_, i) in &self.order {
-            let p = self.particles[i as usize];
-            particle_quad(out, &emitters[usize::from(p.emitter)], &p, view);
-        }
-        for p in &self.particles {
-            let e = &emitters[usize::from(p.emitter)];
-            if e.blend == Blend::Add {
-                particle_quad(out, e, p, view);
-            }
-        }
-        for blend in [Blend::Alpha, Blend::Add] {
-            for d in &self.sprites {
-                let e = &emitters[usize::from(d.emitter)];
-                if e.blend == blend {
-                    sprite_quad(out, e, d, view);
-                }
-            }
-            for d in &self.meshes {
-                let e = &emitters[usize::from(d.emitter)];
-                if e.blend == blend
-                    && let Some(shape) = e.mesh.and_then(|name| shapes.get(name))
-                {
-                    mesh_effect(out, e, d, shape, view, now);
-                }
+                self.element(registry, shapes, view, now, id, out);
             }
         }
     }
+
+    /// Everything alive this frame: its number for [`Self::element`], its
+    /// emitter, and where it is (a line's middle).
+    fn elements(&self) -> impl Iterator<Item = (u32, u16, Vec3)> + '_ {
+        let number =
+            |first: u32| move |(i, d): (usize, &Draw)| (first + i as u32, d.emitter, d.middle);
+        self.particles
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (i as u32, p.emitter, p.position()))
+            .chain(self.sprites.iter().enumerate().map(number(SPRITES)))
+            .chain(self.meshes.iter().enumerate().map(number(MESHES)))
+    }
+
+    /// Writes element `id` of [`Self::elements`] into `out`.
+    fn element(
+        &self,
+        registry: &Registry,
+        shapes: &Shapes,
+        view: &View,
+        now: f32,
+        id: u32,
+        out: &mut FxGeometry,
+    ) {
+        let emitter = |index: u16| &registry.emitters()[usize::from(index)];
+        if id >= MESHES {
+            let d = &self.meshes[(id - MESHES) as usize];
+            let e = emitter(d.emitter);
+            if e.kind == Kind::Ribbon {
+                ribbon(out, e, d, view, now);
+            } else if let Some(shape) = e.mesh.and_then(|name| shapes.get(name)) {
+                mesh_effect(out, e, d, shape, view, now);
+            }
+        } else if id >= SPRITES {
+            let d = &self.sprites[(id - SPRITES) as usize];
+            sprite_quad(out, emitter(d.emitter), d, view);
+        } else {
+            let p = &self.particles[id as usize];
+            particle_quad(out, emitter(p.emitter), p, view);
+        }
+    }
 }
+
+/// Where sprites and meshes start in the numbering of a frame's elements,
+/// after the particles.
+const SPRITES: u32 = 1 << 20;
+const MESHES: u32 = 1 << 21;
+/// Added to the squared distance of what lies on the floor, so it sorts
+/// behind all that stands on it; twice for what covers the floor, so light
+/// on the floor falls over it.
+const FLOOR: f32 = 1.0e6;
 
 /// Moves `p` on by `dt`: gravity, drag, swirl about its origin's vertical.
 fn step(p: &mut Particle, e: &Emitter, dt: f32) {
@@ -816,7 +901,11 @@ fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), light: f32) ->
             f32::from(e.layer),
             e.dissolve.at(t),
             e.distort,
-            if e.blend == Blend::Alpha { 1.0 } else { 0.0 },
+            if e.blend == Blend::Alpha {
+                2.0 + e.wash
+            } else {
+                e.cover
+            },
         ],
         sheet: sheet_cells(e, age, t),
     }
@@ -1024,6 +1113,158 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
         .extend(shape.indices.iter().map(|index| base + index));
 }
 
+/// Segments a ribbon is drawn in.
+const RIBBON_SEGMENTS: usize = 32;
+/// Share of a swept ribbon's life its head takes to cross the arc, and the
+/// share after which its tail sets off.
+const SWEEP_HEAD: f32 = 0.6;
+const SWEEP_TAIL: f32 = 0.35;
+
+/// The point `s` of the way from a ribbon's tail end to its head, on the
+/// line it lies along, at `share` (tail, head) of that line.
+fn on_line(e: &Emitter, d: &Draw, (tail, head): (f32, f32), s: f32, now: f32) -> Vec3 {
+    let along = tail + (head - tail) * s;
+    if e.arc != 0.0 {
+        let (right, up, forward) = frame(d.forward);
+        let (sin, cos) = e.tilt.sin_cos();
+        let side = right * cos + up * sin;
+        let angle =
+            e.arc * (0.5 - along) - (e.turn * now + e.phase).fract() * std::f32::consts::TAU;
+        return d.at + (forward * angle.cos() + side * angle.sin()) * e.radius * d.size;
+    }
+    match d.flight {
+        Some(flight) => flight.point(flight.at * along),
+        None => d.path.0.lerp(d.path.1, along),
+    }
+}
+
+/// A smooth wander in -1 to 1 at `x` metres along a line.
+fn wander(x: f32, seed: f32) -> f32 {
+    0.6 * (x * 1.9 + seed).sin()
+        + 0.3 * (x * 4.3 - seed * 1.7).sin()
+        + 0.1 * (x * 9.1 + seed * 2.3).sin()
+}
+
+/// A ribbon: a strip facing the camera from its head back along its line,
+/// as wide and as coloured as its curves say from head to tail, faded over
+/// its life by the others.
+fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
+    let look = look(
+        e,
+        Vec3::ONE,
+        e.hot.resolve(&d.colors),
+        (d.age, d.t),
+        d.light,
+    );
+    if look.body[3] <= 0.0 {
+        return;
+    }
+    // The line's ends and length; a swept one's head leads its tail.
+    let (head, chased) = if e.arc == 0.0 {
+        (1.0, 0.0)
+    } else {
+        (
+            (d.t / SWEEP_HEAD).min(1.0),
+            ((d.t - SWEEP_TAIL) / (1.0 - SWEEP_TAIL)).max(0.0),
+        )
+    };
+    let whole = if e.arc == 0.0 {
+        d.path.0.distance(d.path.1)
+    } else {
+        e.arc.abs() * e.radius * d.size
+    };
+    let reach = if e.length > 0.0 {
+        (e.length / whole.max(1e-3)).min(head)
+    } else {
+        head
+    };
+    let tail = chased.max(head - reach).min(head);
+    let long = whole * (head - tail);
+    if long < 0.02 {
+        return;
+    }
+    // Its points, closer together toward the head, where its shape is.
+    const POINTS: usize = RIBBON_SEGMENTS + 1;
+    let share = |k: usize| (k as f32 / RIBBON_SEGMENTS as f32).powf(1.4);
+    let mut points: [Vec3; POINTS] =
+        std::array::from_fn(|k| on_line(e, d, (tail, head), 1.0 - share(k), now));
+    if e.wobble > 0.0 {
+        // Set by the place along the line, not the distance from the head,
+        // so a flight's trail hangs where the head left it.
+        let axis = (points[0] - points[POINTS - 1]).normalize_or(Vec3::Z);
+        let (a, b) = axis.any_orthonormal_pair();
+        let seed = (d.seed % 628) as f32 / 100.0;
+        let drift = d.clock * e.wobble_speed;
+        for (k, point) in points.iter_mut().enumerate() {
+            let back = share(k);
+            let x = (tail + (head - tail) * (1.0 - back)) * whole;
+            *point +=
+                (a * wander(x + drift, seed) + b * wander(x - drift, seed + 2.1)) * e.wobble * back;
+        }
+    }
+    // Tiles of the sprite along it: by the metre, or spread over the
+    // longest it gets, so a growing flight does not squeeze them.
+    let tiles = if e.uv_metres > 0.0 {
+        1.0 / e.uv_metres
+    } else {
+        let full = if e.length > 0.0 { e.length } else { long };
+        e.uv_tile[0] / full
+    };
+    let scroll = (Vec2::from(e.uv_scroll) * d.clock).fract_gl();
+    let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
+    let sheet = tiled(look.sheet);
+    let base = out.positions.len() as u32;
+    let mut side = Vec3::ZERO;
+    let mut gone = 0.0;
+    for k in 0..POINTS {
+        let back = share(k);
+        if k > 0 {
+            gone += points[k].distance(points[k - 1]);
+        }
+        let ahead = points[k.saturating_sub(1)];
+        let behind = points[(k + 1).min(POINTS - 1)];
+        let across = (ahead - behind).cross(view.eye - points[k]);
+        // Seen end on it has no side of its own: it keeps the last one,
+        // and never flips over between two points.
+        let turned =
+            across
+                .try_normalize()
+                .unwrap_or(if side == Vec3::ZERO { view.right } else { side });
+        side = if turned.dot(side) < 0.0 {
+            -turned
+        } else {
+            turned
+        };
+        let taper = if e.tip > 0.0 {
+            (gone / e.tip).min(1.0).sqrt()
+        } else {
+            1.0
+        };
+        let half = side * e.size.at(back) * d.size * taper * 0.5;
+        let colour = e.color_at(&d.colors, back);
+        let [r, g, b, alpha] = look.body;
+        let mut params = look.params;
+        params[1] = 1.0 - (1.0 - params[1]) * (1.0 - e.tail_dissolve * back);
+        for (edge, v) in [(half, 0.0), (-half, 1.0)] {
+            let uv = Vec2::new(gone * tiles, v * e.uv_tile[1]);
+            out.positions.push((points[k] + edge).to_array());
+            out.uvs.push((uv + scroll).to_array());
+            out.noise_uvs
+                .push((noise + Vec2::new(gone * 0.5, v) * e.noise_scale).to_array());
+            out.bodies
+                .push([r * colour.x, g * colour.y, b * colour.z, alpha]);
+            out.hots.push(look.hot);
+            out.params.push(params);
+            out.sheets.push(sheet);
+        }
+        if k > 0 {
+            let at = base + 2 * k as u32;
+            out.indices
+                .extend_from_slice(&[at - 2, at - 1, at + 1, at - 2, at + 1, at]);
+        }
+    }
+}
+
 /// One effect shape, copied out of the GLB once it loads.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Shape {
@@ -1086,7 +1327,7 @@ pub(crate) struct FxGeometry {
     noise_uvs: Vec<[f32; 2]>,
     bodies: Vec<[f32; 4]>,
     hots: Vec<[f32; 4]>,
-    params: Vec<[f32; 4]>,
+    pub(crate) params: Vec<[f32; 4]>,
     sheets: Vec<[u8; 4]>,
     pub(crate) indices: Vec<u32>,
 }

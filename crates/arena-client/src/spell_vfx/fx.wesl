@@ -4,8 +4,10 @@
 // bends the painted sprite by scrolling noise, erodes it by that noise
 // against the dissolve threshold (the eroding edge glows in the hot
 // colour), mixes the body colour towards the hot one by the sprite's heat
-// (red) channel, and writes premultiplied colour: alpha 0 for light that
-// adds, the coverage for paint that covers (smoke). A sprite is a painted
+// (red) channel (`wash` lets some of the hot colour fall on a painted
+// element as light), and writes premultiplied colour: alpha 0 for light that
+// adds (more, as its `cover` says, for light that also hides what is behind
+// it), the coverage for paint that covers (smoke). A sprite is a painted
 // layer, or a flipbook sheet's cell blended into the next one. No storage
 // buffers, compute or bindless arrays: the same code runs on WebGPU and
 // WebGL2.
@@ -85,7 +87,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let layer = i32(in.params.x + 0.5);
     let dissolve = in.params.y;
     let distort = in.params.z;
-    let painted = in.params.w;
+    // Below 1.5 light is added, covering what is behind by that much; from
+    // 2 up it is paint, with `wash` above that.
+    let painted = step(1.5, in.params.w);
+    let cover = mix(in.params.w, 1.0, painted);
+    let wash = max(in.params.w - 2.0, 0.0);
 
     // Red: smooth noise; green: cells; blue: ridges (the erosion pattern).
     let noise = textureSample(layers, layers_sampler, in.noise_uv, 0);
@@ -115,6 +121,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let coverage = clamp(sprite.a * keep * in.body.a, 0.0, 1.0);
     let heat = clamp(sprite.r, 0.0, 1.0);
-    let colour = mix(in.body.rgb * lit, in.hot.rgb, heat * heat) + in.hot.rgb * band * in.hot.a;
-    return vec4<f32>(colour * coverage, coverage * painted);
+    let colour = mix((in.body.rgb + in.hot.rgb * wash) * lit, in.hot.rgb, heat * heat) + in.hot.rgb * band * in.hot.a;
+    // The white-hot heart of added light covers half as much: it adds.
+    let hold = cover * (1.0 - 0.5 * heat * (1.0 - painted));
+    return vec4<f32>(colour * coverage, coverage * hold);
 }

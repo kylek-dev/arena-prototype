@@ -2309,9 +2309,14 @@ fn build_rest(
             }
             return false;
         }
-        let along =
-            |t: f32| from.lerp(to, t) + Vec3::Y * part.arc * (t * std::f32::consts::PI).sin();
         let t = shot.age / flight;
+        let flight = fx::Flight {
+            from,
+            to,
+            arc: part.arc,
+            at: t,
+        };
+        let along = |t: f32| flight.point(t);
         let head = along(t);
         if let Some(moments) = &look.fx {
             let heading =
@@ -2327,6 +2332,7 @@ fn build_rest(
             ctx.origin = head;
             ctx.forward = heading;
             ctx.path = (from, head);
+            ctx.flight = Some(flight);
             fx.run(
                 registry,
                 &moments.projectile,
