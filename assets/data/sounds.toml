@@ -116,6 +116,17 @@ pause_ms = 120
 "bent-haven/open-3" = { length_ms = 1559 }
 "bent-haven/end-3" = { length_ms = 1319 }
 "brimming/start-3" = { length_ms = 959 }
+"unthread/release-6" = { length_ms = 434 }
+"unthread/hit-6" = { length_ms = 877 }
+"elsewhere/charge-5" = { length_ms = 1350 }
+"elsewhere/hit-5" = { length_ms = 1535 }
+"stretched-mile/release-5" = { length_ms = 528 }
+"stretched-mile/hit-5" = { length_ms = 1679 }
+"misplace/leave-5" = { length_ms = 665 }
+"misplace/hit-5" = { length_ms = 1054 }
+"pare-away/release-5" = { length_ms = 530 }
+"pare-away/hit-5" = { length_ms = 984 }
+"crossing-seam/arrive-5" = { length_ms = 1127 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -462,4 +473,109 @@ priority = 10
 voices = 2
 layers = [
   { sounds = ["brimming/start-3"], gain = 0.18, pitch = 0.04, volume_db = 0.5 },
+]
+
+# unthread, version 3 (the user's pick).
+[spells.unthread.release]
+near = 8
+far = 40
+priority = 25
+voices = 3
+layers = [
+  { sounds = ["unthread/release-6"], gain = 0.17, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.unthread.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["unthread/hit-6"], gain = 1.10, pitch = 0.04, volume_db = 0.5 },
+]
+
+# elsewhere, version 2 (the user's pick).
+[spells.elsewhere.charge]
+near = 10
+far = 50
+priority = 45
+voices = 4
+layers = [
+  { sounds = ["elsewhere/charge-5"], gain = 0.59, volume_db = 0.5 },
+]
+
+[spells.elsewhere.hit]
+near = 12
+far = 70
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["elsewhere/hit-5"], gain = 0.70, pitch = 0.03, volume_db = 0.5 },
+]
+
+# stretched-mile, version 2 (the user's pick).
+[spells.stretched_mile.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["stretched-mile/release-5"], gain = 0.20, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.stretched_mile.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["stretched-mile/hit-5"], gain = 0.32, pitch = 0.05, volume_db = 0.5 },
+]
+
+# misplace, version 2 (the user's pick).
+[spells.misplace.leave]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["misplace/leave-5"], gain = 0.55, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.misplace.hit]
+near = 12
+far = 65
+priority = 45
+voices = 3
+layers = [
+  { sounds = ["misplace/hit-5"], gain = 1.11, pitch = 0.04, volume_db = 0.5 },
+]
+
+# pare-away, version 2 (the user's pick).
+[spells.pare_away.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["pare-away/release-5"], gain = 0.20, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.pare_away.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["pare-away/hit-5"], gain = 0.45, pitch = 0.05, volume_db = 0.5 },
+]
+
+# crossing-seam, version 2 (the user's pick).
+[spells.crossing_seam.arrive]
+near = 12
+far = 60
+priority = 40
+voices = 4
+layers = [
+  { sounds = ["crossing-seam/arrive-5"], gain = 0.43, pitch = 0.04, volume_db = 0.5 },
 ]

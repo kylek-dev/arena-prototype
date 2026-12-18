@@ -187,3 +187,54 @@ onset = true
 [sounds."brimming/start-3"]
 take = "brimming/start-3.mp3"
 onset = true
+
+# unthread: version 3, as the user picked.
+[sounds."unthread/release-6"]
+take = "unthread/release-6.mp3"
+onset = true
+
+[sounds."unthread/hit-6"]
+take = "unthread/hit-6.mp3"
+onset = true
+
+# elsewhere: version 2, as the user picked.
+[sounds."elsewhere/charge-5"]
+take = "elsewhere/charge-5.mp3"
+keep_ms = 1350
+swell = [0.25, 1.0]
+
+[sounds."elsewhere/hit-5"]
+take = "elsewhere/hit-5.mp3"
+onset = true
+
+# stretched-mile: version 2, as the user picked.
+[sounds."stretched-mile/release-5"]
+take = "stretched-mile/release-5.mp3"
+onset = true
+
+[sounds."stretched-mile/hit-5"]
+take = "stretched-mile/hit-5.mp3"
+onset = true
+
+# misplace: version 2, as the user picked.
+[sounds."misplace/leave-5"]
+take = "misplace/leave-5.mp3"
+onset = true
+
+[sounds."misplace/hit-5"]
+take = "misplace/hit-5.mp3"
+onset = true
+
+# pare-away: version 2, as the user picked.
+[sounds."pare-away/release-5"]
+take = "pare-away/release-5.mp3"
+onset = true
+
+[sounds."pare-away/hit-5"]
+take = "pare-away/hit-5.mp3"
+onset = true
+
+# crossing-seam: version 2, as the user picked.
+[sounds."crossing-seam/arrive-5"]
+take = "crossing-seam/arrive-5.mp3"
+onset = true

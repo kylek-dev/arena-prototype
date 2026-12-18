@@ -1,6 +1,6 @@
 # ADR 0135: Game audio, spell sounds first
 
-Date: 2026-12-18. **Status: accepted for implementation**, as the user's request for spell sounds; the user listened to the first three spells in the game and accepted their sounds, timing and level the same day. Amended the same day with the moments of what lasts, opens and goes through (below). The user has since picked the sounds of fourteen more Riftcaller spells; Unthread, Elsewhere, Stretched Mile, Misplace, Pare Away and Crossing Seam stay silent until theirs are picked.
+Date: 2026-12-18. **Status: accepted for implementation**, as the user's request for spell sounds; the user listened to the first three spells in the game and accepted their sounds, timing and level the same day. Amended the same day with the moments of what lasts, opens and goes through (below). The user has since picked the sounds of the other twenty Riftcaller spells too, so the whole class sounds.
 
 ## Context
 
