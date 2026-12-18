@@ -242,10 +242,12 @@ mod tests {
     fn the_shipped_settings_spread_textures_and_grow_mesh_buffers_in_few_steps() {
         let settings = Settings::get();
         assert!((1..=8).contains(&settings.hub_models_at_once()));
-        // Every limit of the 2026-12-14 change is data, to relax once the
-        // GPU pacing is confirmed.
-        assert!(settings.hub_models_after_arena());
-        assert_eq!(settings.mip_budget(), std::time::Duration::from_millis(6));
+        // The 2026-12-14 limits are data, relaxed step by step since the GPU
+        // pacing kept the user's audio clean: the hub no longer waits for
+        // the arena (2026-12-17), and the mip budget stays a slice of a frame.
+        assert!(!settings.hub_models_after_arena());
+        let mip = settings.mip_budget().as_millis();
+        assert!((1..=16).contains(&mip), "{mip}");
         // One new pipeline variant a frame while loading, with a short rest:
         // the trace put one colour-pass pipeline at about 200 ms.
         assert_eq!(settings.variant_pacing(), Some((1, 2)));

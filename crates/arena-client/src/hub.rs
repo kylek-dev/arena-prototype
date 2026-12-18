@@ -1418,7 +1418,7 @@ mod tests {
     }
 
     #[test]
-    fn hub_models_wait_for_the_arena_then_load_a_few_at_a_time_past_failures() {
+    fn hub_models_load_a_few_at_a_time_past_failures_after_the_arena_if_asked() {
         use bevy::asset::AssetPlugin;
         // An empty folder: every model's file is missing, as a 404 would be.
         let empty = std::env::temp_dir().join(format!("pitborn-hub-models-{}", std::process::id()));
@@ -1457,16 +1457,25 @@ mod tests {
         for _ in 0..3 {
             app.update();
         }
-        // Before the arena is ready nothing starts, yet the cover counts
-        // every placed model.
+        // The cover counts every placed model from the start. Whether any
+        // starts before the arena is ready is data (`hub_models_after_arena`).
         let hub = app.world().resource::<HubAssets>();
-        assert!(hub.models.iter().all(Option::is_none));
-        assert_eq!(hub.progress(&server), (0, placed));
-        assert!(app.world().get::<WorldAssetRoot>(tree).is_none());
+        assert_eq!(hub.progress(&server).1, placed);
+        if crate::loading::Settings::get().hub_models_after_arena() {
+            assert!(hub.models.iter().all(Option::is_none));
+            assert_eq!(hub.progress(&server), (0, placed));
+            assert!(app.world().get::<WorldAssetRoot>(tree).is_none());
+        } else {
+            let started = hub.models.iter().flatten().count();
+            assert!(
+                (1..=limit).contains(&started),
+                "{started} of {limit} started"
+            );
+        }
         app.world_mut()
             .resource_mut::<crate::startup::State>()
             .finish_for_tests();
-        // Ready: `limit` start; each failed load frees its place for the
+        // `limit` start; each failed load frees its place for the
         // next, never more than `limit` unfinished at once.
         let mut started = 0;
         for _ in 0..100_000 {
