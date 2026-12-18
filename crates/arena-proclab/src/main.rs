@@ -29,7 +29,9 @@
 //! 1280x720`, `--from S` and `--to S` (seconds of the loop; the cast is
 //! sent at 0.5), `--strip 4` (frames a part). `scripts/vfx/film_to_mp4.sh
 //! DIR` makes it a video. For the lab in any form: `--camera
-//! game|close|impact` and `--distance 9` (metres to the enemy). The assets
+//! game|close|impact`, `--distance 9` (metres to the enemy), `--foe` (an
+//! enemy casts it, at the viewer's ally in the same place) and `--back 12`
+//! (metres everyone stands further back, onto the sunlit floor). The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
 //! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead
@@ -142,6 +144,11 @@ impl Options {
                 "--vfx-lab" => options.vfx_lab = Some(value()),
                 "--film" => film.dir = value().into(),
                 "--bench" => options.bench = true,
+                "--back" => {
+                    options.staging.back_mm =
+                        (number(&flag, &value()).clamp(0.0, 20.0) * 1000.0) as i32;
+                }
+                "--foe" => options.staging.foe = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),

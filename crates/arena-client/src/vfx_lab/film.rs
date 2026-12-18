@@ -223,7 +223,9 @@ fn roll(
             }
             let at = lab.clock;
             if lab.cast_sent {
-                let casting = practice.arena.fighters()[0].active_cast.is_some();
+                let casting = practice.arena.fighters()[staging.cast_by().0]
+                    .active_cast
+                    .is_some();
                 let begun = at > CAST_AT + 2.0 / arena_sim::TICKS_PER_SECOND as f32;
                 if begun && !casting && reel.released.is_none() {
                     reel.released = Some(at);
