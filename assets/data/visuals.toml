@@ -2888,22 +2888,6 @@ brightness = [1.6, 3.2]
 distort = 0.15
 scroll = [0.3, 0.8]
 
-# Embers drawn into the hand from all about it.
-[emitters.rc-gather-embers]
-kind = "particles"
-sprite = "ember"
-at = "hand"
-shape = "sphere"
-radius = 0.7
-direction = "in"
-rate = 30
-life = [0.42, 0.48]
-speed = [1.4, 1.6]
-size = [0.085, 0.221]
-spin = [-4.0, 4.0]
-color = ["glow", "accent"]
-brightness = [1.0, 3.0]
-
 # White-blue motes drawn into the hand.
 [emitters.rc-hand-motes]
 kind = "particles"
@@ -3156,27 +3140,6 @@ stretch = 0.06
 size = [0.238, 0.0]
 color = ["core", "accent"]
 brightness = [4.0, 1.5]
-
-[emitters.rc-hit-embers]
-kind = "particles"
-sprite = "ember"
-shape = "sphere"
-radius = 0.25
-burst = 10
-direction = "up"
-cone = 70.0
-life = [0.5, 0.9]
-speed = [0.6, 1.6]
-drag = 1.5
-gravity = -1.0
-size = [0.272, 0.17, 0.0]
-size_jitter = 0.4
-spin = [-3.0, 3.0]
-color = ["accent", "glow"]
-brightness = [2.5, 0.8]
-dissolve = [0.0, 0.8]
-distort = 0.2
-edge = 1.5
 
 # Seams splitting out from where a spell lands.
 [emitters.rc-hit-cracks]

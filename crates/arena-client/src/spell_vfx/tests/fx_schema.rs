@@ -90,9 +90,9 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
         ),
         // A rate past the cap, a life of nothing, a burst past the cap.
         (
-            "rate = 30\nlife = [0.42, 0.48]",
-            "rate = 30000\nlife = [0.42, 0.48]",
-            &["rc-gather-embers", "rate"],
+            "rate = 46\nlife = [0.35, 0.5]",
+            "rate = 30000\nlife = [0.35, 0.5]",
+            &["sl-gather-sparks", "rate"],
         ),
         (
             "rate = 16\nlife = [0.36, 0.42]",

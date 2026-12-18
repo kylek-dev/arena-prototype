@@ -2301,7 +2301,7 @@ mod tests {
     fn a_stream_births_the_same_particles_at_any_frame_rate() {
         // Particle k of a stream is born at k / rate: the frame rate does
         // not change which are alive, only how finely they move.
-        let list = [emitter("rc-gather-embers")];
+        let list = [emitter("sl-gather-sparks")];
         let alive = |dt: f32| {
             let mut fx = Fx::new(1200, 192, 48);
             stream(&mut fx, &list, 1.0, dt);
