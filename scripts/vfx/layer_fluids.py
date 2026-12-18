@@ -132,45 +132,6 @@ def radial(dev) -> None:
         keep(name, sim, threads, age, tail)
 
 
-def streaks(dev) -> None:
-    """Threads thrown out of a point: every length, no two alike."""
-    n, nz = 256, 128
-    sim = Fluid(n, n, nz, dev, seed=91)
-    centre = (n / 2, n / 2, nz / 2)
-    sides = sim.sponge(8)
-    sim.fields["heat"] = torch.zeros(sim.n, device=dev)
-    sim.stir(26, 5.0)
-    sim.project()
-    uneven = (0.8 + 0.28 * sim.noise(30, 2)).clamp(0.2, 1.6)
-    rng = np.random.default_rng(93)
-    count = 420
-    # Thicker on some sides than others, like anything that really breaks.
-    lean = rng.normal(0, 1, (3, 2))
-
-    def place(r):
-        while True:
-            way = r.normal(0, 1, 3) * (1, 1, 0.5)
-            way /= np.linalg.norm(way)
-            if r.uniform() < 0.35 + 0.65 * max(0, max(float(way[:2] @ (v / np.linalg.norm(v))) for v in lean)) ** 4:
-                return np.array(centre) + way * (2.0 + 15 * r.beta(1.3, 2.6))
-
-    at, weight, group = bundles(rng, count, 46, place, (0.05, 0.5))
-    start = rng.uniform(-0.3, 1.35, count).clip(0)[group] + rng.uniform(0, 0.1, len(at))
-    life = rng.uniform(2.6, 6.0, count)[group]
-    threads = Strands(sim, to(dev, at), to(dev, start), to(dev, life), to(dev, weight))
-    age, until = 0.0, 1.75
-    while age < until - 1e-6:
-        rate = 2.1 * math.exp(-age / 1.15)
-        dt = min(until - age, 0.04)
-        drift = spread(sim, centre, rate, uneven)
-        sim.v = [c * sides for c in sim.v]
-        threads.step(dt, age, drift)
-        sim.advect(dt)
-        sim.project()
-        age += dt
-    keep("burst-streaks", sim, threads, age, 1.05)
-
-
 def scrap(dev) -> None:
     """One torn ribbon of fire dragged along +X, its tail curling over."""
     n, nz = 256, 96
@@ -272,7 +233,6 @@ WORK = {
     "ribbon-fire": lambda dev: stream(dev, "ribbon-fire", 201, 56, 17, 1.25, 0.6, 80, 230, 7.5, (0.2, 1.9)),
     "ribbon-energy": lambda dev: stream(dev, "ribbon-energy", 211, 58, 22, 0.85, 0.4, 95, 130, 8.0, (0.1, 1.1)),
     "radial": radial,
-    "streaks": streaks,
     "flame-scrap": scrap,
     "bolt-head": bolt,
 }
