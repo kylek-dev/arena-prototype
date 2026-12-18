@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "game-graph": {
+      "type": "stdio",
+      "command": "./scripts/kg",
+      "args": ["mcp"]
+    },
+    "codebase-memory-mcp": {
+      "type": "stdio",
+      "command": "codebase-memory-mcp",
+      "args": []
+    }
+  }
+}

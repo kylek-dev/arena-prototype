@@ -23,6 +23,10 @@ Build an original browser-first arena combat game. Arena Prototype is a placehol
 
 Run `./scripts/check.sh` for Rust changes. Account tests need PostgreSQL: the script uses `ARENA_TEST_DATABASE_URL` or starts a throwaway `postgres:19.0-alpine` container (Docker required); without either they skip, which is not a pass. Add behavioral tests for game rules, exploit boundaries, replay order, and regressions. Use `npm test` (or `npm run test:watch`) for fast, deterministic JavaScript input unit tests. For client changes, also run the WASM Clippy check and build documented in docs/BROWSER.md. E2E and rendered browser validation are performed manually by the user; do not automatically run Playwright as a development or CI gate. Rendering changes require human browser review before merge/release; record its actual status without claiming an unobserved pass. Use `cargo run -p arena-headless` for the scripted scenario.
 
+## Code graph
+
+The `codebase-memory-mcp` server in `.mcp.json` holds a graph of the code's functions, types, files, calls and imports (binary on `PATH`; index in `~/.cache/codebase-memory-mcp`, outside Git). Use it for structure questions: who calls a function (`trace_path`, inbound), what a diff affects (`detect_changes`), where a symbol is defined (`search_graph`, `get_code_snippet`), a file's declarations (`get_file_outline`) or a folder overview (`get_architecture`). Read files directly when you already know where to look, need exact text to edit, or are working on data, docs or assets. Calls are matched by name, not by the compiler, so read the code before relying on a caller list or an impact estimate. Each checkout or worktree is its own project (`list_projects`); if results look stale or the project is missing, run `index_repository` with the checkout's absolute path.
+
 ## Repository map
 
 - crates/arena-sim: pure fixed-tick rules and tests
@@ -42,3 +46,7 @@ Run `./scripts/check.sh` for Rust changes. Account tests need PostgreSQL: the sc
 - planning: roadmap and source issue definitions
 
 Never silently change license terms or erase someone else's work. Keep GitHub issue and project state exportable; see docs/GITHUB.md.
+
+## Game graph
+
+The `game-graph` MCP server in `.mcp.json` (also `scripts/kg`; [ADR 0131](docs/decisions/0131-game-knowledge-graph.md)) is a LadybugDB graph generated from the repository's own files: classes, abilities and their numbers, passives, bots, icons, looks and emitters (`visuals.toml`), palette swatches, character kits and their options, sockets and slots, hub models, ADRs and what they name, `assets/README.md` provenance (Meshy task ids, credits, tools, licences) and planning checkboxes. Use it to find what exists, how things connect, where an asset came from and what a change would touch: `kg_find`, then `kg_links`, `kg_path` or read-only Cypher in `kg_query` (`scripts/kg query "MATCH ..."` from a shell). Every node names its source file and line: read that before relying on a detail, and edit the source files, never the graph. It rebuilds itself when a source changes; parsed patterns, not prose, so credits marked `estimate` and `GOVERNS` (an ADR names the path) are leads to check.
