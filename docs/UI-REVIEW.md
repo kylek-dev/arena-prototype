@@ -968,3 +968,13 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 2026-12-18: **pending human review.** Every teleport and swap lands on the ground ([ADR 0106](decisions/0106-movement.md) changed, the user's request "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip"), and your own is drawn there at once, also when it is short. Automatic rule, prediction and session tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 94, and how the body's pose changes from the jump to standing as it lands.
 
 2026-12-18: **pending human review.** A refresh mid match keeps every cooldown, and the action bar of the page that comes back shows them all, a spent free Shadeslip under Shade Pact included ([ADR 0114](decisions/0114-procs-and-modifiers.md) changed, the user's report "Cooldowns are reset on refresh"). Automatic session, socket and action bar tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 95.
+
+2026-12-18: **pending human review.** The Nightblade's own animations ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)), made overnight without the user; judged by the agent in Blender strips and native VFX lab films only, no browser was run. Play a Nightblade in the hub and in practice, on both bodies. Check:
+
+- **The blades and the legs.** Standing, running each way, jumping and landing: no blade in a leg, the face or the shoulders.
+- **The stance.** Low and ready, blades wide. Too much crouch for standing about in the hub?
+- **Auto attacks.** They take turns, right hand then left. The drawn arc still always sweeps the same way.
+- **On the run and in the air.** A strike plays from the waist up while the legs keep running. Stop or start half way through one: no jump in the pose.
+- **Heavy blows.** Dusk Verdict, Hiltfall and Quiet Severance share one overhead finisher and lunge. Heavy enough, and quick enough to leave?
+- **The call.** The shadow techniques draw the blades together and throw the arms open. This gesture was not on the agreed list; the shared one cut the hip.
+- **Sheathing.** Drawing and sheathing the daggers while standing and running: the body changes stance smoothly.

@@ -285,6 +285,8 @@ pub(crate) struct Effects {
     pub(crate) swings: Vec<Swing>,
     /// The latest clip asked of each unit's character, by actor.
     gestures: Vec<Option<Gesture>>,
+    /// Whether each actor's last weapon swing was its right hand's.
+    right_swung: Vec<bool>,
     /// The blows (caster, target, spell) and flashes (caster, caster,
     /// spell) already drawn, by tick.
     struck: Vec<Struck>,
@@ -395,6 +397,7 @@ impl Effects {
             flashes: Vec::with_capacity(limits.flashes),
             swings: Vec::with_capacity(limits.swings),
             gestures: vec![None; crate::MAX_ACTORS],
+            right_swung: vec![false; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
             returning: Vec::with_capacity(limits.projectiles),
@@ -487,6 +490,9 @@ impl Effects {
         if let Some(clip) = self.gestures.get_mut(actor) {
             *clip = None;
         }
+        if let Some(right) = self.right_swung.get_mut(actor) {
+            *right = false;
+        }
         if let Some(order) = self.orders.get_mut(actor) {
             *order = None;
         }
@@ -502,6 +508,15 @@ impl Effects {
         if let Some(slot) = self.gestures.get_mut(actor) {
             *slot = Some(Gesture { tick, clip });
         }
+    }
+
+    /// Whether `actor`'s next weapon swing is its right hand's: a pair of
+    /// weapons swings in turn.
+    fn next_hand(&mut self, actor: usize) -> bool {
+        self.right_swung.get_mut(actor).is_none_or(|right| {
+            *right = !*right;
+            *right
+        })
     }
 
     fn swing(&mut self, unit: usize, of: Of) {
@@ -1260,6 +1275,8 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
             practice.vfx.swing(actor, of);
         }
         if let Some(clip) = look.parts.clip {
+            let right = practice.vfx.next_hand(actor);
+            let clip = if right { clip } else { clip.other_hand() };
             practice.vfx.ask(actor, tick, clip);
         }
     }

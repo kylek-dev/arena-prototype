@@ -13,7 +13,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
-use crate::palette;
+use crate::{armed_clips::Stance, palette};
 
 /// The registry the client ships, embedded at build time.
 pub(crate) const EMBEDDED: &str = include_str!("../../../../assets/data/visuals.toml");
@@ -128,6 +128,9 @@ pub(crate) struct ClassLook {
     /// either hand).
     #[serde(default)]
     pub weapon_left: Option<String>,
+    /// How it stands and moves with them drawn (ADR 0138).
+    #[serde(default)]
+    pub stance: Option<Stance>,
     /// The look of each weapon swing (its auto attack, ADR 0099).
     #[serde(default)]
     pub swing: Option<String>,
@@ -211,6 +214,16 @@ struct AnchorLooks {
     bursts: [Option<Look>; 3],
 }
 
+/// What a class holds and how it fights with it, resolved.
+#[derive(Clone, Debug, Default)]
+struct ClassLooks {
+    /// The models in its right and its left hand.
+    weapons: [Option<String>; 2],
+    /// The look of its weapon swings.
+    swing: Option<Look>,
+    stance: Option<Stance>,
+}
+
 /// A unit's resolved looks.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct UnitLooks {
@@ -267,6 +280,8 @@ pub(crate) struct Hands {
     pub cast_throw: Grip,
     pub cast_heavy: Grip,
     pub cast_crush: Grip,
+    pub dagger_toss: Grip,
+    pub dagger_call: Grip,
 }
 
 /// A performance's hands while its charge is held, and as its release
@@ -283,7 +298,16 @@ impl Body {
     /// gestures, whose hand is [`Body::hand`].
     pub fn grip(&self, clip: Option<ClipName>) -> Option<Grip> {
         match clip? {
-            ClipName::Attack | ClipName::Cast => None,
+            ClipName::Attack
+            | ClipName::Cast
+            | ClipName::DaggerRight
+            | ClipName::DaggerLeft
+            | ClipName::DaggerBoth
+            | ClipName::DaggerFinisher
+            | ClipName::DaggerReel
+            | ClipName::DaggerGuard => None,
+            ClipName::DaggerToss => Some(self.hands.dagger_toss),
+            ClipName::DaggerCall => Some(self.hands.dagger_call),
             ClipName::CastThrow => Some(self.hands.cast_throw),
             ClipName::CastHeavy => Some(self.hands.cast_heavy),
             ClipName::CastCrush => Some(self.hands.cast_crush),
@@ -373,6 +397,53 @@ pub(crate) enum ClipName {
     CastHeavy,
     /// Both hooked hands slam shut.
     CastCrush,
+    /// The strikes of a dagger in each hand (`armed_clips`, ADR 0138): one
+    /// blade across from the right, or from the left.
+    DaggerRight,
+    DaggerLeft,
+    /// Both blades crossing on the target.
+    DaggerBoth,
+    /// A deep lunge, the right blade driven down.
+    DaggerFinisher,
+    /// The right blade flicked away.
+    DaggerToss,
+    /// A whole turn off the ground, blades out.
+    DaggerReel,
+    /// Both blades crossed before the face.
+    DaggerGuard,
+    /// Shadow gathered between the blades, then thrown open.
+    DaggerCall,
+}
+
+impl ClipName {
+    /// The same strike with the other hand, for a pair of weapons' every
+    /// second swing.
+    pub fn other_hand(self) -> Self {
+        match self {
+            Self::DaggerRight => Self::DaggerLeft,
+            Self::DaggerLeft => Self::DaggerRight,
+            other => other,
+        }
+    }
+
+    /// What a character without the performances plays for one.
+    pub fn shared(self) -> Self {
+        match self {
+            Self::Attack
+            | Self::DaggerRight
+            | Self::DaggerLeft
+            | Self::DaggerBoth
+            | Self::DaggerFinisher
+            | Self::DaggerToss
+            | Self::DaggerReel => Self::Attack,
+            Self::Cast
+            | Self::CastThrow
+            | Self::CastHeavy
+            | Self::CastCrush
+            | Self::DaggerGuard
+            | Self::DaggerCall => Self::Cast,
+        }
+    }
 }
 
 /// A weapon's arc around its wielder: swept once on an instant cast or a
@@ -521,9 +592,8 @@ pub(crate) struct Registry {
     pub limits: Limits,
     pub body: Body,
     looks: Vec<Look>,
-    /// By class index: its weapon models (right hand, left hand) and its
-    /// swings' look.
-    classes: Vec<([Option<String>; 2], Option<Look>)>,
+    /// By class index.
+    classes: Vec<ClassLooks>,
     /// By unit index (`SummonId`): its own looks.
     units: Vec<UnitLooks>,
     /// By anchor kind index (`AnchorKind`): its looks, if it has any.
@@ -606,14 +676,15 @@ impl Registry {
         let classes = Class::ALL
             .iter()
             .map(|class| match file.classes.get(class.id()) {
-                Some(entry) => (
-                    [entry.weapon.clone(), entry.weapon_left.clone()],
-                    entry.swing.as_deref().map(|id| {
+                Some(entry) => ClassLooks {
+                    weapons: [entry.weapon.clone(), entry.weapon_left.clone()],
+                    swing: entry.swing.as_deref().map(|id| {
                         let none = &file.schools[NO_SCHOOL];
                         look_of(&file, id, false, (&none.core, &none.glow))
                     }),
-                ),
-                None => ([None, None], None),
+                    stance: entry.stance,
+                },
+                None => ClassLooks::default(),
             })
             .collect();
         let units = data
@@ -696,7 +767,7 @@ impl Registry {
     pub(crate) fn swing(&self, class: Class) -> Option<&Look> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|(_, swing)| swing.as_ref())
+            .and_then(|looks| looks.swing.as_ref())
     }
 
     /// The look of the auras `spell`'s proc lays on the unit that set it
@@ -747,7 +818,7 @@ impl Registry {
     pub(crate) fn weapon(&self, class: Class) -> Option<&str> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|([right, _], _)| right.as_deref())
+            .and_then(|looks| looks.weapons[0].as_deref())
             .or(self.held.as_deref())
     }
 
@@ -755,7 +826,15 @@ impl Registry {
     pub(crate) fn weapon_left(&self, class: Class) -> Option<&str> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|([_, left], _)| left.as_deref())
+            .and_then(|looks| looks.weapons[1].as_deref())
+    }
+
+    /// How a fighter of `class` stands and moves with its weapons drawn;
+    /// `None` as the shared clips do.
+    pub(crate) fn stance(&self, class: Class) -> Option<Stance> {
+        self.classes
+            .get(usize::from(class.index()))
+            .and_then(|looks| looks.stance)
     }
 
     /// Whether some class holds the weapon model at `path`.
@@ -764,7 +843,7 @@ impl Registry {
             || self
                 .classes
                 .iter()
-                .any(|(models, _)| models.iter().flatten().any(|model| model == path))
+                .any(|looks| looks.weapons.iter().flatten().any(|model| model == path))
     }
 }
 
@@ -890,6 +969,8 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         cast_throw,
         cast_heavy,
         cast_crush,
+        dagger_toss,
+        dagger_call,
     } = body.hands;
     for (at, point) in [
         ("hand", body.hand),
@@ -899,6 +980,10 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         ("hands.cast_heavy.strike", cast_heavy.strike),
         ("hands.cast_crush.hold", cast_crush.hold),
         ("hands.cast_crush.strike", cast_crush.strike),
+        ("hands.dagger_toss.hold", dagger_toss.hold),
+        ("hands.dagger_toss.strike", dagger_toss.strike),
+        ("hands.dagger_call.hold", dagger_call.hold),
+        ("hands.dagger_call.strike", dagger_call.strike),
     ] {
         for (axis, value) in ["right", "up", "forward"].iter().zip(point) {
             range(errors, &format!("body.{at} {axis}"), value, -3.0, 3.0);

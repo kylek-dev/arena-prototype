@@ -1,9 +1,12 @@
 //! Presentation-only glTF character. The rules still own position/collision.
 use std::collections::HashMap;
 
-use bevy::{prelude::*, world_serialization::WorldInstanceReady};
+use bevy::{animation::AnimationTargetId, prelude::*, world_serialization::WorldInstanceReady};
 
-use crate::character_animation::{Clip, Controller, JumpEdges, Timing};
+use crate::{
+    armed_clips,
+    character_animation::{Clip, Controller, JumpEdges, Timing},
+};
 
 pub(crate) const HEIGHT: f32 = 1.9;
 
@@ -213,9 +216,7 @@ impl CharacterModel {
     ) -> Self {
         let asset = profile.map(|p| server.load(p.path));
         let (graph, nodes) = if let Some(profile) = profile {
-            let (graph, nodes) = AnimationGraph::from_clips(
-                (0..profile.clip_count()).map(|_| Handle::<AnimationClip>::default()),
-            );
+            let (graph, nodes) = armed_clips::graph(vec![Handle::default(); profile.clip_count()]);
             (graphs.add(graph), nodes)
         } else {
             (Handle::default(), Vec::new())
@@ -279,6 +280,8 @@ pub fn on_ready(
     scenes: Query<&WorldAssetRoot>,
     mut instances: Query<&mut crate::appearance::KitInstance>,
     names: Query<&Name>,
+    bones_of: Query<(&Name, &AnimationTargetId)>,
+    graphs: Option<ResMut<Assets<AnimationGraph>>>,
 ) {
     if let Ok(mut instance) = instances.get_mut(ready.entity) {
         let actor = instance.actor;
@@ -342,6 +345,14 @@ pub fn on_ready(
                     }
                 }
             }
+        }
+        if let Some(mut graphs) = graphs {
+            let bones = children.iter_descendants(ready.entity);
+            armed_clips::mask_legs(
+                &mut graphs,
+                &graph,
+                bones.filter_map(|e| bones_of.get(e).ok()),
+            );
         }
         let entity = player_entities[0];
         let mut player = players.get_mut(entity).expect("queried animation player");
@@ -443,9 +454,10 @@ impl Profile {
 /// many it has.
 fn parts_of(gltf: &Gltf, profile: &Profile) -> Option<(Handle<WorldAsset>, AnimationGraph, usize)> {
     let scene = gltf.scenes.first()?.clone();
-    let (graph, _) = AnimationGraph::from_clips(
+    let (graph, _) = armed_clips::graph(
         (0..profile.clip_count())
-            .map(|index| gltf.animations.get(index).cloned().unwrap_or_default()),
+            .map(|index| gltf.animations.get(index).cloned().unwrap_or_default())
+            .collect(),
     );
     Some((scene, graph, gltf.animations.len()))
 }
@@ -476,7 +488,7 @@ pub fn resolve_assets(
             };
             let _ = graphs.insert(cached.graph.id(), graph);
             // A file without the spell performances plays its cast clip.
-            cached.nodes.truncate(clips.max(Clip::KIT_COUNT));
+            cached.nodes.truncate(armed_clips::node_count(clips));
             cached.scene = Some(scene);
         }
     }
@@ -491,7 +503,7 @@ pub fn resolve_assets(
         return;
     };
     let _ = graphs.insert(model.graph.id(), graph);
-    model.nodes.truncate(clips.max(Clip::KIT_COUNT));
+    model.nodes.truncate(armed_clips::node_count(clips));
     model.scene = Some(scene.clone());
     // Kits spawn per fighter in `appearance::spawn_kits`; a legacy single
     // model is the player's alone.
@@ -846,8 +858,8 @@ mod tests {
         let kit_graph = graphs.get(&cached.graph).unwrap();
         assert_eq!(
             kit_graph.nodes().count(),
-            KIT.clip_count() + 1,
-            "the root and one clip per Clip"
+            armed_clips::node_count(KIT.clip_count()) + 1,
+            "the root, one clip per Clip and the layered strikes"
         );
         // The legacy single model's scene goes on the player's body.
         let children = world.get::<Children>(body).expect("player scene spawned");

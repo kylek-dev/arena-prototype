@@ -3093,6 +3093,10 @@ See [reuse instructions, hash, provenance and validation](animations/README.md).
 ### Casting clips (2026-12-17)
 
 `assets/animations/casting/meshy-human-male.glb` and `meshy-human-female.glb`: six original keyframed clips each (a charge and a release for Rift Bolt, Sundering Lance and Fold Shut) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/cast_clips.py`, `cast_clip_keys.py`, Blender 5.3 headless), at the user's request, after concept frames the user approved; no motion capture, generated motion or paid service. New curves MIT; the skeleton and the Idle pose they start from are Quaternius', CC0. See [the casting clips' README](animations/casting/README.md) and [ADR 0134](../docs/decisions/0134-spell-performances.md).
+
+### Dagger clips (2026-12-18)
+
+`assets/animations/daggers/meshy-human-male.glb` and `meshy-human-female.glb`: 17 original keyframed clips each (a stance, gaits, jump and strikes for a dagger in each hand) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/dagger_clips.py`, `dagger_clip_keys.py`, Blender 5.3 headless), at the user's request; no motion capture, generated motion or paid service. New curves MIT; the skeleton, and the gaits' and jump's legs and timing, are Quaternius', CC0. See [the dagger clips' README](animations/daggers/README.md) and [ADR 0138](../docs/decisions/0138-a-stance-and-strikes-for-drawn-weapons.md).
 AI assistance does not establish exclusive rights. Human browser review is
 pending despite numerical checks and Blender pose inspection.
 

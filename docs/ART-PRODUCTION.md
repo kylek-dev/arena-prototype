@@ -347,7 +347,8 @@ its look with `vfx_id` in its class file
   proposed). A look may carry its own `tint` (two palette swatches instead
   of its school's, so one school's abilities differ: the Gladiator's bleeds
   are ember, its sand pale sand and gold, its parry steel) and a `clip`
-  (`attack` or `cast`) its caster plays on an instant cast or a weapon swing.
+  (`attack`, `cast`, or one of its class's own,
+  [ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)) its caster plays on an instant cast or a weapon swing.
   A `swing` part sweeps a weapon's arc around the caster (`tilt` turns it
   from a level sweep to an overhead chop; `spin` turns it through a
   channel). `[classes.<id>]` names the class's weapon model in hand and its
@@ -362,15 +363,12 @@ its look with `vfx_id` in its class file
   height), a charge (Headlong plays the run), a roar, a guard pose and a
   drink (each plays the cast gesture). A new clip is a kit build change
   (`build_kit.py`, ADR 0053) and a `Clip` in `character_animation.rs`.
-  The Nightblade's step e adds, in no set order after the two-handed
-  swing: a **one-handed (dual-wield) slash** alternating hands (its auto
-  attack and Blade strikes play the Attack punch), a **throw** (Crescent
-  Toss and Pinned Shadows play the Attack punch), a **stealth crouch** or
-  hood-draw for Draw the Veil (it plays the cast gesture), a **blink**
-  step for Shadeslip and a **sprint** for Moonrun (both play no clip; the
-  run plays from the movement), a **guard** with two blades crossed for
-  Crossed Blades and a **spin** for Twilight Reel (shared with
-  Millwheel's).
+  The Nightblade has its own since 2026-12-18 (slashes, a finisher, a
+  throw, a spin, a guard and a call, with a stance and gaits,
+  [ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)).
+  It still lacks a **stealth crouch** or hood-draw for Draw the Veil (it
+  plays the call), a **blink** step for Shadeslip and a **sprint** for
+  Moonrun (both play no clip; the run plays from the movement).
   The Sunwarden's step e adds, in no set order after the two-handed
   swing: a **one-handed hammer swing** (its auto attack and hammer blows
   play the Attack punch; Anvilfall and Sundown want an overhead chop, the
@@ -424,8 +422,7 @@ its look with `vfx_id` in its class file
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   **Done (2026-12-18):** the Nightblade holds a pair of curved daggers, the
   Moonlit Voidblade, one model in both hands (`weapon` and `weapon_left`).
-  It needs its own idle, jump and landing: in the shared ones the held blades
-  cut into the legs.
+  Its own idle, gaits, jump and landing keep the blades off the body.
   Still missing: the Sunwarden's hammer and chain, below.
 - **The Riftcaller's Tear** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0117](decisions/0117-ground-anchors.md)). A Tear is drawn as the

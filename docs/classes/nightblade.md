@@ -64,14 +64,15 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   look of their own in
   [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (steel
   Blade arcs, violet-black and moonlit Umbral parts, Crescent Toss's
-  crescent flying out and back), and strikes and throws play the Attack
-  clip, the shadow techniques the Cast clip
+  crescent flying out and back)
   ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
   It holds a pair of curved daggers, the Moonlit Voidblade, one in each
-  hand (2026-12-18);
-  its missing clips (a one-handed slash, a throw, a stealth crouch, a
-  blink, a sprint, a crossed guard, a spin) are listed in
-  [ART-PRODUCTION.md](../ART-PRODUCTION.md). Pending human review.
+  hand (2026-12-18), and has a stance, gaits, a jump and strikes of its own
+  for them
+  ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)):
+  slashes alternating hands, both together, a heavy finisher, a throw, a
+  spin, a crossed guard and a call for the shadow techniques. Pending human
+  review.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (twelve placeholders added for
   the Veil, the shade, Shade Pact's share, Shadeslip's offset, Moonless
@@ -84,7 +85,7 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   Energy gain, and `the_nightblade_guide_matches_its_data` fails when a
   retune leaves a typed number stale. Pending human review.
 
-Not built: its own clips, the shade rising behind its target (it rises beside it), Pall of
+Not built: a stealth crouch, a sprint and a blink step, the shade rising behind its target (it rises beside it), Pall of
 Night's circle hidden while its caster is Veiled, and tooltip text for the
 passives (see Open questions).
 
@@ -730,11 +731,9 @@ Found while building (2026-12-13), open for the user:
   Gladiator loses those too); 1v1 mirrors end in mutual draws, 2v2 mirrors
   went 9 to 6. The balance slice above answered it (its re-measure is
   there).
-- **Missing clips:** its strikes and throws play the
-  Attack clip and its shadow techniques the Cast clip until clips exist: a
-  one-handed slash alternating hands, a throw, a stealth crouch, a blink,
-  a sprint, a crossed-blade guard and a spin
-  ([ART-PRODUCTION.md](../ART-PRODUCTION.md)).
+- **Missing clips:** a stealth crouch for Draw the Veil (it plays the
+  call), a blink step for Shadeslip and a sprint for Moonrun (both play
+  none) ([ART-PRODUCTION.md](../ART-PRODUCTION.md)).
 - **Pall of Night's visible circle:** its ground circle stays visible to
   enemies while its caster is Veiled
   ([ADR 0112](../decisions/0112-stealth.md) already accepts the hint).
