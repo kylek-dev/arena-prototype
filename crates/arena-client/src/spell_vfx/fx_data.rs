@@ -362,10 +362,19 @@ pub(crate) enum ShapeName {
     Shell,
     Pane,
     Dome,
+    // Broken glass and stone, flat facets for `facet` to light.
+    Gap,
+    GapRim,
+    Crystal,
+    Blade,
+    Splinters,
+    Chunk,
+    BrokenRing,
+    BrokenDome,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -375,6 +384,14 @@ impl ShapeName {
         Self::Shell,
         Self::Pane,
         Self::Dome,
+        Self::Gap,
+        Self::GapRim,
+        Self::Crystal,
+        Self::Blade,
+        Self::Splinters,
+        Self::Chunk,
+        Self::BrokenRing,
+        Self::BrokenDome,
     ];
 
     /// Its mesh's name in the GLB.
@@ -389,6 +406,14 @@ impl ShapeName {
             Self::Shell => "shell",
             Self::Pane => "pane",
             Self::Dome => "dome",
+            Self::Gap => "gap",
+            Self::GapRim => "gap_rim",
+            Self::Crystal => "crystal",
+            Self::Blade => "blade",
+            Self::Splinters => "splinters",
+            Self::Chunk => "chunk",
+            Self::BrokenRing => "broken_ring",
+            Self::BrokenDome => "broken_dome",
         }
     }
 
@@ -576,6 +601,11 @@ pub(crate) struct EmitterFile {
     /// element, 0 to 1, where its sheet's blue channel is lit.
     #[serde(default)]
     pub wash: f32,
+    /// How much the faces of a mesh catch the light, 0 (none: drawn flat)
+    /// to 1: each turned its own way to one fixed light and the eye, so
+    /// some are dark, some shine and some flash in `hot` as they turn.
+    #[serde(default)]
+    pub facet: f32,
 }
 
 impl EmitterFile {
@@ -758,6 +788,7 @@ pub(crate) struct Emitter {
     pub arc: f32,
     pub cover: f32,
     pub wash: f32,
+    pub facet: f32,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -971,6 +1002,7 @@ pub(crate) fn resolve_emitters(
             arc: e.arc.to_radians(),
             cover: e.cover,
             wash: e.wash,
+            facet: e.facet,
             bend: e
                 .bend
                 .as_ref()
@@ -1275,6 +1307,12 @@ pub(crate) fn check_emitter(
     );
     range(errors, &format!("{at}.arc"), e.arc, -720.0, 720.0);
     range(errors, &format!("{at}.wash"), e.wash, 0.0, 1.0);
+    if e.facet != 0.0 && (e.kind != Kind::Mesh || e.blend == Blend::Warp) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `facet` lights the faces of a mesh that is painted or added"
+        ));
+    }
+    range(errors, &format!("{at}.facet"), e.facet, 0.0, 1.0);
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
             "{PATH}: `{at}`: particles need a `rate` or a `burst`"

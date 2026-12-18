@@ -1265,6 +1265,31 @@ fn tiled(mut sheet: [u8; 4]) -> [u8; 4] {
     sheet
 }
 
+/// Towards the light the facets of broken glass catch: high, from the left
+/// of a map's north. One fixed light, so a blade flashes as it turns.
+const FACET_LIGHT: Vec3 = Vec3::new(-0.46, 0.74, 0.49);
+
+/// What a face turned to `normal`, seen from `to_eye` (both unit), does to a
+/// mesh's `look` by `facet`: its body lit or dark, and its hot colour lit,
+/// flashing where the light bounces to the eye and gleaming seen edge-on.
+/// Both sides of a face catch light alike: glass lets it through.
+fn lit(look: &Look, facet: f32, normal: Vec3, to_eye: Vec3) -> ([f32; 4], [f32; 4]) {
+    let light = normal.dot(FACET_LIGHT).abs();
+    let half = (FACET_LIGHT + to_eye).normalize_or_zero();
+    let flash = normal.dot(half).abs().powi(40);
+    let gleam = (1.0 - normal.dot(to_eye).abs()).powi(3);
+    let body = 1.0 + facet * (1.6 * light - 0.75);
+    let hot = 1.0 + facet * (1.3 * light + 3.0 * flash + 0.9 * gleam - 0.85);
+    let shine = facet * (0.30 * flash + 0.05 * gleam);
+    let mut out = (look.body, look.hot);
+    for channel in 0..3 {
+        out.1[channel] *= hot;
+        out.0[channel] = look.body[channel] * body + look.hot[channel] * shine;
+    }
+    out.0[3] = (look.body[3] * (1.0 + facet * (0.5 * flash + 0.3 * gleam - 0.1))).min(1.0);
+    out
+}
+
 /// A mesh effect: `shape`'s vertices scaled, leaned, spun and turned per
 /// `orient`, its texture scrolled along it.
 fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view: &View, now: f32) {
@@ -1306,13 +1331,27 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
     let scroll = (Vec2::from(e.uv_scroll) * d.clock).fract_gl();
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
-    for (position, uv) in shape.positions.iter().zip(&shape.uvs) {
+    let facing = scale.max(Vec3::splat(1e-3)).recip();
+    for (index, (position, uv)) in shape.positions.iter().zip(&shape.uvs).enumerate() {
         let local = spin * (*position * scale);
-        out.positions.push((origin + basis * local).to_array());
+        let at = origin + basis * local;
+        out.positions.push(at.to_array());
         out.uvs.push((*uv * tile + scroll).to_array());
         out.noise_uvs.push((noise + *uv * e.noise_scale).to_array());
-        out.bodies.push(look.body);
-        out.hots.push(look.hot);
+        let (body, hot) = match shape.normals.get(index) {
+            Some(normal) if e.facet > 0.0 => {
+                let normal = (basis * (spin * (*normal * facing))).normalize_or(Vec3::Y);
+                lit(
+                    &look,
+                    e.facet,
+                    normal,
+                    (view.eye - at).normalize_or(Vec3::Y),
+                )
+            }
+            _ => (look.body, look.hot),
+        };
+        out.bodies.push(body);
+        out.hots.push(hot);
         out.params.push(look.params);
         out.sheets.push(sheet);
     }
@@ -1477,6 +1516,8 @@ fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
 pub(crate) struct Shape {
     pub positions: Vec<Vec3>,
     pub uvs: Vec<Vec2>,
+    /// What `facet` lights it by; empty for a mesh without any.
+    pub normals: Vec<Vec3>,
     pub indices: Vec<u32>,
 }
 
@@ -1492,7 +1533,7 @@ impl Shapes {
         self.shapes[name.index()].as_ref()
     }
 
-    /// Copies a loaded mesh's positions, UVs and indices.
+    /// Copies a loaded mesh's positions, UVs, normals and indices.
     pub(crate) fn copy(mesh: &Mesh) -> Option<Shape> {
         let positions = match mesh.attribute(Mesh::ATTRIBUTE_POSITION)? {
             VertexAttributeValues::Float32x3(values) => {
@@ -1506,6 +1547,12 @@ impl Shapes {
             }
             _ => return None,
         };
+        let normals = match mesh.attribute(Mesh::ATTRIBUTE_NORMAL) {
+            Some(VertexAttributeValues::Float32x3(values)) => {
+                values.iter().map(|n| Vec3::from(*n)).collect()
+            }
+            _ => Vec::new(),
+        };
         let indices = match mesh.indices()? {
             Indices::U16(values) => values.iter().map(|i| u32::from(*i)).collect(),
             Indices::U32(values) => values.clone(),
@@ -1513,6 +1560,7 @@ impl Shapes {
         Some(Shape {
             positions,
             uvs,
+            normals,
             indices,
         })
     }
@@ -2394,6 +2442,7 @@ mod tests {
             Shape {
                 positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
                 uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
+                normals: Vec::new(),
                 indices: vec![0, 1, 2],
             },
         );
@@ -2426,6 +2475,44 @@ mod tests {
         // Allow one doubling: the scene's count wavers a little.
         assert!(out.positions.capacity() <= grown.0 * 2);
         assert_eq!(fx.capacity(), grown.2);
+    }
+
+    #[test]
+    fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
+        // Two faces of one mesh, one to the light and one across it.
+        let across = FACET_LIGHT.normalize().any_orthonormal_vector();
+        let shape = Shape {
+            positions: vec![Vec3::ZERO; 2],
+            uvs: vec![Vec2::ZERO; 2],
+            normals: vec![FACET_LIGHT.normalize(), across],
+            indices: vec![0, 1, 1],
+        };
+        let shown = |facet: f32| {
+            let mut e = registry().emitters()[usize::from(emitter("fs-cage"))];
+            (e.facet, e.orient, e.tilt, e.turn, e.phase) = (facet, Orient::Up, 0.0, 0.0, 0.0);
+            let d = Draw {
+                emitter: 0,
+                at: Vec3::ZERO,
+                middle: Vec3::ZERO,
+                forward: Vec3::NEG_Z,
+                path: (Vec3::ZERO, Vec3::ZERO),
+                flight: None,
+                t: 0.5,
+                age: 0.1,
+                clock: 0.1,
+                size: 1.0,
+                light: 1.0,
+                colors: [Vec3::ONE; 3],
+                seed: 3,
+            };
+            let mut out = FxGeometry::default();
+            mesh_effect(&mut out, &e, &d, &shape, &view(), 0.0);
+            (out.bodies, out.hots)
+        };
+        let (bodies, hots) = shown(0.0);
+        assert!(bodies[0] == bodies[1] && hots[0] == hots[1]);
+        let (bodies, hots) = shown(1.0);
+        assert!(hots[0][0] > 2.0 * hots[1][0] && bodies[0][0] > bodies[1][0]);
     }
 
     #[test]
@@ -2474,6 +2561,7 @@ mod tests {
             // The swirl's size: 240 triangles.
             positions: vec![Vec3::ZERO; 183],
             uvs: vec![Vec2::ZERO; 183],
+            normals: Vec::new(),
             indices: (0..720).map(|i| i % 183).collect(),
         };
         let shapes = Shapes::with(ShapeName::Swirl, shape);

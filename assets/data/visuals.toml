@@ -107,7 +107,8 @@ layers = ["noise", "glow", "flare", "spark", "ember", "smoke", "wisp", "crack",
   "ring", "streak", "energy", "shard", "circle", "flame", "burst", "mote",
   "ribbon-fire", "ribbon-energy", "rift-cut", "seam-line", "scorch-line",
   "scorch-round", "glass", "spark-streak", "flash", "shockwave",
-  "bolt-head", "burst-streaks", "flame-scrap", "fleck"]
+  "bolt-head", "burst-streaks", "flame-scrap", "fleck",
+  "rough-glass", "torn-rim", "broken-pane"]
 shapes = "vfx/shapes.glb"
 # Flipbook sheets (ADR 0132): `grid` x `grid` cells of simulated fire,
 # smoke and broken glass (scripts/vfx/make_flipbooks.py).
@@ -1428,6 +1429,12 @@ look = "tear"
 #   cover       0 to 1: an added element also hides that much of what is
 #               behind it, so its colour holds on the pale floor. `wash`,
 #               0 to 1: `hot` falls on a painted one (smoke) as light.
+#   facet       0 to 1, for a mesh: its faces catch one fixed light, so
+#               broken glass shows its breaks and flashes in `hot` as it
+#               turns. For the broken shapes (`gap`, `gap_rim`, `crystal`,
+#               `blade`, `splinters`, `chunk`, `broken_ring`,
+#               `broken_dome`) with `rough-glass`, `broken-pane` or
+#               `torn-rim`, painted (`blend = "alpha"`).
 #   kind        "ribbon": a strip along the moment's line, or with `arc`
 #               (degrees) and `radius` swept round its point. `size` and
 #               `color` run from head to tail. `length` (metres from the

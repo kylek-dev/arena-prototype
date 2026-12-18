@@ -31,6 +31,9 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 - **`kind = "light"`**: asks for one of six pooled point lights without shadows; the brightest win, the rest are hidden. `brightness` 1 is 400,000 lumens, about 2,000 lux at 4 m beside the arena's sun at 3,200. WebGL2 draws them: Bevy limits that backend to one *directional* light, while point lights are clustered, up to 204 of them in a uniform buffer (`MAX_UNIFORM_BUFFER_CLUSTERABLE_OBJECTS`, bevy_pbr 0.20.1). This lifts ADR 0130's "no lights".
 - **`blend = "warp"`**: bends the scene behind an element by `distort` times its noise, or times the slope painted in the layer `bend` names (`glass`); `brightness` (0 unless given) tints it toward `color`; `edge` lights its rim in `hot`. Warps are a second mesh with the same material reading Bevy's view transmission texture, hidden while empty, because the renderer copies the scene whenever it shows. `ScreenSpaceTransmission { steps: 1 }` is on the camera from the start, since every mesh's pipeline depends on it. Warps bend only the opaque scene, not other effects, and are drawn under them. On WebGL2 there is neither the component nor the second mesh: a warp is a faint added sprite.
 
+- **The rough kit** (2026-12-18, after the user found the looks "too plastic/perfect"): three layers, `rough-glass` (tiling black glass with shell-shaped breaks, chips, scratches and dust), `torn-rim` (splinters along an edge, tiling in U, whole at V = 0) and `broken-pane` (tiling dirty glass, cracked, with real holes); and eight shapes with uneven outlines and flat faces, `gap`, `gap_rim`, `crystal`, `blade`, `splinters`, `chunk`, `broken_ring` and `broken_dome`.
+- **`facet`** (0 to 1, for painted or added meshes; 0 unless given): the faces of a mesh catch one fixed light. Each vertex's body and hot colours are scaled by how its normal stands to that light and the eye, with a narrow flash in `hot`, where the mesh is copied into the batch. So neither the shader nor the vertex layout changes, both web builds draw the same, and a mesh without it is written exactly as before.
+
 ### Weight
 
 `impact.hit_pause_ms` (up to 120) holds the struck character's animation and its shown caster's, and what their gestures count; nothing in the simulation, movement, timers or network reads it. `impact.shake` and `cast.shake` (0 to 1) ask the camera shake ([ADR 0133](0133-camera-shake.md)) at the chest; a pulse asks by its `periodic` share.
@@ -44,6 +47,7 @@ At most 16 emitters a moment (8 before), 2,400 particles, 384 sprites and 96 mes
 - **Bending through a full-screen pass of our own**: one more pass and target each frame on every machine, for an effect seldom on screen. Bevy's transmission copy is made only while something uses it.
 - **Sheets in the painted layers' array**: every layer would have to be a sheet's size.
 - **A draw a blend mode**: separate additive and alpha draws cannot interleave, so a covering flame and the smoke round it could not sort.
+- **Lighting effect meshes as the scene's materials are**: another material and draw call, and real lights would dim the effects wherever the arena is dark. Broken glass needs faces that differ, not true light.
 - **Dropping the impact with the least life left**: a steady rain of sparks would never lose to a mark, but a full list of marks would push out every new spark at once.
 
 ## Consequences
@@ -63,6 +67,8 @@ Observed 2026-12-17 and 18, on the development machine:
 - CPU cost in a development build (`cost_` tests, ignored by default): a full frame at the new caps (2,400 particles, 384 sprites, 96 meshes and ribbons, 28,704 vertices) takes 0.39 ms to update, emit and write, against ADR 0130's 0.17 ms at half of them; one sheet's mips take 8 ms in all, 0.3 ms in the longest step.
 - The native lab, on the machine's own GPU through OpenGL: sheets, ribbons along a flight and swept round a unit, washed smoke, scars, lights on bodies and floor, warps, and the same element at `cover` 0, 0.5 and 1 over the pale floor, where the paving shows through at 0 and not at 1. Warps were looked at with antialiasing off, FXAA, SMAA and MSAA there, and with TAA on the software Vulkan driver (Bevy's TAA does not compile for OpenGL): alike in all five.
 - Clippy for the WebGL2 and the WebGPU builds: clean, with `-D warnings`.
+
+Observed 2026-12-18 for the rough kit: filmed in the native lab on Pocket Fold's crystal, Elsewhere's opening and Warp Mantle's blades (trial data, not shipped), from the game's camera and close. With `facet = 0` the same blades look like flat printed stone. The thirty older layers have the same pixels and the nine older shapes the same vertices as before. Each layer adds some 1.4 MB on the GPU; the three add 0.5 MB to `effects.png` (3.45 MB) and the shapes 0.12 MB to `shapes.glb`.
 
 Not observed: any browser, so neither web build's picture nor its frame rate; the GPU cost of six lights, of the transmission copy, or of the raised limits.
 
