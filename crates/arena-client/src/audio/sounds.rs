@@ -277,7 +277,7 @@ impl Sounds {
         // Less than two ticks would cross back and forth on every snapshot.
         checks.number("fades.resync_ms", fades.resync_ms, 70.0..=1_000.0);
         checks.number("master.drive", master.drive, 0.1..=4.0);
-        checks.number("master.ceiling", master.ceiling, 0.1..=1.0);
+        checks.number("master.ceiling", master.ceiling, 0.01..=1.0);
         checks.number("master.limit_from", master.limit_from, 0.1..=4.0);
         checks.number("master.limit_ratio", master.limit_ratio, 1.0..=20.0);
         checks.number(

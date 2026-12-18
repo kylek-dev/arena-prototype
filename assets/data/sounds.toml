@@ -56,11 +56,12 @@ crossfade_ms = 90
 # mixes went through (tanh(x * drive) * ceiling); one spell's loudest moment
 # reaches 1.0 before it. `ceiling` is how loud the whole game is at full
 # volume and changes nothing else: 0.9, the level of the mixes, was too loud
-# in play (the user, 2026-12-18), so it is 9 dB lower, about half as loud. A limiter before it holds back what passes `limit_from`, so
+# in play (the user, twice, 2026-12-18), so it is 18 dB lower, about a
+# quarter as loud. A limiter before it holds back what passes `limit_from`, so
 # many spells at once do not turn into a roar of distortion.
 [master]
 drive = 1.1
-ceiling = 0.32
+ceiling = 0.11
 limit_from = 1.4
 limit_ratio = 8.0
 limit_attack_ms = 3
