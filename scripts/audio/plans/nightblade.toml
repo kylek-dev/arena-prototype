@@ -1,0 +1,292 @@
+# The Nightblade's sounds (spell-sounds skill). What its spells share is a
+# held breath and soft heavy cloth in a dark room: blades are air closing,
+# never steel, and shadow is low, close and smothered.
+budget = 3000  # the user's cap for the class, 2026-12-18
+
+[spells.twinfang_cut.hit]
+louder_db = 3  # a pure hum: the meter hears more of it than an ear does
+weight = "small"
+seconds = 0.6
+frame = 16
+prompts = [
+  "Two very quick soft flicks of dark air, one right after the other, the second a little lower, immediate, gone in a third of a second.",
+  "A tiny quick double pulse of warm low hum, two soft beats close together, immediate, gone in a third of a second.",
+  "Two short soft sips of air turned backwards, quick and close together, ending at once in a small dull puff.",
+]
+
+[spells.quiet_severance.hit]
+weight = "finisher"
+seconds = 1.5
+frame = 16
+prompts = [
+  "One long level sweep of dark air drawn straight across, immediate and wide, then a sudden hush as if the whole room held its breath, and a slow low sigh.",
+  "One deep warm hum cut clean through: an immediate wide low bloom that splits into two soft tones sliding apart downward and fading into quiet.",
+  "One immediate deep soft thud under water, everything sucked silent for a moment, then a slow dark swell of drifting low air fading away.",
+]
+
+[spells.hollow_rend.hit]
+weight = "medium"
+seconds = 1.1
+frame = 16
+prompts = [
+  "A soft dark tear of air rising quickly upward, immediate, then a thin low breath leaking slowly out of it.",
+  "A low hum that bends quickly upward in one immediate movement, then sinks back in two soft throbs and fades.",
+  "An immediate soft low gulp under water that opens upward, then slow dark liquid air seeping away.",
+]
+
+[spells.moonless_hour.release]
+weight = "heavy"
+seconds = 2.2
+frame = 17
+prompts = [
+  "All the air in a great dark hall drawn slowly upward and held high overhead: an immediate deep breath in, a soft heavy stillness, a faint low wind that fades.",
+  "An immediate deep warm hum that blooms and then slowly darkens, sinking lower and lower like a light going out, ending in a soft low glow.",
+  "An immediate very deep muffled push of air under water, followed by a wide slow reversed swell that closes overhead and fades.",
+]
+
+[spells.moonless_hour.aura_end]
+weight = "small"
+seconds = 1.0
+frame = 467
+prompts = [
+  "One soft low breath let out at last, immediate, sinking and gone within a second.",
+  "A low warm dark hum let go, sinking gently and dissolving into soft air, immediate, gone within a second.",
+  "A soft dark bubble of air opening under water, immediate, its ripples fading within a second.",
+]
+
+[spells.umbral_double.release]
+louder_db = 5  # a pure hum: the meter hears more of it than an ear does
+weight = "medium"
+seconds = 1.4
+frame = 17
+prompts = [
+  "Soft heavy cloth of shadow pulled up from the floor into a standing shape: an immediate low rush of air rising, then a close quiet breath.",
+  "One breathy hum in a middle voice that splits in two, the second rising beside the first a little out of tune, immediate, then both fade together.",
+  "Thick shadow pouring upward, turned backwards, closing in a small soft pulse.",
+]
+
+[spells.twilight_reel.release]
+weight = "medium"
+seconds = 1.1
+frame = 16
+prompts = [
+  "One quick full circle of dark soft air swept around close by, immediate, wide, passing from one side all the way round and trailing off.",
+  "A warm low hum swung once around in a circle, immediate, bending up and down as it passes, gone within a second.",
+  "One immediate whirl of deep water turned backwards, a soft round swirl that tightens and lets go.",
+]
+
+[spells.dusk_verdict.hit]
+weight = "finisher"
+seconds = 1.7
+frame = 16
+prompts = [
+  "A great soft weight of dark air falling straight down and landing at once, immediate deep hush of a blow, then a slow warm breath sinking into the floor.",
+  "One immediate huge low bloom of hum dropping downward an octave, warm and dark, then a long deep glow that throbs twice and goes out.",
+  "One immediate deep muffled boom far under water, round and heavy, then a slow reversed swell closing over it into silence.",
+]
+
+[spells.severed_word.hit]
+weight = "medium"
+seconds = 0.9
+frame = 16
+prompts = [
+  "A rush of soft air choked off in an instant: one immediate short dark puff, then everything smothered close and dead quiet.",
+  "A low hum cut short as if a hand closed over it, immediate, the rest of it muffled and sinking away in half a second.",
+  "One immediate short backwards gulp of air, swallowed into a small deep muffled pulse, then silence.",
+]
+
+[spells.hiltfall.hit]
+louder_db = 5  # a pure hum: the meter hears more of it than an ear does
+weight = "heavy"
+seconds = 1.6
+frame = 16
+prompts = [
+  "Something very heavy made of soft darkness dropped onto a body, immediate, one deep dull hush of a blow, then low air rolling outward along the floor and settling.",
+  "One immediate round warm pulse of breathy hum in a middle voice, then it wobbles slowly like a dazed head, bending down and up twice as it fades.",
+  "One immediate heavy muffled thump under deep water, then a slow dizzy swirl of low drifting air.",
+]
+
+[spells.shroud_the_eyes.charge]
+weight = "small"
+seconds = 1.7
+frame = 61
+prompts = [
+  "Layers of soft dark cloth gathering slowly in the hands for a second and a half, a low breath drawn in longer and longer, rising gently.",
+  "A very low warm hum growing slowly for a second and a half, winding tighter and darker, rising gently.",
+  "A slow reversed swell of deep smothered air for a second and a half, drawing inward, rising gently.",
+]
+
+[spells.shroud_the_eyes.hit]
+weight = "medium"
+seconds = 1.3
+frame = 61
+prompts = [
+  "Thick soft cloth of shadow wrapped quickly round a head, immediate, the world going muffled, then a close slow smothered breath.",
+  "An immediate soft low hum closing in from wide to narrow until it is muffled and near, then held dull and fading.",
+  "Ears suddenly under water: one immediate soft deep gulp, then dark muffled pressure drifting and fading.",
+]
+
+[spells.nightburst.release]
+weight = "heavy"
+seconds = 1.8
+frame = 16
+prompts = [
+  "A great held breath let go all at once in every direction, immediate wide dark gust low along the floor, then many faint cold sighs falling away into the distance.",
+  "One immediate wide bloom of very low uneasy hum spreading outward, trembling slightly and bending downward as it thins into the distance.",
+  "One immediate deep burst of dark air under water spreading wide, then a long shivering reversed swell that creeps back in and stops.",
+]
+
+[spells.crescent_toss.release]
+louder_db = 3  # a pure hum: the meter hears more of it than an ear does
+weight = "small"
+seconds = 0.7
+frame = 16
+prompts = [
+  "One light quick breath of air thrown forward and away, immediate, soft and slim, gone in half a second.",
+  "One light quick hum flicked forward and bending away into the distance, immediate, gone in half a second.",
+  "One light soft backwards breath that turns into a quick slim rush going away, gone in half a second.",
+]
+
+[spells.crescent_toss.hit]
+louder_db = 2  # a pure hum: the meter hears more of it than an ear does
+weight = "small"
+seconds = 0.6
+frame = 25
+prompts = [
+  "One small soft puff of dark air against cloth, immediate, gone in a third of a second.",
+  "One small warm breathy pulse in a middle voice, immediate, bending up as if turning back, gone in a third of a second.",
+  "One small soft round drop of sound under water, immediate, gone in a third of a second.",
+]
+
+[spells.pinned_shadows.hit]
+weight = "medium"
+seconds = 1.3
+frame = 23
+prompts = [
+  "A soft dark stake of air driven into the ground, immediate dull low push, then low shadow tightening slowly with one long close breath held.",
+  "One immediate low pulse of hum pressed downward, then held tight and steady and deep, straining slightly, and slowly fading.",
+  "One immediate deep muffled plunge into thick black water, then slow heavy pressure gripping and holding still.",
+]
+
+[spells.become_the_dark.release]
+weight = "heavy"
+seconds = 1.8
+frame = 17
+prompts = [
+  "A body dissolving into soft darkness: one immediate deep rush of air folding inward from all around, then an enormous calm low hush.",
+  "One immediate deep hum sinking quickly far down until it is more felt than heard, wide and calm, then slowly fading.",
+  "Slipping under still black water: one immediate soft deep swallow, then slow smothered calm drifting wide.",
+]
+
+[spells.become_the_dark.aura_end]
+louder_db = 3  # a pure hum: the meter hears more of it than an ear does
+weight = "small"
+seconds = 0.9
+frame = 137
+prompts = [
+  "Soft shadow let go of, one quiet low breath out, immediate, gone within a second.",
+  "A warm breathy hum in a middle voice rising softly and opening, immediate, gone within a second.",
+  "Coming up out of still dark water without a splash, one soft low release of pressure, gone within a second.",
+]
+
+[spells.crossed_blades.release]
+weight = "medium"
+seconds = 0.9
+frame = 17
+prompts = [
+  "Two soft sweeps of dark air meeting in the middle and stopping each other, immediate, a firm gentle push, then still.",
+  "Two warm low hums sliding together from either side and locking into one, immediate, firm, then fading.",
+  "Two soft backwards breaths closing on each other into one firm muffled pulse, then still.",
+]
+
+[spells.feast_of_fear.release]
+weight = "medium"
+seconds = 1.4
+frame = 16
+prompts = [
+  "Cold soft air drawn out of the room and breathed deeply in, immediate, turning warmer as it comes near, then one calm low breath.",
+  "Several faint low hums pulled together from far away into one warm deep tone close by, immediate, swelling and settling.",
+  "A dark reversed swell flowing inward like water running backwards into cupped hands, immediate, ending in a soft warm deep pulse.",
+]
+
+[spells.shadeslip.leave]
+louder_db = 4  # a pure hum: the meter hears more of it than an ear does
+weight = "small"
+seconds = 0.7
+frame = 16
+prompts = [
+  "A body gone in an instant: one quick soft inward sip of dark air closing on nothing, gone in half a second.",
+  "One quick low hum bending sharply down and vanishing, soft, gone in half a second.",
+  "One quick soft swallow of air turned backwards, gone in half a second.",
+]
+
+[spells.shadeslip.arrive]
+louder_db = 3  # a pure hum: the meter hears more of it than an ear does
+weight = "small"
+seconds = 0.8
+frame = 17
+prompts = [
+  "Someone stepping out of shadow close behind: one soft low push of air outward, immediate, gone in half a second.",
+  "One quick warm breathy hum in a middle voice bending up out of nothing into a soft round puff, immediate, gone in half a second.",
+  "One soft dark bubble of air opening close by, immediate, gone in half a second.",
+]
+
+[spells.draw_the_veil.release]
+weight = "faint"
+seconds = 1.4
+frame = 17
+prompts = [
+  "A soft dark cloak of air drawn quietly around the shoulders, immediate, very gentle, sinking into a hush.",
+  "A quiet low hum folding itself smaller and darker until nothing is left, immediate, very gentle.",
+  "Very soft dark water closing over without a ripple, immediate, quiet, fading to nothing.",
+]
+
+[spells.moonrun.release]
+weight = "small"
+seconds = 1.2
+frame = 17
+prompts = [
+  "A hold let go at the ankles and a light soft wind rising at once into a run, immediate, airy, streaming away.",
+  "One soft airy hum in a middle voice released and bending quickly upward and forward, light and free, immediate, streaming away like wind.",
+  "Soft dark water parting quickly ahead of a runner, immediate, light, smoothly streaming away.",
+]
+
+[spells.gloomscar.hit]
+weight = "small"
+seconds = 0.8
+frame = 16
+prompts = [
+  "One soft low stroke of dark air pressed into cloth, immediate, then a dull dying breath.",
+  "One warm low pulse of hum that turns sour and sinks slightly flat, immediate, dull, gone within a second.",
+  "One soft thick drop sinking into dark water, immediate, its ripple dying at once.",
+]
+
+[spells.shade_pact.release]
+weight = "medium"
+seconds = 1.4
+frame = 17
+prompts = [
+  "Soft shadow leaving one body and settling round another: an immediate low rush of air going across, then a gentle close wrapping hush.",
+  "One low warm hum passed from one side to the other, immediate, where a second hum joins it, steady and protective, then fades.",
+  "A soft dark current flowing across under water, immediate, closing into a calm deep round pulse.",
+]
+
+[spells.pall_of_night.ground_open]
+weight = "heavy"
+seconds = 2.0
+frame = 17
+prompts = [
+  "A wide heavy curtain of night falling softly all around, immediate low hush spreading outward, then deep sheltered stillness.",
+  "One immediate wide deep hum settling down over a large space like a roof, dark and calm, slowly fading.",
+  "A wide dark tide rolling in softly and closing around a circle, immediate, deep, calming into stillness.",
+]
+
+[spells.pall_of_night.ground_end]
+weight = "small"
+seconds = 1.1
+frame = 197
+prompts = [
+  "A soft heavy curtain of air lifting away, immediate, one long low breath thinning out.",
+  "A wide low hum rising and thinning out into nothing, immediate, gentle.",
+  "A soft dark tide drawing back and away, immediate, gentle, fading out.",
+]

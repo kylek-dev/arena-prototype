@@ -1000,3 +1000,13 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **The grain.** It is see-through by a fine grain, like film: smoke, not glass. With antialiasing off, FXAA or SMAA the grain is coarser. With TAA (the Ultra preset, WebGPU) a moving shadow may smear, since it writes no motion of its own: look at it once while running.
 - **The hidden enemy.** Beyond 2.5 m nothing at all is drawn of it, no outline and no grain.
 - **First use.** No hitch at the first Veil and the first Umbral Double of a match.
+
+2026-12-18: **pending human review, by ear.** The Nightblade's sounds ([ADR 0135](decisions/0135-game-audio.md), amended): 28 sounds for its 22 abilities. **No person has heard any of them**: they were made in the style accepted for the Riftcaller and chosen by measurement. docs/BROWSER.md (Sound) says how to build with them.
+
+- **Character.** Magical, soft and dark: breath, air and hums. Nothing metallic, gritty or loud, blades included. Name any that breaks this, and it is made again.
+- **Least sure of.** Moonrun and Shroud the Eyes scored lowest, and Hiltfall is nearly all bass: is it heard on small speakers?
+- **Loudness.** Quiet Severance and Dusk Verdict are the loudest; Twinfang Cut and Crescent Toss, pressed all the time, stay small. Eight quiet hums were raised by 2 to 5 dB by judgement, not by ear.
+- **Timing.** Each blow's sound lands with the strike you see. Pall of Night and Moonless Hour swell in on purpose.
+- **Alike.** With one shared breath through the class, can you tell the spells apart with your eyes shut?
+- **The Veil.** An enemy that slips into stealth makes no sound while you cannot see it.
+- **Weapon swings** have no sound yet.

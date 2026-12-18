@@ -81,6 +81,10 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   its owner's blows are repeated
   ([ADR 0111](../decisions/0111-companion-relays-and-mirror.md), amended).
   Pending human review.
+- **Sounds** (2026-12-18): 28 sounds for its 22 abilities, one or two each
+  ([ADR 0135](../decisions/0135-game-audio.md)): dark breath, air and soft
+  hums, no metal. They were chosen by measurement and no one has heard
+  them. Weapon swings are silent. Pending human review.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (twelve placeholders added for
   the Veil, the shade, Shade Pact's share, Shadeslip's offset, Moonless

@@ -15,7 +15,8 @@ the class's credit budget; the spell-sounds skill says how to write one).
 `generate` is the only step that spends: it never makes a take that exists,
 logs each with its cost, and stops before the budget could be passed. `choose`
 measures every version and takes the best (sound_taste.py: a gate, not an
-ear); SPELL=VERSION overrules it, as the user's own pick does. `mix` lays the
+ear); SPELL=VERSION overrules it: the user's own pick,
+or with --by agent one made to keep the class from sounding all alike. `mix` lays the
 chosen version (or with --all every version) under the spell's film, so it can
 be watched. `apply` writes the choices into recipes.toml and sounds.toml,
 makes the game's files in the private folder and records where they came from.
@@ -52,6 +53,8 @@ KEY_FILE = Path('~/.config/pitborn/elevenlabs.env').expanduser()
 MODEL, FORMAT = 'eleven_text_to_sound_v3', 'mp3_44100_192'
 # What a second of sound cost at most in December 2026 (11 to 13 credits).
 CREDITS_A_SECOND = 13
+# The service refuses a longer text (2026-12-18), corrections included.
+MOST_TEXT = 450
 VERSIONS = (1, 2, 3)
 FPS = 30
 # Added to every prompt. With it nine spells in nine had a version the user
@@ -207,6 +210,9 @@ def ask(key, text, seconds):
 def generate(plan, names, call=ask):
     jobs = [(s, cue, part['seconds'], v) for s in plan.chosen_names(names)
             for cue, part in plan.parts(s) for v in VERSIONS if not take(s, cue, v).exists()]
+    long = [f'{stem(s)}/{cue}-{v}' for s, cue, _, v in jobs if len(prompt(plan, s, cue, v)) > MOST_TEXT]
+    if long:
+        raise SystemExit(f'over {MOST_TEXT} characters with the style and corrections: {", ".join(long)}')
     spent, need = plan.spent(), sum(seconds for _, _, seconds, _ in jobs) * CREDITS_A_SECOND
     print(f'{len(jobs)} takes, at most {need:.0f} credits; {spent} of {plan.budget} spent')
     if spent + need > plan.budget:
@@ -263,7 +269,7 @@ def retake(plan, wanted):
     plan.save(state)
 
 
-def choose(plan, orders):
+def choose(plan, orders, by='user'):
     """The best version of each spell: no broken part, the best mean score."""
     ordered = dict(o.split('=') for o in orders)
     plan.chosen_names(list(ordered))
@@ -286,7 +292,7 @@ def choose(plan, orders):
             raise SystemExit(f'{spell}: versions are {VERSIONS}')
         good = spell in ordered or (best in whole and means[best] >= taste.FLOOR)
         state['choices'][spell] = {'version': best, 'score': round(means[best], 2),
-                                   'by': 'user' if spell in ordered else 'measured', 'good': good}
+                                   'by': by if spell in ordered else 'measured', 'good': good}
         for version, row in rows.items():
             print(f'{"*" if version == best else " "} {spell:20} {version} {means[version]:+.2f}  '
                   + '  '.join(f'{cue} {score:+.2f}{" " + "+".join(wrong) if wrong else ""}'
@@ -373,7 +379,9 @@ def mix(plan, names, films, out, every):
 
 def entries(plan, spell, version, by):
     """The lines for recipes.toml, the [sounds] table and the cues."""
-    said = 'the user\'s pick' if by == 'user' else 'chosen by measurement, not yet heard by the user'
+    said = {'user': 'the user\'s pick',
+            'agent': 'the agent\'s pick among the well measured, not yet heard by the user',
+            'measured': 'chosen by measurement, not yet heard by the user'}[by]
     recipes, sounds, cues = [f'\n# {stem(spell)}: version {version}, {said}.'], [], [
         f'\n# {stem(spell)}, version {version} ({said}).']
     for cue, part in plan.parts(spell):
@@ -453,6 +461,7 @@ def main():
     parser.add_argument('--films')
     parser.add_argument('--out')
     parser.add_argument('--all', action='store_true')
+    parser.add_argument('--by', choices=('user', 'agent'), default='user')
     args = parser.parse_args()
     plan = Plan(args.plan)
     if args.step == 'check':
@@ -465,7 +474,7 @@ def main():
     elif args.step == 'retake':
         retake(plan, args.names)
     elif args.step == 'choose':
-        choose(plan, args.names)
+        choose(plan, args.names, args.by)
     elif args.step == 'mix':
         if not args.films or not args.out:
             parser.error('mix needs --films and --out')

@@ -2657,3 +2657,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** one reviewer, code only: no Critical. Fixed: pinholes in a solid shadow, a shadow keeping the old mesh when model detail changes, a body drawn plainly for a frame when its unit went into shadow while its mesh waited on the loading screen, and the last owner's body showing when a shade's place passes to another's. Left for the human review: how a moving shadow looks with TAA, which the native lab could not draw.
 - **Learnings:** Films showed no daggers until the prepared assets were made again (`ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`): a worktree's `web/public/assets` is ignored by Git and goes stale. The first shade of a round flashed the placeholder body while its kit spawned; only the film's single frames showed it.
 - **Next Recommended Slice:** `auto/nightblade-sounds`.
+
+## 2026-12-18 — Sounds for the whole Nightblade
+- **Branch / Commit:** `auto/nightblade-sounds`
+- **Base / PR:** `auto/nightblade-ghost-bodies`, stacked
+- **Lane:** B (sounds, pending human review by ear)
+- **Task:** [Overnight goal, 2026-12-18]: the second half of the Nightblade pilot, by the `spell-sounds` skill.
+- **Changes:** 28 sounds for 22 abilities in `sounds.toml`, their recipes, the plan `scripts/audio/plans/nightblade.toml` and provenance in `assets/README.md`. The sound files stay out of Git (ADR 0135). The tool now names a take that is only bass (`thin`), records who picked (`choose --by`), and refuses a prompt over 450 characters before spending. No client code changed.
+- **Checks Observed:** every chosen take is without a measured fault and above the score floor; in the mix under the films the attack of each blow falls within about 80 ms of the strike. 1,466 of the 3,000 ElevenLabs credits allowed were spent. Nobody has listened, and no browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** in the PR.
+- **Learnings:** The score loves a low hum: the first round's picks were nearly all sub-bass that small speakers drop. A correction does not outweigh a prompt that itself says "deep". The loudness meter also overrates a pure hum, so quick ones needed a few dB more.
+- **Next Recommended Slice:** the user's verdicts on the Nightblade, by eye and ear; then sounds for weapon swings.

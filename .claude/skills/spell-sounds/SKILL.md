@@ -69,7 +69,9 @@ Accepted ones to learn from: `prompts.json` in each spell's folder under `~/dev/
 `sound_taste.py` holds ten measurements of the 168 takes the user judged, and their verdicts. Tested on spells it had not seen: a take they picked outscores one they rejected 85 times in 100; of three versions it names their pick 12 times in 22 (guessing: 7), and with the small preference for the hum 7 times in 9 on magical rounds. So trust it to turn away a bad batch, less to find the best of three good ones. Nine rounds is little evidence.
 
 - `*` marks the choice. "retake or write new prompts for" lists spells whose best version is broken or under the floor.
-- Faults: `silent`, `clips`, `late` (the attack comes after the blow is seen), `tick`, `cut`, `rings` (a pitch stands out: the clang).
+- Faults: `silent`, `clips`, `late` (the attack comes after the blow is seen), `tick`, `cut`, `rings` (a pitch stands out: the clang), `thin` (only bass: small speakers drop it).
+- **The score loves a low hum.** For the Nightblade it first picked version 2 in twenty-one spells of twenty-two, most of them `thin`. A retake with the reason `thin` did not help while the prompt itself said "deep" or "low": write "a warm breathy hum in a middle voice" instead, keep "deep" for two or three spells, and see that all three styles are used. `choose --by agent SPELL=N` records a pick of yours; without it a pick is recorded as the user's.
+- **A prompt, its corrections and the style together are at most 450 characters**; `generate` refuses before it spends.
 - `retake` reasons add a correction: `harsh`, `rings`, `late`, `sharp`, `tick`, `thin` (only bass, lost on small speakers), `cut`, `again`. After two retakes write a new prompt.
 - The user's own choice always wins: `$S choose nightblade hiltfall=3`, then `apply`.
 

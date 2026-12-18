@@ -238,3 +238,137 @@ onset = true
 [sounds."crossing-seam/arrive-5"]
 take = "crossing-seam/arrive-5.mp3"
 onset = true
+
+# twinfang-cut: version 2, chosen by measurement, not yet heard by the user.
+[sounds."twinfang-cut/hit-2"]
+take = "twinfang-cut/hit-2.mp3"
+onset = true
+
+# quiet-severance: version 2, chosen by measurement, not yet heard by the user.
+[sounds."quiet-severance/hit-2"]
+take = "quiet-severance/hit-2.mp3"
+onset = true
+
+# hollow-rend: version 2, chosen by measurement, not yet heard by the user.
+[sounds."hollow-rend/hit-2"]
+take = "hollow-rend/hit-2.mp3"
+onset = true
+
+# moonless-hour: version 2, chosen by measurement, not yet heard by the user.
+[sounds."moonless-hour/release-2"]
+take = "moonless-hour/release-2.mp3"
+onset = true
+
+[sounds."moonless-hour/aura-end-2"]
+take = "moonless-hour/aura-end-2.mp3"
+onset = true
+
+# umbral-double: version 2, chosen by measurement, not yet heard by the user.
+[sounds."umbral-double/release-2"]
+take = "umbral-double/release-2.mp3"
+onset = true
+
+# twilight-reel: version 1, chosen by measurement, not yet heard by the user.
+[sounds."twilight-reel/release-1"]
+take = "twilight-reel/release-1.mp3"
+onset = true
+
+# dusk-verdict: version 1, chosen by measurement, not yet heard by the user.
+[sounds."dusk-verdict/hit-1"]
+take = "dusk-verdict/hit-1.mp3"
+onset = true
+
+# severed-word: version 1, chosen by measurement, not yet heard by the user.
+[sounds."severed-word/hit-1"]
+take = "severed-word/hit-1.mp3"
+onset = true
+
+# hiltfall: version 2, chosen by measurement, not yet heard by the user.
+[sounds."hiltfall/hit-2"]
+take = "hiltfall/hit-2.mp3"
+onset = true
+
+# shroud-the-eyes: version 1, chosen by measurement, not yet heard by the user.
+[sounds."shroud-the-eyes/charge-1"]
+take = "shroud-the-eyes/charge-1.mp3"
+keep_ms = 1500
+swell = [0.25, 1.0]
+
+[sounds."shroud-the-eyes/hit-1"]
+take = "shroud-the-eyes/hit-1.mp3"
+onset = true
+
+# nightburst: version 2, chosen by measurement, not yet heard by the user.
+[sounds."nightburst/release-2"]
+take = "nightburst/release-2.mp3"
+onset = true
+
+# crescent-toss: version 2, chosen by measurement, not yet heard by the user.
+[sounds."crescent-toss/release-2"]
+take = "crescent-toss/release-2.mp3"
+onset = true
+
+[sounds."crescent-toss/hit-2"]
+take = "crescent-toss/hit-2.mp3"
+onset = true
+
+# pinned-shadows: version 1, chosen by measurement, not yet heard by the user.
+[sounds."pinned-shadows/hit-1"]
+take = "pinned-shadows/hit-1.mp3"
+onset = true
+
+# become-the-dark: version 2, chosen by measurement, not yet heard by the user.
+[sounds."become-the-dark/release-2"]
+take = "become-the-dark/release-2.mp3"
+onset = true
+
+[sounds."become-the-dark/aura-end-2"]
+take = "become-the-dark/aura-end-2.mp3"
+onset = true
+
+# crossed-blades: version 2, chosen by measurement, not yet heard by the user.
+[sounds."crossed-blades/release-2"]
+take = "crossed-blades/release-2.mp3"
+onset = true
+
+# feast-of-fear: version 2, chosen by measurement, not yet heard by the user.
+[sounds."feast-of-fear/release-2"]
+take = "feast-of-fear/release-2.mp3"
+onset = true
+
+# shadeslip: version 2, chosen by measurement, not yet heard by the user.
+[sounds."shadeslip/leave-2"]
+take = "shadeslip/leave-2.mp3"
+onset = true
+
+[sounds."shadeslip/arrive-2"]
+take = "shadeslip/arrive-2.mp3"
+onset = true
+
+# draw-the-veil: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."draw-the-veil/release-1"]
+take = "draw-the-veil/release-1.mp3"
+onset = true
+
+# moonrun: version 3, chosen by measurement, not yet heard by the user.
+[sounds."moonrun/release-3"]
+take = "moonrun/release-3.mp3"
+onset = true
+
+# gloomscar: version 3, chosen by measurement, not yet heard by the user.
+[sounds."gloomscar/hit-3"]
+take = "gloomscar/hit-3.mp3"
+onset = true
+
+# shade-pact: version 3, chosen by measurement, not yet heard by the user.
+[sounds."shade-pact/release-3"]
+take = "shade-pact/release-3.mp3"
+onset = true
+
+# pall-of-night: version 3, chosen by measurement, not yet heard by the user.
+[sounds."pall-of-night/ground-open-3"]
+take = "pall-of-night/ground-open-3.mp3"
+
+[sounds."pall-of-night/ground-end-3"]
+take = "pall-of-night/ground-end-3.mp3"
+onset = true
