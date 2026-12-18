@@ -17,9 +17,10 @@
 # uploads are capped separately below.
 hub_models_after_arena = false
 
+# 2026-12-17: 4, up from 2, as step 2 of relaxing these limits.
 # Hub models loading at once. Each is fetched, parsed and has its textures
 # decoded before the next one starts in its place. At least 1.
-hub_models_at_once = 2
+hub_models_at_once = 4
 
 # Milliseconds a frame may spend making texture mips on the page's thread,
 # arena and model textures together; the rest wait a frame (one texture
