@@ -273,8 +273,9 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     for id in ["stepthrough", "misplace", "crossing_seam"] {
         let trail = fx(id).trail.unwrap().emit;
         assert!(beam(&trail).is_some(), "{id}");
-        for end in ["rc-streak-from", "rc-streak-to"] {
-            assert!(trail.iter().any(|e| e == end), "{id}");
+        for end in [fx_data::At::From, fx_data::At::To] {
+            let stands = |e: &String| file.emitters[e].at == end;
+            assert!(trail.iter().any(stands), "{id}: {end:?}");
         }
     }
     for id in ["repulse_seam", "seam_collapse"] {
@@ -310,8 +311,8 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     // Damage burns, control binds the target, defences wrap the caster:
     // every damage look throws sparks or embers somewhere; every lasting
     // control mark is a shape closing on its unit (a ring, a shell, a
-    // veil) or particles held at its feet; Warp Mantle's three panes turn
-    // evenly apart.
+    // veil) or particles held at its feet; Warp Mantle's three blades of
+    // glass turn evenly apart.
     for ability in looked() {
         let look = fx(&ability.id);
         if look.role == fx_data::Role::Damage && ability.id != "score_the_air" {
@@ -330,7 +331,9 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
         .unwrap()
         .emit
         .iter()
-        .map(|id| file.emitters[id].phase)
+        .map(|id| &file.emitters[id])
+        .filter(|e| e.mesh == Some(fx_data::ShapeName::Pane) && e.blend != fx_data::Blend::Warp)
+        .map(|e| e.phase)
         .collect();
     assert_eq!(phases.len(), 3);
     for pair in phases.windows(2) {
@@ -573,8 +576,8 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
     apply(&mut practice, marked);
     assert!(practice.vfx.flashes.is_empty() && practice.vfx.projectiles.is_empty());
     assert!(practice.vfx.gesture(0).is_none());
-    // Its motes still bend about each unit it holds.
-    let bend = emitter("rc-bend-motes");
+    // Its cold flecks still rise about each unit it holds.
+    let bend = emitter("bh-held-flecks");
     let mut drawn = drawn_at(&practice.arena);
     let mut out = Geometry::default();
     build(

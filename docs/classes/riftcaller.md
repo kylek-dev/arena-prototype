@@ -47,8 +47,9 @@ with the faster recipe (2026-12-14). What is implemented:
   rains ember over amber, and violet shows only inside a Tear. The roles
   read apart by shape: damage burns (fire, sparks, flares), control binds
   the target (cracks, rings, a shell, a veil), defences wrap the caster
-  (shell, panes, stitches), moves streak (a beam with a seam at each end),
-  utility marks ground or ally (circles, a dome, panes, a shatter).
+  (a closed outline, blades of glass, stitches), moves streak (a beam with a
+  seam at each end), utility marks ground or ally (a ribbed dome, crossed
+  blades, a husk peeled off).
   - *Rift Bolt*: a knot of fire gathers in the palm and a cold cut opens
     ahead of it; a white-hot dart in a rag of flame; a short punch of fire
     out behind the target, six straight white cuts splitting past it, a
@@ -84,19 +85,31 @@ with the faster recipe (2026-12-14). What is implemented:
     ribbons behind those thrown; quick motes at their feet while slowed.
   - *Misplace*: a beam from where the enemy stood to the Tear, a seam at
     each end; a ring of seams standing about the feet while rooted.
-  - *Interstice*: a flare, then a shell whose edges burn away and knit
-    again, motes loose in it.
-  - *Warp Mantle*: three tall bent panes turning evenly about the body.
-  - *Reknit*: seams drawn into the chest and a soft glow on each heal;
-    quick stitches sparking while it heals over time.
+  - *Interstice*: a razor of light parts down the body; then two tall
+    white edges bracket it head to foot, the kit's one closed outline, so
+    "cannot be hit" reads from either side; slivers of black glass hang in
+    the gap and a thin ring lies about the feet. All of it goes at once when
+    the 4 s end.
+  - *Warp Mantle*: one cut drawn round the caster, from which three tall
+    blades of black glass open and turn evenly apart for the 8 s, wide gaps
+    between them: guarded, not sealed.
+  - *Reknit*: threads pulled in to an upright wound of light in the chest,
+    which closes as three stitches draw tight round the body one after
+    another, smaller on each pulse; a thread winds up the body while it
+    heals over time.
   - *Stepthrough*: a flash at the feet, a beam to where it came out, a
     seam at each end.
-  - *Frictionless*: motes and sparks skating round the feet.
-  - *Pare Away*: a thin shard of space; a shatter of glass shards falling.
-  - *Crossing Seam*: both units streak along the seam; four panes turn
-    backwards about the ally's shoulders.
-  - *Bent Haven*: a slow ring on the floor and a faint dome over the 5 m,
-    motes rising; motes bending about each unit inside.
+  - *Frictionless*: a thin ring slips out across the floor; two cold arcs skim
+    round the feet for the 5 s, glints left lying on the stone behind.
+  - *Pare Away*: a flat white crescent, thin as paper; a husk of black
+    glass opens off the target in three leaves and comes apart, slivers
+    falling. Draws only when it takes something.
+  - *Crossing Seam*: one straight cut between the two places, an upright rift
+    standing at each end; two tilted blades of light cross about the ally
+    while it takes less damage.
+  - *Bent Haven*: a cold line lying along the true 5 m edge and thin ribs of
+    light meeting overhead, the floor inside left clear; two short arcs and
+    a few rising flecks about each unit it holds.
   - *Brimming*: sparks jumping and small flames at the head and shoulders.
   - **Tears**: each stands as the sliver whose edge is its side's colour
     (teal for the viewer's team, ember for the other, `anchor_markers.rs`)

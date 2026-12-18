@@ -2414,7 +2414,7 @@ mod tests {
 
     #[test]
     fn particles_on_a_unit_go_when_it_is_no_longer_shown() {
-        let list = [emitter("rc-skate-motes")];
+        let list = [emitter("is-gap-glass")];
         let mut fx = Fx::new(1200, 192, 48);
         let transform = GlobalTransform::from_xyz(1.0, 0.0, 2.0);
         let ctx = Ctx::on(
@@ -2450,7 +2450,7 @@ mod tests {
             emitter("rc-rend-embers"),
             emitter("rc-ash-rain"),
             emitter("rc-ash-smoke"),
-            emitter("rc-skate-motes"),
+            emitter("fl-wake"),
         ];
         let sprites = [emitter("rc-hand-glow"), emitter("rc-tear-glow")];
         let meshes = [emitter("rc-rend-swirl")];

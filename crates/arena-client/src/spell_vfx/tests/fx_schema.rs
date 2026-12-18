@@ -36,8 +36,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["sparkle"]);
     let errors = refused(
-        "impact = { emit = [\"rc-mend-glow\", \"rc-mend-seams\", \"rc-mend-motes\"], duration_ms = 420, periodic = 0.4 }",
-        "impact = { emit = [\"rc-mend-glow\", \"rc-mend-seams\", \"rc-mend-motes\"], duration_ms = 420, periodic = 0.4, shards = 3 }",
+        "\"rk-mend-light\"], duration_ms = 650, periodic = 0.4 }",
+        "\"rk-mend-light\"], duration_ms = 650, periodic = 0.4, shards = 3 }",
     );
     mentions(&errors, &["shards"]);
     let errors = refused(
@@ -177,8 +177,8 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     mentions(&errors, &["rc-repulse-dust", "#ff00ff"]);
     // A cast's progress drives nothing but the cast.
     let errors = refused(
-        "aura = { emit = [\"rc-bend-motes\"] }",
-        "aura = { emit = [\"rc-bend-motes\", \"rc-hand-glow\"] }",
+        "\"bh-held-flecks\"] }",
+        "\"bh-held-flecks\", \"rc-hand-glow\"] }",
     );
     mentions(&errors, &["bent-haven", "progress"]);
     // One id in both forms.
