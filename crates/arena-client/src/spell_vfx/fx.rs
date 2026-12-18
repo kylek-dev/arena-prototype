@@ -45,9 +45,18 @@ const GROUND_LIFT: f32 = 0.03;
 /// colour is RGBA.
 pub(crate) const ATTRIBUTE_HOT: MeshVertexAttribute =
     MeshVertexAttribute::new("FxHot", 0x5f0e_0001, VertexFormat::Float32x4);
-/// Layer, dissolve threshold, noise distortion, alpha blend (0 adds).
+/// Layer (or sheet), dissolve threshold, noise distortion, alpha blend (0
+/// adds).
 pub(crate) const ATTRIBUTE_PARAMS: MeshVertexAttribute =
     MeshVertexAttribute::new("FxParams", 0x5f0e_0002, VertexFormat::Float32x4);
+/// A flipbook sheet's cells a side (0 for a painted layer, and [`TILED`]
+/// added when the sprite repeats along its element), the cell shown, the
+/// next one, and how far between the two, of 255.
+pub(crate) const ATTRIBUTE_SHEET: MeshVertexAttribute =
+    MeshVertexAttribute::new("FxSheet", 0x5f0e_0003, VertexFormat::Uint8x4);
+/// Set on a sheet's `grid` in [`ATTRIBUTE_SHEET`]: its UVs wrap inside a
+/// cell (a scrolling strip) rather than end at its edge. `fx.wesl` too.
+const TILED: u8 = 0x80;
 
 /// Where a moment happens: its unit (for hiding and following), the unit's
 /// feet and turn, its own point, its forward, its line, and what scales it.
@@ -568,7 +577,7 @@ impl Fx {
             // turned at random.
             rot: {
                 let turn = rng.unit() * std::f32::consts::TAU;
-                if e.frames > 1 { 0.0 } else { turn }
+                if upright(e) { 0.0 } else { turn }
             },
             spin: lerp(e.spin, rng.unit()),
             size: (1.0 + e.size_jitter * rng.signed()) * fit * ctx.scale.sqrt(),
@@ -750,6 +759,34 @@ fn cell(frames: u32, frame: u32) -> (Vec2, f32) {
     )
 }
 
+/// A sheet's cells at `age` seconds into a life, `t` of the way through
+/// it: the one shown, the next and how far between, as the shader takes
+/// them. They cross-blend, so a sheet plays smoothly at any rate; at `fps`
+/// it loops, otherwise it runs once from its first cell to its last.
+fn sheet_cells(e: &Emitter, age: f32, t: f32) -> [u8; 4] {
+    if e.grid == 0 {
+        return [0; 4];
+    }
+    let count = u32::from(e.grid) * u32::from(e.grid);
+    let (at, next): (f32, fn(u32, u32) -> u32) = if e.fps > 0.0 {
+        (age.max(0.0) * e.fps, |i, count| (i + 1) % count)
+    } else {
+        (t.clamp(0.0, 1.0) * (count - 1) as f32, |i, count| {
+            (i + 1).min(count - 1)
+        })
+    };
+    let shown = at as u32 % count;
+    let between = (at.fract() * 255.0).round() as u8;
+    [e.grid, shown as u8, next(shown, count) as u8, between]
+}
+
+/// Whether a flipbook stays upright, as a flame must: a layer's always
+/// does, a sheet's unless it is given a `spin` (a tumbling puff of smoke,
+/// which then also starts turned at random).
+fn upright(e: &Emitter) -> bool {
+    e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
+}
+
 fn frame_of(e: &Emitter, age: f32, t: f32) -> u32 {
     if e.frames <= 1 {
         return 0;
@@ -766,9 +803,10 @@ struct Look {
     body: [f32; 4],
     hot: [f32; 4],
     params: [f32; 4],
+    sheet: [u8; 4],
 }
 
-fn look(e: &Emitter, body: Vec3, hot: Vec3, t: f32, light: f32) -> Look {
+fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), light: f32) -> Look {
     let brightness = e.brightness.at(t) * light;
     let alpha = e.alpha.at(t).clamp(0.0, 1.0);
     Look {
@@ -780,6 +818,7 @@ fn look(e: &Emitter, body: Vec3, hot: Vec3, t: f32, light: f32) -> Look {
             e.distort,
             if e.blend == Blend::Alpha { 1.0 } else { 0.0 },
         ],
+        sheet: sheet_cells(e, age, t),
     }
 }
 
@@ -806,6 +845,7 @@ fn quad(
         out.bodies.push(look.body);
         out.hots.push(look.hot);
         out.params.push(look.params);
+        out.sheets.push(look.sheet);
     }
     out.indices
         .extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
@@ -870,7 +910,7 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
         let i = (x.floor() as usize).min(len - 2);
         p.body[i].lerp(p.body[i + 1], x - i as f32)
     };
-    let look = look(e, body, p.hot, t, p.light);
+    let look = look(e, body, p.hot, (p.age, t), p.light);
     if look.body[3] <= 0.0 {
         return;
     }
@@ -896,11 +936,11 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
         return;
     }
     let body = e.color_at(&d.colors, d.t);
-    let look = look(e, body, e.hot.resolve(&d.colors), d.t, d.light);
+    let look = look(e, body, e.hot.resolve(&d.colors), (d.age, d.t), d.light);
     if look.body[3] <= 0.0 {
         return;
     }
-    let rot = if e.frames > 1 {
+    let rot = if upright(e) {
         0.0
     } else {
         lerp(e.spin, 0.5) * d.clock + (d.seed % 628) as f32 / 100.0
@@ -921,6 +961,14 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     );
 }
 
+/// `sheet`'s cells with the UVs wrapping inside them.
+fn tiled(mut sheet: [u8; 4]) -> [u8; 4] {
+    if sheet[0] > 0 {
+        sheet[0] |= TILED;
+    }
+    sheet
+}
+
 /// A mesh effect: `shape`'s vertices scaled, leaned, spun and turned per
 /// `orient`, its texture scrolled along it.
 fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view: &View, now: f32) {
@@ -929,7 +977,7 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
         return;
     }
     let body = e.color_at(&d.colors, d.t);
-    let look = look(e, body, e.hot.resolve(&d.colors), d.t, d.light);
+    let look = look(e, body, e.hot.resolve(&d.colors), (d.age, d.t), d.light);
     if look.body[3] <= 0.0 {
         return;
     }
@@ -956,6 +1004,7 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
         }
     };
     let base = out.positions.len() as u32;
+    let sheet = tiled(look.sheet);
     // Wrapped: the sampler repeats, and a long-lasting moment's clock
     // would otherwise lose precision.
     let scroll = (Vec2::from(e.uv_scroll) * d.clock).fract_gl();
@@ -969,6 +1018,7 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
         out.bodies.push(look.body);
         out.hots.push(look.hot);
         out.params.push(look.params);
+        out.sheets.push(sheet);
     }
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
@@ -1037,6 +1087,7 @@ pub(crate) struct FxGeometry {
     bodies: Vec<[f32; 4]>,
     hots: Vec<[f32; 4]>,
     params: Vec<[f32; 4]>,
+    sheets: Vec<[u8; 4]>,
     pub(crate) indices: Vec<u32>,
 }
 
@@ -1047,7 +1098,9 @@ macro_rules! write_attribute {
                 values.clear();
                 values.extend_from_slice(&$values);
             }
-            _ => $mesh.insert_attribute($attribute, $values.clone()),
+            _ => {
+                $mesh.insert_attribute($attribute, VertexAttributeValues::$variant($values.clone()))
+            }
         }
     };
 }
@@ -1060,6 +1113,7 @@ impl FxGeometry {
         self.bodies.clear();
         self.hots.clear();
         self.params.clear();
+        self.sheets.clear();
         self.indices.clear();
     }
 
@@ -1075,6 +1129,7 @@ impl FxGeometry {
         write_attribute!(mesh, Mesh::ATTRIBUTE_COLOR, Float32x4, self.bodies);
         write_attribute!(mesh, ATTRIBUTE_HOT, Float32x4, self.hots);
         write_attribute!(mesh, ATTRIBUTE_PARAMS, Float32x4, self.params);
+        write_attribute!(mesh, ATTRIBUTE_SHEET, Uint8x4, self.sheets);
         match mesh.try_indices_mut_option() {
             Ok(Some(Indices::U32(values))) => {
                 values.clear();
@@ -1091,6 +1146,7 @@ impl FxGeometry {
             body: [0.0; 4],
             hot: [0.0; 4],
             params: [1.0, 0.0, 0.0, 0.0],
+            sheet: [0; 4],
         };
         quad(
             self,
@@ -1109,6 +1165,10 @@ pub(crate) struct FxMaterial {
     #[texture(0, dimension = "2d_array")]
     #[sampler(1)]
     pub layers: Handle<Image>,
+    /// The flipbook sheets, or an empty array until there are any.
+    #[texture(2, dimension = "2d_array")]
+    #[sampler(3)]
+    pub sheets: Handle<Image>,
 }
 
 const SHADER: &str = "embedded://arena_client/spell_vfx/fx.wesl";
@@ -1149,6 +1209,7 @@ impl Material for FxMaterial {
             Mesh::ATTRIBUTE_COLOR.at_shader_location(3),
             ATTRIBUTE_HOT.at_shader_location(4),
             ATTRIBUTE_PARAMS.at_shader_location(5),
+            ATTRIBUTE_SHEET.at_shader_location(6),
         ])?;
         descriptor.vertex.buffers = vec![vertex];
         descriptor.primitive.cull_mode = None;
@@ -1168,16 +1229,68 @@ pub(crate) struct FxBatch(pub(crate) Handle<Mesh>);
 #[derive(Resource)]
 pub(crate) struct SlabKeeper(#[allow(dead_code)] pub(crate) Handle<Mesh>);
 
-/// The painted layers: the stacked PNG as served, and the mipmapped array
-/// built from it once it loads.
-#[derive(Resource, Clone, Debug, Default)]
+/// The painted layers and the flipbook sheets: the stacked PNGs as
+/// served, and the mipmapped arrays built from them once they load.
+#[derive(Resource, Default)]
 pub(crate) struct Layers {
-    pub source: Handle<Image>,
-    pub array: Handle<Image>,
-    /// Made once the array exists: a material bound to a placeholder
-    /// would bind a 2D image where the shader wants an array.
+    layers: Stack,
+    sheets: Stack,
+    /// Made once the layers' array exists: a material bound to a
+    /// placeholder would bind a 2D image where the shader wants an array.
     pub material: Option<Handle<FxMaterial>>,
+    /// The sheets' array, once it is whole.
+    flipbooks: Option<Handle<Image>>,
+}
+
+/// One stacked PNG on its way to a texture array.
+#[derive(Default)]
+struct Stack {
+    /// `None` when the file names none, or once built in a browser, where
+    /// nothing reloads it and its pixels are better freed.
+    source: Option<Handle<Image>>,
+    work: Option<MipWork>,
     built: bool,
+}
+
+impl Stack {
+    /// Builds on the array within `over`'s budget, anew whenever its PNG
+    /// loads or changes (the lab's reload); the array, once it is whole.
+    fn advance(
+        &mut self,
+        changed: &[AssetId<Image>],
+        images: &Assets<Image>,
+        levels: Option<u32>,
+        over: &dyn Fn() -> bool,
+    ) -> Option<Image> {
+        let source = self.source.as_ref()?.id();
+        if changed.contains(&source) {
+            self.work = None;
+            self.built = false;
+        }
+        if self.built {
+            return None;
+        }
+        let image = images.get(source)?;
+        if self.work.is_none() {
+            self.work = MipWork::new(image, levels);
+        }
+        let (Some(work), Some(data)) = (self.work.as_mut(), image.data.as_ref()) else {
+            warn!("spell effects: a stacked image could not be made an array");
+            self.built = true;
+            return None;
+        };
+        while !work.step(data) {
+            if over() {
+                return None;
+            }
+        }
+        self.built = true;
+        let array = self.work.take().map(MipWork::finish);
+        if cfg!(target_arch = "wasm32") {
+            self.source = None;
+        }
+        array
+    }
 }
 
 pub(crate) struct FxPlugin;
@@ -1205,16 +1318,24 @@ pub(crate) fn spawn(
     let Some(assets) = registry.fx_assets() else {
         return;
     };
-    let size = assets.layer_size;
-    layers.source = server
-        .load_builder()
-        .with_settings(move |settings: &mut ImageLoaderSettings| {
-            // Data, not colour: heat, erosion and coverage as authored.
-            settings.is_srgb = false;
-            settings.asset_usage = RenderAssetUsages::MAIN_WORLD;
-            settings.array_layout = Some(ImageArrayLayout::RowHeight { pixels: size });
-        })
-        .load(assets.texture.clone());
+    let stack = |path: &String, size: u32| Stack {
+        source: Some(
+            server
+                .load_builder()
+                .with_settings(move |settings: &mut ImageLoaderSettings| {
+                    // Data, not colour: heat, erosion and coverage as authored.
+                    settings.is_srgb = false;
+                    settings.asset_usage = RenderAssetUsages::MAIN_WORLD;
+                    settings.array_layout = Some(ImageArrayLayout::RowHeight { pixels: size });
+                })
+                .load(path.clone()),
+        ),
+        ..default()
+    };
+    layers.layers = stack(&assets.texture, assets.layer_size);
+    if let Some(sheets) = &assets.sheets {
+        layers.sheets = stack(sheets, assets.sheet_size);
+    }
     shapes.gltf = server.load(assets.shapes.clone());
     let mut geometry = FxGeometry::default();
     geometry.sample(Vec3::ZERO);
@@ -1237,8 +1358,9 @@ pub(crate) fn spawn(
     ));
 }
 
-/// Builds the mipmapped array from the stacked PNG once it has loaded (and
-/// again whenever it changes: the lab's reload).
+/// Builds the mipmapped arrays from the stacked PNGs once they have loaded
+/// (and again whenever they change: the lab's reload), a few rows at a
+/// time within the frame's mip budget: a browser has one thread for it.
 pub(crate) fn build_layers(
     mut commands: Commands,
     mut events: MessageReader<AssetEvent<Image>>,
@@ -1246,103 +1368,203 @@ pub(crate) fn build_layers(
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<FxMaterial>>,
     batches: Query<Entity, With<FxBatch>>,
+    mut changed: Local<Vec<AssetId<Image>>>,
 ) {
-    let source = layers.source.id();
-    let changed = events.read().any(|event| match event {
-        AssetEvent::LoadedWithDependencies { id } | AssetEvent::Modified { id } => *id == source,
-        _ => false,
-    });
-    if !changed && layers.built {
+    changed.clear();
+    changed.extend(events.read().filter_map(|event| match event {
+        AssetEvent::LoadedWithDependencies { id } | AssetEvent::Modified { id } => Some(*id),
+        _ => None,
+    }));
+    if layers.layers.built && layers.sheets.source.is_none() {
         return;
     }
-    let Some(image) = images.get(source) else {
-        return;
-    };
-    let Some(array) = mipmapped(image) else {
-        warn!("spell effect layers: the stacked image could not be made an array");
-        layers.built = true;
-        return;
-    };
-    let handle = images.add(array);
-    layers.array = handle.clone();
-    match &layers.material {
-        Some(material) => {
+    let start = bevy::platform::time::Instant::now();
+    let budget = crate::loading::Settings::get().mip_budget();
+    let over = || start.elapsed() > budget;
+    let state = &mut *layers;
+    let painted = state
+        .layers
+        .advance(&changed, &images, None, &over)
+        .map(|array| images.add(array));
+    let sheets = state
+        .sheets
+        .advance(&changed, &images, Some(SHEET_LEVELS), &over)
+        .map(|array| images.add(array));
+    if sheets.is_some() {
+        state.flipbooks.clone_from(&sheets);
+    }
+    match &state.material {
+        Some(material) if painted.is_some() || sheets.is_some() => {
             if let Some(mut material) = materials.get_mut(material) {
-                material.layers = handle;
+                if let Some(painted) = painted {
+                    material.layers = painted;
+                }
+                if let Some(sheets) = sheets {
+                    material.sheets = sheets;
+                }
             }
         }
+        Some(_) => {}
         None => {
-            let material = materials.add(FxMaterial { layers: handle });
+            let Some(painted) = painted else {
+                return;
+            };
+            // Until the sheets are whole, what draws them draws nothing.
+            let sheets = state.flipbooks.clone();
+            let material = materials.add(FxMaterial {
+                layers: painted,
+                sheets: sheets.unwrap_or_else(|| images.add(empty_array())),
+            });
             for batch in &batches {
                 commands
                     .entity(batch)
                     .insert(MeshMaterial3d(material.clone()));
             }
-            layers.material = Some(material);
+            state.material = Some(material);
         }
     }
-    layers.built = true;
 }
 
-/// The stacked layers with a full mip chain each (box filtered), sampled
-/// with repeat and trilinear filtering; `None` for an image that is not
-/// eight-bit RGBA.
-pub(crate) fn mipmapped(image: &Image) -> Option<Image> {
-    use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-    let size = image.texture_descriptor.size;
-    let layers = size.depth_or_array_layers.max(1);
-    let (width, height) = (size.width, size.height);
-    if image.texture_descriptor.format != TextureFormat::Rgba8Unorm || width != height {
-        return None;
+/// Mip levels of a flipbook sheet: an 8 × 8 sheet's 256 px cells go down
+/// to 8 px, small enough for the farthest puff; on past that its cells
+/// would be single pixels that bleed into each other. `fx.wesl` too.
+const SHEET_LEVELS: u32 = 6;
+/// Rows of a mip level made between looks at the frame's budget.
+const MIP_ROWS: usize = 64;
+
+/// Layers an array of `layers` is made with: on WebGL2 wgpu tells a
+/// texture's kind by its shape (wgpu-hal 30's gles `get_info_from_desc`),
+/// taking a single layer for a plain image and square layers by the six for
+/// a cube map, so there such an array gets an empty layer more.
+fn padded(layers: u32, webgl2: bool) -> u32 {
+    if webgl2 && (layers == 1 || layers.is_multiple_of(6)) {
+        layers + 1
+    } else {
+        layers
     }
-    let data = image.data.as_ref()?;
-    let levels = 32 - width.leading_zeros();
-    let layer_bytes = (width * height * 4) as usize;
-    let mut out = Vec::with_capacity(layer_bytes * layers as usize * 4 / 3 + 64);
-    for layer in 0..layers as usize {
-        let mut level = data
-            .get(layer * layer_bytes..(layer + 1) * layer_bytes)?
-            .to_vec();
-        let mut side = width as usize;
-        out.extend_from_slice(&level);
-        for _ in 1..levels {
-            let half = (side / 2).max(1);
-            let mut next = vec![0u8; half * half * 4];
-            for y in 0..half {
-                for x in 0..half {
+}
+
+/// Where an array's sheets would be, while there are none: clear, so
+/// nothing shows.
+fn empty_array() -> Image {
+    array_of(1, 2, 1, vec![0; 8])
+}
+
+/// A mipmapped array in the making, from a stack of square layers: each
+/// level box filtered from the one above, which keeps a power-of-two
+/// flipbook cell's pixels its own.
+struct MipWork {
+    side: usize,
+    layers: usize,
+    levels: u32,
+    /// Bytes of one layer, every level.
+    layer_bytes: usize,
+    data: Vec<u8>,
+    /// The layer, level and row next to make.
+    at: (usize, u32, usize),
+}
+
+impl MipWork {
+    /// The work `image` needs, `levels` levels deep or all the way down;
+    /// `None` for an image that is not square eight-bit RGBA layers.
+    fn new(image: &Image, levels: Option<u32>) -> Option<Self> {
+        use bevy::render::render_resource::TextureFormat;
+        let size = image.texture_descriptor.size;
+        let (side, layers) = (size.width, size.depth_or_array_layers.max(1));
+        let bytes = side as usize * side as usize * 4 * layers as usize;
+        if image.texture_descriptor.format != TextureFormat::Rgba8Unorm
+            || side != size.height
+            || !side.is_power_of_two()
+            || image.data.as_ref().is_none_or(|data| data.len() < bytes)
+        {
+            return None;
+        }
+        let full = side.ilog2() + 1;
+        let levels = levels.map_or(full, |levels| levels.min(full));
+        let layer_bytes = (0..levels)
+            .map(|level| level_bytes(side as usize, level))
+            .sum();
+        let made = padded(layers, crate::graphics::webgl2()) as usize;
+        Some(Self {
+            side: side as usize,
+            layers: layers as usize,
+            levels,
+            layer_bytes,
+            data: vec![0; layer_bytes * made],
+            at: (0, 0, 0),
+        })
+    }
+
+    /// Makes the next few rows; true once there are none left.
+    fn step(&mut self, source: &[u8]) -> bool {
+        let (layer, level, row) = self.at;
+        if layer == self.layers {
+            return true;
+        }
+        let side = self.side >> level;
+        let to = (row + MIP_ROWS).min(side);
+        let out = &mut self.data[layer * self.layer_bytes..][..self.layer_bytes];
+        let stride = side * 4;
+        if level == 0 {
+            let from = &source[layer * stride * side..][row * stride..to * stride];
+            out[row * stride..to * stride].copy_from_slice(from);
+        } else {
+            let start: usize = (0..level).map(|l| level_bytes(self.side, l)).sum();
+            let (above, here) = out.split_at_mut(start);
+            let above = &above[start - level_bytes(self.side, level - 1)..];
+            let rows = here[row * stride..to * stride].chunks_exact_mut(stride);
+            for (pair, row) in above[row * stride * 4..].chunks_exact(stride * 4).zip(rows) {
+                let (top, bottom) = pair.split_at(stride * 2);
+                let texels = top.chunks_exact(8).zip(bottom.chunks_exact(8));
+                for (texel, (a, b)) in row.chunks_exact_mut(4).zip(texels) {
                     for c in 0..4 {
-                        let at = |dx: usize, dy: usize| {
-                            u32::from(
-                                level[(((y * 2 + dy).min(side - 1)) * side
-                                    + (x * 2 + dx).min(side - 1))
-                                    * 4
-                                    + c],
-                            )
-                        };
-                        next[(y * half + x) * 4 + c] =
-                            ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8;
+                        let sum = [a[c], a[c + 4], b[c], b[c + 4]].map(u32::from);
+                        texel[c] = ((sum.iter().sum::<u32>() + 2) / 4) as u8;
                     }
                 }
             }
-            out.extend_from_slice(&next);
-            level = next;
-            side = half;
         }
+        self.at = if to < side {
+            (layer, level, to)
+        } else if level + 1 < self.levels {
+            (layer, level + 1, 0)
+        } else {
+            (layer + 1, 0, 0)
+        };
+        self.at.0 == self.layers
     }
+
+    fn finish(self) -> Image {
+        let layers = (self.data.len() / self.layer_bytes) as u32;
+        array_of(self.side as u32, layers, self.levels, self.data)
+    }
+}
+
+/// Bytes of `level` of a layer `side` texels across.
+fn level_bytes(side: usize, level: u32) -> usize {
+    (side >> level).pow(2) * 4
+}
+
+/// A linear RGBA array texture, sampled with repeat and trilinear
+/// filtering.
+fn array_of(side: u32, layers: u32, levels: u32, data: Vec<u8>) -> Image {
+    use bevy::render::render_resource::{
+        Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+    };
     let mut array = Image::new_uninit(
         Extent3d {
-            width,
-            height,
+            width: side,
+            height: side,
             depth_or_array_layers: layers,
         },
         TextureDimension::D2,
         TextureFormat::Rgba8Unorm,
         RenderAssetUsages::RENDER_WORLD,
     );
-    array.data = Some(out);
+    array.data = Some(data);
     array.texture_descriptor.mip_level_count = levels;
-    array.texture_view_descriptor = Some(bevy::render::render_resource::TextureViewDescriptor {
-        dimension: Some(bevy::render::render_resource::TextureViewDimension::D2Array),
+    array.texture_view_descriptor = Some(TextureViewDescriptor {
+        dimension: Some(TextureViewDimension::D2Array),
         ..default()
     });
     array.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
@@ -1350,7 +1572,7 @@ pub(crate) fn mipmapped(image: &Image) -> Option<Image> {
         address_mode_v: bevy::image::ImageAddressMode::Repeat,
         ..ImageSamplerDescriptor::linear()
     });
-    Some(array)
+    array
 }
 
 /// Copies each effect shape out of the GLB once it has loaded.
@@ -1715,6 +1937,165 @@ mod tests {
             out.indices.len() / 3
         );
         assert_eq!(fx.particle_count(), limits.particles);
+    }
+}
+
+#[cfg(test)]
+mod sheet_tests {
+    use super::*;
+
+    /// An emitter of a sheet `grid` cells a side.
+    fn book(grid: u8, fps: f32) -> Emitter {
+        Emitter {
+            grid,
+            fps,
+            frames: 1,
+            ..Registry::embedded().emitters()[0]
+        }
+    }
+
+    #[test]
+    fn a_sheet_plays_every_cell_once_or_loops_blending_into_the_next() {
+        // Once over its life: the first cell at its start, the last at its
+        // end, and halfway between two cells an even mix of them.
+        let once = book(4, 0.0);
+        assert_eq!(sheet_cells(&once, 0.0, 0.0), [4, 0, 1, 0]);
+        assert_eq!(sheet_cells(&once, 9.0, 0.5 / 15.0), [4, 0, 1, 128]);
+        assert_eq!(sheet_cells(&once, 9.0, 1.0), [4, 15, 15, 0]);
+        // The blend never jumps: cell and mix advance evenly.
+        let at = |t: f32| {
+            let [_, shown, next, mix] = sheet_cells(&once, 0.0, t);
+            assert!(next == shown + 1 || (next == 15 && shown == 15));
+            f32::from(shown) + f32::from(mix) / 255.0
+        };
+        for i in 0..1000 {
+            let t = i as f32 / 1000.0;
+            assert!((at(t) - t * 15.0).abs() < 0.01, "{t}");
+        }
+        // At its own rate it loops, the last cell blending into the first.
+        let loops = book(8, 10.0);
+        assert_eq!(sheet_cells(&loops, 0.25, 0.9), [8, 2, 3, 128]);
+        assert_eq!(sheet_cells(&loops, 6.35, 0.9)[1..3], [63, 0]);
+        assert_eq!(sheet_cells(&loops, 6.45, 0.9)[1..3], [0, 1]);
+        // A painted layer has none, and a strip's cells wrap.
+        assert_eq!(sheet_cells(&book(0, 10.0), 0.5, 0.5), [0; 4]);
+        assert_eq!(tiled([8, 2, 3, 0]), [0x88, 2, 3, 0]);
+        assert_eq!(tiled([0; 4]), [0; 4]);
+        // The shader reads the same flag and the same last mip level.
+        let shader = include_str!("fx.wesl");
+        assert!(shader.contains(&format!("const TILED: u32 = {TILED}u;")));
+        assert!(shader.contains(&format!("const SHEET_TOP: f32 = {}.0;", SHEET_LEVELS - 1)));
+    }
+
+    /// A stack of `layers` squares of `side`, texel (x, y) of layer `l`
+    /// painted by `paint`.
+    fn stack(side: u32, layers: u32, paint: impl Fn(u32, u32, u32) -> [u8; 4]) -> Image {
+        let mut data = Vec::new();
+        for l in 0..layers {
+            for y in 0..side {
+                for x in 0..side {
+                    data.extend(paint(x, y, l));
+                }
+            }
+        }
+        array_of(side, layers, 1, data)
+    }
+
+    fn mipped(image: &Image, levels: Option<u32>) -> Image {
+        let mut work = MipWork::new(image, levels).unwrap();
+        let mut steps = 0;
+        while !work.step(image.data.as_ref().unwrap()) {
+            steps += 1;
+            assert!(steps < 10_000);
+        }
+        work.finish()
+    }
+
+    #[test]
+    fn a_sheets_mips_stop_before_its_cells_bleed_into_each_other() {
+        // Every other 64 px cell solid: in every level each cell stays all
+        // one or all the other.
+        let image = stack(512, 2, |x, y, l| {
+            [((x / 64 + y / 64 + l) % 2) as u8 * 255; 4]
+        });
+        let array = mipped(&image, Some(SHEET_LEVELS));
+        assert_eq!(array.texture_descriptor.mip_level_count, SHEET_LEVELS);
+        let data = array.data.unwrap();
+        let mut at = 0;
+        for l in 0..2 {
+            for level in 0..SHEET_LEVELS {
+                let (side, cell) = (512 >> level, 64 >> level);
+                for y in 0..side {
+                    for x in 0..side {
+                        let expected = ((x / cell + y / cell + l) % 2) as u8 * 255;
+                        assert_eq!(data[at], expected, "{l} {level} {x} {y}");
+                        at += 4;
+                    }
+                }
+            }
+        }
+        assert_eq!(at, data.len());
+    }
+
+    #[test]
+    fn layers_keep_their_whole_chain_at_either_size() {
+        for side in [256, 512] {
+            let image = stack(side, 3, |x, _, l| [(x * 255 / side) as u8, l as u8, 0, 255]);
+            let array = mipped(&image, None);
+            assert_eq!(
+                array.texture_descriptor.mip_level_count,
+                side.ilog2() + 1,
+                "down to one texel"
+            );
+            let data = array.data.unwrap();
+            // The last texel of each layer is its average.
+            let layer = data.len() / 3;
+            for l in 0..3 {
+                let [r, g, b, a] = data[(l + 1) * layer - 4..][..4] else {
+                    unreachable!()
+                };
+                assert!((125..=131).contains(&r), "{r}");
+                assert_eq!((g, b, a), (l as u8, 0, 255));
+            }
+        }
+        // Anything but square power-of-two layers is refused.
+        assert!(MipWork::new(&stack(6, 1, |_, _, _| [0; 4]), None).is_none());
+    }
+
+    #[test]
+    fn webgl2_arrays_are_never_mistaken_for_an_image_or_a_cube_map() {
+        for layers in 1..=24 {
+            assert_eq!(padded(layers, false), layers);
+            let made = padded(layers, true);
+            assert!(made == layers || made == layers + 1);
+            assert!(made > 1 && made % 6 != 0, "{layers}");
+        }
+        let empty = empty_array();
+        assert_eq!(empty.texture_descriptor.size.depth_or_array_layers, 2);
+    }
+
+    /// What building one 2048 px sheet costs: `cargo test -p arena-client
+    /// --lib cost_of_a_sheets_mips -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a timing to read, not a check"]
+    fn cost_of_a_sheets_mips() {
+        let image = stack(2048, 1, |x, y, _| [x as u8, y as u8, 7, 255]);
+        let start = std::time::Instant::now();
+        let mut work = MipWork::new(&image, Some(SHEET_LEVELS)).unwrap();
+        let mut longest = 0.0_f64;
+        loop {
+            let step = std::time::Instant::now();
+            let done = work.step(image.data.as_ref().unwrap());
+            longest = longest.max(step.elapsed().as_secs_f64() * 1000.0);
+            if done {
+                break;
+            }
+        }
+        println!(
+            "a 2048 px sheet: {:.1} ms in all, {longest:.2} ms in its longest step, {} bytes",
+            start.elapsed().as_secs_f64() * 1000.0,
+            work.finish().data.unwrap().len()
+        );
     }
 }
 

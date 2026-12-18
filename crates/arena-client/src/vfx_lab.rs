@@ -124,6 +124,8 @@ impl Plugin for LabPlugin {
         let Some(request) = app.world().get_resource::<LabRequest>().cloned() else {
             return;
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        reload::begin();
         let Some(lab) = Lab::resolve(&request.0) else {
             error!("the VFX lab knows no class or look `{}`", request.0);
             return;
@@ -390,11 +392,55 @@ mod reload {
         next: f32,
     }
 
-    fn sources() -> [PathBuf; 2] {
+    /// The looks the lab reads: assets/data/visuals.toml, or the file
+    /// `ARENA_VISUALS` names, to try looks without editing the shipped
+    /// ones.
+    fn visuals() -> PathBuf {
+        std::env::var_os("ARENA_VISUALS").map_or_else(
+            || {
+                PathBuf::from(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../assets/data/visuals.toml"
+                ))
+            },
+            PathBuf::from,
+        )
+    }
+
+    /// Reads the looks as they are on disk now, over those built in, so a
+    /// tuning edit needs no rebuild.
+    pub(super) fn begin() {
+        let path = visuals();
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            replace(&path, &text);
+        }
+    }
+
+    /// Makes `text` the registry; an invalid one is reported and ignored.
+    fn replace(path: &std::path::Path, text: &str) -> bool {
+        match Registry::parse(text, arena_sim::data::CombatData::embedded()) {
+            Ok(registry) => {
+                Registry::replace(registry);
+                info!("VFX lab: looks from {}", path.display());
+                true
+            }
+            Err(errors) => {
+                error!(
+                    "VFX lab: {} is invalid:\n{}",
+                    path.display(),
+                    errors.join("\n")
+                );
+                false
+            }
+        }
+    }
+
+    fn sources() -> [PathBuf; 3] {
         let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         [
-            root.join("assets/data/visuals.toml"),
+            visuals(),
             root.join("assets/vfx/effects.png"),
+            root.join("assets/vfx/sheets.png"),
         ]
     }
 
@@ -403,8 +449,10 @@ mod reload {
     }
 
     /// Twice a second: an edited visuals.toml replaces the registry (an
-    /// invalid one is reported and ignored); an edited effects.png is
-    /// copied where the client serves it from and reloaded.
+    /// invalid one is reported and ignored); an edited effects.png or
+    /// sheets.png is copied where the client serves it from and reloaded.
+    /// The files `[fx_assets]` names and their sizes are read once, as the
+    /// lab starts.
     pub(super) fn watch(
         mut watched: Local<Watched>,
         time: Res<Time>,
@@ -437,28 +485,20 @@ mod reload {
                 let Ok(text) = std::fs::read_to_string(&path) else {
                     continue;
                 };
-                match Registry::parse(&text, arena_sim::data::CombatData::embedded()) {
-                    Ok(registry) => {
-                        Registry::replace(registry);
-                        // Effects in flight refer to the old emitters.
-                        practice.vfx.fx.clear();
-                        info!("VFX lab: reloaded {}", path.display());
-                    }
-                    Err(errors) => {
-                        error!(
-                            "VFX lab: {} is invalid:\n{}",
-                            path.display(),
-                            errors.join("\n")
-                        );
-                    }
+                if replace(&path, &text) {
+                    // Effects in flight refer to the old emitters.
+                    practice.vfx.fx.clear();
                 }
             } else {
-                let served = PathBuf::from(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../web/public/assets/vfx/effects.png"
-                ));
+                let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                    continue;
+                };
+                let served = format!(
+                    "{}/../../web/public/assets/vfx/{name}",
+                    env!("CARGO_MANIFEST_DIR")
+                );
                 if std::fs::copy(&path, &served).is_ok() {
-                    server.reload("vfx/effects.png");
+                    server.reload(format!("vfx/{name}"));
                     info!("VFX lab: reloaded {}", path.display());
                 }
             }

@@ -38,6 +38,10 @@ cp assets/hub/textures/*.jpg web/public/assets/hub/textures/
 rm -rf web/public/assets/vfx
 mkdir -p web/public/assets/vfx
 cp assets/vfx/effects.png assets/vfx/shapes.glb web/public/assets/vfx/
+# The flipbook sheets, once there are any.
+if [[ -f assets/vfx/sheets.png ]]; then
+  cp assets/vfx/sheets.png web/public/assets/vfx/
+fi
 rm -rf web/public/assets/maps
 mkdir -p web/public/assets/maps
 cp assets/maps/*.json web/public/assets/maps/

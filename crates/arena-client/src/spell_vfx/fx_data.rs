@@ -25,6 +25,8 @@ const MAX_RATE: f32 = 400.0;
 const MAX_BURST: u32 = 128;
 const MAX_BRIGHTNESS: f32 = 16.0;
 const MAX_EMITTERS: usize = 8;
+/// Most flipbook sheets: each 2048 px one is 22 MB on the GPU.
+const MAX_SHEETS: usize = 12;
 /// Keys a curve may have.
 pub(crate) const MAX_KEYS: usize = 4;
 /// The shader's scrolling noise: always the texture array's first layer.
@@ -41,6 +43,36 @@ pub(crate) struct FxAssets {
     pub layers: Vec<String>,
     /// A served GLB holding one mesh per [`ShapeName`].
     pub shapes: String,
+    /// A served PNG of flipbook sheets stacked vertically, each
+    /// `sheet_size` square and cut into the cells its entry of
+    /// `sheet_layers` says; linear data: red is heat, green the erosion
+    /// map, blue the light on a painted element, alpha its coverage. All
+    /// three together, or none.
+    #[serde(default)]
+    pub sheets: Option<String>,
+    #[serde(default)]
+    pub sheet_size: u32,
+    #[serde(default)]
+    pub sheet_layers: Vec<Sheet>,
+}
+
+/// One flipbook sheet: its name, and its cells a side (4 or 8), read left
+/// to right, then top to bottom.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Sheet {
+    pub name: String,
+    pub grid: u32,
+}
+
+impl FxAssets {
+    /// The sheet called `name`, by its number.
+    fn sheet(&self, name: &str) -> Option<(u16, &Sheet)> {
+        self.sheet_layers
+            .iter()
+            .position(|sheet| sheet.name == name)
+            .map(|i| (i as u16, &self.sheet_layers[i]))
+    }
 }
 
 /// What a look is for, kept apart by the lab and the tests.
@@ -329,7 +361,7 @@ impl ShapeName {
 #[serde(deny_unknown_fields)]
 pub(crate) struct EmitterFile {
     pub kind: Kind,
-    /// A layer of `fx_assets.layers`.
+    /// A layer of `fx_assets.layers`, or a sheet of `sheet_layers`.
     pub sprite: String,
     #[serde(default)]
     pub blend: Blend,
@@ -394,10 +426,11 @@ pub(crate) struct EmitterFile {
     /// Seconds of motion a velocity-aligned quad is stretched by.
     #[serde(default)]
     pub stretch: f32,
-    /// Flipbook cells in the layer: 1, 4 (2×2) or 16 (4×4).
+    /// Flipbook cells in the layer: 1, 4 (2×2) or 16 (4×4). A sheet has
+    /// its own.
     #[serde(default = "one_u32")]
     pub frames: u32,
-    /// Flipbook cells a second; 0 plays them once over the life.
+    /// Flipbook cells a second, looping; 0 plays them once over the life.
     #[serde(default)]
     pub fps: f32,
     /// Metres across (a mesh: times its `scale`).
@@ -565,7 +598,10 @@ pub(crate) fn linear(swatch: palette::Swatch) -> Vec3 {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Emitter {
     pub kind: Kind,
+    /// Its layer, or with a `grid` its sheet.
     pub layer: u16,
+    /// A flipbook sheet's cells a side; 0 for a painted layer.
+    pub grid: u8,
     pub blend: Blend,
     pub at: At,
     pub offset: Vec3,
@@ -727,11 +763,13 @@ pub(crate) fn resolve_emitters(
     let mut index = BTreeMap::new();
     for (id, e) in emitters {
         index.insert(id.clone(), out.len() as u16);
-        let layer = assets
-            .layers
-            .iter()
-            .position(|name| *name == e.sprite)
-            .unwrap_or(0) as u16;
+        let (layer, grid) = match assets.sheet(&e.sprite) {
+            Some((layer, sheet)) => (layer, sheet.grid as u8),
+            None => {
+                let layer = assets.layers.iter().position(|name| *name == e.sprite);
+                (layer.unwrap_or(0) as u16, 0)
+            }
+        };
         let mut color = [Hue::Glow; MAX_KEYS];
         for (slot, key) in color.iter_mut().zip(&e.color) {
             *slot = Hue::parse(key).unwrap_or(Hue::Glow);
@@ -739,6 +777,7 @@ pub(crate) fn resolve_emitters(
         out.push(Emitter {
             kind: e.kind,
             layer,
+            grid,
             blend: e.blend,
             at: e.at,
             offset: Vec3::from(e.offset),
@@ -900,10 +939,15 @@ pub(crate) fn check_assets(assets: &FxAssets, errors: &mut Vec<String>) {
             assets.layer_size
         ));
     }
+    check_sheets(assets, errors);
     for (which, path, ext) in [
-        ("texture", &assets.texture, ".png"),
-        ("shapes", &assets.shapes, ".glb"),
+        ("texture", Some(&assets.texture), ".png"),
+        ("shapes", Some(&assets.shapes), ".glb"),
+        ("sheets", assets.sheets.as_ref(), ".png"),
     ] {
+        let Some(path) = path else {
+            continue;
+        };
         let ok = path.starts_with("vfx/") && path.ends_with(ext) && !path.contains("..");
         if !ok {
             errors.push(format!(
@@ -913,11 +957,52 @@ pub(crate) fn check_assets(assets: &FxAssets, errors: &mut Vec<String>) {
     }
 }
 
-/// Checks one emitter against the layers it may draw.
+/// Checks the flipbook sheets: a file, a size and its sheets together, or
+/// none of them; each named once, apart from the layers, and cut 4 or 8 a
+/// side.
+fn check_sheets(assets: &FxAssets, errors: &mut Vec<String>) {
+    let sheets = &assets.sheet_layers;
+    if assets.sheets.is_none() && sheets.is_empty() && assets.sheet_size == 0 {
+        return;
+    }
+    if assets.sheets.is_none() || !(1..=MAX_SHEETS).contains(&sheets.len()) {
+        errors.push(format!(
+            "{PATH}: `fx_assets.sheets` (a file), `sheet_size` and `sheet_layers` (1 to {MAX_SHEETS} sheets, here {}) come together",
+            sheets.len()
+        ));
+    }
+    if ![512, 1024, 2048].contains(&assets.sheet_size) {
+        errors.push(format!(
+            "{PATH}: `fx_assets.sheet_size` {} must be 512, 1024 or 2048",
+            assets.sheet_size
+        ));
+    }
+    for (i, sheet) in sheets.iter().enumerate() {
+        let name = &sheet.name;
+        if !arena_sim::data::is_vfx_id(name) {
+            errors.push(format!(
+                "{PATH}: `fx_assets.sheet_layers` `{name}` must be lowercase words joined by hyphens"
+            ));
+        }
+        if ![4, 8].contains(&sheet.grid) {
+            errors.push(format!(
+                "{PATH}: `fx_assets.sheet_layers` `{name}`: `grid` {} must be 4 or 8",
+                sheet.grid
+            ));
+        }
+        if assets.layers.contains(name) || sheets[..i].iter().any(|s| s.name == *name) {
+            errors.push(format!(
+                "{PATH}: `fx_assets.sheet_layers` `{name}` is already the name of a layer or a sheet"
+            ));
+        }
+    }
+}
+
+/// Checks one emitter against the layers and sheets it may draw.
 pub(crate) fn check_emitter(
     id: &str,
     e: &EmitterFile,
-    layers: &[String],
+    assets: &FxAssets,
     errors: &mut Vec<String>,
 ) {
     let at = format!("emitters.{id}");
@@ -926,9 +1011,16 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: an emitter's id is lowercase letters and digits in words joined by single hyphens"
         ));
     }
-    if !layers.contains(&e.sprite) {
+    let sheet = assets.sheet(&e.sprite).is_some();
+    if !sheet && !assets.layers.contains(&e.sprite) {
         errors.push(format!(
-            "{PATH}: `{at}.sprite` `{}` is not a layer of `fx_assets.layers` (a missing texture)",
+            "{PATH}: `{at}.sprite` `{}` is not a layer of `fx_assets.layers` nor a sheet of `sheet_layers` (a missing texture)",
+            e.sprite
+        ));
+    }
+    if sheet && e.frames != 1 {
+        errors.push(format!(
+            "{PATH}: `{at}`: `{}` is a sheet and has its own cells; `frames` is for a layer",
             e.sprite
         ));
     }

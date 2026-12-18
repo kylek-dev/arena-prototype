@@ -290,3 +290,70 @@ fn a_pinned_emitter_stays_where_its_moment_began() {
     assert!(practice.vfx.fx.queued(pinned).is_empty());
     assert_eq!(practice.vfx.fx.particle_count(), 0);
 }
+
+/// The shipped file with two sheets named in `[fx_assets]`.
+fn with_sheets(text: &str, sheets: &str) -> String {
+    // Once the shipped file names sheets of its own, these replace them.
+    let start = text.find("[fx_assets]").unwrap();
+    let end = start + text[start..].find("\n\n").unwrap();
+    let assets: String = text[start..end]
+        .lines()
+        .filter(|line| !line.starts_with("sheet"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    format!("{}{assets}{sheets}{}", &text[..start], &text[end..])
+}
+
+const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"t-fire\", grid = 4 }, { name = \"t-smoke\", grid = 8 }]\n";
+
+#[test]
+fn an_emitter_may_play_a_flipbook_sheet() {
+    let emitters = r#"
+[emitters.t-puff]
+kind = "sprite"
+sprite = "t-smoke"
+blend = "alpha"
+size = [1.0]
+life = [1.0, 1.0]
+"#;
+    let whole = with_sheets(&text(emitters, "\"t-puff\"", 600, ""), SHEETS);
+    let (registry, [puff]) = demo(&whole, ["t-puff"]);
+    let emitter = &registry.emitters()[usize::from(puff)];
+    assert_eq!((emitter.layer, emitter.grid, emitter.frames), (1, 8, 1));
+    // Every painted layer's emitter keeps its layer.
+    for (id, e) in &toml::from_str::<registry::File>(&whole).unwrap().emitters {
+        let (_, [index]) = demo(&whole, [id.as_str()]);
+        let resolved = &registry.emitters()[usize::from(index)];
+        if id != "t-puff" && resolved.grid == 0 {
+            let layers = &registry.fx_assets().unwrap().layers;
+            assert_eq!(layers[usize::from(resolved.layer)], e.sprite, "{id}");
+        }
+    }
+}
+
+#[test]
+fn bad_sheets_are_refused_naming_each_problem() {
+    let emitters = r#"
+[emitters.t-puff]
+kind = "sprite"
+sprite = "t-smoke"
+size = [1.0]
+"#;
+    let base = text(emitters, "\"t-puff\"", 600, "");
+    for (from, to, problem) in [
+        ("grid = 8", "grid = 5", "`grid` 5 must be 4 or 8"),
+        ("2048", "1000", "`fx_assets.sheet_size` 1000"),
+        ("\"t-fire\"", "\"glow\"", "`glow` is already the name"),
+        ("\"t-fire\"", "\"t-smoke\"", "`t-smoke` is already the name"),
+        ("vfx/sheets.png", "../sheets.png", "fx_assets.sheets"),
+        ("sheets = \"vfx/sheets.png\"\n", "", "come together"),
+        ("\"t-smoke\"", "\"t-steam\"", "nor a sheet"),
+    ] {
+        assert!(SHEETS.contains(from), "{from}");
+        let errors = refused(&with_sheets(&base, &SHEETS.replacen(from, to, 1)));
+        assert!(errors.contains(problem), "{problem}: {errors}");
+    }
+    // A sheet has its own cells.
+    let errors = refused(&with_sheets(&format!("{base}frames = 4\n"), SHEETS));
+    assert!(errors.contains("has its own cells"), "{errors}");
+}

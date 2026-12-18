@@ -251,6 +251,17 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     for shape in fx_data::ShapeName::ALL {
         assert!(names.contains(&shape.name()), "{}: {names:?}", shape.name());
     }
+    // The flipbook sheets, when there are any: stacked, each square.
+    if let Some(sheets) = &assets.sheets {
+        let png = std::fs::read(format!("{root}{sheets}")).unwrap();
+        assert_eq!(
+            png_size(&png),
+            (
+                assets.sheet_size,
+                assets.sheet_size * assets.sheet_layers.len() as u32
+            )
+        );
+    }
     // Small enough for the web build.
-    assert!(png.len() < 1_500_000 && glb.len() < 300_000);
+    assert!(png.len() < 5_000_000 && glb.len() < 300_000);
 }

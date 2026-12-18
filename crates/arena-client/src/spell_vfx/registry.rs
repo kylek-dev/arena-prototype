@@ -723,7 +723,7 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
     };
     fx_data::check_assets(assets, errors);
     for (id, emitter) in &file.emitters {
-        fx_data::check_emitter(id, emitter, &assets.layers, errors);
+        fx_data::check_emitter(id, emitter, assets, errors);
     }
     for (id, look) in &file.fx {
         fx_data::check_look(id, look, &file.emitters, errors);
