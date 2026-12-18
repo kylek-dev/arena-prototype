@@ -229,6 +229,25 @@ export type StartupState = {
    * its sweep has got, and whether it is done (true outside a hub world).
    * Absent from older clients. */
   hub?: { ready: boolean; loaded: number; total: number; warm?: number };
+  /** What loading sent to the GPU while a loading screen was up: the most
+   * bytes of textures and meshes in one frame, all of them, and the most
+   * render pipelines created in one frame (the user's audio crackled while
+   * bursts of them kept the GPU driver busy, 2026-12-17). For `?debug`;
+   * absent from older clients. */
+  gpu?: GpuLoad;
+};
+
+export type GpuLoad = { maxFrameBytes: number; totalBytes: number; maxFramePipelines: number };
+
+const isGpuLoad = (gpu: unknown) => {
+  const g = gpu as GpuLoad;
+  return (
+    !!g &&
+    [g.maxFrameBytes, g.totalBytes, g.maxFramePipelines].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ) &&
+    g.maxFrameBytes <= g.totalBytes
+  );
 };
 
 const isWarm = (warm: unknown) =>
@@ -354,7 +373,8 @@ function validStartup(value: unknown): value is StartupState {
       (!!s.hub &&
         typeof s.hub.ready === "boolean" &&
         isCount(s.hub.loaded, s.hub.total) &&
-        isWarm(s.hub.warm)))
+        isWarm(s.hub.warm))) &&
+    (s.gpu === undefined || isGpuLoad(s.gpu))
   );
 }
 

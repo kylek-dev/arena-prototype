@@ -165,54 +165,103 @@ fn is_hub_model(path: &bevy::asset::AssetPath) -> bool {
     path.path().starts_with("hub/models")
 }
 
-/// Give textures embedded in character and hub glTFs the same mip chain as
-/// arena textures. glTF images load without mips, so distant models shimmer
-/// and sample neighbouring UV islands as specks. Character colour textures
-/// get mips; hub models get them for their normal maps too, which are seen
-/// from much farther away. Runs once per newly added image, a few
-/// milliseconds' worth a frame: the town's textures arrive in bursts, and
-/// doing them all at once held the page's only thread for seconds.
-pub fn mip_model_textures(
-    mut events: MessageReader<AssetEvent<Image>>,
-    server: Res<AssetServer>,
-    mut images: ResMut<Assets<Image>>,
-    mut mips: ResMut<MipQueue>,
-) {
-    let queue = &mut mips.waiting;
-    for event in events.read() {
-        let AssetEvent::Added { id } = event else {
-            continue;
-        };
-        let Some(path) = server.get_path(*id) else {
-            continue;
-        };
-        let linear_too = if is_hub_model(&path) {
-            true
-        } else if is_character_asset(&path) {
-            false
-        } else {
-            continue;
-        };
-        queue.push_back((*id, linear_too));
-    }
+/// Give textures of character and hub glTFs the same mip chain as arena
+/// textures. glTF images load without mips, so distant models shimmer and
+/// sample neighbouring UV islands as specks. Character colour textures get
+/// mips; hub models get them for their normal maps too, which are seen from
+/// much farther away. Runs a few milliseconds' worth a frame: the town's
+/// textures arrive in bursts, and doing them all at once held the page's
+/// only thread for seconds. [`hold_until_prepared`] queues them.
+pub fn mip_model_textures(mut images: ResMut<Assets<Image>>, mut mips: ResMut<MipQueue>) {
     // What `attach_arena_textures` left of the frame's budget.
     let Some(budget) = models_share(std::mem::take(&mut mips.spent)) else {
         return;
     };
     let start = bevy::platform::time::Instant::now();
     let over = || start.elapsed() > budget;
-    let queue = &mut mips.waiting;
+    let MipQueue { waiting, held, .. } = &mut *mips;
     budgeted(
-        std::iter::from_fn(|| queue.pop_front()),
+        std::iter::from_fn(|| waiting.pop_front()),
         over,
         |(id, linear_too)| {
-            if let Some(mut image) = images.get_mut(id)
-                && mip_chain(&mut image, linear_too)
-            {
-                anisotropic(&mut image.sampler);
+            if let Some(mut image) = images.get_mut(id) {
+                if mip_chain(&mut image, linear_too) {
+                    anisotropic(&mut image.sampler);
+                }
+                release(&mut image, held, id);
             }
         },
     );
+}
+
+/// Keeps images out of the render world while this client still has to
+/// change them: model and arena textures until they have their mips, the
+/// sky until it is viewed as a cube. Bevy sends an image to the GPU in the
+/// frame it is added, and again whole after each change, so every such
+/// texture was uploaded twice: the town's about 1.1 GB more than it needed
+/// on the user's GPU while they loaded (their report of 2026-12-17: driver
+/// work starved their audio). Runs right after the frame's asset events,
+/// before the render world sees them; [`release`] lets each one go.
+pub fn hold_until_prepared(
+    mut events: MessageReader<AssetEvent<Image>>,
+    server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+    mut mips: ResMut<MipQueue>,
+    arena: Option<Res<ArenaTextures>>,
+    sky: Option<Res<crate::sky::Sky>>,
+) {
+    for event in events.read() {
+        let AssetEvent::Added { id } = event else {
+            continue;
+        };
+        let id = *id;
+        let model = server.get_path(id).and_then(|path| model_mips(&path));
+        let arena_normal = arena.as_ref().and_then(|arena| arena.waiting(id));
+        let Some(image) = images.get(id) else {
+            continue;
+        };
+        let model = model.filter(|&linear_too| wants_mips(image, linear_too));
+        let changes = model.is_some()
+            || arena_normal.is_some_and(|normal| wants_mips(image, normal))
+            || sky.as_ref().is_some_and(|sky| sky.waiting(id));
+        if let Some(linear_too) = model {
+            mips.waiting.push_back((id, linear_too));
+        }
+        if changes && let Some(mut image) = images.get_mut(id) {
+            hold(&mut image, &mut mips.held, id);
+        }
+    }
+}
+
+/// Takes an image out of the render world, remembering its usage.
+fn hold(image: &mut Image, held: &mut HeldImages, id: AssetId<Image>) {
+    if image.asset_usage.contains(RenderAssetUsages::RENDER_WORLD) {
+        held.insert(id, image.asset_usage);
+        image.asset_usage.remove(RenderAssetUsages::RENDER_WORLD);
+    }
+}
+
+/// Gives a held image back to the render world, which sends it to the GPU
+/// once, as it now is.
+pub(crate) fn release(image: &mut Image, held: &mut HeldImages, id: AssetId<Image>) {
+    if let Some(usage) = held.remove(&id) {
+        image.asset_usage = usage;
+    }
+}
+
+/// Images held from the render world and the usage each gets back.
+pub(crate) type HeldImages = std::collections::HashMap<AssetId<Image>, RenderAssetUsages>;
+
+/// Whether a model's texture gets mips, and for linear data too: `None`
+/// for images that are not a character's or the hub's.
+fn model_mips(path: &bevy::asset::AssetPath) -> Option<bool> {
+    if is_hub_model(path) {
+        Some(true)
+    } else if is_character_asset(path) {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 /// What is left of the frame's mip budget after arena textures `spent`
@@ -248,11 +297,19 @@ pub struct MipQueue {
     /// What arena textures spent of this frame's budget, before the
     /// models' share (`attach_arena_textures` runs first).
     spent: std::time::Duration,
+    /// Images kept from the GPU until they are ready ([`hold_until_prepared`]),
+    /// with the usage they get back.
+    held: HeldImages,
 }
 
 impl MipQueue {
     pub fn is_empty(&self) -> bool {
         self.waiting.is_empty()
+    }
+
+    /// Gives a held image back to the render world.
+    pub(crate) fn release(&mut self, image: &mut Image, id: AssetId<Image>) {
+        release(image, &mut self.held, id);
     }
 }
 
@@ -294,16 +351,10 @@ pub fn add_mips(image: &mut Image) -> bool {
 /// textures took 2.9 s natively in floats (several times that in the
 /// browser, on its one thread), about four times their JPEG decoding.
 fn mip_chain(image: &mut Image, linear_too: bool) -> bool {
-    let srgb = match image.texture_descriptor.format {
-        TextureFormat::Rgba8UnormSrgb => true,
-        TextureFormat::Rgba8Unorm if linear_too => false,
-        _ => return false,
-    };
-    if image.texture_descriptor.mip_level_count != 1
-        || image.texture_descriptor.size.depth_or_array_layers != 1
-    {
+    if !wants_mips(image, linear_too) {
         return false;
     }
+    let srgb = image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb;
     let Some(base) = image.data.as_ref() else {
         return false;
     };
@@ -401,6 +452,20 @@ fn mip_chain(image: &mut Image, linear_too: bool) -> bool {
     true
 }
 
+/// Whether [`mip_chain`] would give this image mips: a single-layer RGBA8
+/// image with data and none yet (linear data only with `linear_too`).
+fn wants_mips(image: &Image, linear_too: bool) -> bool {
+    let format = match image.texture_descriptor.format {
+        TextureFormat::Rgba8UnormSrgb => true,
+        TextureFormat::Rgba8Unorm => linear_too,
+        _ => false,
+    };
+    format
+        && image.texture_descriptor.mip_level_count == 1
+        && image.texture_descriptor.size.depth_or_array_layers == 1
+        && image.data.is_some()
+}
+
 /// sRGB bytes to 16-bit linear light and back, built once.
 struct SrgbTables {
     to_linear: [u16; 256],
@@ -434,6 +499,13 @@ pub struct ArenaTextures {
 impl ArenaTextures {
     pub(crate) fn ready(&self) -> bool {
         self.pending.iter().all(|p| p.done)
+    }
+    /// Whether `id` is a texture still to be attached, and a normal map.
+    fn waiting(&self, id: AssetId<Image>) -> Option<bool> {
+        self.pending
+            .iter()
+            .find(|p| !p.done && p.image.id() == id)
+            .map(|p| p.normal)
     }
     /// How many of the textures are attached, of how many.
     pub(crate) fn progress(&self) -> (usize, usize) {
@@ -504,6 +576,7 @@ pub fn attach_arena_textures(
             return;
         };
         mip_chain(&mut image, pending.normal);
+        release(&mut image, &mut mips.held, pending.image.id());
         for handle in &pending.materials {
             if let Some(mut material) = materials.get_mut(handle.id()) {
                 if pending.normal {
@@ -680,6 +753,71 @@ mod tests {
         // Arena textures spent it all (or more, doing their one): models wait.
         assert_eq!(models_share(MIP_BUDGET), None);
         assert_eq!(models_share(MIP_BUDGET * 3), None);
+    }
+
+    #[test]
+    fn textures_still_to_change_stay_off_the_gpu_until_they_have_their_mips() {
+        use bevy::asset::{AssetEventSystems, AssetPlugin};
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<StandardMaterial>()
+            .init_resource::<MipQueue>()
+            .add_systems(PostUpdate, hold_until_prepared.after(AssetEventSystems));
+        let image = |mips: u32| {
+            let mut image = Image::new_fill(
+                Extent3d {
+                    width: 8,
+                    height: 8,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                &[200, 100, 50, 255],
+                TextureFormat::Rgba8UnormSrgb,
+                RenderAssetUsages::default(),
+            );
+            image.texture_descriptor.mip_level_count = mips;
+            image
+        };
+        let (arena, other, mipped) = {
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            (
+                images.add(image(1)),
+                images.add(image(1)),
+                images.add(image(4)),
+            )
+        };
+        let pending = |image: &Handle<Image>| Pending {
+            image: image.clone(),
+            materials: Vec::new(),
+            done: false,
+            normal: false,
+        };
+        app.insert_resource(ArenaTextures {
+            pending: vec![pending(&arena), pending(&mipped)],
+        });
+        app.update();
+        let usage = |app: &App, handle: &Handle<Image>| {
+            app.world()
+                .resource::<Assets<Image>>()
+                .get(handle)
+                .unwrap()
+                .asset_usage
+        };
+        // Added this frame: the arena texture is held from the render world
+        // until it has mips; an image nothing changes, or one that already
+        // has mips, goes to the GPU at once.
+        assert_eq!(usage(&app, &arena), RenderAssetUsages::MAIN_WORLD);
+        assert_eq!(usage(&app, &other), RenderAssetUsages::default());
+        assert_eq!(usage(&app, &mipped), RenderAssetUsages::default());
+        // Its mips made and attached, it goes, once, with them.
+        app.add_systems(Update, attach_arena_textures);
+        app.update();
+        let images = app.world().resource::<Assets<Image>>();
+        let attached = images.get(&arena).unwrap();
+        assert_eq!(attached.texture_descriptor.mip_level_count, 4);
+        assert_eq!(attached.asset_usage, RenderAssetUsages::default());
+        assert!(app.world().resource::<MipQueue>().held.is_empty());
     }
 
     #[test]

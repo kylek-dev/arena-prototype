@@ -26,14 +26,26 @@ it("counts long tasks that began before ready, the longest and the share blocked
   trace.task(500, 240);
   trace.task(900, 0);
   // Until ready, the share is of the time so far.
-  expect(trace.summary(1000).longTasks).toEqual({ count: 2, longestMs: 240, blockedPct: 30 });
+  expect(trace.summary(1000).longTasks).toEqual({
+    count: 2,
+    longestMs: 240,
+    longestAtMs: 500,
+    longestPhase: "page",
+    blockedPct: 30,
+  });
   trace.phase("ready", 2000);
   // A task that began before ready but arrived after still counts; later
   // ones are play, not loading.
   trace.task(1900, 100);
   trace.task(2000, 500);
   trace.task(4000, 80);
-  expect(trace.summary(9000).longTasks).toEqual({ count: 3, longestMs: 240, blockedPct: 20 });
+  expect(trace.summary(9000).longTasks).toEqual({
+    count: 3,
+    longestMs: 240,
+    longestAtMs: 500,
+    longestPhase: "page",
+    blockedPct: 20,
+  });
 });
 
 it("never reports more than all of the time blocked", () => {
@@ -42,4 +54,27 @@ it("never reports more than all of the time blocked", () => {
   trace.phase("ready", 1000);
   expect(trace.summary(1000).longTasks.blockedPct).toBe(100);
   expect(new LoadingTrace().summary(0).longTasks.blockedPct).toBe(0);
+});
+
+it("names the phase the longest task began in, to tell what it was", () => {
+  const trace = new LoadingTrace();
+  trace.phase("download", 900);
+  trace.phase("engine", 1300);
+  trace.phase("firstState", 1650);
+  trace.task(1400, 120);
+  // The engine's phases arrive with its states; a long task in the asset
+  // phase is decoding (a GLB's embedded images, one after another).
+  trace.phase("assets", 1700);
+  trace.task(2500, 912);
+  trace.phase("render", 4700);
+  trace.task(4800, 300);
+  expect(trace.summary(5000).longTasks).toMatchObject({
+    longestMs: 912,
+    longestAtMs: 2500,
+    longestPhase: "assets",
+  });
+  expect(new LoadingTrace().summary(0).longTasks).toMatchObject({
+    longestAtMs: null,
+    longestPhase: null,
+  });
 });

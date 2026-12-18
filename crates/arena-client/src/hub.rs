@@ -514,21 +514,9 @@ fn limit_draw_reach(
     }
 }
 
-/// How the hub's models load (`assets/data/loading.toml`).
-const LOADING_TOML: &str = include_str!("../../../assets/data/loading.toml");
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LoadingSettings {
-    hub_models_at_once: usize,
-}
-
 /// Hub models loading at once, from `assets/data/loading.toml` (at least 1).
 fn models_at_once() -> usize {
-    toml::from_str::<LoadingSettings>(LOADING_TOML)
-        .expect("assets/data/loading.toml is valid")
-        .hub_models_at_once
-        .max(1)
+    crate::loading::Settings::get().hub_models_at_once()
 }
 
 /// Models waiting to load and those loading, at most `limit` at a time:

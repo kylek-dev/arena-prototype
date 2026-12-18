@@ -15,8 +15,10 @@ bone they were rigged to instead of being rejected.
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field
+import importlib.util
 import json
 from pathlib import Path
+import shutil
 import struct
 
 import quaternius_character as q
@@ -601,9 +603,37 @@ def assemble(kit, library_path=q.LIBRARY, strafe_path=q.STRAFE_LIBRARY,
     return glb, groups, regions, (low, high)
 
 
+# Finished kits' textures, one file each beside the browser's kit GLBs (`ship_glb`).
+IMAGES = 'images'
+_spec = importlib.util.spec_from_file_location(
+    'share_textures', Path(__file__).resolve().parent / 'hub/share_textures.py')
+share_textures = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(share_textures)
+
+
+def ship_glb(source, target):
+    """Write the kit GLB at `source` to `target` for the browser, its embedded images moved to files
+    in `target`'s `images/` folder (named by content, so kits sharing an image share the file).
+
+    The game's engine decodes a GLB's embedded images one after another in a single task in the
+    browser, holding the page's only thread for the whole kit (about a second for the human male's
+    sixteen 1024-2048 px JPEGs); the user's audio crackled while it loaded (2026-12-17). An image
+    the GLB refers to by path is its own load, decoded in its own task. The source is unchanged.
+    Returns the image files written."""
+    data = source.read_bytes()
+    if len(data) < 20 or struct.unpack_from('<II', data) != (0x46546C67, 2):   # not a glTF 2 binary
+        target.write_bytes(data)
+        return []
+    doc, binary = share_textures.read_glb(data)
+    doc, binary, names = share_textures.externalize(doc, binary, target.parent / IMAGES, IMAGES)
+    target.write_bytes(share_textures.write_glb(doc, binary) if names else data)
+    return names
+
+
 def prebuilt(out, source=PREBUILT):
     """Copy every finished kit under `source` into `out`; return their manifest entries."""
     entries = []
+    shutil.rmtree(out / IMAGES, ignore_errors=True)
     for manifest in sorted(source.glob('*/kit.json')):
         entry = json.loads(manifest.read_text())
         identifier = entry.get('id')
@@ -616,7 +646,7 @@ def prebuilt(out, source=PREBUILT):
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
-        (out / glb.name).write_bytes(glb.read_bytes())
+        ship_glb(glb, out / glb.name)
         # Every kit is drawn at the one shared scale (ADR 0040).
         entries.append({**entry, 'scale': SCALE})
     return entries

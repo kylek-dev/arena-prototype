@@ -23,6 +23,7 @@ mod hub;
 mod humanoid;
 mod lighting;
 mod lightning;
+mod loading;
 mod nameplates;
 mod network;
 mod occlusion;
@@ -423,7 +424,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .add_plugins(plugins)
-        .add_plugins(startup::StartupPlugin)
+        .add_plugins((startup::StartupPlugin, loading::GpuPacingPlugin))
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
@@ -493,6 +494,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_systems(
             PostUpdate,
             (
+                // Before the render world sees this frame's new images.
+                textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
                 publish
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems),

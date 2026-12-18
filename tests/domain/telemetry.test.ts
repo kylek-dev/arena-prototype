@@ -68,7 +68,13 @@ describe("scrubbing", () => {
     reporter.startup(900, {
       phases: { firstState: 900, ready: 20_000 },
       readyMs: 20_000,
-      longTasks: { count: 12, longestMs: 180, blockedPct: 7.5 },
+      longTasks: {
+        count: 12,
+        longestMs: 180,
+        longestAtMs: 2500,
+        longestPhase: "assets",
+        blockedPct: 7.5,
+      },
     });
     expect(JSON.parse(sent[0])).toEqual({
       kind: "startup",
@@ -83,7 +89,13 @@ describe("scrubbing", () => {
     reporter.startup(901, {
       phases: { firstState: 901 },
       readyMs: null,
-      longTasks: { count: 3, longestMs: 90, blockedPct: 4 },
+      longTasks: {
+        count: 3,
+        longestMs: 90,
+        longestAtMs: 950,
+        longestPhase: "firstState",
+        blockedPct: 4,
+      },
     });
     expect(Object.keys(JSON.parse(sent[1])).sort()).toEqual(["first_state_ms", "kind", "page"]);
   });

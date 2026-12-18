@@ -593,8 +593,36 @@ describe("engine snapshot boundary", () => {
       maxHealth: 100,
       startup: { phase: "later", ready: false, pending: 0, timedOut: false },
     },
+    {
+      ...snapshot(),
+      maxHealth: 100,
+      startup: {
+        phase: "render",
+        ready: false,
+        pending: 0,
+        timedOut: false,
+        gpu: { maxFrameBytes: 10, totalBytes: 5, maxFramePipelines: 0 },
+      },
+    },
+    {
+      ...snapshot(),
+      maxHealth: 100,
+      startup: {
+        phase: "render",
+        ready: false,
+        pending: 0,
+        timedOut: false,
+        gpu: { maxFrameBytes: -1, totalBytes: 5, maxFramePipelines: 0 },
+      },
+    },
   ])("rejects incomplete engine data: %j", (raw) => {
     expect(() => adaptSnapshot(raw)).toThrow();
+  });
+
+  it("carries what loading sent to the GPU for ?debug", () => {
+    const gpu = { maxFrameBytes: 8_388_608, totalBytes: 300_000_000, maxFramePipelines: 12 };
+    const startup = { phase: "render", ready: false, pending: 3, timedOut: false, gpu };
+    expect(adaptSnapshot({ ...snapshot(), maxHealth: 100, startup }).startup?.gpu).toEqual(gpu);
   });
 
   it("has explicit availability for every unsupported activation state", () => {
