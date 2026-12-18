@@ -5,10 +5,13 @@
 //! arena-proclab -- --vfx-lab <id> --window` (which also reloads
 //! assets/data/visuals.toml and the effect textures when they change on
 //! disk). `--out sheet.png` takes frames of every look offscreen into a
-//! contact sheet instead.
+//! contact sheet instead, and `--film DIR` draws one whole loop of a look
+//! frame by frame, with a strip of its moments ([`film`]). The native lab's
+//! fighters wear the real character kits ([`kits`]) and its camera is the
+//! game's own by default.
 //!
 //! Every loop seats a fresh round: the caster (actor 0) of the look's
-//! class 9 m from an enemy at a quarter of its health (so an execute
+//! class 9 m (or [`Staging::apart_mm`]) from an enemy at a quarter of its health (so an execute
 //! lands), an ally beside it for spells on a friend, full resources, and
 //! for a class that opens anchors, one of its own beside the enemy (a
 //! Riftcaller's Tear). The cast goes through the practice round's own
@@ -23,6 +26,11 @@ use arena_sim::spells::{SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
 use crate::{ActiveMap, Orbit, Practice};
+
+#[cfg(not(target_arch = "wasm32"))]
+mod film;
+#[cfg(not(target_arch = "wasm32"))]
+mod kits;
 
 /// What the lab was asked to show: a class id or a look id.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -52,11 +60,39 @@ pub(crate) struct Lab {
 }
 
 /// Seconds after a loop's seating that its cast is sent.
-pub(crate) const CAST_AT: f32 = 0.4;
-/// Seconds each loop runs after the cast lands.
-const AFTER: f32 = 2.6;
-/// Metres between the caster and its target.
-const APART_MM: i32 = 9_000;
+pub(crate) const CAST_AT: f32 = 0.5;
+/// Seconds each loop runs after the cast is released: at least three after
+/// the slowest projectile lands, for a long aftermath.
+const AFTER: f32 = 4.0;
+
+/// Where the lab stands its fighters and its camera.
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct Staging {
+    /// Millimetres between the caster and its target.
+    pub apart_mm: i32,
+    pub view: View,
+}
+
+impl Default for Staging {
+    fn default() -> Self {
+        Self {
+            apart_mm: 9_000,
+            view: View::Game,
+        }
+    }
+}
+
+/// Which camera the lab looks through.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// The game's own boom at its default distance and pitch.
+    #[default]
+    Game,
+    /// Low over the caster's shoulder, both fighters in view.
+    Close,
+    /// A few metres from the struck unit.
+    Impact,
+}
 
 impl Lab {
     /// The looks `what` names: every look of class `what` (its abilities',
@@ -148,10 +184,15 @@ impl Plugin for LabPlugin {
         );
         // The plain rules tick (a match would pace it to its server).
         app.insert_resource(lab)
+            .init_resource::<Staging>()
             .insert_resource(Time::<Fixed>::from_seconds(
                 1.0 / arena_sim::TICKS_PER_SECOND as f64,
             ))
-            .add_systems(Update, (keys, drive).chain());
+            .add_systems(Update, (keys, drive).chain())
+            .add_systems(
+                PostUpdate,
+                frame_view.before(bevy::transform::TransformSystems::Propagate),
+            );
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(Update, reload::watch);
     }
@@ -181,11 +222,13 @@ fn keys(keys: Option<Res<ButtonInput<KeyCode>>>, mut lab: ResMut<Lab>) {
 }
 
 /// Seats each loop and sends its cast.
+#[allow(clippy::too_many_arguments)]
 fn drive(
     mut lab: ResMut<Lab>,
     mut practice: ResMut<Practice>,
     mut orbit: ResMut<Orbit>,
     map: Res<ActiveMap>,
+    staging: Res<Staging>,
     startup: Res<crate::startup::State>,
     time: Res<Time>,
     mut windows: Query<&mut Window>,
@@ -201,7 +244,7 @@ fn drive(
             }
         }
         let entry = lab.current().clone();
-        seat(&mut practice, &mut orbit, &map.0, &entry);
+        seat(&mut practice, &mut orbit, &map.0, &entry, staging.apart_mm);
         crate::platform::lab_show(lab.index);
         for mut window in &mut windows {
             let title = format!(
@@ -234,6 +277,7 @@ pub(crate) fn seat(
     orbit: &mut Orbit,
     map: &arena_map::MapFile,
     entry: &Entry,
+    apart_mm: i32,
 ) {
     let classes = vec![
         entry.class,
@@ -243,7 +287,7 @@ pub(crate) fn seat(
     ];
     let mut fresh = Practice::seated(map, classes);
     let mut fighters = fresh.arena.fighters().to_vec();
-    let half = APART_MM / 2;
+    let half = apart_mm / 2;
     // An area round the caster reaches its enemy, or it hits nobody and
     // draws nothing (Repulse Seam).
     let enemy_z = match reach_round_caster(entry.spell) {
@@ -295,8 +339,9 @@ pub(crate) fn seat(
         }
     }
     fighters[1].health = fighters[1].max_health() / 4;
-    // A class that opens anchors gets one of its own beside the enemy.
-    if entry.class == Class::Riftcaller
+    // A spell that uses an anchor finds one of the caster's own beside the
+    // enemy; the others are shown without its glow next to theirs.
+    if entry.spell.definition().anchor.is_some()
         && let Some(tear) = AnchorKind::named("tear")
     {
         fighters[0].anchors = vec![Anchor {
@@ -326,13 +371,56 @@ pub(crate) fn seat(
     fresh.selected = Some(1);
     fresh.player_class = entry.class;
     *practice = fresh;
-    // From behind and to the side of the caster, both in view.
+    // The distance and pitch a round starts with, turned a little so the
+    // caster does not stand in front of its target.
+    // A far enemy is out of that view: it looks up at it, as players do.
+    let start = Orbit::default();
     *orbit = Orbit {
         yaw: practice.facing + 0.2,
-        pitch: 0.42,
-        distance: 12.0,
-        ..default()
+        pitch: if apart_mm > 13_000 { 0.42 } else { start.pitch },
+        ..start
     };
+}
+
+/// Places the camera for the views that are not the game's own, over what
+/// `present` chose this frame.
+fn frame_view(
+    staging: Res<Staging>,
+    startup: Res<crate::startup::State>,
+    practice: Res<Practice>,
+    mut cameras: Query<&mut Transform, With<Camera3d>>,
+) {
+    if staging.view == View::Game || startup.sweep().is_some() {
+        return;
+    }
+    let [caster, target, ..] = practice.arena.fighters() else {
+        return;
+    };
+    let placed = view(
+        staging.view,
+        crate::world(caster.position),
+        crate::world(target.position),
+    );
+    for mut transform in &mut cameras {
+        *transform = placed;
+    }
+}
+
+/// The camera of `view` for fighters standing at `caster` and `target`.
+fn view(view: View, caster: Vec3, target: Vec3) -> Transform {
+    let ahead = (target - caster).normalize_or(Vec3::NEG_Z);
+    let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
+    match view {
+        View::Game | View::Close => {
+            let eye = caster - ahead * 3.2 + right * 2.5 + Vec3::Y * 1.9;
+            let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
+            Transform::from_translation(eye).looking_to(toward, Vec3::Y)
+        }
+        View::Impact => {
+            let eye = target - ahead * 4.0 + right * 2.6 + Vec3::Y * 1.9;
+            Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
+        }
+    }
 }
 
 /// How far an area centred on its caster reaches, if `spell` has one.
@@ -506,7 +594,8 @@ mod reload {
     }
 }
 
-/// The lab run natively: in a window, or offscreen into a contact sheet.
+/// The lab run natively: in a window, or offscreen into a contact sheet or
+/// a film.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native {
     use std::path::PathBuf;
@@ -523,7 +612,9 @@ pub mod native {
     use bevy::window::ExitCondition;
     use bevy::winit::WinitPlugin;
 
-    use super::{CAST_AT, Lab, LabRequest};
+    pub use super::film::Film;
+    use super::{CAST_AT, Lab, LabRequest, film, kits};
+    pub use super::{Staging, View};
 
     /// How to run the lab natively.
     #[derive(Clone, Debug)]
@@ -535,23 +626,38 @@ pub mod native {
         /// Write a contact sheet here (with a `.txt` legend beside it)
         /// instead of opening a window.
         pub out: Option<PathBuf>,
-        /// Each frame of the sheet, in pixels.
+        /// Film one loop of each look instead (see [`Film`]).
+        pub film: Option<Film>,
+        /// Each frame of the sheet or the film, in pixels.
         pub size: UVec2,
+        pub staging: Staging,
     }
 
     /// Seconds after the cast is released that each column of the sheet
     /// is taken; a timed cast adds a column partway through it.
     const AFTER_RELEASE: [f32; 5] = [0.08, 0.22, 0.45, 0.9, 1.8];
 
-    pub fn run(run: Run) {
+    pub fn run(run: Run) -> AppExit {
         let mut app = App::new();
-        app.insert_resource(LabRequest(run.what.clone()));
+        app.insert_resource(LabRequest(run.what.clone()))
+            .insert_resource(run.staging);
+        // The page is what picks a browser player's character kit.
+        match kits::roster(run.assets.as_ref()) {
+            Ok(json) => *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, json)),
+            Err(error) => {
+                eprintln!(
+                    "The VFX lab has no character kits ({error}).\n\
+                     Prepare the assets first: ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh"
+                );
+                std::process::exit(1);
+            }
+        }
         let assets = AssetPlugin {
             file_path: run.assets.clone(),
             meta_check: AssetMetaCheck::Never,
             ..default()
         };
-        let Some(out) = run.out.clone() else {
+        if run.out.is_none() && run.film.is_none() {
             crate::build(
                 &mut app,
                 DefaultPlugins.set(assets).set(WindowPlugin {
@@ -563,9 +669,8 @@ pub mod native {
                     ..default()
                 }),
             );
-            app.run();
-            return;
-        };
+            return app.run();
+        }
         crate::build(
             &mut app,
             DefaultPlugins
@@ -575,10 +680,23 @@ pub mod native {
                     exit_condition: ExitCondition::DontExit,
                     ..default()
                 })
+                .set(bevy::render::RenderPlugin {
+                    // A frame never goes out without an effect whose
+                    // pipeline is still compiling.
+                    synchronous_pipeline_compilation: true,
+                    ..default()
+                })
                 .build()
                 .disable::<WinitPlugin>(),
         );
-        app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)))
+        app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)));
+        if let Some(film) = run.film {
+            return film::run(app, film, run.size);
+        }
+        let Some(out) = run.out else {
+            unreachable!("a window was opened above");
+        };
+        app
             // A steady clock, however long a frame takes to draw.
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
                 16,
@@ -590,7 +708,7 @@ pub mod native {
             })
             .add_systems(Update, retarget)
             .add_systems(Last, capture)
-            .run();
+            .run()
     }
 
     #[derive(Resource, Default)]
@@ -795,7 +913,7 @@ mod tests {
         for entry in Lab::resolve("riftcaller").unwrap().entries {
             let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
             let mut orbit = Orbit::default();
-            seat(&mut practice, &mut orbit, &map, &entry);
+            seat(&mut practice, &mut orbit, &map, &entry, 9_000);
             let fighters = practice.arena.fighters();
             assert_eq!(fighters.len(), 4, "{}", entry.look);
             assert_eq!(fighters[0].class, Class::Riftcaller);
@@ -803,7 +921,7 @@ mod tests {
             if entry.look == "repulse-seam" {
                 assert!(gap < 6_000, "{gap}");
             } else {
-                assert_eq!(gap, APART_MM);
+                assert_eq!(gap, 9_000);
             }
             // Brimming lights only in its own loop.
             let flux = fighters[0].resources.as_slice()[0];
@@ -813,8 +931,28 @@ mod tests {
                 "{} {flux}",
                 entry.look
             );
-            assert_eq!(fighters[0].anchors.len(), 1, "{}", entry.look);
+            // A Tear only for the spells that use one (and Sundering Lance
+            // does not): its glow would sit beside their impact.
+            let uses = entry.spell.definition().anchor.is_some();
+            assert_eq!(
+                fighters[0].anchors.len(),
+                usize::from(uses),
+                "{}",
+                entry.look
+            );
+            match entry.look.as_str() {
+                "seam-collapse" | "misplace" => assert!(uses),
+                "sundering-lance" | "rift-bolt" => assert!(!uses),
+                _ => {}
+            }
             assert!(fighters[1].health < fighters[1].max_health() / 3);
+            assert_eq!(
+                (orbit.distance, orbit.pitch),
+                (Orbit::default().distance, Orbit::default().pitch)
+            );
+            // A far enemy is looked up at.
+            seat(&mut practice, &mut orbit, &map, &entry, 20_000);
+            assert!(orbit.pitch < Orbit::default().pitch);
         }
     }
 }

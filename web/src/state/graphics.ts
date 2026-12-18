@@ -30,7 +30,15 @@ function initialGraphics() {
 
 export const graphics = createStore(initialGraphics());
 export const graphicsSaveError = createStore("");
-export const readGraphics = () => graphicsValues(graphics.get());
+
+// The engine asks every frame, so the query is made once; its `matches`
+// follows the system's setting.
+let motionQuery: MediaQueryList | null | undefined;
+export function prefersReducedMotion() {
+  motionQuery ??= window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
+  return motionQuery?.matches ?? false;
+}
+export const readGraphics = () => graphicsValues(graphics.get(), prefersReducedMotion());
 
 export function updateGraphics(patch: Partial<Omit<GraphicsPreferences, "version">>) {
   const next = parseGraphics({ ...graphics.get(), ...patch });

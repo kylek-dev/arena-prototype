@@ -125,7 +125,8 @@ impl Default for Settings {
     }
 }
 
-/// Values the browser shell sends, in order. The first four are the shell's
+/// Graphics values the browser shell sends, in order; the camera shake's
+/// strength follows them (`camera_shake::strength`). The first four are the shell's
 /// original callback; later ones are appended so an older shell, which sends
 /// only those, still gets defaults for the rest.
 pub const VALUE_COUNT: usize = 7;

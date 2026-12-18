@@ -8,6 +8,7 @@ mod appearance;
 mod bond_tether;
 pub mod builder;
 mod camera;
+mod camera_shake;
 mod cast_ends;
 mod character;
 mod character_animation;
@@ -300,6 +301,9 @@ struct Orbit {
     /// Boom length actually shown, easing towards `distance`.
     shown: f32,
     eye: Option<Vec3>,
+    /// What the camera looked at last frame (the eye itself for the free
+    /// spectator camera), for how near a blow feels (`camera_shake`).
+    focus: Vec3,
 }
 impl Default for Orbit {
     fn default() -> Self {
@@ -309,6 +313,7 @@ impl Default for Orbit {
             distance: 13.0,
             shown: 13.0,
             eye: None,
+            focus: Vec3::ZERO,
         }
     }
 }
@@ -438,6 +443,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
         .add_plugins(spell_vfx::fx::FxPlugin)
         .add_plugins(vfx_lab::LabPlugin)
+        .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
         .add_systems(Startup, setup)
@@ -487,7 +493,12 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     .chain(),
                 occlusion::apply,
                 sky::attach,
-                (startup::update, hub::load_models).chain(),
+                (
+                    startup::update,
+                    // The VFX lab never visits the hub.
+                    hub::load_models.run_if(not(resource_exists::<vfx_lab::Lab>)),
+                )
+                    .chain(),
                 present,
                 (
                     target_marker::place,
@@ -2091,11 +2102,13 @@ fn present(
         *camera = preview_camera(positions[0], practice.facing, &preview, &cached_obstacles);
         // The ordinary boom snaps back from where it was when closed.
         orbit.eye = None;
+        orbit.focus = positions[0];
     } else if let Ok(mut camera) = cameras.single_mut() {
         if spectating && spec_cam.follow.is_none() && startup.sweep().is_none() {
             let look = spec_cam.look_direction();
             *camera = Transform::from_translation(spec_cam.position).looking_to(look, Vec3::Y);
             orbit.eye = Some(spec_cam.position);
+            orbit.focus = spec_cam.position;
         } else {
             let follow_actor = if spectating {
                 spec_cam
@@ -2115,6 +2128,7 @@ fn present(
                 camera::ease_zoom(orbit.shown, orbit.distance, time.delta_secs())
             };
             let focus = positions[follow_actor] + Vec3::Y * camera::focus_height(orbit.shown);
+            orbit.focus = focus;
             let direction = Quat::from_rotation_y(orbit.yaw + sweep.unwrap_or(0.0))
                 * Vec3::new(0.0, orbit.pitch.sin(), orbit.pitch.cos());
             // First person sits at the eyes and looks along the boom; there is no
@@ -3241,6 +3255,11 @@ mod platform {
         super::graphics::Settings::from_values(std::array::from_fn(|index| {
             values.get(index as u32).as_f64()
         }))
+    }
+    /// The "Camera shake" setting, the graphics channel's last value.
+    pub fn read_camera_shake() -> f32 {
+        let at = super::graphics::VALUE_COUNT as u32;
+        super::camera_shake::strength(arena_graphics().get(at).as_f64())
     }
     pub fn read_weapons() -> super::weapons::Selection {
         let values = arena_weapons();
@@ -5802,15 +5821,27 @@ mod platform {
             "ARENA_GRAPHICS",
         ))
     }
+    /// Full unless `ARENA_GRAPHICS` sets its position (`7=0` for none).
+    pub fn read_camera_shake() -> f32 {
+        const AT: usize = super::graphics::VALUE_COUNT;
+        super::camera_shake::strength(overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT])
+    }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None
     }
     pub fn character_model() -> Option<String> {
-        // Lets an offscreen still (`still::run`) show a prepared character.
+        // The VFX lab's kits, or a prepared character for an offscreen
+        // still (`still::run`).
+        if APPEARANCE.lock().unwrap().is_some() {
+            return Some(super::appearance::KITS_MODEL.to_owned());
+        }
         std::env::var("ARENA_CHARACTER").ok()
     }
+    /// The fighters' looks, set by the native VFX lab: there is no page to
+    /// resolve them.
+    pub static APPEARANCE: std::sync::Mutex<Option<(f64, String)>> = std::sync::Mutex::new(None);
     pub fn read_appearance() -> Option<(f64, String)> {
-        None
+        APPEARANCE.lock().unwrap().clone()
     }
     pub fn read_preview() -> super::appearance::Preview {
         PREVIEW.lock().unwrap().unwrap_or_default()
