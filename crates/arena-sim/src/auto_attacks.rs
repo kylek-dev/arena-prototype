@@ -19,7 +19,10 @@
 //!   it (changed by the user, 2026-12-12): an enemy it chose by casting at
 //!   it stays engaged and its swings pause until the control ends; a spell
 //!   may still break the control on purpose. This is the server's stand-in
-//!   for "the selected enemy" until inputs carry a target.
+//!   for "the selected enemy" until inputs carry a target. In a **hub
+//!   world** a weapon never picks: it swings only at an enemy the player
+//!   chose (the attack input, or a cast at it; ADR 0099 amended
+//!   2026-12-18), so nobody hits a training enemy by walking past.
 //! - **Timer:** one per fighter (`Combatant::swing_remaining`). It starts a
 //!   round ready, so the first swing lands the tick an enemy comes within
 //!   reach; a swing restarts it at the full swing time; it counts down every

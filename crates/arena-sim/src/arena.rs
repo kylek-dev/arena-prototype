@@ -19,8 +19,9 @@
 //!    with them (auto attacks, ADR 0099: a fighter with a weapon whose swing
 //!    timer is ready hits its engaged enemy, or the nearest in melee reach,
 //!    never one under a control damage breaks (pausing on a chosen enemy
-//!    under one), unless it is casting, disarmed or out of control; no
-//!    swings in a hub world), damage breaks incapacitates, and
+//!    under one), unless it is casting, disarmed or out of control; in a
+//!    hub world a player's weapon hits only an enemy the player chose),
+//!    damage breaks incapacitates, and
 //!    new auras (buffs and debuffs, ADR 0064) land after;
 //! 5. vertical motion;
 //! 6. end-of-tick GCD, cooldown, lockout, swing timer and aura decay plus
@@ -1674,8 +1675,9 @@ pub struct Arena {
     /// replay with the same seed rolls the same. Fixed per match like the
     /// layout, so not part of the state hash. 0 unless set.
     seed: u64,
-    /// Whether weapons swing (ADR 0099): always in a match, and a hub
-    /// world's pets (its players never swing); a client replaying its own
+    /// Whether weapons swing (ADR 0099): always on a server, in a match
+    /// and in a hub world (where a player's weapon goes only to an enemy
+    /// the player chose); a client replaying its own
     /// movement turns them off, as it strips casts, so a replay never
     /// predicts swing damage or a kill. Not part of the state hash.
     auto_attacks: bool,
@@ -1801,8 +1803,9 @@ impl Arena {
             slots: Vec::with_capacity(MAX_ROSTER),
             next_id: 1,
             seed: 0,
-            // Players never swing in the hub (ADR 0099): it has no fights
-            // to start. Their pets do (ADR 0110 amended, 2026-12-15).
+            // Pets swing here (ADR 0110 amended, 2026-12-15), and players
+            // at a training enemy they chose (ADR 0099 amended,
+            // 2026-12-18).
             auto_attacks: true,
             replaying: false,
         };
@@ -2868,8 +2871,9 @@ fn count_players(slots: &[Slot]) -> usize {
 /// them, training enemies on the ground with no cast, and nothing aimed at
 /// a vacant slot. Pets (ADR 0110 amended): a fighter is a summon exactly
 /// when its slot is a pet's, owned by a player's slot, never waiting to
-/// stand up, each player within their limit; only a pet is engaged (its
-/// claws, at an enemy), and no order or focus names a vacant slot. Shared
+/// stand up, each player within their limit; only a pet (its claws) or a
+/// player (a weapon, at an enemy it chose, ADR 0099 amended) is engaged,
+/// each with an enemy, and no order or focus names a vacant slot. Shared
 /// with the wire decoder.
 pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) -> bool {
     if next_id == 0
@@ -2891,10 +2895,11 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
         if !fighter.is_valid(fighters.len()) || pet != fighter.unit.is_some() {
             return false;
         }
-        // Players never swing in the hub (ADR 0099); a pet's claws are at
-        // an enemy.
+        // A pet's claws are at an enemy, and so is a player's weapon, at
+        // one it chose: it never picks one here (ADR 0099 amended).
         if let Some(engaged) = fighter.engaged
-            && (!pet || friendly(slots, actor, engaged.actor) != Some(false))
+            && (friendly(slots, actor, engaged.actor) != Some(false)
+                || !(pet || (slot.occupant == Occupant::Player && engaged.chosen)))
         {
             return false;
         }
@@ -3314,13 +3319,16 @@ impl Arena {
 
     /// Why `actor`'s weapon may not engage `target` now (ADR 0125), or
     /// `None`: it must stand, the round must be on (not over, not in its
-    /// preparation phase), weapons must swing here (not a hub, auto attacks
-    /// on), and `target` must be a living enemy it may target and see past
+    /// preparation phase), weapons must swing here (auto attacks on), only
+    /// a player acts in a hub world, and `target` must be a living enemy it may target and see past
     /// stealth. Reach and sight are not judged: the swings wait for them
     /// (ADR 0099).
     pub fn engagement_refusal(&self, actor: usize, target: usize) -> Option<Rejection> {
         let fighter = self.fighters.get(actor)?;
-        if fighter.health == 0 || fighter.unit.is_some() {
+        if fighter.health == 0
+            || fighter.unit.is_some()
+            || (self.rules == Rules::Hub && self.slots[actor].occupant != Occupant::Player)
+        {
             return Some(Rejection::InvalidActor);
         }
         if self.result.is_some() {
@@ -3329,7 +3337,7 @@ impl Arena {
         if self.preparing() {
             return Some(Rejection::Preparation);
         }
-        if !self.auto_attacks || self.rules == Rules::Hub {
+        if !self.auto_attacks {
             return Some(Rejection::NoSwings);
         }
         let Some(enemy) = self.fighters.get(target) else {
@@ -4250,7 +4258,6 @@ impl Arena {
             // then the weapon is engaged with nobody, so the fighter's own
             // swings do not break it, and picks an enemy by itself.
             let engage = (self.auto_attacks
-                && self.rules == Rules::Match
                 && class_kit(self.fighters[actor].class).auto_attack.is_some())
             .then(|| {
                 target_ctx
@@ -4607,8 +4614,8 @@ impl Arena {
         // swing would break, against the same pre-damage state, unless it is
         // casting after this tick's casts, disarmed or out of control. A
         // chosen enemy under such a control (anyone's) pauses the swings,
-        // still engaged (the user's decision, 2026-12-12). Nobody swings
-        // before the round starts (ADR 0119).
+        // still engaged (the user's decision, 2026-12-12). A player in a
+        // hub world swings only at an enemy it chose. Nobody swings before the round starts (ADR 0119).
         if self.auto_attacks && !preparing {
             let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
             let state = Before {
@@ -4640,8 +4647,6 @@ impl Arena {
                                 &def.categories,
                             )
                         }
-                        // A hub world's players never swing (ADR 0099).
-                        None if self.rules == Rules::Hub => continue,
                         None => match before.class_kit().auto_attack {
                             Some(attack) => (
                                 attack.swing_ticks,
@@ -4677,11 +4682,18 @@ impl Arena {
                     continue;
                 }
                 // A summon swings only at the enemy its AI chose, while
-                // it has one (ADR 0110): none it passes on the way.
-                let aim = before
-                    .unit
-                    .and(self.fighters[actor].engaged)
+                // it has one (ADR 0110): none it passes on the way. A
+                // player in a hub world swings only at the enemy it chose
+                // (ADR 0099 amended): the hub has no fights to start, so
+                // a weapon there never picks one by itself.
+                let hub_player = before.unit.is_none() && self.rules == Rules::Hub;
+                let aim = self.fighters[actor]
+                    .engaged
+                    .filter(|_| before.unit.is_some() || hub_player)
                     .map(|engaged| engaged.actor);
+                if hub_player && aim.is_none() {
+                    continue;
+                }
                 let candidates = (0..count)
                     .filter(|&other| other != actor && aim.is_none_or(|aim| aim == other))
                     .filter_map(|other| {

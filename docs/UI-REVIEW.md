@@ -962,3 +962,5 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Sheathed.** The pair crosses on the back, resting against it, without flicker or the blades touching, standing and running, on both bodies.
 - **The Veil.** In stealth an enemy sees no daggers where it sees no body; to yourself they stay inside the shimmer.
 - **Known flaw.** The shared strike clip is a punch, so the blades dip through the shoulders in it until a dagger clip exists (ART-PRODUCTION.md).
+
+2026-12-18: **pending human review.** Weapons swing in the hub ([ADR 0099](decisions/0099-melee-auto-attacks.md) amended, the user's report "Autoattacks don't work in the hub?"). The attack slot of a Gladiator, Nightblade or Sunwarden reads Ready at a training dummy, no longer "Weapons rest here", and the swings draw and sound as in a match. Automatic rule and wire tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 93, and whether a swing that resumes on stepping back beside a dummy you attacked earlier feels right or should end when you leave combat.

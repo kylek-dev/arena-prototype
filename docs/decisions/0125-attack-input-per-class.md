@@ -47,4 +47,5 @@ The user decided on 2026-12-13: **the attack input starts auto-attack for a clas
 
 - The Gladiator plays without Pulse; any future class picks a weapon or its own basic spell in data.
 - Saved action bars keep `pulse` in the first slot; for a class with a weapon that slot is its weapon attack. A class whose kit lacks Pulse and has no weapon shows the slot empty, as any spell outside its kit.
+- Since 2026-12-18 a weapon's attack input works in the hub too, at training enemies (ADR 0099 amended, rules 54): `NoSwings` is only for an arena with auto attacks off, and the action bar no longer says "Weapons rest here" there.
 - The attack slot's look is pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)).

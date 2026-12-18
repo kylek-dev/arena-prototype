@@ -281,7 +281,8 @@ Kits use these so they can be built from data later. Source:
   target out of the fight and that damage may break; rooted and stunned
   units are still swung at, decided 2026-12-13; the server's stand-in for the
   selected enemy until targets travel), each weapon at its data swing time
-  and damage. No swings in the hub.
+  and damage. In the hub they swing only at a training enemy the player
+  chose (attacked or cast at, 2026-12-18).
   Swings continue while moving; casting, Disarm, stun, incapacitate and
   fear stop them, Silence does not. Abilities are weapon blows by their
   data `weapon` tag. No roster melee class has a kit yet; the

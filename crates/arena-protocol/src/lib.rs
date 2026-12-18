@@ -536,7 +536,11 @@ pub const PROTOCOL_VERSION: u16 = 46;
 ///    and interrupts did, so one that reaches nobody (Repulse Seam with
 ///    no enemy near) still shows and sounds (the user's report of
 ///    2026-12-18).
-pub const RULES_VERSION: u32 = 53;
+/// 54: a hub world's player with a weapon auto attacks the training enemy
+///    it chose, by the attack input or by a cast at it, never one it only
+///    stands near (ADR 0099 amended, the user's report of 2026-12-18; no
+///    player's weapon swung in a hub world before).
+pub const RULES_VERSION: u32 = 54;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

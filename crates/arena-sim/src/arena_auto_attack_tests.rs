@@ -735,10 +735,11 @@ fn swings_follow_the_enemy_the_fighter_cast_at() {
 }
 
 /// The engagement is authoritative state: hashed, restored and checked; it
-/// goes with its fighter's death, and the hub has no swings and no
-/// engagements. A fallen fighter never swings.
+/// goes with its fighter's death. A fallen fighter never swings. In the hub
+/// a practice post is never engaged; a player's weapon there is tested in
+/// `tests/hub_world.rs`.
 #[test]
-fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
+fn the_engagement_is_checked_and_the_fallen_never_swing() {
     let mut arena = duel(Class::TestMelee, 1_000);
     arena.fighters = Arena::seated(fixture(), &[Class::TestMelee, Class::DEFAULT])
         .unwrap()
@@ -808,34 +809,7 @@ fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
     arena.fighters[0].health = 0;
     assert!(swing_ticks(&mut arena, 60).0.is_empty());
 
-    // The hub: its players never swing, and a player's engagement is
-    // refused; only pets swing there (ADR 0110 amended 2026-12-15).
-    let mut hub = Arena::hub();
-    assert!(hub.auto_attacks(), "pets swing in the hub");
-    let player = hub.join().unwrap();
-    let dummy = 0;
-    let post = hub.fighters[dummy].position;
-    hub.fighters[player] = Combatant::of_class(
-        Class::TestMelee,
-        Position {
-            x: post.x,
-            z: post.z + 1_000,
-        },
-        HALF_TURN,
-    );
-    let health = hub.fighters[dummy].health;
-    for _ in 0..60 {
-        hub.step(&[ArenaCommand::Cast {
-            actor: player,
-            spell: SpellId::named("rift_bolt"),
-            target: Some(dummy),
-        }]);
-        assert_eq!(
-            hub.fighters[player].engaged, None,
-            "a cast engages no weapon"
-        );
-    }
-    assert!(hub.fighters[dummy].health < health, "the casts land");
+    let hub = Arena::hub();
     let mut fighters = hub.fighters().to_vec();
     let slots = hub.slots().to_vec();
     assert!(valid_hub_roster(&slots, &fighters, hub.next_id()));
@@ -999,15 +973,13 @@ fn a_weapons_attack_input_refuses_what_it_may_not_engage() {
     }]);
     assert_eq!(refusal(&held, 2), None);
     check(&mut melee, 0, 3, Rejection::Untargetable);
-    // The hub: nobody swings there.
+    // The hub, with swings off (a client's replay).
     let mut hub = Arena::hub();
     let player = hub.join().unwrap();
-    let dummy = (0..hub.slots().len())
-        .find(|&slot| hub.slots()[slot].occupant == Occupant::TrainingEnemy)
-        .unwrap();
     let at = hub.fighters[player].position;
     hub.fighters[player] = Combatant::of_class(Class::TestMelee, at, 0);
-    check(&mut hub, player, dummy, Rejection::NoSwings);
+    hub.set_auto_attacks(false);
+    check(&mut hub, player, 0, Rejection::NoSwings);
 }
 
 /// A caster's attack input is a cast of its basic spell: the same events

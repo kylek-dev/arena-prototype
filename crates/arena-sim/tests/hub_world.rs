@@ -4,13 +4,13 @@
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
     ActorInput, Arena, ArenaCommand, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
-    Despawn, HUB_PET_PLACES, HUB_PLAYER_CAP, InterruptReason, MAX_LAG_COMP_TICKS, MAX_ROSTER,
-    MAX_ROUND_TICKS, Occupant, Position, Rejection, Rules, Slot, Source, max_cast_buffer_ticks,
-    max_health, vacant_fighter, valid_hub_roster,
+    Despawn, Engaged, HUB_PET_PLACES, HUB_PLAYER_CAP, InterruptReason, MAX_LAG_COMP_TICKS,
+    MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, Rules, Slot, Source,
+    max_cast_buffer_ticks, max_health, vacant_fighter, valid_hub_roster,
 };
 use arena_sim::classes::Class;
 use arena_sim::hub::{HEALING_POSTS, TRAINING_POSTS, plaza};
-use arena_sim::spells::{SpellId, SummonId};
+use arena_sim::spells::{SpellId, SummonId, class_kit};
 
 const DUMMIES: usize = TRAINING_POSTS.len();
 /// Every practice post: the training enemies, then the healing dummies.
@@ -1399,4 +1399,169 @@ fn shade_pact_on_a_healing_dummy_frees_one_shadeslip_from_its_cooldown() {
     );
     let events = arena.advance(&inputs(&[(blade, cast(slip, dummy))]));
     assert_eq!(rejected(&events, blade), vec![Rejection::Cooldown]);
+}
+
+/// The classes a player may be offered that fight with a weapon.
+fn weapon_classes() -> Vec<Class> {
+    let classes: Vec<Class> = Class::ALL
+        .into_iter()
+        .filter(|&class| {
+            let kit = class_kit(class);
+            kit.playable && kit.auto_attack.is_some()
+        })
+        .collect();
+    assert!(classes.contains(&Class::Gladiator));
+    assert!(classes.contains(&Class::Nightblade));
+    assert!(classes.contains(&Class::Sunwarden));
+    classes
+}
+
+/// The ticks (from 0) of `ticks` empty ticks on which `actor`'s weapon hit
+/// `target`, asserting it swings at nobody else.
+fn swings_at(arena: &mut Arena, actor: usize, target: usize, ticks: u32) -> Vec<u32> {
+    let mut at = Vec::new();
+    for tick in 0..ticks {
+        for event in arena.advance(&[]) {
+            if let ArenaEvent::Hit {
+                actor: a,
+                target: t,
+                damage,
+                source: Source::AutoAttack,
+            } = event
+                && a == actor
+            {
+                assert_eq!(t, target, "swings only at the enemy it chose");
+                assert!(damage > 0);
+                at.push(tick);
+            }
+        }
+        assert_valid(arena);
+    }
+    at
+}
+
+/// The user's report of 2026-12-18: auto attacks did not work in the hub.
+/// Every weapon class's attack input at a training enemy in reach is
+/// accepted, and its weapon swings at the data's cadence (ADR 0099 amended).
+#[test]
+fn every_weapon_class_swings_at_the_training_enemy_it_attacks() {
+    for class in weapon_classes() {
+        let attack = class_kit(class).auto_attack.unwrap();
+        let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[class]);
+        let me = players[0];
+        assert_eq!(arena.can_attack(me, 0), Ok(()), "{class:?}");
+        let events = arena.advance(&inputs(&[(
+            me,
+            ActorInput {
+                action: ActorInput::attack(0),
+                ..ActorInput::default()
+            },
+        )]));
+        assert_eq!(rejected(&events, me), vec![], "{class:?}");
+        // The timer starts ready: the first swing is this very tick's.
+        assert!(struck(&events, me, 0), "{class:?}");
+        assert_eq!(arena.fighters()[me].swing_remaining, attack.swing_ticks - 1);
+        let every = attack.swing_ticks;
+        assert_eq!(
+            swings_at(&mut arena, me, 0, every * 3),
+            [every - 1, every * 2 - 1, every * 3 - 1],
+            "{class:?}"
+        );
+        // It is never felled, and it never swings back.
+        assert!(arena.fighters()[0].health > 0);
+        assert_eq!(
+            arena.fighters()[me].health,
+            arena.fighters()[me].max_health()
+        );
+    }
+}
+
+/// A spell cast at a training enemy engages the weapon with it, as in a
+/// match (ADR 0099).
+#[test]
+fn a_spell_at_a_training_enemy_starts_the_swings() {
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Gladiator]);
+    let me = players[0];
+    let spell = *arena.fighters()[me]
+        .kit()
+        .iter()
+        .find(|&&spell| {
+            let def = spell.spell();
+            def.cast_ticks == 0
+                && !def.applies_breakable_control()
+                && arena.can_cast(me, spell, Some(0)).is_ok()
+        })
+        .expect("an instant at an enemy");
+    let events = arena.advance(&inputs(&[(me, cast(spell, 0))]));
+    assert_eq!(rejected(&events, me), vec![]);
+    let every = class_kit(Class::Gladiator).auto_attack.unwrap().swing_ticks;
+    assert!(!swings_at(&mut arena, me, 0, every + 1).is_empty());
+}
+
+/// The hub has no fights to start (ADR 0099): a weapon there never picks an
+/// enemy by itself. Someone standing among the training enemies without
+/// attacking hits nobody; one who attacked an enemy and stepped over to
+/// another keeps to the one it chose, its swings waiting for reach.
+#[test]
+fn a_weapon_in_the_hub_never_picks_an_enemy_by_itself() {
+    for class in weapon_classes() {
+        let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[class]);
+        let me = players[0];
+        assert!(swings_at(&mut arena, me, 0, 120).is_empty(), "{class:?}");
+        assert_eq!(arena.fighters()[me].engaged, None);
+        // Engaged with the farther one: the one beside it is left alone.
+        arena.advance(&inputs(&[(
+            me,
+            ActorInput {
+                action: ActorInput::attack(1),
+                ..ActorInput::default()
+            },
+        )]));
+        assert!(swings_at(&mut arena, me, 1, 120).is_empty(), "{class:?}");
+        assert_eq!(arena.fighters()[me].engaged.map(|e| e.actor), Some(1));
+    }
+}
+
+/// Only training enemies may be attacked in the hub: no player, pet or
+/// healing dummy, and no practice post attacks.
+#[test]
+fn weapons_in_the_hub_never_reach_players_or_healing_dummies() {
+    let (mut arena, players) = world_of(
+        2,
+        &[NEAR_DUMMY, NEAR_DUMMY],
+        &[Class::Gladiator, Class::Gladiator],
+    );
+    let (me, other) = (players[0], players[1]);
+    for target in [me, other, DUMMIES] {
+        assert_eq!(arena.can_attack(me, target), Err(Rejection::InvalidTarget));
+        let events = arena.advance(&inputs(&[(
+            me,
+            ActorInput {
+                action: ActorInput::attack(target),
+                ..ActorInput::default()
+            },
+        )]));
+        assert_eq!(rejected(&events, me), vec![Rejection::InvalidTarget]);
+        assert_eq!(arena.fighters()[me].engaged, None);
+    }
+    assert!(arena.can_attack(0, me).is_err(), "a post never attacks");
+    // A roster whose player is engaged with a friend is refused.
+    let mut fighters = arena.fighters().to_vec();
+    for (target, valid) in [(other, false), (DUMMIES, false), (0, true)] {
+        fighters[me].engaged = Some(Engaged {
+            actor: target,
+            chosen: true,
+        });
+        assert_eq!(
+            valid_hub_roster(arena.slots(), &fighters, arena.next_id()),
+            valid,
+            "{target}"
+        );
+    }
+    // Nor one the rules never leave: picked, not chosen.
+    fighters[me].engaged = Some(Engaged {
+        actor: 0,
+        chosen: false,
+    });
+    assert!(!valid_hub_roster(arena.slots(), &fighters, arena.next_id()));
 }

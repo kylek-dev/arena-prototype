@@ -1186,3 +1186,62 @@ fn a_reconnect_with_another_look_shows_it() {
         Some(look("female", "black"))
     );
 }
+
+/// The user's report of 2026-12-18, "autoattacks don't work in the hub": a
+/// weapon class presses the attack input at a training enemy over the wire,
+/// is refused nothing, and the enemy is hit by its weapon in snapshots a
+/// client decodes (ADR 0099 amended).
+#[test]
+fn a_weapon_class_auto_attacks_a_training_enemy_over_the_wire() {
+    use arena_protocol::WireSource;
+    let mut world = world();
+    world.attach(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        None,
+        Some(arena_sim::classes::Class::Gladiator),
+    );
+    let slot = world.players[0].slot;
+    let (post, _) = arena_sim::hub::TRAINING_POSTS[0];
+    place(
+        &mut world,
+        slot,
+        arena_sim::arena::Position {
+            x: post.x,
+            z: post.z + 3_000,
+        },
+    );
+    world.resend_full(10);
+    world.receive(
+        10,
+        InputFrame {
+            action: WireAction::Attack { target: 0 },
+            ..input(1, 0)
+        },
+    );
+    let mut swings = 0;
+    for _ in 0..200 {
+        world.resend_full(10);
+        let snapshot = snapshot_for(&world.tick(), 10);
+        let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+        assert_eq!(
+            ServerMessage::decode(&frame),
+            Ok(ServerMessage::Snapshot(snapshot.clone()))
+        );
+        for event in &snapshot.events {
+            match event.event {
+                WireEvent::Rejected(reason) => panic!("refused: {reason:?}"),
+                WireEvent::Hit {
+                    actor,
+                    target: 0,
+                    source: WireSource::AutoAttack,
+                    ..
+                } if usize::from(actor) == slot => swings += 1,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(swings, 3, "every 3 s from the first tick, in 200 ticks");
+}

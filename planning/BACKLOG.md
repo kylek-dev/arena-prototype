@@ -15,6 +15,12 @@ after jumping near pillars." or "(Lane A) Reconnecting twice within 5s leaves
 opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 -->
 
+Playtest notes from the user, 2026-12-18 (a stack of `auto/*` branches, one per note):
+
+- [x] (Lane A + B) "Autoattacks don't work in the hub?" — `auto/hub-auto-attacks`: they did not, for every class with a weapon; a player's weapon now swings there at the training enemy the player chose (ADR 0099 amended, rules 54); pending human review.
+- [ ] (Lane A + B) "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip."
+- [ ] (Lane A + B) "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine."
+
 Requests from the user, 2026-12-12 (class kits; [ADR 0091](../docs/decisions/0091-class-kits-and-tunable-combat-data.md), proposed): implement the missing mechanics, then the nine class kits with icons, visuals, tooltips and an in-game class guide. Work through [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice by slice and check slices off there.
 
 - [ ] (Lane A + B) Class kits: every slice in `planning/CLASS-KITS-PLAN.md`.

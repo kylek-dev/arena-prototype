@@ -1709,7 +1709,7 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NoAnchor => "Nothing of yours in reach for that",
         // Before the round only friendly spells (ADR 0119).
         arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
-        // A weapon's attack in the hub (ADR 0125): nobody swings there.
+        // A weapon's attack where auto attacks are off (ADR 0125).
         arena_sim::arena::Rejection::NoSwings => "Weapons don't swing here",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
