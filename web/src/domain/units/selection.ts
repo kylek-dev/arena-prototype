@@ -29,6 +29,9 @@ export type Entity = {
   auras?: Aura[];
   /** In a network match: the unit's player is not attached (it stands idle). */
   disconnected?: boolean;
+  /** A hub world's healing dummy (ADR 0075 amended): a post kept at low
+   * health on purpose, so it never raises the low health alert. */
+  healingDummy?: boolean;
   /** In a network match: a stealthed enemy beyond its detection radius
    * (ADR 0112). The server sends nothing of where it is or what it does:
    * no plate, and its frame shows it unseen. */

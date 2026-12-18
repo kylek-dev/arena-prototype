@@ -691,6 +691,7 @@ function worldRoster(
             : unit.healingDummy === true
               ? "Healing Dummy"
               : `Player ${number}`,
+      ...(unit.healingDummy === true ? { healingDummy: true } : {}),
       // Only a player is ever disconnected: a healing dummy is a post with
       // no socket (the user's report of 2026-12-16), as are the training
       // dummies (Opponent tags) and pets (their own list).
