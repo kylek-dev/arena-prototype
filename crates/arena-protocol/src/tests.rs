@@ -608,6 +608,11 @@ fn server_samples() -> Vec<ServerMessage> {
         ServerMessage::Snapshot(melee_snapshot()),
         ServerMessage::Pong { nonce: 1 },
         ServerMessage::Countdown { ticks: 150 },
+        ServerMessage::FreeCastsSpent(vec![SpentFreeCast {
+            spell: WireSpell::named("shadeslip"),
+            target: 2,
+            ticks: 150,
+        }]),
         ServerMessage::Error(ErrorCode::VersionMismatch),
         ServerMessage::Error(ErrorCode::ServerShutdown),
         ServerMessage::Appearances(vec![Some(sample_appearance()), None]),
@@ -1135,7 +1140,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 47);
+    assert_eq!(PROTOCOL_VERSION, 48);
     assert_eq!(
         ClientMessage::Hello {
             protocol: 45,
@@ -1180,6 +1185,18 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         ServerMessage::Countdown { ticks: 150 }.encode(),
         [10, 0x96, 0x01]
+    );
+    // FreeCastsSpent: variant 11, a list of spell, target and ticks (all
+    // varints, the target a byte).
+    let slip = postcard::to_allocvec(&WireSpell::named("shadeslip")).unwrap();
+    assert_eq!(
+        ServerMessage::FreeCastsSpent(vec![SpentFreeCast {
+            spell: WireSpell::named("shadeslip"),
+            target: 2,
+            ticks: 150,
+        }])
+        .encode(),
+        [&[11, 1][..], &slip, &[2, 0x96, 0x01]].concat()
     );
     let compact = WireAppearance {
         ancestry: "elf".into(),
@@ -3650,6 +3667,13 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                 ServerMessage::WorldDelta(delta) => assert!(!delta.body.is_empty()),
                 ServerMessage::Countdown { ticks } => {
                     assert!((1..=MAX_COUNTDOWN_TICKS).contains(ticks));
+                }
+                ServerMessage::FreeCastsSpent(spent) => {
+                    assert!((1..=arena_sim::procs::MAX_ENTRIES).contains(&spent.len()));
+                    for spent in spent {
+                        assert!(usize::from(spent.target) < MAX_WORLD_FIGHTERS);
+                        assert!(spent.ticks > 0);
+                    }
                 }
                 ServerMessage::Handles(handles) => {
                     let count = handles.len();

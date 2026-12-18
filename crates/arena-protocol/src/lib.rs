@@ -229,7 +229,11 @@ use serde::{Deserialize, Serialize};
 /// 47: a hub world's snapshot may show a player engaged with a training
 ///     enemy it chose (ADR 0099 amended 2026-12-18). The layout is the
 ///     same, but an older decoder's roster check refuses such a snapshot.
-pub const PROTOCOL_VERSION: u16 = 47;
+/// 48: `ServerMessage::FreeCastsSpent` (variant 11): right after `Welcome`,
+///     a player who joins again hears which of its free casts it already
+///     spent (ADR 0114 amended 2026-12-18), so its action bar shows the
+///     cooldown the server still holds.
+pub const PROTOCOL_VERSION: u16 = 48;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -1021,6 +1025,30 @@ pub enum ServerMessage {
     Countdown {
         ticks: u16,
     },
+    /// To a seated player alone, right after `Welcome` and only when there
+    /// are any: the free casts (ADR 0114: `free_at_aura`, Shade Pact's
+    /// Shadeslip) its fighter has spent on auras that may still run, as of
+    /// `Welcome.tick`. Nothing else tells a page that was away: the ledger
+    /// is not in snapshots, and without this a spent one would look ready.
+    FreeCastsSpent(Vec<SpentFreeCast>),
+}
+
+/// One free cast a player spent ([`ServerMessage::FreeCastsSpent`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpentFreeCast {
+    pub spell: WireSpell,
+    /// The unit it was cast at, a server index into the snapshot's fighters.
+    pub target: u8,
+    /// Ticks until the rules forget it: no free cast of `spell` at
+    /// `target` while its aura there has no more than these left.
+    pub ticks: u32,
+}
+impl SpentFreeCast {
+    fn is_valid(self) -> bool {
+        usize::from(self.target) < MAX_WORLD_FIGHTERS
+            && (1..=arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS)).contains(&self.ticks)
+            && SpellId::from(self.spell).spell().free_at_aura.is_some()
+    }
 }
 
 /// A hub world snapshot as a delta (`ServerMessage::WorldDelta`).
@@ -4432,6 +4460,24 @@ fn valid_handles(handles: &[Option<Handle>]) -> bool {
 }
 
 impl ServerMessage {
+    /// [`Self::FreeCastsSpent`] for the player of `fighter`, `None` when
+    /// it has spent none at a unit it may know of (none of `hidden`).
+    pub fn free_casts_spent(fighter: &Combatant, hidden: &[usize]) -> Option<Self> {
+        let spent: Vec<SpentFreeCast> = fighter
+            .ledger
+            .entries
+            .iter()
+            .filter(|entry| entry.mark == arena_sim::procs::Mark::FreeCast)
+            .filter(|entry| !hidden.contains(&entry.other))
+            .map(|entry| SpentFreeCast {
+                spell: entry.spell.into(),
+                target: entry.other as u8,
+                ticks: entry.ticks,
+            })
+            .collect();
+        (!spent.is_empty()).then_some(Self::FreeCastsSpent(spent))
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         encode(self)
     }
@@ -4453,6 +4499,12 @@ impl ServerMessage {
             Self::MemberLeft { id: 0 } => Err(DecodeError::OverLimit),
             Self::WorldDelta(delta) if delta.body.is_empty() => Err(DecodeError::OverLimit),
             Self::Countdown { ticks } if !(1..=MAX_COUNTDOWN_TICKS).contains(ticks) => {
+                Err(DecodeError::OverLimit)
+            }
+            Self::FreeCastsSpent(spent)
+                if !(1..=arena_sim::procs::MAX_ENTRIES).contains(&spent.len())
+                    || !spent.iter().all(|spent| spent.is_valid()) =>
+            {
                 Err(DecodeError::OverLimit)
             }
             _ => Ok(message),

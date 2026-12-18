@@ -2907,3 +2907,198 @@ fn a_match_with_a_preparation_phase_skips_the_countdown() {
     assert_eq!(session.arena().tick(), 1);
     assert!(session.arena().preparing());
 }
+
+/// A 1v1 in the thick of it: seat 0 is hurt, pinned and slowed, has been
+/// moved and stunned (diminishing returns running), and has a spell
+/// cooling down, resource spent, a swing timer running and a timed cast
+/// under way inside its global cooldown.
+fn in_the_thick_of_it() -> Arena {
+    use arena_sim::arena::Position;
+    use arena_sim::classes::Class;
+    let layout = arena_map::colosseum().layout;
+    let arena = Arena::seated(layout.clone(), &[Class::TestMelee, Class::TestMelee]).unwrap();
+    let mut fighters = arena.fighters().to_vec();
+    fighters[0].position = Position { x: 0, z: 1_500 };
+    fighters[1].position = Position { x: 0, z: -1_500 };
+    let mut arena = Arena::restore(layout, 1, fighters, None).unwrap();
+    let mut cast = |actor: usize, spell: &str, target: usize, then: u32| {
+        let events = arena.step(&[ArenaCommand::Cast {
+            actor,
+            spell: SpellId::named(spell),
+            target: Some(target),
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, arena_sim::arena::ArenaEvent::Rejected { .. })),
+            "{spell}: {events:?}"
+        );
+        for _ in 0..then {
+            arena.step(&[]);
+        }
+    };
+    cast(1, "test_misplace", 0, 45);
+    cast(1, "test_bash", 0, 150);
+    cast(1, "test_pin", 0, 1);
+    cast(0, "quell", 1, 45);
+    cast(1, "test_sweep", 0, 1);
+    cast(0, "rift_bolt", 1, 3);
+    arena
+}
+
+/// The user, 2026-12-18: "Cooldowns are reset on refresh, need to make sure
+/// this cannot be abused mid match to reset cds." A refresh in a match
+/// gains nothing: the arena with one in it stays equal, tick for tick, to
+/// the same match where the player only let go of the keys, whatever the new
+/// page asks for (another look), and its first snapshot shows its fighter
+/// exactly as the rules hold it.
+#[test]
+fn a_refresh_mid_match_changes_nothing_the_rules_hold() {
+    let look = |hair: &str| WireAppearance {
+        ancestry: "human".into(),
+        body: "male".into(),
+        skin_tone: "fair".into(),
+        hair_color: hair.into(),
+        facial_hair_color: "grey".into(),
+        eyes: "blue".into(),
+        build: 50,
+        groups: Vec::new(),
+        variants: Vec::new(),
+    };
+    let start = || {
+        let mut session = session_with(in_the_thick_of_it());
+        session.attach_with_appearance(0, conn(0), Some(look("black")));
+        session.attach(1, conn(1));
+        session.tick();
+        assert_eq!(session.phase(), Phase::Running);
+        session
+    };
+    // Away for no time at all, within the global cooldown, through the end
+    // of the cast, and long enough for the round to move on.
+    for away in [0, 2, 40, 120] {
+        let (mut refreshed, mut steady) = (start(), start());
+        let me = &refreshed.arena().fighters()[0];
+        assert!(me.health < me.max_health());
+        assert!(me.gcd_remaining > 0 && me.active_cast.is_some());
+        assert!(me.cooldown_remaining(SpellId::named("quell")) > 0);
+        assert!(me.swing_remaining > 0);
+        assert!(me.auras.controls().has(arena_sim::spells::Control::Root));
+        assert!(me.auras.iter().count() >= 3, "{:?}", me.auras);
+        assert_ne!(me.diminishing, Default::default());
+        assert_eq!(refreshed.arena(), steady.arena());
+
+        refreshed.detach(0, conn(0));
+        for _ in 0..away {
+            refreshed.tick();
+            steady.tick();
+        }
+        let out = refreshed.attach_with_appearance(0, 900, Some(look("red")));
+        assert_eq!(refreshed.arena(), steady.arena(), "away {away}");
+        assert_eq!(
+            refreshed.arena().state_hash(),
+            steady.arena().state_hash(),
+            "away {away}"
+        );
+        // The first thing the new page is sent is its fighter as it is.
+        let ServerMessage::Snapshot(first) = ServerMessage::decode(
+            &ServerMessage::Snapshot(snapshot(&out, 900).unwrap().clone()).encode(),
+        )
+        .unwrap() else {
+            panic!("a snapshot");
+        };
+        assert_eq!(first.tick, refreshed.arena().tick());
+        let mut held = refreshed.arena().fighters()[0].clone();
+        assert!(held.cooldown_remaining(SpellId::named("quell")) > 0);
+        held.ledger = Default::default();
+        assert_eq!(first.fighters[0].combatant(), held, "away {away}");
+        assert_eq!(
+            refreshed.appearances()[0],
+            Some(look("black")),
+            "the look stays locked"
+        );
+        // And so it goes on, to the same ends.
+        for _ in 0..60 {
+            refreshed.tick();
+            steady.tick();
+            assert_eq!(refreshed.arena(), steady.arena(), "away {away}");
+        }
+    }
+}
+
+/// ADR 0114 amended 2026-12-18: the ledger is not in snapshots, so a page
+/// that joins again is told, between `Welcome` and the snapshot, which free
+/// casts it has already spent; a page that spent none hears nothing, nor
+/// does anyone else.
+#[test]
+fn a_rejoining_seat_hears_which_free_casts_it_already_spent() {
+    use arena_sim::classes::Class;
+    let layout = arena_map::colosseum().layout;
+    let classes = [
+        Class::Nightblade,
+        Class::TestMelee,
+        Class::TestMelee,
+        Class::TestMelee,
+    ];
+    let mut arena = Arena::seated(layout, &classes).unwrap();
+    let (slip, pact) = (SpellId::named("shadeslip"), SpellId::named("shade_pact"));
+    let cast = |spell| ArenaCommand::Cast {
+        actor: 0,
+        spell,
+        target: Some(2),
+    };
+    arena.step(&[cast(pact)]);
+    let told = |out: &[Out], to: ConnId| -> Vec<ServerMessage> {
+        out.iter()
+            .filter_map(|out| match out {
+                Out::Send { conn, message } if *conn == to => Some(message.clone()),
+                _ => None,
+            })
+            .filter(|message| !matches!(message, ServerMessage::Appearances(_)))
+            .collect()
+    };
+    let mut session = running(arena.clone());
+    session.detach(0, conn(0));
+    let messages = told(&session.attach(0, 900), 900);
+    assert!(
+        matches!(
+            messages[..],
+            [ServerMessage::Welcome(_), ServerMessage::Snapshot(_)]
+        ),
+        "none spent yet: {messages:?}"
+    );
+
+    arena.step(&[cast(slip)]);
+    assert!(!arena.is_free_cast(0, slip, Some(2)), "spent");
+    let mut session = running(arena);
+    session.detach(0, conn(0));
+    for _ in 0..10 {
+        session.tick();
+    }
+    let messages = told(&session.attach(0, 900), 900);
+    let [
+        ServerMessage::Welcome(_),
+        ServerMessage::FreeCastsSpent(spent),
+        ServerMessage::Snapshot(_),
+    ] = &messages[..]
+    else {
+        panic!("{messages:?}");
+    };
+    let entry = session.arena().fighters()[0].ledger.entries[0];
+    assert_eq!(
+        spent[..],
+        [arena_protocol::SpentFreeCast {
+            spell: slip.into(),
+            target: 2,
+            ticks: entry.ticks,
+        }]
+    );
+    for message in &messages {
+        assert_eq!(
+            ServerMessage::decode(&message.encode()).as_ref(),
+            Ok(message)
+        );
+    }
+    // The ally it was spent at hears nothing of it.
+    let messages = told(&session.attach(2, 902), 902);
+    assert_eq!(messages.len(), 2, "{messages:?}");
+}

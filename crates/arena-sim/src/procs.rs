@@ -259,8 +259,8 @@ pub struct Entry {
     pub amount: u32,
 }
 
-/// What the rules remember about a fighter (ADR 0114): hashed, never on
-/// the wire.
+/// What the rules remember about a fighter (ADR 0114): hashed, never in a
+/// snapshot (its owner hears its spent free casts when it joins again).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ledger {
     pub entries: Vec<Entry>,

@@ -1897,3 +1897,83 @@ async fn a_class_choice_in_a_match_is_ignored_and_the_seat_plays_on() {
     assert_eq!(after.fighters[0].class.0, Class::DEFAULT);
     assert_eq!(after.fighters[0].health, spawn.fighters[0].health);
 }
+
+/// The user, 2026-12-18: a refresh mid match must not reset cooldowns. The
+/// page goes away right after a cast and joins again with the same ticket,
+/// asking for another class and look: it gets the same fighter, its
+/// cooldown still running and its resource still spent, from the first
+/// snapshot on, and the server refuses the spell.
+#[tokio::test]
+async fn a_refresh_mid_match_gets_the_same_fighter_back_with_its_cooldowns() {
+    use arena_protocol::{WireAction, WireClass, WireSpell};
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let quicken = SpellId::named("quicken");
+    let running = server().await;
+    let created = new_match(running.addr, 1).await;
+    let (mut page, _) = Client::join(running.addr, &created.tickets[0]).await;
+    let (mut other, _) = Client::join(running.addr, &created.tickets[1]).await;
+    page.snapshot_until(|snapshot| snapshot.tick > 0).await;
+    let cast = InputFrame {
+        action: WireAction::Cast {
+            spell: WireSpell::named("quicken"),
+            target: Some(0),
+        },
+        ..InputFrame::default()
+    };
+    page.input(cast).await;
+    let before = page
+        .snapshot_until(|snapshot| snapshot.fighters[0].cooldowns[quicken.index()] > 0)
+        .await;
+    page.leave().await;
+    other
+        .snapshot_until(|snapshot| !snapshot.fighters[0].connected)
+        .await;
+
+    let mut page = Client::open(running.addr).await;
+    page.send(&ClientMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        ticket: from_hex(&created.tickets[0]).unwrap(),
+        appearance: None,
+        class: Some(WireClass(Class::Nightblade)),
+    })
+    .await;
+    let Some(ServerMessage::Welcome(welcome)) = page.next().await else {
+        panic!("welcomed back");
+    };
+    assert_eq!((welcome.actor, welcome.hub), (0, false));
+    page.send(&ClientMessage::SetClass {
+        class: WireClass(Class::Gladiator),
+    })
+    .await;
+    let first = page.snapshot_until(|_| true).await;
+    let passed = (first.tick - before.tick) as u32;
+    let (was, is) = (&before.fighters[0], &first.fighters[0]);
+    assert_eq!(is.class.0, Class::DEFAULT);
+    assert_eq!(
+        is.cooldowns[quicken.index()],
+        was.cooldowns[quicken.index()] - passed,
+        "only the time away has passed"
+    );
+    assert!(is.cooldowns[quicken.index()] > 0);
+    assert_eq!((is.x, is.z, is.health), (was.x, was.z, was.health));
+    page.input(InputFrame::default()).await;
+    let seq = page.seq;
+    let ready = page
+        .snapshot_until(|snapshot| snapshot.ack >= seq && snapshot.fighters[0].gcd_remaining == 0)
+        .await;
+    assert_eq!(ready.fighters[0].class.0, Class::DEFAULT);
+    assert!(ready.fighters[0].cooldowns[quicken.index()] > 0);
+    page.input(cast).await;
+    let refused = page
+        .snapshot_until(|snapshot| {
+            snapshot
+                .events
+                .iter()
+                .any(|event| matches!(event.event, arena_protocol::WireEvent::Rejected(_)))
+        })
+        .await;
+    assert!(refused.events.iter().any(|event| event.event
+        == arena_protocol::WireEvent::Rejected(arena_protocol::WireRejection::Cooldown)));
+    running.shut_down(Duration::ZERO).await.unwrap();
+}

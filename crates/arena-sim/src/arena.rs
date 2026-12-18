@@ -3154,9 +3154,10 @@ impl Arena {
     /// Whether `actor`'s cast of `spell` at `target` would be free of its
     /// cooldown now (ADR 0114: `free_at_aura`, Shade Pact's Shadeslip),
     /// neither waiting for it nor starting it. An action bar shows such a
-    /// spell ready. The ledger is never on the wire (ADR 0114): a network
-    /// client puts the free casts it saw spent on its rebuilt fighter
-    /// (`Session::spent_free_casts`), or this cannot see them.
+    /// spell ready. The ledger is in no snapshot (ADR 0114): a network
+    /// client puts the free casts it saw spent, or was told of on joining
+    /// again, on its rebuilt fighter (`Session::spent_free_casts`), or
+    /// this cannot see them.
     pub fn is_free_cast(&self, actor: usize, spell: SpellId, target: Option<usize>) -> bool {
         free_cast(&self.fighters, actor, spell, target).is_some()
     }

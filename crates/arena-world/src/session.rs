@@ -449,6 +449,11 @@ impl Session {
                 hub: false,
             }),
         });
+        // A page that was away cannot have seen its free casts spent (ADR
+        // 0114 amended): without this a spent one would look ready.
+        if let Some(message) = ServerMessage::free_casts_spent(&self.arena.fighters()[seat], &[]) {
+            out.push(Out::Send { conn, message });
+        }
         // A rejoin gets its own kit's cooldowns back (ADR 0109).
         out.push(Out::Send {
             conn,

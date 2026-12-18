@@ -383,9 +383,15 @@ pub struct Session {
     last_world: Option<Snapshot>,
     /// The free casts (ADR 0114) this player spent: a spell, the local
     /// unit it was cast at and the tick that unit's aura would end. The
-    /// wire carries no ledger, so the client keeps this record itself,
+    /// snapshots carry no ledger, so the client keeps this record itself,
     /// for its action bar.
     free_spent: Vec<(SpellId, usize, u64)>,
+    /// The free casts the server says were spent before this connection
+    /// (`FreeCastsSpent`), as `free_spent` but in the server's numbering:
+    /// the next snapshot gives the local one.
+    free_told: Vec<(SpellId, usize, u64)>,
+    /// The tick of the newest `Welcome`, which `FreeCastsSpent` counts from.
+    welcomed_at: u64,
     /// A snapshot just received teleported or swapped this player (ADR
     /// 0106): the next reconcile draws it where it landed at once, however
     /// short the way, never easing down out of a jump.
@@ -637,9 +643,12 @@ impl Session {
                     // Every Welcome starts the member list afresh: the
                     // server sends it whole right after. Free casts spent
                     // before it are forgotten (the server's ledger is not
-                    // the client's to keep across a join).
+                    // the client's to keep across a join: it tells the ones
+                    // that still count right after, `FreeCastsSpent`).
                     self.members.clear();
                     self.free_spent.clear();
+                    self.free_told.clear();
+                    self.welcomed_at = welcome.tick;
                     self.handles.clear();
                     self.tags.clear();
                     if !self.appearances.is_empty() {
@@ -660,6 +669,8 @@ impl Session {
                 }
                 ServerMessage::Welcome(welcome) => {
                     self.free_spent.clear();
+                    self.free_told.clear();
+                    self.welcomed_at = welcome.tick;
                     // From a hub world into a match: nothing buffered applies.
                     let was_hub = std::mem::take(&mut self.hub);
                     if was_hub {
@@ -895,6 +906,8 @@ impl Session {
                             before,
                             local,
                         );
+                        let told = told_free_casts(&mut self.free_told, local);
+                        note_free_casts(&mut self.free_spent, snapshot.tick, told);
                         note_free_casts(&mut self.free_spent, snapshot.tick, spent);
                     }
                     if !self.spectator && turned_own(&snapshot.events, local) {
@@ -990,6 +1003,18 @@ impl Session {
                 ServerMessage::Countdown { ticks } if !self.hub => {
                     self.countdown_ends =
                         Some(now + f64::from(ticks) / arena_sim::TICKS_PER_SECOND as f64);
+                }
+                ServerMessage::FreeCastsSpent(spent) => {
+                    self.free_told = spent
+                        .iter()
+                        .map(|spent| {
+                            (
+                                spent.spell.into(),
+                                usize::from(spent.target),
+                                self.welcomed_at + u64::from(spent.ticks),
+                            )
+                        })
+                        .collect();
                 }
                 ServerMessage::Member(_)
                 | ServerMessage::MemberLeft { .. }
@@ -1786,6 +1811,8 @@ impl Session {
             .filter(|before| before.tick + 1 == snapshot.tick)
             .and_then(|before| before.fighters.first());
         let spent = free_casts_spent(snapshot.tick, &snapshot.events, &fighters, before, local);
+        let told = told_free_casts(&mut self.free_told, local);
+        note_free_casts(&mut self.free_spent, snapshot.tick, told);
         note_free_casts(&mut self.free_spent, snapshot.tick, spent);
         let local_slots: Vec<Slot> = self.order.iter().map(|&actor| slots[actor]).collect();
         // Only a player can be disconnected: the server marks every slot no
@@ -2052,6 +2079,18 @@ fn teleported(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> u
         })
         .filter(|&index| index < 64)
         .fold(0, |bits, index| bits | (1 << index))
+}
+
+/// Takes the free casts the server told of, their units in local numbering
+/// (one whose unit is gone is dropped).
+fn told_free_casts(
+    told: &mut Vec<(SpellId, usize, u64)>,
+    local: impl Fn(usize) -> Option<usize>,
+) -> Vec<(SpellId, usize, u64)> {
+    std::mem::take(told)
+        .into_iter()
+        .filter_map(|(spell, target, ends)| Some((spell, local(target)?, ends)))
+        .collect()
 }
 
 /// Keeps the free casts spent at `tick` in `kept` and forgets those whose

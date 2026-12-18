@@ -23,6 +23,7 @@ import {
   isHandles,
   isTags,
   isCountdown,
+  isFreeCastsSpent,
   isWelcome,
   parseJoinFragment,
   parseStatus,
@@ -210,6 +211,7 @@ export function createLink(deps: LinkDeps) {
             !isHandles(queued) &&
             !isTags(queued) &&
             !isCountdown(queued) &&
+            !isFreeCastsSpent(queued) &&
             !isMemberRelay(queued),
         );
         // When every queued frame must be kept, none is dropped.

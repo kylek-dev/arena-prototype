@@ -1245,3 +1245,54 @@ fn a_weapon_class_auto_attacks_a_training_enemy_over_the_wire() {
     }
     assert_eq!(swings, 3, "every 3 s from the first tick, in 200 ticks");
 }
+
+/// ADR 0114 amended 2026-12-18: a connection that drops and comes back
+/// within the grace keeps its fighter, so it is told its spent free casts as
+/// in a match, but nothing at a unit it may no longer see.
+#[test]
+fn a_returning_player_hears_which_free_casts_it_already_spent() {
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let slip = SpellId::named("shadeslip");
+    let mut world = world();
+    world.attach(1, 10, None, Tags::default(), None, Some(Class::Nightblade));
+    join(&mut world, 2, 20);
+    let (me, ally) = (world.players[0].slot, world.players[1].slot);
+    for (seq, spell) in [(1, "shade_pact"), (2, "shadeslip")] {
+        world.receive(
+            10,
+            InputFrame {
+                action: WireAction::Cast {
+                    spell: arena_protocol::WireSpell::named(spell),
+                    target: Some(ally as u8),
+                },
+                ..input(seq, 0)
+            },
+        );
+        world.tick();
+    }
+    assert!(!world.arena().is_free_cast(me, slip, Some(ally)));
+    let told = |out: &[Out], conn| -> Vec<ServerMessage> {
+        sent(out, conn)
+            .into_iter()
+            .filter(|message| matches!(message, ServerMessage::FreeCastsSpent(_)))
+            .collect()
+    };
+    world.detach(10);
+    world.tick();
+    let out = world.attach(1, 11, None, Tags::default(), None, None);
+    let ticks = world.arena().fighters()[me].ledger.entries[0].ticks;
+    assert_eq!(
+        told(&out, 11),
+        vec![ServerMessage::FreeCastsSpent(vec![
+            arena_protocol::SpentFreeCast {
+                spell: slip.into(),
+                target: ally as u8,
+                ticks,
+            }
+        ])]
+    );
+    world.set_blocks(block_set([(1, 2)]));
+    let out = world.attach(1, 12, None, Tags::default(), None, None);
+    assert!(told(&out, 12).is_empty(), "a blocked player is not named");
+}

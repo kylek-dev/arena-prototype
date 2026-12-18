@@ -471,7 +471,8 @@ async fn session(
                         | ServerMessage::Member(_)
                         | ServerMessage::MemberLeft { .. }
                         | ServerMessage::WorldDelta(_)
-                        | ServerMessage::Countdown { .. } => {}
+                        | ServerMessage::Countdown { .. }
+                        | ServerMessage::FreeCastsSpent(_) => {}
                     }
                 }
                 if !frame_ticks.is_empty() {

@@ -79,3 +79,12 @@ The user: "my shadeslip still has a cooldown after using shade pact on them - sh
 - **The bar.** While the free cast is there at the current target, the slot shows no cooldown sweep or number and reads ready. The ledger is still never on the wire (above), so a network client keeps its own record of the free casts it spent: a `free_at_aura` spell it cast (seen by its teleport, Shadeslip being the only one) whose cooldown did not start was free, spent at the unit bearing its aura (`Session::spent_free_casts`), and the client puts those marks on its rebuilt fighter so the rules' own checks see them as the server does. The client records a spent free cast only from certain evidence, the snapshot of the tick before; across a gap in snapshots it records none, and the bar may then show a spent one ready until the pact ends (the server still refuses the press).
 - **Tooltip.** Shade Pact: "While it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown: it neither waits for nor starts it."
 - Rules version 52; no wire change.
+
+## Changed by the user, 2026-12-18: a page that joins again is told its spent free casts
+
+The user: "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine." The match server resets nothing on a refresh ([ADR 0044](0044-authoritative-match-server.md), note of the same day). One display was wrong, though: the client's own record of spent free casts goes with the page, so a Nightblade who had spent the free Shadeslip of a running Shade Pact and refreshed saw Shadeslip ready, while the server still held its cooldown and refused the press.
+
+- **`ServerMessage::FreeCastsSpent`** (variant 11, protocol 48): right after `Welcome`, to that player alone and only when there are any, each `FreeCast` mark of its ledger (spell, target, ticks left). The client puts them in its record as the first snapshot gives it the local numbering. Sent in hub worlds too, where a dropped connection that returns within its grace keeps its fighter; there it names no unit hidden by a block.
+- **The rest of the ledger stays off the wire**: nothing on the screen shows it.
+- **Rejected: the ledger in the owner's snapshots.** It would add owner-only bytes to every frame for something a client that stays connected already sees.
+- No rules change.

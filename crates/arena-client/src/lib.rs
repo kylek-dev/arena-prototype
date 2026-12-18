@@ -3846,6 +3846,107 @@ mod tests {
         assert_eq!(status, "Recharging");
     }
 
+    /// The user, 2026-12-18: "Cooldowns are reset on refresh." The server
+    /// keeps them, but a page refreshed mid match knew nothing of a free
+    /// Shadeslip it had spent (ADR 0114: the ledger is in no snapshot), and
+    /// showed it ready under the pact while the server still held its
+    /// cooldown. The server now says so as the page joins, and the bar of a
+    /// page that joins again agrees with the rules on every tick.
+    #[test]
+    fn a_refreshed_page_shows_a_spent_free_shadeslip_cooling_down() {
+        use arena_protocol::{ServerMessage, Snapshot, Welcome};
+        use arena_sim::classes::Class;
+        let (slip, pact) = (SpellId::named("shadeslip"), SpellId::named("shade_pact"));
+        // The player sits in seat 1; its ally is server actor 3, local 2.
+        let (me, ally) = (1, 3);
+        let mut classes = [Class::TestMelee; 4];
+        classes[me] = Class::Nightblade;
+        let layout = arena_map::colosseum().layout;
+        let mut server = Arena::seated(layout.clone(), &classes).unwrap();
+        let cast = |spell| arena_sim::arena::ArenaCommand::Cast {
+            actor: me,
+            spell,
+            target: Some(ally),
+        };
+        // Shadeslip on cooldown from before, then a pact and its free one.
+        server.step(&[cast(slip)]);
+        server.step(&[cast(pact)]);
+        server.step(&[cast(slip)]);
+        assert!(server.fighters()[me].cooldown_remaining(slip) > 0);
+        assert!(!server.is_free_cast(me, slip, Some(ally)), "spent");
+
+        // The refreshed page: a session that has seen nothing.
+        let mut session = network::Session::default();
+        let order = network::seat_order(me, 4);
+        let local = |actor: usize| order.iter().position(|&a| a == actor).unwrap();
+        let mut frames = vec![
+            ServerMessage::Welcome(Welcome {
+                protocol: arena_protocol::PROTOCOL_VERSION,
+                actor: me as u8,
+                team_size: 2,
+                tick: server.tick(),
+                tick_rate: 30,
+                round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+                preparation_ticks: 0,
+                rules: arena_protocol::RULES_VERSION,
+                data: arena_protocol::data_version(),
+                map: 7,
+                spectator: false,
+                hub: false,
+            })
+            .encode(),
+            ServerMessage::free_casts_spent(&server.fighters()[me], &[])
+                .expect("one to tell of")
+                .encode(),
+        ];
+        let pacted = |server: &Arena| {
+            server.fighters()[ally]
+                .auras
+                .iter()
+                .any(|aura| aura.spell == pact && aura.remaining_ticks > 0)
+        };
+        let mut ticks = 0;
+        while pacted(&server) {
+            let snapshot = Snapshot::capture(&server, 0, Vec::new(), &[true; 4]).view(Some(me));
+            frames.push(ServerMessage::Snapshot(snapshot).encode());
+            session.receive(
+                &network::Feed {
+                    generation: 1,
+                    frames: std::mem::take(&mut frames),
+                },
+                f64::from(ticks) / 30.0,
+                &layout,
+            );
+            // The bar as the client builds it: the match in local order,
+            // the spent free casts on the player's rebuilt fighter.
+            let mut fighters: Vec<Combatant> = order
+                .iter()
+                .map(|&actor| {
+                    let mut fighter = server.fighters()[actor].clone();
+                    fighter.ledger = Default::default();
+                    fighter.engaged = None;
+                    fighter.auras.remap_casters(&local);
+                    fighter
+                })
+                .collect();
+            fighters[0].ledger.entries = session.spent_free_casts(server.tick());
+            let shown = Arena::restore(layout.clone(), server.tick(), fighters, None).unwrap();
+            assert!(
+                !shown.is_free_cast(0, slip, Some(local(ally))),
+                "tick {ticks}: shown free, held by the server"
+            );
+            let mut json = String::from("{");
+            write_spells_json(&mut json, &shown, Some(local(ally)), 30.0);
+            json.push('}');
+            let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            assert!(value["shadeslip"]["cooldown"].as_f64().unwrap() > 0.0);
+            assert_eq!(value["shadeslip"]["status"], "Recharging", "tick {ticks}");
+            server.step(&[]);
+            ticks += 1;
+        }
+        assert!(ticks > 100, "the pact ran on: {ticks}");
+    }
+
     #[test]
     fn the_cast_buffer_setting_becomes_capped_ticks_and_holds_a_practice_cast() {
         assert_eq!(cast_buffer_ticks(Some(400.0)), Some(12));
