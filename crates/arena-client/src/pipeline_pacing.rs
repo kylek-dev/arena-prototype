@@ -30,8 +30,9 @@
 //!
 //! This cannot make one pipeline cheaper: if a single colour-pass pipeline
 //! is itself the ~200 ms task, as the trace suggests, the most it does is
-//! keep two from landing in one frame. Fewer variants is the other lever
-//! (`hub::ALWAYS_REACH`).
+//! keep two from landing in one frame. Fewer variants is the other lever.
+//! Held meshes are specialised with their fade range known, so faded and
+//! always-drawn models would differ; `hub::ALWAYS_REACH` keeps them alike.
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 

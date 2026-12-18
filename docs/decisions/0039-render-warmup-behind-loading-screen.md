@@ -210,11 +210,10 @@ double-sided:
 | + vertex colour, UV1 | mask | (no normal map) | 22 |
 | + vertex colour, UV1 | blend | colour on UV1 (no normal map) | 22 |
 
-Each kind came twice: once for models that fade at a distance (Bevy's
-`VISIBILITY_RANGE_DITHER`) and once for those always drawn (landmarks,
-planters' trees, dummies). That made about 8 colour-pass and 8 shadow
-pipelines for the hub's models. The emissive-strength materials share the
-opaque one.
+Read from the assets, each kind could come twice: once for models that fade
+at a distance (Bevy's `VISIBILITY_RANGE_DITHER`) and once for those always
+drawn (landmarks, the planters' trees, the dummies). The emissive-strength
+materials share the opaque kind.
 
 **Decision.**
 
@@ -235,17 +234,38 @@ opaque one.
   count as pending, so neither warmup settles while any wait. Game-hidden
   meshes, and meshes waiting over 1,200 frames, are let go. The game's own
   render layers are left alone. When no loading screen is up, nothing waits.
-- **Fewer variants.** Landmarks, the planters' trees and the training
-  dummies get a fading range beyond any camera (`hub::ALWAYS_REACH`,
-  100 km). They then share the faded models' variants: 4 colour-pass
-  variants instead of 8 for the hub's models, and the same for shadows.
-  Nothing looks different: the dithered fade starts at 90 km.
+- **No extra variants from the pacing.** Landmarks, the planters' trees and
+  the training dummies get a fading range beyond any camera
+  (`hub::ALWAYS_REACH`, 100 km), so they share the faded models' variants.
+  Without it the pacing added four variants (counts below). Nothing looks
+  different: the dithered fade starts at 90 km.
 - **Measured.** `?debug`'s `loading.gpu` adds `arenaPipelines` (pipelines
   Bevy had when the arena's warmup finished), `hubPipelines` (how many more
   when the hub's first finished), `variants` (new variants the pacing
   showed) and `maxFrameVariants`. `maxFramePipelines` no longer counts,
   as one frame, the pipelines made between the two loading screens. The
   native client still logs the same report when ready.
+
+**Counted natively** (`arena-proclab --client hub`, which logs `?debug`'s
+report when ready; llvmpipe, software Vulkan; Bevy creates pipelines
+asynchronously there, so "in one frame" means queued, not compiled):
+
+| Build | Arena's pipelines | Hub's new | New variants paced | Most in one frame |
+|---|---|---|---|---|
+| Before this amendment | 59 | 8 | – | 50 |
+| Pacing, no `ALWAYS_REACH` | 57 | 12 | 11 | 45 |
+| Pacing and `ALWAYS_REACH` (shipped) | 57 | 8 | 7 | 45 |
+
+The hub's 8 are the four kinds' colour and shadow pipelines. Before the
+pacing, the four "could come twice" variants did not: Bevy apparently
+specialised the fading models before their range reached the render world,
+so they were drawn without the dithered fade. Held until Bevy knows them,
+they now get it (props fade over 108–120 m, buildings over 324–360 m, as ADR
+0084 meant), and `ALWAYS_REACH` keeps that from doubling the kinds. The most
+pipelines in one frame (45–50) is the first frames' engine pipelines
+(post-processing, sky, UI, the first meshes), which are not `StandardMaterial`
+meshes and are not paced. In the browser those are the arena's first long
+GPU-process tasks.
 
 **Not done, for later.**
 
@@ -269,7 +289,8 @@ opaque one.
 
 **Expected effect.** The arena's two double-length tasks (483 and 387 ms)
 should become single ones (about 200–240 ms) with rests between. The hub
-should build about half as many expensive pipelines. The longest single
+builds the same 8 pipelines as before, now one variant every third frame.
+The first frames' engine pipelines are unpaced. The longest single
 GPU-process task stays about one pipeline (~200 ms): whether that still
 crackles is for the user to hear. Loading takes a few frames longer per new
 variant. Verified by unit tests (the pacing, the hold and release, the

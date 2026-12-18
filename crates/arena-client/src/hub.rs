@@ -483,10 +483,10 @@ fn draw_reach(size: Vec3) -> f32 {
 /// The reach of what is always drawn: farther than any camera gets. It still
 /// fades out there, so Bevy draws it with the same shader variants as the
 /// models that do fade (`VISIBILITY_RANGE_DITHER`). With no range at all,
-/// each kind of material the town uses needed a second colour pipeline and
-/// second shadow pipelines just for these, about four more ~200 ms compiles
-/// while the hub loads (the user's audio report of 2026-12-17; see
-/// `pipeline_pacing`).
+/// once the loading screens hold new meshes until Bevy knows them
+/// (`pipeline_pacing`), each kind of material the town uses needed a second
+/// set of pipelines just for these: a native count gave the hub 12 new
+/// pipelines instead of 8 (the user's audio report of 2026-12-17).
 const ALWAYS_REACH: f32 = 100_000.0;
 
 const LANDMARK_HEIGHT: f32 = 18.0;
