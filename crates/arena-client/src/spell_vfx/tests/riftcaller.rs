@@ -188,7 +188,13 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             .iter()
             .flat_map(|id| {
                 let e = &file.emitters[id];
-                e.color.iter().cloned().chain([e.hot.clone()])
+                // The darkest golds are brown as paint, but burnt orange as
+                // light (ADR 0132): added elements, lights and `hot` may.
+                let light = e.blend == fx_data::Blend::Add || e.kind == fx_data::Kind::Light;
+                let lit = |colour: &str| ["gold-1", "gold-2"].contains(&colour);
+                let body = e.color.iter().filter(move |c| !(light && lit(c)));
+                let hot = Some(&e.hot).filter(|c| !lit(c));
+                body.chain(hot).cloned().collect::<Vec<_>>()
             })
             .collect();
         let tint = look.tint.clone().unwrap();
