@@ -46,11 +46,13 @@ second-generation spell visuals
 downloaded or third-party assets.
 
 - **Shapes** (`shapes.glb`, SHA-256
-  `a76b8e35dd46a20d06b7340b9d89d3d42b36fc06ff075a8c9a3c7c9eb4bda173`):
+  `c0223d579254ca300e2580bef65dbd00acc2b2672903d08cc4de5e2afa6c5fce`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
-  positions, normals and UVs only.
+  positions, normals and UVs only. Eight broken ones since 2026-12-18, the
+  same way with seeds of their own and flat faces: gap, gap_rim, crystal,
+  blade, splinters, chunk, broken_ring and broken_dome, 60 to 240 triangles.
 - **Flipbooks** (`sheets.png`, five 2048 px sheets stacked, linear data: red
   heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
   `3e65ce4e853c931545f16cb9586e2cdff77498fc9e48b35dd9aa1fcee124b10a`): `fire-burst`,
@@ -60,14 +62,17 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, thirty 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, thirty-three 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `6736ab8ba0c5f71a9b3945b6d7898d0862e1e1d6ff3780e3499689ba2b32dd2a`): made by
+  `671b4f4d1ed319509fc5fa74fe4fedad1d462f1930979ac55ca419f18a409267`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
   too until later on 2026-12-17; they are simulated now, and their masters
-  are kept only as a record:
+  are kept only as a record. `rough-glass`, `torn-rim` and `broken-pane`
+  (2026-12-18) are drawn from seeded noise and cracks alone; they were added
+  with `--only rough-glass torn-rim broken-pane`, which keeps every other
+  layer's pixels as they are and needs neither masters nor simulations:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the

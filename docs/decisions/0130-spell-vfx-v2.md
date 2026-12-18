@@ -52,7 +52,7 @@ Every new-form effect is written each frame into one dynamic mesh (particles bac
 
 ### Mesh shapes and textures
 
-- `assets/vfx/shapes.glb`: crescent, swirl, ring, cone, beam, seam, shell, pane and dome, built by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3 (U along each shape's length for scrolling), loaded once and copied into the batch.
+- `assets/vfx/shapes.glb`: crescent, swirl, ring, cone, beam, seam, shell, pane and dome (and the eight broken ones of [ADR 0132](0132-cinematic-spell-vfx.md)), built by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3 (U along each shape's length for scrolling), loaded once and copied into the batch.
 - `assets/vfx/effects.png`: the sprite layers, from `scripts/vfx/make_effect_textures.py` (procedural noise, glows, sparks, rings and painted strokes; painted elements made with Meshy's image editor where the script falls short, recorded in `assets/README.md`). Channels: red is heat (where the hot colour shows), green an erosion map, alpha the coverage. Served like the other textures (`scripts/build-web.sh` copies `assets/vfx/`).
 
 ### The VFX lab
