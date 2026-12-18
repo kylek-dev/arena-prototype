@@ -926,7 +926,7 @@ fn sheet_cells(e: &Emitter, age: f32, t: f32) -> [u8; 4] {
 /// does, a sheet's unless it is given a `spin` (a tumbling puff of smoke,
 /// which then also starts turned at random).
 fn upright(e: &Emitter) -> bool {
-    e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
+    e.align == Align::Upright || e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
 }
 
 fn frame_of(e: &Emitter, age: f32, t: f32) -> u32 {
@@ -1008,7 +1008,7 @@ fn axes(
 ) -> (Vec3, Vec3) {
     let half = size * 0.5;
     match align {
-        Align::Camera => {
+        Align::Camera | Align::Upright => {
             let (sin, cos) = rot.sin_cos();
             (
                 (view.right * cos + view.up * sin) * half,
@@ -1880,7 +1880,10 @@ impl MipWork {
         let layer_bytes = (0..levels)
             .map(|level| level_bytes(side as usize, level))
             .sum();
-        let made = padded(layers, crate::graphics::webgl2()) as usize;
+        // The native lab may draw through GL too (Mesa under WSL), with the
+        // same guess; an empty layer costs it nothing that matters.
+        let by_shape = crate::graphics::webgl2() || cfg!(not(target_arch = "wasm32"));
+        let made = padded(layers, by_shape) as usize;
         Some(Self {
             side: side as usize,
             layers: layers as usize,

@@ -2416,6 +2416,12 @@ fn build_rest(
     }
     effects.returning = returning;
 
+    // Arrivals start their bursts on the frame the projectile is gone,
+    // so nothing is missing between the two.
+    for impact in arrived.drain(..) {
+        push_impact(&mut effects.impacts, limits.impacts, impact);
+    }
+    effects.arrived = arrived;
     // Impacts: a flash and shards flying out from the struck unit's chest.
     effects.impacts.retain_mut(|impact| {
         let Some(look) = registry.look_of(impact.of) else {
@@ -2505,11 +2511,6 @@ fn build_rest(
         }
         true
     });
-    // Arrivals start their bursts now, to age from the next frame.
-    for impact in arrived.drain(..) {
-        push_impact(&mut effects.impacts, limits.impacts, impact);
-    }
-    effects.arrived = arrived;
 }
 
 /// A swing's arc around `unit` from angle `from` to `to` (degrees from
