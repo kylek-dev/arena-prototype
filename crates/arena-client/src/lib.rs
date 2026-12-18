@@ -30,6 +30,7 @@ mod palette;
 mod prism;
 mod props;
 mod relay_thread;
+mod render_counts;
 pub mod scenery;
 mod sky;
 mod skylight;
@@ -424,6 +425,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<occlusion::Baked>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
+        .add_plugins(render_counts::RenderCountsPlugin)
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
@@ -2515,12 +2517,16 @@ fn publish(
     // growing over a session shows what is piling up.
     let _ = write!(
         json,
-        r#"],"counts":{{"entities":{},"meshes":{},"materials":{},"images":{}}}}}"#,
+        r#"],"counts":{{"entities":{},"meshes":{},"materials":{},"images":{}"#,
         counts.entities.count_spawned(),
         counts.meshes.len(),
         counts.materials.len(),
         counts.images.len(),
     );
+    if let Some(draws) = &counts.draws {
+        let _ = write!(json, r#","draws":{}"#, draws.json());
+    }
+    json.push_str("}}");
     platform::publish(&json);
 }
 
@@ -2531,6 +2537,8 @@ struct EngineCounts<'w> {
     meshes: Res<'w, Assets<Mesh>>,
     materials: Res<'w, Assets<StandardMaterial>>,
     images: Res<'w, Assets<Image>>,
+    /// Last frame's meshes and draw calls per render pass.
+    draws: Option<Res<'w, render_counts::DrawCounts>>,
 }
 
 /// The recent cast endings of units the page shows (a vacant world slot

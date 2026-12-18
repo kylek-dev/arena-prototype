@@ -89,7 +89,15 @@ export type Snapshot = {
    * second (record each id once); absent from older clients. */
   combatLog?: LogEvent[];
   /** The engine's entity and asset counts, for the debug overlay. */
-  counts?: { entities: number; meshes: number; materials: number; images: number };
+  counts?: {
+    entities: number;
+    meshes: number;
+    materials: number;
+    images: number;
+    /** Last frame's meshes and draw calls per render pass; absent from
+     * older engines. */
+    draws?: Record<"opaque" | "prepass" | "shadow" | "transparent", PassCount>;
+  };
   distance: number;
   range: number;
   cooldown: number;
@@ -129,6 +137,10 @@ export type Snapshot = {
    * bars and spellbook show (ADR 0097); absent from older engines. */
   playerClass?: string;
 };
+
+/** One render pass's count (debug overlay): the views it drew (a camera, a
+ * shadow cascade), the meshes queued and the draw calls they took. */
+export type PassCount = { views: number; meshes: number; draws: number };
 
 /** One resource of the class every unit plays: its data id and maximum. */
 export type ResourceKind = { id: string; max: number };
