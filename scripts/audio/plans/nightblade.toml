@@ -55,7 +55,7 @@ prompts = [
 ]
 
 [spells.umbral_double.release]
-louder_db = 5  # a pure hum: the meter hears more of it than an ear does
+louder_db = 3  # a pure hum: the meter hears more of it than an ear does
 weight = "medium"
 seconds = 1.4
 frame = 17
@@ -96,7 +96,7 @@ prompts = [
 ]
 
 [spells.hiltfall.hit]
-louder_db = 5  # a pure hum: the meter hears more of it than an ear does
+louder_db = 2  # a pure hum: the meter hears more of it than an ear does
 weight = "heavy"
 seconds = 1.6
 frame = 16

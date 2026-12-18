@@ -23,6 +23,8 @@ if READY:
 def tone(hz, seconds=1.0, lead=0.0):
     t = np.arange(int(seconds * 44100)) / 44100
     x = np.sin(2 * np.pi * hz * t) * np.exp(-t * 5)
+    if hz < 250:  # a hum with the breath every good one has above its bass
+        x += 0.03 * np.sin(2 * np.pi * 700 * t) * np.exp(-t * 5)
     x = np.r_[np.zeros(int(lead * 44100)), x]
     return np.repeat(x[:, None], 2, axis=1) * 0.5
 
@@ -68,6 +70,21 @@ class SpellSounds(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.quiet(spell_sounds.generate, self.plan, [], call=fake)
 
+    def test_a_text_too_long_for_the_service_is_never_sent(self):
+        self.plan.spells['unthread']['hit']['prompts'][1] = 'soft ' * 90
+
+        def fake(*_):
+            self.fail('asked the service')
+        with self.assertRaisesRegex(SystemExit, 'unthread/hit-2'):
+            self.quiet(spell_sounds.generate, self.plan, [], call=fake)
+        self.assertEqual(self.plan.spent(), 0)
+
+    def test_a_take_lost_on_the_way_counts_and_a_refused_one_does_not(self):
+        def fake(_key, text, _seconds):
+            raise TimeoutError if 'two' in text else spell_sounds.Refused('422')
+        self.quiet(spell_sounds.generate, self.plan, [], call=fake)
+        self.assertEqual(self.plan.spent(), 13)
+
     def test_a_retake_sets_the_take_aside_and_says_what_was_wrong(self):
         path = spell_sounds.take('unthread', 'hit', 2)
         path.parent.mkdir(parents=True)
@@ -89,7 +106,12 @@ class SpellSounds(unittest.TestCase):
             self.quiet(spell_sounds.choose, self.plan, [])
             self.assertEqual(self.plan.state()['choices']['unthread']['version'], 2)
             self.quiet(spell_sounds.choose, self.plan, ['unthread=3'])
-        self.assertEqual(self.plan.state()['choices']['unthread']['by'], 'user')
+            self.assertEqual(self.plan.state()['choices']['unthread']['by'], 'user')
+            # A later round of measuring leaves it; a broken one is no agent's to pick.
+            self.quiet(spell_sounds.choose, self.plan, [])
+            self.assertEqual(self.plan.state()['choices']['unthread']['version'], 3)
+            with self.assertRaises(SystemExit):
+                self.quiet(spell_sounds.choose, self.plan, ['unthread=1'], by='agent')
 
     def test_entries_replace_their_own_and_leave_the_rest(self):
         recipes = (ROOT / 'scripts/audio/recipes.toml').read_text()
@@ -126,6 +148,8 @@ class Taste(unittest.TestCase):
         self.assertIn('late', sound_taste.faults(tone(110, lead=0.6)))
         self.assertNotIn('late', sound_taste.faults(tone(110, lead=0.6), soft=True))
         self.assertIn('rings', sound_taste.faults(tone(1200)))
+        bare = np.sin(2 * np.pi * 60 * np.arange(44100) / 44100) * np.exp(-np.arange(44100) / 9000)
+        self.assertIn('thin', sound_taste.faults(np.repeat(bare[:, None], 2, axis=1) * 0.5))
         self.assertIn('clips', sound_taste.faults(np.clip(tone(110) * 9, -1, 1)))
 
 

@@ -11,6 +11,7 @@ mod sounds;
 #[cfg(test)]
 mod tests;
 
+use arena_sim::spells::{SpellEffect, SpellId};
 use bevy::prelude::*;
 
 use crate::{FighterVisual, Net, Orbit, Practice, SpectatorCamera, network, startup};
@@ -165,6 +166,46 @@ fn listen(
     }
     frame.moments.clear();
     frame.moments.append(&mut practice.vfx.moments);
+    once(&practice.arena, &mut frame.moments);
+}
+
+/// Leaves of `moments` one for each thing done. A mirror's blow is its
+/// owner's own drawn again (ADR 0111), and an aura or a refresh that
+/// another ability of the same caster lays (Hollow Rend's Gloomscar) is
+/// part of that ability: the eye may see both, the ear would hear one
+/// press twice at once.
+fn once(arena: &arena_sim::arena::Arena, moments: &mut Vec<Moment>) {
+    let of = |moment: &Moment| match *moment {
+        Moment::Released { actor, spell } => Some((actor, spell)),
+        Moment::Landed {
+            from: Some(from),
+            spell,
+            ..
+        } => Some((from, spell)),
+        _ => None,
+    };
+    let mirror = |actor: usize| {
+        let fighter = arena.fighters().get(actor);
+        fighter.and_then(crate::shade::caster_of).is_some()
+    };
+    let lays = |by: SpellId, laid: SpellId| {
+        by != laid
+            && by.spell().leaves().iter().any(|effect| match effect {
+                SpellEffect::ApplyAura { spell, .. } | SpellEffect::RefreshAura { spell } => {
+                    *spell == laid
+                }
+                _ => false,
+            })
+    };
+    for i in (0..moments.len()).rev() {
+        let Some((actor, spell)) = of(&moments[i]) else {
+            continue;
+        };
+        let part = |other: &Moment| of(other).is_some_and(|(a, by)| a == actor && lays(by, spell));
+        if mirror(actor) || moments.iter().any(part) {
+            moments.remove(i);
+        }
+    }
 }
 
 /// The browser plays through the page (`window.arenaShell`); an older page

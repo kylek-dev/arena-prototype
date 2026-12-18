@@ -645,6 +645,79 @@ fn a_spell_without_a_flight_is_heard_to_land_as_its_cast_completes() {
     assert!(heard.contains(&"fold-shut/hit-3"), "{heard:?}");
 }
 
+/// Hollow Rend puts Gloomscar on and Twinfang Cut starts it over: each
+/// press is one sound, and Gloomscar cast by itself has its own.
+#[test]
+fn an_aura_another_spell_lays_is_not_heard_beside_it() {
+    let named = SpellId::named;
+    let laid = |spell: &str, fresh: bool| {
+        let (actor, target, spell) = (ME, ENEMY, named(spell));
+        let (effect, duration_ticks) = (0, 300);
+        if fresh {
+            ArenaEvent::AuraApplied {
+                actor,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            }
+        } else {
+            ArenaEvent::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            }
+        }
+    };
+    let cut = ArenaEvent::Hit {
+        actor: ME,
+        target: ENEMY,
+        damage: 1,
+        source: Source::Spell(named("twinfang_cut")),
+    };
+    for (events, only) in [
+        (
+            vec![laid("hollow_rend", true), laid("gloomscar", true)],
+            "hollow-rend/hit-2",
+        ),
+        (vec![cut, laid("gloomscar", false)], "twinfang-cut/hit-2"),
+        (vec![laid("gloomscar", true)], "gloomscar/hit-3"),
+    ] {
+        let mut round = Round::new();
+        round.apply(events);
+        assert_eq!(names(&round.hear()), [only]);
+    }
+}
+
+/// Umbral Double's shade repeats its owner's blow in the same tick: seen
+/// twice, heard once.
+#[test]
+fn a_mirrored_blow_is_heard_once() {
+    let cut = |actor| ArenaEvent::Hit {
+        actor,
+        target: ENEMY,
+        damage: 1,
+        source: Source::Spell(SpellId::named("twinfang_cut")),
+    };
+    let mut round = Round::new();
+    let mut fighters = round.practice.arena.fighters().to_vec();
+    let kind = arena_sim::spells::SummonId::named("umbral_shade").unwrap();
+    let nightblade = Class::from_id("nightblade").unwrap();
+    let at = (fighters[ENEMY].position, fighters[ME].facing);
+    fighters.push(arena_sim::arena::Combatant::summoned(
+        kind, ME, nightblade, at, 0,
+    ));
+    let layout = arena_map::colosseum().layout;
+    round.practice.arena = arena_sim::arena::Arena::restore(layout, 100, fighters, None).unwrap();
+    round.apply(vec![cut(ME), cut(2)]);
+    let struck = round.practice.vfx.moments.iter();
+    let struck = struck.filter(|moment| matches!(moment, Moment::Landed { .. }));
+    assert_eq!(struck.count(), 2, "the visuals draw both");
+    assert_eq!(names(&round.hear()), ["twinfang-cut/hit-2"]);
+}
+
 #[test]
 fn a_real_interrupt_cuts_the_charge() {
     let mut round = Round::new();

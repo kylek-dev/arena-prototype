@@ -664,7 +664,7 @@ far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["umbral-double/release-2"], gain = 0.31, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["umbral-double/release-2"], gain = 0.24, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # twilight-reel, version 1 (chosen by measurement, not yet heard by the user).
@@ -704,7 +704,7 @@ far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["hiltfall/hit-2"], gain = 0.52, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["hiltfall/hit-2"], gain = 0.37, pitch = 0.03, volume_db = 0.5 },
 ]
 
 # shroud-the-eyes, version 1 (chosen by measurement, not yet heard by the user).

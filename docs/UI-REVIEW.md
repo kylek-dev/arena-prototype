@@ -1004,9 +1004,11 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 2026-12-18: **pending human review, by ear.** The Nightblade's sounds ([ADR 0135](decisions/0135-game-audio.md), amended): 28 sounds for its 22 abilities. **No person has heard any of them**: they were made in the style accepted for the Riftcaller and chosen by measurement. docs/BROWSER.md (Sound) says how to build with them.
 
 - **Character.** Magical, soft and dark: breath, air and hums. Nothing metallic, gritty or loud, blades included. Name any that breaks this, and it is made again.
-- **Least sure of.** Moonrun and Shroud the Eyes scored lowest, and Hiltfall is nearly all bass: is it heard on small speakers?
-- **Loudness.** Quiet Severance and Dusk Verdict are the loudest; Twinfang Cut and Crescent Toss, pressed all the time, stay small. Eight quiet hums were raised by 2 to 5 dB by judgement, not by ear.
+- **Least sure of.** Moonrun and Shroud the Eyes scored lowest. Hiltfall and Shade Pact are nearly all bass: are they heard on small speakers?
+- **Loudness.** Quiet Severance and Dusk Verdict are the loudest; Twinfang Cut and Crescent Toss, pressed all the time, stay small. Eight quiet hums were raised by 2 to 4 dB by judgement, not by ear.
+- **Once a press.** Hollow Rend and Twinfang Cut sound once, though they also lay or renew Gloomscar; a blow the shade repeats is seen twice and heard once.
+- **Severed Word** is silent when it stops no cast.
 - **Timing.** Each blow's sound lands with the strike you see. Pall of Night and Moonless Hour swell in on purpose.
 - **Alike.** With one shared breath through the class, can you tell the spells apart with your eyes shut?
-- **The Veil.** An enemy that slips into stealth makes no sound while you cannot see it.
+- **The Veil.** An enemy that slips into stealth makes no sound while you cannot see it. Its Pall of Night is still heard where it lies, as it is seen.
 - **Weapon swings** have no sound yet.

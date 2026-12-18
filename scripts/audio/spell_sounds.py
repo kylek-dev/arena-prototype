@@ -193,6 +193,10 @@ def api_key():
     return found[1].strip().strip('\'"')
 
 
+class Refused(RuntimeError):
+    """The service said no: nothing was made or charged."""
+
+
 def ask(key, text, seconds):
     """One take from the service: its MP3 and what it cost."""
     request = urllib.request.Request(
@@ -204,7 +208,7 @@ def ask(key, text, seconds):
         with urllib.request.urlopen(request, timeout=180) as answer:
             return answer.read(), int(answer.headers.get('character-cost') or 0)
     except urllib.error.HTTPError as error:
-        raise RuntimeError(f'{error.code} {error.read().decode()[:300]}'.replace(key, '[key]')) from None
+        raise Refused(f'{error.code} {error.read().decode()[:300]}'.replace(key, '[key]')) from None
 
 
 def generate(plan, names, call=ask):
@@ -227,6 +231,11 @@ def generate(plan, names, call=ask):
         try:
             sound, cost = call(key, prompt(plan, spell, cue, version), seconds)
         except Exception as error:  # one lost take must not lose the others' log
+            if not isinstance(error, Refused):  # it may have been made and charged
+                with plan.log.open('a') as log:
+                    log.write(json.dumps({'take': f'{path.parent.name}/{path.stem}', 'lost': True,
+                                          'credits': round(seconds * CREDITS_A_SECOND),
+                                          'at': time.strftime('%Y-%m-%d %H:%M')}) + '\n')
             return f'FAILED {path.parent.name}/{path.stem}: {error}'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(sound)
@@ -241,6 +250,7 @@ def generate(plan, names, call=ask):
         for line in pool.map(one, jobs):
             print(line, flush=True)
     for spell in plan.chosen_names(names):
+        (TAKES / stem(spell)).mkdir(parents=True, exist_ok=True)
         (TAKES / stem(spell) / 'prompts.json').write_text(json.dumps({
             'model': MODEL, 'format': FORMAT, 'prompt_influence': 0.5,
             'made': time.strftime('%Y-%m-%d'),
@@ -275,6 +285,10 @@ def choose(plan, orders, by='user'):
     plan.chosen_names(list(ordered))
     judge, state, poor = taste.Taste(), plan.state(), []
     for spell in ordered or plan.spells:
+        kept = state['choices'].get(spell, {})
+        if spell not in ordered and kept.get('by') in ('user', 'agent'):
+            print(f'* {spell:20} {kept["version"]} kept: the {kept["by"]}\'s pick')
+            continue
         rows = {}
         for version in VERSIONS:
             rows[version] = []
@@ -290,7 +304,10 @@ def choose(plan, orders, by='user'):
             whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))
         if best not in rows:
             raise SystemExit(f'{spell}: versions are {VERSIONS}')
-        good = spell in ordered or (best in whole and means[best] >= taste.FLOOR)
+        good = best in whole and means[best] >= taste.FLOOR
+        if spell in ordered and by == 'agent' and not good:
+            raise SystemExit(f'{spell}: version {best} is not among the well measured; only the user may pick it')
+        good = good or spell in ordered
         state['choices'][spell] = {'version': best, 'score': round(means[best], 2),
                                    'by': by if spell in ordered else 'measured', 'good': good}
         for version, row in rows.items():
