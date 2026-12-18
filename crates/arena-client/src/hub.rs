@@ -897,21 +897,28 @@ pub(crate) fn dress_training_dummies(
     }
 }
 
+/// The healing dummies' shaded materials, one per source material and
+/// shared by every healing dummy, so their draws batch: eight dummies cost
+/// one draw per part and pass, not eight.
+#[derive(Resource, Default)]
+pub(crate) struct HealingShades(Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)>);
+
 /// A healing dummy's model, once spawned: each of its materials replaced by
-/// a copy shaded toward [`HEALING_SHADE`] (one copy per source material).
+/// a copy shaded toward [`HEALING_SHADE`] (one copy per source material,
+/// shared by all healing dummies).
 fn shade_healing_dummy(
     ready: On<bevy::world_serialization::WorldInstanceReady>,
     children: Query<&Children>,
     mut handles: Query<&mut MeshMaterial3d<StandardMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shaded: ResMut<HealingShades>,
 ) {
-    let mut shaded: Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)> = Vec::new();
     for descendant in children.iter_descendants(ready.entity) {
         let Ok(mut handle) = handles.get_mut(descendant) else {
             continue;
         };
         let source = handle.0.id();
-        if let Some((_, copy)) = shaded.iter().find(|(id, _)| *id == source) {
+        if let Some((_, copy)) = shaded.0.iter().find(|(id, _)| *id == source) {
             handle.0 = copy.clone();
             continue;
         }
@@ -921,7 +928,7 @@ fn shade_healing_dummy(
         material.base_color = shade(material.base_color);
         let copy = materials.add(material);
         handle.0 = copy.clone();
-        shaded.push((source, copy));
+        shaded.0.push((source, copy));
     }
 }
 
@@ -1405,6 +1412,66 @@ mod tests {
         // A limit of 0 still loads, one at a time.
         let mut single = ModelQueue::new([1, 2], 0);
         assert_eq!(single.next(|_| false), vec![1]);
+    }
+
+    /// Every healing dummy wears the same shaded copies, one per source
+    /// material, so their draws batch.
+    #[test]
+    fn healing_dummies_share_their_shaded_materials() {
+        use bevy::world_serialization::{WorldInstanceReady, WorldInstanceSpawner};
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<HealingShades>();
+        let (wood, cloth) = {
+            let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+            (
+                materials.add(StandardMaterial::from_color(Color::srgb(0.5, 0.4, 0.3))),
+                materials.add(StandardMaterial::from_color(Color::srgb(0.8, 0.8, 0.7))),
+            )
+        };
+        let dummy = |app: &mut App| {
+            let parts = [wood.clone(), cloth.clone(), wood.clone()];
+            let root = app
+                .world_mut()
+                .spawn_empty()
+                .with_children(|parent| {
+                    for part in parts {
+                        parent.spawn(MeshMaterial3d(part));
+                    }
+                })
+                .observe(shade_healing_dummy)
+                .id();
+            let instance_id =
+                WorldInstanceSpawner::default().spawn(Handle::<WorldAsset>::default());
+            app.world_mut().trigger(WorldInstanceReady {
+                entity: root,
+                instance_id,
+            });
+            app.world_mut().flush();
+            let children: Vec<Entity> = app.world().get::<Children>(root).unwrap().to_vec();
+            children
+                .iter()
+                .map(|child| {
+                    app.world()
+                        .get::<MeshMaterial3d<StandardMaterial>>(*child)
+                        .unwrap()
+                        .0
+                        .id()
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = dummy(&mut app);
+        let second = dummy(&mut app);
+        assert_eq!(first, second, "both dummies wear the same copies");
+        assert_eq!(first[0], first[2], "one copy per source material");
+        assert_ne!(first[0], first[1]);
+        assert!(!first.contains(&wood.id()) && !first.contains(&cloth.id()));
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        assert_eq!(materials.len(), 4, "two sources, two shaded copies");
+        assert_eq!(
+            materials.get(first[0]).unwrap().base_color,
+            shade(Color::srgb(0.5, 0.4, 0.3))
+        );
     }
 
     #[test]

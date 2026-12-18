@@ -423,6 +423,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
+        .init_resource::<hub::HealingShades>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
