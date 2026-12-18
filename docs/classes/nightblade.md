@@ -62,10 +62,11 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   human review.
 - **Looks and clips** (step e): every ability and the weapon swings draw a
   look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (steel
-  Blade arcs, violet-black and moonlit Umbral parts, Crescent Toss's
-  crescent flying out and back)
-  ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  Nightblade group: 24 `[fx.*]` looks of the second generation, redone
+  2026-12-18,
+  [ADR 0132](../decisions/0132-cinematic-spell-vfx.md)); how they are meant
+  to read is in [How it looks](#how-it-looks).
   It holds a pair of curved daggers, the Moonlit Voidblade, one in each
   hand (2026-12-18), and has a stance, gaits, a jump and strikes of its own
   for them
@@ -113,6 +114,50 @@ Veiled Nightblade cannot be targeted, starts the fight on its own terms, and
 can drop out of an in-progress fight to reset. Combined with Dread, which
 rewards attacks from Veil and from behind, it gives the class a rhythm no
 other kit has: hide, strike, vanish, strike again.
+
+## How it looks
+
+Two matters, and nothing borrowed from another class (no glass, no panes, no
+seams in the air: those are the Riftcaller's):
+
+- **Steel** (Blade): thin, cold strands, `night-12` to white, that sweep with
+  the hand and are gone in a fifth of a second. Never a solid crescent.
+- **Ink** (Umbral): black, torn, dragged upward like wet paper, its edge lit
+  `arcane-4` so it shows on the dark floor and the pale one alike. It covers
+  what is behind it (`blend = "alpha"`); it never glows.
+
+An ember seam is kept for the two killing blows, Quiet Severance and Dusk
+Verdict, and only they cast light. What is pressed all the time is small and
+over at once; what holds someone reads for as long as it holds. Control sits
+where it acts: a stun over the head, a fear at the back, a root at the feet,
+a silence at the throat, a blinding over the eyes. The left hand's swing is
+the right's in a mirror.
+
+| Ability | Reads as | Matter |
+|---|---|---|
+| Weapon swings | one strand from the hand that swings | steel |
+| Twinfang Cut | two short crossing cuts | steel |
+| Quiet Severance | one long level line, then a red seam torn open | steel, ink, ember |
+| Hollow Rend | a rising tear that drips into a pool (and Gloomscar's scar, which it also leaves) | ink |
+| Moonless Hour | a black sun with a torn rim over the head | ink, steel |
+| Umbral Double | the ink leaves the body and stands up beside the foe | ink |
+| Twilight Reel | strands all the way round | steel, ink |
+| Dusk Verdict | one red blade from above | ember, ink |
+| Severed Word | a short cut across the throat, its smoke choked off | steel, ink |
+| Hiltfall | a black weight into the floor, broken steel over the head | ink, steel |
+| Shroud the Eyes | torn cloth wound over the eyes | ink |
+| Nightburst | spikes of dark out along the floor, hands at the back | ink |
+| Crescent Toss | a thin blade out and back on a strand | steel |
+| Pinned Shadows | a dark stake, and the shadow gripping the feet | ink |
+| Become the Dark | the body sinks into standing ink | ink |
+| Crossed Blades | a worn cross of steel before the chest | steel, ink |
+| Feast of Fear | dark drawn in from all round, sinking into the chest | ink |
+| Shadeslip | ink left standing, ink where it lands | ink |
+| Draw the Veil | the dark closes from all sides, then almost nothing | ink |
+| Moonrun | one cut at the ankles, a long shadow behind | steel, ink |
+| Gloomscar | a shut, cracked black scar across the chest | ink |
+| Shade Pact | the shadow leaves one and stands round the other | ink |
+| Pall of Night | a wall of standing night round its circle | ink |
 
 ## Kit summary
 

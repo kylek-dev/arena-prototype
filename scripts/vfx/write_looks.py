@@ -81,7 +81,7 @@ def write_look(name, made):
         text += f'clip = {value(made["clip"])}\n'
     text += ''.join(f'{at} = {value(fields)}\n' for at, fields in moments.items())
     for _, said, emitters in made['parts']:
-        text += '\n' + comment(said)
+        text += '\n' + (comment(said) if said else '')
         text += '\n'.join(f'[emitters.{e}]\n' + ''.join(f'{k} = {value(v)}\n' for k, v in fields.items())
                           for e, fields in emitters.items())
     return text

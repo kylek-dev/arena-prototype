@@ -151,7 +151,9 @@ pub(crate) struct Moment {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CastMoment {
-    /// While a timed cast or channel runs.
+    /// While a timed cast or channel runs; an instant spell, which has no
+    /// such while, may leave it out and name only its `flash`.
+    #[serde(default)]
     pub emit: Vec<String>,
     /// Once as the cast is released: an instant one (`emit` when absent),
     /// or a timed one's completion (nothing when absent).
@@ -564,7 +566,9 @@ pub(crate) struct EmitterFile {
     pub orient: Orient,
     #[serde(default = "unit_scale")]
     pub scale: [f32; 3],
-    /// Degrees the mesh leans about its forward axis.
+    /// Degrees the mesh leans about its forward axis, a swept ribbon's
+    /// plane is turned about it, or an `align = "upright"` sprite is rolled
+    /// on the screen (counter-clockwise).
     #[serde(default)]
     pub tilt: f32,
     /// Turns a second about the mesh's up.
@@ -1528,7 +1532,9 @@ pub(crate) fn check_look(
             MAX_MS,
         );
         range(errors, &format!("{at}.cast.shake"), cast.shake, 0.0, 1.0);
-        lists.push(("cast.emit", &cast.emit, None));
+        if !cast.emit.is_empty() || cast.flash.is_none() {
+            lists.push(("cast.emit", &cast.emit, None));
+        }
         if let Some(flash) = &cast.flash {
             lists.push(("cast.flash", flash, Some(cast.flash_ms)));
         }

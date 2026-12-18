@@ -102,9 +102,9 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, thirty-three 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, thirty-one 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `671b4f4d1ed319509fc5fa74fe4fedad1d462f1930979ac55ca419f18a409267`): made by
+  `5c3c4f20c3790a6d20245f7a4ddb00dce3f125f8d7354fb9603dcbc37337ce3c`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -112,7 +112,11 @@ downloaded or third-party assets.
   are kept only as a record. `rough-glass`, `torn-rim` and `broken-pane`
   (2026-12-18) are drawn from seeded noise and cracks alone; they were added
   with `--only rough-glass torn-rim broken-pane`, which keeps every other
-  layer's pixels as they are and needs neither masters nor simulations:
+  layer's pixels as they are and needs neither masters nor simulations. `ink`,
+  `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
+  added the same way. Five layers no look names any more (`flare`, `energy`,
+  `circle`, `burst`, `torn-rim`) were taken out the same day, the
+  others' pixels copied as they were. The painted ones:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the

@@ -1542,69 +1542,170 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
     assert!(tint.core.starts_with("night-") && tint.glow.starts_with("night-"));
 }
 
+/// How many emitters of the second generation drew anything this frame.
+fn drawn_effects(practice: &Practice) -> usize {
+    practice.vfx.fx.drawn_emitters().count() + practice.vfx.fx.particle_count()
+}
+
 #[test]
 fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
-    let look = |id: &str| registry().look(spell(id)).clone();
-    let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow));
-    // Moonless Hour: a dark halo over the head, its tell.
-    let halo = look("moonless_hour").parts.aura.unwrap();
-    assert!(halo.height >= 2.0 && halo.motes >= 8);
-    // Umbral looks are violet: the arcane swatches, moonlight and night.
-    for id in [
-        "hollow_rend",
-        "moonless_hour",
-        "umbral_double",
-        "twilight_reel",
-        "shroud_the_eyes",
-        "nightburst",
-        "pinned_shadows",
-        "become_the_dark",
-        "feast_of_fear",
-        "shadeslip",
-        "draw_the_veil",
-        "gloomscar",
-        "shade_pact",
-        "pall_of_night",
-    ] {
-        let (core, glow) = tint(id).unwrap();
+    use fx_data::{Align, At, Blend, Kind};
+    use riftcaller::{emitters_of, fx};
+    let file = riftcaller::file();
+    let e = |id: &String| &file.emitters[id];
+    let all = |id: &str| emitters_of(&fx(id));
+    let data = CombatData::embedded().class("nightblade").unwrap();
+    for ability in &data.abilities {
+        let id = ability.id.as_str();
+        let look = fx(id);
+        // Its two matters and nothing of another class's: cold steel and
+        // black ink lit violet along its edge, with the dusk's red for the
+        // two killing blows. No glass panes, no fire, no brown, no wine.
+        let red = ["quiet_severance", "dusk_verdict"].contains(&id);
+        for name in emitters_of(&look) {
+            let e = &file.emitters[&name];
+            for colour in e.color.iter().chain([&e.hot]) {
+                let own = ["night-", "obsidian-", "arcane-", "white", "core"];
+                assert!(
+                    own.iter().any(|family| colour.starts_with(family))
+                        || (colour.starts_with("ember-") && (red || id == "crossed_blades")),
+                    "{id}: {name}: {colour}"
+                );
+                assert!(not_brown(colour), "{id}: {name}: {colour}");
+            }
+            assert!(
+                !["broken-pane", "seam-line", "ribbon-fire"].contains(&e.sprite.as_str()),
+                "{id}: {name}: {}",
+                e.sprite
+            );
+        }
+        // An Umbral one is dark matter, not light: ink covers what is behind.
+        if ability.school == "Umbral" {
+            let tint = look.tint.clone().unwrap();
+            assert!(
+                tint.core.starts_with("arcane-") || tint.glow.starts_with("arcane-"),
+                "{id}"
+            );
+            assert!(
+                emitters_of(&look).iter().any(|name| {
+                    let e = e(name);
+                    e.blend == Blend::Alpha && e.color == ["obsidian-1"]
+                }),
+                "{id} has ink"
+            );
+        }
+        // What is pressed all the time stays short and never shakes the view.
+        if ["twinfang_cut", "crescent_toss", "gloomscar"].contains(&id) {
+            let impact = look.impact.unwrap();
+            assert!(impact.duration_ms <= 620 && impact.shake == 0.0, "{id}");
+        }
+    }
+    let aura = |id: &str| fx(id).aura.unwrap().emit;
+    // Moonless Hour: the dark moon over the head, its tell; Hiltfall's
+    // broken steel over the stunned head; Shroud the Eyes round the head.
+    for id in ["moonless_hour", "hiltfall", "shroud_the_eyes"] {
         assert!(
-            core.starts_with("arcane-") || glow.starts_with("arcane-"),
-            "{id}: {core} {glow}"
+            aura(id)
+                .iter()
+                .all(|n| matches!(e(n).at, At::Head | At::Hand)),
+            "{id}"
         );
     }
-    // Twilight Reel spins all the way round; Nightburst rings the
-    // Nightblade low.
-    assert!(look("twilight_reel").parts.swing.unwrap().arc >= 300.0);
-    let ring = look("nightburst").parts.swing.unwrap();
-    assert!(ring.arc >= 360.0 && ring.height <= 0.5);
-    // Crescent Toss: a crescent that flies back to the hand.
-    let toss = look("crescent_toss").parts.projectile.unwrap();
-    assert_eq!(toss.shape, registry::ProjectileShape::Crescent);
-    assert!(toss.returns);
-    // Pinned Shadows: a thrown shard, motes staked at the feet.
-    let pinned = look("pinned_shadows").parts;
-    assert_eq!(
-        pinned.projectile.unwrap().shape,
-        registry::ProjectileShape::Shard
+    assert!(
+        aura("moonless_hour")
+            .iter()
+            .any(|n| e(n).at == At::Head && e(n).offset[1] >= 0.8)
     );
-    assert!(pinned.aura.unwrap().height <= 0.2);
-    // Hiltfall chops from overhead, then stars over the stunned head;
-    // Shroud the Eyes wraps the head.
-    assert!(look("hiltfall").parts.swing.unwrap().tilt >= 60.0);
-    assert!(look("hiltfall").parts.aura.unwrap().height >= 1.8);
-    assert!(look("shroud_the_eyes").parts.aura.unwrap().height >= 1.6);
-    // Quiet Severance: one thin bright line with a red seam; Dusk Verdict
-    // falls in dusk orange.
-    let severance = look("quiet_severance").parts.swing.unwrap();
-    assert!(severance.width <= 0.15 && severance.brightness >= 2.5);
-    assert!(tint("quiet_severance").unwrap().1.starts_with("ember-"));
-    assert!(tint("dusk_verdict").unwrap().0.starts_with("ember-"));
-    // Shadeslip streaks; Pall of Night marks its circle; Become the Dark
-    // is many motes of smoke; the Veil's smoke is faint.
-    assert!(look("shadeslip").parts.trail.is_some());
-    assert!(look("pall_of_night").parts.ground.is_some());
-    assert!(look("become_the_dark").parts.aura.unwrap().motes >= 8);
-    assert!(look("draw_the_veil").parts.aura.unwrap().brightness < 1.0);
+    // The stun and the fear read apart: one over the head, one at the back.
+    assert!(aura("nightburst").iter().any(|n| e(n).offset[2] < 0.0));
+    // Twilight Reel goes all the way round; Nightburst goes out along the
+    // floor to its 5 m.
+    assert!(
+        fx("twilight_reel")
+            .swing
+            .unwrap()
+            .emit
+            .iter()
+            .any(|n| e(n).arc >= 300.0)
+    );
+    let floor = fx("nightburst").swing.unwrap().emit;
+    let floor = floor
+        .iter()
+        .map(e)
+        .find(|e| e.align == Align::Ground)
+        .unwrap();
+    assert!(
+        (8.0..=10.5).contains(floor.size.last().unwrap()),
+        "{:?}",
+        floor.size
+    );
+    // Crescent Toss flies back to the hand.
+    assert!(fx("crescent_toss").projectile.unwrap().returns);
+    // Pinned Shadows holds the feet.
+    assert!(fx("pinned_shadows").projectile.is_some());
+    assert!(aura("pinned_shadows").iter().all(|n| e(n).at == At::Feet));
+    // Hiltfall chops from overhead.
+    assert!(
+        fx("hiltfall")
+            .swing
+            .unwrap()
+            .emit
+            .iter()
+            .any(|n| e(n).tilt >= 60.0)
+    );
+    // Quiet Severance: one bright line with a red seam after it; Dusk
+    // Verdict falls from above, red.
+    let reds = |id: &str| {
+        all(id)
+            .iter()
+            .filter(|n| e(n).color[0].starts_with("ember-"))
+            .count()
+    };
+    assert!(reds("quiet_severance") >= 1 && reds("dusk_verdict") > reds("quiet_severance"));
+    // Shadeslip streaks; Pall of Night marks its circle and scales to it;
+    // the Veil's smoke is faint, and leaving it draws nothing that would
+    // show where its wearer went (ADR 0112).
+    assert!(fx("shadeslip").trail.is_some());
+    assert!(
+        fx("pall_of_night")
+            .ground
+            .unwrap()
+            .emit
+            .iter()
+            .all(|n| e(n).fit)
+    );
+    assert!(
+        aura("draw_the_veil")
+            .iter()
+            .all(|n| e(n).alpha.iter().all(|a| *a <= 0.6))
+    );
+    assert!(fx("draw_the_veil").aura_end.is_none());
+    // Light is for the killing blows alone: a dark class does not glow.
+    for ability in &data.abilities {
+        let lit = all(&ability.id).iter().any(|n| e(n).kind == Kind::Light);
+        let killing = ["quiet_severance", "dusk_verdict"].contains(&ability.id.as_str());
+        assert!(!lit || killing, "{}", ability.id);
+    }
+}
+
+#[test]
+fn the_left_hands_swing_is_the_rights_the_other_way_round() {
+    let mut practice = nightblades();
+    for left in [false, true, false] {
+        practice.vfx.swings.clear();
+        practice.vfx.impacts.clear();
+        apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
+        assert_eq!(practice.vfx.swings[0].left, left);
+        assert_eq!(practice.vfx.impacts[0].left, left);
+        practice.arena.step(&[]);
+    }
+    // A spell's own strike is drawn as it was written, whichever hand
+    // swung last.
+    practice.vfx.swings.clear();
+    practice.vfx.impacts.clear();
+    let cut = Source::Spell(spell("twinfang_cut"));
+    apply(&mut practice, vec![hit(0, 1, cut)]);
+    assert!(!practice.vfx.swings[0].left && !practice.vfx.impacts[0].left);
 }
 
 #[test]
@@ -1617,13 +1718,15 @@ fn a_crescent_flies_out_bursts_and_returns_to_the_hand() {
     assert!(practice.vfx.impacts.is_empty(), "the burst waits");
     let asked = practice.vfx.gesture(0).unwrap().clip;
     assert_eq!(asked, ClipName::DaggerToss);
-    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
+    frame(&mut practice, 0.01, 0.0);
+    assert!(drawn_effects(&practice) > 0);
     // Arrived: the burst starts and the blade turns back.
     frame(&mut practice, 1.0, 0.1);
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.projectiles.len(), 1);
     assert!(practice.vfx.projectiles[0].back);
-    assert!(!frame(&mut practice, 0.01, 0.2).is_empty());
+    frame(&mut practice, 0.01, 0.2);
+    assert!(drawn_effects(&practice) > 0);
     // In the hand: gone, with no second burst.
     frame(&mut practice, 1.0, 0.3);
     assert!(practice.vfx.projectiles.is_empty() && practice.vfx.impacts.is_empty());
@@ -1725,10 +1828,12 @@ fn the_veil_and_what_keeps_it_draw_only_for_those_who_see_the_nightblade() {
         assert!(registry().look(spell(id)).parts.aura.is_some(), "{id}");
     }
     let mut practice = bearing(nightblades(), &worn);
-    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
+    frame(&mut practice, 0.2, 0.0);
+    assert!(drawn_effects(&practice) > 0);
     let mut practice = bearing(nightblades(), &worn);
     practice.hidden = vec![true, false];
-    assert!(frame(&mut practice, 0.01, 0.0).is_empty());
+    assert!(frame(&mut practice, 0.2, 0.0).is_empty());
+    assert_eq!(drawn_effects(&practice), 0);
     // Shadeslip, which keeps the Veil: a streak and a glint, no clip; to
     // a viewer it is hidden from, nothing.
     let slip = |actor| ArenaEvent::Displaced {
@@ -1822,10 +1927,9 @@ fn the_shades_copied_blows_draw_on_the_shade_only_where_it_is_seen() {
 }
 
 #[test]
-fn a_bad_crescent_is_refused() {
+fn a_bad_projectile_is_refused() {
     let data = CombatData::embedded();
-    let from = "shape = \"crescent\"";
-    assert_eq!(EMBEDDED.matches(from).count(), 1);
+    let from = "shape = \"shard\"";
     let errors = Registry::parse(&EMBEDDED.replacen(from, "shape = \"boomerang\"", 1), data)
         .expect_err("must be refused");
     assert!(
@@ -1833,10 +1937,13 @@ fn a_bad_crescent_is_refused() {
         "{errors:#?}"
     );
     // The Nightblade's crescent (the Bloodbinder's Vein Hook returns too).
-    let from = "tail = 0.8, brightness = 2.2, returns = true";
+    let from = "max_flight_ms = 420, arc = 0.3, returns = true";
     assert_eq!(EMBEDDED.matches(from).count(), 1);
-    let errors = Registry::parse(&EMBEDDED.replacen(from, "returns = 1", 1), data)
-        .expect_err("must be refused");
+    let errors = Registry::parse(
+        &EMBEDDED.replacen(from, "max_flight_ms = 420, arc = 0.3, returns = 1", 1),
+        data,
+    )
+    .expect_err("must be refused");
     assert!(errors.iter().any(|e| e.contains("returns")), "{errors:#?}");
 }
 

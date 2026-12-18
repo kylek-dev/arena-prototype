@@ -978,3 +978,14 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Heavy blows.** Dusk Verdict, Hiltfall and Quiet Severance share one overhead finisher and lunge. Heavy enough, and quick enough to leave?
 - **The call.** The shadow techniques draw the blades together and throw the arms open. This gesture was not on the agreed list; the shared one cut the hip.
 - **Sheathing.** Drawing and sheathing the daggers while standing and running: the body changes stance smoothly.
+
+2026-12-18: **pending human review (Lane B).** The Nightblade's spell effects, all of them ([how they are meant to read](classes/nightblade.md#how-it-looks); [ADR 0132](decisions/0132-cinematic-spell-vfx.md)), made overnight without the user; judged by the agent and one fresh reviewer in native VFX lab films only, no browser was run. Film one with `cargo run -p arena-proclab -- --vfx-lab hiltfall --film DIR`, or play a Nightblade in practice, in both the WebGPU and WebGL2 builds. Check:
+
+- **First: the finishers.** Quiet Severance (one long white line, a breath, a red seam), Dusk Verdict (a red blade from above) and Hiltfall. Dark and heavy enough beside the Riftcaller's Sundering Lance?
+- **Lasting states from a distance.** Hiltfall's dark crown over a stunned head, Nightburst's dark on a fleeing back, Pinned Shadows' stake and grip, Shroud the Eyes' wrapped head: each told from the others at the game's camera, in shade and in sun? Hiltfall's crown is the least sure on dark stone.
+- **Hollow Rend and Gloomscar.** Hollow Rend also leaves Gloomscar, by the rules, so it shows the scar and its own drips. Are they told apart when only one is on?
+- **Pressed all the time.** Twinfang Cut, the swings and Crescent Toss: small enough not to tire, and does the left hand's swing go the left hand's way? The swings were not filmed (the lab cannot cast them).
+- **Crossed Blades.** A worn cross before the chest for 6 s: a guard, or two plastic bows?
+- **Pall of Night.** The teal ring and the people inside stay readable through the dark.
+- **Shade Pact.** The straight teal line between the two is the shared link's placeholder, not part of this.
+- **The face.** None of it hides the characters for long, and no white hoop, glass or star is left.

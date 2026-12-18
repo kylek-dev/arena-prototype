@@ -196,6 +196,8 @@ pub(crate) struct Impact {
     age: f32,
     /// Where it began, taken on the first frame it is drawn.
     began: Option<Began>,
+    /// The left hand's, drawn as the right's the other way round.
+    left: bool,
 }
 
 impl Impact {
@@ -259,6 +261,8 @@ pub(crate) struct Swing {
     age: f32,
     /// Where it began, taken on the first frame it is drawn.
     began: Option<fx::Place>,
+    /// The left hand's, drawn as the right's the other way round.
+    left: bool,
 }
 
 /// The clip a look asked `unit`'s character to play, on `tick`
@@ -519,7 +523,7 @@ impl Effects {
         })
     }
 
-    fn swing(&mut self, unit: usize, of: Of) {
+    fn swing(&mut self, unit: usize, of: Of, left: bool) {
         push_capped(
             &mut self.swings,
             self.limits.swings,
@@ -528,6 +532,7 @@ impl Effects {
                 of,
                 age: 0.0,
                 began: None,
+                left,
             },
         );
     }
@@ -542,13 +547,14 @@ impl Effects {
             seed,
             age: 0.0,
             began: None,
+            left: false,
         });
     }
 
     /// A direct blow of `actor`'s on `unit`: an impact that knows where it
     /// came from. `actor` is `None` when the viewer is not shown the
     /// caster: nothing drawn may say where a hidden one stands (ADR 0112).
-    fn blow(&mut self, actor: Option<usize>, unit: usize, of: Of, seed: u32) {
+    fn blow(&mut self, actor: Option<usize>, unit: usize, of: Of, seed: u32, left: bool) {
         let impact = Impact {
             unit,
             of,
@@ -558,6 +564,7 @@ impl Effects {
             seed,
             age: 0.0,
             began: None,
+            left,
         };
         impact.heard(&mut self.moments);
         self.burst(impact);
@@ -1238,7 +1245,9 @@ pub(crate) fn on_parried(practice: &mut Practice, actor: usize, parrier: usize, 
     }
     let seed = seed(tick, actor, parrier, spell);
     let from = practice.shows(actor).then_some(actor);
-    practice.vfx.blow(from, parrier, Of::Spell(spell), seed);
+    practice
+        .vfx
+        .blow(from, parrier, Of::Spell(spell), seed, false);
 }
 
 /// A weapon swing of `actor` (its auto attack) landing on `target`, or
@@ -1270,14 +1279,16 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
             }
         }
     };
+    let mut left = false;
     if practice.shows(actor) {
-        if look.parts.swing.is_some() {
-            practice.vfx.swing(actor, of);
-        }
         if let Some(clip) = look.parts.clip {
-            let right = practice.vfx.next_hand(actor);
-            let clip = if right { clip } else { clip.other_hand() };
+            let other = clip.other_hand();
+            left = !practice.vfx.next_hand(actor) && other != clip;
+            let clip = if left { other } else { clip };
             practice.vfx.ask(actor, tick, clip);
+        }
+        if look.parts.swing.is_some() {
+            practice.vfx.swing(actor, of, left);
         }
     }
     if let Some(target) = target
@@ -1289,7 +1300,7 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
             (actor as u32) ^ ((target as u32) << 8) ^ 0xff_0000,
         );
         let from = practice.shows(actor).then_some(actor);
-        practice.vfx.blow(from, target, of, seed);
+        practice.vfx.blow(from, target, of, seed, left);
     }
 }
 
@@ -1340,7 +1351,7 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
         push_flash(practice, actor, spell);
     }
     if parts.swing.is_some() {
-        practice.vfx.swing(actor, Of::Spell(spell));
+        practice.vfx.swing(actor, Of::Spell(spell), false);
     }
     if let Some(clip) = parts.clip {
         practice.vfx.ask(actor, tick, clip);
@@ -1404,7 +1415,9 @@ fn throw(practice: &mut Practice, actor: usize, target: usize, spell: SpellId, e
     }
     if look.parts.impact.is_some() {
         let from = practice.shows(actor).then_some(actor);
-        practice.vfx.blow(from, target, Of::Spell(spell), seed);
+        practice
+            .vfx
+            .blow(from, target, Of::Spell(spell), seed, false);
     }
 }
 
@@ -2145,6 +2158,7 @@ fn build_rest(
                 seed,
             );
             ctx.pin = Some(*swing.began.get_or_insert_with(|| ctx.place()));
+            ctx.mirror = swing.left;
             fx.run(
                 registry,
                 &moments.swing,
@@ -2781,6 +2795,7 @@ fn build_rest(
                     // the frame, and after a hitch still its first moment.
                     age: (shot.age - flight).min(LANDED) - dt,
                     began: None,
+                    left: false,
                 });
             }
             if part.returns {
@@ -2912,6 +2927,7 @@ fn build_rest(
                 impact.seed,
             );
             ctx.scale = impact.scale;
+            ctx.mirror = impact.left;
             // A blow's line is taken once, from where its caster was drawn
             // as it landed: the caster's later steps (or its slipping into
             // hiding) change nothing here.

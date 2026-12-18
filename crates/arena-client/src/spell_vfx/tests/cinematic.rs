@@ -82,7 +82,7 @@ fn struck() -> Practice {
     let bolt = spell("riftcaller_rift_bolt");
     practice
         .vfx
-        .blow(Some(0), 1, Of::Spell(bolt), seed(1, 0, 1, bolt));
+        .blow(Some(0), 1, Of::Spell(bolt), seed(1, 0, 1, bolt), false);
     practice
 }
 
@@ -123,7 +123,7 @@ delay_ms = 100
 [emitters.t-late-mesh]
 kind = "mesh"
 mesh = "ring"
-sprite = "energy"
+sprite = "ribbon-energy"
 life = [0.1, 0.1]
 size = [1.0]
 delay_ms = 100
@@ -528,6 +528,75 @@ fn a_swept_ribbon_leads_with_its_head_and_its_tail_catches_up() {
 }
 
 #[test]
+fn a_mirrored_moment_sweeps_and_rolls_the_other_way() {
+    let cut = r#"
+[emitters.t-cut]
+kind = "sprite"
+sprite = "streak"
+align = "upright"
+tilt = 30.0
+offset = [0.5, 0.0, 0.0]
+size = [1.0]
+life = [1.0, 1.0]
+"#;
+    let text = text(
+        &format!("{RIBBONS}{cut}"),
+        r#""t-strand", "t-whole", "t-sweep", "t-cut""#,
+        600,
+        "",
+    );
+    let (registry, [sweep, cut]) = demo(&text, ["t-sweep", "t-cut"]);
+    let right = Ctx::on(
+        0,
+        &GlobalTransform::IDENTITY,
+        (At::Feet, Vec3::ZERO),
+        &registry.body,
+        [Vec3::ONE; 3],
+        3,
+    );
+    let left = Ctx {
+        mirror: true,
+        ..right
+    };
+    let points = |list: &[u16], ctx: &Ctx| -> Vec<Vec3> {
+        let out = drawn_once(&registry, list, ctx, 0.3, Run::Once);
+        out.positions.iter().map(|p| Vec3::from(*p)).collect()
+    };
+    // The sweep's every point is the other's across the body.
+    let (a, b) = (points(&[sweep], &right), points(&[sweep], &left));
+    assert!(!a.is_empty() && a.len() == b.len());
+    let middle = |p: &[Vec3]| p.iter().sum::<Vec3>() / p.len() as f32;
+    assert!((middle(&a).x + middle(&b).x).abs() < 0.05);
+    assert!(middle(&a).x.abs() > 0.2 && (middle(&a).z - middle(&b).z).abs() < 0.05);
+    // So is an upright sprite's place, and it leans as much the other way:
+    // seen along x, its edges rise and fall by turns.
+    let (a, b) = (points(&[cut], &right), points(&[cut], &left));
+    assert!((middle(&a).x - 0.5).abs() < 0.01 && (middle(&b).x + 0.5).abs() < 0.01);
+    let lean = |p: &[Vec3]| {
+        let edge = p[1] - p[0];
+        (edge.y / edge.z).abs()
+    };
+    assert!((lean(&a) - lean(&b)).abs() < 0.01);
+    let rise = |p: &[Vec3]| (p[1] - p[0]).y;
+    assert!(rise(&a) * rise(&b) < 0.0, "{a:?} {b:?}");
+}
+
+#[test]
+fn an_instant_cast_may_name_only_its_flash_but_not_nothing() {
+    let cast = "cast = { emit = [\"t-own\"], flash = [\"t-own\"], flash_ms = 260 }";
+    let only = with(cast, "cast = { flash = [\"t-own\"], flash_ms = 260 }");
+    let registry = Registry::parse(&only, CombatData::embedded()).unwrap();
+    let moments = registry
+        .look(spell("riftcaller_rift_bolt"))
+        .fx
+        .clone()
+        .unwrap();
+    assert!(moments.cast.is_empty() && moments.flash.len() == 1);
+    let errors = refused(&with(cast, "cast = { flash_ms = 260 }"));
+    assert!(errors.contains("cast.emit"), "{errors}");
+}
+
+#[test]
 fn a_ribbon_is_refused_where_it_has_no_line() {
     let strand = "\n[emitters.t-strand]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n";
     let flash = with(FLASH, "flash = [\"t-strand\", ");
@@ -678,7 +747,7 @@ fn a_scar_lies_on_the_floor_under_its_blows_line() {
 fn a_mark_left_behind_lies_on_the_floor_though_its_unit_was_in_the_air() {
     let mark = |pin: bool| {
         format!(
-            "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"burst\"\nalign = \"ground\"\nat = \"feet\"\npin = {pin}\nsize = [1.0]\n"
+            "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"scorch-round\"\nalign = \"ground\"\nat = \"feet\"\npin = {pin}\nsize = [1.0]\n"
         )
     };
     for pin in [true, false] {

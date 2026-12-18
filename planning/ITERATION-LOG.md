@@ -2635,3 +2635,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** one pass, no Critical; two Important fixed with tests (sheathing on the run restarted the gait; a standing strike was hidden by a fading running one), the minors fixed except that the same layered strike asked twice at once snaps. The wider blade check asked for found a real cut (the double strike on the strafe), fixed.
 - **Learnings:** A gate wrapper must print the gate's own exit code: one that ended in a `grep` hid a failing Clippy. A test that expects "in 3 days" from exactly 3 days ahead fails when WSL's clock steps back: leave half an hour.
 - **Next Recommended Slice:** `auto/nightblade-effects`.
+
+## 2026-12-18 — The Nightblade's spell effects, dark and cinematic
+- **Branch / Commit:** `auto/nightblade-effects`
+- **Base / PR:** `auto/nightblade-animations` (#285), stacked (base of `auto/nightblade-ghost-bodies`)
+- **Lane:** B (24 looks, pending human review)
+- **Task:** [Overnight goal, 2026-12-18]: complete the Nightblade's kit with new effects, without asking; better whatever falls short of earlier decisions.
+- **Changes:** All 22 abilities, the weapon swings and the shade's rising are second-generation looks in two matters, cold steel and torn black ink (the class doc's new "How it looks"). Three new sprite layers (`ink`, `ribbon-ink`, `blade-cut`); five that no look named were taken out, so the sheet is smaller than before (3.08 MB, was 3.45). The drawing code can mirror the left hand's swing, roll an upright sprite (`tilt`) and take an instant cast with only a `flash`. No rule changed.
+- **Checks Observed:** `cargo test -p arena-client --lib`: 560 passed, 0 failed, 3 ignored. Every look filmed in the native lab, several in the sun as well; the weapon swings not. No browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** a fresh reviewer of the films passed 8 of 22 looks and named one or two faults in 14; all 14 were changed and filmed again by the agent (the stun's crown, states that trailed behind a running body, clean white hoops, Gloomscar drawn like Hollow Rend, flat cuts at the floor). No second outside verdict.
+- **Learnings:** An old-form test that failed caught a real omission (Hiltfall had lost its chop). "Unused" needs every field that can name a layer (`bend` too), not only `sprite`. A lasting state needs `space = "local"`, or a running body leaves it behind. With `fit`, every size is multiplied by the area's radius.
+- **Next Recommended Slice:** `auto/nightblade-ghost-bodies`.
