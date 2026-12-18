@@ -82,11 +82,13 @@ with the faster recipe (2026-12-14). What is implemented:
     off its edges; a thread of light hangs a moment over the split floor.
   - *Unthread*: a hair of white light drawn tight from the hand to the
     target, the thinnest, fastest flight of the kit; the cast is cut across
-    by one level line and its threads thrown loose, the line fraying away
-    behind. The lockout itself draws no mark (it is no aura).
+    by one frayed level line, chips of black glass off it and its threads
+    thrown loose, the line tearing away behind. The lockout itself draws no
+    mark (it is no aura).
   - *Pocket Fold*: straight creases fall in on the target and lock; it
-    stands in a four-edged crystal of dark glass, a point over its head, for
-    the 3 s stun, the loudest mark of the kit's control.
+    stands in a crystal of cracked, dirty black glass with holes in it,
+    splinters hanging off it and a point over its head, for the 3 s stun,
+    the loudest mark of the kit's control. Who is inside stays clear.
   - *Elsewhere*: nothing flies: glass slivers and bent air gather small
     between the hands while a ragged black tear draws in round the target
     as the 1.7 s cast fills; the hands clench and it snaps shut. The target

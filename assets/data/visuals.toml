@@ -1240,19 +1240,19 @@ tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
 cast = { emit = ["ut-hand-seam", "ut-hand-light"], flash_ms = 180 }
 projectile = { emit = ["ut-thread", "ut-thread-glow", "ut-needle"], speed = 60.0, max_flight_ms = 220 }
-impact = { emit = ["ut-taut", "ut-slack", "ut-cut", "ut-snap-flash", "ut-unravel", "ut-strands", "ut-glass", "ut-hit-sparks", "ut-hit-light"], duration_ms = 900, shake = 0.1 }
+impact = { emit = ["ut-taut", "ut-slack", "ut-cut", "ut-cut-glass", "ut-snap-flash", "ut-unravel", "ut-strands", "ut-glass", "ut-hit-sparks", "ut-hit-light"], duration_ms = 900, shake = 0.1 }
 
 # Pocket Fold: the 3 s stun, the loudest control mark of the kit. The air
 # about the target folds flat along straight creases and shuts it in a
-# standing crystal of dark glass, its edges white light, its motes held
-# still, from the moment it lands until the stun ends.
+# standing crystal of cracked, dirty black glass, splinters hanging off it,
+# its creases still faintly lit, from the moment it lands until the stun ends.
 [fx.pocket-fold]
 role = "control"
 tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
 cast = { emit = ["pf-hand-seam", "pf-hand-crease", "pf-hand-light"], flash_ms = 220 }
-impact = { emit = ["pf-fold-top", "pf-fold-low", "pf-fold-bend", "pf-flash", "pf-crease", "pf-glass", "pf-hit-sparks", "pf-dust", "pf-hit-light"], duration_ms = 800, shake = 0.2, hit_pause_ms = 40 }
-aura = { emit = ["pf-edge-top", "pf-edge-low", "pf-girdle", "pf-pane-top", "pf-pane-low", "pf-held-motes", "pf-light"] }
+impact = { emit = ["pf-fold-top", "pf-fold-low", "pf-fold", "pf-fold-bend", "pf-flash", "pf-crease", "pf-glass", "pf-hit-sparks", "pf-dust", "pf-hit-light"], duration_ms = 800, shake = 0.2, hit_pause_ms = 40 }
+aura = { emit = ["pf-crystal-body", "pf-crystal", "pf-edge-top", "pf-edge-low", "pf-splinters", "pf-held-motes", "pf-light"] }
 
 # Elsewhere: the 1.7 s cast every healer fears. Nothing flies. Glass slivers
 # and bent air gather small between the hands while a ragged black tear
@@ -5961,11 +5961,14 @@ life = [0.5, 0.5]
 size = [0.22, 0.16, 0.2]
 uv_metres = 2.4
 uv_scroll = [0.6, 0.0]
-wobble = 0.05
+wobble = 0.07
 color = ["sky-4"]
 hot = "sky-8"
 brightness = [4.5, 2.2, 0.8]
-dissolve = [0.25, 0.55, 0.97]
+dissolve = [0.3, 0.58, 0.97]
+noise_scale = 1.6
+distort = 0.07
+tail_dissolve = 0.3
 cover = 0.3
 
 # The cast cut across, and its threads thrown loose.
@@ -5974,12 +5977,29 @@ kind = "sprite"
 sprite = "rift-cut"
 align = "upright"
 alpha = [1.0, 1.0, 0.0]
-life = [0.3, 0.3]
+dissolve = [0.1, 0.35, 0.8]
+noise_scale = 1.6
+distort = 0.012
+life = [0.34, 0.34]
 size = [1.2, 2.6, 2.8]
 color = ["sky-5"]
 hot = "white"
 brightness = [14.0, 7.0, 1.0]
 cover = 0.4
+
+[emitters.ut-cut-glass]
+kind = "mesh"
+mesh = "splinters"
+sprite = "rough-glass"
+blend = "alpha"
+life = [0.45, 0.45]
+size = [0.35, 0.85, 1.0]
+turn = 0.2
+color = ["night-1"]
+hot = "sky-7"
+brightness = [4.0, 3.0, 1.5]
+alpha = [1.0, 1.0, 0.0]
+facet = 1.0
 
 [emitters.ut-snap-flash]
 kind = "sprite"
@@ -6020,7 +6040,9 @@ size_jitter = 0.4
 color = ["sky-4", "sky-3"]
 hot = "sky-7"
 brightness = [3.0, 1.6, 0.6]
-dissolve = [0.3, 0.45, 0.95]
+dissolve = [0.38, 0.52, 0.95]
+noise_scale = 1.4
+distort = 0.02
 cover = 0.4
 
 [emitters.ut-glass]
@@ -6134,6 +6156,23 @@ hot = "white"
 cover = 0.5
 distort = 0.01
 
+[emitters.pf-fold]
+kind = "mesh"
+mesh = "crystal"
+sprite = "broken-pane"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.98, 0.0]
+pin = true
+life = [0.16, 0.16]
+hot = "sky-7"
+brightness = [0.4, 0.8, 1.6]
+alpha = [0.2, 0.6, 0.85]
+uv_tile = [0.5, 0.5]
+size = [3.0, 2.3, 1.6]
+color = ["night-1"]
+facet = 1.0
+
 [emitters.pf-fold-bend]
 kind = "sprite"
 sprite = "glow"
@@ -6239,7 +6278,40 @@ size = [7.0]
 color = ["sky-6"]
 brightness = [1.2, 0.5, 0.0]
 
-# The crystal it stands in: four straight edges to a point over the head.
+# The crystal it stands in: cracked dark glass with holes in it, dim
+# enough to see who is inside, a point over the head.
+[emitters.pf-crystal-body]
+kind = "mesh"
+mesh = "crystal"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.98, 0.0]
+life = [3.0, 3.0]
+hot = "sky-6"
+brightness = [1.4]
+alpha = [0.36]
+uv_tile = [0.45, 0.45]
+size = [1.57]
+color = ["night-1"]
+facet = 1.0
+
+[emitters.pf-crystal]
+kind = "mesh"
+mesh = "crystal"
+sprite = "broken-pane"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.98, 0.0]
+life = [3.0, 3.0]
+hot = "sky-7"
+brightness = [0.95]
+alpha = [0.42]
+uv_tile = [0.7, 0.7]
+size = [1.6]
+color = ["night-1"]
+facet = 1.0
+
 [emitters.pf-edge-top]
 kind = "mesh"
 mesh = "cone"
@@ -6251,11 +6323,13 @@ uv_tile = [4.0, 1.0]
 tilt = 180.0
 life = [2.0, 2.0]
 size = [1.0]
-brightness = [9.0]
-color = ["sky-5"]
-hot = "white"
+brightness = [2.6]
+color = ["sky-4"]
+hot = "sky-8"
 cover = 0.5
-distort = 0.01
+distort = 0.012
+noise_scale = 5.0
+dissolve = [0.5]
 
 [emitters.pf-edge-low]
 kind = "mesh"
@@ -6267,58 +6341,28 @@ scale = [1.45, 1.6, 1.45]
 uv_tile = [4.0, 1.0]
 life = [2.0, 2.0]
 size = [1.0]
-brightness = [7.0]
-color = ["sky-5"]
-hot = "white"
+brightness = [2.0]
+color = ["sky-4"]
+hot = "sky-8"
 cover = 0.5
-distort = 0.01
+distort = 0.012
+noise_scale = 5.0
+dissolve = [0.5]
 
-[emitters.pf-girdle]
+[emitters.pf-splinters]
 kind = "mesh"
-mesh = "ring"
-sprite = "rift-cut"
-at = "feet"
-offset = [0.0, 1.0, 0.0]
-life = [2.0, 2.0]
-size = [0.95]
-uv_tile = [4.0, 1.0]
-phase = 0.125
-brightness = [7.0]
-color = ["sky-5"]
-hot = "white"
-cover = 0.5
-distort = 0.01
-
-[emitters.pf-pane-top]
-kind = "mesh"
-mesh = "cone"
-sprite = "noise"
-at = "feet"
-offset = [0.0, 2.55, 0.0]
-scale = [1.45, 1.55, 1.45]
-uv_tile = [1.0, 1.0]
-tilt = 180.0
+mesh = "splinters"
+sprite = "rough-glass"
 blend = "alpha"
-life = [2.0, 2.0]
-size = [0.98]
-color = ["night-1"]
-hot = "night-5"
-alpha = [0.26]
-
-[emitters.pf-pane-low]
-kind = "mesh"
-mesh = "cone"
-sprite = "noise"
 at = "feet"
-offset = [0.0, -0.6, 0.0]
-scale = [1.45, 1.6, 1.45]
-uv_tile = [1.0, 1.0]
-blend = "alpha"
-life = [2.0, 2.0]
-size = [0.98]
+offset = [0.0, 0.85, 0.0]
+life = [3.0, 3.0]
+size = [1.05]
+turn = 0.03
 color = ["night-1"]
-hot = "night-5"
-alpha = [0.26]
+hot = "sky-6"
+brightness = [3.0]
+facet = 1.0
 
 [emitters.pf-held-motes]
 kind = "particles"
