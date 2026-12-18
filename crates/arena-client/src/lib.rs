@@ -3,6 +3,7 @@
 mod aiming;
 mod anchor_markers;
 mod animation;
+mod animation_lod;
 mod appearance;
 mod bond_tether;
 pub mod builder;
@@ -427,6 +428,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
+        .add_plugins(animation_lod::AnimationLodPlugin)
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
