@@ -1,6 +1,7 @@
 //! The Riftcaller's looks, its Tears and clips (Phase 3 step e).
 use super::*;
 use arena_sim::anchors::{Anchor, AnchorKind, Flare};
+use arena_sim::arena::{ArenaCommand, Occupant, Position};
 
 const RIFTCALLER: Class = Class::Riftcaller;
 
@@ -627,7 +628,12 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
             .iter()
             .any(|e| matches!(e, ArenaEvent::Rejected { .. }))
     );
-    assert!(cast.is_empty(), "{cast:?}");
+    let went_off = ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: haven,
+        target: None,
+    };
+    assert_eq!(cast, [went_off]);
     // The dome's rules mark allies and enemies inside.
     let marked = arena.step(&[]);
     let bearers: Vec<usize> = marked
@@ -733,7 +739,8 @@ fn a_timed_cast_is_loosed_with_the_flash_its_look_names() {
 }
 
 /// Pare Away deals no damage and lays no aura: what it takes off its enemy
-/// flies and gestures; a purge with nothing to take draws nothing.
+/// flies, gestures and bursts; with nothing to take it flies and gestures
+/// all the same, but bursts nothing, so it never says it took something.
 #[test]
 fn a_purge_draws_its_look_when_it_takes_something() {
     let pare = spell("pare_away");
@@ -747,10 +754,138 @@ fn a_purge_draws_its_look_when_it_takes_something() {
     };
     apply(&mut practice, vec![]);
     assert!(practice.vfx.projectiles.is_empty());
-    apply(&mut practice, vec![taken, taken]);
-    assert_eq!(practice.vfx.projectiles.len(), 1);
-    assert_eq!(practice.vfx.flashes.len(), 1);
-    assert!(practice.vfx.gesture(0).is_some());
+    let cast = ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: pare,
+        target: Some(1),
+    };
+    for (events, bursts) in [
+        (vec![taken, taken], 1),
+        (vec![cast, taken, taken], 1),
+        (vec![cast], 0),
+    ] {
+        let mut practice = riftcallers();
+        apply(&mut practice, events);
+        assert_eq!(practice.vfx.projectiles.len(), 1);
+        assert_eq!(practice.vfx.flashes.len(), 1);
+        assert!(practice.vfx.gesture(0).is_some());
+        let places = [Vec3::ZERO, Vec3::new(0.0, 0.0, 6.0)];
+        for _ in 0..10 {
+            step_for_tests(&mut practice, &places, 0.05);
+        }
+        assert!(practice.vfx.projectiles.is_empty(), "it arrived");
+        assert_eq!(practice.vfx.impacts.len(), bursts);
+    }
+    // At one the viewer can't see, nothing flies.
+    let mut practice = riftcallers();
+    practice.hidden = vec![false, true];
+    apply(&mut practice, vec![cast]);
+    assert!(practice.vfx.projectiles.is_empty());
     // A spell that takes nothing by its own rule stays as it was.
     assert!(purges(pare) && !purges(spell("warp_mantle")));
+}
+
+/// An instant spell that reaches nobody still shows on its caster.
+#[test]
+fn a_burst_that_reaches_nobody_still_shows() {
+    let cast = ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: spell("repulse_seam"),
+        target: None,
+    };
+    let mut practice = riftcallers();
+    apply(&mut practice, vec![cast]);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert_eq!(practice.vfx.swings.len(), 1, "the front runs out");
+    assert!(practice.vfx.impacts.is_empty());
+}
+
+/// Nothing moves a hub's dummies (ADR 0075), so no `Displaced` tells of a
+/// swap or a throw of one: the cuts open and shut all the same, from where
+/// it stands to where the spell would have put it. Run through the rules.
+#[test]
+fn a_dummy_stands_still_but_the_cuts_still_open() {
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    world.change_class(me, RIFTCALLER).unwrap();
+    let post = |friend: bool| {
+        let found = |slot: &arena_sim::arena::Slot| {
+            slot.occupant.is_post() && (slot.occupant == Occupant::HealingDummy) == friend
+        };
+        world.slots().iter().position(found).unwrap()
+    };
+    let (enemy, friend) = (post(false), post(true));
+    let mut fighters = world.fighters().to_vec();
+    let its = fighters[enemy].position;
+    let (mine, tear) = (
+        Position {
+            x: its.x,
+            z: its.z + 4_000,
+        },
+        Position {
+            x: its.x + 3_000,
+            z: its.z + 4_000,
+        },
+    );
+    fighters[me].position = mine;
+    let kind = AnchorKind::named("tear").unwrap();
+    fighters[me].anchors.push(Anchor {
+        kind,
+        centre: tear,
+        remaining_ticks: kind.kit().lifetime_ticks,
+        flare: None,
+    });
+    let slots = world.slots().to_vec();
+    let world = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
+    for (id, target, to) in [("misplace", enemy, tear), ("crossing_seam", friend, mine)] {
+        let mut practice = riftcallers();
+        practice.arena = world.clone();
+        practice.arena.step(&[]);
+        let from = practice.arena.fighters()[target].position;
+        let events = practice.arena.step(&[ArenaCommand::Cast {
+            actor: me,
+            spell: spell(id),
+            target: Some(target),
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, ArenaEvent::Displaced { .. })),
+            "{id}"
+        );
+        apply(&mut practice, events);
+        assert_eq!(practice.arena.fighters()[target].position, from, "{id}");
+        let cuts = &practice.vfx.streaks;
+        let both = usize::from(id == "crossing_seam");
+        assert_eq!(cuts.len(), 1 + both, "{id}");
+        assert_eq!(cuts[0].unit, target, "{id}");
+        assert_eq!(
+            (cuts[0].from, cuts[0].to),
+            (world_at(from), world_at(to)),
+            "{id}"
+        );
+        let passed = |m: &crate::audio::Moment| matches!(m, crate::audio::Moment::Passed { .. });
+        assert!(practice.vfx.moments.iter().any(passed), "{id} sounds");
+    }
+}
+
+/// An instant spell that acts after its cast (Seam Collapse, Ashfall
+/// Breach) is drawn by the ground first; its caster flashes once, as it
+/// lands, not at the cast too.
+#[test]
+fn a_spell_that_lands_later_flashes_once_as_it_lands() {
+    for id in ["seam_collapse", "ashfall_breach", "bent_haven"] {
+        let mut practice = riftcallers();
+        let cast = ArenaEvent::CastCompleted {
+            actor: 0,
+            spell: spell(id),
+            target: None,
+        };
+        apply(&mut practice, vec![cast]);
+        assert!(practice.vfx.flashes.is_empty(), "{id}");
+    }
+}
+
+fn world_at(position: Position) -> Vec3 {
+    crate::world(position)
 }

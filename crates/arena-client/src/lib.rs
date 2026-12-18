@@ -1412,11 +1412,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 amount,
                 source,
             } => show_heal(practice, actor, target, amount, source),
-            ArenaEvent::CastCompleted { actor, spell, .. } => {
+            ArenaEvent::CastCompleted {
+                actor,
+                spell,
+                target,
+            } => {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::Completed);
-                spell_vfx::on_completed(practice, actor, spell);
+                spell_vfx::on_completed(practice, actor, target, spell);
             }
             // A summon's rising and eating draw their looks (ADR 0127).
             ArenaEvent::Summoned { unit, .. } => spell_vfx::on_summoned(practice, unit),
@@ -1965,11 +1969,15 @@ fn network_receive(
                     amount,
                     source,
                 } => show_heal(&mut practice, actor, target, amount, source),
-                network::Shown::CastCompleted { actor, spell, .. } => {
+                network::Shown::CastCompleted {
+                    actor,
+                    spell,
+                    target,
+                } => {
                     practice
                         .cast_ends
                         .record(actor, spell, cast_ends::Outcome::Completed);
-                    spell_vfx::on_completed(&mut practice, actor, spell);
+                    spell_vfx::on_completed(&mut practice, actor, target, spell);
                 }
                 network::Shown::CastInterrupted {
                     actor,

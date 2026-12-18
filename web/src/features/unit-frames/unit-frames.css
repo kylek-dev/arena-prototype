@@ -292,9 +292,10 @@
   height: 22px;
   filter: drop-shadow(0 1px 1px var(--pal-night-1));
 }
-/* In the socket the badge fills it: the icon in the upper part of the
-   opening, the number below it on a small black stone tablet at the
-   socket's foot, never over the icon. Sizes are shares of the socket, so
+/* In the socket the badge fills it: a lockout's glyph in the upper part of
+   the opening, the number below it on a small black stone tablet at the
+   socket's foot (a crowd control icon fills the opening and wears its
+   number: auras.css). Sizes are shares of the socket, so
    they hold at every scale and in mirrored frames. */
 .unit-socket .unit-status {
   position: absolute;

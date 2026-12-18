@@ -165,6 +165,9 @@ pub(crate) struct Projectile {
     flight: Option<f32>,
     /// On its way back from `target` to `actor`'s hand.
     pub back: bool,
+    /// Nothing came of it (a purge with nothing to take): it flies, and
+    /// arrives without its impact.
+    empty: bool,
 }
 
 impl Projectile {
@@ -891,20 +894,81 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
     }
 }
 
-/// What a completed cast draws: the flash of an instant one (a whiffed
-/// interrupt included), or of a timed one whose look names one
+/// What a completed cast draws: the flash of an instant one (one that
+/// reaches nobody included; [`lands_later`] ones flash as they land), or of a timed one whose look names one
 /// (`cast.flash`, ADR 0132), its glow having just ended. Noted for the
 /// tick, so the summons it eats draw as its own. A cast paid in health
 /// also bursts the registry's `costs.health` look on its caster (ADR
 /// 0108: a small bleed as the Bloodbinder pays), once a tick per spell;
 /// none when an aura moved the cost to a resource (Ichor Carapace).
-pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId) {
+///
+/// A purge of an enemy flies at `target` whether or not it finds anything
+/// to take; and a teleport or swap of a hub's practice post, which nothing
+/// moves (ADR 0075), opens and shuts its cuts as on anyone.
+pub(crate) fn on_completed(
+    practice: &mut Practice,
+    actor: usize,
+    target: Option<usize>,
+    spell: SpellId,
+) {
+    paid_in_health(practice, actor, spell);
+    if lands_later(spell) {
+        return;
+    }
     let tick = practice.arena.tick();
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
+    if let Some(target) = target.filter(|&target| target != actor) {
+        if purges(spell) && practice.shows(actor) {
+            throw(practice, actor, target, spell, true);
+        }
+        through_post(practice, actor, target, spell);
+    }
     loose(practice, actor, spell);
     release(practice, actor, spell);
-    paid_in_health(practice, actor, spell);
+}
+
+/// Whether an instant `spell` acts after its cast, from the ground or its
+/// anchors (a delayed area, a lasting zone): those draw it, and its
+/// caster's flash comes with its first blow ([`on_blow`]).
+fn lands_later(spell: SpellId) -> bool {
+    let def = spell.spell();
+    let later = |area: &arena_sim::area::Area| area.delay_ticks > 0 || area.zone.is_some();
+    def.cast_ticks == 0 && def.area.as_ref().is_some_and(later)
+}
+
+/// The cuts of `actor`'s teleport or swap of `target`, a practice post that
+/// stays where it stands: no `Displaced` tells of it.
+fn through_post(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    use arena_sim::anchors::{self, AnchorFrom};
+    use arena_sim::spells::SpellEffect;
+    let arena = &practice.arena;
+    let post = arena.slots().get(target);
+    if !post.is_some_and(|slot| slot.occupant.is_post()) || !practice.shows(actor) {
+        return;
+    }
+    let (Some(by), Some(unit)) = (arena.fighters().get(actor), arena.fighters().get(target)) else {
+        return;
+    };
+    let (mine, its) = (by.position, unit.position);
+    let moves = |found: fn(&SpellEffect) -> bool| spell.spell().leaves().iter().any(|e| found(e));
+    if moves(|effect| matches!(effect, SpellEffect::Swap { .. })) {
+        on_displaced(practice, Some(actor), target, spell, true, (its, mine));
+        on_displaced(practice, Some(actor), actor, spell, true, (mine, its));
+    } else if moves(|effect| matches!(effect, SpellEffect::TeleportTarget { .. })) {
+        // To its caster's anchor, still open as nothing went through it.
+        let to = spell.spell().anchor.and_then(|used| {
+            let from = match used.from {
+                AnchorFrom::Caster => mine,
+                AnchorFrom::Target => its,
+            };
+            let found = anchors::find(&by.anchors, &used, from, &[]);
+            found.first().map(|&at| by.anchors[at].centre)
+        });
+        if let Some(to) = to {
+            on_displaced(practice, Some(actor), target, spell, true, (its, to));
+        }
+    }
 }
 
 /// A timed cast of a shown unit leaves its hand: the flash its look names,
@@ -1272,10 +1336,28 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
 /// nothing flies at oneself), else the impact. Nothing on a unit hidden
 /// from the viewer.
 fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    // What flew as empty when its cast went off took something after all.
+    let shot = practice.vfx.projectiles.iter_mut().find(|shot| {
+        shot.empty
+            && shot.age == 0.0
+            && (shot.actor, shot.target, shot.spell) == (actor, target, spell)
+    });
+    if let Some(shot) = shot {
+        shot.empty = false;
+        return;
+    }
+    throw(practice, actor, target, spell, false);
+}
+
+/// [`strike`], or (`empty`) only the flight of one that does nothing.
+fn throw(practice: &mut Practice, actor: usize, target: usize, spell: SpellId, empty: bool) {
     if !practice.shows(target) {
         return;
     }
     let look = Registry::embedded().look(spell);
+    if empty && look.parts.projectile.is_none() {
+        return;
+    }
     if look.parts.projectile.is_none() && look.parts.impact.is_none() {
         return;
     }
@@ -1298,6 +1380,7 @@ fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) 
                 age: 0.0,
                 flight: None,
                 back: false,
+                empty,
             },
         );
         return;
@@ -2669,7 +2752,7 @@ fn build_rest(
             if shot.back {
                 return false;
             }
-            if look.parts.impact.is_some() {
+            if look.parts.impact.is_some() && !shot.empty {
                 arrived.push(Impact {
                     unit: shot.target,
                     of: Of::Spell(shot.spell),

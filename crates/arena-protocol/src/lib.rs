@@ -532,7 +532,11 @@ pub const PROTOCOL_VERSION: u16 = 46;
 ///    hub world's training enemies stand along the south edge of the
 ///    training yard, each under its healing dummy, facing it (ADR 0075
 ///    amended, the user's request of 2026-12-16).
-pub const RULES_VERSION: u32 = 52;
+/// 53: every instant cast that goes off sends `CastCompleted`, as timed ones
+///    and interrupts did, so one that reaches nobody (Repulse Seam with
+///    no enemy near) still shows and sounds (the user's report of
+///    2026-12-18).
+pub const RULES_VERSION: u32 = 53;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

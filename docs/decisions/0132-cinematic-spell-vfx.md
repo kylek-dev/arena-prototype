@@ -123,3 +123,6 @@ The rough kit and `crumble` on Warp Mantle, Pare Away, Reknit and Bent Haven and
 
 Not observed: any browser, so neither web build's picture, frame rate nor loading; the single-threaded WebAssembly build's CPU time; WebGL2's cost; any weaker card; a fight at the raised limits (2,400 particles).
 
+## Amended 2026-12-18: a cast that reaches nobody still shows
+
+An instant spell was drawn only from what it did to someone, so Repulse Seam with no enemy near, and Pare Away with nothing to take, were silent and unseen. Since rules 53 every instant cast that goes off sends `CastCompleted`, which draws its caster's flash, sweep, gesture and release sound, once with whatever else it did on that tick. A purge with nothing to take also flies its projectile, with no impact, so it never claims it took something. An instant that acts after its cast (a delayed area, a lasting zone, Seam Collapse's anchors) keeps its flash for its first blow, as the user approved those. The player's own instant completions wait for the interpolated view, like the blows beside them; only a timed cast's, which ends the cast bar, shows at once.

@@ -1312,6 +1312,8 @@ pub enum ArenaEvent {
         target: Option<usize>,
         duration_ticks: u32,
     },
+    /// Every cast that goes off, an instant one too, whatever it then hits
+    /// or moves: the only sign of one that reaches nobody.
     CastCompleted {
         actor: usize,
         spell: SpellId,
@@ -4431,17 +4433,11 @@ impl Arena {
                         prepared.target_id.filter(|_| at_enemy),
                         free,
                     );
-                    if def
-                        .effects
-                        .iter()
-                        .any(|effect| matches!(effect, SpellEffect::Interrupt { .. }))
-                    {
-                        events.push(ArenaEvent::CastCompleted {
-                            actor,
-                            spell,
-                            target: prepared.target_id,
-                        });
-                    }
+                    events.push(ArenaEvent::CastCompleted {
+                        actor,
+                        spell,
+                        target: prepared.target_id,
+                    });
                     let before = Before {
                         pre_combat,
                         slots: &self.slots,
@@ -10176,6 +10172,14 @@ mod tests {
     fn rejected(actor: usize, reason: Rejection) -> ArenaEvent {
         ArenaEvent::Rejected { actor, reason }
     }
+    /// What the attack input's instant cast says as it goes off.
+    fn attacked(actor: usize, target: usize) -> ArenaEvent {
+        ArenaEvent::CastCompleted {
+            actor,
+            spell: SpellId::attack(),
+            target: Some(target),
+        }
+    }
     /// Where the arena resource sits in a fighter's resources.
     fn mana_slot() -> usize {
         crate::spells::class_kit(Class::DEFAULT)
@@ -10369,6 +10373,7 @@ mod tests {
                 rejected(0, Rejection::Duplicate),
                 rejected(0, Rejection::Duplicate),
                 rejected(0, Rejection::InvalidMovement),
+                attacked(1, 0),
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
@@ -10868,12 +10873,14 @@ mod tests {
         assert_eq!(
             events,
             vec![
+                attacked(0, 1),
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
                 },
+                attacked(1, 0),
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
@@ -10934,18 +10941,21 @@ mod tests {
         assert_eq!(
             events,
             vec![
+                attacked(0, 1),
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
                 },
+                attacked(1, 0),
                 ArenaEvent::Hit {
                     actor: 1,
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
                 },
+                attacked(3, 0),
                 ArenaEvent::Hit {
                     actor: 3,
                     target: 0,
@@ -11531,6 +11541,7 @@ mod tests {
         assert_eq!(
             saturated.step(&[ATTACK]),
             vec![
+                attacked(0, 1),
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
@@ -12055,6 +12066,7 @@ mod tests {
                     damage: SpellId::named("rift_bolt").spell().damage(),
                     source: Source::Spell(SpellId::named("rift_bolt")),
                 },
+                attacked(0, 1),
                 ArenaEvent::Hit {
                     actor: 0,
                     target: 1,
@@ -12659,12 +12671,15 @@ mod tests {
         ]);
         assert_eq!(
             events,
-            vec![ArenaEvent::Hit {
-                actor: 0,
-                target: 1,
-                damage: attack_damage(),
-                source: Source::Spell(SpellId::attack()),
-            }]
+            vec![
+                attacked(0, 1),
+                ArenaEvent::Hit {
+                    actor: 0,
+                    target: 1,
+                    damage: attack_damage(),
+                    source: Source::Spell(SpellId::attack()),
+                }
+            ]
         );
 
         // Interpolation bracket `[clamped, clamped - 1]`: if target was in range at

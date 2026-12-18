@@ -1045,7 +1045,7 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
         assert!(at.abs_diff_eq(hold, 1e-4), "{performs}: {at}");
         // Loosed: the flash, its following motes and the flight's start.
         let mut practice = Practice::new(&arena_map::colosseum(), 1);
-        on_completed(&mut practice, 0, bolt);
+        on_completed(&mut practice, 0, None, bolt);
         practice.vfx.projectiles.push(Projectile {
             actor: 0,
             target: 1,
@@ -1054,6 +1054,7 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
             age: 0.0,
             flight: None,
             back: false,
+            empty: false,
         });
         step(&mut practice, &registry, &mut units(), 0.01);
         let at = practice.vfx.fx.queued(flash)[0].0;
@@ -1163,6 +1164,7 @@ fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
             age: 0.0,
             flight: None,
             back: false,
+            empty: false,
         });
         step(&mut practice, &registry, &mut drawn(), dt);
         assert!(practice.vfx.projectiles.is_empty());

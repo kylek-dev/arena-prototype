@@ -2002,14 +2002,17 @@ fn with_own_combat(view: Combatant, fresh: &Combatant) -> Combatant {
     }
 }
 
-/// Whether an event starts or ends the local player's own cast.
+/// Whether an event starts or ends the local player's own cast bar. An
+/// instant cast has none: its completion shows with what it did, on the
+/// same tick, or its flash and sound would play twice.
 fn own_cast_event(event: Shown) -> bool {
-    matches!(
-        event,
-        Shown::CastStarted { actor: 0, .. }
-            | Shown::CastCompleted { actor: 0, .. }
-            | Shown::CastInterrupted { actor: 0, .. }
-    )
+    match event {
+        Shown::CastStarted { actor: 0, .. } | Shown::CastInterrupted { actor: 0, .. } => true,
+        Shown::CastCompleted {
+            actor: 0, spell, ..
+        } => spell.spell().cast_ticks > 0,
+        _ => false,
+    }
 }
 
 /// The visual correction left after a reconcile: a large one snaps, unless

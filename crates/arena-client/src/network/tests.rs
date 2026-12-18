@@ -469,6 +469,21 @@ fn a_displacement_shows_with_its_spell_and_ends_for_the_spell_visuals() {
     );
 }
 
+/// The player's own instant cast has no bar to end: its completion waits
+/// for the view like the blow it made, so both show on one frame and its
+/// flash and sound play once. A timed one's ends its bar at once.
+#[test]
+fn an_own_instant_cast_completes_with_its_blow() {
+    let completed = |id: &str| Shown::CastCompleted {
+        actor: 0,
+        spell: SpellId::named(id),
+        target: Some(1),
+    };
+    assert!(!own_cast_event(completed("repulse_seam")));
+    assert!(!own_cast_event(completed("pare_away")));
+    assert!(own_cast_event(completed("sundering_lance")));
+}
+
 #[test]
 fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     use arena_protocol::WireSpell;

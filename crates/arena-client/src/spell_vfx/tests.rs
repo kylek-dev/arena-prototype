@@ -947,6 +947,7 @@ fn many_arrivals_in_one_frame_all_burst() {
             age: 0.0,
             flight: None,
             back: false,
+            empty: false,
         });
     }
     let capacity = practice.vfx.arrived.capacity();
