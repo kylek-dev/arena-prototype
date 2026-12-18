@@ -15,6 +15,10 @@ arena-client = { path = "../arena-client" }
 bevy = { version = "=0.20.1", default-features = false, features = [
   "default_app", "bevy_pbr", "bevy_post_process", "png", "jpeg", "hdr", "std", "bevy_winit", "x11", "multi_threaded"
 ] }
+# wgpu's OpenGL ES backend, for this native lab only: in WSL2 it is the one
+# road to the real graphics card (Mesa's d3d12 driver; the installed Vulkan
+# drivers there are software only). See `gpu` in src/gpu.rs.
+bevy_render = { version = "=0.20.1", default-features = false, features = ["gles"] }
 
 [lints]
 workspace = true

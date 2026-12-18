@@ -1,0 +1,193 @@
+//! The lab's fighters in the real character kits (native only). In the
+//! browser the page resolves each fighter's look against the kit manifest
+//! (`web/src/domain/appearance.ts`, `renderSpec`) and hands the client the
+//! result; a native run has no page, so nothing asked for a kit and every
+//! fighter kept its procedural stand-in. This builds the same specs from
+//! the same prepared manifest, for a few fixed looks.
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::palette;
+
+/// One fighter's look: an option id per group the kit offers (a group not
+/// named takes its first option with nothing on, or its first), and the
+/// palette swatches its skin and hair are tinted to.
+struct Look {
+    body: &'static str,
+    options: &'static [(&'static str, &'static str)],
+    skin: palette::Swatch,
+    hair: palette::Swatch,
+}
+
+/// The caster (the game's default look), its enemy, its ally and the enemy
+/// out of the way.
+const LOOKS: [Look; 4] = [
+    Look {
+        body: "male",
+        options: &[("hair", "Hair_SweptBack"), ("brows", "Brows_Natural")],
+        skin: palette::SKIN_NATURAL,
+        hair: palette::HAIR_AUBURN,
+    },
+    Look {
+        body: "male",
+        options: &[
+            ("hair", "Hair_CloseCrop"),
+            ("brows", "Brows_Bold"),
+            ("beard", "Beard_Full"),
+            ("face", "broad"),
+        ],
+        skin: palette::SKIN_TAN,
+        hair: palette::HAIR_BLACK,
+    },
+    Look {
+        body: "male",
+        options: &[("hair", "Hair_TiedBack"), ("brows", "Brows_Fine")],
+        skin: palette::SKIN_FAIR,
+        hair: palette::HAIR_BLONDE,
+    },
+    Look {
+        body: "male",
+        options: &[("hair", "Hair_CloseCrop"), ("brows", "Brows_Natural")],
+        skin: palette::SKIN_BROWN,
+        hair: palette::HAIR_BLACK,
+    },
+];
+
+/// The average colour of the atlases a tint multiplies, as in
+/// `appearance.ts` (`skinAtlas`, `hairAtlas`, `irisAtlas`).
+const SKIN_ATLAS: [f32; 3] = [0.86, 0.62, 0.48];
+const HAIR_ATLAS: [f32; 3] = [0.78, 0.78, 0.76];
+const IRIS_ATLAS: [f32; 3] = [0.53, 0.53, 0.52];
+
+fn tint(swatch: palette::Swatch, atlas: [f32; 3]) -> Value {
+    let rgb = swatch.srgb();
+    json!([rgb[0] / atlas[0], rgb[1] / atlas[1], rgb[2] / atlas[2]])
+}
+
+/// The roster the client's appearance channel takes, from the manifest
+/// `scripts/prepare_character.py` writes.
+pub(super) fn roster(assets: &Path) -> Result<String, String> {
+    let path = assets.join("character.json");
+    let text =
+        std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let manifest: Value =
+        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    let kits = manifest["kits"].as_array().map_or(&[][..], Vec::as_slice);
+    let specs = LOOKS
+        .iter()
+        .map(|look| {
+            let kit = kits
+                .iter()
+                .find(|kit| kit["ancestry"] == "human" && kit["body"] == look.body)
+                .ok_or_else(|| format!("{}: no human {} kit", path.display(), look.body))?;
+            Ok(spec(kit, look))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(json!({ "specs": specs }).to_string())
+}
+
+/// `renderSpec` for a look with no outfit pieces (the shipped kits have
+/// none): the chosen options' nodes and the uncovered body show.
+fn spec(kit: &Value, look: &Look) -> Value {
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let mut shown = list(&kit["regions"]);
+    let mut parts: Vec<(Value, bool)> = Vec::new();
+    let mut weights = Value::Null;
+    for (group, options) in kit["groups"].as_object().into_iter().flatten() {
+        let options = list(options);
+        let wanted = look.options.iter().find(|(name, _)| name == group);
+        let chosen = options
+            .iter()
+            .find(|option| wanted.is_some_and(|(_, id)| option["id"] == *id))
+            .or_else(|| options.iter().find(|option| option["id"] == "none"))
+            .or_else(|| options.first());
+        if let Some(chosen) = chosen {
+            shown.extend(list(&chosen["nodes"]));
+            if group == "face" {
+                weights = chosen["weights"].clone();
+            }
+        }
+        for option in &options {
+            parts.extend(list(&option["nodes"]).into_iter().map(|node| (node, false)));
+        }
+    }
+    parts.extend(list(&kit["regions"]).into_iter().map(|node| (node, false)));
+    for (node, on) in &mut parts {
+        *on = shown.contains(node);
+    }
+    let materials: Vec<Value> = kit["materials"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, material)| {
+            let tint = match material["tint"].as_str() {
+                Some("skin") => tint(look.skin, SKIN_ATLAS),
+                Some("hair" | "facialHair") => tint(look.hair, HAIR_ATLAS),
+                Some("eyes") => tint(palette::HAIR_DARK_BROWN, IRIS_ATLAS),
+                _ => json!([1.0, 1.0, 1.0]),
+            };
+            let texture = material["variants"][0]["texture"].clone();
+            json!({ "name": name, "tint": tint, "texture": texture })
+        })
+        .collect();
+    let morphs: Vec<Value> = if weights.is_array() {
+        list(&kit["morphNodes"])
+            .into_iter()
+            .map(|node| json!({ "node": node, "weights": weights }))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    json!({
+        "kit": {
+            "id": kit["id"],
+            "path": kit["path"],
+            "sole": kit["sole"],
+            "scale": kit["scale"],
+        },
+        "parts": parts,
+        "materials": materials,
+        "morph": null,
+        "morphs": morphs,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every look names options the shipped kit has, and its spec is one
+    /// the client accepts.
+    #[test]
+    fn the_labs_looks_resolve_against_the_shipped_kit() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/characters/kits/meshy-human-male/kit.json"
+        );
+        let mut kit: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        // The build adds the scale to the manifest.
+        kit["scale"] = json!(1.0);
+        for look in &LOOKS {
+            for (group, id) in look.options {
+                assert!(
+                    kit["groups"][group]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|option| option["id"] == *id),
+                    "{group} {id}"
+                );
+            }
+            let parsed = crate::appearance::Spec::from_value(&spec(&kit, look)).unwrap();
+            assert_eq!(parsed.visible("Body_Head"), Some(true));
+            assert_eq!(parsed.visible(look.options[0].1), Some(true));
+            let hair = parsed
+                .parts
+                .iter()
+                .filter(|(part, on)| part.starts_with("Hair_") && *on)
+                .count();
+            assert_eq!(hair, 1);
+        }
+    }
+}

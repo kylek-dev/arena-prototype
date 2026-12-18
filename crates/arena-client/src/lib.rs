@@ -487,7 +487,12 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     .chain(),
                 occlusion::apply,
                 sky::attach,
-                (startup::update, hub::load_models).chain(),
+                (
+                    startup::update,
+                    // The VFX lab never visits the hub.
+                    hub::load_models.run_if(not(resource_exists::<vfx_lab::Lab>)),
+                )
+                    .chain(),
                 present,
                 (
                     target_marker::place,
@@ -5806,11 +5811,18 @@ mod platform {
         None
     }
     pub fn character_model() -> Option<String> {
-        // Lets an offscreen still (`still::run`) show a prepared character.
+        // The VFX lab's kits, or a prepared character for an offscreen
+        // still (`still::run`).
+        if APPEARANCE.lock().unwrap().is_some() {
+            return Some(super::appearance::KITS_MODEL.to_owned());
+        }
         std::env::var("ARENA_CHARACTER").ok()
     }
+    /// The fighters' looks, set by the native VFX lab: there is no page to
+    /// resolve them.
+    pub static APPEARANCE: std::sync::Mutex<Option<(f64, String)>> = std::sync::Mutex::new(None);
     pub fn read_appearance() -> Option<(f64, String)> {
-        None
+        APPEARANCE.lock().unwrap().clone()
     }
     pub fn read_preview() -> super::appearance::Preview {
         PREVIEW.lock().unwrap().unwrap_or_default()
