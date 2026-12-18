@@ -49,8 +49,10 @@ with the faster recipe (2026-12-14). What is implemented:
   the target (cracks, rings, a shell, a veil), defences wrap the caster
   (shell, panes, stitches), moves streak (a beam with a seam at each end),
   utility marks ground or ally (circles, a dome, panes, a shatter).
-  - *Rift Bolt*: embers drawn into a glow at the hand; a seam torn in the
-    air; a white-hot flare trailing ember fire and sparks; a burst of fire.
+  - *Rift Bolt*: a knot of fire gathers in the palm and a cold cut opens
+    ahead of it; a white-hot dart in a rag of flame; a short punch of fire
+    out behind the target, six straight white cuts splitting past it, a
+    thin grey puff and falling embers, all gone in a second.
   - *Score the Air*: a white-blue scratch torn before the hand, motes.
   - *Sundering Lance* (ADR 0132): a burning rip torn upright between the
     hands as the 2 s cast fills; a white-hot spear trailing fire; a short
@@ -64,8 +66,10 @@ with the faster recipe (2026-12-14). What is implemented:
     seams and embers flying off it, for the 12 s.
   - *Ashfall Breach*: a burning ring, embers raining into it under a pall
     of smoke, falling embers on each enemy struck each second.
-  - *Fold Shut*: a shell of light collapsing onto the chest, then the
-    kit's widest burst of fire, seams and sparks.
+  - *Fold Shut*: while the 1 s cast fills, tall cold tears and bent panes
+    of air draw in on the target from all round; then space snaps shut
+    along one thin upright line of white light through it, fire shearing
+    off its edges; a thread of light hangs a moment over the split floor.
   - *Unthread*: a thin white thread drawn tight to the target; cold sparks
     and seams as the cast snaps.
   - *Pocket Fold*: seams crack about the target; a turning shell of folded

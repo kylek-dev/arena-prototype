@@ -1077,6 +1077,44 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
 }
 
 #[test]
+fn a_filling_cast_gathers_at_its_target_only_while_that_is_shown() {
+    let mark = "\n[emitters.t-there]\nkind = \"sprite\"\nsprite = \"glow\"\nat = \"to\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
+    let whole = text(mark, "\"t-own\"", 600, "").replacen(
+        "cast = { emit = [\"t-own\"]",
+        "cast = { emit = [\"t-own\", \"t-there\"]",
+        1,
+    );
+    let (registry, [there]) = demo(&whole, ["t-there"]);
+    // (The target, whether it is shown, whether the mark is drawn.)
+    for (target, shown, marked) in [
+        (Some(1), true, true),
+        (Some(1), false, false),
+        (None, true, false),
+        (Some(0), true, false),
+    ] {
+        let mut practice = riftcaller::riftcallers();
+        tidesinger::changed(&mut practice, |fighters| {
+            fighters[0].active_cast = Some(ActiveCastState {
+                spell: spell("riftcaller_rift_bolt"),
+                target,
+                point: None,
+                remaining_ticks: 10,
+                total_ticks: 45,
+            });
+        });
+        practice.hidden = vec![false, !shown];
+        let mut units = drawn();
+        let chest = units.at(1).unwrap().translation() + Vec3::Y * registry.body.chest;
+        step(&mut practice, &registry, &mut units, 0.01);
+        let queued = practice.vfx.fx.queued(there);
+        assert_eq!(!queued.is_empty(), marked, "{target:?} {shown}");
+        if marked {
+            assert!(queued[0].0.abs_diff_eq(chest, 1e-4), "{}", queued[0].0);
+        }
+    }
+}
+
+#[test]
 fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
     let mark = "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"glow\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
     let (registry, [mark]) = demo(&text(mark, "\"t-mark\"", 600, ""), ["t-mark"]);

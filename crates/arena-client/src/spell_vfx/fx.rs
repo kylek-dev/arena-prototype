@@ -536,6 +536,11 @@ impl Fx {
             let Some(e) = registry.emitters().get(usize::from(index)) else {
                 continue;
             };
+            // The end of a line that is not there: a cast whose target is
+            // not shown to this player, or that has none.
+            if e.at == At::To && ctx.path.0 == ctx.path.1 {
+                continue;
+            }
             let pinned;
             let ctx = match ctx.pin {
                 Some(place) if e.pin => {
@@ -2267,9 +2272,9 @@ mod tests {
     #[test]
     fn the_same_moments_make_the_same_particles_and_geometry() {
         let list = [
-            emitter("rc-bolt-flame"),
-            emitter("rc-bolt-sparks"),
-            emitter("rc-bolt-core"),
+            emitter("rb-wake"),
+            emitter("rb-gather-sparks"),
+            emitter("rb-head"),
         ];
         let run = || {
             let mut fx = Fx::new(1200, 192, 48);
@@ -2296,7 +2301,7 @@ mod tests {
     fn a_stream_births_the_same_particles_at_any_frame_rate() {
         // Particle k of a stream is born at k / rate: the frame rate does
         // not change which are alive, only how finely they move.
-        let list = [emitter("rc-gather-embers")];
+        let list = [emitter("sl-gather-sparks")];
         let alive = |dt: f32| {
             let mut fx = Fx::new(1200, 192, 48);
             stream(&mut fx, &list, 1.0, dt);
@@ -2333,7 +2338,7 @@ mod tests {
         let cap = 64;
         let mut fx = Fx::new(cap, 4, 2);
         let before = fx.capacity();
-        let list = [emitter("rc-fold-sparks")];
+        let list = [emitter("rc-cold-sparks")];
         let mut first = Vec::new();
         for moment in 0..20 {
             fx.update(0.001, registry().emitters(), |_, _, _| None);
@@ -2441,7 +2446,7 @@ mod tests {
         let limits = registry().limits;
         let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
         let streams = [
-            emitter("rc-bolt-flame"),
+            emitter("rb-wake"),
             emitter("rc-rend-embers"),
             emitter("rc-ash-rain"),
             emitter("rc-ash-smoke"),

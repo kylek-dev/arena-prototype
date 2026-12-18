@@ -934,3 +934,11 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Weight and timing.** Does the strike land with the projectile? Is Sundering Lance clearly the heaviest?
 - **The hold.** A long cast trembles and breathes in its end pose: alive, not shaking.
 - **The effects at the hands.** They gather at the held hands and leave from the strike (`[body.hands]` in visuals.toml, ADR 0132). Do they sit in the hands, and does the jump from hold to strike read as the throw?
+
+2026-12-18: **pending human review.** Fold Shut, rebuilt to its approved concept ([ADR 0132](decisions/0132-cinematic-spell-vfx.md)); reviewed by the agent in native films only, no browser was run. Film it with `cargo run -p arena-proclab -- --vfx-lab fold-shut --film DIR`, or open `?vfxlab=fold-shut`. What to check:
+
+- **The close.** While the cast fills, two rings of tall tears draw in on the target, the air between them bending. They follow it, stop at once if the cast is cut short, and are not drawn when the target is hidden from this player.
+- **The snap.** One thin upright white line for a few frames with fire off its edges, not a wide beam; the flash never hides who was hit.
+- **From behind.** A tear at each fist shows on both sides of the caster until the fists meet.
+- **After.** Smoke and dust gone in about a second, the thread of light in about as long; the crack in the floor cools by 2.6 s.
+- **WebGL2.** Nothing bends there; the tears alone must carry the close.
