@@ -166,8 +166,8 @@
   border-width: 1px;
 }
 
-/* Crowd control in a unit's portrait socket: the spell's symbol over an
-   arcane glow, and its seconds; the control's name is on the health bar. */
+/* Crowd control in a unit's portrait socket: the spell's icon over all of
+   it and its seconds on top; the control's name is on the health bar. */
 /* Crowd control outranks the low health pulse in the socket (the health
    bar keeps its own); decided here, not by stylesheet order. */
 .unit-frame.crowd-controlled .unit-socket,
@@ -183,21 +183,44 @@
   color: var(--pal-stone-7);
   text-transform: none;
 }
-/* A painted control icon sits in the upper part of the socket's round
-   opening, clipped to it, so the stone rim stays clear around it and the
-   seconds' tablet below it never covers it (unit-frames.css). Its size is
-   a share of the socket, so it holds at every scale and in mirrored
-   frames. */
+/* The control's painted icon fills the socket's whole round opening,
+   clipped to it, with its seconds large over the middle (the user's
+   request of 2026-12-18; a small icon over the number's tablet before).
+   Sizes are shares of the socket, so they hold at every scale and in
+   mirrored frames. */
 .unit-socket .unit-status.crowd-control .spell-icon {
   position: absolute;
   z-index: 0;
-  inset: auto;
-  left: 23%;
-  top: 9%;
-  width: 54%;
-  height: 54%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
+}
+.unit-socket .unit-status.crowd-control .status-time {
+  inset: 0;
+  translate: none;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  /* Dark behind the number only, so it reads on any icon. */
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--pal-night-1) 62%, transparent),
+    transparent 72%
+  );
+  color: var(--gray-12);
+  font-size: 22px;
+  font-weight: 800;
+  text-shadow:
+    -1px 0 0 var(--pal-night-1),
+    1px 0 0 var(--pal-night-1),
+    0 -1px 0 var(--pal-night-1),
+    0 1px 0 var(--pal-night-1),
+    0 0 5px var(--pal-night-1);
 }
 .unit-socket .unit-status.crowd-control .spell-symbol {
   position: absolute;

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ "$(wasm-bindgen --version)" != 'wasm-bindgen 0.2.122' ]]; then
+# ARENA_ASSETS_ONLY=1 prepares web/public/assets and stops: what the native
+# lab needs (crates/arena-proclab), without building the engine or the page.
+assets_only="${ARENA_ASSETS_ONLY:-0}"
+if [[ "$assets_only" != 1 && "$(wasm-bindgen --version)" != 'wasm-bindgen 0.2.122' ]]; then
   echo 'Install the pinned CLI: cargo install wasm-bindgen-cli --version 0.2.122 --locked' >&2
   exit 1
 fi
@@ -10,9 +13,11 @@ start_seconds=$SECONDS
 # Two engine builds (ADR 0067): Bevy 0.20 compiles WebGPU and WebGL2 into
 # separate binaries; the page loads the WebGPU one when the browser has an
 # adapter. Separate target dirs keep each build's artifacts and cache apart.
-cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile "$profile"
-CARGO_TARGET_DIR=target/webgpu cargo build --locked -p arena-client --target wasm32-unknown-unknown \
-  --profile "$profile" --no-default-features --features webgpu
+if [[ "$assets_only" != 1 ]]; then
+  cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile "$profile"
+  CARGO_TARGET_DIR=target/webgpu cargo build --locked -p arena-client --target wasm32-unknown-unknown \
+    --profile "$profile" --no-default-features --features webgpu
+fi
 mkdir -p web/public/pkg web/public/assets/characters
 python3 scripts/prepare_character.py
 mkdir -p web/public/assets/licenses
@@ -38,6 +43,10 @@ cp assets/hub/textures/*.jpg web/public/assets/hub/textures/
 rm -rf web/public/assets/vfx
 mkdir -p web/public/assets/vfx
 cp assets/vfx/effects.png assets/vfx/shapes.glb web/public/assets/vfx/
+# The flipbook sheets, once there are any.
+if [[ -f assets/vfx/sheets.png ]]; then
+  cp assets/vfx/sheets.png web/public/assets/vfx/
+fi
 rm -rf web/public/assets/maps
 mkdir -p web/public/assets/maps
 cp assets/maps/*.json web/public/assets/maps/
@@ -52,6 +61,13 @@ Path('web/public/assets/maps/index.json').write_text(json.dumps({'maps': maps}, 
 PY
 # CC0 Quaternius props for map placement, with shared shrunken textures.
 python3 scripts/prepare_props.py
+# The game sounds, from the private folder beside the repository (ADR 0135);
+# without it the game is silent.
+python3 scripts/audio/pack_sounds.py
+if [[ "$assets_only" == 1 ]]; then
+  echo "Prepared web/public/assets only"
+  exit 0
+fi
 bindgen_flags=(--remove-producers-section)
 if [[ "${ARENA_DEBUG_SYMBOLS:-0}" != 1 ]]; then
   bindgen_flags+=(--remove-name-section)

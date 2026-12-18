@@ -34,6 +34,9 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/unit -p 'test_*.
 if command -v uv >/dev/null 2>&1; then
   PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with pillow==12.3.0 --with numpy==2.2.6 \
     python -m unittest discover -s tests/unit -p 'test_prepare_icons.py'
+  # Likewise the spell sound tool's, on sounds they make themselves (ADR 0135).
+  PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with numpy==2.2.6 --with soundfile==0.14.0 \
+    python -m unittest discover -s tests/unit -p 'test_spell_sounds.py'
 fi
 # The hub town plan the rules compile in matches its sources (ADR 0081).
 python3 scripts/hub/build_town_plan.py --check

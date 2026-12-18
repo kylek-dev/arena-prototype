@@ -1,6 +1,7 @@
 //! The Riftcaller's looks, its Tears and clips (Phase 3 step e).
 use super::*;
 use arena_sim::anchors::{Anchor, AnchorKind, Flare};
+use arena_sim::arena::{ArenaCommand, Occupant, Position};
 
 const RIFTCALLER: Class = Class::Riftcaller;
 
@@ -17,7 +18,7 @@ const FIRE: [&str; 7] = [
 ];
 
 /// Riftcaller against Riftcaller, as practice holds a match.
-fn riftcallers() -> Practice {
+pub(super) fn riftcallers() -> Practice {
     let mut practice = Practice::new(&arena_map::colosseum(), 1);
     practice.arena =
         Arena::seated(arena_map::colosseum().layout, &[RIFTCALLER, RIFTCALLER]).unwrap();
@@ -62,6 +63,13 @@ fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() 
         let clip = look.parts.clip;
         match id {
             "stepthrough" | "frictionless" | "brimming" => assert_eq!(clip, None, "{id}"),
+            // Those with a performance of their own (ADR 0134); Elsewhere
+            // clenches with Fold Shut's.
+            "riftcaller_rift_bolt" => assert_eq!(clip, Some(ClipName::CastThrow), "{id}"),
+            "sundering_lance" => assert_eq!(clip, Some(ClipName::CastHeavy), "{id}"),
+            "fold_shut" | "elsewhere" => {
+                assert_eq!(clip, Some(ClipName::CastCrush), "{id}");
+            }
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }
@@ -90,7 +98,7 @@ fn file() -> registry::File {
 }
 
 /// Emitter `id`'s number in the registry (they resolve in id order).
-fn emitter(id: &str) -> u16 {
+pub(super) fn emitter(id: &str) -> u16 {
     let file = file();
     file.emitters
         .keys()
@@ -118,6 +126,9 @@ fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
         look.ground.as_ref().map(|m| &m.emit),
         look.trail.as_ref().map(|m| &m.emit),
         look.swing.as_ref().map(|m| &m.emit),
+        look.aura_end.as_ref().map(|m| &m.emit),
+        look.ground_open.as_ref().map(|m| &m.emit),
+        look.ground_end.as_ref().map(|m| &m.emit),
     ]
     .into_iter()
     .flatten()
@@ -184,7 +195,13 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             .iter()
             .flat_map(|id| {
                 let e = &file.emitters[id];
-                e.color.iter().cloned().chain([e.hot.clone()])
+                // The darkest golds are brown as paint, but burnt orange as
+                // light (ADR 0132): added elements, lights and `hot` may.
+                let light = e.blend == fx_data::Blend::Add || e.kind == fx_data::Kind::Light;
+                let lit = |colour: &str| ["gold-1", "gold-2"].contains(&colour);
+                let body = e.color.iter().filter(move |c| !(light && lit(c)));
+                let hot = Some(&e.hot).filter(|c| !lit(c));
+                body.chain(hot).cloned().collect::<Vec<_>>()
             })
             .collect();
         let tint = look.tint.clone().unwrap();
@@ -221,15 +238,15 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     let tear = file().fx[&tear.id].clone();
     assert!(tear.tint.unwrap().glow.starts_with("arcane-"));
     // The flights told apart: Unthread's thin, fast thread, Rift Bolt's
-    // burning bolt, Sundering Lance's slow beam of folded space from the
-    // hand; Fold Shut snaps shut with no flight.
+    // burning bolt, Sundering Lance's spear, a strip several times as wide
+    // (ADR 0132); Fold Shut snaps shut with no flight.
     let flight = |id: &str| fx(id).projectile.unwrap();
     let (bolt, lance, thread) = (
         flight("riftcaller_rift_bolt"),
         flight("sundering_lance"),
         flight("unthread"),
     );
-    assert!(thread.speed > bolt.speed && bolt.speed > lance.speed);
+    assert!(thread.speed > bolt.speed && thread.speed > lance.speed);
     let file = file();
     let beam = |list: &[String]| {
         list.iter()
@@ -237,25 +254,47 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             .map(|id| file.emitters[id].scale[0])
             .next()
     };
-    let (lance_width, thread_width) = (beam(&lance.emit).unwrap(), beam(&thread.emit).unwrap());
-    assert!(lance_width > thread_width * 3.0);
+    let strips = || {
+        let strips = lance.emit.iter().map(|id| &file.emitters[id]);
+        strips.filter(|e| e.kind == fx_data::Kind::Ribbon)
+    };
+    let widest = strips()
+        .flat_map(|e| e.size.iter().copied())
+        .fold(0.0, f32::max);
+    assert!(widest > beam(&thread.emit).unwrap() * 3.0);
     assert!(beam(&bolt.emit).is_none(), "the bolt burns, it is no beam");
     assert!(fx("fold_shut").projectile.is_none());
-    // Fold Shut's burst is the kit's widest: the most emitters on landing.
+    // Fold Shut's burst is the widest of the kit's looks of ADR 0130: the
+    // most emitters on landing. (Sundering Lance is built in many layers.)
     let widest = fx("fold_shut").impact.unwrap().emit.len();
     for ability in looked() {
+        if ability.id == "sundering_lance" {
+            continue;
+        }
         if let Some(impact) = fx(&ability.id).impact {
             assert!(impact.emit.len() <= widest, "{}", ability.id);
         }
     }
-    // Every move reads: a teleport or swap streaks along a beam with a
-    // seam at each end, a knockback or pull leaves a ribbon.
-    for id in ["stepthrough", "misplace", "crossing_seam"] {
+    // Every move reads: a swap streaks along a beam with a seam at each end,
+    // a knockback or pull leaves a ribbon. Going through a Tear is a cut
+    // where the body stood and one where it comes out, with nothing drawn
+    // between them (ADR 0136).
+    let trail = fx("crossing_seam").trail.unwrap().emit;
+    assert!(beam(&trail).is_some());
+    for end in [fx_data::At::From, fx_data::At::To] {
+        assert!(trail.iter().any(|e| file.emitters[e].at == end), "{end:?}");
+    }
+    for id in ["stepthrough", "misplace"] {
         let trail = fx(id).trail.unwrap().emit;
-        assert!(beam(&trail).is_some(), "{id}");
-        for end in ["rc-streak-from", "rc-streak-to"] {
-            assert!(trail.iter().any(|e| e == end), "{id}");
-        }
+        let at = |place: fx_data::At| {
+            trail
+                .iter()
+                .filter(|id| file.emitters[*id].at == place)
+                .count()
+        };
+        let (from, to) = (at(fx_data::At::From), at(fx_data::At::To));
+        assert!(from >= 3 && to >= 3, "{id}");
+        assert_eq!(from + to, trail.len(), "{id}: no line joins them");
     }
     for id in ["repulse_seam", "seam_collapse"] {
         assert!(fx(id).trail.is_some(), "{id}");
@@ -272,10 +311,17 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     for id in ["ashfall_breach", "bent_haven"] {
         assert!(fx(id).ground.unwrap().phases[2] >= 1.0, "{id}");
     }
-    // Bent Haven raises a dome over its circle.
-    assert!(fx("bent_haven").ground.unwrap().emit.iter().any(|id| {
-        file.emitters[id].mesh == Some(fx_data::ShapeName::Dome) && file.emitters[id].fit
-    }));
+    // Bent Haven raises a broken dome over its circle, and breaks up the
+    // floor along the edge of it.
+    for shape in [
+        fx_data::ShapeName::BrokenDome,
+        fx_data::ShapeName::BrokenRing,
+    ] {
+        assert!(fx("bent_haven").ground.unwrap().emit.iter().any(|id| {
+            let e = &file.emitters[id];
+            e.mesh == Some(shape) && e.fit && (0.99..=1.0).contains(&e.size[0])
+        }));
+    }
     // Every lasting mark of the kit differs from every other.
     let mut auras: Vec<(String, Vec<String>)> = Vec::new();
     for ability in looked() {
@@ -290,15 +336,16 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     // Damage burns, control binds the target, defences wrap the caster:
     // every damage look throws sparks or embers somewhere; every lasting
     // control mark is a shape closing on its unit (a ring, a shell, a
-    // veil) or particles held at its feet; Warp Mantle's three panes turn
-    // evenly apart.
+    // veil) or particles held at its feet; Warp Mantle's three blades of
+    // glass turn evenly apart.
     for ability in looked() {
         let look = fx(&ability.id);
         if look.role == fx_data::Role::Damage && ability.id != "score_the_air" {
             assert!(
                 emitters_of(&look)
                     .iter()
-                    .any(|id| ["spark", "ember"].contains(&file.emitters[id].sprite.as_str())),
+                    .map(|id| file.emitters[id].sprite.as_str())
+                    .any(|sprite| sprite.starts_with("spark") || sprite == "ember"),
                 "{}",
                 ability.id
             );
@@ -309,7 +356,9 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
         .unwrap()
         .emit
         .iter()
-        .map(|id| file.emitters[id].phase)
+        .map(|id| &file.emitters[id])
+        .filter(|e| e.mesh == Some(fx_data::ShapeName::Blade))
+        .map(|e| e.phase)
         .collect();
     assert_eq!(phases.len(), 3);
     for pair in phases.windows(2) {
@@ -374,17 +423,65 @@ fn tears_draw_their_seams_for_every_viewer_and_a_flaring_one_its_collapse_ring()
     };
     let bare = drawn_with(without(with_tears(), &[0, 1]), false);
     assert!(bare.is_empty(), "{bare:?}");
-    // The idle Tear: its seam and its violet glow.
+    // The idle Tear bends the air close round it (its wound is drawn by
+    // `anchor_markers.rs`).
     let idle = drawn_with(without(with_tears(), &[1]), false);
-    let mut tear = vec![emitter("rc-tear-seam"), emitter("rc-tear-glow")];
-    tear.sort_unstable();
-    assert_eq!(idle, tear);
-    // Both: the flaring one adds its own and Seam Collapse's ring.
+    assert_eq!(idle, [emitter("te-bend")]);
+    // Both: the flaring one shows the line it will be crushed to. (Its
+    // ring on the floor is `ground_areas::flaring`.)
     let both = drawn_with(with_tears(), false);
-    assert_eq!(both.len(), 5, "{both:?}");
-    assert!(both.contains(&emitter("rc-collapse-circle")));
+    let bends = both.iter().filter(|e| **e == emitter("te-bend")).count();
+    assert_eq!(bends, 2, "{both:?}");
+    assert!(both.contains(&emitter("sc-strain")));
     // Hidden owners change nothing: the rules show Tears to both teams.
     assert_eq!(drawn_with(with_tears(), true), both);
+}
+
+/// Score the Air does nothing but open a Tear: that alone makes its caster
+/// gesture and slash, unless the viewer cannot see them.
+#[test]
+fn opening_a_tear_is_a_gesture_and_a_slash_of_its_caster() {
+    let opened = |hidden: bool| {
+        let mut practice = riftcallers();
+        practice.hidden = vec![hidden; practice.arena.fighters().len()];
+        apply(
+            &mut practice,
+            vec![ArenaEvent::Anchor {
+                actor: 1,
+                kind: AnchorKind::named("tear").unwrap(),
+                at: Position { x: 1_000, z: 0 },
+                change: arena_sim::arena::AnchorChange::Opened(spell("score_the_air")),
+            }],
+        );
+        let clip = practice.vfx.gesture(1).map(|gesture| gesture.clip);
+        (practice.vfx.flashes.len(), clip)
+    };
+    assert_eq!(opened(false), (1, Some(ClipName::Cast)));
+    assert_eq!(opened(true), (0, None));
+}
+
+#[test]
+fn a_tear_bursts_as_it_opens_closes_and_is_crushed() {
+    use crate::spell_vfx::registry::AnchorBurst;
+    let tear = AnchorKind::named("tear").unwrap();
+    let burst = |which| {
+        let look = registry().anchor_burst(tear, which).unwrap();
+        file().fx[&look.id].impact.clone().unwrap().emit
+    };
+    let (open, close, crush) = (
+        burst(AnchorBurst::Open),
+        burst(AnchorBurst::Close),
+        burst(AnchorBurst::Crush),
+    );
+    assert!(open != close && close != crush && open != crush);
+    // Crushed by Seam Collapse, the floor within its reach is dragged in.
+    let file = file();
+    let drags = crush.iter().map(|id| &file.emitters[id]);
+    let dragging = |e: &&fx_data::EmitterFile| e.fit && e.direction == fx_data::Direction::In;
+    assert!(drags.filter(dragging).count() >= 2);
+    // A kind with no such looks bursts as nothing.
+    let plain = AnchorKind::named("test_tear").unwrap();
+    assert!(registry().anchor_burst(plain, AnchorBurst::Open).is_none());
 }
 
 #[test]
@@ -531,7 +628,12 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
             .iter()
             .any(|e| matches!(e, ArenaEvent::Rejected { .. }))
     );
-    assert!(cast.is_empty(), "{cast:?}");
+    let went_off = ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: haven,
+        target: None,
+    };
+    assert_eq!(cast, [went_off]);
     // The dome's rules mark allies and enemies inside.
     let marked = arena.step(&[]);
     let bearers: Vec<usize> = marked
@@ -552,8 +654,8 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
     apply(&mut practice, marked);
     assert!(practice.vfx.flashes.is_empty() && practice.vfx.projectiles.is_empty());
     assert!(practice.vfx.gesture(0).is_none());
-    // Its motes still bend about each unit it holds.
-    let bend = emitter("rc-bend-motes");
+    // Its cold flecks still rise about each unit it holds.
+    let bend = emitter("bh-held-flecks");
     let mut drawn = drawn_at(&practice.arena);
     let mut out = Geometry::default();
     build(
@@ -574,4 +676,216 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
             "{bearer}"
         );
     }
+}
+
+/// A timed cast with a performance asks its release as it completes, on any
+/// caster the viewer sees; an interrupted one, and the other timed casts,
+/// ask nothing (their cast clip plays from the state, ADR 0134).
+#[test]
+fn a_completed_cast_asks_its_performances_release_on_every_shown_caster() {
+    let completed = |actor: usize, id: &str| ArenaEvent::CastCompleted {
+        actor,
+        spell: spell(id),
+        target: Some(1 - actor),
+    };
+    for (id, clip) in [
+        ("riftcaller_rift_bolt", ClipName::CastThrow),
+        ("sundering_lance", ClipName::CastHeavy),
+        ("fold_shut", ClipName::CastCrush),
+        ("elsewhere", ClipName::CastCrush),
+    ] {
+        for actor in 0..2 {
+            let mut practice = riftcallers();
+            apply(&mut practice, vec![completed(actor, id)]);
+            assert_eq!(practice.vfx.gesture(actor).unwrap().clip, clip, "{id}");
+            assert!(practice.vfx.gesture(1 - actor).is_none(), "{id}");
+        }
+        let mut practice = riftcallers();
+        practice.hidden = vec![false, true];
+        apply(&mut practice, vec![completed(1, id)]);
+        assert!(practice.vfx.gesture(1).is_none(), "{id} hidden");
+    }
+    let mut practice = riftcallers();
+    apply(&mut practice, vec![completed(0, "bile_needle")]);
+    assert!(practice.vfx.gesture(0).is_none());
+}
+
+/// A timed cast whose look names a `flash` ends with it, on a caster the
+/// viewer sees; one that names none, or an interrupted one, does not.
+#[test]
+fn a_timed_cast_is_loosed_with_the_flash_its_look_names() {
+    let completed = |id: &str| ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: spell(id),
+        target: Some(1),
+    };
+    let mut named = 0;
+    for ability in looked() {
+        let id = ability.id.as_str();
+        if spell(id).spell().cast_ticks == 0 {
+            continue;
+        }
+        let flash = fx(id).cast.is_some_and(|cast| cast.flash.is_some());
+        named += usize::from(flash);
+        let mut practice = riftcallers();
+        apply(&mut practice, vec![completed(id)]);
+        assert_eq!(practice.vfx.flashes.len(), usize::from(flash), "{id}");
+        let mut practice = riftcallers();
+        practice.hidden = vec![true, false];
+        apply(&mut practice, vec![completed(id)]);
+        assert!(practice.vfx.flashes.is_empty(), "{id} hidden");
+    }
+    assert!(named >= 3);
+}
+
+/// Pare Away deals no damage and lays no aura: what it takes off its enemy
+/// flies, gestures and bursts; with nothing to take it flies and gestures
+/// all the same, but bursts nothing, so it never says it took something.
+#[test]
+fn a_purge_draws_its_look_when_it_takes_something() {
+    let pare = spell("pare_away");
+    let mut practice = riftcallers();
+    let taken = ArenaEvent::Dispelled {
+        actor: 0,
+        target: 1,
+        spell: pare,
+        aura_caster: 1,
+        aura: spell("warp_mantle"),
+    };
+    apply(&mut practice, vec![]);
+    assert!(practice.vfx.projectiles.is_empty());
+    let cast = ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: pare,
+        target: Some(1),
+    };
+    for (events, bursts) in [
+        (vec![taken, taken], 1),
+        (vec![cast, taken, taken], 1),
+        (vec![cast], 0),
+    ] {
+        let mut practice = riftcallers();
+        apply(&mut practice, events);
+        assert_eq!(practice.vfx.projectiles.len(), 1);
+        assert_eq!(practice.vfx.flashes.len(), 1);
+        assert!(practice.vfx.gesture(0).is_some());
+        let places = [Vec3::ZERO, Vec3::new(0.0, 0.0, 6.0)];
+        for _ in 0..10 {
+            step_for_tests(&mut practice, &places, 0.05);
+        }
+        assert!(practice.vfx.projectiles.is_empty(), "it arrived");
+        assert_eq!(practice.vfx.impacts.len(), bursts);
+    }
+    // At one the viewer can't see, nothing flies.
+    let mut practice = riftcallers();
+    practice.hidden = vec![false, true];
+    apply(&mut practice, vec![cast]);
+    assert!(practice.vfx.projectiles.is_empty());
+    // A spell that takes nothing by its own rule stays as it was.
+    assert!(purges(pare) && !purges(spell("warp_mantle")));
+}
+
+/// An instant spell that reaches nobody still shows on its caster.
+#[test]
+fn a_burst_that_reaches_nobody_still_shows() {
+    let cast = ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: spell("repulse_seam"),
+        target: None,
+    };
+    let mut practice = riftcallers();
+    apply(&mut practice, vec![cast]);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert_eq!(practice.vfx.swings.len(), 1, "the front runs out");
+    assert!(practice.vfx.impacts.is_empty());
+}
+
+/// Nothing moves a hub's dummies (ADR 0075), so no `Displaced` tells of a
+/// swap or a throw of one: the cuts open and shut all the same, from where
+/// it stands to where the spell would have put it. Run through the rules.
+#[test]
+fn a_dummy_stands_still_but_the_cuts_still_open() {
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    world.change_class(me, RIFTCALLER).unwrap();
+    let post = |friend: bool| {
+        let found = |slot: &arena_sim::arena::Slot| {
+            slot.occupant.is_post() && (slot.occupant == Occupant::HealingDummy) == friend
+        };
+        world.slots().iter().position(found).unwrap()
+    };
+    let (enemy, friend) = (post(false), post(true));
+    let mut fighters = world.fighters().to_vec();
+    let its = fighters[enemy].position;
+    let (mine, tear) = (
+        Position {
+            x: its.x,
+            z: its.z + 4_000,
+        },
+        Position {
+            x: its.x + 3_000,
+            z: its.z + 4_000,
+        },
+    );
+    fighters[me].position = mine;
+    let kind = AnchorKind::named("tear").unwrap();
+    fighters[me].anchors.push(Anchor {
+        kind,
+        centre: tear,
+        remaining_ticks: kind.kit().lifetime_ticks,
+        flare: None,
+    });
+    let slots = world.slots().to_vec();
+    let world = Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
+    for (id, target, to) in [("misplace", enemy, tear), ("crossing_seam", friend, mine)] {
+        let mut practice = riftcallers();
+        practice.arena = world.clone();
+        practice.arena.step(&[]);
+        let from = practice.arena.fighters()[target].position;
+        let events = practice.arena.step(&[ArenaCommand::Cast {
+            actor: me,
+            spell: spell(id),
+            target: Some(target),
+        }]);
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, ArenaEvent::Displaced { .. })),
+            "{id}"
+        );
+        apply(&mut practice, events);
+        assert_eq!(practice.arena.fighters()[target].position, from, "{id}");
+        let cuts = &practice.vfx.streaks;
+        let both = usize::from(id == "crossing_seam");
+        assert_eq!(cuts.len(), 1 + both, "{id}");
+        assert_eq!(cuts[0].unit, target, "{id}");
+        assert_eq!(
+            (cuts[0].from, cuts[0].to),
+            (world_at(from), world_at(to)),
+            "{id}"
+        );
+        let passed = |m: &crate::audio::Moment| matches!(m, crate::audio::Moment::Passed { .. });
+        assert!(practice.vfx.moments.iter().any(passed), "{id} sounds");
+    }
+}
+
+/// An instant spell that acts after its cast (Seam Collapse, Ashfall
+/// Breach) is drawn by the ground first; its caster flashes once, as it
+/// lands, not at the cast too.
+#[test]
+fn a_spell_that_lands_later_flashes_once_as_it_lands() {
+    for id in ["seam_collapse", "ashfall_breach", "bent_haven"] {
+        let mut practice = riftcallers();
+        let cast = ArenaEvent::CastCompleted {
+            actor: 0,
+            spell: spell(id),
+            target: None,
+        };
+        apply(&mut practice, vec![cast]);
+        assert!(practice.vfx.flashes.is_empty(), "{id}");
+    }
+}
+
+fn world_at(position: Position) -> Vec3 {
+    crate::world(position)
 }

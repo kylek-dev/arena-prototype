@@ -4,25 +4,39 @@
 //! look id>` on the web build, or natively with `cargo run -p
 //! arena-proclab -- --vfx-lab <id> --window` (which also reloads
 //! assets/data/visuals.toml and the effect textures when they change on
-//! disk). `--out sheet.png` takes frames of every look offscreen into a
-//! contact sheet instead.
+//! disk, or the file `ARENA_VISUALS` names). `--out sheet.png` takes frames
+//! of every look offscreen into a contact sheet instead, and `--film DIR` draws one whole loop of a look
+//! frame by frame, with a strip of its moments ([`film`]). The native lab's
+//! fighters wear the real character kits ([`kits`]) and its camera is the
+//! game's own by default.
 //!
 //! Every loop seats a fresh round: the caster (actor 0) of the look's
-//! class 9 m from an enemy at a quarter of its health (so an execute
-//! lands), an ally beside it for spells on a friend, full resources, and
-//! for a class that opens anchors, one of its own beside the enemy (a
-//! Riftcaller's Tear). The cast goes through the practice round's own
-//! inputs, so the look plays from the real events. `]` and `[` step
+//! class 9 m (or [`Staging::apart_mm`]) from an enemy, nearer for a spell
+//! that reaches less far. The enemy is at a quarter of its health (so an
+//! execute lands; an interrupt finds it casting), an ally is beside the
+//! caster for spells on a friend, resources are full, and a class that
+//! opens anchors has one of its own beside the enemy (a Riftcaller's Tear).
+//! The cast goes through the practice round's own inputs, so the look plays
+//! from the real events. `]` and `[` step
 //! through the looks, Space holds the current one.
 use arena_sim::anchors::{Anchor, AnchorKind};
 use arena_sim::area::{Centre, Shape};
-use arena_sim::arena::{Arena, Position};
+use arena_sim::arena::{ActiveCastState, ActorInput, Arena, CastAction, Position};
+use arena_sim::auras::{Aura, Auras};
 use arena_sim::classes::Class;
 use arena_sim::data::{CombatData, PassiveEffectData};
-use arena_sim::spells::{SpellId, SpellTarget, SpellType};
+use arena_sim::spells::{SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
+use crate::spell_vfx::{fx_data, registry::Registry};
 use crate::{ActiveMap, Orbit, Practice};
+
+#[cfg(not(target_arch = "wasm32"))]
+mod bench;
+#[cfg(not(target_arch = "wasm32"))]
+mod film;
+#[cfg(not(target_arch = "wasm32"))]
+mod kits;
 
 /// What the lab was asked to show: a class id or a look id.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -36,6 +50,8 @@ pub(crate) struct Entry {
     pub class: Class,
     /// Seconds a loop lasts: the cast and what follows it.
     pub period: f32,
+    /// Of those, the seconds after the cast is released ([`after`]).
+    pub after: f32,
 }
 
 /// The lab's state while it runs.
@@ -52,11 +68,104 @@ pub(crate) struct Lab {
 }
 
 /// Seconds after a loop's seating that its cast is sent.
-pub(crate) const CAST_AT: f32 = 0.4;
-/// Seconds each loop runs after the cast lands.
-const AFTER: f32 = 2.6;
-/// Metres between the caster and its target.
-const APART_MM: i32 = 9_000;
+pub(crate) const CAST_AT: f32 = 0.5;
+/// Seconds each loop runs after the cast is released: at least three after
+/// the slowest projectile lands, for a long aftermath.
+const AFTER: f32 = 4.0;
+/// Seconds a loop runs on once a look with an ending has ended.
+const AFTER_END: f32 = 1.5;
+
+/// Seconds `spell`'s loop runs after its release: [`AFTER`], or for a look
+/// with an ending (ADR 0132) long enough to see it.
+fn after(spell: SpellId) -> f32 {
+    let look = Registry::embedded().look(spell);
+    let ends = |burst: &fx_data::Burst| !burst.emit.is_empty();
+    if !look
+        .fx
+        .as_ref()
+        .is_some_and(|fx| ends(&fx.aura_end) || ends(&fx.ground_end))
+    {
+        return AFTER;
+    }
+    let rules = spell.spell();
+    let auras = rules
+        .leaves()
+        .into_iter()
+        .filter_map(SpellEffect::aura_duration);
+    let zone = rules
+        .area
+        .as_ref()
+        .and_then(|area| area.zone.as_ref())
+        .map(|zone| zone.duration_ticks);
+    let lasts = auras.chain(zone).max().unwrap_or(0);
+    AFTER.max(lasts as f32 / arena_sim::TICKS_PER_SECOND as f32 + AFTER_END)
+}
+
+/// Where the lab stands its fighters and its camera.
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct Staging {
+    /// Millimetres between the caster and its target.
+    pub apart_mm: i32,
+    pub view: View,
+    /// An enemy casts it instead of the player: that caster stands where
+    /// the ally otherwise does, and the ally takes the blow where the enemy
+    /// otherwise stands, so the picture differs only in whose spell it is
+    /// (a hostile area's ring). Spells on a friend land out of view.
+    pub foe: bool,
+    /// Millimetres everyone stands further back, toward the player's gate:
+    /// about 12 m puts the target on the sunlit floor, not in shade.
+    pub back_mm: i32,
+    /// The player runs in a ring the whole loop, as a look that trails a
+    /// runner needs (Frictionless).
+    pub run: bool,
+}
+
+impl Staging {
+    /// The actor that casts and the one struck. The player, actor 0, is the
+    /// viewer either way, and an actor's team is its number's parity.
+    const fn cast_by(self) -> (usize, usize) {
+        if self.foe { (1, 2) } else { (0, 1) }
+    }
+
+    /// Millimetres between the two for `spell`: a blow at an enemy that
+    /// reaches less far than [`Self::apart_mm`] is struck from well inside
+    /// its reach, or the rules would refuse it and the loop show nothing.
+    fn apart_for(self, spell: SpellId) -> i32 {
+        let def = spell.definition();
+        if def.target == SpellTarget::Enemy && def.range > 0 {
+            self.apart_mm.min(i32::from(def.range) * 3 / 5)
+        } else {
+            self.apart_mm
+        }
+    }
+}
+
+impl Default for Staging {
+    fn default() -> Self {
+        Self {
+            apart_mm: 9_000,
+            view: View::Game,
+            foe: false,
+            back_mm: 0,
+            run: false,
+        }
+    }
+}
+
+/// Which camera the lab looks through.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum View {
+    /// The game's own boom at its default distance and pitch.
+    #[default]
+    Game,
+    /// Low over the caster's shoulder, both fighters in view.
+    Close,
+    /// A few metres from the struck unit.
+    Impact,
+    /// Walking slowly round the spot beside the enemy where an anchor
+    /// opens, at a player's eye height.
+    Around,
+}
 
 impl Lab {
     /// The looks `what` names: every look of class `what` (its abilities',
@@ -87,7 +196,8 @@ impl Lab {
                     look: look.to_owned(),
                     spell,
                     class: kind,
-                    period: CAST_AT + ability.cast_time_ms as f32 / 1000.0 + AFTER,
+                    period: CAST_AT + ability.cast_time_ms as f32 / 1000.0 + after(spell),
+                    after: after(spell),
                 });
             }
             if !entries.is_empty() && whole {
@@ -124,6 +234,8 @@ impl Plugin for LabPlugin {
         let Some(request) = app.world().get_resource::<LabRequest>().cloned() else {
             return;
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        reload::begin();
         let Some(lab) = Lab::resolve(&request.0) else {
             error!("the VFX lab knows no class or look `{}`", request.0);
             return;
@@ -146,10 +258,16 @@ impl Plugin for LabPlugin {
         );
         // The plain rules tick (a match would pace it to its server).
         app.insert_resource(lab)
+            .init_resource::<Staging>()
             .insert_resource(Time::<Fixed>::from_seconds(
                 1.0 / arena_sim::TICKS_PER_SECOND as f64,
             ))
-            .add_systems(Update, (keys, drive).chain());
+            .add_systems(Update, (keys, drive).chain())
+            .add_systems(FixedPreUpdate, run)
+            .add_systems(
+                PostUpdate,
+                frame_view.before(bevy::transform::TransformSystems::Propagate),
+            );
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(Update, reload::watch);
     }
@@ -179,11 +297,13 @@ fn keys(keys: Option<Res<ButtonInput<KeyCode>>>, mut lab: ResMut<Lab>) {
 }
 
 /// Seats each loop and sends its cast.
+#[allow(clippy::too_many_arguments)]
 fn drive(
     mut lab: ResMut<Lab>,
     mut practice: ResMut<Practice>,
     mut orbit: ResMut<Orbit>,
     map: Res<ActiveMap>,
+    staging: Res<Staging>,
     startup: Res<crate::startup::State>,
     time: Res<Time>,
     mut windows: Query<&mut Window>,
@@ -199,7 +319,7 @@ fn drive(
             }
         }
         let entry = lab.current().clone();
-        seat(&mut practice, &mut orbit, &map.0, &entry);
+        seat(&mut practice, &mut orbit, &map.0, &entry, *staging);
         crate::platform::lab_show(lab.index);
         for mut window in &mut windows {
             let title = format!(
@@ -221,7 +341,7 @@ fn drive(
     if !lab.cast_sent && lab.clock >= CAST_AT {
         lab.cast_sent = true;
         let entry = lab.current().clone();
-        cast(&mut practice, &entry);
+        cast(&mut practice, &entry, *staging);
     }
 }
 
@@ -232,16 +352,29 @@ pub(crate) fn seat(
     orbit: &mut Orbit,
     map: &arena_map::MapFile,
     entry: &Entry,
+    staging: Staging,
 ) {
-    let classes = vec![
-        entry.class,
-        Class::PLAYER_DEFAULT,
-        Class::PLAYER_DEFAULT,
-        Class::PLAYER_DEFAULT,
-    ];
+    let apart_mm = staging.apart_for(entry.spell);
+    let (caster, struck) = staging.cast_by();
+    let mut classes = vec![Class::PLAYER_DEFAULT; 4];
+    classes[caster] = entry.class;
+    // The enemy of one that opens an anchor holds one too: both sides' edges
+    // are seen at once.
+    let opened = opens(entry.spell).filter(|_| !staging.foe);
+    // An interrupt lands only on a cast, and draws nothing without one
+    // (Unthread): the one struck is of the caster's class, and casting.
+    let interrupts = entry.spell.definition().interrupt_lockout_ticks() > 0;
+    let cut = timed(entry.class).filter(|_| interrupts);
+    if opened.is_some() {
+        classes[1] = entry.class;
+    }
+    if cut.is_some() {
+        classes[struck] = entry.class;
+    }
     let mut fresh = Practice::seated(map, classes);
     let mut fighters = fresh.arena.fighters().to_vec();
-    let half = APART_MM / 2;
+    let half = apart_mm / 2;
+    let back = staging.back_mm;
     // An area round the caster reaches its enemy, or it hits nobody and
     // draws nothing (Repulse Seam).
     let enemy_z = match reach_round_caster(entry.spell) {
@@ -262,7 +395,10 @@ pub(crate) fn seat(
         },
     ];
     for (fighter, place) in fighters.iter_mut().zip(places) {
-        fighter.position = place;
+        fighter.position = Position {
+            z: place.z + back,
+            ..place
+        };
         fighter.motion = None;
     }
     // Full resources, but below any threshold that would light another
@@ -270,7 +406,7 @@ pub(crate) fn seat(
     // and the enemy low enough for an execute.
     let data = CombatData::embedded();
     if let Some(class) = data.class_of(entry.class) {
-        for (value, resource) in fighters[0]
+        for (value, resource) in fighters[caster]
             .resources
             .as_mut_slice()
             .iter_mut()
@@ -292,22 +428,75 @@ pub(crate) fn seat(
             *value = below.map_or(resource.max, |at| resource.max.min(at.saturating_sub(1)));
         }
     }
-    fighters[1].health = fighters[1].max_health() / 4;
-    // A class that opens anchors gets one of its own beside the enemy.
-    if entry.class == Class::Riftcaller
+    fighters[struck].health = fighters[struck].max_health() / 4;
+    fighters[struck].active_cast = cut.map(|spell| {
+        let total_ticks = spell.definition().cast_ticks;
+        ActiveCastState {
+            spell,
+            target: Some(caster),
+            point: None,
+            remaining_ticks: total_ticks,
+            total_ticks,
+        }
+    });
+    // A heal finds its caster wounded, and a purge a Magic buff to take (a
+    // Warp Mantle the enemy laid on itself), or neither would show.
+    let spell = entry.spell.spell();
+    let effects = spell.leaves();
+    if effects
+        .iter()
+        .any(|effect| matches!(effect, SpellEffect::Heal { .. }))
+    {
+        fighters[caster].health = fighters[caster].max_health() / 2;
+    }
+    if effects
+        .iter()
+        .any(|effect| matches!(effect, SpellEffect::Purge { .. }))
+        && let Some(mantle) = SpellId::from_key("warp_mantle")
+        && let Some(auras) = Auras::from_list(&[Aura {
+            spell: mantle,
+            effect: 0,
+            caster: struck,
+            remaining_ticks: 100,
+            amount: 0,
+        }])
+    {
+        fighters[struck].auras = auras;
+    }
+    // A spell that uses an anchor finds one of the caster's own beside the
+    // enemy; the others are shown without its glow next to theirs.
+    if entry.spell.definition().anchor.is_some()
         && let Some(tear) = AnchorKind::named("tear")
     {
-        fighters[0].anchors = vec![Anchor {
+        fighters[caster].anchors = vec![Anchor {
             kind: tear,
             centre: Position {
                 x: 3_000,
-                z: -half + 1_000,
+                z: back - half + 1_000,
             },
             remaining_ticks: tear.kit().lifetime_ticks,
             flare: None,
         }];
     }
-    let facings = crate::spawn_facings(&fighters);
+    if let Some(kind) = opened {
+        fighters[1].anchors = vec![Anchor {
+            kind,
+            centre: beside(fighters[1].position, -BESIDE_MM),
+            // It opens as the round starts.
+            remaining_ticks: kind.kit().lifetime_ticks,
+            flare: None,
+        }];
+    }
+    let mut facings = crate::spawn_facings(&fighters);
+    if staging.foe {
+        // The casting enemy and the ally trade places, the enemy turned to
+        // the one it strikes.
+        let ahead = crate::world(places[1]) - crate::world(places[2]);
+        let enemy = fighters[1].position;
+        fighters[1].position = std::mem::replace(&mut fighters[2].position, enemy);
+        facings[2] = facings[1];
+        facings[1] = (-ahead.x).atan2(-ahead.z);
+    }
     for (fighter, facing) in fighters.iter_mut().zip(&facings) {
         fighter.facing = crate::binary_angle(*facing);
     }
@@ -322,15 +511,120 @@ pub(crate) fn seat(
     fresh.facings = facings;
     fresh.previous = crate::fighter_positions(&fresh.arena);
     fresh.selected = Some(1);
-    fresh.player_class = entry.class;
+    fresh.player_class = fresh.arena.fighters()[0].class;
     *practice = fresh;
-    // From behind and to the side of the caster, both in view.
+    // The distance and pitch a round starts with, turned a little so the
+    // caster does not stand in front of its target.
+    // A far enemy is out of that view: it looks up at it, as players do.
+    let start = Orbit::default();
     *orbit = Orbit {
         yaw: practice.facing + 0.2,
-        pitch: 0.42,
-        distance: 12.0,
-        ..default()
+        pitch: if apart_mm > 13_000 { 0.42 } else { start.pitch },
+        ..start
     };
+}
+
+/// Seconds a running caster takes round its ring.
+const LAP: f32 = 3.0;
+
+/// Keeps the player running round ([`Staging::run`]), over what the keys
+/// said: first away to the side, then back behind where it stood.
+fn run(staging: Res<Staging>, lab: Res<Lab>, mut practice: ResMut<Practice>) {
+    if staging.run && lab.clock >= 0.0 {
+        let angle = lab.clock / LAP * std::f32::consts::TAU;
+        let way = Vec2::new(-angle.cos(), angle.sin());
+        practice.movement = way;
+        practice.facing = (-way.x).atan2(-way.y);
+    }
+}
+
+/// Places the camera for the views that are not the game's own, over what
+/// `present` chose this frame.
+fn frame_view(
+    staging: Res<Staging>,
+    startup: Res<crate::startup::State>,
+    practice: Res<Practice>,
+    lab: Res<Lab>,
+    mut cameras: Query<&mut Transform, With<Camera3d>>,
+) {
+    if staging.view == View::Game || startup.sweep().is_some() {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let (Some(viewer), Some(target)) = (fighters.first(), fighters.get(staging.cast_by().1)) else {
+        return;
+    };
+    let placed = if staging.view == View::Around {
+        around(
+            crate::world(beside(target.position, BESIDE_MM)),
+            lab.clock.max(0.0),
+        )
+    } else {
+        view(
+            staging.view,
+            crate::world(viewer.position),
+            crate::world(target.position),
+        )
+    };
+    for mut transform in &mut cameras {
+        *transform = placed;
+    }
+}
+
+/// Millimetres from the enemy to where a lab cast opens an anchor.
+const BESIDE_MM: i32 = 2_400;
+
+fn beside(of: Position, by: i32) -> Position {
+    Position {
+        x: of.x + by,
+        z: of.z,
+    }
+}
+
+/// The kind of anchor `spell` opens at its ground point, if it does.
+fn opens(spell: SpellId) -> Option<AnchorKind> {
+    use arena_sim::data::EffectData;
+    let ability = CombatData::embedded().ability(spell);
+    ability.effects.iter().find_map(|effect| match effect {
+        EffectData::OpenAnchor { anchor, .. } => AnchorKind::named(anchor),
+        _ => None,
+    })
+}
+
+/// The camera `clock` seconds into a walk round `spot`.
+fn around(spot: Vec3, clock: f32) -> Transform {
+    let away = Quat::from_rotation_y(0.35 + clock * 0.9) * Vec3::Z * 4.0;
+    Transform::from_translation(spot + away + Vec3::Y * 1.75)
+        .looking_at(spot + Vec3::Y * 1.05, Vec3::Y)
+}
+
+/// The camera of `view` for fighters standing at `caster` and `target`.
+fn view(view: View, caster: Vec3, target: Vec3) -> Transform {
+    let ahead = (target - caster).normalize_or(Vec3::NEG_Z);
+    let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
+    match view {
+        View::Game | View::Close => {
+            let eye = caster - ahead * 3.2 + right * 2.5 + Vec3::Y * 1.9;
+            let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
+            Transform::from_translation(eye).looking_to(toward, Vec3::Y)
+        }
+        View::Impact | View::Around => {
+            let eye = target - ahead * 4.0 + right * 2.6 + Vec3::Y * 1.9;
+            Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
+        }
+    }
+}
+
+/// The first spell of `class` cast over time at an enemy.
+fn timed(class: Class) -> Option<SpellId> {
+    let data = CombatData::embedded().class_of(class)?;
+    data.abilities
+        .iter()
+        .filter_map(|ability| SpellId::from_key(&ability.id))
+        .find(|spell| {
+            let spell = spell.definition();
+            spell.cast_ticks > 0 && spell.target == SpellTarget::Enemy
+        })
 }
 
 /// How far an area centred on its caster reaches, if `spell` has one.
@@ -347,15 +641,24 @@ fn reach_round_caster(spell: SpellId) -> Option<u32> {
 }
 
 /// Sends `entry`'s cast through the practice round's own inputs.
-fn cast(practice: &mut Practice, entry: &Entry) {
+fn cast(practice: &mut Practice, entry: &Entry, staging: Staging) {
     // A passive's look shows from its state alone (Brimming).
     if entry.spell.spell().spell_type == SpellType::Passive {
         return;
     }
+    if staging.foe {
+        return foe_casts(practice, entry.spell, staging);
+    }
     match entry.spell.definition().target {
         SpellTarget::Ground => {
-            let at = practice.arena.fighters()[1].position;
-            practice.cast_at = Some((entry.spell, at));
+            let enemy = practice.arena.fighters()[1].position;
+            // An anchor beside the enemy, not inside it.
+            let aside = if opens(entry.spell).is_some() {
+                BESIDE_MM
+            } else {
+                0
+            };
+            practice.cast_at = Some((entry.spell, beside(enemy, aside)));
         }
         SpellTarget::FriendlyNotSelf => {
             practice.selected = Some(2);
@@ -371,6 +674,29 @@ fn cast(practice: &mut Practice, entry: &Entry) {
             practice.cast = Some(entry.spell);
         }
     }
+}
+
+/// The enemy's cast of `spell`: practice sends only the player's inputs, so
+/// this plays one tick of its own with the enemy's.
+fn foe_casts(practice: &mut Practice, spell: SpellId, staging: Staging) {
+    let (caster, struck) = staging.cast_by();
+    let cast = |target| CastAction::Cast {
+        spell,
+        target: Some(target),
+    };
+    let action = match spell.definition().target {
+        SpellTarget::Ground => CastAction::CastAt {
+            spell,
+            point: practice.arena.fighters()[struck].position,
+        },
+        SpellTarget::FriendlyNotSelf => cast(3),
+        SpellTarget::Friendly | SpellTarget::SelfTarget | SpellTarget::NoTarget => cast(caster),
+        _ => cast(struck),
+    };
+    let mut inputs = [ActorInput::default(); 2];
+    inputs[caster].action = Some(action);
+    let events = practice.arena.advance(&inputs);
+    crate::apply_practice_events(practice, events);
 }
 
 /// Hot reload of the looks and the effect textures (native only).
@@ -390,11 +716,55 @@ mod reload {
         next: f32,
     }
 
-    fn sources() -> [PathBuf; 2] {
+    /// The looks the lab reads: assets/data/visuals.toml, or the file
+    /// `ARENA_VISUALS` names, to try looks without editing the shipped
+    /// ones.
+    fn visuals() -> PathBuf {
+        std::env::var_os("ARENA_VISUALS").map_or_else(
+            || {
+                PathBuf::from(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../assets/data/visuals.toml"
+                ))
+            },
+            PathBuf::from,
+        )
+    }
+
+    /// Reads the looks as they are on disk now, over those built in, so a
+    /// tuning edit needs no rebuild.
+    pub(super) fn begin() {
+        let path = visuals();
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            replace(&path, &text);
+        }
+    }
+
+    /// Makes `text` the registry; an invalid one is reported and ignored.
+    fn replace(path: &std::path::Path, text: &str) -> bool {
+        match Registry::parse(text, arena_sim::data::CombatData::embedded()) {
+            Ok(registry) => {
+                Registry::replace(registry);
+                info!("VFX lab: looks from {}", path.display());
+                true
+            }
+            Err(errors) => {
+                error!(
+                    "VFX lab: {} is invalid:\n{}",
+                    path.display(),
+                    errors.join("\n")
+                );
+                false
+            }
+        }
+    }
+
+    fn sources() -> [PathBuf; 3] {
         let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
         [
-            root.join("assets/data/visuals.toml"),
+            visuals(),
             root.join("assets/vfx/effects.png"),
+            root.join("assets/vfx/sheets.png"),
         ]
     }
 
@@ -403,8 +773,10 @@ mod reload {
     }
 
     /// Twice a second: an edited visuals.toml replaces the registry (an
-    /// invalid one is reported and ignored); an edited effects.png is
-    /// copied where the client serves it from and reloaded.
+    /// invalid one is reported and ignored); an edited effects.png or
+    /// sheets.png is copied where the client serves it from and reloaded.
+    /// The files `[fx_assets]` names and their sizes are read once, as the
+    /// lab starts.
     pub(super) fn watch(
         mut watched: Local<Watched>,
         time: Res<Time>,
@@ -437,28 +809,20 @@ mod reload {
                 let Ok(text) = std::fs::read_to_string(&path) else {
                     continue;
                 };
-                match Registry::parse(&text, arena_sim::data::CombatData::embedded()) {
-                    Ok(registry) => {
-                        Registry::replace(registry);
-                        // Effects in flight refer to the old emitters.
-                        practice.vfx.fx.clear();
-                        info!("VFX lab: reloaded {}", path.display());
-                    }
-                    Err(errors) => {
-                        error!(
-                            "VFX lab: {} is invalid:\n{}",
-                            path.display(),
-                            errors.join("\n")
-                        );
-                    }
+                if replace(&path, &text) {
+                    // Effects in flight refer to the old emitters.
+                    practice.vfx.fx.clear();
                 }
             } else {
-                let served = PathBuf::from(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../web/public/assets/vfx/effects.png"
-                ));
+                let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                    continue;
+                };
+                let served = format!(
+                    "{}/../../web/public/assets/vfx/{name}",
+                    env!("CARGO_MANIFEST_DIR")
+                );
                 if std::fs::copy(&path, &served).is_ok() {
-                    server.reload("vfx/effects.png");
+                    server.reload(format!("vfx/{name}"));
                     info!("VFX lab: reloaded {}", path.display());
                 }
             }
@@ -466,7 +830,8 @@ mod reload {
     }
 }
 
-/// The lab run natively: in a window, or offscreen into a contact sheet.
+/// The lab run natively: in a window, or offscreen into a contact sheet or
+/// a film.
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native {
     use std::path::PathBuf;
@@ -483,7 +848,9 @@ pub mod native {
     use bevy::window::ExitCondition;
     use bevy::winit::WinitPlugin;
 
-    use super::{CAST_AT, Lab, LabRequest};
+    pub use super::film::Film;
+    use super::{CAST_AT, Lab, LabRequest, bench, film, kits};
+    pub use super::{Staging, View};
 
     /// How to run the lab natively.
     #[derive(Clone, Debug)]
@@ -495,23 +862,47 @@ pub mod native {
         /// Write a contact sheet here (with a `.txt` legend beside it)
         /// instead of opening a window.
         pub out: Option<PathBuf>,
-        /// Each frame of the sheet, in pixels.
+        /// Film one loop of each look instead (see [`Film`]).
+        pub film: Option<Film>,
+        /// Time what the effects cost a frame instead (`bench`).
+        pub bench: bool,
+        /// Each frame of the sheet or the film, in pixels.
         pub size: UVec2,
+        pub staging: Staging,
     }
 
     /// Seconds after the cast is released that each column of the sheet
     /// is taken; a timed cast adds a column partway through it.
     const AFTER_RELEASE: [f32; 5] = [0.08, 0.22, 0.45, 0.9, 1.8];
 
-    pub fn run(run: Run) {
+    pub fn run(run: Run) -> AppExit {
         let mut app = App::new();
-        app.insert_resource(LabRequest(run.what.clone()));
+        app.insert_resource(LabRequest(run.what.clone()))
+            .insert_resource(run.staging);
+        // The page is what picks a browser player's character kit.
+        let fighters = match run.bench {
+            true => bench::FIGHTERS,
+            false => kits::LOOKS.len(),
+        };
+        match kits::roster(run.assets.as_ref(), fighters) {
+            Ok(json) => *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, json)),
+            Err(error) => {
+                eprintln!(
+                    "The VFX lab has no character kits ({error}).\n\
+                     Prepare the assets first: ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh"
+                );
+                std::process::exit(1);
+            }
+        }
         let assets = AssetPlugin {
             file_path: run.assets.clone(),
             meta_check: AssetMetaCheck::Never,
             ..default()
         };
-        let Some(out) = run.out.clone() else {
+        if run.bench {
+            return bench::run(app, assets, run.size);
+        }
+        if run.out.is_none() && run.film.is_none() {
             crate::build(
                 &mut app,
                 DefaultPlugins.set(assets).set(WindowPlugin {
@@ -523,9 +914,8 @@ pub mod native {
                     ..default()
                 }),
             );
-            app.run();
-            return;
-        };
+            return app.run();
+        }
         crate::build(
             &mut app,
             DefaultPlugins
@@ -535,10 +925,23 @@ pub mod native {
                     exit_condition: ExitCondition::DontExit,
                     ..default()
                 })
+                .set(bevy::render::RenderPlugin {
+                    // A frame never goes out without an effect whose
+                    // pipeline is still compiling.
+                    synchronous_pipeline_compilation: true,
+                    ..default()
+                })
                 .build()
                 .disable::<WinitPlugin>(),
         );
-        app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)))
+        app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)));
+        if let Some(film) = run.film {
+            return film::run(app, film, run.size);
+        }
+        let Some(out) = run.out else {
+            unreachable!("a window was opened above");
+        };
+        app
             // A steady clock, however long a frame takes to draw.
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
                 16,
@@ -550,7 +953,7 @@ pub mod native {
             })
             .add_systems(Update, retarget)
             .add_systems(Last, capture)
-            .run();
+            .run()
     }
 
     #[derive(Resource, Default)]
@@ -595,7 +998,7 @@ pub mod native {
     /// The columns of `lab`'s current look: when, in loop seconds.
     fn columns(lab: &Lab) -> Vec<f32> {
         let entry = lab.current();
-        let cast = entry.period - CAST_AT - super::AFTER;
+        let cast = entry.period - CAST_AT - entry.after;
         let release = CAST_AT + cast;
         let mut times = Vec::new();
         if cast > 0.0 {
@@ -727,6 +1130,8 @@ pub mod native {
 
 #[cfg(test)]
 mod tests {
+    use arena_sim::arena::ArenaEvent;
+
     use super::*;
 
     #[test]
@@ -744,6 +1149,18 @@ mod tests {
                 .period
         };
         assert!(period("sundering-lance") > period("unthread") + 1.5);
+        // A look with an ending loops until it has been seen, from what its
+        // rules last; every other look films as long as it always did.
+        for entry in &class.entries {
+            let lasts = match entry.look.as_str() {
+                "interstice" => 4.0,
+                "bent-haven" => 6.0,
+                "warp-mantle" => 8.0,
+                _ => AFTER - AFTER_END,
+            };
+            let look = &entry.look;
+            assert_eq!(entry.after, AFTER.max(lasts + AFTER_END), "{look}");
+        }
         let one = Lab::resolve("misplace").unwrap();
         assert_eq!(one.entries.len(), 1);
         assert!(Lab::resolve("no-such-look").is_none());
@@ -755,7 +1172,7 @@ mod tests {
         for entry in Lab::resolve("riftcaller").unwrap().entries {
             let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
             let mut orbit = Orbit::default();
-            seat(&mut practice, &mut orbit, &map, &entry);
+            seat(&mut practice, &mut orbit, &map, &entry, Staging::default());
             let fighters = practice.arena.fighters();
             assert_eq!(fighters.len(), 4, "{}", entry.look);
             assert_eq!(fighters[0].class, Class::Riftcaller);
@@ -763,8 +1180,17 @@ mod tests {
             if entry.look == "repulse-seam" {
                 assert!(gap < 6_000, "{gap}");
             } else {
-                assert_eq!(gap, APART_MM);
+                assert_eq!(gap, 9_000);
             }
+            // An interrupt finds a cast to cut, lasting past its own.
+            let casting = fighters[1].active_cast.map(|cast| cast.remaining_ticks);
+            assert_eq!(
+                casting.is_some(),
+                entry.look == "unthread",
+                "{}",
+                entry.look
+            );
+            assert!(casting.is_none_or(|left| u64::from(left) > arena_sim::TICKS_PER_SECOND));
             // Brimming lights only in its own loop.
             let flux = fighters[0].resources.as_slice()[0];
             assert_eq!(
@@ -773,8 +1199,140 @@ mod tests {
                 "{} {flux}",
                 entry.look
             );
-            assert_eq!(fighters[0].anchors.len(), 1, "{}", entry.look);
+            // A Tear only for the spells that use one (and Sundering Lance
+            // does not): its glow would sit beside their impact.
+            let uses = entry.spell.definition().anchor.is_some();
+            assert_eq!(
+                fighters[0].anchors.len(),
+                usize::from(uses),
+                "{}",
+                entry.look
+            );
+            match entry.look.as_str() {
+                "seam-collapse" | "misplace" => assert!(uses),
+                "sundering-lance" | "rift-bolt" => assert!(!uses),
+                _ => {}
+            }
             assert!(fighters[1].health < fighters[1].max_health() / 3);
+            // A wound for the heal to close, and a buff for the purge.
+            let wounded = fighters[0].health < fighters[0].max_health();
+            assert_eq!(wounded, entry.look == "reknit", "{}", entry.look);
+            let buffed = fighters[1].auras.iter().count() > 0;
+            assert_eq!(buffed, entry.look == "pare-away", "{}", entry.look);
+            assert_eq!(
+                (orbit.distance, orbit.pitch),
+                (Orbit::default().distance, Orbit::default().pitch)
+            );
+            // A far enemy is looked up at.
+            let far = Staging {
+                apart_mm: 20_000,
+                ..default()
+            };
+            seat(&mut practice, &mut orbit, &map, &entry, far);
+            assert_eq!(
+                orbit.pitch < Orbit::default().pitch,
+                far.apart_for(entry.spell) > 13_000,
+                "{}",
+                entry.look
+            );
         }
+    }
+
+    /// What the rules answer to each of a class's spells as the lab casts it.
+    fn refused(class: &str) -> Vec<String> {
+        let map = arena_map::colosseum();
+        let lab = Lab::resolve(class).unwrap();
+        let mut found = Vec::new();
+        for entry in &lab.entries {
+            let staging = Staging::default();
+            let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+            let mut orbit = Orbit::default();
+            seat(&mut practice, &mut orbit, &map, entry, staging);
+            cast(&mut practice, entry, staging);
+            let action = match (practice.cast_at.take(), practice.cast.take()) {
+                (Some((spell, point)), _) => CastAction::CastAt { spell, point },
+                (None, Some(spell)) => CastAction::Cast {
+                    spell,
+                    target: practice.selected,
+                },
+                (None, None) => continue,
+            };
+            let events = practice.arena.advance(&[ActorInput {
+                action: Some(action),
+                ..default()
+            }]);
+            for event in events {
+                if let ArenaEvent::Rejected { reason, .. } = event {
+                    found.push(format!("{}: {reason:?}", entry.look));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_lab_stands_a_caster_where_each_of_its_spells_is_allowed() {
+        for class in ["riftcaller", "nightblade"] {
+            assert_eq!(refused(class), Vec::<String>::new(), "{class}");
+        }
+    }
+
+    #[test]
+    fn a_unit_summoned_in_a_loop_has_a_heading_to_be_drawn_with() {
+        let map = arena_map::colosseum();
+        let lab = Lab::resolve("umbral-double").unwrap();
+        let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+        let mut orbit = Orbit::default();
+        seat(
+            &mut practice,
+            &mut orbit,
+            &map,
+            lab.current(),
+            Staging::default(),
+        );
+        let seated = practice.arena.fighters().len();
+        practice.arena.advance(&[ActorInput {
+            action: Some(CastAction::Cast {
+                spell: lab.current().spell,
+                target: Some(1),
+            }),
+            ..default()
+        }]);
+        assert!(practice.arena.fighters().len() > seated, "no shade rose");
+        let rules = practice.arena.fighters()[seated].facing;
+        let drawn = crate::drawn_facing(&practice, seated);
+        assert_eq!(crate::binary_angle(drawn), rules);
+    }
+
+    #[test]
+    fn a_foes_area_lies_where_the_players_own_would_and_is_hostile() {
+        let map = arena_map::colosseum();
+        let lab = Lab::resolve("ashfall-breach").unwrap();
+        let mut rings = [false, true].map(|foe| {
+            let staging = Staging { foe, ..default() };
+            let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+            let mut orbit = Orbit::default();
+            seat(&mut practice, &mut orbit, &map, lab.current(), staging);
+            let (caster, struck) = staging.cast_by();
+            assert_eq!(practice.arena.fighters()[caster].class, Class::Riftcaller);
+            cast(&mut practice, lab.current(), staging);
+            if let Some((spell, point)) = practice.cast_at.take() {
+                practice.arena.advance(&[ActorInput {
+                    action: Some(CastAction::CastAt { spell, point }),
+                    ..default()
+                }]);
+            }
+            let before = practice.arena.fighters()[struck].health;
+            for _ in 0..2 * arena_sim::TICKS_PER_SECOND {
+                practice.arena.advance(&[]);
+            }
+            assert!(practice.arena.fighters()[struck].health < before);
+            let decals = crate::ground_areas::decals(&practice.arena);
+            assert_eq!(decals.len(), 1);
+            (decals[0], orbit.yaw)
+        });
+        assert!(!rings[0].0.hostile && rings[1].0.hostile);
+        rings[0].0.hostile = true;
+        assert_eq!(rings[0], rings[1]);
     }
 }

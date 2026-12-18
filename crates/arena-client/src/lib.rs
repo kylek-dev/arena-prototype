@@ -5,9 +5,11 @@ mod anchor_markers;
 mod animation;
 mod animation_lod;
 mod appearance;
+mod audio;
 mod bond_tether;
 pub mod builder;
 mod camera;
+mod camera_shake;
 mod cast_ends;
 mod character;
 mod character_animation;
@@ -37,6 +39,7 @@ mod render_counts;
 pub mod scenery;
 mod sky;
 mod skylight;
+mod spell_clips;
 mod spell_vfx;
 mod startup;
 mod stealth_shimmer;
@@ -300,6 +303,9 @@ struct Orbit {
     /// Boom length actually shown, easing towards `distance`.
     shown: f32,
     eye: Option<Vec3>,
+    /// What the camera looked at last frame (the eye itself for the free
+    /// spectator camera), for how near a blow feels (`camera_shake`).
+    focus: Vec3,
 }
 impl Default for Orbit {
     fn default() -> Self {
@@ -309,6 +315,7 @@ impl Default for Orbit {
             distance: 13.0,
             shown: 13.0,
             eye: None,
+            focus: Vec3::ZERO,
         }
     }
 }
@@ -436,8 +443,10 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
-        .add_plugins(spell_vfx::fx::FxPlugin)
+        .add_plugins((spell_vfx::fx::FxPlugin, anchor_markers::RiftPlugin))
         .add_plugins(vfx_lab::LabPlugin)
+        .add_plugins(camera_shake::CameraShakePlugin)
+        .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
         .add_systems(Startup, setup)
@@ -487,7 +496,12 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     .chain(),
                 occlusion::apply,
                 sky::attach,
-                (startup::update, hub::load_models).chain(),
+                (
+                    startup::update,
+                    // The VFX lab never visits the hub.
+                    hub::load_models.run_if(not(resource_exists::<vfx_lab::Lab>)),
+                )
+                    .chain(),
                 present,
                 (
                     target_marker::place,
@@ -560,6 +574,14 @@ fn spawn_facings(fighters: &[Combatant]) -> Vec<f32> {
             (-toward.x).atan2(-toward.z)
         })
         .collect()
+}
+/// The heading `actor` is drawn with. A unit summoned in a round of our own
+/// has none yet (a server sends everyone's), so it takes the rules' facing.
+fn drawn_facing(practice: &Practice, actor: usize) -> f32 {
+    practice.facings.get(actor).copied().unwrap_or_else(|| {
+        let turns = f32::from(practice.arena.fighters()[actor].facing) / 65536.0;
+        turns * std::f32::consts::TAU
+    })
 }
 /// Presentation yaw (radians about +Y, 0 facing −Z) to the rules' binary
 /// angle: 65536 units per turn, wrapping.
@@ -684,7 +706,6 @@ fn setup(
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
-    commands.insert_resource(anchor_markers::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
     commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
@@ -714,7 +735,7 @@ fn setup(
         ));
     }
     let focus = world(practice.arena.fighters()[0].position) + Vec3::Y;
-    commands.spawn((
+    let mut camera = commands.spawn((
         Camera3d::default(),
         bevy::camera::Hdr,
         Tonemapping::Reinhard,
@@ -723,6 +744,15 @@ fn setup(
         platform::read_graphics().msaa(),
         Transform::from_translation(focus + Vec3::new(0.0, 7.8, 10.3)).looking_at(focus, Vec3::Y),
     ));
+    if !graphics::webgl2() {
+        // Spell effects that bend what is behind them read a copy of the
+        // scene, made only while one shows. From the start, because every
+        // mesh's pipeline depends on it.
+        camera.insert(bevy::pbr::ScreenSpaceTransmission {
+            steps: 1,
+            quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
+        });
+    }
 }
 /// Applies a map revision from the browser editor. A valid, different map
 /// becomes active (rebuilding the venue); the round continues when every
@@ -1390,14 +1420,23 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 amount,
                 source,
             } => show_heal(practice, actor, target, amount, source),
-            ArenaEvent::CastCompleted { actor, spell, .. } => {
+            ArenaEvent::CastCompleted {
+                actor,
+                spell,
+                target,
+            } => {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::Completed);
-                spell_vfx::on_completed(practice, actor, spell);
+                spell_vfx::on_completed(practice, actor, target, spell);
             }
             // A summon's rising and eating draw their looks (ADR 0127).
             ArenaEvent::Summoned { unit, .. } => spell_vfx::on_summoned(practice, unit),
+            ArenaEvent::Anchor {
+                actor,
+                change: arena_sim::arena::AnchorChange::Opened(spell),
+                ..
+            } => spell_vfx::on_opened(practice, actor, spell),
             ArenaEvent::Despawned { actor, why } => spell_vfx::on_despawned(practice, actor, why),
             // An aura started over draws as one laid, unless a claw did it
             // (ADR 0127).
@@ -1422,6 +1461,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 spell,
                 ..
             } => spell_vfx::on_applied(practice, actor, target, spell, None),
+            // A purge lays nothing: what it took off its enemy draws it.
+            ArenaEvent::Dispelled {
+                actor,
+                target,
+                spell,
+                ..
+            } if spell_vfx::purges(spell) => {
+                spell_vfx::on_applied(practice, actor, target, spell, None);
+            }
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,
@@ -1815,13 +1863,19 @@ fn network_receive(
                     {
                         practice.selected = None;
                     }
-                    // Clips asked in another world, or of a slot's former
-                    // holder, are not this one's (ADR 0127).
+                    // Effects and clips of another world, or of a slot's
+                    // former holder, are not this one's (ADR 0127).
                     if world.tick() < practice.arena.tick()
-                        || (0..world.slots().len())
-                            .any(|actor| held(&practice.arena, actor) != held(&world, actor))
+                        || practice.arena.rules() != world.rules()
                     {
-                        practice.vfx.forget_gestures();
+                        practice.vfx = spell_vfx::Effects::default();
+                    } else {
+                        let slots = world.slots().len().max(practice.arena.slots().len());
+                        for actor in 0..slots {
+                            if held(&practice.arena, actor) != held(&world, actor) {
+                                practice.vfx.forget(actor);
+                            }
+                        }
                     }
                     practice.arena = world;
                 }
@@ -1833,9 +1887,11 @@ fn network_receive(
             || practice.arena.fighters() != view.fighters.as_slice()
             || practice.arena.result() != view.result
         {
-            // A new match: clips asked in the last one are not this one's.
-            if view.tick < practice.arena.tick() {
-                practice.vfx.forget_gestures();
+            // A new match: the last world's effects and clips are not its.
+            if view.tick < practice.arena.tick()
+                || practice.arena.rules() != arena_sim::arena::Rules::Match
+            {
+                practice.vfx = spell_vfx::Effects::default();
             }
             practice.arena =
                 Arena::restore(map.0.layout.clone(), view.tick, view.fighters, view.result)
@@ -1843,6 +1899,8 @@ fn network_receive(
                     .and_then(|arena| arena.with_preparation(session.preparation_ticks()))
                     .expect("the session only keeps complete rosters and valid round limits");
         }
+        // Nothing opened or ended between an old connection and this one.
+        practice.vfx.edges.settle(session.settling());
         // A target that slips into hiding (ADR 0112) is dropped too.
         practice.hidden = view.hidden.clone();
         if practice
@@ -1887,6 +1945,9 @@ fn network_receive(
                 } => practice.combat_text.absorb(actor, target, amount, source),
                 // A summon's rising and eating draw their looks (ADR 0127).
                 network::Shown::Summoned { unit } => spell_vfx::on_summoned(&mut practice, unit),
+                network::Shown::Opened { actor, spell } => {
+                    spell_vfx::on_opened(&mut practice, actor, spell);
+                }
                 network::Shown::Despawned { actor, why } => {
                     spell_vfx::on_despawned(&mut practice, actor, why);
                 }
@@ -1916,11 +1977,15 @@ fn network_receive(
                     amount,
                     source,
                 } => show_heal(&mut practice, actor, target, amount, source),
-                network::Shown::CastCompleted { actor, spell, .. } => {
+                network::Shown::CastCompleted {
+                    actor,
+                    spell,
+                    target,
+                } => {
                     practice
                         .cast_ends
                         .record(actor, spell, cast_ends::Outcome::Completed);
-                    spell_vfx::on_completed(&mut practice, actor, spell);
+                    spell_vfx::on_completed(&mut practice, actor, target, spell);
                 }
                 network::Shown::CastInterrupted {
                     actor,
@@ -2056,7 +2121,10 @@ fn present(
             let count = fighters.len().min(positions.len());
             let overstep = fixed.overstep_fraction();
             for i in 0..count {
-                positions[i] = practice.previous[i].lerp(fighter_world(&fighters[i]), overstep);
+                // One summoned since the last tick has no place before this.
+                let now = fighter_world(&fighters[i]);
+                let before = practice.previous.get(i).copied().unwrap_or(now);
+                positions[i] = before.lerp(now, overstep);
             }
             count
         }
@@ -2091,11 +2159,13 @@ fn present(
         *camera = preview_camera(positions[0], practice.facing, &preview, &cached_obstacles);
         // The ordinary boom snaps back from where it was when closed.
         orbit.eye = None;
+        orbit.focus = positions[0];
     } else if let Ok(mut camera) = cameras.single_mut() {
         if spectating && spec_cam.follow.is_none() && startup.sweep().is_none() {
             let look = spec_cam.look_direction();
             *camera = Transform::from_translation(spec_cam.position).looking_to(look, Vec3::Y);
             orbit.eye = Some(spec_cam.position);
+            orbit.focus = spec_cam.position;
         } else {
             let follow_actor = if spectating {
                 spec_cam
@@ -2115,6 +2185,7 @@ fn present(
                 camera::ease_zoom(orbit.shown, orbit.distance, time.delta_secs())
             };
             let focus = positions[follow_actor] + Vec3::Y * camera::focus_height(orbit.shown);
+            orbit.focus = focus;
             let direction = Quat::from_rotation_y(orbit.yaw + sweep.unwrap_or(0.0))
                 * Vec3::new(0.0, orbit.pitch.sin(), orbit.pitch.cos());
             // First person sits at the eyes and looks along the boom; there is no
@@ -2175,7 +2246,7 @@ fn present(
         transform.rotation = Quat::from_rotation_y(if fighter.0 == 0 && !spectating {
             practice.facing
         } else {
-            practice.facings[fighter.0]
+            drawn_facing(&practice, fighter.0)
         });
     }
     practice.frames = practice.frames.saturating_add(1);
@@ -3241,6 +3312,11 @@ mod platform {
         super::graphics::Settings::from_values(std::array::from_fn(|index| {
             values.get(index as u32).as_f64()
         }))
+    }
+    /// The "Camera shake" setting, the graphics channel's last value.
+    pub fn read_camera_shake() -> f32 {
+        let at = super::graphics::VALUE_COUNT as u32;
+        super::camera_shake::strength(arena_graphics().get(at).as_f64())
     }
     pub fn read_weapons() -> super::weapons::Selection {
         let values = arena_weapons();
@@ -5802,15 +5878,27 @@ mod platform {
             "ARENA_GRAPHICS",
         ))
     }
+    /// Full unless `ARENA_GRAPHICS` sets its position (`7=0` for none).
+    pub fn read_camera_shake() -> f32 {
+        const AT: usize = super::graphics::VALUE_COUNT;
+        super::camera_shake::strength(overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT])
+    }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None
     }
     pub fn character_model() -> Option<String> {
-        // Lets an offscreen still (`still::run`) show a prepared character.
+        // The VFX lab's kits, or a prepared character for an offscreen
+        // still (`still::run`).
+        if APPEARANCE.lock().unwrap().is_some() {
+            return Some(super::appearance::KITS_MODEL.to_owned());
+        }
         std::env::var("ARENA_CHARACTER").ok()
     }
+    /// The fighters' looks, set by the native VFX lab: there is no page to
+    /// resolve them.
+    pub static APPEARANCE: std::sync::Mutex<Option<(f64, String)>> = std::sync::Mutex::new(None);
     pub fn read_appearance() -> Option<(f64, String)> {
-        None
+        APPEARANCE.lock().unwrap().clone()
     }
     pub fn read_preview() -> super::appearance::Preview {
         PREVIEW.lock().unwrap().unwrap_or_default()

@@ -50,3 +50,5 @@ Fixtures on `test_melee`: the `test_tear` kind (15 s, cap 2, raised by 1 under `
 ## Amendment: the Tear's look (2026-12-14, proposed)
 
 Phase 3 Riftcaller step e ([ADR 0127](0127-class-weapons-swings-tints-and-clips.md), its Riftcaller section): an anchor kind may name a look in the visuals registry (`[anchors.<id>] look = "..."`, client-only). The marker keeps its edge in the viewer's side colour and adds a core in the look's colour, its motes drift about the anchor, and while it flares its flaring spell's ground glyph is drawn at that spell's radius round it (Seam Collapse's 5 m). The anchor's `model` id stays the data's placeholder name; no model exists. Every viewer still sees every anchor at full brightness (the open question on brightness by distance stays open).
+
+2026-12-18: the marker is replaced by a wound drawn by its own shader, and `[anchors.<id>]` may name looks for `open`, `close` and `crush` ([ADR 0136](0136-the-tear.md)).

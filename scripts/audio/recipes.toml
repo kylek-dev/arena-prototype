@@ -1,0 +1,240 @@
+# How each game sound is made from its generated take by
+# scripts/audio/prepare_sounds.py. The takes and the results are private
+# (ADR 0135): only these steps are in the repository.
+#
+#   take     the source file, under the folder given with --from.
+#   keep_ms  keep only this much of the take, from its start (a charge must
+#            end as its cast does); the cut gets a 10 ms fade.
+#   onset    start the sound at its attack, the first sample over a tenth of
+#            its peak, with a 5 ms lead-in: a blow must sound as it is seen.
+#   skip_ms  then drop this much of its start, so that a blow which comes
+#            later in the sound lands with the one that is seen.
+#   swell    [from, to]: a straight rise in level over the whole sound.
+#
+# Every sound is scaled to a peak of 1 (before any swell), as in the mixes
+# the user approved; its level in the game is `gain` in assets/data/sounds.toml.
+
+# Sundering Lance: version 1 of the base takes with rotating layers, as the
+# user approved on 2026-12-17.
+[sounds."sundering-lance/charge-1"]
+take = "sundering-lance/charge-1.mp3"
+keep_ms = 2000
+
+[sounds."sundering-lance/charge-grit-1"]
+take = "sundering-lance/charge-grit-1.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/charge-grit-2"]
+take = "sundering-lance/charge-grit-2.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/charge-grit-3"]
+take = "sundering-lance/charge-grit-3.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/release-1"]
+take = "sundering-lance/release-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-1"]
+take = "sundering-lance/hit-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-1"]
+take = "sundering-lance/hit-crack-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-2"]
+take = "sundering-lance/hit-crack-2.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-3"]
+take = "sundering-lance/hit-crack-3.mp3"
+onset = true
+
+[sounds."sundering-lance/aftermath-1"]
+take = "sundering-lance/aftermath-1.mp3"
+
+# Rift Bolt: version 1, as the user picked on 2026-12-18.
+[sounds."rift-bolt/charge-1"]
+take = "rift-bolt/charge-1.mp3"
+keep_ms = 1500
+
+[sounds."rift-bolt/release-1"]
+take = "rift-bolt/release-1.mp3"
+onset = true
+
+[sounds."rift-bolt/hit-1"]
+take = "rift-bolt/hit-1.mp3"
+onset = true
+
+# Fold Shut: version 3, as the user picked on 2026-12-18.
+[sounds."fold-shut/charge-3"]
+take = "fold-shut/charge-3.mp3"
+keep_ms = 1000
+
+[sounds."fold-shut/hit-3"]
+take = "fold-shut/hit-3.mp3"
+onset = true
+
+[sounds."fold-shut/aftermath-3"]
+take = "fold-shut/aftermath-3.mp3"
+
+# seam-collapse: version 3, as the user picked.
+[sounds."seam-collapse/flare-3"]
+take = "seam-collapse/flare-3.mp3"
+onset = true
+keep_ms = 430
+swell = [0.35, 1.0]
+
+[sounds."seam-collapse/crush-3"]
+take = "seam-collapse/crush-3.mp3"
+onset = true
+
+# seamrend: version 1, as the user picked.
+[sounds."seamrend/release-1"]
+take = "seamrend/release-1.mp3"
+onset = true
+
+# score-the-air: version 1, as the user picked.
+[sounds."score-the-air/release-4"]
+take = "score-the-air/release-4.mp3"
+onset = true
+
+[sounds."score-the-air/open-4"]
+take = "score-the-air/open-4.mp3"
+onset = true
+
+[sounds."score-the-air/close-2"]
+take = "score-the-air/close-2.mp3"
+onset = true
+
+# ashfall-breach: version 2, as the user picked.
+[sounds."ashfall-breach/open-5"]
+take = "ashfall-breach/open-5.mp3"
+onset = true
+
+[sounds."ashfall-breach/hit-5"]
+take = "ashfall-breach/hit-5.mp3"
+onset = true
+
+# pocket-fold: version 3, as the user picked.
+[sounds."pocket-fold/hit-6"]
+take = "pocket-fold/hit-6.mp3"
+onset = true
+skip_ms = 50
+
+# soundless-rift: version 3, as the user picked.
+[sounds."soundless-rift/hit-3"]
+take = "soundless-rift/hit-3.mp3"
+onset = true
+
+# repulse-seam: version 3, as the user picked.
+[sounds."repulse-seam/release-3"]
+take = "repulse-seam/release-3.mp3"
+onset = true
+
+# interstice: version 3, as the user picked.
+[sounds."interstice/release-3"]
+take = "interstice/release-3.mp3"
+onset = true
+
+[sounds."interstice/end-3"]
+take = "interstice/end-3.mp3"
+onset = true
+
+# warp-mantle: version 3, as the user picked.
+[sounds."warp-mantle/release-3"]
+take = "warp-mantle/release-3.mp3"
+onset = true
+
+[sounds."warp-mantle/end-3"]
+take = "warp-mantle/end-3.mp3"
+onset = true
+
+# reknit: version 3, as the user picked.
+[sounds."reknit/release-3"]
+take = "reknit/release-3.mp3"
+onset = true
+
+# stepthrough: version 1, as the user picked.
+[sounds."stepthrough/leave-1"]
+take = "stepthrough/leave-1.mp3"
+onset = true
+
+[sounds."stepthrough/arrive-1"]
+take = "stepthrough/arrive-1.mp3"
+onset = true
+
+# frictionless: version 3, as the user picked.
+[sounds."frictionless/release-3"]
+take = "frictionless/release-3.mp3"
+onset = true
+
+# bent-haven: version 3, as the user picked.
+[sounds."bent-haven/open-3"]
+take = "bent-haven/open-3.mp3"
+onset = true
+
+[sounds."bent-haven/end-3"]
+take = "bent-haven/end-3.mp3"
+onset = true
+
+# brimming: version 3, as the user picked.
+[sounds."brimming/start-3"]
+take = "brimming/start-3.mp3"
+onset = true
+
+# unthread: version 3, as the user picked.
+[sounds."unthread/release-6"]
+take = "unthread/release-6.mp3"
+onset = true
+
+[sounds."unthread/hit-6"]
+take = "unthread/hit-6.mp3"
+onset = true
+
+# elsewhere: version 2, as the user picked.
+[sounds."elsewhere/charge-5"]
+take = "elsewhere/charge-5.mp3"
+keep_ms = 1350
+swell = [0.25, 1.0]
+
+[sounds."elsewhere/hit-5"]
+take = "elsewhere/hit-5.mp3"
+onset = true
+
+# stretched-mile: version 2, as the user picked.
+[sounds."stretched-mile/release-5"]
+take = "stretched-mile/release-5.mp3"
+onset = true
+
+[sounds."stretched-mile/hit-5"]
+take = "stretched-mile/hit-5.mp3"
+onset = true
+
+# misplace: version 2, as the user picked.
+[sounds."misplace/leave-5"]
+take = "misplace/leave-5.mp3"
+onset = true
+
+[sounds."misplace/hit-5"]
+take = "misplace/hit-5.mp3"
+onset = true
+
+# pare-away: version 2, as the user picked.
+[sounds."pare-away/release-5"]
+take = "pare-away/release-5.mp3"
+onset = true
+
+[sounds."pare-away/hit-5"]
+take = "pare-away/hit-5.mp3"
+onset = true
+
+# crossing-seam: version 2, as the user picked.
+[sounds."crossing-seam/arrive-5"]
+take = "crossing-seam/arrive-5.mp3"
+onset = true

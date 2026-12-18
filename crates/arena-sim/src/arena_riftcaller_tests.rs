@@ -691,6 +691,20 @@ fn repulse_seam_throws_back_slows_and_builds_flux_up_to_the_cap() {
     );
 }
 
+/// Every instant cast that goes off says so, even one that reaches nobody
+/// or finds nothing to take: the only sign of it (rules 53).
+#[test]
+fn an_instant_cast_that_does_nothing_still_says_it_went_off() {
+    let mut arena = duel(1);
+    arena.fighters[1].position = near(0, -15_000);
+    for (id, target) in [("repulse_seam", 0), ("pare_away", 1)] {
+        let events = cast(&mut arena, 0, id, target);
+        let said = |event: &&ArenaEvent| matches!(**event, ArenaEvent::CastCompleted { actor: 0, spell: done, .. } if done == spell(id));
+        assert_eq!(events.iter().filter(said).count(), 1, "{id}: {events:?}");
+        assert_eq!(flux(&arena), 0, "{id}");
+    }
+}
+
 /// Misplace: moves its target onto the bot's newest Tear near it, roots
 /// it there and closes the Tear; a second within the diminishing returns
 /// window moves it only part of the way.

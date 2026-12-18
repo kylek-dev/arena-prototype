@@ -50,6 +50,7 @@ import { browserFriends } from "./friends";
 import { browserSocial, followAccount } from "./social";
 import { installSystemEvents } from "./system-events";
 import { installTelemetry } from "./telemetry";
+import { installAudio } from "./audio";
 import { matchQueue, networkLink, remoteHandles, remoteTags } from "../state/network";
 import { parseHandles, parseTags, withHandles, withTags } from "../domain/handles";
 import { clearPostMatchScoreboard, syncPostMatchScoreboard } from "../state/scoreboard";
@@ -58,6 +59,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const router = installInput(canvas, pointer.end);
   const stopSpellDrop = installSpellDragging(canvas);
   const unitHover = installUnitHover(canvas);
+  const sound = installAudio();
   const telemetry = installTelemetry(canvas);
   const fail = (message: string, cause?: unknown) => {
     // Every failure is reported, even after the first one is shown.
@@ -144,6 +146,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readAppearance,
     readPreview,
     onMapStatus,
+    onAudioSetup: sound.onAudioSetup,
+    onAudio: sound.onAudio,
     onFocusUnit: (tag) => interactUnit(tag, "focus"),
     onState(raw) {
       try {
@@ -202,6 +206,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   });
   return () => {
     stopPracticeClass();
+    sound.dispose();
     stopClassBars();
     stopJoinWatch();
     telemetry.stop();

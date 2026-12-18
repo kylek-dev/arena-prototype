@@ -40,6 +40,15 @@ fn named(key: &str) -> SpellId {
     SpellId::named(key)
 }
 
+/// What an instant cast says as it goes off, before what it does.
+fn completed(actor: usize, spell: SpellId, target: usize) -> ArenaEvent {
+    ArenaEvent::CastCompleted {
+        actor,
+        spell,
+        target: Some(target),
+    }
+}
+
 /// The aura `spell`'s first effect leaves, from the data.
 fn duration(spell: &str) -> u32 {
     aura_spec(named(spell), 0).unwrap().duration_ticks
@@ -51,12 +60,15 @@ fn a_direct_hit_names_its_spell() {
     let events = cast(&mut arena, 0, named("pulse"), Some(1));
     assert_eq!(
         events,
-        vec![ArenaEvent::Hit {
-            actor: 0,
-            target: 1,
-            damage: named("pulse").spell().damage(),
-            source: Source::Spell(named("pulse")),
-        }]
+        vec![
+            completed(0, named("pulse"), 1),
+            ArenaEvent::Hit {
+                actor: 0,
+                target: 1,
+                damage: named("pulse").spell().damage(),
+                source: Source::Spell(named("pulse")),
+            }
+        ]
     );
 }
 
@@ -124,13 +136,16 @@ fn auras_report_applied_refreshed_and_expired() {
     let events = cast(&mut arena, 0, blight, Some(1));
     assert_eq!(
         events,
-        vec![ArenaEvent::AuraApplied {
-            actor: 0,
-            target: 1,
-            spell: blight,
-            effect: 0,
-            duration_ticks: full,
-        }]
+        vec![
+            completed(0, blight, 1),
+            ArenaEvent::AuraApplied {
+                actor: 0,
+                target: 1,
+                spell: blight,
+                effect: 0,
+                duration_ticks: full,
+            }
+        ]
     );
     idle(&mut arena, 3);
     let events = cast(&mut arena, 0, blight, Some(1));
@@ -178,6 +193,7 @@ fn a_full_bearer_reports_the_aura_a_new_one_replaced() {
     assert_eq!(
         events,
         vec![
+            completed(0, named("blight"), 1),
             ArenaEvent::AuraRemoved {
                 actor: 0,
                 target: 1,
@@ -222,7 +238,7 @@ fn crowd_control_reports_applied_and_broken_by_whose_damage() {
     // A teammate's blow breaks it.
     let events = cast(&mut arena, 2, named("pulse"), Some(1));
     assert_eq!(
-        &events[1..],
+        &events[2..],
         &[
             ArenaEvent::AuraRemoved {
                 actor: 0,
@@ -315,6 +331,7 @@ fn a_death_names_the_killer_and_the_killing_spell_once() {
     assert_eq!(
         events,
         vec![
+            completed(0, named("pulse"), 1),
             ArenaEvent::Hit {
                 actor: 0,
                 target: 1,

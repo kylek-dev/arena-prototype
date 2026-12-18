@@ -24,7 +24,7 @@ pub(crate) const PATH: &str = "assets/data/visuals.toml";
 pub(crate) const NO_SCHOOL: &str = arena_sim::data::NO_SCHOOL;
 
 /// Bounds every number of the file is checked against.
-const MAX_LIMIT: usize = 256;
+const MAX_LIMIT: usize = 1024;
 /// The particle pool's largest cap (ADR 0130).
 const MAX_PARTICLES: usize = 4096;
 const MAX_SIZE: f32 = 10.0;
@@ -166,11 +166,44 @@ pub(crate) struct UnitLook {
 
 /// A ground anchor kind's look (ADR 0117, 0127): `look`, a look of `vfx`
 /// whose tint colours the anchor's core (its edge keeps its owner's side's
-/// colour) and whose motes drift about it while it stands.
+/// colour) and whose motes drift about it while it stands. The others are
+/// looks whose `impact` bursts at its place: `open` as it opens, `close`
+/// as it goes, `crush` instead when it goes while flaring.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AnchorLook {
     pub look: String,
+    #[serde(default)]
+    pub open: Option<String>,
+    #[serde(default)]
+    pub close: Option<String>,
+    #[serde(default)]
+    pub crush: Option<String>,
+}
+
+impl AnchorLook {
+    fn bursts(&self) -> [(&'static str, &Option<String>); 3] {
+        [
+            ("open", &self.open),
+            ("close", &self.close),
+            ("crush", &self.crush),
+        ]
+    }
+}
+
+/// Which burst of an anchor's ([`AnchorLook`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnchorBurst {
+    Open,
+    Close,
+    Crush,
+}
+
+/// An anchor kind's resolved looks, its bursts in [`AnchorBurst`]'s order.
+#[derive(Clone, Debug)]
+struct AnchorLooks {
+    look: Look,
+    bursts: [Option<Look>; 3],
 }
 
 /// A unit's resolved looks.
@@ -215,9 +248,42 @@ pub(crate) struct Body {
     pub chest: f32,
     /// Right, up, forward of the unit's facing.
     pub hand: [f32; 3],
+    /// The same for a caster playing a performance (ADR 0134).
+    pub hands: Hands,
     /// The head, above the feet (m): where a silence or a crown sits.
     #[serde(default = "head")]
     pub head: f32,
+}
+
+/// Where each performance's hands are (m, as `Body::hand`).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Hands {
+    pub cast_throw: Grip,
+    pub cast_heavy: Grip,
+    pub cast_crush: Grip,
+}
+
+/// A performance's hands while its charge is held, and as its release
+/// strikes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Grip {
+    pub hold: [f32; 3],
+    pub strike: [f32; 3],
+}
+
+impl Body {
+    /// The hands of a caster performing `clip`; `None` for the shared
+    /// gestures, whose hand is [`Body::hand`].
+    pub fn grip(&self, clip: Option<ClipName>) -> Option<Grip> {
+        match clip? {
+            ClipName::Attack | ClipName::Cast => None,
+            ClipName::CastThrow => Some(self.hands.cast_throw),
+            ClipName::CastHeavy => Some(self.hands.cast_heavy),
+            ClipName::CastCrush => Some(self.hands.cast_crush),
+        }
+    }
 }
 
 const fn head() -> f32 {
@@ -242,7 +308,8 @@ pub(crate) struct Parts {
     #[serde(default)]
     pub tint: Option<Tint>,
     /// The caster's character clip on an instant cast or a weapon swing
-    /// (ADR 0127); timed casts and channels play the cast clip anyway.
+    /// (ADR 0127). Timed casts and channels play the cast clip anyway, or
+    /// the charge and release of a performance the look names (ADR 0134).
     #[serde(default)]
     pub clip: Option<ClipName>,
     #[serde(default)]
@@ -293,6 +360,14 @@ pub(crate) enum ClipName {
     Attack,
     /// The cast gesture (the kits' Cast clip).
     Cast,
+    /// A spell's own performance (`spell_clips`, ADR 0134): its charge is
+    /// held while the cast lasts, its release strikes as it completes. One
+    /// hand gathers low, then throws.
+    CastThrow,
+    /// Both hands pull a rip open, then drive forward.
+    CastHeavy,
+    /// Both hooked hands slam shut.
+    CastCrush,
 }
 
 /// A weapon's arc around its wielder: swept once on an instant cast or a
@@ -445,8 +520,8 @@ pub(crate) struct Registry {
     classes: Vec<(Option<String>, Option<Look>)>,
     /// By unit index (`SummonId`): its own looks.
     units: Vec<UnitLooks>,
-    /// By anchor kind index (`AnchorKind`): its look, if it has one.
-    anchors: Vec<Option<Look>>,
+    /// By anchor kind index (`AnchorKind`): its looks, if it has any.
+    anchors: Vec<Option<AnchorLooks>>,
     /// By spell index: the look of the auras its proc lays on another
     /// unit, if the file names one.
     procs: Vec<Option<Look>>,
@@ -566,9 +641,11 @@ impl Registry {
             .anchors()
             .iter()
             .map(|anchor| {
-                file.anchors
-                    .get(&anchor.id)
-                    .map(|entry| look_of(&file, &entry.look, false, (&none.core, &none.glow)))
+                let look = |id: &String| look_of(&file, id, false, (&none.core, &none.glow));
+                file.anchors.get(&anchor.id).map(|entry| AnchorLooks {
+                    look: look(&entry.look),
+                    bursts: entry.bursts().map(|(_, id)| id.as_ref().map(look)),
+                })
             })
             .collect();
         let procs = spells(data)
@@ -641,7 +718,12 @@ impl Registry {
 
     /// The look of anchors of `kind`: none for a kind without an entry.
     pub(crate) fn anchor(&self, kind: AnchorKind) -> Option<&Look> {
-        self.anchors.get(kind.index()).and_then(Option::as_ref)
+        Some(&self.anchors.get(kind.index())?.as_ref()?.look)
+    }
+
+    /// The look whose `impact` is `burst` of anchors of `kind`, if any.
+    pub(crate) fn anchor_burst(&self, kind: AnchorKind, burst: AnchorBurst) -> Option<&Look> {
+        self.anchors.get(kind.index())?.as_ref()?.bursts[burst as usize].as_ref()
     }
 
     /// Every emitter, in id order.
@@ -723,7 +805,7 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
     };
     fx_data::check_assets(assets, errors);
     for (id, emitter) in &file.emitters {
-        fx_data::check_emitter(id, emitter, &assets.layers, errors);
+        fx_data::check_emitter(id, emitter, assets, errors);
     }
     for (id, look) in &file.fx {
         fx_data::check_look(id, look, &file.emitters, errors);
@@ -737,6 +819,9 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.impact.as_ref().map(|m| m.emit.as_slice()),
                 look.aura.as_ref().map(|m| m.emit.as_slice()),
                 look.ground.as_ref().map(|m| m.emit.as_slice()),
+                look.aura_end.as_ref().map(|m| m.emit.as_slice()),
+                look.ground_open.as_ref().map(|m| m.emit.as_slice()),
+                look.ground_end.as_ref().map(|m| m.emit.as_slice()),
                 look.trail.as_ref().map(|m| m.emit.as_slice()),
                 look.swing.as_ref().map(|m| m.emit.as_slice()),
             ];
@@ -779,8 +864,23 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     let body = file.body;
     range(errors, "body.chest", body.chest, 0.0, 3.0);
     range(errors, "body.head", body.head, 0.0, 3.0);
-    for (axis, value) in ["right", "up", "forward"].iter().zip(body.hand) {
-        range(errors, &format!("body.hand {axis}"), value, -3.0, 3.0);
+    let Hands {
+        cast_throw,
+        cast_heavy,
+        cast_crush,
+    } = body.hands;
+    for (at, point) in [
+        ("hand", body.hand),
+        ("hands.cast_throw.hold", cast_throw.hold),
+        ("hands.cast_throw.strike", cast_throw.strike),
+        ("hands.cast_heavy.hold", cast_heavy.hold),
+        ("hands.cast_heavy.strike", cast_heavy.strike),
+        ("hands.cast_crush.hold", cast_crush.hold),
+        ("hands.cast_crush.strike", cast_crush.strike),
+    ] {
+        for (axis, value) in ["right", "up", "forward"].iter().zip(point) {
+            range(errors, &format!("body.{at} {axis}"), value, -3.0, 3.0);
+        }
     }
     // Schools: exactly the combat data's, plus "None".
     let mut wanted: Vec<&str> = data
@@ -918,6 +1018,16 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 "{PATH}: `{at}.look` `{}` is not a look of `vfx`",
                 entry.look
             ));
+        }
+        for (which, id) in entry.bursts() {
+            let Some(id) = id else {
+                continue;
+            };
+            if !file.fx.get(id).is_some_and(|look| look.impact.is_some()) {
+                errors.push(format!(
+                    "{PATH}: `{at}.{which}` `{id}` is not a look of `fx` with an `impact`"
+                ));
+            }
         }
     }
     for (key, id) in &file.procs {

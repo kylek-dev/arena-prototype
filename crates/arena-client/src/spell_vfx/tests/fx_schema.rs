@@ -26,8 +26,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     // An emitter, a look, a moment and the assets each refuse a key they
     // do not know, naming it.
     let errors = refused(
-        "[emitters.rc-hand-glow]\nkind = \"sprite\"",
-        "[emitters.rc-hand-glow]\nkind = \"sprite\"\nglitter = 2",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"\nglitter = 2",
     );
     mentions(&errors, &["glitter"]);
     let errors = refused(
@@ -36,8 +36,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["sparkle"]);
     let errors = refused(
-        "impact = { emit = [\"rc-mend-glow\", \"rc-mend-seams\", \"rc-mend-motes\"], duration_ms = 420, periodic = 0.4 }",
-        "impact = { emit = [\"rc-mend-glow\", \"rc-mend-seams\", \"rc-mend-motes\"], duration_ms = 420, periodic = 0.4, shards = 3 }",
+        "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4 }",
+        "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4, shards = 3 }",
     );
     mentions(&errors, &["shards"]);
     let errors = refused(
@@ -52,10 +52,10 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["stealth"]);
     let errors = refused(
-        "[emitters.rc-hand-glow]\nkind = \"sprite\"",
-        "[emitters.rc-hand-glow]\nkind = \"ribbon\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"",
+        "[emitters.rb-palm-core]\nkind = \"strand\"",
     );
-    mentions(&errors, &["ribbon"]);
+    mentions(&errors, &["strand"]);
 }
 
 #[test]
@@ -63,52 +63,52 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     let cases: [(&str, &str, &[&str]); 9] = [
         // A size curve of more than four keys, a negative size.
         (
-            "size = [0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\nbrightness = [1.6, 3.2]",
-            &["rc-hand-glow", "size"],
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            &["rb-palm-core", "size"],
         ),
         (
-            "size = [0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            "size = [-0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            &["rc-hand-glow", "size"],
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [-0.3, 0.65]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            &["rb-palm-core", "size"],
         ),
         // Brightness past the HDR ceiling, an alpha past 1, a dissolve past 1.
         (
-            "size = [0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            "size = [0.3, 0.65]\nbrightness = [1.6, 99.0]",
-            &["rc-hand-glow", "brightness"],
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [1.6, 99.0]",
+            &["rb-palm-core", "brightness"],
         ),
         (
-            "color = [\"sky-1\"]\nhot = \"glow\"\nalpha = [0.55]",
-            "color = [\"sky-1\"]\nhot = \"glow\"\nalpha = [1.5]",
-            &["rc-away-veil", "alpha"],
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.62]",
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [1.5]",
+            &["ew-dark", "alpha"],
         ),
         (
-            "brightness = [4.5, 3.0, 0.0]\ndissolve = [0.0, 0.25, 0.9]",
-            "brightness = [4.5, 3.0, 0.0]\ndissolve = [0.0, 0.25, 1.9]",
-            &["rc-slit", "dissolve"],
+            "brightness = [14.0, 10.0, 3.0, 0.0]\ndissolve = [0.0, 0.0, 0.4, 0.95]",
+            "brightness = [14.0, 10.0, 3.0, 0.0]\ndissolve = [0.0, 0.0, 0.4, 1.9]",
+            &["sr-open-seam", "dissolve"],
         ),
         // A rate past the cap, a life of nothing, a burst past the cap.
         (
-            "rate = 30\nlife = [0.42, 0.48]",
-            "rate = 30000\nlife = [0.42, 0.48]",
-            &["rc-gather-embers", "rate"],
+            "rate = 46\nlife = [0.35, 0.5]",
+            "rate = 30000\nlife = [0.35, 0.5]",
+            &["sl-gather-sparks", "rate"],
         ),
         (
-            "rate = 16\nlife = [0.36, 0.42]",
-            "rate = 16\nlife = [0.0, 0.42]",
-            &["rc-hand-motes", "life"],
+            "rate = 70\nlife = [0.04, 0.055]",
+            "rate = 70\nlife = [0.0, 0.055]",
+            &["rb-gather-sparks", "life"],
         ),
         (
-            "burst = 32\nemit_ms = 0",
-            "burst = 3200\nemit_ms = 0",
-            &["rc-fold-sparks", "burst"],
+            "burst = 24\ndirection = \"forward\"",
+            "burst = 3200\ndirection = \"forward\"",
+            &["rb-hit-sparks", "burst"],
         ),
         // A flipbook of three cells.
         (
-            "frames = 4\nfps = 14.0",
-            "frames = 3\nfps = 14.0",
-            &["rc-brim-flames", "frames"],
+            "frames = 4\nfps = 16",
+            "frames = 3\nfps = 16",
+            &["rb-palm-fire", "frames"],
         ),
     ];
     for (from, to, parts) in cases {
@@ -116,11 +116,11 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     }
     // The new limits too.
     mentions(
-        &refused("particles = 1200", "particles = 0"),
+        &refused("particles = 2400", "particles = 0"),
         &["limits.particles"],
     );
     mentions(
-        &refused("fx_meshes = 48", "fx_meshes = 100000"),
+        &refused("fx_meshes = 96", "fx_meshes = 100000"),
         &["limits.fx_meshes"],
     );
 }
@@ -129,10 +129,10 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
 fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     // A sprite no layer of the texture holds: a missing texture.
     let errors = refused(
-        "kind = \"sprite\"\nsprite = \"glow\"\nat = \"hand\"",
-        "kind = \"sprite\"\nsprite = \"lens-flare\"\nat = \"hand\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"flash\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"lens-flare\"",
     );
-    mentions(&errors, &["rc-hand-glow", "lens-flare"]);
+    mentions(&errors, &["rb-palm-core", "lens-flare"]);
     // A layer list that does not start with the noise, a repeated layer.
     let errors = refused(
         "layers = [\"noise\", \"glow\",",
@@ -153,34 +153,34 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     );
     // A mesh emitter without its mesh, a shape the GLB lacks.
     let errors = refused(
-        "kind = \"mesh\"\nmesh = \"seam\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
-        "kind = \"mesh\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
+        "kind = \"mesh\"\nmesh = \"beam\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
+        "kind = \"mesh\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
     );
-    mentions(&errors, &["rc-slit", "mesh"]);
+    mentions(&errors, &["fs-cage", "mesh"]);
     let errors = refused(
-        "kind = \"mesh\"\nmesh = \"seam\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
-        "kind = \"mesh\"\nmesh = \"teapot\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
+        "kind = \"mesh\"\nmesh = \"beam\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
+        "kind = \"mesh\"\nmesh = \"teapot\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
     );
     mentions(&errors, &["teapot"]);
     // A look running an emitter that does not exist; an emitter no look runs.
     let errors = refused(
-        "aura = { emit = [\"rc-slow-motes\"] }",
-        "aura = { emit = [\"rc-slow-glitter\"] }",
+        "aura = { emit = [\"rs-drag-floor\", \"rs-drag-ring\", \"rs-drag-glass\"] }",
+        "aura = { emit = [\"rs-drag-floor\", \"rs-drag-ring\", \"rs-drag-glitter\"] }",
     );
-    mentions(&errors, &["repulse-seam", "rc-slow-glitter"]);
-    mentions(&errors, &["rc-slow-motes", "no look"]);
+    mentions(&errors, &["repulse-seam", "rs-drag-glitter"]);
+    mentions(&errors, &["rs-drag-glass", "no look"]);
     // A colour that is no swatch.
     let errors = refused(
-        "color = [\"night-8\", \"night-6\"]",
-        "color = [\"night-8\", \"#ff00ff\"]",
+        "size_jitter = 0.7\ncolor = [\"night-3\"]",
+        "size_jitter = 0.7\ncolor = [\"#ff00ff\"]",
     );
-    mentions(&errors, &["rc-repulse-dust", "#ff00ff"]);
+    mentions(&errors, &["rs-shards", "#ff00ff"]);
     // A cast's progress drives nothing but the cast.
     let errors = refused(
-        "aura = { emit = [\"rc-fray-seams\", \"rc-fray-embers\"] }",
-        "aura = { emit = [\"rc-fray-seams\", \"rc-fray-embers\", \"rc-hand-glow\"] }",
+        "\"bh-held-flecks\"] }",
+        "\"bh-held-flecks\", \"rb-palm-core\"] }",
     );
-    mentions(&errors, &["sundering-lance", "progress"]);
+    mentions(&errors, &["bent-haven", "progress"]);
     // One id in both forms.
     let errors = refused(
         "[fx.unthread]\nrole = \"control\"",
@@ -251,6 +251,18 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     for shape in fx_data::ShapeName::ALL {
         assert!(names.contains(&shape.name()), "{}: {names:?}", shape.name());
     }
-    // Small enough for the web build.
-    assert!(png.len() < 1_500_000 && glb.len() < 300_000);
+    // The flipbook sheets, when there are any: stacked, each square.
+    if let Some(sheets) = &assets.sheets {
+        let png = std::fs::read(format!("{root}{sheets}")).unwrap();
+        assert_eq!(
+            png_size(&png),
+            (
+                assets.sheet_size,
+                assets.sheet_size * assets.sheet_layers.len() as u32
+            )
+        );
+    }
+    // Small enough for the web build: the 512 px layers come to under 3.6 MB.
+    // The rough glass ones are busy all over and pack worst.
+    assert!(png.len() < 3_600_000 && glb.len() < 300_000);
 }

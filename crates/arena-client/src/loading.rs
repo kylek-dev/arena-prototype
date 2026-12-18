@@ -17,11 +17,25 @@
 //! the mesh arrives anyway, so holding meshes back spread nothing. The cap
 //! is therefore switched on just before textures are prepared and off again
 //! before meshes.
+//!
+//! That cap also lets one whole texture through however large it is, and the
+//! spell effects' arrays are far larger than any other (about 40 and
+//! 107 MiB). They are made empty and filled a mip level at a time instead,
+//! through [`LayerQueue`], within the same cap.
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, PoisonError};
+
 use bevy::prelude::*;
 use bevy::render::{
     Render, RenderApp, RenderSystems,
     mesh::{RenderMesh, allocator::MeshAllocatorSettings},
-    render_asset::{ExtractedAssets, RenderAsset, RenderAssetBytesPerFrameLimiter, prepare_assets},
+    render_asset::{
+        ExtractedAssets, RenderAsset, RenderAssetBytesPerFrameLimiter, RenderAssets, prepare_assets,
+    },
+    render_resource::{
+        Extent3d, Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect,
+    },
+    renderer::RenderQueue,
     slab_allocator::SlabAllocatorSettings,
     texture::GpuImage,
 };
@@ -100,7 +114,7 @@ impl Settings {
     }
 
     /// Texture bytes a frame may send to the GPU, or `None` for no limit.
-    fn texture_bytes_per_frame(&self) -> Option<usize> {
+    pub(crate) fn texture_bytes_per_frame(&self) -> Option<usize> {
         (self.texture_upload_kib_per_frame > 0)
             .then(|| self.texture_upload_kib_per_frame.saturating_mul(1024))
     }
@@ -127,6 +141,158 @@ pub(crate) struct FrameUploads {
     pub(crate) mesh_bytes: u64,
 }
 
+/// One layer of an array texture on its way to the GPU: square, RGBA8, its
+/// mip levels one after the other from the largest.
+struct Layer {
+    /// Kept alive until the layer is in it.
+    array: Handle<Image>,
+    layer: u32,
+    side: u32,
+    levels: u32,
+    data: Vec<u8>,
+    /// The next level to write, and where in `data` it starts.
+    level: u32,
+    at: usize,
+}
+
+/// One mip level of one layer, as it is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Part {
+    layer: u32,
+    level: u32,
+    side: u32,
+}
+
+/// Layers waiting to be written into array textures made without data,
+/// oldest first; the main and the render world share it. A whole level goes
+/// at a time, so the driver never has to clear a level written in part.
+#[derive(Resource, Clone, Default)]
+pub(crate) struct LayerQueue(Arc<Mutex<VecDeque<Layer>>>);
+
+impl LayerQueue {
+    fn get(&self) -> std::sync::MutexGuard<'_, VecDeque<Layer>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Queues `layer` of `array`, `side` texels across and `levels` deep.
+    pub(crate) fn push(
+        &self,
+        array: &Handle<Image>,
+        layer: u32,
+        (side, levels): (u32, u32),
+        data: Vec<u8>,
+    ) {
+        self.get().push_back(Layer {
+            array: array.clone(),
+            layer,
+            side,
+            levels,
+            data,
+            level: 0,
+            at: 0,
+        });
+    }
+
+    /// Whether a frame's worth or more waits: what makes layers rests until
+    /// it does not, so they never pile up in memory.
+    pub(crate) fn full(&self) -> bool {
+        let waiting: usize = self.get().iter().map(|l| l.data.len() - l.at).sum();
+        waiting
+            >= Settings::get()
+                .texture_bytes_per_frame()
+                .unwrap_or(usize::MAX)
+    }
+
+    /// Whether any of `array` has yet to be written.
+    pub(crate) fn waiting(&self, array: &Handle<Image>) -> bool {
+        self.get().iter().any(|layer| layer.array == *array)
+    }
+
+    /// Hands `write` the next levels until the frame, having sent `spent`
+    /// bytes already, would pass `cap`; a frame that has sent nothing sends
+    /// one, however large. Stops at an array `write` finds not made yet
+    /// (false). The bytes the frame has sent by then.
+    fn send(
+        &self,
+        mut spent: usize,
+        cap: Option<usize>,
+        mut write: impl FnMut(&Handle<Image>, Part, &[u8]) -> bool,
+    ) -> usize {
+        let mut queue = self.get();
+        while let Some(layer) = queue.front_mut() {
+            let side = (layer.side >> layer.level).max(1);
+            let size = side as usize * side as usize * 4;
+            if spent > 0 && cap.is_some_and(|cap| spent + size > cap) {
+                break;
+            }
+            let part = Part {
+                layer: layer.layer,
+                level: layer.level,
+                side,
+            };
+            if !write(&layer.array, part, &layer.data[layer.at..][..size]) {
+                break;
+            }
+            spent += size;
+            layer.at += size;
+            layer.level += 1;
+            if layer.level == layer.levels {
+                queue.pop_front();
+            }
+        }
+        spent
+    }
+}
+
+#[cfg(test)]
+impl LayerQueue {
+    /// Sends one frame's worth, as if the renderer had.
+    pub(crate) fn send_a_frame(&self) -> usize {
+        let cap = Settings::get().texture_bytes_per_frame();
+        self.send(0, cap, |_, _, _| true)
+    }
+}
+
+/// Writes waiting layers with what the frame's other textures left of the
+/// cap.
+fn write_layers(
+    cap: Res<TextureCap>,
+    layers: Res<LayerQueue>,
+    images: Res<RenderAssets<GpuImage>>,
+    queue: Res<RenderQueue>,
+    mut limiter: ResMut<RenderAssetBytesPerFrameLimiter>,
+) {
+    let spent = limiter.bytes_written.get_mut();
+    *spent = layers.send(*spent, cap.0, |array, part, data| {
+        let Some(image) = images.get(array) else {
+            return false;
+        };
+        queue.write_texture(
+            TexelCopyTextureInfo {
+                texture: &image.texture,
+                mip_level: part.level,
+                origin: Origin3d {
+                    z: part.layer,
+                    ..default()
+                },
+                aspect: TextureAspect::All,
+            },
+            data,
+            TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(part.side * 4),
+                rows_per_image: Some(part.side),
+            },
+            Extent3d {
+                width: part.side,
+                height: part.side,
+                depth_or_array_layers: 1,
+            },
+        );
+        true
+    });
+}
+
 /// The cap for this frame's textures, from the settings.
 #[derive(Resource, Clone, Copy)]
 struct TextureCap(Option<usize>);
@@ -136,6 +302,8 @@ pub(crate) struct GpuPacingPlugin;
 impl Plugin for GpuPacingPlugin {
     fn build(&self, app: &mut App) {
         let settings = *Settings::get();
+        let layers = LayerQueue::default();
+        app.insert_resource(layers.clone());
         let Some(render) = app.get_sub_app_mut(RenderApp) else {
             return;
         };
@@ -143,6 +311,7 @@ impl Plugin for GpuPacingPlugin {
             // Replaces Bevy's defaults: its allocator reads these each frame.
             .insert_resource(settings.mesh_allocator())
             .insert_resource(TextureCap(settings.texture_bytes_per_frame()))
+            .insert_resource(layers)
             .init_resource::<FrameUploads>()
             .add_systems(
                 Render,
@@ -150,9 +319,12 @@ impl Plugin for GpuPacingPlugin {
                     cap_textures
                         .in_set(RenderSystems::PrepareAssets)
                         .before(prepare_assets::<GpuImage>),
+                    write_layers
+                        .in_set(RenderSystems::PrepareAssets)
+                        .after(prepare_assets::<GpuImage>),
                     uncap_before_meshes
                         .in_set(RenderSystems::PrepareAssets)
-                        .after(prepare_assets::<GpuImage>)
+                        .after(write_layers)
                         .before(prepare_assets::<RenderMesh>),
                 ),
             );
@@ -307,6 +479,54 @@ mod tests {
         // 0 KiB means no texture limit.
         let unlimited = Settings::parse(&text("2.0", "4", "0")).unwrap();
         assert_eq!(unlimited.texture_bytes_per_frame(), None);
+    }
+
+    #[test]
+    fn array_layers_go_a_level_at_a_time_within_the_cap() {
+        let queue = LayerQueue::default();
+        let mut images = Assets::<Image>::default();
+        let (first, second) = (images.add(Image::default()), images.add(Image::default()));
+        // Two layers of 8 x 8 texels, two levels deep: 256 and 64 bytes.
+        for layer in 0..2 {
+            queue.push(&first, layer, (8, 2), vec![layer as u8; 320]);
+        }
+        queue.push(&second, 0, (2, 1), vec![7; 16]);
+        let frame = |spent: usize, cap: Option<usize>| {
+            let mut sent = Vec::new();
+            let spent = queue.send(spent, cap, |_, part, data| {
+                assert_eq!(data.len(), (part.side * part.side * 4) as usize);
+                sent.push((part.layer, part.level, data[0]));
+                true
+            });
+            (spent, sent)
+        };
+        // A frame that sent other textures leaves what does not fit; one
+        // that sent none sends a level, even past the cap.
+        assert_eq!(frame(50, Some(300)), (50, vec![]));
+        assert_eq!(frame(0, Some(100)), (256, vec![(0, 0, 0)]));
+        assert!(queue.waiting(&first) && queue.waiting(&second));
+        assert_eq!(
+            frame(0, Some(320)),
+            (320, vec![(0, 1, 0), (1, 0, 1)]),
+            "levels and layers share a frame while they fit"
+        );
+        // An array the renderer has not made yet waits, and loses nothing.
+        assert_eq!(queue.send(0, None, |_, _, _| false), 0);
+        assert!(queue.waiting(&first));
+        assert_eq!(frame(0, None), (80, vec![(1, 1, 1), (0, 0, 7)]));
+        assert!(!queue.waiting(&first) && !queue.waiting(&second));
+        assert_eq!(frame(0, None), (0, vec![]));
+    }
+
+    #[test]
+    fn a_frames_worth_of_layers_is_enough_to_wait() {
+        let queue = LayerQueue::default();
+        assert!(!queue.full());
+        let cap = Settings::get().texture_bytes_per_frame().unwrap();
+        queue.push(&Handle::default(), 0, (2048, 1), vec![0; 2048 * 2048 * 4]);
+        assert!(2048 * 2048 * 4 >= cap && queue.full());
+        queue.send(0, Some(cap), |_, _, _| true);
+        assert!(!queue.full());
     }
 
     #[test]

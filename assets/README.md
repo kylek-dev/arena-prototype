@@ -1,23 +1,118 @@
 # Asset provenance
 
+## Spell sounds (2026-12-17, not in this repository)
+
+The sounds that `assets/data/sounds.toml` names
+([ADR 0135](../docs/decisions/0135-game-audio.md)). **They are stored
+privately and must never be committed, encoded copies included**: their terms
+allow them inside the game but not as separate audio files, and this
+repository is public. They are read from `$PITBORN_PRIVATE_ASSETS/audio/`, by
+default `../pitborn-assets/audio/` beside the repository.
+
+- **Tool:** ElevenLabs sound effects, model `eleven_text_to_sound_v3`, prompt
+  influence 0.5, generated on 2026-12-17 on a paid plan; original prompts, no
+  source recordings. The user chose the lance's takes by ear on 2026-12-17
+  (version 1 with the rotating grit and crack layers), and those of Rift Bolt
+  (version 1), Fold Shut (version 3), Seam Collapse (version 3) and Seamrend
+  (version 1), generated on 2026-12-18, that day. Of the Riftcaller's other
+  spells, generated the same day, the user chose Score the Air, Stepthrough
+  (version 1), Ashfall Breach (2), Soundless Rift, Repulse Seam, Interstice,
+  Warp Mantle, Reknit, Frictionless, Bent Haven, Brimming, Pocket Fold and
+  Unthread (3), Elsewhere, Stretched Mile, Misplace, Pare Away and Crossing
+  Seam (2); the number in a sound's name is that of its take, 4 to 6 for the
+  second round's versions 1 to 3.
+- **Made ready** by `scripts/audio/prepare_sounds.py` as
+  `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
+  as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
+
+| Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ashfall-breach/hit-5` | `78c5bd262f8b8e090bbf22f9b5d9a643803fdba90ce94e801ec2f693f6dac2ab` | `387a9057940b1a8de76e8fb74cd5f446836785b412fd86be995b3805eb01075f` |
+| `ashfall-breach/open-5` | `e5617a982b3697b0d18e0be58a9f4f0e8557ebbdf92de014a9cb5b5df46d08ac` | `b4a3056ccbaf099eb81234f9807a3443d37ef7544ae82c493dbd7cd78494949b` |
+| `bent-haven/end-3` | `6bf389b6e342b36be309ae8098b96c02706291456047fcefebaefc47c4b0e00a` | `6075584142c7caca03aea216b46821e5352cf0ce1a95da43832936b58f3ae4c2` |
+| `bent-haven/open-3` | `9a117d9dceb2b7e6905d9ec5e559387ff6be517433806f8befb9c54595e0de3b` | `8bb204d6dab881d6a5c8c1a2e16f9eb5b4c2b660dcaa4b096d84ae09868ee4a3` |
+| `brimming/start-3` | `f953ca10ed925dade0b7d5c3e8e2ec3d44839dc6aeabb6ad90f6797b2cd2cab8` | `0d40a4308302a3a1c8d5f82a6f79d1d8904a4d58781bcb841446b6320994c60c` |
+| `crossing-seam/arrive-5` | `8c7de6052f1bd6261e2ee783875f50fb73cb96cbebd8403362f0e4fcd5e99ab8` | `99ea526176f6cab85d3f749e0bafb1cee2d267aff2726f2c7c2361908de3049b` |
+| `elsewhere/charge-5` | `86bdea01abb0325638f47860dfd1d8b04a52c0e02394a81281e10e21bc0c4cd7` | `5fc92116f87782290faf83850fb290bd3bfefa54b542fa8bbc5c26bf6a42575c` |
+| `elsewhere/hit-5` | `d388d70b460fe2fb32636bc149811034433d54f91627deaa6402ea4eb4ba3d0e` | `250cd252b6793001a0dc3b90660a2280cef94ac91aa149967cac8630177915cf` |
+| `fold-shut/aftermath-3` | `a6663a0289b3dd7290aff27bf6c93c76dd84c618952ddc72be48c23b8e1d4c09` | `c6528a9eaa7c53f56300bd3fecce80489bb533325e0010ca0aacc749fb520a96` |
+| `fold-shut/charge-3` | `1ed56b169755f74374411049a6c04daafd8e6ffbd4a175524d8f2d54b78a57bb` | `f2606998d441e63729546fc10562c0acc3c6f5410562ad96693d1695d5cdde62` |
+| `fold-shut/hit-3` | `c061f858608252d26bc15743348d3329e7290f7e40524bfe800c189702eb21b9` | `f231843adef4d3113ed7fdab6cdfaf86b1de49dfcdfb72ca704e294c92695efe` |
+| `frictionless/release-3` | `7feb27f5f2babd727f20a6e9faa2088da00d0ea22df1dfd4c560a0259a33b452` | `c969280a051092c49e9f1518012717a77adf8d5bf7dc015158154925f44ef64c` |
+| `interstice/end-3` | `bd3e7f4982254007cb06e64bffe4531f5526ce89ffca495ce6ee69b50fecbb72` | `8eb811b2544dfceb1a2b25ef1cef0dc53003b81dec0b47cecef44e6b350f1340` |
+| `interstice/release-3` | `bc7d22a1772a24af39659f44e943632ea32db82e197901fa22c1be42ecf15524` | `bcf2b772fb955dbe84456e5bca9d05d846b2d2341ea74ca10791454cbb142709` |
+| `misplace/hit-5` | `2476853d9654ccc57c35e5a2e30069cc3940ce54026994463c1d0766225977e1` | `32d7c3c55059b8ad9d60c6efd4ccb94ddf4e03d8112d5bcc81e8df9d4bce6fbe` |
+| `misplace/leave-5` | `bc70b4dbfda37fb1cbbee8f3e2c081594e92d827f448afd90cc09d5c43f05c92` | `e724e85f43dbf256936b5f39d9985ad7815faa09d28287bc764876f5c2157ef9` |
+| `pare-away/hit-5` | `895a526dc21f2aa102a513c5004e93062474226e681b1b4caed174f27fa92cca` | `dec08d01aa221399759ea3dbaeb2087ec0de26e904da29dbba98fd74cc62075c` |
+| `pare-away/release-5` | `bd0266397a36a00083939598d44350efa86e2dbaf1397e9baac96185b46a1110` | `a98eaf706a96ba57ee58ec31697725413ad2a5ec5caf9e986d0be857ab1a1acd` |
+| `pocket-fold/hit-6` | `82b53822070ee92fba56827bb39ebbc5a3609bc5f1c2aeded1d0430f28099467` | `7228818c1047be5fef4922fadda74d134da9a1040bce787a490bf02257889371` |
+| `reknit/release-3` | `5fc218fed14434170a3d5be7ca67e53a09e6770942ba90b91292034ae34b10ff` | `5ae62dd5f0f95c495c3b0c799c0e98fdc88131c351cc1ad7cf6d75ad31ae65ea` |
+| `repulse-seam/release-3` | `767f961d06edbcc9a667529123832184d03ef87bbe25ee6007c27421c7b2ab46` | `09a4f8efac27bf8aff18726a25eb178536ebbb08fd7fb3ee7069d9acdbd2b62d` |
+| `rift-bolt/charge-1` | `ca171f60d84973cd60973afd5964933f4c202671dc82f33cbde85bf9c072cc3f` | `b79bf0c1203e7778bcdc7c59bc9c76e11cbdb25e2d61d22cc43a4df0ef28c3f7` |
+| `rift-bolt/hit-1` | `9a2981b531d4895273180f2385a4e44ad44786b0314d7f432031287ef6cca414` | `2b35096650ebe5115c6a4017f37352b0c1f9a390e963288bd8087539b3f82bb9` |
+| `rift-bolt/release-1` | `61bfa64dbb078577aca2da2e428774cba010be48d36cce2ec0cf13b5e8338182` | `1e519e22b96324f7e80ee8b3697e0c33fe0cba14194a427c4f0275400a2a1ba6` |
+| `score-the-air/close-2` | `ed7ba41b4cc71bdd3f252fa0cd888b2bc38f1b0a95406e33e4118fafc3a5b7ab` | `42b3609edd5b71984b747520259f6862683cad943d34ef32401ad1802afac1b6` |
+| `score-the-air/open-4` | `a8cf027f8c3ea90ce8e1ff71e19e1beafd09db502c4a2ffdbe2da6424449b385` | `b96c85c1f7f73a81ad7121e373d783d92037c0e27ab65dccba1e59bd7bd7567b` |
+| `score-the-air/release-4` | `28b9e2e965d280bbb51ef36ce0ab736e6aa5775d957fd90d8fd78a4346d09ace` | `309253cbe7514427e37ceff8b4ec6940f0351f0b3f1f89dd7385387aaf1a90af` |
+| `seam-collapse/crush-3` | `f2ec276b12d1e122610a6ffdb92b71159885284b3b2fd8a354826b9566214582` | `dc943c77f6b6ae1a6c2b67accb4227111b3e248021d8bfaad83d506657551882` |
+| `seam-collapse/flare-3` | `7a99f13386a758027b691908e6ef2e77fb10e77c1cfb14cb9c9ff310981b695c` | `0737a605fd587d6fb6df21c737229392a333eb852e33f98abd7f25e1dc1da353` |
+| `seamrend/release-1` | `cbcf2bbca50f4b10235e0392d4a7c4ce3c2eae3c02b3303601e3dbf90a910ccc` | `2a38e8c1e1e164aee468072c923d9d9249985a6efce2c629e18f95be394af024` |
+| `soundless-rift/hit-3` | `a4145bd960a1799706fcab2d31d7d48df0d9d18d60ab999f75359eace7be32aa` | `a4823e3ddef98135a774e79a2e07e0898627d90736eda687e4af4e140b49bade` |
+| `stepthrough/arrive-1` | `2b8910ac89c81bf9e371d3c4625000cf21b4552e6013162de2add250e3ae6ff6` | `487502450e1511467950bf9ad0bf48dee37068645b89c5c01d2d240df630f0ef` |
+| `stepthrough/leave-1` | `3e630d7891294b9c6141ba11c1c9f1f5974c3c7442fb5b5827e2f4e84cf52b88` | `bae9fe16e62498772abf91d03e23db0fc35ae1572a158edfaaba30106d4a6410` |
+| `stretched-mile/hit-5` | `cdbb69a1b4939347d4effbff4ae9bfa59e12fe7c8a91f648539f7be7e86a3e15` | `f9ea595561ca9855066b97da57ff55a902f7e49c2279bbdb04e53af61f0c1784` |
+| `stretched-mile/release-5` | `7c7f58ec2df2963a495e5dc20a349e06a8da576224fd704ee789102bfa828e6e` | `009dd0ac578dc13cd4951d93d1a357b79d1ca6bf439be1f82787bb91b1ad79cd` |
+| `sundering-lance/aftermath-1` | `36fd9a4ff455db79d9fa1531fae0912fce43d794c75b6a44e8b007ef2af8bbdc` | `cb44698efd186b0944e9e836f53fbaa993f766725457d538fcb55239cb449c72` |
+| `sundering-lance/charge-1` | `ec305052d0074517be19088921a9c1f82c956ab3ba08f14cde8e1a39382ed436` | `098485f1036251fb21f31ad93057f647c0c2f679bfc74f66803ec37b182ee9d0` |
+| `sundering-lance/charge-grit-1` | `9a311be2f7b18dd04cc52176c47d02f0cf4dbdbb8e93e3b8a20bd157ff39f725` | `0a7c637a96eaad21f300e2af4bf89c222b60e91682519adc3652feb4596fbfdf` |
+| `sundering-lance/charge-grit-2` | `349af26472766c1ee6a5c3c8b261fd1ef78e9e48880d48965d603d15b1480362` | `7dea9456506cc9e33d2682f3c53e41e3dc0a7bb2547007fc9f806b0372982f2d` |
+| `sundering-lance/charge-grit-3` | `be943daeb66ad49fdd50f4ff81d7e989562f9a12dba9d4fbbc32144a3315382d` | `a648e528ee2350609e06dfbbbbb70e4e5ec80f95518efc39f85eb0d924ae2e0b` |
+| `sundering-lance/hit-1` | `605811ddb6d4f2e409cc8c3ede7677af083f28f96e5945f79e6f257abbc5f322` | `827dc7ddea1c59a91e8163cd9f757032ff854dd92aa6e84c462b3f344d7a600d` |
+| `sundering-lance/hit-crack-1` | `47aadfc446db2b78bb49540b0d5b12c81f9d60ae686f06d0b9cb90b9aca9f97c` | `16c4f048034b16e25ac5a3d566baf0a2d0754ac7570a8afe99cac7e23d96501f` |
+| `sundering-lance/hit-crack-2` | `c9da01abdcff0c813b1c2464c6bb297834e7606be3f54ea96cd877a37dad66f5` | `7f9c9ea6632be4b27b741367f5512ac97b7301aa5f09fbabfe60b26e4b5171d9` |
+| `sundering-lance/hit-crack-3` | `ff3ccff83e7ee58323b402ec807a7fe3c95b2ed58f050acb7f69c566a8632563` | `79d7ba83c469f5a46ba095fb4f60b18ea9e77ee54fbc76cfdd22cd68a3084a49` |
+| `sundering-lance/release-1` | `cd4bebf4167ec98b0cda903c5dd0548a6a92a873c1e200ec923f2e5725a298da` | `57db50600415674ec2d6da044e2b45b95c298627b7a6021aa9e1da2600d25915` |
+| `unthread/hit-6` | `5c9a95fce64dfa08557ba185020fe9ab96ce64c0d9555763adb7aee67e09e4a9` | `411bd18d41d298dc7c160c682f2bd86e6d6698e7953892b58099211bf7c286c6` |
+| `unthread/release-6` | `6db7754a78afb46d6eb5369ef85d3f7aff2688ed68d857c799584ee5fade1eea` | `aa7c299bff3b91992e9b68bdd5ccdde3bbaaf5eac673abff17a52b2712e152fa` |
+| `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
+| `warp-mantle/release-3` | `44474f57d2070126289b9c9b74b4cb13776808ec67a583e32c4fa55f2336b361` | `dfdcd613fafb3b80bfe7a8e885dd4295ab25de38db3a54fe809eb30516f48264` |
+
 ## Spell effect textures and shapes (2026-12-17)
 
-`assets/vfx/effects.png` and `assets/vfx/shapes.glb`: the painted sprite
-layers and the effect meshes of the second-generation spell visuals
+`assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
+the simulated flipbooks, the single sprite layers and the effect meshes of the
+second-generation spell visuals
 ([ADR 0130](../docs/decisions/0130-spell-vfx-v2.md)). Original work; no
 downloaded or third-party assets.
 
 - **Shapes** (`shapes.glb`, SHA-256
-  `a76b8e35dd46a20d06b7340b9d89d3d42b36fc06ff075a8c9a3c7c9eb4bda173`):
+  `c0223d579254ca300e2580bef65dbd00acc2b2672903d08cc4de5e2afa6c5fce`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
-  positions, normals and UVs only.
-- **Layers** (`effects.png`, sixteen 256 px layers stacked, linear data:
-  red heat, green erosion, alpha coverage): drawn by
-  `scripts/vfx/make_effect_textures.py` from seeded noise (noise, glow,
-  flare, spark, ember, ring, streak, energy, shard, circle, flame, mote),
-  except four painted from masters:
+  positions, normals and UVs only. Eight broken ones since 2026-12-18, the
+  same way with seeds of their own and flat faces: gap, gap_rim, crystal,
+  blade, splinters, chunk, broken_ring and broken_dome, 60 to 240 triangles.
+- **Flipbooks** (`sheets.png`, five 2048 px sheets stacked, linear data: red
+  heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
+  `3e65ce4e853c931545f16cb9586e2cdff77498fc9e48b35dd9aa1fcee124b10a`): `fire-burst`,
+  `fire-lick`, `smoke` and `dust-roll` from our own 3D fluid simulation
+  (`scripts/vfx/fluid.py`, PyTorch 2.7.1 on the GPU, fixed seeds), `shatter`
+  from splinters modelled and rendered by `scripts/vfx/render_shatter.py` in
+  Blender 5.3 (Cycles on the processor, fixed seed); packed by
+  `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
+  card may differ in the last digits, not in the look.
+- **Layers** (`effects.png`, thirty-three 512 px layers stacked, linear data: red
+  heat, green erosion, alpha coverage; SHA-256
+  `671b4f4d1ed319509fc5fa74fe4fedad1d462f1930979ac55ca419f18a409267`): made by
+  `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
+  fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
+  `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
+  too until later on 2026-12-17; they are simulated now, and their masters
+  are kept only as a record. `rough-glass`, `torn-rim` and `broken-pane`
+  (2026-12-18) are drawn from seeded noise and cracks alone; they were added
+  with `--only rough-glass torn-rim broken-pane`, which keeps every other
+  layer's pixels as they are and needs neither masters nor simulations:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the
@@ -47,11 +142,25 @@ downloaded or third-party assets.
     `burst.png` `40f5b1cf8431c81c50be134cfb4107f48156ae2433f4766c4b640c302208383d`,
     `wisp.png` `32c81b681ec82b6523a37b6104e79b00044fd0377bdf2f512b2b46c813633308`,
     `crack.png` `6014d2b9c546431458ec69f8b7b7591f61e621ad231cfe1ee32c4882b76500fc`.
-  - Prepared by the script: resized to 256 px, brightness as coverage and
+  - Prepared by the script: resized to 512 px, brightness as coverage and
     its brightest part as heat; colour comes only from palette swatches in
     `assets/data/visuals.toml` at draw time.
-- **Status:** in use for the Riftcaller pilot; pending the user's review in
-  both browser builds.
+- **Style references** for the flipbooks and new layers were pictures the
+  user supplied, kept outside the repository and used only to judge the way
+  light is drawn (fine streaks, solid silhouettes); nothing was copied or
+  traced from them.
+- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy,
+  opencv and pillow; heavy steps under `scripts/with-lock.sh`):
+  `$PY scripts/vfx/make_flipbooks.py --sim fire-burst fire-lick smoke dust-roll`,
+  `$PY scripts/vfx/layer_fluids.py`,
+  `blender -b --factory-startup -P scripts/vfx/render_shatter.py`,
+  `$PY scripts/vfx/make_flipbooks.py --pack`,
+  `$PY scripts/vfx/make_effect_textures.py`, then
+  `$PY scripts/vfx/check_sheets.py`.
+- **Status:** shapes and the sixteen older layer names in use for the
+  Riftcaller pilot; the flipbooks and new layers drawn by Sundering Lance,
+  Rift Bolt and Fold Shut, whose looks the user approved on 2026-12-18.
+  WebGL2 not yet reviewed.
 
 ## Hub town wall texture (2026-12-06)
 
@@ -293,7 +402,7 @@ dressed hub ([ADR 0063](../docs/decisions/0063-dressed-hub-town-square.md)).
 
 ## Cursor (2026-12-17)
 
-`assets/ui/cursor.png` (30 x 32) and `assets/ui/cursor@2x.png` (60 x 64, for
+`assets/ui/cursor.png` (19 x 32) and `assets/ui/cursor@2x.png` (39 x 64, for
 high-DPI screens): the game's mouse cursor, an ornate arrow with a glowing
 crystal tip, gold filigree on dark stone and a ring of runes round its
 handle. `web/src/styles/cursor-art.css` gives its click point, the crystal's
@@ -306,8 +415,9 @@ hand would show.
   not establish exclusive rights.
 - **Master** (in the gitignored `assets/ui/source/`), SHA-256:
   `cursor.png` `bcdc1d6972ac995d98864c5bb3d1368d4a10b46cd265feb9db4018e6fdf8de0c`.
-- **Prepared** by `scripts/prepare_ui_art.py`: cropped to the art (alpha
-  above 8 of 255), Lanczos downscale to 32 and 64 px tall, light unsharp
+- **Prepared** by `scripts/prepare_ui_art.py`: turned 15 degrees clockwise
+  (the user's request of 2026-12-18), cropped to the art (alpha above 8 of
+  255), Lanczos downscale to 32 and 64 px tall, light unsharp
   mask, PNG. Colours as generated, not remapped to the palette.
 - **Status:** in use for review; not yet accepted in the browser.
 
@@ -2954,6 +3064,10 @@ proprietary game animations or motion capture. The authoring script scales
 analytic leg poses to reference limb lengths and bakes ordinary glTF keys.
 Source mannequins/downloads are not modified. No QAL race data is redistributed.
 See [reuse instructions, hash, provenance and validation](animations/README.md).
+
+### Casting clips (2026-12-17)
+
+`assets/animations/casting/meshy-human-male.glb` and `meshy-human-female.glb`: six original keyframed clips each (a charge and a release for Rift Bolt, Sundering Lance and Fold Shut) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/cast_clips.py`, `cast_clip_keys.py`, Blender 5.3 headless), at the user's request, after concept frames the user approved; no motion capture, generated motion or paid service. New curves MIT; the skeleton and the Idle pose they start from are Quaternius', CC0. See [the casting clips' README](animations/casting/README.md) and [ADR 0134](../docs/decisions/0134-spell-performances.md).
 AI assistance does not establish exclusive rights. Human browser review is
 pending despite numerical checks and Blender pose inspection.
 

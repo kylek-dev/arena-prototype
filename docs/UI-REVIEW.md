@@ -912,3 +912,45 @@ The icon unit tests (70 Python tests, and `test_prepare_icons.py`'s 10 image tes
 - **Performance.** The `?debug` panel with several Riftcallers casting in practice: no frame rate drop against another class.
 
 Automated Rust tests (schema, particle determinism and caps, the Riftcaller's looks) passed locally; the looks were inspected on the native lab contact sheet and in headless Chromium captures as a one-off diagnostic (software rendering; see the ADR's Evidence), not in a real browser on a GPU.
+
+2026-12-17: **pending human review.** Settings → Graphics → Effects has a new row, **Camera shake** (0 to 100%, [ADR 0133](decisions/0133-camera-shake.md)), the same slider row as Interface scale. Check: it reads 100% (0% with the system's reduced motion on) until moved, is kept after a reload, stays as it is when a preset is picked, and goes back with **Reset graphics**. Vitest tests cover the preference; no browser was run.
+
+2026-12-18: **pending human review, by ear and by eye.** The game's first sounds ([ADR 0135](decisions/0135-game-audio.md)): Sundering Lance, a **Sound** section in Settings → Game, and a mute key. docs/BROWSER.md (Sound) says how to build with them. No one has listened to it in the game yet. Check:
+
+- **The spell.** The charge builds for the whole cast and stops as it completes, the release cracks with the launch, the hit lands with the burst and not before, the aftermath settles quietly after it. Against the approved mixes the balance should be the same. Cast it many times: the grit and the crack change each time.
+- **Cut short.** Move, stop the cast, get interrupted or die mid-charge: it fades at once, with no click and no release. Under haste or pushback it still ends with the cast, at the same pitch.
+- **Place.** An enemy to the left is heard on the left as the camera turns; zooming does not change the loudness; a far fight is fainter. Your own casts and those aimed at you stand out a little.
+- **Stealth.** An enemy that slips into stealth mid-cast goes silent at once, and makes no sound while you cannot see it.
+- **Many at once.** A 3v3 with several lances stays clear, without crackling or a wall of noise.
+- **Loading.** No crackle in other audio playing during and after the loading screen.
+- **Settings.** Both volumes act while dragging; mute and M always agree; everything is kept after a reload; switching tabs silences and restores it. The section uses the same rows and checkboxes as Graphics. In a build without the sounds it says that this copy has none.
+- **The key.** M shows "Sound muted" / "Sound on" where the nameplate keys show theirs, in the hub, in a match and while spectating (spectators did not have that message line before), and does nothing while typing in chat.
+
+Automated Rust and Vitest tests cover the rules of all this against a stand-in for the browser's audio; no real browser was run.
+
+2026-12-17: **pending human review.** Spell performances ([ADR 0134](decisions/0134-spell-performances.md), proposed): Rift Bolt, Sundering Lance and Fold Shut have a charge and a release of their own on both finished bodies (docs/BROWSER.md scenario 90). What to check:
+
+- **Readable from behind at game distance.** The throw clears the right shoulder; the heavy cast's pull and drive show on both sides of the body. Fold Shut's fists meet in front of the chest, so from behind only the elbows, the bowed head and the sinking body tell it.
+- **Weight and timing.** Does the strike land with the projectile? Is Sundering Lance clearly the heaviest?
+- **The hold.** A long cast trembles and breathes in its end pose: alive, not shaking.
+- **The effects at the hands.** They gather at the held hands and leave from the strike (`[body.hands]` in visuals.toml, ADR 0132). Do they sit in the hands, and does the jump from hold to strike read as the throw?
+
+2026-12-18: **pending human review.** Fold Shut, rebuilt to its approved concept ([ADR 0132](decisions/0132-cinematic-spell-vfx.md)); reviewed by the agent in native films only, no browser was run. Film it with `cargo run -p arena-proclab -- --vfx-lab fold-shut --film DIR`, or open `?vfxlab=fold-shut`. What to check:
+
+- **The close.** While the cast fills, two rings of tall tears draw in on the target, the air between them bending. They follow it, stop at once if the cast is cut short, and are not drawn when the target is hidden from this player.
+- **The snap.** One thin upright white line for a few frames with fire off its edges, not a wide beam; the flash never hides who was hit.
+- **From behind.** A tear at each fist shows on both sides of the caster until the fists meet.
+- **After.** Smoke and dust gone in about a second, the thread of light in about as long; the crack in the floor cools by 2.6 s.
+- **WebGL2.** Nothing bends there; the tears alone must carry the close.
+
+2026-12-18: **pending human review.** The Tear and the four spells round it ([ADR 0136](decisions/0136-the-tear.md), the user's approved concept "standing" with four changes): the Tear is a slim wound of broken black glass with a violet night inside. Open the VFX lab (`?vfxlab=riftcaller`) and play a Riftcaller in practice, in both the WebGPU and WebGL2 builds (docs/BROWSER.md scenario 91). Check:
+
+- **Whose it is.** At game distance and from every side, teal for your team and ember for the other, also with several standing, on pale and on shaded floor. Violet is only inside.
+- **Another place.** Walk round one: the stars, the mist and the night slide against each other, and the outline changes; it is never a flat card.
+- **Rough enough.** The glass and the splinters look like broken rock, not like a smooth dark frame.
+- **Calm.** Standing, it does not draw the eye from the fight. Too quiet, or too bright?
+- **Going through.** Stepthrough and Misplace: the same wound where the body stood and where it comes out; does the link between the two places read without a line?
+- **Seam Collapse.** The marked floor is the true 5 m; the 0.4 s is enough to see it, for both teams; the crush feels heavy.
+- **Performance.** The `?debug` panel with six Tears in view: no frame rate drop.
+
+2026-12-18: **pending human review.** The crowd control icon fills the round portrait, its seconds over it (the user's request: "it does not fit to the whole portrait like it should and it shows the number under instead of ontop of the icon"). The spell's icon covers the socket's whole opening inside the stone rim, and the seconds sit large and white over its middle, with a black outline and a soft dark spot behind them. This replaces the small icon above a number tablet of 2026-12-16 for crowd control only: a school lockout and an unseen enemy keep their glyphs, and a bare frame keeps its small icon beside the name. The agent rendered the player, target and two-resource frames with whole and tenths of seconds in headless Chromium. Check in the hub: Pocket Fold or Soundless Rift on a training dummy.

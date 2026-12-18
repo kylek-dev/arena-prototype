@@ -108,7 +108,10 @@ the user's machine):
   `assets/data/loading.toml`, 8 MiB): `crates/arena-client/src/loading.rs`
   sets Bevy's `RenderAssetBytesPerFrameLimiter` just before textures are
   prepared and lifts it before meshes. Textures past the cap wait a frame;
-  one always goes (the largest is the sky's 25 MB). Meshes are never held:
+  one always goes (the largest is the sky's 25 MB). The spell effects'
+  texture arrays, far larger, are filled a mip level at a time within the
+  same cap since 2026-12-18 ([ADR 0132](0132-cinematic-spell-vfx.md)).
+  Meshes are never held:
   meshes Bevy's cap held back were never drawn when it was tried on
   2026-12-11, and its mesh allocator writes their data on arrival anyway.
 - **No texture is uploaded twice.** Right after each frame's asset events,

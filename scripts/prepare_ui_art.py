@@ -359,6 +359,9 @@ CURSOR = {
     "alpha": 8,
     # The crystal's tip in the master's pixels: where a click lands.
     "tip": (313, 270),
+    # Degrees clockwise: the art points further left than an arrow should.
+    "turn": 15,
+    # No taller: browsers drop a cursor over 32 px near the window's edge.
     "height": 32,
 }
 
@@ -366,6 +369,13 @@ CURSOR = {
 def cursor():
     spec = CURSOR
     master = Image.open(SOURCE / spec["master"]).convert("RGBA")
+    turn = np.deg2rad(spec["turn"])
+    from_mid = np.array(spec["tip"]) - np.array(master.size) / 2
+    master = master.rotate(-spec["turn"], Image.BICUBIC, expand=True)
+    tip = np.array(master.size) / 2 + (
+        from_mid[0] * np.cos(turn) - from_mid[1] * np.sin(turn),
+        from_mid[0] * np.sin(turn) + from_mid[1] * np.cos(turn),
+    )
     alpha = np.asarray(master.getchannel("A"))
     x0, y0, x1, y1 = bbox(alpha > spec["alpha"])
     art = master.crop((x0, y0, x1, y1))
@@ -379,8 +389,8 @@ def cursor():
         out = OUT / name
         image.save(out, "PNG", optimize=True)
         print(f"{out.relative_to(ROOT)}: {width}x{height}, {out.stat().st_size:,} bytes")
-    tip_x = max(0, round((spec["tip"][0] - x0) * scale))
-    tip_y = max(0, round((spec["tip"][1] - y0) * scale))
+    tip_x = max(0, round((tip[0] - x0) * scale))
+    tip_y = max(0, round((tip[1] - y0) * scale))
     lines = [
         "/* The game's cursor (assets/ui/cursor.png and its double for high-DPI",
         "   screens) with its click point at the crystal's tip, in CSS pixels;",

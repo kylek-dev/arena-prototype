@@ -426,6 +426,7 @@ export function validateConfig(value: unknown): Config {
     "inventory",
     "combatLog",
     "deathRecap",
+    "toggleMute",
   ]) {
     if (
       !(action in rawBindings) &&

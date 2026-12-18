@@ -63,7 +63,12 @@ pub(crate) enum Footprint {
 /// The circle of an area, if it is one (also the spell visuals' glyph
 /// size, ADR 0122).
 pub(crate) fn radius(area: &GroundArea) -> Option<u32> {
-    match area.spell.spell().area.as_ref()?.shape {
+    radius_of(area.spell)
+}
+
+/// The radius (mm) of the circle `spell` lays, if it lays one.
+pub(crate) fn radius_of(spell: arena_sim::spells::SpellId) -> Option<u32> {
+    match spell.spell().area.as_ref()?.shape {
         Shape::Circle { radius, .. } => Some(radius),
         _ => None,
     }
@@ -87,6 +92,30 @@ pub(crate) fn decals(arena: &Arena) -> Vec<Decal> {
                     },
                     hostile,
                     phase: area.phase(),
+                })
+            })
+        })
+        .collect()
+}
+
+/// The circle round each anchor that flares (ADR 0117: Seam Collapse's
+/// 5 m round every Tear, in the 0.4 s before it), in its warning: where
+/// the spell will catch, in its owner's side's colour. For every viewer,
+/// as the anchors are.
+pub(crate) fn flaring(arena: &Arena) -> Vec<Decal> {
+    let own = arena.team(0);
+    let fighters = arena.fighters().iter().enumerate();
+    fighters
+        .flat_map(|(owner, fighter)| {
+            let hostile = arena.team(owner) != own;
+            fighter.anchors.iter().filter_map(move |anchor| {
+                Some(Decal {
+                    at: world(anchor.centre),
+                    footprint: Footprint::Circle {
+                        radius_mm: crate::spell_vfx::circle(anchor.flare?.spell)?,
+                    },
+                    hostile,
+                    phase: Phase::Warning,
                 })
             })
         })
@@ -265,6 +294,7 @@ pub(crate) fn place(
         return;
     };
     let mut decals = decals(&practice.arena);
+    decals.extend(flaring(&practice.arena));
     decals.extend(casting(&practice.arena, |actor| practice.shows(actor)));
     for (part, mut transform, mut visibility, mut mesh, mut material) in &mut parts {
         let Some(decal) = decals.get(part.index) else {
@@ -560,5 +590,43 @@ mod tests {
         let hidden = parts(&mut app);
         assert_eq!(hidden.len(), 4);
         assert!(hidden.iter().all(|(_, _, v, _)| *v == Visibility::Hidden));
+    }
+
+    #[test]
+    fn a_flaring_anchor_shows_its_spells_true_circle_in_its_owners_side() {
+        use arena_sim::anchors::{Anchor, AnchorKind, Flare};
+        let collapse = SpellId::named("seam_collapse");
+        let seated = Arena::seated(
+            arena_map::colosseum().layout,
+            &[Class::Riftcaller, Class::Riftcaller],
+        )
+        .unwrap();
+        let with = |owner: usize, flare: bool| {
+            let mut fighters = seated.fighters().to_vec();
+            fighters[owner].anchors = vec![Anchor {
+                kind: AnchorKind::named("tear").unwrap(),
+                centre: Position { x: 2_000, z: 0 },
+                remaining_ticks: 200,
+                flare: flare.then_some(Flare {
+                    spell: collapse,
+                    remaining_ticks: 8,
+                }),
+            }];
+            flaring(&Arena::restore(seated.layout().clone(), 0, fighters, None).unwrap())
+        };
+        assert!(with(0, false).is_empty(), "an idle Tear marks no floor");
+        for owner in [0, 1] {
+            let decals = with(owner, true);
+            let [ring] = &decals[..] else {
+                panic!("{decals:?}");
+            };
+            let Footprint::Circle { radius_mm } = ring.footprint else {
+                panic!("{ring:?}");
+            };
+            assert_eq!(radius_mm, 5_000);
+            assert_eq!(ring.hostile, owner == 1);
+            assert_eq!(ring.at, Vec3::new(2.0, 0.0, 0.0));
+            assert_eq!(ring.phase, Phase::Warning);
+        }
     }
 }

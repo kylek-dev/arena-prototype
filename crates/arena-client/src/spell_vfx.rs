@@ -23,8 +23,8 @@
 //! the Tidesinger's Call and Response). Every effect list has a
 //! fixed capacity from the registry's limits (the oldest goes first), and
 //! all of it is written into one additive, unlit mesh rebuilt in reused
-//! buffers: no entity or allocation churn, no lights (WebGL2 keeps one),
-//! one draw.
+//! buffers: no entity or allocation churn, no lights, one draw. (The
+//! second generation, `fx`, has a few lights and a second mesh of its own.)
 //!
 //! A look may also sweep a weapon's arc around its caster, tint itself
 //! apart from its school and ask the caster's character for a clip
@@ -45,6 +45,7 @@
 //! area where it was placed, a hidden owner's included (ADR 0112). So do
 //! ground anchors (ADR 0117): an anchor's look's motes about it, and a
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
+mod edges;
 pub(crate) mod fx;
 pub(crate) mod fx_data;
 mod geometry;
@@ -68,11 +69,14 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{FighterVisual, Practice, lightning, world};
+use crate::{FighterVisual, Practice, character_animation::Controller, lightning, world};
 use fx::{Ctx, Fx, Run};
 use fx_data::At;
 use geometry::Geometry;
-use registry::{ClipName, Limits, Look, Registry};
+use registry::{Body, ClipName, Limits, Look, Registry};
+
+/// The age (s) a burst may have on the frame its projectile arrives.
+const LANDED: f32 = 0.02;
 
 /// Points a movement trail keeps (one sampled per few centimetres moved).
 const TRAIL_POINTS: usize = 16;
@@ -161,6 +165,17 @@ pub(crate) struct Projectile {
     flight: Option<f32>,
     /// On its way back from `target` to `actor`'s hand.
     pub back: bool,
+    /// Nothing came of it (a purge with nothing to take): it flies, and
+    /// arrives without its impact.
+    empty: bool,
+}
+
+impl Projectile {
+    /// Its seed, and how far along it is (0 to 1), for its sound.
+    pub(crate) fn flight(&self) -> (u32, f32) {
+        let along = self.flight.map_or(0.0, |flight| self.age / flight);
+        (self.seed, along.clamp(0.0, 1.0))
+    }
 }
 
 /// A burst on `unit`, following it.
@@ -170,8 +185,38 @@ pub(crate) struct Impact {
     pub of: Of,
     /// Of the part's size: 1 for a direct blow, less for a pulse.
     pub scale: f32,
+    /// Who struck it, for a blow from another unit the viewer was shown:
+    /// where the blow came from ([`Began::line`]). `None` for a pulse over
+    /// time, a burst of the unit's own, or a hidden caster's blow.
+    pub actor: Option<usize>,
+    /// Whether it is a blow landing, not a pulse over time or a burst of
+    /// the unit's own: only a blow holds the characters (`hit_pause_ms`).
+    direct: bool,
     seed: u32,
     age: f32,
+    /// Where it began, taken on the first frame it is drawn.
+    began: Option<Began>,
+}
+
+impl Impact {
+    /// Notes a spell's direct blow for the sounds (ADR 0135) as it is seen
+    /// to land; a pulse over time is not one.
+    fn heard(&self, moments: &mut Vec<crate::audio::Moment>) {
+        if let Of::Spell(spell) = self.of {
+            let (unit, from) = (self.unit, self.actor);
+            let landed = crate::audio::Moment::Landed { unit, from, spell };
+            crate::audio::note(moments, landed);
+        }
+    }
+}
+
+/// Where a one-off moment began: its unit's stand then, for emitters that
+/// stay there (`pin`), and for a blow its line, from the caster's hand to
+/// the struck chest, both as they were drawn at the strike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Began {
+    place: fx::Place,
+    line: Option<(Vec3, Vec3)>,
 }
 
 /// A teleport's or swap's streak from where `unit` left to where it landed.
@@ -196,12 +241,14 @@ pub(crate) struct Trail {
     ended: Option<f32>,
 }
 
-/// A brief glow on the hand of a unit that just cast an instant spell.
+/// A brief glow on the hand of a unit that just released a spell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Flash {
     pub unit: usize,
     pub spell: SpellId,
     age: f32,
+    /// Where it began, taken on the first frame it is drawn.
+    began: Option<fx::Place>,
 }
 
 /// A weapon's arc swept around `unit`.
@@ -210,6 +257,8 @@ pub(crate) struct Swing {
     pub unit: usize,
     pub of: Of,
     age: f32,
+    /// Where it began, taken on the first frame it is drawn.
+    began: Option<fx::Place>,
 }
 
 /// The clip a look asked `unit`'s character to play, on `tick`
@@ -264,7 +313,22 @@ pub(crate) struct Effects {
     /// The second-generation effects (ADR 0130): the particle pool and
     /// this frame's sprites and meshes.
     pub(crate) fx: Fx,
+    /// The ground anchors drawn and their bursts (`anchor_markers.rs`).
+    pub(crate) rifts: crate::anchor_markers::Rifts,
+    /// The openings and endings of the lasting looks (ADR 0132).
+    pub(crate) edges: edges::Edges,
+    /// What was drawn since the sounds last listened (ADR 0135).
+    pub(crate) moments: Vec<crate::audio::Moment>,
+    /// How long each unit's animation stays frozen by a blow, in seconds,
+    /// by actor ([`Effects::holds`]).
+    holds: Vec<f32>,
+    /// The shakes asked of the view since it was last drawn: how hard, and
+    /// where.
+    shakes: Vec<(f32, Vec3)>,
 }
+
+/// Shakes kept for one frame; more would add nothing to a full one.
+const SHAKES: usize = 16;
 
 impl Default for Effects {
     fn default() -> Self {
@@ -281,7 +345,46 @@ fn push_capped<T>(list: &mut Vec<T>, cap: usize, item: T) {
     list.push(item);
 }
 
+/// Pushes `impact`; when `list` is at `cap`, the one furthest through its
+/// own life goes (the oldest of those that tie). Dropping simply the oldest
+/// would cut a scorch mark short for a spark that has all but gone out, and
+/// dropping the one with least left would let marks starve new sparks.
+fn push_impact(list: &mut Vec<Impact>, cap: usize, impact: Impact) {
+    if list.len() >= cap {
+        let registry = Registry::embedded();
+        let spent = |impact: &Impact| {
+            let life = registry
+                .look_of(impact.of)
+                .and_then(|look| look.parts.impact)
+                .map_or(1, |part| part.duration_ms);
+            impact.age * 1000.0 / life as f32
+        };
+        let mut most = (0, f32::NEG_INFINITY);
+        for (i, held) in list.iter().enumerate() {
+            let spent = spent(held);
+            if spent > most.1 {
+                most = (i, spent);
+            }
+        }
+        list.remove(most.0);
+    }
+    list.push(impact);
+}
+
 impl Effects {
+    /// Whether a blow holds `actor`'s animation where it is (`hit_pause_ms`
+    /// of a look's impact). Its character alone: nothing it does waits.
+    pub(crate) fn holds(&self, actor: usize) -> bool {
+        self.holds.get(actor).is_some_and(|&left| left > 0.0)
+    }
+
+    /// Asks the view to shake by `amount` for something `at`.
+    fn shake(shakes: &mut Vec<(f32, Vec3)>, amount: f32, at: Vec3) {
+        if amount > 0.0 {
+            push_capped(shakes, SHAKES, (amount, at));
+        }
+    }
+
     pub(crate) fn new(limits: Limits) -> Self {
         Self {
             limits,
@@ -297,10 +400,15 @@ impl Effects {
             returning: Vec::with_capacity(limits.projectiles),
             claws: Vec::with_capacity(crate::MAX_ACTORS),
             completed: Vec::with_capacity(crate::MAX_ACTORS),
+            holds: Vec::with_capacity(crate::MAX_ACTORS),
+            shakes: Vec::with_capacity(SHAKES),
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
+            rifts: Default::default(),
+            edges: edges::Edges::new(limits.impacts),
+            moments: Vec::new(),
         }
     }
 
@@ -319,6 +427,8 @@ impl Effects {
         self.completed.retain(|seen| seen.0 == tick);
         if !self.completed.contains(&(tick, actor, spell)) {
             push_capped(&mut self.completed, crate::MAX_ACTORS, (tick, actor, spell));
+            let released = crate::audio::Moment::Released { actor, spell };
+            crate::audio::note(&mut self.moments, released);
         }
     }
 
@@ -363,11 +473,29 @@ impl Effects {
         self.gestures.get(actor).copied().flatten()
     }
 
-    /// Forgets every clip asked so far: the world they were asked in was
-    /// replaced (a new match or hub, or a slot taken by someone else).
-    pub(crate) fn forget_gestures(&mut self) {
-        self.gestures.fill(None);
-        self.orders.fill(None);
+    /// Forgets everything of `actor`: someone else now holds that slot.
+    pub(crate) fn forget(&mut self, actor: usize) {
+        self.projectiles
+            .retain(|shot| shot.actor != actor && shot.target != actor);
+        self.impacts.retain(|impact| impact.unit != actor);
+        self.streaks.retain(|streak| streak.unit != actor);
+        self.trails.retain(|trail| trail.unit != actor);
+        self.flashes.retain(|flash| flash.unit != actor);
+        self.swings.retain(|swing| swing.unit != actor);
+        self.fx.forget(actor);
+        self.edges.forget(actor);
+        if let Some(clip) = self.gestures.get_mut(actor) {
+            *clip = None;
+        }
+        if let Some(order) = self.orders.get_mut(actor) {
+            *order = None;
+        }
+        if let Some(seen) = self.seen.get_mut(actor) {
+            *seen = None;
+        }
+        if let Some(hold) = self.holds.get_mut(actor) {
+            *hold = 0.0;
+        }
     }
 
     fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
@@ -380,22 +508,48 @@ impl Effects {
         push_capped(
             &mut self.swings,
             self.limits.swings,
-            Swing { unit, of, age: 0.0 },
+            Swing {
+                unit,
+                of,
+                age: 0.0,
+                began: None,
+            },
         );
     }
 
     fn impact(&mut self, unit: usize, of: Of, scale: f32, seed: u32) {
-        push_capped(
-            &mut self.impacts,
-            self.limits.impacts,
-            Impact {
-                unit,
-                of,
-                scale,
-                seed,
-                age: 0.0,
-            },
-        );
+        self.burst(Impact {
+            unit,
+            of,
+            scale,
+            actor: None,
+            direct: false,
+            seed,
+            age: 0.0,
+            began: None,
+        });
+    }
+
+    /// A direct blow of `actor`'s on `unit`: an impact that knows where it
+    /// came from. `actor` is `None` when the viewer is not shown the
+    /// caster: nothing drawn may say where a hidden one stands (ADR 0112).
+    fn blow(&mut self, actor: Option<usize>, unit: usize, of: Of, seed: u32) {
+        let impact = Impact {
+            unit,
+            of,
+            scale: 1.0,
+            actor: actor.filter(|&actor| actor != unit),
+            direct: true,
+            seed,
+            age: 0.0,
+            began: None,
+        };
+        impact.heard(&mut self.moments);
+        self.burst(impact);
+    }
+
+    fn burst(&mut self, impact: Impact) {
+        push_impact(&mut self.impacts, self.limits.impacts, impact);
     }
 }
 
@@ -428,6 +582,16 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
             practice
                 .vfx
                 .impact(target, Of::Spell(spell), impact.periodic, seed);
+            // Each fall of a zone is a blow to the ear; damage over time
+            // is not.
+            if later_pulse {
+                let landed = crate::audio::Moment::Landed {
+                    unit: target,
+                    from: practice.shows(actor).then_some(actor),
+                    spell,
+                };
+                crate::audio::note(&mut practice.vfx.moments, landed);
+            }
         }
         return;
     }
@@ -517,6 +681,16 @@ pub(crate) fn on_applied(
     if actor != target {
         strike(practice, actor, target, spell);
     }
+}
+
+/// Whether `spell` purges: its `Dispelled` then draws it as an aura laid
+/// does ([`on_applied`], once a tick), or a spell that does nothing else
+/// (Pare Away) would never show.
+pub(crate) fn purges(spell: SpellId) -> bool {
+    let purge = |e: &&arena_sim::spells::SpellEffect| {
+        matches!(e, arena_sim::spells::SpellEffect::Purge { .. })
+    };
+    spell.spell().leaves().iter().any(purge)
 }
 
 /// What an aura started over draws (`AuraRefreshed`): as one laid
@@ -720,17 +894,119 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
     }
 }
 
-/// What a completed cast draws: the flash of an instant one (a whiffed
-/// interrupt included); a timed cast's glow has just ended. Noted for the
+/// What a completed cast draws: the flash of an instant one (one that
+/// reaches nobody included; [`lands_later`] ones flash as they land), or of a timed one whose look names one
+/// (`cast.flash`, ADR 0132), its glow having just ended. Noted for the
 /// tick, so the summons it eats draw as its own. A cast paid in health
 /// also bursts the registry's `costs.health` look on its caster (ADR
 /// 0108: a small bleed as the Bloodbinder pays), once a tick per spell;
 /// none when an aura moved the cost to a resource (Ichor Carapace).
-pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId) {
+///
+/// A purge of an enemy flies at `target` whether or not it finds anything
+/// to take; and a teleport or swap of a hub's practice post, which nothing
+/// moves (ADR 0075), opens and shuts its cuts as on anyone.
+pub(crate) fn on_completed(
+    practice: &mut Practice,
+    actor: usize,
+    target: Option<usize>,
+    spell: SpellId,
+) {
+    paid_in_health(practice, actor, spell);
+    if lands_later(spell) {
+        return;
+    }
     let tick = practice.arena.tick();
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
-    paid_in_health(practice, actor, spell);
+    if let Some(target) = target.filter(|&target| target != actor) {
+        if purges(spell) && practice.shows(actor) {
+            throw(practice, actor, target, spell, true);
+        }
+        through_post(practice, actor, target, spell);
+    }
+    loose(practice, actor, spell);
+    release(practice, actor, spell);
+}
+
+/// Whether an instant `spell` acts after its cast, from the ground or its
+/// anchors (a delayed area, a lasting zone): those draw it, and its
+/// caster's flash comes with its first blow ([`on_blow`]).
+fn lands_later(spell: SpellId) -> bool {
+    let def = spell.spell();
+    let later = |area: &arena_sim::area::Area| area.delay_ticks > 0 || area.zone.is_some();
+    def.cast_ticks == 0 && def.area.as_ref().is_some_and(later)
+}
+
+/// The cuts of `actor`'s teleport or swap of `target`, a practice post that
+/// stays where it stands: no `Displaced` tells of it.
+fn through_post(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    use arena_sim::anchors::{self, AnchorFrom};
+    use arena_sim::spells::SpellEffect;
+    let arena = &practice.arena;
+    let post = arena.slots().get(target);
+    if !post.is_some_and(|slot| slot.occupant.is_post()) || !practice.shows(actor) {
+        return;
+    }
+    let (Some(by), Some(unit)) = (arena.fighters().get(actor), arena.fighters().get(target)) else {
+        return;
+    };
+    let (mine, its) = (by.position, unit.position);
+    let moves = |found: fn(&SpellEffect) -> bool| spell.spell().leaves().iter().any(|e| found(e));
+    if moves(|effect| matches!(effect, SpellEffect::Swap { .. })) {
+        on_displaced(practice, Some(actor), target, spell, true, (its, mine));
+        on_displaced(practice, Some(actor), actor, spell, true, (mine, its));
+    } else if moves(|effect| matches!(effect, SpellEffect::TeleportTarget { .. })) {
+        // To its caster's anchor, still open as nothing went through it.
+        let to = spell.spell().anchor.and_then(|used| {
+            let from = match used.from {
+                AnchorFrom::Caster => mine,
+                AnchorFrom::Target => its,
+            };
+            let found = anchors::find(&by.anchors, &used, from, &[]);
+            found.first().map(|&at| by.anchors[at].centre)
+        });
+        if let Some(to) = to {
+            on_displaced(practice, Some(actor), target, spell, true, (its, to));
+        }
+    }
+}
+
+/// A timed cast of a shown unit leaves its hand: the flash its look names,
+/// and the shake.
+fn loose(practice: &mut Practice, actor: usize, spell: SpellId) {
+    if spell.spell().cast_ticks == 0 || !practice.shows(actor) {
+        return;
+    }
+    released(practice, actor, spell);
+    let moments = &Registry::embedded().look(spell).fx;
+    if moments.as_ref().is_some_and(|moments| moments.looses) {
+        push_flash(practice, actor, spell);
+    }
+}
+
+/// Starts the flash of `spell` at `actor`'s hand.
+fn push_flash(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let limit = practice.vfx.limits.flashes;
+    let flash = Flash {
+        unit: actor,
+        spell,
+        age: 0.0,
+        began: None,
+    };
+    push_capped(&mut practice.vfx.flashes, limit, flash);
+}
+
+/// A timed cast completing strikes: its caster's character plays the
+/// release of the performance the look names, if any (ADR 0134).
+fn release(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let clip = Registry::embedded().look(spell).parts.clip;
+    if let Some(clip) = clip.filter(|clip| crate::spell_clips::named(*clip).is_some())
+        && spell.spell().cast_ticks > 0
+        && practice.shows(actor)
+    {
+        let tick = practice.arena.tick();
+        practice.vfx.ask(actor, tick, clip);
+    }
 }
 
 /// The burst of a health cost on `actor` as its cast of `spell` completes,
@@ -820,6 +1096,13 @@ pub(crate) fn on_transferred(
             age: 0.0,
         },
     );
+}
+
+/// `actor`'s `spell` opened an anchor (ADR 0117): an instant one's gesture
+/// and flash, which nothing else tells of (Score the Air). The anchor
+/// itself is drawn from the state (`anchor_markers.rs`).
+pub(crate) fn on_opened(practice: &mut Practice, actor: usize, spell: SpellId) {
+    flash(practice, actor, spell);
 }
 
 /// What a unit rising draws (`Summoned`, ADR 0110): its kind's rising
@@ -939,7 +1222,8 @@ pub(crate) fn on_parried(practice: &mut Practice, actor: usize, parrier: usize, 
         return;
     }
     let seed = seed(tick, actor, parrier, spell);
-    practice.vfx.impact(parrier, Of::Spell(spell), 1.0, seed);
+    let from = practice.shows(actor).then_some(actor);
+    practice.vfx.blow(from, parrier, Of::Spell(spell), seed);
 }
 
 /// A weapon swing of `actor` (its auto attack) landing on `target`, or
@@ -987,7 +1271,8 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
             tick as u32,
             (actor as u32) ^ ((target as u32) << 8) ^ 0xff_0000,
         );
-        practice.vfx.impact(target, of, 1.0, seed);
+        let from = practice.shows(actor).then_some(actor);
+        practice.vfx.blow(from, target, of, seed);
     }
 }
 
@@ -996,6 +1281,22 @@ fn seed(tick: u64, actor: usize, target: usize, spell: SpellId) -> u32 {
         tick as u32,
         (actor as u32) ^ ((target as u32) << 8) ^ ((spell.index() as u32) << 16),
     )
+}
+
+/// Shakes the view as a shown `actor` releases `spell`, when its look asks
+/// (`cast.shake`): an instant one's flash, a timed one's completion.
+fn released(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let registry = Registry::embedded();
+    let Some(moments) = &registry.look(spell).fx else {
+        return;
+    };
+    if moments.cast_shake <= 0.0 || !practice.shows(actor) {
+        return;
+    }
+    if let Some(fighter) = practice.arena.fighters().get(actor) {
+        let at = crate::world(fighter.position) + Vec3::Y * registry.body.chest;
+        Effects::shake(&mut practice.vfx.shakes, moments.cast_shake, at);
+    }
 }
 
 /// What `actor`'s instant `spell` draws on its caster, once a tick, when
@@ -1017,17 +1318,9 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if !practice.vfx.first((tick, actor, usize::MAX, spell)) {
         return;
     }
+    released(practice, actor, spell);
     if parts.cast.is_some() {
-        let limit = practice.vfx.limits.flashes;
-        push_capped(
-            &mut practice.vfx.flashes,
-            limit,
-            Flash {
-                unit: actor,
-                spell,
-                age: 0.0,
-            },
-        );
+        push_flash(practice, actor, spell);
     }
     if parts.swing.is_some() {
         practice.vfx.swing(actor, Of::Spell(spell));
@@ -1043,10 +1336,28 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
 /// nothing flies at oneself), else the impact. Nothing on a unit hidden
 /// from the viewer.
 fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    // What flew as empty when its cast went off took something after all.
+    let shot = practice.vfx.projectiles.iter_mut().find(|shot| {
+        shot.empty
+            && shot.age == 0.0
+            && (shot.actor, shot.target, shot.spell) == (actor, target, spell)
+    });
+    if let Some(shot) = shot {
+        shot.empty = false;
+        return;
+    }
+    throw(practice, actor, target, spell, false);
+}
+
+/// [`strike`], or (`empty`) only the flight of one that does nothing.
+fn throw(practice: &mut Practice, actor: usize, target: usize, spell: SpellId, empty: bool) {
     if !practice.shows(target) {
         return;
     }
     let look = Registry::embedded().look(spell);
+    if empty && look.parts.projectile.is_none() {
+        return;
+    }
     if look.parts.projectile.is_none() && look.parts.impact.is_none() {
         return;
     }
@@ -1069,12 +1380,14 @@ fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) 
                 age: 0.0,
                 flight: None,
                 back: false,
+                empty,
             },
         );
         return;
     }
     if look.parts.impact.is_some() {
-        practice.vfx.impact(target, Of::Spell(spell), 1.0, seed);
+        let from = practice.shows(actor).then_some(actor);
+        practice.vfx.blow(from, target, Of::Spell(spell), seed);
     }
 }
 
@@ -1112,6 +1425,20 @@ pub(crate) fn on_displaced(
             age: 0.0,
         },
     );
+    let passed = crate::audio::Moment::Passed {
+        unit: target,
+        by: actor.filter(|&actor| practice.shows(actor)),
+        spell,
+        at: world(from),
+    };
+    crate::audio::note(&mut practice.vfx.moments, passed);
+    // Through one of its caster's anchors (Stepthrough, Misplace).
+    let arena = &practice.arena;
+    if let Some(used) = spell.spell().anchor.filter(|used| used.consume) {
+        let hostile = arena.team(actor.unwrap_or(target)) != arena.team(0);
+        let path = (world(from), world(to));
+        practice.vfx.rifts.pass(used.kind, hostile, path);
+    }
 }
 
 /// Pushes a lightning bolt, dropping the oldest past the registry's cap.
@@ -1170,11 +1497,36 @@ pub(crate) fn spawn(
     ));
 }
 
-/// Where each unit is drawn this frame, by actor.
+/// Where each unit is drawn this frame, by actor, and whether its model has
+/// the spell performances (ADR 0134).
 #[derive(Default)]
-pub(crate) struct Drawn(Vec<Option<GlobalTransform>>);
+pub(crate) struct Drawn(Vec<Option<GlobalTransform>>, Vec<bool>);
+
+/// Whose hands an effect is at: a caster's while its charge is held, or as
+/// its release strikes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pose {
+    Hold,
+    Strike,
+}
 
 impl Drawn {
+    /// The body points of `actor` casting a spell whose look is `look`: its
+    /// hand where that look's performance has it in `pose`, if its model
+    /// has the performances ([`Controller::performs`]).
+    fn casting(&self, registry: &Registry, actor: usize, look: &Look, pose: Pose) -> Body {
+        let mut body = registry.body;
+        if self.1.get(actor) == Some(&true)
+            && let Some(grip) = body.grip(look.parts.clip)
+        {
+            body.hand = match pose {
+                Pose::Hold => grip.hold,
+                Pose::Strike => grip.strike,
+            };
+        }
+        body
+    }
+
     fn at(&self, actor: usize) -> Option<&GlobalTransform> {
         self.0.get(actor).and_then(Option::as_ref)
     }
@@ -1196,19 +1548,22 @@ impl View {
 
 /// Builds this frame's spell visuals into one mesh. Runs after transform
 /// propagation so effects follow this frame's drawn units.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
     startup: Res<crate::startup::State>,
-    time: Res<Time>,
+    (time, real): (Res<Time>, Res<Time<Real>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
+    mut warps: Query<(&fx::WarpBatch, &mut Visibility), (Without<Batch>, Without<fx::FxBatch>)>,
     shapes: Option<Res<fx::Shapes>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut shake: Option<ResMut<crate::camera_shake::CameraShake>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     fighters: Query<(&FighterVisual, &GlobalTransform)>,
+    characters: Query<&Controller>,
     mut geometry: Local<Geometry>,
-    mut fx_geometry: Local<fx::FxGeometry>,
+    (mut fx_geometry, mut warp_geometry): (Local<fx::FxGeometry>, Local<fx::FxGeometry>),
     mut drawn: Local<Drawn>,
 ) {
     let Ok((batch, mut visibility)) = batches.single_mut() else {
@@ -1229,7 +1584,21 @@ pub(crate) fn draw(
         }
         drawn.0[visual.0] = Some(*transform);
     }
+    drawn.1.clear();
+    for character in &characters {
+        let actor = character.actor();
+        if drawn.1.len() <= actor {
+            drawn.1.resize(actor + 1, false);
+        }
+        drawn.1[actor] |= character.performs();
+    }
     geometry.clear();
+    // The tab was away: a flight started meanwhile is past, and would land
+    // late on a later frame, with its sound and shake.
+    if real.delta_secs() > crate::audio::AWAY {
+        practice.vfx.projectiles.clear();
+        practice.vfx.edges.rebase();
+    }
     build(
         &mut practice,
         Registry::embedded(),
@@ -1238,6 +1607,11 @@ pub(crate) fn draw(
         (time.delta_secs(), time.elapsed_secs()),
         &mut geometry,
     );
+    for (amount, at) in practice.vfx.shakes.drain(..) {
+        if let Some(shake) = &mut shake {
+            shake.add(amount, at);
+        }
+    }
     // Behind the loading overlay a sample star is drawn so the pipeline is
     // compiled before the first real spell.
     if geometry.is_empty() && startup.sweep().is_some() {
@@ -1267,34 +1641,50 @@ pub(crate) fn draw(
         return;
     };
     fx_geometry.clear();
+    warp_geometry.clear();
     if let Some(shapes) = shapes {
         let fx_view = fx::View {
             eye: view.eye,
             right: view.right,
             up: view.up,
         };
-        practice.vfx.fx.write(
-            Registry::embedded(),
-            &shapes,
-            &fx_view,
-            time.elapsed_secs(),
-            &mut fx_geometry,
-        );
+        let (registry, now) = (Registry::embedded(), time.elapsed_secs());
+        let fx = &mut practice.vfx.fx;
+        fx.write(registry, &shapes, &fx_view, now, &mut fx_geometry);
+        fx.write_warps(registry, &shapes, &fx_view, now, &mut warp_geometry);
     }
-    if fx_geometry.is_empty() && startup.sweep().is_some() {
-        fx_geometry.sample(view.eye + Vec3::from(camera.forward()) * 4.0);
+    let sample = view.eye + Vec3::from(camera.forward()) * 4.0;
+    let sweeping = startup.sweep().is_some();
+    if fx_geometry.is_empty() && sweeping {
+        fx_geometry.sample(sample);
     }
-    let next = if fx_geometry.is_empty() {
+    show(&fx_geometry, &fx_batch.0, &mut fx_visibility, &mut meshes);
+    // None of these on WebGL2.
+    if let Ok((batch, mut visibility)) = warps.single_mut() {
+        if warp_geometry.is_empty() && sweeping {
+            warp_geometry.sample(sample);
+        }
+        show(&warp_geometry, &batch.0, &mut visibility, &mut meshes);
+    }
+}
+
+/// Puts `geometry` into the effect mesh at `handle`, hidden while there is
+/// none.
+fn show(
+    geometry: &fx::FxGeometry,
+    handle: &Handle<Mesh>,
+    visibility: &mut Mut<Visibility>,
+    meshes: &mut Assets<Mesh>,
+) {
+    let next = if geometry.is_empty() {
         Visibility::Hidden
     } else {
-        if let Some(mut mesh) = meshes.get_mut(&fx_batch.0) {
-            fx_geometry.write(&mut mesh);
+        if let Some(mut mesh) = meshes.get_mut(handle) {
+            geometry.write(&mut mesh);
         }
         Visibility::Visible
     };
-    if *fx_visibility != next {
-        *fx_visibility = next;
-    }
+    visibility.set_if_neq(next);
 }
 
 /// The companion at `actor`, while it stands, if its kind has order looks
@@ -1427,8 +1817,8 @@ fn note_orders(practice: &mut Practice, registry: &Registry, shows: &impl Fn(usi
 }
 
 /// The hand a unit's cast glows in and its projectiles leave from.
-fn hand(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
-    let [right, up, forward] = registry.body.hand;
+fn hand(body: &Body, unit: &GlobalTransform) -> Vec3 {
+    let [right, up, forward] = body.hand;
     // Models face their local −Z.
     unit.translation() + unit.rotation() * Vec3::new(right, up, -forward)
 }
@@ -1467,20 +1857,51 @@ pub(crate) fn build(
     // The second generation's particles move on before this frame's
     // emitters run; one whose unit is hidden or gone goes (ADR 0130).
     let mut fx = std::mem::take(&mut practice.vfx.fx);
-    fx.update(dt, registry.emitters(), |unit, at| {
+    fx.update(dt, registry.emitters(), |unit, at, hand| {
         drawn
             .at(unit)
-            .map(|transform| fx::body_point(at, transform, &registry.body))
+            .map(|transform| fx::body_point((at, hand), transform, &registry.body))
     });
+    let vfx = &mut practice.vfx;
+    vfx.edges
+        .watch(&practice.arena, registry, drawn, &mut vfx.moments);
     build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
+    practice.vfx.edges.play(registry, drawn, &mut fx, dt);
     practice.vfx.fx = fx;
+}
+
+/// A frame of `dt` seconds with the units standing at `places`, for tests
+/// of what follows the visuals (the sounds).
+#[cfg(test)]
+pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) {
+    let mut drawn = Drawn(
+        places
+            .iter()
+            .map(|&at| Some(GlobalTransform::from_translation(at)))
+            .collect(),
+        Vec::new(),
+    );
+    let view = View {
+        eye: Vec3::new(0.0, 5.0, 10.0),
+        right: Vec3::X,
+        up: Vec3::Y,
+    };
+    let mut out = Geometry::default();
+    build(
+        practice,
+        Registry::embedded(),
+        &mut drawn,
+        view,
+        (dt, 0.0),
+        &mut out,
+    );
 }
 
 /// A look in the new form's moment between two ages: the colours and seed
 /// it draws with, on `unit` standing at `transform` with its point at
 /// `origin_at`.
 fn on(
-    registry: &Registry,
+    body: &Body,
     unit: usize,
     transform: &GlobalTransform,
     origin_at: At,
@@ -1491,7 +1912,7 @@ fn on(
         unit,
         transform,
         (origin_at, transform.translation()),
-        &registry.body,
+        body,
         colors,
         seed,
     )
@@ -1511,9 +1932,16 @@ fn fx_aura(
     let Some(moments) = &look.fx else {
         return false;
     };
-    let seed = hash(salt, look.id.len() as u32 ^ 0xa0a0);
+    let seed = aura_seed(look, salt);
     let ctx = match unit {
-        Some((unit, transform)) => on(registry, unit, transform, At::Feet, moments.colors, seed),
+        Some((unit, transform)) => on(
+            &registry.body,
+            unit,
+            transform,
+            At::Feet,
+            moments.colors,
+            seed,
+        ),
         None => Ctx::at(at, moments.colors, seed),
     };
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
@@ -1534,7 +1962,7 @@ fn fx_ground(
     let Some(moments) = &look.fx else {
         return false;
     };
-    let mut ctx = Ctx::at(centre, moments.colors, hash(salt, 0x6e0d));
+    let mut ctx = Ctx::at(centre, moments.colors, ground_seed(salt));
     ctx.radius = radius;
     ctx.intensity = phase;
     fx.run(
@@ -1545,6 +1973,39 @@ fn fx_ground(
         Run::Lasting,
     );
     true
+}
+
+/// The radius (mm) of the circle `spell` reaches: round each anchor, for
+/// one that uses them.
+pub(crate) fn circle(spell: SpellId) -> Option<u32> {
+    use arena_sim::area::Shape;
+    match spell.spell().area.as_ref()?.shape {
+        Shape::Circle { radius, .. } => Some(radius),
+        _ => None,
+    }
+}
+
+/// The seeds of the lasting looks, which their endings break with
+/// ([`edges`]).
+fn aura_seed(look: &Look, salt: u32) -> u32 {
+    hash(salt, look.id.len() as u32 ^ 0xa0a0)
+}
+
+fn borne_salt(actor: usize, spell: SpellId) -> u32 {
+    hash(actor as u32, spell.index() as u32)
+}
+
+fn ground_seed(salt: u32) -> u32 {
+    hash(salt, 0x6e0d)
+}
+
+/// How bright `part` is in `phase`.
+fn phase_light(part: &registry::GroundPart, phase: Phase) -> f32 {
+    match phase {
+        Phase::Telegraph => part.phases[0],
+        Phase::Warning => part.phases[1],
+        Phase::Zone => part.phases[2],
+    }
 }
 
 /// A seed for `look` at `point`, so two areas or anchors differ.
@@ -1587,17 +2048,26 @@ fn build_rest(
         } else {
             1.0 - cast.remaining_ticks as f32 / cast.total_ticks as f32
         };
+        let body = drawn.casting(registry, actor, look, Pose::Hold);
         if let Some(moments) = &look.fx {
             let seed = hash(actor as u32, cast.spell.index() as u32 ^ 0xca57);
-            let mut ctx = on(registry, actor, unit, At::Hand, moments.colors, seed);
+            let mut ctx = on(&body, actor, unit, At::Hand, moments.colors, seed);
             ctx.progress = progress;
+            // Its line runs to the chest of the target, if that is shown, so
+            // an emitter may gather there (`at = "to"`).
+            if let Some(target) = cast.target.filter(|&target| target != actor)
+                && let Some(there) = drawn.at(target)
+            {
+                ctx.path = (ctx.origin, chest(registry, there));
+                ctx.target = Some(target);
+            }
             fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
             casts += 1;
             continue;
         }
         let pulse = 1.0 + 0.15 * (now * part.pulse_hz * std::f32::consts::TAU).sin();
         out.star(
-            hand(registry, unit),
+            hand(&body, unit),
             view.axes(),
             part.size * (0.45 + 0.55 * progress) * pulse,
             look.core * part.brightness,
@@ -1649,7 +2119,15 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
-            let ctx = on(registry, swing.unit, unit, At::Feet, moments.colors, seed);
+            let mut ctx = on(
+                &registry.body,
+                swing.unit,
+                unit,
+                At::Feet,
+                moments.colors,
+                seed,
+            );
+            ctx.pin = Some(*swing.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
                 &moments.swing,
@@ -1693,9 +2171,11 @@ fn build_rest(
         if flash.age >= life {
             return false;
         }
+        let body = drawn.casting(registry, flash.unit, look, Pose::Strike);
         if let Some(moments) = &look.fx {
             let seed = hash(flash.unit as u32, flash.spell.index() as u32 ^ 0xf1a5);
-            let ctx = on(registry, flash.unit, unit, At::Hand, moments.colors, seed);
+            let mut ctx = on(&body, flash.unit, unit, At::Hand, moments.colors, seed);
+            ctx.pin = Some(*flash.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
                 &moments.flash,
@@ -1707,7 +2187,7 @@ fn build_rest(
         }
         let fade = 1.0 - flash.age / life;
         out.star(
-            hand(registry, unit),
+            hand(&body, unit),
             view.axes(),
             part.size * (0.6 + 0.4 * fade),
             look.core * part.brightness,
@@ -1741,7 +2221,7 @@ fn build_rest(
         if !shows(actor) || fighter.health == 0 {
             continue;
         }
-        let mut seen: [Option<(SpellId, bool)>; 8] = [None; 8];
+        let mut seen: [Option<edges::Borne>; edges::BORNE] = [None; edges::BORNE];
         let mut slot = 0;
         for aura in fighter.auras.iter() {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
@@ -1763,13 +2243,14 @@ fn build_rest(
                 Some((actor, unit)),
                 unit.translation(),
                 (dt, now),
-                hash(actor as u32, spell.index() as u32),
+                borne_salt(actor, spell),
             ) {
                 motes(out, look, &part, unit.translation(), slot, view, now);
             }
             slot += 1;
             auras += 1;
         }
+        practice.vfx.edges.bear(actor, seen);
         if fighter.unit.is_some() {
             marked.push((actor, slot));
         }
@@ -1911,7 +2392,7 @@ fn build_rest(
     // areas still come, where everyone saw them placed (ADR 0112); the
     // glyph tells where the area is, never where its owner stands.
     let mut glyphs = 0;
-    'owners: for fighter in fighters {
+    'owners: for (owner, fighter) in fighters.iter().enumerate() {
         for area in &fighter.areas {
             if glyphs >= limits.ground {
                 break 'owners;
@@ -1922,11 +2403,13 @@ fn build_rest(
             else {
                 continue;
             };
-            let phase = match area.phase() {
-                Phase::Telegraph => part.phases[0],
-                Phase::Warning => part.phases[1],
-                Phase::Zone => part.phases[2],
-            };
+            // Its opening plays in its place (the area's ring is drawn all
+            // the while, `ground_areas`).
+            if practice.vfx.edges.opening(registry, owner, area, dt) {
+                glyphs += 1;
+                continue;
+            }
+            let phase = phase_light(&part, area.phase());
             let centre = world(area.centre);
             if fx_ground(
                 fx,
@@ -2034,16 +2517,7 @@ fn build_rest(
                 break 'anchors;
             }
             let look = registry.look(flare.spell);
-            let radius = flare
-                .spell
-                .spell()
-                .area
-                .as_ref()
-                .and_then(|area| match area.shape {
-                    arena_sim::area::Shape::Circle { radius, .. } => Some(radius),
-                    _ => None,
-                });
-            let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+            let (Some(part), Some(radius_mm)) = (look.parts.ground, circle(flare.spell)) else {
                 continue;
             };
             if fx_ground(
@@ -2070,6 +2544,35 @@ fn build_rest(
             glyphs += 1;
         }
     }
+
+    // Each anchor's opening, closing or crushing at its place (ADR 0136),
+    // for every viewer like the anchor itself; a crush reaches as far as
+    // the spell that flared it does (Seam Collapse's 5 m).
+    practice.vfx.rifts.bursts.retain_mut(|burst| {
+        let Some(look) = registry.anchor_burst(burst.kind, burst.which) else {
+            return false;
+        };
+        let (Some(moments), Some(part)) = (&look.fx, look.parts.impact) else {
+            return false;
+        };
+        let before = burst.age;
+        burst.age += dt;
+        if burst.age * 1000.0 >= part.duration_ms as f32 {
+            return false;
+        }
+        let mut ctx = Ctx::at(burst.at, moments.colors, hash(place_seed(burst.at), 0x7ea2));
+        if let Some(radius_mm) = burst.spell.and_then(circle) {
+            ctx.radius = radius_mm as f32 / 1000.0;
+        }
+        fx.run(
+            registry,
+            &moments.impact,
+            &ctx,
+            (before, burst.age),
+            Run::Once,
+        );
+        true
+    });
 
     // Movement trails: sampled while a spell moves a shown unit, fading
     // once the move ends.
@@ -2099,7 +2602,14 @@ fn build_rest(
             // Streamed from the unit while it moves; the particles are the
             // trail (ADR 0130).
             let seed = hash(actor as u32, motion.spell.index() as u32 ^ 0x7a11);
-            let mut ctx = on(registry, actor, unit, At::Origin, moments.colors, seed);
+            let mut ctx = on(
+                &registry.body,
+                actor,
+                unit,
+                At::Origin,
+                moments.colors,
+                seed,
+            );
             ctx.origin = point;
             ctx.path = (point - ctx.forward * 0.5, point);
             fx.run(
@@ -2228,10 +2738,11 @@ fn build_rest(
         if !shows(shot.actor) || !shows(shot.target) {
             return false;
         }
+        let body = drawn.casting(registry, shot.actor, look, Pose::Strike);
         let (from, to) = if shot.back {
-            (chest(registry, target), hand(registry, caster))
+            (chest(registry, target), hand(&body, caster))
         } else {
-            (hand(registry, caster), chest(registry, target))
+            (hand(&body, caster), chest(registry, target))
         };
         let flight = *shot.flight.get_or_insert_with(|| {
             (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
@@ -2241,13 +2752,18 @@ fn build_rest(
             if shot.back {
                 return false;
             }
-            if look.parts.impact.is_some() {
+            if look.parts.impact.is_some() && !shot.empty {
                 arrived.push(Impact {
                     unit: shot.target,
                     of: Of::Spell(shot.spell),
                     scale: 1.0,
+                    actor: Some(shot.actor),
+                    direct: true,
                     seed: shot.seed,
-                    age: 0.0,
+                    // This frame ages it by `dt` yet: to what was left of
+                    // the frame, and after a hitch still its first moment.
+                    age: (shot.age - flight).min(LANDED) - dt,
+                    began: None,
                 });
             }
             if part.returns {
@@ -2260,15 +2776,20 @@ fn build_rest(
             }
             return false;
         }
-        let along =
-            |t: f32| from.lerp(to, t) + Vec3::Y * part.arc * (t * std::f32::consts::PI).sin();
         let t = shot.age / flight;
+        let flight = fx::Flight {
+            from,
+            to,
+            arc: part.arc,
+            at: t,
+        };
+        let along = |t: f32| flight.point(t);
         let head = along(t);
         if let Some(moments) = &look.fx {
             let heading =
                 (along((t + 0.02).min(1.0)) - along((t - 0.02).max(0.0))).normalize_or(to - from);
             let mut ctx = on(
-                registry,
+                &body,
                 shot.actor,
                 caster,
                 At::Origin,
@@ -2278,6 +2799,7 @@ fn build_rest(
             ctx.origin = head;
             ctx.forward = heading;
             ctx.path = (from, head);
+            ctx.flight = Some(flight);
             fx.run(
                 registry,
                 &moments.projectile,
@@ -2335,7 +2857,18 @@ fn build_rest(
     }
     effects.returning = returning;
 
+    // Arrivals start their bursts on the frame the projectile is gone,
+    // so nothing is missing between the two.
+    for impact in arrived.drain(..) {
+        impact.heard(&mut effects.moments);
+        push_impact(&mut effects.impacts, limits.impacts, impact);
+    }
+    effects.arrived = arrived;
     // Impacts: a flash and shards flying out from the struck unit's chest.
+    let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
+    for left in holds.iter_mut() {
+        *left = (*left - dt).max(0.0);
+    }
     effects.impacts.retain_mut(|impact| {
         let Some(look) = registry.look_of(impact.of) else {
             return false;
@@ -2354,7 +2887,7 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let mut ctx = on(
-                registry,
+                &registry.body,
                 impact.unit,
                 unit,
                 At::Chest,
@@ -2362,6 +2895,38 @@ fn build_rest(
                 impact.seed,
             );
             ctx.scale = impact.scale;
+            // A blow's line is taken once, from where its caster was drawn
+            // as it landed: the caster's later steps (or its slipping into
+            // hiding) change nothing here.
+            let began = *impact.began.get_or_insert_with(|| {
+                let line = impact.actor.and_then(|actor| {
+                    let caster = drawn.at(actor)?;
+                    let body = drawn.casting(registry, actor, look, Pose::Strike);
+                    Some((hand(&body, caster), chest(registry, unit)))
+                });
+                if let Some((from, to)) = line {
+                    ctx.strike_from(from, to);
+                }
+                Effects::shake(shakes, moments.impact_shake * impact.scale, ctx.origin);
+                if impact.direct && moments.hit_pause > 0.0 {
+                    // Its caster too, when it is one the viewer sees.
+                    let caster = impact.actor.filter(|_| line.is_some());
+                    for actor in [Some(impact.unit), caster].into_iter().flatten() {
+                        if holds.len() <= actor {
+                            holds.resize(actor + 1, 0.0);
+                        }
+                        holds[actor] = holds[actor].max(moments.hit_pause);
+                    }
+                }
+                Began {
+                    place: ctx.place(),
+                    line,
+                }
+            });
+            if let Some((from, to)) = began.line {
+                ctx.strike_from(from, to);
+            }
+            ctx.pin = Some(began.place);
             fx.run(
                 registry,
                 &moments.impact,
@@ -2404,11 +2969,6 @@ fn build_rest(
         }
         true
     });
-    // Arrivals start their bursts now, to age from the next frame.
-    for impact in arrived.drain(..) {
-        push_capped(&mut effects.impacts, limits.impacts, impact);
-    }
-    effects.arrived = arrived;
 }
 
 /// A swing's arc around `unit` from angle `from` to `to` (degrees from

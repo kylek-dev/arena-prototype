@@ -44,13 +44,16 @@ fn view() -> View {
 
 /// Two units drawn 6 m apart, facing each other.
 fn drawn() -> Drawn {
-    Drawn(vec![
-        Some(GlobalTransform::from_xyz(0.0, 0.0, 0.0)),
-        Some(GlobalTransform::from(
-            Transform::from_xyz(0.0, 0.0, -6.0)
-                .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
-        )),
-    ])
+    Drawn(
+        vec![
+            Some(GlobalTransform::from_xyz(0.0, 0.0, 0.0)),
+            Some(GlobalTransform::from(
+                Transform::from_xyz(0.0, 0.0, -6.0)
+                    .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+            )),
+        ],
+        Vec::new(),
+    )
 }
 
 fn frame(practice: &mut Practice, dt: f32, now: f32) -> Geometry {
@@ -572,7 +575,10 @@ fn the_state_draws_cast_glow_aura_motes_a_ground_glyph_and_a_trail() {
             .any(|p| Vec3::from_array(*p).distance(point) < within)
     };
     let caster = drawn().0[0].unwrap();
-    assert!(near(hand(registry(), &caster), 0.01), "a glow on the hand");
+    assert!(
+        near(hand(&registry().body, &caster), 0.01),
+        "a glow on the hand"
+    );
     assert!(near(Vec3::new(3.0, GLYPH_LIFT, -2.0), 5.0), "a glyph");
     // Every glyph vertex lies flat just above the floor.
     assert!(
@@ -941,6 +947,7 @@ fn many_arrivals_in_one_frame_all_burst() {
             age: 0.0,
             flight: None,
             back: false,
+            empty: false,
         });
     }
     let capacity = practice.vfx.arrived.capacity();
@@ -1307,12 +1314,22 @@ fn a_parry_glints_on_the_parrier_under_its_guard_and_shows_the_turned_swing() {
 }
 
 #[test]
-fn clips_asked_in_a_replaced_world_are_forgotten() {
+fn a_slot_taken_by_someone_else_loses_its_effects_and_clip_and_no_others() {
     let mut practice = gladiators();
-    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    assert!(practice.vfx.gesture(0).is_some());
-    practice.vfx.forget_gestures();
-    assert!(practice.vfx.gesture(0).is_none() && practice.vfx.gesture(1).is_none());
+    let blows = vec![hit(0, 1, Source::AutoAttack), hit(1, 0, Source::AutoAttack)];
+    apply(&mut practice, blows);
+    let units = |practice: &Practice| {
+        let mut units: Vec<usize> = practice.vfx.impacts.iter().map(|i| i.unit).collect();
+        units.extend(practice.vfx.swings.iter().map(|s| s.unit));
+        units.sort_unstable();
+        units.dedup();
+        units
+    };
+    assert_eq!(units(&practice), [0, 1]);
+    assert!(practice.vfx.gesture(0).is_some() && practice.vfx.gesture(1).is_some());
+    practice.vfx.forget(0);
+    assert_eq!(units(&practice), [1]);
+    assert!(practice.vfx.gesture(0).is_none() && practice.vfx.gesture(1).is_some());
 }
 
 #[test]
@@ -2452,6 +2469,7 @@ fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
         (0..arena.fighters().len())
             .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
             .collect(),
+        Vec::new(),
     );
     let motes_drawn = |practice: &mut Practice, drawn: &mut Drawn| {
         let mut out = Geometry::default();
@@ -2606,6 +2624,12 @@ fn ossuary_mantle_draws_each_ghoul_it_eats_flying_to_the_necromancer() {
 // --- the second generation's schema (ADR 0130) ---
 mod fx_schema;
 
+// --- its cinematic extensions (ADR 0132) ---
+mod cinematic;
+
+// --- openings and endings (ADR 0132) ---
+mod edges;
+
 // --- the Riftcaller (Phase 3 step e) ---
 mod riftcaller;
 
@@ -2668,6 +2692,7 @@ fn drawn_at(arena: &Arena) -> Drawn {
             .iter()
             .map(|fighter| Some(GlobalTransform::from_translation(world(fighter.position))))
             .collect(),
+        Vec::new(),
     )
 }
 

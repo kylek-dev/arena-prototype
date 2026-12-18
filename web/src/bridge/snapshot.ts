@@ -1079,6 +1079,10 @@ declare global {
       /** Relayed `{admin}` tags per local actor, or `null`. */
       onTags?: (tags: unknown) => void;
       onState: (state: unknown) => void;
+      /** The sounds the engine plays and how, once as it starts (ADR 0135). */
+      onAudioSetup?: (setup: unknown) => void;
+      /** A frame's sound commands, in the engine's memory: read at once. */
+      onAudio?: (commands: Float32Array) => void;
     };
     arenaDebug?: { readonly state: Snapshot | null; readonly metrics: unknown };
   }

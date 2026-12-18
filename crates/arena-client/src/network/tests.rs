@@ -469,6 +469,21 @@ fn a_displacement_shows_with_its_spell_and_ends_for_the_spell_visuals() {
     );
 }
 
+/// The player's own instant cast has no bar to end: its completion waits
+/// for the view like the blow it made, so both show on one frame and its
+/// flash and sound play once. A timed one's ends its bar at once.
+#[test]
+fn an_own_instant_cast_completes_with_its_blow() {
+    let completed = |id: &str| Shown::CastCompleted {
+        actor: 0,
+        spell: SpellId::named(id),
+        target: Some(1),
+    };
+    assert!(!own_cast_event(completed("repulse_seam")));
+    assert!(!own_cast_event(completed("pare_away")));
+    assert!(own_cast_event(completed("sundering_lance")));
+}
+
 #[test]
 fn the_players_own_cast_and_timers_skip_the_interpolation_delay() {
     use arena_protocol::WireSpell;
@@ -2399,4 +2414,33 @@ fn the_combat_log_queue_keeps_order_caps_and_clears_on_a_new_match() {
     session.receive(&feed(2, vec![welcome(0, 1)]), 1.0, &layout());
     assert!(session.logged.is_empty());
     assert!(session.log_health.is_none());
+}
+
+/// A reconnect keeps the old connection's last snapshot drawn until the
+/// first new one is reached, however close the two are: what differs
+/// between them opened and ended nothing (ADR 0132).
+#[test]
+fn a_new_connection_settles_once_its_first_snapshot_is_shown() {
+    let (mut session, mut server) = running_session();
+    assert!(session.view(0.0, 0.0).is_some());
+    assert!(!session.settling(), "the first snapshot is shown");
+    session.receive(&feed(2, vec![welcome(0, 1)]), 0.1, &layout());
+    assert!(session.settling(), "the old one still stands");
+    server.step(&[]);
+    server.step(&[]);
+    session.receive(
+        &feed(2, vec![snapshot(&server, 0, vec![], &[true, true])]),
+        0.1,
+        &layout(),
+    );
+    let mut now = 0.1;
+    let mut waited = 0;
+    while session.settling() {
+        let shown = session.view(1.0 / 60.0, now).unwrap();
+        assert!(shown.tick < server.tick() || !session.settling());
+        now += 1.0 / 60.0;
+        waited += 1;
+        assert!(waited < 120, "it settles");
+    }
+    assert_eq!(session.view(0.0, now).unwrap().tick, server.tick());
 }

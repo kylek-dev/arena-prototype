@@ -1,0 +1,581 @@
+# Spell sounds (ADR 0135). Presentation only: the client reads this file, the
+# rules never do, and it is not part of the hashed combat data.
+#
+# The sounds themselves are NOT in this repository: their terms forbid
+# publishing them as files. They live in a private folder beside it
+# (`$PITBORN_PRIVATE_ASSETS`, by default ../pitborn-assets) and
+# scripts/build-web.sh packs the ones named here for the browser. Without the
+# folder the game is silent. docs/BROWSER.md says how to hear it.
+#
+# Times are milliseconds, distances metres, `gain` is linear (1 as made),
+# jitter is how far a play may stray to either side. Every number is checked
+# against a range as the client starts, and a wrong one is named.
+#
+# Nothing here can make a unit the viewer is not shown be heard (ADR 0112):
+# the client gives the mixer only the places of units it draws.
+
+[limits]
+# Sounds playing at once, every layer counted; past it the least important
+# goes first (then the quietest, then the oldest).
+voices = 32
+
+# How a spell's place and who it concerns change it. Loudness falls with the
+# distance from the player (what the camera looks at), left and right follow
+# the camera's view.
+[mix]
+# Your own spells, spells aimed at or striking you, and everyone else's:
+# level, and what is added to the cue's `priority`.
+own = { gain = 1.0, priority = 30 }
+at_you = { gain = 1.0, priority = 40 }
+others = { gain = 0.7, priority = 0 }
+# How far to one side a sound may go: 1 is one ear only.
+pan = 0.75
+
+# How sounds end early or move along, each a short fade so none clicks.
+[fades]
+# A new sound coming in partway.
+start_ms = 20
+# A charge whose cast finished (its release covers it).
+finish_ms = 15
+# A charge whose cast was interrupted, cancelled or ended by death.
+cancel_ms = 120
+# Anything of a unit that slips into hiding.
+hide_ms = 60
+# A sound making room for a more important one.
+steal_ms = 40
+# A whole world going (a new round, a match left).
+world_ms = 150
+# A charge always ends as its cast does: a shorter cast joins it partway, and
+# when a cast is pushed back (or this machine drifts) by more than
+# `resync_ms`, it crosses to the right place over `crossfade_ms`. Its speed,
+# and so its pitch, never changes.
+resync_ms = 160
+crossfade_ms = 90
+
+# The end of the chain. `drive` and `ceiling` are the soft curve the approved
+# mixes went through (tanh(x * drive) * ceiling); one spell's loudest moment
+# reaches 1.0 before it. `ceiling` is how loud the whole game is at full
+# volume and changes nothing else: 0.9, the level of the mixes, was too loud
+# in play (the user, twice, 2026-12-18), so it is 18 dB lower, about a
+# quarter as loud. A limiter before it holds back what passes `limit_from`, so
+# many spells at once do not turn into a roar of distortion.
+[master]
+drive = 1.1
+ceiling = 0.11
+limit_from = 1.4
+limit_ratio = 8.0
+limit_attack_ms = 3
+limit_release_ms = 200
+
+# When the page loads the sounds (ADR 0039: a load burst made the user's
+# whole PC crackle): only once the game has been in play for `settle_ms`
+# with no loading screen, then one at a time with `pause_ms` between.
+[loading]
+settle_ms = 1500
+pause_ms = 120
+
+# Every sound: `<name>.ogg` in the private folder's audio/, and how long it
+# is (scripts/audio/pack_sounds.py says when a file differs).
+# scripts/audio/recipes.toml says how each was made from its take.
+[sounds]
+"sundering-lance/charge-1" = { length_ms = 2000 }
+"sundering-lance/charge-grit-1" = { length_ms = 2000 }
+"sundering-lance/charge-grit-2" = { length_ms = 2000 }
+"sundering-lance/charge-grit-3" = { length_ms = 2000 }
+"sundering-lance/release-1" = { length_ms = 963 }
+"sundering-lance/hit-1" = { length_ms = 1926 }
+"sundering-lance/hit-crack-1" = { length_ms = 800 }
+"sundering-lance/hit-crack-2" = { length_ms = 729 }
+"sundering-lance/hit-crack-3" = { length_ms = 664 }
+"sundering-lance/aftermath-1" = { length_ms = 3480 }
+"rift-bolt/charge-1" = { length_ms = 1500 }
+"rift-bolt/release-1" = { length_ms = 568 }
+"rift-bolt/hit-1" = { length_ms = 934 }
+"fold-shut/charge-3" = { length_ms = 1000 }
+"fold-shut/hit-3" = { length_ms = 1932 }
+"fold-shut/aftermath-3" = { length_ms = 2480 }
+"seam-collapse/flare-3" = { length_ms = 430 }
+"seam-collapse/crush-3" = { length_ms = 1983 }
+"seamrend/release-1" = { length_ms = 2474 }
+"score-the-air/release-4" = { length_ms = 663 }
+"score-the-air/open-4" = { length_ms = 1652 }
+"score-the-air/close-2" = { length_ms = 675 }
+"ashfall-breach/open-5" = { length_ms = 3847 }
+"ashfall-breach/hit-5" = { length_ms = 1122 }
+"pocket-fold/hit-6" = { length_ms = 1641 }
+"soundless-rift/hit-3" = { length_ms = 774 }
+"repulse-seam/release-3" = { length_ms = 1964 }
+"interstice/release-3" = { length_ms = 1405 }
+"interstice/end-3" = { length_ms = 1168 }
+"warp-mantle/release-3" = { length_ms = 1176 }
+"warp-mantle/end-3" = { length_ms = 931 }
+"reknit/release-3" = { length_ms = 1451 }
+"stepthrough/leave-1" = { length_ms = 600 }
+"stepthrough/arrive-1" = { length_ms = 742 }
+"frictionless/release-3" = { length_ms = 703 }
+"bent-haven/open-3" = { length_ms = 1559 }
+"bent-haven/end-3" = { length_ms = 1319 }
+"brimming/start-3" = { length_ms = 959 }
+"unthread/release-6" = { length_ms = 434 }
+"unthread/hit-6" = { length_ms = 877 }
+"elsewhere/charge-5" = { length_ms = 1350 }
+"elsewhere/hit-5" = { length_ms = 1535 }
+"stretched-mile/release-5" = { length_ms = 528 }
+"stretched-mile/hit-5" = { length_ms = 1679 }
+"misplace/leave-5" = { length_ms = 665 }
+"misplace/hit-5" = { length_ms = 1054 }
+"pare-away/release-5" = { length_ms = 530 }
+"pare-away/hit-5" = { length_ms = 984 }
+"crossing-seam/arrive-5" = { length_ms = 1127 }
+
+# A spell's sounds, by ability id. Each cue is optional:
+#
+#   charge     while a timed cast or channel runs, at its caster. Its sounds
+#              are as long as the usual cast; none may have `pitch`.
+#   release    as a cast completes (or an instant is cast), at the caster.
+#   flight     while its projectile flies, cut as it lands.
+#   hit        as its blow is seen to land, which is when the projectile
+#              arrives, not when the server says so. Once per unit struck.
+#              Each fall of a lasting area on a unit is one; damage over
+#              time is not.
+#   aftermath  after a hit, where it landed; give its layers a `delay_ms`.
+#   leave, arrive
+#              as it teleports or swaps a unit: where that unit was, and at
+#              the unit where it came out.
+#   aura_start, aura_end
+#              as its aura is laid on a unit and as it is gone, on that
+#              unit. An aura started over goes on; a death ends it in
+#              silence.
+#   ground_open, ground_end
+#              as its ground area opens and ends, at its middle. What still
+#              plays of the opening stops as the area does.
+#   flare, crush
+#              as each anchor it uses (a Tear) flares, and as it is crushed.
+#
+# An anchor kind has cues of its own, `[anchors.<id>.open]` and
+# `[anchors.<id>.close]` (it went without flaring: used up, replaced or run
+# out, which the client is not told apart).
+#
+# Nothing sounds for as long as an aura or an area lasts: it is heard to
+# start and to end.
+#
+# A cue plays all its `layers` together. Each layer plays one of its `sounds`
+# in turn, never the same twice running, at `gain`, `delay_ms` after the cue
+# (default 0), varied by `pitch` (a share of its speed) and `volume_db`.
+# `near` and `far`: full loudness within, silent past. `voices`: how many of
+# this cue may play at once, over every unit. `priority` 0 to 100.
+
+# Levels are those of the mixes the user approved on 2026-12-17 (version 1
+# with the rotating layers).
+[spells.sundering_lance.charge]
+near = 10
+far = 55
+priority = 50
+voices = 4
+layers = [
+  { sounds = ["sundering-lance/charge-1"], gain = 0.55 },
+  { sounds = ["sundering-lance/charge-grit-1", "sundering-lance/charge-grit-2", "sundering-lance/charge-grit-3"], gain = 0.4, volume_db = 0.5 },
+]
+
+[spells.sundering_lance.release]
+near = 10
+far = 60
+priority = 45
+voices = 4
+layers = [
+  { sounds = ["sundering-lance/release-1"], gain = 0.75, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.sundering_lance.hit]
+near = 14
+far = 85
+priority = 55
+voices = 4
+layers = [
+  { sounds = ["sundering-lance/hit-1"], gain = 1.0, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["sundering-lance/hit-crack-1", "sundering-lance/hit-crack-2", "sundering-lance/hit-crack-3"], gain = 0.6, pitch = 0.04, volume_db = 1.0 },
+]
+
+[spells.sundering_lance.aftermath]
+near = 8
+far = 35
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["sundering-lance/aftermath-1"], gain = 0.3, delay_ms = 620, pitch = 0.04, volume_db = 1.0 },
+]
+
+# Rift Bolt, version 1 (the user's pick, 2026-12-18): the frequent spell, so
+# lighter than the lance and varied more from cast to cast.
+[spells.riftcaller_rift_bolt.charge]
+near = 8
+far = 40
+priority = 35
+voices = 4
+layers = [
+  { sounds = ["rift-bolt/charge-1"], gain = 0.4, volume_db = 1.0 },
+]
+
+[spells.riftcaller_rift_bolt.release]
+near = 8
+far = 45
+priority = 30
+voices = 4
+layers = [
+  { sounds = ["rift-bolt/release-1"], gain = 0.5, pitch = 0.06, volume_db = 1.0 },
+]
+
+[spells.riftcaller_rift_bolt.hit]
+near = 10
+far = 60
+priority = 40
+voices = 4
+layers = [
+  { sounds = ["rift-bolt/hit-1"], gain = 0.7, pitch = 0.06, volume_db = 1.0 },
+]
+
+# Fold Shut, version 3 (the user's pick, 2026-12-18). It snaps shut as the
+# cast completes, with no flight: its release is its hit.
+[spells.fold_shut.charge]
+near = 10
+far = 50
+priority = 50
+voices = 4
+layers = [
+  { sounds = ["fold-shut/charge-3"], gain = 0.5, volume_db = 0.5 },
+]
+
+[spells.fold_shut.hit]
+near = 14
+far = 85
+priority = 55
+voices = 4
+layers = [
+  { sounds = ["fold-shut/hit-3"], gain = 1.0, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.fold_shut.aftermath]
+near = 8
+far = 35
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["fold-shut/aftermath-3"], gain = 0.3, delay_ms = 620, pitch = 0.04, volume_db = 1.0 },
+]
+
+# seam-collapse, version 3 (the user's pick).
+[spells.seam_collapse.flare]
+near = 10
+far = 50
+priority = 40
+voices = 2
+layers = [
+  { sounds = ["seam-collapse/flare-3"], gain = 0.44, volume_db = 0.5 },
+]
+
+[spells.seam_collapse.crush]
+near = 14
+far = 85
+priority = 55
+voices = 2
+layers = [
+  { sounds = ["seam-collapse/crush-3"], gain = 0.70, pitch = 0.03, volume_db = 0.5 },
+]
+
+# seamrend, version 1 (the user's pick).
+[spells.seamrend.release]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["seamrend/release-1"], gain = 0.76, pitch = 0.02, volume_db = 0.5 },
+]
+
+# score-the-air, version 1 (the user's pick).
+[spells.score_the_air.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["score-the-air/release-4"], gain = 0.45, pitch = 0.05, volume_db = 0.5 },
+]
+
+[anchors.tear.open]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["score-the-air/open-4"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+[anchors.tear.close]
+near = 8
+far = 45
+priority = 25
+voices = 3
+layers = [
+  { sounds = ["score-the-air/close-2"], gain = 0.58, pitch = 0.05, volume_db = 0.5 },
+]
+
+# ashfall-breach, version 2 (the user's pick).
+[spells.ashfall_breach.ground_open]
+near = 12
+far = 65
+priority = 45
+voices = 3
+layers = [
+  { sounds = ["ashfall-breach/open-5"], gain = 0.50, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.ashfall_breach.hit]
+near = 10
+far = 50
+priority = 30
+voices = 3
+layers = [
+  { sounds = ["ashfall-breach/hit-5"], gain = 0.21, pitch = 0.06, volume_db = 0.5 },
+]
+
+# pocket-fold, version 3 (the user's pick).
+[spells.pocket_fold.hit]
+near = 14
+far = 75
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["pocket-fold/hit-6"], gain = 1.09, pitch = 0.03, volume_db = 0.5 },
+]
+
+# soundless-rift, version 3 (the user's pick).
+[spells.soundless_rift.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["soundless-rift/hit-3"], gain = 0.86, pitch = 0.04, volume_db = 0.5 },
+]
+
+# repulse-seam, version 3 (the user's pick).
+[spells.repulse_seam.release]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["repulse-seam/release-3"], gain = 0.67, pitch = 0.03, volume_db = 0.5 },
+]
+
+# interstice, version 3 (the user's pick).
+[spells.interstice.release]
+near = 12
+far = 60
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["interstice/release-3"], gain = 0.64, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.interstice.aura_end]
+near = 10
+far = 50
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["interstice/end-3"], gain = 0.53, pitch = 0.03, volume_db = 0.5 },
+]
+
+# warp-mantle, version 3 (the user's pick).
+[spells.warp_mantle.release]
+near = 10
+far = 50
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["warp-mantle/release-3"], gain = 0.42, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.warp_mantle.aura_end]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["warp-mantle/end-3"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
+]
+
+# reknit, version 3 (the user's pick).
+[spells.reknit.release]
+near = 8
+far = 40
+priority = 25
+voices = 3
+layers = [
+  { sounds = ["reknit/release-3"], gain = 0.51, pitch = 0.03, volume_db = 0.5 },
+]
+
+# stepthrough, version 1 (the user's pick).
+[spells.stepthrough.leave]
+near = 10
+far = 50
+priority = 30
+voices = 3
+layers = [
+  { sounds = ["stepthrough/leave-1"], gain = 0.36, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.stepthrough.arrive]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["stepthrough/arrive-1"], gain = 0.74, pitch = 0.04, volume_db = 0.5 },
+]
+
+# frictionless, version 3 (the user's pick).
+[spells.frictionless.release]
+near = 8
+far = 35
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["frictionless/release-3"], gain = 0.39, pitch = 0.05, volume_db = 0.5 },
+]
+
+# bent-haven, version 3 (the user's pick).
+[spells.bent_haven.ground_open]
+near = 12
+far = 65
+priority = 45
+voices = 3
+layers = [
+  { sounds = ["bent-haven/open-3"], gain = 0.46, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.bent_haven.ground_end]
+near = 10
+far = 55
+priority = 30
+voices = 3
+layers = [
+  { sounds = ["bent-haven/end-3"], gain = 0.39, pitch = 0.03, volume_db = 0.5 },
+]
+
+# brimming, version 3 (the user's pick).
+[spells.brimming.aura_start]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["brimming/start-3"], gain = 0.18, pitch = 0.04, volume_db = 0.5 },
+]
+
+# unthread, version 3 (the user's pick).
+[spells.unthread.release]
+near = 8
+far = 40
+priority = 25
+voices = 3
+layers = [
+  { sounds = ["unthread/release-6"], gain = 0.17, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.unthread.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["unthread/hit-6"], gain = 1.10, pitch = 0.04, volume_db = 0.5 },
+]
+
+# elsewhere, version 2 (the user's pick).
+[spells.elsewhere.charge]
+near = 10
+far = 50
+priority = 45
+voices = 4
+layers = [
+  { sounds = ["elsewhere/charge-5"], gain = 0.59, volume_db = 0.5 },
+]
+
+[spells.elsewhere.hit]
+near = 12
+far = 70
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["elsewhere/hit-5"], gain = 0.70, pitch = 0.03, volume_db = 0.5 },
+]
+
+# stretched-mile, version 2 (the user's pick).
+[spells.stretched_mile.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["stretched-mile/release-5"], gain = 0.20, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.stretched_mile.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["stretched-mile/hit-5"], gain = 0.32, pitch = 0.05, volume_db = 0.5 },
+]
+
+# misplace, version 2 (the user's pick).
+[spells.misplace.leave]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["misplace/leave-5"], gain = 0.55, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.misplace.hit]
+near = 12
+far = 65
+priority = 45
+voices = 3
+layers = [
+  { sounds = ["misplace/hit-5"], gain = 1.11, pitch = 0.04, volume_db = 0.5 },
+]
+
+# pare-away, version 2 (the user's pick).
+[spells.pare_away.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["pare-away/release-5"], gain = 0.20, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.pare_away.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["pare-away/hit-5"], gain = 0.45, pitch = 0.05, volume_db = 0.5 },
+]
+
+# crossing-seam, version 2 (the user's pick).
+[spells.crossing_seam.arrive]
+near = 12
+far = 60
+priority = 40
+voices = 4
+layers = [
+  { sounds = ["crossing-seam/arrive-5"], gain = 0.43, pitch = 0.04, volume_db = 0.5 },
+]

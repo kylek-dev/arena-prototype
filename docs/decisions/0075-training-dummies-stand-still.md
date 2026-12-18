@@ -56,3 +56,7 @@ The user: "place the enemy dummies in opposite positions to the healing dummies 
 - **Names.** Every training enemy is "Training Dummy" and every healing post "Healing Dummy", no numbers; ids stay apart, and nothing on the page finds a unit by its name.
 - **Never disconnected.** A post (or a pet) has no socket, and the server marks every slot no player holds unattached. The client now counts only a player as disconnected (`Session::receive_world`), and the page never marks a healing dummy so: it showed "Disconnected" on its plate and frame and in the system lines (the user's report of 2026-12-16).
 - Rules version 52 (where units stand); no wire change.
+
+## Amended 2026-12-18: spells that move a dummy still show and sound
+
+The user, testing the Riftcaller on the dummies, found Misplace and Crossing Seam silent and unseen on them. A dummy still never moves (above), and the rules still send no `Displaced` for one, so nothing is paid for moving it (Restless Space's Flux). The client draws what such a spell would have done instead: when a cast completes on a post (`Occupant::is_post`), its teleport's cuts open where the dummy stands and at the caster's Tear it would have come out of, and a swap's between the two, with their sounds (`spell_vfx::through_post`). Real fighters are drawn from `Displaced` as before.

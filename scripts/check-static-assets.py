@@ -80,6 +80,12 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
            for texture in sorted((ROOT / 'assets/hub/models/textures').iterdir())],
          *parser.urls]
 paths.extend(characters)
+# The sound index is always there; its bundle only with the private sounds
+# (ADR 0135).
+paths.append('assets/audio/index.json')
+bundle = json.loads((DIST / 'assets/audio/index.json').read_text())['bundle']
+if bundle:
+    paths.append(f'assets/audio/{bundle}')
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT)))
 thread = Thread(target=server.serve_forever, daemon=True)
 thread.start()
