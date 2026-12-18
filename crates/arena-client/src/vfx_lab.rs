@@ -94,6 +94,9 @@ pub enum View {
     Close,
     /// A few metres from the struck unit.
     Impact,
+    /// Walking slowly round the spot beside the enemy where an anchor
+    /// opens, at a player's eye height.
+    Around,
 }
 
 impl Lab {
@@ -281,9 +284,16 @@ pub(crate) fn seat(
     entry: &Entry,
     apart_mm: i32,
 ) {
+    // The enemy of one that opens an anchor holds one too: both sides' edges
+    // are seen at once.
+    let opened = opens(entry.spell);
     let classes = vec![
         entry.class,
-        Class::PLAYER_DEFAULT,
+        if opened.is_some() {
+            entry.class
+        } else {
+            Class::PLAYER_DEFAULT
+        },
         Class::PLAYER_DEFAULT,
         Class::PLAYER_DEFAULT,
     ];
@@ -356,6 +366,15 @@ pub(crate) fn seat(
             flare: None,
         }];
     }
+    if let Some(kind) = opened {
+        fighters[1].anchors = vec![Anchor {
+            kind,
+            centre: beside(places[1], -BESIDE_MM),
+            // It opens as the round starts.
+            remaining_ticks: kind.kit().lifetime_ticks,
+            flare: None,
+        }];
+    }
     let facings = crate::spawn_facings(&fighters);
     for (fighter, facing) in fighters.iter_mut().zip(&facings) {
         fighter.facing = crate::binary_angle(*facing);
@@ -390,6 +409,7 @@ fn frame_view(
     staging: Res<Staging>,
     startup: Res<crate::startup::State>,
     practice: Res<Practice>,
+    lab: Res<Lab>,
     mut cameras: Query<&mut Transform, With<Camera3d>>,
 ) {
     if staging.view == View::Game || startup.sweep().is_some() {
@@ -398,14 +418,48 @@ fn frame_view(
     let [caster, target, ..] = practice.arena.fighters() else {
         return;
     };
-    let placed = view(
-        staging.view,
-        crate::world(caster.position),
-        crate::world(target.position),
-    );
+    let placed = if staging.view == View::Around {
+        around(
+            crate::world(beside(target.position, BESIDE_MM)),
+            lab.clock.max(0.0),
+        )
+    } else {
+        view(
+            staging.view,
+            crate::world(caster.position),
+            crate::world(target.position),
+        )
+    };
     for mut transform in &mut cameras {
         *transform = placed;
     }
+}
+
+/// Millimetres from the enemy to where a lab cast opens an anchor.
+const BESIDE_MM: i32 = 2_400;
+
+fn beside(of: Position, by: i32) -> Position {
+    Position {
+        x: of.x + by,
+        z: of.z,
+    }
+}
+
+/// The kind of anchor `spell` opens at its ground point, if it does.
+fn opens(spell: SpellId) -> Option<AnchorKind> {
+    use arena_sim::data::EffectData;
+    let ability = CombatData::embedded().ability(spell);
+    ability.effects.iter().find_map(|effect| match effect {
+        EffectData::OpenAnchor { anchor, .. } => AnchorKind::named(anchor),
+        _ => None,
+    })
+}
+
+/// The camera `clock` seconds into a walk round `spot`.
+fn around(spot: Vec3, clock: f32) -> Transform {
+    let away = Quat::from_rotation_y(0.35 + clock * 0.9) * Vec3::Z * 4.0;
+    Transform::from_translation(spot + away + Vec3::Y * 1.75)
+        .looking_at(spot + Vec3::Y * 1.05, Vec3::Y)
 }
 
 /// The camera of `view` for fighters standing at `caster` and `target`.
@@ -418,7 +472,7 @@ fn view(view: View, caster: Vec3, target: Vec3) -> Transform {
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
             Transform::from_translation(eye).looking_to(toward, Vec3::Y)
         }
-        View::Impact => {
+        View::Impact | View::Around => {
             let eye = target - ahead * 4.0 + right * 2.6 + Vec3::Y * 1.9;
             Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
         }
@@ -446,8 +500,14 @@ fn cast(practice: &mut Practice, entry: &Entry) {
     }
     match entry.spell.definition().target {
         SpellTarget::Ground => {
-            let at = practice.arena.fighters()[1].position;
-            practice.cast_at = Some((entry.spell, at));
+            let enemy = practice.arena.fighters()[1].position;
+            // An anchor beside the enemy, not inside it.
+            let aside = if opens(entry.spell).is_some() {
+                BESIDE_MM
+            } else {
+                0
+            };
+            practice.cast_at = Some((entry.spell, beside(enemy, aside)));
         }
         SpellTarget::FriendlyNotSelf => {
             practice.selected = Some(2);

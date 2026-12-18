@@ -155,7 +155,10 @@ impl Options {
                         "game" => View::Game,
                         "close" => View::Close,
                         "impact" => View::Impact,
-                        other => usage(&format!("--camera game|close|impact, not `{other}`")),
+                        "around" => View::Around,
+                        other => {
+                            usage(&format!("--camera game|close|impact|around, not `{other}`"))
+                        }
                     }
                 }
                 "--gpu" => options.gpu = Some(value()),

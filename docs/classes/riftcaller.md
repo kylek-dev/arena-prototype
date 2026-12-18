@@ -47,21 +47,25 @@ with the faster recipe (2026-12-14). What is implemented:
   rains ember over amber, and violet shows only inside a Tear. The roles
   read apart by shape: damage burns (fire, sparks, flares), control binds
   the target (cracks, rings, a shell, a veil), defences wrap the caster
-  (shell, panes, stitches), moves streak (a beam with a seam at each end),
+  (shell, panes, stitches), moves go through a cut in space (Crossing Seam still streaks along a
+  beam with a seam at each end),
   utility marks ground or ally (circles, a dome, panes, a shatter).
   - *Rift Bolt*: a knot of fire gathers in the palm and a cold cut opens
     ahead of it; a white-hot dart in a rag of flame; a short punch of fire
     out behind the target, six straight white cuts splitting past it, a
     thin grey puff and falling embers, all gone in a second.
-  - *Score the Air*: a white-blue scratch torn before the hand, motes.
+  - *Score the Air*: one clean white-blue slash of the hand, the air bending
+    behind it; the Tear is cut open where it points.
   - *Sundering Lance* (ADR 0132): a burning rip torn upright between the
     hands as the 2 s cast fills; a white-hot spear trailing fire; a short
     flash, then burnt orange fire, dark glass and stone out behind the
     target, cold smoke, and a molten crack along the floor; frayed ember
     seams at the chest while Unravelled lasts.
-  - *Seam Collapse*: each Tear's circle flares as a burning ring with
-    seams racing in; bursts on those caught; an ember ribbon behind each
-    one pulled.
+  - *Seam Collapse*: for its 0.4 s each Tear swells and blazes, its true
+    5 m marked on the floor in its owner's side's colour while dust, grit
+    and cinders are dragged in across it; then it is crushed to one burning
+    line that bursts outward in glass and stone and leaves the floor split;
+    a smaller snap on each one caught, dust where they were dragged.
   - *Seamrend*: the caster splits open along one tall white line, fire and
     sparks thrown off it and a wave of bent air going out; then three tall
     bright seams stand open round the body and turn slowly, each in its own
@@ -89,15 +93,16 @@ with the faster recipe (2026-12-14). What is implemented:
     the floor and a faint ring about the feet while slowed.
   - *Repulse Seam*: a ring and a wave of dust swept out through the 6 m;
     ribbons behind those thrown; quick motes at their feet while slowed.
-  - *Misplace*: a beam from where the enemy stood to the Tear, a seam at
-    each end; a ring of seams standing about the feet while rooted.
+  - *Misplace*: a wound of black glass snaps open and shut on the enemy
+    where it stood, and the Tear shuts behind it as it comes out, dust and
+    broken glass drawn in at the one and thrown out at the other; split
+    floor and standing glass about its feet while rooted.
   - *Interstice*: a flare, then a shell whose edges burn away and knit
     again, motes loose in it.
   - *Warp Mantle*: three tall bent panes turning evenly about the body.
   - *Reknit*: seams drawn into the chest and a soft glow on each heal;
     quick stitches sparking while it heals over time.
-  - *Stepthrough*: a flash at the feet, a beam to where it came out, a
-    seam at each end.
+  - *Stepthrough*: the same going through, on the caster.
   - *Frictionless*: motes and sparks skating round the feet.
   - *Pare Away*: a thin shard of space; a shatter of glass shards falling.
   - *Crossing Seam*: both units streak along the seam; four panes turn
@@ -107,10 +112,13 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Brimming*: power held in: dim seams breathing on the chest, the back
     and the forearms, a warm light on the body and a few slow embers. No
     flames, and nothing over the face; the quietest of the kit's fire looks.
-  - **Tears**: each stands as the sliver whose edge is its side's colour
-    (teal for the viewer's team, ember for the other, `anchor_markers.rs`)
-    around a white-blue seam over a violet glow, sparks drifting; every
-    viewer sees every Tear.
+  - **Tears** ([ADR 0136](../decisions/0136-the-tear.md)): each hangs as a
+    slim wound of broken black glass, as tall as a player, a violet starlit
+    night with mist inside it that has depth as the camera moves; its razor
+    edge, the glow under it and four short cracks in the floor are its
+    side's colour (teal for the viewer's team, ember for the other);
+    splinters hang about it and dust drifts in. Every viewer sees every
+    Tear.
   Every spell plays the Cast clip but Stepthrough and Frictionless (no
   clip; the run plays from the movement). The Riftcaller holds nothing (a
   caster with no weapon of its own). **Flux's bar marks 80** (Brimming's
@@ -137,8 +145,7 @@ with the faster recipe (2026-12-14). What is implemented:
   ([assets/README.md](../../assets/README.md), Riftcaller icons). Pending
   human review.
 
-Not built: a Tear model or effect of its own (the Tear is the shared
-anchor sliver with its core and sparks), the Riftcaller's own clips, and
+Not built: the Riftcaller's own clips, and
 Brimming's crackle sound (see Open questions).
 
 ## Identity

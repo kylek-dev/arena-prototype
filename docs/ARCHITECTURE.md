@@ -127,6 +127,8 @@ The 2026-11-08 extension appends color grading, tagged light colors/directions a
 
 [ADR 0135](decisions/0135-game-audio.md) adds spell sounds. `assets/data/sounds.toml` is the data; `crates/arena-client/src/audio/mixer.rs` decides what plays from what the player is shown (never a unit hidden from it) and knows nothing of a browser; `web/src/runtime/audio.ts` carries out its commands with the Web Audio API. The sound files are private, beside the repository (`$PITBORN_PRIVATE_ASSETS`, by default `../pitborn-assets`), and `scripts/audio/pack_sounds.py` packs them into a local build; without them, and in CI, the game is silent. Human listening is pending.
 
+[ADR 0136](decisions/0136-the-tear.md) draws ground anchors with a shader of their own (`anchor_markers.rs`, `rift.wesl`), following them in the state from frame to frame: their opening, flaring and going are presentation only.
+
 [ADR 0012](decisions/0012-graphics-quality.md) adds device-local Off/4× MSAA and Low/High procedural detail through a separate optional graphics callback. Preferences apply only to presentation and persist independently of HUD profiles; simulation and combat input ordering are unchanged.
 
 ```mermaid
