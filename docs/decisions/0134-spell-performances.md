@@ -19,7 +19,7 @@ A performance is a **charge** and a **release**.
 | --- | --- | --- | --- | --- | --- | --- |
 | `cast_throw` | Rift Bolt | 600 ms | 1,200 ms | 67 ms | 260 ms | 700 ms |
 | `cast_heavy` | Sundering Lance | 1,000 ms | 1,600 ms | 67 ms | 360 ms | 1,150 ms |
-| `cast_crush` | Fold Shut | 450 ms | 1,200 ms | 67 ms | 320 ms | 1,000 ms |
+| `cast_crush` | Fold Shut, Elsewhere | 450 ms | 1,200 ms | 67 ms | 320 ms | 1,000 ms |
 
 ### When they play
 

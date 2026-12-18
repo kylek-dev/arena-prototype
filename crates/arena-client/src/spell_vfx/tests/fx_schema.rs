@@ -164,11 +164,11 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     mentions(&errors, &["teapot"]);
     // A look running an emitter that does not exist; an emitter no look runs.
     let errors = refused(
-        "aura = { emit = [\"rs-drag-ring\", \"rs-drag-sparks\"] }",
-        "aura = { emit = [\"rs-drag-ring\", \"rs-drag-glitter\"] }",
+        "aura = { emit = [\"rs-drag-floor\", \"rs-drag-ring\", \"rs-drag-glass\"] }",
+        "aura = { emit = [\"rs-drag-floor\", \"rs-drag-ring\", \"rs-drag-glitter\"] }",
     );
     mentions(&errors, &["repulse-seam", "rs-drag-glitter"]);
-    mentions(&errors, &["rs-drag-sparks", "no look"]);
+    mentions(&errors, &["rs-drag-glass", "no look"]);
     // A colour that is no swatch.
     let errors = refused(
         "color = [\"night-3\"]\nhot = \"sky-7\"",

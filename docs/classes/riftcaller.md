@@ -77,19 +77,21 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Pocket Fold*: straight creases fall in on the target and lock; it
     stands in a four-edged crystal of dark glass, a point over its head, for
     the 3 s stun, the loudest mark of the kit's control.
-  - *Elsewhere*: a tall torn doorway opens at the hand while its ghost draws
-    in on the target as the 1.7 s cast fills; thrown over it, the target
-    stands half through the doorway, dark inside, pale light peeling off it,
-    while incapacitated.
-  - *Soundless Rift*: sound falls in on the mouth in shrinking rings and a
-    level slit of light shuts across it; the slit and a tight dark band
-    stay there, faint echoes falling in, for the 3 s silence.
-  - *Stretched Mile*: a long flat line to the target, the road under it drawn
-    out; straight lines of light pull away over the floor from its feet
-    while slowed, all of it low.
-  - *Repulse Seam*: a seam splits at the chest and a ring, black glass and
-    dust are driven out through the whole 6 m; light streaks behind those
-    thrown, and a broken ring drags at their feet while slowed.
+  - *Elsewhere*: nothing flies: glass slivers and bent air gather small
+    between the hands while a ragged black tear draws in round the target
+    as the 1.7 s cast fills; the hands clench and it snaps shut. The target
+    stands half in the torn dark, broken glass round its edge, while
+    incapacitated.
+  - *Soundless Rift*: black glass slivers snap in round the throat and a dark
+    band shuts over the mouth, cold light at its two edges; it stays there,
+    under the eyes, for the 3 s silence.
+  - *Stretched Mile*: the floor from caster to target is pulled into one long
+    dark seam that fades where it lies; while slowed, dark seams with thin
+    lit cracks lie drawn out ahead of the target, the way it faces.
+  - *Repulse Seam*: a black seam tears open on the caster and a ragged front of
+    black glass and dark dust runs out through the whole 6 m, bent air
+    with it, cracks lighting across the floor; those thrown trail torn
+    glass and dust, and a broken ring drags at their feet while slowed.
   - *Misplace*: a beam from where the enemy stood to the Tear, a seam at
     each end; a ring of seams standing about the feet while rooted.
   - *Interstice*: a flare, then a shell whose edges burn away and knit
