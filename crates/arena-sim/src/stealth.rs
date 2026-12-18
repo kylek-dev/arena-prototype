@@ -3,7 +3,7 @@
 //! A `Stealth` aura hides its bearer from enemies farther than its
 //! detection radius: they cannot target it, their casts at it fail, their
 //! weapons and summons leave it alone, and the server sends them nothing of
-//! where it is. Enemies within the radius see it (a shimmer) and may target
+//! where it is. Enemies within the radius see it (as a shadow) and may target
 //! it; its teammates always see it. Areas still reach it.
 //!
 //! It lasts its duration drawn out of combat (until broken, by default)

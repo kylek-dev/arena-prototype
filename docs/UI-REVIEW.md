@@ -997,6 +997,6 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **The shade.** Full size, your own hair and both daggers, near-black, slightly see-through, its feet fading into the floor. It rises out of nothing and strikes together with you on Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance.
 - **Whose shade.** Only its plate and the target marker tell the sides apart. Is that enough when both teams have a Nightblade?
 - **Beside its target.** The shade still rises close beside its target and the two overlap from some sides (a rule, not a drawing).
-- **The grain.** It is see-through by a fine grain, like film: smoke, not glass. With antialiasing off or FXAA the grain is coarser.
+- **The grain.** It is see-through by a fine grain, like film: smoke, not glass. With antialiasing off, FXAA or SMAA the grain is coarser. With TAA (the Ultra preset, WebGPU) a moving shadow may smear, since it writes no motion of its own: look at it once while running.
 - **The hidden enemy.** Beyond 2.5 m nothing at all is drawn of it, no outline and no grain.
 - **First use.** No hitch at the first Veil and the first Umbral Double of a match.

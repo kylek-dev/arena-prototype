@@ -293,12 +293,16 @@ pub(crate) fn wear(
     children: Query<&Children>,
     parts: Query<Part>,
     covered: Query<(Entity, &Covered, Has<RenderLayers>)>,
-    mut twins: Query<(
-        Entity,
-        &mut Twin,
-        &mut MeshTag,
-        &mut MeshMaterial3d<ShadeMaterial>,
-    )>,
+    mut twins: Query<
+        (
+            Entity,
+            &mut Twin,
+            &mut MeshTag,
+            &mut MeshMaterial3d<ShadeMaterial>,
+            &mut Mesh3d,
+        ),
+        Without<MeshMaterial3d<StandardMaterial>>,
+    >,
 ) {
     let warming = startup.watching();
     // The meshes whose twins stay.
@@ -345,8 +349,10 @@ pub(crate) fn wear(
                 commands.entity(part).remove::<RenderLayers>();
             }
             if let Some(cover) = cover
-                && let Ok((_, mut twin, mut tag, mut worn)) = twins.get_mut(cover.0)
+                && let Ok((_, mut twin, mut tag, mut worn, mut shape)) = twins.get_mut(cover.0)
             {
+                // The body's model detail may change under it.
+                shape.set_if_neq(mesh.clone());
                 if worn.0 != wanted {
                     worn.0 = wanted;
                 }
@@ -573,6 +579,12 @@ mod tests {
         let now = assert_covered(&app, chest).look.base;
         assert_ne!(now, look.base, "the shadow follows the new look");
         assert_eq!(twins(&mut app), 2);
+        // The model detail changed meanwhile: the shadow has the new shape.
+        let finer = Assets::<Mesh>::default().add(Cuboid::default());
+        app.world_mut().get_mut::<Mesh3d>(chest).unwrap().0 = finer.clone();
+        app.update();
+        let twin = app.world().get::<Covered>(chest).unwrap().0;
+        assert_eq!(app.world().get::<Mesh3d>(twin).unwrap().0, finer);
         // One replaced while stealthed leaves nothing behind.
         app.world_mut().despawn(dagger);
         let drawn = part(&mut app, chest, &steel);

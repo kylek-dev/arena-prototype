@@ -2649,11 +2649,11 @@ The clearest questions:
 
 ## 2026-12-18 — The Veil and Umbral Double's shade are drawn as shadows of the body
 - **Branch / Commit:** `auto/nightblade-ghost-bodies`
-- **Base / PR:** `auto/nightblade-animations`, stacked
+- **Base / PR:** `auto/nightblade-effects`, stacked
 - **Lane:** B (two looks, pending human review)
 - **Task:** [Overnight goal, 2026-12-18]: the Nightblade's two placeholders, the glass capsule round a stealthed unit and the small teal body of Umbral Double's shade.
 - **Changes:** `shade.rs` and `shade.wesl` draw any body, its hair, gear and weapons as a dark, see-through shadow: each mesh gets a twin in a shadow material while the mesh itself is hidden, so nothing of the body is changed and it comes back as it then is. The Veil uses it (ADR 0112 amended), and the shade, which is now lent its owner's look and stance at full size (ADR 0111 amended). The VFX lab follows a raised mirror with one more blow, so its repeated strike is seen. No rule changed.
-- **Checks Observed:** `cargo test -p arena-client`: 566 passed, 0 failed, 3 ignored. Native lab films of both looks, close and at the game's camera. Every shadow pipeline was seen made behind the loading screen, none in the fight. No browser was run. Gates: the PR's checks section.
-- **Fresh-Eyes Review:** not yet; by the coordinating agent.
+- **Checks Observed:** `cargo test -p arena-client`: 570 passed, 0 failed, 3 ignored. Native lab films of both looks, close and at the game's camera. Every shadow pipeline was seen made behind the loading screen, none in the fight. No browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** one reviewer, code only: no Critical. Fixed: pinholes in a solid shadow, a shadow keeping the old mesh when model detail changes, a body drawn plainly for a frame when its unit went into shadow while its mesh waited on the loading screen, and the last owner's body showing when a shade's place passes to another's. Left for the human review: how a moving shadow looks with TAA, which the native lab could not draw.
 - **Learnings:** Films showed no daggers until the prepared assets were made again (`ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`): a worktree's `web/public/assets` is ignored by Git and goes stale. The first shade of a round flashed the placeholder body while its kit spawned; only the film's single frames showed it.
-- **Next Recommended Slice:** `auto/nightblade-effects`.
+- **Next Recommended Slice:** `auto/nightblade-sounds`.

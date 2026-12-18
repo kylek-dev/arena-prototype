@@ -73,7 +73,9 @@ fn scatter(position: vec2<f32>) -> f32 {
     let p = floor(position);
     let round = grain(p + vec2(1.0, 0.0)) + grain(p - vec2(1.0, 0.0))
         + grain(p + vec2(0.0, 1.0)) + grain(p - vec2(0.0, 1.0));
-    return smoothstep(-0.62, 0.62, grain(p) - 0.25 * round);
+    // Short of 1, or a body quite solid would keep pinholes and one quite
+    // clear would show specks.
+    return min(smoothstep(-0.62, 0.62, grain(p) - 0.25 * round), 0.999);
 }
 
 @fragment

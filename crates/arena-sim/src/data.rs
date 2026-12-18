@@ -2397,7 +2397,7 @@ pub enum EffectData {
     },
     /// Stealth (ADR 0112, a buff on the caster of a `Self` ability):
     /// enemies farther than `detection_mm` cannot see or target the bearer
-    /// (nearer ones see a shimmer and may). Drawn out of combat it lasts
+    /// (nearer ones see its shadow and may). Drawn out of combat it lasts
     /// `duration_ms` (absent: until broken, at most the round), in combat
     /// `combat_duration_ms`. It breaks when the bearer uses a hostile
     /// ability (not one with `keeps_stealth`) or deals damage, or takes

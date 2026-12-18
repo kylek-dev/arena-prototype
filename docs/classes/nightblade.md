@@ -699,7 +699,7 @@ mini-burst.
 - **Ground zones:** Pall of Night, a 6 s zone applying a damage-taken buff to
   allies while they stand in it (no effect on enemies).
 - **Stealth (the Veil):** untargetable beyond a detection radius (2.5 m),
-  shimmer inside it, break rules (damage dealt, hostile ability, damage taken
+  seen as a shadow inside it, break rules (damage dealt, hostile ability, damage taken
   after 1 s grace), in-combat duration cap, slowed movement, abilities that
   keep it (Shroud the Eyes, Shadeslip, Moonrun).
 - **Target drop:** entering the Veil clears enemy targets on the Nightblade

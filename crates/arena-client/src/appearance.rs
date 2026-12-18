@@ -395,6 +395,16 @@ pub fn lend(
         if desired.lent[actor] == owner || !desired.lend(actor, owner) {
             continue;
         }
+        // Another owner's shade in this place, of another kit: the last
+        // one's body is not seen while this one's spawns (`reveal` shows
+        // whichever is then worn).
+        if let Some(spec) = desired.spec_for(actor) {
+            for (kit, instance) in &instances {
+                if instance.actor == actor && instance.path != spec.kit.path {
+                    commands.entity(kit).insert(Visibility::Hidden);
+                }
+            }
+        }
         // Its owner's kit is there to be spawned again: the placeholder is
         // not seen in the frames until it has.
         let dressed = owner.is_some_and(|owner| {
@@ -1124,6 +1134,20 @@ mod tests {
             .authored = true;
         app.update();
         assert!(app.world().get_entity(kit).is_ok());
+        assert_ne!(
+            app.world().get::<Visibility>(kit),
+            Some(&Visibility::Hidden)
+        );
+
+        // Lent by another, of another kit: the old body is not seen.
+        let mut desired = app.world_mut().resource_mut::<Desired>();
+        desired.lend(2, Some(1));
+        desired.set_roster([Spec::parse(SPEC_FEMALE), Spec::parse(SPEC_FEMALE)]);
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(kit),
+            Some(&Visibility::Hidden)
+        );
 
         seat(&mut app, "ghoul");
         app.update();
