@@ -37,6 +37,8 @@ pub(crate) struct Settings {
     texture_upload_kib_per_frame: usize,
     mesh_slab_start_mib: u64,
     mesh_slab_growth: f64,
+    pipeline_variants_per_frame: usize,
+    pipeline_variant_rest_frames: u32,
 }
 
 impl Settings {
@@ -50,6 +52,12 @@ impl Settings {
         }
         if settings.mip_budget_ms == 0 {
             return Err("mip_budget_ms must be at least 1".into());
+        }
+        if settings.pipeline_variant_rest_frames > 60 {
+            return Err(format!(
+                "pipeline_variant_rest_frames must be at most 60, not {}",
+                settings.pipeline_variant_rest_frames
+            ));
         }
         if !(1..=256).contains(&settings.mesh_slab_start_mib) {
             return Err(format!(
@@ -80,6 +88,15 @@ impl Settings {
     /// Hub models loading at once (at least 1).
     pub(crate) fn hub_models_at_once(&self) -> usize {
         self.hub_models_at_once.max(1)
+    }
+
+    /// New mesh and material variants a loading screen lets appear in one
+    /// frame, and the frames to rest after, or `None` to let all appear.
+    pub(crate) fn variant_pacing(&self) -> Option<(usize, u32)> {
+        (self.pipeline_variants_per_frame > 0).then_some((
+            self.pipeline_variants_per_frame,
+            self.pipeline_variant_rest_frames,
+        ))
     }
 
     /// Texture bytes a frame may send to the GPU, or `None` for no limit.
@@ -170,12 +187,19 @@ fn uncap_before_meshes(
 }
 
 /// The most and the total sent to the GPU while a loading screen was up, and
-/// the most pipelines created in one frame: `?debug`'s `loading.gpu`.
+/// the most pipelines created in one frame: `?debug`'s `loading.gpu`. With
+/// them, the pipelines Bevy had when each loading screen finished (the hub's
+/// counted from the arena's) and the new mesh and material variants the
+/// pacing showed, with the most in one frame (`pipeline_pacing`).
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct GpuLoad {
     pub(crate) max_frame_bytes: u64,
     pub(crate) total_bytes: u64,
     pub(crate) max_frame_pipelines: u64,
+    pub(crate) arena_pipelines: u64,
+    pub(crate) hub_pipelines: u64,
+    pub(crate) variants: u64,
+    pub(crate) max_frame_variants: u64,
 }
 
 impl GpuLoad {
@@ -189,10 +213,23 @@ impl GpuLoad {
 
     pub(crate) fn json(&self) -> String {
         format!(
-            r#"{{"maxFrameBytes":{},"totalBytes":{},"maxFramePipelines":{}}}"#,
-            self.max_frame_bytes, self.total_bytes, self.max_frame_pipelines
+            r#"{{"maxFrameBytes":{},"totalBytes":{},"maxFramePipelines":{},"arenaPipelines":{},"hubPipelines":{},"variants":{},"maxFrameVariants":{}}}"#,
+            self.max_frame_bytes,
+            self.total_bytes,
+            self.max_frame_pipelines,
+            self.arena_pipelines,
+            self.hub_pipelines,
+            self.variants,
+            self.max_frame_variants,
         )
     }
+}
+
+/// Pipelines created since the last report, from the pipeline cache's count
+/// then (`None` when no report was made in the frame before: the frames
+/// between are not one frame's) and now.
+pub(crate) fn new_pipelines(before: Option<usize>, now: usize) -> u64 {
+    before.map_or(0, |before| now.saturating_sub(before) as u64)
 }
 
 #[cfg(test)]
@@ -209,6 +246,9 @@ mod tests {
         // GPU pacing is confirmed.
         assert!(settings.hub_models_after_arena());
         assert_eq!(settings.mip_budget(), std::time::Duration::from_millis(6));
+        // One new pipeline variant a frame while loading, with a short rest:
+        // the trace put one colour-pass pipeline at about 200 ms.
+        assert_eq!(settings.variant_pacing(), Some((1, 2)));
         // A few MiB a frame: a handful of textures, never the whole town's.
         let cap = settings.texture_bytes_per_frame().expect("a texture cap");
         assert!((1 << 20..=64 << 20).contains(&cap), "{cap}");
@@ -239,7 +279,8 @@ mod tests {
             format!(
                 "hub_models_after_arena = true\nhub_models_at_once = 2\nmip_budget_ms = 6\n\
                  texture_upload_kib_per_frame = {kib}\n\
-                 mesh_slab_start_mib = {start}\nmesh_slab_growth = {growth}\n"
+                 mesh_slab_start_mib = {start}\nmesh_slab_growth = {growth}\n\
+                 pipeline_variants_per_frame = 1\npipeline_variant_rest_frames = 2\n"
             )
         };
         assert!(Settings::parse(&text("2.0", "4", "8192")).is_ok());
@@ -249,6 +290,17 @@ mod tests {
         let no_mips = text("2.0", "4", "8192").replace("mip_budget_ms = 6", "mip_budget_ms = 0");
         assert!(Settings::parse(&no_mips).is_err());
         assert!(Settings::parse(&format!("{}extra = 1\n", text("2.0", "4", "8192"))).is_err());
+        let restless = text("2.0", "4", "8192").replace(
+            "pipeline_variant_rest_frames = 2",
+            "pipeline_variant_rest_frames = 61",
+        );
+        assert!(Settings::parse(&restless).is_err());
+        // 0 variants a frame means no pipeline pacing.
+        let unpaced = text("2.0", "4", "8192").replace(
+            "pipeline_variants_per_frame = 1",
+            "pipeline_variants_per_frame = 0",
+        );
+        assert_eq!(Settings::parse(&unpaced).unwrap().variant_pacing(), None);
         // 0 KiB means no texture limit.
         let unlimited = Settings::parse(&text("2.0", "4", "0")).unwrap();
         assert_eq!(unlimited.texture_bytes_per_frame(), None);
@@ -270,12 +322,22 @@ mod tests {
                 max_frame_bytes: 12,
                 total_bytes: 17,
                 max_frame_pipelines: 3,
+                ..default()
             }
         );
+        load.arena_pipelines = 40;
+        load.hub_pipelines = 9;
+        load.variants = 12;
+        load.max_frame_variants = 1;
         assert_eq!(
             load.json(),
-            r#"{"maxFrameBytes":12,"totalBytes":17,"maxFramePipelines":3}"#
+            r#"{"maxFrameBytes":12,"totalBytes":17,"maxFramePipelines":3,"arenaPipelines":40,"hubPipelines":9,"variants":12,"maxFrameVariants":1}"#
         );
+        // Pipelines made in frames nobody watched (between the two loading
+        // screens) are not one frame's.
+        assert_eq!(new_pipelines(Some(40), 43), 3);
+        assert_eq!(new_pipelines(None, 60), 0);
+        assert_eq!(new_pipelines(Some(5), 3), 0);
     }
 
     #[test]

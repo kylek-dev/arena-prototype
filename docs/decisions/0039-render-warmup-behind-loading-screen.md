@@ -141,9 +141,9 @@ the user's machine):
   LatencyMon test confirms the GPU pacing, relaxing them for load time is a
   data change.
 
-**Not done.** Pacing pipeline creation needs a change inside `bevy_render`
-(`PipelineCache::process_queue` takes every waiting pipeline); with no hook,
-it would mean patching the pinned dependency, a separate decision. Spreading
+**Not done.** Pacing pipeline creation inside `bevy_render`
+(`PipelineCache::process_queue` takes every waiting pipeline) would mean
+patching the pinned dependency; the next amendment paces it from our side. Spreading
 textures spreads some of it, since a material's pipeline is specialised only
 once its textures are on the GPU; `maxFramePipelines` shows how much is left.
 **GPU-compressed textures** (KTX2 with BC7 for the WebGPU desktop build, BC1
@@ -163,3 +163,116 @@ longer: the arena's roughly 310 MB of textures need about 40 frames at the
 cap. Verified by unit tests (the settings, the cap's systems, the hold and
 release, the load report, the kit's shipped images, the snapshot and the
 trace); not observed in a browser or with LatencyMon.
+
+## Amendment 2026-12-17 (second): new pipelines a few at a time
+
+**Status: accepted for local integration**, at the user's request; human
+review with audio playing is pending (docs/BROWSER.md scenario 86).
+
+**Problem.** With the texture cap and single uploads, the user still heard
+a slight crackle, now about halfway through "Entering the hub" (Windows,
+Chrome, WebGPU, RTX 3070 Ti, Focusrite USB interface). LatencyMon over a
+separate 23 s run: no DPC over 1 ms (longest `nvlddmkm.sys` 916 µs), 5 of
+500 µs or more. A Chrome trace of a hard reload (15.4 s) shows the GPU
+process's main thread in eight long tasks: 181, 184, 483, 387 and 206 ms
+while the arena loads and 242, 223 and 206 ms around the hub's warmup.
+Of its other 8,358 tasks none took over 28 ms. Each long task begins
+right after a page frame. The trace's CPU samples (every 0.15 ms) catch the
+page in `createShaderModule` or `createRenderPipeline` within 35 ms before
+four of them, the hub's first included. The trace has no GPU categories, so
+what the tasks are is inferred, not shown.
+
+**What the long tasks are (likely, not proven).** Bevy 0.20.1's
+`PipelineCache::process_queue` creates every queued pipeline in the frame
+it is queued. In the browser that is synchronous
+(`create_pipeline_task` blocks on the task on wasm), through wgpu 30's
+WebGPU backend, `GPUDevice.createRenderPipeline` (never the async
+version), and the GPU process compiles it: WGSL to HLSL to DXIL, then the
+driver. A mesh queues pipelines the first frame it is drawn with a vertex
+layout and material features no mesh had (a variant): its colour pass and
+its shadow pass. The long tasks come in units of about 180–240 ms. The two
+longer ones are about two units each. Nothing falls between 28 and 181 ms.
+So one unit is most likely one colour-pass pipeline (Bevy's PBR fragment
+shader), and shadow pipelines, being far smaller, are cheap. The hub's two
+tasks fall in consecutive frames. The second follows a 7 ms page frame, so
+the hub was already creating about one expensive pipeline a frame.
+**Spreading cannot make one pipeline faster.** It can stop two expensive
+pipelines from landing in one frame, as in the arena's 483 and 387 ms tasks,
+and it can space them out. Fewer variants mean fewer ~200 ms tasks in all.
+
+**The hub's variants** (from the shipped GLBs: 59 placed models). All are
+double-sided:
+
+| Vertex layout | Alpha | Material features | Models |
+|---|---|---|---|
+| position, normal, UV0, tangent | opaque | normal map | 16 (props, fountain, trees, dummy) |
+| + vertex colour, UV1 | opaque | normal map, occlusion on UV1 | 51 |
+| + vertex colour, UV1 | mask | (no normal map) | 22 |
+| + vertex colour, UV1 | blend | colour on UV1 (no normal map) | 22 |
+
+Each kind came twice: once for models that fade at a distance (Bevy's
+`VISIBILITY_RANGE_DITHER`) and once for those always drawn (landmarks,
+planters' trees, dummies). That made about 8 colour-pass and 8 shadow
+pipelines for the hub's models. The emissive-strength materials share the
+opaque one.
+
+**Decision.**
+
+- **New variants appear one a frame while a loading screen is up**
+  (`crates/arena-client/src/pipeline_pacing.rs`;
+  `pipeline_variants_per_frame = 1` and `pipeline_variant_rest_frames = 2`
+  in `assets/data/loading.toml`, 0 to switch it off). Each new mesh with a
+  `StandardMaterial` waits on a render layer that no camera or light draws
+  (layer 31) until extraction knows its variant: Bevy's vertex layout and
+  mesh key bits, `StandardMaterialKey`, alpha mode, unlit, skinned,
+  crossfading range, shadow caster. A mesh of a variant already drawn
+  appears the next frame. A new variant appears once all its material's
+  textures are on the GPU, because before that Bevy cannot build its
+  pipelines and several would arrive together. At most N new variants
+  appear in a frame, with two frames' rest after. For three frames its
+  meshes skip frustum culling, so their colour and shadow pipelines are
+  built then, not in a burst when the sweep turns toward them. Held meshes
+  count as pending, so neither warmup settles while any wait. Game-hidden
+  meshes, and meshes waiting over 1,200 frames, are let go. The game's own
+  render layers are left alone. When no loading screen is up, nothing waits.
+- **Fewer variants.** Landmarks, the planters' trees and the training
+  dummies get a fading range beyond any camera (`hub::ALWAYS_REACH`,
+  100 km). They then share the faded models' variants: 4 colour-pass
+  variants instead of 8 for the hub's models, and the same for shadows.
+  Nothing looks different: the dithered fade starts at 90 km.
+- **Measured.** `?debug`'s `loading.gpu` adds `arenaPipelines` (pipelines
+  Bevy had when the arena's warmup finished), `hubPipelines` (how many more
+  when the hub's first finished), `variants` (new variants the pacing
+  showed) and `maxFrameVariants`. `maxFramePipelines` no longer counts,
+  as one frame, the pipelines made between the two loading screens. The
+  native client still logs the same report when ready.
+
+**Not done, for later.**
+
+- **Fewer variants still** would need the models rebuilt: the four kinds
+  above could become two, by giving the prop layout vertex colour and UV1
+  and by baking occlusion differently. The blend and mask parts (decals and
+  cut-outs) stay distinct.
+- **Warming the town's pipelines during the arena's loading screen** is
+  possible without loading the town. Pipelines depend only on the four
+  variants, not on the models, and the arena and hub share the camera's
+  view settings (`graphics.rs`). A handful of tiny code-built meshes with
+  the same vertex layouts and material features (placeholder 1×1 textures,
+  a fading range) could stand behind the arena's cover, so the hub's
+  warmup finds nothing new. Alternatively, one small building (it holds the
+  three kinds with vertex colour) and one prop could load before the
+  arena's warmup ends. Loading order is unchanged for now, at the user's
+  request: they will relax `hub_models_after_arena` step by step.
+- **Chrome's own shader cache.** If Dawn's on-disk cache served these
+  pipelines, a reload would compile little. The long tasks on a reload
+  suggest it did not here; why is unknown.
+
+**Expected effect.** The arena's two double-length tasks (483 and 387 ms)
+should become single ones (about 200–240 ms) with rests between. The hub
+should build about half as many expensive pipelines. The longest single
+GPU-process task stays about one pipeline (~200 ms): whether that still
+crackles is for the user to hear. Loading takes a few frames longer per new
+variant. Verified by unit tests (the pacing, the hold and release, the
+settings, the report and its snapshot); not observed in a browser or with
+LatencyMon.
+

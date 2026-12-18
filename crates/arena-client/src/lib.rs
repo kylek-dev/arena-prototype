@@ -28,6 +28,7 @@ mod nameplates;
 mod network;
 mod occlusion;
 mod palette;
+mod pipeline_pacing;
 mod prism;
 mod props;
 mod relay_thread;
@@ -424,7 +425,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .add_plugins(plugins)
-        .add_plugins((startup::StartupPlugin, loading::GpuPacingPlugin))
+        .add_plugins((
+            startup::StartupPlugin,
+            loading::GpuPacingPlugin,
+            pipeline_pacing::PipelinePacingPlugin,
+        ))
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,

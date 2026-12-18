@@ -45,3 +45,20 @@ texture_upload_kib_per_frame = 8192
 mesh_slab_start_mib = 4
 # Each growth multiplies the slab by this. More than 1.
 mesh_slab_growth = 2.0
+
+# The user's report of 2026-12-17, after the limits above: the audio still
+# crackled a little, about halfway through "Entering the hub". A Chrome trace
+# of the load showed the GPU process busy for 180–240 ms at a time (twice for
+# 387 and 483 ms) just after the page created render pipelines. Bevy creates
+# every pipeline it needs in the frame it first needs them, and a mesh needs
+# them the first frame it is drawn with a new material or vertex layout
+# ("variant"). While a loading screen is up, a mesh of a variant not yet drawn
+# waits off screen until its textures are on the GPU and its turn comes: at
+# most this many new variants appear in one frame, each bringing its colour
+# pass, shadow pass and any prepass pipelines. Meshes of a variant already
+# drawn appear at once. 0 lets every mesh appear at once, as before.
+pipeline_variants_per_frame = 1
+
+# Frames after one that showed new variants before more may appear, so the
+# GPU process gets a breather between compiles. At most 60.
+pipeline_variant_rest_frames = 2
