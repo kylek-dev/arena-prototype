@@ -166,11 +166,44 @@ pub(crate) struct UnitLook {
 
 /// A ground anchor kind's look (ADR 0117, 0127): `look`, a look of `vfx`
 /// whose tint colours the anchor's core (its edge keeps its owner's side's
-/// colour) and whose motes drift about it while it stands.
+/// colour) and whose motes drift about it while it stands. The others are
+/// looks whose `impact` bursts at its place: `open` as it opens, `close`
+/// as it goes, `crush` instead when it goes while flaring.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AnchorLook {
     pub look: String,
+    #[serde(default)]
+    pub open: Option<String>,
+    #[serde(default)]
+    pub close: Option<String>,
+    #[serde(default)]
+    pub crush: Option<String>,
+}
+
+impl AnchorLook {
+    fn bursts(&self) -> [(&'static str, &Option<String>); 3] {
+        [
+            ("open", &self.open),
+            ("close", &self.close),
+            ("crush", &self.crush),
+        ]
+    }
+}
+
+/// Which burst of an anchor's ([`AnchorLook`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AnchorBurst {
+    Open,
+    Close,
+    Crush,
+}
+
+/// An anchor kind's resolved looks, its bursts in [`AnchorBurst`]'s order.
+#[derive(Clone, Debug)]
+struct AnchorLooks {
+    look: Look,
+    bursts: [Option<Look>; 3],
 }
 
 /// A unit's resolved looks.
@@ -487,8 +520,8 @@ pub(crate) struct Registry {
     classes: Vec<(Option<String>, Option<Look>)>,
     /// By unit index (`SummonId`): its own looks.
     units: Vec<UnitLooks>,
-    /// By anchor kind index (`AnchorKind`): its look, if it has one.
-    anchors: Vec<Option<Look>>,
+    /// By anchor kind index (`AnchorKind`): its looks, if it has any.
+    anchors: Vec<Option<AnchorLooks>>,
     /// By spell index: the look of the auras its proc lays on another
     /// unit, if the file names one.
     procs: Vec<Option<Look>>,
@@ -608,9 +641,11 @@ impl Registry {
             .anchors()
             .iter()
             .map(|anchor| {
-                file.anchors
-                    .get(&anchor.id)
-                    .map(|entry| look_of(&file, &entry.look, false, (&none.core, &none.glow)))
+                let look = |id: &String| look_of(&file, id, false, (&none.core, &none.glow));
+                file.anchors.get(&anchor.id).map(|entry| AnchorLooks {
+                    look: look(&entry.look),
+                    bursts: entry.bursts().map(|(_, id)| id.as_ref().map(look)),
+                })
             })
             .collect();
         let procs = spells(data)
@@ -683,7 +718,12 @@ impl Registry {
 
     /// The look of anchors of `kind`: none for a kind without an entry.
     pub(crate) fn anchor(&self, kind: AnchorKind) -> Option<&Look> {
-        self.anchors.get(kind.index()).and_then(Option::as_ref)
+        Some(&self.anchors.get(kind.index())?.as_ref()?.look)
+    }
+
+    /// The look whose `impact` is `burst` of anchors of `kind`, if any.
+    pub(crate) fn anchor_burst(&self, kind: AnchorKind, burst: AnchorBurst) -> Option<&Look> {
+        self.anchors.get(kind.index())?.as_ref()?.bursts[burst as usize].as_ref()
     }
 
     /// Every emitter, in id order.
@@ -779,6 +819,9 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.impact.as_ref().map(|m| m.emit.as_slice()),
                 look.aura.as_ref().map(|m| m.emit.as_slice()),
                 look.ground.as_ref().map(|m| m.emit.as_slice()),
+                look.aura_end.as_ref().map(|m| m.emit.as_slice()),
+                look.ground_open.as_ref().map(|m| m.emit.as_slice()),
+                look.ground_end.as_ref().map(|m| m.emit.as_slice()),
                 look.trail.as_ref().map(|m| m.emit.as_slice()),
                 look.swing.as_ref().map(|m| m.emit.as_slice()),
             ];
@@ -975,6 +1018,16 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 "{PATH}: `{at}.look` `{}` is not a look of `vfx`",
                 entry.look
             ));
+        }
+        for (which, id) in entry.bursts() {
+            let Some(id) = id else {
+                continue;
+            };
+            if !file.fx.get(id).is_some_and(|look| look.impact.is_some()) {
+                errors.push(format!(
+                    "{PATH}: `{at}.{which}` `{id}` is not a look of `fx` with an `impact`"
+                ));
+            }
         }
     }
     for (key, id) in &file.procs {

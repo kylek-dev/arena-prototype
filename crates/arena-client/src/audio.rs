@@ -14,8 +14,8 @@ mod tests;
 use bevy::prelude::*;
 
 use crate::{FighterVisual, Net, Orbit, Practice, SpectatorCamera, network, startup};
+pub(crate) use mixer::{AWAY, Moment, note};
 use mixer::{Cast, Frame, Mixer, Place, Shot};
-pub(crate) use mixer::{Moment, note};
 use sounds::Sounds;
 
 pub(crate) struct AudioPlugin;

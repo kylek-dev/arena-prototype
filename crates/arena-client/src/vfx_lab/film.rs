@@ -223,7 +223,9 @@ fn roll(
             }
             let at = lab.clock;
             if lab.cast_sent {
-                let casting = practice.arena.fighters()[0].active_cast.is_some();
+                let casting = practice.arena.fighters()[staging.cast_by().0]
+                    .active_cast
+                    .is_some();
                 let begun = at > CAST_AT + 2.0 / arena_sim::TICKS_PER_SECOND as f32;
                 if begun && !casting && reel.released.is_none() {
                     reel.released = Some(at);
@@ -356,7 +358,7 @@ fn shrink(rgb: &[u8], size: UVec2, width: u32) -> (Vec<u8>, UVec2) {
 /// When a cast of `entry` is released and lands if the film did not see it
 /// (a look without an impact).
 fn expected(entry: &Entry, staging: Staging) -> (f32, f32) {
-    let release = entry.period - super::AFTER;
+    let release = entry.period - entry.after;
     let flight = Registry::embedded()
         .look(entry.spell)
         .parts

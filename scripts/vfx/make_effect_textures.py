@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the spell effect sprite layers (ADR 0130) by code.
 
-    /home/kskel/dev/Hunyuan3D-2/.venv/bin/python scripts/vfx/layer_fluids.py
+    python scripts/vfx/layer_fluids.py
     uv run --no-project --python 3.12 --with pillow==11.3.0 --with numpy==2.3.3 \
         python scripts/vfx/make_effect_textures.py [--out assets/vfx/effects.png]
 
@@ -19,7 +19,10 @@ not colour (the client loads it linear):
 `noise` is layer 0 and tiles: red smooth noise, green cells, blue ridges.
 The shader scrolls it under every sprite to bend and erode it. `glass` tiles
 too: red and green are how far it bends what is behind it (0.5 for not at
-all), blue its height, alpha the thin lines where it catches the light.
+all), blue its height, alpha the thin lines where it catches the light. The rough ones are for glass
+that must look broken: `rough-glass` (tiles) and `broken-pane` (tiles, with real holes) cover a
+surface, `torn-rim` repeats
+along U, solid at the bottom (V = 1) and splintered at the top.
 
 The first 16 layers keep the names, order and shapes they always had. The
 fiery and streaked ones come from simulated fluid (`layer_fluids.py` and the
@@ -54,7 +57,10 @@ LAYERS = [
     "ribbon-fire", "ribbon-energy", "rift-cut", "seam-line", "scorch-line",
     "scorch-round", "glass", "spark-streak", "flash", "shockwave",
     "bolt-head", "burst-streaks", "flame-scrap", "fleck",
+    "rough-glass", "torn-rim", "broken-pane",
 ]
+# Layers that repeat both ways and fill their square.
+TILING = ("noise", "glass", "rough-glass", "broken-pane")
 
 N = LAYER_SIZE
 CACHE = Path("target/vfx-cache")
@@ -816,6 +822,156 @@ def make_fleck() -> np.ndarray:
     return layer(heat, ranks(deep, alpha), alpha * EDGE)
 
 
+def breaks(seed: int, lines: int, wander: float) -> tuple[np.ndarray, np.ndarray]:
+    """Broken plates tiling both ways: each pixel's plate (a number below
+    4096) and how far it is from the nearest break, in tiles. Breaks run long
+    and nearly straight and stop at older ones, as cracks do."""
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:N, 0:N] / N
+    xs = xs + wander * field(seed + 1, 300, 300, 2.0) + 0.0016 * field(seed + 3, 30, 30, 1.4)
+    ys = ys + wander * field(seed + 2, 300, 300, 2.0) + 0.0016 * field(seed + 4, 30, 30, 1.4)
+    ways = [(1, 2), (2, -1), (1, -1), (3, 1), (0, 1), (1, -3), (2, 3), (1, 0), (3, -2), (1, 1), (1, -2), (2, 1)]
+    border, sides = np.full((N, N), 9.0), []
+    plate = np.zeros((N, N), int)
+    for k in range(lines):
+        p, q = ways[k % len(ways)]
+        run = p * xs + q * ys + rng.random()
+        cut = rng.uniform(0.3, 0.7)
+        f = run - np.floor(run)
+        away = np.minimum(np.minimum(np.abs(f), np.abs(1 - f)), np.abs(f - cut)) / np.hypot(p, q)
+        side = f < cut
+        # It runs only on one side of two older breaks.
+        lives = np.ones((N, N), bool)
+        for older in rng.permutation(len(sides))[:min(2, len(sides))] if k > 1 else []:
+            lives &= sides[older] == (rng.random() < 0.5)
+        border = np.where(lives, np.minimum(border, away), border)
+        plate = plate * 5 + np.where(lives, 1 + side, 0)
+        sides.append(side)
+    return (plate * 2654435761 >> 7) % 4096, border
+
+
+def shells(seed: int, plate: np.ndarray, waves: float) -> tuple[np.ndarray, np.ndarray]:
+    """The slopes of broken glass: every plate tipped its own way, hollowed
+    like a shell and rippled in arcs round the point it was struck."""
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:N, 0:N] / N
+    way, tip = rng.uniform(0, 2 * np.pi, 4096)[plate], rng.uniform(0.05, 0.75, 4096)[plate]
+    cx, cy = rng.random(4096)[plate], rng.random(4096)[plate]
+    strength, late = rng.random(4096)[plate] ** 1.5, rng.uniform(0, 6, 4096)[plate]
+    ox, oy = (xs - cx + 0.5) % 1 - 0.5, (ys - cy + 0.5) % 1 - 0.5
+    ox, oy = ox + 0.012 * field(seed + 1, 120, 120, 1.8), oy + 0.012 * field(seed + 2, 120, 120, 1.8)
+    # Measured round the tile, so nothing jumps half a tile away.
+    reach = np.hypot(np.sin(np.pi * ox), np.sin(np.pi * oy)) / np.pi + 1e-4
+    ox, oy = np.sin(2 * np.pi * ox) / (2 * np.pi), np.sin(2 * np.pi * oy) / (2 * np.pi)
+    push = 1.7 * reach + strength * 0.55 * np.cos(reach * waves * (1 + 0.5 * reach) + late) * np.exp(-reach * 2.2)
+    return np.cos(way) * tip + ox / reach * push, np.sin(way) * tip + oy / reach * push
+
+
+def scratches(seed: int, count: int, long: tuple[float, float], wide: float) -> np.ndarray:
+    """Fine scratches, wrapping at the edges."""
+    rng = np.random.default_rng(seed)
+    ys, xs = np.mgrid[0:N, 0:N] / N
+    out = np.zeros((N, N))
+    for _ in range(count):
+        a, way = rng.random(2), rng.normal(0.9, 0.5)
+        d = np.array([np.cos(way), np.sin(way)])
+        length = rng.uniform(*long)
+        ox, oy = (xs - a[0] + 0.5) % 1 - 0.5, (ys - a[1] + 0.5) % 1 - 0.5
+        t = ox * d[0] + oy * d[1]
+        off = -ox * d[1] + oy * d[0] + 0.05 * rng.normal() * t * t
+        line = np.exp(-((off / wide) ** 2)) * smoothstep(length / 2, length / 5, np.abs(t))
+        out = np.maximum(out, line * rng.uniform(0.25, 1.0))
+    return out
+
+
+def make_rough_glass() -> np.ndarray:
+    # Black glass as it breaks: shell-shaped hollows with ripples in them,
+    # chips along the breaks, scratches, and pale dust caught in the cracks.
+    plate, edge = breaks(501, 6, 0.030)
+    flake, chip = breaks(521, 12, 0.045)
+    gx, gy = shells(503, plate, 105.0)
+    hx, hy = shells(523, flake, 150.0)
+    # Chips crowd along the breaks and in a few worn patches.
+    worn = np.clip(np.exp(-edge / 0.022) * (0.5 + 0.7 * field(531, 90, 90, 1.6)) + 0.8 * smoothstep(0.9, 2.0, field(532, 150, 150, 1.8)), 0, 1)
+    sx = gx * (1 - 0.6 * worn) + worn * hx * 1.3 + 0.07 * field(533, 22, 22, 1.3)
+    sy = gy * (1 - 0.6 * worn) + worn * hy * 1.3 + 0.07 * field(534, 22, 22, 1.3)
+    facing = np.clip((-sx * 0.60 - sy * 0.70 + 0.42) / np.sqrt(sx**2 + sy**2 + 1), 0, 1)
+    sheen = smoothstep(0.25, 1.0, facing)
+    grime = np.clip(0.5 + 0.5 * field(535, 120, 160, 1.5), 0, 1)
+    # Light caught by a break's lip: along parts of it, never all round.
+    lip = np.exp(-edge / 0.0026) * smoothstep(0.0, 1.5, field(536, 70, 70, 1.6))
+    nick = worn * np.exp(-chip / 0.0024) * smoothstep(-0.2, 1.4, field(537, 40, 40, 1.5))
+    dust = np.exp(-edge / 0.010) * smoothstep(-0.4, 1.4, field(538, 30, 30, 1.1)) * 0.45
+    speck = smoothstep(2.2, 2.9, field(539, 9, 9, 1.1)) * 0.5
+    lines = scratches(540, 46, (0.10, 0.55), 0.0012) * smoothstep(-0.6, 1.0, field(541, 80, 80, 1.6))
+    heat = np.clip(0.06 + 0.66 * sheen * (0.35 + 0.65 * grime) + 0.8 * lip + 0.5 * nick + 0.40 * dust + 0.3 * speck + 0.32 * lines, 0, 1)
+    alpha = np.clip(0.74 + 0.14 * grime + 0.3 * dust + 0.2 * worn + 0.3 * lip - 0.18 * smoothstep(0.5, 1.6, field(542, 110, 110, 1.8)), 0, 1)
+    burns = fx_channels.ranked(edge * 12 + 0.25 * field(543, 60, 60, 1.6), np.ones((N, N), bool))
+    return np.stack([heat, burns, np.zeros((N, N)), alpha], axis=-1)
+
+
+def make_torn_rim() -> np.ndarray:
+    # The broken lip of a hole, repeating along U: solid at the bottom edge,
+    # its top broken in wide uneven teeth, here a hand deep, there gone.
+    _, y = grid()
+    v = (1 - y) / 2  # 0 at the bottom, 1 at the top
+    u = (np.arange(N)[None, :] + 0.5) / N
+    rng = np.random.default_rng(553)
+    u = u + 0.004 * field(552, 60, 60, 1.5)
+    floor = 0.13 + 0.05 * field(551, 170, 9000, 1.8)[:1]
+    top = np.repeat(np.maximum(floor, 0.03), N, 0)
+    centre = 0.0
+    for _ in range(40):
+        centre += rng.uniform(0.02, 0.085)
+        if centre >= 1:
+            break
+        left, right = rng.uniform(0.012, 0.085, 2)
+        rise = 0.07 + 0.72 * rng.random() ** 2.2
+        off = (u - centre - rng.normal(0, 0.09) * v + 0.5) % 1 - 0.5
+        top = np.maximum(top, floor + rise * (1 - np.where(off > 0, off / right, -off / left)))
+    gone = smoothstep(1.0, 1.4, field(554, 130, 9000, 1.9)[:1])
+    deep = top * (1 - 0.9 * gone) + 0.004 * field(555, 20, 20, 1.1) - v
+    solid = smoothstep(0.0, 0.008, deep) * smoothstep(0.0, 0.02, v)
+    glass = np.roll(make_rough_glass(), 190, 1)
+    # Only the broken lip and the faces below it catch light, and unevenly.
+    caught = smoothstep(-0.5, 1.2, field(556, 60, 200, 1.7))
+    inside = np.clip(deep, 0, 9)
+    lip = np.exp(-inside / 0.009) * (0.20 + 0.95 * caught)
+    bevel = smoothstep(0.052, 0.046, inside) * (0.08 + 0.34 * caught)
+    heat = np.clip(glass[..., 0] * 0.8 + lip * 0.95 + bevel, 0, 1) * (solid > 0)
+    # Crumbs broken off above it.
+    crumbs = smoothstep(2.0, 2.25, field(557, 22, 22, 2.2)) * smoothstep(-0.22, -0.02, deep) * (deep < 0)
+    alpha = np.maximum(solid * np.clip(0.80 + 0.2 * glass[..., 3] + lip, 0, 1), crumbs)
+    heat = np.maximum(heat, 0.5 * crumbs)
+    data = np.stack([heat, ranks(deep + 0.03 * field(558, 50, 50, 1.4), alpha), np.zeros((N, N)), alpha], axis=-1)
+    data[:2, :, 3] = data[-2:, :, 3] = 0
+    return np.clip(data, 0, 1)
+
+
+def make_broken_pane() -> np.ndarray:
+    # A pane somebody put a fist through: long cracks with dust in them, dirt
+    # in patches, and real holes where pieces fell out. Repeats both ways.
+    plate, edge = breaks(561, 9, 0.012)
+    _, finer = breaks(566, 12, 0.030)
+    rng = np.random.default_rng(571)
+    tone = rng.random(4096)[plate]
+    hole = (rng.random(4096) < 0.24)[plate]
+    # A hole keeps slivers of its piece along part of its edge.
+    left = 0.004 + 0.010 * np.clip(field(572, 60, 60, 1.6), 0, 2)
+    solid = np.where(hole, smoothstep(left + 0.003, left, edge), 1.0)
+    dirt = np.clip(0.45 + 0.45 * field(573, 150, 190, 1.4), 0, 1)
+    caught = smoothstep(-0.5, 1.4, field(575, 60, 60, 1.6))
+    crack = np.exp(-edge / (0.0018 + 0.0030 * caught))
+    dust = np.exp(-edge / 0.014) * smoothstep(-0.2, 1.4, field(577, 34, 34, 1.2))
+    hair = np.exp(-finer / 0.0018) * smoothstep(0.5, 1.6, field(574, 150, 150, 1.9))
+    lip = np.where(hole, np.exp(-np.abs(edge - left) / 0.0022), 0) * caught
+    lines = scratches(576, 34, (0.08, 0.4), 0.0012)
+    heat = np.clip(0.06 + 0.34 * tone**2 + 0.22 * dirt**2 + crack * (0.12 + 0.75 * caught) + 0.25 * dust + 0.4 * hair + lip + 0.22 * lines, 0, 1)
+    alpha = np.clip(solid * (0.22 + 0.22 * tone + 0.32 * dirt**1.6 + 0.5 * crack + 0.28 * dust + 0.4 * hair + 0.8 * lip + 0.18 * lines), 0, 1)
+    burns = fx_channels.ranked(tone * 0.6 + edge * 6 + 0.2 * dirt, np.ones((N, N), bool))
+    return np.stack([heat, burns, np.zeros((N, N)), alpha], axis=-1)
+
+
 MAKERS = {
     "noise": make_noise,
     "glow": make_glow,
@@ -847,12 +1003,16 @@ MAKERS = {
     "burst-streaks": make_burst_streaks,
     "flame-scrap": make_flame_scrap,
     "fleck": make_fleck,
+    "rough-glass": make_rough_glass,
+    "torn-rim": make_torn_rim,
+    "broken-pane": make_broken_pane,
 }
 
 # How the review sheet draws the layers that are not fire.
 LOOKS = {"smoke": "smoke", "ribbon-energy": "energy", "rift-cut": "energy", "seam-line": "energy",
          "shockwave": "energy", "energy": "energy", "crack": "energy", "wisp": "energy", "shard": "energy",
-         "scorch-line": "scorch", "scorch-round": "scorch", "fleck": "scorch"}
+         "scorch-line": "scorch", "scorch-round": "scorch", "fleck": "scorch",
+         "rough-glass": "energy", "torn-rim": "energy", "broken-pane": "energy"}
 
 
 def from_painting(path: Path) -> np.ndarray:
@@ -887,6 +1047,8 @@ def stored(name: str, data: np.ndarray) -> np.ndarray:
         steps = (127, 127, 127, 127)
     elif name in ("glow", "flare", "flash", "mote"):
         steps = (127, 31, 31, 255)
+    elif name in TILING or name == "torn-rim":
+        steps = (63, 15, 15, 31)  # busy all over: coarser, or it packs badly
     else:
         steps = (127, 31, 63, 127)
     steps = np.array(steps)
@@ -900,16 +1062,29 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default="assets/vfx/effects.png")
     parser.add_argument("--review", default="target/vfx-review", help="folder for the review sheets")
+    parser.add_argument("--only", nargs="+", metavar="NAME", choices=LAYERS,
+                        help="draw these alone and keep the rest of --out as they are (for a machine without the caches)")
     parser.add_argument("--paint", action="append", default=[], help="NAME=PATH")
     args = parser.parse_args()
     paints = {name: f"assets/vfx/source/{name}.png" for name in PAINTED
               if Path(f"assets/vfx/source/{name}.png").exists()}
+    kept = {}
+    if args.only:
+        old = np.asarray(Image.open(args.out))
+        kept = {name: old[k * N:(k + 1) * N] for k, name in enumerate(LAYERS)
+                if name not in args.only and (k + 1) * N <= len(old)}
+        missing = [name for name in LAYERS if name not in kept and name not in args.only]
+        if missing:
+            sys.exit(f"{args.out} does not hold {missing}")
     for name in PAINTED:
-        if name not in paints:
+        if name not in paints and name not in kept:
             print(f"warning: no master for {name}; drawing it procedurally")
     paints.update(dict(item.split("=", 1) for item in args.paint))
     layers = []
     for name in LAYERS:
+        if name in kept:
+            layers.append(kept[name])
+            continue
         data = from_painting(Path(paints[name])) if name in paints else MAKERS[name]()
         layers.append(stored(name, np.clip(np.nan_to_num(data), 0, 1)))
     stacked = np.concatenate(layers, axis=0)

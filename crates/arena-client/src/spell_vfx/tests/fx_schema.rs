@@ -36,8 +36,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["sparkle"]);
     let errors = refused(
-        "impact = { emit = [\"rc-mend-glow\", \"rc-mend-seams\", \"rc-mend-motes\"], duration_ms = 420, periodic = 0.4 }",
-        "impact = { emit = [\"rc-mend-glow\", \"rc-mend-seams\", \"rc-mend-motes\"], duration_ms = 420, periodic = 0.4, shards = 3 }",
+        "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4 }",
+        "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4, shards = 3 }",
     );
     mentions(&errors, &["shards"]);
     let errors = refused(
@@ -84,9 +84,9 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
             &["ew-dark", "alpha"],
         ),
         (
-            "brightness = [4.5, 3.0, 0.0]\ndissolve = [0.0, 0.25, 0.9]",
-            "brightness = [4.5, 3.0, 0.0]\ndissolve = [0.0, 0.25, 1.9]",
-            &["rc-slit", "dissolve"],
+            "brightness = [14.0, 10.0, 3.0, 0.0]\ndissolve = [0.0, 0.0, 0.4, 0.95]",
+            "brightness = [14.0, 10.0, 3.0, 0.0]\ndissolve = [0.0, 0.0, 0.4, 1.9]",
+            &["sr-open-seam", "dissolve"],
         ),
         // A rate past the cap, a life of nothing, a burst past the cap.
         (
@@ -100,15 +100,15 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
             &["rb-gather-sparks", "life"],
         ),
         (
-            "burst = 12\nlife = [0.2, 0.4]",
-            "burst = 3200\nlife = [0.2, 0.4]",
-            &["rc-cold-sparks", "burst"],
+            "burst = 24\ndirection = \"forward\"",
+            "burst = 3200\ndirection = \"forward\"",
+            &["rb-hit-sparks", "burst"],
         ),
         // A flipbook of three cells.
         (
-            "frames = 4\nfps = 14.0",
-            "frames = 3\nfps = 14.0",
-            &["rc-brim-flames", "frames"],
+            "frames = 4\nfps = 16",
+            "frames = 3\nfps = 16",
+            &["rb-palm-fire", "frames"],
         ),
     ];
     for (from, to, parts) in cases {
@@ -153,13 +153,13 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     );
     // A mesh emitter without its mesh, a shape the GLB lacks.
     let errors = refused(
-        "kind = \"mesh\"\nmesh = \"seam\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
-        "kind = \"mesh\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
+        "kind = \"mesh\"\nmesh = \"beam\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
+        "kind = \"mesh\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
     );
-    mentions(&errors, &["rc-slit", "mesh"]);
+    mentions(&errors, &["fs-cage", "mesh"]);
     let errors = refused(
-        "kind = \"mesh\"\nmesh = \"seam\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
-        "kind = \"mesh\"\nmesh = \"teapot\"\nsprite = \"energy\"\nat = \"hand\"\noffset = [0.0, -0.3, 0.15]",
+        "kind = \"mesh\"\nmesh = \"beam\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
+        "kind = \"mesh\"\nmesh = \"teapot\"\nsprite = \"rift-cut\"\nat = \"to\"\noffset = [0.0, -1.55, 0.0]",
     );
     mentions(&errors, &["teapot"]);
     // A look running an emitter that does not exist; an emitter no look runs.
@@ -171,14 +171,14 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     mentions(&errors, &["rs-drag-glass", "no look"]);
     // A colour that is no swatch.
     let errors = refused(
-        "color = [\"night-3\"]\nhot = \"sky-7\"",
-        "color = [\"#ff00ff\"]\nhot = \"sky-7\"",
+        "size_jitter = 0.7\ncolor = [\"night-3\"]",
+        "size_jitter = 0.7\ncolor = [\"#ff00ff\"]",
     );
     mentions(&errors, &["rs-shards", "#ff00ff"]);
     // A cast's progress drives nothing but the cast.
     let errors = refused(
-        "aura = { emit = [\"rc-bend-motes\"] }",
-        "aura = { emit = [\"rc-bend-motes\", \"rb-palm-core\"] }",
+        "\"bh-held-flecks\"] }",
+        "\"bh-held-flecks\", \"rb-palm-core\"] }",
     );
     mentions(&errors, &["bent-haven", "progress"]);
     // One id in both forms.
@@ -262,6 +262,7 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
             )
         );
     }
-    // Small enough for the web build: thirty 512 px layers come to under 3 MB.
-    assert!(png.len() < 3_000_000 && glb.len() < 300_000);
+    // Small enough for the web build: the 512 px layers come to under 3.6 MB.
+    // The rough glass ones are busy all over and pack worst.
+    assert!(png.len() < 3_600_000 && glb.len() < 300_000);
 }

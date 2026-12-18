@@ -330,6 +330,28 @@ describe("the player of sounds", () => {
     expect(soundStatus.get()).toBe("ready");
   });
 
+  it("tries again after a failed download, and then plays", async () => {
+    const works = fetch;
+    let failure: "offline" | "server" | null = "offline";
+    vi.stubGlobal("fetch", async (url: URL) => {
+      if (failure === "offline") throw new TypeError("Failed to fetch");
+      if (failure === "server" && url.pathname.endsWith(".bin")) return { ok: false, status: 503 };
+      return works(url);
+    });
+    engine.set(playing());
+    sound.onAudioSetup(SETUP);
+    touch();
+    await pass(5000);
+    expect([soundStatus.get(), FakeContext.made]).toEqual(["waiting", []]);
+    failure = "server";
+    await pass(17_000);
+    expect([soundStatus.get(), fetched]).toEqual(["waiting", ["index.json"]]);
+    failure = null;
+    await pass(20_000);
+    expect(soundStatus.get()).toBe("ready");
+    expect(FakeContext.made).toHaveLength(1);
+  });
+
   it("waits for the first click or key, and for unmuting, without an error", async () => {
     engine.set(playing());
     audio.set({ ...defaultAudio, muted: true });

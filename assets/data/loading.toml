@@ -39,7 +39,9 @@ mip_budget_ms = 6
 # Texture data sent to the GPU in one frame, in KiB. Textures past it wait
 # for the next frame. One texture always goes, however large: the biggest
 # are the sky's six 1024 x 1024 faces (25 MB) and a 2048 x 2048 colour map
-# with its mips (22 MB). 0 for no limit.
+# with its mips (22 MB). The spell effects' two texture arrays (43 and
+# 112 MB) go a layer's mip level at a time instead, the largest 17 MB
+# (loading.rs, `LayerQueue`). 0 for no limit.
 texture_upload_kib_per_frame = 8192
 
 # Mesh vertex and index data shares a few large GPU buffers ("slabs"), one

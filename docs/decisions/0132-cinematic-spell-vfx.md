@@ -23,7 +23,7 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 
 ### What is drawn
 
-- **Flipbook sheets** (`fx_assets.sheets`, `sheet_size`, `sheet_layers`): a second texture array of whole sheets, 4 × 4 or 8 × 8 cells. An emitter's `sprite` may name one. `fps = 0` plays it once over the element's life, above 0 loops; neighbouring cells cross-blend. Red is heat, green the erosion map, blue the light on painted smoke, alpha the coverage. Six mip levels are kept and the UV is held half a texel of the mip read inside its cell, so cells never bleed. On WebGL2 an array whose layer count is 1 or a multiple of 6 gets an empty layer more, because wgpu 30 takes those shapes for a plain image and a cube map. The arrays are built a few rows at a time inside the loading mip budget.
+- **Flipbook sheets** (`fx_assets.sheets`, `sheet_size`, `sheet_layers`): a second texture array of whole sheets, 4 × 4 or 8 × 8 cells. An emitter's `sprite` may name one. `fps = 0` plays it once over the element's life, above 0 loops; neighbouring cells cross-blend. Red is heat, green the erosion map, blue the light on painted smoke, alpha the coverage. Six mip levels are kept and the UV is held half a texel of the mip read inside its cell, so cells never bleed. On WebGL2 an array whose layer count is 1 or a multiple of 6 gets an empty layer more, because wgpu 30 takes those shapes for a plain image and a cube map. The arrays are built a few rows at a time inside the loading mip budget, and go to the GPU in parts (below).
 - **`cover`** (0 to 1, for added elements): how much the element also hides what is behind it, so its colour holds on a pale floor; its white-hot heart covers half as much. **`wash`** (0 to 1, for painted elements): how much of `hot` falls on smoke as light. Everything that covers is now sorted back to front across particles, sprites and meshes, after what lies on the floor and before what only adds light. ADR 0130 drew each kind in turn.
 - **`kind = "ribbon"`**: a camera-facing strip of 32 segments along the moment's line (a flight's, following its arc, from the head back; a blow's; a streak's), or with `arc` and `radius` swept round a point, its head leading and its tail catching up. `size` and `color` run from head to tail; `brightness`, `alpha` and `dissolve` over its life; `tip` sharpens the head and `tail_dissolve` tears the tail; `uv_metres` keeps the sprite's grain whatever the length; `wobble` strays more toward the tail.
 - **`align = "path"`**: a sprite laid on the floor along the moment's line.
@@ -31,9 +31,41 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 - **`kind = "light"`**: asks for one of six pooled point lights without shadows; the brightest win, the rest are hidden. `brightness` 1 is 400,000 lumens, about 2,000 lux at 4 m beside the arena's sun at 3,200. WebGL2 draws them: Bevy limits that backend to one *directional* light, while point lights are clustered, up to 204 of them in a uniform buffer (`MAX_UNIFORM_BUFFER_CLUSTERABLE_OBJECTS`, bevy_pbr 0.20.1). This lifts ADR 0130's "no lights".
 - **`blend = "warp"`**: bends the scene behind an element by `distort` times its noise, or times the slope painted in the layer `bend` names (`glass`); `brightness` (0 unless given) tints it toward `color`; `edge` lights its rim in `hot`. Warps are a second mesh with the same material reading Bevy's view transmission texture, hidden while empty, because the renderer copies the scene whenever it shows. `ScreenSpaceTransmission { steps: 1 }` is on the camera from the start, since every mesh's pipeline depends on it. Warps bend only the opaque scene, not other effects, and are drawn under them. On WebGL2 there is neither the component nor the second mesh: a warp is a faint added sprite.
 
+- **The rough kit** (2026-12-18, after the user found the looks "too plastic/perfect"): three layers, `rough-glass` (tiling black glass with shell-shaped breaks, chips, scratches and dust), `torn-rim` (splinters along an edge, tiling in U, whole at V = 0) and `broken-pane` (tiling dirty glass, cracked, with real holes); and eight shapes with uneven outlines and flat faces, `gap`, `gap_rim`, `crystal`, `blade`, `splinters`, `chunk`, `broken_ring` and `broken_dome`.
+- **`facet`** (0 to 1, for painted or added meshes; 0 unless given): the faces of a mesh catch one fixed light. Each vertex's body and hot colours are scaled by how its normal stands to that light and the eye, with a narrow flash in `hot`, where the mesh is copied into the batch. So neither the shader nor the vertex layout changes, both web builds draw the same, and a mesh without it is written exactly as before.
+
 ### Weight
 
 `impact.hit_pause_ms` (up to 120) holds the struck character's animation and its shown caster's, and what their gestures count; nothing in the simulation, movement, timers or network reads it. `impact.shake` and `cast.shake` (0 to 1) ask the camera shake ([ADR 0133](0133-camera-shake.md)) at the chest; a pulse asks by its `periodic` share.
+
+### Openings and endings
+
+(2026-12-18.) A lasting look came and went in one frame: wards, marks and zones had no start or end to draw. A new-form look may now have three one-off moments, each `{ emit, duration_ms }`, checked like every other (16 emitters, known emitters, unknown keys refused) and taking `delay_ms` and `pin`:
+
+- **`aura_end`** plays once on a unit as an aura's look ends on it; **`ground_end`** once where an area lay. Both need the lasting moment they end (`aura`, `ground`).
+- **`ground_open`** plays once as an area begins to act as a zone, and **in place of** its `ground` until it is done, then hands over. The rules' own ring for the area (`ground_areas`) is drawn from the first frame all the same, so an opening never hides a danger.
+
+**An ending is debris, not a ward.** The lasting look is still drawn from the state alone and stops on the frame the rules end it. An ending lasts at most 1.2 s, and the file is refused if anything in it could be seen later than that.
+
+No event says "this ended" to every viewer, so `spell_vfx/edges.rs` compares the state with what was last drawn, unit by unit, and plays an edge only when it knows both sides:
+
+| Plays | Does not |
+| --- | --- |
+| time up; dispelled; taken off by a recast; a zone's mark as its bearer leaves | refreshed, or laid again (by anyone) without a drawn gap: a zone's mark laid every tick ends once |
+| an area's time up, or laid again elsewhere | its bearer's, its owner's or its anchor unit's death |
+| | a round started over (an earlier tick), the gates opening (the rules wipe short auras, ADR 0119), another world, a slot's new holder, a class change |
+| | half a second or more between two drawn states, or a frame that long (the tab was away) |
+| | until a connection's first snapshot is drawn, and on that frame (`Session::settling`: a reconnect keeps the old one's last snapshot up) |
+
+Hiding (ADR 0112): what a hidden unit bore is not remembered, so it ends without a burst then or when the unit comes back, and an ending under way goes with its unit, its particles too. An area is seen by everyone wherever its owner is, so it opens and ends for everyone, at its own place.
+
+Interstice, Warp Mantle and Bent Haven have them first. The lab's loop is as long as such a look's rules last and 1.5 s more, so it films the ending; every other look's loop is unchanged.
+
+### Loading
+
+(2026-12-18.) `effects.png` becomes a 43 MB texture array and the sheets a 112 MB one. Bevy's per-frame cap (ADR 0039) lets one whole texture through however large, so each went to the GPU in a single frame. They are now made empty and filled through `loading::LayerQueue`: a layer is built, then written one mip level at a time with what the frame's other textures left of `texture_upload_kib_per_frame` (8 MiB); a frame that sent nothing sends one level, at most 17 MB (a sheet's largest), less than the 22 to 25 MB textures that limit already lets through. A level is never split: writing part of one makes the driver clear it first. New layers are not made while a frame's worth waits, so about two sheets are in memory at once, not all five beside their source.
+
+Until an array is whole, nothing draws with it: without the painted layers the new-form looks draw nothing, and without the sheets their flipbook elements alone are missing, as before. The loading screen does not wait for either, as before.
 
 ### Limits
 
@@ -44,15 +76,18 @@ At most 16 emitters a moment (8 before), 2,400 particles, 384 sprites and 96 mes
 - **Bending through a full-screen pass of our own**: one more pass and target each frame on every machine, for an effect seldom on screen. Bevy's transmission copy is made only while something uses it.
 - **Sheets in the painted layers' array**: every layer would have to be a sheet's size.
 - **A draw a blend mode**: separate additive and alpha draws cannot interleave, so a covering flame and the smoke round it could not sort.
+- **Lighting effect meshes as the scene's materials are**: another material and draw call, and real lights would dim the effects wherever the arena is dark. Broken glass needs faces that differ, not true light.
 - **Dropping the impact with the least life left**: a steady rain of sparks would never lose to a mark, but a full list of marks would push out every new spark at once.
 
 ## Consequences
 
 - A look can now be wrong in more ways; every field is range checked, and a field with no effect where it stands is refused with its name.
 - A pinned mark vanishes if its unit slips into hiding.
+- An aura that ends and is laid again with a drawn gap between, even of one tick, plays its ending. No rule does this today: zones lay theirs before they run out.
+- An ending cannot say why: a ward that ran out and one dispelled break alike.
 - Warps take the opaque scene behind them in the picture, so a strong bend beside a character may pull in the character's own pixels. They cannot bend smoke or fire.
 - A light inside a body lights only the floor and others: offset it.
-- A 2048 px sheet takes about 22 MB on the GPU with its mips, uncompressed; five ship, so some 112 MB, uploaded whole once built: a possible hitch, and much for a weak machine.
+- A 2048 px sheet takes about 22 MB on the GPU with its mips, uncompressed; five ship, so some 112 MB, much for a weak machine. They reach it over some ten frames or more (Loading), but the memory itself is still claimed at once. Block compression (BC7 on desktop) would take a quarter of it; halving the sheets would lose real detail in the glass and the fire (measured texel by texel: 23 and 7 to 10 of 255 in alpha on average where they are painted, against 2 to 3 in the smoke and dust; no picture was compared).
 - With every feature of the arena's lighting on, a lit pixel on WebGPU may bind up to 15 of the 16 textures a browser must offer (counted from Bevy's source: 9 for the view, the transmission texture among them, and 6 for a material). One more feature of either would need thought.
 
 ### Evidence
@@ -64,5 +99,24 @@ Observed 2026-12-17 and 18, on the development machine:
 - The native lab, on the machine's own GPU through OpenGL: sheets, ribbons along a flight and swept round a unit, washed smoke, scars, lights on bodies and floor, warps, and the same element at `cover` 0, 0.5 and 1 over the pale floor, where the paving shows through at 0 and not at 1. Warps were looked at with antialiasing off, FXAA, SMAA and MSAA there, and with TAA on the software Vulkan driver (Bevy's TAA does not compile for OpenGL): alike in all five.
 - Clippy for the WebGL2 and the WebGPU builds: clean, with `-D warnings`.
 
-Not observed: any browser, so neither web build's picture nor its frame rate; the GPU cost of six lights, of the transmission copy, or of the raised limits.
+Loading and cost, observed 2026-12-18 in the native lab (`--bench`, ADR 0130), on an RTX 3070 Ti through OpenGL on Direct3D 12 in WSL2:
+
+- Loading: before, one frame sent 106.6 MiB of textures and another 41.3 MiB, the two arrays. After, each sheet's largest step is 16 MiB; the largest frames left (30, 27 and 22 MiB) are other textures'.
+- The picture: Sundering Lance, Rift Bolt and Fold Shut filmed with the old and the new loading, the films' clock pinned to the same start (without that, scrolling noise starts at another phase from run to run): every third frame from two cameras, the mean difference rounds to 0.0000 of 255 and no pixel differs by more than 8.
+- The card's time at 1920x1080 with MSAA 4x, the median of three plays of each frame, then the mean and worst over a 4.5 s rotation (135 ticks), in ms:
+
+| Scene | Whole view | Warps, with the scene's copy | Sprites, particles, shapes |
+| --- | --- | --- | --- |
+| Six standing, no effects | 3.33 / 4.04 | 0.00 / 0.01 | 0.09 / 0.10 |
+| One Sundering Lance | 3.58 / 4.34 | 0.09 / 0.18 | 0.12 / 0.16 |
+| All six, all three spells | 3.83 / 4.84 | 0.14 / 0.29 | 0.31 / 0.46 |
+
+  At 2560x1440 the worst fight's warps took 0.14 / 0.30 and its sprites 0.38 / 1.10. The six lights cost at most about 0.3 ms: hiding them saved 0.08 to 0.3 ms from run to run, no more than the solid pass varies by itself. All six drew up to 1,305 particles.
+- The CPU's time, development build, for the same fight against none: about 0.2 ms more in the game's systems and 0.3 ms in the renderer.
+
+Observed 2026-12-18 for the rough kit: filmed in the native lab on Pocket Fold's crystal, Elsewhere's opening and Warp Mantle's blades (trial data, not shipped), from the game's camera and close. With `facet = 0` the same blades look like flat printed stone. The thirty older layers have the same pixels and the nine older shapes the same vertices as before. Each layer adds some 1.4 MB on the GPU; the three add 0.5 MB to `effects.png` (3.45 MB) and the shapes 0.12 MB to `shapes.glb`.
+
+Openings and endings, observed 2026-12-18: a test for each row of their table and for the opening's hand-over (`spell_vfx/tests/edges.rs`, `network/tests.rs`), Bent Haven's run through the rules at three frame rates; 521 client tests pass; Clippy is clean natively and for both web builds. The three looks were filmed in the native lab from the game's camera and one closer. A real reconnect, a live match and their cost were not observed.
+
+Not observed: any browser, so neither web build's picture, frame rate nor loading; the single-threaded WebAssembly build's CPU time; WebGL2's cost; any weaker card; a fight at the raised limits (2,400 particles).
 

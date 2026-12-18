@@ -31,6 +31,10 @@ const MAX_RATE: f32 = 400.0;
 const MAX_BURST: u32 = 128;
 const MAX_BRIGHTNESS: f32 = 16.0;
 const MAX_EMITTERS: usize = 16;
+/// Longest opening or ending (ms), and the latest anything of an ending
+/// may still be seen: it must never look like a ward or an area that is
+/// gone.
+const MAX_EDGE_MS: u32 = 1_200;
 /// Most flipbook sheets: each 2048 px one is 22 MB on the GPU.
 const MAX_SHEETS: usize = 12;
 /// Keys a curve may have.
@@ -109,8 +113,18 @@ pub(crate) struct FxLook {
     pub impact: Option<ImpactMoment>,
     #[serde(default)]
     pub aura: Option<Moment>,
+    /// Once as an aura with this look ends on a unit that lives and is
+    /// shown ([`super::edges`]).
+    #[serde(default)]
+    pub aura_end: Option<BurstMoment>,
     #[serde(default)]
     pub ground: Option<GroundMoment>,
+    /// Once as a ground area begins to act as a zone, in place of `ground`
+    /// while it plays; and once as an area ends.
+    #[serde(default)]
+    pub ground_open: Option<BurstMoment>,
+    #[serde(default)]
+    pub ground_end: Option<BurstMoment>,
     #[serde(default)]
     pub trail: Option<TrailMoment>,
     #[serde(default)]
@@ -200,6 +214,14 @@ pub(crate) struct TrailMoment {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SwingMoment {
+    pub emit: Vec<String>,
+    pub duration_ms: u32,
+}
+
+/// A one-off moment of a lasting look: its opening or its ending.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BurstMoment {
     pub emit: Vec<String>,
     pub duration_ms: u32,
 }
@@ -362,10 +384,19 @@ pub(crate) enum ShapeName {
     Shell,
     Pane,
     Dome,
+    // Broken glass and stone, flat facets for `facet` to light.
+    Gap,
+    GapRim,
+    Crystal,
+    Blade,
+    Splinters,
+    Chunk,
+    BrokenRing,
+    BrokenDome,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -375,6 +406,14 @@ impl ShapeName {
         Self::Shell,
         Self::Pane,
         Self::Dome,
+        Self::Gap,
+        Self::GapRim,
+        Self::Crystal,
+        Self::Blade,
+        Self::Splinters,
+        Self::Chunk,
+        Self::BrokenRing,
+        Self::BrokenDome,
     ];
 
     /// Its mesh's name in the GLB.
@@ -389,6 +428,14 @@ impl ShapeName {
             Self::Shell => "shell",
             Self::Pane => "pane",
             Self::Dome => "dome",
+            Self::Gap => "gap",
+            Self::GapRim => "gap_rim",
+            Self::Crystal => "crystal",
+            Self::Blade => "blade",
+            Self::Splinters => "splinters",
+            Self::Chunk => "chunk",
+            Self::BrokenRing => "broken_ring",
+            Self::BrokenDome => "broken_dome",
         }
     }
 
@@ -576,6 +623,11 @@ pub(crate) struct EmitterFile {
     /// element, 0 to 1, where its sheet's blue channel is lit.
     #[serde(default)]
     pub wash: f32,
+    /// How much the faces of a mesh catch the light, 0 (none: drawn flat)
+    /// to 1: each turned its own way to one fixed light and the eye, so
+    /// some are dark, some shine and some flash in `hot` as they turn.
+    #[serde(default)]
+    pub facet: f32,
 }
 
 impl EmitterFile {
@@ -758,6 +810,7 @@ pub(crate) struct Emitter {
     pub arc: f32,
     pub cover: f32,
     pub wash: f32,
+    pub facet: f32,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -797,6 +850,13 @@ impl Emitter {
     }
 }
 
+/// An opening or ending, resolved: no emitters when its look has none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Burst {
+    pub emit: Vec<u16>,
+    pub seconds: f32,
+}
+
 /// A look's moments, each the emitters it runs (indices into the
 /// registry's emitters), with its three colours.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -812,7 +872,10 @@ pub(crate) struct Moments {
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
     pub aura: Vec<u16>,
+    pub aura_end: Burst,
     pub ground: Vec<u16>,
+    pub ground_open: Burst,
+    pub ground_end: Burst,
     pub trail: Vec<u16>,
     pub swing: Vec<u16>,
     /// How hard the view shakes as a cast is released and as it lands.
@@ -971,6 +1034,7 @@ pub(crate) fn resolve_emitters(
             arc: e.arc.to_radians(),
             cover: e.cover,
             wash: e.wash,
+            facet: e.facet,
             bend: e
                 .bend
                 .as_ref()
@@ -987,6 +1051,12 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
         list.iter()
             .filter_map(|id| index.get(id).copied())
             .collect()
+    };
+    let burst = |moment: &Option<BurstMoment>| {
+        moment.as_ref().map_or_else(Burst::default, |m| Burst {
+            emit: ids(&m.emit),
+            seconds: m.duration_ms as f32 / 1000.0,
+        })
     };
     let cast = look.cast.as_ref().map(|c| ids(&c.emit)).unwrap_or_default();
     let flash = look
@@ -1011,6 +1081,9 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        aura_end: burst(&look.aura_end),
+        ground_open: burst(&look.ground_open),
+        ground_end: burst(&look.ground_end),
         ground: look
             .ground
             .as_ref()
@@ -1275,6 +1348,12 @@ pub(crate) fn check_emitter(
     );
     range(errors, &format!("{at}.arc"), e.arc, -720.0, 720.0);
     range(errors, &format!("{at}.wash"), e.wash, 0.0, 1.0);
+    if e.facet != 0.0 && (e.kind != Kind::Mesh || e.blend == Blend::Warp) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `facet` lights the faces of a mesh that is painted or added"
+        ));
+    }
+    range(errors, &format!("{at}.facet"), e.facet, 0.0, 1.0);
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
             "{PATH}: `{at}`: particles need a `rate` or a `burst`"
@@ -1379,6 +1458,20 @@ pub(crate) fn check_emitter(
     }
     for (axis, value) in ["u", "v"].iter().zip(e.uv_tile) {
         range(errors, &format!("{at}.uv_tile {axis}"), value, 0.05, 16.0);
+    }
+}
+
+impl EmitterFile {
+    /// When the last of it is gone, in ms after the start of a one-off
+    /// moment of `lasts` ms: what is drawn stops with the moment, while
+    /// particles live on.
+    fn seen_until(&self, lasts: u32) -> f32 {
+        let life = self.life[1] * 1000.0;
+        let born = (self.delay_ms + self.emit_ms) as f32;
+        match self.kind {
+            Kind::Particles => born + life,
+            _ => (self.delay_ms as f32 + life).min(lasts as f32),
+        }
     }
 }
 
@@ -1498,6 +1591,57 @@ pub(crate) fn check_look(
         }
         lists.push(("ground.emit", &ground.emit, None));
     }
+    for (which, burst, of, lasting) in [
+        ("aura_end", &look.aura_end, "aura", look.aura.is_some()),
+        (
+            "ground_open",
+            &look.ground_open,
+            "ground",
+            look.ground.is_some(),
+        ),
+        (
+            "ground_end",
+            &look.ground_end,
+            "ground",
+            look.ground.is_some(),
+        ),
+    ] {
+        let Some(burst) = burst else {
+            continue;
+        };
+        count(
+            errors,
+            &format!("{at}.{which}.duration_ms"),
+            burst.duration_ms,
+            1,
+            MAX_EDGE_MS,
+        );
+        if !lasting {
+            errors.push(format!(
+                "{PATH}: `{at}.{which}` is the edge of `{of}`, which the look does not have"
+            ));
+        }
+        if which != "ground_open" {
+            for (name, e) in burst
+                .emit
+                .iter()
+                .filter_map(|n| Some((n, emitters.get(n)?)))
+            {
+                let seen = e.seen_until(burst.duration_ms);
+                if seen > MAX_EDGE_MS as f32 {
+                    errors.push(format!(
+                        "{PATH}: `{at}.{which}` `{name}` is seen for {seen} ms after the end; at most {MAX_EDGE_MS}"
+                    ));
+                }
+            }
+        }
+        let emit = match which {
+            "aura_end" => "aura_end.emit",
+            "ground_open" => "ground_open.emit",
+            _ => "ground_end.emit",
+        };
+        lists.push((emit, &burst.emit, Some(burst.duration_ms)));
+    }
     if let Some(trail) = &look.trail {
         count(
             errors,
@@ -1578,7 +1722,7 @@ fn check_start(
     for (field, asked) in [("delay_ms", e.delay_ms > 0), ("pin", e.pin)] {
         if asked && lasts.is_none() {
             errors.push(format!(
-                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing` and `trail` take it"
+                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing`, `trail`, `aura_end`, `ground_open` and `ground_end` take it"
             ));
         }
     }

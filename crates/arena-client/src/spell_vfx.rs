@@ -45,6 +45,7 @@
 //! area where it was placed, a hidden owner's included (ADR 0112). So do
 //! ground anchors (ADR 0117): an anchor's look's motes about it, and a
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
+mod edges;
 pub(crate) mod fx;
 pub(crate) mod fx_data;
 mod geometry;
@@ -309,6 +310,10 @@ pub(crate) struct Effects {
     /// The second-generation effects (ADR 0130): the particle pool and
     /// this frame's sprites and meshes.
     pub(crate) fx: Fx,
+    /// The ground anchors drawn and their bursts (`anchor_markers.rs`).
+    pub(crate) rifts: crate::anchor_markers::Rifts,
+    /// The openings and endings of the lasting looks (ADR 0132).
+    pub(crate) edges: edges::Edges,
     /// What was drawn since the sounds last listened (ADR 0135).
     pub(crate) moments: Vec<crate::audio::Moment>,
     /// How long each unit's animation stays frozen by a blow, in seconds,
@@ -398,6 +403,8 @@ impl Effects {
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
+            rifts: Default::default(),
+            edges: edges::Edges::new(limits.impacts),
             moments: Vec::new(),
         }
     }
@@ -463,11 +470,29 @@ impl Effects {
         self.gestures.get(actor).copied().flatten()
     }
 
-    /// Forgets every clip asked so far: the world they were asked in was
-    /// replaced (a new match or hub, or a slot taken by someone else).
-    pub(crate) fn forget_gestures(&mut self) {
-        self.gestures.fill(None);
-        self.orders.fill(None);
+    /// Forgets everything of `actor`: someone else now holds that slot.
+    pub(crate) fn forget(&mut self, actor: usize) {
+        self.projectiles
+            .retain(|shot| shot.actor != actor && shot.target != actor);
+        self.impacts.retain(|impact| impact.unit != actor);
+        self.streaks.retain(|streak| streak.unit != actor);
+        self.trails.retain(|trail| trail.unit != actor);
+        self.flashes.retain(|flash| flash.unit != actor);
+        self.swings.retain(|swing| swing.unit != actor);
+        self.fx.forget(actor);
+        self.edges.forget(actor);
+        if let Some(clip) = self.gestures.get_mut(actor) {
+            *clip = None;
+        }
+        if let Some(order) = self.orders.get_mut(actor) {
+            *order = None;
+        }
+        if let Some(seen) = self.seen.get_mut(actor) {
+            *seen = None;
+        }
+        if let Some(hold) = self.holds.get_mut(actor) {
+            *hold = 0.0;
+        }
     }
 
     fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
@@ -643,6 +668,16 @@ pub(crate) fn on_applied(
     if actor != target {
         strike(practice, actor, target, spell);
     }
+}
+
+/// Whether `spell` purges: its `Dispelled` then draws it as an aura laid
+/// does ([`on_applied`], once a tick), or a spell that does nothing else
+/// (Pare Away) would never show.
+pub(crate) fn purges(spell: SpellId) -> bool {
+    let purge = |e: &&arena_sim::spells::SpellEffect| {
+        matches!(e, arena_sim::spells::SpellEffect::Purge { .. })
+    };
+    spell.spell().leaves().iter().any(purge)
 }
 
 /// What an aura started over draws (`AuraRefreshed`): as one laid
@@ -989,6 +1024,13 @@ pub(crate) fn on_transferred(
     );
 }
 
+/// `actor`'s `spell` opened an anchor (ADR 0117): an instant one's gesture
+/// and flash, which nothing else tells of (Score the Air). The anchor
+/// itself is drawn from the state (`anchor_markers.rs`).
+pub(crate) fn on_opened(practice: &mut Practice, actor: usize, spell: SpellId) {
+    flash(practice, actor, spell);
+}
+
 /// What a unit rising draws (`Summoned`, ADR 0110): its kind's rising
 /// burst on it, when the viewer sees it.
 pub(crate) fn on_summoned(practice: &mut Practice, unit: usize) {
@@ -1290,6 +1332,13 @@ pub(crate) fn on_displaced(
             age: 0.0,
         },
     );
+    // Through one of its caster's anchors (Stepthrough, Misplace).
+    let arena = &practice.arena;
+    if let Some(used) = spell.spell().anchor.filter(|used| used.consume) {
+        let hostile = arena.team(actor.unwrap_or(target)) != arena.team(0);
+        let path = (world(from), world(to));
+        practice.vfx.rifts.pass(used.kind, hostile, path);
+    }
 }
 
 /// Pushes a lightning bolt, dropping the oldest past the registry's cap.
@@ -1403,7 +1452,7 @@ impl View {
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
     startup: Res<crate::startup::State>,
-    time: Res<Time>,
+    (time, real): (Res<Time>, Res<Time<Real>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
     mut warps: Query<(&fx::WarpBatch, &mut Visibility), (Without<Batch>, Without<fx::FxBatch>)>,
@@ -1444,6 +1493,12 @@ pub(crate) fn draw(
         drawn.1[actor] |= character.performs();
     }
     geometry.clear();
+    // The tab was away: a flight started meanwhile is past, and would land
+    // late on a later frame, with its sound and shake.
+    if real.delta_secs() > crate::audio::AWAY {
+        practice.vfx.projectiles.clear();
+        practice.vfx.edges.rebase();
+    }
     build(
         &mut practice,
         Registry::embedded(),
@@ -1707,7 +1762,10 @@ pub(crate) fn build(
             .at(unit)
             .map(|transform| fx::body_point((at, hand), transform, &registry.body))
     });
+    let vfx = &mut practice.vfx;
+    vfx.edges.watch(&practice.arena, registry, drawn);
     build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
+    practice.vfx.edges.play(registry, drawn, &mut fx, dt);
     practice.vfx.fx = fx;
 }
 
@@ -1773,7 +1831,7 @@ fn fx_aura(
     let Some(moments) = &look.fx else {
         return false;
     };
-    let seed = hash(salt, look.id.len() as u32 ^ 0xa0a0);
+    let seed = aura_seed(look, salt);
     let ctx = match unit {
         Some((unit, transform)) => on(
             &registry.body,
@@ -1803,7 +1861,7 @@ fn fx_ground(
     let Some(moments) = &look.fx else {
         return false;
     };
-    let mut ctx = Ctx::at(centre, moments.colors, hash(salt, 0x6e0d));
+    let mut ctx = Ctx::at(centre, moments.colors, ground_seed(salt));
     ctx.radius = radius;
     ctx.intensity = phase;
     fx.run(
@@ -1814,6 +1872,39 @@ fn fx_ground(
         Run::Lasting,
     );
     true
+}
+
+/// The radius (mm) of the circle `spell` reaches: round each anchor, for
+/// one that uses them.
+pub(crate) fn circle(spell: SpellId) -> Option<u32> {
+    use arena_sim::area::Shape;
+    match spell.spell().area.as_ref()?.shape {
+        Shape::Circle { radius, .. } => Some(radius),
+        _ => None,
+    }
+}
+
+/// The seeds of the lasting looks, which their endings break with
+/// ([`edges`]).
+fn aura_seed(look: &Look, salt: u32) -> u32 {
+    hash(salt, look.id.len() as u32 ^ 0xa0a0)
+}
+
+fn borne_salt(actor: usize, spell: SpellId) -> u32 {
+    hash(actor as u32, spell.index() as u32)
+}
+
+fn ground_seed(salt: u32) -> u32 {
+    hash(salt, 0x6e0d)
+}
+
+/// How bright `part` is in `phase`.
+fn phase_light(part: &registry::GroundPart, phase: Phase) -> f32 {
+    match phase {
+        Phase::Telegraph => part.phases[0],
+        Phase::Warning => part.phases[1],
+        Phase::Zone => part.phases[2],
+    }
 }
 
 /// A seed for `look` at `point`, so two areas or anchors differ.
@@ -1864,9 +1955,10 @@ fn build_rest(
             // Its line runs to the chest of the target, if that is shown, so
             // an emitter may gather there (`at = "to"`).
             if let Some(target) = cast.target.filter(|&target| target != actor)
-                && let Some(target) = drawn.at(target)
+                && let Some(there) = drawn.at(target)
             {
-                ctx.path = (ctx.origin, chest(registry, target));
+                ctx.path = (ctx.origin, chest(registry, there));
+                ctx.target = Some(target);
             }
             fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
             casts += 1;
@@ -2028,7 +2120,7 @@ fn build_rest(
         if !shows(actor) || fighter.health == 0 {
             continue;
         }
-        let mut seen: [Option<(SpellId, bool)>; 8] = [None; 8];
+        let mut seen: [Option<edges::Borne>; edges::BORNE] = [None; edges::BORNE];
         let mut slot = 0;
         for aura in fighter.auras.iter() {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
@@ -2050,13 +2142,14 @@ fn build_rest(
                 Some((actor, unit)),
                 unit.translation(),
                 (dt, now),
-                hash(actor as u32, spell.index() as u32),
+                borne_salt(actor, spell),
             ) {
                 motes(out, look, &part, unit.translation(), slot, view, now);
             }
             slot += 1;
             auras += 1;
         }
+        practice.vfx.edges.bear(actor, seen);
         if fighter.unit.is_some() {
             marked.push((actor, slot));
         }
@@ -2198,7 +2291,7 @@ fn build_rest(
     // areas still come, where everyone saw them placed (ADR 0112); the
     // glyph tells where the area is, never where its owner stands.
     let mut glyphs = 0;
-    'owners: for fighter in fighters {
+    'owners: for (owner, fighter) in fighters.iter().enumerate() {
         for area in &fighter.areas {
             if glyphs >= limits.ground {
                 break 'owners;
@@ -2209,11 +2302,13 @@ fn build_rest(
             else {
                 continue;
             };
-            let phase = match area.phase() {
-                Phase::Telegraph => part.phases[0],
-                Phase::Warning => part.phases[1],
-                Phase::Zone => part.phases[2],
-            };
+            // Its opening plays in its place (the area's ring is drawn all
+            // the while, `ground_areas`).
+            if practice.vfx.edges.opening(owner, area) {
+                glyphs += 1;
+                continue;
+            }
+            let phase = phase_light(&part, area.phase());
             let centre = world(area.centre);
             if fx_ground(
                 fx,
@@ -2321,16 +2416,7 @@ fn build_rest(
                 break 'anchors;
             }
             let look = registry.look(flare.spell);
-            let radius = flare
-                .spell
-                .spell()
-                .area
-                .as_ref()
-                .and_then(|area| match area.shape {
-                    arena_sim::area::Shape::Circle { radius, .. } => Some(radius),
-                    _ => None,
-                });
-            let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+            let (Some(part), Some(radius_mm)) = (look.parts.ground, circle(flare.spell)) else {
                 continue;
             };
             if fx_ground(
@@ -2357,6 +2443,35 @@ fn build_rest(
             glyphs += 1;
         }
     }
+
+    // Each anchor's opening, closing or crushing at its place (ADR 0136),
+    // for every viewer like the anchor itself; a crush reaches as far as
+    // the spell that flared it does (Seam Collapse's 5 m).
+    practice.vfx.rifts.bursts.retain_mut(|burst| {
+        let Some(look) = registry.anchor_burst(burst.kind, burst.which) else {
+            return false;
+        };
+        let (Some(moments), Some(part)) = (&look.fx, look.parts.impact) else {
+            return false;
+        };
+        let before = burst.age;
+        burst.age += dt;
+        if burst.age * 1000.0 >= part.duration_ms as f32 {
+            return false;
+        }
+        let mut ctx = Ctx::at(burst.at, moments.colors, hash(place_seed(burst.at), 0x7ea2));
+        if let Some(radius_mm) = burst.spell.and_then(circle) {
+            ctx.radius = radius_mm as f32 / 1000.0;
+        }
+        fx.run(
+            registry,
+            &moments.impact,
+            &ctx,
+            (before, burst.age),
+            Run::Once,
+        );
+        true
+    });
 
     // Movement trails: sampled while a spell moves a shown unit, fading
     // once the move ends.

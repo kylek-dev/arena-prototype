@@ -97,7 +97,7 @@ fn file() -> registry::File {
 }
 
 /// Emitter `id`'s number in the registry (they resolve in id order).
-fn emitter(id: &str) -> u16 {
+pub(super) fn emitter(id: &str) -> u16 {
     let file = file();
     file.emitters
         .keys()
@@ -125,6 +125,9 @@ fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
         look.ground.as_ref().map(|m| &m.emit),
         look.trail.as_ref().map(|m| &m.emit),
         look.swing.as_ref().map(|m| &m.emit),
+        look.aura_end.as_ref().map(|m| &m.emit),
+        look.ground_open.as_ref().map(|m| &m.emit),
+        look.ground_end.as_ref().map(|m| &m.emit),
     ]
     .into_iter()
     .flatten()
@@ -271,14 +274,26 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             assert!(impact.emit.len() <= widest, "{}", ability.id);
         }
     }
-    // Every move reads: a teleport or swap streaks along a beam with a
-    // seam at each end, a knockback or pull leaves a ribbon.
-    for id in ["stepthrough", "misplace", "crossing_seam"] {
+    // Every move reads: a swap streaks along a beam with a seam at each end,
+    // a knockback or pull leaves a ribbon. Going through a Tear is a cut
+    // where the body stood and one where it comes out, with nothing drawn
+    // between them (ADR 0136).
+    let trail = fx("crossing_seam").trail.unwrap().emit;
+    assert!(beam(&trail).is_some());
+    for end in [fx_data::At::From, fx_data::At::To] {
+        assert!(trail.iter().any(|e| file.emitters[e].at == end), "{end:?}");
+    }
+    for id in ["stepthrough", "misplace"] {
         let trail = fx(id).trail.unwrap().emit;
-        assert!(beam(&trail).is_some(), "{id}");
-        for end in ["rc-streak-from", "rc-streak-to"] {
-            assert!(trail.iter().any(|e| e == end), "{id}");
-        }
+        let at = |place: fx_data::At| {
+            trail
+                .iter()
+                .filter(|id| file.emitters[*id].at == place)
+                .count()
+        };
+        let (from, to) = (at(fx_data::At::From), at(fx_data::At::To));
+        assert!(from >= 3 && to >= 3, "{id}");
+        assert_eq!(from + to, trail.len(), "{id}: no line joins them");
     }
     for id in ["repulse_seam", "seam_collapse"] {
         assert!(fx(id).trail.is_some(), "{id}");
@@ -313,8 +328,8 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     // Damage burns, control binds the target, defences wrap the caster:
     // every damage look throws sparks or embers somewhere; every lasting
     // control mark is a shape closing on its unit (a ring, a shell, a
-    // veil) or particles held at its feet; Warp Mantle's three panes turn
-    // evenly apart.
+    // veil) or particles held at its feet; Warp Mantle's three blades of
+    // glass turn evenly apart.
     for ability in looked() {
         let look = fx(&ability.id);
         if look.role == fx_data::Role::Damage && ability.id != "score_the_air" {
@@ -333,7 +348,9 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
         .unwrap()
         .emit
         .iter()
-        .map(|id| file.emitters[id].phase)
+        .map(|id| &file.emitters[id])
+        .filter(|e| e.mesh == Some(fx_data::ShapeName::Pane) && e.blend != fx_data::Blend::Warp)
+        .map(|e| e.phase)
         .collect();
     assert_eq!(phases.len(), 3);
     for pair in phases.windows(2) {
@@ -398,17 +415,65 @@ fn tears_draw_their_seams_for_every_viewer_and_a_flaring_one_its_collapse_ring()
     };
     let bare = drawn_with(without(with_tears(), &[0, 1]), false);
     assert!(bare.is_empty(), "{bare:?}");
-    // The idle Tear: its seam and its violet glow.
+    // The idle Tear bends the air close round it (its wound is drawn by
+    // `anchor_markers.rs`).
     let idle = drawn_with(without(with_tears(), &[1]), false);
-    let mut tear = vec![emitter("rc-tear-seam"), emitter("rc-tear-glow")];
-    tear.sort_unstable();
-    assert_eq!(idle, tear);
-    // Both: the flaring one adds its own and Seam Collapse's ring.
+    assert_eq!(idle, [emitter("te-bend")]);
+    // Both: the flaring one shows the line it will be crushed to. (Its
+    // ring on the floor is `ground_areas::flaring`.)
     let both = drawn_with(with_tears(), false);
-    assert_eq!(both.len(), 5, "{both:?}");
-    assert!(both.contains(&emitter("rc-collapse-circle")));
+    let bends = both.iter().filter(|e| **e == emitter("te-bend")).count();
+    assert_eq!(bends, 2, "{both:?}");
+    assert!(both.contains(&emitter("sc-strain")));
     // Hidden owners change nothing: the rules show Tears to both teams.
     assert_eq!(drawn_with(with_tears(), true), both);
+}
+
+/// Score the Air does nothing but open a Tear: that alone makes its caster
+/// gesture and slash, unless the viewer cannot see them.
+#[test]
+fn opening_a_tear_is_a_gesture_and_a_slash_of_its_caster() {
+    let opened = |hidden: bool| {
+        let mut practice = riftcallers();
+        practice.hidden = vec![hidden; practice.arena.fighters().len()];
+        apply(
+            &mut practice,
+            vec![ArenaEvent::Anchor {
+                actor: 1,
+                kind: AnchorKind::named("tear").unwrap(),
+                at: Position { x: 1_000, z: 0 },
+                change: arena_sim::arena::AnchorChange::Opened(spell("score_the_air")),
+            }],
+        );
+        let clip = practice.vfx.gesture(1).map(|gesture| gesture.clip);
+        (practice.vfx.flashes.len(), clip)
+    };
+    assert_eq!(opened(false), (1, Some(ClipName::Cast)));
+    assert_eq!(opened(true), (0, None));
+}
+
+#[test]
+fn a_tear_bursts_as_it_opens_closes_and_is_crushed() {
+    use crate::spell_vfx::registry::AnchorBurst;
+    let tear = AnchorKind::named("tear").unwrap();
+    let burst = |which| {
+        let look = registry().anchor_burst(tear, which).unwrap();
+        file().fx[&look.id].impact.clone().unwrap().emit
+    };
+    let (open, close, crush) = (
+        burst(AnchorBurst::Open),
+        burst(AnchorBurst::Close),
+        burst(AnchorBurst::Crush),
+    );
+    assert!(open != close && close != crush && open != crush);
+    // Crushed by Seam Collapse, the floor within its reach is dragged in.
+    let file = file();
+    let drags = crush.iter().map(|id| &file.emitters[id]);
+    let dragging = |e: &&fx_data::EmitterFile| e.fit && e.direction == fx_data::Direction::In;
+    assert!(drags.filter(dragging).count() >= 2);
+    // A kind with no such looks bursts as nothing.
+    let plain = AnchorKind::named("test_tear").unwrap();
+    assert!(registry().anchor_burst(plain, AnchorBurst::Open).is_none());
 }
 
 #[test]
@@ -576,8 +641,8 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
     apply(&mut practice, marked);
     assert!(practice.vfx.flashes.is_empty() && practice.vfx.projectiles.is_empty());
     assert!(practice.vfx.gesture(0).is_none());
-    // Its motes still bend about each unit it holds.
-    let bend = emitter("rc-bend-motes");
+    // Its cold flecks still rise about each unit it holds.
+    let bend = emitter("bh-held-flecks");
     let mut drawn = drawn_at(&practice.arena);
     let mut out = Geometry::default();
     build(
@@ -658,4 +723,27 @@ fn a_timed_cast_is_loosed_with_the_flash_its_look_names() {
         assert!(practice.vfx.flashes.is_empty(), "{id} hidden");
     }
     assert!(named >= 3);
+}
+
+/// Pare Away deals no damage and lays no aura: what it takes off its enemy
+/// flies and gestures; a purge with nothing to take draws nothing.
+#[test]
+fn a_purge_draws_its_look_when_it_takes_something() {
+    let pare = spell("pare_away");
+    let mut practice = riftcallers();
+    let taken = ArenaEvent::Dispelled {
+        actor: 0,
+        target: 1,
+        spell: pare,
+        aura_caster: 1,
+        aura: spell("warp_mantle"),
+    };
+    apply(&mut practice, vec![]);
+    assert!(practice.vfx.projectiles.is_empty());
+    apply(&mut practice, vec![taken, taken]);
+    assert_eq!(practice.vfx.projectiles.len(), 1);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert!(practice.vfx.gesture(0).is_some());
+    // A spell that takes nothing by its own rule stays as it was.
+    assert!(purges(pare) && !purges(spell("warp_mantle")));
 }

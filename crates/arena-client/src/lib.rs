@@ -443,7 +443,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
-        .add_plugins(spell_vfx::fx::FxPlugin)
+        .add_plugins((spell_vfx::fx::FxPlugin, anchor_markers::RiftPlugin))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(audio::AudioPlugin)
@@ -698,7 +698,6 @@ fn setup(
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
-    commands.insert_resource(anchor_markers::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
     commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
@@ -1421,6 +1420,11 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
             }
             // A summon's rising and eating draw their looks (ADR 0127).
             ArenaEvent::Summoned { unit, .. } => spell_vfx::on_summoned(practice, unit),
+            ArenaEvent::Anchor {
+                actor,
+                change: arena_sim::arena::AnchorChange::Opened(spell),
+                ..
+            } => spell_vfx::on_opened(practice, actor, spell),
             ArenaEvent::Despawned { actor, why } => spell_vfx::on_despawned(practice, actor, why),
             // An aura started over draws as one laid, unless a claw did it
             // (ADR 0127).
@@ -1445,6 +1449,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 spell,
                 ..
             } => spell_vfx::on_applied(practice, actor, target, spell, None),
+            // A purge lays nothing: what it took off its enemy draws it.
+            ArenaEvent::Dispelled {
+                actor,
+                target,
+                spell,
+                ..
+            } if spell_vfx::purges(spell) => {
+                spell_vfx::on_applied(practice, actor, target, spell, None);
+            }
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,
@@ -1838,13 +1851,19 @@ fn network_receive(
                     {
                         practice.selected = None;
                     }
-                    // Clips asked in another world, or of a slot's former
-                    // holder, are not this one's (ADR 0127).
+                    // Effects and clips of another world, or of a slot's
+                    // former holder, are not this one's (ADR 0127).
                     if world.tick() < practice.arena.tick()
-                        || (0..world.slots().len())
-                            .any(|actor| held(&practice.arena, actor) != held(&world, actor))
+                        || practice.arena.rules() != world.rules()
                     {
-                        practice.vfx.forget_gestures();
+                        practice.vfx = spell_vfx::Effects::default();
+                    } else {
+                        let slots = world.slots().len().max(practice.arena.slots().len());
+                        for actor in 0..slots {
+                            if held(&practice.arena, actor) != held(&world, actor) {
+                                practice.vfx.forget(actor);
+                            }
+                        }
                     }
                     practice.arena = world;
                 }
@@ -1856,9 +1875,11 @@ fn network_receive(
             || practice.arena.fighters() != view.fighters.as_slice()
             || practice.arena.result() != view.result
         {
-            // A new match: clips asked in the last one are not this one's.
-            if view.tick < practice.arena.tick() {
-                practice.vfx.forget_gestures();
+            // A new match: the last world's effects and clips are not its.
+            if view.tick < practice.arena.tick()
+                || practice.arena.rules() != arena_sim::arena::Rules::Match
+            {
+                practice.vfx = spell_vfx::Effects::default();
             }
             practice.arena =
                 Arena::restore(map.0.layout.clone(), view.tick, view.fighters, view.result)
@@ -1866,6 +1887,8 @@ fn network_receive(
                     .and_then(|arena| arena.with_preparation(session.preparation_ticks()))
                     .expect("the session only keeps complete rosters and valid round limits");
         }
+        // Nothing opened or ended between an old connection and this one.
+        practice.vfx.edges.settle(session.settling());
         // A target that slips into hiding (ADR 0112) is dropped too.
         practice.hidden = view.hidden.clone();
         if practice
@@ -1910,6 +1933,9 @@ fn network_receive(
                 } => practice.combat_text.absorb(actor, target, amount, source),
                 // A summon's rising and eating draw their looks (ADR 0127).
                 network::Shown::Summoned { unit } => spell_vfx::on_summoned(&mut practice, unit),
+                network::Shown::Opened { actor, spell } => {
+                    spell_vfx::on_opened(&mut practice, actor, spell);
+                }
                 network::Shown::Despawned { actor, why } => {
                     spell_vfx::on_despawned(&mut practice, actor, why);
                 }

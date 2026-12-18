@@ -30,8 +30,8 @@ use std::sync::OnceLock;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
     ClientMessage, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
-    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAppearance, WireDespawn,
-    WireDisplacement, WireEvent,
+    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAnchorChange, WireAppearance,
+    WireDespawn, WireDisplacement, WireEvent,
 };
 use arena_sim::arena::{
     ActorInput, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
@@ -91,6 +91,13 @@ pub enum Outcome {
 /// Something to show when the view reaches its tick, in local indices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
+    /// `actor`'s `spell` opened an anchor (ADR 0117): all that tells of an
+    /// instant cast that does nothing else (Score the Air). Never told of
+    /// a hidden owner.
+    Opened {
+        actor: usize,
+        spell: SpellId,
+    },
     CastStarted {
         actor: usize,
         spell: SpellId,
@@ -132,13 +139,13 @@ pub enum Shown {
     },
     /// `actor`'s `spell` laid an aura or a control on `target` (or
     /// refreshed one), for its visual (ADR 0122); a stealth aura shows as
-    /// [`Shown::Veiled`] instead.
+    /// [`Shown::Veiled`] instead. A purge that took one shows so too.
     Applied {
         actor: usize,
         target: usize,
         spell: SpellId,
         /// The aura's effect number among `spell`'s leaves; `None` for a
-        /// control (its aura's own event carries it).
+        /// control (its aura's own event carries it) and for a purge.
         effect: Option<u8>,
         /// Started over (`AuraRefreshed`) rather than laid.
         refreshed: bool,
@@ -299,6 +306,8 @@ pub struct View {
 #[derive(Debug, Default)]
 pub struct Session {
     greeted: Option<u32>,
+    /// The tick of this connection's first snapshot ([`Self::settling`]).
+    first_tick: Option<u64>,
     pub phase: Phase,
     seat: Option<usize>,
     spectator: bool,
@@ -514,6 +523,13 @@ impl Session {
             .collect();
         serde_json::to_string(&entries).expect("appearances serialize to json")
     }
+    /// Whether [`Self::view`] still shows a snapshot from before this
+    /// connection, the old one's last (a reconnect keeps them drawn).
+    pub fn settling(&self) -> bool {
+        self.snapshots
+            .front()
+            .is_none_or(|shown| self.first_tick.is_none_or(|first| shown.tick < first))
+    }
     /// Whether intent should be sent now (never true while spectating).
     pub fn joined(&self) -> bool {
         !self.spectator
@@ -549,6 +565,7 @@ impl Session {
         }
         if self.greeted != Some(feed.generation) {
             self.greeted = Some(feed.generation);
+            self.first_tick = None;
             // A new connection (already greeted by the runtime): its
             // sequence numbers start again, and the match continues from
             // whatever the server says next.
@@ -878,6 +895,7 @@ impl Session {
                     if !self.spectator && turned_own(&snapshot.events, local) {
                         self.turned = fighters.first().map(|own| yaw(own.facing));
                     }
+                    self.first_tick.get_or_insert(snapshot.tick);
                     self.snapshots.push_back(Received {
                         tick: snapshot.tick,
                         fighters,
@@ -1278,6 +1296,18 @@ impl Session {
                 effect: None,
                 refreshed: false,
             },
+            WireEvent::Dispelled {
+                actor,
+                target,
+                spell,
+                ..
+            } if crate::spell_vfx::purges(spell.into()) => Shown::Applied {
+                actor: local(actor)?,
+                target: local(target)?,
+                spell: spell.into(),
+                effect: None,
+                refreshed: false,
+            },
             WireEvent::Spread {
                 actor,
                 from,
@@ -1313,6 +1343,14 @@ impl Session {
                 to: Position { x: to[0], z: to[1] },
             },
             WireEvent::Summoned { unit, .. } => Shown::Summoned { unit: local(unit)? },
+            WireEvent::Anchor {
+                actor,
+                change: WireAnchorChange::Opened(spell),
+                ..
+            } => Shown::Opened {
+                actor: local(actor)?,
+                spell: spell.into(),
+            },
             WireEvent::Despawned { actor, why } => Shown::Despawned {
                 actor: local(actor)?,
                 why: match why {
@@ -1342,7 +1380,8 @@ impl Session {
             // Summons show in the roster (ADR 0110); their rising and
             // their eating are drawn above.
             | WireEvent::Regrown { .. }
-            // Anchors show in their owners' state (ADR 0117).
+            // Anchors show in their owners' state (ADR 0117), and why one
+            // went is left unsaid (ADR 0136).
             | WireEvent::Anchor { .. }
             | WireEvent::AreaResolved { .. }
             // Deaths and the auras they clear go to the combat log
@@ -1799,6 +1838,7 @@ impl Session {
         {
             self.snapshots.pop_back();
         }
+        self.first_tick.get_or_insert(snapshot.tick);
         self.snapshots.push_back(Received {
             tick: snapshot.tick,
             fighters,

@@ -544,6 +544,7 @@ fn a_ribbon_is_refused_where_it_has_no_line() {
         ("mesh = \"ring\"\n", "names a `mesh`"),
         ("tail_dissolve = 2.0\n", "tail_dissolve` 2"),
         ("wash = 0.5\n", "needs `blend"),
+        ("facet = 0.5\n", "`facet` lights the faces of a mesh"),
     ] {
         let errors = refused(&text(&format!("{strand}{more}"), "\"t-strand\"", 600, ""));
         assert!(errors.contains(problem), "{problem}: {errors}");
@@ -1111,6 +1112,39 @@ fn a_filling_cast_gathers_at_its_target_only_while_that_is_shown() {
         if marked {
             assert!(queued[0].0.abs_diff_eq(chest, 1e-4), "{}", queued[0].0);
         }
+    }
+}
+
+#[test]
+fn what_gathers_at_a_target_goes_the_moment_either_unit_hides() {
+    let dust = "\n[emitters.t-dust]\nkind = \"particles\"\nsprite = \"mote\"\nat = \"to\"\nrate = 100\nlife = [1.0, 1.0]\nsize = [0.1]\n";
+    let whole = text(dust, "\"t-own\"", 600, "").replacen(
+        "cast = { emit = [\"t-own\"]",
+        "cast = { emit = [\"t-own\", \"t-dust\"]",
+        1,
+    );
+    let (registry, [dust]) = demo(&whole, ["t-dust"]);
+    let alive = |practice: &Practice| {
+        let particles = practice.vfx.fx.particles();
+        particles.filter(|p| p.emitter() == dust).count()
+    };
+    for hidden in [vec![false, true], vec![true, false]] {
+        let mut practice = riftcaller::riftcallers();
+        tidesinger::changed(&mut practice, |fighters| {
+            fighters[0].active_cast = Some(ActiveCastState {
+                spell: spell("riftcaller_rift_bolt"),
+                target: Some(1),
+                point: None,
+                remaining_ticks: 10,
+                total_ticks: 45,
+            });
+        });
+        practice.hidden = vec![false, false];
+        step(&mut practice, &registry, &mut drawn(), 0.1);
+        assert!(alive(&practice) > 0);
+        practice.hidden = hidden.clone();
+        step(&mut practice, &registry, &mut drawn(), 0.01);
+        assert_eq!(alive(&practice), 0, "{hidden:?}");
     }
 }
 
