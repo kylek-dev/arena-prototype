@@ -89,6 +89,9 @@ pub(crate) struct Ctx {
     /// chest, an aura's feet), so particles there may follow it; `Origin`
     /// for a point that is no part of a body (a flight's head).
     pub origin_at: At,
+    /// Its unit's hand now: right, up and forward of its feet
+    /// (`Body::hand`, or a performance's).
+    pub hand: [f32; 3],
     /// Where a one-off moment began, for emitters that stay there (`pin`);
     /// `None` for a lasting one, whose emitters all follow it.
     pub pin: Option<Place>,
@@ -142,6 +145,7 @@ impl Ctx {
             colors,
             seed,
             origin_at: At::Origin,
+            hand: [0.0; 3],
             pin: None,
             flight: None,
         }
@@ -201,13 +205,24 @@ impl Ctx {
             rotation,
             forward: rotation * Vec3::NEG_Z,
             origin_at,
+            hand: body.hand,
             ..Self::at(origin, colors, seed)
         }
     }
 
     /// The point `at` names.
     fn point(&self, at: At, body: &Body) -> Vec3 {
-        point(at, self.feet, self.rotation, (self.origin, self.path), body)
+        let body = Body {
+            hand: self.hand,
+            ..*body
+        };
+        point(
+            at,
+            self.feet,
+            self.rotation,
+            (self.origin, self.path),
+            &body,
+        )
     }
 
     /// Right, up and forward of the moment, level.
@@ -240,10 +255,15 @@ fn point(
 
 /// Body point `at` (the hand, chest, head or feet; anything else the
 /// feet) of a unit standing at `transform`: where a following particle's
-/// anchor is this frame.
-pub(crate) fn body_point(at: At, transform: &GlobalTransform, body: &Body) -> Vec3 {
+/// anchor is this frame, its unit's hand where it was born (`Ctx::hand`).
+pub(crate) fn body_point(
+    (at, hand): (At, [f32; 3]),
+    transform: &GlobalTransform,
+    body: &Body,
+) -> Vec3 {
     let feet = transform.translation();
-    point(at, feet, transform.rotation(), (feet, (feet, feet)), body)
+    let body = Body { hand, ..*body };
+    point(at, feet, transform.rotation(), (feet, (feet, feet)), &body)
 }
 
 /// Right, up and forward of a level frame facing `forward`.
@@ -276,6 +296,7 @@ pub(crate) struct Particle {
     emitter: u16,
     unit: u16,
     at: At,
+    hand: [f32; 3],
     local: bool,
     body: [Vec3; 4],
     hot: Vec3,
@@ -473,7 +494,7 @@ impl Fx {
         &mut self,
         dt: f32,
         emitters: &[Emitter],
-        anchor: impl Fn(usize, At) -> Option<Vec3>,
+        anchor: impl Fn(usize, At, [f32; 3]) -> Option<Vec3>,
     ) {
         self.sprites.clear();
         self.meshes.clear();
@@ -484,7 +505,7 @@ impl Fx {
                 return false;
             }
             if p.unit != NONE {
-                match anchor(usize::from(p.unit), p.at) {
+                match anchor(usize::from(p.unit), p.at, p.hand) {
                     Some(point) if p.local => p.origin = point,
                     Some(_) => {}
                     None => return false,
@@ -680,6 +701,7 @@ impl Fx {
                 .unit
                 .map_or(NONE, |unit| unit.min(usize::from(NONE) - 1) as u16),
             at: on_body,
+            hand: ctx.hand,
             local,
             body,
             hot: e.hot.resolve(&ctx.colors),
@@ -1891,6 +1913,9 @@ pub(crate) fn light(
     }
 }
 
+/// The effect mesh or the warps'.
+type EitherBatch = Or<(With<FxBatch>, With<WarpBatch>)>;
+
 /// Builds the mipmapped arrays from the stacked PNGs once they have loaded
 /// (and again whenever they change: the lab's reload), a few rows at a
 /// time within the frame's mip budget: a browser has one thread for it.
@@ -1900,7 +1925,7 @@ pub(crate) fn build_layers(
     mut layers: ResMut<Layers>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<FxMaterial>>,
-    batches: Query<(Entity, Has<WarpBatch>), Or<(With<FxBatch>, With<WarpBatch>)>>,
+    batches: Query<(Entity, Has<WarpBatch>), EitherBatch>,
     mut changed: Local<Vec<AssetId<Image>>>,
 ) {
     changed.clear();
@@ -2059,8 +2084,9 @@ impl MipWork {
             let rows = here[row * stride..to * stride].chunks_exact_mut(stride);
             for (pair, row) in above[row * stride * 4..].chunks_exact(stride * 4).zip(rows) {
                 let (top, bottom) = pair.split_at(stride * 2);
-                let texels = top.chunks_exact(8).zip(bottom.chunks_exact(8));
-                for (texel, (a, b)) in row.chunks_exact_mut(4).zip(texels) {
+                let (above, below) = (top.as_chunks::<8>().0, bottom.as_chunks::<8>().0);
+                let texels = above.iter().zip(below);
+                for (texel, (a, b)) in row.as_chunks_mut::<4>().0.iter_mut().zip(texels) {
                     for c in 0..4 {
                         let sum = [a[c], a[c + 4], b[c], b[c + 4]].map(u32::from);
                         texel[c] = ((sum.iter().sum::<u32>() + 2) / 4) as u8;
@@ -2232,7 +2258,7 @@ mod tests {
     fn stream(fx: &mut Fx, list: &[u16], seconds: f32, dt: f32) {
         let mut now = 0.0;
         while now < seconds - 1e-4 {
-            fx.update(dt, registry().emitters(), |_, _| None);
+            fx.update(dt, registry().emitters(), |_, _, _| None);
             fx.run(registry(), list, &ctx(7), (now, now + dt), Run::Lasting);
             now += dt;
         }
@@ -2310,7 +2336,7 @@ mod tests {
         let list = [emitter("rc-fold-sparks")];
         let mut first = Vec::new();
         for moment in 0..20 {
-            fx.update(0.001, registry().emitters(), |_, _| None);
+            fx.update(0.001, registry().emitters(), |_, _, _| None);
             fx.run(registry(), &list, &ctx(moment), (0.0, 0.001), Run::Once);
             if moment == 0 {
                 first = fx.particles().map(|p| p.seed).collect();
@@ -2353,7 +2379,7 @@ mod tests {
         let mut fx = Fx::new(1200, 192, 48);
         let mut out = FxGeometry::default();
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
-            fx.update(1.0 / 60.0, registry().emitters(), |_, _| None);
+            fx.update(1.0 / 60.0, registry().emitters(), |_, _, _| None);
             fx.run(
                 registry(),
                 &list,
@@ -2398,12 +2424,12 @@ mod tests {
         assert!(fx.particle_count() > 0);
         assert!(fx.particles().all(|p| p.unit() == Some(3)));
         // Local particles follow it...
-        fx.update(0.01, registry().emitters(), |_, _| {
+        fx.update(0.01, registry().emitters(), |_, _, _| {
             Some(Vec3::new(5.0, 0.0, 2.0))
         });
         assert!(fx.particles().all(|p| (p.position().x - 5.0).abs() < 1.0));
         // ...and go with it.
-        fx.update(0.01, registry().emitters(), |_, _| None);
+        fx.update(0.01, registry().emitters(), |_, _, _| None);
         assert_eq!(fx.particle_count(), 0);
     }
     /// The CPU cost of a frame at every cap: run with `cargo test -p
@@ -2433,7 +2459,7 @@ mod tests {
         let mut out = FxGeometry::default();
         let dt = 1.0 / 60.0;
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
-            fx.update(dt, registry().emitters(), |_, _| None);
+            fx.update(dt, registry().emitters(), |_, _, _| None);
             for unit in 0..(limits.particles as u32 / 100) {
                 fx.run(
                     registry(),
@@ -2612,7 +2638,7 @@ mod sheet_tests {
             assert_eq!(padded(layers, false), layers);
             let made = padded(layers, true);
             assert!(made == layers || made == layers + 1);
-            assert!(made > 1 && made % 6 != 0, "{layers}");
+            assert!(made > 1 && !made.is_multiple_of(6), "{layers}");
         }
         let empty = empty_array();
         assert_eq!(empty.texture_descriptor.size.depth_or_array_layers, 2);

@@ -17,7 +17,7 @@ const FIRE: [&str; 7] = [
 ];
 
 /// Riftcaller against Riftcaller, as practice holds a match.
-fn riftcallers() -> Practice {
+pub(super) fn riftcallers() -> Practice {
     let mut practice = Practice::new(&arena_map::colosseum(), 1);
     practice.arena =
         Arena::seated(arena_map::colosseum().layout, &[RIFTCALLER, RIFTCALLER]).unwrap();
@@ -62,6 +62,10 @@ fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() 
         let clip = look.parts.clip;
         match id {
             "stepthrough" | "frictionless" | "brimming" => assert_eq!(clip, None, "{id}"),
+            // Three with a performance of their own (ADR 0134).
+            "riftcaller_rift_bolt" => assert_eq!(clip, Some(ClipName::CastThrow), "{id}"),
+            "sundering_lance" => assert_eq!(clip, Some(ClipName::CastHeavy), "{id}"),
+            "fold_shut" => assert_eq!(clip, Some(ClipName::CastCrush), "{id}"),
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }
@@ -585,4 +589,63 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
             "{bearer}"
         );
     }
+}
+
+/// A timed cast with a performance asks its release as it completes, on any
+/// caster the viewer sees; an interrupted one, and the other timed casts,
+/// ask nothing (their cast clip plays from the state, ADR 0134).
+#[test]
+fn a_completed_cast_asks_its_performances_release_on_every_shown_caster() {
+    let completed = |actor: usize, id: &str| ArenaEvent::CastCompleted {
+        actor,
+        spell: spell(id),
+        target: Some(1 - actor),
+    };
+    for (id, clip) in [
+        ("riftcaller_rift_bolt", ClipName::CastThrow),
+        ("sundering_lance", ClipName::CastHeavy),
+        ("fold_shut", ClipName::CastCrush),
+    ] {
+        for actor in 0..2 {
+            let mut practice = riftcallers();
+            apply(&mut practice, vec![completed(actor, id)]);
+            assert_eq!(practice.vfx.gesture(actor).unwrap().clip, clip, "{id}");
+            assert!(practice.vfx.gesture(1 - actor).is_none(), "{id}");
+        }
+        let mut practice = riftcallers();
+        practice.hidden = vec![false, true];
+        apply(&mut practice, vec![completed(1, id)]);
+        assert!(practice.vfx.gesture(1).is_none(), "{id} hidden");
+    }
+    let mut practice = riftcallers();
+    apply(&mut practice, vec![completed(0, "elsewhere")]);
+    assert!(practice.vfx.gesture(0).is_none());
+}
+
+/// A timed cast whose look names a `flash` ends with it, on a caster the
+/// viewer sees; one that names none, or an interrupted one, does not.
+#[test]
+fn a_timed_cast_is_loosed_with_the_flash_its_look_names() {
+    let completed = |id: &str| ArenaEvent::CastCompleted {
+        actor: 0,
+        spell: spell(id),
+        target: Some(1),
+    };
+    let mut named = 0;
+    for ability in looked() {
+        let id = ability.id.as_str();
+        if spell(id).spell().cast_ticks == 0 {
+            continue;
+        }
+        let flash = fx(id).cast.is_some_and(|cast| cast.flash.is_some());
+        named += usize::from(flash);
+        let mut practice = riftcallers();
+        apply(&mut practice, vec![completed(id)]);
+        assert_eq!(practice.vfx.flashes.len(), usize::from(flash), "{id}");
+        let mut practice = riftcallers();
+        practice.hidden = vec![true, false];
+        apply(&mut practice, vec![completed(id)]);
+        assert!(practice.vfx.flashes.is_empty(), "{id} hidden");
+    }
+    assert!(named >= 3);
 }

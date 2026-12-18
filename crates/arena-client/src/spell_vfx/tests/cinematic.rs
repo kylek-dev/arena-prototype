@@ -394,7 +394,9 @@ size = [1.0]
 /// its width at each.
 fn strip(out: &fx::FxGeometry) -> Vec<(Vec3, f32)> {
     out.positions
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             let (a, b) = (Vec3::from(pair[0]), Vec3::from(pair[1]));
             (a.midpoint(b), a.distance(b))
@@ -601,8 +603,10 @@ fn what_covers_is_drawn_back_to_front_before_what_only_adds() {
     fx.write(&registry, &fx::Shapes::default(), &view, 0.1, &mut out);
     let order: Vec<(f32, f32)> = out
         .positions
-        .chunks_exact(4)
-        .zip(out.params.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(out.params.as_chunks::<4>().0)
         .map(|(quad, params)| {
             let z = quad.iter().map(|p| p[2]).sum::<f32>() / 4.0;
             (z.round(), params[0][3])
@@ -707,7 +711,7 @@ fn a_long_mark_neither_starves_new_impacts_nor_is_cut_short_by_them() {
     let aged = |share: f32, seed: u32| Impact {
         age: life * share,
         seed,
-        ..first.clone()
+        ..first
     };
     let mut list = Vec::with_capacity(cap);
     // The oldest is barely begun (a long mark); one further on is nearly
@@ -753,7 +757,7 @@ fn a_light_shines_by_its_curves_and_the_brightest_win_the_pool() {
     }
     assert_eq!(fx.lights().len(), fx::LIGHTS);
     assert!(fx.lights().iter().all(|glow| glow.intensity > 1.9));
-    fx.update(0.01, registry.emitters(), |_, _| None);
+    fx.update(0.01, registry.emitters(), |_, _, _| None);
     assert!(fx.lights().is_empty(), "asked for anew each frame");
     let errors = refused(&text(
         &light.replace("\"light\"", "\"light\"\nsprite = \"glow\""),
@@ -972,7 +976,7 @@ fn steady_play_of_the_new_kinds_reuses_its_buffers() {
     for i in 0..600 {
         let now = i as f32 / 60.0;
         let age = now.fract();
-        fx.update(1.0 / 60.0, registry.emitters(), |_, _| None);
+        fx.update(1.0 / 60.0, registry.emitters(), |_, _, _| None);
         for unit in 0..8 {
             let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], unit);
             ctx.strike_from(Vec3::new(0.0, 1.0, 5.0), Vec3::Y);
@@ -989,4 +993,85 @@ fn steady_play_of_the_new_kinds_reuses_its_buffers() {
     }
     assert_eq!(warm, Some(room(&fx, &out)));
     assert!(warm.unwrap().1.iter().all(|buffers| buffers.0 > 0));
+}
+
+/// Where a unit at the first one's place, facing −Z, has `point` of its body.
+fn on_caster([right, up, forward]: [f32; 3]) -> Vec3 {
+    Vec3::new(right, up, -forward)
+}
+
+#[test]
+fn a_performers_effects_are_at_its_hands_held_then_striking() {
+    let mark = "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"glow\"\nat = \"hand\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
+    let emitters = format!("{mark}{}", mark.replace("t-mark", "t-held"))
+        + "\n[emitters.t-line]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n"
+        + "\n[emitters.t-motes]\nkind = \"particles\"\nsprite = \"mote\"\nat = \"hand\"\nspace = \"local\"\nburst = 1\nspeed = [0.0, 0.0]\nlife = [1.0, 1.0]\nsize = [0.1]\n";
+    let whole = text(&emitters, "\"t-line\"", 600, "")
+        .replacen(
+            "clip = \"cast\"\ncast = { emit = [\"t-own\"], flash = [\"t-own\"]",
+            "clip = \"cast_throw\"\ncast = { emit = [\"t-own\", \"t-held\"], flash = [\"t-own\", \"t-mark\", \"t-motes\"]",
+            1,
+        )
+        .replacen(FLIGHT, &format!("{FLIGHT}\"t-line\", "), 1);
+    let names = ["t-mark", "t-held", "t-line", "t-motes"];
+    let (registry, [flash, held, line, motes]) = demo(&whole, names);
+    let grip = registry.body.grip(Some(ClipName::CastThrow)).unwrap();
+    let bolt = spell("riftcaller_rift_bolt");
+    // A model with the performances, and one without.
+    for (performs, hold, strike) in [
+        (true, grip.hold, grip.strike),
+        (false, registry.body.hand, registry.body.hand),
+    ] {
+        let (hold, strike) = (on_caster(hold), on_caster(strike));
+        let units = || {
+            let mut units = drawn();
+            units.1 = vec![performs, false];
+            units
+        };
+        let mut practice = riftcaller::riftcallers();
+        tidesinger::changed(&mut practice, |fighters| {
+            fighters[0].active_cast = Some(ActiveCastState {
+                spell: bolt,
+                target: Some(1),
+                point: None,
+                remaining_ticks: 10,
+                total_ticks: 45,
+            });
+        });
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let at = practice.vfx.fx.queued(held)[0].0;
+        assert!(at.abs_diff_eq(hold, 1e-4), "{performs}: {at}");
+        // Loosed: the flash, its following motes and the flight's start.
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        on_completed(&mut practice, 0, bolt);
+        practice.vfx.projectiles.push(Projectile {
+            actor: 0,
+            target: 1,
+            spell: bolt,
+            seed: 1,
+            age: 0.0,
+            flight: None,
+            back: false,
+        });
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let at = practice.vfx.fx.queued(flash)[0].0;
+        assert!(at.abs_diff_eq(strike, 1e-4), "{performs}: {at}");
+        let path = practice.vfx.fx.queued(line)[0].2;
+        assert!(path.0.abs_diff_eq(strike, 1e-4), "{performs}: {path:?}");
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let mote = practice.vfx.fx.particles().find(|p| p.emitter() == motes);
+        let at = mote.unwrap().position();
+        assert!(at.abs_diff_eq(strike, 1e-4), "{performs}: {at}");
+        // Landed: the blow's line starts there too.
+        let mut practice = struck();
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let path = practice.vfx.fx.queued(line)[0].2;
+        assert!(path.0.abs_diff_eq(strike, 1e-4), "{performs}: {path:?}");
+    }
+    let far = with("clip", "clip").replacen("hold = [0.50", "hold = [5.0", 1);
+    let errors = refused(&far);
+    assert!(
+        errors.contains("body.hands.cast_throw.hold right"),
+        "{errors}"
+    );
 }

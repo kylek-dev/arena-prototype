@@ -4,7 +4,10 @@ use std::time::Duration;
 use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
 use bevy::prelude::*;
 
-use crate::spell_vfx::registry::ClipName;
+use crate::{
+    spell_clips::{self, Performance},
+    spell_vfx::registry::{ClipName, Registry},
+};
 
 /// Indices are fixed by scripts/prepare_character.py, not source export order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,11 +23,21 @@ pub(crate) enum Clip {
     Cast,
     JumpStart,
     JumpLand,
+    // A spell's own performance (`spell_clips`), added to a finished kit by
+    // scripts/character_kits.py.
+    ThrowCharge,
+    ThrowRelease,
+    HeavyCharge,
+    HeavyRelease,
+    CrushCharge,
+    CrushRelease,
 }
 
 impl Clip {
     pub const BASE_COUNT: usize = 8;
-    pub const ALL: [Self; 10] = [
+    /// What every kit carries; the spell performances follow.
+    pub const KIT_COUNT: usize = 10;
+    pub const ALL: [Self; 16] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -35,6 +48,12 @@ impl Clip {
         Self::Cast,
         Self::JumpStart,
         Self::JumpLand,
+        Self::ThrowCharge,
+        Self::ThrowRelease,
+        Self::HeavyCharge,
+        Self::HeavyRelease,
+        Self::CrushCharge,
+        Self::CrushRelease,
     ];
 
     fn loops(self) -> bool {
@@ -113,6 +132,8 @@ pub(crate) struct Controller {
     /// (`spell_vfx::Gesture`), so each is played once.
     gesture_tick: Option<u64>,
     attack_remaining: f32,
+    /// The charge or release of a spell with clips of its own.
+    performance: Performance,
     current: Option<Clip>,
     locomotion: Option<Clip>,
     was_airborne: bool,
@@ -127,6 +148,9 @@ struct Sample {
     fighter: Combatant,
     overstep: f32,
     dt: f32,
+    /// Whether a heavy blow holds this character (ADR 0132): what its
+    /// gestures count stands still with the clip.
+    held: bool,
     /// The clip last asked of this character by a spell's look or a weapon
     /// swing (ADR 0127).
     gesture: Option<crate::spell_vfx::Gesture>,
@@ -140,6 +164,7 @@ struct Playback {
     reset: bool,
     cast_started: bool,
     attack_started: bool,
+    performance_started: bool,
 }
 
 fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
@@ -218,12 +243,19 @@ impl Controller {
             was_channeling: false,
             gesture_tick: None,
             attack_remaining: 0.0,
+            performance: Performance::default(),
             current: None,
             locomotion: None,
             was_airborne: false,
             takeoff: false,
             land_remaining: 0.0,
         }
+    }
+
+    /// Whether this character's file carries the spell performances; others
+    /// play the cast clip for them.
+    pub(crate) fn performs(&self) -> bool {
+        self.nodes.len() == Clip::ALL.len()
     }
 
     fn step(&mut self, sample: Sample) -> Playback {
@@ -248,10 +280,16 @@ impl Controller {
         let asked = sample
             .gesture
             .filter(|gesture| self.gesture_tick != Some(gesture.tick));
-        if let Some(gesture) = sample.gesture {
-            self.gesture_tick = Some(gesture.tick);
+        if reset || sample.gesture.is_some() {
+            // A new round counts its ticks afresh: one asked there on the
+            // tick of the last one here is not that one again.
+            self.gesture_tick = sample.gesture.map(|gesture| gesture.tick);
         }
-        let asked = asked.filter(|_| !reset).map(|gesture| gesture.clip);
+        let performs = self.performs();
+        let asked = asked.filter(|_| !reset).map(|gesture| match gesture.clip {
+            clip if !performs && spell_clips::named(clip).is_some() => ClipName::Cast,
+            clip => clip,
+        });
         let pulse_started = !reset && (pulse_cd > self.pulse_cd || asked == Some(ClipName::Cast));
         let attack_started = asked == Some(ClipName::Attack);
         let channeling = !reset && sample.fighter.active_cast.is_some();
@@ -260,13 +298,14 @@ impl Controller {
         self.previous = Some(sample.position);
         self.tick = sample.tick;
         self.pulse_cd = pulse_cd;
+        let played = if sample.held { 0.0 } else { sample.dt };
         // The newest gesture wins: a strike ends a cast gesture, and back.
         self.attack_remaining = if reset || cast_started {
             0.0
         } else if attack_started {
             (self.timing.attack.1 - self.timing.attack.0) / ATTACK_SPEED
         } else {
-            (self.attack_remaining - sample.dt).max(0.0)
+            (self.attack_remaining - played).max(0.0)
         };
         self.cast_remaining = if reset || (attack_started && !channeling) {
             0.0
@@ -275,7 +314,7 @@ impl Controller {
         } else if !channeling && self.was_channeling {
             0.0
         } else {
-            (self.cast_remaining - sample.dt).max(0.0)
+            (self.cast_remaining - played).max(0.0)
         };
         self.was_channeling = channeling;
         let velocity = if reset || sample.dt <= 0.0 {
@@ -291,7 +330,7 @@ impl Controller {
         } else if landed {
             LANDING_SECONDS
         } else {
-            (self.land_remaining - sample.dt).max(0.0)
+            (self.land_remaining - played).max(0.0)
         };
         self.was_airborne = airborne;
         let moving = locomotion(velocity, self.locomotion);
@@ -301,6 +340,21 @@ impl Controller {
             // straight to the gait instead of sliding the crouched pose.
             self.land_remaining = 0.0;
         }
+        let performance = if reset || !performs {
+            self.performance.clear();
+            None
+        } else {
+            self.performance.step(&spell_clips::Frame {
+                dt: played,
+                cast: sample
+                    .fighter
+                    .active_cast
+                    .map(|cast| (Registry::embedded().look(cast.spell).parts.clip, cast)),
+                asked,
+                other: pulse_started || attack_started,
+                moving: moving != Clip::Idle,
+            })
+        };
         // Start follows the first part of actual rule flight: never delay takeoff
         // or play anticipation while the rules say the player is still grounded.
         let phase = flight_phase(&sample.fighter, sample.overstep);
@@ -312,6 +366,8 @@ impl Controller {
             } else {
                 Clip::Jump
             }
+        } else if let Some(pose) = performance {
+            pose.clip
         } else if self.cast_remaining > 0.0 || channeling {
             // Play the cast clip on a rule-owned Pulse cooldown edge or while
             // channeling an authoritative timed cast, never on rejected input.
@@ -338,6 +394,7 @@ impl Controller {
                 }
                 Clip::Idle => 1.0,
                 Clip::Attack => ATTACK_SPEED,
+                _ if let Some(pose) = performance => pose.speed,
                 _ => (velocity.length() / 2.4).clamp(0.65, 2.0),
             },
             seek: match clip {
@@ -359,11 +416,12 @@ impl Controller {
                 }),
                 Clip::Cast => Some(self.timing.cast.0),
                 Clip::Attack => Some(self.timing.attack.0),
-                _ => None,
+                _ => performance.map(|_| 0.0),
             },
             reset,
             cast_started,
             attack_started,
+            performance_started: performance.is_some_and(|pose| pose.started && pose.clip == clip),
         }
     }
 }
@@ -396,6 +454,7 @@ pub(crate) fn animate(
         let Some(transform) = transforms.get(actor).copied().flatten() else {
             continue;
         };
+        let held = practice.vfx.holds(actor);
         let playback = controller.step(Sample {
             position: transform.translation,
             rotation: transform.rotation,
@@ -403,6 +462,7 @@ pub(crate) fn animate(
             fighter,
             overstep: fixed.overstep_fraction(),
             dt: time.delta_secs(),
+            held,
             gesture: practice.vfx.gesture(actor),
         });
         let nodes = if controller.nodes.is_empty() {
@@ -420,7 +480,8 @@ pub(crate) fn animate(
         let change = playback.reset
             || controller.current != Some(playback.clip)
             || (playback.clip == Clip::Cast && playback.cast_started)
-            || (playback.clip == Clip::Attack && playback.attack_started);
+            || (playback.clip == Clip::Attack && playback.attack_started)
+            || playback.performance_started;
         if change {
             // Aligned loops continue the current step rather than restarting.
             let carried = controller
@@ -441,7 +502,8 @@ pub(crate) fn animate(
                 } else if matches!(playback.clip, Clip::JumpStart | Clip::Jump | Clip::JumpLand) {
                     Duration::from_millis(45)
                 } else {
-                    Duration::from_millis(120)
+                    let blend = spell_clips::blend_ms(controller.current, playback.clip);
+                    Duration::from_millis(blend.unwrap_or(120))
                 },
             );
             if playback.clip.loops() {
@@ -454,11 +516,12 @@ pub(crate) fn animate(
         }
         if let Some(active) = player.animation_mut(index) {
             // A heavy blow holds both characters a moment (ADR 0132).
-            let held = practice.vfx.holds(actor);
             active.set_speed(if held { 0.0 } else { playback.speed });
             if matches!(playback.clip, Clip::Jump | Clip::JumpStart | Clip::JumpLand) {
                 // Speed zero, not pause(): paused clips bypass transition cleanup.
                 active.seek_to(playback.seek.unwrap_or_default());
+            } else if let Some(time) = spell_clips::held(playback.clip, active.seek_time()) {
+                active.seek_to(time);
             }
         }
     }
@@ -485,6 +548,7 @@ mod tests {
                 .clone(),
             overstep: 0.5,
             dt: 1.0 / 60.0,
+            held: false,
             gesture: None,
         }
     }
@@ -573,6 +637,12 @@ mod tests {
         assert_eq!(animated.step(reset).clip, Clip::Idle);
         let playback = animated.step(asked(1, ClipName::Attack));
         assert_eq!(playback.clip, Clip::Idle);
+        // The next round's gesture on the very tick of the last round's plays.
+        let mut animated = controller();
+        animated.step(sample(Vec3::ZERO, 4));
+        assert!(animated.step(asked(5, ClipName::Attack)).attack_started);
+        animated.step(sample(Vec3::ZERO, 0));
+        assert!(animated.step(asked(5, ClipName::Attack)).attack_started);
     }
 
     #[test]
@@ -927,6 +997,134 @@ mod tests {
         assert!(!held.cast_started);
         let interrupted = controller.step(sample(Vec3::ZERO, 3));
         assert_eq!(interrupted.clip, Clip::Idle);
+    }
+
+    /// A caster of `spell` with `left` ticks to go, or done (`None`), and the
+    /// clip its look asks for on this tick.
+    fn casting(
+        spell: &str,
+        left: Option<u32>,
+        tick: u64,
+        asked: Option<(u64, ClipName)>,
+    ) -> Sample {
+        let mut sample = sample(Vec3::ZERO, tick);
+        sample.fighter.active_cast =
+            left.map(|remaining_ticks| arena_sim::arena::ActiveCastState {
+                spell: SpellId::named(spell),
+                target: Some(1),
+                point: None,
+                remaining_ticks,
+                total_ticks: 45,
+            });
+        sample.gesture = asked.map(|(tick, clip)| crate::spell_vfx::Gesture { tick, clip });
+        sample
+    }
+
+    /// A controller over a file with the first `clips` of [`Clip::ALL`].
+    fn kit(clips: usize) -> Controller {
+        let nodes = (0..clips).map(AnimationNodeIndex::new).collect();
+        Controller::new_for(1, crate::character::QUATERNIUS_FEMALE.timing, nodes)
+    }
+
+    #[test]
+    fn a_spell_with_a_performance_charges_then_releases_and_a_reset_drops_it() {
+        for (spell, clip, charge, release) in [
+            (
+                "riftcaller_rift_bolt",
+                ClipName::CastThrow,
+                Clip::ThrowCharge,
+                Clip::ThrowRelease,
+            ),
+            (
+                "sundering_lance",
+                ClipName::CastHeavy,
+                Clip::HeavyCharge,
+                Clip::HeavyRelease,
+            ),
+            (
+                "fold_shut",
+                ClipName::CastCrush,
+                Clip::CrushCharge,
+                Clip::CrushRelease,
+            ),
+        ] {
+            let mut body = kit(Clip::ALL.len());
+            body.step(sample(Vec3::ZERO, 0));
+            let playback = body.step(casting(spell, Some(44), 1, None));
+            assert_eq!((playback.clip, playback.seek), (charge, Some(0.0)));
+            assert!(playback.performance_started);
+            assert!(
+                !body
+                    .step(casting(spell, Some(43), 2, None))
+                    .performance_started
+            );
+            // The completion's tick: at once the release, and only once.
+            let playback = body.step(casting(spell, None, 3, Some((3, clip))));
+            assert_eq!((playback.clip, playback.speed), (release, 1.0));
+            assert!(playback.performance_started);
+            let playback = body.step(casting(spell, None, 4, Some((3, clip))));
+            assert!(playback.clip == release && !playback.performance_started);
+            // A jump shows over it, as over any gesture.
+            let mut airborne = casting(spell, None, 5, Some((3, clip)));
+            airborne.fighter.height = 100;
+            airborne.fighter.vertical_velocity = JUMP_SPEED - GRAVITY;
+            airborne.position.y = 0.1;
+            assert_eq!(body.step(airborne).clip, Clip::JumpStart);
+            // A reset forgets it.
+            assert_eq!(body.step(sample(Vec3::ZERO, 0)).clip, Clip::Idle);
+            assert_eq!(body.step(sample(Vec3::ZERO, 1)).clip, Clip::Idle);
+            // Interrupted: straight back to idle.
+            body.step(casting(spell, Some(30), 2, None));
+            assert_eq!(body.step(casting(spell, None, 3, None)).clip, Clip::Idle);
+        }
+        // Another spell's cast still plays the shared clip.
+        let mut body = kit(Clip::ALL.len());
+        body.step(sample(Vec3::ZERO, 0));
+        let playback = body.step(casting("rift_bolt", Some(44), 1, None));
+        assert_eq!(playback.clip, Clip::Cast);
+    }
+
+    #[test]
+    fn a_held_character_plays_its_release_and_its_gesture_out_afterwards() {
+        // How many frames a release, or a plain cast, shows when held for
+        // `held` of them from the third on.
+        let shown = |spell: &str, clip, held: u64| {
+            let mut body = kit(Clip::ALL.len());
+            body.step(sample(Vec3::ZERO, 0));
+            let mut frames = 0;
+            for tick in 1..200 {
+                let mut frame = casting(spell, None, tick, Some((1, clip)));
+                frame.held = (3..3 + held).contains(&tick);
+                if body.step(frame).clip == Clip::Idle {
+                    break;
+                }
+                frames += 1;
+            }
+            frames
+        };
+        for (spell, clip) in [
+            ("sundering_lance", ClipName::CastHeavy),
+            ("unthread", ClipName::Cast),
+            ("unthread", ClipName::Attack),
+        ] {
+            let free = shown(spell, clip, 0);
+            assert!(free > 10, "{clip:?}");
+            assert_eq!(shown(spell, clip, 6), free + 6, "{clip:?}");
+        }
+    }
+
+    #[test]
+    fn a_character_without_the_performances_falls_back_to_the_cast_clip() {
+        for mut body in [kit(Clip::KIT_COUNT), controller()] {
+            body.step(sample(Vec3::ZERO, 0));
+            let spell = "riftcaller_rift_bolt";
+            let playback = body.step(casting(spell, Some(44), 1, None));
+            assert_eq!((playback.clip, playback.speed), (Clip::Cast, CHANNEL_SPEED));
+            let asked = Some((2, ClipName::CastThrow));
+            let playback = body.step(casting(spell, None, 2, asked));
+            assert_eq!((playback.clip, playback.speed), (Clip::Cast, CAST_SPEED));
+            assert!(playback.cast_started);
+        }
     }
 
     #[test]

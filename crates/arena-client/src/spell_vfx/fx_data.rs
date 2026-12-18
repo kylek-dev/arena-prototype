@@ -139,7 +139,8 @@ pub(crate) struct Moment {
 pub(crate) struct CastMoment {
     /// While a timed cast or channel runs.
     pub emit: Vec<String>,
-    /// Once on an instant cast; `emit` when absent.
+    /// Once as the cast is released: an instant one (`emit` when absent),
+    /// or a timed one's completion (nothing when absent).
     #[serde(default)]
     pub flash: Option<Vec<String>>,
     pub flash_ms: u32,
@@ -800,6 +801,9 @@ pub(crate) struct Moments {
     pub colors: [Vec3; 3],
     pub cast: Vec<u16>,
     pub flash: Vec<u16>,
+    /// Whether the look names a `flash` of its own, so a timed cast ends
+    /// with it too.
+    pub looses: bool,
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
     pub aura: Vec<u16>,
@@ -990,6 +994,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
         colors,
         cast,
         flash,
+        looses: look.cast.as_ref().is_some_and(|cast| cast.flash.is_some()),
         projectile: look
             .projectile
             .as_ref()

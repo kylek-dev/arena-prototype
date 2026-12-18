@@ -68,11 +68,11 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{FighterVisual, Practice, lightning, world};
+use crate::{FighterVisual, Practice, character_animation::Controller, lightning, world};
 use fx::{Ctx, Fx, Run};
 use fx_data::At;
 use geometry::Geometry;
-use registry::{ClipName, Limits, Look, Registry};
+use registry::{Body, ClipName, Limits, Look, Registry};
 
 /// Points a movement trail keeps (one sampled per few centimetres moved).
 const TRAIL_POINTS: usize = 16;
@@ -214,7 +214,7 @@ pub(crate) struct Trail {
     ended: Option<f32>,
 }
 
-/// A brief glow on the hand of a unit that just cast an instant spell.
+/// A brief glow on the hand of a unit that just released a spell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Flash {
     pub unit: usize,
@@ -817,7 +817,8 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
 }
 
 /// What a completed cast draws: the flash of an instant one (a whiffed
-/// interrupt included); a timed cast's glow has just ended. Noted for the
+/// interrupt included), or of a timed one whose look names one
+/// (`cast.flash`, ADR 0132), its glow having just ended. Noted for the
 /// tick, so the summons it eats draw as its own. A cast paid in health
 /// also bursts the registry's `costs.health` look on its caster (ADR
 /// 0108: a small bleed as the Bloodbinder pays), once a tick per spell;
@@ -826,10 +827,47 @@ pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId
     let tick = practice.arena.tick();
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
-    if spell.spell().cast_ticks > 0 {
-        released(practice, actor, spell);
-    }
+    loose(practice, actor, spell);
+    release(practice, actor, spell);
     paid_in_health(practice, actor, spell);
+}
+
+/// A timed cast of a shown unit leaves its hand: the flash its look names,
+/// and the shake.
+fn loose(practice: &mut Practice, actor: usize, spell: SpellId) {
+    if spell.spell().cast_ticks == 0 || !practice.shows(actor) {
+        return;
+    }
+    released(practice, actor, spell);
+    let moments = &Registry::embedded().look(spell).fx;
+    if moments.as_ref().is_some_and(|moments| moments.looses) {
+        push_flash(practice, actor, spell);
+    }
+}
+
+/// Starts the flash of `spell` at `actor`'s hand.
+fn push_flash(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let limit = practice.vfx.limits.flashes;
+    let flash = Flash {
+        unit: actor,
+        spell,
+        age: 0.0,
+        began: None,
+    };
+    push_capped(&mut practice.vfx.flashes, limit, flash);
+}
+
+/// A timed cast completing strikes: its caster's character plays the
+/// release of the performance the look names, if any (ADR 0134).
+fn release(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let clip = Registry::embedded().look(spell).parts.clip;
+    if let Some(clip) = clip.filter(|clip| crate::spell_clips::named(*clip).is_some())
+        && spell.spell().cast_ticks > 0
+        && practice.shows(actor)
+    {
+        let tick = practice.arena.tick();
+        practice.vfx.ask(actor, tick, clip);
+    }
 }
 
 /// The burst of a health cost on `actor` as its cast of `spell` completes,
@@ -1136,17 +1174,7 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     }
     released(practice, actor, spell);
     if parts.cast.is_some() {
-        let limit = practice.vfx.limits.flashes;
-        push_capped(
-            &mut practice.vfx.flashes,
-            limit,
-            Flash {
-                unit: actor,
-                spell,
-                age: 0.0,
-                began: None,
-            },
-        );
+        push_flash(practice, actor, spell);
     }
     if parts.swing.is_some() {
         practice.vfx.swing(actor, Of::Spell(spell));
@@ -1290,11 +1318,36 @@ pub(crate) fn spawn(
     ));
 }
 
-/// Where each unit is drawn this frame, by actor.
+/// Where each unit is drawn this frame, by actor, and whether its model has
+/// the spell performances (ADR 0134).
 #[derive(Default)]
-pub(crate) struct Drawn(Vec<Option<GlobalTransform>>);
+pub(crate) struct Drawn(Vec<Option<GlobalTransform>>, Vec<bool>);
+
+/// Whose hands an effect is at: a caster's while its charge is held, or as
+/// its release strikes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pose {
+    Hold,
+    Strike,
+}
 
 impl Drawn {
+    /// The body points of `actor` casting a spell whose look is `look`: its
+    /// hand where that look's performance has it in `pose`, if its model
+    /// has the performances ([`Controller::performs`]).
+    fn casting(&self, registry: &Registry, actor: usize, look: &Look, pose: Pose) -> Body {
+        let mut body = registry.body;
+        if self.1.get(actor) == Some(&true)
+            && let Some(grip) = body.grip(look.parts.clip)
+        {
+            body.hand = match pose {
+                Pose::Hold => grip.hold,
+                Pose::Strike => grip.strike,
+            };
+        }
+        body
+    }
+
     fn at(&self, actor: usize) -> Option<&GlobalTransform> {
         self.0.get(actor).and_then(Option::as_ref)
     }
@@ -1316,7 +1369,7 @@ impl View {
 
 /// Builds this frame's spell visuals into one mesh. Runs after transform
 /// propagation so effects follow this frame's drawn units.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
     startup: Res<crate::startup::State>,
@@ -1329,6 +1382,7 @@ pub(crate) fn draw(
     mut shake: Option<ResMut<crate::camera_shake::CameraShake>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     fighters: Query<(&FighterVisual, &GlobalTransform)>,
+    characters: Query<&Controller>,
     mut geometry: Local<Geometry>,
     (mut fx_geometry, mut warp_geometry): (Local<fx::FxGeometry>, Local<fx::FxGeometry>),
     mut drawn: Local<Drawn>,
@@ -1350,6 +1404,14 @@ pub(crate) fn draw(
             drawn.0.resize(visual.0 + 1, None);
         }
         drawn.0[visual.0] = Some(*transform);
+    }
+    drawn.1.clear();
+    for character in &characters {
+        let actor = character.actor();
+        if drawn.1.len() <= actor {
+            drawn.1.resize(actor + 1, false);
+        }
+        drawn.1[actor] |= character.performs();
     }
     geometry.clear();
     build(
@@ -1570,8 +1632,8 @@ fn note_orders(practice: &mut Practice, registry: &Registry, shows: &impl Fn(usi
 }
 
 /// The hand a unit's cast glows in and its projectiles leave from.
-fn hand(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
-    let [right, up, forward] = registry.body.hand;
+fn hand(body: &Body, unit: &GlobalTransform) -> Vec3 {
+    let [right, up, forward] = body.hand;
     // Models face their local −Z.
     unit.translation() + unit.rotation() * Vec3::new(right, up, -forward)
 }
@@ -1610,10 +1672,10 @@ pub(crate) fn build(
     // The second generation's particles move on before this frame's
     // emitters run; one whose unit is hidden or gone goes (ADR 0130).
     let mut fx = std::mem::take(&mut practice.vfx.fx);
-    fx.update(dt, registry.emitters(), |unit, at| {
+    fx.update(dt, registry.emitters(), |unit, at, hand| {
         drawn
             .at(unit)
-            .map(|transform| fx::body_point(at, transform, &registry.body))
+            .map(|transform| fx::body_point((at, hand), transform, &registry.body))
     });
     build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
     practice.vfx.fx = fx;
@@ -1623,7 +1685,7 @@ pub(crate) fn build(
 /// it draws with, on `unit` standing at `transform` with its point at
 /// `origin_at`.
 fn on(
-    registry: &Registry,
+    body: &Body,
     unit: usize,
     transform: &GlobalTransform,
     origin_at: At,
@@ -1634,7 +1696,7 @@ fn on(
         unit,
         transform,
         (origin_at, transform.translation()),
-        &registry.body,
+        body,
         colors,
         seed,
     )
@@ -1656,7 +1718,14 @@ fn fx_aura(
     };
     let seed = hash(salt, look.id.len() as u32 ^ 0xa0a0);
     let ctx = match unit {
-        Some((unit, transform)) => on(registry, unit, transform, At::Feet, moments.colors, seed),
+        Some((unit, transform)) => on(
+            &registry.body,
+            unit,
+            transform,
+            At::Feet,
+            moments.colors,
+            seed,
+        ),
         None => Ctx::at(at, moments.colors, seed),
     };
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
@@ -1730,9 +1799,10 @@ fn build_rest(
         } else {
             1.0 - cast.remaining_ticks as f32 / cast.total_ticks as f32
         };
+        let body = drawn.casting(registry, actor, look, Pose::Hold);
         if let Some(moments) = &look.fx {
             let seed = hash(actor as u32, cast.spell.index() as u32 ^ 0xca57);
-            let mut ctx = on(registry, actor, unit, At::Hand, moments.colors, seed);
+            let mut ctx = on(&body, actor, unit, At::Hand, moments.colors, seed);
             ctx.progress = progress;
             fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
             casts += 1;
@@ -1740,7 +1810,7 @@ fn build_rest(
         }
         let pulse = 1.0 + 0.15 * (now * part.pulse_hz * std::f32::consts::TAU).sin();
         out.star(
-            hand(registry, unit),
+            hand(&body, unit),
             view.axes(),
             part.size * (0.45 + 0.55 * progress) * pulse,
             look.core * part.brightness,
@@ -1792,7 +1862,14 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
-            let mut ctx = on(registry, swing.unit, unit, At::Feet, moments.colors, seed);
+            let mut ctx = on(
+                &registry.body,
+                swing.unit,
+                unit,
+                At::Feet,
+                moments.colors,
+                seed,
+            );
             ctx.pin = Some(*swing.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
@@ -1837,9 +1914,10 @@ fn build_rest(
         if flash.age >= life {
             return false;
         }
+        let body = drawn.casting(registry, flash.unit, look, Pose::Strike);
         if let Some(moments) = &look.fx {
             let seed = hash(flash.unit as u32, flash.spell.index() as u32 ^ 0xf1a5);
-            let mut ctx = on(registry, flash.unit, unit, At::Hand, moments.colors, seed);
+            let mut ctx = on(&body, flash.unit, unit, At::Hand, moments.colors, seed);
             ctx.pin = Some(*flash.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
@@ -1852,7 +1930,7 @@ fn build_rest(
         }
         let fade = 1.0 - flash.age / life;
         out.star(
-            hand(registry, unit),
+            hand(&body, unit),
             view.axes(),
             part.size * (0.6 + 0.4 * fade),
             look.core * part.brightness,
@@ -2244,7 +2322,14 @@ fn build_rest(
             // Streamed from the unit while it moves; the particles are the
             // trail (ADR 0130).
             let seed = hash(actor as u32, motion.spell.index() as u32 ^ 0x7a11);
-            let mut ctx = on(registry, actor, unit, At::Origin, moments.colors, seed);
+            let mut ctx = on(
+                &registry.body,
+                actor,
+                unit,
+                At::Origin,
+                moments.colors,
+                seed,
+            );
             ctx.origin = point;
             ctx.path = (point - ctx.forward * 0.5, point);
             fx.run(
@@ -2373,10 +2458,11 @@ fn build_rest(
         if !shows(shot.actor) || !shows(shot.target) {
             return false;
         }
+        let body = drawn.casting(registry, shot.actor, look, Pose::Strike);
         let (from, to) = if shot.back {
-            (chest(registry, target), hand(registry, caster))
+            (chest(registry, target), hand(&body, caster))
         } else {
-            (hand(registry, caster), chest(registry, target))
+            (hand(&body, caster), chest(registry, target))
         };
         let flight = *shot.flight.get_or_insert_with(|| {
             (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
@@ -2421,7 +2507,7 @@ fn build_rest(
             let heading =
                 (along((t + 0.02).min(1.0)) - along((t - 0.02).max(0.0))).normalize_or(to - from);
             let mut ctx = on(
-                registry,
+                &body,
                 shot.actor,
                 caster,
                 At::Origin,
@@ -2512,7 +2598,7 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let mut ctx = on(
-                registry,
+                &registry.body,
                 impact.unit,
                 unit,
                 At::Chest,
@@ -2524,10 +2610,11 @@ fn build_rest(
             // as it landed: the caster's later steps (or its slipping into
             // hiding) change nothing here.
             let began = *impact.began.get_or_insert_with(|| {
-                let line = impact
-                    .actor
-                    .and_then(|actor| drawn.at(actor))
-                    .map(|caster| (hand(registry, caster), chest(registry, unit)));
+                let line = impact.actor.and_then(|actor| {
+                    let caster = drawn.at(actor)?;
+                    let body = drawn.casting(registry, actor, look, Pose::Strike);
+                    Some((hand(&body, caster), chest(registry, unit)))
+                });
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);
                 }

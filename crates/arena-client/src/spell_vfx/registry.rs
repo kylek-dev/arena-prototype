@@ -215,9 +215,42 @@ pub(crate) struct Body {
     pub chest: f32,
     /// Right, up, forward of the unit's facing.
     pub hand: [f32; 3],
+    /// The same for a caster playing a performance (ADR 0134).
+    pub hands: Hands,
     /// The head, above the feet (m): where a silence or a crown sits.
     #[serde(default = "head")]
     pub head: f32,
+}
+
+/// Where each performance's hands are (m, as `Body::hand`).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Hands {
+    pub cast_throw: Grip,
+    pub cast_heavy: Grip,
+    pub cast_crush: Grip,
+}
+
+/// A performance's hands while its charge is held, and as its release
+/// strikes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Grip {
+    pub hold: [f32; 3],
+    pub strike: [f32; 3],
+}
+
+impl Body {
+    /// The hands of a caster performing `clip`; `None` for the shared
+    /// gestures, whose hand is [`Body::hand`].
+    pub fn grip(&self, clip: Option<ClipName>) -> Option<Grip> {
+        match clip? {
+            ClipName::Attack | ClipName::Cast => None,
+            ClipName::CastThrow => Some(self.hands.cast_throw),
+            ClipName::CastHeavy => Some(self.hands.cast_heavy),
+            ClipName::CastCrush => Some(self.hands.cast_crush),
+        }
+    }
 }
 
 const fn head() -> f32 {
@@ -242,7 +275,8 @@ pub(crate) struct Parts {
     #[serde(default)]
     pub tint: Option<Tint>,
     /// The caster's character clip on an instant cast or a weapon swing
-    /// (ADR 0127); timed casts and channels play the cast clip anyway.
+    /// (ADR 0127). Timed casts and channels play the cast clip anyway, or
+    /// the charge and release of a performance the look names (ADR 0134).
     #[serde(default)]
     pub clip: Option<ClipName>,
     #[serde(default)]
@@ -293,6 +327,14 @@ pub(crate) enum ClipName {
     Attack,
     /// The cast gesture (the kits' Cast clip).
     Cast,
+    /// A spell's own performance (`spell_clips`, ADR 0134): its charge is
+    /// held while the cast lasts, its release strikes as it completes. One
+    /// hand gathers low, then throws.
+    CastThrow,
+    /// Both hands pull a rip open, then drive forward.
+    CastHeavy,
+    /// Both hooked hands slam shut.
+    CastCrush,
 }
 
 /// A weapon's arc around its wielder: swept once on an instant cast or a
@@ -779,8 +821,23 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     let body = file.body;
     range(errors, "body.chest", body.chest, 0.0, 3.0);
     range(errors, "body.head", body.head, 0.0, 3.0);
-    for (axis, value) in ["right", "up", "forward"].iter().zip(body.hand) {
-        range(errors, &format!("body.hand {axis}"), value, -3.0, 3.0);
+    let Hands {
+        cast_throw,
+        cast_heavy,
+        cast_crush,
+    } = body.hands;
+    for (at, point) in [
+        ("hand", body.hand),
+        ("hands.cast_throw.hold", cast_throw.hold),
+        ("hands.cast_throw.strike", cast_throw.strike),
+        ("hands.cast_heavy.hold", cast_heavy.hold),
+        ("hands.cast_heavy.strike", cast_heavy.strike),
+        ("hands.cast_crush.hold", cast_crush.hold),
+        ("hands.cast_crush.strike", cast_crush.strike),
+    ] {
+        for (axis, value) in ["right", "up", "forward"].iter().zip(point) {
+            range(errors, &format!("body.{at} {axis}"), value, -3.0, 3.0);
+        }
     }
     // Schools: exactly the combat data's, plus "None".
     let mut wanted: Vec<&str> = data
