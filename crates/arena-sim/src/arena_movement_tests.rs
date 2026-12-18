@@ -14,6 +14,7 @@ use crate::data::CombatData;
 use crate::diminishing::DrKind;
 use crate::forced::{Pace, distance};
 use crate::map::fixture;
+use crate::spells::SpellTarget;
 
 /// Faces +Z (looks along (0, 1)).
 const SOUTH: u16 = HALF_TURN;
@@ -783,68 +784,186 @@ fn behind_the_target_facing_it() {
     ));
 }
 
-/// A teleport without `grounded` (pinned when Shadeslip gained it, the
-/// user's request 2026-12-15) keeps the caster's jump: it reappears at the
-/// height it had, rising and falling on exactly as a jump it never left,
-/// only its momentum cleared; it lands when that jump would have.
+/// Every spell in the data that teleports or swaps anyone, with its class
+/// and what is cast first, if anything. A new one is named here, or
+/// `every_teleport_and_swap_leaves_whoever_it_moved_on_the_ground` fails.
+const TELEPORTS: &[(Class, &str, Option<&str>)] = &[
+    (Class::Nightblade, "shadeslip", None),
+    (Class::Riftcaller, "misplace", Some("score_the_air")),
+    (Class::Riftcaller, "stepthrough", Some("score_the_air")),
+    (Class::Riftcaller, "stepthrough", None),
+    (Class::Riftcaller, "crossing_seam", None),
+    (Class::Wildkeeper, "sink_to_the_roots", None),
+    (Class::Wildkeeper, "trade_ground", None),
+    (Class::Bloodbinder, "threadwalk", Some("kinbond")),
+    (Class::TestMelee, "test_blink", None),
+    (Class::TestMelee, "test_step", Some("test_score")),
+    (Class::TestMelee, "test_step", None),
+    (Class::TestMelee, "test_shadestep", None),
+    (Class::TestMelee, "test_misplace", None),
+    (Class::TestMelee, "test_crossing", None),
+    (Class::TestMelee, "test_trade", Some("test_call_hound")),
+    (Class::TestMelee, "test_rise", Some("test_call_hound")),
+    (Class::TestMelee, "test_threadwalk", Some("test_kinbond")),
+    (Class::TestMelee, "test_rally", Some("test_call_hound")),
+    (Class::TestMelee, "test_rift", Some("test_score")),
+];
+
+/// Unit 0, of `class`, casts `key` at whoever or wherever it is for: its
+/// enemy (1), its ally (2), itself, or the open floor ahead.
+fn cast_where_it_goes(arena: &mut Arena, key: &str) -> Vec<ArenaEvent> {
+    let spell = SpellId::named(key);
+    let full: Vec<u32> = arena.fighters[0]
+        .class_kit()
+        .resources
+        .iter()
+        .map(|resource| resource.max)
+        .collect();
+    for (value, max) in arena.fighters[0]
+        .resources
+        .as_mut_slice()
+        .iter_mut()
+        .zip(full)
+    {
+        *value = max;
+    }
+    match spell.spell().target {
+        SpellTarget::Ground => cast_at(arena, 0, key, (40_000, 0)),
+        SpellTarget::Enemy | SpellTarget::EnemyOrFriendlyNotSelf => cast(arena, 0, key, 1),
+        SpellTarget::SelfTarget => cast(arena, 0, key, 0),
+        _ => cast(arena, 0, key, 2),
+    }
+}
+
+/// The user, 2026-12-18: "Teleports drop you mid air, you should stay on
+/// the ground, like we fixed for shadeslip." With everyone in mid-jump,
+/// whoever a teleport or a swap moves, caster, target, ally or companion,
+/// stands on the floor where it lands: no height, no rise or fall, no
+/// momentum, free to jump on the next tick. Whoever it leaves alone jumps on.
 #[test]
-fn a_teleport_mid_jump_keeps_the_jump_unless_it_is_grounded() {
-    assert!(
-        SpellId::named("test_shadestep")
-            .spell()
-            .effects
-            .iter()
-            .any(|effect| matches!(
-                effect,
-                SpellEffect::Teleport {
-                    grounded: false,
-                    ..
-                }
-            ))
-    );
-    let setup = || {
-        let mut arena = fixture_match(1, &[(0, 0), (0, 10_000)]);
-        arena.step(&[
-            ArenaCommand::Move {
-                actor: 0,
-                x: 1_000,
-                z: 0,
-            },
-            ArenaCommand::Jump { actor: 0 },
-        ]);
-        idle(&mut arena, 3);
-        arena
-    };
-    let mut arena = setup();
-    let mut jumper = setup();
-    let events = cast(&mut arena, 0, "test_shadestep", 1);
-    jumper.step(&[]);
-    assert_eq!(displaced(&events).len(), 1);
-    let (me, still) = (&arena.fighters[0], &jumper.fighters[0]);
-    assert!(me.height > 0);
-    assert_eq!(me.height, still.height);
-    assert_eq!(me.vertical_velocity, still.vertical_velocity);
-    assert_eq!(me.momentum, Position { x: 0, z: 0 });
-    let landed = me.position;
-    // It falls where it appeared (no momentum carries it), and lands on
-    // the jump's tick; a jump meanwhile is refused.
-    let mut ticks = 0;
-    while jumper.fighters[0].motion().airborne() {
-        let events = arena.step(&[ArenaCommand::Jump { actor: 0 }]);
-        jumper.step(&[]);
-        ticks += 1;
-        assert!(ticks < 60);
-        assert_eq!(arena.fighters[0].height, jumper.fighters[0].height);
-        if jumper.fighters[0].motion().airborne() {
-            assert!(events.contains(&ArenaEvent::Rejected {
-                actor: 0,
-                reason: Rejection::Airborne
-            }));
+fn every_teleport_and_swap_leaves_whoever_it_moved_on_the_ground() {
+    for class in Class::ALL {
+        for &spell in &class_kit(class).spells {
+            let moves = spell.spell().leaves().iter().any(|effect| {
+                matches!(
+                    effect,
+                    SpellEffect::Teleport { .. }
+                        | SpellEffect::TeleportTarget { .. }
+                        | SpellEffect::Swap { .. }
+                )
+            });
+            assert!(
+                !moves || TELEPORTS.iter().any(|(_, key, _)| spell.key() == *key),
+                "{} is not tested here",
+                spell.key()
+            );
         }
     }
-    assert!(ticks > 0);
-    assert_eq!(arena.fighters[0].position, landed);
-    assert_eq!(arena.fighters[0].vertical_velocity, 0);
+    for &(class, key, first) in TELEPORTS {
+        let mut classes = [Class::TestMelee; 4];
+        classes[0] = class;
+        let mut arena = Arena::seated(fixture(), &classes).unwrap();
+        arena.set_auto_attacks(false);
+        for (actor, (x, z)) in [(45_000, 0), (45_000, 9_000), (48_000, -6_000), (30_000, 0)]
+            .into_iter()
+            .enumerate()
+        {
+            arena.fighters[actor].position = Position { x, z };
+            arena.fighters[actor].facing = 0;
+        }
+        for unit in 4..arena.fighters.len() {
+            arena.fighters[unit].position = Position {
+                x: 42_000,
+                z: -3_000,
+            };
+        }
+        if let Some(first) = first {
+            cast_where_it_goes(&mut arena, first);
+        }
+        let (mut moved, mut landings) = (Vec::new(), 0);
+        // Up to a proc's end (Sink to the Roots, Test Rally).
+        for tick in 0..(11 * crate::TICKS_PER_SECOND) {
+            for fighter in &mut arena.fighters {
+                fighter.height = 1_000;
+                fighter.vertical_velocity = 60;
+                fighter.momentum = Position { x: 50, z: 0 };
+            }
+            let events = if tick == 0 {
+                cast_where_it_goes(&mut arena, key)
+            } else {
+                arena.step(&[])
+            };
+            moved.clear();
+            moved.extend(events.iter().filter_map(|event| match *event {
+                ArenaEvent::Displaced {
+                    target,
+                    kind: Displacement::Teleport,
+                    ..
+                } => Some(target),
+                _ => None,
+            }));
+            if !moved.is_empty() {
+                landings += 1;
+                break;
+            }
+        }
+        assert_eq!(landings, 1, "{key} moved nobody");
+        let swap = SpellId::named(key)
+            .spell()
+            .leaves()
+            .iter()
+            .any(|effect| matches!(effect, SpellEffect::Swap { .. }));
+        assert_eq!(moved.len(), if swap { 2 } else { 1 }, "{key}");
+        for (actor, fighter) in arena.fighters.iter().enumerate() {
+            if moved.contains(&actor) {
+                assert_eq!(fighter.height, 0, "{key}: unit {actor} hangs in the air");
+                assert_eq!(fighter.vertical_velocity, 0, "{key}: unit {actor}");
+                assert_eq!(fighter.momentum, Position { x: 0, z: 0 }, "{key}");
+                assert!(!fighter.motion().airborne());
+            } else {
+                assert!(fighter.height > 1_000, "{key}: unit {actor} jumps on");
+            }
+        }
+        let jumps: Vec<ArenaCommand> = moved
+            .iter()
+            .filter(|&&actor| arena.fighters[actor].unit.is_none())
+            .map(|&actor| ArenaCommand::Jump { actor })
+            .collect();
+        let events = arena.step(&jumps);
+        // (A unit the spell also roots may still jump on the spot.)
+        for jump in &jumps {
+            let ArenaCommand::Jump { actor } = *jump else {
+                unreachable!()
+            };
+            assert!(
+                events.contains(&ArenaEvent::Jumped { actor }),
+                "{key}: {events:?}"
+            );
+        }
+    }
+}
+
+/// A second teleport of an enemy within the diminishing window lands it
+/// part of the way (ADR 0106), on the ground there too; the third, which
+/// does not move it, leaves its jump alone.
+#[test]
+fn a_diminished_teleport_lands_on_the_ground_and_a_refused_one_changes_nothing() {
+    let (mut arena, _) = misplaced_once();
+    let fly = |arena: &mut Arena| {
+        let fighter = &mut arena.fighters[1];
+        fighter.position = Position { x: 0, z: 20_000 };
+        fighter.height = 1_000;
+        fighter.vertical_velocity = 60;
+    };
+    fly(&mut arena);
+    cast(&mut arena, 0, "test_misplace", 1);
+    assert_ne!(at(&arena, 1), (0, 20_000));
+    assert_eq!(arena.fighters[1].height, 0);
+    assert_eq!(arena.fighters[1].vertical_velocity, 0);
+    fly(&mut arena);
+    cast(&mut arena, 0, "test_misplace", 1);
+    assert_eq!(at(&arena, 1), (0, 20_000));
+    assert!(arena.fighters[1].height > 1_000);
 }
 
 #[test]

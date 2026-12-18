@@ -837,14 +837,15 @@ mod tests {
         assert!(moved_by_shove);
     }
 
-    /// ADR 0106 (changed 2026-12-15): Shadeslip cast mid-jump lands the
+    /// ADR 0106 (changed 2026-12-15 and 2026-12-18): a teleport cast
+    /// mid-jump (Shadeslip here, as every other) lands the
     /// server's fighter on the ground. The cast is never predicted, so the
     /// prediction learns the landing from the snapshot (height and rise or
     /// fall 0) and replays the inputs since from there: a jump pressed
     /// right after the cast is predicted from the ground, as the server
     /// steps it.
     #[test]
-    fn a_grounded_teleport_mid_jump_is_replayed_from_the_ground() {
+    fn a_teleport_mid_jump_is_replayed_from_the_ground() {
         use arena_sim::arena::{CastAction, Combatant, Position};
         use arena_sim::classes::Class;
         use arena_sim::spells::SpellId;

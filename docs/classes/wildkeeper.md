@@ -445,7 +445,8 @@ healer limits:
 - **Range / target:** Self; the hound must be alive, not crowd
   controlled and within 40 m (line of sight not needed)
 - **Area:** single target
-- **Effects:** the keeper and the hound swap places instantly.
+- **Effects:** the keeper and the hound swap places instantly, both on the
+  ground, also mid-jump.
 - **Dispel:** None (nothing lasts).
 - **Use:** escape melee by taking the hound's spot behind a pillar, or
   drop the hound onto the chaser.

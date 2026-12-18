@@ -543,7 +543,10 @@ pub const PROTOCOL_VERSION: u16 = 47;
 ///    it chose, by the attack input or by a cast at it, never one it only
 ///    stands near (ADR 0099 amended, the user's report of 2026-12-18; no
 ///    player's weapon swung in a hub world before).
-pub const RULES_VERSION: u32 = 54;
+/// 55: every teleport and swap puts each unit it moves on the ground, out
+///    of any jump, as Shadeslip does since 50 (the user's request of
+///    2026-12-18); the `grounded` option is gone.
+pub const RULES_VERSION: u32 = 55;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

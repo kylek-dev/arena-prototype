@@ -4158,19 +4158,8 @@ fn movement_effects_read_and_are_checked() {
             distance_mm: 0,
             offset_mm: 1_500,
             blocked_by_root: false,
-            grounded: false,
         }]
     );
-    // `grounded` (the user's request, 2026-12-15) reads through; off by
-    // default, as above.
-    let grounded =
-        r#"[{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500, grounded = true }]"#;
-    let data = with_ability(&area_ability("Enemy", 0, grounded, "")).unwrap();
-    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
-    assert!(matches!(
-        kit.spells.last().unwrap().effects[0],
-        SpellEffect::Teleport { grounded: true, .. }
-    ));
     // Displacement immunity reads into the aura's immunity.
     let shelter = r#"[{ type = "Immunity", duration_ms = 4_000, to = ["Displacement"] }]"#;
     let data = with_ability(&self_ability(shelter, "")).unwrap();

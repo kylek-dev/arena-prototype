@@ -2569,9 +2569,8 @@ pub enum EffectData {
     /// `offset_mm` behind its target facing it (`"BehindTarget"`) or beside
     /// it toward the caster (`"BesideTarget"`), as far as walls let it
     /// from where it starts. Usable while rooted unless
-    /// `blocked_by_root = true`. With `grounded = true` it lands on the
-    /// floor there (the user's request, 2026-12-15: Shadeslip): a jump
-    /// ends with the teleport, so the caster may jump again at once.
+    /// `blocked_by_root = true`. Like every teleport and swap it lands on
+    /// the floor there: a jump ends with it (the user, 2026-12-18).
     Teleport {
         to: crate::forced::TeleportTo,
         #[serde(default)]
@@ -2580,8 +2579,6 @@ pub enum EffectData {
         offset_mm: u32,
         #[serde(default)]
         blocked_by_root: bool,
-        #[serde(default)]
-        grounded: bool,
     },
     /// The target teleports at once to the point `offset_mm` in front of
     /// the caster (ADR 0106; Tears are slice 1.14's anchors). On an enemy

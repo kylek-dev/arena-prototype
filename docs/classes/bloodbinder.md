@@ -463,7 +463,8 @@ plays.
 - **Range / target:** the Kinbond ally, up to 35 m, line of sight required
 - **Area:** single target
 - **Effects:** the Bloodbinder travels along the bond and appears beside its
-  Kinbond partner. Cannot be used without an active Kinbond. No school.
+  Kinbond partner, on the ground, also mid-jump. Cannot be used without an
+  active Kinbond. No school.
 - **Dispel:** None (nothing lasts).
 - **Use:** escape from melee to a partner who can peel, or reach a partner
   who ran out of range; only as good as the bond.

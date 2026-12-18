@@ -2444,3 +2444,106 @@ fn a_new_connection_settles_once_its_first_snapshot_is_shown() {
     }
     assert_eq!(session.view(0.0, now).unwrap().tick, server.tick());
 }
+
+/// The user, 2026-12-18: "Teleports drop you mid air, you should stay on
+/// the ground." The rules put a teleported player on the floor; the client
+/// draws it standing there at once, even where the way is too short for a
+/// correction to snap, instead of easing it down out of its jump.
+#[test]
+fn the_players_own_teleport_is_drawn_on_the_ground_at_once_however_short() {
+    use arena_protocol::{WireDisplacement, WireSpell};
+    let landing = |teleport: bool| {
+        let (mut session, mut server) = running_session();
+        // Into a jump: the server agrees with every input.
+        for seq in 1..=4u32 {
+            session
+                .input([0, 0], 0, seq == 1, None, f64::from(seq) / 30.0)
+                .unwrap();
+            server.advance(&[ActorInput {
+                jump: seq == 1,
+                facing: Some(0),
+                ..ActorInput::default()
+            }]);
+            session.receive(
+                &feed(1, vec![snapshot(&server, seq, vec![], &[true, true])]),
+                f64::from(seq) / 30.0,
+                &layout(),
+            );
+        }
+        assert!(session.own().unwrap().current.y > 0.5, "in the air");
+        // Then 1 m aside, on the floor.
+        let mut fighters = server.fighters().to_vec();
+        fighters[0].position.z += 1_000;
+        fighters[0].height = 0;
+        fighters[0].vertical_velocity = 0;
+        let mut server = Arena::restore(layout(), server.tick(), fighters, None).unwrap();
+        server.advance(&[]);
+        let moved = TickEvent {
+            tick: server.tick(),
+            event: WireEvent::Displaced {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named("test_blink"),
+                kind: WireDisplacement::Teleport,
+                from: [0, 0],
+                to: [0, 1_000],
+            },
+        };
+        let events = if teleport { vec![moved] } else { vec![] };
+        session.receive(
+            &feed(1, vec![snapshot(&server, 4, events, &[true, true])]),
+            0.2,
+            &layout(),
+        );
+        (session.own().unwrap(), place(&server.fighters()[0]))
+    };
+    let (own, at) = landing(true);
+    assert_eq!(at.y, 0.0);
+    for fraction in [0.0, 0.5, 1.0] {
+        assert_eq!(own.at(fraction), at);
+    }
+    // Without a teleport so short a correction eases, as before.
+    let (own, at) = landing(false);
+    assert!(own.at(1.0).y > 0.5);
+    assert_eq!(own.current, at);
+}
+
+/// The same in a hub world, by a real Shadeslip cast mid-jump from beside
+/// its landing.
+#[test]
+fn a_short_shadeslip_mid_jump_in_the_hub_is_drawn_on_the_ground_at_once() {
+    let slip = SpellId::named("shadeslip");
+    let (world, me, dummy, mut session) = nightblade_hub();
+    let post = world.fighters()[dummy].clone();
+    let mut probe = world.clone();
+    let mut there = Session::default();
+    hub_tick(&mut probe, &mut there, me, Some((slip, dummy)));
+    let landing = probe.fighters()[me].position;
+    assert_ne!(landing, world.fighters()[me].position);
+    let mut fighters = world.fighters().to_vec();
+    // Half a metre further out than where it lands.
+    let out = |landing: i32, post: i32| landing + (landing - post) / 3;
+    fighters[me].position = arena_sim::arena::Position {
+        x: out(landing.x, post.position.x),
+        z: out(landing.z, post.position.z),
+    };
+    fighters[me].height = 1_000;
+    fighters[me].vertical_velocity = 60;
+    let mut world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    hub_tick(&mut world, &mut session, me, None);
+    assert!(session.own().unwrap().current.y > 0.5, "in the air");
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    let at = place(&world.fighters()[me]);
+    assert_eq!(world.fighters()[me].position, landing, "it landed");
+    assert_eq!(at.y, 0.0);
+    let own = session.own().unwrap();
+    for fraction in [0.0, 1.0] {
+        assert!((own.at(fraction) - at).length() < 1e-4, "{own:?} {at:?}");
+    }
+}

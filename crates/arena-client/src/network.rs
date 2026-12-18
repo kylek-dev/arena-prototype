@@ -386,6 +386,10 @@ pub struct Session {
     /// wire carries no ledger, so the client keeps this record itself,
     /// for its action bar.
     free_spent: Vec<(SpellId, usize, u64)>,
+    /// A snapshot just received teleported or swapped this player (ADR
+    /// 0106): the next reconcile draws it where it landed at once, however
+    /// short the way, never easing down out of a jump.
+    own_teleported: bool,
     pub stats: Stats,
 }
 
@@ -878,6 +882,7 @@ impl Session {
                     };
                     let teleported = teleported(&snapshot.events, local);
                     if !self.spectator {
+                        self.own_teleported |= teleported & 1 != 0;
                         let before = self
                             .snapshots
                             .back()
@@ -1002,8 +1007,9 @@ impl Session {
 
     /// Rebuilds the prediction from the newest snapshot. A correction moves
     /// the drawn position by nothing at first: the offset absorbs it and
-    /// fades in `view`.
+    /// fades in `view`. A teleport is drawn where it landed at once.
     fn reconcile(&mut self, layout: &Layout) {
+        let teleported = std::mem::take(&mut self.own_teleported);
         let seat = match (self.phase, self.seat) {
             (Phase::Playing, Some(seat)) => seat,
             (Phase::Waiting, Some(_)) => {
@@ -1042,7 +1048,7 @@ impl Session {
         };
         let after = place(&after);
         match (&mut self.own, before) {
-            (Some(own), Some(before)) => {
+            (Some(own), Some(before)) if !teleported => {
                 let shift = after - place(&before);
                 own.previous += shift;
                 own.current = after;
@@ -1772,6 +1778,7 @@ impl Session {
             })
             .collect();
         let teleported = teleported(&snapshot.events, local);
+        self.own_teleported |= !self.spectator && teleported & 1 != 0;
         let turned = !self.spectator && turned_own(&snapshot.events, local);
         let before = self
             .snapshots

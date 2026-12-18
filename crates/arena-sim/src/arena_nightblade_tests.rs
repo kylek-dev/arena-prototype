@@ -1162,19 +1162,13 @@ fn shadeslip_lands_behind_an_enemy_or_an_ally_facing_it() {
     assert!(gap(landed, behind_of(ally, 0, offset)) <= 50, "{landed:?}");
 }
 
-/// Shadeslip is a grounded teleport (the user's request, 2026-12-15):
-/// cast mid-jump, even a running one, it lands on the ground behind the
+/// Shadeslip puts the caster on the ground (the user's request,
+/// 2026-12-15; every teleport does since 2026-12-18): cast mid-jump, even a running one, it lands on the ground behind the
 /// target, the jump over (no height, no rise or fall, no momentum), so
 /// the Nightblade may jump again on the next tick. It lands where a cast
 /// from the ground lands.
 #[test]
 fn shadeslip_cast_mid_jump_lands_on_the_ground_and_may_jump_again() {
-    assert!(
-        effects("shadeslip")
-            .iter()
-            .any(|effect| matches!(effect, SpellEffect::Teleport { grounded: true, .. })),
-        "Shadeslip is grounded in the data"
-    );
     // From the ground, as before.
     let mut standing = duel(1);
     cast(&mut standing, 0, "shadeslip", 1);

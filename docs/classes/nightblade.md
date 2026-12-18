@@ -441,7 +441,7 @@ is what plays.
 - **Area:** single target
 - **Effects:** steps through the dark and reappears 1.5 m behind the target,
   facing it, on the ground: cast mid-jump, the jump ends there (the user's
-  request, 2026-12-15). Needs line of sight. Does not break the Veil.
+  request, 2026-12-15; every teleport's rule since 2026-12-18). Needs line of sight. Does not break the Veil.
   School: Umbral.
 - **Dispel:** None (a teleport, nothing lasts).
 - **Use:** close on a caster, get behind a target for From the Dark, or
