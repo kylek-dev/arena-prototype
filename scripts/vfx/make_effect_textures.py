@@ -633,8 +633,9 @@ def make_scorch_line() -> np.ndarray:
     rng = np.random.default_rng(321)
     t = np.clip((x + 0.96) / 1.92, 0, 1)
     ends = np.clip(np.sin(np.pi * t), 0, 1)
-    # The groove: one split with sharp turns and side cracks, over broken stone.
-    main = crack_path(rng, (-0.95, 0.02), (0.95, -0.01), 46, 0.017)
+    # The groove: one long split that wanders a little, with side cracks, over
+    # broken stone. Sharp turns in it read as lightning once it is laid out.
+    main = crack_path(rng, (-0.95, 0.01), (0.95, 0.01), 18, 0.008)
     core, glow, side = (np.zeros((N, N)) for _ in range(3))
     for p, q in zip(main, main[1:]):
         draw_polyline(core, [p, q], rng.uniform(0.010, 0.022))

@@ -1175,9 +1175,9 @@ cast = { emit = ["rc-scratch", "rc-scratch-motes"], flash_ms = 300 }
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-3" }
 clip = "cast_heavy"
-cast = { emit = ["sl-rip", "sl-rip-edge", "sl-gather-core", "sl-gather-scraps", "sl-gather-sparks", "sl-gather-dust", "sl-gather-light"], flash = ["sl-loose-flash", "sl-loose-streaks", "sl-loose-sparks", "sl-loose-light"], flash_ms = 320 }
+cast = { emit = ["sl-rip-bend", "sl-rip", "sl-rip-edge", "sl-gather-core", "sl-gather-scraps", "sl-gather-sparks", "sl-gather-dust", "sl-gather-light"], flash = ["sl-loose-flash", "sl-loose-streaks", "sl-loose-sparks", "sl-loose-light"], flash_ms = 320, shake = 0.18 }
 projectile = { emit = ["sl-spear", "sl-sleeve", "sl-sleeve-cold", "sl-head", "sl-head-glow", "sl-wake-sparks", "sl-flight-light"], speed = 48.0, max_flight_ms = 380 }
-impact = { emit = ["sl-hit-flash", "sl-hit-streaks", "sl-blast", "sl-blast-side", "sl-hit-sparks", "sl-hit-flecks", "sl-hit-glass", "sl-hit-smoke", "sl-hit-dust", "sl-after-spear", "sl-after-sleeve", "sl-scar", "sl-scar-two", "sl-scar-embers", "sl-hit-light", "sl-scar-light"], duration_ms = 4200 }
+impact = { emit = ["sl-hit-bend", "sl-hit-flash", "sl-hit-streaks", "sl-blast", "sl-blast-side", "sl-hit-sparks", "sl-hit-flecks", "sl-hit-glass", "sl-hit-smoke", "sl-hit-dust", "sl-after-sleeve", "sl-scar", "sl-scar-two", "sl-scar-embers", "sl-hit-light", "sl-scar-light"], duration_ms = 4200, shake = 0.55, hit_pause_ms = 70 }
 aura = { emit = ["sl-fray", "sl-fray-embers"] }
 
 # Seam Collapse: each Tear's 5 m circle flares as a burning ring with
@@ -1448,6 +1448,8 @@ look = "tear"
 
 
 
+
+
 # >>> Sundering Lance
 # -- Sundering Lance (ADR 0132), its whole performance in order
 
@@ -1456,7 +1458,7 @@ look = "tear"
 kind = "sprite"
 sprite = "seam-line"
 at = "hand"
-offset = [0.15, 0.1, 0.35]
+offset = [0.0, 0.25, 0.0]
 align = "upright"
 over = "progress"
 size = [0.4, 1.3, 2.0, 2.2]
@@ -1472,7 +1474,7 @@ cover = 0.5
 kind = "sprite"
 sprite = "seam-line"
 at = "hand"
-offset = [0.15, 0.1, 0.33]
+offset = [0.0, 0.25, 0.0]
 align = "upright"
 over = "progress"
 size = [0.5, 1.5, 2.3, 2.6]
@@ -1489,7 +1491,7 @@ cover = 0.7
 kind = "sprite"
 sprite = "flash"
 at = "hand"
-offset = [0.15, 0.1, 0.36]
+offset = [0.0, 0.1, 0.01]
 over = "progress"
 size = [0.1, 0.25, 0.5]
 spin = [2.0, 2.0]
@@ -1505,7 +1507,7 @@ cover = 0.4
 kind = "particles"
 sprite = "flame-scrap"
 at = "hand"
-offset = [0.15, 0.1, 0.35]
+offset = [0.0, 0.1, 0.0]
 shape = "sphere"
 radius = 1.3
 direction = "in"
@@ -1526,7 +1528,7 @@ cover = 0.6
 kind = "particles"
 sprite = "spark-streak"
 at = "hand"
-offset = [0.15, 0.1, 0.35]
+offset = [0.0, 0.1, 0.0]
 shape = "sphere"
 radius = 2.2
 direction = "in"
@@ -1564,7 +1566,7 @@ alpha = [0.0, 0.34, 0.0]
 [emitters.sl-gather-light]
 kind = "light"
 at = "hand"
-offset = [0.15, 0.2, 0.6]
+offset = [0.0, 0.1, 0.25]
 over = "progress"
 size = [3.0, 7.0]
 color = ["gold-2"]
@@ -1575,7 +1577,7 @@ brightness = [0.2, 0.9, 2.0]
 kind = "sprite"
 sprite = "flash"
 at = "hand"
-offset = [0.15, 0.1, 0.4]
+offset = [0.0, 0.1, 0.05]
 life = [0.08, 0.08]
 size = [0.9, 1.7]
 color = ["gold-3"]
@@ -1588,7 +1590,7 @@ cover = 0.4
 kind = "sprite"
 sprite = "burst-streaks"
 at = "hand"
-offset = [0.15, 0.1, 0.4]
+offset = [0.0, 0.1, 0.05]
 life = [0.22, 0.22]
 size = [0.8, 2.2, 2.6]
 color = ["gold-2"]
@@ -1618,7 +1620,7 @@ brightness = [5.0, 1.5]
 [emitters.sl-loose-light]
 kind = "light"
 at = "hand"
-offset = [0.0, 0.2, 0.8]
+offset = [0.0, 0.1, 0.45]
 life = [0.28, 0.28]
 size = [9.0]
 color = ["gold-2"]
@@ -1882,20 +1884,6 @@ wash = 0.2
 alpha = [0.0, 0.42, 0.18, 0.0]
 
 # The line hangs a moment after the blow, then tears away.
-[emitters.sl-after-spear]
-kind = "ribbon"
-sprite = "ribbon-energy"
-pin = true
-life = [0.14, 0.14]
-size = [0.22, 0.2, 0.1]
-uv_metres = 1.6
-uv_scroll = [-6.0, 0.0]
-color = ["gold-3"]
-hot = "white"
-brightness = [7.0, 4.0, 1.0]
-dissolve = [0.0, 0.4, 0.95]
-cover = 0.4
-
 [emitters.sl-after-sleeve]
 kind = "ribbon"
 sprite = "ribbon-fire"
@@ -1925,8 +1913,8 @@ life = [4.1, 4.1]
 size = [3.0]
 uv_metres = 5.0
 color = ["night-1"]
-hot = "gold-3"
-brightness = [5.0, 2.6, 0.9, 0.0]
+hot = "gold-2"
+brightness = [12.0, 6.5, 2.2, 0.0]
 alpha = [1.0, 1.0, 0.85, 0.0]
 cover = 0.9
 
@@ -1940,8 +1928,8 @@ life = [4.1, 4.1]
 size = [2.1]
 uv_metres = 3.4
 color = ["night-1"]
-hot = "gold-3"
-brightness = [5.0, 2.6, 0.9, 0.0]
+hot = "gold-2"
+brightness = [12.0, 6.5, 2.2, 0.0]
 alpha = [1.0, 1.0, 0.85, 0.0]
 cover = 0.9
 
@@ -1972,7 +1960,7 @@ offset = [0.0, 0.5, 0.6]
 life = [0.5, 0.5]
 size = [10.0]
 color = ["gold-2"]
-brightness = [4.5, 3.0, 1.2, 0.0]
+brightness = [3.6, 2.4, 1.0, 0.0]
 
 [emitters.sl-scar-light]
 kind = "light"
@@ -2023,6 +2011,32 @@ size = [0.08, 0.02]
 color = ["gold-4", "ember-4"]
 hot = "white"
 brightness = [3.0, 0.8]
+
+# Space itself bent: round the rip, along the spear and out from the blow.
+[emitters.sl-rip-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+bend = "glass"
+at = "hand"
+align = "upright"
+over = "progress"
+size = [0.4, 1.6, 2.6]
+distort = 0.06
+noise_scale = 0.8
+scroll = [0.0, 0.35]
+
+[emitters.sl-hit-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+bend = "glass"
+pin = true
+life = [0.34, 0.34]
+size = [1.2, 5.0, 6.5]
+distort = 0.1
+noise_scale = 0.7
+alpha = [1.0, 0.7, 0.0]
 
 # <<< Sundering Lance
 
