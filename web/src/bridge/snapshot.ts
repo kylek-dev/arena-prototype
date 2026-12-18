@@ -252,16 +252,31 @@ export type StartupState = {
   gpu?: GpuLoad;
 };
 
-export type GpuLoad = { maxFrameBytes: number; totalBytes: number; maxFramePipelines: number };
+export type GpuLoad = {
+  maxFrameBytes: number;
+  totalBytes: number;
+  maxFramePipelines: number;
+  /** Pipelines Bevy had when the arena's loading screen finished, and how
+   * many more when the hub's first did; the new mesh and material variants
+   * loading let appear, and the most in one frame (pipeline pacing, the
+   * user's report of 2026-12-17). Absent from older clients. */
+  arenaPipelines?: number;
+  hubPipelines?: number;
+  variants?: number;
+  maxFrameVariants?: number;
+};
 
 const isGpuLoad = (gpu: unknown) => {
   const g = gpu as GpuLoad;
+  const count = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
   return (
     !!g &&
-    [g.maxFrameBytes, g.totalBytes, g.maxFramePipelines].every(
-      (n) => Number.isSafeInteger(n) && n >= 0,
+    [g.maxFrameBytes, g.totalBytes, g.maxFramePipelines].every(count) &&
+    [g.arenaPipelines, g.hubPipelines, g.variants, g.maxFrameVariants].every(
+      (n) => n === undefined || count(n),
     ) &&
-    g.maxFrameBytes <= g.totalBytes
+    g.maxFrameBytes <= g.totalBytes &&
+    (g.maxFrameVariants ?? 0) <= (g.variants ?? Number.MAX_SAFE_INTEGER)
   );
 };
 

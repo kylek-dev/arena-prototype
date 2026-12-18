@@ -467,17 +467,27 @@ pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
 /// Tourney Field from anywhere (the farthest pair is about 350 m apart);
 /// that draws about as much as standing at the fountain did with the first
 /// limits (160 m), some 2.3M triangles. Props go first; landmarks taller
-/// than `LANDMARK_HEIGHT` (towers, the gate, the chapel, the town hall) and
-/// the middle's fountain and trees are always drawn.
-fn draw_reach(size: Vec3) -> Option<f32> {
+/// than `LANDMARK_HEIGHT` (towers, the gate, the chapel, the town hall), the
+/// planters' trees and the training dummies are always drawn
+/// ([`ALWAYS_REACH`]).
+fn draw_reach(size: Vec3) -> f32 {
     if size.y > LANDMARK_HEIGHT {
-        None
+        ALWAYS_REACH
     } else if size.max_element() < PROP_SIZE {
-        Some(PROP_REACH)
+        PROP_REACH
     } else {
-        Some(BUILDING_REACH)
+        BUILDING_REACH
     }
 }
+
+/// The reach of what is always drawn: farther than any camera gets. It still
+/// fades out there, so Bevy draws it with the same shader variants as the
+/// models that do fade (`VISIBILITY_RANGE_DITHER`). With no range at all,
+/// each kind of material the town uses needed a second colour pipeline and
+/// second shadow pipelines just for these, about four more ~200 ms compiles
+/// while the hub loads (the user's audio report of 2026-12-17; see
+/// `pipeline_pacing`).
+const ALWAYS_REACH: f32 = 100_000.0;
 
 const LANDMARK_HEIGHT: f32 = 18.0;
 const PROP_SIZE: f32 = 4.5;
@@ -878,7 +888,9 @@ pub(crate) fn dress_training_dummies(
                     }),
                     HubModel(Model::named(DUMMY)),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+                    DrawReach(ALWAYS_REACH),
                 ));
+                model.observe(limit_draw_reach);
                 if healing {
                     model.observe(shade_healing_dummy);
                 }
@@ -1307,9 +1319,9 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
             HubModel(model),
             transform,
         ));
-        if let Some(reach) = draw_reach(model.size()) {
-            placed.insert(DrawReach(reach)).observe(limit_draw_reach);
-        }
+        placed
+            .insert(DrawReach(draw_reach(model.size())))
+            .observe(limit_draw_reach);
     }
     for (surface, mesh, material) in &assets.scenery {
         commands.spawn((
@@ -1373,12 +1385,15 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
                 2.0 * radius,
             )));
         commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
-        commands.spawn((
-            Plaza,
-            Name::new("Hub tree"),
-            HubModel(Model::named(TREE)),
-            tree_transform(*column),
-        ));
+        commands
+            .spawn((
+                Plaza,
+                Name::new("Hub tree"),
+                HubModel(Model::named(TREE)),
+                tree_transform(*column),
+                DrawReach(ALWAYS_REACH),
+            ))
+            .observe(limit_draw_reach);
     }
 }
 
@@ -1668,14 +1683,17 @@ mod tests {
             "town-hall",
             "black-stone-hall",
         ] {
-            assert_eq!(reach(landmark), None, "{landmark}");
+            assert_eq!(reach(landmark), ALWAYS_REACH, "{landmark}");
         }
         for house in ["row-house-a", "row-house-e", "drovers-rest", "warehouse"] {
-            assert_eq!(reach(house), Some(BUILDING_REACH), "{house}");
+            assert_eq!(reach(house), BUILDING_REACH, "{house}");
         }
         for prop in ["hay-bale", "flower-box", "town-bench", "market-stall-red"] {
-            assert_eq!(reach(prop), Some(PROP_REACH), "{prop}");
+            assert_eq!(reach(prop), PROP_REACH, "{prop}");
         }
+        // Always drawn means beyond any camera, but still a fading range, so
+        // landmarks share the faded models' pipelines (no second variant).
+        const { assert!(ALWAYS_REACH * (1.0 - DRAW_FADE) > 10.0 * BUILDING_REACH) };
     }
 
     #[test]

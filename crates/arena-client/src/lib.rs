@@ -29,6 +29,7 @@ mod nameplates;
 mod network;
 mod occlusion;
 mod palette;
+mod pipeline_pacing;
 mod prism;
 mod props;
 mod relay_thread;
@@ -434,6 +435,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
+        .add_plugins(pipeline_pacing::PipelinePacingPlugin)
         .add_plugins(spell_vfx::fx::FxPlugin)
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
