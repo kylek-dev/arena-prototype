@@ -424,6 +424,8 @@ its look with `vfx_id` in its class file
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   **Done (2026-12-18):** the Nightblade holds a pair of curved daggers, the
   Moonlit Voidblade, one model in both hands (`weapon` and `weapon_left`).
+  It needs its own idle, jump and landing: in the shared ones the held blades
+  cut into the legs.
   Still missing: the Sunwarden's hammer and chain, below.
 - **The Riftcaller's Tear** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0117](decisions/0117-ground-anchors.md)). A Tear is drawn as the
