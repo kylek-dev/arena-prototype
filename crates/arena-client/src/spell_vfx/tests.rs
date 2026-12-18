@@ -94,7 +94,19 @@ fn the_shipped_registry_resolves_every_spell_to_a_look_tinted_by_its_school_or_i
                 ability.id
             ),
         }
-        assert_eq!(look.parts, file.vfx[&look.id]);
+        // An old-form look as written; a new-form one (ADR 0130) as its
+        // moments stand in for the old parts.
+        match file.fx.get(&look.id) {
+            Some(fx) => {
+                assert!(!file.vfx.contains_key(&look.id), "{}", look.id);
+                assert_eq!(look.parts, fx_data::parts_of(fx));
+                assert!(look.fx.is_some(), "{}", look.id);
+            }
+            None => {
+                assert_eq!(look.parts, file.vfx[&look.id]);
+                assert!(look.fx.is_none(), "{}", look.id);
+            }
+        }
         // Both colours are palette swatches: the look's own tint (ADR
         // 0127), else its school's.
         let school = &file.schools[&ability.school];
@@ -2264,11 +2276,26 @@ fn the_necromancers_marks_are_not_confused_with_another_classs() {
     marks_apart("necromancer", 12);
 }
 
-/// The Riftcaller's lasting marks (its step e) are told apart from every
-/// other playable class's the same way. See [`marks_apart`].
+/// The Riftcaller's lasting marks are drawn in the new form (ADR 0130):
+/// painted sprites, shapes and particles, never another class's motes, so
+/// none of them is among the marks [`marks_apart`] compares. Its marks
+/// apart from each other: tests/riftcaller.rs.
 #[test]
 fn the_riftcallers_marks_are_not_confused_with_another_classs() {
-    marks_apart("riftcaller", 14);
+    let class = CombatData::embedded().class("riftcaller").unwrap();
+    assert!(marks(class).is_empty());
+    let painted = class
+        .abilities
+        .iter()
+        .filter(|a| {
+            registry()
+                .look(spell(&a.id))
+                .fx
+                .as_ref()
+                .is_some_and(|m| !m.aura.is_empty())
+        })
+        .count();
+    assert!(painted >= 14, "{painted}");
 }
 
 /// The lasting marks a class's abilities draw: each aura look's id, its
@@ -2291,7 +2318,9 @@ fn marks(class: &arena_sim::data::ClassData) -> Vec<Mark> {
             let Some(aura) = look.parts.aura else {
                 continue;
             };
-            if look.fallback {
+            // A new-form look (ADR 0130) draws no motes: its marks are
+            // painted, told apart by their own test.
+            if look.fallback || look.fx.is_some() {
                 continue;
             }
             let tint = look
@@ -2573,6 +2602,9 @@ fn ossuary_mantle_draws_each_ghoul_it_eats_flying_to_the_necromancer() {
     );
     assert!(practice.vfx.streaks.is_empty());
 }
+
+// --- the second generation's schema (ADR 0130) ---
+mod fx_schema;
 
 // --- the Riftcaller (Phase 3 step e) ---
 mod riftcaller;

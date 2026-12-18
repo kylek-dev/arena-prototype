@@ -1,8 +1,13 @@
 """Open the shipped kit GLB in Blender: structural checks and face/brow/preset renders.
 blender -b --factory-startup -P check_glb.py -- KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--beard r,g,b] [--hair-only]
 --skin, --hair and --beard take a swatch's tint (sRGB, the palette colour divided by the atlas) and apply it the way the game does.
---hair-only renders just the hairstyle and beard views (each Hair_* and Beard_* node in turn, plus a face preset)."""
-import bpy, sys, numpy as np
+--hair-only renders just the hairstyle and beard views (each Hair_* and Beard_* node in turn, plus a face preset).
+--gpu renders with Cycles on the GPU (CUDA) instead of EEVEE; --height H frames a body H m tall (default 1.81).
+With --hair-only: --head-z Z centres the head views at height Z (default 1.69), --brows NAME shows that brow layer
+(default Natural; None hides them), --views front,side,back,34,top,under picks views (default all, with a Rugged
+three-quarter and front), --frame S is the views' width in metres (default 0.34), --styles Hair_A,Hair_B limits the
+styles, --tag TEXT is added to each file name."""
+import bpy, sys, os, numpy as np
 from mathutils import Vector
 a = sys.argv[sys.argv.index('--') + 1:]; glb, prefix = a[0], a[1]
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=glb)
@@ -31,13 +36,16 @@ if '--beard' in a:                                     # and a facial hair colou
     tint('Beard_', lin([float(x) for x in a[a.index('--beard') + 1].split(',')]))
 sun_shadow = '--no-shadow' not in a
 sc.render.engine = 'BLENDER_EEVEE'
+if '--gpu' in a:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from cycles_gpu import use_gpu; use_gpu(sc, 48)
+K = float(a[a.index('--height') + 1]) / 1.81 if '--height' in a else 1.0
 sun = bpy.data.objects.new('key', bpy.data.lights.new('key', 'SUN')); sun.data.energy = 3.0; sun.data.angle = 0.3; sun.rotation_euler = (0.9, 0.15, 0.6); sun.data.use_shadow = sun_shadow; sc.collection.objects.link(sun)
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = next(n for n in sc.world.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs['Color'].default_value = (0.5, 0.52, 0.56, 1); bg.inputs['Strength'].default_value = 0.9
 sc.view_settings.view_transform = 'Standard'
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'
 arm.data.pose_position = 'REST'
 def shot(name, c, d, scale, res=(900, 900)):
-    d_ = Vector(d).normalized(); cam.location = Vector(c) + d_ * 5; cam.rotation_euler = (-d_).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = scale
+    c = (c[0], c[1], c[2] * K); d_ = Vector(d).normalized(); cam.location = Vector(c) + d_ * 5; cam.rotation_euler = (-d_).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = scale
     sc.render.resolution_x, sc.render.resolution_y = res; sc.render.filepath = f'{prefix}_{name}.png'; bpy.ops.render.render(write_still=True)
 brows = [n for n in meshes if n.startswith('Brows_')]; keys = meshes['Body_Head'].data.shape_keys.key_blocks
 hair = [n for n in meshes if n.startswith(('Hair_', 'Beard_'))]
@@ -45,15 +53,23 @@ def face(preset):
     for o in [meshes['Body_Head']] + [meshes[n] for n in brows + hair]:
         for k in o.data.shape_keys.key_blocks[1:]: k.value = 1.0 if k.name == preset else 0.0
 if '--hair-only' in a:
-    for n in brows: meshes[n].hide_render = n != 'Brows_Natural'
+    opt = lambda k, d: a[a.index(k) + 1] if k in a else d
+    hz, keep, extra = float(opt('--head-z', 1.69)) / K, 'Brows_' + opt('--brows', 'Natural'), opt('--tag', '')
+    views = opt('--views', 'front,34,side,back,top,under').split(','); fr = float(opt('--frame', 0.34))
+    only = opt('--styles', '').split(',') if '--styles' in a else None
+    for n in brows: meshes[n].hide_render = n != keep
     for h in hair:
+        if only and h not in only: continue
         for n in hair: meshes[n].hide_render = n != h
-        for preset in (None, 'Rugged'):
-            face(preset); tag = f'{h}_{preset or "Chiseled"}'
-            shot(tag + '_front', (0, 0, 1.69), (0, -1, 0.05), 0.34); shot(tag + '_34', (0, 0, 1.69), (0.8, -1, 0.15), 0.34)
+        for preset in (None, 'Rugged') if '--views' not in a else (None,):
+            face(preset); tag = f'{h}_{preset or "Chiseled"}{extra}'
+            if 'front' in views: shot(tag + '_front', (0, 0, hz), (0, -1, 0.05), fr)
+            if '34' in views: shot(tag + '_34', (0, 0, hz), (0.8, -1, 0.15), fr)
             if preset: continue
-            shot(tag + '_side', (0, 0, 1.69), (1, 0, 0), 0.34); shot(tag + '_back', (0, 0, 1.69), (0, 1, 0.1), 0.34)
-            shot(tag + '_top', (0, 0, 1.72), (0.2, -0.4, 1), 0.34); shot(tag + '_under', (0, 0.02, 1.66), (0.5, 1, -0.6), 0.26)
+            if 'side' in views: shot(tag + '_side', (0, 0, hz), (1, 0, 0), fr)
+            if 'back' in views: shot(tag + '_back', (0, 0, hz), (0, 1, 0.1), fr)
+            if 'top' in views: shot(tag + '_top', (0, 0, hz + 0.03), (0.2, -0.4, 1), fr)
+            if 'under' in views: shot(tag + '_under', (0, 0.02, hz - 0.03), (0.5, 1, -0.6), 0.26)
     sys.exit(0)
 for n in hair: meshes[n].hide_render = True
 combos = [('Brows_Natural', None), ('Brows_Bold', 'Broad'), ('Brows_Fine', 'Lean'), ('Brows_Natural', 'Rugged')]

@@ -26,6 +26,7 @@
 # Generated UI art masters; the prepared WebP in assets/ui is tracked.
 /assets/ui/source/
 /assets/hub/source/
+/assets/vfx/source/
 
 # Quaternius packs: track only the CC0 sources scripts/quaternius_character.py
 # reads, plus provenance and licenses. Other downloaded files stay local until

@@ -68,7 +68,7 @@
   border: 0;
   border-radius: var(--radius-2);
   font-size: 18px;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .dock-window-close:hover,
 .dock-window-close:focus-visible {
@@ -241,7 +241,7 @@
 }
 .play-bracket[aria-disabled="true"] {
   opacity: 0.5;
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .play-bracket-size {
   font-size: 22px;

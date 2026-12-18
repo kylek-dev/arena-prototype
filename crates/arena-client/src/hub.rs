@@ -467,17 +467,27 @@ pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
 /// Tourney Field from anywhere (the farthest pair is about 350 m apart);
 /// that draws about as much as standing at the fountain did with the first
 /// limits (160 m), some 2.3M triangles. Props go first; landmarks taller
-/// than `LANDMARK_HEIGHT` (towers, the gate, the chapel, the town hall) and
-/// the middle's fountain and trees are always drawn.
-fn draw_reach(size: Vec3) -> Option<f32> {
+/// than `LANDMARK_HEIGHT` (towers, the gate, the chapel, the town hall), the
+/// planters' trees and the training dummies are always drawn
+/// ([`ALWAYS_REACH`]).
+fn draw_reach(size: Vec3) -> f32 {
     if size.y > LANDMARK_HEIGHT {
-        None
+        ALWAYS_REACH
     } else if size.max_element() < PROP_SIZE {
-        Some(PROP_REACH)
+        PROP_REACH
     } else {
-        Some(BUILDING_REACH)
+        BUILDING_REACH
     }
 }
+
+/// The reach of what is always drawn: farther than any camera gets. It still
+/// fades out there, so Bevy draws it with the same shader variants as the
+/// models that do fade (`VISIBILITY_RANGE_DITHER`). With no range at all,
+/// once the loading screens hold new meshes until Bevy knows them
+/// (`pipeline_pacing`), each kind of material the town uses needed a second
+/// set of pipelines just for these: a native count gave the hub 12 new
+/// pipelines instead of 8 (the user's audio report of 2026-12-17).
+const ALWAYS_REACH: f32 = 100_000.0;
 
 const LANDMARK_HEIGHT: f32 = 18.0;
 const PROP_SIZE: f32 = 4.5;
@@ -514,21 +524,9 @@ fn limit_draw_reach(
     }
 }
 
-/// How the hub's models load (`assets/data/loading.toml`).
-const LOADING_TOML: &str = include_str!("../../../assets/data/loading.toml");
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LoadingSettings {
-    hub_models_at_once: usize,
-}
-
 /// Hub models loading at once, from `assets/data/loading.toml` (at least 1).
 fn models_at_once() -> usize {
-    toml::from_str::<LoadingSettings>(LOADING_TOML)
-        .expect("assets/data/loading.toml is valid")
-        .hub_models_at_once
-        .max(1)
+    crate::loading::Settings::get().hub_models_at_once()
 }
 
 /// Models waiting to load and those loading, at most `limit` at a time:
@@ -740,8 +738,9 @@ fn model_finished(server: &AssetServer, handle: &Handle<WorldAsset>) -> bool {
 }
 
 /// Loads the hub's models a few at a time once the arena's own startup is
-/// done (its loading screen is down), and gives each placed entity its
-/// scene as soon as that model's load has started.
+/// done (its loading screen is down; with `hub_models_after_arena = false`
+/// in `assets/data/loading.toml`, from the start), and gives each placed
+/// entity its scene as soon as that model's load has started.
 pub(crate) fn load_models(
     mut commands: Commands,
     startup: Res<crate::startup::State>,
@@ -752,7 +751,8 @@ pub(crate) fn load_models(
     let Some(mut assets) = assets else {
         return;
     };
-    if !startup.ready() {
+    // From data: hub models may instead load alongside the arena's assets.
+    if crate::loading::Settings::get().hub_models_after_arena() && !startup.ready() {
         return;
     }
     if !assets.queue.is_empty() {
@@ -888,7 +888,9 @@ pub(crate) fn dress_training_dummies(
                     }),
                     HubModel(Model::named(DUMMY)),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+                    DrawReach(ALWAYS_REACH),
                 ));
+                model.observe(limit_draw_reach);
                 if healing {
                     model.observe(shade_healing_dummy);
                 }
@@ -897,21 +899,28 @@ pub(crate) fn dress_training_dummies(
     }
 }
 
+/// The healing dummies' shaded materials, one per source material and
+/// shared by every healing dummy, so their draws batch: eight dummies cost
+/// one draw per part and pass, not eight.
+#[derive(Resource, Default)]
+pub(crate) struct HealingShades(Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)>);
+
 /// A healing dummy's model, once spawned: each of its materials replaced by
-/// a copy shaded toward [`HEALING_SHADE`] (one copy per source material).
+/// a copy shaded toward [`HEALING_SHADE`] (one copy per source material,
+/// shared by all healing dummies).
 fn shade_healing_dummy(
     ready: On<bevy::world_serialization::WorldInstanceReady>,
     children: Query<&Children>,
     mut handles: Query<&mut MeshMaterial3d<StandardMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shaded: ResMut<HealingShades>,
 ) {
-    let mut shaded: Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)> = Vec::new();
     for descendant in children.iter_descendants(ready.entity) {
         let Ok(mut handle) = handles.get_mut(descendant) else {
             continue;
         };
         let source = handle.0.id();
-        if let Some((_, copy)) = shaded.iter().find(|(id, _)| *id == source) {
+        if let Some((_, copy)) = shaded.0.iter().find(|(id, _)| *id == source) {
             handle.0 = copy.clone();
             continue;
         }
@@ -921,7 +930,7 @@ fn shade_healing_dummy(
         material.base_color = shade(material.base_color);
         let copy = materials.add(material);
         handle.0 = copy.clone();
-        shaded.push((source, copy));
+        shaded.0.push((source, copy));
     }
 }
 
@@ -1310,9 +1319,9 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
             HubModel(model),
             transform,
         ));
-        if let Some(reach) = draw_reach(model.size()) {
-            placed.insert(DrawReach(reach)).observe(limit_draw_reach);
-        }
+        placed
+            .insert(DrawReach(draw_reach(model.size())))
+            .observe(limit_draw_reach);
     }
     for (surface, mesh, material) in &assets.scenery {
         commands.spawn((
@@ -1376,12 +1385,15 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
                 2.0 * radius,
             )));
         commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
-        commands.spawn((
-            Plaza,
-            Name::new("Hub tree"),
-            HubModel(Model::named(TREE)),
-            tree_transform(*column),
-        ));
+        commands
+            .spawn((
+                Plaza,
+                Name::new("Hub tree"),
+                HubModel(Model::named(TREE)),
+                tree_transform(*column),
+                DrawReach(ALWAYS_REACH),
+            ))
+            .observe(limit_draw_reach);
     }
 }
 
@@ -1407,13 +1419,73 @@ mod tests {
         assert_eq!(single.next(|_| false), vec![1]);
     }
 
+    /// Every healing dummy wears the same shaded copies, one per source
+    /// material, so their draws batch.
+    #[test]
+    fn healing_dummies_share_their_shaded_materials() {
+        use bevy::world_serialization::{WorldInstanceReady, WorldInstanceSpawner};
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<HealingShades>();
+        let (wood, cloth) = {
+            let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+            (
+                materials.add(StandardMaterial::from_color(Color::srgb(0.5, 0.4, 0.3))),
+                materials.add(StandardMaterial::from_color(Color::srgb(0.8, 0.8, 0.7))),
+            )
+        };
+        let dummy = |app: &mut App| {
+            let parts = [wood.clone(), cloth.clone(), wood.clone()];
+            let root = app
+                .world_mut()
+                .spawn_empty()
+                .with_children(|parent| {
+                    for part in parts {
+                        parent.spawn(MeshMaterial3d(part));
+                    }
+                })
+                .observe(shade_healing_dummy)
+                .id();
+            let instance_id =
+                WorldInstanceSpawner::default().spawn(Handle::<WorldAsset>::default());
+            app.world_mut().trigger(WorldInstanceReady {
+                entity: root,
+                instance_id,
+            });
+            app.world_mut().flush();
+            let children: Vec<Entity> = app.world().get::<Children>(root).unwrap().to_vec();
+            children
+                .iter()
+                .map(|child| {
+                    app.world()
+                        .get::<MeshMaterial3d<StandardMaterial>>(*child)
+                        .unwrap()
+                        .0
+                        .id()
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = dummy(&mut app);
+        let second = dummy(&mut app);
+        assert_eq!(first, second, "both dummies wear the same copies");
+        assert_eq!(first[0], first[2], "one copy per source material");
+        assert_ne!(first[0], first[1]);
+        assert!(!first.contains(&wood.id()) && !first.contains(&cloth.id()));
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        assert_eq!(materials.len(), 4, "two sources, two shaded copies");
+        assert_eq!(
+            materials.get(first[0]).unwrap().base_color,
+            shade(Color::srgb(0.5, 0.4, 0.3))
+        );
+    }
+
     #[test]
     fn the_loading_data_asks_for_a_few_models_at_once() {
         assert!((1..=8).contains(&models_at_once()), "{}", models_at_once());
     }
 
     #[test]
-    fn hub_models_wait_for_the_arena_then_load_a_few_at_a_time_past_failures() {
+    fn hub_models_load_a_few_at_a_time_past_failures_after_the_arena_if_asked() {
         use bevy::asset::AssetPlugin;
         // An empty folder: every model's file is missing, as a 404 would be.
         let empty = std::env::temp_dir().join(format!("pitborn-hub-models-{}", std::process::id()));
@@ -1452,16 +1524,26 @@ mod tests {
         for _ in 0..3 {
             app.update();
         }
-        // Before the arena is ready nothing starts, yet the cover counts
-        // every placed model.
+        // The cover counts every placed model from the start. Whether any
+        // starts before the arena is ready is data (`hub_models_after_arena`).
         let hub = app.world().resource::<HubAssets>();
-        assert!(hub.models.iter().all(Option::is_none));
-        assert_eq!(hub.progress(&server), (0, placed));
-        assert!(app.world().get::<WorldAssetRoot>(tree).is_none());
+        assert_eq!(hub.progress(&server).1, placed);
+        if crate::loading::Settings::get().hub_models_after_arena() {
+            assert!(hub.models.iter().all(Option::is_none));
+            assert_eq!(hub.progress(&server), (0, placed));
+            assert!(app.world().get::<WorldAssetRoot>(tree).is_none());
+        } else {
+            // Some start at once; failed loads free their places, so count
+            // only the unfinished.
+            let started = hub.models.iter().flatten().count();
+            let (done, _) = hub.progress(&server);
+            assert!(started >= 1, "nothing started alongside the arena");
+            assert!(started - done <= limit, "{started} started, {done} done");
+        }
         app.world_mut()
             .resource_mut::<crate::startup::State>()
             .finish_for_tests();
-        // Ready: `limit` start; each failed load frees its place for the
+        // `limit` start; each failed load frees its place for the
         // next, never more than `limit` unfinished at once.
         let mut started = 0;
         for _ in 0..100_000 {
@@ -1611,14 +1693,17 @@ mod tests {
             "town-hall",
             "black-stone-hall",
         ] {
-            assert_eq!(reach(landmark), None, "{landmark}");
+            assert_eq!(reach(landmark), ALWAYS_REACH, "{landmark}");
         }
         for house in ["row-house-a", "row-house-e", "drovers-rest", "warehouse"] {
-            assert_eq!(reach(house), Some(BUILDING_REACH), "{house}");
+            assert_eq!(reach(house), BUILDING_REACH, "{house}");
         }
         for prop in ["hay-bale", "flower-box", "town-bench", "market-stall-red"] {
-            assert_eq!(reach(prop), Some(PROP_REACH), "{prop}");
+            assert_eq!(reach(prop), PROP_REACH, "{prop}");
         }
+        // Always drawn means beyond any camera, but still a fading range, so
+        // landmarks share the faded models' pipelines (no second variant).
+        const { assert!(ALWAYS_REACH * (1.0 - DRAW_FADE) > 10.0 * BUILDING_REACH) };
     }
 
     #[test]

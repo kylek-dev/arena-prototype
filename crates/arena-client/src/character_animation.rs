@@ -197,6 +197,11 @@ fn flight_phase(fighter: &Combatant, overstep: f32) -> f32 {
 }
 
 impl Controller {
+    /// The fighter this character shows.
+    pub(crate) fn actor(&self) -> usize {
+        self.actor
+    }
+
     pub(crate) fn new(timing: Timing) -> Self {
         Self::new_for(0, timing, Vec::new())
     }

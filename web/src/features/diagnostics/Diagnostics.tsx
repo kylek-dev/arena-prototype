@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { PassCount, Snapshot } from "../../bridge/snapshot";
 import { engine } from "../../state/session";
 import { networkLink } from "../../state/network";
 import type { Link } from "../../runtime/network";
@@ -67,6 +68,20 @@ function EngineCounts() {
     <div className="frame-spikes" id="engine-counts">
       Entities <strong>{counts.entities}</strong> · meshes {counts.meshes} · materials{" "}
       {counts.materials} · images {counts.images}
+      {counts.draws ? <DrawCounts draws={counts.draws} /> : null}
+    </div>
+  );
+}
+
+/** Last frame's draw calls per pass (meshes queued in brackets); the
+ * shadow pass draws its casters once per cascade. */
+function DrawCounts({ draws }: { draws: NonNullable<NonNullable<Snapshot["counts"]>["draws"]> }) {
+  const pass = (name: string, count: PassCount) => `${name} ${count.draws} (${count.meshes})`;
+  return (
+    <div id="engine-draws">
+      Draws {pass("opaque", draws.opaque)} · {pass("prepass", draws.prepass)} ·{" "}
+      {pass(`shadow ×${draws.shadow.views}`, draws.shadow)} ·{" "}
+      {pass("transparent", draws.transparent)}
     </div>
   );
 }

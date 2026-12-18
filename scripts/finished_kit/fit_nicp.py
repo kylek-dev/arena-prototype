@@ -82,8 +82,9 @@ def umeyama(X, Y):
     xm, ym = X.mean(0), Y.mean(0); Xc, Yc = X - xm, Y - ym; U, S, Vt = np.linalg.svd(Yc.T @ Xc / len(X))
     d = np.sign(np.linalg.det(U @ Vt)); R = U @ np.diag([1, 1, d]) @ Vt; sc = (S * [1, 1, d]).sum() / (Xc ** 2).sum() * len(X)
     return sc, R, ym - sc * R @ xm
-box = TV[(TV[:, 0] > 0.055) & (TV[:, 2] > 1.65) & (TV[:, 2] < 1.74) & (TV[:, 1] > -0.02) & (TV[:, 1] < 0.05)]
-skull = Ft[~ear[Ft].any(1) & (P[Ft][:, :, 0].min(1) > 0.03) & (P[Ft][:, :, 2].min(1) > 1.6)]
+ex, ez0, ez1, ey0, ey1 = BODY['ear_box']
+box = TV[(TV[:, 0] > ex) & (TV[:, 2] > ez0) & (TV[:, 2] < ez1) & (TV[:, 1] > ey0) & (TV[:, 1] < ey1)]
+skull = Ft[~ear[Ft].any(1) & (P[Ft][:, :, 0].min(1) > 0.03) & (P[Ft][:, :, 2].min(1) > BODY['skull_z'])]
 dsk = np.sqrt(igl.point_mesh_squared_distance(box, P, skull)[0]); TE = box[dsk > 0.003]
 E0 = P[ear_i].copy(); sE, RE, tE = 1.0, np.eye(3), np.zeros(3); te_tree = cKDTree(TE)
 for it in range(60):

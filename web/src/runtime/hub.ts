@@ -7,9 +7,14 @@ import { closeOverlays, returnToLauncher } from "../state/appearance";
 import { matchQueue, networkLink } from "../state/network";
 import { prematch } from "../state/session";
 
+/** `?vfxlab=` opens the engine's effects lab (ADR 0130), which never joins
+ * a world: asking the door for the hub would leave its cover up for good. */
+export const vfxLabOpen = (search = location.search) => new URLSearchParams(search).has("vfxlab");
+
 /** Asks the door for a place in a hub world; `false` without a queue
- * connection to ask on (no door). */
+ * connection to ask on (no door) or in the VFX lab. */
 export function enterHub(friend?: string) {
+  if (vfxLabOpen()) return false;
   const queue = matchQueue.get();
   return !!queue && queue.joinHub(friend);
 }

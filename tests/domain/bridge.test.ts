@@ -593,8 +593,78 @@ describe("engine snapshot boundary", () => {
       maxHealth: 100,
       startup: { phase: "later", ready: false, pending: 0, timedOut: false },
     },
+    {
+      ...snapshot(),
+      maxHealth: 100,
+      startup: {
+        phase: "render",
+        ready: false,
+        pending: 0,
+        timedOut: false,
+        gpu: { maxFrameBytes: 10, totalBytes: 5, maxFramePipelines: 0 },
+      },
+    },
+    {
+      ...snapshot(),
+      maxHealth: 100,
+      startup: {
+        phase: "render",
+        ready: false,
+        pending: 0,
+        timedOut: false,
+        gpu: { maxFrameBytes: -1, totalBytes: 5, maxFramePipelines: 0 },
+      },
+    },
+    {
+      ...snapshot(),
+      maxHealth: 100,
+      startup: {
+        phase: "render",
+        ready: false,
+        pending: 0,
+        timedOut: false,
+        gpu: { maxFrameBytes: 1, totalBytes: 5, maxFramePipelines: 0, variants: 1.5 },
+      },
+    },
+    {
+      ...snapshot(),
+      maxHealth: 100,
+      startup: {
+        phase: "render",
+        ready: false,
+        pending: 0,
+        timedOut: false,
+        gpu: {
+          maxFrameBytes: 1,
+          totalBytes: 5,
+          maxFramePipelines: 0,
+          variants: 1,
+          maxFrameVariants: 2,
+        },
+      },
+    },
   ])("rejects incomplete engine data: %j", (raw) => {
     expect(() => adaptSnapshot(raw)).toThrow();
+  });
+
+  it("carries what loading sent to the GPU for ?debug", () => {
+    const gpu = { maxFrameBytes: 8_388_608, totalBytes: 300_000_000, maxFramePipelines: 12 };
+    const startup = { phase: "render", ready: false, pending: 3, timedOut: false, gpu };
+    expect(adaptSnapshot({ ...snapshot(), maxHealth: 100, startup }).startup?.gpu).toEqual(gpu);
+  });
+
+  it("carries the pipeline pacing's counts for ?debug", () => {
+    const gpu = {
+      maxFrameBytes: 8_388_608,
+      totalBytes: 300_000_000,
+      maxFramePipelines: 6,
+      arenaPipelines: 41,
+      hubPipelines: 12,
+      variants: 17,
+      maxFrameVariants: 1,
+    };
+    const startup = { phase: "warming", ready: false, pending: 2, timedOut: false, gpu };
+    expect(adaptSnapshot({ ...snapshot(), maxHealth: 100, startup }).startup?.gpu).toEqual(gpu);
   });
 
   it("has explicit availability for every unsupported activation state", () => {

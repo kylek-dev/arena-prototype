@@ -41,7 +41,7 @@
 .diagnostics button {
   font: inherit;
   font-size: 11px;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .frame-statistics {
   display: grid;

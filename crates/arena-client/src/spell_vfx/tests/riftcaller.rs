@@ -84,21 +84,122 @@ fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() 
     assert!(tear.parts.aura.is_some());
 }
 
+/// The look file as written, for its new-form looks and emitters.
+fn file() -> registry::File {
+    toml::from_str(EMBEDDED).unwrap()
+}
+
+/// Emitter `id`'s number in the registry (they resolve in id order).
+fn emitter(id: &str) -> u16 {
+    let file = file();
+    file.emitters
+        .keys()
+        .position(|key| key == id)
+        .unwrap_or_else(|| panic!("no emitter {id}")) as u16
+}
+
+/// The new-form look an ability (or `tear`) is drawn with.
+fn fx(id: &str) -> fx_data::FxLook {
+    let look = registry().look(spell(id));
+    file().fx[&look.id].clone()
+}
+
+/// Every emitter a look runs, in any moment.
+fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
+    let mut all = Vec::new();
+    if let Some(cast) = &look.cast {
+        all.extend(cast.emit.iter().cloned());
+        all.extend(cast.flash.iter().flatten().cloned());
+    }
+    for list in [
+        look.projectile.as_ref().map(|m| &m.emit),
+        look.impact.as_ref().map(|m| &m.emit),
+        look.aura.as_ref().map(|m| &m.emit),
+        look.ground.as_ref().map(|m| &m.emit),
+        look.trail.as_ref().map(|m| &m.emit),
+        look.swing.as_ref().map(|m| &m.emit),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        all.extend(list.iter().cloned());
+    }
+    all
+}
+
 #[test]
-fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
-    let look = |id: &str| registry().look(spell(id)).clone();
-    let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow)).unwrap();
-    // Rifts are cold seams, white over sky blue; its arcane fire keeps a
-    // white or ember core over an ember glow; Ashfall Breach rains ember
-    // over amber (ADR 0127, its Riftcaller section).
+fn the_riftcaller_is_drawn_in_the_new_form_with_a_role_per_ability() {
+    // Every look of the kit, and the Tear's, is a new-form look (ADR
+    // 0130), and its role is its ability's place in the kit
+    // (docs/classes/riftcaller.md).
+    let role = |id: &str| match id {
+        "riftcaller_rift_bolt"
+        | "score_the_air"
+        | "sundering_lance"
+        | "seam_collapse"
+        | "seamrend"
+        | "ashfall_breach"
+        | "fold_shut" => fx_data::Role::Damage,
+        "unthread" | "pocket_fold" | "elsewhere" | "soundless_rift" | "stretched_mile"
+        | "repulse_seam" | "misplace" => fx_data::Role::Control,
+        "interstice" | "warp_mantle" | "reknit" => fx_data::Role::Defensive,
+        "stepthrough" | "frictionless" => fx_data::Role::Mobility,
+        _ => fx_data::Role::Utility,
+    };
     for ability in looked() {
         let id = ability.id.as_str();
-        let (core, glow) = tint(id);
+        let look = registry().look(spell(id));
+        let moments = look
+            .fx
+            .as_ref()
+            .unwrap_or_else(|| panic!("{id} is new-form"));
+        assert_eq!(moments.role, Some(role(id)), "{id}");
+    }
+    let tear = registry()
+        .anchor(AnchorKind::named("tear").unwrap())
+        .unwrap();
+    assert!(tear.fx.as_ref().is_some_and(|m| !m.aura.is_empty()));
+    // The old form is gone from the class: no `[vfx.*]` entry for any of
+    // its looks.
+    let file = file();
+    for ability in looked() {
+        let look = registry().look(spell(&ability.id));
+        assert!(!file.vfx.contains_key(&look.id), "{}", look.id);
+    }
+}
+
+#[test]
+fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
+    let tint = |id: &str| {
+        let look = fx(id);
+        let tint = look.tint.unwrap();
+        (tint.core, tint.glow, tint.accent)
+    };
+    // Rifts are cold seams, white over sky blue; its arcane fire keeps a
+    // white core over an ember glow; Ashfall Breach rains ember over
+    // amber; violet shows only inside a Tear (PROMPTS.md, the icons).
+    let colours_of = |look: &fx_data::FxLook| -> Vec<String> {
+        let file = file();
+        let mut all: Vec<String> = emitters_of(look)
+            .iter()
+            .flat_map(|id| {
+                let e = &file.emitters[id];
+                e.color.iter().cloned().chain([e.hot.clone()])
+            })
+            .collect();
+        let tint = look.tint.clone().unwrap();
+        all.extend([tint.core, tint.glow]);
+        all.extend(tint.accent);
+        all
+    };
+    for ability in looked() {
+        let id = ability.id.as_str();
+        let (core, glow, _) = tint(id);
         if id == "ashfall_breach" {
-            assert_eq!((core.as_str(), glow.as_str()), ("ember-5", "gold-3"));
+            assert_eq!((core.as_str(), glow.as_str()), ("gold-5", "ember-4"));
         } else if FIRE.contains(&id) {
             assert!(
-                (core.starts_with("sky-") || core.starts_with("ember-"))
+                (core.starts_with("sky-") || core.starts_with("gold-"))
                     && glow.starts_with("ember-"),
                 "{id}: {core} {glow}"
             );
@@ -108,100 +209,115 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
                 "{id}: {core} {glow}"
             );
         }
-    }
-    // The flights told apart: Sundering Lance the heavy one, Unthread the
-    // thin, fast thread, Rift Bolt between; Fold Shut snaps shut with no
-    // flight in the kit's widest burst.
-    let bolt = look("riftcaller_rift_bolt").parts.projectile.unwrap();
-    let lance = look("sundering_lance").parts.projectile.unwrap();
-    let thread = look("unthread").parts.projectile.unwrap();
-    assert!(lance.size > bolt.size && bolt.size > thread.size);
-    assert!(thread.speed > bolt.speed && bolt.speed > lance.speed);
-    assert!(look("fold_shut").parts.projectile.is_none());
-    let widest = look("fold_shut").parts.impact.unwrap().shards;
-    for ability in looked() {
-        if let Some(impact) = look(&ability.id).parts.impact {
-            assert!(impact.shards <= widest, "{}", ability.id);
+        let look = fx(id);
+        for colour in colours_of(&look) {
+            assert!(!colour.starts_with("arcane-"), "{id}: {colour}");
+            assert!(not_brown(&colour), "{id}: {colour}");
         }
     }
-    // Every move reads: a teleport or swap streaks (its trail), a
-    // knockback or pull leaves a ribbon.
-    for id in [
-        "stepthrough",
-        "misplace",
-        "crossing_seam",
-        "repulse_seam",
-        "seam_collapse",
-    ] {
-        assert!(look(id).parts.trail.is_some(), "{id}");
+    let tear = registry()
+        .anchor(AnchorKind::named("tear").unwrap())
+        .unwrap();
+    let tear = file().fx[&tear.id].clone();
+    assert!(tear.tint.unwrap().glow.starts_with("arcane-"));
+    // The flights told apart: Unthread's thin, fast thread, Rift Bolt's
+    // burning bolt, Sundering Lance's slow beam of folded space from the
+    // hand; Fold Shut snaps shut with no flight.
+    let flight = |id: &str| fx(id).projectile.unwrap();
+    let (bolt, lance, thread) = (
+        flight("riftcaller_rift_bolt"),
+        flight("sundering_lance"),
+        flight("unthread"),
+    );
+    assert!(thread.speed > bolt.speed && bolt.speed > lance.speed);
+    let file = file();
+    let beam = |list: &[String]| {
+        list.iter()
+            .filter(|id| file.emitters[*id].mesh == Some(fx_data::ShapeName::Beam))
+            .map(|id| file.emitters[id].scale[0])
+            .next()
+    };
+    let (lance_width, thread_width) = (beam(&lance.emit).unwrap(), beam(&thread.emit).unwrap());
+    assert!(lance_width > thread_width * 3.0);
+    assert!(beam(&bolt.emit).is_none(), "the bolt burns, it is no beam");
+    assert!(fx("fold_shut").projectile.is_none());
+    // Fold Shut's burst is the kit's widest: the most emitters on landing.
+    let widest = fx("fold_shut").impact.unwrap().emit.len();
+    for ability in looked() {
+        if let Some(impact) = fx(&ability.id).impact {
+            assert!(impact.emit.len() <= widest, "{}", ability.id);
+        }
     }
-    // Misplace's throw is the brightest, widest streak of the kit.
-    let throw = look("misplace").parts.trail.unwrap();
-    for id in ["stepthrough", "crossing_seam"] {
-        let trail = look(id).parts.trail.unwrap();
-        assert!(
-            throw.width >= trail.width && throw.brightness >= trail.brightness,
-            "{id}"
-        );
+    // Every move reads: a teleport or swap streaks along a beam with a
+    // seam at each end, a knockback or pull leaves a ribbon.
+    for id in ["stepthrough", "misplace", "crossing_seam"] {
+        let trail = fx(id).trail.unwrap().emit;
+        assert!(beam(&trail).is_some(), "{id}");
+        for end in ["rc-streak-from", "rc-streak-to"] {
+            assert!(trail.iter().any(|e| e == end), "{id}");
+        }
     }
-    // The burst out sweeps the 6 m round the caster, low.
-    let ring = look("repulse_seam").parts.swing.unwrap();
-    assert!(ring.arc >= 360.0 && ring.radius >= 2.5 && ring.height <= 1.0);
-    // The ground: Seam Collapse's glyph (round each flaring Tear) brightest
+    for id in ["repulse_seam", "seam_collapse"] {
+        assert!(fx(id).trail.is_some(), "{id}");
+    }
+    // The burst out sweeps the 6 m round the caster: its ring ends 3 m out.
+    let swing = fx("repulse_seam").swing.unwrap();
+    let ring = &file.emitters[&swing.emit[0]];
+    assert_eq!(ring.mesh, Some(fx_data::ShapeName::Ring));
+    assert!(*ring.size.last().unwrap() >= 3.0);
+    // The ground: Seam Collapse's ring (round each flaring Tear) brightest
     // in its warning; Ashfall Breach's and Bent Haven's lit while they last.
-    let collapse = look("seam_collapse").parts.ground.unwrap();
+    let collapse = fx("seam_collapse").ground.unwrap();
     assert!(collapse.phases[1] > collapse.phases[2]);
     for id in ["ashfall_breach", "bent_haven"] {
-        let ground = look(id).parts.ground.unwrap();
-        assert!(ground.phases[2] >= 1.0, "{id}");
+        assert!(fx(id).ground.unwrap().phases[2] >= 1.0, "{id}");
     }
-    assert_ne!(
-        look("ashfall_breach").parts.ground.unwrap().points,
-        look("bent_haven").parts.ground.unwrap().points
-    );
-    // The feet: the root's thick still ring, the slows' (Stretched Mile's
-    // long, still motes against Repulse Seam's quick few), the sprint's
-    // skating motes.
-    let feet = |id: &str| {
-        let aura = look(id).parts.aura.unwrap();
-        assert!(aura.height <= 0.15, "{id}");
-        aura
-    };
-    let (root, stretched, repulse, sprint) = (
-        feet("misplace"),
-        feet("stretched_mile"),
-        feet("repulse_seam"),
-        feet("frictionless"),
-    );
-    assert!(root.motes > stretched.motes && root.spin == 0.0);
-    assert!(stretched.radius > repulse.radius && repulse.spin.abs() > stretched.spin.abs() + 0.5);
-    assert!(sprint.spin > 1.0);
-    // The controls told apart: the stun's wide shell, the incapacitate
-    // high and loose, the silence a tight quick ring at the throat.
-    let (shell, away, hush) = (
-        look("pocket_fold").parts.aura.unwrap(),
-        look("elsewhere").parts.aura.unwrap(),
-        look("soundless_rift").parts.aura.unwrap(),
-    );
-    assert!(shell.motes > away.motes && shell.radius > away.radius);
-    assert!(away.height > shell.height + 0.5 && away.bob > shell.bob);
-    assert!(hush.radius < 0.2 && hush.spin > 1.0 && (1.4..=1.7).contains(&hush.height));
-    // The defences: Interstice's dim, loose cloud against Warp Mantle's
-    // three large panes; Seamrend's bright, quick seams (the burst tell).
-    let (cloud, panes, seams) = (
-        look("interstice").parts.aura.unwrap(),
-        look("warp_mantle").parts.aura.unwrap(),
-        look("seamrend").parts.aura.unwrap(),
-    );
-    assert!(cloud.motes > panes.motes && cloud.brightness < panes.brightness);
-    assert!(panes.size > cloud.size && panes.motes == 3);
-    assert!(seams.brightness >= 2.0 && seams.spin >= 0.5);
-    // Reknit bursts small on each pulse of its heal over time.
-    let reknit = look("reknit").parts.impact.unwrap();
+    // Bent Haven raises a dome over its circle.
+    assert!(fx("bent_haven").ground.unwrap().emit.iter().any(|id| {
+        file.emitters[id].mesh == Some(fx_data::ShapeName::Dome) && file.emitters[id].fit
+    }));
+    // Every lasting mark of the kit differs from every other.
+    let mut auras: Vec<(String, Vec<String>)> = Vec::new();
+    for ability in looked() {
+        if let Some(aura) = fx(&ability.id).aura {
+            for (other, theirs) in &auras {
+                assert_ne!(&aura.emit, theirs, "{} looks like {other}", ability.id);
+            }
+            auras.push((ability.id.clone(), aura.emit));
+        }
+    }
+    assert!(auras.len() >= 14, "{}", auras.len());
+    // Damage burns, control binds the target, defences wrap the caster:
+    // every damage look throws sparks or embers somewhere; every lasting
+    // control mark is a shape closing on its unit (a ring, a shell, a
+    // veil) or particles held at its feet; Warp Mantle's three panes turn
+    // evenly apart.
+    for ability in looked() {
+        let look = fx(&ability.id);
+        if look.role == fx_data::Role::Damage && ability.id != "score_the_air" {
+            assert!(
+                emitters_of(&look)
+                    .iter()
+                    .any(|id| ["spark", "ember"].contains(&file.emitters[id].sprite.as_str())),
+                "{}",
+                ability.id
+            );
+        }
+    }
+    let phases: Vec<f32> = fx("warp_mantle")
+        .aura
+        .unwrap()
+        .emit
+        .iter()
+        .map(|id| file.emitters[id].phase)
+        .collect();
+    assert_eq!(phases.len(), 3);
+    for pair in phases.windows(2) {
+        assert!((pair[1] - pair[0] - 1.0 / 3.0).abs() < 0.01, "{phases:?}");
+    }
+    // Reknit glows small on each pulse of its heal over time.
+    let reknit = fx("reknit").impact.unwrap();
     assert!(reknit.periodic > 0.0 && reknit.periodic < 0.5);
-    // Brimming crackles: quick, jumping sparks about the head.
-    let crackle = look("brimming").parts.aura.unwrap();
-    assert!(crackle.spin > 1.5 && crackle.bob >= 0.3 && crackle.height >= 1.4);
 }
 
 /// Two Riftcallers 6 m apart: the first (the player's side) holds an idle
@@ -229,7 +345,8 @@ fn with_tears() -> Arena {
 }
 
 #[test]
-fn tears_draw_their_sparks_for_every_viewer_and_a_flaring_one_its_collapse_ring() {
+fn tears_draw_their_seams_for_every_viewer_and_a_flaring_one_its_collapse_ring() {
+    // What a frame queues of the new form: sprites and meshes by emitter.
     let drawn_with = |arena: Arena, hidden: bool| {
         let mut practice = riftcallers();
         let count = arena.fighters().len();
@@ -244,38 +361,28 @@ fn tears_draw_their_sparks_for_every_viewer_and_a_flaring_one_its_collapse_ring(
             (0.0, 0.0),
             &mut out,
         );
-        out.positions.len()
+        let mut emitters: Vec<u16> = practice.vfx.fx.drawn_emitters().collect();
+        emitters.sort_unstable();
+        emitters
     };
-    let bare = {
-        let mut arena = with_tears();
+    let without = |arena: Arena, which: &[usize]| {
         let mut fighters = arena.fighters().to_vec();
-        for fighter in &mut fighters {
-            fighter.anchors.clear();
+        for &i in which {
+            fighters[i].anchors.clear();
         }
-        arena = Arena::restore(arena.layout().clone(), 0, fighters, None).unwrap();
-        drawn_with(arena, false)
+        Arena::restore(arena.layout().clone(), 0, fighters, None).unwrap()
     };
-    let sparks = registry()
-        .anchor(AnchorKind::named("tear").unwrap())
-        .unwrap()
-        .parts
-        .aura
-        .unwrap()
-        .motes as usize;
-    // Only the idle Tear: its sparks alone (five points a mote).
-    let idle = {
-        let arena = with_tears();
-        let mut fighters = arena.fighters().to_vec();
-        fighters[1].anchors.clear();
-        drawn_with(
-            Arena::restore(arena.layout().clone(), 0, fighters, None).unwrap(),
-            false,
-        )
-    };
-    assert_eq!(idle - bare, sparks * 5);
-    // Both: the flaring one adds its sparks and Seam Collapse's glyph.
+    let bare = drawn_with(without(with_tears(), &[0, 1]), false);
+    assert!(bare.is_empty(), "{bare:?}");
+    // The idle Tear: its seam and its violet glow.
+    let idle = drawn_with(without(with_tears(), &[1]), false);
+    let mut tear = vec![emitter("rc-tear-seam"), emitter("rc-tear-glow")];
+    tear.sort_unstable();
+    assert_eq!(idle, tear);
+    // Both: the flaring one adds its own and Seam Collapse's ring.
     let both = drawn_with(with_tears(), false);
-    assert!(both - idle > sparks * 5, "{both} {idle}");
+    assert_eq!(both.len(), 5, "{both:?}");
+    assert!(both.contains(&emitter("rc-collapse-circle")));
     // Hidden owners change nothing: the rules show Tears to both teams.
     assert_eq!(drawn_with(with_tears(), true), both);
 }
@@ -338,8 +445,32 @@ fn the_riftcallers_moves_streak_and_its_knockback_and_pull_leave_ribbons() {
         practice.arena =
             Arena::restore(practice.arena.layout().clone(), 0, fighters, None).unwrap();
         frame(&mut practice, 0.016, 0.0);
-        assert_eq!(practice.vfx.trails.len(), 1, "{id}");
-        assert_eq!(practice.vfx.trails[0].spell, spell(id), "{id}");
+        // The new form streams its ribbon as particles behind the unit
+        // (ADR 0130), not the old sampled trail.
+        assert!(practice.vfx.trails.is_empty(), "{id}");
+        let ribbon: Vec<u16> = fx(id)
+            .trail
+            .unwrap()
+            .emit
+            .iter()
+            .map(|e| emitter(e))
+            .collect();
+        let born: Vec<(u16, Option<usize>)> = practice
+            .vfx
+            .fx
+            .particles()
+            .map(|p| (p.emitter(), p.unit()))
+            .collect();
+        assert!(!born.is_empty(), "{id}");
+        assert!(
+            born.iter()
+                .all(|(e, unit)| ribbon.contains(e) && *unit == Some(1)),
+            "{id}: {born:?}"
+        );
+        // Hidden from the viewer, the ribbon goes with the unit.
+        practice.hidden = vec![false, true];
+        frame(&mut practice, 0.016, 0.016);
+        assert_eq!(practice.vfx.fx.particle_count(), 0, "{id}");
     }
 }
 
@@ -422,7 +553,25 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
     assert!(practice.vfx.flashes.is_empty() && practice.vfx.projectiles.is_empty());
     assert!(practice.vfx.gesture(0).is_none());
     // Its motes still bend about each unit it holds.
-    let motes = registry().look(haven).parts.aura.unwrap().motes;
-    assert!(motes > 0);
-    assert!(motes_drawn(&mut practice) >= bearers.len() as u32 * motes * 5);
+    let bend = emitter("rc-bend-motes");
+    let mut drawn = drawn_at(&practice.arena);
+    let mut out = Geometry::default();
+    build(
+        &mut practice,
+        registry(),
+        &mut drawn,
+        view(),
+        (1.0, 1.0),
+        &mut out,
+    );
+    for bearer in &bearers {
+        assert!(
+            practice
+                .vfx
+                .fx
+                .particles()
+                .any(|p| p.emitter() == bend && p.unit() == Some(*bearer)),
+            "{bearer}"
+        );
+    }
 }

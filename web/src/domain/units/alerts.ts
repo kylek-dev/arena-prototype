@@ -17,6 +17,7 @@ type Unit = {
   resource?: number;
   maxResource?: number;
   disconnected?: boolean;
+  healingDummy?: boolean;
   classId?: string;
   resources?: readonly { id: string }[];
 };
@@ -24,9 +25,17 @@ type Unit = {
 const at = (value: number, max: number, alert: Alert) =>
   alert.enabled && max > 0 && value / max <= alert.threshold / 100;
 
-/** A living, connected unit at or below the low health threshold. */
+/** A living, connected unit at or below the low health threshold. A
+ * healing dummy stands at low health on purpose, so it never alerts (the
+ * user's report of 2026-12-17: every one of them pulsed all the time). */
 export function isLowHealth(unit: Unit | null, alert: Alert = DEFAULT_ALERTS.lowHealth) {
-  return !!unit && !unit.disconnected && unit.health > 0 && at(unit.health, unit.maxHealth, alert);
+  return (
+    !!unit &&
+    !unit.disconnected &&
+    !unit.healingDummy &&
+    unit.health > 0 &&
+    at(unit.health, unit.maxHealth, alert)
+  );
 }
 
 /** Whether a unit's first resource is a pool it spends down: one its

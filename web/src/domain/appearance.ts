@@ -37,6 +37,8 @@ export interface Kit {
   morph: string | null;
   /** Nodes that carry the face presets' morph targets, all in the same target order. */
   morphNodes?: string[];
+  /** The morph target that folds the ears flat under a helmet (ADR 0129): set to 1 while the head slot is worn. */
+  earFold?: { node: string; target: number };
   eyes: string;
 }
 
@@ -260,12 +262,24 @@ export function selectKit(kits: Kit[], appearance: Appearance): Kit | undefined 
   );
 }
 
-/** The chosen option in a group, falling back to the default, then "none". */
+/**
+ * The chosen option in a group. A look naming no option, or one this kit lacks (such as another
+ * body's hairstyle), gets the kit's default: the default look's option where the kit has it, else
+ * for hair the kit's first style (so a female look does not start bald on the male's swept-back
+ * hair), then "none", then the group's first option.
+ */
 export function chosen(kit: Kit, appearance: Appearance, group: Group): KitOption | undefined {
   const options = kit.groups[group];
   if (!options?.length) return undefined;
-  const id = appearance.groups[group] ?? defaultAppearance.groups[group];
-  return options.find((o) => o.id === id) ?? options.find((o) => o.id === "none") ?? options[0];
+  const find = (id: string | undefined) =>
+    id === undefined ? undefined : options.find((o) => o.id === id);
+  return (
+    find(appearance.groups[group]) ??
+    find(defaultAppearance.groups[group]) ??
+    (group === "hair" ? options.find((o) => o.id !== "none") : undefined) ??
+    find("none") ??
+    options[0]
+  );
 }
 
 export function chosenVariant(kit: Kit, appearance: Appearance, material: string) {
@@ -301,8 +315,9 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
     for (const node of option?.nodes ?? []) shown.add(node);
     for (const region of option?.covers ?? []) covered.add(region);
   }
-  // A hood is drawn over the head; hair would poke through it.
-  if (chosen(kit, appearance, "head")?.id !== "none" && kit.groups.head)
+  // A hood or helmet is drawn over the head; hair would poke through it, and the ears fold flat under it.
+  const headWorn = !!kit.groups.head && chosen(kit, appearance, "head")?.id !== "none";
+  if (headWorn)
     for (const option of kit.groups.hair ?? []) for (const node of option.nodes) shown.delete(node);
   for (const region of kit.regions) if (!covered.has(region)) shown.add(region);
   const materials = Object.entries(kit.materials).map(([name, material]) => ({
@@ -324,7 +339,7 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
     parts: [...all].sort().map((node) => [node, shown.has(node)]),
     materials,
     morph: kit.morph ? { node: kit.morph, weight: appearance.build } : null,
-    morphs: faceMorphs(kit, appearance),
+    morphs: morphWeights(kit, appearance, headWorn),
   };
 }
 
@@ -332,11 +347,22 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
 export const tintsEyes = (kit: Kit) =>
   Object.values(kit.materials).some((material) => material.tint === "eyes");
 
-function faceMorphs(kit: Kit, appearance: Appearance) {
+/** The face preset's weights on every morph node, and the ear fold (on while a head piece is worn). */
+function morphWeights(kit: Kit, appearance: Appearance, headWorn: boolean) {
   const weights = chosen(kit, appearance, "face")?.weights;
-  if (!kit.morphNodes?.length || !weights?.every((w) => Number.isFinite(w))) return [];
-  const bounded = weights.slice(0, 16).map((w) => Math.min(1, Math.max(0, w)));
-  return kit.morphNodes.map((node) => ({ node, weights: bounded }));
+  const morphs: RenderSpec["morphs"] = [];
+  if (kit.morphNodes?.length && weights?.every((w) => Number.isFinite(w))) {
+    const bounded = weights.slice(0, 16).map((w) => Math.min(1, Math.max(0, w)));
+    for (const node of kit.morphNodes) morphs.push({ node, weights: [...bounded] });
+  }
+  const fold = kit.earFold;
+  if (!fold || typeof fold.node !== "string" || !Number.isInteger(fold.target)) return morphs;
+  if (fold.target < 0 || fold.target >= 16) return morphs;
+  let entry = morphs.find((m) => m.node === fold.node);
+  if (!entry) morphs.push((entry = { node: fold.node, weights: [] }));
+  while (entry.weights.length <= fold.target) entry.weights.push(0);
+  entry.weights[fold.target] = headWorn ? 1 : 0;
+  return morphs;
 }
 
 export function parseKits(value: unknown): Kit[] {
@@ -436,12 +462,17 @@ export function parseNetworkAppearances(raw: unknown): (Appearance | null)[] | n
 }
 
 /** Resolves render specs for every fighter slot (`0..6`) against the local kit catalog.
- * Unknown kits, parts, colors, or variants safely fall back to catalog defaults. */
+ * Unknown kits, parts, colors, or variants safely fall back to catalog defaults.
+ * With `ownLookLive` (a hub world, ADR 0057 amended 2026-12-17) the player's
+ * own fighter, local actor 0 of a relay, shows `localLook` as it changes
+ * rather than waiting for the server's relay; a match shows the look each
+ * seat locked on joining. */
 export function resolveRosterSpecs(
   kits: Kit[],
   localLook: Appearance,
   practiceLooks: readonly Appearance[],
   remoteLooks: readonly (Appearance | null)[] | null,
+  ownLookLive = false,
 ): RenderSpec[] {
   if (!kits.length) return [];
   const resolveOne = (look: Appearance): RenderSpec | null => {
@@ -450,6 +481,7 @@ export function resolveRosterSpecs(
   };
   if (remoteLooks !== null) {
     return remoteLooks
+      .map((look, actor) => (ownLookLive && actor === 0 ? localLook : look))
       .map((look) => resolveOne(look ?? defaultAppearance))
       .filter((spec): spec is RenderSpec => spec !== null);
   }

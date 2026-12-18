@@ -84,6 +84,22 @@ casts = 16
 auras = 48
 auras_per_unit = 3
 ground = 16
+# The second generation (ADR 0130): live particles at once (the oldest
+# goes), and sprites and mesh effects drawn a frame (the rest skipped).
+particles = 1200
+fx_sprites = 192
+fx_meshes = 48
+
+# The second generation's painted sprites and effect shapes (ADR 0130):
+# `texture` is `layers` squares of `layer_size` pixels stacked top to
+# bottom (scripts/vfx/make_effect_textures.py; red heat, green erosion,
+# alpha coverage), `noise` always first, and `shapes` one mesh per shape
+# (scripts/vfx/build_vfx_shapes.py). Emitters name a layer as `sprite`.
+[fx_assets]
+texture = "vfx/effects.png"
+layer_size = 256
+layers = ["noise", "glow", "flare", "spark", "ember", "smoke", "wisp", "crack", "ring", "streak", "energy", "shard", "circle", "flame", "burst", "mote"]
+shapes = "vfx/shapes.glb"
 
 # Where effects sit on a body, in metres from a unit's feet: the struck
 # point (the chest), and the hand a cast glows in and a projectile leaves
@@ -91,6 +107,7 @@ ground = 16
 [body]
 chest = 1.2
 hand = [-0.18, 1.3, 0.4]
+head = 1.7
 
 # Every school of assets/data/combat.toml, and "None" for schoolless
 # abilities: its two swatches and the look an ability without `vfx_id`
@@ -1072,247 +1089,282 @@ body = "ghoul-eyes"
 
 # ---- The Riftcaller (Phase 3 step e; docs/classes/riftcaller.md) -------
 #
+# The first class drawn in the second-generation form (ADR 0130): every
+# look below is a `[fx.<id>]` whose moments run `[emitters.rc-*]`
+# (particles, painted sprites and mesh effects, further down).
 # Rifts are cold seams of white-blue light: a white core (sky-7, sky-8)
 # over a deep sky-blue glow (sky-2 to -4), colder and bluer than the
 # Nightblade's violet moonlight and the Necromancer's bone. Its arcane fire
 # burns along those seams: the damage arts (Rift Bolt, Sundering Lance,
-# Seam Collapse, Fold Shut), Seamrend and Brimming keep a white or ember
-# core over an ember glow (ember-3 to -5), and Ashfall Breach rains ember
-# over amber (ember-5 over gold-3), told apart from the Sunwarden's forge
-# gold by its colder rift-white edges elsewhere in the kit and its own
-# shapes. A Tear (its anchor, below) is a white-blue seam with a violet
-# glow inside an edge of its side's colour, seen by both teams.
+# Seam Collapse, Fold Shut), Seamrend and Brimming keep a white core over
+# an ember glow (ember-4) with gold sparks, and Ashfall Breach rains ember
+# over amber (ember-5 over gold-3). Violet shows only inside a Tear (its
+# anchor, below).
+# The roles read apart by their shapes as much as their colours:
+# - damage burns: ember fire, sparks flying, flames licking, flares;
+# - control binds the target: seams cracking about it, rings, shells and
+#   veils closing on it, motes held still;
+# - defensive wraps the Riftcaller: slow shells, panes and swirls, cool;
+# - mobility streaks: a beam of light from where it was to where it is,
+#   a seam at each end, motes skating at the feet;
+# - utility marks the ground or the ally: circles, domes, panes, a shatter.
 # Every spell plays the cast gesture; Stepthrough and Frictionless play
 # none (no step or sprint clip; the run plays from the movement). It holds
 # nothing: a caster with no weapon of its own (ADR 0127), and no swings.
-# Moves read by their parts: a teleport or swap streaks from where its unit
-# left to where it landed (Stepthrough, Misplace, Crossing Seam), a
-# knockback or pull leaves a ribbon behind the unit moved (Repulse Seam,
-# Seam Collapse).
 # Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
 
-# Rift Bolt: the basic cast, an ember bolt flying from a slit in the air,
-# white at its heart, a small burst of sparks.
-[vfx.rift-bolt]
-tint = { core = "sky-8", glow = "ember-4" }
+# Rift Bolt: the basic 1.5 s cast. Embers drawn into a glow at the hand
+# as it fills, a seam torn in the air as it looses, a white-hot flare
+# trailing ember fire and sparks, and a burst of fire and sparks.
+[fx.rift-bolt]
+role = "damage"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast"
-cast = { size = 0.18, pulse_hz = 2.5, flash_ms = 220, brightness = 2.0 }
-projectile = { shape = "shard", size = 0.16, speed = 34.0, max_flight_ms = 360, arc = 0.1, tail = 1.8, brightness = 2.4 }
-impact = { shards = 6, size = 0.42, duration_ms = 260, brightness = 2.0 }
+cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
+projectile = { emit = ["rc-bolt-core", "rc-bolt-tail", "rc-bolt-flame", "rc-bolt-sparks"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
+impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-embers"], duration_ms = 320 }
 
-# Score the Air: a quick scratch of white-blue at the hand; the Tear it
-# opens draws its own look (the anchor, below).
-[vfx.score-the-air]
-tint = { core = "sky-8", glow = "sky-3" }
+# Score the Air: a quick white-blue scratch torn in the air before the
+# hand and a scatter of motes; the Tear it opens draws its own look.
+[fx.score-the-air]
+role = "damage"
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
+cast = { emit = ["rc-scratch", "rc-scratch-motes"], flash_ms = 300 }
 
-# Sundering Lance: the 2 s heavy cast, a long lance of folded space with
-# an ember edge (the kit's biggest flight), and frayed ember seams slowly
-# drifting about the chest while Unravelled lowers healing.
-[vfx.sundering-lance]
-tint = { core = "sky-8", glow = "ember-3" }
+# Sundering Lance: the 2 s heavy cast. A seam at the hand opening wider as
+# the cast fills, embers pouring into it; then a lance of folded space from
+# the hand to its burning head (the kit's biggest flight), a wide burst
+# with a ring on the floor; and frayed ember seams drifting about the
+# chest while Unravelled lowers healing.
+[fx.sundering-lance]
+role = "damage"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast"
-cast = { size = 0.28, pulse_hz = 3.0, flash_ms = 260, brightness = 2.6 }
-projectile = { shape = "shard", size = 0.38, speed = 26.0, max_flight_ms = 440, arc = 0.0, tail = 2.6, brightness = 3.0 }
-impact = { shards = 12, size = 0.95, duration_ms = 420, brightness = 2.8 }
-aura = { motes = 5, radius = 0.26, height = 1.05, size = 0.05, spin = -0.12, bob = 0.04, brightness = 1.2 }
+cast = { emit = ["rc-hand-glow", "rc-gather-seam", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
+projectile = { emit = ["rc-lance-beam", "rc-lance-head", "rc-bolt-flame"], speed = 26.0, max_flight_ms = 440 }
+impact = { emit = ["rc-hit-flare-big", "rc-hit-sparks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 480 }
+aura = { emit = ["rc-fray-seams", "rc-fray-embers"] }
 
-# Seam Collapse: a five-pointed ember glyph burns in each Tear's 5 m
-# circle as it flares (its 0.4 s warning, drawn round each flaring Tear),
-# then a burst on each enemy caught and an ember ribbon behind each one
-# pulled in.
-[vfx.seam-collapse]
-tint = { core = "sky-8", glow = "ember-4" }
+# Seam Collapse: each Tear's 5 m circle flares as a burning ring with
+# seams racing in toward it (its 0.4 s warning), then a burst on each
+# enemy caught and an ember ribbon behind each one pulled in.
+[fx.seam-collapse]
+role = "damage"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast"
-cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.4 }
-impact = { shards = 10, size = 0.75, duration_ms = 340, brightness = 2.4 }
-ground = { points = 5, size = 0.95, width = 0.1, spin = -0.4, phases = [1.0, 2.0, 0.8], brightness = 1.8 }
-trail = { width = 0.35, duration_ms = 360, height = 0.9, brightness = 2.0 }
+cast = { emit = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
+ground = { emit = ["rc-collapse-circle", "rc-collapse-cracks"], phases = [1.0, 2.0, 0.8] }
+impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-cracks"], duration_ms = 320 }
+trail = { emit = ["rc-trail-wisps", "rc-trail-embers"], duration_ms = 360, height = 0.9 }
 
-# Seamrend: the burst tell, bright split seams of white and ember turning
-# wide and quick about the whole body for the 12 s.
-[vfx.seamrend]
-tint = { core = "sky-8", glow = "ember-5" }
+# Seamrend: the burst tell. A flare at the chest, then a split seam of
+# white and ember spiralling up the whole body, seams and embers flying
+# off it, for the 12 s.
+[fx.seamrend]
+role = "damage"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast"
-cast = { size = 0.36, pulse_hz = 0.0, flash_ms = 320, brightness = 2.8 }
-aura = { motes = 8, radius = 0.5, height = 1.15, size = 0.07, spin = 0.75, bob = 0.45, brightness = 2.0 }
+cast = { emit = ["rc-chest-flare", "rc-flash-sparks"], flash_ms = 320 }
+aura = { emit = ["rc-rend-swirl", "rc-rend-seams", "rc-rend-embers"] }
 
-# Ashfall Breach: a slow nine-pointed glyph of ember and amber in the 4 m
-# ring for the 4 s, and a burst of falling embers on each enemy struck
-# each second.
-[vfx.ashfall-breach]
-tint = { core = "ember-5", glow = "gold-3" }
+# Ashfall Breach: a burning ring of ember and amber in the 4 m circle for
+# the 4 s, embers raining into it under a pall of smoke, and a burst of
+# falling embers on each enemy struck each second.
+[fx.ashfall-breach]
+role = "damage"
+tint = { core = "gold-5", glow = "ember-4", accent = "gold-3" }
 clip = "cast"
-cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
-impact = { shards = 8, size = 0.55, duration_ms = 300, periodic = 0.45, brightness = 2.0 }
-ground = { points = 9, size = 0.92, width = 0.08, spin = 0.08, phases = [0.8, 1.6, 1.3], brightness = 1.6 }
+cast = { emit = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
+ground = { emit = ["rc-ash-circle", "rc-ash-rain", "rc-ash-smoke"], phases = [0.8, 1.6, 1.3] }
+impact = { emit = ["rc-ash-flare", "rc-ash-burst"], duration_ms = 360, periodic = 0.45 }
 
-# Fold Shut: the execute, no flight; space snaps shut on the target in
-# the kit's widest burst, white over ember.
-[vfx.fold-shut]
-tint = { core = "sky-8", glow = "ember-5" }
+# Fold Shut: the execute, no flight. After the 1 s cast, space snaps shut
+# on the target: a shell of light collapsing onto the chest, then the
+# kit's widest burst of fire, seams and sparks.
+[fx.fold-shut]
+role = "damage"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast"
-cast = { size = 0.26, pulse_hz = 4.0, flash_ms = 240, brightness = 2.6 }
-impact = { shards = 16, size = 1.0, duration_ms = 440, brightness = 3.0 }
+cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
+impact = { emit = ["rc-fold-shell", "rc-fold-flare", "rc-fold-sparks", "rc-hit-cracks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 560 }
 
-# Unthread: a thin, fast white thread pulled to the caster's throat and a
-# small scatter (told apart from Rift Bolt's ember shard by its speed, size
-# and colour).
-[vfx.unthread]
-tint = { core = "sky-7", glow = "sky-2" }
+# Unthread: the interrupt. A thin, fast white thread drawn tight from the
+# hand to the target, and the cast snapping: cold sparks and seams.
+[fx.unthread]
+role = "control"
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 1.8 }
-projectile = { shape = "shard", size = 0.08, speed = 52.0, max_flight_ms = 240, arc = 0.0, tail = 2.0, brightness = 2.2 }
-impact = { shards = 9, size = 0.45, duration_ms = 260, brightness = 2.0 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 240 }
+projectile = { emit = ["rc-thread-beam", "rc-thread-head"], speed = 52.0, max_flight_ms = 240 }
+impact = { emit = ["rc-hit-cracks", "rc-cold-sparks"], duration_ms = 300 }
 
-# Pocket Fold: the stun, a folded pocket of space; a burst on the target,
-# then a wide shell of white-blue motes slowly turning and rising about the
-# whole body for the 3 s.
-[vfx.pocket-fold]
-tint = { core = "sky-8", glow = "sky-3" }
+# Pocket Fold: the stun. Seams crack about the target, then a pocket of
+# folded space closes round the whole body, a shell slowly turning with
+# motes rising inside it, for the 3 s.
+[fx.pocket-fold]
+role = "control"
+tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.2 }
-impact = { shards = 10, size = 0.7, duration_ms = 320, brightness = 2.2 }
-aura = { motes = 9, radius = 0.62, height = 0.9, size = 0.06, spin = -0.3, bob = 0.5, brightness = 1.5 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 240 }
+impact = { emit = ["rc-hit-cracks", "rc-pocket-snap", "rc-cold-sparks"], duration_ms = 360 }
+aura = { emit = ["rc-pocket-shell", "rc-pocket-motes"] }
 
 # Elsewhere: the 1.7 s cast, a slow pale orb drifting high to the target,
-# then the target half out of the world: faint motes high and loose
-# about it, rising and falling, while it is incapacitated.
-[vfx.elsewhere]
-tint = { core = "sky-7", glow = "sky-2" }
+# then the target half out of the world: a patchy dark veil over it and
+# loose wisps rising and falling about it, while it is incapacitated.
+[fx.elsewhere]
+role = "control"
+tint = { core = "sky-7", glow = "sky-2", accent = "sky-5" }
 clip = "cast"
-cast = { size = 0.22, pulse_hz = 1.2, flash_ms = 240, brightness = 1.8 }
-projectile = { shape = "orb", size = 0.15, speed = 16.0, max_flight_ms = 500, arc = 0.9, tail = 1.0, brightness = 1.6 }
-impact = { shards = 6, size = 0.52, duration_ms = 340, brightness = 1.6 }
-aura = { motes = 5, radius = 0.48, height = 1.6, size = 0.06, spin = 0.12, bob = 0.62, brightness = 1.0 }
+cast = { emit = ["rc-hand-glow", "rc-hand-motes"], flash = ["rc-flash-motes"], flash_ms = 240 }
+projectile = { emit = ["rc-orb-core", "rc-orb-wisps"], speed = 16.0, max_flight_ms = 500, arc = 0.9 }
+impact = { emit = ["rc-hit-cracks", "rc-soft-flare"], duration_ms = 360 }
+aura = { emit = ["rc-away-veil", "rc-away-wisps"] }
 
-# Soundless Rift: a small fast ring at the throat, the sound swallowed,
-# for the 3 s silence.
-[vfx.soundless-rift]
-tint = { core = "sky-7", glow = "sky-3" }
+# Soundless Rift: the silence. A small ring snaps shut at the throat and
+# keeps turning there, quick, for the 3 s, motes held still about it.
+[fx.soundless-rift]
+role = "control"
+tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
-impact = { shards = 7, size = 0.4, duration_ms = 260, brightness = 1.8 }
-aura = { motes = 4, radius = 0.17, height = 1.55, size = 0.045, spin = 1.3, bob = 0.0, brightness = 1.4 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 220 }
+impact = { emit = ["rc-hush-snap", "rc-cold-sparks"], duration_ms = 300 }
+aura = { emit = ["rc-hush-ring", "rc-hush-motes"] }
 
-# Stretched Mile: a slow pale grain to the target, and long white-blue
-# motes drawn out about its feet, barely turning, while the slow lasts.
-[vfx.stretched-mile]
-tint = { core = "sky-7", glow = "sky-4" }
+# Stretched Mile: the slow. A slow pale grain to the target, and long
+# white-blue streaks drawn out on the floor about its feet, barely
+# turning, while the slow lasts.
+[fx.stretched-mile]
+role = "control"
+tint = { core = "sky-7", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
-projectile = { shape = "orb", size = 0.11, speed = 20.0, max_flight_ms = 400, arc = 0.2, tail = 1.4, brightness = 1.6 }
-impact = { shards = 5, size = 0.35, duration_ms = 260, brightness = 1.4 }
-aura = { motes = 6, radius = 0.55, height = 0.05, size = 0.05, spin = -0.05, bob = 0.0, brightness = 1.1 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 220 }
+projectile = { emit = ["rc-grain", "rc-grain-tail"], speed = 20.0, max_flight_ms = 400, arc = 0.2 }
+impact = { emit = ["rc-hit-cracks", "rc-soft-flare"], duration_ms = 300 }
+aura = { emit = ["rc-drag-streaks", "rc-drag-circle"] }
 
-# Repulse Seam: space bursting out, a wide low ring swept round the
-# Riftcaller through the 6 m, a white-blue ribbon behind each enemy thrown
-# and quick motes at its feet while slowed (told apart from Stretched
-# Mile's long still ones).
-[vfx.repulse-seam]
-tint = { core = "sky-8", glow = "sky-4" }
+# Repulse Seam: space bursting out. A wide ring and a wave of dust swept
+# out round the Riftcaller through the 6 m, a white-blue ribbon behind
+# each enemy thrown, and quick motes at its feet while slowed (told apart
+# from Stretched Mile's long still streaks).
+[fx.repulse-seam]
+role = "control"
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.4 }
-swing = { arc = 360.0, radius = 3.0, width = 0.6, height = 0.6, tilt = 0.0, duration_ms = 380, brightness = 2.2 }
-impact = { shards = 6, size = 0.45, duration_ms = 260, brightness = 1.8 }
-aura = { motes = 3, radius = 0.32, height = 0.12, size = 0.06, spin = 0.9, bob = 0.1, brightness = 1.3 }
-trail = { width = 0.4, duration_ms = 420, height = 1.0, brightness = 2.0 }
+cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 300 }
+swing = { emit = ["rc-repulse-ring", "rc-repulse-dust", "rc-repulse-sparks"], duration_ms = 420 }
+impact = { emit = ["rc-soft-flare", "rc-cold-sparks"], duration_ms = 260 }
+trail = { emit = ["rc-trail-wisps"], duration_ms = 420 }
+aura = { emit = ["rc-slow-motes"] }
 
-# Misplace: the signature, a bright streak from where the enemy stood to
-# the Tear it is thrown onto (the Tear closes), and a thick still ring of
-# motes pinning its feet while the root lasts.
-[vfx.misplace]
-tint = { core = "sky-8", glow = "sky-2" }
+# Misplace: the signature. A beam of light from where the enemy stood to
+# the Tear it is thrown onto, a seam at each end, and a ring of seams
+# standing about its feet, pinning them, while the root lasts.
+[fx.misplace]
+role = "control"
+tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
-impact = { shards = 9, size = 0.6, duration_ms = 320, brightness = 2.0 }
-aura = { motes = 10, radius = 0.36, height = 0.05, size = 0.05, spin = 0.0, bob = 0.0, brightness = 1.4 }
-trail = { width = 0.6, duration_ms = 520, height = 1.0, brightness = 2.4 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 260 }
+impact = { emit = ["rc-hit-cracks", "rc-soft-flare"], duration_ms = 320 }
+trail = { emit = ["rc-streak-beam", "rc-streak-from", "rc-streak-to", "rc-streak-motes"], duration_ms = 520 }
+aura = { emit = ["rc-pin-ring", "rc-pin-seams"] }
 
-# Interstice: in the gap between places, a dim, loose cloud of motes about
-# the whole body, rising and falling, for up to 4 s.
-[vfx.interstice]
-tint = { core = "sky-7", glow = "sky-1" }
+# Interstice: in the gap between places. A flare, then a shell of light
+# whose edges burn away and knit again round the whole body, and a loose
+# cloud of motes rising and falling, for up to 4 s.
+[fx.interstice]
+role = "defensive"
+tint = { core = "sky-7", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.34, pulse_hz = 0.0, flash_ms = 320, brightness = 2.4 }
-aura = { motes = 12, radius = 0.7, height = 1.0, size = 0.055, spin = 0.2, bob = 0.65, brightness = 0.9 }
+cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 320 }
+aura = { emit = ["rc-gap-shell", "rc-gap-motes"] }
 
-# Warp Mantle: three large bent panes of space slowly turning about the
-# chest while the mantle holds.
-[vfx.warp-mantle]
-tint = { core = "sky-6", glow = "sky-3" }
+# Warp Mantle: three tall bent panes of space slowly turning about the
+# Riftcaller while the mantle holds.
+[fx.warp-mantle]
+role = "defensive"
+tint = { core = "sky-7", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
-aura = { motes = 3, radius = 0.72, height = 1.3, size = 0.12, spin = -0.45, bob = 0.08, brightness = 1.4 }
+cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 280 }
+aura = { emit = ["rc-mantle-a", "rc-mantle-b", "rc-mantle-c"] }
 
-# Reknit: torn seams stitched shut, a white-blue burst as it heals at once,
-# a smaller one on each pulse, and quick stitches at the chest while it
-# heals over time.
-[vfx.reknit]
-tint = { core = "sky-7", glow = "sky-4" }
+# Reknit: torn seams stitched shut. Seams drawn into the chest and a soft
+# glow as it heals at once, a smaller one on each pulse, and quick
+# stitches sparking at the chest while it heals over time.
+[fx.reknit]
+role = "defensive"
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
-impact = { shards = 7, size = 0.6, duration_ms = 400, periodic = 0.4, brightness = 1.8 }
-aura = { motes = 4, radius = 0.22, height = 1.25, size = 0.05, spin = 0.55, bob = 0.25, brightness = 1.3 }
+cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 260 }
+impact = { emit = ["rc-mend-glow", "rc-mend-seams", "rc-mend-motes"], duration_ms = 420, periodic = 0.4 }
+aura = { emit = ["rc-stitch-sparks"] }
 
-# Stepthrough: a white-blue streak from where it stood to the Tear it
-# steps out of, or 10 m forward (no clip: the run plays from the movement).
-[vfx.stepthrough]
-tint = { core = "sky-8", glow = "sky-3" }
-cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
-trail = { width = 0.55, duration_ms = 480, height = 1.0, brightness = 2.2 }
+# Stepthrough: a beam of light from where it stood to the Tear it steps
+# out of, or 10 m forward, a seam at each end (no clip: the run plays from
+# the movement).
+[fx.stepthrough]
+role = "mobility"
+tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
+cast = { emit = ["rc-feet-flash"], flash_ms = 220 }
+trail = { emit = ["rc-streak-beam", "rc-streak-from", "rc-streak-to", "rc-streak-motes"], duration_ms = 480 }
 
-# Frictionless: many quick, small white motes skating round the feet for
-# the 5 s (no clip: the run plays from the movement).
-[vfx.frictionless]
-tint = { core = "sky-8", glow = "sky-4" }
-cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
-aura = { motes = 8, radius = 0.4, height = 0.14, size = 0.045, spin = 2.0, bob = 0.02, brightness = 1.5 }
+# Frictionless: many quick, small white motes and sparks skating round
+# the feet for the 5 s (no clip: the run plays from the movement).
+[fx.frictionless]
+role = "mobility"
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
+cast = { emit = ["rc-feet-flash"], flash_ms = 220 }
+aura = { emit = ["rc-skate-motes", "rc-skate-sparks"] }
 
-# Pare Away: a thin shard of space and a wide shatter of white on the
-# target, the layer it peels off.
-[vfx.pare-away]
-tint = { core = "sky-8", glow = "sky-4" }
+# Pare Away: the purge. A thin shard of space, and a wide shatter of
+# white glass shards falling from the target, the layer it peels off.
+[fx.pare-away]
+role = "utility"
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.8 }
-projectile = { shape = "shard", size = 0.14, speed = 40.0, max_flight_ms = 300, arc = 0.05, tail = 1.2, brightness = 2.2 }
-impact = { shards = 15, size = 0.9, duration_ms = 380, brightness = 2.4 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 220 }
+projectile = { emit = ["rc-shard-head", "rc-cold-trail"], speed = 40.0, max_flight_ms = 300, arc = 0.05 }
+impact = { emit = ["rc-shatter", "rc-soft-flare", "rc-cold-sparks"], duration_ms = 380 }
 
 # Crossing Seam: both units streak along the seam they swap through, then
 # four white-blue panes turn backwards high about the ally's shoulders
 # while it takes less damage.
-[vfx.crossing-seam]
-tint = { core = "sky-7", glow = "sky-3" }
+[fx.crossing-seam]
+role = "utility"
+tint = { core = "sky-7", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.2 }
-aura = { motes = 4, radius = 0.62, height = 1.5, size = 0.09, spin = -0.6, bob = 0.2, brightness = 1.5 }
-trail = { width = 0.45, duration_ms = 480, height = 1.0, brightness = 2.2 }
+cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 260 }
+trail = { emit = ["rc-streak-beam", "rc-streak-from", "rc-streak-to", "rc-streak-motes"], duration_ms = 480 }
+aura = { emit = ["rc-cross-a", "rc-cross-b", "rc-cross-c", "rc-cross-d"] }
 
-# Bent Haven: a slow eight-pointed glyph of white-blue in the 5 m dome for
-# the 6 s, and a few motes bending about each unit it holds, ally or
-# enemy, at the waist.
-[vfx.bent-haven]
-tint = { core = "sky-7", glow = "sky-2" }
+# Bent Haven: a slow white-blue ring on the floor and a faint dome of bent
+# space over the 5 m for the 6 s, motes rising inside it, and a few motes
+# bending about each unit it holds, ally or enemy, at the waist.
+[fx.bent-haven]
+role = "utility"
+tint = { core = "sky-7", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { size = 0.26, pulse_hz = 0.0, flash_ms = 280, brightness = 2.0 }
-ground = { points = 8, size = 0.97, width = 0.07, spin = 0.03, phases = [0.8, 1.4, 1.1], brightness = 1.4 }
-aura = { motes = 3, radius = 0.5, height = 0.75, size = 0.06, spin = 0.25, bob = 0.3, brightness = 1.1 }
+cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 280 }
+ground = { emit = ["rc-haven-circle", "rc-haven-dome", "rc-haven-motes"], phases = [0.8, 1.4, 1.1] }
+aura = { emit = ["rc-bend-motes"] }
 
 # Brimming (its hidden passive ability): at 80 Flux or more, ember sparks
-# crackling quick and jumping about the head and shoulders, the tell that a
-# spender is coming.
-[vfx.brimming]
-tint = { core = "ember-6", glow = "ember-4" }
-aura = { motes = 6, radius = 0.3, height = 1.5, size = 0.045, spin = 1.8, bob = 0.35, brightness = 1.8 }
+# jumping and small flames licking about the head and shoulders, the tell
+# that a spender is coming.
+[fx.brimming]
+role = "utility"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
+aura = { emit = ["rc-brim-sparks", "rc-brim-flames"] }
 
-# A Tear's own look (the anchor): its white-blue core over a violet glow
-# (the edge round it stays its side's colour, anchor_markers.rs), and a few
-# sparks drifting about it while it hangs.
-[vfx.tear]
-tint = { core = "sky-8", glow = "arcane-4" }
-aura = { motes = 3, radius = 0.3, height = 0.85, size = 0.04, spin = 0.25, bob = 0.35, brightness = 1.4 }
+# A Tear's own look (the anchor): a white-blue seam standing in the air
+# over a violet glow (the edge round it stays its side's colour,
+# anchor_markers.rs), and a few sparks drifting about it while it hangs.
+[fx.tear]
+role = "utility"
+tint = { core = "sky-8", glow = "arcane-4", accent = "sky-6" }
+aura = { emit = ["rc-tear-seam", "rc-tear-glow", "rc-tear-sparks"] }
 
 # Per ground anchor kind (ADR 0117, 0127): `look`, the look whose tint
 # colours the anchor's core (its edge stays the colour of its owner's
@@ -1321,6 +1373,1562 @@ aura = { motes = 3, radius = 0.3, height = 0.85, size = 0.04, spin = 0.25, bob =
 # both teams). A kind without an entry draws its edge alone.
 [anchors.tear]
 look = "tear"
+
+# ---- The Riftcaller's emitters (ADR 0130) -------------------------------
+#
+# Every colour is the look's: `core` (the hot heart), `glow` (the body),
+# `accent`, `white`, or a palette swatch. Sizes are metres across; curves
+# run over a particle's life (or a cast's progress, `over = "progress"`).
+# Sprites are layers of `[fx_assets]`; the shapes are assets/vfx/shapes.glb.
+
+# -- At the hand, as a cast fills or looses
+
+# A glow gathering at the hand, growing as the cast fills.
+[emitters.rc-hand-glow]
+kind = "sprite"
+sprite = "glow"
+at = "hand"
+over = "progress"
+size = [0.3, 0.65]
+brightness = [1.6, 3.2]
+distort = 0.15
+scroll = [0.3, 0.8]
+
+# Embers drawn into the hand from all about it.
+[emitters.rc-gather-embers]
+kind = "particles"
+sprite = "ember"
+at = "hand"
+shape = "sphere"
+radius = 0.7
+direction = "in"
+rate = 30
+life = [0.42, 0.48]
+speed = [1.4, 1.6]
+size = [0.085, 0.221]
+spin = [-4.0, 4.0]
+color = ["glow", "accent"]
+brightness = [1.0, 3.0]
+
+# White-blue motes drawn into the hand.
+[emitters.rc-hand-motes]
+kind = "particles"
+sprite = "mote"
+at = "hand"
+shape = "sphere"
+radius = 0.45
+direction = "in"
+rate = 16
+life = [0.36, 0.42]
+speed = [1.0, 1.2]
+size = [0.068, 0.17]
+color = ["accent", "core"]
+brightness = [1.0, 2.6]
+
+# The lance's seam at the hand, opening wider and brighter as the cast fills.
+[emitters.rc-gather-seam]
+kind = "mesh"
+mesh = "seam"
+sprite = "energy"
+at = "hand"
+offset = [0.0, -0.4, 0.15]
+orient = "camera"
+over = "progress"
+size = [0.3, 0.85]
+scale = [4.0, 1.0, 1.0]
+hot = "core"
+brightness = [2.0, 4.5]
+dissolve = [0.5, 0.0]
+edge = 2.5
+uv_scroll = [2.0, 0.0]
+
+# A seam torn in the air at the hand as a spell looses.
+[emitters.rc-slit]
+kind = "mesh"
+mesh = "seam"
+sprite = "energy"
+at = "hand"
+offset = [0.0, -0.3, 0.15]
+orient = "camera"
+life = [0.26, 0.26]
+size = [0.45, 0.7, 0.6]
+scale = [3.0, 1.0, 1.0]
+brightness = [4.5, 3.0, 0.0]
+dissolve = [0.0, 0.25, 0.9]
+edge = 2.0
+uv_scroll = [1.5, 0.0]
+
+# Sparks flung forward from the hand as a spell looses.
+[emitters.rc-flash-sparks]
+kind = "particles"
+sprite = "spark"
+at = "hand"
+burst = 14
+direction = "forward"
+cone = 60.0
+life = [0.2, 0.4]
+speed = [3.0, 6.0]
+drag = 4.0
+gravity = 3.0
+align = "velocity"
+stretch = 0.05
+size = [0.204, 0.0]
+color = ["accent", "glow"]
+brightness = [3.0, 1.0]
+
+# White-blue motes scattering from the hand as a spell looses.
+[emitters.rc-flash-motes]
+kind = "particles"
+sprite = "mote"
+at = "hand"
+burst = 10
+direction = "forward"
+cone = 70.0
+life = [0.25, 0.4]
+speed = [1.0, 2.5]
+drag = 3.0
+size = [0.17, 0.0]
+color = ["core", "accent"]
+brightness = [3.0, 1.0]
+
+# Score the Air's scratch: a long seam torn sideways before the hand.
+[emitters.rc-scratch]
+kind = "mesh"
+mesh = "seam"
+sprite = "energy"
+at = "hand"
+offset = [0.0, -0.1, 0.35]
+orient = "camera"
+tilt = 70.0
+life = [0.3, 0.3]
+size = [0.3, 1.1, 1.0]
+scale = [3.0, 1.0, 1.0]
+brightness = [5.0, 3.0, 0.0]
+dissolve = [0.0, 0.2, 0.95]
+edge = 2.5
+uv_scroll = [3.0, 0.0]
+
+[emitters.rc-scratch-motes]
+kind = "particles"
+sprite = "mote"
+at = "hand"
+offset = [0.0, 0.0, 0.35]
+shape = "sphere"
+radius = 0.3
+burst = 16
+direction = "random"
+life = [0.3, 0.55]
+speed = [0.4, 1.4]
+drag = 2.0
+size = [0.204, 0.0]
+color = ["core", "accent"]
+brightness = [3.0, 0.8]
+
+# A flare at the chest as a self-cast spell takes hold.
+[emitters.rc-chest-flare]
+kind = "sprite"
+sprite = "flare"
+at = "chest"
+life = [0.3, 0.3]
+size = [0.6, 1.6, 1.8]
+spin = [1.5, 1.5]
+hot = "core"
+brightness = [4.0, 2.0, 0.0]
+dissolve = [0.0, 0.3, 0.9]
+edge = 2.0
+
+# A flash at the feet as a move starts.
+[emitters.rc-feet-flash]
+kind = "sprite"
+sprite = "burst"
+at = "feet"
+align = "ground"
+life = [0.22, 0.22]
+size = [0.6, 1.6]
+hot = "core"
+brightness = [3.5, 0.0]
+dissolve = [0.0, 0.8]
+edge = 2.0
+
+# -- In flight
+
+# Rift Bolt's white-hot heart.
+[emitters.rc-bolt-core]
+kind = "sprite"
+sprite = "flare"
+life = [0.15, 0.15]
+size = [0.55, 0.7, 0.55]
+spin = [8.0, 8.0]
+hot = "core"
+brightness = [4.0]
+
+# A painted streak behind the head, along its flight.
+[emitters.rc-bolt-tail]
+kind = "sprite"
+sprite = "streak"
+offset = [0.0, 0.0, -0.55]
+align = "velocity"
+stretch = 1.0
+life = [0.2, 0.2]
+size = [0.3]
+color = ["glow"]
+hot = "accent"
+brightness = [3.0]
+distort = 0.2
+scroll = [-3.0, 0.0]
+
+# Ember fire streaming off behind the head.
+[emitters.rc-bolt-flame]
+kind = "particles"
+sprite = "ember"
+shape = "sphere"
+radius = 0.06
+direction = "back"
+cone = 25.0
+rate = 150
+life = [0.18, 0.3]
+speed = [0.5, 1.5]
+size = [0.32, 0.18, 0.0]
+size_jitter = 0.3
+spin = [-6.0, 6.0]
+color = ["accent", "glow", "ember-2"]
+brightness = [3.0, 1.5, 0.6]
+dissolve = [0.0, 0.3, 0.9]
+distort = 0.25
+scroll = [0.0, 2.0]
+edge = 2.0
+
+[emitters.rc-bolt-sparks]
+kind = "particles"
+sprite = "spark"
+direction = "random"
+rate = 40
+life = [0.15, 0.3]
+speed = [1.0, 2.5]
+align = "velocity"
+stretch = 0.08
+size = [0.136, 0.0]
+color = ["core", "accent"]
+brightness = [3.0]
+
+# Sundering Lance: a lance of folded space from the hand to its head.
+[emitters.rc-lance-beam]
+kind = "mesh"
+mesh = "beam"
+sprite = "energy"
+orient = "path"
+life = [0.44, 0.44]
+size = [1.0]
+scale = [0.12, 1.0, 0.12]
+hot = "core"
+brightness = [3.5]
+distort = 0.2
+scroll = [2.0, 0.0]
+uv_scroll = [-4.0, 0.0]
+uv_tile = [3.0, 1.0]
+edge = 2.0
+
+[emitters.rc-lance-head]
+kind = "sprite"
+sprite = "flare"
+life = [0.12, 0.12]
+size = [0.85, 1.05, 0.85]
+spin = [10.0, 10.0]
+hot = "core"
+brightness = [5.0]
+
+# Unthread: a thin white thread drawn tight from the hand.
+[emitters.rc-thread-beam]
+kind = "mesh"
+mesh = "beam"
+sprite = "energy"
+orient = "path"
+life = [0.24, 0.24]
+size = [1.0]
+scale = [0.035, 1.0, 0.035]
+color = ["core"]
+hot = "white"
+brightness = [4.0]
+uv_scroll = [-6.0, 0.0]
+uv_tile = [4.0, 1.0]
+
+[emitters.rc-thread-head]
+kind = "sprite"
+sprite = "mote"
+life = [0.1, 0.1]
+size = [0.65]
+color = ["accent"]
+brightness = [4.0]
+
+# Elsewhere: a slow pale orb, loose wisps trailing it.
+[emitters.rc-orb-core]
+kind = "sprite"
+sprite = "glow"
+life = [0.6, 0.6]
+size = [0.45, 0.6, 0.45]
+color = ["accent"]
+brightness = [3.0]
+distort = 0.3
+scroll = [0.5, 0.5]
+
+[emitters.rc-orb-wisps]
+kind = "particles"
+sprite = "wisp"
+shape = "sphere"
+radius = 0.15
+direction = "random"
+rate = 30
+life = [0.4, 0.7]
+speed = [0.1, 0.4]
+size = [0.3, 0.45, 0.0]
+spin = [-1.0, 1.0]
+color = ["accent", "glow"]
+brightness = [2.0, 0.8]
+dissolve = [0.0, 0.8]
+edge = 1.5
+
+# Stretched Mile: a slow pale grain, a long streak behind it.
+[emitters.rc-grain]
+kind = "sprite"
+sprite = "mote"
+life = [0.2, 0.2]
+size = [0.55]
+color = ["accent"]
+brightness = [3.5]
+
+[emitters.rc-grain-tail]
+kind = "particles"
+sprite = "spark"
+direction = "back"
+cone = 5.0
+rate = 60
+life = [0.25, 0.35]
+speed = [0.2, 0.5]
+align = "velocity"
+stretch = 0.5
+size = [0.204, 0.0]
+color = ["accent", "glow"]
+brightness = [2.5, 0.5]
+
+# Pare Away: a thin shard of space, sparks trailing it.
+[emitters.rc-shard-head]
+kind = "sprite"
+sprite = "shard"
+align = "velocity"
+stretch = 0.2
+life = [0.1, 0.1]
+size = [0.6]
+hot = "core"
+brightness = [3.5]
+
+[emitters.rc-cold-trail]
+kind = "particles"
+sprite = "spark"
+direction = "random"
+rate = 50
+life = [0.12, 0.25]
+speed = [0.5, 1.5]
+align = "velocity"
+stretch = 0.08
+size = [0.119, 0.0]
+color = ["core", "accent"]
+brightness = [3.0]
+
+# -- On the target
+
+# A burst of fire where a damage spell lands.
+[emitters.rc-hit-flare]
+kind = "sprite"
+sprite = "burst"
+life = [0.3, 0.3]
+size = [0.5, 1.3, 1.5]
+spin = [2.0, 2.0]
+hot = "core"
+brightness = [5.0, 2.5, 0.0]
+dissolve = [0.0, 0.3, 0.85]
+edge = 3.0
+distort = 0.1
+
+[emitters.rc-hit-flare-big]
+kind = "sprite"
+sprite = "burst"
+life = [0.42, 0.42]
+size = [0.8, 2.2, 2.6]
+spin = [1.5, 1.5]
+hot = "core"
+brightness = [6.0, 3.0, 0.0]
+dissolve = [0.0, 0.3, 0.9]
+edge = 3.0
+distort = 0.12
+
+[emitters.rc-hit-sparks]
+kind = "particles"
+sprite = "spark"
+shape = "sphere"
+radius = 0.1
+burst = 18
+life = [0.25, 0.5]
+speed = [3.0, 7.0]
+drag = 3.0
+gravity = 6.0
+align = "velocity"
+stretch = 0.06
+size = [0.238, 0.0]
+color = ["core", "accent"]
+brightness = [4.0, 1.5]
+
+[emitters.rc-hit-embers]
+kind = "particles"
+sprite = "ember"
+shape = "sphere"
+radius = 0.25
+burst = 10
+direction = "up"
+cone = 70.0
+life = [0.5, 0.9]
+speed = [0.6, 1.6]
+drag = 1.5
+gravity = -1.0
+size = [0.272, 0.17, 0.0]
+size_jitter = 0.4
+spin = [-3.0, 3.0]
+color = ["accent", "glow"]
+brightness = [2.5, 0.8]
+dissolve = [0.0, 0.8]
+distort = 0.2
+edge = 1.5
+
+# Seams splitting out from where a spell lands.
+[emitters.rc-hit-cracks]
+kind = "particles"
+sprite = "crack"
+shape = "sphere"
+radius = 0.15
+burst = 5
+life = [0.3, 0.45]
+speed = [0.3, 0.8]
+drag = 2.0
+size = [0.5, 0.7]
+spin = [-1.0, 1.0]
+hot = "core"
+brightness = [3.0, 0.0]
+dissolve = [0.0, 0.9]
+edge = 2.5
+
+# A ring of light swept out over the floor.
+[emitters.rc-hit-ring]
+kind = "mesh"
+mesh = "ring"
+sprite = "energy"
+at = "feet"
+offset = [0.0, 0.08, 0.0]
+life = [0.45, 0.45]
+size = [0.4, 1.6, 2.2]
+hot = "core"
+brightness = [3.0, 1.5, 0.0]
+dissolve = [0.0, 0.4, 1.0]
+edge = 2.0
+uv_scroll = [0.5, 0.0]
+uv_tile = [3.0, 1.0]
+
+# Cold sparks where a control spell lands.
+[emitters.rc-cold-sparks]
+kind = "particles"
+sprite = "spark"
+shape = "sphere"
+radius = 0.1
+burst = 12
+life = [0.2, 0.4]
+speed = [2.0, 5.0]
+drag = 4.0
+gravity = 2.0
+align = "velocity"
+stretch = 0.05
+size = [0.17, 0.0]
+color = ["core", "accent"]
+brightness = [3.5, 1.0]
+
+# A soft glow where a control spell lands.
+[emitters.rc-soft-flare]
+kind = "sprite"
+sprite = "glow"
+life = [0.3, 0.3]
+size = [0.6, 1.2, 1.3]
+color = ["accent", "glow"]
+brightness = [3.0, 1.5, 0.0]
+distort = 0.2
+scroll = [0.4, 0.6]
+
+# Fold Shut: a shell of light collapsing onto the chest, then the burst.
+[emitters.rc-fold-shell]
+kind = "mesh"
+mesh = "shell"
+sprite = "energy"
+at = "chest"
+life = [0.3, 0.3]
+size = [1.5, 0.8, 0.05]
+scale = [1.0, 1.2, 1.0]
+turn = 1.5
+hot = "core"
+brightness = [1.0, 2.5, 5.0]
+dissolve = [0.5, 0.2, 0.0]
+edge = 2.0
+uv_scroll = [1.0, 0.5]
+
+[emitters.rc-fold-flare]
+kind = "sprite"
+sprite = "burst"
+at = "chest"
+life = [0.55, 0.55]
+size = [0.0, 0.2, 2.6, 3.0]
+spin = [1.0, 1.0]
+hot = "core"
+brightness = [0.0, 6.0, 3.0, 0.0]
+dissolve = [0.0, 0.0, 0.4, 0.95]
+edge = 3.0
+distort = 0.1
+
+[emitters.rc-fold-sparks]
+kind = "particles"
+sprite = "spark"
+at = "chest"
+shape = "sphere"
+radius = 0.2
+burst = 32
+emit_ms = 0
+life = [0.35, 0.65]
+speed = [4.0, 9.0]
+drag = 2.5
+gravity = 5.0
+align = "velocity"
+stretch = 0.06
+size = [0.18, 0.0]
+color = ["core", "accent", "glow"]
+brightness = [5.0, 2.0]
+
+# Pocket Fold: the pocket snapping shut, then held about the body.
+[emitters.rc-pocket-snap]
+kind = "mesh"
+mesh = "shell"
+sprite = "energy"
+at = "chest"
+life = [0.3, 0.3]
+size = [1.6, 0.85]
+scale = [1.0, 1.3, 1.0]
+hot = "core"
+brightness = [0.5, 3.5]
+dissolve = [0.6, 0.1]
+edge = 2.0
+uv_scroll = [1.5, 0.0]
+
+[emitters.rc-pocket-shell]
+kind = "mesh"
+mesh = "shell"
+sprite = "energy"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [2.0, 2.0]
+size = [0.85, 0.82, 0.85]
+scale = [1.0, 1.3, 1.0]
+turn = 0.2
+hot = "core"
+brightness = [1.6]
+dissolve = [0.25]
+distort = 0.15
+edge = 2.0
+scroll = [0.1, 0.2]
+uv_scroll = [0.3, 0.1]
+uv_tile = [2.0, 1.0]
+
+[emitters.rc-pocket-motes]
+kind = "particles"
+sprite = "mote"
+at = "feet"
+space = "local"
+shape = "ring"
+radius = 0.6
+direction = "up"
+cone = 5.0
+rate = 14
+life = [1.2, 1.6]
+speed = [0.9, 1.3]
+swirl = -0.3
+size = [0.0, 0.17, 0.0]
+color = ["accent", "core"]
+brightness = [2.5]
+
+# Elsewhere: a patchy dark veil over the body, wisps loose about it.
+[emitters.rc-away-veil]
+kind = "mesh"
+mesh = "shell"
+sprite = "smoke"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [3.0, 3.0]
+size = [0.8]
+scale = [1.0, 1.35, 1.0]
+turn = 0.08
+color = ["sky-1"]
+hot = "glow"
+alpha = [0.55]
+dissolve = [0.35]
+edge = 1.5
+distort = 0.3
+scroll = [0.05, 0.1]
+uv_scroll = [0.1, 0.05]
+uv_tile = [3.0, 2.0]
+
+[emitters.rc-away-wisps]
+kind = "particles"
+sprite = "wisp"
+at = "feet"
+space = "local"
+shape = "ring"
+radius = 0.6
+offset = [0.0, 1.2, 0.0]
+direction = "random"
+rate = 6
+life = [1.4, 2.0]
+speed = [0.2, 0.5]
+swirl = 0.12
+size = [0.0, 0.5, 0.0]
+spin = [-0.5, 0.5]
+color = ["accent", "glow"]
+brightness = [1.6]
+dissolve = [0.6, 0.1, 0.7]
+edge = 1.5
+
+# Soundless Rift: a small ring snapping shut at the throat, then turning.
+[emitters.rc-hush-snap]
+kind = "mesh"
+mesh = "ring"
+sprite = "energy"
+at = "head"
+offset = [0.0, -0.25, 0.0]
+life = [0.25, 0.25]
+size = [0.8, 0.22]
+hot = "core"
+brightness = [1.0, 4.0]
+dissolve = [0.5, 0.0]
+uv_scroll = [3.0, 0.0]
+
+[emitters.rc-hush-ring]
+kind = "mesh"
+mesh = "ring"
+sprite = "energy"
+at = "head"
+offset = [0.0, -0.25, 0.0]
+life = [1.0, 1.0]
+size = [0.5]
+turn = 1.3
+tilt = 12.0
+hot = "core"
+brightness = [4.5]
+uv_scroll = [2.0, 0.0]
+uv_tile = [2.0, 1.0]
+
+[emitters.rc-hush-motes]
+kind = "particles"
+sprite = "mote"
+at = "head"
+space = "local"
+offset = [0.0, -0.25, 0.0]
+shape = "ring"
+radius = 0.3
+direction = "random"
+rate = 12
+life = [0.6, 0.9]
+speed = [0.0, 0.05]
+swirl = 1.3
+size = [0.0, 0.136, 0.0]
+color = ["core"]
+brightness = [2.5]
+
+# Stretched Mile: long streaks drawn out on the floor about the feet.
+[emitters.rc-drag-streaks]
+kind = "particles"
+sprite = "streak"
+at = "feet"
+space = "local"
+align = "ground"
+shape = "ring"
+radius = 0.55
+direction = "random"
+rate = 5
+life = [1.2, 1.6]
+speed = [0.0, 0.05]
+swirl = -0.05
+size = [0.0, 0.7, 0.0]
+color = ["accent", "glow"]
+brightness = [2.2]
+dissolve = [0.5, 0.0, 0.7]
+edge = 1.5
+
+[emitters.rc-drag-circle]
+kind = "sprite"
+sprite = "ring"
+at = "feet"
+align = "ground"
+life = [2.0, 2.0]
+size = [1.3]
+spin = [-0.1, -0.1]
+brightness = [1.4]
+dissolve = [0.2]
+distort = 0.1
+scroll = [0.1, 0.0]
+
+# Repulse Seam: a ring and a wave of dust swept out through the 6 m.
+[emitters.rc-repulse-ring]
+kind = "mesh"
+mesh = "ring"
+sprite = "energy"
+at = "feet"
+offset = [0.0, 0.3, 0.0]
+life = [0.42, 0.42]
+size = [0.6, 2.6, 3.2]
+scale = [1.0, 1.0, 1.0]
+hot = "core"
+brightness = [4.0, 2.5, 0.0]
+dissolve = [0.0, 0.3, 1.0]
+edge = 2.5
+uv_scroll = [1.0, 0.0]
+uv_tile = [4.0, 1.0]
+
+[emitters.rc-repulse-dust]
+kind = "particles"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.2, 0.0]
+shape = "ring"
+radius = 0.5
+burst = 24
+life = [0.5, 0.8]
+speed = [6.0, 8.0]
+drag = 3.5
+size = [0.5, 1.2]
+size_jitter = 0.3
+spin = [-1.0, 1.0]
+color = ["night-8", "night-6"]
+hot = "glow"
+alpha = [0.6, 0.0]
+dissolve = [0.0, 0.7]
+
+[emitters.rc-repulse-sparks]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+offset = [0.0, 0.5, 0.0]
+shape = "ring"
+radius = 0.6
+burst = 28
+life = [0.3, 0.5]
+speed = [7.0, 10.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.05
+size = [0.272, 0.0]
+color = ["core", "accent"]
+brightness = [4.0, 1.0]
+
+# Quick motes at the feet while slowed.
+[emitters.rc-slow-motes]
+kind = "particles"
+sprite = "mote"
+at = "feet"
+space = "local"
+offset = [0.0, 0.12, 0.0]
+shape = "ring"
+radius = 0.32
+direction = "random"
+rate = 10
+life = [0.3, 0.5]
+speed = [0.0, 0.1]
+swirl = 0.9
+size = [0.0, 0.136, 0.0]
+color = ["core"]
+brightness = [2.5]
+
+# Misplace: a ring of seams standing about the feet, pinning them.
+[emitters.rc-pin-ring]
+kind = "mesh"
+mesh = "ring"
+sprite = "energy"
+at = "feet"
+offset = [0.0, 0.06, 0.0]
+life = [1.5, 1.5]
+size = [0.8]
+turn = 0.1
+hot = "core"
+brightness = [2.6]
+uv_scroll = [0.4, 0.0]
+uv_tile = [3.0, 1.0]
+
+[emitters.rc-pin-seams]
+kind = "particles"
+sprite = "crack"
+at = "feet"
+space = "local"
+offset = [0.0, 0.35, 0.0]
+shape = "ring"
+radius = 0.5
+direction = "up"
+cone = 0.0
+rate = 7
+life = [0.8, 1.1]
+speed = [0.0, 0.05]
+spin = [0.0, 0.0]
+size = [0.0, 0.6, 0.55, 0.0]
+hot = "core"
+brightness = [2.6]
+dissolve = [0.6, 0.1, 0.1, 0.8]
+edge = 2.0
+
+# -- Moves: a streak from where a unit was to where it came out
+
+# A beam of light along the move, burning away.
+[emitters.rc-streak-beam]
+kind = "mesh"
+mesh = "beam"
+sprite = "energy"
+orient = "path"
+life = [0.48, 0.48]
+size = [1.0]
+scale = [0.14, 1.0, 0.14]
+hot = "core"
+brightness = [4.5, 2.0, 0.0]
+dissolve = [0.0, 0.3, 1.0]
+edge = 2.5
+uv_scroll = [3.0, 0.0]
+uv_tile = [2.0, 1.0]
+
+# A seam where it left, and one where it came out.
+[emitters.rc-streak-from]
+kind = "mesh"
+mesh = "seam"
+sprite = "energy"
+at = "from"
+offset = [0.0, -0.9, 0.0]
+orient = "camera"
+life = [0.48, 0.48]
+size = [1.8]
+scale = [3.0, 1.0, 1.0]
+hot = "core"
+brightness = [4.0, 2.0, 0.0]
+dissolve = [0.0, 0.4, 1.0]
+edge = 2.0
+uv_scroll = [2.0, 0.0]
+
+[emitters.rc-streak-to]
+kind = "mesh"
+mesh = "seam"
+sprite = "energy"
+at = "to"
+offset = [0.0, -0.9, 0.0]
+orient = "camera"
+life = [0.48, 0.48]
+size = [1.8]
+scale = [3.0, 1.0, 1.0]
+hot = "core"
+brightness = [4.0, 2.0, 0.0]
+dissolve = [0.0, 0.4, 1.0]
+edge = 2.0
+uv_scroll = [-2.0, 0.0]
+
+[emitters.rc-streak-motes]
+kind = "particles"
+sprite = "mote"
+shape = "line"
+direction = "random"
+burst = 36
+rate = 40
+life = [0.3, 0.6]
+speed = [0.2, 0.8]
+drag = 2.0
+size = [0.204, 0.0]
+color = ["core", "accent"]
+brightness = [3.0, 0.8]
+
+# A ribbon of wisps behind a unit thrown or pulled.
+[emitters.rc-trail-wisps]
+kind = "particles"
+sprite = "wisp"
+shape = "line"
+direction = "random"
+burst = 20
+rate = 60
+life = [0.3, 0.5]
+speed = [0.0, 0.2]
+size = [0.45, 0.3]
+spin = [-1.0, 1.0]
+hot = "core"
+brightness = [2.5, 0.0]
+dissolve = [0.0, 0.8]
+edge = 1.5
+
+[emitters.rc-trail-embers]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+direction = "up"
+cone = 60.0
+burst = 12
+rate = 30
+life = [0.4, 0.7]
+speed = [0.3, 0.9]
+gravity = -0.8
+size = [0.204, 0.0]
+spin = [-3.0, 3.0]
+color = ["accent", "glow"]
+brightness = [2.5, 0.8]
+
+# -- About a unit while an effect lasts
+
+# Sundering Lance's Unravelled: frayed ember seams drifting at the chest.
+[emitters.rc-fray-seams]
+kind = "particles"
+sprite = "crack"
+at = "chest"
+space = "local"
+shape = "sphere"
+radius = 0.4
+direction = "random"
+rate = 5
+life = [0.9, 1.3]
+speed = [0.05, 0.15]
+swirl = 0.15
+size = [0.25, 0.35, 0.25]
+spin = [-0.5, 0.5]
+hot = "accent"
+brightness = [0.0, 2.2, 0.0]
+dissolve = [0.6, 0.1, 0.8]
+edge = 2.0
+
+[emitters.rc-fray-embers]
+kind = "particles"
+sprite = "ember"
+at = "chest"
+space = "local"
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 40.0
+rate = 6
+life = [0.7, 1.0]
+speed = [0.2, 0.5]
+gravity = -0.3
+size = [0.17, 0.0]
+color = ["accent", "glow"]
+brightness = [2.0, 0.5]
+
+# Seamrend: a split seam spiralling up the body, seams and embers flying.
+[emitters.rc-rend-swirl]
+kind = "mesh"
+mesh = "swirl"
+sprite = "energy"
+at = "feet"
+offset = [0.0, 0.1, 0.0]
+life = [1.0, 1.0]
+size = [0.75]
+scale = [1.0, 2.4, 1.0]
+turn = 0.75
+hot = "core"
+brightness = [2.8]
+dissolve = [0.15]
+distort = 0.15
+edge = 2.0
+scroll = [0.5, 0.3]
+uv_scroll = [-1.2, 0.0]
+uv_tile = [2.0, 1.0]
+
+[emitters.rc-rend-seams]
+kind = "particles"
+sprite = "crack"
+at = "chest"
+space = "local"
+shape = "ring"
+radius = 0.5
+direction = "out"
+rate = 7
+life = [0.4, 0.6]
+speed = [0.3, 0.6]
+swirl = 0.75
+size = [0.3, 0.45]
+spin = [-1.0, 1.0]
+hot = "core"
+brightness = [3.0, 0.0]
+dissolve = [0.0, 0.9]
+edge = 2.5
+
+[emitters.rc-rend-embers]
+kind = "particles"
+sprite = "ember"
+at = "feet"
+space = "local"
+shape = "ring"
+radius = 0.55
+direction = "up"
+cone = 20.0
+rate = 16
+life = [0.6, 1.0]
+speed = [1.0, 1.8]
+swirl = 0.75
+size = [0.221, 0.0]
+spin = [-3.0, 3.0]
+color = ["accent", "glow"]
+brightness = [3.0, 0.8]
+
+# Interstice: a shell whose edges burn away and knit, motes loose in it.
+[emitters.rc-gap-shell]
+kind = "mesh"
+mesh = "shell"
+sprite = "energy"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [2.4, 2.4]
+size = [0.9]
+scale = [1.0, 1.3, 1.0]
+turn = -0.15
+hot = "core"
+brightness = [2.2]
+dissolve = [0.15, 0.55, 0.15]
+edge = 4.0
+distort = 0.1
+scroll = [0.1, 0.15]
+uv_scroll = [0.2, 0.1]
+uv_tile = [2.0, 1.0]
+
+[emitters.rc-gap-motes]
+kind = "particles"
+sprite = "mote"
+at = "chest"
+space = "local"
+shape = "sphere"
+radius = 0.75
+direction = "random"
+rate = 10
+life = [1.0, 1.6]
+speed = [0.1, 0.35]
+swirl = 0.2
+size = [0.0, 0.17, 0.0]
+color = ["accent", "core"]
+brightness = [1.8]
+
+# Warp Mantle: three tall bent panes turning about the body.
+[emitters.rc-mantle-a]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [2.0, 2.0]
+size = [0.8]
+scale = [1.0, 1.4, 1.0]
+turn = -0.45
+phase = 0.0
+hot = "core"
+brightness = [2.0]
+dissolve = [0.2]
+edge = 2.5
+distort = 0.15
+scroll = [0.2, 0.1]
+uv_scroll = [0.0, 0.4]
+
+[emitters.rc-mantle-b]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [2.0, 2.0]
+size = [0.8]
+scale = [1.0, 1.4, 1.0]
+turn = -0.45
+phase = 0.3333
+hot = "core"
+brightness = [2.0]
+dissolve = [0.2]
+edge = 2.5
+distort = 0.15
+scroll = [0.2, 0.1]
+uv_scroll = [0.0, 0.4]
+
+[emitters.rc-mantle-c]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [2.0, 2.0]
+size = [0.8]
+scale = [1.0, 1.4, 1.0]
+turn = -0.45
+phase = 0.6667
+hot = "core"
+brightness = [2.0]
+dissolve = [0.2]
+edge = 2.5
+distort = 0.15
+scroll = [0.2, 0.1]
+uv_scroll = [0.0, 0.4]
+
+# Reknit: seams drawn into the chest and stitched shut.
+[emitters.rc-mend-glow]
+kind = "sprite"
+sprite = "glow"
+at = "chest"
+life = [0.4, 0.4]
+size = [0.5, 1.3, 1.1]
+color = ["accent"]
+brightness = [3.0, 2.0, 0.0]
+distort = 0.2
+scroll = [0.3, 0.5]
+
+[emitters.rc-mend-seams]
+kind = "particles"
+sprite = "crack"
+at = "chest"
+shape = "sphere"
+radius = 0.7
+direction = "in"
+burst = 6
+life = [0.32, 0.38]
+speed = [1.8, 2.1]
+size = [0.4, 0.1]
+spin = [-1.0, 1.0]
+hot = "core"
+brightness = [1.0, 3.5]
+dissolve = [0.5, 0.0]
+edge = 2.0
+
+[emitters.rc-mend-motes]
+kind = "particles"
+sprite = "mote"
+at = "chest"
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 30.0
+burst = 10
+life = [0.5, 0.8]
+speed = [0.6, 1.2]
+drag = 1.0
+size = [0.17, 0.0]
+color = ["core", "accent"]
+brightness = [3.0, 1.0]
+
+[emitters.rc-stitch-sparks]
+kind = "particles"
+sprite = "spark"
+at = "chest"
+space = "local"
+shape = "sphere"
+radius = 0.25
+direction = "random"
+rate = 20
+life = [0.15, 0.25]
+speed = [0.8, 1.6]
+align = "velocity"
+stretch = 0.1
+size = [0.136, 0.0]
+color = ["core", "accent"]
+brightness = [3.0]
+
+# Frictionless: motes and sparks skating round the feet.
+[emitters.rc-skate-motes]
+kind = "particles"
+sprite = "mote"
+at = "feet"
+space = "local"
+offset = [0.0, 0.1, 0.0]
+shape = "ring"
+radius = 0.42
+direction = "random"
+rate = 54
+life = [0.25, 0.4]
+speed = [0.0, 0.1]
+swirl = 2.0
+size = [0.0, 0.119, 0.0]
+color = ["core"]
+brightness = [3.6]
+
+[emitters.rc-skate-sparks]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+offset = [0.0, 0.08, 0.0]
+shape = "ring"
+radius = 0.4
+direction = "back"
+cone = 15.0
+rate = 22
+life = [0.2, 0.3]
+speed = [1.5, 2.5]
+align = "velocity"
+stretch = 0.1
+size = [0.17, 0.0]
+color = ["core", "accent"]
+brightness = [2.6]
+
+# Pare Away: a shatter of white glass falling from the target.
+[emitters.rc-shatter]
+kind = "particles"
+sprite = "shard"
+shape = "sphere"
+radius = 0.3
+burst = 20
+life = [0.5, 0.8]
+speed = [2.5, 5.0]
+drag = 1.0
+gravity = 8.0
+size = [0.35, 0.255]
+size_jitter = 0.5
+spin = [-9.0, 9.0]
+color = ["accent", "glow"]
+hot = "core"
+brightness = [3.0, 1.2]
+dissolve = [0.0, 0.0, 0.8]
+edge = 2.0
+
+# Crossing Seam: four panes turning backwards high about the shoulders.
+[emitters.rc-cross-a]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, 0.15, 0.0]
+life = [2.0, 2.0]
+size = [0.6]
+scale = [1.0, 0.8, 1.0]
+turn = 0.6
+phase = 0.0
+hot = "core"
+brightness = [2.2]
+dissolve = [0.2]
+edge = 2.0
+uv_scroll = [0.0, 0.5]
+
+[emitters.rc-cross-b]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, 0.15, 0.0]
+life = [2.0, 2.0]
+size = [0.6]
+scale = [1.0, 0.8, 1.0]
+turn = 0.6
+phase = 0.25
+hot = "core"
+brightness = [2.2]
+dissolve = [0.2]
+edge = 2.0
+uv_scroll = [0.0, 0.5]
+
+[emitters.rc-cross-c]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, 0.15, 0.0]
+life = [2.0, 2.0]
+size = [0.6]
+scale = [1.0, 0.8, 1.0]
+turn = 0.6
+phase = 0.5
+hot = "core"
+brightness = [2.2]
+dissolve = [0.2]
+edge = 2.0
+uv_scroll = [0.0, 0.5]
+
+[emitters.rc-cross-d]
+kind = "mesh"
+mesh = "pane"
+sprite = "energy"
+at = "chest"
+offset = [0.0, 0.15, 0.0]
+life = [2.0, 2.0]
+size = [0.6]
+scale = [1.0, 0.8, 1.0]
+turn = 0.6
+phase = 0.75
+hot = "core"
+brightness = [2.2]
+dissolve = [0.2]
+edge = 2.0
+uv_scroll = [0.0, 0.5]
+
+# Bent Haven: motes bending about each unit it holds.
+[emitters.rc-bend-motes]
+kind = "particles"
+sprite = "mote"
+at = "chest"
+space = "local"
+offset = [0.0, -0.45, 0.0]
+shape = "ring"
+radius = 0.5
+direction = "up"
+cone = 10.0
+rate = 5
+life = [0.9, 1.3]
+speed = [0.2, 0.4]
+swirl = 0.25
+size = [0.0, 0.136, 0.0]
+color = ["accent"]
+brightness = [2.0]
+
+# Brimming: sparks jumping and small flames at the head and shoulders.
+[emitters.rc-brim-sparks]
+kind = "particles"
+sprite = "spark"
+at = "head"
+space = "local"
+offset = [0.0, 0.0, 0.0]
+shape = "sphere"
+radius = 0.45
+direction = "random"
+rate = 28
+life = [0.12, 0.25]
+speed = [1.5, 3.0]
+align = "velocity"
+stretch = 0.08
+size = [0.153, 0.0]
+color = ["core", "accent"]
+brightness = [3.5]
+
+[emitters.rc-brim-flames]
+kind = "particles"
+sprite = "flame"
+frames = 4
+fps = 14.0
+at = "head"
+space = "local"
+offset = [0.0, -0.15, 0.0]
+shape = "ring"
+radius = 0.32
+direction = "up"
+cone = 10.0
+rate = 14
+life = [0.35, 0.5]
+speed = [0.3, 0.6]
+size = [0.0, 0.4, 0.0]
+size_jitter = 0.3
+color = ["accent", "glow"]
+brightness = [2.4, 1.2]
+dissolve = [0.0, 0.7]
+scroll = [0.0, -1.5]
+
+# -- On the ground
+
+# Seam Collapse: a burning ring in each Tear's circle, seams racing in.
+[emitters.rc-collapse-circle]
+kind = "sprite"
+sprite = "circle"
+align = "ground"
+fit = true
+life = [0.4, 0.4]
+size = [2.0]
+spin = [-0.4, -0.4]
+hot = "accent"
+brightness = [2.5]
+distort = 0.05
+scroll = [0.2, 0.0]
+
+[emitters.rc-collapse-cracks]
+kind = "particles"
+sprite = "crack"
+align = "ground"
+fit = true
+shape = "ring"
+radius = 0.85
+direction = "in"
+rate = 30
+life = [0.3, 0.4]
+speed = [3.0, 5.0]
+size = [0.6, 0.9]
+hot = "core"
+brightness = [0.0, 3.0, 0.0]
+edge = 2.0
+
+# Ashfall Breach: a burning ring, embers raining in under a pall of smoke.
+[emitters.rc-ash-circle]
+kind = "sprite"
+sprite = "circle"
+align = "ground"
+fit = true
+life = [1.0, 1.0]
+size = [2.0]
+spin = [0.08, 0.08]
+hot = "core"
+brightness = [2.0]
+distort = 0.08
+scroll = [0.1, 0.1]
+
+[emitters.rc-ash-rain]
+kind = "particles"
+sprite = "ember"
+fit = true
+shape = "disc"
+radius = 0.9
+offset = [0.0, 1.2, 0.0]
+direction = "down"
+cone = 15.0
+rate = 70
+life = [0.8, 1.1]
+speed = [3.0, 4.5]
+gravity = 3.0
+size = [0.18, 0.12]
+size_jitter = 0.4
+spin = [-4.0, 4.0]
+color = ["core", "glow"]
+hot = "core"
+brightness = [3.0, 1.5]
+dissolve = [0.0, 0.5]
+edge = 1.5
+
+[emitters.rc-ash-smoke]
+kind = "particles"
+sprite = "smoke"
+blend = "alpha"
+fit = true
+shape = "disc"
+radius = 0.8
+offset = [0.0, 0.2, 0.0]
+direction = "up"
+cone = 20.0
+rate = 7
+life = [1.4, 2.0]
+speed = [0.3, 0.6]
+size = [0.8, 1.8]
+size_jitter = 0.3
+spin = [-0.4, 0.4]
+color = ["night-4", "night-2"]
+hot = "accent"
+alpha = [0.0, 0.5, 0.0]
+dissolve = [0.3, 0.0, 0.6]
+distort = 0.2
+scroll = [0.0, 0.3]
+
+[emitters.rc-ash-flare]
+kind = "sprite"
+sprite = "burst"
+life = [0.3, 0.3]
+size = [0.4, 1.0, 1.2]
+spin = [2.0, 2.0]
+hot = "core"
+brightness = [4.0, 2.0, 0.0]
+dissolve = [0.0, 0.3, 0.85]
+edge = 2.5
+
+[emitters.rc-ash-burst]
+kind = "particles"
+sprite = "ember"
+shape = "sphere"
+radius = 0.3
+burst = 10
+direction = "up"
+cone = 60.0
+life = [0.5, 0.8]
+speed = [1.5, 3.0]
+gravity = 6.0
+size = [0.272, 0.0]
+spin = [-4.0, 4.0]
+color = ["core", "glow"]
+brightness = [3.0, 1.0]
+
+# Bent Haven: a slow ring on the floor and a faint dome of bent space.
+[emitters.rc-haven-circle]
+kind = "sprite"
+sprite = "circle"
+align = "ground"
+fit = true
+life = [1.0, 1.0]
+size = [2.0]
+spin = [0.03, 0.03]
+color = ["glow"]
+hot = "accent"
+brightness = [1.8]
+distort = 0.05
+scroll = [0.05, 0.05]
+
+[emitters.rc-haven-dome]
+kind = "mesh"
+mesh = "dome"
+sprite = "energy"
+fit = true
+life = [3.0, 3.0]
+size = [1.0]
+turn = 0.02
+hot = "accent"
+brightness = [0.7]
+dissolve = [0.3]
+edge = 2.0
+distort = 0.2
+scroll = [0.05, 0.1]
+uv_scroll = [0.05, 0.0]
+uv_tile = [6.0, 1.0]
+
+[emitters.rc-haven-motes]
+kind = "particles"
+sprite = "mote"
+fit = true
+shape = "disc"
+radius = 0.9
+direction = "up"
+cone = 5.0
+rate = 16
+life = [1.5, 2.2]
+speed = [0.4, 0.8]
+size = [0.0, 0.17, 0.0]
+color = ["accent", "core"]
+brightness = [2.0]
+
+# The Tear: a white-blue seam standing over a violet glow, sparks drifting.
+[emitters.rc-tear-seam]
+kind = "mesh"
+mesh = "seam"
+sprite = "energy"
+offset = [0.0, 0.15, 0.0]
+orient = "camera"
+life = [1.5, 1.5]
+size = [1.5]
+scale = [3.5, 1.0, 1.0]
+color = ["accent"]
+hot = "core"
+brightness = [3.0, 3.6, 3.0]
+edge = 2.0
+distort = 0.1
+scroll = [0.2, 0.4]
+uv_scroll = [1.0, 0.0]
+
+[emitters.rc-tear-glow]
+kind = "sprite"
+sprite = "glow"
+offset = [0.0, 0.9, 0.0]
+life = [1.5, 1.5]
+size = [1.4, 1.6, 1.4]
+color = ["glow"]
+hot = "glow"
+brightness = [1.6]
+distort = 0.2
+scroll = [0.2, 0.3]
+
+[emitters.rc-tear-sparks]
+kind = "particles"
+sprite = "mote"
+shape = "sphere"
+radius = 0.35
+offset = [0.0, 0.9, 0.0]
+direction = "random"
+rate = 6
+life = [0.8, 1.2]
+speed = [0.05, 0.2]
+gravity = -0.1
+size = [0.0, 0.119, 0.0]
+color = ["core", "glow"]
+brightness = [2.4]
 
 # ---- The PlagueDoctor (Phase 3 step e; docs/classes/plaguedoctor.md) -----
 #

@@ -20,6 +20,10 @@ export type LoadingSummary = {
     /** Long tasks that began before ready (or until now). */
     count: number;
     longestMs: number;
+    /** When the longest began, ms since navigation, and the phase it began
+     * in (the last one first seen before it); null without long tasks. */
+    longestAtMs: number | null;
+    longestPhase: LoadingPhase | null;
     /** The share of the time before ready they held the thread, 0–100. */
     blockedPct: number;
   };
@@ -32,6 +36,7 @@ export class LoadingTrace {
   private readyAt: number | null = null;
   private count = 0;
   private longest = 0;
+  private longestAt: number | null = null;
   private blocked = 0;
 
   /** A phase seen at `at` (ms since navigation); only the first sight counts. */
@@ -46,7 +51,10 @@ export class LoadingTrace {
   task(start: number, duration: number) {
     if (!(duration > 0) || (this.readyAt !== null && start >= this.readyAt)) return;
     this.count += 1;
-    this.longest = Math.max(this.longest, duration);
+    if (duration > this.longest) {
+      this.longest = duration;
+      this.longestAt = start;
+    }
     this.blocked += duration;
   }
 
@@ -54,14 +62,30 @@ export class LoadingTrace {
     return this.readyAt !== null;
   }
 
+  /** The phase in effect at `at`: the last one first seen at or before it. */
+  private phaseAt(at: number): LoadingPhase | null {
+    let found: LoadingPhase | null = null;
+    let seenAt = -Infinity;
+    for (const [name, when] of this.seen) {
+      if (when <= at && when >= seenAt) {
+        found = name;
+        seenAt = when;
+      }
+    }
+    return found;
+  }
+
   summary(now: number): LoadingSummary {
     const span = this.readyAt ?? now;
+    const at = this.longestAt;
     return {
       phases: Object.fromEntries([...this.seen].map(([name, at]) => [name, round(at)])),
       readyMs: this.readyAt === null ? null : round(this.readyAt),
       longTasks: {
         count: this.count,
         longestMs: round(this.longest),
+        longestAtMs: at === null ? null : round(at),
+        longestPhase: at === null ? null : (this.phaseAt(at) ?? "page"),
         blockedPct: span > 0 ? Math.round((1000 * Math.min(this.blocked, span)) / span) / 10 : 0,
       },
     };

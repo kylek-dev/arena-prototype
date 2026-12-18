@@ -1,0 +1,20 @@
+# How often the browser client poses characters' skeletons (presentation
+# only; the rules never read this file).
+#
+# Posing a character's bones costs the page's only thread each frame, as do
+# the transforms and skins it moves. Far and off-screen characters are
+# posed less often; their clips still advance every frame, so they keep
+# time and only their steps between poses coarsen. The player's own
+# character and their target are always posed every frame.
+
+# Characters this close to the camera, in metres, are posed every frame.
+near_metres = 15.0
+# Beyond `near_metres` and up to this distance: `mid_hz` poses a second.
+far_metres = 35.0
+mid_hz = 15.0
+# Beyond `far_metres`.
+far_hz = 7.5
+# Characters outside the camera's view, at any distance. Above 0, so one
+# turned to is never stale for long; it is posed at once when it comes into
+# view near the camera.
+offscreen_hz = 2.0

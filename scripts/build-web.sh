@@ -33,6 +33,11 @@ cp assets/hub/models/*.glb web/public/assets/hub/models/
 cp assets/hub/models/textures/* web/public/assets/hub/models/textures/
 cp assets/hub/textures/*.jpg web/public/assets/hub/textures/
 # Map files for the in-game editor; the WASM also embeds colosseum.json.
+# Spell effects, second generation (ADR 0130): the painted sprite layers
+# and the effect shapes.
+rm -rf web/public/assets/vfx
+mkdir -p web/public/assets/vfx
+cp assets/vfx/effects.png assets/vfx/shapes.glb web/public/assets/vfx/
 rm -rf web/public/assets/maps
 mkdir -p web/public/assets/maps
 cp assets/maps/*.json web/public/assets/maps/

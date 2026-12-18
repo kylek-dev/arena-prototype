@@ -46,6 +46,15 @@ if manifest['available'] and not characters:
     characters = [f"assets/characters/{manifest.get('model')}.glb"]
 for character in characters:
     assert (DIST / character).is_file(), character
+# Kits ship their images as files beside them (character_kits.ship_glb).
+kit_images = []
+for kit in [f"assets/{kit['path']}" for kit in manifest.get('kits', [])]:
+    data = (DIST / kit).read_bytes()
+    document = json.loads(data[20:20 + int.from_bytes(data[12:16], 'little')])
+    for image in document.get('images', []):
+        assert 'uri' in image, f'{kit} embeds an image: decoded in one long task'
+        kit_images.append(str(Path(kit).parent / image['uri']))
+characters.extend(sorted(set(kit_images)))
 
 paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm', 'pkg/sizes.json',

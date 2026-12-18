@@ -21,6 +21,13 @@ describe("low alerts", () => {
     expect(isLowHealth(null, on(25))).toBe(false);
   });
 
+  it("never fires for a healing dummy, which stands at low health on purpose", () => {
+    expect(isLowHealth(unit({ health: 1, maxHealth: 30_000, healingDummy: true }), on(25))).toBe(
+      false,
+    );
+    expect(isLowHealth(unit({ health: 1, maxHealth: 30_000 }), on(25))).toBe(true);
+  });
+
   it("never fires when turned off", () => {
     expect(isLowHealth(unit({ health: 1 }), { enabled: false, threshold: 50 })).toBe(false);
     expect(isLowResource(unit({ resource: 0 }), { enabled: false, threshold: 50 })).toBe(false);

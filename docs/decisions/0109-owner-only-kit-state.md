@@ -54,3 +54,9 @@ That leaves 12,171 bytes of the 32,768-byte frame (13,703 without the two-byte a
 ## Note, 2026-12-13 ([ADR 0125](0125-attack-input-per-class.md))
 
 - `ATTACK_SPELL` is gone: the attack input is per class. The public cooldown above is still Pulse's, now read as the default class's basic spell (`SpellId::attack()`), for every class; a per-class cue stays the later option named above.
+
+## Note, 2026-12-17 (the page's spells: the player's kit only)
+
+- The bridge JSON's `spells` held every spell in the data (about 400 with the nine class kits and the test kits), each with a status from a full cast check, on every drawn frame. A profile of the user's hub at about 72 FPS put that at about 0.8 ms of each 13.9 ms frame, before the page parsed and validated it.
+- The engine now publishes only the player's own kit, and works those entries out again only when the sim state, the target or the tick rate changes (`SpellsJson` in `arena-client`), not every frame. The page reads a spell left out as "Not in your kit"; it validates the entries it is sent and ignores keys it does not know.
+- These statuses remain display predictions: the server judges every real cast.

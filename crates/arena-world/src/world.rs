@@ -64,6 +64,10 @@ pub struct WorldLimits {
     /// Ticks after a class change before the next one applies (ADR 0128):
     /// a choice sent sooner waits for it, the latest one winning.
     pub class_cooldown: u64,
+    /// Ticks after a look change before the next one is relayed (ADR 0057
+    /// amended 2026-12-17): a look sent sooner waits for it, the latest one
+    /// winning, so a client cannot make the world relay its look every tick.
+    pub look_cooldown: u64,
 }
 impl Default for WorldLimits {
     fn default() -> Self {
@@ -73,6 +77,7 @@ impl Default for WorldLimits {
             idle: 60 * TICKS_PER_SECOND,
             keyframe_every: KEYFRAME_EVERY,
             class_cooldown: CLASS_COOLDOWN,
+            look_cooldown: LOOK_COOLDOWN,
         }
     }
 }
@@ -111,10 +116,20 @@ struct Player {
     class_changed_at: Option<u64>,
     /// A class chosen within the cooldown, applied once it is over.
     class_waiting: Option<arena_sim::classes::Class>,
+    /// The world clock of their last look change (ADR 0057 amended
+    /// 2026-12-17), if any.
+    look_changed_at: Option<u64>,
+    /// A look sent within the cooldown, relayed once it is over.
+    look_waiting: Option<WireAppearance>,
 }
 
 /// Ticks between a hub player's class changes (ADR 0128): one second.
 pub const CLASS_COOLDOWN: u64 = TICKS_PER_SECOND;
+
+/// Ticks between the relays of a hub player's look changes (ADR 0057
+/// amended 2026-12-17): one second. The player sees their own change at
+/// once; everyone else at most once a second, the latest look winning.
+pub const LOOK_COOLDOWN: u64 = TICKS_PER_SECOND;
 
 /// Ticks between full snapshots for a connection: deltas in between.
 pub const KEYFRAME_EVERY: u32 = arena_sim::TICKS_PER_SECOND as u32;
@@ -319,6 +334,12 @@ impl World {
                 if let Some(class) = class {
                     self.choose_class(index, class);
                 }
+                // So is a different look (a reload after changing it): the
+                // new connection hears every member, its own included,
+                // after its `Welcome` below.
+                if let Some(look) = appearance {
+                    out.extend(self.choose_look(index, look, Some(conn)));
+                }
                 index
             }
             None => {
@@ -354,6 +375,8 @@ impl World {
                     keyframe_in: 0,
                     class_changed_at: None,
                     class_waiting: None,
+                    look_changed_at: None,
+                    look_waiting: None,
                 });
                 // An arrival joins as the class it chose (ADR 0128), or
                 // the player default when it names none (slice 4.1), seen
@@ -479,6 +502,68 @@ impl World {
         }
     }
 
+    /// The connection's player changed their look (ADR 0057 amended
+    /// 2026-12-17): their `Member` entry takes it and everyone who may see
+    /// them (they too) hears it as a fresh `Member` at once, or once
+    /// [`WorldLimits::look_cooldown`] since their last change is over (the
+    /// latest look winning; the tick relays it). Ignored for a replaced
+    /// connection or the look already shown. The decoder checked the look
+    /// as it checks `Hello.appearance`.
+    pub fn set_look(&mut self, conn: ConnId, look: WireAppearance) -> Vec<Out> {
+        let Some(index) = self.players.iter().position(|p| p.conn == Some(conn)) else {
+            return Vec::new();
+        };
+        self.choose_look(index, look, None)
+    }
+
+    /// Player `index` chose `look`: relayed now (to everyone who may see
+    /// them but `skip`), or once the cooldown of their last change is over.
+    fn choose_look(
+        &mut self,
+        index: usize,
+        look: WireAppearance,
+        skip: Option<ConnId>,
+    ) -> Vec<Out> {
+        let clock = self.clock;
+        let cooldown = self.limits.look_cooldown;
+        let player = &mut self.players[index];
+        if player.member.appearance.as_ref() == Some(&look) {
+            player.look_waiting = None;
+            return Vec::new();
+        }
+        if player
+            .look_changed_at
+            .is_some_and(|at| clock.saturating_sub(at) < cooldown)
+        {
+            player.look_waiting = Some(look);
+            return Vec::new();
+        }
+        player.look_waiting = None;
+        player.look_changed_at = Some(clock);
+        player.member.appearance = Some(look);
+        let (id, member) = (player.id, player.member.clone());
+        self.players
+            .iter()
+            .filter(|other| !self.blocked(other.id, id))
+            .filter_map(|other| other.conn)
+            .filter(|&to| Some(to) != skip)
+            .map(|to| Out::Send {
+                conn: to,
+                message: ServerMessage::Member(Box::new(member.clone())),
+            })
+            .collect()
+    }
+
+    /// Looks whose cooldown is over are relayed (before the tick's
+    /// snapshots, so the `Member` arrives first).
+    fn relay_waiting_looks(&mut self, out: &mut Vec<Out>) {
+        for index in 0..self.players.len() {
+            if let Some(look) = self.players[index].look_waiting.take() {
+                out.extend(self.choose_look(index, look, None));
+            }
+        }
+    }
+
     /// Class choices whose cooldown is over apply (before the tick's inputs).
     fn apply_waiting_classes(&mut self) {
         for index in 0..self.players.len() {
@@ -571,6 +656,7 @@ impl World {
         }
         self.clock += 1;
         self.apply_waiting_classes();
+        self.relay_waiting_looks(&mut out);
         let mut events = std::mem::take(&mut self.pending_events);
         events.extend(self.leave_the_departed(&mut out));
         if self.players.is_empty() {

@@ -186,7 +186,7 @@
   border: 1px solid var(--gray-6);
   background: var(--gray-3);
   color: var(--gray-12);
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .map-items button[aria-pressed="true"] {
   border-color: var(--accent-8);

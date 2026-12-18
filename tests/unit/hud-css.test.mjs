@@ -16,7 +16,8 @@ test('the player buff and debuff sections never block pointer input over the are
 test('aura icons show no text cursor and keep their time under the icon (ADR 0064)', () => {
   const css = readFileSync(new URL('../../web/src/features/auras/auras.css', import.meta.url), 'utf8');
   const icon = css.match(/\.aura-icon\s*\{([^}]*)\}/)[1];
-  assert.match(icon, /cursor:\s*default;/);
+  // An arrow, never the text cursor: the system's or the game's own (its cursor art).
+  assert.match(icon, /cursor:\s*(default|var\(--cursor-game-set\));/);
   assert.match(icon, /user-select:\s*none;/);
   assert.match(icon, /flex-direction:\s*column;/);
   const time = css.match(/\.aura-time\s*\{([^}]*)\}/)[1];

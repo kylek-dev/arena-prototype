@@ -10,7 +10,7 @@ REGIONS = ['Head', 'Neck', 'Chest', 'Abdomen', 'Hips', 'Shoulders', 'UpperArms',
 TRUNKS = ('Hips', 'Thighs')       # the permanent trunks piece covers these two regions
 mh = MH(); body = np.where(mh.body)[0]; loc = -np.ones(len(mh.V), int); loc[body] = np.arange(len(body)); mirror = loc[mh.mirror[body]]
 fit = np.load(KIT + 'work/fit_eyes.npz'); V, Qall, keep = fit['V'], fit['Q'], fit['face_keep']; Q = Qall[keep]
-sk = skeleton.build(mh, np.load(KIT + 'work/pose.npz')['V']); P = sk['pos']
+sk = skeleton.build(mh, np.load(KIT + 'work/pose.npz')['V'], np.load(KIT + 'work/fit.npz')['V']); P = sk['pos']
 Wm = mh.weights()[body]; bn = mh.bone_names; wsum = lambda *names: Wm[:, [bn.index(n) for n in names]].sum(1)
 unit = lambda v: v / np.linalg.norm(v)
 
@@ -73,59 +73,64 @@ def cut(name, point, normal, radius, far_point, tol=0.05, side=0):
             report[name] = dict(kind='edge loop', verts=len(hit[1]), height=round(float(V[hit[1], 2].mean()), 3)); loops[name] = np.array(hit[1]); return m
     report[name] = dict(kind='plane'); return (fc - point) @ unit(np.asarray(normal, float)) > 0
 
-reg = np.full(len(Q), REGIONS.index('Chest'))
 up = np.array([0, 0, 1.0])
-# torso
-below_waist = cut('waist', (0, 0.03, 1.087), -up, 0.25, (0.1, 0, 0.9), side=-1)     # at or above the old shirt hem, so the trunks cover all cloth paint
-below_ribs = cut('ribs', (0, 0.03, 1.27), -up, 0.25, (0.1, 0, 0.9))
-# the neck is cut from its anatomical joints (the scaffold's), not the rig's lower neck pivot
-from rigdata import scaffold_joints
-_sj, _ = scaffold_joints(mh, np.load(KIT + 'work/pose.npz')['V'])
-neck_dir = unit(_sj['head'] - _sj['neck_01']); neck_base = _sj['neck_01'] - neck_dir * 0.035
-above_neck = cut('neck base', neck_base, neck_dir, 0.11, _sj['head'] + up * 0.1)
-head_dom = (wsum('head')[Q].mean(1) > 0.5)
-reg[below_ribs] = REGIONS.index('Abdomen'); reg[below_waist] = REGIONS.index('Hips')
-reg[above_neck] = REGIONS.index('Neck'); reg[above_neck & head_dom] = REGIONS.index('Head')
-for sx in (1, -1):
-    S = np.array([sx, 1, 1.0]); J = lambda n: P[n + ('_l' if sx > 0 else '_r')]
-    # legs
-    leg = unit(J('foot') - J('thigh'))
-    top_ring = None                                              # Hips end at the highest closed ring around the leg
-    for z in np.arange(0.96, 0.80, -0.02):
-        t = (z - J('thigh')[2]) / leg[2]; hit = loop_near_plane(J('thigh') + leg * t, leg, 0.11, 0.05)
-        if hit is not None and len(hit[1]) == 20:
-            m = split_by_loop(hit[1], J('ball'))
-            if 0.02 < m.mean() < 0.3: top_ring = (hit[1], m); break
-    assert top_ring is not None, 'no closed ring at the top of the thigh'
-    tag = 'L' if sx > 0 else 'R'
-    report[f'thigh top {tag}'] = dict(kind='edge loop', verts=20, height=round(float(V[top_ring[0], 2].mean()), 3)); loops[f'thigh top {tag}'] = np.array(top_ring[0])
-    reg[top_ring[1]] = REGIONS.index('Thighs')
-    # the trunks' leg opening (at or below the old shorts hem) is also where Thighs end and Knees begin
-    for name, z, region, side in (('trunks hem', 0.700, 'Knees', 1), ('below knee', 0.500, 'Calves', 0), ('mid calf', 0.330, 'Shins', 0), ('ankle', 0.150, 'Feet', 0)):
-        t = (z - J('thigh')[2]) / leg[2]; pt = J('thigh') + leg * t
-        m = cut(f'{name} {tag}', pt, leg, 0.11, J('ball'), side=side)
-        reg[m] = REGIONS.index(region)
-    # arms
-    arm = unit(J('lowerarm') - J('upperarm')); fore = unit(J('hand') - J('lowerarm')); L = np.linalg.norm(J('lowerarm') - J('upperarm'))
-    arm_side = wsum(*[b for b in bn if b.endswith('_l' if sx > 0 else '_r') and b.split('_')[0] in ('clavicle', 'upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb')])[Q].mean(1)
-    armhole = None                                               # the ring around the arm closest to the torso
-    for t in np.arange(-0.10, 0.36, 0.02):
-        hit = loop_near_plane(J('upperarm') + arm * L * t, arm, 0.10, 0.06)
-        if hit is not None and len(hit[1]) == 20:
-            m = split_by_loop(hit[1], J('middle_03'))
-            if 0.01 < m.mean() < 0.25: armhole = (hit[1], m); break
-    assert armhole is not None, 'no closed ring at the top of the arm'
-    report[f'armhole {tag}'] = dict(kind='edge loop', verts=20, height=round(float(V[armhole[0], 2].mean()), 3)); loops[f'armhole {tag}'] = np.array(armhole[0])
-    reg[armhole[1]] = REGIONS.index('Shoulders')
-    for name, pt, nrm, region in ((f'deltoid {tag}', J('upperarm') + arm * L * 0.60, arm, 'UpperArms'), (f'above elbow {tag}', J('upperarm') + arm * L * 0.88, arm, 'Forearms'), (f'wrist {tag}', J('hand') - fore * 0.01, fore, 'Hands')):
-        m = cut(name, pt, nrm, 0.09, J('middle_03'))
-        reg[m & (arm_side > 0.3)] = REGIONS.index(region)
-# symmetry: copy the left half's assignment onto mirrored faces
-fkey = {tuple(sorted(f)): i for i, f in enumerate(Q.tolist())}
-left = fc[:, 0] > 0
-for i in np.where(left)[0]:
-    j = fkey.get(tuple(sorted(mirror[Q[i]].tolist())))
-    if j is not None: reg[j] = reg[i]
+if REF_KIT is None:                                             # the reference body measures its regions on its own fit
+    reg = np.full(len(Q), REGIONS.index('Chest'))
+    # torso
+    below_waist = cut('waist', (0, 0.03, 1.087), -up, 0.25, (0.1, 0, 0.9), side=-1)     # at or above the old shirt hem, so the trunks cover all cloth paint
+    below_ribs = cut('ribs', (0, 0.03, 1.27), -up, 0.25, (0.1, 0, 0.9))
+    # the neck is cut from its anatomical joints (the scaffold's), not the rig's lower neck pivot
+    from rigdata import scaffold_joints
+    _sj, _ = scaffold_joints(mh, np.load(KIT + 'work/pose.npz')['V'])
+    neck_dir = unit(_sj['head'] - _sj['neck_01']); neck_base = _sj['neck_01'] - neck_dir * 0.035
+    above_neck = cut('neck base', neck_base, neck_dir, 0.11, _sj['head'] + up * 0.1)
+    head_dom = (wsum('head')[Q].mean(1) > 0.5)
+    reg[below_ribs] = REGIONS.index('Abdomen'); reg[below_waist] = REGIONS.index('Hips')
+    reg[above_neck] = REGIONS.index('Neck'); reg[above_neck & head_dom] = REGIONS.index('Head')
+    for sx in (1, -1):
+        S = np.array([sx, 1, 1.0]); J = lambda n: P[n + ('_l' if sx > 0 else '_r')]
+        # legs
+        leg = unit(J('foot') - J('thigh'))
+        top_ring = None                                              # Hips end at the highest closed ring around the leg
+        for z in np.arange(0.96, 0.80, -0.02):
+            t = (z - J('thigh')[2]) / leg[2]; hit = loop_near_plane(J('thigh') + leg * t, leg, 0.11, 0.05)
+            if hit is not None and len(hit[1]) == 20:
+                m = split_by_loop(hit[1], J('ball'))
+                if 0.02 < m.mean() < 0.3: top_ring = (hit[1], m); break
+        assert top_ring is not None, 'no closed ring at the top of the thigh'
+        tag = 'L' if sx > 0 else 'R'
+        report[f'thigh top {tag}'] = dict(kind='edge loop', verts=20, height=round(float(V[top_ring[0], 2].mean()), 3)); loops[f'thigh top {tag}'] = np.array(top_ring[0])
+        reg[top_ring[1]] = REGIONS.index('Thighs')
+        # the trunks' leg opening (at or below the old shorts hem) is also where Thighs end and Knees begin
+        for name, z, region, side in (('trunks hem', 0.700, 'Knees', 1), ('below knee', 0.500, 'Calves', 0), ('mid calf', 0.330, 'Shins', 0), ('ankle', 0.150, 'Feet', 0)):
+            t = (z - J('thigh')[2]) / leg[2]; pt = J('thigh') + leg * t
+            m = cut(f'{name} {tag}', pt, leg, 0.11, J('ball'), side=side)
+            reg[m] = REGIONS.index(region)
+        # arms
+        arm = unit(J('lowerarm') - J('upperarm')); fore = unit(J('hand') - J('lowerarm')); L = np.linalg.norm(J('lowerarm') - J('upperarm'))
+        arm_side = wsum(*[b for b in bn if b.endswith('_l' if sx > 0 else '_r') and b.split('_')[0] in ('clavicle', 'upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb')])[Q].mean(1)
+        armhole = None                                               # the ring around the arm closest to the torso
+        for t in np.arange(-0.10, 0.36, 0.02):
+            hit = loop_near_plane(J('upperarm') + arm * L * t, arm, 0.10, 0.06)
+            if hit is not None and len(hit[1]) == 20:
+                m = split_by_loop(hit[1], J('middle_03'))
+                if 0.01 < m.mean() < 0.25: armhole = (hit[1], m); break
+        assert armhole is not None, 'no closed ring at the top of the arm'
+        report[f'armhole {tag}'] = dict(kind='edge loop', verts=20, height=round(float(V[armhole[0], 2].mean()), 3)); loops[f'armhole {tag}'] = np.array(armhole[0])
+        reg[armhole[1]] = REGIONS.index('Shoulders')
+        for name, pt, nrm, region in ((f'deltoid {tag}', J('upperarm') + arm * L * 0.60, arm, 'UpperArms'), (f'above elbow {tag}', J('upperarm') + arm * L * 0.88, arm, 'Forearms'), (f'wrist {tag}', J('hand') - fore * 0.01, fore, 'Hands')):
+            m = cut(name, pt, nrm, 0.09, J('middle_03'))
+            reg[m & (arm_side > 0.3)] = REGIONS.index(region)
+    # symmetry: copy the left half's assignment onto mirrored faces
+    fkey = {tuple(sorted(f)): i for i, f in enumerate(Q.tolist())}
+    left = fc[:, 0] > 0
+    for i in np.where(left)[0]:
+        j = fkey.get(tuple(sorted(mirror[Q[i]].tolist())))
+        if j is not None: reg[j] = reg[i]
+else:                                                            # every other body reuses the male kit's regions and loops exactly
+    _ref = np.load(REF_KIT + 'work/regions.npz'); reg = _ref['region'].copy(); assert len(reg) == len(Q) and list(_ref['names']) == REGIONS
+    loops = {k[5:].replace('_', ' '): _ref[k] for k in _ref.files if k.startswith('loop_')}
+    report = json.load(open(REF_KIT + 'work/regions_report.json'))
 # --- straight garment edges: the trunks' waist and leg openings follow mesh loops that wander a centimetre
 # up and down. Each loop is flattened onto its own plane (staying on the sculpt), and the two rings of
 # neighbours either side follow part of the way, so the skin-to-trunks line is straight, not wavy.

@@ -13,6 +13,7 @@ const LIMITS: WorldLimits = WorldLimits {
     idle: 20,
     keyframe_every: 1,
     class_cooldown: 6,
+    look_cooldown: 4,
 };
 
 fn world() -> World {
@@ -1020,4 +1021,168 @@ fn an_arrival_joins_as_its_class_and_a_change_goes_out_as_a_delta() {
     );
     assert_eq!(Some(&next), world.players[0].sent.as_ref());
     assert!(next.hub_arena().is_some());
+}
+
+fn look(body: &str, hair: &str) -> WireAppearance {
+    WireAppearance {
+        ancestry: "human".into(),
+        body: body.into(),
+        skin_tone: "fair".into(),
+        hair_color: hair.into(),
+        facial_hair_color: hair.into(),
+        eyes: "brown".into(),
+        build: 50,
+        groups: vec![("hair".into(), "short".into())],
+        variants: Vec::new(),
+    }
+}
+
+/// The looks `messages` relay, in order: `(fighter id, look)`.
+fn relayed_looks(messages: &[ServerMessage]) -> Vec<(u32, Option<WireAppearance>)> {
+    messages
+        .iter()
+        .filter_map(|message| match message {
+            ServerMessage::Member(member) => Some((member.id, member.appearance.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A hub player's look change (ADR 0057 amended 2026-12-17) goes out at
+/// once as a fresh `Member` to everyone who may see them, they too, with
+/// their handle and tags kept; a player blocked either way hears nothing,
+/// and a replaced connection or the look already shown changes nothing.
+#[test]
+fn a_look_change_is_relayed_at_once_to_everyone_who_may_see_the_player() {
+    let mut world = world();
+    world.attach(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        Some(look("male", "black")),
+        None,
+    );
+    join(&mut world, 2, 20);
+    join(&mut world, 3, 30);
+    let id = world.arena().slots()[world.players[0].slot].id;
+    world.set_blocks(block_set([(3, 1)]));
+
+    let out = world.set_look(10, look("female", "black"));
+    for conn in [10, 20] {
+        assert_eq!(
+            relayed_looks(&sent(&out, conn)),
+            vec![(id, Some(look("female", "black")))],
+        );
+    }
+    assert!(sent(&out, 30).is_empty(), "a blocked player hears nothing");
+    let member = &world.players[0].member;
+    assert_eq!(member.handle, Handle::new("Rook", 1));
+    assert_eq!(member.appearance, Some(look("female", "black")));
+
+    // Someone arriving later hears the new look.
+    let out = join(&mut world, 4, 40);
+    assert!(relayed_looks(&sent(&out, 40)).contains(&(id, Some(look("female", "black")))));
+
+    // The look already shown is not relayed again, and starts no cooldown
+    // wait.
+    for _ in 0..LIMITS.look_cooldown {
+        world.tick();
+    }
+    assert!(world.set_look(10, look("female", "black")).is_empty());
+    // A replaced connection changes nothing.
+    world.attach(1, 11, Handle::new("Rook", 1), Tags::default(), None, None);
+    assert!(world.set_look(10, look("male", "red")).is_empty());
+    assert_eq!(
+        world.players[0].member.appearance,
+        Some(look("female", "black"))
+    );
+    assert!(!world.set_look(11, look("male", "red")).is_empty());
+}
+
+/// Looks sent within the cooldown wait for it, the latest winning, and the
+/// tick relays it before its snapshot; the player's last look is never lost.
+#[test]
+fn look_changes_wait_out_their_cooldown_and_the_latest_look_wins() {
+    let mut world = world();
+    join(&mut world, 1, 10);
+    join(&mut world, 2, 20);
+    let id = world.arena().slots()[world.players[0].slot].id;
+    // Joining starts no cooldown: the first change goes out at once.
+    assert_eq!(
+        relayed_looks(&sent(&world.set_look(10, look("female", "black")), 20)),
+        vec![(id, Some(look("female", "black")))],
+    );
+    assert!(world.set_look(10, look("male", "black")).is_empty());
+    assert!(world.set_look(10, look("male", "red")).is_empty());
+    assert!(world.set_look(10, look("female", "blonde")).is_empty());
+    for _ in 1..LIMITS.look_cooldown {
+        let out = world.tick();
+        assert!(relayed_looks(&sent(&out, 20)).is_empty());
+    }
+    let out = world.tick();
+    let messages = sent(&out, 20);
+    assert_eq!(
+        relayed_looks(&messages),
+        vec![(id, Some(look("female", "blonde")))],
+    );
+    let member_at = messages
+        .iter()
+        .position(|m| matches!(m, ServerMessage::Member(_)))
+        .unwrap();
+    let snapshot_at = messages
+        .iter()
+        .position(|m| matches!(m, ServerMessage::Snapshot(_) | ServerMessage::WorldDelta(_)))
+        .unwrap();
+    assert!(
+        member_at < snapshot_at,
+        "the look arrives before the snapshot"
+    );
+    // Waiting on the look already shown (changed back) relays nothing.
+    world.set_look(10, look("male", "red"));
+    world.set_look(10, look("female", "blonde"));
+    for _ in 0..LIMITS.look_cooldown {
+        assert!(relayed_looks(&sent(&world.tick(), 20)).is_empty());
+    }
+}
+
+/// A reconnect whose `Hello` carries another look (a reload after changing
+/// it) shows it: everyone else hears it, and the new connection hears it
+/// with everyone after its `Welcome`.
+#[test]
+fn a_reconnect_with_another_look_shows_it() {
+    let mut world = world();
+    world.attach(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        Some(look("male", "black")),
+        None,
+    );
+    join(&mut world, 2, 20);
+    let id = world.arena().slots()[world.players[0].slot].id;
+    world.detach(10);
+    let out = world.attach(
+        1,
+        11,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        Some(look("female", "black")),
+        None,
+    );
+    assert_eq!(
+        relayed_looks(&sent(&out, 20)),
+        vec![(id, Some(look("female", "black")))],
+    );
+    let own = sent(&out, 11);
+    assert!(matches!(own[0], ServerMessage::Welcome(_)));
+    assert!(relayed_looks(&own).contains(&(id, Some(look("female", "black")))));
+    // A reconnect naming no look keeps the one shown.
+    world.detach(11);
+    world.attach(1, 12, Handle::new("Rook", 1), Tags::default(), None, None);
+    assert_eq!(
+        world.players[0].member.appearance,
+        Some(look("female", "black"))
+    );
 }

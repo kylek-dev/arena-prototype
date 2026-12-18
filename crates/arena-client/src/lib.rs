@@ -3,6 +3,7 @@
 mod aiming;
 mod anchor_markers;
 mod animation;
+mod animation_lod;
 mod appearance;
 mod bond_tether;
 pub mod builder;
@@ -23,13 +24,16 @@ mod hub;
 mod humanoid;
 mod lighting;
 mod lightning;
+mod loading;
 mod nameplates;
 mod network;
 mod occlusion;
 mod palette;
+mod pipeline_pacing;
 mod prism;
 mod props;
 mod relay_thread;
+mod render_counts;
 pub mod scenery;
 mod sky;
 mod skylight;
@@ -41,6 +45,7 @@ pub mod still;
 mod target_marker;
 mod textures;
 mod venue;
+pub mod vfx_lab;
 mod weapons;
 
 use arena_map::MapFile;
@@ -373,6 +378,10 @@ struct FighterVisual(usize);
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
 pub fn run() {
     let mut app = App::new();
+    // `?vfxlab=<class or look>` opens the VFX lab (ADR 0130).
+    if let Some(what) = platform::lab_request() {
+        app.insert_resource(vfx_lab::LabRequest(what));
+    }
     build(
         &mut app,
         DefaultPlugins
@@ -422,8 +431,15 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
+        .init_resource::<hub::HealingShades>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
+        .add_plugins(loading::GpuPacingPlugin)
+        .add_plugins(pipeline_pacing::PipelinePacingPlugin)
+        .add_plugins(spell_vfx::fx::FxPlugin)
+        .add_plugins(vfx_lab::LabPlugin)
+        .add_plugins(render_counts::RenderCountsPlugin)
+        .add_plugins(animation_lod::AnimationLodPlugin)
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
@@ -439,7 +455,9 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     // Before `network_receive`, so a frame that ends a match
                     // never replays a hidden gap into the fresh practice round.
                     practice_catch_up,
-                    network_receive,
+                    // The VFX lab plays its own practice rounds, never a
+                    // match or the hub (ADR 0130): the feed stays unread.
+                    network_receive.run_if(not(resource_exists::<vfx_lab::Lab>)),
                     grow_fighter_visuals,
                     apply_map_edits,
                     hub::venue,
@@ -493,6 +511,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_systems(
             PostUpdate,
             (
+                // Before the render world sees this frame's new images.
+                textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
                 publish
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems),
@@ -802,8 +822,15 @@ fn read_controls(
     preview: Res<appearance::Preview>,
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
+    lab: Option<Res<vfx_lab::Lab>>,
 ) {
     let mut input = platform::read_input();
+    // The VFX lab seats its own rounds (ADR 0130).
+    if lab.is_some() {
+        input.reset = false;
+        input.team_size = None;
+        input.practice_class = None;
+    }
     let spectating = net
         .session
         .as_ref()
@@ -2192,6 +2219,7 @@ fn publish(
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
     mut json: Local<String>,
+    mut spells: Local<SpellsJson>,
     counts: EngineCounts,
 ) {
     use std::fmt::Write;
@@ -2434,7 +2462,7 @@ fn publish(
         attack_range() / 1000,
         attack_cooldown() as f64 / TICKS_PER_SECOND as f64,
     );
-    write_spells_json(&mut json, &practice.arena, practice.selected, rate);
+    spells.write(&mut json, &practice.arena, practice.selected, rate);
     json.push_str(r#"},"nameplates":["#);
     // In player mode actor 0 is the local player and excluded; spectators see all fighters.
     if let Some((camera, view)) = camera_view {
@@ -2514,12 +2542,16 @@ fn publish(
     // growing over a session shows what is piling up.
     let _ = write!(
         json,
-        r#"],"counts":{{"entities":{},"meshes":{},"materials":{},"images":{}}}}}"#,
+        r#"],"counts":{{"entities":{},"meshes":{},"materials":{},"images":{}"#,
         counts.entities.count_spawned(),
         counts.meshes.len(),
         counts.materials.len(),
         counts.images.len(),
     );
+    if let Some(draws) = &counts.draws {
+        let _ = write!(json, r#","draws":{}"#, draws.json());
+    }
+    json.push_str("}}");
     platform::publish(&json);
 }
 
@@ -2530,6 +2562,8 @@ struct EngineCounts<'w> {
     meshes: Res<'w, Assets<Mesh>>,
     materials: Res<'w, Assets<StandardMaterial>>,
     images: Res<'w, Assets<Image>>,
+    /// Last frame's meshes and draw calls per render pass.
+    draws: Option<Res<'w, render_counts::DrawCounts>>,
 }
 
 /// The recent cast endings of units the page shows (a vacant world slot
@@ -2657,11 +2691,40 @@ fn write_aiming_json(json: &mut String, practice: &Practice) {
     }
 }
 
+/// The action bar's spells as last published, and the state they were
+/// worked out from. Their statuses run every cast check, so they are worked
+/// out again only when that state changes (a sim tick, a new target or tick
+/// rate), not on every drawn frame.
+#[derive(Default)]
+struct SpellsJson {
+    from: Option<(Arena, Option<usize>, u64)>,
+    json: String,
+}
+
+impl SpellsJson {
+    /// Appends the spells for `arena`, `selected` and `rate` to `out`,
+    /// writing them afresh only when one of those changed since last time.
+    fn write(&mut self, out: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
+        let current = self.from.as_ref().is_some_and(|(from, picked, bits)| {
+            *picked == selected && *bits == rate.to_bits() && from == arena
+        });
+        if !current {
+            self.json.clear();
+            write_spells_json(&mut self.json, arena, selected, rate);
+            self.from = Some((arena.clone(), selected, rate.to_bits()));
+        }
+        out.push_str(&self.json);
+    }
+}
+
+/// The player's own spells for the action bar and spellbook (ADR 0109):
+/// those of its kit, keyed by data id. A spell the kit lacks is left out;
+/// the page reads its absence as "Not in your kit".
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = &arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
-    for (idx, &spell) in SpellId::all().iter().enumerate() {
+    for (idx, &spell) in player.kit().iter().enumerate() {
         if idx > 0 {
             json.push(',');
         }
@@ -3075,7 +3138,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_focus(tag) { globalThis.arenaShell.onFocusUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_focus(tag) { globalThis.arenaShell.onFocusUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3096,6 +3159,26 @@ mod platform {
         fn arena_network_appearances(json: &str);
         fn arena_network_handles(json: &str);
         fn arena_network_tags(json: &str);
+        fn arena_vfx_lab() -> Option<String>;
+        fn arena_vfx_lab_picker(looks: &str);
+        fn arena_vfx_lab_pick() -> Option<u32>;
+        fn arena_vfx_lab_show(index: u32);
+    }
+    /// The VFX lab's picker on the page: a list of `looks` (one per line).
+    pub fn lab_picker(looks: &str) {
+        arena_vfx_lab_picker(looks);
+    }
+    /// The look chosen in the picker since the last call, if any.
+    pub fn lab_pick() -> Option<usize> {
+        arena_vfx_lab_pick().map(|index| index as usize)
+    }
+    /// Shows look `index` as the picker's choice.
+    pub fn lab_show(index: usize) {
+        arena_vfx_lab_show(index as u32);
+    }
+    /// The VFX lab's `?vfxlab=` parameter, if the page has one (ADR 0130).
+    pub fn lab_request() -> Option<String> {
+        arena_vfx_lab().filter(|what| !what.is_empty())
     }
     /// The runtime's match feed as `[generation, ...frames]`; `None` when
     /// there is no match (older shells send nothing).
@@ -3326,13 +3409,23 @@ mod tests {
     }
 
     #[test]
-    fn every_spell_is_published_and_cast_codes_follow_spell_order() {
+    fn only_the_players_kit_is_published() {
         let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         let mut json = String::new();
         write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
+        let kit = arena.fighters()[0].kit();
+        assert!(!kit.is_empty());
+        assert!(
+            kit.len() < SpellId::all().len(),
+            "the test needs spells outside the kit"
+        );
         for &spell in SpellId::all() {
-            assert!(json.contains(&format!(r#""{}":{{"#, spell.key())));
+            let published = json.contains(&format!(r#""{}":{{"#, spell.key()));
+            assert_eq!(published, kit.contains(&spell), "{}: {json}", spell.key());
         }
+        // One object per kit spell, nothing else.
+        let parsed: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+        assert_eq!(parsed.as_object().unwrap().len(), kit.len());
         // Blight's power is its damage over time, from the data.
         let blight = SpellId::named("blight").spell();
         assert!(
@@ -3343,6 +3436,48 @@ mod tests {
             )),
             "Blight: {json}"
         );
+    }
+
+    /// The spells are worked out again only when what they depend on
+    /// changes: the sim's state, the target or the tick rate.
+    #[test]
+    fn published_spells_follow_the_state_they_depend_on() {
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout.clone(), 1).unwrap();
+        let rate = TICKS_PER_SECOND as f64;
+        let fresh = |arena: &Arena, selected: Option<usize>, rate: f64| {
+            let mut json = String::new();
+            write_spells_json(&mut json, arena, selected, rate);
+            json
+        };
+        let mut cache = SpellsJson::default();
+        let mut out = String::new();
+        cache.write(&mut out, &arena, Some(1), rate);
+        assert_eq!(out, fresh(&arena, Some(1), rate));
+        // Unchanged state: the same text again.
+        out.clear();
+        cache.write(&mut out, &arena, Some(1), rate);
+        assert_eq!(out, fresh(&arena, Some(1), rate));
+        // A new target, a new tick rate and a changed fighter each show.
+        out.clear();
+        cache.write(&mut out, &arena, None, rate);
+        assert_eq!(out, fresh(&arena, None, rate));
+        assert_ne!(
+            out,
+            fresh(&arena, Some(1), rate),
+            "no target reads differently"
+        );
+        out.clear();
+        cache.write(&mut out, &arena, None, rate * 2.0);
+        assert_eq!(out, fresh(&arena, None, rate * 2.0));
+        let mut fighters = arena.fighters().to_vec();
+        let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+        fighters[0].lockouts.lock(bolt, 60);
+        let locked = Arena::restore(layout, 0, fighters, None).unwrap();
+        out.clear();
+        cache.write(&mut out, &locked, None, rate);
+        assert_eq!(out, fresh(&locked, None, rate));
+        assert_ne!(out, fresh(&arena, None, rate), "the lockout shows");
     }
 
     #[test]
@@ -5687,6 +5822,16 @@ mod platform {
     }
     pub fn publish(_: &str) {}
     pub fn focus_unit(_: &str) {}
+    /// The VFX lab is opened natively through `vfx_lab::native::run`,
+    /// whose picker is the keyboard and the window's title.
+    pub fn lab_request() -> Option<String> {
+        None
+    }
+    pub fn lab_picker(_: &str) {}
+    pub fn lab_pick() -> Option<usize> {
+        None
+    }
+    pub fn lab_show(_: usize) {}
     /// Tests stand in for the browser's socket through these: the feed's
     /// frames are consumed when read.
     pub static NETWORK: std::sync::Mutex<Option<super::network::Feed>> =

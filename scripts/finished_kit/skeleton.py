@@ -9,7 +9,8 @@ its own A-pose:
   - every finger bone is aligned to the real finger of this mesh, and the finger joints are placed on the
     fitted fingers (the scaffold's joints carried over by a local fit of the skin around each joint);
   - the trunk joints (pelvis and the three spine joints, neck base) sit where that kit has them, because
-    the clips' back arch was tuned on those pivots: lower pivots turn it into a thrust-out chest;
+    the clips' back arch was tuned on those pivots: lower pivots turn it into a thrust-out chest (another
+    body keeps that spacing, moved by how far its scaffold's trunk joints sit from the male's);
   - every other joint is the scaffold's anatomical joint centre, mirrored to be exactly symmetric.
 The pelvis translation keys of the clips are retargeted so the hip height scales with this body's legs."""
 import numpy as np
@@ -35,12 +36,16 @@ def carry(p, Vr, Vf, cand, k=40):
 
 def build(mh, Vpose, Vfit=None):
     head, tail = scaffold_joints(mh, Vpose)
-    if Vfit is None: Vfit = np.load(KIT + 'work/fit.npz')['V']
+    if Vfit is None: Vfit = np.load(REST_FINGERS)['V']
     body = np.where(mh.body)[0]; Vrest = mh.V[body]; Wb = mh.weights()[body]; bone = {b: i for i, b in enumerate(mh.bone_names)}
     rest_head, rest_tail = scaffold_joints(mh, mh.V)
     g, buf, names, parent, kit_pos, kit_rot = kit_skeleton(OLD_KIT)       # node rest of the old kit == the kit's rest pose
     old_pos, old_rot = bind_pose(OLD_KIT)
     sc = lambda n: head[{'root': 'Root', 'Head': 'head'}.get(n, n)]
+    trunk_shift = np.zeros(3)
+    if REF_KIT:                                                           # another body: the trunk joints keep the male kit's spacing,
+        ref_head, _ = scaffold_joints(mh, np.load(REF_KIT + 'work/pose.npz')['V'])   # moved by the mean shift of the scaffold's own
+        trunk_shift = np.mean([head[n] - ref_head[n] for n in TRUNK], 0); trunk_shift[0] = 0.0   # trunk joints between the bodies
     pos, rot, aligned = {}, {}, {}
     # ---- positions (left side and centre from the scaffold; right side mirrored)
     for n in names:
@@ -48,7 +53,7 @@ def build(mh, Vpose, Vfit=None):
         if n == 'root': p = np.zeros(3)
         elif n.endswith('_04_leaf_l'): p = tail[n.replace('_04_leaf_l', '_03_l')]
         elif n == 'ball_leaf_l': p = tail['ball_l']
-        elif n in TRUNK: p = old_pos[n].copy()
+        elif n in TRUNK: p = old_pos[n] + trunk_shift
         else: p = sc(n).copy()
         if not n.endswith('_l'): p[0] = 0.0
         pos[n] = p

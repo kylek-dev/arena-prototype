@@ -128,7 +128,13 @@ fn take(
     }
     if progress.settled == 0 {
         if ready {
-            info!("startup ready after {} frames", progress.frames);
+            // With what loading built: pipelines per warmup and the variants
+            // the pacing showed (`gpu`).
+            info!(
+                "startup ready after {} frames: {}",
+                progress.frames,
+                startup.json()
+            );
         } else {
             warn!("taking the still at the {MAX_FRAMES}-frame cap before startup was ready");
         }

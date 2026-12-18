@@ -51,6 +51,8 @@ pub(crate) struct Renderer {
     frame: u64,
     pending: usize,
     pipelines: usize,
+    /// Uploads and new pipelines while a warmup watched (`?debug`).
+    gpu: crate::loading::GpuLoad,
 }
 
 #[derive(Resource, Default)]
@@ -76,6 +78,13 @@ pub struct State {
     /// assets were done: the camera keeps turning through the headings on
     /// them, so work outstanding in one direction cannot hold it in another.
     busy: u32,
+    /// What loading sent to the GPU, for `?debug` (the user's report of
+    /// 2026-12-17: bursts of it starved their audio).
+    gpu: crate::loading::GpuLoad,
+    /// Pipelines Bevy had when the arena's warmup finished, and how many
+    /// more when the hub's first did, for `?debug`.
+    arena_pipelines: Option<usize>,
+    hub_pipelines: Option<usize>,
 }
 
 /// Quiet frames a warmup needs: the four views of the sweep, then home.
@@ -121,8 +130,9 @@ impl State {
         }
     }
 
-    /// Whether either warmup still needs the render world's report.
-    fn watching(&self) -> bool {
+    /// Whether either warmup still needs the render world's report (a
+    /// loading screen is up).
+    pub(crate) fn watching(&self) -> bool {
         !self.ready || !self.hub_ready()
     }
 
@@ -153,7 +163,7 @@ impl State {
 
     pub fn json(&self) -> String {
         format!(
-            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}}}}"#,
+            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}},"gpu":{}}}"#,
             if self.phase.is_empty() {
                 "assets"
             } else {
@@ -176,7 +186,19 @@ impl State {
                 .warmup
                 .as_ref()
                 .is_some_and(|warmup| warmup.timed_out),
+            self.gpu.json(),
         )
+    }
+
+    /// Notes how many pipelines Bevy had (`pipelines`) when each warmup first
+    /// finished; the hub's counts from the arena's.
+    fn count_pipelines(&mut self, pipelines: usize) {
+        if self.ready && self.arena_pipelines.is_none() {
+            self.arena_pipelines = Some(pipelines);
+        }
+        if self.hub.warmed && self.hub_pipelines.is_none() {
+            self.hub_pipelines = Some(pipelines.saturating_sub(self.arena_pipelines.unwrap_or(0)));
+        }
     }
 
     /// Advance the hub's warmup: `in_hub` while the scene is a hub world,
@@ -302,6 +324,7 @@ pub(crate) fn update(
     hub_assets: Option<Res<crate::hub::HubAssets>>,
     server: Res<AssetServer>,
     mips: Option<Res<crate::textures::MipQueue>>,
+    gate: Option<Res<crate::pipeline_pacing::PipelineGate>>,
 ) {
     let (textures_loaded, textures_total) = textures.progress();
     let character_done = character.status() != "loading";
@@ -326,6 +349,13 @@ pub(crate) fn update(
         *render,
         time.delta_secs(),
     );
+    state.count_pipelines(render.pipelines);
+    state.gpu = render.gpu;
+    state.gpu.arena_pipelines = state.arena_pipelines.unwrap_or(0) as u64;
+    state.gpu.hub_pipelines = state.hub_pipelines.unwrap_or(0) as u64;
+    if let Some(gate) = gate {
+        (state.gpu.variants, state.gpu.max_frame_variants) = gate.variants();
+    }
 }
 
 /// Read render state during extraction, when MainWorld is accessible: GPU
@@ -336,8 +366,11 @@ fn inspect_renderer(
     pipelines: Res<PipelineCache>,
     images: Res<RenderAssets<GpuImage>>,
     meshes: Res<RenderAssets<RenderMesh>>,
+    uploads: Option<Res<crate::loading::FrameUploads>>,
+    mut watched: Local<bool>,
 ) {
     if !main.get_resource::<State>().is_some_and(State::watching) {
+        *watched = false;
         return;
     }
     let mut mesh_query = main.query::<&Mesh3d>();
@@ -363,7 +396,12 @@ fn inspect_renderer(
             required_images.insert(image.id());
         }
     }
-    let pending = pipelines.waiting_pipelines().count()
+    // Meshes the pipeline pacing still holds off screen.
+    let held = main
+        .get_resource::<crate::pipeline_pacing::PipelineGate>()
+        .map_or(0, |gate| gate.held());
+    let pending = held
+        + pipelines.waiting_pipelines().count()
         + required_meshes
             .iter()
             .filter(|id| meshes.get(**id).is_none())
@@ -375,7 +413,15 @@ fn inspect_renderer(
     let mut report = main.resource_mut::<Renderer>();
     report.frame += 1;
     report.pending = pending;
-    report.pipelines = pipelines.pipelines().count();
+    // The last render frame's: pipelines are created all at once in it. Not
+    // after frames nobody watched (between the arena and the hub).
+    let count = pipelines.pipelines().count();
+    let created = crate::loading::new_pipelines(watched.then_some(report.pipelines), count);
+    *watched = true;
+    report.pipelines = count;
+    report
+        .gpu
+        .add(uploads.as_deref().copied().unwrap_or_default(), created);
 }
 
 #[cfg(test)]
@@ -424,12 +470,32 @@ mod tests {
         assert_eq!(distinct, expected);
         assert!(state.json().contains(r#""ready":true"#));
         assert!(state.json().contains(r#""warm":1.00"#), "{}", state.json());
+        // What loading sent to the GPU rides along for `?debug`.
+        let json: serde_json::Value = serde_json::from_str(&state.json()).unwrap();
+        assert_eq!(json["gpu"]["maxFrameBytes"], 0);
+        assert_eq!(json["gpu"]["maxFramePipelines"], 0);
         assert!(!state.timed_out);
         state.advance(false, false, Renderer::default(), DT);
         assert!(
             state.ready(),
             "later graphics changes must not re-lock startup"
         );
+    }
+
+    #[test]
+    fn counts_the_pipelines_each_warmup_left() {
+        let mut state = State::default();
+        state.count_pipelines(10);
+        assert_eq!(state.arena_pipelines, None, "not before the arena is ready");
+        state.finish_for_tests();
+        state.count_pipelines(40);
+        state.count_pipelines(55);
+        assert_eq!(state.arena_pipelines, Some(40));
+        assert_eq!(state.hub_pipelines, None);
+        state.hub.warmed = true;
+        state.count_pipelines(52);
+        state.count_pipelines(70);
+        assert_eq!(state.hub_pipelines, Some(12), "the hub's own, once");
     }
 
     #[test]

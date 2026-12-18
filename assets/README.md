@@ -1,5 +1,58 @@
 # Asset provenance
 
+## Spell effect textures and shapes (2026-12-17)
+
+`assets/vfx/effects.png` and `assets/vfx/shapes.glb`: the painted sprite
+layers and the effect meshes of the second-generation spell visuals
+([ADR 0130](../docs/decisions/0130-spell-vfx-v2.md)). Original work; no
+downloaded or third-party assets.
+
+- **Shapes** (`shapes.glb`, SHA-256
+  `a76b8e35dd46a20d06b7340b9d89d3d42b36fc06ff075a8c9a3c7c9eb4bda173`):
+  built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
+  (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
+  ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
+  positions, normals and UVs only.
+- **Layers** (`effects.png`, sixteen 256 px layers stacked, linear data:
+  red heat, green erosion, alpha coverage): drawn by
+  `scripts/vfx/make_effect_textures.py` from seeded noise (noise, glow,
+  flare, spark, ember, ring, streak, energy, shard, circle, flame, mote),
+  except four painted from masters:
+  - **Made with** Meshy's image editor (`meshy_image_to_image`, model
+    `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
+    6,534 after) on 2026-12-17, each from a greyscale render of the
+    script's own procedural layer as its only reference (written by the
+    script's functions to `target/vfx-review/meshy/ref-<name>.png`, 512 px).
+  - Prompts (each ended "Greyscale only, centred, on a pure flat black
+    background, nothing touching the edges, no text, no frame, no other
+    objects", with "vertical" for the crack and "horizontal" for the wisp,
+    and "brightest white at the centre" for the burst):
+    - `smoke`, task `01a282a9-6b31-76df-8a8d-e9602071f1c9`: "Repaint this
+      as a single hand-painted stylized fantasy game effect sprite: a soft
+      billowing smoke puff with visible painterly brush strokes and a few
+      flat tonal steps, like a hand-painted fantasy RPG ability icon."
+    - `burst`, task `01a282a9-7480-72f4-a84e-74d006289e90`: "… a magical
+      impact burst, a bright hot core with sharp painted spikes and flicks
+      radiating out, painterly brush strokes and a few flat tonal steps …"
+    - `wisp`, task `01a282a9-7e6d-7066-a7d2-ef66ad1763a8`: "… one flowing
+      magical wisp, a curved tapering ribbon of light painted with long
+      confident brush strokes, a brighter inner stroke, a few flat tonal
+      steps …"
+    - `crack`, task `01a282a9-87bc-704f-afca-3482091eef11`: "… a jagged
+      glowing crack torn in the air, a vertical seam of light with a few
+      small branches, a bright thin core inside a soft painted glow,
+      painterly brush strokes …"
+  - Masters (1024 px RGB, gitignored) in `assets/vfx/source/`, SHA-256:
+    `smoke.png` `d8c96cf7a24175a3123bc345a2fad9349837fdd2bcc153db581069f19fce7514`,
+    `burst.png` `40f5b1cf8431c81c50be134cfb4107f48156ae2433f4766c4b640c302208383d`,
+    `wisp.png` `32c81b681ec82b6523a37b6104e79b00044fd0377bdf2f512b2b46c813633308`,
+    `crack.png` `6014d2b9c546431458ec69f8b7b7591f61e621ad231cfe1ee32c4882b76500fc`.
+  - Prepared by the script: resized to 256 px, brightness as coverage and
+    its brightest part as heat; colour comes only from palette swatches in
+    `assets/data/visuals.toml` at draw time.
+- **Status:** in use for the Riftcaller pilot; pending the user's review in
+  both browser builds.
+
 ## Hub town wall texture (2026-12-06)
 
 `assets/hub/textures/black-stone.jpg` and `black-stone-normal.jpg`: the
@@ -237,6 +290,26 @@ dressed hub ([ADR 0063](../docs/decisions/0063-dressed-hub-town-square.md)).
   kept as generated. Colours as generated, not remapped to the palette.
 - **Status:** phase 1 of the hub art plan, in use for review; not yet
   accepted in the browser.
+
+## Cursor (2026-12-17)
+
+`assets/ui/cursor.png` (30 x 32) and `assets/ui/cursor@2x.png` (60 x 64, for
+high-DPI screens): the game's mouse cursor, an ornate arrow with a glowing
+crystal tip, gold filigree on dark stone and a ring of runes round its
+handle. `web/src/styles/cursor-art.css` gives its click point, the crystal's
+tip, and `web/src/styles/base.css` uses it wherever the system arrow or
+hand would show.
+
+- **Generated** by the user with Google Gemini (Nano Banana 3) and supplied
+  on 2026-12-17 as a 2048 x 2048 PNG with its own transparency. Gemini
+  output carries Google's invisible SynthID watermark. AI assistance does
+  not establish exclusive rights.
+- **Master** (in the gitignored `assets/ui/source/`), SHA-256:
+  `cursor.png` `bcdc1d6972ac995d98864c5bb3d1368d4a10b46cd265feb9db4018e6fdf8de0c`.
+- **Prepared** by `scripts/prepare_ui_art.py`: cropped to the art (alpha
+  above 8 of 255), Lanczos downscale to 32 and 64 px tall, light unsharp
+  mask, PNG. Colours as generated, not remapped to the palette.
+- **Status:** in use for review; not yet accepted in the browser.
 
 ## Window frame (2026-11-28)
 
@@ -2740,6 +2813,14 @@ are embedded as JPEG since 2026-11-25; it was 13.9 MB as PNG). It is built by
 - **Tools:** Blender 5.3 and Python (NumPy, SciPy, libigl, OpenCV). Anthropic
   Claude Fable 5.2 (Claude Code) wrote the pipeline, the build and client
   changes and this entry.
+- **Ear fold (2026-12-17):** an `EarFold` morph target on `Body_Head`, made
+  by `ear_fold.py` from the kit's own head (no generation), and
+  `earFold: {node: "Body_Head", target: 3}` in `kit.json`. The game sets it
+  while a head piece is worn. Nothing else in the files changed: every other
+  mesh, texture, skin, clip and material is the same data as before; only
+  `Body_Head` gained the fourth morph target (on its three primitives), its
+  weights list and target names grew by one, and `kit.json` gained `earFold`.
+  Anthropic Claude Opus 5.5 (Claude Code) made the change.
 
 The user reviewed the bald kit in the browser and accepted it on 2026-11-24.
 The user reviewed the swept-back hairstyle in the browser and approved it on
@@ -2747,6 +2828,92 @@ The user reviewed the swept-back hairstyle in the browser and approved it on
 stubble on 2026-11-25 after two rounds of fixes; the last fix (the ponytail
 clearing the back) awaits their browser check. AI assistance does not
 establish exclusive rights.
+
+## Human female kit built from Meshy models (2026-12-17)
+
+`assets/characters/kits/meshy-human-female/` (`meshy-human-female.glb`,
+`kit.json`): the finished human female of
+[ADR 0053](../docs/decisions/0053-finished-character-kits.md), installed
+as built by [scripts/finished_kit](../scripts/finished_kit/README.md) with the
+separate head of the body fitter (`scripts/bodyfit`,
+`bodies/human-female-head.yaml`) into
+`~/pitborn-art/bodyfit/human-female-head/kit/`. The file is tracked in Git
+like the male's (8.8 MB when installed).
+
+- **Body shape and paint:** Meshy (Pro plan) multi-image to 3D, task
+  `01a28178-796a-704d-9adb-c69c83b9e912` (2026-12-16), from front, side and
+  back concept images in the art workspace
+  (`character-sheets/human/female/`). She keeps her painted top.
+- **Head:** a separate bust, Meshy multi-image to 3D (latest geometry, meshy-7
+  texture at 4K), task `01a28219-47ba-735f-9e57-32e56e959769`, from front,
+  side and back views; `nano-banana-pro` image edits
+  `01a28218-587e-7544-add8-642e0f3f3851` and
+  `01a28218-63e0-700e-a885-7b6493075062` made from the same concept images
+  (recorded in the art workspace's `head_v1/PROVENANCE.txt`). The bust's
+  shoulders and painted neckline are cut off and the head is fitted onto the
+  kit's layout.
+- **Topology, UV layout, skin weights, face shapes, skeleton, sockets and
+  clips:** exactly the human male kit's (`layout_from: human-male`), so the
+  same terms as his MakeHuman/MPFB (CC0), Quaternius UAL1 (CC0), repository
+  (MIT) and Meshy parts apply; see the male kit above.
+- **Hairstyles:** below.
+- **Tools:** as for the male kit. Anthropic Claude Opus 5.5 (Claude Code)
+  wrote the fitter, the pipeline changes and this entry.
+
+Meshy states paid-plan output is under a private commercial licence; confirm
+the terms before shipping. The user has not yet reviewed her in the browser.
+AI assistance does not establish exclusive rights.
+
+## Human female hairstyles (2026-12-17)
+
+Four hairstyles for the human female kit (`Hair_Braid`, `Hair_Bob`,
+`Hair_Pixie`, `Hair_Bun` in `meshy-human-female.glb`), made the way the male's
+were, by [scripts/finished_kit](../scripts/finished_kit/README.md). She has no
+beards, at the user's choice. The sources and build are under
+`~/pitborn-art/human-female-hair/`.
+
+- **Concepts:** `nano-banana-2` multi-view image edits in Meshy (Pro plan),
+  6 credits each, of front, side and back renders of her own bald head (a copy
+  of `hair_refs.py` with the brow layer hidden): braid
+  `01a282a6-c650-7530-93b2-b8c783dedb9b` (one thick braid down the upper
+  back), bob `01a282a6-d3d0-74d9-9375-1fe44821527d` (chin-length, side part),
+  pixie `01a282a6-e168-75ae-9bfe-7b77575b232d` (short tapered sides, swept
+  top) and bun `01a282ab-685e-73ea-91f4-eb84c64034e7` (deep side part,
+  sweeping fringe, one large round bun high on the back). The prompts follow
+  the male hair template. The bun was described in words from the user's
+  request; no outside image was used as a reference. The user accepted all
+  four concepts on 2026-12-17.
+- **3D busts:** Meshy 7.1 multi-image to 3D with the meshy-7 texture at 4K,
+  30 credits each, from the concepts: braid
+  `01a282ae-45da-7703-8ca2-7efdefd780e3`, bob
+  `01a282ae-4d8b-75e0-8940-af225d50b188`, pixie
+  `01a282ae-549f-7799-a52f-8f0b722692d6` and bun
+  `01a282ae-5bc4-71fc-a90c-50552c2323a9`; 144 credits for the concepts and
+  busts together.
+- **Game pieces:** the offline pipeline (`hair_fit.py`, `hair_cut.py`,
+  `hair_low.py`, `hair_tex.py`, settings in `bodies.py`) cut each style out of
+  its bust (the braid, bob and pixie by where Meshy painted hair, the bun by
+  shape), carved it clear of her skin and of any ear it leaves showing,
+  reduced it with new UVs (braid 7,599, bob 7,558, pixie 7,598 and bun
+  7,599 triangles), baked a normal map, moved the paint across and made it
+  grey for tinting by hair colour. The braid's hanging part follows her neck
+  and upper back rather than the head. No other generation was used. Same
+  licence terms as the male kit's Meshy output.
+- **Rebuild, 2026-12-17 (no new generation, no credits):** at the user's
+  review, the hairlines are feathered (cut along a smoothed line, no notches),
+  each style has a hair-coloured scalp layer under it so partings and gaps
+  read as hair (the bun's parting showed bare scalp), the bob is tucked behind
+  her left ear instead of carved around it (it left a tuft on the ear and a
+  dark gap behind it), and the bob and braid are baked at 2048 (31 and 40
+  px/cm; pixie and bun stay at 1024, 23 and 19 px/cm). Each piece, scalp
+  layer included, stays under the 8,000-triangle piece budget of ADR 0053:
+  braid 7,779, bob 7,758, pixie 7,846 and bun 7,847. The
+  kit's head also has the `EarFold` morph target (as the male's, above).
+- **Tools:** Blender 5.3 and Python (NumPy, SciPy, libigl). Anthropic Claude
+  Opus 5.5 (Claude Code) made the pieces, the pipeline changes and this entry.
+
+The user has not yet reviewed the styles on the kit in the browser. AI
+assistance does not establish exclusive rights.
 
 ## Gladiator greatsword (2026-11-25)
 

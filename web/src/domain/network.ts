@@ -246,7 +246,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 45;
+export const PROTOCOL_VERSION = 46;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -336,6 +336,16 @@ export function encodeHello(
  * it at once; a match ignores it. `null` for an index that is not a byte. */
 export function encodeSetClass(index: number): Uint8Array | null {
   return Number.isInteger(index) && index >= 0 && index <= 0xff ? new Uint8Array([3, index]) : null;
+}
+
+/** `ClientMessage::SetLook { appearance }` (variant 4, protocol 46, ADR
+ * 0057 amended 2026-12-17): the look's bytes exactly as in `Hello`. A hub
+ * world relays it to everyone at once; a match keeps the look locked at
+ * join. `null` for a look that does not encode or would not fit a frame. */
+export function encodeSetLook(look: Appearance): Uint8Array | null {
+  const encoded = encodeWireAppearance(look);
+  if (!encoded || 1 + encoded.length > MAX_CLIENT_FRAME) return null;
+  return new Uint8Array([4, ...encoded]);
 }
 
 /** The code of a `ServerMessage::Error` frame, or null for any other frame. */

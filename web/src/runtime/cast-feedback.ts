@@ -1,6 +1,6 @@
 import type { Snapshot } from "../bridge/snapshot";
 import type { AbilityId } from "../domain/action-bars/model";
-import { spellCooldown } from "../domain/abilities/catalog";
+import { engineStatus, spellCooldown } from "../domain/abilities/catalog";
 import { createStore } from "../state/store";
 
 export const castError = createStore<{ message: string } | null>(null);
@@ -73,7 +73,7 @@ export function observeCastResult(next: Snapshot) {
     next.target.health < previous.target.health
   )
     return;
-  const status = next.spells?.[ability].status ?? next.attackStatus;
+  const status = engineStatus(next, ability) ?? next.attackStatus;
   if (next.feedback !== previous.feedback && REJECTED_FEEDBACK.includes(next.feedback)) {
     rejectCast(next.feedback);
   } else if (status !== "Ready") {

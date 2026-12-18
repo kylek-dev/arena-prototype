@@ -15,6 +15,8 @@ import {
   type Kit,
 } from "../../web/src/domain/appearance";
 
+import femaleManifest from "../../assets/characters/kits/meshy-human-female/kit.json";
+import maleManifest from "../../assets/characters/kits/meshy-human-male/kit.json";
 import { finishedKit, humanKit } from "./kit-fixture";
 
 const none = { id: "none", label: "None", nodes: [], covers: [] };
@@ -194,6 +196,69 @@ describe("character appearance", () => {
     expect(helmed).not.toContain("Hair_SweptBack");
   });
 
+  it("the shipped finished kits offer a human male and a human female with her own hairstyles", () => {
+    // prepare_character adds the one shared scale to each manifest (character_kits.prebuilt).
+    const kits = parseKits([maleManifest, femaleManifest].map((k) => ({ ...k, scale: 1.0656 })));
+    expect(kits.map((k) => k.id)).toEqual(["meshy-human-male", "meshy-human-female"]);
+    expect(selectKit(kits, defaultAppearance)?.id).toBe("meshy-human-male");
+    const her = selectKit(kits, { ...defaultAppearance, body: "female" });
+    expect(her?.id).toBe("meshy-human-female");
+    if (!her) return;
+    // The default look's hairstyle is the male's: she gets her own first style, not a bald head,
+    // and keeps "None" when it is chosen. The male keeps his swept-back default.
+    const first = her.groups.hair.find((o) => o.id !== "none");
+    const female = { ...defaultAppearance, body: "female" };
+    expect(first).toBeDefined();
+    expect(visible(renderSpec(her, female))).toEqual(expect.arrayContaining(first?.nodes ?? []));
+    expect(selectKit(kits, defaultAppearance)?.groups.hair.map((o) => o.id)).toContain(
+      "Hair_SweptBack",
+    );
+    expect(visible(renderSpec(kits[0], defaultAppearance))).toContain("Hair_SweptBack");
+    const bald = renderSpec(her, { ...female, groups: { ...female.groups, hair: "none" } });
+    for (const style of her.groups.hair)
+      for (const node of style.nodes) expect(visible(bald)).not.toContain(node);
+    // She has no beards (the user's choice), so the customizer hides that picker.
+    expect((her.groups.beard ?? []).every((o) => o.id === "none")).toBe(true);
+    const styles = her.groups.hair.filter((o) => o.id !== "none");
+    expect(styles.length).toBeGreaterThan(1);
+    for (const style of styles) {
+      const look = { ...defaultAppearance, body: "female", hairColor: "blonde" };
+      const spec = renderSpec(her, { ...look, groups: { ...look.groups, hair: style.id } });
+      for (const node of style.nodes) {
+        expect(visible(spec)).toContain(node);
+        expect(spec.materials.find((m) => m.name === node)?.tint).toEqual(
+          hairColors.find((c) => c.id === "blonde")?.rgb,
+        );
+      }
+    }
+  });
+
+  it("folds the ears flat while a head piece is worn, and only then", () => {
+    const kit = finishedKit();
+    kit.groups.head = [none, { id: "Helm", label: "Helm", nodes: ["Helm"], covers: [] }];
+    kit.earFold = { node: "Body_Head", target: 2 };
+    const look: Appearance = { ...defaultAppearance, groups: { face: "lean", head: "none" } };
+    const weights = (groups: Appearance["groups"]) =>
+      Object.fromEntries(
+        renderSpec(kit, { ...look, groups }).morphs.map((m) => [m.node, m.weights]),
+      );
+    // The fold is the head's target after the face presets; other nodes keep the preset alone.
+    expect(weights(look.groups)).toEqual({
+      Body_Head: [0, 1, 0],
+      Brows_Natural: [0, 1],
+      Hair_SweptBack: [0, 1],
+    });
+    expect(weights({ ...look.groups, head: "Helm" }).Body_Head).toEqual([0, 1, 1]);
+    // Without face presets the fold is still sent; a kit without a fold sends none.
+    const bare = { ...kit, morphNodes: undefined };
+    expect(renderSpec(bare, { ...look, groups: { head: "Helm" } }).morphs).toEqual([
+      { node: "Body_Head", weights: [0, 0, 1] },
+    ]);
+    expect(
+      renderSpec(finishedKit(), { ...look, groups: { head: "Helm" } }).morphs[0].weights,
+    ).toEqual([0, 0]);
+  });
+
   it("selects kits by ancestry and body, falling back to the human body", () => {
     const kits = [humanKit(), humanKit("male"), elf];
     expect(selectKit(kits, { ...quaterniusLook, body: "male" })?.id).toBe("human-male");
@@ -203,8 +268,9 @@ describe("character appearance", () => {
     );
     const spec = renderSpec(elf, { ...quaterniusLook, ancestry: "elf", build: 0.4 });
     expect(spec.morph).toEqual({ node: "Body_Full", weight: 0.4 });
-    // Missing groups (no outfits on races) fall back to "none".
-    expect(visible(spec)).toEqual(["Body_Full"]);
+    // Missing groups (no outfits on races) fall back to "none"; the human female's buns, which the
+    // elf kit lacks, become the elf's own first hairstyle rather than a bald head.
+    expect(visible(spec)).toEqual(["Body_Full", "Race_Hair"]);
   });
 
   it("looks saved before facial hair had its own colour use the hair colour", () => {
@@ -276,5 +342,17 @@ describe("character appearance", () => {
     expect(netSpecs[1].kit.id).toBe("human-female");
     expect(netSpecs[2].kit.id).toBe("human-male");
     expect(netSpecs[3].kit.id).toBe("human-male");
+
+    // In a hub world (ADR 0057 amended 2026-12-17) the player's own fighter,
+    // local actor 0, shows the local look at once; the others stay as relayed.
+    const female = { ...quaterniusLook, body: "female" };
+    const liveSpecs = resolveRosterSpecs(kits, female, p1, parsed, true);
+    expect(liveSpecs).toHaveLength(4);
+    expect(liveSpecs[0].kit.id).toBe("human-female");
+    expect(liveSpecs.slice(1).map((spec) => spec.kit.id)).toEqual(
+      netSpecs.slice(1).map((spec) => spec.kit.id),
+    );
+    // A match shows the look relayed for the seat, whatever the local look.
+    expect(resolveRosterSpecs(kits, female, p1, parsed)[0].kit.id).toBe("human-male");
   });
 });

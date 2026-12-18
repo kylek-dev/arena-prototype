@@ -90,6 +90,12 @@ pub(crate) enum WorldCommand {
         conn: ConnId,
         class: arena_sim::classes::Class,
     },
+    /// The connection's player changed their look (ADR 0057 amended
+    /// 2026-12-17), already checked by the decoder.
+    SetLook {
+        conn: ConnId,
+        appearance: Box<WireAppearance>,
+    },
     Detach {
         conn: ConnId,
     },
@@ -261,6 +267,7 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
             world.set_class(conn, class);
             Vec::new()
         }
+        WorldCommand::SetLook { conn, appearance } => world.set_look(conn, *appearance),
         WorldCommand::Detach { conn } => {
             remove_conn(conns, conn);
             world.detach(conn);
