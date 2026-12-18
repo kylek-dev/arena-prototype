@@ -52,9 +52,11 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Rift Bolt*: embers drawn into a glow at the hand; a seam torn in the
     air; a white-hot flare trailing ember fire and sparks; a burst of fire.
   - *Score the Air*: a white-blue scratch torn before the hand, motes.
-  - *Sundering Lance*: a seam at the hand widening as the 2 s cast fills;
-    a lance of folded space from hand to burning head; a wide burst and
-    floor ring; frayed ember seams at the chest while Unravelled lasts.
+  - *Sundering Lance* (ADR 0132): a burning rip torn upright between the
+    hands as the 2 s cast fills; a white-hot spear trailing fire; a short
+    flash, then burnt orange fire, dark glass and stone out behind the
+    target, cold smoke, and a molten crack along the floor; frayed ember
+    seams at the chest while Unravelled lasts.
   - *Seam Collapse*: each Tear's circle flares as a burning ring with
     seams racing in; bursts on those caught; an ember ribbon behind each
     one pulled.
