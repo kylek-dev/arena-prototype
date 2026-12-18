@@ -2368,13 +2368,13 @@ mod tests {
         // Once the pool and the geometry have grown to a scene's size, the
         // same scene again allocates nothing more.
         let list = [
-            emitter("rc-rend-embers"),
-            emitter("rc-rend-seams"),
-            emitter("rc-rend-swirl"),
+            emitter("sr-fire"),
+            emitter("sr-embers"),
+            emitter("sr-seams"),
             emitter("rc-hand-glow"),
         ];
         let shapes = Shapes::with(
-            ShapeName::Swirl,
+            ShapeName::Beam,
             Shape {
                 positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
                 uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
@@ -2447,20 +2447,20 @@ mod tests {
         let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
         let streams = [
             emitter("rb-wake"),
-            emitter("rc-rend-embers"),
-            emitter("rc-ash-rain"),
-            emitter("rc-ash-smoke"),
+            emitter("sr-fire"),
+            emitter("ab-rain"),
+            emitter("ab-pall"),
             emitter("rc-skate-motes"),
         ];
         let sprites = [emitter("rc-hand-glow"), emitter("rc-tear-glow")];
-        let meshes = [emitter("rc-rend-swirl")];
+        let meshes = [emitter("sr-seams")];
         let shape = Shape {
-            // The swirl's size: 240 triangles.
-            positions: vec![Vec3::ZERO; 183],
-            uvs: vec![Vec2::ZERO; 183],
-            indices: (0..720).map(|i| i % 183).collect(),
+            // The beam's size: 256 triangles.
+            positions: vec![Vec3::ZERO; 153],
+            uvs: vec![Vec2::ZERO; 153],
+            indices: (0..768).map(|i| i % 153).collect(),
         };
-        let shapes = Shapes::with(ShapeName::Swirl, shape);
+        let shapes = Shapes::with(ShapeName::Beam, shape);
         let mut out = FxGeometry::default();
         let dt = 1.0 / 60.0;
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
