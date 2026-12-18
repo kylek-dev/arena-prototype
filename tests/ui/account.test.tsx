@@ -338,7 +338,8 @@ it("lets a player without a name choose one, and shows the door's number", async
 });
 
 it("explains full names and the rename wait", async () => {
-  const later = Math.floor(Date.now() / 1000) + 3 * 86_400;
+  // Half an hour under 3 days: "3 days" whichever way the clock steps meanwhile.
+  const later = Math.floor(Date.now() / 1000) + 3 * 86_400 - 1800;
   const { account } = fakeAccount({
     "/api/auth/me": { status: 200, body: ROOK },
     "/api/auth/handle": [
