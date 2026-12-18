@@ -267,7 +267,9 @@ fn model_mips(path: &bevy::asset::AssetPath) -> Option<bool> {
 /// What is left of the frame's mip budget after arena textures `spent`
 /// some, or `None` when they used it all (model mips then wait a frame).
 fn models_share(spent: std::time::Duration) -> Option<std::time::Duration> {
-    MIP_BUDGET.checked_sub(spent).filter(|left| !left.is_zero())
+    mip_budget()
+        .checked_sub(spent)
+        .filter(|left| !left.is_zero())
 }
 
 /// Does `work` on items from `items` until `over` says the frame's budget
@@ -314,11 +316,12 @@ impl MipQueue {
 }
 
 /// Time a frame may spend on texture mips, arena and model textures
-/// together, before the rest wait a frame.
-/// (GPU uploads are not spread the same way: Bevy 0.20's
-/// `RenderAssetBytesPerFrame` was tried on 2026-12-11 and meshes it put off
-/// were never drawn: the hub's floor, the player and the dummies vanished.)
-const MIP_BUDGET: std::time::Duration = std::time::Duration::from_millis(6);
+/// together, before the rest wait a frame (`mip_budget_ms` in
+/// `assets/data/loading.toml`). GPU uploads have their own cap
+/// (`crate::loading`).
+fn mip_budget() -> std::time::Duration {
+    crate::loading::Settings::get().mip_budget()
+}
 
 /// Trilinear and 8× anisotropic filtering, as the arena's own textures have.
 /// glTF samplers ask for neither, so roof tiles, cobbles and timber seen at a
@@ -566,7 +569,7 @@ pub fn attach_arena_textures(
     // models' (all at once held the page's only thread while the loading
     // screen was up: the user's report of 2026-12-14).
     let start = bevy::platform::time::Instant::now();
-    let over = || start.elapsed() > MIP_BUDGET;
+    let over = || start.elapsed() > mip_budget();
     let loaded: Vec<usize> = (0..textures.pending.len())
         .filter(|&i| !textures.pending[i].done && images.contains(textures.pending[i].image.id()))
         .collect();
@@ -745,14 +748,16 @@ mod tests {
     #[test]
     fn arena_and_model_mips_share_one_budget_a_frame() {
         use std::time::Duration;
-        assert_eq!(models_share(Duration::ZERO), Some(MIP_BUDGET));
+        let budget = mip_budget();
+        assert!(budget >= Duration::from_millis(5), "the test spends 4 ms");
+        assert_eq!(models_share(Duration::ZERO), Some(budget));
         assert_eq!(
             models_share(Duration::from_millis(4)),
-            Some(MIP_BUDGET - Duration::from_millis(4))
+            Some(budget - Duration::from_millis(4))
         );
         // Arena textures spent it all (or more, doing their one): models wait.
-        assert_eq!(models_share(MIP_BUDGET), None);
-        assert_eq!(models_share(MIP_BUDGET * 3), None);
+        assert_eq!(models_share(budget), None);
+        assert_eq!(models_share(budget * 3), None);
     }
 
     #[test]

@@ -728,8 +728,9 @@ fn model_finished(server: &AssetServer, handle: &Handle<WorldAsset>) -> bool {
 }
 
 /// Loads the hub's models a few at a time once the arena's own startup is
-/// done (its loading screen is down), and gives each placed entity its
-/// scene as soon as that model's load has started.
+/// done (its loading screen is down; with `hub_models_after_arena = false`
+/// in `assets/data/loading.toml`, from the start), and gives each placed
+/// entity its scene as soon as that model's load has started.
 pub(crate) fn load_models(
     mut commands: Commands,
     startup: Res<crate::startup::State>,
@@ -740,7 +741,8 @@ pub(crate) fn load_models(
     let Some(mut assets) = assets else {
         return;
     };
-    if !startup.ready() {
+    // From data: hub models may instead load alongside the arena's assets.
+    if crate::loading::Settings::get().hub_models_after_arena() && !startup.ready() {
         return;
     }
     if !assets.queue.is_empty() {
