@@ -2353,7 +2353,7 @@ mod tests {
         assert!(fx.particles().all(|p| !first.contains(&p.seed)));
         assert_eq!(fx.capacity(), before);
         // Sprites and meshes past their caps a frame are skipped.
-        let sprites = [emitter("rc-hand-glow")];
+        let sprites = [emitter("rb-palm-core")];
         let meshes = [emitter("rc-tear-seam")];
         for unit in 0..10 {
             fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
@@ -2371,7 +2371,7 @@ mod tests {
             emitter("rc-rend-embers"),
             emitter("rc-rend-seams"),
             emitter("rc-rend-swirl"),
-            emitter("rc-hand-glow"),
+            emitter("rb-palm-core"),
         ];
         let shapes = Shapes::with(
             ShapeName::Swirl,
@@ -2452,7 +2452,7 @@ mod tests {
             emitter("rc-ash-smoke"),
             emitter("rc-skate-motes"),
         ];
-        let sprites = [emitter("rc-hand-glow"), emitter("rc-tear-glow")];
+        let sprites = [emitter("rb-palm-core"), emitter("rc-tear-glow")];
         let meshes = [emitter("rc-rend-swirl")];
         let shape = Shape {
             // The swirl's size: 240 triangles.

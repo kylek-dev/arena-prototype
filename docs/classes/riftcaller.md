@@ -70,18 +70,26 @@ with the faster recipe (2026-12-14). What is implemented:
     of air draw in on the target from all round; then space snaps shut
     along one thin upright line of white light through it, fire shearing
     off its edges; a thread of light hangs a moment over the split floor.
-  - *Unthread*: a thin white thread drawn tight to the target; cold sparks
-    and seams as the cast snaps.
-  - *Pocket Fold*: seams crack about the target; a turning shell of folded
-    space with motes rising inside for the 3 s stun.
-  - *Elsewhere*: a slow pale orb arcing high; a patchy dark veil and loose
-    wisps over the target while incapacitated.
-  - *Soundless Rift*: a small ring snapping shut at the throat and turning
-    there quick for the 3 s silence.
-  - *Stretched Mile*: a pale grain with a streak behind it; long streaks on
-    the floor and a faint ring about the feet while slowed.
-  - *Repulse Seam*: a ring and a wave of dust swept out through the 6 m;
-    ribbons behind those thrown; quick motes at their feet while slowed.
+  - *Unthread*: a hair of white light drawn tight from the hand to the
+    target, the thinnest, fastest flight of the kit; the cast is cut across
+    by one level line and its threads thrown loose, the line fraying away
+    behind. The lockout itself draws no mark (it is no aura).
+  - *Pocket Fold*: straight creases fall in on the target and lock; it
+    stands in a four-edged crystal of dark glass, a point over its head, for
+    the 3 s stun, the loudest mark of the kit's control.
+  - *Elsewhere*: a tall torn doorway opens at the hand while its ghost draws
+    in on the target as the 1.7 s cast fills; thrown over it, the target
+    stands half through the doorway, dark inside, pale light peeling off it,
+    while incapacitated.
+  - *Soundless Rift*: sound falls in on the mouth in shrinking rings and a
+    level slit of light shuts across it; the slit and a tight dark band
+    stay there, faint echoes falling in, for the 3 s silence.
+  - *Stretched Mile*: a long flat line to the target, the road under it drawn
+    out; straight lines of light pull away over the floor from its feet
+    while slowed, all of it low.
+  - *Repulse Seam*: a seam splits at the chest and a ring, black glass and
+    dust are driven out through the whole 6 m; light streaks behind those
+    thrown, and a broken ring drags at their feet while slowed.
   - *Misplace*: a beam from where the enemy stood to the Tear, a seam at
     each end; a ring of seams standing about the feet while rooted.
   - *Interstice*: a flare, then a shell whose edges burn away and knit
