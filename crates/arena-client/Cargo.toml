@@ -40,5 +40,10 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 wasm-bindgen = "=0.2.122"
 js-sys = "=0.3.99"
 
+# Bevy's own version, for the native lab's timestamp queries
+# (`vfx_lab/bench.rs`), which Bevy does not re-export. Never in a web build.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "=30.0.0", default-features = false }
+
 [lints]
 workspace = true
