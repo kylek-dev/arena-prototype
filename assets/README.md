@@ -13,7 +13,8 @@ default `../pitborn-assets/audio/` beside the repository.
   influence 0.5, generated on 2026-12-17 on a paid plan; original prompts, no
   source recordings. The user chose the lance's takes by ear on 2026-12-17
   (version 1 with the rotating grit and crack layers), and those of Rift Bolt
-  (version 1) and Fold Shut (version 3), generated on 2026-12-18, that day.
+  (version 1), Fold Shut (version 3), Seam Collapse (version 3) and Seamrend
+  (version 1), generated on 2026-12-18, that day.
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
   as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
@@ -26,6 +27,9 @@ default `../pitborn-assets/audio/` beside the repository.
 | `rift-bolt/charge-1` | `ca171f60d84973cd60973afd5964933f4c202671dc82f33cbde85bf9c072cc3f` | `b79bf0c1203e7778bcdc7c59bc9c76e11cbdb25e2d61d22cc43a4df0ef28c3f7` |
 | `rift-bolt/hit-1` | `9a2981b531d4895273180f2385a4e44ad44786b0314d7f432031287ef6cca414` | `2b35096650ebe5115c6a4017f37352b0c1f9a390e963288bd8087539b3f82bb9` |
 | `rift-bolt/release-1` | `61bfa64dbb078577aca2da2e428774cba010be48d36cce2ec0cf13b5e8338182` | `1e519e22b96324f7e80ee8b3697e0c33fe0cba14194a427c4f0275400a2a1ba6` |
+| `seam-collapse/crush-3` | `f2ec276b12d1e122610a6ffdb92b71159885284b3b2fd8a354826b9566214582` | `dc943c77f6b6ae1a6c2b67accb4227111b3e248021d8bfaad83d506657551882` |
+| `seam-collapse/flare-3` | `7a99f13386a758027b691908e6ef2e77fb10e77c1cfb14cb9c9ff310981b695c` | `0737a605fd587d6fb6df21c737229392a333eb852e33f98abd7f25e1dc1da353` |
+| `seamrend/release-1` | `cbcf2bbca50f4b10235e0392d4a7c4ce3c2eae3c02b3303601e3dbf90a910ccc` | `2a38e8c1e1e164aee468072c923d9d9249985a6efce2c629e18f95be394af024` |
 | `sundering-lance/aftermath-1` | `36fd9a4ff455db79d9fa1531fae0912fce43d794c75b6a44e8b007ef2af8bbdc` | `cb44698efd186b0944e9e836f53fbaa993f766725457d538fcb55239cb449c72` |
 | `sundering-lance/charge-1` | `ec305052d0074517be19088921a9c1f82c956ab3ba08f14cde8e1a39382ed436` | `098485f1036251fb21f31ad93057f647c0c2f679bfc74f66803ec37b182ee9d0` |
 | `sundering-lance/charge-grit-1` | `9a311be2f7b18dd04cc52176c47d02f0cf4dbdbb8e93e3b8a20bd157ff39f725` | `0a7c637a96eaad21f300e2af4bf89c222b60e91682519adc3652feb4596fbfdf` |

@@ -192,7 +192,7 @@ fn a_bad_entry_is_refused_naming_its_key() {
     let errors = with("cancel_ms", "cancle_ms").unwrap_err();
     assert!(errors[0].contains("cancle_ms"), "{errors:?}");
     let errors = with("[sounds]\n", "[sounds]\n\"spare\" = { length_ms = 10 }\n").unwrap_err();
-    assert!(errors[0].contains("\"spare\" is in no spell"), "{errors:?}");
+    assert!(errors[0].contains("\"spare\" is in no cue"), "{errors:?}");
     // An instant has nothing to charge.
     let instant = SpellId::all()
         .iter()
@@ -703,4 +703,349 @@ fn a_stealthed_enemy_is_never_heard_by_a_viewer_who_is_not_shown_it() {
         from: None,
         spell: lance()
     }));
+}
+
+/// The shipped sounds and mix with cues of the tests' own for what lasts,
+/// opens and goes through, whatever the shipped spells have.
+fn lasting() -> &'static Sounds {
+    static SOUNDS: std::sync::OnceLock<Sounds> = std::sync::OnceLock::new();
+    SOUNDS.get_or_init(|| Sounds::parse(&own_cues(&LASTING)).unwrap())
+}
+
+/// The shipped data with only the cues `list` names (what, its sound), and
+/// one that plays every sound, as each must be used.
+fn own_cues(list: &[(&str, &str)]) -> String {
+    let spells = EMBEDDED.find("\n[spells.").unwrap();
+    let names = &sounds().names;
+    let layers: String = names
+        .chunks(16)
+        .map(|names| format!("{{ sounds = {names:?}, gain = 0.5 }},"))
+        .collect();
+    let every = format!(
+        "\n[spells.sundering_lance.hit]\nnear = 10\nfar = 60\npriority = 30\nvoices = 2\nlayers = [{layers}]\n"
+    );
+    [&EMBEDDED[..spells], &every, &cues(list)].concat()
+}
+
+const LASTING: [(&str, &str); 11] = [
+    ("spells.misplace.leave", "rift-bolt/release-1"),
+    ("spells.misplace.arrive", "rift-bolt/hit-1"),
+    ("spells.brimming.aura_start", "rift-bolt/charge-1"),
+    ("spells.warp_mantle.aura_end", "sundering-lance/hit-1"),
+    ("spells.ashfall_breach.ground_open", "fold-shut/aftermath-3"),
+    ("spells.ashfall_breach.hit", "sundering-lance/hit-crack-1"),
+    ("spells.bent_haven.ground_end", "fold-shut/hit-3"),
+    ("spells.seam_collapse.flare", "fold-shut/charge-3"),
+    ("spells.seam_collapse.crush", "sundering-lance/hit-crack-2"),
+    ("anchors.tear.open", "sundering-lance/release-1"),
+    ("anchors.tear.close", "sundering-lance/hit-crack-3"),
+];
+
+fn cues(list: &[(&str, &str)]) -> String {
+    let cue = |(key, sound): &(&str, &str)| {
+        format!(
+            "\n[{key}]\nnear = 10\nfar = 60\npriority = 30\nvoices = 2\nlayers = [{{ sounds = [\"{sound}\"], gain = 0.5 }}]\n"
+        )
+    };
+    list.iter().map(cue).collect()
+}
+
+/// The sound [`LASTING`] gives `key`.
+fn sound_of(key: &str) -> &'static str {
+    LASTING.iter().find(|(of, _)| *of == key).unwrap().1
+}
+
+#[test]
+fn a_cue_for_a_moment_its_ability_never_has_is_refused() {
+    for (key, wanted) in [
+        ("spells.stretched_mile.leave", "neither teleports nor swaps"),
+        ("spells.unthread.ground_open", "has no lasting area"),
+        ("spells.misplace.aura_end", ""),
+        ("spells.pare_away.aura_start", "lays no aura"),
+        ("spells.misplace.flare", "makes no anchor flare"),
+        ("spells.misplace.charge", "has no cast time"),
+        ("anchors.nothing.open", "is no anchor kind's id"),
+        ("anchors.tear.hit", "unknown field `hit`"),
+    ] {
+        let parsed = Sounds::parse(&own_cues(&[(key, "rift-bolt/hit-1")]));
+        if wanted.is_empty() {
+            assert!(parsed.is_ok(), "{key}");
+            continue;
+        }
+        let errors = parsed.expect_err(key).join("\n");
+        let id = key.rsplit_once('.').unwrap().0.rsplit_once('.').unwrap().1;
+        assert!(errors.contains(wanted), "{key}: {errors}");
+        assert!(errors.contains(id), "{key}: {errors}");
+    }
+}
+
+#[test]
+fn an_anchor_sounds_where_it_stands_and_louder_for_its_owner() {
+    use super::mixer::AnchorEdge;
+    let seam = SpellId::named("seam_collapse");
+    let tear = arena_sim::anchors::AnchorKind::named("tear").unwrap();
+    let at = Vec3::new(6.0, 0.0, -6.0);
+    let play = |edge, by| {
+        let mut frame = frame();
+        // Nobody need be there, or be shown.
+        frame.places = vec![Place::Shown(Vec3::ZERO), Place::Hidden];
+        frame.moments = vec![Moment::Anchor {
+            edge,
+            by,
+            kind: tear,
+            at,
+        }];
+        let mut mixer = Mixer::new(lasting());
+        let started = mixer.advance(lasting(), &frame).as_chunks::<COMMAND>().0;
+        assert_eq!(started.len(), 1, "{edge:?}");
+        // Its owner slipping into hiding does not cut it: it tells nothing.
+        let start = started[0];
+        frame.moments.clear();
+        assert!(mixer.advance(lasting(), &frame).is_empty());
+        start
+    };
+    for (edge, key) in [
+        (AnchorEdge::Open, "anchors.tear.open"),
+        (AnchorEdge::Close, "anchors.tear.close"),
+        (AnchorEdge::Flare(seam), "spells.seam_collapse.flare"),
+        (AnchorEdge::Crush(seam), "spells.seam_collapse.crush"),
+    ] {
+        let (own, theirs) = (play(edge, Some(ME)), play(edge, None));
+        assert_eq!(name(&own), sound_of(key));
+        assert!(own[5] > theirs[5] * 1.2, "{own:?} {theirs:?}");
+        assert!(own[6] > 0.1, "to the right, where it stands");
+    }
+}
+
+impl Round {
+    /// Both riftcallers standing on `tick`, as `change` leaves them.
+    fn on(&mut self, tick: u64, change: impl FnOnce(&mut Vec<arena_sim::arena::Combatant>)) {
+        let mut fighters = self.practice.arena.fighters().to_vec();
+        change(&mut fighters);
+        let layout = arena_map::colosseum().layout;
+        self.practice.arena =
+            arena_sim::arena::Arena::restore(layout, tick, fighters, None).unwrap();
+    }
+
+    /// Draws a frame of `dt` seconds and names what is heard of it, with
+    /// [`lasting`]'s cues, and how many sounds it stops.
+    fn lasts(&mut self, dt: f32) -> (Vec<&'static str>, usize) {
+        crate::spell_vfx::step_for_tests(&mut self.practice, &PLACES, dt);
+        let drawn = PLACES.into_iter().enumerate();
+        listen(&mut self.practice, 30.0, drawn, &mut self.frame);
+        self.frame.dt = dt;
+        let commands = self.mixer.advance(lasting(), &self.frame);
+        let commands = commands.as_chunks::<COMMAND>().0.to_vec();
+        (names(&commands), of(&commands, STOP).len())
+    }
+}
+
+fn aura(id: &str, remaining_ticks: u32) -> arena_sim::auras::Aura {
+    arena_sim::auras::Aura {
+        spell: SpellId::named(id),
+        effect: 0,
+        caster: ENEMY,
+        remaining_ticks,
+        amount: 0,
+    }
+}
+
+fn bear(fighter: &mut arena_sim::arena::Combatant, auras: &[arena_sim::auras::Aura]) {
+    fighter.auras = arena_sim::auras::Auras::from_list(auras).unwrap();
+}
+
+fn zone(id: &str, remaining_ticks: u32) -> arena_sim::zones::GroundArea {
+    arena_sim::zones::GroundArea {
+        spell: SpellId::named(id),
+        centre: arena_sim::arena::Position { x: 0, z: -4_000 },
+        aim: 0,
+        stage: arena_sim::zones::Stage::Zone,
+        remaining_ticks,
+        holders: 0,
+        entered: 0,
+        anchor: None,
+    }
+}
+
+const DRAWN: f32 = 1.0 / 30.0;
+type Nothing = (Vec<&'static str>, usize);
+const NOTHING: Nothing = (Vec::new(), 0);
+
+/// The enemy stands with a Warp Mantle and no power brimming yet, drawn
+/// once: what it had then did not start.
+fn warded() -> Round {
+    let mut round = Round::new();
+    round.mixer = Mixer::new(lasting());
+    round.on(100, |fighters| {
+        bear(&mut fighters[ENEMY], &[aura("warp_mantle", 60)]);
+    });
+    assert_eq!(round.lasts(DRAWN), NOTHING);
+    round
+}
+
+#[test]
+fn an_aura_is_heard_as_it_starts_and_ends_and_not_as_it_goes_on() {
+    let start = vec![sound_of("spells.brimming.aura_start")];
+    let end = vec![sound_of("spells.warp_mantle.aura_end")];
+    let mut round = warded();
+    let both = [aura("warp_mantle", 59), aura("brimming", 30)];
+    round.on(101, |fighters| bear(&mut fighters[ENEMY], &both));
+    assert_eq!(round.lasts(DRAWN), (start.clone(), 0));
+    // Laid again before it ran out (Brimming, every second): the same one.
+    let again = [aura("warp_mantle", 58), aura("brimming", 30)];
+    round.on(102, |fighters| bear(&mut fighters[ENEMY], &again));
+    assert_eq!(round.lasts(DRAWN), NOTHING);
+    round.on(103, |fighters| {
+        bear(&mut fighters[ENEMY], &[aura("brimming", 29)]);
+    });
+    assert_eq!(round.lasts(DRAWN), (end, 0));
+    assert_eq!(round.lasts(DRAWN), NOTHING, "once");
+    // A death takes them without a sound.
+    round.on(104, |fighters| {
+        bear(&mut fighters[ENEMY], &[]);
+        fighters[ENEMY].health = 0;
+    });
+    assert_eq!(round.lasts(DRAWN), NOTHING);
+}
+
+#[test]
+fn nothing_is_heard_of_a_hidden_units_auras_then_or_as_it_comes_out() {
+    let mut round = warded();
+    round.practice.hidden = vec![false, true];
+    round.on(101, |fighters| {
+        bear(&mut fighters[ENEMY], &[aura("brimming", 30)]);
+    });
+    assert_eq!(round.lasts(DRAWN), NOTHING);
+    // Shown again with it: it did not start now.
+    round.practice.hidden = vec![false, false];
+    round.on(102, |_| {});
+    assert_eq!(round.lasts(DRAWN), NOTHING);
+    // Shown all the while, the same change is heard.
+    let mut round = warded();
+    round.on(101, |fighters| {
+        bear(&mut fighters[ENEMY], &[aura("brimming", 30)]);
+    });
+    assert_eq!(round.lasts(DRAWN).0.len(), 2);
+}
+
+#[test]
+fn a_new_round_or_the_tab_returning_is_no_burst_of_endings() {
+    let change = |fighters: &mut Vec<arena_sim::arena::Combatant>| {
+        bear(&mut fighters[ENEMY], &[aura("brimming", 30)]);
+        fighters[ENEMY].areas = vec![zone("ashfall_breach", 100)];
+    };
+    // The tick runs back, or jumps; or the frame itself took that long.
+    for (tick, dt) in [(5, DRAWN), (900, DRAWN), (101, AWAY * 2.0)] {
+        let mut round = warded();
+        round.on(tick, change);
+        assert_eq!(round.lasts(dt), NOTHING, "{tick} {dt}");
+        round.on(tick + 1, |_| {});
+        assert_eq!(round.lasts(DRAWN), NOTHING, "nor after");
+    }
+}
+
+#[test]
+fn an_area_is_heard_where_it_opens_and_ends_even_a_hidden_owners() {
+    let open = sound_of("spells.ashfall_breach.ground_open");
+    let end = sound_of("spells.bent_haven.ground_end");
+    for hidden in [false, true] {
+        let mut round = warded();
+        round.practice.hidden = vec![false, hidden];
+        round.lasts(DRAWN);
+        round.on(101, |fighters| {
+            fighters[ENEMY].areas = vec![zone("ashfall_breach", 120), zone("bent_haven", 180)];
+        });
+        assert_eq!(round.lasts(DRAWN), (vec![open], 0));
+        // Everyone sees it there; a hidden owner is never named.
+        let by: Vec<_> = round
+            .frame
+            .moments
+            .iter()
+            .filter_map(|moment| match *moment {
+                Moment::Ground { by, at, .. } => Some((by, at)),
+                _ => None,
+            })
+            .collect();
+        let at = Vec3::new(0.0, 0.0, -4.0);
+        assert_eq!(by, [((!hidden).then_some(ENEMY), at); 2]);
+        round.on(102, |fighters| {
+            fighters[ENEMY].areas = vec![zone("ashfall_breach", 119)];
+        });
+        assert_eq!(round.lasts(DRAWN), (vec![end], 0));
+        // Its owner's death ends it: the sound of its opening goes too.
+        round.on(103, |fighters| {
+            bear(&mut fighters[ENEMY], &[]);
+            fighters[ENEMY].areas.clear();
+            fighters[ENEMY].health = 0;
+        });
+        assert_eq!(round.lasts(DRAWN), (vec![], 1));
+    }
+}
+
+#[test]
+fn each_fall_of_a_zone_is_heard_as_a_blow() {
+    let hit = || ArenaEvent::Hit {
+        actor: ENEMY,
+        target: ME,
+        damage: 100,
+        source: Source::Spell(SpellId::named("ashfall_breach")),
+    };
+    let mut round = warded();
+    let blow = sound_of("spells.ashfall_breach.hit");
+    for (tick, left) in [(130, 90), (160, 60), (190, 30)] {
+        round.on(tick - 1, |fighters| {
+            fighters[ENEMY].areas = vec![zone("ashfall_breach", left + 1)];
+        });
+        round.lasts(DRAWN);
+        round.on(tick, |fighters| {
+            fighters[ENEMY].areas = vec![zone("ashfall_breach", left)];
+        });
+        round.apply(vec![hit()]);
+        assert_eq!(round.lasts(DRAWN).0, [blow], "{tick}");
+    }
+    // A hidden unit struck by one is not.
+    round.practice.hidden = vec![true, false];
+    round.apply(vec![hit()]);
+    assert_eq!(round.lasts(DRAWN).0, [""; 0]);
+}
+
+#[test]
+fn going_through_is_heard_at_both_ends() {
+    let displaced = || ArenaEvent::Displaced {
+        actor: ENEMY,
+        target: ME,
+        spell: SpellId::named("misplace"),
+        kind: arena_sim::arena::Displacement::Teleport,
+        from: arena_sim::arena::Position { x: 9_000, z: 0 },
+        to: arena_sim::arena::Position { x: 0, z: 0 },
+    };
+    let both = [
+        sound_of("spells.misplace.leave"),
+        sound_of("spells.misplace.arrive"),
+    ];
+    let mut round = warded();
+    round.apply(vec![displaced()]);
+    assert_eq!(round.lasts(DRAWN).0, both);
+    assert!(round.frame.moments.contains(&Moment::Passed {
+        unit: ME,
+        by: Some(ENEMY),
+        spell: SpellId::named("misplace"),
+        at: Vec3::new(9.0, 0.0, 0.0),
+    }));
+    // By a hidden caster: heard, from no one. On a hidden unit: not at all.
+    let mut round = warded();
+    round.practice.hidden = vec![false, true];
+    round.apply(vec![displaced()]);
+    assert_eq!(round.lasts(DRAWN).0, both);
+    assert!(
+        round
+            .frame
+            .moments
+            .iter()
+            .any(|moment| { matches!(moment, Moment::Passed { by: None, .. }) })
+    );
+    let mut round = warded();
+    round.practice.hidden = vec![true, false];
+    round.apply(vec![displaced()]);
+    assert_eq!(round.lasts(DRAWN).0, [""; 0]);
 }

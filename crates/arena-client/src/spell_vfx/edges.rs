@@ -8,9 +8,13 @@
 //! when it knows both sides of it: a unit it has not seen before (a new
 //! match or world, a slot's new holder, the first snapshot of a
 //! connection, the tab back from away) is only noted.
+//!
+//! The sounds (ADR 0135) are told of the same edges, whether or not the
+//! look draws anything for them, and of an aura's start.
 use arena_sim::{
     arena::Combatant,
     arena::{Arena, Position},
+    auras::Auras,
     classes::Class,
     spells::SpellId,
     zones::{GroundArea, MAX_FIGHTER_AREAS, Phase},
@@ -23,6 +27,7 @@ use super::{
     fx_data::{At, Burst as Moment},
     registry::{Look, Registry},
 };
+use crate::audio::{self, Moment as Heard};
 
 /// An aura's look on its bearer: its spell, and whether a proc laid it
 /// ([`super::aura_look`]).
@@ -69,6 +74,8 @@ struct Unit {
     /// the change took away did not end.
     class: Option<Class>,
     alive: bool,
+    shown: bool,
+    auras: Auras,
     /// The auras' looks drawn on it: none while it was hidden or fallen.
     borne: [Option<Borne>; BORNE],
     areas: [Option<Laid>; MAX_FIGHTER_AREAS],
@@ -100,6 +107,8 @@ pub(crate) struct Edges {
     preparing: bool,
     /// The connection's first snapshot is not drawn yet ([`Self::settle`]).
     settling: bool,
+    /// Nothing was drawn since it last knew nothing ([`Self::rebase`]).
+    blank: bool,
 }
 
 impl Edges {
@@ -109,6 +118,7 @@ impl Edges {
             units: vec![Unit::default(); crate::MAX_ACTORS],
             bursts: Vec::with_capacity(cap),
             cap,
+            blank: true,
             ..Self::default()
         }
     }
@@ -117,6 +127,16 @@ impl Edges {
     pub(crate) fn rebase(&mut self) {
         self.units.fill(Unit::default());
         self.bursts.clear();
+        self.blank = true;
+    }
+
+    /// Whether `arena` goes on from what was last drawn: if not, what
+    /// differs did not happen just now.
+    pub(crate) fn continues(&self, arena: &Arena) -> bool {
+        let tick = arena.tick();
+        !self.blank
+            && (self.tick..self.tick + GAP).contains(&tick)
+            && arena.preparing() == self.preparing
     }
 
     /// Told each frame of a match whether what is drawn still comes from
@@ -168,15 +188,22 @@ impl Edges {
 
     /// Compares `arena` with what was last drawn, starting a moment for
     /// each look that opened or ended. Runs before the frame's lasting
-    /// looks, which then note what they draw ([`Self::bear`]).
-    pub(super) fn watch(&mut self, arena: &Arena, registry: &Registry, drawn: &Drawn) {
+    /// looks, which then note what they draw ([`Self::bear`]). `heard`
+    /// takes each edge for the sounds.
+    pub(super) fn watch(
+        &mut self,
+        arena: &Arena,
+        registry: &Registry,
+        drawn: &Drawn,
+        heard: &mut Vec<Heard>,
+    ) {
         // The gates opening ends every short aura at once (ADR 0119): the
         // round's start took them, nothing broke.
-        let (tick, preparing) = (arena.tick(), arena.preparing());
-        if tick < self.tick || tick >= self.tick + GAP || preparing != self.preparing {
+        if !self.continues(arena) {
             self.rebase();
         }
-        (self.tick, self.preparing) = (tick, preparing);
+        (self.tick, self.preparing) = (arena.tick(), arena.preparing());
+        self.blank = false;
         let fighters = arena.fighters();
         for actor in 0..self.units.len() {
             let was = std::mem::take(&mut self.units[actor]);
@@ -186,6 +213,8 @@ impl Edges {
             let mut now = Unit {
                 class: Some(fighter.class),
                 alive: fighter.health > 0,
+                shown: drawn.at(actor).is_some(),
+                auras: fighter.auras,
                 ..Unit::default()
             };
             for (slot, area) in now.areas.iter_mut().zip(&fighter.areas) {
@@ -195,22 +224,36 @@ impl Edges {
             if was.class != now.class {
                 continue;
             }
-            self.auras(registry, drawn, (actor, fighter), &was);
-            self.areas(registry, fighters, actor, (&was, &now));
+            self.auras(registry, (actor, fighter), (&was, &now), heard);
+            self.areas(registry, fighters, actor, (&was, &now), heard);
         }
     }
 
     fn auras(
         &mut self,
         registry: &Registry,
-        drawn: &Drawn,
         (actor, fighter): (usize, &Combatant),
-        was: &Unit,
+        (was, now): (&Unit, &Unit),
+        heard: &mut Vec<Heard>,
     ) {
         // A death takes its auras; on a unit hidden now nothing plays, and
         // one hidden before bore none (ADR 0112).
-        if fighter.health == 0 || drawn.at(actor).is_none() {
+        if !now.alive || !now.shown {
             return;
+        }
+        // One it already had as it came out of hiding did not start.
+        if was.alive && was.shown {
+            for (i, aura) in now.auras.iter().enumerate() {
+                let of = |other: &arena_sim::auras::Aura| other.spell == aura.spell;
+                if !was.auras.iter().any(of) && !now.auras.iter().take(i).any(of) {
+                    let moment = Heard::Aura {
+                        edge: audio::Edge::Start,
+                        unit: actor,
+                        spell: aura.spell,
+                    };
+                    audio::note(heard, moment);
+                }
+            }
         }
         for borne in was.borne.iter().flatten().copied() {
             let held = fighter.auras.iter().any(|aura| {
@@ -219,6 +262,14 @@ impl Edges {
             });
             if !held {
                 self.start(registry, Edge::AuraEnd { unit: actor, borne });
+                if !borne.1 {
+                    let moment = Heard::Aura {
+                        edge: audio::Edge::End,
+                        unit: actor,
+                        spell: borne.0,
+                    };
+                    audio::note(heard, moment);
+                }
             }
         }
     }
@@ -229,7 +280,19 @@ impl Edges {
         fighters: &[Combatant],
         owner: usize,
         (was, now): (&Unit, &Unit),
+        heard: &mut Vec<Heard>,
     ) {
+        // A hidden owner's area is seen by everyone; whose it is, is not.
+        let by = now.shown.then_some(owner);
+        let mut hear = |edge, laid: &Laid| {
+            let moment = Heard::Ground {
+                edge,
+                by,
+                spell: laid.spell,
+                at: crate::world(laid.centre),
+            };
+            audio::note(heard, moment);
+        };
         let among = |list: &[Option<Laid>], laid: &Laid| {
             list.iter()
                 .flatten()
@@ -248,7 +311,10 @@ impl Edges {
                 || laid
                     .anchor
                     .is_some_and(|on| fighters.get(on).is_none_or(|unit| unit.health == 0));
-            if !fell {
+            if fell {
+                hear(audio::Edge::Cut, &laid);
+            } else {
+                hear(audio::Edge::End, &laid);
                 self.start(registry, Edge::GroundEnd { owner, laid });
             }
         }
@@ -256,6 +322,7 @@ impl Edges {
             let before = among(&was.areas, &laid).map(|before| before.phase);
             if laid.phase == Phase::Zone && before != Some(Phase::Zone) {
                 self.start(registry, Edge::GroundOpen { owner, laid });
+                hear(audio::Edge::Start, &laid);
             }
         }
     }

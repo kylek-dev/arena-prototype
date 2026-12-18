@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::sync::OnceLock;
 
-use arena_sim::spells::SpellId;
+use arena_sim::anchors::{AnchorKind, flare_ticks};
+use arena_sim::spells::{SpellEffect, SpellId};
 use serde::Deserialize;
 
 /// The registry the client ships, embedded at build time.
@@ -25,6 +26,9 @@ struct File {
     /// By ability id.
     #[serde(default)]
     spells: BTreeMap<String, CuesFile>,
+    /// By ground anchor kind's id.
+    #[serde(default)]
+    anchors: BTreeMap<String, AnchorCuesFile>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -111,6 +115,21 @@ struct CuesFile {
     flight: Option<CueFile>,
     hit: Option<CueFile>,
     aftermath: Option<CueFile>,
+    leave: Option<CueFile>,
+    arrive: Option<CueFile>,
+    aura_start: Option<CueFile>,
+    aura_end: Option<CueFile>,
+    ground_open: Option<CueFile>,
+    ground_end: Option<CueFile>,
+    flare: Option<CueFile>,
+    crush: Option<CueFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnchorCuesFile {
+    open: Option<CueFile>,
+    close: Option<CueFile>,
 }
 
 #[derive(Deserialize)]
@@ -136,7 +155,7 @@ struct LayerFile {
     volume_db: f32,
 }
 
-/// Which moment of a spell a cue belongs to.
+/// Which moment a cue belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
     Charge,
@@ -144,9 +163,31 @@ pub(super) enum Kind {
     Flight,
     Hit,
     Aftermath,
+    /// A unit it teleports or swaps goes, and comes out.
+    Leave,
+    Arrive,
+    /// Its aura is laid on a unit, and is gone from it.
+    AuraStart,
+    AuraEnd,
+    /// Its ground area opens, and ends.
+    GroundOpen,
+    GroundEnd,
+    /// The anchors it uses flare, and are crushed as it acts.
+    Flare,
+    Crush,
+    /// An anchor opens, and shuts unflared: an anchor kind's own.
+    Open,
+    Close,
 }
 
-const KINDS: usize = 5;
+const KINDS: usize = Kind::Close as usize + 1;
+
+/// What a cue belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Of {
+    Spell(SpellId),
+    Anchor(AnchorKind),
+}
 
 /// One moment's sounds.
 #[derive(Clone, Debug, PartialEq)]
@@ -174,7 +215,7 @@ pub(super) struct Layer {
     pub slot: usize,
 }
 
-/// A spell's cues, by [`Kind`].
+/// A spell's or an anchor kind's cues, by [`Kind`].
 type Cues = [Option<Cue>; KINDS];
 
 /// The checked registry.
@@ -188,8 +229,9 @@ pub(super) struct Sounds {
     /// Every sound's name, and its length in seconds.
     pub names: Vec<String>,
     pub lengths: Vec<f32>,
-    /// By spell index.
+    /// By spell index, and by anchor kind.
     cues: Vec<Cues>,
+    anchors: Vec<Cues>,
     /// How many layers there are in all.
     pub layers: usize,
 }
@@ -225,6 +267,128 @@ fn is_name(name: &str) -> bool {
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
     })
+}
+
+/// Why `spell` can never have a moment of `kind`, if it cannot.
+fn lacks(spell: SpellId, kind: Kind) -> Option<&'static str> {
+    let def = spell.spell();
+    let leaves = def.leaves();
+    let lacking = match kind {
+        Kind::Charge => (def.cast_ticks == 0, "has no cast time"),
+        Kind::Leave | Kind::Arrive => {
+            let moves = |effect: &&SpellEffect| {
+                matches!(
+                    effect,
+                    SpellEffect::Teleport { .. }
+                        | SpellEffect::TeleportTarget { .. }
+                        | SpellEffect::Swap { .. }
+                )
+            };
+            (
+                !leaves.iter().any(moves),
+                "neither teleports nor swaps anyone",
+            )
+        }
+        Kind::AuraStart | Kind::AuraEnd => {
+            let none = leaves.iter().all(|effect| effect.aura_duration().is_none());
+            (none, "lays no aura")
+        }
+        Kind::GroundOpen | Kind::GroundEnd => {
+            let zone = def.area.as_ref().and_then(|area| area.zone.as_ref());
+            (zone.is_none(), "has no lasting area")
+        }
+        Kind::Flare | Kind::Crush => (flare_ticks(spell) == 0, "makes no anchor flare"),
+        _ => (false, ""),
+    };
+    lacking.0.then_some(lacking.1)
+}
+
+/// Turns cues as written into checked ones, over the whole file.
+struct Resolver<'a> {
+    names: &'a [String],
+    /// By name: whether some cue plays it.
+    used: Vec<bool>,
+    /// Layers so far.
+    layers: usize,
+    /// Layers a cue may have.
+    most: i64,
+}
+
+impl Resolver<'_> {
+    fn cues<const N: usize>(
+        &mut self,
+        checks: &mut Checks,
+        key: &str,
+        written: [(Kind, &str, Option<CueFile>); N],
+    ) -> Cues {
+        let mut cues = Cues::default();
+        if written.iter().all(|(_, _, cue)| cue.is_none()) {
+            checks.0.push(format!("{key} has no cue"));
+        }
+        for (kind, name, cue) in written {
+            if let Some(cue) = cue {
+                cues[kind as usize] = Some(self.cue(checks, &format!("{key}.{name}"), kind, cue));
+            }
+        }
+        cues
+    }
+
+    fn cue(&mut self, checks: &mut Checks, key: &str, kind: Kind, cue: CueFile) -> Cue {
+        checks.number(&format!("{key}.near"), cue.near, 0.0..=200.0);
+        checks.number(&format!("{key}.far"), cue.far, 1.0..=400.0);
+        if cue.far <= cue.near {
+            checks.0.push(format!("{key}.far must be more than near"));
+        }
+        checks.count(&format!("{key}.priority"), cue.priority.into(), 0..=100);
+        checks.count(&format!("{key}.voices"), cue.voices as i64, 1..=16);
+        checks.count(
+            &format!("{key}.layers"),
+            cue.layers.len() as i64,
+            1..=self.most,
+        );
+        let mut resolved = Vec::with_capacity(cue.layers.len());
+        for (i, layer) in cue.layers.into_iter().enumerate() {
+            let key = format!("{key}.layers[{i}]");
+            checks.number(&format!("{key}.gain"), layer.gain, 0.0..=4.0);
+            checks.number(&format!("{key}.delay_ms"), layer.delay_ms, 0.0..=5_000.0);
+            checks.number(&format!("{key}.pitch"), layer.pitch, 0.0..=0.25);
+            checks.number(&format!("{key}.volume_db"), layer.volume_db, 0.0..=12.0);
+            if kind == Kind::Charge && (layer.pitch != 0.0 || layer.delay_ms != 0.0) {
+                checks.0.push(format!(
+                    "{key} follows its cast, so it may have neither pitch nor delay_ms"
+                ));
+            }
+            checks.count(&format!("{key}.sounds"), layer.sounds.len() as i64, 1..=16);
+            let mut sounds = Vec::with_capacity(layer.sounds.len());
+            for sound in layer.sounds {
+                match self.names.binary_search(&sound) {
+                    Ok(at) => {
+                        self.used[at] = true;
+                        sounds.push(at as u16);
+                    }
+                    Err(_) => checks
+                        .0
+                        .push(format!("{key}.sounds: no \"{sound}\" in [sounds]")),
+                }
+            }
+            resolved.push(Layer {
+                sounds,
+                gain: layer.gain,
+                delay: layer.delay_ms / 1_000.0,
+                pitch: layer.pitch,
+                volume_db: layer.volume_db,
+                slot: self.layers,
+            });
+            self.layers += 1;
+        }
+        Cue {
+            near: cue.near,
+            far: cue.far,
+            priority: cue.priority,
+            voices: cue.voices,
+            layers: resolved,
+        }
+    }
 }
 
 impl Sounds {
@@ -311,96 +475,58 @@ impl Sounds {
             .values()
             .map(|sound| sound.length_ms / 1_000.0)
             .collect();
-        let mut used = vec![false; names.len()];
+        let mut resolver = Resolver {
+            used: vec![false; names.len()],
+            names: &names,
+            layers: 0,
+            most: limits.voices.min(8) as i64,
+        };
         let mut cues: Vec<Cues> = SpellId::all().iter().map(|_| Cues::default()).collect();
-        let mut layers = 0;
         for (id, written) in file.spells {
             let key = format!("spells.{id}");
             let Some(spell) = SpellId::from_key(&id) else {
                 checks.0.push(format!("{key} is no ability's id"));
                 continue;
             };
-            let CuesFile {
-                charge,
-                release,
-                flight,
-                hit,
-                aftermath,
-            } = written;
             let written = [
-                (Kind::Charge, "charge", charge),
-                (Kind::Release, "release", release),
-                (Kind::Flight, "flight", flight),
-                (Kind::Hit, "hit", hit),
-                (Kind::Aftermath, "aftermath", aftermath),
+                (Kind::Charge, "charge", written.charge),
+                (Kind::Release, "release", written.release),
+                (Kind::Flight, "flight", written.flight),
+                (Kind::Hit, "hit", written.hit),
+                (Kind::Aftermath, "aftermath", written.aftermath),
+                (Kind::Leave, "leave", written.leave),
+                (Kind::Arrive, "arrive", written.arrive),
+                (Kind::AuraStart, "aura_start", written.aura_start),
+                (Kind::AuraEnd, "aura_end", written.aura_end),
+                (Kind::GroundOpen, "ground_open", written.ground_open),
+                (Kind::GroundEnd, "ground_end", written.ground_end),
+                (Kind::Flare, "flare", written.flare),
+                (Kind::Crush, "crush", written.crush),
             ];
-            if written.iter().all(|(_, _, cue)| cue.is_none()) {
-                checks.0.push(format!("{key} has no cue"));
+            for (kind, name, _) in written.iter().filter(|(_, _, cue)| cue.is_some()) {
+                if let Some(lacks) = lacks(spell, *kind) {
+                    checks.0.push(format!("{key}.{name}: this ability {lacks}"));
+                }
             }
-            for (kind, name, cue) in written {
-                let Some(cue) = cue else { continue };
-                if kind == Kind::Charge && spell.spell().cast_ticks == 0 {
-                    checks
-                        .0
-                        .push(format!("{key}.charge: this ability has no cast time"));
-                }
-                let key = format!("{key}.{name}");
-                checks.number(&format!("{key}.near"), cue.near, 0.0..=200.0);
-                checks.number(&format!("{key}.far"), cue.far, 1.0..=400.0);
-                if cue.far <= cue.near {
-                    checks.0.push(format!("{key}.far must be more than near"));
-                }
-                checks.count(&format!("{key}.priority"), cue.priority.into(), 0..=100);
-                checks.count(&format!("{key}.voices"), cue.voices as i64, 1..=16);
-                let most = limits.voices.min(8) as i64;
-                checks.count(&format!("{key}.layers"), cue.layers.len() as i64, 1..=most);
-                let mut resolved = Vec::with_capacity(cue.layers.len());
-                for (i, layer) in cue.layers.into_iter().enumerate() {
-                    let key = format!("{key}.layers[{i}]");
-                    checks.number(&format!("{key}.gain"), layer.gain, 0.0..=4.0);
-                    checks.number(&format!("{key}.delay_ms"), layer.delay_ms, 0.0..=5_000.0);
-                    checks.number(&format!("{key}.pitch"), layer.pitch, 0.0..=0.25);
-                    checks.number(&format!("{key}.volume_db"), layer.volume_db, 0.0..=12.0);
-                    if kind == Kind::Charge && (layer.pitch != 0.0 || layer.delay_ms != 0.0) {
-                        checks.0.push(format!(
-                            "{key} follows its cast, so it may have neither pitch nor delay_ms"
-                        ));
-                    }
-                    checks.count(&format!("{key}.sounds"), layer.sounds.len() as i64, 1..=16);
-                    let mut sounds = Vec::with_capacity(layer.sounds.len());
-                    for sound in layer.sounds {
-                        match names.binary_search(&sound) {
-                            Ok(at) => {
-                                used[at] = true;
-                                sounds.push(at as u16);
-                            }
-                            Err(_) => checks
-                                .0
-                                .push(format!("{key}.sounds: no \"{sound}\" in [sounds]")),
-                        }
-                    }
-                    resolved.push(Layer {
-                        sounds,
-                        gain: layer.gain,
-                        delay: layer.delay_ms / 1_000.0,
-                        pitch: layer.pitch,
-                        volume_db: layer.volume_db,
-                        slot: layers,
-                    });
-                    layers += 1;
-                }
-                cues[spell.index()][kind as usize] = Some(Cue {
-                    near: cue.near,
-                    far: cue.far,
-                    priority: cue.priority,
-                    voices: cue.voices,
-                    layers: resolved,
-                });
-            }
+            cues[spell.index()] = resolver.cues(&mut checks, &key, written);
         }
+        let mut anchors: Vec<Cues> = (0..AnchorKind::count()).map(|_| Cues::default()).collect();
+        for (id, written) in file.anchors {
+            let key = format!("anchors.{id}");
+            let Some(kind) = AnchorKind::named(&id) else {
+                checks.0.push(format!("{key} is no anchor kind's id"));
+                continue;
+            };
+            let written = [
+                (Kind::Open, "open", written.open),
+                (Kind::Close, "close", written.close),
+            ];
+            anchors[kind.index()] = resolver.cues(&mut checks, &key, written);
+        }
+        let Resolver { used, layers, .. } = resolver;
         for (name, used) in names.iter().zip(used) {
             if !used {
-                checks.0.push(format!("sounds.\"{name}\" is in no spell"));
+                checks.0.push(format!("sounds.\"{name}\" is in no cue"));
             }
         }
         if !checks.0.is_empty() {
@@ -424,13 +550,22 @@ impl Sounds {
             names,
             lengths,
             cues,
+            anchors,
             layers,
         })
     }
 
     /// `spell`'s cue for `kind`, if it has one.
     pub(super) fn cue(&self, spell: SpellId, kind: Kind) -> Option<&Cue> {
-        self.cues.get(spell.index())?[kind as usize].as_ref()
+        self.cue_of(Of::Spell(spell), kind)
+    }
+
+    pub(super) fn cue_of(&self, of: Of, kind: Kind) -> Option<&Cue> {
+        let cues = match of {
+            Of::Spell(spell) => self.cues.get(spell.index()),
+            Of::Anchor(anchor) => self.anchors.get(anchor.index()),
+        };
+        cues?[kind as usize].as_ref()
     }
 
     /// What the page needs before it can play anything: the sounds' names in

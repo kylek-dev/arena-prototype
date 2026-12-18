@@ -94,6 +94,9 @@ pause_ms = 120
 "fold-shut/charge-3" = { length_ms = 1000 }
 "fold-shut/hit-3" = { length_ms = 1932 }
 "fold-shut/aftermath-3" = { length_ms = 2480 }
+"seam-collapse/flare-3" = { length_ms = 430 }
+"seam-collapse/crush-3" = { length_ms = 1983 }
+"seamrend/release-1" = { length_ms = 2474 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -103,7 +106,28 @@ pause_ms = 120
 #   flight     while its projectile flies, cut as it lands.
 #   hit        as its blow is seen to land, which is when the projectile
 #              arrives, not when the server says so. Once per unit struck.
+#              Each fall of a lasting area on a unit is one; damage over
+#              time is not.
 #   aftermath  after a hit, where it landed; give its layers a `delay_ms`.
+#   leave, arrive
+#              as it teleports or swaps a unit: where that unit was, and at
+#              the unit where it came out.
+#   aura_start, aura_end
+#              as its aura is laid on a unit and as it is gone, on that
+#              unit. An aura started over goes on; a death ends it in
+#              silence.
+#   ground_open, ground_end
+#              as its ground area opens and ends, at its middle. What still
+#              plays of the opening stops as the area does.
+#   flare, crush
+#              as each anchor it uses (a Tear) flares, and as it is crushed.
+#
+# An anchor kind has cues of its own, `[anchors.<id>.open]` and
+# `[anchors.<id>.close]` (it went without flaring: used up, replaced or run
+# out, which the client is not told apart).
+#
+# Nothing sounds for as long as an aura or an area lasts: it is heard to
+# start and to end.
 #
 # A cue plays all its `layers` together. Each layer plays one of its `sounds`
 # in turn, never the same twice running, at `gain`, `delay_ms` after the cue
@@ -207,4 +231,33 @@ priority = 10
 voices = 2
 layers = [
   { sounds = ["fold-shut/aftermath-3"], gain = 0.3, delay_ms = 620, pitch = 0.04, volume_db = 1.0 },
+]
+
+# seam-collapse, version 3 (the user's pick).
+[spells.seam_collapse.flare]
+near = 10
+far = 50
+priority = 40
+voices = 2
+layers = [
+  { sounds = ["seam-collapse/flare-3"], gain = 0.44, volume_db = 0.5 },
+]
+
+[spells.seam_collapse.crush]
+near = 14
+far = 85
+priority = 55
+voices = 2
+layers = [
+  { sounds = ["seam-collapse/crush-3"], gain = 0.70, pitch = 0.03, volume_db = 0.5 },
+]
+
+# seamrend, version 1 (the user's pick).
+[spells.seamrend.release]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["seamrend/release-1"], gain = 0.76, pitch = 0.02, volume_db = 0.5 },
 ]
