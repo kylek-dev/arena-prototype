@@ -2268,7 +2268,7 @@ mod tests {
     fn the_same_moments_make_the_same_particles_and_geometry() {
         let list = [
             emitter("rb-wake"),
-            emitter("rb-gather-scraps"),
+            emitter("rb-gather-sparks"),
             emitter("rb-head"),
         ];
         let run = || {

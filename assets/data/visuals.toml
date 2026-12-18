@@ -1457,25 +1457,22 @@ look = "tear"
 
 # The gathering fire: a ragged knot of it burning in the palm.
 [emitters.rb-palm-fire]
-kind = "particles"
-sprite = "fire-lick"
+kind = "sprite"
+sprite = "flame"
+frames = 4
+fps = 16
 at = "hand"
-space = "local"
-shape = "sphere"
-radius = 0.06
-direction = "up"
-cone = 16.0
-rate = 46
-life = [0.07, 0.12]
-speed = [0.9, 1.6]
-align = "velocity"
-size = [0.34, 0.6, 0.42]
-size_jitter = 0.3
-color = ["gold-2", "ember-4"]
+offset = [0.0, 0.16, 0.02]
+align = "upright"
+over = "progress"
+size = [0.32, 0.65, 0.85]
+color = ["ember-4", "gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [4.0, 3.6, 1.6]
+brightness = [3.0, 4.0, 4.0]
+distort = 0.05
+noise_scale = 1.4
+scroll = [0.2, 2.6]
 cover = 0.75
-fps = 34
 
 [emitters.rb-palm-core]
 kind = "sprite"
@@ -1492,43 +1489,40 @@ distort = 0.12
 scroll = [0.6, 0.9]
 cover = 0.4
 
-# Threads and scraps of flame drawn into it.
+# Threads of flame wound into it. Like all the charge but its quickest
+# sparks it goes with the cast: nothing is left where the hand was held.
 [emitters.rb-gather-scraps]
-kind = "particles"
-sprite = "flame-scrap"
+kind = "sprite"
+sprite = "burst-streaks"
 at = "hand"
-shape = "sphere"
-radius = 0.7
-direction = "in"
-rate = 26
-life = [0.1, 0.18]
-speed = [2.6, 4.2]
-align = "velocity"
-stretch = 0.02
-size = [0.07, 0.2, 0.08]
-size_jitter = 0.4
+over = "progress"
+size = [1.2, 0.75, 1.0, 0.5]
+spin = [1.6, 1.6]
 color = ["gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [1.0, 3.0, 5.0]
-dissolve = [0.7, 0.15, 0.0]
-cover = 0.6
+brightness = [0.8, 2.2, 3.4]
+dissolve = [0.6, 0.35, 0.2]
+distort = 0.03
+noise_scale = 1.6
+scroll = [0.7, 1.3]
+cover = 0.5
 
 [emitters.rb-gather-sparks]
 kind = "particles"
 sprite = "spark-streak"
 at = "hand"
 shape = "sphere"
-radius = 1.1
+radius = 0.7
 direction = "in"
-rate = 24
-life = [0.28, 0.42]
-speed = [1.8, 3.0]
+rate = 70
+life = [0.04, 0.055]
+speed = [9.0, 13.0]
 align = "velocity"
 stretch = 0.05
 size = [0.05, 0.1, 0.03]
 color = ["gold-3", "gold-2"]
 hot = "gold-5"
-brightness = [1.0, 4.0]
+brightness = [3.0, 5.0]
 
 # The cut it will be thrown through, opening ahead of the hand: cold.
 [emitters.rb-cut]
@@ -1690,31 +1684,31 @@ align = "velocity"
 offset = [0.0, 0.05, 0.9]
 life = [0.4, 0.4]
 size = [2.3, 2.9]
-color = ["gold-2", "ember-4", "gold-2", "gold-1"]
+color = ["ember-4", "gold-2", "gold-1"]
 hot = "gold-3"
-brightness = [4.2, 1.8, 2.3, 1.3]
+brightness = [4.2, 2.6, 2.4, 1.4]
 cover = 0.9
 
-# Short straight cuts thrown out from it, gone almost at once.
+# Straight cuts split out past the body, held a moment. They cover nothing,
+# so they are drawn over the fire.
 [emitters.rb-cuts]
 kind = "particles"
 sprite = "rift-cut"
 pin = true
 burst = 6
 shape = "sphere"
-radius = 0.3
+radius = 0.5
 direction = "out"
-life = [0.14, 0.26]
-speed = [2.0, 3.6]
-drag = 5.0
+life = [0.16, 0.22]
+speed = [2.2, 3.0]
+drag = 6.0
 align = "velocity"
-size = [0.35, 0.7, 0.5]
-size_jitter = 0.35
+size = [1.05, 1.35, 1.4]
+size_jitter = 0.38
 color = ["sky-5"]
 hot = "white"
-brightness = [7.0, 4.0, 1.0]
-dissolve = [0.0, 0.1, 0.9]
-cover = 0.35
+brightness = [10.0, 7.0, 4.5, 0.0]
+dissolve = [0.0, 0.0, 0.2, 0.9]
 
 [emitters.rb-hit-sparks]
 kind = "particles"
@@ -1758,25 +1752,29 @@ wash = 0.1
 alpha = [0.0, 0.8, 0.4, 0.0]
 offset = [0.0, 0.15, 0.4]
 
-# A few embers left falling about the target's feet.
+# A few big embers flung out behind, falling.
 [emitters.rb-hit-embers]
 kind = "particles"
-sprite = "spark"
+sprite = "ember"
 pin = true
-delay_ms = 60
-burst = 16
+delay_ms = 30
+burst = 13
 shape = "sphere"
 radius = 0.3
-direction = "random"
-life = [0.5, 0.95]
-speed = [0.6, 2.4]
-drag = 1.0
-gravity = 4.0
-size = [0.11, 0.09, 0.03]
+direction = "forward"
+life = [0.45, 0.64]
+speed = [2.6, 6.0]
+drag = 1.4
+gravity = 9.0
+size = [0.15, 0.13, 0.05]
 size_jitter = 0.5
-color = ["gold-3", "gold-2"]
-hot = "gold-5"
-brightness = [6.0, 4.0, 1.5]
+color = ["gold-2", "ember-4"]
+hot = "gold-3"
+brightness = [7.0, 5.0, 2.0]
+cone = 58.0
+align = "velocity"
+stretch = 0.035
+cover = 0.5
 
 # The rag of fire hangs an instant, then tears.
 [emitters.rb-after-rag]
