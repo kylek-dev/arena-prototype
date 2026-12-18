@@ -113,8 +113,9 @@ downloaded or third-party assets.
   `$PY scripts/vfx/make_effect_textures.py`, then
   `$PY scripts/vfx/check_sheets.py`.
 - **Status:** shapes and the sixteen older layer names in use for the
-  Riftcaller pilot; the flipbooks and new layers not yet drawn by a look.
-  Pending the user's review in both browser builds.
+  Riftcaller pilot; the flipbooks and new layers drawn by Sundering Lance,
+  Rift Bolt and Fold Shut, whose looks the user approved on 2026-12-18.
+  WebGL2 not yet reviewed.
 
 ## Hub town wall texture (2026-12-06)
 

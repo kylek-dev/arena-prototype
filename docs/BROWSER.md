@@ -102,14 +102,14 @@ After rebuilding the complete client, manually compare Off/4× and Low/High whil
 
 ## Sound
 
-Spells have sounds since 2026-12-18 ([ADR 0135](decisions/0135-game-audio.md)); Sundering Lance is the only one so far. **The sound files are not in this repository**: their terms forbid publishing them. They are read from a private folder beside it, `../pitborn-assets/audio/` (or `$PITBORN_PRIVATE_ASSETS/audio/`). Without it the build prints one line saying so and the game is silent.
+Spells have sounds since 2026-12-18 ([ADR 0135](decisions/0135-game-audio.md)); Sundering Lance, Rift Bolt and Fold Shut have them so far. **The sound files are not in this repository**: their terms forbid publishing them. They are read from a private folder beside it, `../pitborn-assets/audio/` (or `$PITBORN_PRIVATE_ASSETS/audio/`). Without it the build prints one line saying so and the game is silent.
 
 To hear it:
 
-1. Build with the private folder in place: `./scripts/build-web.sh`. It prints `Sounds: packed 10 …`; `Sounds: no private folder at …` means the folder was not found. After changing only sounds or their files, `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh && npm run build` packs them again, but a change to `assets/data/sounds.toml` needs the full build.
+1. Build with the private folder in place: `./scripts/build-web.sh`. It prints `Sounds: packed 16 …`; `Sounds: no private folder at …` means the folder was not found. After changing only sounds or their files, `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh && npm run build` packs them again, but a change to `assets/data/sounds.toml` needs the full build.
 2. `npm run serve`, open http://127.0.0.1:8000 and enter the game. Any click or key lets the browser play sound.
-3. Wait a few seconds after the loading screen: the sounds load then. The browser console says `Pitborn sounds: 10 ready.`
-4. Cast Sundering Lance as a Riftcaller, or open `http://127.0.0.1:8000/?vfxlab=sundering-lance`, which casts it over and over. The lab starts a fresh round each time, which cuts the quiet aftermath short, so judge that one in practice or a match.
+3. Wait a few seconds after the loading screen: the sounds load then. The browser console says `Pitborn sounds: 16 ready.`
+4. Cast Sundering Lance as a Riftcaller, or open `http://127.0.0.1:8000/?vfxlab=sundering-lance`, which casts it over and over (`rift-bolt` and `fold-shut` work the same way). The lab starts a fresh round each time, which cuts the quiet aftermath short, so judge that one in practice or a match.
 
 **Settings → Sound** has the master and effects volumes, **Mute**, and **Mute while the tab is in the background** (on by default), kept on this device. **M** mutes and unmutes in the hub, in a match and while spectating, and says so on screen; rebind it in Settings → Keybindings. A saved profile that already used M keeps it, and the mute key is then unbound.
 

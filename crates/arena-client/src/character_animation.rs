@@ -521,6 +521,11 @@ pub(crate) fn animate(
                 // Speed zero, not pause(): paused clips bypass transition cleanup.
                 active.seek_to(playback.seek.unwrap_or_default());
             } else if let Some(time) = spell_clips::held(playback.clip, active.seek_time()) {
+                // One long frame may have run it out, and a finished clip
+                // does not move again by itself.
+                if active.is_finished() {
+                    active.replay();
+                }
                 active.seek_to(time);
             }
         }

@@ -69,6 +69,9 @@ const TILED: u8 = 0x80;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Ctx {
     pub unit: Option<usize>,
+    /// The unit its line runs to, for emitters there (`At::To`): they go
+    /// when that unit is hidden too (ADR 0112).
+    pub target: Option<usize>,
     pub feet: Vec3,
     pub rotation: Quat,
     pub origin: Vec3,
@@ -133,6 +136,7 @@ impl Ctx {
     pub(crate) fn at(origin: Vec3, colors: [Vec3; 3], seed: u32) -> Self {
         Self {
             unit: None,
+            target: None,
             feet: origin,
             rotation: Quat::IDENTITY,
             origin,
@@ -295,6 +299,8 @@ pub(crate) struct Particle {
     seed: u32,
     emitter: u16,
     unit: u16,
+    /// The unit it was born at the end of a line to, if another.
+    target: u16,
     at: At,
     hand: [f32; 3],
     local: bool,
@@ -511,12 +517,21 @@ impl Fx {
                     None => return false,
                 }
             }
+            if p.target != NONE && anchor(usize::from(p.target), At::Feet, p.hand).is_none() {
+                return false;
+            }
             let Some(e) = emitters.get(usize::from(p.emitter)) else {
                 return false;
             };
             step(p, e, dt);
             true
         });
+    }
+
+    /// Drops every particle on `unit` or at the end of a line to it.
+    pub(crate) fn forget(&mut self, unit: usize) {
+        self.particles
+            .retain(|p| usize::from(p.unit) != unit && usize::from(p.target) != unit);
     }
 
     /// Runs `list`'s emitters for a moment at `ctx` between its ages `t0`
@@ -682,6 +697,8 @@ impl Fx {
         for (slot, hue) in body.iter_mut().zip(e.color) {
             *slot = hue.resolve(&ctx.colors);
         }
+        let number =
+            |unit: Option<usize>| unit.map_or(NONE, |unit| unit.min(usize::from(NONE) - 1) as u16);
         let mut particle = Particle {
             rel: if local {
                 base - anchor + offset
@@ -702,9 +719,8 @@ impl Fx {
             size: (1.0 + e.size_jitter * rng.signed()) * fit * ctx.scale.sqrt(),
             seed,
             emitter: index,
-            unit: ctx
-                .unit
-                .map_or(NONE, |unit| unit.min(usize::from(NONE) - 1) as u16),
+            unit: number(ctx.unit),
+            target: number(ctx.target.filter(|_| e.at == At::To)),
             at: on_body,
             hand: ctx.hand,
             local,

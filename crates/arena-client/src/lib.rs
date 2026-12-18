@@ -1838,13 +1838,19 @@ fn network_receive(
                     {
                         practice.selected = None;
                     }
-                    // Clips asked in another world, or of a slot's former
-                    // holder, are not this one's (ADR 0127).
+                    // Effects and clips of another world, or of a slot's
+                    // former holder, are not this one's (ADR 0127).
                     if world.tick() < practice.arena.tick()
-                        || (0..world.slots().len())
-                            .any(|actor| held(&practice.arena, actor) != held(&world, actor))
+                        || practice.arena.rules() != world.rules()
                     {
-                        practice.vfx.forget_gestures();
+                        practice.vfx = spell_vfx::Effects::default();
+                    } else {
+                        let slots = world.slots().len().max(practice.arena.slots().len());
+                        for actor in 0..slots {
+                            if held(&practice.arena, actor) != held(&world, actor) {
+                                practice.vfx.forget(actor);
+                            }
+                        }
                     }
                     practice.arena = world;
                 }
@@ -1856,9 +1862,11 @@ fn network_receive(
             || practice.arena.fighters() != view.fighters.as_slice()
             || practice.arena.result() != view.result
         {
-            // A new match: clips asked in the last one are not this one's.
-            if view.tick < practice.arena.tick() {
-                practice.vfx.forget_gestures();
+            // A new match: the last world's effects and clips are not its.
+            if view.tick < practice.arena.tick()
+                || practice.arena.rules() != arena_sim::arena::Rules::Match
+            {
+                practice.vfx = spell_vfx::Effects::default();
             }
             practice.arena =
                 Arena::restore(map.0.layout.clone(), view.tick, view.fighters, view.result)

@@ -370,7 +370,7 @@ fn a_new_order_bursts_once_on_the_unit_it_marks() {
     assert!(bursts(&practice).is_empty());
     // A replaced world forgets what it saw: no burst for a hound seen
     // anew.
-    practice.vfx.forget_gestures();
+    practice.vfx = Effects::default();
     ordered(&mut practice, mine, Order::Attack { target: 3 });
     vertices(&mut practice);
     assert!(bursts(&practice).is_empty());

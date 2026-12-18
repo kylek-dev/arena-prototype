@@ -1115,6 +1115,39 @@ fn a_filling_cast_gathers_at_its_target_only_while_that_is_shown() {
 }
 
 #[test]
+fn what_gathers_at_a_target_goes_the_moment_either_unit_hides() {
+    let dust = "\n[emitters.t-dust]\nkind = \"particles\"\nsprite = \"mote\"\nat = \"to\"\nrate = 100\nlife = [1.0, 1.0]\nsize = [0.1]\n";
+    let whole = text(dust, "\"t-own\"", 600, "").replacen(
+        "cast = { emit = [\"t-own\"]",
+        "cast = { emit = [\"t-own\", \"t-dust\"]",
+        1,
+    );
+    let (registry, [dust]) = demo(&whole, ["t-dust"]);
+    let alive = |practice: &Practice| {
+        let particles = practice.vfx.fx.particles();
+        particles.filter(|p| p.emitter() == dust).count()
+    };
+    for hidden in [vec![false, true], vec![true, false]] {
+        let mut practice = riftcaller::riftcallers();
+        tidesinger::changed(&mut practice, |fighters| {
+            fighters[0].active_cast = Some(ActiveCastState {
+                spell: spell("riftcaller_rift_bolt"),
+                target: Some(1),
+                point: None,
+                remaining_ticks: 10,
+                total_ticks: 45,
+            });
+        });
+        practice.hidden = vec![false, false];
+        step(&mut practice, &registry, &mut drawn(), 0.1);
+        assert!(alive(&practice) > 0);
+        practice.hidden = hidden.clone();
+        step(&mut practice, &registry, &mut drawn(), 0.01);
+        assert_eq!(alive(&practice), 0, "{hidden:?}");
+    }
+}
+
+#[test]
 fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
     let mark = "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"glow\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
     let (registry, [mark]) = demo(&text(mark, "\"t-mark\"", 600, ""), ["t-mark"]);

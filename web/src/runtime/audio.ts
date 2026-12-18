@@ -39,6 +39,20 @@ const PLACE_GLIDE = 0.03;
 const CURVE_RANGE = 4;
 /** How often a paused load looks whether it may go on (ms). */
 const RECHECK_MS = 250;
+/** How long after a failed download the next try may start (ms). */
+const RETRY_MS = 15_000;
+
+/** A download that failed but may work later. */
+class Unreachable extends Error {}
+/** Fetches `url`; throws [`Unreachable`] when the server or the way to it
+ * failed, unlike a file that is not there. */
+async function reach(url: URL, init?: RequestInit) {
+  const response = await fetch(url, init).catch((error) => {
+    throw new Unreachable(String(error));
+  });
+  if (response.status >= 500) throw new Unreachable(`answer ${response.status}`);
+  return response;
+}
 
 /** Whether the player is in the game, with no loading screen up. */
 function inPlay() {
@@ -122,7 +136,14 @@ export function installAudio() {
       load(setup).catch((error) => {
         // Sound is never worth stopping the game for.
         console.info("Pitborn sounds are off:", error);
-        soundStatus.set("missing");
+        if (disposed) return;
+        if (!(error instanceof Unreachable)) return soundStatus.set("missing");
+        soundStatus.set("waiting");
+        settling = setTimeout(() => {
+          settling = undefined;
+          begun = false;
+          check();
+        }, RETRY_MS);
       });
     }, setup?.loading.settleMs);
   }
@@ -133,15 +154,17 @@ export function installAudio() {
       console.info(`Pitborn sounds: ${why}; the game is silent.`);
       soundStatus.set("missing");
     };
-    const response = await fetch(new URL("index.json", base), { cache: "no-cache" });
+    const response = await reach(new URL("index.json", base), { cache: "no-cache" });
     // A build without the index may be answered with the page itself.
     const index = response.ok ? parseSoundIndex(await response.json().catch(() => null)) : null;
     if (!index?.bundle) return missing("none in this build");
     if (typeof AudioContext === "undefined") return missing("this browser cannot play them");
     soundStatus.set("loading");
-    const bundle = await fetch(new URL(index.bundle, base));
+    const bundle = await reach(new URL(index.bundle, base));
     if (!bundle.ok) return missing(`the bundle could not be loaded (${bundle.status})`);
-    const bytes = await bundle.arrayBuffer();
+    const bytes = await bundle.arrayBuffer().catch((error) => {
+      throw new Unreachable(String(error));
+    });
     if (disposed) return;
     // "balanced" keeps a larger buffer than "interactive": a few more
     // milliseconds late, and far harder to starve.

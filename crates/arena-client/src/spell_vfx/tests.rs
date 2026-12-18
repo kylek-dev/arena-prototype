@@ -1313,12 +1313,22 @@ fn a_parry_glints_on_the_parrier_under_its_guard_and_shows_the_turned_swing() {
 }
 
 #[test]
-fn clips_asked_in_a_replaced_world_are_forgotten() {
+fn a_slot_taken_by_someone_else_loses_its_effects_and_clip_and_no_others() {
     let mut practice = gladiators();
-    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    assert!(practice.vfx.gesture(0).is_some());
-    practice.vfx.forget_gestures();
-    assert!(practice.vfx.gesture(0).is_none() && practice.vfx.gesture(1).is_none());
+    let blows = vec![hit(0, 1, Source::AutoAttack), hit(1, 0, Source::AutoAttack)];
+    apply(&mut practice, blows);
+    let units = |practice: &Practice| {
+        let mut units: Vec<usize> = practice.vfx.impacts.iter().map(|i| i.unit).collect();
+        units.extend(practice.vfx.swings.iter().map(|s| s.unit));
+        units.sort_unstable();
+        units.dedup();
+        units
+    };
+    assert_eq!(units(&practice), [0, 1]);
+    assert!(practice.vfx.gesture(0).is_some() && practice.vfx.gesture(1).is_some());
+    practice.vfx.forget(0);
+    assert_eq!(units(&practice), [1]);
+    assert!(practice.vfx.gesture(0).is_none() && practice.vfx.gesture(1).is_some());
 }
 
 #[test]
