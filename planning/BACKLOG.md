@@ -20,6 +20,11 @@ Playtest notes from the user, 2026-12-18 (a stack of `auto/*` branches, one per 
 - [x] (Lane A + B) "Autoattacks don't work in the hub?" — `auto/hub-auto-attacks`: they did not, for every class with a weapon; a player's weapon now swings there at the training enemy the player chose (ADR 0099 amended, rules 54); pending human review.
 - [x] (Lane A + B) "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip." — `auto/teleports-stay-grounded`: every teleport and swap now puts whoever it moves on the floor (ADR 0106 changed, rules 55); pending human review.
 - [x] (Lane A + B) "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine." — `auto/refresh-keeps-cooldowns`: a match already kept everything (now pinned by tests); a refreshed page showed a spent free Shadeslip ready, fixed (ADR 0114 changed, protocol 48); pending human review.
+- [x] (Lane B) "Complete the nightblade kit with new VFX and sounds autonomously." — four branches: `auto/nightblade-animations` (ADR 0138), `auto/nightblade-effects` (ADR 0132), `auto/nightblade-ghost-bodies` (ADR 0111 and 0112 amended) and `auto/nightblade-sounds` (ADR 0135); pending human review by eye and ear.
+- [ ] (Lane B) Nightblade, left over: weapon swings have no sound, and their looks were never filmed (the VFX lab cannot cast them).
+- [ ] (Lane B) Nightblade, left over: a moving shadow body with TAA (the Ultra preset) may smear; look once, and give it motion vectors if it does.
+- [ ] (Lane B) Shade Pact's tether is still the shared flat teal line (`bond_tether.rs`), out of place beside the new looks.
+- [ ] (Lane B) Nightblade animations not made: a stealth crouch, a sprint and a blink step.
 
 Requests from the user, 2026-12-12 (class kits; [ADR 0091](../docs/decisions/0091-class-kits-and-tunable-combat-data.md), proposed): implement the missing mechanics, then the nine class kits with icons, visuals, tooltips and an in-game class guide. Work through [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice by slice and check slices off there.
 
