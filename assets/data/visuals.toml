@@ -1242,17 +1242,17 @@ cast = { emit = ["ut-hand-seam", "ut-hand-light"], flash_ms = 180 }
 projectile = { emit = ["ut-thread", "ut-thread-glow", "ut-needle"], speed = 60.0, max_flight_ms = 220 }
 impact = { emit = ["ut-taut", "ut-slack", "ut-cut", "ut-cut-glass", "ut-snap-flash", "ut-unravel", "ut-strands", "ut-glass", "ut-hit-sparks", "ut-hit-light"], duration_ms = 900, shake = 0.1 }
 
-# Pocket Fold: the 3 s stun, the loudest control mark of the kit. Broken
-# plates of black glass slam in on the target and shut as one crystal,
-# cracked and dirty, holes in it and splinters hanging off it, until the stun
-# ends. No drawn lines: only the glass and the light its breaks catch.
+# Pocket Fold: the 3 s stun, the loudest control mark of the kit. The air
+# about the target folds flat and shuts it in a standing crystal of cracked,
+# dirty black glass, splinters hanging off it, from the moment it lands until
+# the stun ends. No straight lines (the user's review of 2026-12-18).
 [fx.pocket-fold]
 role = "control"
 tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["pf-hand-glass", "pf-hand-chips", "pf-hand-light"], flash_ms = 220 }
-impact = { emit = ["pf-plate-a", "pf-plate-b", "pf-plate-c", "pf-plate-d", "pf-fold", "pf-fold-bend", "pf-lock", "pf-flash", "pf-glass", "pf-chips", "pf-dust", "pf-hit-light"], duration_ms = 800, shake = 0.2, hit_pause_ms = 40 }
-aura = { emit = ["pf-back-dark", "pf-back", "pf-crystal-body", "pf-crystal", "pf-splinters", "pf-held-motes", "pf-light"] }
+cast = { emit = ["pf-hand-light"], flash_ms = 220 }
+impact = { emit = ["pf-fold", "pf-fold-bend", "pf-flash", "pf-glass", "pf-hit-sparks", "pf-dust", "pf-hit-light"], duration_ms = 800, shake = 0.2, hit_pause_ms = 40 }
+aura = { emit = ["pf-crystal-body", "pf-crystal", "pf-splinters", "pf-held-motes", "pf-light"] }
 
 # Elsewhere: the 1.7 s cast every healer fears. Nothing flies. Glass slivers
 # and bent air gather small between the hands while a ragged black tear
@@ -6086,44 +6086,7 @@ brightness = [0.9, 0.3, 0.0]
 
 # -- Pocket Fold, its whole performance in order
 
-# A lump of black glass crushed small in the hand.
-[emitters.pf-hand-glass]
-kind = "mesh"
-mesh = "crystal"
-sprite = "broken-pane"
-blend = "alpha"
-at = "hand"
-life = [0.2, 0.2]
-size = [0.5, 0.24, 0.3]
-turn = 0.5
-color = ["night-1"]
-hot = "sky-7"
-brightness = [2.0, 6.0, 2.0]
-alpha = [0.6, 1.0, 0.0]
-uv_tile = [0.6, 0.6]
-facet = 1.0
-
-[emitters.pf-hand-chips]
-kind = "particles"
-sprite = "shard"
-blend = "alpha"
-burst = 10
-shape = "sphere"
-radius = 0.1
-direction = "out"
-life = [0.2, 0.4]
-speed = [1.0, 3.0]
-drag = 2.2
-gravity = 8.0
-spin = [-9.0, 9.0]
-size = [0.14, 0.1]
-size_jitter = 0.7
-color = ["night-1"]
-hot = "sky-7"
-brightness = [2.0]
-alpha = [1.0, 1.0, 0.0]
-at = "hand"
-
+# A light in the hand as it folds the air.
 [emitters.pf-hand-light]
 kind = "light"
 at = "hand"
@@ -6133,88 +6096,7 @@ size = [3.0]
 color = ["sky-6"]
 brightness = [0.8, 0.0]
 
-# Four plates and the crystal round them slam in and shut at 110 ms; the
-# cracks flare as they meet.
-[emitters.pf-plate-a]
-kind = "mesh"
-mesh = "blade"
-sprite = "broken-pane"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 1.1, 0.0]
-pin = true
-life = [0.33, 0.33]
-size = [2.7, 0.72, 0.7, 0.7]
-scale = [1.6, 3.1, 1.0]
-phase = 0.06
-tilt = 9.0
-color = ["night-1"]
-hot = "sky-6"
-brightness = [1.0, 3.4, 1.8, 0.8]
-alpha = [0.3, 1.0, 0.8, 0.0]
-uv_tile = [0.5, 0.9]
-facet = 1.0
-
-[emitters.pf-plate-b]
-kind = "mesh"
-mesh = "blade"
-sprite = "broken-pane"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 0.9, 0.0]
-pin = true
-life = [0.33, 0.33]
-size = [2.7, 0.72, 0.7, 0.7]
-scale = [1.6, 2.5, 1.0]
-phase = 0.33
-tilt = -12.0
-color = ["night-1"]
-hot = "sky-6"
-brightness = [1.0, 3.4, 1.8, 0.8]
-alpha = [0.3, 1.0, 0.8, 0.0]
-uv_tile = [0.5, 0.9]
-facet = 1.0
-
-[emitters.pf-plate-c]
-kind = "mesh"
-mesh = "blade"
-sprite = "broken-pane"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 1.2, 0.0]
-pin = true
-life = [0.33, 0.33]
-size = [2.7, 0.72, 0.7, 0.7]
-scale = [1.6, 3.4, 1.0]
-phase = 0.55
-tilt = 6.0
-color = ["night-1"]
-hot = "sky-6"
-brightness = [1.0, 3.4, 1.8, 0.8]
-alpha = [0.3, 1.0, 0.8, 0.0]
-uv_tile = [0.5, 0.9]
-facet = 1.0
-
-[emitters.pf-plate-d]
-kind = "mesh"
-mesh = "blade"
-sprite = "broken-pane"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 1.0, 0.0]
-pin = true
-life = [0.33, 0.33]
-size = [2.7, 0.72, 0.7, 0.7]
-scale = [1.6, 2.8, 1.0]
-phase = 0.81
-tilt = -7.0
-color = ["night-1"]
-hot = "sky-6"
-brightness = [1.0, 3.4, 1.8, 0.8]
-alpha = [0.3, 1.0, 0.8, 0.0]
-uv_tile = [0.5, 0.9]
-facet = 1.0
-
+# The crystal falls in on the target from twice as wide and locks.
 [emitters.pf-fold]
 kind = "mesh"
 mesh = "crystal"
@@ -6224,9 +6106,9 @@ at = "feet"
 offset = [0.0, 0.98, 0.0]
 pin = true
 life = [0.16, 0.16]
-hot = "sky-6"
-brightness = [0.4, 0.8, 1.2]
-alpha = [0.2, 0.5, 0.5]
+hot = "sky-7"
+brightness = [0.4, 0.8, 1.6]
+alpha = [0.2, 0.6, 0.85]
 uv_tile = [0.5, 0.5]
 size = [3.0, 2.3, 1.6]
 color = ["night-1"]
@@ -6242,29 +6124,6 @@ life = [0.2, 0.2]
 size = [4.4, 3.0, 1.2]
 distort = 0.16
 noise_scale = 0.6
-
-[emitters.pf-lock]
-kind = "mesh"
-mesh = "gap"
-sprite = "broken-pane"
-orient = "camera"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 1.12, 0.0]
-pin = true
-delay_ms = 110
-life = [0.4, 0.4]
-hot = "sky-7"
-brightness = [7.0, 3.5, 1.5]
-alpha = [1.0, 0.7, 0.0]
-uv_tile = [1.1, 1.45]
-dissolve = [0.14]
-noise_scale = 3.4
-distort = 0.0
-size = [1.5]
-scale = [1.05, 1.06, 1.2]
-color = ["night-1"]
-facet = 0.6
 
 [emitters.pf-flash]
 kind = "sprite"
@@ -6291,25 +6150,24 @@ hot = "sky-6"
 brightness = [1.1, 0.8]
 alpha = [0.95, 0.8, 0.0]
 
-[emitters.pf-chips]
+[emitters.pf-hit-sparks]
 kind = "particles"
-sprite = "shard"
-blend = "alpha"
+sprite = "spark-streak"
 burst = 34
+direction = "out"
 shape = "sphere"
 radius = 0.6
-direction = "out"
-life = [0.35, 0.8]
-speed = [1.5, 5.5]
-drag = 2.2
-gravity = 8.0
-spin = [-9.0, 9.0]
-size = [0.3, 0.2]
-size_jitter = 0.7
-color = ["night-1"]
-hot = "sky-7"
-brightness = [2.0]
-alpha = [1.0, 1.0, 0.0]
+life = [0.2, 0.5]
+speed = [3.0, 10.0]
+drag = 3.0
+gravity = 7.0
+align = "velocity"
+stretch = 0.04
+size = [0.16, 0.03]
+size_jitter = 0.5
+color = ["sky-7", "sky-5"]
+hot = "white"
+brightness = [6.0, 3.0, 1.0]
 delay_ms = 110
 pin = true
 
@@ -6345,52 +6203,8 @@ size = [7.0]
 color = ["sky-6"]
 brightness = [1.2, 0.5, 0.0]
 
-# The crystal it stands in: the bright, heavy glass behind the target, the
-# dim glass in front, so who is inside stays clear.
-[emitters.pf-back-dark]
-kind = "mesh"
-mesh = "gap"
-sprite = "rough-glass"
-orient = "camera"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 1.12, 0.0]
-life = [3.0, 3.0]
-hot = "sky-5"
-brightness = [0.9]
-alpha = [0.9]
-dissolve = [0.27]
-noise_scale = 3.4
-distort = 0.0
-edge = 1.5
-uv_tile = [1.0, 1.5]
-size = [1.54]
-scale = [1.05, 1.06, 1.2]
-color = ["night-1"]
-facet = 0.6
-
-[emitters.pf-back]
-kind = "mesh"
-mesh = "gap"
-sprite = "broken-pane"
-orient = "camera"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 1.12, 0.0]
-life = [3.0, 3.0]
-hot = "sky-6"
-brightness = [2.2]
-alpha = [0.8]
-uv_tile = [1.1, 1.45]
-dissolve = [0.14]
-noise_scale = 3.4
-distort = 0.0
-edge = 1.5
-size = [1.5]
-scale = [1.05, 1.06, 1.2]
-color = ["night-1"]
-facet = 0.6
-
+# The crystal it stands in: cracked dark glass with holes in it, dim
+# enough to see who is inside, a point over the head.
 [emitters.pf-crystal-body]
 kind = "mesh"
 mesh = "crystal"
@@ -6416,8 +6230,8 @@ at = "feet"
 offset = [0.0, 0.98, 0.0]
 life = [3.0, 3.0]
 hot = "sky-7"
-brightness = [0.8]
-alpha = [0.32]
+brightness = [0.95]
+alpha = [0.42]
 uv_tile = [0.7, 0.7]
 size = [1.6]
 color = ["night-1"]
@@ -6429,13 +6243,13 @@ mesh = "splinters"
 sprite = "rough-glass"
 blend = "alpha"
 at = "feet"
-offset = [0.0, 0.95, 0.0]
+offset = [0.0, 0.85, 0.0]
 life = [3.0, 3.0]
-size = [1.1]
+size = [1.05]
 turn = 0.03
 color = ["night-1"]
 hot = "sky-6"
-brightness = [5.0]
+brightness = [3.0]
 facet = 1.0
 
 [emitters.pf-held-motes]
