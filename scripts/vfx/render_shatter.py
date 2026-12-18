@@ -1,7 +1,7 @@
 """Render the `shatter` flipbook's frames in Blender 5.3 (ADR 0130).
 
     ~/dev/blender-5.3/blender -b --factory-startup -P scripts/vfx/render_shatter.py -- \
-        [--out target/vfx-cache/shatter] [--size 1024] [--samples 48] [--frames 0-15]
+        [--out target/vfx-cache/shatter] [--size 1024] [--samples 40] [--frames 0-15]
 
 A pane of dark glass, cracked from one struck point into long uneven splinters,
 flies apart: each splinter is a real bevelled sliver of glass with its own path
@@ -28,7 +28,7 @@ def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="target/vfx-cache/shatter")
     parser.add_argument("--size", type=int, default=1024)
-    parser.add_argument("--samples", type=int, default=48)
+    parser.add_argument("--samples", type=int, default=40)
     parser.add_argument("--frames", default=f"0-{FRAMES - 1}")
     parser.add_argument("--seed", type=int, default=9)
     tail = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -161,9 +161,9 @@ def build(rng):
         far = radial.length
         push = radial.normalized() if far > 1e-4 else Vector((1, 0, 0))
         push = (push + Vector((rng.normal(0, 0.16), rng.normal(-0.25, 0.4), rng.normal(0, 0.16)))).normalized()
-        speed = rng.uniform(0.1, 1.25)
+        speed = rng.uniform(0.08, 1.1)
         axis = Vector(rng.normal(0, 1, 3)).normalized()
-        spin = rng.uniform(0.6, 4.2) * rng.choice([-1, 1])
+        spin = rng.uniform(0.4, 2.4) * rng.choice([-1, 1])
         small = rng.uniform(0.75, 1.0)
         obj.rotation_mode = "QUATERNION"
         for frame in range(-1, FRAMES + 1):
@@ -185,7 +185,7 @@ def main():
     rng = np.random.default_rng(args.seed)
     build(rng)
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
-    camera.location = (0, -9, 0)
+    camera.location = (0, -9, -0.12)
     camera.rotation_euler = (math.pi / 2, 0, 0)
     camera.data.lens_unit = "FOV"
     camera.data.angle = 2 * math.atan(2.0 / 9)
@@ -199,7 +199,7 @@ def main():
     scene.cycles.transparent_max_bounces = 32
     scene.render.film_transparent = True
     scene.render.use_motion_blur = True
-    scene.render.motion_blur_shutter = 0.45
+    scene.render.motion_blur_shutter = 0.7
     scene.render.resolution_x = scene.render.resolution_y = args.size
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "Raw"

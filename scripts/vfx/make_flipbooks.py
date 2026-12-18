@@ -330,14 +330,15 @@ def dust(dev):
     sim = Fluid(nx, ny, nz, dev, seed=59)
     floor = ny - 40
     above = smoothstep(-2, 2, floor - sim.y)
-    ends = 1 - smoothstep(0.74, 0.99, (sim.x - nx / 2).abs() / (nx / 2))
+    # It thins out raggedly toward its ends, well before the edge of the box.
+    ends = 1 - 0.5 * smoothstep(0.45, 0.95, (sim.x - nx / 2).abs() / (nx / 2) + 0.16 * sim.noise(34, 3))
     centre = (nx * 0.5, floor - 6, nz * 0.5)
     sim.fields["smoke"] = ragged(sim, centre, (44, 20, 30), 24, 0.85) * above
     uneven = (0.8 + 0.8 * sim.noise(30, 2)).clamp(0, 2.8)
-    throw = [(sim.x - centre[0]) / 50 * 24 * uneven, -13 * uneven, (sim.z - centre[2]) / 50 * 22 * uneven]
+    throw = [(sim.x - centre[0]) / 50 * 17 * uneven, -13 * uneven, (sim.z - centre[2]) / 50 * 22 * uneven]
     times = np.cumsum([0.22, 0.35, 0.45, 0.55, 0.7, 0.85, 1.0, 1.15, 1.3, 1.45, 1.6, 1.7, 1.8, 1.9, 2.0, 2.0]) * 0.72
     frames = billow(sim, "dust", times, sim.sponge(14) * above * ends, 0.9, 1.0, 0.16, 1.0, 0.095, 0.05, True, throw,
-                    ((centre[0], floor, centre[2]), 0.46, 0.5 + 0.5 * uneven, (1.0, 0.75, 0.8)))
+                    ((centre[0], floor, centre[2]), 0.31, 0.5 + 0.5 * uneven, (1.0, 0.75, 0.8)))
     pad = (nx - ny) // 2
     y = torch.arange(ny, device=dev, dtype=torch.float32)[:, None]
     ground = smoothstep(2, 30, floor - y)  # no hard line where it meets the floor

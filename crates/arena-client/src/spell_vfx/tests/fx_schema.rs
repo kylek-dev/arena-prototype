@@ -262,6 +262,6 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
             )
         );
     }
-    // Small enough for the web build.
-    assert!(png.len() < 5_000_000 && glb.len() < 300_000);
+    // Small enough for the web build: thirty 512 px layers come to under 3 MB.
+    assert!(png.len() < 3_000_000 && glb.len() < 300_000);
 }

@@ -247,16 +247,30 @@ def make_crack() -> np.ndarray:
 
 
 def make_ring() -> np.ndarray:
-    x, y = warp(91, 0.05)
-    r = np.hypot(x, y)
-    a = np.arctan2(y, x)
-    wobble = 0.03 * np.sin(a * 5 + 1.3) + 0.02 * np.sin(a * 11)
-    band = np.clip(1 - np.abs(r - 0.82 - wobble) / 0.08, 0, 1) ** 1.2
-    brush = streaks(92, a + np.pi / 2, 30)
-    alpha = (np.clip(band * (0.65 + brush * 0.6), 0, 1))
-    heat = np.clip(band - 0.5, 0, 1) * 2
-    erosion = (np.cos(a * 3) * 0.5 + 0.5) * 0.4 + brush * 0.6
-    return layer(heat, erosion, alpha)
+    # A hoop spun from many fine threads that part and cross, thick on some
+    # sides and nearly gone on others.
+    x, y = grid()
+    rng = np.random.default_rng(91)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+
+    def about(waves: int, rough: float) -> np.ndarray:
+        n = np.arange(1, waves + 1)
+        amp = rng.normal(0, 1, waves) / n**rough
+        turn = rng.uniform(0, 2 * np.pi, waves)
+        return sum(m * np.sin(k * a + t) for k, m, t in zip(n, amp, turn)) / np.sqrt((amp**2).sum() / 2)
+
+    middle = 0.80 + 0.012 * about(4, 0.6)
+    loose = 0.020 * (1 + 0.6 * np.tanh(about(5, 0.5)))
+    light = np.zeros((N, N))
+    for _ in range(46):
+        path = middle + loose * (rng.normal(0, 0.9) + 0.7 * about(9, 0.7))
+        lit = np.clip(0.35 + 0.75 * about(7, 0.4), 0, 1.8)
+        light += np.exp(-(((r - path) / rng.uniform(0.0025, 0.006)) ** 2)) * lit * rng.uniform(0.3, 1.1)
+    glow = np.exp(-np.abs(r - middle) / 0.035) * 0.22
+    solid = 1 - np.exp(-1.1 * light)
+    alpha = np.clip(1 - (1 - solid) * (1 - glow), 0, 1) * EDGE
+    heat = np.clip(solid * (0.45 + 0.28 * light), 0, 1)
+    return layer(heat, ranks(light + 0.2 * field(92, 60, 60, 1.3), alpha), alpha)
 
 
 def periodic_noise2(rng: np.random.Generator, cu: int, cv: int) -> np.ndarray:
@@ -299,24 +313,26 @@ def make_energy() -> np.ndarray:
 
 
 def make_shard() -> np.ndarray:
+    # A long splinter of dark glass: chipped outline, see-through faces of
+    # uneven tone, and light caught along some of its edges only.
     x, y = grid()
-    rng = np.random.default_rng(121)
-    # A long, uneven quadrilateral blade of glass with two facets.
-    tip, butt = np.array([0.0, -0.9]), np.array([0.05, 0.88])
-    left, right = np.array([-0.3, 0.15]), np.array([0.26, -0.05])
-    def side(a, b):
-        return (x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])
-    inside = (side(tip, right) <= 0) & (side(right, butt) <= 0) & (side(butt, left) <= 0) & (side(left, tip) <= 0)
-    inside = inside.astype(float)
-    facet = np.where(side(tip, butt) > 0, 0.85, 0.45)
-    edge = np.zeros((N, N))
-    draw_polyline(edge, [tip, right, butt, left, tip], 0.03)
-    draw_polyline(edge, [tip, butt], 0.02, 0.7)
-    alpha = np.clip(inside * 0.75 + edge * 0.6, 0, 1)
-    heat = np.clip(edge * 1.2 + inside * facet * 0.3, 0, 1)
-    erosion = fbm(122, 5, 3) * 0.5 + (y + 1) / 4
-    del rng
-    return layer(heat, erosion, alpha)
+    x = x + 0.0025 * field(121, 60, 40, 1.3)
+    corners = [np.array(p) for p in [(0.0, -0.92), (0.17, -0.38), (0.25, -0.02), (0.13, 0.46), (0.05, 0.90),
+                                     (-0.08, 0.52), (-0.29, 0.17), (-0.15, -0.36)]]
+    ridge = [np.array(p) for p in [(0.0, -0.92), (0.05, -0.30), (-0.04, 0.22), (0.05, 0.90)]]
+    deep = np.full((N, N), 9.0)
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        d = (b - a) / np.hypot(*(b - a))
+        deep = np.minimum(deep, -(x - a[0]) * d[1] + (y - a[1]) * d[0])
+    inside = smoothstep(-0.002, 0.008, deep)
+    middle = np.interp(y[:, 0], [p[1] for p in ridge], [p[0] for p in ridge])[:, None]
+    face = np.where(x > middle, 0.30, 0.10) + 0.10 * field(122, 60, 240, 1.6) + 0.10 * np.exp(-((x + 0.35 * y - 0.06) / 0.05) ** 2)
+    caught = np.clip(0.50 + 0.55 * field(123, 110, 110, 1.7), 0.06, 1.2)
+    rim = np.exp(-np.abs(deep) / 0.011) * caught
+    line = np.exp(-((x - middle) / 0.007) ** 2) * np.clip(0.2 + 0.6 * field(124, 4000, 120, 1.5), 0, 1)
+    heat = np.clip(face * 0.9 + rim * 1.2 + line, 0, 1)
+    alpha = inside * np.clip(0.55 + 0.25 * face + rim + line * 0.6, 0, 1)
+    return layer(heat, ranks(rim + 0.5 * field(125, 70, 70, 1.4) * 0.5 + 0.4 * (y + 1) / 2, alpha), alpha)
 
 
 def make_circle() -> np.ndarray:
@@ -340,17 +356,15 @@ def make_circle() -> np.ndarray:
 
 
 def make_mote() -> np.ndarray:
+    # A glinting speck: a hard point in an uneven glow, a few hairs of light.
     x, y = grid()
-    r = np.hypot(x, y)
-    cross = np.maximum(
-        np.clip(1 - np.abs(x) / 0.05, 0, 1) * np.clip(1 - np.abs(y) / 0.85, 0, 1),
-        np.clip(1 - np.abs(y) / 0.05, 0, 1) * np.clip(1 - np.abs(x) / 0.6, 0, 1),
-    )
-    halo = np.clip(1 - r / 0.55, 0, 1) ** 2
-    core = np.clip(1 - r / 0.18, 0, 1)
-    alpha = np.clip(cross + halo * 0.6 + core, 0, 1)
-    heat = np.clip(core * 1.4 + cross * 0.5, 0, 1)
-    return layer(heat, 1 - r * 0.5, alpha)
+    rays = 1 - np.exp(-1.6 * fine_streaks(164, 34, (0.10, 0.40), (0.004, 0.011)))
+    r = np.hypot(*warp(161, 0.16))
+    core = np.exp(-((r / 0.12) ** 2.2)) * 1.2
+    halo = np.exp(-((r / 0.24) ** 1.3)) * 0.55
+    alpha = np.clip(1 - (1 - rays * 0.75) * (1 - np.clip(core + halo, 0, 1)), 0, 1) * EDGE
+    heat = np.clip(np.maximum(core, rays * 0.6), 0, 1)
+    return layer(heat, ranks((1 - r) + 0.4 * rays, alpha), alpha)
 
 
 def field(seed: int, size_x: float, size_y: float, rough: float = 1.6, wrap: bool = True) -> np.ndarray:
@@ -398,17 +412,43 @@ def fitted(raw: np.ndarray, weight: np.ndarray, fill: float, centre: bool = True
 EDGE = fx_channels.window(N, 4, 26)
 
 
+def fine_streaks(seed: int, count: int, reach: tuple, fine: tuple) -> np.ndarray:
+    """Light flung outward from the middle: hair-thin streaks of very uneven
+    length in uneven sheaves, none pointing quite at the same spot."""
+    x, y = grid()
+    rng = np.random.default_rng(seed)
+    sheaves = rng.uniform(0, 2 * np.pi, 13)
+    weight = rng.dirichlet(np.full(13, 1.1))
+    total = np.zeros((N, N))
+    for _ in range(count):
+        k = rng.choice(13, p=weight)
+        loose = rng.random() < 0.25
+        angle = rng.uniform(0, 2 * np.pi) if loose else sheaves[k] + rng.normal(0, 0.16)
+        far = min(reach[0] + reach[1] * rng.gamma(1.6, 0.5) * (0.6 if loose else 0.6 + 4 * weight[k]), 0.93)
+        long = far * rng.uniform(0.25, 0.8)
+        cx, cy = rng.normal(0, 0.035, 2)
+        dx, dy = np.cos(angle), np.sin(angle)
+        along = (x - cx) * dx + (y - cy) * dy
+        bend = rng.normal(0, 0.10)
+        off = -(x - cx) * dy + (y - cy) * dx - bend * along * np.abs(along)
+        t = (along - (far - long)) / long  # 0 at the inner end, 1 at the tip
+        shape = np.where((t > 0) & (t < 1), np.clip(t, 0, 1) ** 0.5 * np.clip(1 - t, 0, 1) ** 0.8, 0) * 1.5
+        wide = rng.uniform(*fine) * (0.35 + shape)
+        total += np.exp(-((off / wide) ** 2)) * shape * rng.uniform(0.35, 1.5)
+    return total
+
+
 def make_flare() -> np.ndarray:
     # A hot point with fine uneven threads of light: no star points.
-    raw = fitted(simulated("burst-streaks"), simulated("burst-streaks")[..., 2], 0.95, centre=False)
-    data = fx_channels.fire(raw, 0.05, gas=0.0, edge=EDGE)
+    light = fine_streaks(33, 110, (0.10, 0.46), (0.0025, 0.006))
+    rays = 1 - np.exp(-1.5 * light)
     x, y = warp(31, 0.22)
     r = np.hypot(x, y)
     core = np.exp(-((r / 0.13) ** 1.5)) * 1.15
     bloom = np.exp(-((r / 0.28) ** 1.3)) * 0.45
-    heat = np.clip(np.maximum(data[..., 0] * 0.8, core), 0, 1)
-    alpha = np.clip(1 - (1 - data[..., 3] * 0.8) * (1 - np.clip(core + bloom, 0, 1)), 0, 1) * EDGE
-    return layer(heat, np.clip(data[..., 1] * 0.5 + (1 - r) * 0.5, 0, 1), alpha)
+    heat = np.clip(np.maximum(rays * 0.6, core), 0, 1)
+    alpha = np.clip(1 - (1 - rays * 0.8) * (1 - np.clip(core + bloom, 0, 1)), 0, 1) * EDGE
+    return layer(heat, ranks((1 - r) + 0.5 * rays, alpha), alpha)
 
 
 def blob(x, y, seed: int, rough: float) -> np.ndarray:
@@ -511,9 +551,9 @@ def make_rift_cut() -> np.ndarray:
         at = rng.uniform(-0.6, 0.55)
         side = rng.choice([-1, 1])
         long = rng.uniform(0.08, 0.30)
-        rise = side * rng.uniform(0.04, 0.24) * long
+        rise = side * rng.uniform(0.10, 0.42) * long
         base = np.interp(at, x[0], bend)
-        draw_taper(slivers, (at, base + side * 0.004), (at + long, base + rise), rng.uniform(0.003, 0.007), rng.uniform(0.3, 0.9))
+        draw_taper(slivers, (at, base + side * 0.004), (at + long, base + rise), rng.uniform(0.005, 0.010), rng.uniform(0.5, 1.0))
     halo = np.exp(-np.abs(y - bend[None, :]) / 0.035) * np.sin(np.pi * t) ** 2 * 0.22
     alpha = np.clip(np.maximum(core, slivers) + halo, 0, 1) * EDGE
     heat = np.clip(np.maximum(core * 1.1, slivers * 0.75), 0, 1)
@@ -549,8 +589,8 @@ def make_seam_line() -> np.ndarray:
     i = at.astype(int)
     rows = np.arange(N)[:, None]
     thread = raw[rows, i, 2]
-    thread = fx_channels.smoothstep(0.25, 1.0, 1 - np.exp(-0.16 * thread))
-    veil = thread * np.exp(-((off / 0.085) ** 2)) * ends**2
+    thread = fx_channels.smoothstep(0.18, 0.95, 1 - np.exp(-0.17 * thread))
+    veil = thread * np.exp(-((off / 0.10) ** 2)) * ends**2
     halo = np.exp(-np.abs(off) / 0.03) * ends * 0.28
     alpha = np.clip(1 - (1 - core) * (1 - 0.8 * veil) * (1 - halo), 0, 1) * EDGE
     heat = np.clip(np.maximum(core * 1.15, veil * 0.6 + halo * 0.4), 0, 1)
@@ -578,29 +618,43 @@ def broken(seed: int, count: int, warp_by: float, stretch=(1.0, 1.0)) -> np.ndar
     return second - first
 
 
+def crack_path(rng, start, end, bends: int, wander: float) -> list[np.ndarray]:
+    """A crack through stone: straight runs of uneven length with sharp turns."""
+    start, end = np.array(start, float), np.array(end, float)
+    along = np.concatenate([[0], np.sort(rng.uniform(0.02, 0.98, bends)), [1]])
+    way = end - start
+    side = np.array([-way[1], way[0]])
+    off = rng.uniform(-wander, wander, len(along)) * np.sin(np.pi * along) ** 0.4
+    return [start + way * t + side * o for t, o in zip(along, off)]
+
+
 def make_scorch_line() -> np.ndarray:
     x, y = grid()
     rng = np.random.default_rng(321)
     t = np.clip((x + 0.96) / 1.92, 0, 1)
     ends = np.clip(np.sin(np.pi * t), 0, 1)
-    # The groove: one jagged split with side cracks, over broken stone.
-    main = jagged_line(rng, (-0.94, 0.03), (0.94, -0.02), 7, 0.13)
+    # The groove: one split with sharp turns and side cracks, over broken stone.
+    main = crack_path(rng, (-0.95, 0.02), (0.95, -0.01), 46, 0.017)
     core, glow, side = (np.zeros((N, N)) for _ in range(3))
-    draw_polyline(core, main, 0.020)
-    draw_polyline(glow, main, 0.11)
-    for _ in range(20):
-        i = int(rng.integers(8, len(main) - 8))
+    for p, q in zip(main, main[1:]):
+        draw_polyline(core, [p, q], rng.uniform(0.010, 0.022))
+    draw_polyline(glow, main, 0.14)
+    for _ in range(26):
+        i = int(rng.integers(3, len(main) - 3))
         way = rng.choice([-1, 1])
-        long = rng.uniform(0.10, 0.34) * ends[0, int((main[i][0] + 1) / 2 * N)] ** 0.5
-        end = main[i] + np.array([rng.uniform(-0.2, 0.2), way * long])
-        draw_polyline(side, jagged_line(rng, main[i], end, 4, 0.32), rng.uniform(0.006, 0.011), rng.uniform(0.5, 1.0))
-    gap = broken(322, 11, 0.012)
-    near = np.exp(-((np.abs(y) / (0.17 + 0.06 * field(323, 120, 4000, 1.5)[:1])) ** 2)) * ends**0.6
-    net = np.exp(-((gap / 0.055) ** 2)) * near
-    thick = np.clip(0.85 + 0.3 * field(324, 60, 4000, 1.3)[:1], 0.5, 1.5)
-    hot = np.clip(core * 1.6 * thick, 0, 1) * ends**0.35
-    heat = np.clip(hot + side * 0.62 * ends**0.4 + net * 0.42 + glow**2 * 0.20 * ends, 0, 1)
-    soot = np.clip(near * 1.3 - 0.25 + 0.16 * field(325, 80, 50, 1.3), 0, 1) * smoothstep(0.02, 0.3, near) * 0.8
+        long = rng.uniform(0.08, 0.32) * ends[0, int((main[i][0] + 1) / 2 * N)] ** 0.5
+        end = main[i] + np.array([rng.uniform(-0.16, 0.16), way * long])
+        path = crack_path(rng, main[i], end, 4, 0.2)
+        for k, (p, q) in enumerate(zip(path, path[1:])):
+            draw_polyline(side, [p, q], 0.014 * (1 - k / 6), 1 - k / 6.5)
+    gap = broken(322, 13, 0.003)
+    near = np.exp(-((np.abs(y) / (0.17 + 0.05 * field(323, 120, 4000, 1.5)[:1])) ** 2)) * ends**0.6
+    net = np.exp(-((gap / 0.05) ** 2)) * near
+    # Hot spots along it: white where it is deepest, ember between.
+    spots = np.clip(0.72 + 0.34 * field(324, 70, 4000, 1.3)[:1], 0.35, 1.2)
+    hot = np.clip(core * 1.7, 0, 1) * ends**0.35
+    heat = np.clip(hot * spots + side * 0.55 * ends**0.4 + net * 0.36 + glow**2 * 0.22 * ends, 0, 1)
+    soot = np.clip(near * 1.3 - 0.22 + 0.14 * field(325, 70, 50, 1.3), 0, 1) * smoothstep(0.02, 0.3, near) * 0.8
     alpha = np.clip(np.maximum(soot, np.maximum(hot, np.maximum(side * ends**0.4, net))), 0, 1) * EDGE
     return layer(heat, ranks(heat * 0.8 + soot * 0.4 + 0.1 * field(326, 40, 40, 1.3), alpha), alpha)
 
@@ -609,30 +663,25 @@ def make_scorch_round() -> np.ndarray:
     x, y = grid()
     r = np.hypot(x, y)
     rng = np.random.default_rng(331)
-    rays = np.zeros((N, N))
-    count = 11
+    # Stone broken round a struck point: slabs, with longer splits through them.
+    ragged = r + 0.11 * field(333, 190, 190, 1.5) + 0.05 * field(334, 50, 50, 1.3)
+    near = 1 - smoothstep(0.10, 0.80, ragged)
+    splits = np.zeros((N, N))
+    count = 7
     for k in range(count):
-        a = (k + rng.uniform(-0.4, 0.4)) / count * 2 * np.pi
+        a = (k + rng.uniform(-0.42, 0.42)) / count * 2 * np.pi
         way = np.array([np.cos(a), np.sin(a)])
-        far = rng.uniform(0.35, 0.9)
-        line = jagged_line(rng, way * rng.uniform(0.0, 0.10), way * far, 5, 0.22)
-        for i, (p, q) in enumerate(zip(line, line[1:])):
-            w = 0.017 * (1 - i / len(line)) + 0.004
-            draw_polyline(rays, [p, q], w, 1 - 0.55 * i / len(line))
-        for _ in range(2):
-            p = line[int(rng.integers(6, len(line) - 6))]
-            turn = a + rng.choice([-1, 1]) * rng.uniform(0.5, 1.1)
-            q = p + np.array([np.cos(turn), np.sin(turn)]) * rng.uniform(0.1, 0.28)
-            draw_polyline(rays, jagged_line(rng, p, q, 4, 0.3), 0.006, 0.6)
-    gap = broken(332, 10, 0.012)
-    ragged = r + 0.12 * field(333, 190, 190, 1.5) + 0.06 * field(334, 50, 50, 1.3)
-    near = 1 - smoothstep(0.12, 0.80, ragged)
-    net = np.exp(-((gap / 0.05) ** 2)) * near
-    centre = np.exp(-((ragged / 0.20) ** 2))
-    fade = 1 - smoothstep(0.45, 0.95, r)
-    heat = np.clip(rays * (0.35 + 0.75 * fade) + net * near * 0.55 + centre * (0.25 + 0.5 * net), 0, 1)
-    soot = np.clip(near * 1.2 - 0.12 + 0.14 * field(335, 60, 60, 1.3), 0, 1) * smoothstep(0.0, 0.25, near) * 0.8
-    alpha = np.clip(np.maximum(soot, np.maximum(rays, net)), 0, 1) * EDGE
+        path = crack_path(rng, way * rng.uniform(-0.05, 0.08), way * rng.uniform(0.35, 0.9), 8, 0.10)
+        for i, (p, q) in enumerate(zip(path, path[1:])):
+            draw_polyline(splits, [p, q], 0.022 * (1 - i / 10), 1 - i / 11)
+    slabs = np.exp(-((broken(332, 9, 0.003) / 0.075) ** 2))
+    chips = np.exp(-((broken(337, 21, 0.003) / 0.11) ** 2)) * (1 - smoothstep(0.1, 0.42, ragged))
+    inner = np.exp(-((ragged / 0.30) ** 2))
+    fade = 1 - smoothstep(0.15, 0.85, r)
+    cracks = np.maximum(np.maximum(slabs * near, chips), splits)
+    heat = np.clip(cracks * (0.10 + 0.78 * fade**2) + inner * 0.16, 0, 1)
+    soot = np.clip(near * 1.3 - 0.06 + 0.12 * field(335, 60, 60, 1.3), 0, 1) * smoothstep(0.0, 0.25, near) * 0.85
+    alpha = np.clip(np.maximum(soot, cracks * (0.35 + 0.65 * fade)), 0, 1) * EDGE
     return layer(heat, ranks(heat * 0.8 + soot * 0.4 + 0.1 * field(336, 40, 40, 1.3), alpha), alpha)
 
 
@@ -674,10 +723,10 @@ def make_flash() -> np.ndarray:
     x, y = grid()
     way = np.arctan2(y, x)
     uneven = 0.5 + 0.5 * np.tanh(0.9 * field(361, 220, 220, 2.2))
-    streaked = fx_channels.fire(fitted(simulated("burst-streaks"), simulated("burst-streaks")[..., 2], 0.93, centre=False), 0.05, gas=0.0)
-    alpha = np.clip(near * 1.15 + wide * (0.35 + 0.65 * uneven) * 0.75 + streaked[..., 3] * 0.35 * wide, 0, 1)
+    rays = 1 - np.exp(-1.2 * fine_streaks(363, 120, (0.25, 0.42), (0.004, 0.010)))
+    alpha = np.clip(near * 1.15 + wide * (0.35 + 0.65 * uneven) * 0.75 + rays * 0.45, 0, 1)
     alpha = alpha * (1 - smoothstep(0.62, 0.99, np.hypot(x, y) + 0.05 * np.sin(way * 3 + 1)))
-    heat = np.clip(near**1.4 * 1.25 + streaked[..., 0] * 0.30, 0, 1)
+    heat = np.clip(near**1.4 * 1.25 + rays * 0.35, 0, 1)
     return layer(heat, ranks(alpha + 0.12 * field(362, 70, 70, 1.5), alpha), alpha)
 
 
@@ -692,7 +741,7 @@ def make_shockwave() -> np.ndarray:
 
     edge = 0.80 + 0.018 * about(371, 260, 2.2) + 0.006 * about(372, 60)
     off = r - edge
-    strong = np.clip(0.62 + 0.38 * about(373, 130, 1.8), 0.05, 1) ** 1.2
+    strong = np.clip(0.72 + 0.36 * about(373, 130, 1.8), 0.05, 1) ** 1.2
     thin = 0.010 + 0.006 * np.clip(about(374, 110), -1, 2)
     front = np.where(off > 0, np.exp(-((off / thin) ** 2)), np.exp(-np.abs(off) / (thin * 2.6)))
     streak = np.clip(0.5 + 0.5 * about(375, 7, 1.0), 0, 1)
@@ -726,9 +775,13 @@ def make_bolt_head() -> np.ndarray:
 
 
 def make_burst_streaks() -> np.ndarray:
-    raw = simulated("burst-streaks")
-    raw = fitted(raw, raw[..., 2], 0.95, centre=False)
-    return plain(fx_channels.fire(raw, 0.10, gas=0.0, edge=EDGE))
+    x, y = grid()
+    light = fine_streaks(371, 230, (0.14, 0.62), (0.0035, 0.0085))
+    solid = 1 - np.exp(-2.4 * light)
+    near = np.exp(-((np.hypot(x, y) / 0.42) ** 2))
+    heat = np.clip(solid * (0.45 + 0.75 * near) + 0.12 * np.minimum(light, 2), 0, 1) * solid**0.3
+    alpha = np.clip(solid * 1.1, 0, 1) * EDGE
+    return layer(heat, ranks(light + near * 0.6 + 0.2 * field(372, 60, 60, 1.3), alpha), alpha)
 
 
 def make_flame_scrap() -> np.ndarray:
@@ -826,6 +879,22 @@ def review(layers: list[np.ndarray], folder: Path) -> None:
         fx_preview.contact(tiles, 10, 100).save(folder / f"layers-{ground}-small.png")
 
 
+def stored(name: str, data: np.ndarray) -> np.ndarray:
+    """Bytes as small as looks the same: seven bits where the eye reads a
+    ramp, five for where it burns away, all eight for wide soft glows."""
+    if name in ("noise", "glass"):
+        steps = (127, 127, 127, 127)
+    elif name in ("glow", "flare", "flash", "mote"):
+        steps = (127, 31, 31, 255)
+    else:
+        steps = (127, 31, 63, 127)
+    steps = np.array(steps)
+    out = (np.round(data * steps) / steps * 255 + 0.5).astype(np.uint8)
+    if name not in ("noise", "glass"):
+        out[out[..., 3] == 0] = 0  # nothing there: nothing stored
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default="assets/vfx/effects.png")
@@ -841,16 +910,13 @@ def main() -> None:
     layers = []
     for name in LAYERS:
         data = from_painting(Path(paints[name])) if name in paints else MAKERS[name]()
-        data = np.clip(np.nan_to_num(data), 0, 1)
-        if name not in ("noise", "glass"):
-            data = np.where(data[..., 3:] < 0.5 / 255, 0, data)  # nothing there: nothing stored
-        layers.append(data)
+        layers.append(stored(name, np.clip(np.nan_to_num(data), 0, 1)))
     stacked = np.concatenate(layers, axis=0)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray((stacked * 255 + 0.5).astype(np.uint8)).save(out, optimize=True)
+    Image.fromarray(stacked).save(out, optimize=True)
     print(f"{out}: {len(LAYERS)} layers of {N} px, {out.stat().st_size:,} bytes")
-    review(layers, Path(args.review))
+    review([data / 255.0 for data in layers], Path(args.review))
 
 
 if __name__ == "__main__":
