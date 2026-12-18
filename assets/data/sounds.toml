@@ -97,6 +97,25 @@ pause_ms = 120
 "seam-collapse/flare-3" = { length_ms = 430 }
 "seam-collapse/crush-3" = { length_ms = 1983 }
 "seamrend/release-1" = { length_ms = 2474 }
+"score-the-air/release-4" = { length_ms = 663 }
+"score-the-air/open-4" = { length_ms = 1652 }
+"score-the-air/close-2" = { length_ms = 675 }
+"ashfall-breach/open-5" = { length_ms = 3847 }
+"ashfall-breach/hit-5" = { length_ms = 1122 }
+"pocket-fold/hit-6" = { length_ms = 1641 }
+"soundless-rift/hit-3" = { length_ms = 774 }
+"repulse-seam/release-3" = { length_ms = 1964 }
+"interstice/release-3" = { length_ms = 1405 }
+"interstice/end-3" = { length_ms = 1168 }
+"warp-mantle/release-3" = { length_ms = 1176 }
+"warp-mantle/end-3" = { length_ms = 931 }
+"reknit/release-3" = { length_ms = 1451 }
+"stepthrough/leave-1" = { length_ms = 600 }
+"stepthrough/arrive-1" = { length_ms = 742 }
+"frictionless/release-3" = { length_ms = 703 }
+"bent-haven/open-3" = { length_ms = 1559 }
+"bent-haven/end-3" = { length_ms = 1319 }
+"brimming/start-3" = { length_ms = 959 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -260,4 +279,187 @@ priority = 55
 voices = 3
 layers = [
   { sounds = ["seamrend/release-1"], gain = 0.76, pitch = 0.02, volume_db = 0.5 },
+]
+
+# score-the-air, version 1 (the user's pick).
+[spells.score_the_air.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["score-the-air/release-4"], gain = 0.45, pitch = 0.05, volume_db = 0.5 },
+]
+
+[anchors.tear.open]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["score-the-air/open-4"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+[anchors.tear.close]
+near = 8
+far = 45
+priority = 25
+voices = 3
+layers = [
+  { sounds = ["score-the-air/close-2"], gain = 0.58, pitch = 0.05, volume_db = 0.5 },
+]
+
+# ashfall-breach, version 2 (the user's pick).
+[spells.ashfall_breach.ground_open]
+near = 12
+far = 65
+priority = 45
+voices = 3
+layers = [
+  { sounds = ["ashfall-breach/open-5"], gain = 0.50, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.ashfall_breach.hit]
+near = 10
+far = 50
+priority = 30
+voices = 3
+layers = [
+  { sounds = ["ashfall-breach/hit-5"], gain = 0.21, pitch = 0.06, volume_db = 0.5 },
+]
+
+# pocket-fold, version 3 (the user's pick).
+[spells.pocket_fold.hit]
+near = 14
+far = 75
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["pocket-fold/hit-6"], gain = 1.09, pitch = 0.03, volume_db = 0.5 },
+]
+
+# soundless-rift, version 3 (the user's pick).
+[spells.soundless_rift.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["soundless-rift/hit-3"], gain = 0.86, pitch = 0.04, volume_db = 0.5 },
+]
+
+# repulse-seam, version 3 (the user's pick).
+[spells.repulse_seam.release]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["repulse-seam/release-3"], gain = 0.67, pitch = 0.03, volume_db = 0.5 },
+]
+
+# interstice, version 3 (the user's pick).
+[spells.interstice.release]
+near = 12
+far = 60
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["interstice/release-3"], gain = 0.64, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.interstice.aura_end]
+near = 10
+far = 50
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["interstice/end-3"], gain = 0.53, pitch = 0.03, volume_db = 0.5 },
+]
+
+# warp-mantle, version 3 (the user's pick).
+[spells.warp_mantle.release]
+near = 10
+far = 50
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["warp-mantle/release-3"], gain = 0.42, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.warp_mantle.aura_end]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["warp-mantle/end-3"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
+]
+
+# reknit, version 3 (the user's pick).
+[spells.reknit.release]
+near = 8
+far = 40
+priority = 25
+voices = 3
+layers = [
+  { sounds = ["reknit/release-3"], gain = 0.51, pitch = 0.03, volume_db = 0.5 },
+]
+
+# stepthrough, version 1 (the user's pick).
+[spells.stepthrough.leave]
+near = 10
+far = 50
+priority = 30
+voices = 3
+layers = [
+  { sounds = ["stepthrough/leave-1"], gain = 0.36, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.stepthrough.arrive]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["stepthrough/arrive-1"], gain = 0.74, pitch = 0.04, volume_db = 0.5 },
+]
+
+# frictionless, version 3 (the user's pick).
+[spells.frictionless.release]
+near = 8
+far = 35
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["frictionless/release-3"], gain = 0.39, pitch = 0.05, volume_db = 0.5 },
+]
+
+# bent-haven, version 3 (the user's pick).
+[spells.bent_haven.ground_open]
+near = 12
+far = 65
+priority = 45
+voices = 3
+layers = [
+  { sounds = ["bent-haven/open-3"], gain = 0.46, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.bent_haven.ground_end]
+near = 10
+far = 55
+priority = 30
+voices = 3
+layers = [
+  { sounds = ["bent-haven/end-3"], gain = 0.39, pitch = 0.03, volume_db = 0.5 },
+]
+
+# brimming, version 3 (the user's pick).
+[spells.brimming.aura_start]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["brimming/start-3"], gain = 0.18, pitch = 0.04, volume_db = 0.5 },
 ]

@@ -7,6 +7,8 @@
 #            end as its cast does); the cut gets a 10 ms fade.
 #   onset    start the sound at its attack, the first sample over a tenth of
 #            its peak, with a 5 ms lead-in: a blow must sound as it is seen.
+#   skip_ms  then drop this much of its start, so that a blow which comes
+#            later in the sound lands with the one that is seen.
 #   swell    [from, to]: a straight rise in level over the whole sound.
 #
 # Every sound is scaled to a peak of 1 (before any swell), as in the mixes
@@ -95,4 +97,93 @@ onset = true
 # seamrend: version 1, as the user picked.
 [sounds."seamrend/release-1"]
 take = "seamrend/release-1.mp3"
+onset = true
+
+# score-the-air: version 1, as the user picked.
+[sounds."score-the-air/release-4"]
+take = "score-the-air/release-4.mp3"
+onset = true
+
+[sounds."score-the-air/open-4"]
+take = "score-the-air/open-4.mp3"
+onset = true
+
+[sounds."score-the-air/close-2"]
+take = "score-the-air/close-2.mp3"
+onset = true
+
+# ashfall-breach: version 2, as the user picked.
+[sounds."ashfall-breach/open-5"]
+take = "ashfall-breach/open-5.mp3"
+onset = true
+
+[sounds."ashfall-breach/hit-5"]
+take = "ashfall-breach/hit-5.mp3"
+onset = true
+
+# pocket-fold: version 3, as the user picked.
+[sounds."pocket-fold/hit-6"]
+take = "pocket-fold/hit-6.mp3"
+onset = true
+skip_ms = 50
+
+# soundless-rift: version 3, as the user picked.
+[sounds."soundless-rift/hit-3"]
+take = "soundless-rift/hit-3.mp3"
+onset = true
+
+# repulse-seam: version 3, as the user picked.
+[sounds."repulse-seam/release-3"]
+take = "repulse-seam/release-3.mp3"
+onset = true
+
+# interstice: version 3, as the user picked.
+[sounds."interstice/release-3"]
+take = "interstice/release-3.mp3"
+onset = true
+
+[sounds."interstice/end-3"]
+take = "interstice/end-3.mp3"
+onset = true
+
+# warp-mantle: version 3, as the user picked.
+[sounds."warp-mantle/release-3"]
+take = "warp-mantle/release-3.mp3"
+onset = true
+
+[sounds."warp-mantle/end-3"]
+take = "warp-mantle/end-3.mp3"
+onset = true
+
+# reknit: version 3, as the user picked.
+[sounds."reknit/release-3"]
+take = "reknit/release-3.mp3"
+onset = true
+
+# stepthrough: version 1, as the user picked.
+[sounds."stepthrough/leave-1"]
+take = "stepthrough/leave-1.mp3"
+onset = true
+
+[sounds."stepthrough/arrive-1"]
+take = "stepthrough/arrive-1.mp3"
+onset = true
+
+# frictionless: version 3, as the user picked.
+[sounds."frictionless/release-3"]
+take = "frictionless/release-3.mp3"
+onset = true
+
+# bent-haven: version 3, as the user picked.
+[sounds."bent-haven/open-3"]
+take = "bent-haven/open-3.mp3"
+onset = true
+
+[sounds."bent-haven/end-3"]
+take = "bent-haven/end-3.mp3"
+onset = true
+
+# brimming: version 3, as the user picked.
+[sounds."brimming/start-3"]
+take = "brimming/start-3.mp3"
 onset = true
