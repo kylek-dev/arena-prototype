@@ -1006,7 +1006,7 @@ fn sheet_cells(e: &Emitter, age: f32, t: f32) -> [u8; 4] {
 /// does, a sheet's unless it is given a `spin` (a tumbling puff of smoke,
 /// which then also starts turned at random).
 fn upright(e: &Emitter) -> bool {
-    e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
+    e.align == Align::Upright || e.frames > 1 || (e.grid > 0 && e.spin == [0.0, 0.0])
 }
 
 fn frame_of(e: &Emitter, age: f32, t: f32) -> u32 {
@@ -1097,7 +1097,7 @@ fn axes(
 ) -> (Vec3, Vec3) {
     let half = size * 0.5;
     match align {
-        Align::Camera => {
+        Align::Camera | Align::Upright => {
             let (sin, cos) = rot.sin_cos();
             (
                 (view.right * cos + view.up * sin) * half,

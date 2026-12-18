@@ -74,6 +74,9 @@ use fx_data::At;
 use geometry::Geometry;
 use registry::{Body, ClipName, Limits, Look, Registry};
 
+/// The age (s) a burst may have on the frame its projectile arrives.
+const LANDED: f32 = 0.02;
+
 /// Points a movement trail keeps (one sampled per few centimetres moved).
 const TRAIL_POINTS: usize = 16;
 /// A trail samples a new point once its unit has moved this far (m).
@@ -2480,7 +2483,9 @@ fn build_rest(
                     actor: Some(shot.actor),
                     direct: true,
                     seed: shot.seed,
-                    age: 0.0,
+                    // This frame ages it by `dt` yet: to what was left of
+                    // the frame, and after a hitch still its first moment.
+                    age: (shot.age - flight).min(LANDED) - dt,
                     began: None,
                 });
             }
@@ -2575,6 +2580,12 @@ fn build_rest(
     }
     effects.returning = returning;
 
+    // Arrivals start their bursts on the frame the projectile is gone,
+    // so nothing is missing between the two.
+    for impact in arrived.drain(..) {
+        push_impact(&mut effects.impacts, limits.impacts, impact);
+    }
+    effects.arrived = arrived;
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
     for left in holds.iter_mut() {
@@ -2680,11 +2691,6 @@ fn build_rest(
         }
         true
     });
-    // Arrivals start their bursts now, to age from the next frame.
-    for impact in arrived.drain(..) {
-        push_impact(&mut effects.impacts, limits.impacts, impact);
-    }
-    effects.arrived = arrived;
 }
 
 /// A swing's arc around `unit` from angle `from` to `to` (degrees from

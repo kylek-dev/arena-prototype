@@ -1075,3 +1075,30 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
         "{errors}"
     );
 }
+
+#[test]
+fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
+    let mark = "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"glow\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
+    let (registry, [mark]) = demo(&text(mark, "\"t-mark\"", 600, ""), ["t-mark"]);
+    for dt in [0.2, 5.0] {
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        practice.vfx.projectiles.push(Projectile {
+            actor: 0,
+            target: 1,
+            spell: spell("riftcaller_rift_bolt"),
+            seed: 1,
+            age: 0.0,
+            flight: None,
+            back: false,
+        });
+        step(&mut practice, &registry, &mut drawn(), dt);
+        assert!(practice.vfx.projectiles.is_empty());
+        assert_eq!(practice.vfx.fx.queued(mark).len(), 1, "{dt}");
+        let age = practice.vfx.impacts[0].age;
+        assert!((0.0..=LANDED + 1e-4).contains(&age), "{dt}: {age}");
+        // Its own burst of particles too, once.
+        let born = practice.vfx.fx.particle_count();
+        step(&mut practice, &registry, &mut drawn(), 0.01);
+        assert_eq!((born, practice.vfx.fx.particle_count()), (1, 1), "{dt}");
+    }
+}

@@ -312,6 +312,9 @@ pub(crate) enum Align {
     /// The camera, turned by its spin.
     #[default]
     Camera,
+    /// The camera, its sprite's top up: no spin, no turn of its own (a rip
+    /// standing at the hands).
+    Upright,
     /// Stretched along its motion on screen (sparks).
     Velocity,
     /// Lying on the floor.
