@@ -1223,7 +1223,7 @@ impact = { emit = ["rc-ash-flare", "rc-ash-burst"], duration_ms = 360, periodic 
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast_crush"
-cast = { emit = ["fs-hand-seam", "fs-hand-sparks", "fs-hand-light", "fs-fold-bend", "fs-close-bend", "fs-close-seams", "fs-omen", "fs-close-dust", "fs-close-cinders"], flash = ["fs-clap-flash", "fs-clap-seam", "fs-clap-sparks"], flash_ms = 240, shake = 0.1 }
+cast = { emit = ["fs-hand-left", "fs-hand-right", "fs-hand-sparks", "fs-hand-light", "fs-cage-bend", "fs-cage", "fs-cage-two", "fs-omen", "fs-close-dust", "fs-close-cinders"], flash = ["fs-clap-flash", "fs-clap-seam", "fs-clap-sparks"], flash_ms = 240, shake = 0.1 }
 impact = { emit = ["fs-snap-bend", "fs-snap", "fs-snap-fire", "fs-snap-flames", "fs-wave-bend", "fs-hit-sparks", "fs-hit-flecks", "fs-hit-glass", "fs-hit-smoke", "fs-hit-dust", "fs-after-seam", "fs-scar", "fs-after-embers", "fs-hit-light", "fs-after-light"], duration_ms = 2700, shake = 0.45, hit_pause_ms = 70 }
 
 # Unthread: the interrupt. A thin, fast white thread drawn tight from the
@@ -2048,18 +2048,34 @@ alpha = [1.0, 0.7, 0.0]
 # >>> Fold Shut
 # -- Fold Shut (ADR 0132), its whole performance in order
 
-# The hands: a short cold line held between the palms, pressed brighter.
-[emitters.fs-hand-seam]
+# The hands: a short cold tear standing off each fist, seen on both sides of
+# the body from behind, pressed brighter until the fists meet.
+[emitters.fs-hand-left]
 kind = "sprite"
 sprite = "seam-line"
 at = "hand"
-offset = [0.0, 0.3, 0.0]
+offset = [-0.43, 0.05, 0.05]
 align = "upright"
 over = "progress"
-size = [0.5, 1.2, 1.5]
-color = ["gold-2"]
+size = [0.4, 1.0, 1.2]
+color = ["night-6"]
 hot = "white"
-brightness = [2.0, 4.0, 9.0]
+brightness = [2.0, 5.0, 10.0]
+distort = 0.03
+scroll = [0.0, 1.5]
+cover = 0.5
+
+[emitters.fs-hand-right]
+kind = "sprite"
+sprite = "seam-line"
+at = "hand"
+offset = [0.43, 0.05, 0.05]
+align = "upright"
+over = "progress"
+size = [0.4, 1.0, 1.2]
+color = ["night-6"]
+hot = "white"
+brightness = [2.0, 5.0, 10.0]
 distort = 0.03
 scroll = [0.0, 1.5]
 cover = 0.5
@@ -2091,76 +2107,78 @@ size = [3.0, 5.0]
 color = ["gold-2"]
 brightness = [0.2, 0.7, 1.5]
 
-# About the target: tall tears in the air, drawn in on it from all round.
-[emitters.fs-close-seams]
-kind = "particles"
-sprite = "seam-line"
+# About the target: a cage of tall tears in the air, closing on it from all
+# round as the cast fills, two rings of them out of step.
+[emitters.fs-cage]
+kind = "mesh"
+mesh = "beam"
+sprite = "rift-cut"
 at = "to"
-offset = [0.0, 0.5, 0.0]
-shape = "ring"
-radius = 2.3
-direction = "in"
-rate = 13
-life = [0.42, 0.55]
-speed = [3.4, 4.0]
-align = "upright"
-size = [2.4, 3.3, 2.6]
-size_jitter = 0.2
-color = ["night-11"]
+offset = [0.0, -1.55, 0.0]
+over = "progress"
+size = [2.6, 2.1, 1.4, 0.65]
+scale = [1.0, 2.9, 1.0]
+uv_tile = [1.0, 5.0]
+turn = 0.06
+color = ["night-5"]
 hot = "white"
-brightness = [0.0, 2.5, 6.0, 2.0]
-distort = 0.03
-cover = 0.45
+brightness = [0.0, 3.0, 6.0, 12.0]
+distort = 0.015
+cover = 0.6
 
-# The panes between them: space bent and dragged the same way.
-[emitters.fs-close-bend]
-kind = "particles"
-sprite = "shard"
-blend = "warp"
+[emitters.fs-cage-two]
+kind = "mesh"
+mesh = "beam"
+sprite = "rift-cut"
 at = "to"
-offset = [0.0, 0.4, 0.0]
-shape = "ring"
-radius = 2.5
-direction = "in"
-rate = 11
-life = [0.45, 0.6]
-speed = [3.2, 4.0]
-align = "upright"
-size = [2.6, 3.4, 2.4]
-size_jitter = 0.25
-distort = 0.16
-hot = "night-12"
-edge = 0.35
-alpha = [0.0, 1.0, 0.6]
+offset = [0.0, -1.35, 0.0]
+over = "progress"
+size = [3.3, 2.7, 1.9, 0.9]
+scale = [1.0, 2.1, 1.0]
+uv_tile = [1.0, 4.0]
+turn = -0.05
+phase = 0.11
+color = ["night-5"]
+hot = "sky-7"
+brightness = [0.0, 1.5, 3.5, 7.0]
+distort = 0.02
+cover = 0.5
 
-# The fold itself, tightening round the body until it snaps.
-[emitters.fs-fold-bend]
-kind = "sprite"
-sprite = "glow"
+# Between them slivers of space itself, bent like thick glass and dragged
+# the same way.
+[emitters.fs-cage-bend]
+kind = "mesh"
+mesh = "beam"
+sprite = "bolt-head"
 blend = "warp"
 bend = "glass"
 at = "to"
-align = "upright"
+offset = [0.0, -1.5, 0.0]
 over = "progress"
-size = [5.0, 4.4, 3.2, 1.8]
-distort = 0.11
-noise_scale = 0.7
-scroll = [0.0, 0.5]
+size = [2.8, 2.2, 1.5, 0.7]
+scale = [1.0, 2.2, 1.0]
+uv_tile = [1.0, 5.0]
+turn = 0.05
+phase = 0.06
+distort = 0.4
+noise_scale = 1.4
+hot = "night-11"
+edge = 0.12
 
 # The line it will close along, barely there, then suddenly sharp.
 [emitters.fs-omen]
 kind = "sprite"
 sprite = "seam-line"
 at = "to"
-offset = [0.0, 0.9, 0.0]
+offset = [0.0, 0.5, 0.0]
 align = "upright"
 over = "progress"
-size = [2.6, 3.4, 4.2]
-color = ["gold-2"]
+size = [2.4, 2.8, 3.4]
+color = ["night-5"]
 hot = "white"
-brightness = [0.0, 0.6, 2.2, 7.0]
+brightness = [0.0, 0.0, 0.8, 7.0]
 distort = 0.02
-cover = 0.3
+cover = 0.5
 
 # Cold dust and grit dragged across the floor to its feet.
 [emitters.fs-close-dust]
@@ -2205,8 +2223,8 @@ kind = "sprite"
 sprite = "flash"
 at = "hand"
 life = [0.07, 0.07]
-size = [0.7, 1.2]
-color = ["gold-3"]
+size = [0.6, 1.0]
+color = ["gold-2"]
 hot = "white"
 brightness = [7.0, 3.0]
 alpha = [1.0, 0.0]
@@ -2216,10 +2234,10 @@ cover = 0.4
 kind = "sprite"
 sprite = "seam-line"
 at = "hand"
-offset = [0.0, 0.35, 0.0]
+offset = [0.0, 0.1, 0.0]
 align = "upright"
-life = [0.2, 0.2]
-size = [2.6, 2.9]
+life = [0.14, 0.14]
+size = [1.9, 2.1]
 color = ["gold-2"]
 hot = "white"
 brightness = [12.0, 4.0, 0.5]
@@ -2248,55 +2266,55 @@ brightness = [5.0, 1.5]
 kind = "sprite"
 sprite = "seam-line"
 pin = true
-offset = [0.0, 1.5, 0.0]
+offset = [0.0, 0.7, 0.0]
 align = "upright"
 life = [0.16, 0.16]
-size = [6.6, 6.2, 5.6]
-color = ["gold-4"]
+size = [7.4, 7.0, 6.4]
+color = ["gold-2"]
 hot = "white"
 brightness = [16.0, 12.0, 5.0]
 alpha = [1.0, 1.0, 0.3]
-cover = 0.6
+cover = 0.5
 
 # Fire shearing off both its edges.
 [emitters.fs-snap-fire]
 kind = "sprite"
 sprite = "seam-line"
 pin = true
-offset = [0.0, 1.5, 0.0]
+offset = [0.0, 0.7, 0.0]
 align = "upright"
 life = [0.42, 0.42]
-size = [6.8, 8.6, 9.4]
+size = [6.0, 7.4, 8.0]
 color = ["gold-2", "ember-4", "gold-2"]
 hot = "gold-3"
-brightness = [10.0, 5.0, 2.0]
+brightness = [4.0, 3.0, 1.4]
 distort = 0.09
 noise_scale = 2.0
 scroll = [0.0, 2.4]
 dissolve = [0.1, 0.35, 0.95]
-edge = 1.0
+edge = 0.6
 cover = 0.8
 
 [emitters.fs-snap-flames]
 kind = "particles"
 sprite = "flame-scrap"
 pin = true
-burst = 34
+burst = 26
 shape = "sphere"
-radius = 0.25
+radius = 0.16
 direction = "up"
-cone = 14.0
+cone = 9.0
 offset = [0.0, -0.9, 0.0]
 life = [0.22, 0.6]
-speed = [2.0, 14.0]
+speed = [3.0, 17.0]
 drag = 3.0
 align = "velocity"
 stretch = 0.03
-size = [0.5, 0.9, 0.4]
+size = [0.35, 0.7, 0.3]
 size_jitter = 0.4
 color = ["gold-2", "ember-4", "gold-2"]
 hot = "gold-3"
-brightness = [6.0, 4.0, 2.0]
+brightness = [4.0, 2.8, 1.4]
 dissolve = [0.0, 0.3, 0.95]
 cover = 0.8
 
@@ -2323,7 +2341,7 @@ life = [0.32, 0.32]
 size = [0.8, 4.6, 6.0]
 distort = 0.14
 hot = "night-12"
-edge = 0.4
+edge = 0.2
 alpha = [1.0, 0.7, 0.0]
 
 [emitters.fs-hit-sparks]
@@ -2387,7 +2405,7 @@ sprite = "smoke-puff"
 pin = true
 delay_ms = 70
 blend = "alpha"
-burst = 6
+burst = 8
 direction = "up"
 cone = 12.0
 offset = [0.0, -0.6, 0.0]
@@ -2400,7 +2418,7 @@ size_jitter = 0.3
 color = ["stone-1", "stone-2"]
 hot = "gold-2"
 wash = 0.2
-alpha = [0.0, 0.46, 0.2, 0.0]
+alpha = [0.0, 0.58, 0.26, 0.0]
 
 # A ring of cold dust rolled out along the floor.
 [emitters.fs-hit-dust]
@@ -2413,18 +2431,18 @@ delay_ms = 50
 blend = "alpha"
 shape = "ring"
 radius = 0.4
-burst = 18
+burst = 22
 direction = "out"
 life = [0.55, 0.9]
 speed = [5.0, 6.5]
 drag = 3.0
 align = "velocity"
-size = [0.6, 1.3, 1.6]
+size = [0.8, 1.9, 2.3]
 size_jitter = 0.25
 color = ["stone-6"]
 hot = "stone-7"
 wash = 0.2
-alpha = [0.0, 0.4, 0.16, 0.0]
+alpha = [0.0, 0.62, 0.26, 0.0]
 
 # The line left hanging, a thread that thins and goes out.
 [emitters.fs-after-seam]
@@ -2432,13 +2450,13 @@ kind = "sprite"
 sprite = "seam-line"
 pin = true
 delay_ms = 130
-offset = [0.0, 1.5, 0.0]
+offset = [0.0, 0.7, 0.0]
 align = "upright"
-life = [1.1, 1.1]
-size = [5.4, 4.6, 3.4]
+life = [0.9, 0.9]
+size = [5.2, 4.6, 3.6]
 color = ["gold-2"]
-hot = "gold-6"
-brightness = [6.0, 3.0, 1.2, 0.0]
+hot = "white"
+brightness = [3.0, 1.6, 0.7, 0.0]
 distort = 0.025
 scroll = [0.0, 0.4]
 dissolve = [0.0, 0.1, 0.35, 0.8]
@@ -2452,10 +2470,10 @@ align = "ground"
 at = "feet"
 pin = true
 life = [2.6, 2.6]
-size = [2.8, 3.2, 3.2]
+size = [4.2, 4.4, 4.4]
 color = ["night-1"]
 hot = "gold-2"
-brightness = [12.0, 6.5, 2.2, 0.0]
+brightness = [16.0, 9.0, 3.0, 0.0]
 alpha = [1.0, 1.0, 0.85, 0.0]
 cover = 0.9
 
@@ -2487,17 +2505,17 @@ offset = [0.0, 0.9, 0.0]
 life = [0.14, 0.14]
 size = [9.0]
 color = ["night-12"]
-brightness = [4.5, 2.0, 0.0]
+brightness = [2.8, 1.4, 0.0]
 
 [emitters.fs-after-light]
 kind = "light"
 pin = true
 delay_ms = 60
-offset = [0.0, 0.2, -0.7]
+offset = [0.0, 0.4, -0.9]
 life = [0.9, 0.9]
-size = [6.0]
+size = [7.0]
 color = ["gold-2"]
-brightness = [2.6, 1.0, 0.0]
+brightness = [1.2, 0.6, 0.0]
 # <<< Fold Shut
 
 # -- At the hand, as a cast fills or looses

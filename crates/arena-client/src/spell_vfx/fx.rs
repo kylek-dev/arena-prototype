@@ -2338,7 +2338,7 @@ mod tests {
         let cap = 64;
         let mut fx = Fx::new(cap, 4, 2);
         let before = fx.capacity();
-        let list = [emitter("rc-fold-sparks")];
+        let list = [emitter("rc-cold-sparks")];
         let mut first = Vec::new();
         for moment in 0..20 {
             fx.update(0.001, registry().emitters(), |_, _, _| None);

@@ -100,9 +100,9 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
             &["rc-hand-motes", "life"],
         ),
         (
-            "burst = 32\nemit_ms = 0",
-            "burst = 3200\nemit_ms = 0",
-            &["rc-fold-sparks", "burst"],
+            "burst = 12\nlife = [0.2, 0.4]",
+            "burst = 3200\nlife = [0.2, 0.4]",
+            &["rc-cold-sparks", "burst"],
         ),
         // A flipbook of three cells.
         (
