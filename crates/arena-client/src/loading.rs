@@ -31,7 +31,9 @@ const LOADING_TOML: &str = include_str!("../../../assets/data/loading.toml");
 #[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Settings {
+    hub_models_after_arena: bool,
     hub_models_at_once: usize,
+    mip_budget_ms: u64,
     texture_upload_kib_per_frame: usize,
     mesh_slab_start_mib: u64,
     mesh_slab_growth: f64,
@@ -45,6 +47,9 @@ impl Settings {
                 "mesh_slab_growth must be over 1 and at most 4, not {}",
                 settings.mesh_slab_growth
             ));
+        }
+        if settings.mip_budget_ms == 0 {
+            return Err("mip_budget_ms must be at least 1".into());
         }
         if !(1..=256).contains(&settings.mesh_slab_start_mib) {
             return Err(format!(
@@ -60,6 +65,16 @@ impl Settings {
         static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
         SETTINGS
             .get_or_init(|| Self::parse(LOADING_TOML).expect("assets/data/loading.toml is valid"))
+    }
+
+    /// Whether hub models wait for the arena's loading screen to finish.
+    pub(crate) fn hub_models_after_arena(&self) -> bool {
+        self.hub_models_after_arena
+    }
+
+    /// Time a frame may spend making texture mips.
+    pub(crate) fn mip_budget(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(self.mip_budget_ms)
     }
 
     /// Hub models loading at once (at least 1).
@@ -190,6 +205,10 @@ mod tests {
     fn the_shipped_settings_spread_textures_and_grow_mesh_buffers_in_few_steps() {
         let settings = Settings::get();
         assert!((1..=8).contains(&settings.hub_models_at_once()));
+        // Every limit of the 2026-12-14 change is data, to relax once the
+        // GPU pacing is confirmed.
+        assert!(settings.hub_models_after_arena());
+        assert_eq!(settings.mip_budget(), std::time::Duration::from_millis(6));
         // A few MiB a frame: a handful of textures, never the whole town's.
         let cap = settings.texture_bytes_per_frame().expect("a texture cap");
         assert!((1 << 20..=64 << 20).contains(&cap), "{cap}");
@@ -218,7 +237,8 @@ mod tests {
     fn loading_data_is_checked() {
         let text = |growth: &str, start: &str, kib: &str| {
             format!(
-                "hub_models_at_once = 2\ntexture_upload_kib_per_frame = {kib}\n\
+                "hub_models_after_arena = true\nhub_models_at_once = 2\nmip_budget_ms = 6\n\
+                 texture_upload_kib_per_frame = {kib}\n\
                  mesh_slab_start_mib = {start}\nmesh_slab_growth = {growth}\n"
             )
         };
@@ -226,6 +246,8 @@ mod tests {
         // Growth of 1 or less never grows; a zero start is Bevy's error.
         assert!(Settings::parse(&text("1.0", "4", "8192")).is_err());
         assert!(Settings::parse(&text("2.0", "0", "8192")).is_err());
+        let no_mips = text("2.0", "4", "8192").replace("mip_budget_ms = 6", "mip_budget_ms = 0");
+        assert!(Settings::parse(&no_mips).is_err());
         assert!(Settings::parse(&format!("{}extra = 1\n", text("2.0", "4", "8192"))).is_err());
         // 0 KiB means no texture limit.
         let unlimited = Settings::parse(&text("2.0", "4", "0")).unwrap();

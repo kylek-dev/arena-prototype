@@ -133,6 +133,14 @@ the user's machine):
   up) and the longest task's start and the phase it began in
   (`longTasks.longestAtMs`, `longestPhase`). Telemetry is unchanged.
 
+- **Every loading limit is data.** The 2026-12-14 limits, which the user
+  found did not help the audio, are now in `assets/data/loading.toml` beside
+  the GPU ones, unchanged: `hub_models_after_arena = true` (hub models wait
+  for the arena's loading screen), `hub_models_at_once = 2` and
+  `mip_budget_ms = 6`. They are page-thread limits; once the user's
+  LatencyMon test confirms the GPU pacing, relaxing them for load time is a
+  data change.
+
 **Not done.** Pacing pipeline creation needs a change inside `bevy_render`
 (`PipelineCache::process_queue` takes every waiting pipeline); with no hook,
 it would mean patching the pinned dependency, a separate decision. Spreading
