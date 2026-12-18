@@ -2592,3 +2592,13 @@ The clearest questions:
 - **Changes:** 24 icons (21 abilities with Briarcut, the passives The Rootbound Hound and Through the Hound, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 104 for 26 images) through the Meshy MCP server from the prompts in the brief's template with the same three style references, at the user's request; Trade Ground (first a spiral near a yin-yang) and Stand Over (first with tan legs under a gold light) remade once from tightened prompts; 48 WebPs, provenance with hashes and Meshy task ids, ADR 0120's class list, a UI-REVIEW entry, the kit file's Status and header, the plan's step d note and the Wildkeeper's per-class box ticked (a–g done), the BACKLOG icon note.
 - **Checks Observed:** `python3 -m unittest discover -s tests/unit -p 'test_*.py'` OK (70 tests, 2 skipped without Pillow); `test_prepare_icons.py` under uv with Pillow and NumPy OK (10 tests); `npm test` pass (node unit tests and 898 Vitest); `prepare_icons.py --check` on the 24 Wildkeeper ids: all present. No Rust, WASM or web build run (no code changed).
 - **Next Recommended Slice:** the Bloodbinder's and Tidesinger's icons (in progress elsewhere).
+
+## 2026-12-18 — Weapons auto attack in the hub, at the enemy you chose
+- **Branch / Commit:** `auto/hub-auto-attacks`
+- **Base / PR:** `main` (base of `auto/teleports-stay-grounded`)
+- **Lane:** A (rules and wire tests) + B (the hub attack slot, pending human review)
+- **Task:** The user's playtest note "Autoattacks don't work in the hub?" ([BACKLOG.md](BACKLOG.md)).
+- **Changes:** It was true for every class with a weapon (Gladiator, Nightblade, Sunwarden) and by ADR 0099's own rule: the attack input was refused (`NoSwings`), a cast engaged nobody, the swing step skipped players. A player's weapon now swings there at the training enemy the player chose, by the attack input or a cast, and still never picks one by itself. `RULES_VERSION` 54; ADR 0099 and 0125 amended.
+- **Checks Observed:** the 4 new tests of `tests/hub_world.rs` and the wire test of `arena-world` failed before the fix (`Err(NoSwings)`, "refused: NoSwings") and pass with it; `run-critics.sh --auto --base main` exit 0 (2056 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 936 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 WASM clippy; web build not selected); WebGPU WASM clippy clean.
+- **Fresh-Eyes Review:** by the coordinating agent, after this entry.
+- **Next Recommended Slice:** `auto/teleports-stay-grounded`.
