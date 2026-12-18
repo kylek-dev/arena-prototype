@@ -82,9 +82,10 @@ with the faster recipe (2026-12-14). What is implemented:
     as the 1.7 s cast fills; the hands clench and it snaps shut. The target
     stands half in the torn dark, broken glass round its edge, while
     incapacitated.
-  - *Soundless Rift*: black glass slivers snap in round the throat and a dark
-    band shuts over the mouth, cold light at its two edges; it stays there,
-    under the eyes, for the 3 s silence.
+  - *Soundless Rift*: big black glass thorns slam in round the shoulders,
+    points to the throat, and a torn dark gag shuts over the mouth. The
+    broken collar, cold at its edges with dead air dark behind the head,
+    shows the 3 s silence from afar; the eyes stay clear.
   - *Stretched Mile*: the floor from caster to target is pulled into one long
     dark seam that fades where it lies; while slowed, dark seams with thin
     lit cracks lie drawn out ahead of the target, the way it faces.

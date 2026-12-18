@@ -1263,16 +1263,17 @@ cast = { emit = ["ew-hand-slivers", "ew-hand-bend", "ew-hand-light", "ew-near-da
 impact = { emit = ["ew-snap-teeth", "ew-snap-bend", "ew-snap-flash", "ew-snap-glass", "ew-snap-dust", "ew-snap-light"], duration_ms = 800, shake = 0.18 }
 aura = { emit = ["ew-dark", "ew-hole", "ew-teeth", "ew-teeth-two", "ew-edge", "ew-peel", "ew-light"] }
 
-# Soundless Rift: the 3 s silence. Glass slivers snap in round the throat and
-# a tight dark band shuts over the mouth, cold light at its two edges only;
-# band and slivers hold there, under the eyes, until it ends.
+# Soundless Rift: the 3 s silence. Big black glass thorns slam in round the
+# shoulders, points to the throat, and a torn dark gag shuts over the mouth.
+# The broken collar, its edges cold, is what both teams see from afar; it and
+# the gag hold, under the eyes, until it ends.
 [fx.soundless-rift]
 role = "control"
 tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
 cast = { emit = ["so-hand-cut", "so-hand-light"], flash_ms = 200 }
-impact = { emit = ["so-bend", "so-snap", "so-snap-edge", "so-snap-flash", "so-glass", "so-hit-light"], duration_ms = 500, shake = 0.08 }
-aura = { emit = ["so-hush", "so-band", "so-edge-top", "so-edge-low", "so-slivers", "so-slivers-two"] }
+impact = { emit = ["so-bend", "so-slam", "so-slam-light", "so-snap-edge", "so-snap-flash", "so-glass", "so-dead-dust", "so-hit-light"], duration_ms = 800, shake = 0.14 }
+aura = { emit = ["so-hush", "so-band", "so-edge-top", "so-edge-low", "so-slivers", "so-thorns", "so-thorns-two", "so-thorn-edges", "so-thorn-edges-two"] }
 
 # Stretched Mile: the 6 s slow, low and dark. The floor between the two is
 # pulled long along one line; from then on the ground ahead of the target
@@ -2356,22 +2357,42 @@ size = [2.4, 1.2, 0.4]
 distort = 0.12
 noise_scale = 0.6
 
-[emitters.so-snap]
+[emitters.so-slam]
 kind = "mesh"
 mesh = "cone"
 sprite = "shard"
 at = "head"
-offset = [0.0, -0.44, 0.0]
+offset = [0.0, -0.36, 0.0]
+life = [0.24, 0.24]
+noise_scale = 2.0
+distort = 0.015
+brightness = [1.6, 2.0, 2.4]
+alpha = [0.0, 1.0, 1.0]
+turn = 0.3
 blend = "alpha"
-life = [0.2, 0.2]
-brightness = [2.2]
-alpha = [0.0, 0.9, 1.0]
-turn = 0.5
-size = [1.7, 0.95, 0.55]
-scale = [1.0, 0.85, 1.0]
-uv_tile = [7.0, 1.0]
 color = ["night-1"]
 hot = "sky-8"
+size = [2.2, 1.0, 0.6, 0.8]
+scale = [2.0, 0.6, 2.0]
+uv_tile = [6.0, 1.0]
+
+[emitters.so-slam-light]
+kind = "mesh"
+mesh = "cone"
+sprite = "shard"
+at = "head"
+offset = [0.0, -0.36, 0.0]
+life = [0.34, 0.34]
+noise_scale = 2.0
+distort = 0.015
+color = ["night-1"]
+hot = "sky-7"
+brightness = [3.0, 7.0, 12.0, 0.0]
+turn = 0.3
+cover = 0.3
+size = [2.2, 1.0, 0.6, 0.95]
+scale = [2.0, 0.6, 2.0]
+uv_tile = [6.0, 1.0]
 
 [emitters.so-snap-edge]
 kind = "mesh"
@@ -2395,12 +2416,12 @@ kind = "sprite"
 sprite = "flash"
 at = "head"
 offset = [0.0, -0.06, 0.0]
-delay_ms = 130
-life = [0.06, 0.06]
-size = [0.35, 0.6]
+delay_ms = 120
+life = [0.08, 0.08]
+size = [0.6, 1.1]
 color = ["sky-5"]
 hot = "white"
-brightness = [4.0, 1.0]
+brightness = [7.0, 2.0]
 alpha = [1.0, 0.0]
 cover = 0.4
 
@@ -2411,21 +2432,42 @@ blend = "alpha"
 at = "head"
 offset = [0.0, -0.06, 0.0]
 delay_ms = 130
-burst = 12
+burst = 24
 shape = "sphere"
-radius = 0.2
+radius = 0.3
 direction = "out"
-life = [0.3, 0.55]
-speed = [1.5, 3.5]
+life = [0.35, 0.7]
+speed = [1.5, 5.0]
 drag = 2.0
 gravity = 7.0
 spin = [-9.0, 9.0]
-size = [0.2, 0.16]
-size_jitter = 0.5
+size = [0.3, 0.22]
+size_jitter = 0.6
 color = ["night-2"]
 hot = "sky-7"
 brightness = [1.6]
 alpha = [1.0, 1.0, 0.0]
+
+[emitters.so-dead-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "head"
+offset = [0.0, -0.2, 0.0]
+delay_ms = 110
+burst = 10
+shape = "sphere"
+radius = 0.35
+direction = "out"
+life = [0.4, 0.7]
+speed = [0.6, 2.2]
+drag = 2.4
+size = [0.4, 0.8, 1.0]
+size_jitter = 0.4
+color = ["night-1", "night-2"]
+hot = "sky-3"
+wash = 0.06
+alpha = [0.7, 0.45, 0.0]
 
 [emitters.so-hit-light]
 kind = "light"
@@ -2433,12 +2475,12 @@ at = "head"
 offset = [0.0, 0.4, -1.3]
 delay_ms = 120
 life = [0.2, 0.2]
-size = [3.5]
+size = [5.0]
 color = ["sky-6"]
-brightness = [0.4, 0.15, 0.0]
+brightness = [0.9, 0.3, 0.0]
 
 # Held shut: the dark band over mouth and throat, its edges cold, and the
-# slivers pinned about it.
+# broken collar of thorns about the shoulders.
 [emitters.so-hush]
 kind = "sprite"
 sprite = "smoke"
@@ -2446,10 +2488,10 @@ blend = "alpha"
 at = "head"
 offset = [0.0, -0.18, 0.0]
 life = [3.0, 3.0]
-size = [0.55]
+size = [1.25]
 color = ["night-1"]
-hot = "night-2"
-alpha = [0.35]
+hot = "night-1"
+alpha = [0.85]
 distort = 0.12
 scroll = [0.05, 0.08]
 
@@ -2525,23 +2567,79 @@ uv_tile = [6.0, 1.0]
 color = ["night-1"]
 hot = "sky-8"
 
-[emitters.so-slivers-two]
+[emitters.so-thorns]
 kind = "mesh"
 mesh = "cone"
 sprite = "shard"
 at = "head"
-offset = [0.0, -0.42, 0.0]
-blend = "alpha"
+offset = [0.0, -0.36, 0.0]
 life = [3.0, 3.0]
-brightness = [3.0]
-turn = -0.02
-tilt = 8.0
-phase = 0.1
-size = [0.52]
-scale = [1.0, 0.85, 1.0]
-uv_tile = [5.0, 1.0]
+noise_scale = 2.0
+distort = 0.015
+alpha = [1.0]
+tilt = 5.0
+blend = "alpha"
 color = ["night-1"]
-hot = "sky-8"
+hot = "night-1"
+size = [0.72]
+scale = [2.0, 0.6, 2.0]
+uv_tile = [8.0, 1.0]
+
+[emitters.so-thorns-two]
+kind = "mesh"
+mesh = "cone"
+sprite = "shard"
+at = "head"
+offset = [0.0, -0.36, 0.0]
+life = [3.0, 3.0]
+noise_scale = 2.0
+distort = 0.015
+alpha = [1.0]
+tilt = -7.0
+phase = 0.11
+blend = "alpha"
+color = ["night-1"]
+hot = "night-1"
+size = [0.82]
+scale = [2.0, 0.6, 2.0]
+uv_tile = [5.0, 1.0]
+
+[emitters.so-thorn-edges]
+kind = "mesh"
+mesh = "cone"
+sprite = "shard"
+at = "head"
+offset = [0.0, -0.36, 0.0]
+life = [3.0, 3.0]
+noise_scale = 2.0
+distort = 0.015
+brightness = [9.0]
+tilt = 5.0
+color = ["night-1"]
+hot = "sky-6"
+cover = 0.6
+size = [0.72]
+scale = [2.0, 0.6, 2.0]
+uv_tile = [8.0, 1.0]
+
+[emitters.so-thorn-edges-two]
+kind = "mesh"
+mesh = "cone"
+sprite = "shard"
+at = "head"
+offset = [0.0, -0.36, 0.0]
+life = [3.0, 3.0]
+noise_scale = 2.0
+distort = 0.015
+brightness = [11.0]
+tilt = -7.0
+phase = 0.11
+color = ["night-1"]
+hot = "sky-6"
+cover = 0.6
+size = [0.82]
+scale = [2.0, 0.6, 2.0]
+uv_tile = [5.0, 1.0]
 
 # -- Stretched Mile, its whole performance in order
 
