@@ -19,7 +19,7 @@
 //! through the looks, Space holds the current one.
 use arena_sim::anchors::{Anchor, AnchorKind};
 use arena_sim::area::{Centre, Shape};
-use arena_sim::arena::{Arena, Position};
+use arena_sim::arena::{ActorInput, Arena, CastAction, Position};
 use arena_sim::classes::Class;
 use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellId, SpellTarget, SpellType};
@@ -73,6 +73,22 @@ pub struct Staging {
     /// Millimetres between the caster and its target.
     pub apart_mm: i32,
     pub view: View,
+    /// An enemy casts it instead of the player: that caster stands where
+    /// the ally otherwise does, and the ally takes the blow where the enemy
+    /// otherwise stands, so the picture differs only in whose spell it is
+    /// (a hostile area's ring). Spells on a friend land out of view.
+    pub foe: bool,
+    /// Millimetres everyone stands further back, toward the player's gate:
+    /// about 12 m puts the target on the sunlit floor, not in shade.
+    pub back_mm: i32,
+}
+
+impl Staging {
+    /// The actor that casts and the one struck. The player, actor 0, is the
+    /// viewer either way, and an actor's team is its number's parity.
+    const fn cast_by(self) -> (usize, usize) {
+        if self.foe { (1, 2) } else { (0, 1) }
+    }
 }
 
 impl Default for Staging {
@@ -80,6 +96,8 @@ impl Default for Staging {
         Self {
             apart_mm: 9_000,
             view: View::Game,
+            foe: false,
+            back_mm: 0,
         }
     }
 }
@@ -246,7 +264,7 @@ fn drive(
             }
         }
         let entry = lab.current().clone();
-        seat(&mut practice, &mut orbit, &map.0, &entry, staging.apart_mm);
+        seat(&mut practice, &mut orbit, &map.0, &entry, *staging);
         crate::platform::lab_show(lab.index);
         for mut window in &mut windows {
             let title = format!(
@@ -268,7 +286,7 @@ fn drive(
     if !lab.cast_sent && lab.clock >= CAST_AT {
         lab.cast_sent = true;
         let entry = lab.current().clone();
-        cast(&mut practice, &entry);
+        cast(&mut practice, &entry, *staging);
     }
 }
 
@@ -279,17 +297,16 @@ pub(crate) fn seat(
     orbit: &mut Orbit,
     map: &arena_map::MapFile,
     entry: &Entry,
-    apart_mm: i32,
+    staging: Staging,
 ) {
-    let classes = vec![
-        entry.class,
-        Class::PLAYER_DEFAULT,
-        Class::PLAYER_DEFAULT,
-        Class::PLAYER_DEFAULT,
-    ];
+    let apart_mm = staging.apart_mm;
+    let (caster, struck) = staging.cast_by();
+    let mut classes = vec![Class::PLAYER_DEFAULT; 4];
+    classes[caster] = entry.class;
     let mut fresh = Practice::seated(map, classes);
     let mut fighters = fresh.arena.fighters().to_vec();
     let half = apart_mm / 2;
+    let back = staging.back_mm;
     // An area round the caster reaches its enemy, or it hits nobody and
     // draws nothing (Repulse Seam).
     let enemy_z = match reach_round_caster(entry.spell) {
@@ -310,7 +327,10 @@ pub(crate) fn seat(
         },
     ];
     for (fighter, place) in fighters.iter_mut().zip(places) {
-        fighter.position = place;
+        fighter.position = Position {
+            z: place.z + back,
+            ..place
+        };
         fighter.motion = None;
     }
     // Full resources, but below any threshold that would light another
@@ -318,7 +338,7 @@ pub(crate) fn seat(
     // and the enemy low enough for an execute.
     let data = CombatData::embedded();
     if let Some(class) = data.class_of(entry.class) {
-        for (value, resource) in fighters[0]
+        for (value, resource) in fighters[caster]
             .resources
             .as_mut_slice()
             .iter_mut()
@@ -340,23 +360,32 @@ pub(crate) fn seat(
             *value = below.map_or(resource.max, |at| resource.max.min(at.saturating_sub(1)));
         }
     }
-    fighters[1].health = fighters[1].max_health() / 4;
+    fighters[struck].health = fighters[struck].max_health() / 4;
     // A spell that uses an anchor finds one of the caster's own beside the
     // enemy; the others are shown without its glow next to theirs.
     if entry.spell.definition().anchor.is_some()
         && let Some(tear) = AnchorKind::named("tear")
     {
-        fighters[0].anchors = vec![Anchor {
+        fighters[caster].anchors = vec![Anchor {
             kind: tear,
             centre: Position {
                 x: 3_000,
-                z: -half + 1_000,
+                z: back - half + 1_000,
             },
             remaining_ticks: tear.kit().lifetime_ticks,
             flare: None,
         }];
     }
-    let facings = crate::spawn_facings(&fighters);
+    let mut facings = crate::spawn_facings(&fighters);
+    if staging.foe {
+        // The casting enemy and the ally trade places, the enemy turned to
+        // the one it strikes.
+        let ahead = crate::world(places[1]) - crate::world(places[2]);
+        let enemy = fighters[1].position;
+        fighters[1].position = std::mem::replace(&mut fighters[2].position, enemy);
+        facings[2] = facings[1];
+        facings[1] = (-ahead.x).atan2(-ahead.z);
+    }
     for (fighter, facing) in fighters.iter_mut().zip(&facings) {
         fighter.facing = crate::binary_angle(*facing);
     }
@@ -371,7 +400,7 @@ pub(crate) fn seat(
     fresh.facings = facings;
     fresh.previous = crate::fighter_positions(&fresh.arena);
     fresh.selected = Some(1);
-    fresh.player_class = entry.class;
+    fresh.player_class = fresh.arena.fighters()[0].class;
     *practice = fresh;
     // The distance and pitch a round starts with, turned a little so the
     // caster does not stand in front of its target.
@@ -395,12 +424,13 @@ fn frame_view(
     if staging.view == View::Game || startup.sweep().is_some() {
         return;
     }
-    let [caster, target, ..] = practice.arena.fighters() else {
+    let fighters = practice.arena.fighters();
+    let (Some(viewer), Some(target)) = (fighters.first(), fighters.get(staging.cast_by().1)) else {
         return;
     };
     let placed = view(
         staging.view,
-        crate::world(caster.position),
+        crate::world(viewer.position),
         crate::world(target.position),
     );
     for mut transform in &mut cameras {
@@ -439,10 +469,13 @@ fn reach_round_caster(spell: SpellId) -> Option<u32> {
 }
 
 /// Sends `entry`'s cast through the practice round's own inputs.
-fn cast(practice: &mut Practice, entry: &Entry) {
+fn cast(practice: &mut Practice, entry: &Entry, staging: Staging) {
     // A passive's look shows from its state alone (Brimming).
     if entry.spell.spell().spell_type == SpellType::Passive {
         return;
+    }
+    if staging.foe {
+        return foe_casts(practice, entry.spell, staging);
     }
     match entry.spell.definition().target {
         SpellTarget::Ground => {
@@ -463,6 +496,29 @@ fn cast(practice: &mut Practice, entry: &Entry) {
             practice.cast = Some(entry.spell);
         }
     }
+}
+
+/// The enemy's cast of `spell`: practice sends only the player's inputs, so
+/// this plays one tick of its own with the enemy's.
+fn foe_casts(practice: &mut Practice, spell: SpellId, staging: Staging) {
+    let (caster, struck) = staging.cast_by();
+    let cast = |target| CastAction::Cast {
+        spell,
+        target: Some(target),
+    };
+    let action = match spell.definition().target {
+        SpellTarget::Ground => CastAction::CastAt {
+            spell,
+            point: practice.arena.fighters()[struck].position,
+        },
+        SpellTarget::FriendlyNotSelf => cast(3),
+        SpellTarget::Friendly | SpellTarget::SelfTarget | SpellTarget::NoTarget => cast(caster),
+        _ => cast(struck),
+    };
+    let mut inputs = [ActorInput::default(); 2];
+    inputs[caster].action = Some(action);
+    let events = practice.arena.advance(&inputs);
+    crate::apply_practice_events(practice, events);
 }
 
 /// Hot reload of the looks and the effect textures (native only).
@@ -924,7 +980,7 @@ mod tests {
         for entry in Lab::resolve("riftcaller").unwrap().entries {
             let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
             let mut orbit = Orbit::default();
-            seat(&mut practice, &mut orbit, &map, &entry, 9_000);
+            seat(&mut practice, &mut orbit, &map, &entry, Staging::default());
             let fighters = practice.arena.fighters();
             assert_eq!(fighters.len(), 4, "{}", entry.look);
             assert_eq!(fighters[0].class, Class::Riftcaller);
@@ -962,8 +1018,44 @@ mod tests {
                 (Orbit::default().distance, Orbit::default().pitch)
             );
             // A far enemy is looked up at.
-            seat(&mut practice, &mut orbit, &map, &entry, 20_000);
+            let far = Staging {
+                apart_mm: 20_000,
+                ..default()
+            };
+            seat(&mut practice, &mut orbit, &map, &entry, far);
             assert!(orbit.pitch < Orbit::default().pitch);
         }
+    }
+
+    #[test]
+    fn a_foes_area_lies_where_the_players_own_would_and_is_hostile() {
+        let map = arena_map::colosseum();
+        let lab = Lab::resolve("ashfall-breach").unwrap();
+        let mut rings = [false, true].map(|foe| {
+            let staging = Staging { foe, ..default() };
+            let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+            let mut orbit = Orbit::default();
+            seat(&mut practice, &mut orbit, &map, lab.current(), staging);
+            let (caster, struck) = staging.cast_by();
+            assert_eq!(practice.arena.fighters()[caster].class, Class::Riftcaller);
+            cast(&mut practice, lab.current(), staging);
+            if let Some((spell, point)) = practice.cast_at.take() {
+                practice.arena.advance(&[ActorInput {
+                    action: Some(CastAction::CastAt { spell, point }),
+                    ..default()
+                }]);
+            }
+            let before = practice.arena.fighters()[struck].health;
+            for _ in 0..2 * arena_sim::TICKS_PER_SECOND {
+                practice.arena.advance(&[]);
+            }
+            assert!(practice.arena.fighters()[struck].health < before);
+            let decals = crate::ground_areas::decals(&practice.arena);
+            assert_eq!(decals.len(), 1);
+            (decals[0], orbit.yaw)
+        });
+        assert!(!rings[0].0.hostile && rings[1].0.hostile);
+        rings[0].0.hostile = true;
+        assert_eq!(rings[0], rings[1]);
     }
 }
