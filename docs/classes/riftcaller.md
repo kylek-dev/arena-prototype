@@ -100,7 +100,8 @@ with the faster recipe (2026-12-14). What is implemented:
   clip; the run plays from the movement). The Riftcaller holds nothing (a
   caster with no weapon of its own). **Flux's bar marks 80** (Brimming's
   threshold). Try them in the VFX lab: `?vfxlab=riftcaller` on the web
-  build, or `cargo run -p arena-proclab -- --vfx-lab riftcaller --window`.
+  build, or `cargo run -p arena-proclab -- --vfx-lab riftcaller --window`;
+  `--vfx-lab sundering-lance --film DIR` films one look (ADR 0130).
   Pending human review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (eleven placeholders added for anchors,

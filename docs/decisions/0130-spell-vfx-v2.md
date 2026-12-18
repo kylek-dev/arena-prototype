@@ -57,7 +57,20 @@ Every new-form effect is written each frame into one dynamic mesh (particles bac
 
 ### The VFX lab
 
-`?vfxlab=<class or look id>` in the browser, or `cargo run -p arena-proclab -- --vfx-lab <id> --window` natively (`crates/arena-client/src/vfx_lab.rs`), seats a fresh practice round each loop: the caster of the look's class, an enemy 9 m away at a quarter of its health (so an execute lands), an ally beside the caster, full resources and, for the Riftcaller, a Tear by the enemy; then sends the cast through the practice round's own inputs, so every moment plays from the real events. It loops the chosen look, or every look of a class in turn, with a picker (a list at the top of the page; `[`/`]` and Space natively, the window's title naming the look). While the lab runs the page's network feed is ignored, so it never joins the hub or a match. Natively the lab reloads `visuals.toml` and `effects.png` from disk when they change, so a tuning edit shows within a second. `--vfx-lab <id> --out sheet.png` renders a contact sheet: each look at several moments, for review images without a browser.
+`?vfxlab=<class or look id>` in the browser, or `cargo run -p arena-proclab -- --vfx-lab <id> --window` natively (`crates/arena-client/src/vfx_lab.rs`), seats a fresh practice round each loop: the caster of the look's class, an enemy 9 m away at a quarter of its health (so an execute lands), an ally beside the caster, full resources and, for a spell that uses one, a Tear by the enemy; then sends the cast through the practice round's own inputs, so every moment plays from the real events. It loops the chosen look, or every look of a class in turn, with a picker (a list at the top of the page; `[`/`]` and Space natively, the window's title naming the look). While the lab runs the page's network feed is ignored, so it never joins the hub or a match. Natively the lab reloads `visuals.toml` and `effects.png` from disk when they change, so a tuning edit shows within a second. `--vfx-lab <id> --out sheet.png` renders a contact sheet: each look at several moments, for review images without a browser.
+
+**Films (2026-12-17).** A still cannot show timing, so one loop can be filmed:
+
+```sh
+cargo run -p arena-proclab -- --vfx-lab sundering-lance --film target/vfx-review/film/sundering-lance
+scripts/vfx/film_to_mp4.sh target/vfx-review/film/sundering-lance   # film.mp4, with Blender's own ffmpeg
+```
+
+It writes one whole loop (half a second before the cast, the cast, the impact and what follows it, more than 3 s) at a steady clock to `frame_0000.png` onwards, a strip of twelve frames over the cast, the flight, the impact and the aftermath (`strip.png`, four across, the milliseconds stamped on each) and its legend (`strip.txt`: each frame's time and file, when the cast was sent and released and the blow landed, and the adapter). `--fps 30`, `--size 1280x720`, `--from S --to S` (seconds in the loop), `--strip N`, `--distance 20` (metres to the enemy, 9 by default) and `--camera game|close|impact` change it: the game's own camera at its starting distance (and, past 13 m, tilted up so the enemy is in view), one at the caster's shoulder, or one by the enemy.
+
+The lab shows the game's own scene: the human kit, arena, light, bloom and tone curve. Before this the native lab drew placeholder bodies, because the page resolves a look to its kit's parts (`renderSpec`, web/src/domain/appearance.ts) and natively nobody did; the lab now does (`vfx_lab/kits.rs`), from the assets the web build prepares. In a checkout without them run `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh` once (it builds no WebAssembly).
+
+**Graphics adapter.** In WSL2 the installed Vulkan drivers are software only, but Mesa's OpenGL reaches the real card through Direct3D 12. The lab's offscreen runs therefore use wgpu's OpenGL backend there (`crates/arena-proclab/src/gpu.rs` sets the variables and runs itself again); `--gpu software` keeps the old way, `--gpu amd` takes the integrated chip, and setting `WGPU_BACKEND` leaves the choice alone. Compute shaders are not available on that road, so ambient occlusion is off in these films, as is anything else that needs them: the browser is still where the final look is judged.
 
 ## Proposed (user to confirm)
 
@@ -75,7 +88,7 @@ Every new-form effect is written each frame into one dynamic mesh (particles bac
 
 ## Evidence
 
-Measured on `auto/vfx-v2`, 2026-12-17, in WSL2 with no GPU passthrough (software rendering only):
+Measured on `auto/vfx-v2`, 2026-12-17, in WSL2 with software rendering only (the real card has been reachable since, for the native lab: see "Graphics adapter" above; these numbers are of the processor's work and were not measured again):
 
 - **CPU cost at the caps** (`cargo test -p arena-client --lib cost_at_the_caps -- --ignored --nocapture`; twelve units each running five particle streams, 96 sprites and 48 turning swirl meshes, held at 1,200 live particles, 192 sprites and 48 meshes, 14,352 vertices and 14,304 triangles written a frame): **0.17 ms a frame** natively for update, emission and writing (0.15 ms in the release profile). The batch is one draw call. Not measured in a browser: the only browsers available run on software rendering at about 4 frames a second, which says nothing about the cost on a player's machine; WebAssembly typically runs such loops two to three times slower, so well under 1 ms is expected and needs checking on real hardware.
 - **No allocation in steady play** (tested): after two seconds of warm-up, two more seconds of frames never grow the particle pool, and the geometry buffers grow at most once more (the scene's count wavers); after that the buffers are reused and nothing is allocated.
