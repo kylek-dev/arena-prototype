@@ -2304,7 +2304,7 @@ fn build_rest(
             };
             // Its opening plays in its place (the area's ring is drawn all
             // the while, `ground_areas`).
-            if practice.vfx.edges.opening(owner, area) {
+            if practice.vfx.edges.opening(registry, owner, area, dt) {
                 glyphs += 1;
                 continue;
             }

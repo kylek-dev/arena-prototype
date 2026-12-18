@@ -147,12 +147,22 @@ impl Edges {
         }
     }
 
-    /// Whether `area` of `owner` is still opening: its `ground_open` plays
-    /// in place of its lasting look, which follows.
-    pub(super) fn opening(&self, owner: usize, area: &GroundArea) -> bool {
+    /// Whether `area` of `owner` is still opening in this frame of `dt`
+    /// seconds: its `ground_open` plays in place of its lasting look, which
+    /// follows. Asked before [`Self::play`], so one that runs out this
+    /// frame has already handed over, or neither would be drawn.
+    pub(super) fn opening(
+        &self,
+        registry: &Registry,
+        owner: usize,
+        area: &GroundArea,
+        dt: f32,
+    ) -> bool {
         let now = Laid::of(area);
         self.bursts.iter().any(|burst| {
             matches!(burst.edge, Edge::GroundOpen { owner: by, laid } if by == owner && laid.same(&now))
+                && moment(registry, burst.edge)
+                    .is_some_and(|(_, moment)| burst.age + dt < moment.seconds)
         })
     }
 

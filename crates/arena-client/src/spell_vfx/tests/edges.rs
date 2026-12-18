@@ -434,8 +434,14 @@ fn an_opening_hands_over_to_the_look_it_opens() {
     assert!(drawn_now(&practice, "bh-knit") && !drawn_now(&practice, "bh-panes"));
     // Its ring lies on the true edge from the first frame.
     assert!(drawn_now(&practice, "bh-open-crack"));
-    for _ in 0..22 {
+    // One or the other in every frame, never neither (a blink) nor both.
+    for n in 0..22 {
         frame(&mut practice, 0.02, 4.0);
+        let (opens, stands) = (
+            drawn_now(&practice, "bh-knit"),
+            drawn_now(&practice, "bh-panes"),
+        );
+        assert!(opens != stands, "frame {n}: {opens} {stands}");
     }
     assert_eq!(practice.vfx.edges.playing(), NONE);
     assert!(drawn_now(&practice, "bh-panes") && !drawn_now(&practice, "bh-knit"));
