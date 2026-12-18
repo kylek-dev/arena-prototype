@@ -34,7 +34,7 @@
   border-radius: var(--radius-2);
   font: inherit;
   font-size: 13px;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .unit-menu button:hover:not(.unavailable),
 .unit-menu button:focus-visible {
@@ -42,7 +42,7 @@
 }
 .unit-menu button.unavailable {
   color: var(--gray-9);
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .unit-menu-why {
   font-size: 11px;

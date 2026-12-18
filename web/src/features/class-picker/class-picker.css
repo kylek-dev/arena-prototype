@@ -34,7 +34,7 @@
   background: var(--pal-obsidian-3);
   border: 1px solid var(--pal-obsidian-7);
   border-radius: 0;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
   transition:
     background-color 120ms,
     border-color 120ms;
@@ -52,7 +52,7 @@
   border-color: var(--class-colour);
 }
 .class-picker-entry[aria-disabled="true"] {
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .class-picker-entry[aria-disabled="true"] > * {
   opacity: 0.55;

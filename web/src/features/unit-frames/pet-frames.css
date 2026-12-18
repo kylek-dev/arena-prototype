@@ -26,7 +26,7 @@
   font: inherit;
   font-size: 0.78rem;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .pet-frame[aria-pressed="true"] {
   box-shadow:
@@ -34,7 +34,7 @@
     0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
 }
 .pet-frame.waiting {
-  cursor: default;
+  cursor: var(--cursor-game-set);
   color: var(--pal-night-8);
 }
 .pet-heading {

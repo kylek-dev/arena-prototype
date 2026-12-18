@@ -16,7 +16,7 @@
   font: inherit;
   font-size: 15px;
   font-weight: 700;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 /* Something new inside (a new item in the Inventory), shown as a small square
    at the top right corner, steady, so it never distracts in a fight. */
@@ -41,7 +41,7 @@
 }
 .launcher-button[aria-disabled="true"] {
   opacity: 0.45;
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .play-window,
 .friends-window {

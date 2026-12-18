@@ -29,7 +29,7 @@
   border: 1px solid var(--gray-6);
   border-radius: 999px;
   box-shadow: var(--shadow-4);
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .customizer-view-button {
   min-width: 36px;
@@ -40,7 +40,7 @@
   border-radius: 999px;
   font: inherit;
   font-size: 13px;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-view-button:hover {
   color: var(--gray-12);
@@ -134,7 +134,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-tab:hover {
   color: var(--gray-12);
@@ -181,7 +181,7 @@
   border: 1px solid var(--gray-6);
   border-radius: var(--radius-2);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-choice:hover {
   background: var(--gray-4);
@@ -199,7 +199,7 @@
   aspect-ratio: 1;
   border: 2px solid var(--gray-7);
   border-radius: 50%;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-swatch[aria-checked="true"] {
   border-color: var(--gray-12);
