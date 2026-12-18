@@ -35,6 +35,7 @@ use super::fx_data::{
     Align, At, Blend, Direction, Emitter, Kind, Orient, Over, ShapeName, Space, Spawn,
 };
 use super::registry::{Body, Registry};
+use crate::loading::LayerQueue;
 
 /// No unit: a ground area's or an anchor's effect, seen by everyone.
 const NONE: u16 = u16::MAX;
@@ -69,6 +70,9 @@ const TILED: u8 = 0x80;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Ctx {
     pub unit: Option<usize>,
+    /// The unit its line runs to, for emitters there (`At::To`): they go
+    /// when that unit is hidden too (ADR 0112).
+    pub target: Option<usize>,
     pub feet: Vec3,
     pub rotation: Quat,
     pub origin: Vec3,
@@ -133,6 +137,7 @@ impl Ctx {
     pub(crate) fn at(origin: Vec3, colors: [Vec3; 3], seed: u32) -> Self {
         Self {
             unit: None,
+            target: None,
             feet: origin,
             rotation: Quat::IDENTITY,
             origin,
@@ -295,6 +300,8 @@ pub(crate) struct Particle {
     seed: u32,
     emitter: u16,
     unit: u16,
+    /// The unit it was born at the end of a line to, if another.
+    target: u16,
     at: At,
     hand: [f32; 3],
     local: bool,
@@ -403,7 +410,7 @@ impl Fx {
         self.particles.iter()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, not(target_arch = "wasm32")))]
     pub(crate) fn particle_count(&self) -> usize {
         self.particles.len()
     }
@@ -511,12 +518,21 @@ impl Fx {
                     None => return false,
                 }
             }
+            if p.target != NONE && anchor(usize::from(p.target), At::Feet, p.hand).is_none() {
+                return false;
+            }
             let Some(e) = emitters.get(usize::from(p.emitter)) else {
                 return false;
             };
             step(p, e, dt);
             true
         });
+    }
+
+    /// Drops every particle on `unit` or at the end of a line to it.
+    pub(crate) fn forget(&mut self, unit: usize) {
+        self.particles
+            .retain(|p| usize::from(p.unit) != unit && usize::from(p.target) != unit);
     }
 
     /// Runs `list`'s emitters for a moment at `ctx` between its ages `t0`
@@ -682,6 +698,8 @@ impl Fx {
         for (slot, hue) in body.iter_mut().zip(e.color) {
             *slot = hue.resolve(&ctx.colors);
         }
+        let number =
+            |unit: Option<usize>| unit.map_or(NONE, |unit| unit.min(usize::from(NONE) - 1) as u16);
         let mut particle = Particle {
             rel: if local {
                 base - anchor + offset
@@ -702,9 +720,8 @@ impl Fx {
             size: (1.0 + e.size_jitter * rng.signed()) * fit * ctx.scale.sqrt(),
             seed,
             emitter: index,
-            unit: ctx
-                .unit
-                .map_or(NONE, |unit| unit.min(usize::from(NONE) - 1) as u16),
+            unit: number(ctx.unit),
+            target: number(ctx.target.filter(|_| e.at == At::To)),
             at: on_body,
             hand: ctx.hand,
             local,
@@ -1730,6 +1747,14 @@ pub(crate) struct Layers {
     flipbooks: Option<Handle<Image>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl Layers {
+    /// Whether both arrays are in use.
+    pub(crate) fn whole(&self) -> bool {
+        self.materials.is_some() && self.flipbooks.is_some()
+    }
+}
+
 /// One stacked PNG on its way to a texture array.
 #[derive(Default)]
 struct Stack {
@@ -1737,47 +1762,86 @@ struct Stack {
     /// nothing reloads it and its pixels are better freed.
     source: Option<Handle<Image>>,
     work: Option<MipWork>,
+    /// The array being filled: handed over once every layer is on the GPU.
+    array: Option<Handle<Image>>,
     built: bool,
 }
 
 impl Stack {
-    /// Builds on the array within `over`'s budget, anew whenever its PNG
-    /// loads or changes (the lab's reload); the array, once it is whole.
+    /// Builds on the array's layers within `over`'s budget, anew whenever
+    /// its PNG loads or changes (the lab's reload), and queues each for the
+    /// GPU as it is made, resting while enough of them wait; the array, once
+    /// all of it is there.
     fn advance(
         &mut self,
         changed: &[AssetId<Image>],
-        images: &Assets<Image>,
+        images: &mut Assets<Image>,
+        queue: &LayerQueue,
         levels: Option<u32>,
         over: &dyn Fn() -> bool,
-    ) -> Option<Image> {
-        let source = self.source.as_ref()?.id();
-        if changed.contains(&source) {
-            self.work = None;
-            self.built = false;
-        }
-        if self.built {
-            return None;
-        }
-        let image = images.get(source)?;
-        if self.work.is_none() {
-            self.work = MipWork::new(image, levels);
-        }
-        let (Some(work), Some(data)) = (self.work.as_mut(), image.data.as_ref()) else {
-            warn!("spell effects: a stacked image could not be made an array");
-            self.built = true;
-            return None;
-        };
-        while !work.step(data) {
-            if over() {
-                return None;
+    ) -> Option<Handle<Image>> {
+        if let Some(source) = self.source.as_ref().map(Handle::id) {
+            if changed.contains(&source) {
+                self.work = None;
+                self.array = None;
+                self.built = false;
+            }
+            if !self.built && self.make(source, images, queue, levels, over) {
+                self.built = true;
+                self.work = None;
+                if cfg!(target_arch = "wasm32") {
+                    self.source = None;
+                }
             }
         }
-        self.built = true;
-        let array = self.work.take().map(MipWork::finish);
-        if cfg!(target_arch = "wasm32") {
-            self.source = None;
+        if !self.built || queue.waiting(self.array.as_ref()?) {
+            return None;
         }
-        array
+        self.array.take()
+    }
+
+    /// Makes and queues layers; true once there are none left to make.
+    fn make(
+        &mut self,
+        source: AssetId<Image>,
+        images: &mut Assets<Image>,
+        queue: &LayerQueue,
+        levels: Option<u32>,
+        over: &dyn Fn() -> bool,
+    ) -> bool {
+        if self.work.is_none() {
+            let Some(image) = images.get(source) else {
+                return false;
+            };
+            let Some(work) = MipWork::new(image, levels) else {
+                warn!("spell effects: a stacked image could not be made an array");
+                return true;
+            };
+            // Empty: its layers follow, each written as it is made.
+            self.array = Some(images.add(work.array(None)));
+            self.work = Some(work);
+        }
+        let data = images.get(source).and_then(|image| image.data.as_ref());
+        let (Some(work), Some(array), Some(data)) = (&mut self.work, &self.array, data) else {
+            return false;
+        };
+        while !queue.full() {
+            if let Some((layer, texels)) = work.step(data) {
+                queue.push(array, layer, (work.side as u32, work.levels), texels);
+            }
+            if work.done() {
+                return true;
+            }
+            if over() {
+                break;
+            }
+        }
+        false
+    }
+
+    /// Whether nothing is left to do, nor can be.
+    fn idle(&self) -> bool {
+        self.source.is_none() && self.array.is_none()
     }
 }
 
@@ -1924,12 +1988,16 @@ type EitherBatch = Or<(With<FxBatch>, With<WarpBatch>)>;
 /// Builds the mipmapped arrays from the stacked PNGs once they have loaded
 /// (and again whenever they change: the lab's reload), a few rows at a
 /// time within the frame's mip budget: a browser has one thread for it.
+/// Their layers reach the GPU through [`LayerQueue`], a few a frame, and the
+/// effects draw with an array only once all of it is there.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_layers(
     mut commands: Commands,
     mut events: MessageReader<AssetEvent<Image>>,
     mut layers: ResMut<Layers>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<FxMaterial>>,
+    queue: Res<LayerQueue>,
     batches: Query<(Entity, Has<WarpBatch>), EitherBatch>,
     mut changed: Local<Vec<AssetId<Image>>>,
 ) {
@@ -1938,7 +2006,7 @@ pub(crate) fn build_layers(
         AssetEvent::LoadedWithDependencies { id } | AssetEvent::Modified { id } => Some(*id),
         _ => None,
     }));
-    if layers.layers.built && layers.sheets.source.is_none() {
+    if layers.layers.idle() && layers.sheets.idle() {
         return;
     }
     let start = bevy::platform::time::Instant::now();
@@ -1947,12 +2015,10 @@ pub(crate) fn build_layers(
     let state = &mut *layers;
     let painted = state
         .layers
-        .advance(&changed, &images, None, &over)
-        .map(|array| images.add(array));
+        .advance(&changed, &mut images, &queue, None, &over);
     let sheets = state
         .sheets
-        .advance(&changed, &images, Some(SHEET_LEVELS), &over)
-        .map(|array| images.add(array));
+        .advance(&changed, &mut images, &queue, Some(SHEET_LEVELS), &over);
     if sheets.is_some() {
         state.flipbooks.clone_from(&sheets);
     }
@@ -2018,18 +2084,21 @@ fn padded(layers: u32, webgl2: bool) -> u32 {
 /// Where an array's sheets would be, while there are none: clear, so
 /// nothing shows.
 fn empty_array() -> Image {
-    array_of(1, 2, 1, vec![0; 8])
+    array_of(1, 2, 1, Some(vec![0; 8]))
 }
 
-/// A mipmapped array in the making, from a stack of square layers: each
-/// level box filtered from the one above, which keeps a power-of-two
-/// flipbook cell's pixels its own.
+/// A mipmapped array in the making, a layer at a time, from a stack of
+/// square layers: each level box filtered from the one above, which keeps a
+/// power-of-two flipbook cell's pixels its own.
 struct MipWork {
     side: usize,
+    /// Layers of the stack, and of the array ([`padded`]).
     layers: usize,
+    made: usize,
     levels: u32,
     /// Bytes of one layer, every level.
     layer_bytes: usize,
+    /// The layer being made.
     data: Vec<u8>,
     /// The layer, level and row next to make.
     at: (usize, u32, usize),
@@ -2062,22 +2131,36 @@ impl MipWork {
         Some(Self {
             side: side as usize,
             layers: layers as usize,
+            made,
             levels,
             layer_bytes,
-            data: vec![0; layer_bytes * made],
+            data: Vec::new(),
             at: (0, 0, 0),
         })
     }
 
-    /// Makes the next few rows; true once there are none left.
-    fn step(&mut self, source: &[u8]) -> bool {
+    /// Whether every layer has been made.
+    fn done(&self) -> bool {
+        self.at.0 == self.made
+    }
+
+    /// Makes the next few rows, and gives a layer when they were its last;
+    /// the layers past the stack's are clear.
+    fn step(&mut self, source: &[u8]) -> Option<(u32, Vec<u8>)> {
         let (layer, level, row) = self.at;
-        if layer == self.layers {
-            return true;
+        if self.done() {
+            return None;
+        }
+        if (level, row) == (0, 0) {
+            self.data = vec![0; self.layer_bytes];
+        }
+        if layer >= self.layers {
+            self.at = (layer + 1, 0, 0);
+            return Some((layer as u32, std::mem::take(&mut self.data)));
         }
         let side = self.side >> level;
         let to = (row + MIP_ROWS).min(side);
-        let out = &mut self.data[layer * self.layer_bytes..][..self.layer_bytes];
+        let out = &mut self.data[..];
         let stride = side * 4;
         if level == 0 {
             let from = &source[layer * stride * side..][row * stride..to * stride];
@@ -2106,12 +2189,12 @@ impl MipWork {
         } else {
             (layer + 1, 0, 0)
         };
-        self.at.0 == self.layers
+        (self.at.0 > layer).then(|| (layer as u32, std::mem::take(&mut self.data)))
     }
 
-    fn finish(self) -> Image {
-        let layers = (self.data.len() / self.layer_bytes) as u32;
-        array_of(self.side as u32, layers, self.levels, self.data)
+    /// The whole array, of `data` or for its layers to be written into.
+    fn array(&self, data: Option<Vec<u8>>) -> Image {
+        array_of(self.side as u32, self.made as u32, self.levels, data)
     }
 }
 
@@ -2122,7 +2205,7 @@ fn level_bytes(side: usize, level: u32) -> usize {
 
 /// A linear RGBA array texture, sampled with repeat and trilinear
 /// filtering.
-fn array_of(side: u32, layers: u32, levels: u32, data: Vec<u8>) -> Image {
+fn array_of(side: u32, layers: u32, levels: u32, data: Option<Vec<u8>>) -> Image {
     use bevy::render::render_resource::{
         Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
     };
@@ -2136,7 +2219,7 @@ fn array_of(side: u32, layers: u32, levels: u32, data: Vec<u8>) -> Image {
         TextureFormat::Rgba8Unorm,
         RenderAssetUsages::RENDER_WORLD,
     );
-    array.data = Some(data);
+    array.data = data;
     array.texture_descriptor.mip_level_count = levels;
     array.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
@@ -2368,13 +2451,13 @@ mod tests {
         // Once the pool and the geometry have grown to a scene's size, the
         // same scene again allocates nothing more.
         let list = [
-            emitter("rc-rend-embers"),
-            emitter("rc-rend-seams"),
-            emitter("rc-rend-swirl"),
+            emitter("sr-fire"),
+            emitter("sr-embers"),
+            emitter("sr-seams"),
             emitter("rc-hand-glow"),
         ];
         let shapes = Shapes::with(
-            ShapeName::Swirl,
+            ShapeName::Beam,
             Shape {
                 positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
                 uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
@@ -2447,20 +2530,20 @@ mod tests {
         let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
         let streams = [
             emitter("rb-wake"),
-            emitter("rc-rend-embers"),
-            emitter("rc-ash-rain"),
-            emitter("rc-ash-smoke"),
+            emitter("sr-fire"),
+            emitter("ab-rain"),
+            emitter("ab-pall"),
             emitter("fl-wake"),
         ];
         let sprites = [emitter("rc-hand-glow"), emitter("rc-tear-glow")];
-        let meshes = [emitter("rc-rend-swirl")];
+        let meshes = [emitter("sr-seams")];
         let shape = Shape {
-            // The swirl's size: 240 triangles.
-            positions: vec![Vec3::ZERO; 183],
-            uvs: vec![Vec2::ZERO; 183],
-            indices: (0..720).map(|i| i % 183).collect(),
+            // The beam's size: 256 triangles.
+            positions: vec![Vec3::ZERO; 153],
+            uvs: vec![Vec2::ZERO; 153],
+            indices: (0..768).map(|i| i % 153).collect(),
         };
-        let shapes = Shapes::with(ShapeName::Swirl, shape);
+        let shapes = Shapes::with(ShapeName::Beam, shape);
         let mut out = FxGeometry::default();
         let dt = 1.0 / 60.0;
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
@@ -2573,17 +2656,23 @@ mod sheet_tests {
                 }
             }
         }
-        array_of(side, layers, 1, data)
+        array_of(side, layers, 1, Some(data))
     }
 
     fn mipped(image: &Image, levels: Option<u32>) -> Image {
         let mut work = MipWork::new(image, levels).unwrap();
-        let mut steps = 0;
-        while !work.step(image.data.as_ref().unwrap()) {
+        let (mut data, mut steps, mut made) = (Vec::new(), 0, 0);
+        while !work.done() {
+            if let Some((layer, texels)) = work.step(image.data.as_ref().unwrap()) {
+                assert_eq!(layer, made, "in order, each once");
+                made += 1;
+                data.extend(texels);
+            }
             steps += 1;
             assert!(steps < 10_000);
         }
-        work.finish()
+        assert_eq!(made as usize, work.made);
+        work.array(Some(data))
     }
 
     #[test]
@@ -2649,6 +2738,47 @@ mod sheet_tests {
         assert_eq!(empty.texture_descriptor.size.depth_or_array_layers, 2);
     }
 
+    /// The five sheets' own shape, at their own size: never more than one
+    /// layer's largest level in a frame, and never drawn half there.
+    #[test]
+    fn an_array_is_handed_over_once_every_layer_is_on_the_gpu() {
+        let (side, layers) = (2048, 2);
+        let mut images = Assets::<Image>::default();
+        let source = images.add(stack(side, layers, |_, _, l| [l as u8; 4]));
+        let mut sheets = Stack {
+            source: Some(source.clone()),
+            ..default()
+        };
+        let queue = LayerQueue::default();
+        let (mut sent, mut frames) = (0, 0);
+        let array = loop {
+            let made = sheets.advance(&[], &mut images, &queue, Some(SHEET_LEVELS), &(|| false));
+            if let Some(array) = made {
+                break array;
+            }
+            let frame = queue.send_a_frame();
+            assert!((1..=level_bytes(side as usize, 0)).contains(&frame));
+            sent += frame;
+            frames += 1;
+            assert!(frames < 100);
+        };
+        let layer: usize = (0..SHEET_LEVELS)
+            .map(|level| level_bytes(side as usize, level))
+            .sum();
+        let empty = images.get(&array).unwrap();
+        let made = empty.texture_descriptor.size.depth_or_array_layers;
+        assert!(empty.data.is_none(), "made empty, then filled");
+        assert_eq!(sent, layer * made as usize);
+        assert!(frames >= layers);
+        // Nothing more until its PNG changes; then a new one, the same way.
+        let mut next = |changed: &[AssetId<Image>]| {
+            sheets.advance(changed, &mut images, &queue, Some(SHEET_LEVELS), &|| false)
+        };
+        assert_eq!(next(&[]), None);
+        assert_eq!(next(&[source.id()]), None);
+        assert!(queue.full());
+    }
+
     /// What building one 2048 px sheet costs: `cargo test -p arena-client
     /// --lib cost_of_a_sheets_mips -- --ignored --nocapture`.
     #[test]
@@ -2657,19 +2787,16 @@ mod sheet_tests {
         let image = stack(2048, 1, |x, y, _| [x as u8, y as u8, 7, 255]);
         let start = std::time::Instant::now();
         let mut work = MipWork::new(&image, Some(SHEET_LEVELS)).unwrap();
-        let mut longest = 0.0_f64;
-        loop {
+        let (mut longest, mut bytes) = (0.0_f64, 0);
+        while !work.done() {
             let step = std::time::Instant::now();
-            let done = work.step(image.data.as_ref().unwrap());
+            let made = work.step(image.data.as_ref().unwrap());
             longest = longest.max(step.elapsed().as_secs_f64() * 1000.0);
-            if done {
-                break;
-            }
+            bytes += made.map_or(0, |(_, texels)| texels.len());
         }
         println!(
-            "a 2048 px sheet: {:.1} ms in all, {longest:.2} ms in its longest step, {} bytes",
-            start.elapsed().as_secs_f64() * 1000.0,
-            work.finish().data.unwrap().len()
+            "a 2048 px sheet: {:.1} ms in all, {longest:.2} ms in its longest step, {bytes} bytes",
+            start.elapsed().as_secs_f64() * 1000.0
         );
     }
 }

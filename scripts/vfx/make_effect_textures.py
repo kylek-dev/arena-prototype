@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the spell effect sprite layers (ADR 0130) by code.
 
-    /home/kskel/dev/Hunyuan3D-2/.venv/bin/python scripts/vfx/layer_fluids.py
+    python scripts/vfx/layer_fluids.py
     uv run --no-project --python 3.12 --with pillow==11.3.0 --with numpy==2.3.3 \
         python scripts/vfx/make_effect_textures.py [--out assets/vfx/effects.png]
 

@@ -23,7 +23,7 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 
 ### What is drawn
 
-- **Flipbook sheets** (`fx_assets.sheets`, `sheet_size`, `sheet_layers`): a second texture array of whole sheets, 4 × 4 or 8 × 8 cells. An emitter's `sprite` may name one. `fps = 0` plays it once over the element's life, above 0 loops; neighbouring cells cross-blend. Red is heat, green the erosion map, blue the light on painted smoke, alpha the coverage. Six mip levels are kept and the UV is held half a texel of the mip read inside its cell, so cells never bleed. On WebGL2 an array whose layer count is 1 or a multiple of 6 gets an empty layer more, because wgpu 30 takes those shapes for a plain image and a cube map. The arrays are built a few rows at a time inside the loading mip budget.
+- **Flipbook sheets** (`fx_assets.sheets`, `sheet_size`, `sheet_layers`): a second texture array of whole sheets, 4 × 4 or 8 × 8 cells. An emitter's `sprite` may name one. `fps = 0` plays it once over the element's life, above 0 loops; neighbouring cells cross-blend. Red is heat, green the erosion map, blue the light on painted smoke, alpha the coverage. Six mip levels are kept and the UV is held half a texel of the mip read inside its cell, so cells never bleed. On WebGL2 an array whose layer count is 1 or a multiple of 6 gets an empty layer more, because wgpu 30 takes those shapes for a plain image and a cube map. The arrays are built a few rows at a time inside the loading mip budget, and go to the GPU in parts (below).
 - **`cover`** (0 to 1, for added elements): how much the element also hides what is behind it, so its colour holds on a pale floor; its white-hot heart covers half as much. **`wash`** (0 to 1, for painted elements): how much of `hot` falls on smoke as light. Everything that covers is now sorted back to front across particles, sprites and meshes, after what lies on the floor and before what only adds light. ADR 0130 drew each kind in turn.
 - **`kind = "ribbon"`**: a camera-facing strip of 32 segments along the moment's line (a flight's, following its arc, from the head back; a blow's; a streak's), or with `arc` and `radius` swept round a point, its head leading and its tail catching up. `size` and `color` run from head to tail; `brightness`, `alpha` and `dissolve` over its life; `tip` sharpens the head and `tail_dissolve` tears the tail; `uv_metres` keeps the sprite's grain whatever the length; `wobble` strays more toward the tail.
 - **`align = "path"`**: a sprite laid on the floor along the moment's line.
@@ -34,6 +34,12 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 ### Weight
 
 `impact.hit_pause_ms` (up to 120) holds the struck character's animation and its shown caster's, and what their gestures count; nothing in the simulation, movement, timers or network reads it. `impact.shake` and `cast.shake` (0 to 1) ask the camera shake ([ADR 0133](0133-camera-shake.md)) at the chest; a pulse asks by its `periodic` share.
+
+### Loading
+
+(2026-12-18.) `effects.png` becomes a 43 MB texture array and the sheets a 112 MB one. Bevy's per-frame cap (ADR 0039) lets one whole texture through however large, so each went to the GPU in a single frame. They are now made empty and filled through `loading::LayerQueue`: a layer is built, then written one mip level at a time with what the frame's other textures left of `texture_upload_kib_per_frame` (8 MiB); a frame that sent nothing sends one level, at most 17 MB (a sheet's largest), less than the 22 to 25 MB textures that limit already lets through. A level is never split: writing part of one makes the driver clear it first. New layers are not made while a frame's worth waits, so about two sheets are in memory at once, not all five beside their source.
+
+Until an array is whole, nothing draws with it: without the painted layers the new-form looks draw nothing, and without the sheets their flipbook elements alone are missing, as before. The loading screen does not wait for either, as before.
 
 ### Limits
 
@@ -52,7 +58,7 @@ At most 16 emitters a moment (8 before), 2,400 particles, 384 sprites and 96 mes
 - A pinned mark vanishes if its unit slips into hiding.
 - Warps take the opaque scene behind them in the picture, so a strong bend beside a character may pull in the character's own pixels. They cannot bend smoke or fire.
 - A light inside a body lights only the floor and others: offset it.
-- A 2048 px sheet takes about 22 MB on the GPU with its mips, uncompressed; five ship, so some 112 MB, uploaded whole once built: a possible hitch, and much for a weak machine.
+- A 2048 px sheet takes about 22 MB on the GPU with its mips, uncompressed; five ship, so some 112 MB, much for a weak machine. They reach it over some ten frames or more (Loading), but the memory itself is still claimed at once. Block compression (BC7 on desktop) would take a quarter of it; halving the sheets would lose real detail in the glass and the fire (measured texel by texel: 23 and 7 to 10 of 255 in alpha on average where they are painted, against 2 to 3 in the smoke and dust; no picture was compared).
 - With every feature of the arena's lighting on, a lit pixel on WebGPU may bind up to 15 of the 16 textures a browser must offer (counted from Bevy's source: 9 for the view, the transmission texture among them, and 6 for a material). One more feature of either would need thought.
 
 ### Evidence
@@ -64,5 +70,20 @@ Observed 2026-12-17 and 18, on the development machine:
 - The native lab, on the machine's own GPU through OpenGL: sheets, ribbons along a flight and swept round a unit, washed smoke, scars, lights on bodies and floor, warps, and the same element at `cover` 0, 0.5 and 1 over the pale floor, where the paving shows through at 0 and not at 1. Warps were looked at with antialiasing off, FXAA, SMAA and MSAA there, and with TAA on the software Vulkan driver (Bevy's TAA does not compile for OpenGL): alike in all five.
 - Clippy for the WebGL2 and the WebGPU builds: clean, with `-D warnings`.
 
-Not observed: any browser, so neither web build's picture nor its frame rate; the GPU cost of six lights, of the transmission copy, or of the raised limits.
+Loading and cost, observed 2026-12-18 in the native lab (`--bench`, ADR 0130), on an RTX 3070 Ti through OpenGL on Direct3D 12 in WSL2:
+
+- Loading: before, one frame sent 106.6 MiB of textures and another 41.3 MiB, the two arrays. After, each sheet's largest step is 16 MiB; the largest frames left (30, 27 and 22 MiB) are other textures'.
+- The picture: Sundering Lance, Rift Bolt and Fold Shut filmed with the old and the new loading, the films' clock pinned to the same start (without that, scrolling noise starts at another phase from run to run): every third frame from two cameras, the mean difference rounds to 0.0000 of 255 and no pixel differs by more than 8.
+- The card's time at 1920x1080 with MSAA 4x, the median of three plays of each frame, then the mean and worst over a 4.5 s rotation (135 ticks), in ms:
+
+| Scene | Whole view | Warps, with the scene's copy | Sprites, particles, shapes |
+| --- | --- | --- | --- |
+| Six standing, no effects | 3.33 / 4.04 | 0.00 / 0.01 | 0.09 / 0.10 |
+| One Sundering Lance | 3.58 / 4.34 | 0.09 / 0.18 | 0.12 / 0.16 |
+| All six, all three spells | 3.83 / 4.84 | 0.14 / 0.29 | 0.31 / 0.46 |
+
+  At 2560x1440 the worst fight's warps took 0.14 / 0.30 and its sprites 0.38 / 1.10. The six lights cost at most about 0.3 ms: hiding them saved 0.08 to 0.3 ms from run to run, no more than the solid pass varies by itself. All six drew up to 1,305 particles.
+- The CPU's time, development build, for the same fight against none: about 0.2 ms more in the game's systems and 0.3 ms in the renderer.
+
+Not observed: any browser, so neither web build's picture, frame rate nor loading; the single-threaded WebAssembly build's CPU time; WebGL2's cost; any weaker card; a fight at the raised limits (2,400 particles).
 

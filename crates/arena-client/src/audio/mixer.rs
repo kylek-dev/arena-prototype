@@ -120,7 +120,7 @@ const PLACE_EVERY: f32 = 0.05;
 const PLACE_STEP: f32 = 0.01;
 /// After a frame this long (s) the tab was away: what happened meanwhile is
 /// past, not a burst of sound now.
-const AWAY: f32 = 0.5;
+pub(crate) const AWAY: f32 = 0.5;
 
 /// One layer playing.
 #[derive(Clone, Copy, Debug, PartialEq)]

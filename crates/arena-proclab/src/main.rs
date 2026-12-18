@@ -32,6 +32,9 @@
 //! game|close|impact` and `--distance 9` (metres to the enemy). The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
+//! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead
+//! (1920x1080 by default).
+//!
 //! `--gpu nvidia|amd|software` picks what draws an offscreen lab; see
 //! [`gpu`].
 
@@ -94,6 +97,8 @@ struct Options {
     sized: bool,
     /// Film one loop of the lab's looks (`--film` and its options).
     film: Option<Film>,
+    /// Time the effects instead (`--bench`).
+    bench: bool,
     staging: Staging,
     gpu: Option<String>,
 }
@@ -113,6 +118,7 @@ impl Options {
             vfx_lab: None,
             sized: false,
             film: None,
+            bench: false,
             staging: Staging::default(),
             gpu: None,
         };
@@ -135,6 +141,7 @@ impl Options {
                 "--client" => options.client = Some(value()),
                 "--vfx-lab" => options.vfx_lab = Some(value()),
                 "--film" => film.dir = value().into(),
+                "--bench" => options.bench = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),
@@ -226,8 +233,9 @@ struct LabCamera;
 fn main() -> AppExit {
     let options = Options::parse();
     if let Some(what) = &options.vfx_lab {
-        let offscreen =
-            options.film.is_some() || options.out.as_ref().is_some_and(|out| out != "proclab.png");
+        let offscreen = options.bench
+            || options.film.is_some()
+            || options.out.as_ref().is_some_and(|out| out != "proclab.png");
         if let Some(code) = gpu::relaunch(options.gpu.as_deref(), offscreen) {
             std::process::exit(code);
         }
@@ -243,10 +251,12 @@ fn main() -> AppExit {
                 .map(Into::into),
             size: match (options.sized, &options.film) {
                 (true, _) => options.size,
+                (false, _) if options.bench => UVec2::new(1920, 1080),
                 (false, Some(_)) => UVec2::new(1280, 720),
                 (false, None) => UVec2::new(640, 360),
             },
             film: options.film.clone(),
+            bench: options.bench,
             staging: options.staging,
         });
     }

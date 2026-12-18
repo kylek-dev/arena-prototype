@@ -70,6 +70,8 @@ It writes one whole loop (half a second before the cast, the cast, the impact an
 
 The lab shows the game's own scene: the human kit, arena, light, bloom and tone curve. Before this the native lab drew placeholder bodies, because the page resolves a look to its kit's parts (`renderSpec`, web/src/domain/appearance.ts) and natively nobody did; the lab now does (`vfx_lab/kits.rs`), from the assets the web build prepares. In a checkout without them run `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh` once (it builds no WebAssembly).
 
+**Cost (2026-12-18).** `--vfx-lab sundering-lance --bench` (`vfx_lab/bench.rs`; 1920x1080, or `--size`) times a 3v3 instead: nobody casting, one Sundering Lance, then all six casting Sundering Lance, Rift Bolt and Fold Shut on one beat with no cooldowns, and that fight again without its lights, warps or sprites. It prints the CPU's and, from timestamps between the passes, the graphics card's time for each, and what loading sent to the card each frame. Run it under `scripts/with-lock.sh` and nothing else beside it; numbers are in [ADR 0132](0132-cinematic-spell-vfx.md).
+
 **Graphics adapter.** In WSL2 the installed Vulkan drivers are software only, but Mesa's OpenGL reaches the real card through Direct3D 12. The lab's offscreen runs therefore use wgpu's OpenGL backend there (`crates/arena-proclab/src/gpu.rs` sets the variables and runs itself again); `--gpu software` keeps the old way, `--gpu amd` takes the integrated chip, and setting `WGPU_BACKEND` leaves the choice alone. Compute shaders are not available on that road, so ambient occlusion is off in these films, as is anything else that needs them: the browser is still where the final look is judged.
 
 ## Proposed (user to confirm)

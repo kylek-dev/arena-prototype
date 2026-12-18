@@ -463,11 +463,28 @@ impl Effects {
         self.gestures.get(actor).copied().flatten()
     }
 
-    /// Forgets every clip asked so far: the world they were asked in was
-    /// replaced (a new match or hub, or a slot taken by someone else).
-    pub(crate) fn forget_gestures(&mut self) {
-        self.gestures.fill(None);
-        self.orders.fill(None);
+    /// Forgets everything of `actor`: someone else now holds that slot.
+    pub(crate) fn forget(&mut self, actor: usize) {
+        self.projectiles
+            .retain(|shot| shot.actor != actor && shot.target != actor);
+        self.impacts.retain(|impact| impact.unit != actor);
+        self.streaks.retain(|streak| streak.unit != actor);
+        self.trails.retain(|trail| trail.unit != actor);
+        self.flashes.retain(|flash| flash.unit != actor);
+        self.swings.retain(|swing| swing.unit != actor);
+        self.fx.forget(actor);
+        if let Some(clip) = self.gestures.get_mut(actor) {
+            *clip = None;
+        }
+        if let Some(order) = self.orders.get_mut(actor) {
+            *order = None;
+        }
+        if let Some(seen) = self.seen.get_mut(actor) {
+            *seen = None;
+        }
+        if let Some(hold) = self.holds.get_mut(actor) {
+            *hold = 0.0;
+        }
     }
 
     fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
@@ -1413,7 +1430,7 @@ impl View {
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
     startup: Res<crate::startup::State>,
-    time: Res<Time>,
+    (time, real): (Res<Time>, Res<Time<Real>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
     mut warps: Query<(&fx::WarpBatch, &mut Visibility), (Without<Batch>, Without<fx::FxBatch>)>,
@@ -1454,6 +1471,11 @@ pub(crate) fn draw(
         drawn.1[actor] |= character.performs();
     }
     geometry.clear();
+    // The tab was away: a flight started meanwhile is past, and would land
+    // late on a later frame, with its sound and shake.
+    if real.delta_secs() > crate::audio::AWAY {
+        practice.vfx.projectiles.clear();
+    }
     build(
         &mut practice,
         Registry::embedded(),
@@ -1874,9 +1896,10 @@ fn build_rest(
             // Its line runs to the chest of the target, if that is shown, so
             // an emitter may gather there (`at = "to"`).
             if let Some(target) = cast.target.filter(|&target| target != actor)
-                && let Some(target) = drawn.at(target)
+                && let Some(there) = drawn.at(target)
             {
-                ctx.path = (ctx.origin, chest(registry, target));
+                ctx.path = (ctx.origin, chest(registry, there));
+                ctx.target = Some(target);
             }
             fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
             casts += 1;

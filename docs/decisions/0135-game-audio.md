@@ -43,7 +43,7 @@ The mixer gets a place only for units the viewer is shown, by the same test the 
 
 - **Settings → Sound:** master volume (80%), effects volume (100%), mute, and mute while the tab is in the background (on). Kept on the device like the graphics settings. **M** toggles the same mute, in the hub, in a match and while spectating, and is rebindable; a saved profile that already uses M keeps it, and the mute key is then unbound.
 - Browsers allow no sound before the player touches the page. Nothing is asked: it starts with the first click or key.
-- The bundle is fetched once the game has been in play for 1.5 s without a loading screen, then decoded one sound at a time with a pause between, and waits whenever a loading screen is up. While muted from the start, nothing is loaded.
+- The bundle is fetched once the game has been in play for 1.5 s without a loading screen, then decoded one sound at a time with a pause between, and waits whenever a loading screen is up. A download that fails for a reason that may pass (no connection, a server error) is tried again after 15 s. While muted from the start, nothing is loaded.
 
 ## Consequences
 

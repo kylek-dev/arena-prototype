@@ -29,6 +29,8 @@ use bevy::prelude::*;
 use crate::{ActiveMap, Orbit, Practice};
 
 #[cfg(not(target_arch = "wasm32"))]
+mod bench;
+#[cfg(not(target_arch = "wasm32"))]
 mod film;
 #[cfg(not(target_arch = "wasm32"))]
 mod kits;
@@ -638,7 +640,7 @@ pub mod native {
     use bevy::winit::WinitPlugin;
 
     pub use super::film::Film;
-    use super::{CAST_AT, Lab, LabRequest, film, kits};
+    use super::{CAST_AT, Lab, LabRequest, bench, film, kits};
     pub use super::{Staging, View};
 
     /// How to run the lab natively.
@@ -653,6 +655,8 @@ pub mod native {
         pub out: Option<PathBuf>,
         /// Film one loop of each look instead (see [`Film`]).
         pub film: Option<Film>,
+        /// Time what the effects cost a frame instead (`bench`).
+        pub bench: bool,
         /// Each frame of the sheet or the film, in pixels.
         pub size: UVec2,
         pub staging: Staging,
@@ -667,7 +671,11 @@ pub mod native {
         app.insert_resource(LabRequest(run.what.clone()))
             .insert_resource(run.staging);
         // The page is what picks a browser player's character kit.
-        match kits::roster(run.assets.as_ref()) {
+        let fighters = match run.bench {
+            true => bench::FIGHTERS,
+            false => kits::LOOKS.len(),
+        };
+        match kits::roster(run.assets.as_ref(), fighters) {
             Ok(json) => *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, json)),
             Err(error) => {
                 eprintln!(
@@ -682,6 +690,9 @@ pub mod native {
             meta_check: AssetMetaCheck::Never,
             ..default()
         };
+        if run.bench {
+            return bench::run(app, assets, run.size);
+        }
         if run.out.is_none() && run.film.is_none() {
             crate::build(
                 &mut app,

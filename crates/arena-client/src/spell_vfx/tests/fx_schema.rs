@@ -106,9 +106,9 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
         ),
         // A flipbook of three cells.
         (
-            "frames = 4\nfps = 14.0",
-            "frames = 3\nfps = 14.0",
-            &["rc-brim-flames", "frames"],
+            "frames = 4\nfps = 16",
+            "frames = 3\nfps = 16",
+            &["rb-palm-fire", "frames"],
         ),
     ];
     for (from, to, parts) in cases {
