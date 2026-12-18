@@ -15,6 +15,18 @@ export interface GraphicsPreferences {
   bloom: boolean;
   shadows: ShadowQuality;
   ambientOcclusion: boolean;
+  /** How much heavy spells shake the view, in percent; absent until the
+   * player chooses (`cameraShakePercent`). No preset sets it. */
+  cameraShake?: number | undefined;
+}
+
+/** The camera shake setting's range. */
+export const CAMERA_SHAKE = { min: 0, max: 100, step: 5, initial: 100 } as const;
+
+/** The camera shake in effect: the player's choice, else full, or none when
+ * the system asks for reduced motion. */
+export function cameraShakePercent(value: GraphicsPreferences, reducedMotion: boolean) {
+  return value.cameraShake ?? (reducedMotion ? CAMERA_SHAKE.min : CAMERA_SHAKE.initial);
 }
 
 export const antialiasingModes: readonly Antialiasing[] = ["off", "fxaa", "smaa", "msaa4", "taa"];
@@ -109,6 +121,12 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
     (v.ambientOcclusion !== undefined && typeof v.ambientOcclusion !== "boolean")
   )
     return null;
+  // One odd number is not worth losing the rest over: it reads as unchosen.
+  const shake = v.cameraShake;
+  const cameraShake =
+    typeof shake === "number" && shake >= CAMERA_SHAKE.min && shake <= CAMERA_SHAKE.max
+      ? Math.round(shake)
+      : undefined;
   return {
     version: 1,
     antialiasing: v.antialiasing as Antialiasing,
@@ -123,13 +141,14 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
           ? "off"
           : "high",
     ambientOcclusion: v.ambientOcclusion !== false,
+    ...(cameraShake !== undefined && { cameraShake }),
   };
 }
 
 // Separate presentation callback, never part of the combat command array.
 // The first four values are the original callback, so an older engine reads
 // them unchanged; the engine reads the appended ones when present.
-export function graphicsValues(value: GraphicsPreferences): number[] {
+export function graphicsValues(value: GraphicsPreferences, reducedMotion = false): number[] {
   return [
     value.antialiasing === "msaa4" ? 4 : 1,
     value.modelDetail === "high" ? 1 : 0,
@@ -138,5 +157,6 @@ export function graphicsValues(value: GraphicsPreferences): number[] {
     antialiasingModes.indexOf(value.antialiasing),
     shadowQualities.indexOf(value.shadows),
     value.ambientOcclusion ? 1 : 0,
+    cameraShakePercent(value, reducedMotion),
   ];
 }

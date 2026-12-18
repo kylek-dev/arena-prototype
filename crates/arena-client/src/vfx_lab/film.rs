@@ -211,6 +211,8 @@ fn roll(
                 reel.struck = None;
                 reel.kept.clear();
                 *clock = TimeUpdateStrategy::ManualDuration(step);
+                // Its shake starts over too, so two films are alike.
+                commands.insert_resource(crate::camera_shake::CameraShake::default());
                 shoot(&mut commands, &mut reel, &lab);
             }
         }

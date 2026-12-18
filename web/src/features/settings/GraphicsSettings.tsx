@@ -1,14 +1,21 @@
 import {
   type Antialiasing,
+  CAMERA_SHAKE,
   type GraphicsPreferences,
   type GraphicsPreset,
   type ShadowQuality,
+  cameraShakePercent,
   defaultGraphics,
   graphicsPresetOf,
   presetGraphics,
   supportsAntialiasing,
 } from "../../domain/graphics";
-import { graphics, graphicsSaveError, updateGraphics } from "../../state/graphics";
+import {
+  graphics,
+  graphicsSaveError,
+  prefersReducedMotion,
+  updateGraphics,
+} from "../../state/graphics";
 import { useStore } from "../../state/store";
 import { Check, Group, Row } from "./controls";
 
@@ -41,6 +48,7 @@ export function GraphicsSettings() {
   const error = useStore(graphicsSaveError, (v) => v);
   const renderer = window.arenaShell?.renderer;
   const preset = graphicsPresetOf(preferences, renderer);
+  const shake = cameraShakePercent(preferences, prefersReducedMotion());
   return (
     <div className="settings-stack">
       <Group title="Quality" description="Applies immediately. Saved on this device.">
@@ -131,9 +139,27 @@ export function GraphicsSettings() {
           checked={preferences.bloom}
           onChange={(bloom) => updateGraphics({ bloom })}
         />
+        <Row
+          label="Camera shake"
+          hint="The view trembles when a heavy spell lands near you. Aiming and targeting stay steady. Starts at 0% when your system asks for reduced motion."
+          value={`${shake}%`}
+        >
+          <input
+            type="range"
+            min={CAMERA_SHAKE.min}
+            max={CAMERA_SHAKE.max}
+            step={CAMERA_SHAKE.step}
+            value={shake}
+            aria-valuetext={`${shake} percent`}
+            onChange={(e) => updateGraphics({ cameraShake: Number(e.target.value) })}
+          />
+        </Row>
       </Group>
       <div className="settings-actions">
-        <button type="button" onClick={() => updateGraphics(defaultGraphics)}>
+        <button
+          type="button"
+          onClick={() => updateGraphics({ ...defaultGraphics, cameraShake: undefined })}
+        >
           Reset graphics
         </button>
       </div>
