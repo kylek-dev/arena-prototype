@@ -60,7 +60,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
   border-radius: var(--radius-3);
 }
 

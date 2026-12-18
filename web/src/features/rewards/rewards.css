@@ -191,7 +191,7 @@
   font-size: 12px;
 }
 .inventory-odds summary {
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
   font-size: 13px;
 }
 .inventory-odds ul {

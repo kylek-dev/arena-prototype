@@ -26,6 +26,27 @@
 * {
   box-sizing: border-box;
 }
+/* The game's own cursor (cursor-art.css) wherever the system arrow or hand
+   would show, Radix Themes' controls included. Text fields keep the text
+   caret; drags, resizes and disabled controls keep their own cursors. */
+:root {
+  cursor: var(--cursor-game-set);
+}
+.radix-themes {
+  --cursor-button: var(--cursor-game-set);
+  --cursor-checkbox: var(--cursor-game-set);
+  --cursor-link: var(--cursor-game-set);
+  --cursor-menu-item: var(--cursor-game-set);
+  --cursor-radio: var(--cursor-game-set);
+  --cursor-slider-thumb: var(--cursor-game-set);
+  --cursor-switch: var(--cursor-game-set);
+}
+:where(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]),
+    textarea
+  ) {
+  cursor: text;
+}
 body {
   margin: 0;
   overflow: hidden;
@@ -58,7 +79,7 @@ textarea {
   padding: 7px 10px;
 }
 button {
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 button:not(.rt-Button):hover:not(:disabled) {
   border-color: var(--gray-9);

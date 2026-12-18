@@ -25,6 +25,10 @@ cropped to itself. Then:
   their shape while its middle stretches to any bar length. This measures
   the slices, which end where the dark trough inside begins
   (``cast-bar-art.css``); the cast fill sits in that trough.
+- The cursor is different: its master already has its own transparency
+  (no black ground), so it is only cropped to the art, scaled to a 32 px
+  cursor and its 64 px double, and saved as PNG; its click point (the
+  crystal's tip) is written to ``web/src/styles/cursor-art.css``.
 - The window frame is a 9-slice border too, its middle cleared and its
   corner slices big enough to keep the gold corner ornaments whole
   (``web/src/styles/window-art.css``); windows and dialogs wear it.
@@ -349,11 +353,57 @@ def window_frame():
     write_css(ROOT / "web/src/styles/window-art.css", lines)
 
 
+CURSOR = {
+    "master": "cursor.png",
+    # Faint glow specks below this alpha (of 255) don't count as the art.
+    "alpha": 8,
+    # The crystal's tip in the master's pixels: where a click lands.
+    "tip": (313, 270),
+    "height": 32,
+}
+
+
+def cursor():
+    spec = CURSOR
+    master = Image.open(SOURCE / spec["master"]).convert("RGBA")
+    alpha = np.asarray(master.getchannel("A"))
+    x0, y0, x1, y1 = bbox(alpha > spec["alpha"])
+    art = master.crop((x0, y0, x1, y1))
+    scale = spec["height"] / (y1 - y0)
+    for factor, name in ((1, "cursor.png"), (2, "cursor@2x.png")):
+        height = spec["height"] * factor
+        width = round(art.width * height / art.height)
+        image = art.resize((width, height), Image.LANCZOS).filter(
+            ImageFilter.UnsharpMask(1, 60, 2)
+        )
+        out = OUT / name
+        image.save(out, "PNG", optimize=True)
+        print(f"{out.relative_to(ROOT)}: {width}x{height}, {out.stat().st_size:,} bytes")
+    tip_x = max(0, round((spec["tip"][0] - x0) * scale))
+    tip_y = max(0, round((spec["tip"][1] - y0) * scale))
+    lines = [
+        "/* The game's cursor (assets/ui/cursor.png and its double for high-DPI",
+        "   screens) with its click point at the crystal's tip, in CSS pixels;",
+        "   the system arrow stands in if the image can't load. */",
+        ":root {",
+        f'  --cursor-game: url("../../../assets/ui/cursor.png") {tip_x} {tip_y}, auto;',
+        "  --cursor-game-set: image-set(",
+        '      url("../../../assets/ui/cursor.png") 1x,',
+        '      url("../../../assets/ui/cursor@2x.png") 2x',
+        f"    )",
+        f"    {tip_x} {tip_y},",
+        "    auto;",
+        "}",
+    ]
+    write_css(ROOT / "web/src/styles/cursor-art.css", lines)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     unit_frame()
     cast_bar()
     window_frame()
+    cursor()
 
 
 if __name__ == "__main__":

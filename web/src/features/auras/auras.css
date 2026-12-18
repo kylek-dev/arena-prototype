@@ -28,7 +28,7 @@
   align-items: center;
   gap: 2px;
   width: var(--aura-size);
-  cursor: default;
+  cursor: var(--cursor-game-set);
   user-select: none;
   pointer-events: auto;
 }

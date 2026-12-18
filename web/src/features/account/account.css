@@ -41,7 +41,7 @@
   border: 1px solid var(--gray-6);
   border-radius: var(--radius-3);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .account-menu-trigger:hover,
 .account-menu-trigger[aria-expanded="true"] {
@@ -68,7 +68,7 @@
   border: 0;
   border-radius: var(--radius-2);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .account-menu-list button:hover,
 .account-menu-list button:focus-visible {
@@ -141,7 +141,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
   font-size: 13px;
 }
 .history-match summary:focus-visible {
