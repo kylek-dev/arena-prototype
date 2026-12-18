@@ -192,8 +192,10 @@ fn outside(across: f32, height: f32, turn: f32) -> vec2<f32> {
     const STEP: f32 = 0.006;
     // What sticks out leans: barbs, up in the upper half, down in the lower.
     let out = max(across - 0.5 * rift.size.y * taper(height) * open, 0.0);
-    let lean = 1.0 - 2.0 * smoothstep(0.38, 0.62, height);
-    let barb = 0.5 + 1.5 * cloud(vec3<f32>(height * 5.0, sin(turn), cos(turn)), 131u);
+    // Never at its points, which stay sharp.
+    let lean = (1.0 - 2.0 * smoothstep(0.38, 0.62, height)) * smoothstep(0.06, 0.3, height)
+        * (1.0 - smoothstep(0.7, 0.94, height));
+    let barb = 0.2 + 1.1 * cloud(vec3<f32>(height * 5.0, sin(turn), cos(turn)), 131u);
     let t = height + lean * barb * out / rift.size.x;
     let here = widths(t, turn);
     let slope = (widths(t + STEP, turn) - here) / (STEP * rift.size.x);
@@ -384,7 +386,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             var sky = night(near, middle, far, spread);
             // It darkens toward the glass, as down a deep hole.
             sky *= mix(0.35, 1.0, 1.0 - smoothstep(-0.09, 0.0, back.y));
-            sky = sky * (1.0 + 1.3 * flare) + rift.deep.rgb * 0.2 * flare;
+            sky = sky * (1.0 + 0.6 * flare) + rift.deep.rgb * 0.08 * flare;
             behind = mix(behind, sky, through);
         }
     }
@@ -398,7 +400,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // The fine cold line where the glass ends, in places.
     let hole = widths(t, turn).y;
     let heart = line(d.y, 0.004, pixel) * body * smoothstep(0.01, 0.04, hole);
-    colour += rift.heart.rgb * heart * (0.05 + 0.8 * hot + 2.0 * flare);
+    colour += rift.heart.rgb * heart * (0.04 + 0.5 * hot + 1.0 * flare);
 
     // The razor edge, in its side's colour, never out.
     // It frays: thick and thin within a hand's breadth.
@@ -415,7 +417,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let rim = 1.0 - smoothstep(0.12, 0.42, far_off);
     let spilt = smoothstep(0.72 - held.cut, 1.02 - held.cut, t);
     let halo = exp(-far_off * mix(13.0, 5.0, flare)) * (1.0 - body) * rim * spilt
-        * (0.09 + 0.12 * hot + 0.9 * flare) * smoothstep(0.0, 0.15, open + flare);
+        * (0.09 + 0.12 * hot + 0.55 * flare) * smoothstep(0.0, 0.15, open + flare) * held.cut;
     colour += edge * halo;
 
     let alpha = clamp(max(body, razor * 0.9) + halo * 0.5, 0.0, 1.0);
