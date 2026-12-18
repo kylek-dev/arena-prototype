@@ -139,13 +139,13 @@ pub enum Shown {
     },
     /// `actor`'s `spell` laid an aura or a control on `target` (or
     /// refreshed one), for its visual (ADR 0122); a stealth aura shows as
-    /// [`Shown::Veiled`] instead.
+    /// [`Shown::Veiled`] instead. A purge that took one shows so too.
     Applied {
         actor: usize,
         target: usize,
         spell: SpellId,
         /// The aura's effect number among `spell`'s leaves; `None` for a
-        /// control (its aura's own event carries it).
+        /// control (its aura's own event carries it) and for a purge.
         effect: Option<u8>,
         /// Started over (`AuraRefreshed`) rather than laid.
         refreshed: bool,
@@ -1279,6 +1279,18 @@ impl Session {
                 spell,
                 ..
             } => Shown::Applied {
+                actor: local(actor)?,
+                target: local(target)?,
+                spell: spell.into(),
+                effect: None,
+                refreshed: false,
+            },
+            WireEvent::Dispelled {
+                actor,
+                target,
+                spell,
+                ..
+            } if crate::spell_vfx::purges(spell.into()) => Shown::Applied {
                 actor: local(actor)?,
                 target: local(target)?,
                 spell: spell.into(),

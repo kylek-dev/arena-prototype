@@ -277,8 +277,8 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     // between them (ADR 0136).
     let trail = fx("crossing_seam").trail.unwrap().emit;
     assert!(beam(&trail).is_some());
-    for end in ["rc-streak-from", "rc-streak-to"] {
-        assert!(trail.iter().any(|e| e == end));
+    for end in [fx_data::At::From, fx_data::At::To] {
+        assert!(trail.iter().any(|e| file.emitters[e].at == end), "{end:?}");
     }
     for id in ["stepthrough", "misplace"] {
         let trail = fx(id).trail.unwrap().emit;
@@ -325,8 +325,8 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     // Damage burns, control binds the target, defences wrap the caster:
     // every damage look throws sparks or embers somewhere; every lasting
     // control mark is a shape closing on its unit (a ring, a shell, a
-    // veil) or particles held at its feet; Warp Mantle's three panes turn
-    // evenly apart.
+    // veil) or particles held at its feet; Warp Mantle's three blades of
+    // glass turn evenly apart.
     for ability in looked() {
         let look = fx(&ability.id);
         if look.role == fx_data::Role::Damage && ability.id != "score_the_air" {
@@ -345,7 +345,9 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
         .unwrap()
         .emit
         .iter()
-        .map(|id| file.emitters[id].phase)
+        .map(|id| &file.emitters[id])
+        .filter(|e| e.mesh == Some(fx_data::ShapeName::Pane) && e.blend != fx_data::Blend::Warp)
+        .map(|e| e.phase)
         .collect();
     assert_eq!(phases.len(), 3);
     for pair in phases.windows(2) {
@@ -636,8 +638,8 @@ fn bent_havens_dome_marks_its_units_with_no_cast_from_the_riftcaller() {
     apply(&mut practice, marked);
     assert!(practice.vfx.flashes.is_empty() && practice.vfx.projectiles.is_empty());
     assert!(practice.vfx.gesture(0).is_none());
-    // Its motes still bend about each unit it holds.
-    let bend = emitter("rc-bend-motes");
+    // Its cold flecks still rise about each unit it holds.
+    let bend = emitter("bh-held-flecks");
     let mut drawn = drawn_at(&practice.arena);
     let mut out = Geometry::default();
     build(
@@ -718,4 +720,27 @@ fn a_timed_cast_is_loosed_with_the_flash_its_look_names() {
         assert!(practice.vfx.flashes.is_empty(), "{id} hidden");
     }
     assert!(named >= 3);
+}
+
+/// Pare Away deals no damage and lays no aura: what it takes off its enemy
+/// flies and gestures; a purge with nothing to take draws nothing.
+#[test]
+fn a_purge_draws_its_look_when_it_takes_something() {
+    let pare = spell("pare_away");
+    let mut practice = riftcallers();
+    let taken = ArenaEvent::Dispelled {
+        actor: 0,
+        target: 1,
+        spell: pare,
+        aura_caster: 1,
+        aura: spell("warp_mantle"),
+    };
+    apply(&mut practice, vec![]);
+    assert!(practice.vfx.projectiles.is_empty());
+    apply(&mut practice, vec![taken, taken]);
+    assert_eq!(practice.vfx.projectiles.len(), 1);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert!(practice.vfx.gesture(0).is_some());
+    // A spell that takes nothing by its own rule stays as it was.
+    assert!(purges(pare) && !purges(spell("warp_mantle")));
 }

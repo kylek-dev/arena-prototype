@@ -1320,35 +1320,34 @@ impact = { emit = ["mp-land-crack", "mp-land-shards"], duration_ms = 620 }
 trail = { emit = ["st-from-cut", "st-from-bend", "st-from-flecks", "st-from-dust", "st-to-cut", "st-to-bend", "st-to-flecks", "st-to-dust"], duration_ms = 760 }
 aura = { emit = ["mp-pin-crack", "mp-pin-shards", "mp-pin-grit"] }
 
-# Interstice: in the gap between places. A flare, then a shell of light
-# whose edges burn away and knit again round the whole body, and a loose
-# cloud of motes rising and falling, for up to 4 s.
+# Interstice: in the gap between places. The air breaks, and for up to 4 s
+# the caster stands before a black hole in it, broken plates of dark glass
+# standing out of its edge: both sides see that it cannot be hit.
 [fx.interstice]
 role = "defensive"
 tint = { core = "sky-7", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 320 }
-aura = { emit = ["rc-gap-shell", "rc-gap-motes"] }
+cast = { emit = ["is-break", "is-break-bend", "is-break-glass", "is-break-light"], flash_ms = 520 }
+aura = { emit = ["is-gap", "is-gap-deep", "is-plate-one", "is-plate-two", "is-plate-three", "is-plate-four", "is-plate-five", "is-plate-six", "is-slivers", "is-floor"] }
 
-# Warp Mantle: three tall bent panes of space slowly turning about the
-# Riftcaller while the mantle holds.
+# Warp Mantle: a cut drawn round the caster opens into three tall blades of
+# black glass, turning evenly apart while the mantle holds.
 [fx.warp-mantle]
 role = "defensive"
 tint = { core = "sky-7", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 280 }
-aura = { emit = ["rc-mantle-a", "rc-mantle-b", "rc-mantle-c"] }
+cast = { emit = ["wm-draw", "wm-draw-bend", "wm-draw-light"], flash_ms = 420 }
+aura = { emit = ["wm-blade-a", "wm-blade-b", "wm-blade-c", "wm-lens-a", "wm-lens-b", "wm-lens-c"] }
 
-# Reknit: torn seams stitched shut. Seams drawn into the chest and a soft
-# glow as it heals at once, a smaller one on each pulse, and quick
-# stitches sparking at the chest while it heals over time.
+# Reknit: a dark wound in the body pulled shut by four stitches, smaller on
+# each pulse, its scar glimmering while it heals over time.
 [fx.reknit]
 role = "defensive"
 tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 260 }
-impact = { emit = ["rc-mend-glow", "rc-mend-seams", "rc-mend-motes"], duration_ms = 420, periodic = 0.4 }
-aura = { emit = ["rc-stitch-sparks"] }
+cast = { emit = ["rk-dust"], flash_ms = 620 }
+impact = { emit = ["rk-wound", "rk-stitch-one", "rk-stitch-two", "rk-stitch-three", "rk-stitch-four", "rk-shut", "rk-mend-light"], duration_ms = 760, periodic = 0.4 }
+aura = { emit = ["rk-scar"] }
 
 # Stepthrough: a beam of light from where it stood to the Tear it steps
 # out of, or 10 m forward, a seam at each end (no clip: the run plays from
@@ -1359,45 +1358,46 @@ tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 cast = { emit = ["st-feet-dust"], flash_ms = 600 }
 trail = { emit = ["st-from-cut", "st-from-bend", "st-from-flecks", "st-from-dust", "st-to-cut", "st-to-bend", "st-to-flecks", "st-to-dust"], duration_ms = 760 }
 
-# Frictionless: many quick, small white motes and sparks skating round
-# the feet for the 5 s (no clip: the run plays from the movement).
+# Frictionless: two cold arcs skimming round the feet and glints left on the
+# stone for the 5 s (no clip: the run plays from the movement).
 [fx.frictionless]
 role = "mobility"
 tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
-cast = { emit = ["rc-feet-flash"], flash_ms = 220 }
-aura = { emit = ["rc-skate-motes", "rc-skate-sparks"] }
+cast = { emit = ["fl-slip", "fl-slip-sparks"], flash_ms = 340 }
+aura = { emit = ["fl-skim-one", "fl-skim-two", "fl-glints", "fl-wake"] }
 
-# Pare Away: the purge. A thin shard of space, and a wide shatter of
-# white glass shards falling from the target, the layer it peels off.
+# Pare Away: the purge. A flat crescent, thin as paper, and a husk of black
+# glass opening off the target in three leaves, the layer it peels off.
 [fx.pare-away]
 role = "utility"
 tint = { core = "sky-8", glow = "sky-4", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 220 }
-projectile = { emit = ["rc-shard-head", "rc-cold-trail"], speed = 40.0, max_flight_ms = 300, arc = 0.05 }
-impact = { emit = ["rc-shatter", "rc-soft-flare", "rc-cold-sparks"], duration_ms = 380 }
+cast = { emit = ["pa-flick"], flash_ms = 180 }
+projectile = { emit = ["pa-blade", "pa-wake"], speed = 40.0, max_flight_ms = 300, arc = 0.05 }
+impact = { emit = ["pa-husk-one", "pa-husk-two", "pa-husk-three", "pa-cut", "pa-slivers", "pa-light"], duration_ms = 700 }
 
-# Crossing Seam: both units streak along the seam they swap through, then
-# four white-blue panes turn backwards high about the ally's shoulders
-# while it takes less damage.
+# Crossing Seam: the air tears at each end, glass breaking off it and grit
+# dragged between the two, gone in half a second; then two leaning splinters
+# go round the ally while it takes less damage.
 [fx.crossing-seam]
 role = "utility"
 tint = { core = "sky-7", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["rc-slit", "rc-flash-motes"], flash_ms = 260 }
-trail = { emit = ["rc-streak-beam", "rc-streak-from", "rc-streak-to", "rc-streak-motes"], duration_ms = 480 }
-aura = { emit = ["rc-cross-a", "rc-cross-b", "rc-cross-c", "rc-cross-d"] }
+cast = { emit = ["cs-flick"], flash_ms = 360 }
+trail = { emit = ["cs-from-tear", "cs-to-tear", "cs-from-break", "cs-to-break", "cs-from-plate-one", "cs-from-plate-two", "cs-to-plate-one", "cs-to-plate-two", "cs-grit", "cs-splinters", "cs-rush", "cs-cut-bend", "cs-light"], duration_ms = 620 }
+aura = { emit = ["cs-guard-one", "cs-guard-two"] }
 
-# Bent Haven: a slow white-blue ring on the floor and a faint dome of bent
-# space over the 5 m for the 6 s, motes rising inside it, and a few motes
-# bending about each unit it holds, ally or enemy, at the waist.
+# Bent Haven: a cold line along the true edge of the 5 m and great broken
+# plates of faint glass drifting round it for the 6 s, the floor inside left
+# clear; two low splinters and rising flecks about each unit it holds, ally
+# or enemy.
 [fx.bent-haven]
 role = "utility"
 tint = { core = "sky-7", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 280 }
-ground = { emit = ["rc-haven-circle", "rc-haven-dome", "rc-haven-motes"], phases = [0.8, 1.4, 1.1] }
-aura = { emit = ["rc-bend-motes"] }
+cast = { emit = ["bh-flick", "bh-flick-light"], flash_ms = 260 }
+ground = { emit = ["bh-rim", "bh-rim-crack", "bh-plate-one", "bh-plate-two", "bh-plate-three", "bh-plate-four", "bh-plate-five", "bh-plate-six", "bh-plate-seven", "bh-plate-eight", "bh-dome", "bh-dust"], phases = [0.8, 1.4, 1.1] }
+aura = { emit = ["bh-held-one", "bh-held-two", "bh-held-flecks"] }
 
 # Brimming (its hidden passive ability): at 80 Flux or more, power held in:
 # dim seams breathing on the chest, back and forearms, a warm light on the
@@ -2702,7 +2702,6 @@ life = [0.32, 0.32]
 size = [5.0]
 color = ["gold-2"]
 brightness = [1.8, 1.0, 0.0]
-
 # <<< Rift Bolt
 
 # >>> Sundering Lance
@@ -3292,7 +3291,6 @@ size = [1.2, 5.0, 6.5]
 distort = 0.1
 noise_scale = 0.7
 alpha = [1.0, 0.7, 0.0]
-
 # <<< Sundering Lance
 
 # >>> Fold Shut
@@ -3768,531 +3766,17 @@ color = ["gold-2"]
 brightness = [1.2, 0.6, 0.0]
 
 # A seam torn in the air at the hand as a spell looses.
-[emitters.rc-slit]
-kind = "mesh"
-mesh = "seam"
-sprite = "energy"
-at = "hand"
-offset = [0.0, -0.3, 0.15]
-orient = "camera"
-life = [0.26, 0.26]
-size = [0.45, 0.7, 0.6]
-scale = [3.0, 1.0, 1.0]
-brightness = [4.5, 3.0, 0.0]
-dissolve = [0.0, 0.25, 0.9]
-edge = 2.0
-uv_scroll = [1.5, 0.0]
-
 # Sparks flung forward from the hand as a spell looses.
 # White-blue motes scattering from the hand as a spell looses.
-[emitters.rc-flash-motes]
-kind = "particles"
-sprite = "mote"
-at = "hand"
-burst = 10
-direction = "forward"
-cone = 70.0
-life = [0.25, 0.4]
-speed = [1.0, 2.5]
-drag = 3.0
-size = [0.17, 0.0]
-color = ["core", "accent"]
-brightness = [3.0, 1.0]
-
 # A flare at the chest as a self-cast spell takes hold.
-[emitters.rc-chest-flare]
-kind = "sprite"
-sprite = "flare"
-at = "chest"
-life = [0.3, 0.3]
-size = [0.6, 1.6, 1.8]
-spin = [1.5, 1.5]
-hot = "core"
-brightness = [4.0, 2.0, 0.0]
-dissolve = [0.0, 0.3, 0.9]
-edge = 2.0
-
 # A flash at the feet as a move starts.
-[emitters.rc-feet-flash]
-kind = "sprite"
-sprite = "burst"
-at = "feet"
-align = "ground"
-life = [0.22, 0.22]
-size = [0.6, 1.6]
-hot = "core"
-brightness = [3.5, 0.0]
-dissolve = [0.0, 0.8]
-edge = 2.0
-
-# Pare Away: a thin shard of space, sparks trailing it.
-[emitters.rc-shard-head]
-kind = "sprite"
-sprite = "shard"
-align = "velocity"
-stretch = 0.2
-life = [0.1, 0.1]
-size = [0.6]
-hot = "core"
-brightness = [3.5]
-
-[emitters.rc-cold-trail]
-kind = "particles"
-sprite = "spark"
-direction = "random"
-rate = 50
-life = [0.12, 0.25]
-speed = [0.5, 1.5]
-align = "velocity"
-stretch = 0.08
-size = [0.119, 0.0]
-color = ["core", "accent"]
-brightness = [3.0]
-
 # Seams splitting out from where a spell lands.
 # Cold sparks where a control spell lands.
-[emitters.rc-cold-sparks]
-kind = "particles"
-sprite = "spark"
-shape = "sphere"
-radius = 0.1
-burst = 12
-life = [0.2, 0.4]
-speed = [2.0, 5.0]
-drag = 4.0
-gravity = 2.0
-align = "velocity"
-stretch = 0.05
-size = [0.17, 0.0]
-color = ["core", "accent"]
-brightness = [3.5, 1.0]
-
 # A soft glow where a control spell lands.
-[emitters.rc-soft-flare]
-kind = "sprite"
-sprite = "glow"
-life = [0.3, 0.3]
-size = [0.6, 1.2, 1.3]
-color = ["accent", "glow"]
-brightness = [3.0, 1.5, 0.0]
-distort = 0.2
-scroll = [0.4, 0.6]
-
 # -- Moves: a streak from where a unit was to where it came out
 
 # A beam of light along the move, burning away.
-[emitters.rc-streak-beam]
-kind = "mesh"
-mesh = "beam"
-sprite = "energy"
-orient = "path"
-life = [0.48, 0.48]
-size = [1.0]
-scale = [0.14, 1.0, 0.14]
-hot = "core"
-brightness = [4.5, 2.0, 0.0]
-dissolve = [0.0, 0.3, 1.0]
-edge = 2.5
-uv_scroll = [3.0, 0.0]
-uv_tile = [2.0, 1.0]
-
 # A seam where it left, and one where it came out.
-[emitters.rc-streak-from]
-kind = "mesh"
-mesh = "seam"
-sprite = "energy"
-at = "from"
-offset = [0.0, -0.9, 0.0]
-orient = "camera"
-life = [0.48, 0.48]
-size = [1.8]
-scale = [3.0, 1.0, 1.0]
-hot = "core"
-brightness = [4.0, 2.0, 0.0]
-dissolve = [0.0, 0.4, 1.0]
-edge = 2.0
-uv_scroll = [2.0, 0.0]
-
-[emitters.rc-streak-to]
-kind = "mesh"
-mesh = "seam"
-sprite = "energy"
-at = "to"
-offset = [0.0, -0.9, 0.0]
-orient = "camera"
-life = [0.48, 0.48]
-size = [1.8]
-scale = [3.0, 1.0, 1.0]
-hot = "core"
-brightness = [4.0, 2.0, 0.0]
-dissolve = [0.0, 0.4, 1.0]
-edge = 2.0
-uv_scroll = [-2.0, 0.0]
-
-[emitters.rc-streak-motes]
-kind = "particles"
-sprite = "mote"
-shape = "line"
-direction = "random"
-burst = 36
-rate = 40
-life = [0.3, 0.6]
-speed = [0.2, 0.8]
-drag = 2.0
-size = [0.204, 0.0]
-color = ["core", "accent"]
-brightness = [3.0, 0.8]
-
-# A ribbon of wisps behind a unit thrown or pulled.
-# -- About a unit while an effect lasts
-
-# Interstice: a shell whose edges burn away and knit, motes loose in it.
-[emitters.rc-gap-shell]
-kind = "mesh"
-mesh = "shell"
-sprite = "energy"
-at = "chest"
-offset = [0.0, -0.1, 0.0]
-life = [2.4, 2.4]
-size = [0.9]
-scale = [1.0, 1.3, 1.0]
-turn = -0.15
-hot = "core"
-brightness = [2.2]
-dissolve = [0.15, 0.55, 0.15]
-edge = 4.0
-distort = 0.1
-scroll = [0.1, 0.15]
-uv_scroll = [0.2, 0.1]
-uv_tile = [2.0, 1.0]
-
-[emitters.rc-gap-motes]
-kind = "particles"
-sprite = "mote"
-at = "chest"
-space = "local"
-shape = "sphere"
-radius = 0.75
-direction = "random"
-rate = 10
-life = [1.0, 1.6]
-speed = [0.1, 0.35]
-swirl = 0.2
-size = [0.0, 0.17, 0.0]
-color = ["accent", "core"]
-brightness = [1.8]
-
-# Warp Mantle: three tall bent panes turning about the body.
-[emitters.rc-mantle-a]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, -0.1, 0.0]
-life = [2.0, 2.0]
-size = [0.8]
-scale = [1.0, 1.4, 1.0]
-turn = -0.45
-phase = 0.0
-hot = "core"
-brightness = [2.0]
-dissolve = [0.2]
-edge = 2.5
-distort = 0.15
-scroll = [0.2, 0.1]
-uv_scroll = [0.0, 0.4]
-
-[emitters.rc-mantle-b]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, -0.1, 0.0]
-life = [2.0, 2.0]
-size = [0.8]
-scale = [1.0, 1.4, 1.0]
-turn = -0.45
-phase = 0.3333
-hot = "core"
-brightness = [2.0]
-dissolve = [0.2]
-edge = 2.5
-distort = 0.15
-scroll = [0.2, 0.1]
-uv_scroll = [0.0, 0.4]
-
-[emitters.rc-mantle-c]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, -0.1, 0.0]
-life = [2.0, 2.0]
-size = [0.8]
-scale = [1.0, 1.4, 1.0]
-turn = -0.45
-phase = 0.6667
-hot = "core"
-brightness = [2.0]
-dissolve = [0.2]
-edge = 2.5
-distort = 0.15
-scroll = [0.2, 0.1]
-uv_scroll = [0.0, 0.4]
-
-# Reknit: seams drawn into the chest and stitched shut.
-[emitters.rc-mend-glow]
-kind = "sprite"
-sprite = "glow"
-at = "chest"
-life = [0.4, 0.4]
-size = [0.5, 1.3, 1.1]
-color = ["accent"]
-brightness = [3.0, 2.0, 0.0]
-distort = 0.2
-scroll = [0.3, 0.5]
-
-[emitters.rc-mend-seams]
-kind = "particles"
-sprite = "crack"
-at = "chest"
-shape = "sphere"
-radius = 0.7
-direction = "in"
-burst = 6
-life = [0.32, 0.38]
-speed = [1.8, 2.1]
-size = [0.4, 0.1]
-spin = [-1.0, 1.0]
-hot = "core"
-brightness = [1.0, 3.5]
-dissolve = [0.5, 0.0]
-edge = 2.0
-
-[emitters.rc-mend-motes]
-kind = "particles"
-sprite = "mote"
-at = "chest"
-shape = "sphere"
-radius = 0.35
-direction = "up"
-cone = 30.0
-burst = 10
-life = [0.5, 0.8]
-speed = [0.6, 1.2]
-drag = 1.0
-size = [0.17, 0.0]
-color = ["core", "accent"]
-brightness = [3.0, 1.0]
-
-[emitters.rc-stitch-sparks]
-kind = "particles"
-sprite = "spark"
-at = "chest"
-space = "local"
-shape = "sphere"
-radius = 0.25
-direction = "random"
-rate = 20
-life = [0.15, 0.25]
-speed = [0.8, 1.6]
-align = "velocity"
-stretch = 0.1
-size = [0.136, 0.0]
-color = ["core", "accent"]
-brightness = [3.0]
-
-# Frictionless: motes and sparks skating round the feet.
-[emitters.rc-skate-motes]
-kind = "particles"
-sprite = "mote"
-at = "feet"
-space = "local"
-offset = [0.0, 0.1, 0.0]
-shape = "ring"
-radius = 0.42
-direction = "random"
-rate = 54
-life = [0.25, 0.4]
-speed = [0.0, 0.1]
-swirl = 2.0
-size = [0.0, 0.119, 0.0]
-color = ["core"]
-brightness = [3.6]
-
-[emitters.rc-skate-sparks]
-kind = "particles"
-sprite = "spark"
-at = "feet"
-offset = [0.0, 0.08, 0.0]
-shape = "ring"
-radius = 0.4
-direction = "back"
-cone = 15.0
-rate = 22
-life = [0.2, 0.3]
-speed = [1.5, 2.5]
-align = "velocity"
-stretch = 0.1
-size = [0.17, 0.0]
-color = ["core", "accent"]
-brightness = [2.6]
-
-# Pare Away: a shatter of white glass falling from the target.
-[emitters.rc-shatter]
-kind = "particles"
-sprite = "shard"
-shape = "sphere"
-radius = 0.3
-burst = 20
-life = [0.5, 0.8]
-speed = [2.5, 5.0]
-drag = 1.0
-gravity = 8.0
-size = [0.35, 0.255]
-size_jitter = 0.5
-spin = [-9.0, 9.0]
-color = ["accent", "glow"]
-hot = "core"
-brightness = [3.0, 1.2]
-dissolve = [0.0, 0.0, 0.8]
-edge = 2.0
-
-# Crossing Seam: four panes turning backwards high about the shoulders.
-[emitters.rc-cross-a]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, 0.15, 0.0]
-life = [2.0, 2.0]
-size = [0.6]
-scale = [1.0, 0.8, 1.0]
-turn = 0.6
-phase = 0.0
-hot = "core"
-brightness = [2.2]
-dissolve = [0.2]
-edge = 2.0
-uv_scroll = [0.0, 0.5]
-
-[emitters.rc-cross-b]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, 0.15, 0.0]
-life = [2.0, 2.0]
-size = [0.6]
-scale = [1.0, 0.8, 1.0]
-turn = 0.6
-phase = 0.25
-hot = "core"
-brightness = [2.2]
-dissolve = [0.2]
-edge = 2.0
-uv_scroll = [0.0, 0.5]
-
-[emitters.rc-cross-c]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, 0.15, 0.0]
-life = [2.0, 2.0]
-size = [0.6]
-scale = [1.0, 0.8, 1.0]
-turn = 0.6
-phase = 0.5
-hot = "core"
-brightness = [2.2]
-dissolve = [0.2]
-edge = 2.0
-uv_scroll = [0.0, 0.5]
-
-[emitters.rc-cross-d]
-kind = "mesh"
-mesh = "pane"
-sprite = "energy"
-at = "chest"
-offset = [0.0, 0.15, 0.0]
-life = [2.0, 2.0]
-size = [0.6]
-scale = [1.0, 0.8, 1.0]
-turn = 0.6
-phase = 0.75
-hot = "core"
-brightness = [2.2]
-dissolve = [0.2]
-edge = 2.0
-uv_scroll = [0.0, 0.5]
-
-# Bent Haven: motes bending about each unit it holds.
-[emitters.rc-bend-motes]
-kind = "particles"
-sprite = "mote"
-at = "chest"
-space = "local"
-offset = [0.0, -0.45, 0.0]
-shape = "ring"
-radius = 0.5
-direction = "up"
-cone = 10.0
-rate = 5
-life = [0.9, 1.3]
-speed = [0.2, 0.4]
-swirl = 0.25
-size = [0.0, 0.136, 0.0]
-color = ["accent"]
-brightness = [2.0]
-
-# Bent Haven: a slow ring on the floor and a faint dome of bent space.
-[emitters.rc-haven-circle]
-kind = "sprite"
-sprite = "circle"
-align = "ground"
-fit = true
-life = [1.0, 1.0]
-size = [2.0]
-spin = [0.03, 0.03]
-color = ["glow"]
-hot = "accent"
-brightness = [1.8]
-distort = 0.05
-scroll = [0.05, 0.05]
-
-[emitters.rc-haven-dome]
-kind = "mesh"
-mesh = "dome"
-sprite = "energy"
-fit = true
-life = [3.0, 3.0]
-size = [1.0]
-turn = 0.02
-hot = "accent"
-brightness = [0.7]
-dissolve = [0.3]
-edge = 2.0
-distort = 0.2
-scroll = [0.05, 0.1]
-uv_scroll = [0.05, 0.0]
-uv_tile = [6.0, 1.0]
-
-[emitters.rc-haven-motes]
-kind = "particles"
-sprite = "mote"
-fit = true
-shape = "disc"
-radius = 0.9
-direction = "up"
-cone = 5.0
-rate = 16
-life = [1.5, 2.2]
-speed = [0.4, 0.8]
-size = [0.0, 0.17, 0.0]
-color = ["accent", "core"]
-brightness = [2.0]
-
 # ---- The PlagueDoctor (Phase 3 step e; docs/classes/plaguedoctor.md) -----
 #
 # Poison is sickly green: a pale green core (leaf-5 to -7) over a deep
@@ -5371,6 +4855,7 @@ impact = { emit = ["te-close-line", "te-close-bend", "te-close-glass", "te-close
 role = "damage"
 tint = { core = "sky-8", glow = "ember-4", accent = "gold-3" }
 impact = { emit = ["sc-crush-bend", "sc-crush-drag", "sc-crush-grit", "sc-crush-line", "sc-crush-fire", "sc-crush-glass", "sc-crush-sparks", "sc-crush-wave", "sc-crush-dust", "sc-crush-scar", "sc-crush-light"], duration_ms = 1900 }
+# <<< Fold Shut
 
 # >>> Riftcaller tear
 # -- The Tear (ADR 0136). The wound itself, its splinters and its floor glow
@@ -6383,6 +5868,7 @@ brightness = [2.5]
 #
 # and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
 # its `cast` a `shake`.
+# <<< Riftcaller tear
 
 # >>> Riftcaller control
 # -- Unthread, its whole performance in order
@@ -8348,3 +7834,1492 @@ size_jitter = 0.5
 color = ["night-2"]
 hot = "sky-6"
 brightness = [1.2]
+# <<< Riftcaller control
+
+# >>> Riftcaller wards
+# -- Interstice: the Riftcaller stands in a gap torn between places. The dark
+# of it hangs behind the body, on the far side of it from every camera, with
+# broken plates of black glass standing out of its edge all round: nothing
+# else in the kit stands in a dark tear of its own making.
+
+# The air breaks behind the body.
+[emitters.is-break]
+kind = "sprite"
+sprite = "shatter"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [0.5, 0.5]
+size = [2.4, 3.8]
+color = ["night-3"]
+hot = "sky-6"
+brightness = [1.3, 0.8]
+alpha = [1.0, 0.8, 0.0]
+
+[emitters.is-break-bend]
+kind = "sprite"
+sprite = "shockwave"
+blend = "warp"
+at = "chest"
+life = [0.34, 0.34]
+size = [0.6, 3.0, 4.0]
+distort = 0.14
+hot = "night-12"
+edge = 0.2
+alpha = [1.0, 0.7, 0.0]
+
+# Slivers of black glass drawn in out of the air.
+[emitters.is-break-glass]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 1.7
+direction = "in"
+burst = 14
+life = [0.22, 0.34]
+speed = [3.0, 4.2]
+spin = [-4.0, 4.0]
+size = [0.2, 0.42, 0.1]
+size_jitter = 0.4
+color = ["night-2"]
+hot = "sky-7"
+brightness = [1.4]
+alpha = [0.0, 0.9, 0.6]
+
+[emitters.is-break-light]
+kind = "light"
+at = "chest"
+offset = [0.0, 1.1, -1.2]
+life = [0.3, 0.3]
+size = [6.0]
+color = ["sky-7"]
+brightness = [0.22, 0.1, 0.0]
+
+# The dark itself, its rim eaten away unevenly and lit thin and cold.
+[emitters.is-gap]
+kind = "mesh"
+mesh = "pane"
+sprite = "smoke"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [0.35]
+alpha = [1.0]
+edge = 4.800000000000001
+scroll = [0.02, 0.05]
+tilt = 8.0
+scale = [1.2, 3.1, 0.74]
+dissolve = [0.3]
+noise_scale = 1.0
+
+[emitters.is-gap-deep]
+kind = "mesh"
+mesh = "pane"
+sprite = "smoke"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+life = [4.0, 4.0]
+size = [1.0]
+phase = 0.012
+color = ["night-1"]
+hot = "sky-6"
+brightness = [0.35]
+alpha = [1.0]
+edge = 0.0
+scroll = [-0.02, 0.04]
+tilt = -13.0
+offset = [0.0, -0.2, 0.0]
+scale = [1.05, 2.8, 0.7]
+dissolve = [0.2]
+noise_scale = 1.7
+
+# Plates of broken glass standing out of it, no two alike. The phase that
+# puts one straight behind the body is 0.925.
+[emitters.is-plate-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, -0.15, 0.0]
+life = [3.1, 3.1]
+size = [1.0, 1.04, 1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [2.8]
+alpha = [0.95]
+phase = 0.8
+tilt = 14.0
+scale = [1.15, 2.5, 0.75]
+dissolve = [0.2]
+edge = 0.35
+noise_scale = 1.5
+
+[emitters.is-plate-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, -0.25, 0.0]
+life = [2.7, 2.7]
+size = [1.03, 1.0, 1.03]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [2.5]
+alpha = [0.95]
+phase = 0.04
+tilt = -19.0
+dissolve = [0.16]
+edge = 0.35
+noise_scale = 1.9
+scale = [1.0, 1.55, 0.75]
+
+[emitters.is-plate-three]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.35, 0.0]
+life = [3.7, 3.7]
+size = [1.0, 1.05, 1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-5"
+brightness = [2.6]
+alpha = [0.95]
+phase = 0.885
+tilt = 24.0
+scale = [1.05, 1.75, 0.7]
+dissolve = [0.24]
+edge = 0.35
+noise_scale = 1.3
+
+[emitters.is-plate-four]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.55, 0.0]
+life = [2.3, 2.3]
+size = [1.02, 1.0, 1.02]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [2.2]
+alpha = [0.9]
+phase = 0.975
+dissolve = [0.18]
+edge = 0.35
+noise_scale = 2.1
+scale = [1.25, 1.9, 0.7]
+tilt = -15.0
+
+[emitters.is-plate-five]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, -0.55, 0.0]
+life = [3.3, 3.3]
+size = [1.0, 1.05, 1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [2.4]
+alpha = [0.9]
+phase = 0.74
+tilt = 38.0
+scale = [0.95, 1.25, 0.6]
+dissolve = [0.24]
+edge = 0.35
+noise_scale = 1.7
+
+[emitters.is-plate-six]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "chest"
+offset = [0.0, -0.6, 0.0]
+life = [2.9, 2.9]
+size = [1.04, 1.0, 1.04]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-5"
+brightness = [2.6]
+alpha = [0.85]
+phase = 0.105
+tilt = -42.0
+scale = [0.95, 1.15, 0.6]
+dissolve = [0.18]
+edge = 0.35
+noise_scale = 1.4
+
+# Slivers of it hanging about the body, all but still.
+[emitters.is-slivers]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+space = "local"
+offset = [0.0, -0.1, 0.0]
+shape = "ring"
+radius = 0.95
+direction = "random"
+rate = 9
+life = [1.2, 1.9]
+speed = [0.15, 0.6]
+swirl = 0.06
+spin = [-0.5, 0.5]
+size = [0.0, 0.4, 0.0]
+size_jitter = 0.5
+color = ["night-1"]
+hot = "sky-6"
+brightness = [2.4]
+
+# The floor broken under the feet, cold light deep in the cracks.
+[emitters.is-floor]
+kind = "sprite"
+sprite = "scorch-round"
+blend = "alpha"
+align = "ground"
+at = "feet"
+life = [4.0, 4.0]
+size = [2.7]
+color = ["night-1"]
+hot = "sky-5"
+brightness = [1.6]
+alpha = [0.85]
+
+# -- Warp Mantle: three tall blades of black glass turning slowly about the
+# body, wide gaps between them: guarded, not sealed.
+
+# One cut drawn right round the caster, from which the blades open.
+[emitters.wm-draw]
+kind = "ribbon"
+sprite = "ribbon-energy"
+at = "chest"
+arc = 420.0
+radius = 0.95
+life = [0.42, 0.42]
+size = [0.1, 0.26, 0.04]
+uv_metres = 2.0
+tail_dissolve = 0.6
+color = ["sky-4"]
+hot = "white"
+brightness = [6.0, 4.0, 0.0]
+cover = 0.5
+
+[emitters.wm-draw-bend]
+kind = "sprite"
+sprite = "shockwave"
+blend = "warp"
+at = "chest"
+life = [0.36, 0.36]
+size = [0.6, 2.8, 3.6]
+distort = 0.12
+hot = "night-12"
+edge = 0.15
+alpha = [1.0, 0.7, 0.0]
+
+[emitters.wm-draw-light]
+kind = "light"
+at = "chest"
+offset = [0.0, 1.0, -1.2]
+life = [0.32, 0.32]
+size = [5.0]
+color = ["sky-7"]
+brightness = [0.22, 0.12, 0.0]
+
+[emitters.wm-blade-a]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+scale = [1.0, 2.1, 1.0]
+turn = -0.16
+phase = 0.0
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.5]
+alpha = [0.85]
+uv_tile = [0.65, 1.0]
+
+[emitters.wm-blade-b]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+scale = [1.0, 2.1, 1.0]
+turn = -0.16
+phase = 0.3333
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.5]
+alpha = [0.85]
+uv_tile = [0.65, 1.0]
+
+[emitters.wm-blade-c]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+scale = [1.0, 2.1, 1.0]
+turn = -0.16
+phase = 0.6667
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.5]
+alpha = [0.85]
+uv_tile = [0.65, 1.0]
+
+# What each blade passes before is seen bent through it.
+[emitters.wm-lens-a]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "warp"
+bend = "glass"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [4.0, 4.0]
+size = [0.99]
+scale = [1.0, 2.1, 1.0]
+turn = -0.16
+phase = 0.0
+uv_tile = [0.65, 1.0]
+distort = 0.06
+
+[emitters.wm-lens-b]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "warp"
+bend = "glass"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [4.0, 4.0]
+size = [0.99]
+scale = [1.0, 2.1, 1.0]
+turn = -0.16
+phase = 0.3333
+uv_tile = [0.65, 1.0]
+distort = 0.06
+
+[emitters.wm-lens-c]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "warp"
+bend = "glass"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [4.0, 4.0]
+size = [0.99]
+scale = [1.0, 2.1, 1.0]
+turn = -0.16
+phase = 0.6667
+uv_tile = [0.65, 1.0]
+distort = 0.06
+
+# -- Reknit: a torn place in the caster's chest pulled shut, stitch by stitch.
+# It lies on the body, on the side toward the camera, and nothing else shows.
+
+# The wound: a dark sliver, its edges lit, closing.
+[emitters.rk-wound]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.12, 0.0]
+sprite = "shard"
+blend = "alpha"
+phase = 0.425
+uv_tile = [0.65, 1.0]
+life = [0.56, 0.56]
+size = [1.0]
+scale = [0.36, 1.0, 0.3]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [2.2, 2.0, 1.4]
+alpha = [1.0, 1.0, 1.0, 0.0]
+dissolve = [0.2, 0.22, 0.4, 0.9]
+edge = 0.6
+noise_scale = 2.6
+
+# Each stitch snaps tight across it, bright for an instant, then dark thread.
+[emitters.rk-stitch-one]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.36, 0.0]
+sprite = "rift-cut"
+phase = 0.5
+tilt = 11.0
+delay_ms = 60
+life = [0.36, 0.36]
+size = [1.35, 1.0, 0.9]
+scale = [0.27, 0.6, 0.32]
+color = ["sky-4"]
+hot = "white"
+brightness = [8.0, 4.0, 0.0]
+cover = 0.9
+
+[emitters.rk-stitch-two]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.2, 0.0]
+sprite = "rift-cut"
+phase = 0.5
+tilt = -9.0
+delay_ms = 140
+life = [0.36, 0.36]
+size = [1.35, 1.0, 0.9]
+scale = [0.32, 0.6, 0.32]
+color = ["sky-4"]
+hot = "white"
+brightness = [8.0, 4.0, 0.0]
+cover = 0.9
+
+[emitters.rk-stitch-three]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.04, 0.0]
+sprite = "rift-cut"
+phase = 0.5
+tilt = 8.0
+delay_ms = 220
+life = [0.36, 0.36]
+size = [1.35, 1.0, 0.9]
+scale = [0.31, 0.6, 0.32]
+color = ["sky-4"]
+hot = "white"
+brightness = [8.0, 4.0, 0.0]
+cover = 0.9
+
+[emitters.rk-stitch-four]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, -0.12, 0.0]
+sprite = "rift-cut"
+phase = 0.5
+tilt = -12.0
+delay_ms = 300
+life = [0.36, 0.36]
+size = [1.35, 1.0, 0.9]
+scale = [0.26, 0.6, 0.32]
+color = ["sky-4"]
+hot = "white"
+brightness = [8.0, 4.0, 0.0]
+cover = 0.9
+
+# And the seam it leaves, a thin light that goes out.
+[emitters.rk-shut]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.12, 0.0]
+sprite = "seam-line"
+phase = 0.5
+delay_ms = 330
+life = [0.4, 0.4]
+size = [1.0]
+scale = [0.3, 0.8, 0.32]
+color = ["sky-3"]
+hot = "sky-8"
+brightness = [0.0, 4.0, 1.5, 0.0]
+dissolve = [0.0, 0.1, 0.6]
+cover = 0.5
+
+[emitters.rk-mend-light]
+kind = "light"
+at = "chest"
+offset = [0.0, 0.9, -1.2]
+life = [0.5, 0.5]
+size = [4.5]
+color = ["sky-7"]
+brightness = [0.03, 0.1, 0.0]
+
+# A little dust of glass falls from it as the caster reaches for it.
+[emitters.rk-dust]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.4
+direction = "random"
+burst = 7
+life = [0.35, 0.6]
+speed = [0.3, 0.9]
+gravity = 5.0
+spin = [-5.0, 5.0]
+size = [0.2, 0.14]
+size_jitter = 0.5
+color = ["night-2"]
+hot = "sky-6"
+brightness = [1.6]
+alpha = [1.0, 0.8, 0.0]
+
+# While it goes on healing, the closed scar glimmers.
+[emitters.rk-scar]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+at = "chest"
+offset = [0.0, 0.12, 0.0]
+sprite = "seam-line"
+phase = 0.5
+life = [1.0, 1.0]
+size = [1.0]
+scale = [0.3, 0.7, 0.32]
+color = ["sky-2"]
+hot = "sky-7"
+brightness = [1.2, 2.6, 1.2]
+distort = 0.02
+cover = 0.5
+
+# -- Frictionless: the floor gone to ice under the caster: thin cold arcs
+# skimming round the feet, and glints left lying on the stone behind.
+
+[emitters.fl-slip]
+kind = "sprite"
+sprite = "shockwave"
+align = "ground"
+at = "feet"
+life = [0.32, 0.32]
+size = [0.5, 2.0, 2.6]
+color = ["sky-4"]
+hot = "white"
+brightness = [5.0, 2.5, 0.0]
+cover = 0.5
+
+[emitters.fl-slip-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+offset = [0.0, 0.08, 0.0]
+shape = "ring"
+radius = 0.25
+direction = "out"
+burst = 18
+life = [0.16, 0.34]
+speed = [3.0, 6.0]
+drag = 5.0
+align = "velocity"
+stretch = 0.05
+size = [0.14, 0.03]
+color = ["sky-6"]
+hot = "white"
+brightness = [4.0, 1.5]
+cover = 0.3
+
+[emitters.fl-skim-one]
+kind = "mesh"
+mesh = "crescent"
+sprite = "ribbon-energy"
+at = "feet"
+offset = [0.0, 0.07, 0.0]
+life = [1.0, 1.0]
+size = [0.66]
+turn = 1.3
+color = ["sky-4"]
+hot = "white"
+brightness = [4.0]
+cover = 0.7
+
+[emitters.fl-skim-two]
+kind = "mesh"
+mesh = "crescent"
+sprite = "ribbon-energy"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+life = [1.0, 1.0]
+size = [0.46]
+turn = 1.3
+phase = 0.5
+color = ["sky-4"]
+hot = "white"
+brightness = [4.0]
+cover = 0.7
+
+[emitters.fl-glints]
+kind = "particles"
+sprite = "rift-cut"
+at = "feet"
+align = "ground"
+shape = "disc"
+radius = 0.3
+rate = 18
+life = [0.35, 0.6]
+size = [0.3, 0.75, 0.6]
+size_jitter = 0.3
+color = ["sky-4"]
+hot = "white"
+brightness = [5.0, 2.0, 0.0]
+cover = 0.5
+
+[emitters.fl-wake]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+offset = [0.0, 0.08, 0.0]
+shape = "ring"
+radius = 0.35
+direction = "back"
+cone = 14.0
+rate = 22
+life = [0.18, 0.34]
+speed = [1.5, 3.2]
+align = "velocity"
+stretch = 0.08
+size = [0.1, 0.02]
+color = ["sky-6"]
+hot = "white"
+brightness = [4.0, 1.0]
+cover = 0.3
+
+# -- Pare Away: a flat curved blade, thin as paper; where it passes, a
+# husk of black glass opens off the target and comes apart.
+
+[emitters.pa-flick]
+kind = "ribbon"
+sprite = "ribbon-energy"
+at = "hand"
+arc = 150.0
+radius = 0.45
+tilt = 25.0
+life = [0.16, 0.16]
+size = [0.04, 0.14, 0.02]
+uv_metres = 1.5
+tail_dissolve = 0.5
+color = ["sky-5"]
+hot = "white"
+brightness = [7.0, 4.0, 0.0]
+cover = 0.4
+
+[emitters.pa-blade]
+kind = "mesh"
+mesh = "crescent"
+sprite = "ribbon-energy"
+life = [0.3, 0.3]
+size = [0.42]
+tilt = 20.0
+color = ["sky-6"]
+hot = "white"
+brightness = [9.0]
+cover = 0.5
+
+[emitters.pa-wake]
+kind = "ribbon"
+sprite = "ribbon-energy"
+life = [0.3, 0.3]
+length = 3.0
+size = [0.1, 0.05, 0.02]
+uv_metres = 2.0
+tail_dissolve = 0.6
+color = ["sky-5", "sky-3"]
+hot = "white"
+brightness = [4.0, 1.5]
+cover = 0.4
+
+# The layer it takes off: a husk of black glass opening off the body in
+# three leaves, gone before they fall.
+[emitters.pa-husk-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [0.5, 0.5]
+size = [0.4, 0.75, 0.95, 1.05]
+scale = [1.0, 2.0, 1.0]
+phase = 0.2
+turn = 0.1
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [6.0, 4.5, 3.0]
+alpha = [1.0, 0.9, 0.7, 0.0]
+dissolve = [0.0, 0.1, 0.45, 0.95]
+edge = 0.8
+
+[emitters.pa-husk-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [0.5, 0.5]
+size = [0.4, 0.75, 0.95, 1.05]
+scale = [1.0, 2.0, 1.0]
+phase = 0.5333
+turn = 0.1
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [6.0, 4.5, 3.0]
+alpha = [1.0, 0.9, 0.7, 0.0]
+dissolve = [0.0, 0.1, 0.45, 0.95]
+edge = 0.8
+
+[emitters.pa-husk-three]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+life = [0.5, 0.5]
+size = [0.4, 0.75, 0.95, 1.05]
+scale = [1.0, 2.0, 1.0]
+phase = 0.8667
+turn = 0.1
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [6.0, 4.5, 3.0]
+alpha = [1.0, 0.9, 0.7, 0.0]
+dissolve = [0.0, 0.1, 0.45, 0.95]
+edge = 0.8
+
+[emitters.pa-cut]
+kind = "sprite"
+sprite = "seam-line"
+at = "chest"
+offset = [0.0, -0.1, -0.3]
+align = "upright"
+life = [0.14, 0.14]
+size = [2.2, 2.0, 1.4]
+color = ["sky-5"]
+hot = "white"
+brightness = [7.0, 3.0, 0.0]
+cover = 0.5
+
+[emitters.pa-slivers]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.5
+direction = "out"
+burst = 14
+life = [0.45, 0.7]
+speed = [1.2, 2.8]
+drag = 1.0
+gravity = 7.0
+spin = [-7.0, 7.0]
+size = [0.36, 0.28]
+size_jitter = 0.5
+color = ["night-3"]
+hot = "sky-7"
+brightness = [1.6, 1.2]
+alpha = [1.0, 0.9, 0.0]
+
+[emitters.pa-light]
+kind = "light"
+at = "chest"
+offset = [0.0, 1.0, -1.2]
+life = [0.22, 0.22]
+size = [4.5]
+color = ["sky-7"]
+brightness = [0.2, 0.1, 0.0]
+
+# -- Crossing Seam: at each end the air tears like a pane struck from behind,
+# glass breaking off it, and grit is dragged from one to the other; gone in
+# half a second. Two crossed splinters then stand off the ally.
+
+# The tear: a ragged dark place behind whoever comes through, its broken rim
+# burning cold, with two plates of glass thrown out of it.
+[emitters.cs-from-tear]
+kind = "mesh"
+mesh = "pane"
+sprite = "smoke"
+blend = "alpha"
+orient = "camera"
+at = "from"
+offset = [0.0, -0.05, 0.0]
+life = [0.4, 0.4]
+size = [0.8, 1.0, 1.0]
+scale = [0.72, 3.0, 0.5]
+color = ["night-1"]
+hot = "sky-7"
+brightness = [0.8, 0.6, 0.4]
+alpha = [1.0]
+dissolve = [0.2, 0.36, 0.6, 1.0]
+edge = 2.0
+noise_scale = 1.1
+
+[emitters.cs-from-plate-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "from"
+offset = [0.0, 0.0, 0.0]
+life = [0.42, 0.42]
+size = [0.7, 1.0, 1.15]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-7"
+brightness = [4.0, 2.6, 1.4]
+alpha = [1.0, 1.0, 0.8, 0.0]
+phase = 0.855
+tilt = 16.0
+scale = [0.8, 1.9, 0.6]
+edge = 0.4
+dissolve = [0.25, 0.3, 0.5, 0.9]
+noise_scale = 1.8
+
+[emitters.cs-from-plate-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "from"
+offset = [0.0, 0.0, 0.0]
+life = [0.42, 0.42]
+size = [0.7, 1.0, 1.15]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-7"
+brightness = [4.0, 2.6, 1.4]
+alpha = [1.0, 1.0, 0.8, 0.0]
+phase = 1.0
+tilt = -24.0
+scale = [0.75, 1.4, 0.6]
+edge = 0.4
+dissolve = [0.3, 0.36, 0.55, 0.9]
+noise_scale = 1.8
+
+[emitters.cs-from-break]
+kind = "sprite"
+sprite = "shatter"
+blend = "alpha"
+at = "from"
+life = [0.5, 0.5]
+size = [1.8, 3.4]
+color = ["night-3"]
+hot = "sky-6"
+brightness = [1.4, 0.8]
+alpha = [1.0, 0.8, 0.0]
+
+[emitters.cs-to-tear]
+kind = "mesh"
+mesh = "pane"
+sprite = "smoke"
+blend = "alpha"
+orient = "camera"
+at = "to"
+offset = [0.0, -0.05, 0.0]
+life = [0.4, 0.4]
+size = [0.8, 1.0, 1.0]
+scale = [0.72, 3.0, 0.5]
+color = ["night-1"]
+hot = "sky-7"
+brightness = [0.8, 0.6, 0.4]
+alpha = [1.0]
+dissolve = [0.2, 0.36, 0.6, 1.0]
+edge = 2.0
+noise_scale = 1.1
+
+[emitters.cs-to-plate-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "to"
+offset = [0.0, 0.0, 0.0]
+life = [0.42, 0.42]
+size = [0.7, 1.0, 1.15]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-7"
+brightness = [4.0, 2.6, 1.4]
+alpha = [1.0, 1.0, 0.8, 0.0]
+phase = 0.995
+tilt = -16.0
+scale = [0.8, 1.9, 0.6]
+edge = 0.4
+dissolve = [0.25, 0.3, 0.5, 0.9]
+noise_scale = 1.8
+
+[emitters.cs-to-plate-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+orient = "camera"
+at = "to"
+offset = [0.0, 0.0, 0.0]
+life = [0.42, 0.42]
+size = [0.7, 1.0, 1.15]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-7"
+brightness = [4.0, 2.6, 1.4]
+alpha = [1.0, 1.0, 0.8, 0.0]
+phase = 0.85
+tilt = 24.0
+scale = [0.75, 1.4, 0.6]
+edge = 0.4
+dissolve = [0.3, 0.36, 0.55, 0.9]
+noise_scale = 1.8
+
+[emitters.cs-to-break]
+kind = "sprite"
+sprite = "shatter"
+blend = "alpha"
+at = "to"
+life = [0.5, 0.5]
+size = [1.8, 3.4]
+color = ["night-3"]
+hot = "sky-6"
+brightness = [1.4, 0.8]
+alpha = [1.0, 0.8, 0.0]
+
+# Grit and splinters pulled along between them.
+[emitters.cs-grit]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "line"
+direction = "path"
+cone = 10.0
+burst = 16
+life = [0.3, 0.6]
+speed = [2.0, 6.0]
+drag = 3.5
+spin = [-0.5, 0.5]
+size = [0.35, 0.8, 1.0]
+size_jitter = 0.4
+color = ["stone-2", "stone-4"]
+hot = "sky-6"
+wash = 0.15
+alpha = [0.0, 0.45, 0.2, 0.0]
+
+[emitters.cs-splinters]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+shape = "line"
+direction = "path"
+cone = 16.0
+burst = 26
+life = [0.25, 0.55]
+speed = [2.0, 7.5]
+drag = 2.5
+gravity = 2.0
+spin = [-8.0, 8.0]
+size = [0.4, 0.22]
+size_jitter = 0.6
+color = ["night-2"]
+hot = "sky-6"
+brightness = [2.0]
+alpha = [1.0, 0.9, 0.0]
+
+[emitters.cs-rush]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+direction = "path"
+cone = 5.0
+burst = 12
+life = [0.14, 0.3]
+speed = [4.0, 9.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.03]
+color = ["sky-5"]
+hot = "sky-8"
+brightness = [4.0, 1.0]
+cover = 0.3
+
+[emitters.cs-cut-bend]
+kind = "mesh"
+mesh = "beam"
+sprite = "noise"
+blend = "warp"
+bend = "glass"
+orient = "path"
+life = [0.36, 0.36]
+size = [1.0, 1.2, 0.2]
+scale = [0.3, 1.0, 0.3]
+uv_tile = [3.0, 1.0]
+distort = 0.05
+noise_scale = 2.0
+hot = "night-11"
+edge = 0.12
+alpha = [1.0, 0.8, 0.0]
+
+[emitters.cs-flick]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "hand"
+burst = 7
+direction = "random"
+life = [0.18, 0.34]
+speed = [1.0, 2.6]
+spin = [-8.0, 8.0]
+size = [0.22, 0.1]
+size_jitter = 0.5
+color = ["night-2"]
+hot = "sky-7"
+brightness = [2.4]
+alpha = [1.0, 0.8, 0.0]
+
+[emitters.cs-light]
+kind = "light"
+at = "to"
+offset = [0.0, 1.2, -1.2]
+life = [0.3, 0.3]
+size = [5.0]
+color = ["sky-7"]
+brightness = [0.22, 0.08, 0.0]
+
+# The ally's guard: two short splinters leaning across each other, one at
+# each side, going slowly round.
+[emitters.cs-guard-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.05, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.5]
+alpha = [0.9]
+turn = 0.1
+phase = 0.0
+tilt = 32.0
+scale = [0.95, 1.2, 0.95]
+dissolve = [0.24]
+edge = 0.35
+noise_scale = 2.4
+
+[emitters.cs-guard-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.05, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.5]
+alpha = [0.9]
+turn = 0.1
+phase = 0.5
+tilt = 32.0
+scale = [0.95, 1.2, 0.95]
+dissolve = [0.24]
+edge = 0.35
+noise_scale = 2.4
+
+# -- Bent Haven: a dome of bent space: a cold line lying along its true edge
+# and great broken plates of faint glass standing round it, the floor inside
+# left clear. Nothing bends the view: a player stands in it and must see out.
+
+[emitters.bh-flick]
+kind = "sprite"
+sprite = "seam-line"
+at = "hand"
+align = "upright"
+life = [0.2, 0.2]
+size = [1.8, 1.3]
+color = ["sky-4"]
+hot = "white"
+brightness = [8.0, 0.0]
+cover = 0.5
+
+[emitters.bh-flick-light]
+kind = "light"
+at = "hand"
+offset = [0.0, 0.6, 0.6]
+life = [0.26, 0.26]
+size = [4.5]
+color = ["sky-7"]
+brightness = [0.25, 0.0]
+
+[emitters.bh-rim]
+kind = "mesh"
+mesh = "ring"
+sprite = "spark-streak"
+fit = true
+offset = [0.0, 0.012, 0.0]
+life = [5.0, 5.0]
+size = [1.163]
+turn = 0.012
+color = ["sky-4"]
+hot = "white"
+cover = 0.7
+brightness = [4.5]
+uv_tile = [5.0, 1.0]
+dissolve = [0.5]
+edge = 0.4
+noise_scale = 1.2
+
+# Under the bright scraps, the crack itself: jagged all the way round.
+[emitters.bh-rim-crack]
+kind = "mesh"
+mesh = "ring"
+sprite = "rift-cut"
+fit = true
+offset = [0.0, 0.01, 0.0]
+life = [5.0, 5.0]
+size = [1.163]
+uv_tile = [9.0, 1.0]
+turn = -0.004
+color = ["sky-3"]
+hot = "sky-7"
+brightness = [3.0]
+dissolve = [0.2]
+edge = 0.3
+noise_scale = 1.6
+cover = 0.6
+
+# The dome: great curved plates of faint glass, uneven, drifting round at
+# their own pace, thick near the floor and thinning to nothing overhead.
+[emitters.bh-plate-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.223, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-2"]
+hot = "sky-5"
+brightness = [2.6]
+alpha = [0.5]
+fit = true
+scale = [1.0, 0.62, 1.0]
+phase = 0.0
+tilt = 5.0
+turn = 0.006
+dissolve = [0.2]
+edge = 0.3
+noise_scale = 1.1
+distort = 0.035
+
+[emitters.bh-plate-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.13, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.9, 1.0]
+color = ["night-2"]
+hot = "sky-4"
+brightness = [2.6]
+alpha = [0.45]
+fit = true
+scale = [1.0, 0.36, 1.0]
+phase = 0.13
+tilt = -8.0
+turn = 0.0035
+dissolve = [0.16]
+edge = 0.3
+noise_scale = 1.4
+distort = 0.035
+
+[emitters.bh-plate-three]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.18, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.8, 1.0]
+color = ["night-2"]
+hot = "sky-5"
+brightness = [2.6]
+alpha = [0.45]
+fit = true
+scale = [1.0, 0.5, 1.0]
+phase = 0.25
+tilt = 6.0
+turn = 0.0052
+dissolve = [0.24]
+edge = 0.3
+noise_scale = 0.9
+distort = 0.035
+
+[emitters.bh-plate-four]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.259, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.65, 1.0]
+color = ["night-2"]
+hot = "sky-6"
+brightness = [2.6]
+alpha = [0.5]
+fit = true
+scale = [1.0, 0.72, 1.0]
+phase = 0.39
+tilt = -4.0
+turn = 0.007
+dissolve = [0.18]
+edge = 0.3
+noise_scale = 1.2
+distort = 0.035
+
+[emitters.bh-plate-five]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.115, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.9, 1.0]
+color = ["night-2"]
+hot = "sky-4"
+brightness = [2.6]
+alpha = [0.45]
+fit = true
+scale = [1.0, 0.32, 1.0]
+phase = 0.52
+tilt = 9.0
+turn = 0.0042
+dissolve = [0.16]
+edge = 0.3
+noise_scale = 1.6
+distort = 0.035
+
+[emitters.bh-plate-six]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.209, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.75, 1.0]
+color = ["night-2"]
+hot = "sky-5"
+brightness = [2.6]
+alpha = [0.5]
+fit = true
+scale = [1.0, 0.58, 1.0]
+phase = 0.63
+tilt = -6.0
+turn = 0.0062
+dissolve = [0.22]
+edge = 0.3
+noise_scale = 1.0
+distort = 0.035
+
+[emitters.bh-plate-seven]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.144, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.85, 1.0]
+color = ["night-2"]
+hot = "sky-6"
+brightness = [2.6]
+alpha = [0.45]
+fit = true
+scale = [1.0, 0.4, 1.0]
+phase = 0.77
+tilt = 7.0
+turn = 0.0048
+dissolve = [0.18]
+edge = 0.3
+noise_scale = 1.5
+distort = 0.035
+
+[emitters.bh-plate-eight]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+offset = [0.0, 0.173, 0.0]
+life = [5.0, 5.0]
+size = [1.0]
+uv_tile = [0.9, 1.0]
+color = ["night-2"]
+hot = "sky-4"
+brightness = [2.6]
+alpha = [0.45]
+fit = true
+scale = [1.0, 0.48, 1.0]
+phase = 0.88
+tilt = -7.0
+turn = 0.0056
+dissolve = [0.24]
+edge = 0.3
+noise_scale = 1.2
+distort = 0.035
+
+[emitters.bh-dome]
+kind = "mesh"
+mesh = "dome"
+sprite = "shard"
+blend = "alpha"
+fit = true
+life = [5.0, 5.0]
+size = [1.0]
+scale = [0.98, 0.72, 0.98]
+uv_tile = [6.0, 0.85]
+turn = -0.003
+color = ["night-2"]
+hot = "sky-5"
+brightness = [1.3]
+alpha = [0.08]
+distort = 0.025
+dissolve = [0.46]
+edge = 0.3
+noise_scale = 0.7
+scroll = [0.004, 0.0]
+
+[emitters.bh-dust]
+kind = "particles"
+sprite = "spark"
+fit = true
+shape = "ring"
+radius = 0.98
+direction = "up"
+cone = 8.0
+rate = 14
+life = [0.9, 1.5]
+speed = [0.3, 0.8]
+align = "velocity"
+stretch = 0.1
+size = [0.0, 0.02, 0.0]
+color = ["sky-5"]
+hot = "white"
+brightness = [3.0]
+
+# Two low splinters go slowly round each unit it holds.
+[emitters.bh-held-one]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.42, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+uv_tile = [0.9, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.0]
+alpha = [0.85]
+scale = [0.6, 0.62, 0.6]
+phase = 0.0
+tilt = 14.0
+turn = 0.12
+dissolve = [0.24]
+edge = 0.35
+noise_scale = 2.4
+
+[emitters.bh-held-two]
+kind = "mesh"
+mesh = "pane"
+sprite = "shard"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.42, 0.0]
+life = [4.0, 4.0]
+size = [1.0]
+uv_tile = [0.9, 1.0]
+color = ["night-1"]
+hot = "sky-6"
+brightness = [4.0]
+alpha = [0.85]
+scale = [0.6, 0.62, 0.6]
+phase = 0.5
+tilt = -10.0
+turn = 0.12
+dissolve = [0.24]
+edge = 0.35
+noise_scale = 2.4
+
+[emitters.bh-held-flecks]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+space = "local"
+offset = [0.0, 0.3, 0.0]
+shape = "ring"
+radius = 0.5
+direction = "up"
+cone = 6.0
+rate = 7
+life = [0.6, 1.0]
+speed = [0.4, 0.9]
+align = "velocity"
+stretch = 0.08
+size = [0.0, 0.1, 0.0]
+color = ["sky-5"]
+hot = "white"
+brightness = [3.0]
+# <<< Riftcaller wards

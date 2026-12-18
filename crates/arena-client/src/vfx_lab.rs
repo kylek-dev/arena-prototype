@@ -20,9 +20,10 @@
 use arena_sim::anchors::{Anchor, AnchorKind};
 use arena_sim::area::{Centre, Shape};
 use arena_sim::arena::{ActiveCastState, ActorInput, Arena, CastAction, Position};
+use arena_sim::auras::{Aura, Auras};
 use arena_sim::classes::Class;
 use arena_sim::data::{CombatData, PassiveEffectData};
-use arena_sim::spells::{SpellId, SpellTarget, SpellType};
+use arena_sim::spells::{SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
 use crate::{ActiveMap, Orbit, Practice};
@@ -387,6 +388,30 @@ pub(crate) fn seat(
             total_ticks,
         }
     });
+    // A heal finds its caster wounded, and a purge a Magic buff to take (a
+    // Warp Mantle the enemy laid on itself), or neither would show.
+    let spell = entry.spell.spell();
+    let effects = spell.leaves();
+    if effects
+        .iter()
+        .any(|effect| matches!(effect, SpellEffect::Heal { .. }))
+    {
+        fighters[caster].health = fighters[caster].max_health() / 2;
+    }
+    if effects
+        .iter()
+        .any(|effect| matches!(effect, SpellEffect::Purge { .. }))
+        && let Some(mantle) = SpellId::from_key("warp_mantle")
+        && let Some(auras) = Auras::from_list(&[Aura {
+            spell: mantle,
+            effect: 0,
+            caster: struck,
+            remaining_ticks: 100,
+            amount: 0,
+        }])
+    {
+        fighters[struck].auras = auras;
+    }
     // A spell that uses an anchor finds one of the caster's own beside the
     // enemy; the others are shown without its glow next to theirs.
     if entry.spell.definition().anchor.is_some()
@@ -1110,6 +1135,11 @@ mod tests {
                 _ => {}
             }
             assert!(fighters[1].health < fighters[1].max_health() / 3);
+            // A wound for the heal to close, and a buff for the purge.
+            let wounded = fighters[0].health < fighters[0].max_health();
+            assert_eq!(wounded, entry.look == "reknit", "{}", entry.look);
+            let buffed = fighters[1].auras.iter().count() > 0;
+            assert_eq!(buffed, entry.look == "pare-away", "{}", entry.look);
             assert_eq!(
                 (orbit.distance, orbit.pitch),
                 (Orbit::default().distance, Orbit::default().pitch)

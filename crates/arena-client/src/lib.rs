@@ -1449,6 +1449,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 spell,
                 ..
             } => spell_vfx::on_applied(practice, actor, target, spell, None),
+            // A purge lays nothing: what it took off its enemy draws it.
+            ArenaEvent::Dispelled {
+                actor,
+                target,
+                spell,
+                ..
+            } if spell_vfx::purges(spell) => {
+                spell_vfx::on_applied(practice, actor, target, spell, None);
+            }
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,

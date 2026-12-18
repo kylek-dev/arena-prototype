@@ -2469,7 +2469,7 @@ mod tests {
         let cap = 64;
         let mut fx = Fx::new(cap, 4, 2);
         let before = fx.capacity();
-        let list = [emitter("rc-cold-sparks")];
+        let list = [emitter("rb-hit-sparks")];
         let mut first = Vec::new();
         for moment in 0..20 {
             fx.update(0.001, registry().emitters(), |_, _, _| None);
@@ -2584,7 +2584,7 @@ mod tests {
 
     #[test]
     fn particles_on_a_unit_go_when_it_is_no_longer_shown() {
-        let list = [emitter("rc-skate-motes")];
+        let list = [emitter("is-slivers")];
         let mut fx = Fx::new(1200, 192, 48);
         let transform = GlobalTransform::from_xyz(1.0, 0.0, 2.0);
         let ctx = Ctx::on(
@@ -2620,7 +2620,7 @@ mod tests {
             emitter("sr-fire"),
             emitter("ab-rain"),
             emitter("ab-pall"),
-            emitter("rc-skate-motes"),
+            emitter("fl-wake"),
         ];
         let sprites = [emitter("rb-palm-core"), emitter("te-bend")];
         let meshes = [emitter("sr-seams")];
