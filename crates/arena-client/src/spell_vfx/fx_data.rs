@@ -359,6 +359,18 @@ pub(crate) struct EmitterFile {
     /// alone.
     #[serde(default)]
     pub emit_ms: u32,
+    /// How long after its moment starts the emitter starts: its burst, its
+    /// stream, its sprite or mesh. Only in a moment that plays once
+    /// (`cast.flash`, `impact`, `swing`, `trail`); a lasting one runs on a
+    /// clock with no start. A trail behind a moving unit is lasting, and
+    /// ignores it.
+    #[serde(default)]
+    pub delay_ms: u32,
+    /// Stays where its moment began instead of following its unit (a scorch
+    /// mark); a particle emitter keeps starting its particles there. Only
+    /// in a moment that plays once, like `delay_ms`.
+    #[serde(default)]
+    pub pin: bool,
     /// Seconds, from the first to the second (a sprite or a mesh loops over
     /// its life while its moment lasts).
     #[serde(default = "life")]
@@ -565,6 +577,9 @@ pub(crate) struct Emitter {
     pub rate: f32,
     pub burst: u32,
     pub emit_s: f32,
+    /// Seconds after a one-off moment starts that it starts.
+    pub delay: f32,
+    pub pin: bool,
     pub life: [f32; 2],
     pub speed: [f32; 2],
     pub gravity: f32,
@@ -735,6 +750,8 @@ pub(crate) fn resolve_emitters(
             rate: e.rate,
             burst: e.burst,
             emit_s: e.emit_ms as f32 / 1000.0,
+            delay: e.delay_ms as f32 / 1000.0,
+            pin: e.pin,
             life: e.life,
             speed: e.speed,
             gravity: e.gravity,
@@ -934,6 +951,11 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: only particles take a `rate` or a `burst`"
         ));
     }
+    if e.pin && e.space == Space::Local {
+        errors.push(format!(
+            "{PATH}: `{at}`: `pin` stays where the moment began and `space = \"local\"` follows the unit; one or the other"
+        ));
+    }
     for (axis, value) in ["right", "up", "forward"].iter().zip(e.offset) {
         range(
             errors,
@@ -948,6 +970,7 @@ pub(crate) fn check_emitter(
     range(errors, &format!("{at}.rate"), e.rate, 0.0, MAX_RATE);
     count(errors, &format!("{at}.burst"), e.burst, 0, MAX_BURST);
     count(errors, &format!("{at}.emit_ms"), e.emit_ms, 0, MAX_MS);
+    count(errors, &format!("{at}.delay_ms"), e.delay_ms, 0, MAX_MS);
     pair(errors, &format!("{at}.life"), e.life, 0.02, MAX_LIFE);
     pair(errors, &format!("{at}.speed"), e.speed, 0.0, MAX_SPEED);
     range(errors, &format!("{at}.gravity"), e.gravity, -50.0, 50.0);
@@ -1054,7 +1077,9 @@ pub(crate) fn check_look(
             }
         }
     }
-    let mut lists: Vec<(&str, &[String])> = Vec::new();
+    // Each moment's emitters and, for one that plays once, how long it
+    // lasts (ms); a lasting one has no end (and no start to delay from).
+    let mut lists: Vec<(&str, &[String], Option<u32>)> = Vec::new();
     if let Some(cast) = &look.cast {
         count(
             errors,
@@ -1063,9 +1088,9 @@ pub(crate) fn check_look(
             1,
             MAX_MS,
         );
-        lists.push(("cast.emit", &cast.emit));
+        lists.push(("cast.emit", &cast.emit, None));
         if let Some(flash) = &cast.flash {
-            lists.push(("cast.flash", flash));
+            lists.push(("cast.flash", flash, Some(cast.flash_ms)));
         }
     }
     if let Some(p) = &look.projectile {
@@ -1089,7 +1114,7 @@ pub(crate) fn check_look(
             0.0,
             MAX_SIZE,
         );
-        lists.push(("projectile.emit", &p.emit));
+        lists.push(("projectile.emit", &p.emit, None));
     }
     if let Some(impact) = &look.impact {
         count(
@@ -1106,10 +1131,10 @@ pub(crate) fn check_look(
             0.0,
             1.0,
         );
-        lists.push(("impact.emit", &impact.emit));
+        lists.push(("impact.emit", &impact.emit, Some(impact.duration_ms)));
     }
     if let Some(aura) = &look.aura {
-        lists.push(("aura.emit", &aura.emit));
+        lists.push(("aura.emit", &aura.emit, None));
     }
     if let Some(ground) = &look.ground {
         for (phase, value) in ["telegraph", "warning", "zone"].iter().zip(ground.phases) {
@@ -1121,7 +1146,7 @@ pub(crate) fn check_look(
                 2.0,
             );
         }
-        lists.push(("ground.emit", &ground.emit));
+        lists.push(("ground.emit", &ground.emit, None));
     }
     if let Some(trail) = &look.trail {
         count(
@@ -1138,7 +1163,7 @@ pub(crate) fn check_look(
             0.0,
             MAX_SIZE,
         );
-        lists.push(("trail.emit", &trail.emit));
+        lists.push(("trail.emit", &trail.emit, Some(trail.duration_ms)));
     }
     if let Some(swing) = &look.swing {
         count(
@@ -1148,12 +1173,12 @@ pub(crate) fn check_look(
             1,
             MAX_MS,
         );
-        lists.push(("swing.emit", &swing.emit));
+        lists.push(("swing.emit", &swing.emit, Some(swing.duration_ms)));
     }
     if lists.is_empty() {
         errors.push(format!("{PATH}: `{at}` has no moments"));
     }
-    for (which, list) in lists {
+    for (which, list, lasts) in lists {
         if list.is_empty() || list.len() > MAX_EMITTERS {
             errors.push(format!(
                 "{PATH}: `{at}.{which}` names {} emitters; 1 to {MAX_EMITTERS}",
@@ -1170,8 +1195,35 @@ pub(crate) fn check_look(
                         "{PATH}: `{at}.{which}` `{name}`: `over = \"progress\"` follows a cast's progress and draws only in `cast.emit`"
                     ));
                 }
-                Some(_) => {}
+                Some(e) => check_start(&format!("{at}.{which}"), name, e, lasts, errors),
             }
         }
+    }
+}
+
+/// Checks what an emitter asks of its moment's start: a delay needs a
+/// moment that plays once, and to end before it does.
+fn check_start(
+    at: &str,
+    name: &str,
+    e: &EmitterFile,
+    lasts: Option<u32>,
+    errors: &mut Vec<String>,
+) {
+    for (field, asked) in [("delay_ms", e.delay_ms > 0), ("pin", e.pin)] {
+        if asked && lasts.is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing` and `trail` take it"
+            ));
+        }
+    }
+    if let Some(ms) = lasts
+        && e.delay_ms >= ms
+        && e.delay_ms > 0
+    {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}`: `delay_ms` {} is past the moment's own {ms} ms, so it would never draw",
+            e.delay_ms
+        ));
     }
 }

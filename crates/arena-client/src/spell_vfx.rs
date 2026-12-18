@@ -170,8 +170,23 @@ pub(crate) struct Impact {
     pub of: Of,
     /// Of the part's size: 1 for a direct blow, less for a pulse.
     pub scale: f32,
+    /// Who struck it, for a blow from another unit the viewer was shown:
+    /// where the blow came from ([`Began::line`]). `None` for a pulse over
+    /// time, a burst of the unit's own, or a hidden caster's blow.
+    pub actor: Option<usize>,
     seed: u32,
     age: f32,
+    /// Where it began, taken on the first frame it is drawn.
+    began: Option<Began>,
+}
+
+/// Where a one-off moment began: its unit's stand then, for emitters that
+/// stay there (`pin`), and for a blow its line, from the caster's hand to
+/// the struck chest, both as they were drawn at the strike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Began {
+    place: fx::Place,
+    line: Option<(Vec3, Vec3)>,
 }
 
 /// A teleport's or swap's streak from where `unit` left to where it landed.
@@ -202,6 +217,8 @@ pub(crate) struct Flash {
     pub unit: usize,
     pub spell: SpellId,
     age: f32,
+    /// Where it began, taken on the first frame it is drawn.
+    began: Option<fx::Place>,
 }
 
 /// A weapon's arc swept around `unit`.
@@ -210,6 +227,8 @@ pub(crate) struct Swing {
     pub unit: usize,
     pub of: Of,
     age: f32,
+    /// Where it began, taken on the first frame it is drawn.
+    began: Option<fx::Place>,
 }
 
 /// The clip a look asked `unit`'s character to play, on `tick`
@@ -380,22 +399,44 @@ impl Effects {
         push_capped(
             &mut self.swings,
             self.limits.swings,
-            Swing { unit, of, age: 0.0 },
+            Swing {
+                unit,
+                of,
+                age: 0.0,
+                began: None,
+            },
         );
     }
 
     fn impact(&mut self, unit: usize, of: Of, scale: f32, seed: u32) {
-        push_capped(
-            &mut self.impacts,
-            self.limits.impacts,
-            Impact {
-                unit,
-                of,
-                scale,
-                seed,
-                age: 0.0,
-            },
-        );
+        self.burst(Impact {
+            unit,
+            of,
+            scale,
+            actor: None,
+            seed,
+            age: 0.0,
+            began: None,
+        });
+    }
+
+    /// A direct blow of `actor`'s on `unit`: an impact that knows where it
+    /// came from. `actor` is `None` when the viewer is not shown the
+    /// caster: nothing drawn may say where a hidden one stands (ADR 0112).
+    fn blow(&mut self, actor: Option<usize>, unit: usize, of: Of, seed: u32) {
+        self.burst(Impact {
+            unit,
+            of,
+            scale: 1.0,
+            actor: actor.filter(|&actor| actor != unit),
+            seed,
+            age: 0.0,
+            began: None,
+        });
+    }
+
+    fn burst(&mut self, impact: Impact) {
+        push_capped(&mut self.impacts, self.limits.impacts, impact);
     }
 }
 
@@ -939,7 +980,8 @@ pub(crate) fn on_parried(practice: &mut Practice, actor: usize, parrier: usize, 
         return;
     }
     let seed = seed(tick, actor, parrier, spell);
-    practice.vfx.impact(parrier, Of::Spell(spell), 1.0, seed);
+    let from = practice.shows(actor).then_some(actor);
+    practice.vfx.blow(from, parrier, Of::Spell(spell), seed);
 }
 
 /// A weapon swing of `actor` (its auto attack) landing on `target`, or
@@ -987,7 +1029,8 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
             tick as u32,
             (actor as u32) ^ ((target as u32) << 8) ^ 0xff_0000,
         );
-        practice.vfx.impact(target, of, 1.0, seed);
+        let from = practice.shows(actor).then_some(actor);
+        practice.vfx.blow(from, target, of, seed);
     }
 }
 
@@ -1026,6 +1069,7 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
                 unit: actor,
                 spell,
                 age: 0.0,
+                began: None,
             },
         );
     }
@@ -1074,7 +1118,8 @@ fn strike(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) 
         return;
     }
     if look.parts.impact.is_some() {
-        practice.vfx.impact(target, Of::Spell(spell), 1.0, seed);
+        let from = practice.shows(actor).then_some(actor);
+        practice.vfx.blow(from, target, Of::Spell(spell), seed);
     }
 }
 
@@ -1649,7 +1694,8 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
-            let ctx = on(registry, swing.unit, unit, At::Feet, moments.colors, seed);
+            let mut ctx = on(registry, swing.unit, unit, At::Feet, moments.colors, seed);
+            ctx.pin = Some(*swing.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
                 &moments.swing,
@@ -1695,7 +1741,8 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let seed = hash(flash.unit as u32, flash.spell.index() as u32 ^ 0xf1a5);
-            let ctx = on(registry, flash.unit, unit, At::Hand, moments.colors, seed);
+            let mut ctx = on(registry, flash.unit, unit, At::Hand, moments.colors, seed);
+            ctx.pin = Some(*flash.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
                 &moments.flash,
@@ -2246,8 +2293,10 @@ fn build_rest(
                     unit: shot.target,
                     of: Of::Spell(shot.spell),
                     scale: 1.0,
+                    actor: Some(shot.actor),
                     seed: shot.seed,
                     age: 0.0,
+                    began: None,
                 });
             }
             if part.returns {
@@ -2362,6 +2411,26 @@ fn build_rest(
                 impact.seed,
             );
             ctx.scale = impact.scale;
+            // A blow's line is taken once, from where its caster was drawn
+            // as it landed: the caster's later steps (or its slipping into
+            // hiding) change nothing here.
+            let began = *impact.began.get_or_insert_with(|| {
+                let line = impact
+                    .actor
+                    .and_then(|actor| drawn.at(actor))
+                    .map(|caster| (hand(registry, caster), chest(registry, unit)));
+                if let Some((from, to)) = line {
+                    ctx.strike_from(from, to);
+                }
+                Began {
+                    place: ctx.place(),
+                    line,
+                }
+            });
+            if let Some((from, to)) = began.line {
+                ctx.strike_from(from, to);
+            }
+            ctx.pin = Some(began.place);
             fx.run(
                 registry,
                 &moments.impact,

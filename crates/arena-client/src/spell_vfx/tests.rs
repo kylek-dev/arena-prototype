@@ -2606,6 +2606,9 @@ fn ossuary_mantle_draws_each_ghoul_it_eats_flying_to_the_necromancer() {
 // --- the second generation's schema (ADR 0130) ---
 mod fx_schema;
 
+// --- its cinematic extensions (ADR 0132) ---
+mod cinematic;
+
 // --- the Riftcaller (Phase 3 step e) ---
 mod riftcaller;
 

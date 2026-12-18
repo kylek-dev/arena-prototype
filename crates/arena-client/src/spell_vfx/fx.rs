@@ -74,6 +74,19 @@ pub(crate) struct Ctx {
     /// chest, an aura's feet), so particles there may follow it; `Origin`
     /// for a point that is no part of a body (a flight's head).
     pub origin_at: At,
+    /// Where a one-off moment began, for emitters that stay there (`pin`);
+    /// `None` for a lasting one, whose emitters all follow it.
+    pub pin: Option<Place>,
+}
+
+/// Where a moment stood at some time: its unit's feet and turn, its point
+/// and its forward.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Place {
+    feet: Vec3,
+    rotation: Quat,
+    origin: Vec3,
+    forward: Vec3,
 }
 
 impl Ctx {
@@ -93,7 +106,38 @@ impl Ctx {
             colors,
             seed,
             origin_at: At::Origin,
+            pin: None,
         }
+    }
+
+    /// Where it stands now.
+    pub(crate) fn place(&self) -> Place {
+        Place {
+            feet: self.feet,
+            rotation: self.rotation,
+            origin: self.origin,
+            forward: self.forward,
+        }
+    }
+
+    /// This moment, standing at `place`.
+    fn at_place(&self, place: Place) -> Self {
+        Self {
+            feet: place.feet,
+            rotation: place.rotation,
+            origin: place.origin,
+            forward: place.forward,
+            ..*self
+        }
+    }
+
+    /// Makes it a blow along the line from `from` (the caster's hand) to
+    /// `to` (the struck chest): its path, and its forward, level, away from
+    /// the caster (the unit's own facing when struck from right above).
+    pub(crate) fn strike_from(&mut self, from: Vec3, to: Vec3) {
+        self.path = (from, to);
+        let away = Vec3::new(to.x - from.x, 0.0, to.z - from.z);
+        self.forward = away.normalize_or(self.forward);
     }
 
     /// A moment on `unit`, standing at `transform`, at its body point
@@ -291,6 +335,18 @@ impl Fx {
             .map(|draw| draw.emitter)
     }
 
+    /// Emitter `index`'s sprites and meshes queued this frame: where each
+    /// is, its forward and its line.
+    #[cfg(test)]
+    pub(crate) fn queued(&self, index: u16) -> Vec<(Vec3, Vec3, (Vec3, Vec3))> {
+        self.sprites
+            .iter()
+            .chain(&self.meshes)
+            .filter(|draw| draw.emitter == index)
+            .map(|draw| (draw.at, draw.forward, draw.path))
+            .collect()
+    }
+
     /// Room reserved, which steady play never grows past.
     #[cfg(test)]
     pub(crate) fn capacity(&self) -> (usize, usize, usize) {
@@ -358,6 +414,20 @@ impl Fx {
         for &index in list {
             let Some(e) = registry.emitters().get(usize::from(index)) else {
                 continue;
+            };
+            let pinned;
+            let ctx = match ctx.pin {
+                Some(place) if e.pin => {
+                    pinned = ctx.at_place(place);
+                    &pinned
+                }
+                _ => ctx,
+            };
+            // A delayed emitter's ages count from its own start; a lasting
+            // moment has no start to count from.
+            let (t0, t1) = match run {
+                Run::Once => (t0 - e.delay, t1 - e.delay),
+                Run::Lasting => (t0, t1),
             };
             match e.kind {
                 Kind::Particles => self.emit(registry, index, e, ctx, (t0, t1), run),
