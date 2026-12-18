@@ -536,6 +536,11 @@ impl Fx {
             let Some(e) = registry.emitters().get(usize::from(index)) else {
                 continue;
             };
+            // The end of a line that is not there: a cast whose target is
+            // not shown to this player, or that has none.
+            if e.at == At::To && ctx.path.0 == ctx.path.1 {
+                continue;
+            }
             let pinned;
             let ctx = match ctx.pin {
                 Some(place) if e.pin => {

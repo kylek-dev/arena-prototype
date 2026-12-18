@@ -253,7 +253,9 @@ pub(crate) enum At {
     Chest,
     Head,
     Feet,
-    /// The start and the end of the moment's line (a flight, a streak).
+    /// The start and the end of the moment's line (a flight, a streak; while
+    /// a cast fills, from the hand to its target's chest, and nothing at
+    /// `to` when that target is not shown).
     From,
     To,
 }

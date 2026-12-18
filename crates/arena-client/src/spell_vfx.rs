@@ -1807,6 +1807,13 @@ fn build_rest(
             let seed = hash(actor as u32, cast.spell.index() as u32 ^ 0xca57);
             let mut ctx = on(&body, actor, unit, At::Hand, moments.colors, seed);
             ctx.progress = progress;
+            // Its line runs to the chest of the target, if that is shown, so
+            // an emitter may gather there (`at = "to"`).
+            if let Some(target) = cast.target.filter(|&target| target != actor)
+                && let Some(target) = drawn.at(target)
+            {
+                ctx.path = (ctx.origin, chest(registry, target));
+            }
             fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
             casts += 1;
             continue;

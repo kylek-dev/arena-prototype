@@ -62,8 +62,10 @@ with the faster recipe (2026-12-14). What is implemented:
     seams and embers flying off it, for the 12 s.
   - *Ashfall Breach*: a burning ring, embers raining into it under a pall
     of smoke, falling embers on each enemy struck each second.
-  - *Fold Shut*: a shell of light collapsing onto the chest, then the
-    kit's widest burst of fire, seams and sparks.
+  - *Fold Shut*: while the 1 s cast fills, tall cold tears and bent panes
+    of air draw in on the target from all round; then space snaps shut
+    along one thin upright line of white light through it, fire shearing
+    off its edges; a thread of light hangs a moment over the split floor.
   - *Unthread*: a thin white thread drawn tight to the target; cold sparks
     and seams as the cast snaps.
   - *Pocket Fold*: seams crack about the target; a turning shell of folded

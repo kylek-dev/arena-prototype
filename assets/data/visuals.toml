@@ -1213,15 +1213,18 @@ cast = { emit = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 ground = { emit = ["rc-ash-circle", "rc-ash-rain", "rc-ash-smoke"], phases = [0.8, 1.6, 1.3] }
 impact = { emit = ["rc-ash-flare", "rc-ash-burst"], duration_ms = 360, periodic = 0.45 }
 
-# Fold Shut: the execute, no flight. After the 1 s cast, space snaps shut
-# on the target: a shell of light collapsing onto the chest, then the
-# kit's widest burst of fire, seams and sparks.
+# Fold Shut: the execute, no flight. While the 1 s cast fills, tall tears in
+# the air draw in on the target from all round, the panes between them
+# bending what is behind; then space snaps shut along one razor of white
+# light through its chest, floor to sky, for a few frames. Fire shears off
+# its edges, dark glass breaks, and a thread of light hangs a moment over
+# the split floor.
 [fx.fold-shut]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast_crush"
-cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
-impact = { emit = ["rc-fold-shell", "rc-fold-flare", "rc-fold-sparks", "rc-hit-cracks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 560 }
+cast = { emit = ["fs-hand-seam", "fs-hand-sparks", "fs-hand-light", "fs-fold-bend", "fs-close-bend", "fs-close-seams", "fs-omen", "fs-close-dust", "fs-close-cinders"], flash = ["fs-clap-flash", "fs-clap-seam", "fs-clap-sparks"], flash_ms = 240, shake = 0.1 }
+impact = { emit = ["fs-snap-bend", "fs-snap", "fs-snap-fire", "fs-snap-flames", "fs-wave-bend", "fs-hit-sparks", "fs-hit-flecks", "fs-hit-glass", "fs-hit-smoke", "fs-hit-dust", "fs-after-seam", "fs-scar", "fs-after-embers", "fs-hit-light", "fs-after-light"], duration_ms = 2700, shake = 0.45, hit_pause_ms = 70 }
 
 # Unthread: the interrupt. A thin, fast white thread drawn tight from the
 # hand to the target, and the cast snapping: cold sparks and seams.
@@ -1435,6 +1438,8 @@ look = "tear"
 #               off the body (`offset`): from inside one it lights only the
 #               floor and others.
 #   align       "path": a sprite laid on the floor along the moment's line.
+#   at          "to" while a cast fills: the chest of its target (nothing
+#               when that is not shown to this player).
 #   blend       "warp": bends the scene behind by `distort`; `brightness`
 #               (0 unless given) tints it toward `color`, `edge` lights its
 #               rim in `hot`. `bend` names the layer whose slope bends it
@@ -2040,6 +2045,461 @@ alpha = [1.0, 0.7, 0.0]
 
 # <<< Sundering Lance
 
+# >>> Fold Shut
+# -- Fold Shut (ADR 0132), its whole performance in order
+
+# The hands: a short cold line held between the palms, pressed brighter.
+[emitters.fs-hand-seam]
+kind = "sprite"
+sprite = "seam-line"
+at = "hand"
+offset = [0.0, 0.3, 0.0]
+align = "upright"
+over = "progress"
+size = [0.5, 1.2, 1.5]
+color = ["gold-2"]
+hot = "white"
+brightness = [2.0, 4.0, 9.0]
+distort = 0.03
+scroll = [0.0, 1.5]
+cover = 0.5
+
+# Cinders pressed in between the palms, seen past both elbows from behind.
+[emitters.fs-hand-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "hand"
+shape = "sphere"
+radius = 1.5
+direction = "in"
+rate = 46
+life = [0.25, 0.4]
+speed = [3.0, 4.5]
+align = "velocity"
+stretch = 0.05
+size = [0.08, 0.16, 0.05]
+color = ["gold-3", "gold-2"]
+hot = "gold-5"
+brightness = [1.0, 4.0]
+
+[emitters.fs-hand-light]
+kind = "light"
+at = "hand"
+offset = [0.0, 0.1, 0.25]
+over = "progress"
+size = [3.0, 5.0]
+color = ["gold-2"]
+brightness = [0.2, 0.7, 1.5]
+
+# About the target: tall tears in the air, drawn in on it from all round.
+[emitters.fs-close-seams]
+kind = "particles"
+sprite = "seam-line"
+at = "to"
+offset = [0.0, 0.5, 0.0]
+shape = "ring"
+radius = 2.3
+direction = "in"
+rate = 13
+life = [0.42, 0.55]
+speed = [3.4, 4.0]
+align = "upright"
+size = [2.4, 3.3, 2.6]
+size_jitter = 0.2
+color = ["night-11"]
+hot = "white"
+brightness = [0.0, 2.5, 6.0, 2.0]
+distort = 0.03
+cover = 0.45
+
+# The panes between them: space bent and dragged the same way.
+[emitters.fs-close-bend]
+kind = "particles"
+sprite = "shard"
+blend = "warp"
+at = "to"
+offset = [0.0, 0.4, 0.0]
+shape = "ring"
+radius = 2.5
+direction = "in"
+rate = 11
+life = [0.45, 0.6]
+speed = [3.2, 4.0]
+align = "upright"
+size = [2.6, 3.4, 2.4]
+size_jitter = 0.25
+distort = 0.16
+hot = "night-12"
+edge = 0.35
+alpha = [0.0, 1.0, 0.6]
+
+# The fold itself, tightening round the body until it snaps.
+[emitters.fs-fold-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+bend = "glass"
+at = "to"
+align = "upright"
+over = "progress"
+size = [5.0, 4.4, 3.2, 1.8]
+distort = 0.11
+noise_scale = 0.7
+scroll = [0.0, 0.5]
+
+# The line it will close along, barely there, then suddenly sharp.
+[emitters.fs-omen]
+kind = "sprite"
+sprite = "seam-line"
+at = "to"
+offset = [0.0, 0.9, 0.0]
+align = "upright"
+over = "progress"
+size = [2.6, 3.4, 4.2]
+color = ["gold-2"]
+hot = "white"
+brightness = [0.0, 0.6, 2.2, 7.0]
+distort = 0.02
+cover = 0.3
+
+# Cold dust and grit dragged across the floor to its feet.
+[emitters.fs-close-dust]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+at = "to"
+offset = [0.0, -0.95, 0.0]
+shape = "ring"
+radius = 2.4
+direction = "in"
+rate = 14
+life = [0.5, 0.7]
+speed = [2.4, 3.2]
+size = [0.6, 1.2, 0.8]
+size_jitter = 0.3
+color = ["stone-6"]
+hot = "stone-7"
+wash = 0.2
+alpha = [0.0, 0.36, 0.0]
+
+[emitters.fs-close-cinders]
+kind = "particles"
+sprite = "spark-streak"
+at = "to"
+shape = "sphere"
+radius = 2.2
+direction = "in"
+rate = 40
+life = [0.35, 0.5]
+speed = [2.6, 4.2]
+align = "velocity"
+stretch = 0.05
+size = [0.08, 0.17, 0.05]
+color = ["gold-3", "gold-2"]
+hot = "gold-5"
+brightness = [1.0, 4.5]
+
+# The fists meet: a hard wink of light, its line driven up and down.
+[emitters.fs-clap-flash]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+life = [0.07, 0.07]
+size = [0.7, 1.2]
+color = ["gold-3"]
+hot = "white"
+brightness = [7.0, 3.0]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.fs-clap-seam]
+kind = "sprite"
+sprite = "seam-line"
+at = "hand"
+offset = [0.0, 0.35, 0.0]
+align = "upright"
+life = [0.2, 0.2]
+size = [2.6, 2.9]
+color = ["gold-2"]
+hot = "white"
+brightness = [12.0, 4.0, 0.5]
+dissolve = [0.0, 0.3, 0.95]
+cover = 0.5
+
+[emitters.fs-clap-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "hand"
+burst = 24
+direction = "random"
+life = [0.18, 0.4]
+speed = [3.0, 8.0]
+drag = 4.0
+gravity = 6.0
+align = "velocity"
+stretch = 0.045
+size = [0.18, 0.04]
+color = ["gold-3", "gold-2"]
+hot = "white"
+brightness = [5.0, 1.5]
+
+# The snap: one razor of white light, floor to sky, for a few frames.
+[emitters.fs-snap]
+kind = "sprite"
+sprite = "seam-line"
+pin = true
+offset = [0.0, 1.5, 0.0]
+align = "upright"
+life = [0.16, 0.16]
+size = [6.6, 6.2, 5.6]
+color = ["gold-4"]
+hot = "white"
+brightness = [16.0, 12.0, 5.0]
+alpha = [1.0, 1.0, 0.3]
+cover = 0.6
+
+# Fire shearing off both its edges.
+[emitters.fs-snap-fire]
+kind = "sprite"
+sprite = "seam-line"
+pin = true
+offset = [0.0, 1.5, 0.0]
+align = "upright"
+life = [0.42, 0.42]
+size = [6.8, 8.6, 9.4]
+color = ["gold-2", "ember-4", "gold-2"]
+hot = "gold-3"
+brightness = [10.0, 5.0, 2.0]
+distort = 0.09
+noise_scale = 2.0
+scroll = [0.0, 2.4]
+dissolve = [0.1, 0.35, 0.95]
+edge = 1.0
+cover = 0.8
+
+[emitters.fs-snap-flames]
+kind = "particles"
+sprite = "flame-scrap"
+pin = true
+burst = 34
+shape = "sphere"
+radius = 0.25
+direction = "up"
+cone = 14.0
+offset = [0.0, -0.9, 0.0]
+life = [0.22, 0.6]
+speed = [2.0, 14.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.03
+size = [0.5, 0.9, 0.4]
+size_jitter = 0.4
+color = ["gold-2", "ember-4", "gold-2"]
+hot = "gold-3"
+brightness = [6.0, 4.0, 2.0]
+dissolve = [0.0, 0.3, 0.95]
+cover = 0.8
+
+# What stood round it rushes into the line and is gone.
+[emitters.fs-snap-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+bend = "glass"
+pin = true
+life = [0.2, 0.2]
+size = [5.6, 2.4, 0.4]
+distort = 0.16
+noise_scale = 0.6
+
+# Then the wave back out, cold and thin.
+[emitters.fs-wave-bend]
+kind = "sprite"
+sprite = "shockwave"
+blend = "warp"
+pin = true
+delay_ms = 60
+life = [0.32, 0.32]
+size = [0.8, 4.6, 6.0]
+distort = 0.14
+hot = "night-12"
+edge = 0.4
+alpha = [1.0, 0.7, 0.0]
+
+[emitters.fs-hit-sparks]
+kind = "particles"
+sprite = "spark-streak"
+pin = true
+burst = 54
+shape = "sphere"
+radius = 0.2
+direction = "up"
+cone = 62.0
+life = [0.35, 0.95]
+speed = [4.0, 14.0]
+drag = 2.4
+gravity = 10.0
+align = "velocity"
+stretch = 0.04
+size = [0.24, 0.04]
+size_jitter = 0.5
+color = ["gold-4", "gold-3", "ember-4"]
+hot = "white"
+brightness = [6.0, 4.0, 2.0]
+
+[emitters.fs-hit-flecks]
+kind = "particles"
+sprite = "fleck"
+pin = true
+blend = "alpha"
+burst = 12
+shape = "sphere"
+radius = 0.4
+direction = "out"
+life = [0.5, 1.0]
+speed = [2.5, 7.0]
+drag = 1.6
+gravity = 9.0
+spin = [-9.0, 9.0]
+size = [0.5, 0.4]
+size_jitter = 0.5
+color = ["night-4"]
+hot = "gold-2"
+alpha = [0.95, 0.9, 0.0]
+
+[emitters.fs-hit-glass]
+kind = "sprite"
+sprite = "shatter"
+pin = true
+delay_ms = 20
+blend = "alpha"
+life = [0.55, 0.55]
+size = [2.4, 4.2]
+color = ["night-5"]
+hot = "sky-6"
+brightness = [1.1, 0.8]
+alpha = [0.9, 0.8, 0.0]
+
+# A thin cold column of smoke, gone in a second.
+[emitters.fs-hit-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+pin = true
+delay_ms = 70
+blend = "alpha"
+burst = 6
+direction = "up"
+cone = 12.0
+offset = [0.0, -0.6, 0.0]
+life = [0.7, 1.1]
+speed = [1.0, 5.0]
+drag = 2.0
+spin = [-0.3, 0.3]
+size = [0.8, 1.5, 1.9]
+size_jitter = 0.3
+color = ["stone-1", "stone-2"]
+hot = "gold-2"
+wash = 0.2
+alpha = [0.0, 0.46, 0.2, 0.0]
+
+# A ring of cold dust rolled out along the floor.
+[emitters.fs-hit-dust]
+kind = "particles"
+sprite = "dust-roll"
+at = "feet"
+offset = [0.0, 0.25, 0.0]
+pin = true
+delay_ms = 50
+blend = "alpha"
+shape = "ring"
+radius = 0.4
+burst = 18
+direction = "out"
+life = [0.55, 0.9]
+speed = [5.0, 6.5]
+drag = 3.0
+align = "velocity"
+size = [0.6, 1.3, 1.6]
+size_jitter = 0.25
+color = ["stone-6"]
+hot = "stone-7"
+wash = 0.2
+alpha = [0.0, 0.4, 0.16, 0.0]
+
+# The line left hanging, a thread that thins and goes out.
+[emitters.fs-after-seam]
+kind = "sprite"
+sprite = "seam-line"
+pin = true
+delay_ms = 130
+offset = [0.0, 1.5, 0.0]
+align = "upright"
+life = [1.1, 1.1]
+size = [5.4, 4.6, 3.4]
+color = ["gold-2"]
+hot = "gold-6"
+brightness = [6.0, 3.0, 1.2, 0.0]
+distort = 0.025
+scroll = [0.0, 0.4]
+dissolve = [0.0, 0.1, 0.35, 0.8]
+cover = 0.4
+
+# The floor split under it, glowing then cooling to black.
+[emitters.fs-scar]
+kind = "sprite"
+sprite = "scorch-line"
+align = "ground"
+at = "feet"
+pin = true
+life = [2.6, 2.6]
+size = [2.8, 3.2, 3.2]
+color = ["night-1"]
+hot = "gold-2"
+brightness = [12.0, 6.5, 2.2, 0.0]
+alpha = [1.0, 1.0, 0.85, 0.0]
+cover = 0.9
+
+[emitters.fs-after-embers]
+kind = "particles"
+sprite = "spark"
+pin = true
+delay_ms = 80
+shape = "sphere"
+radius = 0.4
+direction = "up"
+cone = 25.0
+rate = 34
+emit_ms = 800
+life = [0.5, 1.0]
+speed = [0.5, 2.2]
+gravity = -0.5
+size = [0.12, 0.03]
+size_jitter = 0.5
+color = ["gold-3", "gold-2"]
+hot = "white"
+brightness = [3.5, 1.0]
+
+# White for the instant of the snap, then low fire.
+[emitters.fs-hit-light]
+kind = "light"
+pin = true
+offset = [0.0, 0.9, 0.0]
+life = [0.14, 0.14]
+size = [9.0]
+color = ["night-12"]
+brightness = [4.5, 2.0, 0.0]
+
+[emitters.fs-after-light]
+kind = "light"
+pin = true
+delay_ms = 60
+offset = [0.0, 0.2, -0.7]
+life = [0.9, 0.9]
+size = [6.0]
+color = ["gold-2"]
+brightness = [2.6, 1.0, 0.0]
+# <<< Fold Shut
+
 # -- At the hand, as a cast fills or looses
 
 # A glow gathering at the hand, growing as the cast fills.
@@ -2419,22 +2879,6 @@ brightness = [3.0, 0.0]
 dissolve = [0.0, 0.9]
 edge = 2.5
 
-# A ring of light swept out over the floor.
-[emitters.rc-hit-ring]
-kind = "mesh"
-mesh = "ring"
-sprite = "energy"
-at = "feet"
-offset = [0.0, 0.08, 0.0]
-life = [0.45, 0.45]
-size = [0.4, 1.6, 2.2]
-hot = "core"
-brightness = [3.0, 1.5, 0.0]
-dissolve = [0.0, 0.4, 1.0]
-edge = 2.0
-uv_scroll = [0.5, 0.0]
-uv_tile = [3.0, 1.0]
-
 # Cold sparks where a control spell lands.
 [emitters.rc-cold-sparks]
 kind = "particles"
@@ -2462,53 +2906,6 @@ color = ["accent", "glow"]
 brightness = [3.0, 1.5, 0.0]
 distort = 0.2
 scroll = [0.4, 0.6]
-
-# Fold Shut: a shell of light collapsing onto the chest, then the burst.
-[emitters.rc-fold-shell]
-kind = "mesh"
-mesh = "shell"
-sprite = "energy"
-at = "chest"
-life = [0.3, 0.3]
-size = [1.5, 0.8, 0.05]
-scale = [1.0, 1.2, 1.0]
-turn = 1.5
-hot = "core"
-brightness = [1.0, 2.5, 5.0]
-dissolve = [0.5, 0.2, 0.0]
-edge = 2.0
-uv_scroll = [1.0, 0.5]
-
-[emitters.rc-fold-flare]
-kind = "sprite"
-sprite = "burst"
-at = "chest"
-life = [0.55, 0.55]
-size = [0.0, 0.2, 2.6, 3.0]
-spin = [1.0, 1.0]
-hot = "core"
-brightness = [0.0, 6.0, 3.0, 0.0]
-dissolve = [0.0, 0.0, 0.4, 0.95]
-edge = 3.0
-distort = 0.1
-
-[emitters.rc-fold-sparks]
-kind = "particles"
-sprite = "spark"
-at = "chest"
-shape = "sphere"
-radius = 0.2
-burst = 32
-emit_ms = 0
-life = [0.35, 0.65]
-speed = [4.0, 9.0]
-drag = 2.5
-gravity = 5.0
-align = "velocity"
-stretch = 0.06
-size = [0.18, 0.0]
-color = ["core", "accent", "glow"]
-brightness = [5.0, 2.0]
 
 # Pocket Fold: the pocket snapping shut, then held about the body.
 [emitters.rc-pocket-snap]
