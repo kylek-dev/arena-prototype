@@ -387,11 +387,10 @@ def cursor():
         "   the system arrow stands in if the image can't load. */",
         ":root {",
         f'  --cursor-game: url("../../../assets/ui/cursor.png") {tip_x} {tip_y}, auto;',
-        "  --cursor-game-set: image-set(",
-        '      url("../../../assets/ui/cursor.png") 1x,',
-        '      url("../../../assets/ui/cursor@2x.png") 2x',
-        f"    )",
-        f"    {tip_x} {tip_y},",
+        "  --cursor-game-set:",
+        '    image-set(url("../../../assets/ui/cursor.png") 1x, url("../../../assets/ui/cursor@2x.png") 2x) '
+        f"{tip_x}",
+        f"    {tip_y},",
         "    auto;",
         "}",
     ]
