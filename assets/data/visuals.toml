@@ -1243,16 +1243,16 @@ projectile = { emit = ["ut-thread", "ut-thread-glow", "ut-needle"], speed = 60.0
 impact = { emit = ["ut-taut", "ut-slack", "ut-cut", "ut-cut-glass", "ut-snap-flash", "ut-unravel", "ut-strands", "ut-glass", "ut-hit-sparks", "ut-hit-light"], duration_ms = 900, shake = 0.1 }
 
 # Pocket Fold: the 3 s stun, the loudest control mark of the kit. The air
-# about the target folds flat along straight creases and shuts it in a
-# standing crystal of cracked, dirty black glass, splinters hanging off it,
-# its creases still faintly lit, from the moment it lands until the stun ends.
+# about the target folds flat and shuts it in a standing crystal of cracked,
+# dirty black glass, splinters hanging off it, from the moment it lands until
+# the stun ends. No straight lines (the user's review of 2026-12-18).
 [fx.pocket-fold]
 role = "control"
 tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
-cast = { emit = ["pf-hand-seam", "pf-hand-crease", "pf-hand-light"], flash_ms = 220 }
-impact = { emit = ["pf-fold-top", "pf-fold-low", "pf-fold", "pf-fold-bend", "pf-flash", "pf-crease", "pf-glass", "pf-hit-sparks", "pf-dust", "pf-hit-light"], duration_ms = 800, shake = 0.2, hit_pause_ms = 40 }
-aura = { emit = ["pf-crystal-body", "pf-crystal", "pf-edge-top", "pf-edge-low", "pf-splinters", "pf-held-motes", "pf-light"] }
+cast = { emit = ["pf-hand-light"], flash_ms = 220 }
+impact = { emit = ["pf-fold", "pf-fold-bend", "pf-flash", "pf-glass", "pf-hit-sparks", "pf-dust", "pf-hit-light"], duration_ms = 800, shake = 0.2, hit_pause_ms = 40 }
+aura = { emit = ["pf-crystal-body", "pf-crystal", "pf-splinters", "pf-held-motes", "pf-light"] }
 
 # Elsewhere: the 1.7 s cast every healer fears. Nothing flies. Glass slivers
 # and bent air gather small between the hands while a ragged black tear
@@ -6086,32 +6086,7 @@ brightness = [0.9, 0.3, 0.0]
 
 # -- Pocket Fold, its whole performance in order
 
-# The hand folds the air: two creases crossing.
-[emitters.pf-hand-seam]
-kind = "sprite"
-sprite = "seam-line"
-at = "hand"
-align = "upright"
-life = [0.2, 0.2]
-size = [0.9, 0.7, 0.2]
-color = ["sky-5"]
-hot = "white"
-brightness = [8.0, 6.0, 0.0]
-distort = 0.02
-cover = 0.4
-
-[emitters.pf-hand-crease]
-kind = "sprite"
-sprite = "rift-cut"
-align = "upright"
-at = "hand"
-life = [0.2, 0.2]
-size = [1.0, 0.8, 0.2]
-color = ["sky-5"]
-hot = "white"
-brightness = [8.0, 6.0, 0.0]
-cover = 0.4
-
+# A light in the hand as it folds the air.
 [emitters.pf-hand-light]
 kind = "light"
 at = "hand"
@@ -6121,42 +6096,7 @@ size = [3.0]
 color = ["sky-6"]
 brightness = [0.8, 0.0]
 
-# The creases fall in on the target from twice as wide and lock.
-[emitters.pf-fold-top]
-kind = "mesh"
-mesh = "cone"
-sprite = "seam-line"
-at = "feet"
-offset = [0.0, 2.55, 0.0]
-scale = [1.45, 1.55, 1.45]
-uv_tile = [4.0, 1.0]
-tilt = 180.0
-pin = true
-life = [0.16, 0.16]
-size = [1.9, 1.5, 1.0]
-brightness = [2.0, 8.0, 16.0]
-color = ["sky-5"]
-hot = "white"
-cover = 0.5
-distort = 0.01
-
-[emitters.pf-fold-low]
-kind = "mesh"
-mesh = "cone"
-sprite = "seam-line"
-at = "feet"
-offset = [0.0, -0.6, 0.0]
-scale = [1.45, 1.6, 1.45]
-uv_tile = [4.0, 1.0]
-pin = true
-life = [0.16, 0.16]
-size = [1.9, 1.5, 1.0]
-brightness = [2.0, 8.0, 16.0]
-color = ["sky-5"]
-hot = "white"
-cover = 0.5
-distort = 0.01
-
+# The crystal falls in on the target from twice as wide and locks.
 [emitters.pf-fold]
 kind = "mesh"
 mesh = "crystal"
@@ -6195,22 +6135,6 @@ color = ["sky-5"]
 hot = "white"
 brightness = [7.0, 2.5]
 alpha = [1.0, 0.0]
-cover = 0.4
-
-[emitters.pf-crease]
-kind = "sprite"
-sprite = "seam-line"
-at = "origin"
-align = "upright"
-offset = [0.0, 0.2, 0.0]
-delay_ms = 100
-pin = true
-life = [0.24, 0.24]
-size = [3.4, 3.2, 2.6]
-color = ["sky-5"]
-hot = "white"
-brightness = [14.0, 7.0, 0.5]
-distort = 0.02
 cover = 0.4
 
 [emitters.pf-glass]
@@ -6312,43 +6236,6 @@ uv_tile = [0.7, 0.7]
 size = [1.6]
 color = ["night-1"]
 facet = 1.0
-
-[emitters.pf-edge-top]
-kind = "mesh"
-mesh = "cone"
-sprite = "seam-line"
-at = "feet"
-offset = [0.0, 2.55, 0.0]
-scale = [1.45, 1.55, 1.45]
-uv_tile = [4.0, 1.0]
-tilt = 180.0
-life = [2.0, 2.0]
-size = [1.0]
-brightness = [2.6]
-color = ["sky-4"]
-hot = "sky-8"
-cover = 0.5
-distort = 0.012
-noise_scale = 5.0
-dissolve = [0.5]
-
-[emitters.pf-edge-low]
-kind = "mesh"
-mesh = "cone"
-sprite = "seam-line"
-at = "feet"
-offset = [0.0, -0.6, 0.0]
-scale = [1.45, 1.6, 1.45]
-uv_tile = [4.0, 1.0]
-life = [2.0, 2.0]
-size = [1.0]
-brightness = [2.0]
-color = ["sky-4"]
-hot = "sky-8"
-cover = 0.5
-distort = 0.012
-noise_scale = 5.0
-dissolve = [0.5]
 
 [emitters.pf-splinters]
 kind = "mesh"
