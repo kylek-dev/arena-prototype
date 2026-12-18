@@ -87,16 +87,19 @@ auras = 48
 auras_per_unit = 3
 ground = 16
 # The second generation (ADR 0130): live particles at once (the oldest
-# goes), and sprites and mesh effects drawn a frame (the rest skipped).
-particles = 1200
-fx_sprites = 192
-fx_meshes = 48
+# goes), and sprites, and meshes and ribbons, drawn a frame (the rest skipped).
+particles = 2400
+fx_sprites = 384
+fx_meshes = 96
 
 # The second generation's painted sprites and effect shapes (ADR 0130):
 # `texture` is `layers` squares of `layer_size` pixels stacked top to
 # bottom (scripts/vfx/make_effect_textures.py; red heat, green erosion,
 # alpha coverage), `noise` always first, and `shapes` one mesh per shape
 # (scripts/vfx/build_vfx_shapes.py). Emitters name a layer as `sprite`.
+# Flipbook sheets (ADR 0132) are optional: `sheets = "vfx/sheets.png"`,
+# squares of `sheet_size` stacked the same way, and `sheet_layers = [{ name
+# = "fire-burst", grid = 4 }]` with a grid of 4 or 8 cells a side.
 [fx_assets]
 texture = "vfx/effects.png"
 layer_size = 256
@@ -1382,6 +1385,34 @@ look = "tear"
 # `accent`, `white`, or a palette swatch. Sizes are metres across; curves
 # run over a particle's life (or a cast's progress, `over = "progress"`).
 # Sprites are layers of `[fx_assets]`; the shapes are assets/vfx/shapes.glb.
+#
+# Since ADR 0132 an emitter may also have:
+#
+#   delay_ms    starts it that long after its moment (cast.flash, impact,
+#               swing and trail only), and `pin = true` leaves it where the
+#               moment began.
+#   sprite      a flipbook sheet of `sheet_layers`: `fps = 0` plays it once
+#               over the life, above 0 loops it.
+#   cover       0 to 1: an added element also hides that much of what is
+#               behind it, so its colour holds on the pale floor. `wash`,
+#               0 to 1: `hot` falls on a painted one (smoke) as light.
+#   kind        "ribbon": a strip along the moment's line, or with `arc`
+#               (degrees) and `radius` swept round its point. `size` and
+#               `color` run from head to tail. `length` (metres from the
+#               head, 0 for all of it), `tip` (metres the head takes to
+#               widen), `uv_metres` (metres a tile of the sprite covers),
+#               `wobble`, `wobble_speed`, `tail_dissolve`.
+#               "light": a point light. `size` its range in metres,
+#               `brightness` 1 about two thirds of the sun at 4 m. Put it
+#               off the body (`offset`): from inside one it lights only the
+#               floor and others.
+#   align       "path": a sprite laid on the floor along the moment's line.
+#   blend       "warp": bends the scene behind by `distort`; `brightness`
+#               (0 unless given) tints it toward `color`, `edge` lights its
+#               rim in `hot`. A faint added sprite on WebGL2.
+#
+# and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
+# its `cast` a `shake`.
 
 # -- At the hand, as a cast fills or looses
 

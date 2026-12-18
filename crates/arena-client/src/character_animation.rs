@@ -453,7 +453,9 @@ pub(crate) fn animate(
             controller.current = Some(playback.clip);
         }
         if let Some(active) = player.animation_mut(index) {
-            active.set_speed(playback.speed);
+            // A heavy blow holds both characters a moment (ADR 0132).
+            let held = practice.vfx.holds(actor);
+            active.set_speed(if held { 0.0 } else { playback.speed });
             if matches!(playback.clip, Clip::Jump | Clip::JumpStart | Clip::JumpLand) {
                 // Speed zero, not pause(): paused clips bypass transition cleanup.
                 active.seek_to(playback.seek.unwrap_or_default());

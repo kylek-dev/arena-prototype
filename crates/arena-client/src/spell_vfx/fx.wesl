@@ -12,6 +12,11 @@
 // buffers, compute or bindless arrays: the same code runs on WebGPU and
 // WebGL2.
 import bevy_pbr::render::mesh_view_bindings::view;
+// A warp (`WARP`) reads the scene behind it, drawn so far.
+@if(WARP) import bevy_pbr::render::mesh_view_bindings::{
+    view_transmission_texture,
+    view_transmission_sampler,
+};
 
 struct Vertex {
     @location(0) position: vec3<f32>,
@@ -82,6 +87,22 @@ fn flipbook(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, layer: i32, sheet: vec4
     return mix(a, b, f32(sheet.w) / 255.0);
 }
 
+// The farthest a warp bends, as a share of the view's height.
+@if(WARP) const BEND_LIMIT: f32 = 0.12;
+
+// The scene `bend` (in the sprite's UVs, whose screen gradients are `dx` and
+// `dy`) away from the pixel at `frag`: so the same emitter bends as far, in
+// metres, near and far.
+@if(WARP)
+fn behind(frag: vec2<f32>, bend: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec3<f32> {
+    let pixels = bend / max(max(length(dx), length(dy)), 1e-5);
+    let limit = view.viewport.w * BEND_LIMIT;
+    let away = pixels * min(1.0, limit / max(length(pixels), 1e-3));
+    let uv = (frag + away - view.viewport.xy) / view.viewport.zw;
+    let inside = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
+    return textureSampleLevel(view_transmission_texture, view_transmission_sampler, inside, 0.0).rgb;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let layer = i32(in.params.x + 0.5);
@@ -98,6 +119,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let bend = (noise.rg - vec2<f32>(0.5, 0.5)) * distort;
     // Gradients first, outside the branch: which array is read differs
     // from element to element.
+    // A warp keeps its shape: its noise bends the scene, not the sprite.
+    @if(WARP)
+    let uv = in.uv;
+    @else
     let uv = in.uv + bend;
     let dx = dpdx(uv);
     let dy = dpdy(uv);
@@ -120,9 +145,25 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let band = (1.0 - smoothstep(dissolve, dissolve + 0.14, erode)) * keep * eroding;
 
     let coverage = clamp(sprite.a * keep * in.body.a, 0.0, 1.0);
-    let heat = clamp(sprite.r, 0.0, 1.0);
-    let colour = mix((in.body.rgb + in.hot.rgb * wash) * lit, in.hot.rgb, heat * heat) + in.hot.rgb * band * in.hot.a;
-    // The white-hot heart of added light covers half as much: it adds.
-    let hold = cover * (1.0 - 0.5 * heat * (1.0 - painted));
-    return vec4<f32>(colour * coverage, coverage * hold);
+    @if(WARP)
+    {
+        // Every part of the sprite bends by the noise and, like a facet, by
+        // its own shade; its rim (where its coverage falls off) and the
+        // eroding band glow.
+        let facet = (sprite.g - 0.5) * vec2<f32>(1.0, -0.6) * distort;
+        let scene = behind(in.clip.xy, bend + facet, dx, dy);
+        let tint = in.params.w;
+        let seen = mix(scene, in.body.rgb * max(tint, 1.0), clamp(tint, 0.0, 1.0));
+        let shape = sprite.a * keep;
+        let rim = 4.0 * shape * (1.0 - shape) + band;
+        return vec4<f32>((seen + in.hot.rgb * rim * in.hot.a) * coverage, coverage);
+    }
+    @else
+    {
+        let heat = clamp(sprite.r, 0.0, 1.0);
+        let colour = mix((in.body.rgb + in.hot.rgb * wash) * lit, in.hot.rgb, heat * heat) + in.hot.rgb * band * in.hot.a;
+        // The white-hot heart of added light covers half as much: it adds.
+        let hold = cover * (1.0 - 0.5 * heat * (1.0 - painted));
+        return vec4<f32>(colour * coverage, coverage * hold);
+    }
 }

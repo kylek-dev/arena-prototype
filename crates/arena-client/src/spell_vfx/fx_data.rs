@@ -22,6 +22,8 @@ const MAX_SIZE: f32 = 12.0;
 const MAX_LENGTH: f32 = 60.0;
 /// A light's longest range.
 const MAX_REACH: f32 = 20.0;
+/// Longer than this a frozen character reads as a stutter.
+const MAX_HIT_PAUSE_MS: u32 = 120;
 const MAX_SPEED: f32 = 200.0;
 const MAX_MS: u32 = 5_000;
 const MAX_LIFE: f32 = 5.0;
@@ -141,6 +143,10 @@ pub(crate) struct CastMoment {
     #[serde(default)]
     pub flash: Option<Vec<String>>,
     pub flash_ms: u32,
+    /// How hard the view shakes as the cast is released (an instant one's
+    /// flash, a timed one's completion), 0 to 1.
+    #[serde(default)]
+    pub shake: f32,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -162,6 +168,15 @@ pub(crate) struct ImpactMoment {
     pub duration_ms: u32,
     #[serde(default)]
     pub periodic: f32,
+    /// How hard the view shakes as it lands, 0 to 1 (a pulse over time by
+    /// its `periodic` share of it).
+    #[serde(default)]
+    pub shake: f32,
+    /// How long a direct blow freezes the struck character's animation and
+    /// its caster's, in milliseconds. Their animation alone: they move,
+    /// cast and turn as ever.
+    #[serde(default)]
+    pub hit_pause_ms: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -209,13 +224,19 @@ pub(crate) enum Kind {
     Light,
 }
 
-/// How an element blends: added light, or painted over (smoke).
+/// How an element blends: added light, painted over (smoke), or bending
+/// what is behind it.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Blend {
     #[default]
     Add,
     Alpha,
+    /// Bends the scene behind it (the ground, the units: not other effects)
+    /// by its noise times `distort`, like hot air or glass; `brightness` (0
+    /// unless given) tints that toward `color`, and `edge` lights its rim
+    /// in `hot`. On WebGL2, a faint added sprite instead.
+    Warp,
 }
 
 /// Where on its moment an element sits.
@@ -461,8 +482,8 @@ pub(crate) struct EmitterFile {
     /// The colour where the sprite is hottest.
     #[serde(default = "core")]
     pub hot: String,
-    #[serde(default = "ones")]
-    pub brightness: Vec<f32>,
+    #[serde(default)]
+    pub brightness: Option<Vec<f32>>,
     #[serde(default = "ones")]
     pub alpha: Vec<f32>,
     /// Erosion threshold by noise, 0 (whole) to 1 (gone).
@@ -543,6 +564,18 @@ pub(crate) struct EmitterFile {
     /// element, 0 to 1, where its sheet's blue channel is lit.
     #[serde(default)]
     pub wash: f32,
+}
+
+impl EmitterFile {
+    /// Its brightness curve: 1 unless given, but 0 for a warp, whose
+    /// brightness is how far it tints what it bends.
+    fn brightness(&self) -> &[f32] {
+        match &self.brightness {
+            Some(keys) => keys,
+            None if self.blend == Blend::Warp => &[0.0],
+            None => &[1.0],
+        }
+    }
 }
 
 const fn cone() -> f32 {
@@ -765,6 +798,11 @@ pub(crate) struct Moments {
     pub ground: Vec<u16>,
     pub trail: Vec<u16>,
     pub swing: Vec<u16>,
+    /// How hard the view shakes as a cast is released and as it lands.
+    pub cast_shake: f32,
+    pub impact_shake: f32,
+    /// Seconds a direct blow freezes both characters' animation.
+    pub hit_pause: f32,
 }
 
 /// The 0122 parts a new-form look stands for, so the events decide when it
@@ -890,7 +928,7 @@ pub(crate) fn resolve_emitters(
             color,
             colors: e.color.len().clamp(1, MAX_KEYS) as u8,
             hot: Hue::parse(&e.hot).unwrap_or(Hue::Core),
-            brightness: Curve::new(&e.brightness),
+            brightness: Curve::new(e.brightness()),
             alpha: Curve::new(&e.alpha),
             dissolve: Curve::new(&e.dissolve),
             distort: e.distort,
@@ -965,6 +1003,12 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .as_ref()
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
+        cast_shake: look.cast.as_ref().map_or(0.0, |cast| cast.shake),
+        impact_shake: look.impact.as_ref().map_or(0.0, |impact| impact.shake),
+        hit_pause: look
+            .impact
+            .as_ref()
+            .map_or(0.0, |impact| impact.hit_pause_ms as f32 / 1000.0),
     }
 }
 
@@ -1270,7 +1314,7 @@ pub(crate) fn check_emitter(
     curve(
         errors,
         &format!("{at}.brightness"),
-        &e.brightness,
+        e.brightness(),
         0.0,
         MAX_BRIGHTNESS,
     );
@@ -1349,6 +1393,7 @@ pub(crate) fn check_look(
             1,
             MAX_MS,
         );
+        range(errors, &format!("{at}.cast.shake"), cast.shake, 0.0, 1.0);
         lists.push(("cast.emit", &cast.emit, None));
         if let Some(flash) = &cast.flash {
             lists.push(("cast.flash", flash, Some(cast.flash_ms)));
@@ -1391,6 +1436,20 @@ pub(crate) fn check_look(
             impact.periodic,
             0.0,
             1.0,
+        );
+        range(
+            errors,
+            &format!("{at}.impact.shake"),
+            impact.shake,
+            0.0,
+            1.0,
+        );
+        count(
+            errors,
+            &format!("{at}.impact.hit_pause_ms"),
+            impact.hit_pause_ms,
+            0,
+            MAX_HIT_PAUSE_MS,
         );
         lists.push(("impact.emit", &impact.emit, Some(impact.duration_ms)));
     }

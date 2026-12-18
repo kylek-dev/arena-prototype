@@ -23,8 +23,8 @@
 //! the Tidesinger's Call and Response). Every effect list has a
 //! fixed capacity from the registry's limits (the oldest goes first), and
 //! all of it is written into one additive, unlit mesh rebuilt in reused
-//! buffers: no entity or allocation churn, no lights (WebGL2 keeps one),
-//! one draw.
+//! buffers: no entity or allocation churn, no lights, one draw. (The
+//! second generation, `fx`, has a few lights and a second mesh of its own.)
 //!
 //! A look may also sweep a weapon's arc around its caster, tint itself
 //! apart from its school and ask the caster's character for a clip
@@ -174,6 +174,9 @@ pub(crate) struct Impact {
     /// where the blow came from ([`Began::line`]). `None` for a pulse over
     /// time, a burst of the unit's own, or a hidden caster's blow.
     pub actor: Option<usize>,
+    /// Whether it is a blow landing, not a pulse over time or a burst of
+    /// the unit's own: only a blow holds the characters (`hit_pause_ms`).
+    direct: bool,
     seed: u32,
     age: f32,
     /// Where it began, taken on the first frame it is drawn.
@@ -283,7 +286,16 @@ pub(crate) struct Effects {
     /// The second-generation effects (ADR 0130): the particle pool and
     /// this frame's sprites and meshes.
     pub(crate) fx: Fx,
+    /// How long each unit's animation stays frozen by a blow, in seconds,
+    /// by actor ([`Effects::holds`]).
+    holds: Vec<f32>,
+    /// The shakes asked of the view since it was last drawn: how hard, and
+    /// where.
+    shakes: Vec<(f32, Vec3)>,
 }
+
+/// Shakes kept for one frame; more would add nothing to a full one.
+const SHAKES: usize = 16;
 
 impl Default for Effects {
     fn default() -> Self {
@@ -327,6 +339,19 @@ fn push_impact(list: &mut Vec<Impact>, cap: usize, impact: Impact) {
 }
 
 impl Effects {
+    /// Whether a blow holds `actor`'s animation where it is (`hit_pause_ms`
+    /// of a look's impact). Its character alone: nothing it does waits.
+    pub(crate) fn holds(&self, actor: usize) -> bool {
+        self.holds.get(actor).is_some_and(|&left| left > 0.0)
+    }
+
+    /// Asks the view to shake by `amount` for something `at`.
+    fn shake(shakes: &mut Vec<(f32, Vec3)>, amount: f32, at: Vec3) {
+        if amount > 0.0 {
+            push_capped(shakes, SHAKES, (amount, at));
+        }
+    }
+
     pub(crate) fn new(limits: Limits) -> Self {
         Self {
             limits,
@@ -342,6 +367,8 @@ impl Effects {
             returning: Vec::with_capacity(limits.projectiles),
             claws: Vec::with_capacity(crate::MAX_ACTORS),
             completed: Vec::with_capacity(crate::MAX_ACTORS),
+            holds: Vec::with_capacity(crate::MAX_ACTORS),
+            shakes: Vec::with_capacity(SHAKES),
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
@@ -440,6 +467,7 @@ impl Effects {
             of,
             scale,
             actor: None,
+            direct: false,
             seed,
             age: 0.0,
             began: None,
@@ -455,6 +483,7 @@ impl Effects {
             of,
             scale: 1.0,
             actor: actor.filter(|&actor| actor != unit),
+            direct: true,
             seed,
             age: 0.0,
             began: None,
@@ -797,6 +826,9 @@ pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId
     let tick = practice.arena.tick();
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
+    if spell.spell().cast_ticks > 0 {
+        released(practice, actor, spell);
+    }
     paid_in_health(practice, actor, spell);
 }
 
@@ -1067,6 +1099,22 @@ fn seed(tick: u64, actor: usize, target: usize, spell: SpellId) -> u32 {
     )
 }
 
+/// Shakes the view as a shown `actor` releases `spell`, when its look asks
+/// (`cast.shake`): an instant one's flash, a timed one's completion.
+fn released(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let registry = Registry::embedded();
+    let Some(moments) = &registry.look(spell).fx else {
+        return;
+    };
+    if moments.cast_shake <= 0.0 || !practice.shows(actor) {
+        return;
+    }
+    if let Some(fighter) = practice.arena.fighters().get(actor) {
+        let at = crate::world(fighter.position) + Vec3::Y * registry.body.chest;
+        Effects::shake(&mut practice.vfx.shakes, moments.cast_shake, at);
+    }
+}
+
 /// What `actor`'s instant `spell` draws on its caster, once a tick, when
 /// the viewer sees the caster: the brief hand glow of its cast part, the
 /// sweep of its swing part, and the clip its look asks for.
@@ -1086,6 +1134,7 @@ fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if !practice.vfx.first((tick, actor, usize::MAX, spell)) {
         return;
     }
+    released(practice, actor, spell);
     if parts.cast.is_some() {
         let limit = practice.vfx.limits.flashes;
         push_capped(
@@ -1274,12 +1323,14 @@ pub(crate) fn draw(
     time: Res<Time>,
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
+    mut warps: Query<(&fx::WarpBatch, &mut Visibility), (Without<Batch>, Without<fx::FxBatch>)>,
     shapes: Option<Res<fx::Shapes>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut shake: Option<ResMut<crate::camera_shake::CameraShake>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     fighters: Query<(&FighterVisual, &GlobalTransform)>,
     mut geometry: Local<Geometry>,
-    mut fx_geometry: Local<fx::FxGeometry>,
+    (mut fx_geometry, mut warp_geometry): (Local<fx::FxGeometry>, Local<fx::FxGeometry>),
     mut drawn: Local<Drawn>,
 ) {
     let Ok((batch, mut visibility)) = batches.single_mut() else {
@@ -1309,6 +1360,11 @@ pub(crate) fn draw(
         (time.delta_secs(), time.elapsed_secs()),
         &mut geometry,
     );
+    for (amount, at) in practice.vfx.shakes.drain(..) {
+        if let Some(shake) = &mut shake {
+            shake.add(amount, at);
+        }
+    }
     // Behind the loading overlay a sample star is drawn so the pipeline is
     // compiled before the first real spell.
     if geometry.is_empty() && startup.sweep().is_some() {
@@ -1338,34 +1394,50 @@ pub(crate) fn draw(
         return;
     };
     fx_geometry.clear();
+    warp_geometry.clear();
     if let Some(shapes) = shapes {
         let fx_view = fx::View {
             eye: view.eye,
             right: view.right,
             up: view.up,
         };
-        practice.vfx.fx.write(
-            Registry::embedded(),
-            &shapes,
-            &fx_view,
-            time.elapsed_secs(),
-            &mut fx_geometry,
-        );
+        let (registry, now) = (Registry::embedded(), time.elapsed_secs());
+        let fx = &mut practice.vfx.fx;
+        fx.write(registry, &shapes, &fx_view, now, &mut fx_geometry);
+        fx.write_warps(registry, &shapes, &fx_view, now, &mut warp_geometry);
     }
-    if fx_geometry.is_empty() && startup.sweep().is_some() {
-        fx_geometry.sample(view.eye + Vec3::from(camera.forward()) * 4.0);
+    let sample = view.eye + Vec3::from(camera.forward()) * 4.0;
+    let sweeping = startup.sweep().is_some();
+    if fx_geometry.is_empty() && sweeping {
+        fx_geometry.sample(sample);
     }
-    let next = if fx_geometry.is_empty() {
+    show(&fx_geometry, &fx_batch.0, &mut fx_visibility, &mut meshes);
+    // None of these on WebGL2.
+    if let Ok((batch, mut visibility)) = warps.single_mut() {
+        if warp_geometry.is_empty() && sweeping {
+            warp_geometry.sample(sample);
+        }
+        show(&warp_geometry, &batch.0, &mut visibility, &mut meshes);
+    }
+}
+
+/// Puts `geometry` into the effect mesh at `handle`, hidden while there is
+/// none.
+fn show(
+    geometry: &fx::FxGeometry,
+    handle: &Handle<Mesh>,
+    visibility: &mut Mut<Visibility>,
+    meshes: &mut Assets<Mesh>,
+) {
+    let next = if geometry.is_empty() {
         Visibility::Hidden
     } else {
-        if let Some(mut mesh) = meshes.get_mut(&fx_batch.0) {
-            fx_geometry.write(&mut mesh);
+        if let Some(mut mesh) = meshes.get_mut(handle) {
+            geometry.write(&mut mesh);
         }
         Visibility::Visible
     };
-    if *fx_visibility != next {
-        *fx_visibility = next;
-    }
+    visibility.set_if_neq(next);
 }
 
 /// The companion at `actor`, while it stands, if its kind has order looks
@@ -2320,6 +2392,7 @@ fn build_rest(
                     of: Of::Spell(shot.spell),
                     scale: 1.0,
                     actor: Some(shot.actor),
+                    direct: true,
                     seed: shot.seed,
                     age: 0.0,
                     began: None,
@@ -2417,6 +2490,10 @@ fn build_rest(
     effects.returning = returning;
 
     // Impacts: a flash and shards flying out from the struck unit's chest.
+    let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
+    for left in holds.iter_mut() {
+        *left = (*left - dt).max(0.0);
+    }
     effects.impacts.retain_mut(|impact| {
         let Some(look) = registry.look_of(impact.of) else {
             return false;
@@ -2453,6 +2530,17 @@ fn build_rest(
                     .map(|caster| (hand(registry, caster), chest(registry, unit)));
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);
+                }
+                Effects::shake(shakes, moments.impact_shake * impact.scale, ctx.origin);
+                if impact.direct && moments.hit_pause > 0.0 {
+                    // Its caster too, when it is one the viewer sees.
+                    let caster = impact.actor.filter(|_| line.is_some());
+                    for actor in [Some(impact.unit), caster].into_iter().flatten() {
+                        if holds.len() <= actor {
+                            holds.resize(actor + 1, 0.0);
+                        }
+                        holds[actor] = holds[actor].max(moments.hit_pause);
+                    }
                 }
                 Began {
                     place: ctx.place(),

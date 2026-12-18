@@ -8,6 +8,7 @@ mod appearance;
 mod bond_tether;
 pub mod builder;
 mod camera;
+mod camera_shake;
 mod cast_ends;
 mod character;
 mod character_animation;
@@ -714,7 +715,7 @@ fn setup(
         ));
     }
     let focus = world(practice.arena.fighters()[0].position) + Vec3::Y;
-    commands.spawn((
+    let mut camera = commands.spawn((
         Camera3d::default(),
         bevy::camera::Hdr,
         Tonemapping::Reinhard,
@@ -723,6 +724,15 @@ fn setup(
         platform::read_graphics().msaa(),
         Transform::from_translation(focus + Vec3::new(0.0, 7.8, 10.3)).looking_at(focus, Vec3::Y),
     ));
+    if !graphics::webgl2() {
+        // Spell effects that bend what is behind them read a copy of the
+        // scene, made only while one shows. From the start, because every
+        // mesh's pipeline depends on it.
+        camera.insert(bevy::pbr::ScreenSpaceTransmission {
+            steps: 1,
+            quality: bevy::pbr::ScreenSpaceTransmissionQuality::Low,
+        });
+    }
 }
 /// Applies a map revision from the browser editor. A valid, different map
 /// becomes active (rebuilding the venue); the round continues when every

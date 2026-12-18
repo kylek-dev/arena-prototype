@@ -4,7 +4,7 @@
 //! look id>` on the web build, or natively with `cargo run -p
 //! arena-proclab -- --vfx-lab <id> --window` (which also reloads
 //! assets/data/visuals.toml and the effect textures when they change on
-//! disk). `--out sheet.png` takes frames of every look offscreen into a
+//! disk, or the file `ARENA_VISUALS` names). `--out sheet.png` takes frames of every look offscreen into a
 //! contact sheet instead.
 //!
 //! Every loop seats a fresh round: the caster (actor 0) of the look's

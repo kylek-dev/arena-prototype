@@ -116,11 +116,11 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     }
     // The new limits too.
     mentions(
-        &refused("particles = 1200", "particles = 0"),
+        &refused("particles = 2400", "particles = 0"),
         &["limits.particles"],
     );
     mentions(
-        &refused("fx_meshes = 48", "fx_meshes = 100000"),
+        &refused("fx_meshes = 96", "fx_meshes = 100000"),
         &["limits.fx_meshes"],
     );
 }
