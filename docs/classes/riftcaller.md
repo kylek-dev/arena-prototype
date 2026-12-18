@@ -62,10 +62,17 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Seam Collapse*: each Tear's circle flares as a burning ring with
     seams racing in; bursts on those caught; an ember ribbon behind each
     one pulled.
-  - *Seamrend*: a chest flare, then a split seam spiralling up the body,
-    seams and embers flying off it, for the 12 s.
-  - *Ashfall Breach*: a burning ring, embers raining into it under a pall
-    of smoke, falling embers on each enemy struck each second.
+  - *Seamrend*: the caster splits open along one tall white line, fire and
+    sparks thrown off it and a wave of bent air going out; then three tall
+    bright seams stand open round the body and turn slowly, each in its own
+    glow, over a cracked floor with low smoky licks, for the 12 s. The legs
+    stay in view.
+  - *Ashfall Breach*: a ragged black wound tears open in the air over the
+    circle, fire smouldering deep inside it and smoke boiling out; burning
+    rock, black ash and rags of fire fall out of it for the 4 s, the floor
+    cracking with heat where they land. The side-coloured ring is the clean
+    line at the true 4 m edge, a burnt line smouldering just inside it. Each
+    second a fall of fire comes down on each enemy struck.
   - *Fold Shut*: while the 1 s cast fills, tall cold tears and bent panes
     of air draw in on the target from all round; then space snaps shut
     along one thin upright line of white light through it, fire shearing
@@ -97,7 +104,9 @@ with the faster recipe (2026-12-14). What is implemented:
     backwards about the ally's shoulders.
   - *Bent Haven*: a slow ring on the floor and a faint dome over the 5 m,
     motes rising; motes bending about each unit inside.
-  - *Brimming*: sparks jumping and small flames at the head and shoulders.
+  - *Brimming*: power held in: dim seams breathing on the chest, the back
+    and the forearms, a warm light on the body and a few slow embers. No
+    flames, and nothing over the face; the quietest of the kit's fire looks.
   - **Tears**: each stands as the sliver whose edge is its side's colour
     (teal for the viewer's team, ember for the other, `anchor_markers.rs`)
     around a white-blue seam over a violet glow, sparks drifting; every
