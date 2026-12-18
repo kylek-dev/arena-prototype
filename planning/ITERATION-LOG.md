@@ -2613,3 +2613,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** by the coordinating agent, after the above. A doc line of the removed `grounded` option still dangled in the generated spell types: removed. A jump pressed on the teleport's own tick had only Shadeslip's test: now one for the caster, a moved target and both units of a swap, which fails if the landing drops the jump. Again after the fixes: `run-critics.sh --smoke --wasm` exit 0 (2060 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 936 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 and WebGPU WASM clippy clean; `tsc --noEmit` and `vite build` into a temporary folder, as the user's running game serves this worktree's `dist`).
 - **Learnings:** A test that walks every ability's effects in the data and fails for one it does not name keeps a rule like this true for later kits.
 - **Next Recommended Slice:** `auto/refresh-keeps-cooldowns`.
+
+## 2026-12-18 — A refresh mid match keeps and shows every cooldown
+- **Branch / Commit:** `auto/refresh-keeps-cooldowns`
+- **Base / PR:** `auto/teleports-stay-grounded`, stacked
+- **Lane:** A (session, socket and action bar tests) + B (the bar after a reload, pending human review)
+- **Task:** The user's playtest note "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine" ([BACKLOG.md](BACKLOG.md)).
+- **Changes:** The match server already kept a seat's whole fighter, so nothing could be gained; tests now pin it. One display was wrong: a refreshed page forgot its spent free casts and showed a spent Shadeslip ready under a running Shade Pact. `ServerMessage::FreeCastsSpent` (variant 11, `PROTOCOL_VERSION` 47) tells a joining player its own, right after `Welcome`. ADR 0114 changed, ADR 0044 noted. The hub still starts a refreshed page afresh.
+- **Checks Observed:** the bar test failed with the client ignoring the message ("shown free, held by the server"), the two server tests with the server not sending it, and the tick-for-tick test with an attach that cleared cooldowns (a guard: the server had no such bug); all pass now. `run-critics.sh --smoke --wasm` exit 0 (2065 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 937 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 WASM clippy); WebGPU WASM clippy clean; `tsc --noEmit` and `vite build` pass with the output in a temporary folder, for the reason in the entry above.
+- **Fresh-Eyes Review:** by the coordinating agent, after this entry.
+- **Learnings:** State the client works out from events dies with the page; whatever the HUD shows from it must be told again on joining.
+- **Next Recommended Slice:** the second free Shadeslip on Shade Pact's last tick ([BACKLOG.md](BACKLOG.md)).
