@@ -121,6 +121,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     @if(WARP)
     let bender = packed / 256;
     @if(WARP)
+    let crossed = textureSample(layers, layers_sampler, in.noise_uv + vec2<f32>(0.37, 0.61), 0);
+    @if(WARP)
     let surface = textureSample(layers, layers_sampler, in.noise_uv, bender);
     let shift = (noise.rg - vec2<f32>(0.5, 0.5)) * distort;
     // Gradients first, outside the branch: which array is read differs
@@ -153,18 +155,17 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let coverage = clamp(sprite.a * keep * in.body.a, 0.0, 1.0);
     @if(WARP)
     {
-        // The scene bends by the red and green of the `bend` layer, a slope
-        // about a half (the noise, unless the emitter names another), and
-        // like a facet by the sprite's own shade. Its rim (where its
-        // coverage falls off), the eroding band and the lines where a
-        // named layer catches the light glow.
-        let facet = (sprite.g - 0.5) * vec2<f32>(1.0, -0.6);
-        let slope = surface.rg - vec2<f32>(0.5, 0.5);
-        let scene = behind(in.clip.xy, (slope + facet) * distort, dx, dy);
+        // The scene bends by the red and green of the layer `bend` names, a
+        // slope about a half, else by two reads of the smooth noise. Its
+        // rim (where its coverage falls off), the eroding band and the
+        // lines where a named layer catches the light glow.
+        let named = f32(min(bender, 1));
+        let slope = mix(vec2<f32>(noise.r, crossed.r), surface.rg, named) - vec2<f32>(0.5, 0.5);
+        let scene = behind(in.clip.xy, slope * distort, dx, dy);
         let tint = in.params.w;
         let seen = mix(scene, in.body.rgb * max(tint, 1.0), clamp(tint, 0.0, 1.0));
         let shape = sprite.a * keep;
-        let rim = 4.0 * shape * (1.0 - shape) + band + surface.a * f32(min(bender, 1));
+        let rim = 4.0 * shape * (1.0 - shape) + band + surface.a * named;
         return vec4<f32>((seen + in.hot.rgb * rim * in.hot.a) * coverage, coverage);
     }
     @else

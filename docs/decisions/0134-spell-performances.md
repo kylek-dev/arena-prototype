@@ -48,7 +48,7 @@ The curves are 16-bit normalized quaternions with keys dropped where a straight 
 ## Consequences
 
 - Two authored times (hold, length) exist twice, in the keys and in `SPELL_CLIPS`; a Rust test reads the shipped libraries and fails if they differ.
-- The effects still start from one fixed hand point, `[body].hand` in `visuals.toml`, on the caster's left. These clips hold the bolt in the right hand, and the rip and the fold between both. A hand point per clip was left out here because the effect code is being rewritten on another branch; the measured points are in [assets/animations/casting/README.md](../../assets/animations/casting/README.md).
+- The effects sit at these hands: the points measured in [assets/animations/casting/README.md](../../assets/animations/casting/README.md) are `[body.hands]` in `visuals.toml`, held and striking ([ADR 0132](0132-cinematic-spell-vfx.md)).
 
 ## Evidence
 
