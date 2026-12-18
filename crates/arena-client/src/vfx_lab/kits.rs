@@ -13,7 +13,7 @@ use crate::palette;
 /// One fighter's look: an option id per group the kit offers (a group not
 /// named takes its first option with nothing on, or its first), and the
 /// palette swatches its skin and hair are tinted to.
-struct Look {
+pub(super) struct Look {
     body: &'static str,
     options: &'static [(&'static str, &'static str)],
     skin: palette::Swatch,
@@ -22,7 +22,7 @@ struct Look {
 
 /// The caster (the game's default look), its enemy, its ally and the enemy
 /// out of the way.
-const LOOKS: [Look; 4] = [
+pub(super) const LOOKS: [Look; 4] = [
     Look {
         body: "male",
         options: &[("hair", "Hair_SweptBack"), ("brows", "Brows_Natural")],
@@ -66,8 +66,9 @@ fn tint(swatch: palette::Swatch, atlas: [f32; 3]) -> Value {
 }
 
 /// The roster the client's appearance channel takes, from the manifest
-/// `scripts/prepare_character.py` writes.
-pub(super) fn roster(assets: &Path) -> Result<String, String> {
+/// `scripts/prepare_character.py` writes, for `fighters` of them: past the
+/// fourth the looks come round again.
+pub(super) fn roster(assets: &Path, fighters: usize) -> Result<String, String> {
     let path = assets.join("character.json");
     let text =
         std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -76,6 +77,8 @@ pub(super) fn roster(assets: &Path) -> Result<String, String> {
     let kits = manifest["kits"].as_array().map_or(&[][..], Vec::as_slice);
     let specs = LOOKS
         .iter()
+        .cycle()
+        .take(fighters)
         .map(|look| {
             let kit = kits
                 .iter()
