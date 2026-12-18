@@ -2626,6 +2626,9 @@ mod fx_schema;
 // --- its cinematic extensions (ADR 0132) ---
 mod cinematic;
 
+// --- openings and endings (ADR 0132) ---
+mod edges;
+
 // --- the Riftcaller (Phase 3 step e) ---
 mod riftcaller;
 

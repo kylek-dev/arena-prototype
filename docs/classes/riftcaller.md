@@ -109,11 +109,12 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Interstice*: the air breaks and the caster stands before a ragged black
     hole in it, plates of dark glass with thin cold edges standing out all
     round and slivers hanging about the body: "cannot be hit" from either
-    side. It always lies behind the body, never over it, and goes at once
-    when the 4 s end.
+    side. It always lies behind the body, never over it. As it ends the
+    hole falls in on itself and the plates snap and drop.
   - *Warp Mantle*: one cut drawn round the caster, from which three tall
     blades of black glass open and turn evenly apart for the 8 s, wide gaps
-    between them: guarded, not sealed.
+    between them: guarded, not sealed. They shatter when it ends or is
+    taken.
   - *Reknit*: a dark upright wound on the body, pulled shut by four short
     bright stitches one after another, smaller on each pulse; the scar
     glimmers faintly while it heals over time. Nothing circles the body.
@@ -130,7 +131,9 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Bent Haven*: a cold line lying along the true 5 m edge and great broken
     plates of faint glass drifting round it, dense by the floor and all but
     gone overhead, the floor inside left clear; two low splinters and a few
-    rising flecks about each unit it holds.
+    rising flecks about each unit it holds. It knits up out of the crack as
+    it opens; as it ends the plates break and drop and the rim goes to
+    pieces.
   - *Brimming*: power held in: dim seams breathing on the chest, the back
     and the forearms, a warm light on the body and a few slow embers. No
     flames, and nothing over the face; the quietest of the kit's fire looks.

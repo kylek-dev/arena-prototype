@@ -358,7 +358,7 @@ fn shrink(rgb: &[u8], size: UVec2, width: u32) -> (Vec<u8>, UVec2) {
 /// When a cast of `entry` is released and lands if the film did not see it
 /// (a look without an impact).
 fn expected(entry: &Entry, staging: Staging) -> (f32, f32) {
-    let release = entry.period - super::AFTER;
+    let release = entry.period - entry.after;
     let flight = Registry::embedded()
         .look(entry.spell)
         .parts

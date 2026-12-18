@@ -38,6 +38,29 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 
 `impact.hit_pause_ms` (up to 120) holds the struck character's animation and its shown caster's, and what their gestures count; nothing in the simulation, movement, timers or network reads it. `impact.shake` and `cast.shake` (0 to 1) ask the camera shake ([ADR 0133](0133-camera-shake.md)) at the chest; a pulse asks by its `periodic` share.
 
+### Openings and endings
+
+(2026-12-18.) A lasting look came and went in one frame: wards, marks and zones had no start or end to draw. A new-form look may now have three one-off moments, each `{ emit, duration_ms }`, checked like every other (16 emitters, known emitters, unknown keys refused) and taking `delay_ms` and `pin`:
+
+- **`aura_end`** plays once on a unit as an aura's look ends on it; **`ground_end`** once where an area lay. Both need the lasting moment they end (`aura`, `ground`).
+- **`ground_open`** plays once as an area begins to act as a zone, and **in place of** its `ground` until it is done, then hands over. The rules' own ring for the area (`ground_areas`) is drawn from the first frame all the same, so an opening never hides a danger.
+
+**An ending is debris, not a ward.** The lasting look is still drawn from the state alone and stops on the frame the rules end it. An ending lasts at most 1.2 s, and the file is refused if anything in it could be seen later than that.
+
+No event says "this ended" to every viewer, so `spell_vfx/edges.rs` compares the state with what was last drawn, unit by unit, and plays an edge only when it knows both sides:
+
+| Plays | Does not |
+| --- | --- |
+| time up; dispelled; taken off by a recast; a zone's mark as its bearer leaves | refreshed, or laid again (by anyone) without a drawn gap: a zone's mark laid every tick ends once |
+| an area's time up, or laid again elsewhere | its bearer's, its owner's or its anchor unit's death |
+| | a round started over (an earlier tick), the gates opening (the rules wipe short auras, ADR 0119), another world, a slot's new holder, a class change |
+| | half a second or more between two drawn states, or a frame that long (the tab was away) |
+| | until a connection's first snapshot is drawn, and on that frame (`Session::settling`: a reconnect keeps the old one's last snapshot up) |
+
+Hiding (ADR 0112): what a hidden unit bore is not remembered, so it ends without a burst then or when the unit comes back, and an ending under way goes with its unit, its particles too. An area is seen by everyone wherever its owner is, so it opens and ends for everyone, at its own place.
+
+Interstice, Warp Mantle and Bent Haven have them first. The lab's loop is as long as such a look's rules last and 1.5 s more, so it films the ending; every other look's loop is unchanged.
+
 ### Loading
 
 (2026-12-18.) `effects.png` becomes a 43 MB texture array and the sheets a 112 MB one. Bevy's per-frame cap (ADR 0039) lets one whole texture through however large, so each went to the GPU in a single frame. They are now made empty and filled through `loading::LayerQueue`: a layer is built, then written one mip level at a time with what the frame's other textures left of `texture_upload_kib_per_frame` (8 MiB); a frame that sent nothing sends one level, at most 17 MB (a sheet's largest), less than the 22 to 25 MB textures that limit already lets through. A level is never split: writing part of one makes the driver clear it first. New layers are not made while a frame's worth waits, so about two sheets are in memory at once, not all five beside their source.
@@ -60,6 +83,8 @@ At most 16 emitters a moment (8 before), 2,400 particles, 384 sprites and 96 mes
 
 - A look can now be wrong in more ways; every field is range checked, and a field with no effect where it stands is refused with its name.
 - A pinned mark vanishes if its unit slips into hiding.
+- An aura that ends and is laid again with a drawn gap between, even of one tick, plays its ending. No rule does this today: zones lay theirs before they run out.
+- An ending cannot say why: a ward that ran out and one dispelled break alike.
 - Warps take the opaque scene behind them in the picture, so a strong bend beside a character may pull in the character's own pixels. They cannot bend smoke or fire.
 - A light inside a body lights only the floor and others: offset it.
 - A 2048 px sheet takes about 22 MB on the GPU with its mips, uncompressed; five ship, so some 112 MB, much for a weak machine. They reach it over some ten frames or more (Loading), but the memory itself is still claimed at once. Block compression (BC7 on desktop) would take a quarter of it; halving the sheets would lose real detail in the glass and the fire (measured texel by texel: 23 and 7 to 10 of 255 in alpha on average where they are painted, against 2 to 3 in the smoke and dust; no picture was compared).
@@ -90,6 +115,8 @@ Loading and cost, observed 2026-12-18 in the native lab (`--bench`, ADR 0130), o
 - The CPU's time, development build, for the same fight against none: about 0.2 ms more in the game's systems and 0.3 ms in the renderer.
 
 Observed 2026-12-18 for the rough kit: filmed in the native lab on Pocket Fold's crystal, Elsewhere's opening and Warp Mantle's blades (trial data, not shipped), from the game's camera and close. With `facet = 0` the same blades look like flat printed stone. The thirty older layers have the same pixels and the nine older shapes the same vertices as before. Each layer adds some 1.4 MB on the GPU; the three add 0.5 MB to `effects.png` (3.45 MB) and the shapes 0.12 MB to `shapes.glb`.
+
+Openings and endings, observed 2026-12-18: a test for each row of their table and for the opening's hand-over (`spell_vfx/tests/edges.rs`, `network/tests.rs`), Bent Haven's run through the rules at three frame rates; 521 client tests pass; Clippy is clean natively and for both web builds. The three looks were filmed in the native lab from the game's camera and one closer. A real reconnect, a live match and their cost were not observed.
 
 Not observed: any browser, so neither web build's picture, frame rate nor loading; the single-threaded WebAssembly build's CPU time; WebGL2's cost; any weaker card; a fight at the raised limits (2,400 particles).
 
