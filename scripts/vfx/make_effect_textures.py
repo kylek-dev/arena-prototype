@@ -879,6 +879,22 @@ def review(layers: list[np.ndarray], folder: Path) -> None:
         fx_preview.contact(tiles, 10, 100).save(folder / f"layers-{ground}-small.png")
 
 
+def stored(name: str, data: np.ndarray) -> np.ndarray:
+    """Bytes as small as looks the same: seven bits where the eye reads a
+    ramp, five for where it burns away, all eight for wide soft glows."""
+    if name in ("noise", "glass"):
+        steps = (127, 127, 127, 127)
+    elif name in ("glow", "flare", "flash", "mote"):
+        steps = (127, 31, 31, 255)
+    else:
+        steps = (127, 31, 63, 127)
+    steps = np.array(steps)
+    out = (np.round(data * steps) / steps * 255 + 0.5).astype(np.uint8)
+    if name not in ("noise", "glass"):
+        out[out[..., 3] == 0] = 0  # nothing there: nothing stored
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default="assets/vfx/effects.png")
@@ -894,16 +910,13 @@ def main() -> None:
     layers = []
     for name in LAYERS:
         data = from_painting(Path(paints[name])) if name in paints else MAKERS[name]()
-        data = np.clip(np.nan_to_num(data), 0, 1)
-        if name not in ("noise", "glass"):
-            data = np.where(data[..., 3:] < 0.5 / 255, 0, data)  # nothing there: nothing stored
-        layers.append(data)
+        layers.append(stored(name, np.clip(np.nan_to_num(data), 0, 1)))
     stacked = np.concatenate(layers, axis=0)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray((stacked * 255 + 0.5).astype(np.uint8)).save(out, optimize=True)
+    Image.fromarray(stacked).save(out, optimize=True)
     print(f"{out}: {len(LAYERS)} layers of {N} px, {out.stat().st_size:,} bytes")
-    review(layers, Path(args.review))
+    review([data / 255.0 for data in layers], Path(args.review))
 
 
 if __name__ == "__main__":
