@@ -38,3 +38,8 @@ Observed on 2026-12-02, after the one-light fix: the rebuilt client served by th
 Not observed: a GPU-backed browser, WebGPU, frame rate, and the shell's Shadows checkbox driving the engine end to end.
 
 Human review must check, in the hub and the arena, at default combat distance and close up, with MSAA on and off and Shadows on and off: that shadows appear under buildings, pillars, the fountain and characters, without flicker, striping (acne) or a gap where a wall meets the floor; where shadows stop in the distance; that shaded characters, nameplates, the target marker and spell effects still read; the starting rooms' brightness; the browser console for shader or pipeline errors on load; and frame time against the build before this change.
+
+## Amendment, 2026-12-17: small character parts cast no shadow
+
+A character kit's eyes (six primitives inside the head), brows and stubble no longer cast shadows (`character::casts_no_shadow`); they still receive them. Their shadows fall inside or flat on the head and cannot be seen, but each was drawn again in every shadow cascade, and the shadow pass was the largest part of the hub's render cost in the user's profile (about 2.4 ms of a 13.9 ms frame on WebGPU). Hair, beards other than stubble, bodies and gear still cast. Browser review: faces close up, in sun and shade, look as before.
+
