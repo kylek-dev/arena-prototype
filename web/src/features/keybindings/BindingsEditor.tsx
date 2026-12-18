@@ -34,6 +34,7 @@ const NAMES: Record<string, string> = {
   layout: "Edit layout",
   toggleEnemyNameplates: "Toggle enemy nameplates",
   toggleFriendlyNameplates: "Toggle friendly nameplates",
+  toggleMute: "Mute / unmute sound",
   reset: "Reset practice",
 };
 
@@ -73,6 +74,7 @@ const GROUPS: { id: string; title: string; actions: string[] }[] = [
       "layout",
       "toggleEnemyNameplates",
       "toggleFriendlyNameplates",
+      "toggleMute",
       "reset",
     ],
   },

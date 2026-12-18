@@ -507,11 +507,11 @@ describe("production input routing", () => {
   });
 
   it("can remap the menu and assign Escape back from the binding editor", () => {
-    updateConfig((c) => ({ ...c, bindings: bind(c.bindings, "menu", 0, chord({ code: "KeyM" })) }));
-    key("KeyM");
+    updateConfig((c) => ({ ...c, bindings: bind(c.bindings, "menu", 0, chord({ code: "KeyH" })) }));
+    key("KeyH");
     expect(interaction.get().panel).toBe("menu");
-    release("KeyM");
-    key("KeyM");
+    release("KeyH");
+    key("KeyH");
     expect(interaction.get().panel).toBeNull();
     interaction.set({ ...interaction.get(), capture: { action: "menu", entry: 0 } });
     key("Escape");

@@ -4,6 +4,7 @@ import { isAbilityId } from "../domain/action-bars/model";
 import { isWeaponAttackSlot, ownKit } from "../domain/classes";
 import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
 import { nameplateNotice, setNameplates } from "./nameplate-feedback";
+import { toggleMute } from "./sound-feedback";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
@@ -165,6 +166,11 @@ export function dispatch(action: string) {
   if (!interfaceAction && !isEngineReady(s)) return;
   if (action.startsWith("slot:")) {
     if (!s?.spectating) activateSlot(action.slice(5));
+    return;
+  }
+  // The same key in the hub, in a match and while watching one.
+  if (action === "toggleMute") {
+    toggleMute();
     return;
   }
   if (s?.spectating) {

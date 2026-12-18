@@ -128,7 +128,10 @@ export function App() {
             <PerformanceDisplay />
             <CombatLogPanel />
             {spectating ? (
-              <SpectatorHud />
+              <>
+                <SpectatorHud />
+                <CombatErrors />
+              </>
             ) : (
               <>
                 <Frames />

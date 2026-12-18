@@ -25,6 +25,7 @@ export const actions = [
   "layout",
   "toggleEnemyNameplates",
   "toggleFriendlyNameplates",
+  "toggleMute",
 ];
 export function actionList(bars: Bar[]) {
   return [...actions, ...bars.flatMap((b) => b.slots.map((s) => `slot:${s.id}`))];
@@ -145,6 +146,7 @@ export function defaults(bars: Bar[]): Bindings {
     setFocus: "KeyF",
     toggleEnemyNameplates: "KeyV",
     toggleSheath: "KeyZ",
+    toggleMute: "KeyM",
   }))
     result[action] = [chord({ code }), null];
   result.autorun = [chord({ code: "NumLock" }), chord({ code: "Backquote" })];
