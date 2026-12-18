@@ -67,7 +67,8 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   crescent flying out and back), and strikes and throws play the Attack
   clip, the shadow techniques the Cast clip
   ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  No paired-blade model exists yet, so the Nightblade goes empty-handed;
+  It holds a pair of curved daggers, the Moonlit Voidblade, one in each
+  hand (2026-12-18);
   its missing clips (a one-handed slash, a throw, a stealth crouch, a
   blink, a sprint, a crossed guard, a spin) are listed in
   [ART-PRODUCTION.md](../ART-PRODUCTION.md). Pending human review.
@@ -83,8 +84,7 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   Energy gain, and `the_nightblade_guide_matches_its_data` fails when a
   retune leaves a typed number stale. Pending human review.
 
-Not built: a paired-blade model (the Nightblade is empty-handed) and its
-own clips, the shade rising behind its target (it rises beside it), Pall of
+Not built: its own clips, the shade rising behind its target (it rises beside it), Pall of
 Night's circle hidden while its caster is Veiled, and tooltip text for the
 passives (see Open questions).
 
@@ -730,9 +730,7 @@ Found while building (2026-12-13), open for the user:
   Gladiator loses those too); 1v1 mirrors end in mutual draws, 2v2 mirrors
   went 9 to 6. The balance slice above answered it (its re-measure is
   there).
-- **Missing blades and clips:** no paired-blade model exists, so the
-  Nightblade goes empty-handed (a new model, Meshy credits, ask first;
-  holding two needs a `weapon_left` key). Its strikes and throws play the
+- **Missing clips:** its strikes and throws play the
   Attack clip and its shadow techniques the Cast clip until clips exist: a
   one-handed slash alternating hands, a throw, a stealth crouch, a blink,
   a sprint, a crossed-blade guard and a spin

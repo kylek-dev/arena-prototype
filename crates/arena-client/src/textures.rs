@@ -154,10 +154,14 @@ fn to_srgb(linear: f32) -> u8 {
     (s * 255.0).round() as u8
 }
 
-/// Whether an asset path belongs to a character model (kits, weapons are not included).
+/// Whether an asset path belongs to a character model: the kits and the
+/// weapons classes hold (ADR 0127), not the unequipped ones.
 fn is_character_asset(path: &bevy::asset::AssetPath) -> bool {
     path.path().starts_with("characters")
-        || path.path() == std::path::Path::new(crate::held_weapon::PATH)
+        || path
+            .path()
+            .to_str()
+            .is_some_and(|path| crate::spell_vfx::registry::Registry::embedded().holds(path))
 }
 
 /// Whether an asset path belongs to a hub model (`hub/models/*.glb`).
@@ -917,10 +921,12 @@ mod tests {
         assert!(!is_character_asset(&AssetPath::parse(
             "weapons/glaive.glb#Texture0"
         )));
-        // The finished kits' held sword gets them too.
-        assert!(is_character_asset(&AssetPath::parse(
-            "weapons/gladiator-greatsword.glb#Texture0"
-        )));
+        // The weapons the classes hold get them too.
+        for held in ["gladiator-greatsword", "moonlit-voidblade"] {
+            assert!(is_character_asset(&AssetPath::parse(&format!(
+                "weapons/{held}.glb#Texture0"
+            ))));
+        }
     }
 
     #[test]

@@ -8,6 +8,15 @@ Needed from the user, in **one** question: a credit cap for the sounds (the plan
 
 Work on a branch from the current one, in a worktree. Commit each finished group. Do not push or open a pull request unless told.
 
+## Animations come first
+
+Effects and sounds are timed to the body, so a class that needs animations of its own gets them before any look. List them, get the user's yes to the list, then:
+
+- **Author them as the casting clips are** ([ADR 0134](../../../../docs/decisions/0134-spell-performances.md)): keys in code, solved in Blender on every finished body's own skeleton, shipped as a library beside the kit. No credits, no outside motion.
+- **Use the Blender skills** (`~/.claude/skills/blender-*`, when installed), loaded before the work, not after: `blender-animation` for posing, spacing and its `loop_check`; `blender-character-rigging` for stress poses at shoulder and wrist; `blender-rendering` and `blender-camera-framing` for the review strips; `blender-asset-qa` before calling a file done. Run their tools through `blender-core/scripts/run_in_blender.py`.
+- **Pose with the weapon in the hand**: attach the shipped GLB to the grip socket and measure that no blade passes through the body on any frame, on every body.
+- **One look by the user**, in the game, before the effects are built on them. Then the rest runs without asking.
+
 ## Order
 
 1. **Class language** (you, not an agent; everything after depends on it). One page in the class's doc: the hue and its white-hot heart, the dark, the matter, how damage, control, defence and movement differ, what it must not look like (the classes already done, above all), and a table with one row a spell: silhouette in three words, matter, size, beats. No two silhouettes alike. Film the old looks first (`film_looks.sh` on all of them, a few minutes) to see the staging works.
@@ -23,14 +32,15 @@ Work on a branch from the current one, in a worktree. Commit each finished group
 
 - a look needs a change to a rule, number, timing or the protocol;
 - the credit cap would be passed;
-- something needs a new model, animation or a paid tool;
+- something needs a new model, an animation not on the agreed list, or a paid tool;
 - two of the three hero spells fail three passes: the language is wrong, and the user should see it before 22 spells follow it.
 
 ## The Nightblade
 
 Nothing here is approved yet except where it repeats the class's own doc.
 
-- **Now:** all 22 abilities and the weapon swings (`nightblade-blades`) are old-form `[vfx.*]` looks. It holds no weapon model, so the cut itself must be the picture. Every ability is instant except Shroud the Eyes (1.5 s, instant from the Veil), so there is almost no gather: the weight goes into the strike and what it leaves.
+- **Now:** all 22 abilities and the weapon swings (`nightblade-blades`) are old-form `[vfx.*]` looks. It holds a pair of curved daggers (the Moonlit Voidblade, dark steel with a violet line, since 2026-12-18), small at game distance: the cut itself must still be the picture, and should follow the blade. Every ability is instant except Shroud the Eyes (1.5 s, instant from the Veil), so there is almost no gather: the weight goes into the strike and what it leaves.
+- **Its animations (agreed with the user 2026-12-18), made first:** dagger slashes (right, left, and both together) for the swings and most strikes; a heavy finisher (Dusk Verdict, Hiltfall, Quiet Severance); a throw (Crescent Toss); a spin (Twilight Reel); a crossed-blade guard (Crossed Blades); and an armed idle, jump and landing of its own, because in the shared ones the held blades cut into the legs (seen by the user in the game on both bodies; check the runs and strafes too). Today every one plays the shared punch, in which the blades dip through the shoulders. Later, not now: stealth crouch, sprint, blink.
 - **Seen on film (2026-12-18):** a thin white arc beside the caster, not on the target (Twinfang Cut, Quiet Severance); dots over a stunned head (Hiltfall); a clean violet hoop (Nightburst); a clean five-pointed star (Pall of Night); Become the Dark barely shows. In the lab Umbral Double's shade is a placeholder villager in a teal shirt: judge the effect round it, and tell the user it needs a body.
 - **The floor is dark in shade and pale in sun.** Black smoke vanishes on the first and a faint glow on the second, so a dark shape needs a lit violet or steel edge. Film with `--back 12` too, by the lab directly, to see a target in the sun.
 - **Two schools, two matters.** *Blade*: cold steel, `night-*`, thin and fast, strand ribbons sweeping round the body, white where they meet (`slash.jpg`). *Umbral*: dark ink-like smoke torn upward, violet only at its edges (`v2-shadow.jpg`). The old looks could not draw dark smoke because they were additive; `blend = "alpha"` can.

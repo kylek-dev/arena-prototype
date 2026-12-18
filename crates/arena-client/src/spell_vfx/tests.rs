@@ -1392,6 +1392,15 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     mentions(&errors, &["classes.gladiator.swing", "gladiator-whirl"]);
     let errors = refused("[held]\n", "[held]\ndefault = \"props/greatsword.fbx\"\n");
     mentions(&errors, &["held.default", "props/greatsword.fbx"]);
+    let pair = "weapon_left = \"weapons/moonlit-voidblade.glb\"";
+    let errors = refused(pair, "weapon_left = \"moonlit-voidblade\"");
+    mentions(
+        &errors,
+        &["classes.nightblade.weapon_left", "weapons/<name>.glb"],
+    );
+    let right = "[classes.nightblade]\nweapon = \"weapons/moonlit-voidblade.glb\"\n";
+    let errors = refused(right, "[classes.nightblade]\n");
+    mentions(&errors, &["classes.nightblade.weapon_left", "right hand"]);
     let errors = refused(
         "tint = { core = \"gold-6\", glow = \"leaf-4\" }",
         "tint = { core = \"gold-6\", glow = \"lime\" }",

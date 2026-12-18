@@ -41,6 +41,20 @@ class WeaponExportTests(unittest.TestCase):
         self.assertNotIn('skins', doc)                    # rigid: the client parents it under the hand socket
         self.assertLessEqual(sum(doc['accessors'][p['indices']]['count'] for m in doc['meshes'] for p in m['primitives']) // 3, 5000)
 
+    def test_the_tracked_dagger_is_a_finished_weapon_held_by_its_grip(self):
+        glb = ROOT / 'assets/weapons/moonlit-voidblade/moonlit-voidblade.glb'
+        doc, _ = document(glb.read_bytes())
+        self.assertEqual([n['name'] for n in doc['nodes']], ['MoonlitVoidblade'])
+        self.assertNotIn('skins', doc)
+        part, = doc['meshes'][0]['primitives']
+        self.assertLessEqual(doc['accessors'][part['indices']]['count'] // 3, 5000)
+        self.assertIn('NORMAL', part['attributes'])       # its normal map was baked against these
+        span = doc['accessors'][part['attributes']['POSITION']]
+        # The socket's frame: the hand at the origin, the blade along +Y, the orb behind the fist.
+        self.assertAlmostEqual(span['max'][1] - span['min'][1], 0.57, places=3)
+        self.assertGreater(span['max'][1], 0.35)
+        self.assertLess(span['min'][1], -0.1)
+
     def test_staff_keeps_only_complete_weapon_hierarchy_and_preserves_source(self):
         path = ROOT / 'assets/Aetherthorn.glb'
         source = path.read_bytes()
