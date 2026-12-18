@@ -31,7 +31,8 @@
 //! DIR` makes it a video. For the lab in any form: `--camera
 //! game|close|impact`, `--distance 9` (metres to the enemy), `--foe` (an
 //! enemy casts it, at the viewer's ally in the same place) and `--back 12`
-//! (metres everyone stands further back, onto the sunlit floor). The assets
+//! (metres everyone stands further back, onto the sunlit floor); `--run`
+//! keeps the viewer's own caster running in a ring. The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
 //! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead
@@ -149,6 +150,7 @@ impl Options {
                         (number(&flag, &value()).clamp(0.0, 20.0) * 1000.0) as i32;
                 }
                 "--foe" => options.staging.foe = true,
+                "--run" => options.staging.run = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),

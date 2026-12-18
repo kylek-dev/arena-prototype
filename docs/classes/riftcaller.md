@@ -114,29 +114,28 @@ with the faster recipe (2026-12-14). What is implemented:
     round and slivers hanging about the body: "cannot be hit" from either
     side. It always lies behind the body, never over it. As it ends the
     hole falls in on itself and the plates snap and drop.
-  - *Warp Mantle*: one cut drawn round the caster, from which three tall
-    blades of black glass open and turn evenly apart for the 8 s, wide gaps
-    between them: guarded, not sealed. They shatter when it ends or is
+  - *Warp Mantle*: one cut drawn round the caster, from which three
+    knapped blades of rough black glass open and turn for the 8 s, no two
+    alike, low and narrow with wide gaps between them: guarded, not sealed. They shatter when it ends or is
     taken.
-  - *Reknit*: a dark upright wound on the body, pulled shut by four short
+  - *Reknit*: a small dark jagged wound on the body, pulled shut by four short
     bright stitches one after another, smaller on each pulse; the scar
     glimmers faintly while it heals over time. Nothing circles the body.
   - *Stepthrough*: the same going through, on the caster.
   - *Frictionless*: a thin ring slips out across the floor; two cold arcs skim
     round the feet for the 5 s, glints left lying on the stone behind.
   - *Pare Away*: a flat white crescent, thin as paper; a husk of black
-    glass opens off the target in three leaves and comes apart, slivers
+    glass opens off the target in three rough leaves and breaks up, slivers
     falling. Draws only when it takes something.
   - *Crossing Seam*: the air tears open behind each of the two, plates and
     splinters of glass breaking off and grit dragged along between them,
     gone in half a second; two leaning splinters of dark glass go round the
     ally while it takes less damage.
-  - *Bent Haven*: a cold line lying along the true 5 m edge and great broken
-    plates of faint glass drifting round it, dense by the floor and all but
-    gone overhead, the floor inside left clear; two low splinters and a few
-    rising flecks about each unit it holds. It knits up out of the crack as
-    it opens; as it ends the plates break and drop and the rim goes to
-    pieces.
+  - *Bent Haven*: the floor broken up in slabs of glass along the true 5 m
+    edge, and faint ragged panes of it standing round, the middle of the
+    floor left clear; two low splinters and a few
+    rising flecks about each unit it holds. It comes together piece by
+    piece as it opens; as it ends panes and slabs break up and drop.
   - *Brimming*: power held in: dim seams breathing on the chest, the back
     and the forearms, a warm light on the body and a few slow embers. No
     flames, and nothing over the face; the quietest of the kit's fire looks.

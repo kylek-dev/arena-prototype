@@ -33,6 +33,7 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 
 - **The rough kit** (2026-12-18, after the user found the looks "too plastic/perfect"): three layers, `rough-glass` (tiling black glass with shell-shaped breaks, chips, scratches and dust), `torn-rim` (splinters along an edge, tiling in U, whole at V = 0) and `broken-pane` (tiling dirty glass, cracked, with real holes); and eight shapes with uneven outlines and flat faces, `gap`, `gap_rim`, `crystal`, `blade`, `splinters`, `chunk`, `broken_ring` and `broken_dome`.
 - **`facet`** (0 to 1, for painted or added meshes; 0 unless given): the faces of a mesh catch one fixed light. Each vertex's body and hot colours are scaled by how its normal stands to that light and the eye, with a narrow flash in `hot`, where the mesh is copied into the batch. So neither the shader nor the vertex layout changes, both web builds draw the same, and a mesh without it is written exactly as before.
+- **`crumble`** (2026-12-18, for meshes, off unless given): `dissolve` breaks the mesh instead of eating holes in it. Whole faces go, in some two dozen uneven pieces, each glowing by `edge` just before. The faces are dropped where the mesh is copied into the batch, so neither the shader nor the other meshes change; it costs corners of its own for each face while it breaks. On a smooth mesh the pieces are still flat-sided, so a plate drawn as `shard` breaks cleanly too. The endings use it.
 
 ### Weight
 
@@ -117,6 +118,8 @@ Loading and cost, observed 2026-12-18 in the native lab (`--bench`, ADR 0130), o
 Observed 2026-12-18 for the rough kit: filmed in the native lab on Pocket Fold's crystal, Elsewhere's opening and Warp Mantle's blades (trial data, not shipped), from the game's camera and close. With `facet = 0` the same blades look like flat printed stone. The thirty older layers have the same pixels and the nine older shapes the same vertices as before. Each layer adds some 1.4 MB on the GPU; the three add 0.5 MB to `effects.png` (3.45 MB) and the shapes 0.12 MB to `shapes.glb`.
 
 Openings and endings, observed 2026-12-18: a test for each row of their table and for the opening's hand-over (`spell_vfx/tests/edges.rs`, `network/tests.rs`), Bent Haven's run through the rules at three frame rates; 521 client tests pass; Clippy is clean natively and for both web builds. The three looks were filmed in the native lab from the game's camera and one closer. A real reconnect, a live match and their cost were not observed.
+
+The rough kit and `crumble` on Warp Mantle, Pare Away, Reknit and Bent Haven and on Interstice's ending, observed 2026-12-18 in the native lab's films from the game's camera and one closer.
 
 Not observed: any browser, so neither web build's picture, frame rate nor loading; the single-threaded WebAssembly build's CPU time; WebGL2's cost; any weaker card; a fight at the raised limits (2,400 particles).
 

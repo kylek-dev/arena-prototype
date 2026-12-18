@@ -82,7 +82,7 @@ fn drawn_now(practice: &Practice, id: &str) -> bool {
 #[test]
 fn an_ending_plays_once_as_the_lasting_look_stops() {
     let mut practice = warded();
-    assert!(drawn_now(&practice, "wm-blade-a") && drawn_now(&practice, "bh-plate-one"));
+    assert!(drawn_now(&practice, "wm-blade-a") && drawn_now(&practice, "bh-panes"));
     strip(&mut practice);
     assert_eq!(
         step(&mut practice),
@@ -92,16 +92,10 @@ fn an_ending_plays_once_as_the_lasting_look_stops() {
         ]
     );
     // The ward and the dome are gone that very frame; only pieces are left.
-    for gone in [
-        "wm-blade-a",
-        "wm-lens-a",
-        "bh-plate-one",
-        "bh-rim",
-        "bh-dome",
-    ] {
+    for gone in ["wm-blade-a", "bh-panes", "bh-slabs"] {
         assert!(!drawn_now(&practice, gone), "{gone}");
     }
-    assert!(drawn_now(&practice, "wm-snap-a") && drawn_now(&practice, "bh-break-one"));
+    assert!(drawn_now(&practice, "wm-snap-a") && drawn_now(&practice, "bh-break"));
     // Once, and all of it out of the air soon after.
     for _ in 0..63 {
         frame(&mut practice, 0.02, 4.0);
@@ -437,14 +431,14 @@ fn an_opening_hands_over_to_the_look_it_opens() {
         fighters[0].areas = vec![zone("bent_haven", (0, 0), 180)];
     });
     assert_eq!(step(&mut practice), [("ground_open", spell("bent_haven"))]);
-    assert!(drawn_now(&practice, "bh-knit-one") && !drawn_now(&practice, "bh-plate-one"));
+    assert!(drawn_now(&practice, "bh-knit") && !drawn_now(&practice, "bh-panes"));
     // Its ring lies on the true edge from the first frame.
     assert!(drawn_now(&practice, "bh-open-crack"));
     for _ in 0..22 {
         frame(&mut practice, 0.02, 4.0);
     }
     assert_eq!(practice.vfx.edges.playing(), NONE);
-    assert!(drawn_now(&practice, "bh-plate-one") && !drawn_now(&practice, "bh-knit-one"));
+    assert!(drawn_now(&practice, "bh-panes") && !drawn_now(&practice, "bh-knit"));
     // One ended before it was open never finishes opening.
     let mut practice = riftcallers();
     assert_eq!(step(&mut practice), NONE);
@@ -461,15 +455,15 @@ fn an_opening_hands_over_to_the_look_it_opens() {
 #[test]
 fn every_broken_plate_is_the_one_that_stood() {
     let file: registry::File = toml::from_str(EMBEDDED).unwrap();
-    let numbers = [
-        "one", "two", "three", "four", "five", "six", "seven", "eight",
-    ];
-    let mut pairs: Vec<(String, String)> = Vec::new();
-    for n in numbers {
-        pairs.push((format!("bh-knit-{n}"), format!("bh-plate-{n}")));
-        pairs.push((format!("bh-break-{n}"), format!("bh-plate-{n}")));
-    }
-    for n in &numbers[..6] {
+    let mut pairs: Vec<(String, String)> = [
+        ("bh-knit", "bh-panes"),
+        ("bh-heave", "bh-slabs"),
+        ("bh-break", "bh-panes"),
+        ("bh-break-slabs", "bh-slabs"),
+    ]
+    .map(|(new, old)| (new.into(), old.into()))
+    .to_vec();
+    for n in ["one", "two", "three", "four", "five", "six"] {
         pairs.push((format!("is-snap-{n}"), format!("is-plate-{n}")));
     }
     for n in ["a", "b", "c"] {
@@ -488,7 +482,7 @@ fn every_broken_plate_is_the_one_that_stood() {
             "{new}"
         );
         let worn = b.dissolve.first().copied().unwrap_or(0.0);
-        let at_join = if new.starts_with("bh-knit") {
+        let at_join = if new.starts_with("bh-knit") || new == "bh-heave" {
             a.dissolve.last()
         } else {
             a.dissolve.first()

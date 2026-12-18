@@ -545,6 +545,7 @@ fn a_ribbon_is_refused_where_it_has_no_line() {
         ("tail_dissolve = 2.0\n", "tail_dissolve` 2"),
         ("wash = 0.5\n", "needs `blend"),
         ("facet = 0.5\n", "`facet` lights the faces of a mesh"),
+        ("crumble = true\n", "`crumble` breaks a mesh"),
     ] {
         let errors = refused(&text(&format!("{strand}{more}"), "\"t-strand\"", 600, ""));
         assert!(errors.contains(problem), "{problem}: {errors}");

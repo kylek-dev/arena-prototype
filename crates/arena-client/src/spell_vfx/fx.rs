@@ -1043,6 +1043,7 @@ fn frame_of(e: &Emitter, age: f32, t: f32) -> u32 {
 }
 
 /// What a quad's vertices share.
+#[derive(Clone, Copy)]
 struct Look {
     body: [f32; 4],
     hot: [f32; 4],
@@ -1333,21 +1334,17 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
-    for (index, (position, uv)) in shape.positions.iter().zip(&shape.uvs).enumerate() {
-        let local = spin * (*position * scale);
+    let vertex = |out: &mut FxGeometry, index: usize, look: &Look| {
+        let uv = shape.uvs[index];
+        let local = spin * (shape.positions[index] * scale);
         let at = origin + basis * local;
         out.positions.push(at.to_array());
-        out.uvs.push((*uv * tile + scroll).to_array());
-        out.noise_uvs.push((noise + *uv * e.noise_scale).to_array());
+        out.uvs.push((uv * tile + scroll).to_array());
+        out.noise_uvs.push((noise + uv * e.noise_scale).to_array());
         let (body, hot) = match shape.normals.get(index) {
             Some(normal) if e.facet > 0.0 => {
                 let normal = (basis * (spin * (*normal * facing))).normalize_or(Vec3::Y);
-                lit(
-                    &look,
-                    e.facet,
-                    normal,
-                    (view.eye - at).normalize_or(Vec3::Y),
-                )
+                lit(look, e.facet, normal, (view.eye - at).normalize_or(Vec3::Y))
             }
             _ => (look.body, look.hot),
         };
@@ -1355,6 +1352,29 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
         out.hots.push(hot);
         out.params.push(look.params);
         out.sheets.push(sheet);
+    };
+    let gone = look.params[1];
+    if e.crumble && gone > 0.0 {
+        // Broken, not eroded: the faces left are whole, each on its own.
+        let mut next = base;
+        shape.broken(d.seed, gone, |corners, near| {
+            let mut look = look;
+            look.params[1] = 0.0;
+            for channel in 0..3 {
+                let glow = look.hot[channel] * e.edge * near;
+                look.hot[channel] += glow;
+                look.body[channel] += glow * 0.15;
+            }
+            for corner in corners {
+                vertex(out, corner, &look);
+            }
+            out.indices.extend([next, next + 1, next + 2]);
+            next += 3;
+        });
+        return;
+    }
+    for index in 0..shape.positions.len() {
+        vertex(out, index, &look);
     }
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
@@ -1520,6 +1540,45 @@ pub(crate) struct Shape {
     /// What `facet` lights it by; empty for a mesh without any.
     pub normals: Vec<Vec3>,
     pub indices: Vec<u32>,
+}
+
+/// Pieces a crumbling mesh breaks into.
+const PIECES: u32 = 24;
+/// How long before it goes a face begins to glow, as a share of `dissolve`.
+const GOING: f32 = 0.14;
+
+impl Shape {
+    /// The faces still there with `gone` of the shape (0 to 1) broken away:
+    /// `face` gets each one's corners and how near it is to going (0 to 1).
+    /// They go in uneven pieces, ragged by a face here and there, in an
+    /// order `seed` gives; what is gone at one share stays gone at more.
+    fn broken(&self, seed: u32, gone: f32, mut face: impl FnMut([usize; 3], f32)) {
+        let faces = self.indices.len() as u32 / 3;
+        if faces == 0 {
+            return;
+        }
+        let corners = |k: u32| {
+            let at = 3 * k as usize;
+            [0, 1, 2].map(|c| self.indices[at + c] as usize)
+        };
+        let middle = |k: u32| corners(k).iter().map(|c| self.positions[*c]).sum::<Vec3>() / 3.0;
+        let share = |n: u32| (hash(seed, n) >> 8) as f32 / (1 << 24) as f32;
+        let hearts: [Vec3; PIECES as usize] =
+            std::array::from_fn(|n| middle(hash(seed ^ 0x51, n as u32) % faces));
+        for k in 0..faces {
+            let at = middle(k);
+            let piece = (0..PIECES)
+                .min_by(|a, b| {
+                    let far = |n: u32| hearts[n as usize].distance_squared(at);
+                    far(*a).total_cmp(&far(*b))
+                })
+                .unwrap_or(0);
+            let goes = 0.8 * share(piece) + 0.2 * share(PIECES + k);
+            if goes >= gone {
+                face(corners(k), (1.0 - (goes - gone) / GOING).max(0.0));
+            }
+        }
+    }
 }
 
 /// The effect shapes by [`ShapeName`], as they arrive.
@@ -2544,6 +2603,25 @@ mod tests {
         assert_eq!(fx.capacity(), grown.2);
     }
 
+    /// A mesh half through its life at the origin.
+    fn still() -> Draw {
+        Draw {
+            emitter: 0,
+            at: Vec3::ZERO,
+            middle: Vec3::ZERO,
+            forward: Vec3::NEG_Z,
+            path: (Vec3::ZERO, Vec3::ZERO),
+            flight: None,
+            t: 0.5,
+            age: 0.1,
+            clock: 0.1,
+            size: 1.0,
+            light: 1.0,
+            colors: [Vec3::ONE; 3],
+            seed: 3,
+        }
+    }
+
     #[test]
     fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
         // Two faces of one mesh, one to the light and one across it.
@@ -2557,21 +2635,7 @@ mod tests {
         let shown = |facet: f32| {
             let mut e = registry().emitters()[usize::from(emitter("fs-cage"))];
             (e.facet, e.orient, e.tilt, e.turn, e.phase) = (facet, Orient::Up, 0.0, 0.0, 0.0);
-            let d = Draw {
-                emitter: 0,
-                at: Vec3::ZERO,
-                middle: Vec3::ZERO,
-                forward: Vec3::NEG_Z,
-                path: (Vec3::ZERO, Vec3::ZERO),
-                flight: None,
-                t: 0.5,
-                age: 0.1,
-                clock: 0.1,
-                size: 1.0,
-                light: 1.0,
-                colors: [Vec3::ONE; 3],
-                seed: 3,
-            };
+            let d = still();
             let mut out = FxGeometry::default();
             mesh_effect(&mut out, &e, &d, &shape, &view(), 0.0);
             (out.bodies, out.hots)
@@ -2580,6 +2644,48 @@ mod tests {
         assert!(bodies[0] == bodies[1] && hots[0] == hots[1]);
         let (bodies, hots) = shown(1.0);
         assert!(hots[0][0] > 2.0 * hots[1][0] && bodies[0][0] > bodies[1][0]);
+    }
+
+    /// What crumbles breaks along its faces: those left are whole and
+    /// stand exactly where they stood, and one that is gone stays gone.
+    #[test]
+    fn a_crumbling_mesh_breaks_along_its_faces() {
+        // A strip of forty faces.
+        let positions: Vec<Vec3> = (0..42)
+            .map(|i| Vec3::new((i / 2) as f32 * 0.1, (i % 2) as f32, 0.0))
+            .collect();
+        let shape = Shape {
+            uvs: positions.iter().map(|p| p.truncate()).collect(),
+            positions,
+            normals: Vec::new(),
+            indices: (0..40).flat_map(|i| [i, i + 1, i + 2]).collect(),
+        };
+        let shown = |crumble: bool, dissolve: f32| {
+            let mut e = registry().emitters()[usize::from(emitter("is-snap-one"))];
+            (e.crumble, e.dissolve) = (crumble, crate::spell_vfx::fx_data::Curve::new(&[dissolve]));
+            let mut out = FxGeometry::default();
+            mesh_effect(&mut out, &e, &still(), &shape, &view(), 0.0);
+            assert_eq!(out.positions.len(), out.hots.len());
+            let face = |k: &[u32]| [0, 1, 2].map(|c| out.positions[k[c] as usize]);
+            let faces: Vec<_> = out.indices.chunks(3).map(face).collect();
+            (faces, out.params)
+        };
+        let (whole, _) = shown(false, 0.5);
+        assert_eq!(whole.len(), 40);
+        let mut left = whole;
+        for gone in [0.0, 0.2, 0.5, 0.8, 1.0] {
+            let (faces, params) = shown(true, gone);
+            assert!(faces.iter().all(|face| left.contains(face)), "{gone}");
+            // No hole is eaten in one that is left.
+            assert!(params.iter().all(|p| p[1] == 0.0), "{gone}");
+            left = faces;
+            match gone {
+                0.0 => assert_eq!(left.len(), 40),
+                0.5 => assert!((8..=32).contains(&left.len()), "{}", left.len()),
+                1.0 => assert!(left.is_empty()),
+                _ => {}
+            }
+        }
     }
 
     #[test]
