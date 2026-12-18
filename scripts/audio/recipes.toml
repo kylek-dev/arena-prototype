@@ -1,0 +1,57 @@
+# How each game sound is made from its generated take by
+# scripts/audio/prepare_sounds.py. The takes and the results are private
+# (ADR 0135): only these steps are in the repository.
+#
+#   take     the source file, under the folder given with --from.
+#   keep_ms  keep only this much of the take, from its start (a charge must
+#            end as its cast does); the cut gets a 10 ms fade.
+#   onset    start the sound at its attack, the first sample over a tenth of
+#            its peak, with a 5 ms lead-in: a blow must sound as it is seen.
+#   swell    [from, to]: a straight rise in level over the whole sound.
+#
+# Every sound is scaled to a peak of 1 (before any swell), as in the mixes
+# the user approved; its level in the game is `gain` in assets/data/sounds.toml.
+
+# Sundering Lance: version 1 of the base takes with rotating layers, as the
+# user approved on 2026-12-17.
+[sounds."sundering-lance/charge-1"]
+take = "sundering-lance/charge-1.mp3"
+keep_ms = 2000
+
+[sounds."sundering-lance/charge-grit-1"]
+take = "sundering-lance/charge-grit-1.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/charge-grit-2"]
+take = "sundering-lance/charge-grit-2.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/charge-grit-3"]
+take = "sundering-lance/charge-grit-3.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/release-1"]
+take = "sundering-lance/release-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-1"]
+take = "sundering-lance/hit-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-1"]
+take = "sundering-lance/hit-crack-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-2"]
+take = "sundering-lance/hit-crack-2.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-3"]
+take = "sundering-lance/hit-crack-3.mp3"
+onset = true
+
+[sounds."sundering-lance/aftermath-1"]
+take = "sundering-lance/aftermath-1.mp3"

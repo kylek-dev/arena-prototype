@@ -1,0 +1,143 @@
+# Spell sounds (ADR 0135). Presentation only: the client reads this file, the
+# rules never do, and it is not part of the hashed combat data.
+#
+# The sounds themselves are NOT in this repository: their terms forbid
+# publishing them as files. They live in a private folder beside it
+# (`$PITBORN_PRIVATE_ASSETS`, by default ../pitborn-assets) and
+# scripts/build-web.sh packs the ones named here for the browser. Without the
+# folder the game is silent. docs/BROWSER.md says how to hear it.
+#
+# Times are milliseconds, distances metres, `gain` is linear (1 as made),
+# jitter is how far a play may stray to either side. Every number is checked
+# against a range as the client starts, and a wrong one is named.
+#
+# Nothing here can make a unit the viewer is not shown be heard (ADR 0112):
+# the client gives the mixer only the places of units it draws.
+
+[limits]
+# Sounds playing at once, every layer counted; past it the least important
+# goes first (then the quietest, then the oldest).
+voices = 32
+
+# How a spell's place and who it concerns change it. Loudness falls with the
+# distance from the player (what the camera looks at), left and right follow
+# the camera's view.
+[mix]
+# Your own spells, spells aimed at or striking you, and everyone else's:
+# level, and what is added to the cue's `priority`.
+own = { gain = 1.0, priority = 30 }
+at_you = { gain = 1.0, priority = 40 }
+others = { gain = 0.7, priority = 0 }
+# How far to one side a sound may go: 1 is one ear only.
+pan = 0.75
+
+# How sounds end early or move along, each a short fade so none clicks.
+[fades]
+# A new sound coming in partway.
+start_ms = 20
+# A charge whose cast finished (its release covers it).
+finish_ms = 15
+# A charge whose cast was interrupted, cancelled or ended by death.
+cancel_ms = 120
+# Anything of a unit that slips into hiding.
+hide_ms = 60
+# A sound making room for a more important one.
+steal_ms = 40
+# A whole world going (a new round, a match left).
+world_ms = 150
+# A charge always ends as its cast does: a shorter cast joins it partway, and
+# when a cast is pushed back (or this machine drifts) by more than
+# `resync_ms`, it crosses to the right place over `crossfade_ms`. Its speed,
+# and so its pitch, never changes.
+resync_ms = 160
+crossfade_ms = 90
+
+# The end of the chain. `drive` and `ceiling` are the soft curve the approved
+# mixes went through (tanh(x * drive) * ceiling); one spell's loudest moment
+# reaches 1.0. A limiter before it holds back what passes `limit_from`, so
+# many spells at once do not turn into a roar of distortion.
+[master]
+drive = 1.1
+ceiling = 0.9
+limit_from = 1.4
+limit_ratio = 8.0
+limit_attack_ms = 3
+limit_release_ms = 200
+
+# When the page loads the sounds (ADR 0039: a load burst made the user's
+# whole PC crackle): only once the game has been in play for `settle_ms`
+# with no loading screen, then one at a time with `pause_ms` between.
+[loading]
+settle_ms = 1500
+pause_ms = 120
+
+# Every sound: `<name>.ogg` in the private folder's audio/, and how long it
+# is (scripts/audio/pack_sounds.py says when a file differs).
+# scripts/audio/recipes.toml says how each was made from its take.
+[sounds]
+"sundering-lance/charge-1" = { length_ms = 2000 }
+"sundering-lance/charge-grit-1" = { length_ms = 2000 }
+"sundering-lance/charge-grit-2" = { length_ms = 2000 }
+"sundering-lance/charge-grit-3" = { length_ms = 2000 }
+"sundering-lance/release-1" = { length_ms = 963 }
+"sundering-lance/hit-1" = { length_ms = 1926 }
+"sundering-lance/hit-crack-1" = { length_ms = 800 }
+"sundering-lance/hit-crack-2" = { length_ms = 729 }
+"sundering-lance/hit-crack-3" = { length_ms = 664 }
+"sundering-lance/aftermath-1" = { length_ms = 3480 }
+
+# A spell's sounds, by ability id. Each cue is optional:
+#
+#   charge     while a timed cast or channel runs, at its caster. Its sounds
+#              are as long as the usual cast; none may have `pitch`.
+#   release    as a cast completes (or an instant is cast), at the caster.
+#   flight     while its projectile flies, cut as it lands.
+#   hit        as its blow is seen to land, which is when the projectile
+#              arrives, not when the server says so. Once per unit struck.
+#   aftermath  after a hit, where it landed; give its layers a `delay_ms`.
+#
+# A cue plays all its `layers` together. Each layer plays one of its `sounds`
+# in turn, never the same twice running, at `gain`, `delay_ms` after the cue
+# (default 0), varied by `pitch` (a share of its speed) and `volume_db`.
+# `near` and `far`: full loudness within, silent past. `voices`: how many of
+# this cue may play at once, over every unit. `priority` 0 to 100.
+
+# Levels are those of the mixes the user approved on 2026-12-17 (version 1
+# with the rotating layers).
+[spells.sundering_lance.charge]
+near = 10
+far = 55
+priority = 50
+voices = 4
+layers = [
+  { sounds = ["sundering-lance/charge-1"], gain = 0.55 },
+  { sounds = ["sundering-lance/charge-grit-1", "sundering-lance/charge-grit-2", "sundering-lance/charge-grit-3"], gain = 0.4, volume_db = 0.5 },
+]
+
+[spells.sundering_lance.release]
+near = 10
+far = 60
+priority = 45
+voices = 4
+layers = [
+  { sounds = ["sundering-lance/release-1"], gain = 0.75, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.sundering_lance.hit]
+near = 14
+far = 85
+priority = 55
+voices = 4
+layers = [
+  { sounds = ["sundering-lance/hit-1"], gain = 1.0, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["sundering-lance/hit-crack-1", "sundering-lance/hit-crack-2", "sundering-lance/hit-crack-3"], gain = 0.6, pitch = 0.04, volume_db = 1.0 },
+]
+
+[spells.sundering_lance.aftermath]
+near = 8
+far = 35
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["sundering-lance/aftermath-1"], gain = 0.3, delay_ms = 620, pitch = 0.04, volume_db = 1.0 },
+]

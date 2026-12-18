@@ -61,6 +61,9 @@ Path('web/public/assets/maps/index.json').write_text(json.dumps({'maps': maps}, 
 PY
 # CC0 Quaternius props for map placement, with shared shrunken textures.
 python3 scripts/prepare_props.py
+# The game sounds, from the private folder beside the repository (ADR 0135);
+# without it the game is silent.
+python3 scripts/audio/pack_sounds.py
 if [[ "$assets_only" == 1 ]]; then
   echo "Prepared web/public/assets only"
   exit 0
