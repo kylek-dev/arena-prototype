@@ -1,5 +1,35 @@
 # Asset provenance
 
+## Spell sounds (2026-12-17, not in this repository)
+
+The sounds that `assets/data/sounds.toml` names
+([ADR 0135](../docs/decisions/0135-game-audio.md)). **They are stored
+privately and must never be committed, encoded copies included**: their terms
+allow them inside the game but not as separate audio files, and this
+repository is public. They are read from `$PITBORN_PRIVATE_ASSETS/audio/`, by
+default `../pitborn-assets/audio/` beside the repository.
+
+- **Tool:** ElevenLabs sound effects, model `eleven_text_to_sound_v3`, prompt
+  influence 0.5, generated on 2026-12-17 on a paid plan; original prompts, no
+  source recordings. The user chose these takes by ear on 2026-12-17 (version
+  1 with the rotating grit and crack layers).
+- **Made ready** by `scripts/audio/prepare_sounds.py` as
+  `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
+  as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
+
+| Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `sundering-lance/aftermath-1` | `36fd9a4ff455db79d9fa1531fae0912fce43d794c75b6a44e8b007ef2af8bbdc` | `cb44698efd186b0944e9e836f53fbaa993f766725457d538fcb55239cb449c72` |
+| `sundering-lance/charge-1` | `ec305052d0074517be19088921a9c1f82c956ab3ba08f14cde8e1a39382ed436` | `098485f1036251fb21f31ad93057f647c0c2f679bfc74f66803ec37b182ee9d0` |
+| `sundering-lance/charge-grit-1` | `9a311be2f7b18dd04cc52176c47d02f0cf4dbdbb8e93e3b8a20bd157ff39f725` | `0a7c637a96eaad21f300e2af4bf89c222b60e91682519adc3652feb4596fbfdf` |
+| `sundering-lance/charge-grit-2` | `349af26472766c1ee6a5c3c8b261fd1ef78e9e48880d48965d603d15b1480362` | `7dea9456506cc9e33d2682f3c53e41e3dc0a7bb2547007fc9f806b0372982f2d` |
+| `sundering-lance/charge-grit-3` | `be943daeb66ad49fdd50f4ff81d7e989562f9a12dba9d4fbbc32144a3315382d` | `a648e528ee2350609e06dfbbbbb70e4e5ec80f95518efc39f85eb0d924ae2e0b` |
+| `sundering-lance/hit-1` | `605811ddb6d4f2e409cc8c3ede7677af083f28f96e5945f79e6f257abbc5f322` | `827dc7ddea1c59a91e8163cd9f757032ff854dd92aa6e84c462b3f344d7a600d` |
+| `sundering-lance/hit-crack-1` | `47aadfc446db2b78bb49540b0d5b12c81f9d60ae686f06d0b9cb90b9aca9f97c` | `16c4f048034b16e25ac5a3d566baf0a2d0754ac7570a8afe99cac7e23d96501f` |
+| `sundering-lance/hit-crack-2` | `c9da01abdcff0c813b1c2464c6bb297834e7606be3f54ea96cd877a37dad66f5` | `7f9c9ea6632be4b27b741367f5512ac97b7301aa5f09fbabfe60b26e4b5171d9` |
+| `sundering-lance/hit-crack-3` | `ff3ccff83e7ee58323b402ec807a7fe3c95b2ed58f050acb7f69c566a8632563` | `79d7ba83c469f5a46ba095fb4f60b18ea9e77ee54fbc76cfdd22cd68a3084a49` |
+| `sundering-lance/release-1` | `cd4bebf4167ec98b0cda903c5dd0548a6a92a873c1e200ec923f2e5725a298da` | `57db50600415674ec2d6da044e2b45b95c298627b7a6021aa9e1da2600d25915` |
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:

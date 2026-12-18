@@ -125,6 +125,8 @@ The 2026-11-08 extension appends color grading, tagged light colors/directions a
 
 [ADR 0133](decisions/0133-camera-shake.md) adds camera shake for heavy spells in the render world alone: the extracted copy of the camera moves, so aiming, picking, nameplates and collision keep reading the still one. A player setting scales it, off by default under reduced motion. Human rendered review is pending.
 
+[ADR 0135](decisions/0135-game-audio.md) adds spell sounds. `assets/data/sounds.toml` is the data; `crates/arena-client/src/audio/mixer.rs` decides what plays from what the player is shown (never a unit hidden from it) and knows nothing of a browser; `web/src/runtime/audio.ts` carries out its commands with the Web Audio API. The sound files are private, beside the repository (`$PITBORN_PRIVATE_ASSETS`, by default `../pitborn-assets`), and `scripts/audio/pack_sounds.py` packs them into a local build; without them, and in CI, the game is silent. Human listening is pending.
+
 [ADR 0012](decisions/0012-graphics-quality.md) adds device-local Off/4× MSAA and Low/High procedural detail through a separate optional graphics callback. Preferences apply only to presentation and persist independently of HUD profiles; simulation and combat input ordering are unchanged.
 
 ```mermaid
