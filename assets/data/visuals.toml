@@ -1108,8 +1108,9 @@ body = "ghoul-eyes"
 # - mobility streaks: a beam of light from where it was to where it is,
 #   a seam at each end, motes skating at the feet;
 # - utility marks the ground or the ally: circles, domes, panes, a shatter.
-# Every spell plays the cast gesture; Stepthrough and Frictionless play
-# none (no step or sprint clip; the run plays from the movement). It holds
+# Every spell plays the cast gesture, but Rift Bolt, Sundering Lance and
+# Fold Shut, each a performance of its own (ADR 0134); Stepthrough and
+# Frictionless play none (the run plays from the movement). It holds
 # nothing: a caster with no weapon of its own (ADR 0127), and no swings.
 # Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
@@ -1120,7 +1121,7 @@ body = "ghoul-eyes"
 [fx.rift-bolt]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_throw"
 cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 projectile = { emit = ["rc-bolt-core", "rc-bolt-tail", "rc-bolt-flame", "rc-bolt-sparks"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
 impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-embers"], duration_ms = 320 }
@@ -1141,7 +1142,7 @@ cast = { emit = ["rc-scratch", "rc-scratch-motes"], flash_ms = 300 }
 [fx.sundering-lance]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_heavy"
 cast = { emit = ["rc-hand-glow", "rc-gather-seam", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 projectile = { emit = ["rc-lance-beam", "rc-lance-head", "rc-bolt-flame"], speed = 26.0, max_flight_ms = 440 }
 impact = { emit = ["rc-hit-flare-big", "rc-hit-sparks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 480 }
@@ -1186,7 +1187,7 @@ impact = { emit = ["rc-ash-flare", "rc-ash-burst"], duration_ms = 360, periodic 
 [fx.fold-shut]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_crush"
 cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 impact = { emit = ["rc-fold-shell", "rc-fold-flare", "rc-fold-sparks", "rc-hit-cracks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 560 }
 

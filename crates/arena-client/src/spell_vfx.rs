@@ -730,7 +730,21 @@ pub(crate) fn on_completed(practice: &mut Practice, actor: usize, spell: SpellId
     let tick = practice.arena.tick();
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
+    release(practice, actor, spell);
     paid_in_health(practice, actor, spell);
+}
+
+/// A timed cast completing strikes: its caster's character plays the
+/// release of the performance the look names, if any (ADR 0134).
+fn release(practice: &mut Practice, actor: usize, spell: SpellId) {
+    let clip = Registry::embedded().look(spell).parts.clip;
+    if let Some(clip) = clip.filter(|clip| crate::spell_clips::named(*clip).is_some())
+        && spell.spell().cast_ticks > 0
+        && practice.shows(actor)
+    {
+        let tick = practice.arena.tick();
+        practice.vfx.ask(actor, tick, clip);
+    }
 }
 
 /// The burst of a health cost on `actor` as its cast of `spell` completes,

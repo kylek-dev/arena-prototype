@@ -242,7 +242,8 @@ pub(crate) struct Parts {
     #[serde(default)]
     pub tint: Option<Tint>,
     /// The caster's character clip on an instant cast or a weapon swing
-    /// (ADR 0127); timed casts and channels play the cast clip anyway.
+    /// (ADR 0127). Timed casts and channels play the cast clip anyway, or
+    /// the charge and release of a performance the look names (ADR 0134).
     #[serde(default)]
     pub clip: Option<ClipName>,
     #[serde(default)]
@@ -293,6 +294,14 @@ pub(crate) enum ClipName {
     Attack,
     /// The cast gesture (the kits' Cast clip).
     Cast,
+    /// A spell's own performance (`spell_clips`, ADR 0134): its charge is
+    /// held while the cast lasts, its release strikes as it completes. One
+    /// hand gathers low, then throws.
+    CastThrow,
+    /// Both hands pull a rip open, then drive forward.
+    CastHeavy,
+    /// Both hooked hands slam shut.
+    CastCrush,
 }
 
 /// A weapon's arc around its wielder: swept once on an instant cast or a

@@ -912,3 +912,10 @@ The icon unit tests (70 Python tests, and `test_prepare_icons.py`'s 10 image tes
 - **Performance.** The `?debug` panel with several Riftcallers casting in practice: no frame rate drop against another class.
 
 Automated Rust tests (schema, particle determinism and caps, the Riftcaller's looks) passed locally; the looks were inspected on the native lab contact sheet and in headless Chromium captures as a one-off diagnostic (software rendering; see the ADR's Evidence), not in a real browser on a GPU.
+
+2026-12-17: **pending human review.** Spell performances ([ADR 0134](decisions/0134-spell-performances.md), proposed): Rift Bolt, Sundering Lance and Fold Shut have a charge and a release of their own on both finished bodies (docs/BROWSER.md scenario 90). What to check:
+
+- **Readable from behind at game distance.** The throw clears the right shoulder; the heavy cast's pull and drive show on both sides of the body. Fold Shut's fists meet in front of the chest, so from behind only the elbows, the bowed head and the sinking body tell it.
+- **Weight and timing.** Does the strike land with the projectile? Is Sundering Lance clearly the heaviest?
+- **The hold.** A long cast trembles and breathes in its end pose: alive, not shaking.
+- **The effects at the hands.** They still gather at one fixed point left of the caster, not at these hands.

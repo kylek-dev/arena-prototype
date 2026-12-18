@@ -428,7 +428,7 @@ pub fn on_ready(
 }
 
 impl Profile {
-    /// Clips this profile's file carries, in [`Clip`] order.
+    /// Clips this profile's file may carry, in [`Clip`] order.
     pub fn clip_count(&self) -> usize {
         if self.timing.jump_edges.is_some() {
             Clip::ALL.len()
@@ -439,14 +439,15 @@ impl Profile {
 }
 
 /// The scene and animation graph of a loaded file: its first scene, and its
-/// clips in [`Clip`] order (a clip the file lacks plays nothing).
-fn parts_of(gltf: &Gltf, profile: &Profile) -> Option<(Handle<WorldAsset>, AnimationGraph)> {
+/// clips in [`Clip`] order (a clip the file lacks plays nothing), and how
+/// many it has.
+fn parts_of(gltf: &Gltf, profile: &Profile) -> Option<(Handle<WorldAsset>, AnimationGraph, usize)> {
     let scene = gltf.scenes.first()?.clone();
     let (graph, _) = AnimationGraph::from_clips(
         (0..profile.clip_count())
             .map(|index| gltf.animations.get(index).cloned().unwrap_or_default()),
     );
-    Some((scene, graph))
+    Some((scene, graph, gltf.animations.len()))
 }
 
 /// Once a character file has loaded, takes its scene and clips for the
@@ -467,13 +468,15 @@ pub fn resolve_assets(
             if cached.scene.is_some() {
                 continue;
             }
-            let Some((scene, graph)) = gltfs
+            let Some((scene, graph, clips)) = gltfs
                 .get(&cached.asset)
                 .and_then(|gltf| parts_of(gltf, cached.profile))
             else {
                 continue;
             };
             let _ = graphs.insert(cached.graph.id(), graph);
+            // A file without the spell performances plays its cast clip.
+            cached.nodes.truncate(clips.max(Clip::KIT_COUNT));
             cached.scene = Some(scene);
         }
     }
@@ -483,10 +486,12 @@ pub fn resolve_assets(
     let (Some(profile), Some(asset)) = (model.profile, model.asset.clone()) else {
         return;
     };
-    let Some((scene, graph)) = gltfs.get(&asset).and_then(|gltf| parts_of(gltf, profile)) else {
+    let Some((scene, graph, clips)) = gltfs.get(&asset).and_then(|gltf| parts_of(gltf, profile))
+    else {
         return;
     };
     let _ = graphs.insert(model.graph.id(), graph);
+    model.nodes.truncate(clips.max(Clip::KIT_COUNT));
     model.scene = Some(scene.clone());
     // Kits spawn per fighter in `appearance::spawn_kits`; a legacy single
     // model is the player's alone.
@@ -631,7 +636,7 @@ mod tests {
         assert_eq!(gltf.scenes.len(), 1);
         // The body's skin plus parts whose bind pose differs slightly.
         assert!(!gltf.skins.is_empty());
-        assert_eq!(gltf.animations.len(), Clip::ALL.len());
+        assert_eq!(gltf.animations.len(), Clip::KIT_COUNT);
         assert!(!gltf.meshes.is_empty());
         for name in [
             "Body_Head",
@@ -707,7 +712,8 @@ mod tests {
                 panic!("{error}");
             }
             let gltf = app.world().resource::<Assets<Gltf>>().get(handle).unwrap();
-            assert_eq!(gltf.animations.len(), Clip::ALL.len());
+            // A finished kit also carries the spell performances.
+            assert!([Clip::KIT_COUNT, Clip::ALL.len()].contains(&gltf.animations.len()));
             assert!(gltf.named_nodes.contains_key("Eyes"));
             assert!(gltf.named_materials.contains_key("Skin"));
         }

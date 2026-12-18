@@ -37,6 +37,7 @@ mod render_counts;
 pub mod scenery;
 mod sky;
 mod skylight;
+mod spell_clips;
 mod spell_vfx;
 mod startup;
 mod stealth_shimmer;
