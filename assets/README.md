@@ -402,7 +402,7 @@ dressed hub ([ADR 0063](../docs/decisions/0063-dressed-hub-town-square.md)).
 
 ## Cursor (2026-12-17)
 
-`assets/ui/cursor.png` (30 x 32) and `assets/ui/cursor@2x.png` (60 x 64, for
+`assets/ui/cursor.png` (19 x 32) and `assets/ui/cursor@2x.png` (39 x 64, for
 high-DPI screens): the game's mouse cursor, an ornate arrow with a glowing
 crystal tip, gold filigree on dark stone and a ring of runes round its
 handle. `web/src/styles/cursor-art.css` gives its click point, the crystal's
@@ -415,8 +415,9 @@ hand would show.
   not establish exclusive rights.
 - **Master** (in the gitignored `assets/ui/source/`), SHA-256:
   `cursor.png` `bcdc1d6972ac995d98864c5bb3d1368d4a10b46cd265feb9db4018e6fdf8de0c`.
-- **Prepared** by `scripts/prepare_ui_art.py`: cropped to the art (alpha
-  above 8 of 255), Lanczos downscale to 32 and 64 px tall, light unsharp
+- **Prepared** by `scripts/prepare_ui_art.py`: turned 15 degrees clockwise
+  (the user's request of 2026-12-18), cropped to the art (alpha above 8 of
+  255), Lanczos downscale to 32 and 64 px tall, light unsharp
   mask, PNG. Colours as generated, not remapped to the palette.
 - **Status:** in use for review; not yet accepted in the browser.
 
