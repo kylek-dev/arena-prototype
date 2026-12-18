@@ -30,8 +30,8 @@ use std::sync::OnceLock;
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
     ClientMessage, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
-    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAppearance, WireDespawn,
-    WireDisplacement, WireEvent,
+    ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAnchorChange, WireAppearance,
+    WireDespawn, WireDisplacement, WireEvent,
 };
 use arena_sim::arena::{
     ActorInput, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
@@ -91,6 +91,13 @@ pub enum Outcome {
 /// Something to show when the view reaches its tick, in local indices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
+    /// `actor`'s `spell` opened an anchor (ADR 0117): all that tells of an
+    /// instant cast that does nothing else (Score the Air). Never told of
+    /// a hidden owner.
+    Opened {
+        actor: usize,
+        spell: SpellId,
+    },
     CastStarted {
         actor: usize,
         spell: SpellId,
@@ -1313,6 +1320,14 @@ impl Session {
                 to: Position { x: to[0], z: to[1] },
             },
             WireEvent::Summoned { unit, .. } => Shown::Summoned { unit: local(unit)? },
+            WireEvent::Anchor {
+                actor,
+                change: WireAnchorChange::Opened(spell),
+                ..
+            } => Shown::Opened {
+                actor: local(actor)?,
+                spell: spell.into(),
+            },
             WireEvent::Despawned { actor, why } => Shown::Despawned {
                 actor: local(actor)?,
                 why: match why {
@@ -1342,7 +1357,8 @@ impl Session {
             // Summons show in the roster (ADR 0110); their rising and
             // their eating are drawn above.
             | WireEvent::Regrown { .. }
-            // Anchors show in their owners' state (ADR 0117).
+            // Anchors show in their owners' state (ADR 0117), and why one
+            // went is left unsaid (ADR 0136).
             | WireEvent::Anchor { .. }
             | WireEvent::AreaResolved { .. }
             // Deaths and the auras they clear go to the combat log

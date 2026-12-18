@@ -421,6 +421,29 @@ fn tears_draw_their_seams_for_every_viewer_and_a_flaring_one_its_collapse_ring()
     assert_eq!(drawn_with(with_tears(), true), both);
 }
 
+/// Score the Air does nothing but open a Tear: that alone makes its caster
+/// gesture and slash, unless the viewer cannot see them.
+#[test]
+fn opening_a_tear_is_a_gesture_and_a_slash_of_its_caster() {
+    let opened = |hidden: bool| {
+        let mut practice = riftcallers();
+        practice.hidden = vec![hidden; practice.arena.fighters().len()];
+        apply(
+            &mut practice,
+            vec![ArenaEvent::Anchor {
+                actor: 1,
+                kind: AnchorKind::named("tear").unwrap(),
+                at: Position { x: 1_000, z: 0 },
+                change: arena_sim::arena::AnchorChange::Opened(spell("score_the_air")),
+            }],
+        );
+        let clip = practice.vfx.gesture(1).map(|gesture| gesture.clip);
+        (practice.vfx.flashes.len(), clip)
+    };
+    assert_eq!(opened(false), (1, Some(ClipName::Cast)));
+    assert_eq!(opened(true), (0, None));
+}
+
 #[test]
 fn a_tear_bursts_as_it_opens_closes_and_is_crushed() {
     use crate::spell_vfx::registry::AnchorBurst;

@@ -19,9 +19,9 @@ A Tear stands for up to its lifetime where both teams must see it, know whose it
 - **Seam Collapse's reach is drawn as every ground area is** (`ground_areas.rs`): the area's warning, in the owner's side's colour, at the spell's true 5 m round each flaring Tear, for both teams.
 - **Warm-up.** One Tear is drawn, tiny, while the loading screen draws its samples, so its pipeline exists before the first real one.
 
-## What the client cannot tell
+## What the client does not tell apart
 
-It learns of a Tear from the state alone. One used by a teleport, replaced by a newer one, run out or lost with its owner is simply no longer there, so all four shut alike; only a Tear that was flaring is known to have been collapsed. This also gives nothing away: the server withholds the reason when the owner is hidden ([ADR 0112](0112-stealth.md)).
+It draws a Tear from the state alone. One used by a teleport, replaced by a newer one, run out or lost with its owner is simply no longer there, so all four shut alike; only a Tear that was flaring is known to have been collapsed. The server does send the reason in an event, but withholds it when the owner is hidden ([ADR 0112](0112-stealth.md)), so a different look for each would give a hidden owner away by its absence. The one event used is the opening's: it is all that tells of Score the Air's cast, which until now drew no gesture and no flash. A hidden caster's is not sent, and would not be drawn.
 
 ## Cost
 

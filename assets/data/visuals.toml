@@ -3111,17 +3111,17 @@ brightness = [4.0, 1.0]
 kind = "ribbon"
 sprite = "ribbon-energy"
 at = "hand"
-offset = [0.0, 0.05, -0.1]
-arc = 125.0
-radius = 0.85
+offset = [0.0, 0.1, 0.3]
+arc = 90.0
+radius = 0.9
 tilt = 62.0
-life = [0.2, 0.2]
-size = [0.05, 0.16, 0.02]
+life = [0.26, 0.26]
+size = [0.1, 0.3, 0.04]
 uv_metres = 1.2
-color = ["night-6"]
+color = ["sky-5"]
 hot = "white"
-brightness = [9.0, 5.0, 0.5]
-cover = 0.5
+brightness = [16.0, 10.0, 0.8]
+cover = 0.15
 
 [emitters.sa-slash-bend]
 kind = "sprite"

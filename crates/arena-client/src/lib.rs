@@ -1420,6 +1420,11 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
             }
             // A summon's rising and eating draw their looks (ADR 0127).
             ArenaEvent::Summoned { unit, .. } => spell_vfx::on_summoned(practice, unit),
+            ArenaEvent::Anchor {
+                actor,
+                change: arena_sim::arena::AnchorChange::Opened(spell),
+                ..
+            } => spell_vfx::on_opened(practice, actor, spell),
             ArenaEvent::Despawned { actor, why } => spell_vfx::on_despawned(practice, actor, why),
             // An aura started over draws as one laid, unless a claw did it
             // (ADR 0127).
@@ -1917,6 +1922,9 @@ fn network_receive(
                 } => practice.combat_text.absorb(actor, target, amount, source),
                 // A summon's rising and eating draw their looks (ADR 0127).
                 network::Shown::Summoned { unit } => spell_vfx::on_summoned(&mut practice, unit),
+                network::Shown::Opened { actor, spell } => {
+                    spell_vfx::on_opened(&mut practice, actor, spell);
+                }
                 network::Shown::Despawned { actor, why } => {
                     spell_vfx::on_despawned(&mut practice, actor, why);
                 }

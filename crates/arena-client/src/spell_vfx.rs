@@ -1009,6 +1009,13 @@ pub(crate) fn on_transferred(
     );
 }
 
+/// `actor`'s `spell` opened an anchor (ADR 0117): an instant one's gesture
+/// and flash, which nothing else tells of (Score the Air). The anchor
+/// itself is drawn from the state (`anchor_markers.rs`).
+pub(crate) fn on_opened(practice: &mut Practice, actor: usize, spell: SpellId) {
+    flash(practice, actor, spell);
+}
+
 /// What a unit rising draws (`Summoned`, ADR 0110): its kind's rising
 /// burst on it, when the viewer sees it.
 pub(crate) fn on_summoned(practice: &mut Practice, unit: usize) {
