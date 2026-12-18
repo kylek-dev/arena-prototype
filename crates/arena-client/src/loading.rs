@@ -242,10 +242,11 @@ mod tests {
     fn the_shipped_settings_spread_textures_and_grow_mesh_buffers_in_few_steps() {
         let settings = Settings::get();
         assert!((1..=8).contains(&settings.hub_models_at_once()));
-        // The 2026-12-14 limits are data, relaxed step by step since the GPU
-        // pacing kept the user's audio clean: the hub no longer waits for
-        // the arena (2026-12-17), and the mip budget stays a slice of a frame.
-        assert!(!settings.hub_models_after_arena());
+        // The 2026-12-14 limits are data. Relaxing them (2026-12-17: the hub
+        // alongside the arena, four models at once) brought the crackle
+        // back near the end of the hub's load, so the hub waits again; the
+        // mip budget stays a slice of a frame.
+        assert!(settings.hub_models_after_arena());
         let mip = settings.mip_budget().as_millis();
         assert!((1..=16).contains(&mip), "{mip}");
         // One new pipeline variant a frame while loading, with a short rest:

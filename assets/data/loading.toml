@@ -8,19 +8,21 @@
 # own assets, and each one's parsing and texture decoding runs on the page's
 # only thread. Now they start only once the arena is ready, a few at a time.
 
-# 2026-12-17: false again once GPU uploads and pipelines were paced (the
-# audio stayed clean over three hard reloads); the old wait only held the
-# hub back.
+# 2026-12-17: tried false once GPU uploads and pipelines were paced. The hub
+# came in sooner, but its bar stalled near 80% on its last models and the
+# audio crackled a little there; with four at once (below) it crackled
+# more. Back to true, the last setting the user heard clean.
 # Whether the hub's models wait for the arena's loading screen to finish
 # before any starts (true), or load alongside the arena's own assets
 # (false). Downloading and decoding them is page-thread work; their GPU
 # uploads are capped separately below.
-hub_models_after_arena = false
+hub_models_after_arena = true
 
-# 2026-12-17: 4, up from 2, as step 2 of relaxing these limits.
+# 2026-12-17: 4 was tried (with the hub loading alongside the arena) and
+# crackled near the end of the hub's load; back to 2.
 # Hub models loading at once. Each is fetched, parsed and has its textures
 # decoded before the next one starts in its place. At least 1.
-hub_models_at_once = 4
+hub_models_at_once = 2
 
 # Milliseconds a frame may spend making texture mips on the page's thread,
 # arena and model textures together; the rest wait a frame (one texture
