@@ -87,4 +87,8 @@ The user: "Cooldowns are reset on refresh, need to make sure this cannot be abus
 - **`ServerMessage::FreeCastsSpent`** (variant 11, protocol 48): right after `Welcome`, to that player alone and only when there are any, each `FreeCast` mark of its ledger (spell, target, ticks left). The client puts them in its record as the first snapshot gives it the local numbering. Sent in hub worlds too, where a dropped connection that returns within its grace keeps its fighter; there it names no unit hidden by a block.
 - **The rest of the ledger stays off the wire**: nothing on the screen shows it.
 - **Rejected: the ledger in the owner's snapshots.** It would add owner-only bytes to every frame for something a client that stays connected already sees.
-- No rules change.
+- No rules change in this.
+
+### And one free cast is one to the end
+
+On the single tick an aura of `free_at_aura` reads 0 ticks left, the mark of the free cast spent on it had already run out, so a second Shadeslip to the pacted ally was free: a way past a cooldown mid match. `free_cast` now counts only an aura with time left, so on that tick a Shadeslip waits for and starts its cooldown as it does once the pact is off, whether or not the free one was used. Pinned by `shade_pacts_last_tick_frees_no_second_shadeslip`. Rules version 56.

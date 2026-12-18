@@ -1460,6 +1460,49 @@ fn shade_pact_takes_part_of_the_allys_damage_and_frees_one_shadeslip() {
     assert_eq!(rejected(&slip(&mut arena, 2)), Some(Rejection::Cooldown));
 }
 
+/// The free Shadeslip is one for the whole pact (ADR 0114): on the tick the
+/// pact reads no time left and its mark in the ledger is already gone, a
+/// Shadeslip to the ally waits for its cooldown like any other, as it does
+/// once the pact is off.
+#[test]
+fn shade_pacts_last_tick_frees_no_second_shadeslip() {
+    let mut arena = duel(2);
+    let (pact, slip) = (spell("shade_pact"), spell("shadeslip"));
+    cast(&mut arena, 0, "shadeslip", 1);
+    cast(&mut arena, 0, "shade_pact", 2);
+    let press = |arena: &mut Arena| {
+        arena.fighters[0].gcd_remaining = 0;
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: slip,
+            target: Some(2),
+        }])
+    };
+    assert!(arena.is_free_cast(0, slip, Some(2)));
+    assert_eq!(rejected(&press(&mut arena)), None, "free once");
+    let left = |arena: &Arena| {
+        arena.fighters[2]
+            .auras
+            .iter()
+            .filter(|aura| aura.spell == pact && aura.caster == 0)
+            .map(|aura| aura.remaining_ticks)
+            .max()
+    };
+    let mut lasts = Vec::new();
+    while let Some(remaining) = left(&arena) {
+        lasts.push(remaining);
+        assert!(!arena.is_free_cast(0, slip, Some(2)), "{remaining} left");
+        let events = press(&mut arena);
+        assert_eq!(
+            rejected(&events),
+            Some(Rejection::Cooldown),
+            "{remaining} ticks of the pact left"
+        );
+    }
+    assert_eq!(lasts.last(), Some(&0), "the pact's last tick was tried");
+    assert_eq!(rejected(&press(&mut arena)), Some(Rejection::Cooldown));
+}
+
 /// Pall of Night: a zone at a point whose allies inside, up to its cap and
 /// the Nightblade included, take less damage; enemies inside nothing.
 #[test]

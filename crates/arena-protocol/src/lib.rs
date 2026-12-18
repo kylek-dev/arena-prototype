@@ -550,7 +550,9 @@ pub const PROTOCOL_VERSION: u16 = 48;
 /// 55: every teleport and swap puts each unit it moves on the ground, out
 ///    of any jump, as Shadeslip does since 50 (the user's request of
 ///    2026-12-18); the `grounded` option is gone.
-pub const RULES_VERSION: u32 = 55;
+/// 56: an aura with no time left frees no cast: on Shade Pact's last tick a
+///    second Shadeslip to the ally was free (ADR 0114 amended 2026-12-18).
+pub const RULES_VERSION: u32 = 56;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

@@ -6985,6 +6985,8 @@ pub fn valid_engagements(fighters: &[Combatant]) -> bool {
 /// cast neither waits for the cooldown nor starts it, so it is free
 /// whether or not the spell is cooling down (amended 2026-12-16, the
 /// user's decision: a ready Shadeslip to a pacted ally started it).
+/// An aura with no time left, gone as the next tick steps, frees nothing:
+/// the mark of a free cast spent on it has already run out.
 /// `Some((target, the aura's time left))`.
 fn free_cast(
     fighters: &[Combatant],
@@ -7003,7 +7005,7 @@ fn free_cast(
         .get(target)?
         .auras
         .iter()
-        .filter(|aura| aura.spell == of && aura.caster == actor)
+        .filter(|aura| aura.spell == of && aura.caster == actor && aura.remaining_ticks > 0)
         .map(|aura| aura.remaining_ticks)
         .max()?;
     let spent = fighter.ledger.holds(|entry| {
