@@ -96,4 +96,4 @@ The user: "Autoattacks don't work in the hub?" They did not, for any class with 
 - **It never picks one by itself.** That keeps the reason for the old rule (the hub has no fights to start, and nobody should hit a dummy by walking past): a weapon with no chosen enemy rests, and one whose chosen enemy is out of reach waits for it and hits no other. Choosing lasts as in a match, so stepping back to the same dummy resumes the swings.
 - Players, pets and healing dummies are friends there and are never engaged; practice posts never act. `valid_hub_roster` (also the wire decoder's check) accepts a player engaged with an enemy it **chose** and refuses a friend or a picked one.
 - `NoSwings` remains for an arena with auto attacks off (a client's replay).
-- `RULES_VERSION` 54, no wire change.
+- `RULES_VERSION` 54, `PROTOCOL_VERSION` 47: no message's layout changed, but a decoder checks a hub snapshot's roster with `valid_hub_roster`, so an older client would refuse a world where a player is engaged as malformed. The version turns it away on joining instead.

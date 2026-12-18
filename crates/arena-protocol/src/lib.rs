@@ -226,7 +226,10 @@ use serde::{Deserialize, Serialize};
 ///     `WireAppearance` checked as `Hello.appearance` is), which a hub
 ///     world relays to everyone as a fresh `Member` at most once a
 ///     cooldown and a match ignores (a match's look stays locked at join).
-pub const PROTOCOL_VERSION: u16 = 46;
+/// 47: a hub world's snapshot may show a player engaged with a training
+///     enemy it chose (ADR 0099 amended 2026-12-18). The layout is the
+///     same, but an older decoder's roster check refuses such a snapshot.
+pub const PROTOCOL_VERSION: u16 = 47;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.

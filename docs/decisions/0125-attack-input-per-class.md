@@ -25,7 +25,7 @@ The user decided on 2026-12-13: **the attack input starts auto-attack for a clas
   - **No attack** (a class whose data does not say): refused `NotInKit`.
 - **Proposed default (for the user's review): engaging works while controlled.** A stunned, incapacitated, feared or disarmed fighter may still press the attack input to switch its weapon's target; nothing swings until the control ends (ADR 0099's "what stops swings"), then the swings go to the new target. It is a choice of target, not an action, so no control refuses it (no `CannotAct`).
 - A weapon attack is no press for the held spell: on a tick it is sent, a buffered spell whose wait is over still fires (as on a tick with no input). That spell, resolved after it, engages its own target as any cast at an enemy does.
-- A weapon's attack is refused (`Arena::engagement_refusal`, the same as `Arena::can_attack`): a fallen attacker `InvalidActor`; a finished match `MatchOver`; before the gates open `Preparation`; where nobody swings (the hub, a match with auto attacks off) the new **`NoSwings`**; oneself, a friend, the fallen, a unit outside the roster or one hidden in stealth `InvalidTarget`; an untargetable enemy `Untargetable`.
+- A weapon's attack is refused (`Arena::engagement_refusal`, the same as `Arena::can_attack`): a fallen attacker `InvalidActor`; a finished match `MatchOver`; before the gates open `Preparation`; where nobody swings (auto attacks off; until 2026-12-18 also the hub) the new **`NoSwings`**; oneself, a friend, the fallen, a unit outside the roster or one hidden in stealth `InvalidTarget`; an untargetable enemy `Untargetable`.
 - `RULES_VERSION` 37.
 
 ### Wire
@@ -34,7 +34,7 @@ The user decided on 2026-12-13: **the attack input starts auto-attack for a clas
 
 ### Client, web and bots
 
-- The engine's attack input (ABI field 2) resolves by the local fighter's class: a caster presses its basic spell as before; a weapon class sends `Attack` at the selected enemy ("Select an enemy first" without one) and ends ground aiming. The action bar's attack status for a weapon class reports the engagement's refusals ("Weapons rest here" in the hub).
+- The engine's attack input (ABI field 2) resolves by the local fighter's class: a caster presses its basic spell as before; a weapon class sends `Attack` at the selected enemy ("Select an enemy first" without one) and ends ground aiming. The action bar's attack status for a weapon class reports the engagement's refusals ("Weapons rest here" where auto attacks are off; until 2026-12-18 also in the hub).
 - The web action bar's attack slot (the slot holding the default class's basic spell, Pulse) shows the weapon attack for a class with a weapon: its painted icon once prepared (`attack.icon_id`), else a crossed-swords symbol, an "Attack" tooltip, and a press that sends the attack input alone. `InputState.requestAttack()` sets only the attack input; a slot cast is never the attack input.
 - Bots (`policy::decide`): a class with a weapon presses the attack input at the enemy it chases unless already engaged with it by choice; a caster casts its basic spell when ready and in range, as Pulse before.
 

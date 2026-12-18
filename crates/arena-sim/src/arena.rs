@@ -1130,9 +1130,8 @@ pub enum Rejection {
     /// The round has not started: only friendly spells may be cast in its
     /// preparation phase, and no attack (ADR 0119).
     Preparation,
-    /// The attack input of a class with a weapon where weapons do not
-    /// swing: a hub world, or a world with auto attacks turned off (ADR
-    /// 0125).
+    /// The attack input of a class with a weapon where auto attacks are
+    /// turned off (ADR 0125; a client's replay).
     NoSwings,
 }
 /// What happened to a ground anchor (ADR 0117).
@@ -4615,7 +4614,8 @@ impl Arena {
         // casting after this tick's casts, disarmed or out of control. A
         // chosen enemy under such a control (anyone's) pauses the swings,
         // still engaged (the user's decision, 2026-12-12). A player in a
-        // hub world swings only at an enemy it chose. Nobody swings before the round starts (ADR 0119).
+        // hub world swings only at an enemy it chose. Nobody swings before
+        // the round starts (ADR 0119).
         if self.auto_attacks && !preparing {
             let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
             let state = Before {
