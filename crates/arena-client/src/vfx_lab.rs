@@ -11,11 +11,13 @@
 //! game's own by default.
 //!
 //! Every loop seats a fresh round: the caster (actor 0) of the look's
-//! class 9 m (or [`Staging::apart_mm`]) from an enemy at a quarter of its health (so an execute
-//! lands; an interrupt finds it casting), an ally beside it for spells on a friend, full resources, and
-//! for a class that opens anchors, one of its own beside the enemy (a
-//! Riftcaller's Tear). The cast goes through the practice round's own
-//! inputs, so the look plays from the real events. `]` and `[` step
+//! class 9 m (or [`Staging::apart_mm`]) from an enemy, nearer for a spell
+//! that reaches less far. The enemy is at a quarter of its health (so an
+//! execute lands; an interrupt finds it casting), an ally is beside the
+//! caster for spells on a friend, resources are full, and a class that
+//! opens anchors has one of its own beside the enemy (a Riftcaller's Tear).
+//! The cast goes through the practice round's own inputs, so the look plays
+//! from the real events. `]` and `[` step
 //! through the looks, Space holds the current one.
 use arena_sim::anchors::{Anchor, AnchorKind};
 use arena_sim::area::{Centre, Shape};
@@ -123,6 +125,18 @@ impl Staging {
     /// viewer either way, and an actor's team is its number's parity.
     const fn cast_by(self) -> (usize, usize) {
         if self.foe { (1, 2) } else { (0, 1) }
+    }
+
+    /// Millimetres between the two for `spell`: a blow at an enemy that
+    /// reaches less far than [`Self::apart_mm`] is struck from well inside
+    /// its reach, or the rules would refuse it and the loop show nothing.
+    fn apart_for(self, spell: SpellId) -> i32 {
+        let def = spell.definition();
+        if def.target == SpellTarget::Enemy && def.range > 0 {
+            self.apart_mm.min(i32::from(def.range) * 3 / 5)
+        } else {
+            self.apart_mm
+        }
     }
 }
 
@@ -340,7 +354,7 @@ pub(crate) fn seat(
     entry: &Entry,
     staging: Staging,
 ) {
-    let apart_mm = staging.apart_mm;
+    let apart_mm = staging.apart_for(entry.spell);
     let (caster, struck) = staging.cast_by();
     let mut classes = vec![Class::PLAYER_DEFAULT; 4];
     classes[caster] = entry.class;
@@ -1116,6 +1130,8 @@ pub mod native {
 
 #[cfg(test)]
 mod tests {
+    use arena_sim::arena::ArenaEvent;
+
     use super::*;
 
     #[test]
@@ -1213,8 +1229,79 @@ mod tests {
                 ..default()
             };
             seat(&mut practice, &mut orbit, &map, &entry, far);
-            assert!(orbit.pitch < Orbit::default().pitch);
+            assert_eq!(
+                orbit.pitch < Orbit::default().pitch,
+                far.apart_for(entry.spell) > 13_000,
+                "{}",
+                entry.look
+            );
         }
+    }
+
+    /// What the rules answer to each of a class's spells as the lab casts it.
+    fn refused(class: &str) -> Vec<String> {
+        let map = arena_map::colosseum();
+        let lab = Lab::resolve(class).unwrap();
+        let mut found = Vec::new();
+        for entry in &lab.entries {
+            let staging = Staging::default();
+            let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+            let mut orbit = Orbit::default();
+            seat(&mut practice, &mut orbit, &map, entry, staging);
+            cast(&mut practice, entry, staging);
+            let action = match (practice.cast_at.take(), practice.cast.take()) {
+                (Some((spell, point)), _) => CastAction::CastAt { spell, point },
+                (None, Some(spell)) => CastAction::Cast {
+                    spell,
+                    target: practice.selected,
+                },
+                (None, None) => continue,
+            };
+            let events = practice.arena.advance(&[ActorInput {
+                action: Some(action),
+                ..default()
+            }]);
+            for event in events {
+                if let ArenaEvent::Rejected { reason, .. } = event {
+                    found.push(format!("{}: {reason:?}", entry.look));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_lab_stands_a_caster_where_each_of_its_spells_is_allowed() {
+        for class in ["riftcaller", "nightblade"] {
+            assert_eq!(refused(class), Vec::<String>::new(), "{class}");
+        }
+    }
+
+    #[test]
+    fn a_unit_summoned_in_a_loop_has_a_heading_to_be_drawn_with() {
+        let map = arena_map::colosseum();
+        let lab = Lab::resolve("umbral-double").unwrap();
+        let mut practice = Practice::seated(&map, vec![Class::PLAYER_DEFAULT; 2]);
+        let mut orbit = Orbit::default();
+        seat(
+            &mut practice,
+            &mut orbit,
+            &map,
+            lab.current(),
+            Staging::default(),
+        );
+        let seated = practice.arena.fighters().len();
+        practice.arena.advance(&[ActorInput {
+            action: Some(CastAction::Cast {
+                spell: lab.current().spell,
+                target: Some(1),
+            }),
+            ..default()
+        }]);
+        assert!(practice.arena.fighters().len() > seated, "no shade rose");
+        let rules = practice.arena.fighters()[seated].facing;
+        let drawn = crate::drawn_facing(&practice, seated);
+        assert_eq!(crate::binary_angle(drawn), rules);
     }
 
     #[test]

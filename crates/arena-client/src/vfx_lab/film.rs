@@ -364,7 +364,8 @@ fn expected(entry: &Entry, staging: Staging) -> (f32, f32) {
         .parts
         .projectile
         .map_or(0.0, |part| {
-            (staging.apart_mm as f32 / 1000.0 / part.speed).min(part.max_flight_ms as f32 / 1000.0)
+            (staging.apart_for(entry.spell) as f32 / 1000.0 / part.speed)
+                .min(part.max_flight_ms as f32 / 1000.0)
         });
     (release, release + flight)
 }
@@ -446,7 +447,7 @@ fn develop(
         reel.size.x,
         reel.size.y,
         reel.film.fps,
-        staging.apart_mm as f32 / 1000.0,
+        staging.apart_for(entry.spell) as f32 / 1000.0,
         staging.view,
         adapter.name,
         adapter.driver_info,

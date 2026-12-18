@@ -1,5 +1,5 @@
 """Encodes the VFX lab's numbered frames as H.264 in Blender's Video
-Sequencer (run by film_to_mp4.sh): DIR FPS OUT LOOPS after `--`."""
+Sequencer (run by film_to_mp4.sh): DIR FPS OUT LOOPS [SOUND] after `--`."""
 
 from fractions import Fraction
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 
 import bpy
 
-folder, fps, out, loops = sys.argv[sys.argv.index('--') + 1:]
+folder, fps, out, loops, *sound = sys.argv[sys.argv.index('--') + 1:]
 frames = sorted(Path(folder).glob('frame_*.png'))
 if not frames:
     raise SystemExit(f'no frame_*.png in {folder}')
@@ -45,6 +45,11 @@ render.ffmpeg.codec = 'H264'
 render.ffmpeg.constant_rate_factor = 'HIGH'
 render.ffmpeg.gopsize = 12
 render.ffmpeg.audio_codec = 'NONE'
+if sound:
+    editor.strips.new_sound('sound', sound[0], 2, 1)
+    render.ffmpeg.audio_codec = 'AAC'
+    render.ffmpeg.audio_bitrate = 192
+    render.ffmpeg.audio_mixrate = 44100
 render.use_file_extension = False
 render.filepath = out
 bpy.ops.render.render(animation=True)

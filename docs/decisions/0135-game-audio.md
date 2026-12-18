@@ -67,3 +67,11 @@ The mixer gets a place only for units the viewer is shown, by the same test the 
 - **Changing a charge's speed to fit the cast.** It changes its pitch, so haste would sound like another spell.
 - **One request per sound.** Every file would sit at its own address, closer to offering them separately, and the requests add up with every spell.
 - **Committing the sounds encrypted or encoded.** Still a public copy.
+
+## Amended 2026-12-18: a class's sounds in one tool
+
+The Riftcaller's sounds were made with scripts outside the repository, and the user chose every take by ear. They asked for the process as a skill, to run the next class without them picking. `scripts/audio/spell_sounds.py` now does it from a plan a class (`scripts/audio/plans/`): it generates within a credit budget the user sets, measures, chooses, lays the choice under the spell's film and enters it in the game. `.claude/skills/spell-sounds/` says how.
+
+- **The choice is a measurement, not an ear.** `scripts/audio/taste.json` holds ten numbers for each of the 168 takes the user judged, with the verdicts and no audio. On spells the fit had not seen, a picked take outscores a rejected one 85 times in 100, but of three versions it names the user's own 12 times in 22 (guessing: 7). What helps more is the prompt: all nine rounds in the magical style had a version the user took, against thirteen of twenty-two that named materials.
+- **So a chosen sound is marked** "chosen by measurement, not yet heard by the user" in `recipes.toml` and `sounds.toml` until they have judged it, and their pick always overrules.
+- Only prompts, measurements and recipes are in the repository; takes and game files stay private as before.

@@ -1,0 +1,45 @@
+# What the user likes and refuses
+
+From their verdicts on the Riftcaller, December 2026. Quotes are theirs.
+
+## The bar
+
+**Sundering Lance**: "INSANE i love it". Why it works: a long gather with torn flame dragged into a small white core; one hard straight strike; a white burst on the body for two frames; a torn wall of flame and smoke behind the target; light across the floor; a scar that cools. One hue (ember), real dark, nothing even.
+
+## Refused
+
+| They said | What it was | Instead |
+| --- | --- | --- |
+| "very basic, cartoony, not cool or epic enough" | glowing dots and rings, additive only | matter that covers the background, broken geometry, light on the scene |
+| "too plastic/perfect and needs to be rougher/textured/more real" | smooth glass, clean edges | the rough kit: `rough-glass`, `torn-rim`, `broken-pane`; meshes `gap`, `crystal`, `blade`, `splinters`, `chunk`, `broken_ring`, `broken_dome`; `facet`, `crumble` |
+| "i don't like how it throws a doorway at them when its already closing around them" | two ideas for one event | one idea; if it closes on the target, nothing flies there |
+| "i don't think it needs the straight lines at all" | thin guide lines round a mark | leave them out |
+| "no glass edge" | a bright even rim | a torn edge, broken in places |
+| "makes no sound or animation if it doesn't hit anyone" | an instant with no target hit showed nothing | the cast always shows |
+
+Found in our own reviews and kept out since: evenly spaced flames ("birthday candles"), glow sticks, lemon yellow, wine pink, brown, the look of lightning, a buff that reads as a debuff (feet on fire), bright motes over a face, a lasting bubble nobody can see a fighter through.
+
+## Colour and light
+
+- The arena is **pale daylight**. Additive light alone washes out there: give glowing parts `cover` (0.3 to 0.5), and painted parts `blend = "alpha"`.
+- One saturated hue over a white-hot heart (`hot = "white"`), next to something truly dark. A second hue only as a thin accent.
+- Damage is hot and moves outward. Control is cold, dark and closes in, with little fire. Defence stands round the caster, low and open. Movement is a trail, not a burst.
+- `kind = "light"`, kept off the body's centre (`offset`), puts the effect in the scene. Six exist at once; the brightest win.
+- Rings on the ground are the rules' own: **teal is a friend's, ember red an enemy's**. A look does not repeat or recolour them.
+
+## Time
+
+- Strike: one or two white frames, then a thin shell, then mist or pieces. Most of it is over in 0.4 s.
+- The eye needs order: gather, strike, debris. If everything starts on one frame it is a blob; use `delay_ms`.
+- A faster cast must still read: charges follow the cast's progress.
+- Shake only for heavy hits, 0.1 to 0.35.
+
+## Size by importance
+
+| Weight | Examples | Reads as |
+| --- | --- | --- |
+| pressed constantly | Rift Bolt, Unthread | small, quick, gone in 0.5 s |
+| the class's button | Seam Collapse, Sundering Lance | the whole body, light on the floor |
+| control | Fold Shut, Pocket Fold | unmistakable on the target for its whole length |
+| self buff | Seamrend, Warp Mantle | clear outline at distance, body still readable |
+| utility | Frictionless, Score the Air | low, on the ground, quiet |

@@ -575,6 +575,14 @@ fn spawn_facings(fighters: &[Combatant]) -> Vec<f32> {
         })
         .collect()
 }
+/// The heading `actor` is drawn with. A unit summoned in a round of our own
+/// has none yet (a server sends everyone's), so it takes the rules' facing.
+fn drawn_facing(practice: &Practice, actor: usize) -> f32 {
+    practice.facings.get(actor).copied().unwrap_or_else(|| {
+        let turns = f32::from(practice.arena.fighters()[actor].facing) / 65536.0;
+        turns * std::f32::consts::TAU
+    })
+}
 /// Presentation yaw (radians about +Y, 0 facing −Z) to the rules' binary
 /// angle: 65536 units per turn, wrapping.
 fn binary_angle(yaw: f32) -> u16 {
@@ -2113,7 +2121,10 @@ fn present(
             let count = fighters.len().min(positions.len());
             let overstep = fixed.overstep_fraction();
             for i in 0..count {
-                positions[i] = practice.previous[i].lerp(fighter_world(&fighters[i]), overstep);
+                // One summoned since the last tick has no place before this.
+                let now = fighter_world(&fighters[i]);
+                let before = practice.previous.get(i).copied().unwrap_or(now);
+                positions[i] = before.lerp(now, overstep);
             }
             count
         }
@@ -2235,7 +2246,7 @@ fn present(
         transform.rotation = Quat::from_rotation_y(if fighter.0 == 0 && !spectating {
             practice.facing
         } else {
-            practice.facings[fighter.0]
+            drawn_facing(&practice, fighter.0)
         });
     }
     practice.frames = practice.frames.saturating_add(1);
