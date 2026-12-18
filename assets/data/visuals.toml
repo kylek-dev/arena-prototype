@@ -1194,25 +1194,27 @@ impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-cracks"], duration_m
 trail = { emit = ["rc-trail-wisps", "rc-trail-embers"], duration_ms = 360, height = 0.9 }
 
 # Seamrend: the burst tell. The caster splits open along one tall white line,
-# fire, sparks and dust thrown off it and the floor cracked; then tall seams
-# stand open all round the body, burning, the floor lit under it, for the 12 s.
+# fire, sparks and dust thrown off it and the floor cracked; then three tall
+# seams stand open round the body, glowing, over low smoky licks, for the
+# 12 s.
 [fx.seamrend]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast"
 cast = { emit = ["sr-open-light"], flash = ["sr-open-bend", "sr-open-flash", "sr-open-seam", "sr-open-fire", "sr-open-flames", "sr-open-sparks", "sr-open-dust", "sr-open-scar", "sr-open-light"], flash_ms = 2100, shake = 0.3 }
-aura = { emit = ["sr-seam-fire", "sr-seams", "sr-fire", "sr-embers", "sr-floor", "sr-light"] }
+aura = { emit = ["sr-floor", "sr-smoke", "sr-fire", "sr-seam-glow", "sr-seam-fire", "sr-seams", "sr-embers", "sr-light"] }
 
-# Ashfall Breach: a long black gash opens in the air over the circle, its
-# lips burning, and burning ash rains out of it for the 4 s, spots of floor
-# flaring where it lands; low flames stand on the true 4 m edge. Each second
-# a fall of fire comes down on each enemy struck.
+# Ashfall Breach: a ragged black wound tears open in the air over the circle,
+# fire deep inside it and smoke boiling out; burning rock, ash and rags of
+# fire fall from it for the 4 s, the floor cracking where they land. The
+# side's ring (ground_areas.rs) is the clean 4 m line; a burnt one smoulders
+# just inside it. Each second a fall of fire comes down on each enemy struck.
 [fx.ashfall-breach]
 role = "damage"
 tint = { core = "gold-5", glow = "ember-4", accent = "gold-3" }
 clip = "cast"
 cast = { emit = ["ab-hand-seam", "ab-hand-sparks", "ab-hand-light"], flash_ms = 500 }
-ground = { emit = ["ab-floor", "ab-edge", "ab-edge-fire", "ab-tear", "ab-tear-lips", "ab-tear-drip", "ab-pall", "ab-rain", "ab-rags", "ab-ash", "ab-land", "ab-land-sparks", "ab-light"], phases = [0.8, 1.6, 1.0] }
+ground = { emit = ["ab-floor", "ab-edge", "ab-edge-cracks", "ab-edge-fire", "ab-tear", "ab-tear-torn", "ab-tear-torn-low", "ab-tear-deep", "ab-pall", "ab-tear-drip", "ab-rain", "ab-rags", "ab-ash", "ab-slabs", "ab-land", "ab-light"], phases = [0.8, 1.6, 1.0] }
 impact = { emit = ["ab-strike", "ab-strike-fire", "ab-strike-sparks", "ab-strike-smoke", "ab-strike-scorch", "ab-strike-light"], duration_ms = 1000, periodic = 0.7 }
 
 # Fold Shut: the execute, no flight. While the 1 s cast fills, tall tears in
@@ -1388,13 +1390,14 @@ cast = { emit = ["rc-chest-flare", "rc-flash-motes"], flash_ms = 280 }
 ground = { emit = ["rc-haven-circle", "rc-haven-dome", "rc-haven-motes"], phases = [0.8, 1.4, 1.1] }
 aura = { emit = ["rc-bend-motes"] }
 
-# Brimming (its hidden passive ability): at 80 Flux or more, thin seams
-# breathing open round the ribs, embers drifting off them and the hem of the
-# robe smouldering: the tell that a spender is coming, kept under the face.
+# Brimming (its hidden passive ability): at 80 Flux or more, power held in:
+# dim seams breathing on the chest, back and forearms, a warm light on the
+# body, a few slow embers. The tell that a spender is coming; no flames, so
+# it is never taken for a burn or for Seamrend.
 [fx.brimming]
 role = "utility"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-aura = { emit = ["br-seams", "br-embers", "br-smoulder", "br-floor", "br-light"] }
+aura = { emit = ["br-floor", "br-seams", "br-arm-left", "br-arm-right", "br-embers", "br-light"] }
 
 # A Tear's own look (the anchor): a white-blue seam standing in the air
 # over a violet glow (the edge round it stays its side's colour,
@@ -1458,96 +1461,109 @@ look = "tear"
 
 
 # >>> Riftcaller power
-# -- Brimming (ADR 0132): a body too full of power. It stands for long
-# stretches, so it keeps below the face and close to the robe.
+# -- Brimming (ADR 0132): power held in. It stands for long stretches, so it
+# is quiet, close to the skin and below the face; no flames, which would
+# read as the caster burning.
 
-# Thin seams breathing open round the ribs and the small of the back.
+# Dim seams lying on the chest and back, breathing slowly.
 [emitters.br-seams]
 kind = "mesh"
 mesh = "beam"
 sprite = "rift-cut"
 at = "chest"
-offset = [0.0, -0.6, 0.0]
-life = [3.2, 3.2]
-size = [0.44]
-scale = [1.0, 1.95, 1.0]
-uv_tile = [1.0, 4.0]
-turn = 0.03
+offset = [0.0, -0.22, 0.0]
+life = [2.8, 2.8]
+size = [0.35]
+scale = [1.0, 1.6, 0.72]
+uv_tile = [1.0, 5.0]
+turn = 0.02
 color = ["gold-2"]
-hot = "gold-5"
-brightness = [2.5, 7.0, 2.5]
-distort = 0.02
+hot = "gold-3"
+brightness = [4.5, 8.5, 4.5]
+distort = 0.03
 cover = 0.4
 
-# Embers let go of it one at a time and drift up.
+# The same light gathered along both forearms, opening and closing.
+[emitters.br-arm-left]
+kind = "particles"
+sprite = "seam-line"
+at = "chest"
+space = "local"
+offset = [-0.32, -0.18, 0.05]
+shape = "sphere"
+radius = 0.05
+align = "upright"
+rate = 4
+life = [0.7, 1.1]
+size = [0.34, 0.6, 0.5]
+size_jitter = 0.25
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [0.0, 7.0, 0.0]
+distort = 0.05
+scroll = [0.0, 0.5]
+cover = 0.4
+
+[emitters.br-arm-right]
+kind = "particles"
+sprite = "seam-line"
+at = "chest"
+space = "local"
+offset = [0.32, -0.18, 0.05]
+shape = "sphere"
+radius = 0.05
+align = "upright"
+rate = 4
+life = [0.7, 1.1]
+size = [0.34, 0.6, 0.5]
+size_jitter = 0.25
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [0.0, 7.0, 0.0]
+distort = 0.05
+scroll = [0.0, 0.5]
+cover = 0.4
+
+# A few embers let go of it, rising slowly.
 [emitters.br-embers]
 kind = "particles"
-sprite = "spark"
+sprite = "mote"
 at = "chest"
-offset = [0.0, -0.35, 0.0]
-shape = "ring"
-radius = 0.42
+offset = [0.0, -0.3, 0.0]
+shape = "sphere"
+radius = 0.45
 direction = "up"
-cone = 24.0
-rate = 22
-life = [0.8, 1.5]
-speed = [0.25, 0.7]
-gravity = -0.25
-size = [0.06, 0.13, 0.03]
-size_jitter = 0.4
-color = ["gold-3", "gold-2"]
-hot = "gold-5"
-brightness = [1.5, 5.0, 1.5]
-align = "velocity"
-stretch = 0.06
-
-# The hem of the robe smouldering.
-[emitters.br-smoulder]
-kind = "particles"
-sprite = "fire-lick"
-at = "feet"
-space = "local"
-offset = [0.0, 0.2, 0.0]
-shape = "ring"
-radius = 0.36
-direction = "up"
-cone = 14.0
+cone = 20.0
 rate = 13
-life = [0.5, 0.9]
-speed = [0.12, 0.25]
-align = "velocity"
-size = [0.25, 0.62, 0.4]
+life = [1.3, 2.2]
+speed = [0.2, 0.45]
+gravity = -0.12
+size = [0.06, 0.2, 0.05]
 size_jitter = 0.4
-color = ["gold-2", "ember-4", "gold-2"]
-hot = "gold-3"
-brightness = [3.0, 3.2, 2.6]
-dissolve = [0.2, 0.1, 0.4]
-cover = 0.5
-fps = 26
-alpha = [0.0, 1.0, 0.9, 0.0]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [0.5, 5.5, 0.5]
 
-# The floor faintly cracked with light where it stands.
+# The floor warmed under it, no more.
 [emitters.br-floor]
 kind = "sprite"
-sprite = "scorch-round"
+sprite = "glow"
 align = "ground"
 at = "feet"
-life = [3.2, 3.2]
-size = [1.7]
+life = [2.8, 2.8]
+size = [2.0]
 color = ["gold-2"]
-hot = "gold-3"
-brightness = [1.2, 2.4, 1.2]
-distort = 0.02
-cover = 0.5
+hot = "gold-2"
+brightness = [0.4, 0.65, 0.4]
 
 [emitters.br-light]
 kind = "light"
 at = "chest"
-offset = [0.0, 0.7, -1.3]
-life = [3.2, 3.2]
-size = [4.0]
+offset = [0.0, 0.1, -1.0]
+life = [2.8, 2.8]
+size = [3.0]
 color = ["gold-2"]
-brightness = [0.1, 0.2, 0.1]
+brightness = [0.1, 0.15, 0.1]
 
 # -- Seamrend (ADR 0132): the caster splits open, then burns along the
 # seams for the 12 s.
@@ -1712,15 +1728,31 @@ sprite = "rift-cut"
 at = "feet"
 offset = [0.0, -0.05, 0.0]
 life = [1.6, 1.6]
-size = [0.52]
+size = [0.5]
 scale = [1.0, 4.4, 1.0]
-uv_tile = [1.0, 5.0]
+uv_tile = [1.0, 3.0]
 turn = 0.07
 color = ["gold-2"]
 hot = "white"
-brightness = [6.0, 10.0, 6.0]
+brightness = [10.0, 15.0, 10.0]
 distort = 0.025
-cover = 0.6
+cover = 0.7
+
+# The light standing off each of them, so they read across the arena.
+[emitters.sr-seam-glow]
+kind = "mesh"
+mesh = "beam"
+sprite = "glow"
+at = "feet"
+offset = [0.0, -0.1, 0.0]
+life = [1.6, 1.6]
+size = [0.53]
+scale = [1.0, 4.6, 1.0]
+uv_tile = [1.0, 3.0]
+turn = 0.07
+color = ["gold-2"]
+hot = "gold-2"
+brightness = [0.8, 1.4, 0.8]
 
 # The same seams again, wider and torn: fire running up them.
 [emitters.sr-seam-fire]
@@ -1730,17 +1762,17 @@ sprite = "rift-cut"
 at = "feet"
 offset = [0.0, -0.15, 0.0]
 life = [1.6, 1.6]
-size = [0.54]
-scale = [1.0, 4.6, 1.0]
-uv_tile = [1.0, 5.0]
+size = [0.52]
+scale = [1.0, 4.9, 1.0]
+uv_tile = [1.0, 3.0]
 turn = 0.07
 color = ["gold-2"]
 hot = "gold-3"
-brightness = [4.0, 5.0, 4.0]
-distort = 0.1
+brightness = [5.0, 7.5, 5.0]
+distort = 0.07
 noise_scale = 1.6
 scroll = [-1.8, 0.2]
-cover = 0.8
+cover = 0.85
 
 # Fire shearing up off them from the hem.
 [emitters.sr-fire]
@@ -1748,24 +1780,46 @@ kind = "particles"
 sprite = "fire-lick"
 at = "feet"
 space = "local"
-offset = [0.0, 0.3, 0.0]
+offset = [0.0, 0.12, 0.0]
 shape = "ring"
 radius = 0.5
 direction = "up"
 cone = 8.0
-rate = 24
+rate = 13
 life = [0.4, 0.7]
-speed = [0.4, 0.9]
+speed = [0.2, 0.5]
 align = "velocity"
-size = [0.5, 0.95, 0.6]
+size = [0.3, 0.56, 0.45]
 size_jitter = 0.4
-color = ["gold-2", "ember-4", "gold-2"]
+color = ["gold-2", "ember-4", "ember-4"]
 hot = "gold-3"
-brightness = [3.0, 3.2, 2.6]
-dissolve = [0.2, 0.1, 0.4]
+brightness = [2.2, 2.4, 1.6]
+dissolve = [0.0, 0.1, 0.3]
 cover = 0.8
 fps = 26
-alpha = [0.0, 1.0, 0.9, 0.0]
+alpha = [0.0, 0.85, 0.6, 0.0]
+
+# Smoke off those low licks, cold and thin, gone by the knee.
+[emitters.sr-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.15, 0.0]
+shape = "ring"
+radius = 0.6
+direction = "up"
+cone = 35.0
+rate = 9
+life = [0.7, 1.1]
+speed = [0.3, 0.7]
+spin = [-0.3, 0.3]
+size = [0.35, 0.65, 0.8]
+size_jitter = 0.3
+color = ["night-3", "night-5"]
+hot = "gold-2"
+wash = 0.35
+alpha = [0.0, 0.42, 0.0]
 
 [emitters.sr-embers]
 kind = "particles"
@@ -1795,8 +1849,8 @@ at = "feet"
 life = [1.6, 1.6]
 size = [2.5]
 color = ["gold-2"]
-hot = "gold-3"
-brightness = [1.6, 2.4, 1.6]
+hot = "gold-2"
+brightness = [2.4, 3.6, 2.4]
 alpha = [0.9]
 distort = 0.02
 cover = 0.7
@@ -1854,89 +1908,138 @@ size = [5.0]
 color = ["gold-2"]
 brightness = [0.6, 0.0]
 
-# The tear, over every head: a long black gash lying open in the air, its
-# lips burning. Never a jagged white line, which reads as lightning.
+# The tear, over every head: a ragged black wound torn open in the air, made
+# of pieces that face the viewer, their edges smouldering. Never a thin
+# white line, which reads as lightning.
 [emitters.ab-tear]
 kind = "mesh"
-mesh = "shell"
-sprite = "energy"
+mesh = "pane"
+orient = "camera"
+sprite = "smoke"
 blend = "alpha"
 fit = true
-offset = [0.0, 0.86, 0.0]
+offset = [0.0, 0.9, 0.0]
 life = [2.0, 2.0]
-size = [0.62]
-scale = [1.0, 0.04, 0.12]
+size = [0.8]
+scale = [1.0, 0.75, 0.02]
+tilt = 9.0
 color = ["night-1"]
 hot = "gold-2"
-brightness = [0.6]
-alpha = [1.0]
-uv_scroll = [0.1, 0.0]
+brightness = [1.0]
+dissolve = [0.1]
+edge = 1.0
+distort = 0.06
+noise_scale = 1.6
+scroll = [0.05, 0.03]
 
-[emitters.ab-tear-lips]
+[emitters.ab-tear-torn]
 kind = "mesh"
-mesh = "ring"
-sprite = "ribbon-energy"
+mesh = "pane"
+orient = "camera"
+sprite = "smoke"
+blend = "alpha"
 fit = true
-offset = [0.0, 0.86, 0.0]
+offset = [0.26, 0.96, 0.1]
 life = [2.0, 2.0]
-size = [0.72]
-scale = [1.0, 1.0, 0.17]
-uv_tile = [3.0, 1.0]
-uv_scroll = [0.25, 0.0]
-color = ["gold-2"]
-hot = "gold-5"
-brightness = [7.0, 10.0, 7.0]
-distort = 0.12
-cover = 0.8
-noise_scale = 1.4
-scroll = [0.15, 0.1]
-dissolve = [0.3]
-edge = 0.3
+size = [0.5]
+scale = [1.0, 0.62, 0.02]
+tilt = -16.0
+color = ["night-1"]
+hot = "gold-2"
+brightness = [1.0]
+dissolve = [0.16]
+edge = 1.0
+distort = 0.08
+noise_scale = 1.2
+scroll = [-0.04, 0.04]
 
-# Fire hanging out of it.
-[emitters.ab-tear-drip]
-kind = "particles"
-sprite = "fire-lick"
-fps = 26
+[emitters.ab-tear-torn-low]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+sprite = "smoke"
+blend = "alpha"
 fit = true
-offset = [0.0, 0.77, 0.0]
-shape = "disc"
-radius = 0.3
-direction = "down"
-cone = 6.0
-rate = 22
-life = [0.4, 0.7]
-speed = [0.5, 1.2]
-align = "velocity"
-size = [0.12, 0.26, 0.2]
-size_jitter = 0.4
-color = ["gold-2"]
-hot = "gold-3"
-brightness = [3.6, 3.6, 3.0]
-alpha = [0.0, 1.0, 0.8, 0.0]
-dissolve = [0.2, 0.1, 0.45]
-cover = 0.7
+offset = [-0.3, 0.86, -0.1]
+life = [2.0, 2.0]
+size = [0.42]
+scale = [1.0, 0.6, 0.02]
+tilt = 24.0
+color = ["night-1"]
+hot = "gold-2"
+brightness = [1.0]
+dissolve = [0.16]
+edge = 1.0
+distort = 0.08
+noise_scale = 1.3
+scroll = [0.04, -0.04]
 
-# A pall of cold smoke round it, lit from inside.
+# What is behind it: fire far inside, seen through the rents.
+[emitters.ab-tear-deep]
+kind = "mesh"
+mesh = "pane"
+orient = "camera"
+sprite = "scorch-round"
+fit = true
+offset = [0.0, 0.9, 0.0]
+life = [1.7, 1.7]
+size = [0.66]
+scale = [1.0, 0.62, 0.02]
+tilt = 9.0
+color = ["gold-1"]
+hot = "gold-3"
+brightness = [2.4, 3.8, 2.4]
+distort = 0.07
+noise_scale = 1.4
+scroll = [0.1, 0.16]
+dissolve = [0.12]
+
+# Smoke boiling out of it.
 [emitters.ab-pall]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
 fit = true
-offset = [0.0, 0.9, 0.0]
+offset = [0.0, 0.92, 0.0]
 shape = "disc"
-radius = 0.55
-direction = "out"
-rate = 20
-life = [1.0, 1.6]
-speed = [0.3, 0.8]
-spin = [-0.3, 0.3]
-size = [0.25, 0.4, 0.5]
-size_jitter = 0.3
-color = ["night-3", "night-5"]
+radius = 0.6
+direction = "up"
+cone = 80.0
+rate = 22
+life = [0.9, 1.5]
+speed = [0.5, 1.3]
+drag = 0.6
+spin = [-0.5, 0.5]
+size = [0.2, 0.42, 0.55]
+size_jitter = 0.35
+color = ["night-2", "night-4"]
 hot = "gold-2"
-wash = 0.3
-alpha = [0.0, 0.62, 0.0]
+wash = 0.35
+alpha = [0.0, 0.6, 0.3, 0.0]
+
+# Rags of fire torn off its lower lip.
+[emitters.ab-tear-drip]
+kind = "particles"
+sprite = "fire-lick"
+fps = 26
+fit = true
+offset = [0.0, 0.78, 0.0]
+shape = "disc"
+radius = 0.5
+direction = "down"
+cone = 14.0
+rate = 14
+life = [0.4, 0.7]
+speed = [0.6, 1.6]
+align = "velocity"
+size = [0.08, 0.22, 0.16]
+size_jitter = 0.5
+color = ["gold-2"]
+hot = "gold-3"
+brightness = [2.8, 3.0, 2.4]
+alpha = [0.0, 1.0, 0.8, 0.0]
+dissolve = [0.2, 0.15, 0.5]
+cover = 0.9
 
 # The rain: quick burning streaks, and a few larger rags of fire.
 [emitters.ab-rain]
@@ -1948,15 +2051,15 @@ shape = "disc"
 radius = 0.78
 direction = "down"
 cone = 7.0
-rate = 80
+rate = 55
 life = [0.3, 0.34]
 speed = [9.0, 11.0]
 align = "velocity"
 stretch = 0.05
-size = [0.03, 0.06, 0.05]
+size = [0.03, 0.055, 0.045]
 size_jitter = 0.4
-color = ["gold-3", "gold-2"]
-hot = "gold-5"
+color = ["gold-2"]
+hot = "gold-3"
 brightness = [2.0, 5.0, 4.0]
 
 [emitters.ab-rags]
@@ -1968,18 +2071,41 @@ shape = "disc"
 radius = 0.75
 direction = "down"
 cone = 7.0
-rate = 14
+rate = 9
 life = [0.28, 0.34]
 speed = [9.5, 11.0]
 align = "velocity"
 stretch = 0.05
-size = [0.08, 0.16, 0.14]
+size = [0.1, 0.2, 0.18]
 size_jitter = 0.4
 color = ["gold-2"]
-hot = "gold-4"
-brightness = [2.0, 5.0, 4.0]
+hot = "gold-3"
+brightness = [2.0, 3.2, 2.8]
 distort = 0.05
 cover = 0.7
+
+# Great burning slabs of it, black with fire in their cracks, coming down
+# hard and turning as they fall.
+[emitters.ab-slabs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+fit = true
+offset = [0.0, 0.88, 0.0]
+shape = "disc"
+radius = 0.72
+direction = "down"
+cone = 6.0
+rate = 9
+life = [0.42, 0.48]
+speed = [6.5, 7.5]
+spin = [-3.0, 3.0]
+size = [0.34, 0.4, 0.4]
+size_jitter = 0.4
+color = ["night-1"]
+hot = "gold-2"
+brightness = [5.0]
+alpha = [0.0, 1.0, 1.0]
 
 # Ash itself, dark and slow, its edges still lit.
 [emitters.ab-ash]
@@ -1987,18 +2113,18 @@ kind = "particles"
 sprite = "fleck"
 blend = "alpha"
 fit = true
-offset = [0.0, 0.7, 0.0]
+offset = [0.0, 0.82, 0.0]
 shape = "disc"
 radius = 0.9
 direction = "down"
 cone = 30.0
-rate = 12
-life = [1.6, 2.2]
-speed = [1.1, 1.6]
+rate = 34
+life = [0.9, 1.3]
+speed = [2.2, 3.6]
 spin = [-2.0, 2.0]
-size = [0.06, 0.05]
+size = [0.09, 0.08]
 size_jitter = 0.4
-color = ["night-4"]
+color = ["night-1"]
 hot = "gold-2"
 brightness = [3.0, 1.0]
 alpha = [0.0, 0.9, 0.9, 0.0]
@@ -2012,59 +2138,59 @@ fit = true
 offset = [0.0, 0.008, 0.0]
 shape = "disc"
 radius = 0.84
-rate = 20
-life = [0.5, 0.9]
-size = [0.1, 0.28, 0.3]
-size_jitter = 0.4
-color = ["gold-2"]
-hot = "gold-4"
-brightness = [6.0, 2.5, 0.0]
+rate = 14
+life = [0.6, 1.2]
+size = [0.12, 0.34, 0.38]
+size_jitter = 0.55
+color = ["gold-1"]
+hot = "gold-3"
+brightness = [6.0, 2.8, 0.0]
 cover = 0.7
 
-[emitters.ab-land-sparks]
-kind = "particles"
-sprite = "spark"
-fit = true
-offset = [0.0, 0.01, 0.0]
-shape = "disc"
-radius = 0.84
-direction = "up"
-cone = 50.0
-rate = 36
-life = [0.2, 0.45]
-speed = [1.0, 3.2]
-gravity = 8.0
-align = "velocity"
-stretch = 0.03
-size = [0.03, 0.008]
-color = ["gold-3", "gold-2"]
-hot = "white"
-brightness = [4.5, 1.5]
-
-# The edge, at the spell's true four metres: a low crown of fire and the
-# burnt line it stands in. What to walk out of.
+# The edge, at the spell's true four metres: a burnt line just inside the
+# side's ring, smouldering cracks and a few uneven low flames. What to walk
+# out of.
 [emitters.ab-edge-fire]
 kind = "particles"
 sprite = "fire-lick"
 fit = true
 offset = [0.0, 0.05, 0.0]
 shape = "ring"
-radius = 0.98
+radius = 0.95
 direction = "up"
 cone = 12.0
-rate = 120
+rate = 26
 life = [0.5, 0.9]
 speed = [0.12, 0.3]
 align = "velocity"
-size = [0.07, 0.17, 0.1]
-size_jitter = 0.4
+size = [0.05, 0.14, 0.08]
+size_jitter = 0.65
 color = ["gold-2"]
 hot = "gold-3"
-brightness = [3.6, 3.6, 3.0]
-dissolve = [0.2, 0.1, 0.4]
+brightness = [2.8, 2.8, 2.2]
+dissolve = [0.2, 0.1, 0.5]
 cover = 0.8
 fps = 26
 alpha = [0.0, 1.0, 0.9, 0.0]
+
+# Smouldering cracks opening along it, uneven, no two alike.
+[emitters.ab-edge-cracks]
+kind = "particles"
+sprite = "scorch-round"
+align = "ground"
+fit = true
+offset = [0.0, 0.008, 0.0]
+shape = "ring"
+radius = 0.93
+rate = 16
+life = [1.4, 2.6]
+size = [0.14, 0.3, 0.3]
+size_jitter = 0.5
+color = ["night-1"]
+hot = "gold-2"
+brightness = [1.0, 8.0, 5.0, 0.0]
+alpha = [0.0, 0.9, 0.8, 0.0]
+cover = 0.85
 
 [emitters.ab-edge]
 kind = "sprite"
@@ -2072,17 +2198,17 @@ sprite = "ring"
 align = "ground"
 fit = true
 life = [2.0, 2.0]
-size = [2.24]
+size = [2.12]
 spin = [0.05, 0.05]
-color = ["gold-2"]
-hot = "gold-3"
-brightness = [2.2]
+color = ["gold-1"]
+hot = "gold-2"
+brightness = [2.6]
 distort = 0.008
 scroll = [0.1, 0.1]
-cover = 0.6
-dissolve = [0.38]
-edge = 0.3
-noise_scale = 3.0
+cover = 0.9
+dissolve = [0.35]
+edge = 0.5
+noise_scale = 3.5
 
 # The floor inside, darkened a little and faintly cracked.
 [emitters.ab-floor]
@@ -2124,8 +2250,8 @@ stretch = 0.06
 size = [0.6, 0.9]
 size_jitter = 0.3
 color = ["gold-2"]
-hot = "gold-4"
-brightness = [5.0, 4.0]
+hot = "gold-3"
+brightness = [3.4, 3.0]
 cover = 0.7
 
 [emitters.ab-strike-fire]
