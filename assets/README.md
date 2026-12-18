@@ -2,8 +2,9 @@
 
 ## Spell effect textures and shapes (2026-12-17)
 
-`assets/vfx/effects.png` and `assets/vfx/shapes.glb`: the painted sprite
-layers and the effect meshes of the second-generation spell visuals
+`assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
+the simulated flipbooks, the single sprite layers and the effect meshes of the
+second-generation spell visuals
 ([ADR 0130](../docs/decisions/0130-spell-vfx-v2.md)). Original work; no
 downloaded or third-party assets.
 
@@ -13,11 +14,23 @@ downloaded or third-party assets.
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
   positions, normals and UVs only.
-- **Layers** (`effects.png`, sixteen 256 px layers stacked, linear data:
-  red heat, green erosion, alpha coverage): drawn by
-  `scripts/vfx/make_effect_textures.py` from seeded noise (noise, glow,
-  flare, spark, ember, ring, streak, energy, shard, circle, flame, mote),
-  except four painted from masters:
+- **Flipbooks** (`sheets.png`, five 2048 px sheets stacked, linear data: red
+  heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
+  `3e65ce4e853c931545f16cb9586e2cdff77498fc9e48b35dd9aa1fcee124b10a`): `fire-burst`,
+  `fire-lick`, `smoke` and `dust-roll` from our own 3D fluid simulation
+  (`scripts/vfx/fluid.py`, PyTorch 2.7.1 on the GPU, fixed seeds), `shatter`
+  from splinters modelled and rendered by `scripts/vfx/render_shatter.py` in
+  Blender 5.3 (Cycles on the processor, fixed seed); packed by
+  `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
+  card may differ in the last digits, not in the look.
+- **Layers** (`effects.png`, thirty 512 px layers stacked, linear data: red
+  heat, green erosion, alpha coverage; SHA-256
+  `6736ab8ba0c5f71a9b3945b6d7898d0862e1e1d6ff3780e3499689ba2b32dd2a`): made by
+  `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
+  fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
+  `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
+  too until later on 2026-12-17; they are simulated now, and their masters
+  are kept only as a record:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the
@@ -47,11 +60,24 @@ downloaded or third-party assets.
     `burst.png` `40f5b1cf8431c81c50be134cfb4107f48156ae2433f4766c4b640c302208383d`,
     `wisp.png` `32c81b681ec82b6523a37b6104e79b00044fd0377bdf2f512b2b46c813633308`,
     `crack.png` `6014d2b9c546431458ec69f8b7b7591f61e621ad231cfe1ee32c4882b76500fc`.
-  - Prepared by the script: resized to 256 px, brightness as coverage and
+  - Prepared by the script: resized to 512 px, brightness as coverage and
     its brightest part as heat; colour comes only from palette swatches in
     `assets/data/visuals.toml` at draw time.
-- **Status:** in use for the Riftcaller pilot; pending the user's review in
-  both browser builds.
+- **Style references** for the flipbooks and new layers were pictures the
+  user supplied, kept outside the repository and used only to judge the way
+  light is drawn (fine streaks, solid silhouettes); nothing was copied or
+  traced from them.
+- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy,
+  opencv and pillow; heavy steps under `scripts/with-lock.sh`):
+  `$PY scripts/vfx/make_flipbooks.py --sim fire-burst fire-lick smoke dust-roll`,
+  `$PY scripts/vfx/layer_fluids.py`,
+  `blender -b --factory-startup -P scripts/vfx/render_shatter.py`,
+  `$PY scripts/vfx/make_flipbooks.py --pack`,
+  `$PY scripts/vfx/make_effect_textures.py`, then
+  `$PY scripts/vfx/check_sheets.py`.
+- **Status:** shapes and the sixteen older layer names in use for the
+  Riftcaller pilot; the flipbooks and new layers not yet drawn by a look.
+  Pending the user's review in both browser builds.
 
 ## Hub town wall texture (2026-12-06)
 
