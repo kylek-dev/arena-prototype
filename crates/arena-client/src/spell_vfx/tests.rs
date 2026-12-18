@@ -44,13 +44,16 @@ fn view() -> View {
 
 /// Two units drawn 6 m apart, facing each other.
 fn drawn() -> Drawn {
-    Drawn(vec![
-        Some(GlobalTransform::from_xyz(0.0, 0.0, 0.0)),
-        Some(GlobalTransform::from(
-            Transform::from_xyz(0.0, 0.0, -6.0)
-                .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
-        )),
-    ])
+    Drawn(
+        vec![
+            Some(GlobalTransform::from_xyz(0.0, 0.0, 0.0)),
+            Some(GlobalTransform::from(
+                Transform::from_xyz(0.0, 0.0, -6.0)
+                    .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+            )),
+        ],
+        Vec::new(),
+    )
 }
 
 fn frame(practice: &mut Practice, dt: f32, now: f32) -> Geometry {
@@ -572,7 +575,10 @@ fn the_state_draws_cast_glow_aura_motes_a_ground_glyph_and_a_trail() {
             .any(|p| Vec3::from_array(*p).distance(point) < within)
     };
     let caster = drawn().0[0].unwrap();
-    assert!(near(hand(registry(), &caster), 0.01), "a glow on the hand");
+    assert!(
+        near(hand(&registry().body, &caster), 0.01),
+        "a glow on the hand"
+    );
     assert!(near(Vec3::new(3.0, GLYPH_LIFT, -2.0), 5.0), "a glyph");
     // Every glyph vertex lies flat just above the floor.
     assert!(
@@ -2452,6 +2458,7 @@ fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
         (0..arena.fighters().len())
             .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
             .collect(),
+        Vec::new(),
     );
     let motes_drawn = |practice: &mut Practice, drawn: &mut Drawn| {
         let mut out = Geometry::default();
@@ -2671,6 +2678,7 @@ fn drawn_at(arena: &Arena) -> Drawn {
             .iter()
             .map(|fighter| Some(GlobalTransform::from_translation(world(fighter.position))))
             .collect(),
+        Vec::new(),
     )
 }
 

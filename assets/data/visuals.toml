@@ -87,10 +87,10 @@ auras = 48
 auras_per_unit = 3
 ground = 16
 # The second generation (ADR 0130): live particles at once (the oldest
-# goes), and sprites and mesh effects drawn a frame (the rest skipped).
-particles = 1200
-fx_sprites = 192
-fx_meshes = 48
+# goes), and sprites, and meshes and ribbons, drawn a frame (the rest skipped).
+particles = 2400
+fx_sprites = 384
+fx_meshes = 96
 
 # The second generation's sprites and effect shapes (ADR 0130): `texture`
 # is `layers` squares of `layer_size` pixels stacked top to bottom
@@ -128,6 +128,17 @@ sheet_layers = [
 chest = 1.2
 hand = [-0.18, 1.3, 0.4]
 head = 1.7
+
+# The same point for a caster playing a performance of its own (ADR 0134):
+# `hold` while the cast fills, `strike` for its flash, its projectile and
+# the line of its blow. The throw's right hand; between the hands for the
+# other two. Measured on the male kit, the female's within 5 cm
+# (assets/animations/casting/README.md). A model without those clips keeps
+# `hand`.
+[body.hands]
+cast_throw = { hold = [0.50, 1.20, 0.15], strike = [0.21, 1.45, 0.86] }
+cast_heavy = { hold = [0.04, 1.17, 0.29], strike = [0.00, 1.36, 0.90] }
+cast_crush = { hold = [0.00, 1.40, 0.37], strike = [0.00, 1.25, 0.46] }
 
 # Every school of assets/data/combat.toml, and "None" for schoolless
 # abilities: its two swatches and the look an ability without `vfx_id`
@@ -1128,8 +1139,9 @@ body = "ghoul-eyes"
 # - mobility streaks: a beam of light from where it was to where it is,
 #   a seam at each end, motes skating at the feet;
 # - utility marks the ground or the ally: circles, domes, panes, a shatter.
-# Every spell plays the cast gesture; Stepthrough and Frictionless play
-# none (no step or sprint clip; the run plays from the movement). It holds
+# Every spell plays the cast gesture, but Rift Bolt, Sundering Lance and
+# Fold Shut, each a performance of its own (ADR 0134); Stepthrough and
+# Frictionless play none (the run plays from the movement). It holds
 # nothing: a caster with no weapon of its own (ADR 0127), and no swings.
 # Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
@@ -1140,7 +1152,7 @@ body = "ghoul-eyes"
 [fx.rift-bolt]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_throw"
 cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 projectile = { emit = ["rc-bolt-core", "rc-bolt-tail", "rc-bolt-flame", "rc-bolt-sparks"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
 impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-embers"], duration_ms = 320 }
@@ -1162,7 +1174,7 @@ cast = { emit = ["rc-scratch", "rc-scratch-motes"], flash_ms = 300 }
 [fx.sundering-lance]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-3" }
-clip = "cast"
+clip = "cast_heavy"
 cast = { emit = ["sl-rip", "sl-rip-edge", "sl-gather-core", "sl-gather-scraps", "sl-gather-sparks", "sl-gather-dust", "sl-gather-light"], flash = ["sl-loose-flash", "sl-loose-streaks", "sl-loose-sparks", "sl-loose-light"], flash_ms = 320 }
 projectile = { emit = ["sl-spear", "sl-sleeve", "sl-sleeve-cold", "sl-head", "sl-head-glow", "sl-wake-sparks", "sl-flight-light"], speed = 48.0, max_flight_ms = 380 }
 impact = { emit = ["sl-hit-flash", "sl-hit-streaks", "sl-blast", "sl-blast-side", "sl-hit-sparks", "sl-hit-flecks", "sl-hit-glass", "sl-hit-smoke", "sl-hit-dust", "sl-after-spear", "sl-after-sleeve", "sl-scar", "sl-scar-two", "sl-scar-embers", "sl-hit-light", "sl-scar-light"], duration_ms = 4200 }
@@ -1207,7 +1219,7 @@ impact = { emit = ["rc-ash-flare", "rc-ash-burst"], duration_ms = 360, periodic 
 [fx.fold-shut]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
-clip = "cast"
+clip = "cast_crush"
 cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
 impact = { emit = ["rc-fold-shell", "rc-fold-flare", "rc-fold-sparks", "rc-hit-cracks", "rc-hit-embers", "rc-hit-ring"], duration_ms = 560 }
 
@@ -1401,6 +1413,36 @@ look = "tear"
 # `accent`, `white`, or a palette swatch. Sizes are metres across; curves
 # run over a particle's life (or a cast's progress, `over = "progress"`).
 # Sprites are layers of `[fx_assets]`; the shapes are assets/vfx/shapes.glb.
+#
+# Since ADR 0132 an emitter may also have:
+#
+#   delay_ms    starts it that long after its moment (cast.flash, impact,
+#               swing and trail only), and `pin = true` leaves it where the
+#               moment began.
+#   sprite      a flipbook sheet of `sheet_layers`: `fps = 0` plays it once
+#               over the life, above 0 loops it.
+#   cover       0 to 1: an added element also hides that much of what is
+#               behind it, so its colour holds on the pale floor. `wash`,
+#               0 to 1: `hot` falls on a painted one (smoke) as light.
+#   kind        "ribbon": a strip along the moment's line, or with `arc`
+#               (degrees) and `radius` swept round its point. `size` and
+#               `color` run from head to tail. `length` (metres from the
+#               head, 0 for all of it), `tip` (metres the head takes to
+#               widen), `uv_metres` (metres a tile of the sprite covers),
+#               `wobble`, `wobble_speed`, `tail_dissolve`.
+#               "light": a point light. `size` its range in metres,
+#               `brightness` 1 about two thirds of the sun at 4 m. Put it
+#               off the body (`offset`): from inside one it lights only the
+#               floor and others.
+#   align       "path": a sprite laid on the floor along the moment's line.
+#   blend       "warp": bends the scene behind by `distort`; `brightness`
+#               (0 unless given) tints it toward `color`, `edge` lights its
+#               rim in `hot`. `bend` names the layer whose slope bends it
+#               ("glass"; the noise unless given), sized by `noise_scale`.
+#               A faint added sprite on WebGL2.
+#
+# and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
+# its `cast` a `shake`.
 
 
 

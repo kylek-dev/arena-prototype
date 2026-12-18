@@ -327,22 +327,19 @@ fn with_sheets(text: &str, sheets: &str) -> String {
     // Once the shipped file names sheets of its own, these replace them.
     let start = text.find("[fx_assets]").unwrap();
     let end = start + text[start..].find("\n\n").unwrap();
-    let assets: String = text[start..end]
-        .lines()
-        .filter(|line| !line.starts_with("sheet"))
-        .map(|line| format!("{line}\n"))
-        .collect();
-    format!("{}{assets}{sheets}{}", &text[..start], &text[end..])
+    // They come last in the table.
+    let own = text[start..end].find("sheets = ").unwrap();
+    format!("{}{sheets}{}", &text[..start + own], &text[end..])
 }
 
-const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"t-fire\", grid = 4 }, { name = \"t-smoke\", grid = 8 }]\n";
+const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"fire-burst\", grid = 4 }, { name = \"fire-lick\", grid = 8 }, { name = \"smoke-puff\", grid = 4 }, { name = \"dust-roll\", grid = 4 }, { name = \"shatter\", grid = 4 }]\n";
 
 #[test]
 fn an_emitter_may_play_a_flipbook_sheet() {
     let emitters = r#"
 [emitters.t-puff]
 kind = "sprite"
-sprite = "t-smoke"
+sprite = "fire-lick"
 blend = "alpha"
 size = [1.0]
 life = [1.0, 1.0]
@@ -355,7 +352,7 @@ life = [1.0, 1.0]
     for (id, e) in &toml::from_str::<registry::File>(&whole).unwrap().emitters {
         let (_, [index]) = demo(&whole, [id.as_str()]);
         let resolved = &registry.emitters()[usize::from(index)];
-        if id != "t-puff" && resolved.grid == 0 {
+        if !e.sprite.is_empty() && resolved.grid == 0 {
             let layers = &registry.fx_assets().unwrap().layers;
             assert_eq!(layers[usize::from(resolved.layer)], e.sprite, "{id}");
         }
@@ -367,18 +364,22 @@ fn bad_sheets_are_refused_naming_each_problem() {
     let emitters = r#"
 [emitters.t-puff]
 kind = "sprite"
-sprite = "t-smoke"
+sprite = "fire-lick"
 size = [1.0]
 "#;
     let base = text(emitters, "\"t-puff\"", 600, "");
     for (from, to, problem) in [
         ("grid = 8", "grid = 5", "`grid` 5 must be 4 or 8"),
         ("2048", "1000", "`fx_assets.sheet_size` 1000"),
-        ("\"t-fire\"", "\"glow\"", "`glow` is already the name"),
-        ("\"t-fire\"", "\"t-smoke\"", "`t-smoke` is already the name"),
+        ("\"fire-burst\"", "\"glow\"", "`glow` is already the name"),
+        (
+            "\"fire-burst\"",
+            "\"fire-lick\"",
+            "`fire-lick` is already the name",
+        ),
         ("vfx/sheets.png", "../sheets.png", "fx_assets.sheets"),
         ("sheets = \"vfx/sheets.png\"\n", "", "come together"),
-        ("\"t-smoke\"", "\"t-steam\"", "nor a sheet"),
+        ("\"fire-lick\"", "\"t-steam\"", "nor a sheet"),
     ] {
         assert!(SHEETS.contains(from), "{from}");
         let errors = refused(&with_sheets(&base, &SHEETS.replacen(from, to, 1)));
@@ -393,7 +394,9 @@ size = [1.0]
 /// its width at each.
 fn strip(out: &fx::FxGeometry) -> Vec<(Vec3, f32)> {
     out.positions
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             let (a, b) = (Vec3::from(pair[0]), Vec3::from(pair[1]));
             (a.midpoint(b), a.distance(b))
@@ -600,8 +603,10 @@ fn what_covers_is_drawn_back_to_front_before_what_only_adds() {
     fx.write(&registry, &fx::Shapes::default(), &view, 0.1, &mut out);
     let order: Vec<(f32, f32)> = out
         .positions
-        .chunks_exact(4)
-        .zip(out.params.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(out.params.as_chunks::<4>().0)
         .map(|(quad, params)| {
             let z = quad.iter().map(|p| p[2]).sum::<f32>() / 4.0;
             (z.round(), params[0][3])
@@ -706,7 +711,7 @@ fn a_long_mark_neither_starves_new_impacts_nor_is_cut_short_by_them() {
     let aged = |share: f32, seed: u32| Impact {
         age: life * share,
         seed,
-        ..first.clone()
+        ..first
     };
     let mut list = Vec::with_capacity(cap);
     // The oldest is barely begun (a long mark); one further on is nearly
@@ -752,7 +757,7 @@ fn a_light_shines_by_its_curves_and_the_brightest_win_the_pool() {
     }
     assert_eq!(fx.lights().len(), fx::LIGHTS);
     assert!(fx.lights().iter().all(|glow| glow.intensity > 1.9));
-    fx.update(0.01, registry.emitters(), |_, _| None);
+    fx.update(0.01, registry.emitters(), |_, _, _| None);
     assert!(fx.lights().is_empty(), "asked for anew each frame");
     let errors = refused(&text(
         &light.replace("\"light\"", "\"light\"\nsprite = \"glow\""),
@@ -761,4 +766,339 @@ fn a_light_shines_by_its_curves_and_the_brightest_win_the_pool() {
         "",
     ));
     assert!(errors.contains("a light draws nothing"), "{errors}");
+}
+
+const WARPS: &str = r#"
+[emitters.t-near-warp]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+at = "hand"
+size = [1.0]
+distort = 0.2
+life = [1.0, 1.0]
+
+[emitters.t-tinted-warp]
+kind = "particles"
+sprite = "shard"
+blend = "warp"
+burst = 3
+size = [0.4]
+brightness = [0.5]
+life = [1.0, 1.0]
+
+[emitters.t-plain]
+kind = "sprite"
+sprite = "glow"
+size = [1.0]
+life = [1.0, 1.0]
+"#;
+
+#[test]
+fn a_warp_is_drawn_apart_from_the_rest_or_faintly_where_nothing_can_bend() {
+    let text = text(
+        WARPS,
+        r#""t-near-warp", "t-tinted-warp", "t-plain""#,
+        900,
+        "",
+    );
+    let names = ["t-near-warp", "t-tinted-warp", "t-plain"];
+    let (registry, list) = demo(&text, names);
+    let ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], 3);
+    let view = fx::View {
+        eye: Vec3::new(0.0, 1.0, 9.0),
+        right: Vec3::X,
+        up: Vec3::Y,
+    };
+    let frame = |fx: &mut Fx| {
+        fx.run(&registry, &list, &ctx, (0.0, 0.1), Run::Once);
+        let mut both = [fx::FxGeometry::default(), fx::FxGeometry::default()];
+        let [plain, warps] = &mut both;
+        fx.write(&registry, &fx::Shapes::default(), &view, 0.1, plain);
+        fx.write_warps(&registry, &fx::Shapes::default(), &view, 0.1, warps);
+        both
+    };
+    let [plain, warps] = frame(&mut Fx::new(64, 8, 8));
+    assert_eq!((plain.positions.len(), warps.positions.len()), (4, 16));
+    // How far each tints what it bends: not at all unless it says so.
+    let mut tints: Vec<f32> = warps.params.chunks(4).map(|quad| quad[0][3]).collect();
+    tints.sort_by(f32::total_cmp);
+    assert_eq!(tints, [0.0, 0.5, 0.5, 0.5]);
+    // Without bending, all in the one mesh, the warps as faint added light.
+    let [plain, warps] = frame(&mut Fx::new(64, 8, 8).without_bending());
+    assert!(warps.is_empty());
+    assert_eq!(plain.positions.len(), 20);
+    assert!(plain.params.iter().all(|params| params[3] == 0.0), "adds");
+    let mut bright: Vec<f32> = plain.bodies.chunks(4).map(|quad| quad[0][0]).collect();
+    bright.sort_by(f32::total_cmp);
+    assert!(bright[0] > 0.0 && bright[0] < 0.3, "{bright:?}");
+    assert!(bright[1] > bright[0] && bright[3] < bright[4], "{bright:?}");
+    // Another layer may be what bends: packed above the sprite's own.
+    let glassy = WARPS.replace("distort = 0.2", "distort = 0.2\nbend = \"crack\"");
+    let listed = r#""t-near-warp", "t-tinted-warp", "t-plain""#;
+    let (registry, [near, _, _]) = demo(&super::cinematic::text(&glassy, listed, 900, ""), names);
+    let layers = &registry.fx_assets().unwrap().layers;
+    let number = |name: &str| layers.iter().position(|layer| layer == name).unwrap();
+    let out = {
+        let mut fx = Fx::new(64, 8, 8);
+        fx.run(&registry, &[near], &ctx, (0.0, 0.1), Run::Once);
+        let mut out = fx::FxGeometry::default();
+        fx.write_warps(&registry, &fx::Shapes::default(), &view, 0.1, &mut out);
+        out
+    };
+    assert_eq!(
+        out.params[0][0] as usize,
+        number("glow") + 256 * number("crack")
+    );
+    for (bend, problem) in [
+        ("lens", "`bend` `lens`"),
+        ("crack\"\nblend = \"add", "duplicate"),
+    ] {
+        let bad = glassy.replacen("crack", bend, 1);
+        let errors = refused(&super::cinematic::text(&bad, listed, 900, ""));
+        assert!(errors.contains(problem), "{errors}");
+    }
+    // The shader bends only where it may read the scene.
+    let shader = include_str!("../fx.wesl");
+    for line in shader
+        .lines()
+        .filter(|line| line.contains("view_transmission"))
+    {
+        assert!(!line.starts_with("@group"), "{line}");
+    }
+    assert!(shader.contains("@if(WARP) import"));
+}
+
+/// Practice as `struck`, with `fields` in the impact of the look drawn.
+fn landed(fields: &str) -> (Practice, Registry) {
+    let whole = with(IMPACT, &IMPACT.replace("320 }", &format!("320{fields} }}")));
+    let registry = Registry::parse(&whole, CombatData::embedded())
+        .unwrap_or_else(|errors| panic!("{}", errors.join("\n")));
+    (struck(), registry)
+}
+
+#[test]
+fn a_hit_pause_holds_both_characters_animation_and_nothing_else() {
+    let (mut practice, registry) = landed(", hit_pause_ms = 90");
+    let before = practice.arena.fighters().to_vec();
+    assert!(!practice.vfx.holds(0) && !practice.vfx.holds(1));
+    let mut held = 0;
+    for i in 0..20 {
+        step(&mut practice, &registry, &mut drawn(), 0.01);
+        assert_eq!(practice.vfx.holds(0), practice.vfx.holds(1));
+        if practice.vfx.holds(1) {
+            assert_eq!(held, i, "at once, and once");
+            held += 1;
+        }
+    }
+    assert!((9..=10).contains(&held), "{held} frames of 10 ms");
+    assert_eq!(practice.arena.fighters().to_vec(), before);
+    // A pulse over time holds nobody.
+    let bolt = spell("riftcaller_rift_bolt");
+    practice.vfx.impact(1, Of::Spell(bolt), 1.0, 7);
+    step(&mut practice, &registry, &mut drawn(), 0.01);
+    assert!(!practice.vfx.holds(1));
+    // A hidden caster is not held: that would show it struck.
+    let (mut practice, registry) = landed(", hit_pause_ms = 90");
+    let mut units = drawn();
+    units.0[0] = None;
+    step(&mut practice, &registry, &mut units, 0.01);
+    assert!(practice.vfx.holds(1) && !practice.vfx.holds(0));
+    let errors = refused(&with(
+        IMPACT,
+        &IMPACT.replace("320 }", "320, hit_pause_ms = 300, shake = 2.0 }"),
+    ));
+    assert!(errors.contains("hit_pause_ms` 300") && errors.contains("impact.shake` 2"));
+}
+
+#[test]
+fn a_blow_shakes_the_view_once_where_it_lands() {
+    let (mut practice, registry) = landed(", shake = 0.6");
+    let chest = Vec3::new(0.0, registry.body.chest, -6.0);
+    for _ in 0..5 {
+        step(&mut practice, &registry, &mut drawn(), 0.01);
+    }
+    let [(amount, at)] = practice.vfx.shakes[..] else {
+        panic!("{:?}", practice.vfx.shakes);
+    };
+    assert_eq!(amount, 0.6);
+    assert!(at.abs_diff_eq(chest, 1e-4), "{at}");
+    // A pulse by its share; and never more kept than one frame may use.
+    let bolt = spell("riftcaller_rift_bolt");
+    practice.vfx.shakes.clear();
+    let room = practice.vfx.shakes.capacity();
+    for seed in 0..40 {
+        practice.vfx.impact(1, Of::Spell(bolt), 0.5, seed);
+    }
+    step(&mut practice, &registry, &mut drawn(), 0.01);
+    assert!(practice.vfx.shakes.iter().all(|shake| shake.0 == 0.3));
+    assert_eq!(practice.vfx.shakes.len(), SHAKES);
+    assert_eq!(practice.vfx.shakes.capacity(), room);
+    // No shake asked, none given.
+    let (mut practice, registry) = landed("");
+    step(&mut practice, &registry, &mut drawn(), 0.01);
+    assert!(practice.vfx.shakes.is_empty());
+}
+
+#[test]
+fn steady_play_of_the_new_kinds_reuses_its_buffers() {
+    let emitters = format!(
+        "{RIBBONS}{WARPS}\n[emitters.t-light]\nkind = \"light\"\nsize = [5.0]\n\n[emitters.t-scar]\nkind = \"sprite\"\nsprite = \"streak\"\nalign = \"path\"\ncover = 0.5\nsize = [0.5]\n"
+    );
+    let names = [
+        "t-strand",
+        "t-whole",
+        "t-sweep",
+        "t-near-warp",
+        "t-tinted-warp",
+        "t-plain",
+        "t-light",
+        "t-scar",
+    ];
+    let listed = names.map(|name| format!("\"{name}\"")).join(", ");
+    let (registry, list) = demo(&text(&emitters, &listed, 900, ""), names);
+    let mut fx = Fx::new(64, 24, 24);
+    let mut out = [fx::FxGeometry::default(), fx::FxGeometry::default()];
+    let room = |fx: &Fx, out: &[fx::FxGeometry; 2]| {
+        let [plain, warps] = out;
+        (
+            fx.capacity(),
+            [plain, warps].map(|out| (out.positions.capacity(), out.indices.capacity())),
+        )
+    };
+    let view = fx::View {
+        eye: Vec3::new(8.0, 5.0, 0.0),
+        right: Vec3::NEG_Z,
+        up: Vec3::Y,
+    };
+    let mut warm = None;
+    // A blow a second by eight units at once, more lights than the pool.
+    for i in 0..600 {
+        let now = i as f32 / 60.0;
+        let age = now.fract();
+        fx.update(1.0 / 60.0, registry.emitters(), |_, _, _| None);
+        for unit in 0..8 {
+            let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], unit);
+            ctx.strike_from(Vec3::new(0.0, 1.0, 5.0), Vec3::Y);
+            fx.run(&registry, &list, &ctx, (age - 1.0 / 60.0, age), Run::Once);
+        }
+        let [plain, warps] = &mut out;
+        plain.clear();
+        warps.clear();
+        fx.write(&registry, &fx::Shapes::default(), &view, now, plain);
+        fx.write_warps(&registry, &fx::Shapes::default(), &view, now, warps);
+        if i == 120 {
+            warm = Some(room(&fx, &out));
+        }
+    }
+    assert_eq!(warm, Some(room(&fx, &out)));
+    assert!(warm.unwrap().1.iter().all(|buffers| buffers.0 > 0));
+}
+
+/// Where a unit at the first one's place, facing −Z, has `point` of its body.
+fn on_caster([right, up, forward]: [f32; 3]) -> Vec3 {
+    Vec3::new(right, up, -forward)
+}
+
+#[test]
+fn a_performers_effects_are_at_its_hands_held_then_striking() {
+    let mark = "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"glow\"\nat = \"hand\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
+    let emitters = format!("{mark}{}", mark.replace("t-mark", "t-held"))
+        + "\n[emitters.t-line]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n"
+        + "\n[emitters.t-motes]\nkind = \"particles\"\nsprite = \"mote\"\nat = \"hand\"\nspace = \"local\"\nburst = 1\nspeed = [0.0, 0.0]\nlife = [1.0, 1.0]\nsize = [0.1]\n";
+    let whole = text(&emitters, "\"t-line\"", 600, "")
+        .replacen(
+            "clip = \"cast\"\ncast = { emit = [\"t-own\"], flash = [\"t-own\"]",
+            "clip = \"cast_throw\"\ncast = { emit = [\"t-own\", \"t-held\"], flash = [\"t-own\", \"t-mark\", \"t-motes\"]",
+            1,
+        )
+        .replacen(FLIGHT, &format!("{FLIGHT}\"t-line\", "), 1);
+    let names = ["t-mark", "t-held", "t-line", "t-motes"];
+    let (registry, [flash, held, line, motes]) = demo(&whole, names);
+    let grip = registry.body.grip(Some(ClipName::CastThrow)).unwrap();
+    let bolt = spell("riftcaller_rift_bolt");
+    // A model with the performances, and one without.
+    for (performs, hold, strike) in [
+        (true, grip.hold, grip.strike),
+        (false, registry.body.hand, registry.body.hand),
+    ] {
+        let (hold, strike) = (on_caster(hold), on_caster(strike));
+        let units = || {
+            let mut units = drawn();
+            units.1 = vec![performs, false];
+            units
+        };
+        let mut practice = riftcaller::riftcallers();
+        tidesinger::changed(&mut practice, |fighters| {
+            fighters[0].active_cast = Some(ActiveCastState {
+                spell: bolt,
+                target: Some(1),
+                point: None,
+                remaining_ticks: 10,
+                total_ticks: 45,
+            });
+        });
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let at = practice.vfx.fx.queued(held)[0].0;
+        assert!(at.abs_diff_eq(hold, 1e-4), "{performs}: {at}");
+        // Loosed: the flash, its following motes and the flight's start.
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        on_completed(&mut practice, 0, bolt);
+        practice.vfx.projectiles.push(Projectile {
+            actor: 0,
+            target: 1,
+            spell: bolt,
+            seed: 1,
+            age: 0.0,
+            flight: None,
+            back: false,
+        });
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let at = practice.vfx.fx.queued(flash)[0].0;
+        assert!(at.abs_diff_eq(strike, 1e-4), "{performs}: {at}");
+        let path = practice.vfx.fx.queued(line)[0].2;
+        assert!(path.0.abs_diff_eq(strike, 1e-4), "{performs}: {path:?}");
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let mote = practice.vfx.fx.particles().find(|p| p.emitter() == motes);
+        let at = mote.unwrap().position();
+        assert!(at.abs_diff_eq(strike, 1e-4), "{performs}: {at}");
+        // Landed: the blow's line starts there too.
+        let mut practice = struck();
+        step(&mut practice, &registry, &mut units(), 0.01);
+        let path = practice.vfx.fx.queued(line)[0].2;
+        assert!(path.0.abs_diff_eq(strike, 1e-4), "{performs}: {path:?}");
+    }
+    let far = with("clip", "clip").replacen("hold = [0.50", "hold = [5.0", 1);
+    let errors = refused(&far);
+    assert!(
+        errors.contains("body.hands.cast_throw.hold right"),
+        "{errors}"
+    );
+}
+
+#[test]
+fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
+    let mark = "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"glow\"\nlife = [1.0, 1.0]\nsize = [1.0]\n";
+    let (registry, [mark]) = demo(&text(mark, "\"t-mark\"", 600, ""), ["t-mark"]);
+    for dt in [0.2, 5.0] {
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        practice.vfx.projectiles.push(Projectile {
+            actor: 0,
+            target: 1,
+            spell: spell("riftcaller_rift_bolt"),
+            seed: 1,
+            age: 0.0,
+            flight: None,
+            back: false,
+        });
+        step(&mut practice, &registry, &mut drawn(), dt);
+        assert!(practice.vfx.projectiles.is_empty());
+        assert_eq!(practice.vfx.fx.queued(mark).len(), 1, "{dt}");
+        let age = practice.vfx.impacts[0].age;
+        assert!((0.0..=LANDED + 1e-4).contains(&age), "{dt}: {age}");
+        // Its own burst of particles too, once.
+        let born = practice.vfx.fx.particle_count();
+        step(&mut practice, &registry, &mut drawn(), 0.01);
+        assert_eq!((born, practice.vfx.fx.particle_count()), (1, 1), "{dt}");
+    }
 }

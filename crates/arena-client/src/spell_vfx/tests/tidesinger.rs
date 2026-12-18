@@ -16,7 +16,10 @@ fn tidesingers() -> Practice {
 }
 
 /// `practice`'s arena with `change` made to its fighters.
-fn changed(practice: &mut Practice, change: impl FnOnce(&mut [arena_sim::arena::Combatant])) {
+pub(super) fn changed(
+    practice: &mut Practice,
+    change: impl FnOnce(&mut [arena_sim::arena::Combatant]),
+) {
     let mut fighters = practice.arena.fighters().to_vec();
     change(&mut fighters);
     practice.arena = Arena::restore(practice.arena.layout().clone(), 0, fighters, None).unwrap();

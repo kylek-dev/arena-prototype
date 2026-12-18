@@ -116,11 +116,11 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     }
     // The new limits too.
     mentions(
-        &refused("particles = 1200", "particles = 0"),
+        &refused("particles = 2400", "particles = 0"),
         &["limits.particles"],
     );
     mentions(
-        &refused("fx_meshes = 48", "fx_meshes = 100000"),
+        &refused("fx_meshes = 96", "fx_meshes = 100000"),
         &["limits.fx_meshes"],
     );
 }
@@ -177,10 +177,10 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     mentions(&errors, &["rc-repulse-dust", "#ff00ff"]);
     // A cast's progress drives nothing but the cast.
     let errors = refused(
-        "aura = { emit = [\"rc-fray-seams\", \"rc-fray-embers\"] }",
-        "aura = { emit = [\"rc-fray-seams\", \"rc-fray-embers\", \"rc-hand-glow\"] }",
+        "aura = { emit = [\"rc-bend-motes\"] }",
+        "aura = { emit = [\"rc-bend-motes\", \"rc-hand-glow\"] }",
     );
-    mentions(&errors, &["sundering-lance", "progress"]);
+    mentions(&errors, &["bent-haven", "progress"]);
     // One id in both forms.
     let errors = refused(
         "[fx.unthread]\nrole = \"control\"",
