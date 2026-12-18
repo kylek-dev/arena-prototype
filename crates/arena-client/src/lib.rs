@@ -5,6 +5,7 @@ mod anchor_markers;
 mod animation;
 mod animation_lod;
 mod appearance;
+mod audio;
 mod bond_tether;
 pub mod builder;
 mod camera;
@@ -444,6 +445,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(spell_vfx::fx::FxPlugin)
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
+        .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
         .add_systems(Startup, setup)

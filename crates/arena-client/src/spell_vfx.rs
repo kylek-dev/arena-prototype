@@ -163,6 +163,14 @@ pub(crate) struct Projectile {
     pub back: bool,
 }
 
+impl Projectile {
+    /// Its seed, and how far along it is (0 to 1), for its sound.
+    pub(crate) fn flight(&self) -> (u32, f32) {
+        let along = self.flight.map_or(0.0, |flight| self.age / flight);
+        (self.seed, along.clamp(0.0, 1.0))
+    }
+}
+
 /// A burst on `unit`, following it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Impact {
@@ -178,6 +186,18 @@ pub(crate) struct Impact {
     age: f32,
     /// Where it began, taken on the first frame it is drawn.
     began: Option<Began>,
+}
+
+impl Impact {
+    /// Notes a spell's direct blow for the sounds (ADR 0135) as it is seen
+    /// to land; a pulse over time is not one.
+    fn heard(&self, moments: &mut Vec<crate::audio::Moment>) {
+        if let Of::Spell(spell) = self.of {
+            let (unit, from) = (self.unit, self.actor);
+            let landed = crate::audio::Moment::Landed { unit, from, spell };
+            crate::audio::note(moments, landed);
+        }
+    }
 }
 
 /// Where a one-off moment began: its unit's stand then, for emitters that
@@ -283,6 +303,8 @@ pub(crate) struct Effects {
     /// The second-generation effects (ADR 0130): the particle pool and
     /// this frame's sprites and meshes.
     pub(crate) fx: Fx,
+    /// What was drawn since the sounds last listened (ADR 0135).
+    pub(crate) moments: Vec<crate::audio::Moment>,
 }
 
 impl Default for Effects {
@@ -346,6 +368,7 @@ impl Effects {
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
+            moments: Vec::new(),
         }
     }
 
@@ -364,6 +387,8 @@ impl Effects {
         self.completed.retain(|seen| seen.0 == tick);
         if !self.completed.contains(&(tick, actor, spell)) {
             push_capped(&mut self.completed, crate::MAX_ACTORS, (tick, actor, spell));
+            let released = crate::audio::Moment::Released { actor, spell };
+            crate::audio::note(&mut self.moments, released);
         }
     }
 
@@ -450,7 +475,7 @@ impl Effects {
     /// came from. `actor` is `None` when the viewer is not shown the
     /// caster: nothing drawn may say where a hidden one stands (ADR 0112).
     fn blow(&mut self, actor: Option<usize>, unit: usize, of: Of, seed: u32) {
-        self.burst(Impact {
+        let impact = Impact {
             unit,
             of,
             scale: 1.0,
@@ -458,7 +483,9 @@ impl Effects {
             seed,
             age: 0.0,
             began: None,
-        });
+        };
+        impact.heard(&mut self.moments);
+        self.burst(impact);
     }
 
     fn burst(&mut self, impact: Impact) {
@@ -1547,6 +1574,32 @@ pub(crate) fn build(
     practice.vfx.fx = fx;
 }
 
+/// A frame of `dt` seconds with the units standing at `places`, for tests
+/// of what follows the visuals (the sounds).
+#[cfg(test)]
+pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) {
+    let mut drawn = Drawn(
+        places
+            .iter()
+            .map(|&at| Some(GlobalTransform::from_translation(at)))
+            .collect(),
+    );
+    let view = View {
+        eye: Vec3::new(0.0, 5.0, 10.0),
+        right: Vec3::X,
+        up: Vec3::Y,
+    };
+    let mut out = Geometry::default();
+    build(
+        practice,
+        Registry::embedded(),
+        &mut drawn,
+        view,
+        (dt, 0.0),
+        &mut out,
+    );
+}
+
 /// A look in the new form's moment between two ages: the colours and seed
 /// it draws with, on `unit` standing at `transform` with its point at
 /// `origin_at`.
@@ -2507,6 +2560,7 @@ fn build_rest(
     });
     // Arrivals start their bursts now, to age from the next frame.
     for impact in arrived.drain(..) {
+        impact.heard(&mut effects.moments);
         push_impact(&mut effects.impacts, limits.impacts, impact);
     }
     effects.arrived = arrived;
