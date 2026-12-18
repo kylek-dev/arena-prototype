@@ -89,11 +89,6 @@ const MIN_FLIGHT: f32 = 0.04;
 const GLYPH_LIFT: f32 = 0.018;
 /// A diamond's width against its length.
 const DIAMOND_ASPECT: f32 = 0.38;
-/// A crescent projectile's span (radians) and turns a second as it flies.
-const CRESCENT_SPAN: f32 = 3.5;
-const CRESCENT_SPIN: f32 = 3.0;
-/// Points along a crescent.
-const CRESCENT_POINTS: usize = 7;
 /// Points along a swing's arc.
 const ARC_POINTS: usize = 12;
 /// Share of a swing's life its leading edge takes to cross the arc.
@@ -2230,6 +2225,8 @@ fn build_rest(
     });
 
     // Auras: motes circling each shown, standing unit, a few spells each.
+    // What holds a unit (a stun, a fear, a root) is drawn before all else
+    // on it: a target worn down by other marks must still show it.
     // Real auras come first for every unit; a summon's own mark (the
     // registry's `units` `body`, the Ghoul's eyes) takes a slot only from
     // what is left, its unit's and the frame's.
@@ -2254,7 +2251,12 @@ fn build_rest(
         }
         let mut seen: [Option<edges::Borne>; edges::BORNE] = [None; edges::BORNE];
         let mut slot = 0;
-        for aura in fighter.auras.iter() {
+        let held = |aura: &&arena_sim::auras::Aura| {
+            let effect = aura.spec().map(|spec| spec.effect);
+            matches!(effect, Some(arena_sim::auras::AuraEffect::Control(_)))
+        };
+        let others = fighter.auras.iter().filter(|aura| !held(aura));
+        for aura in fighter.auras.iter().filter(held).chain(others) {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
                 break;
             }
@@ -2872,15 +2874,6 @@ fn build_rest(
                 colors.1,
                 1.0,
             ),
-            registry::ProjectileShape::Crescent => {
-                // Spinning flat, its leading tip brightest.
-                let turn = now * CRESCENT_SPIN * std::f32::consts::TAU;
-                let points: [Vec3; CRESCENT_POINTS] = std::array::from_fn(|k| {
-                    let angle = turn + CRESCENT_SPAN * k as f32 / (CRESCENT_POINTS - 1) as f32;
-                    head + Vec3::new(angle.cos(), 0.0, angle.sin()) * part.size * 2.0
-                });
-                out.ribbon(&points, view.eye, part.size, colors, (0.15, 1.0));
-            }
         }
         true
     });

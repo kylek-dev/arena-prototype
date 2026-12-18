@@ -986,6 +986,6 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Hollow Rend and Gloomscar.** Hollow Rend also leaves Gloomscar, by the rules, so it shows the scar and its own drips. Are they told apart when only one is on?
 - **Pressed all the time.** Twinfang Cut, the swings and Crescent Toss: small enough not to tire, and does the left hand's swing go the left hand's way? The swings were not filmed (the lab cannot cast them).
 - **Crossed Blades.** A worn cross before the chest for 6 s: a guard, or two plastic bows?
-- **Pall of Night.** The teal ring and the people inside stay readable through the dark.
+- **Pall of Night.** The teal ring and the people inside stay readable through the dark, and the frame rate holds while you stand in it (many see-through layers; its cost was not measured).
 - **Shade Pact.** The straight teal line between the two is the shared link's placeholder, not part of this.
 - **The face.** None of it hides the characters for long, and no white hoop, glass or star is left.

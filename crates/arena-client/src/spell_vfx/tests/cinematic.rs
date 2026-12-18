@@ -583,15 +583,16 @@ life = [1.0, 1.0]
 
 #[test]
 fn an_instant_cast_may_name_only_its_flash_but_not_nothing() {
+    // The shipped Moonless Hour, an instant.
+    let moments = registry().look(spell("moonless_hour")).fx.clone().unwrap();
+    assert!(moments.cast.is_empty() && !moments.flash.is_empty());
+    // Rift Bolt takes time to cast, and must show it.
     let cast = "cast = { emit = [\"t-own\"], flash = [\"t-own\"], flash_ms = 260 }";
-    let only = with(cast, "cast = { flash = [\"t-own\"], flash_ms = 260 }");
-    let registry = Registry::parse(&only, CombatData::embedded()).unwrap();
-    let moments = registry
-        .look(spell("riftcaller_rift_bolt"))
-        .fx
-        .clone()
-        .unwrap();
-    assert!(moments.cast.is_empty() && moments.flash.len() == 1);
+    let errors = refused(&with(
+        cast,
+        "cast = { flash = [\"t-own\"], flash_ms = 260 }",
+    ));
+    assert!(errors.contains("needs `emit`"), "{errors}");
     let errors = refused(&with(cast, "cast = { flash_ms = 260 }"));
     assert!(errors.contains("cast.emit"), "{errors}");
 }

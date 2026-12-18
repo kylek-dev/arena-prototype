@@ -661,6 +661,38 @@ fn auras_draw_at_most_the_cap_per_unit_and_never_for_passives() {
     assert_eq!(out.positions.len() as u32, motes * 5);
 }
 
+#[test]
+fn what_holds_a_unit_is_drawn_whatever_else_it_already_bears() {
+    let limits = registry().limits;
+    let mut practice = nightblades();
+    let laid = |id: &str| {
+        let spell = spell(id);
+        let held = |effect: &u8| arena_sim::auras::aura_spec(spell, *effect).is_some();
+        Aura {
+            spell,
+            effect: (0..8).find(held).unwrap(),
+            caster: 0,
+            remaining_ticks: 60,
+            // A finisher's bleed carries its pulse (ADR 0108).
+            amount: u32::from(id == "hollow_rend"),
+        }
+    };
+    // Worn down first, then stunned.
+    let list = ["gloomscar", "hollow_rend", "crescent_toss", "hiltfall"].map(laid);
+    assert!(list.len() > limits.auras_per_unit);
+    let mut fighters = practice.arena.fighters().to_vec();
+    fighters[1].auras = arena_sim::auras::Auras::from_list(&list).unwrap();
+    practice.arena = Arena::restore(practice.arena.layout().clone(), 0, fighters, None).unwrap();
+    frame(&mut practice, 0.2, 0.0);
+    let registry = registry();
+    let stun = registry.look(spell("hiltfall")).fx.clone().unwrap();
+    let drawn: Vec<u16> = practice.vfx.fx.drawn_emitters().collect();
+    assert!(
+        stun.aura.iter().any(|emitter| drawn.contains(emitter)),
+        "{drawn:?}"
+    );
+}
+
 // --- the system ---
 
 #[test]
@@ -1619,7 +1651,8 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     // The stun and the fear read apart: one over the head, one at the back.
     assert!(aura("nightburst").iter().any(|n| e(n).offset[2] < 0.0));
     // Twilight Reel goes all the way round; Nightburst goes out along the
-    // floor to its 5 m.
+    // floor to its 5 m: the mark (which fills about half its square) and
+    // beyond it the flying dark, by its slowest tuft's speed, drag and life.
     assert!(
         fx("twilight_reel")
             .swing
@@ -1628,17 +1661,17 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
             .iter()
             .any(|n| e(n).arc >= 300.0)
     );
-    let floor = fx("nightburst").swing.unwrap().emit;
-    let floor = floor
-        .iter()
-        .map(e)
-        .find(|e| e.align == Align::Ground)
-        .unwrap();
-    assert!(
-        (8.0..=10.5).contains(floor.size.last().unwrap()),
-        "{:?}",
-        floor.size
-    );
+    let out = fx("nightburst").swing.unwrap().emit;
+    let floor = out.iter().map(e).find(|e| e.align == Align::Ground);
+    assert!((10.0..=12.0).contains(floor.unwrap().size.last().unwrap()));
+    let spikes = out.iter().map(e).find(|e| e.sprite == "ink").unwrap();
+    let life = f32::midpoint(spikes.life[0], spikes.life[1]);
+    let reach = |speed: f32| {
+        spikes.radius
+            + speed / spikes.drag * (1.0 - (-spikes.drag * life).exp())
+            + spikes.size.last().unwrap() / 2.0
+    };
+    assert!(reach(spikes.speed[0]) > 4.0 && reach(spikes.speed[1]) > 5.0);
     // Crescent Toss flies back to the hand.
     assert!(fx("crescent_toss").projectile.unwrap().returns);
     // Pinned Shadows holds the feet.

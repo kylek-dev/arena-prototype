@@ -21,9 +21,8 @@
 #               heal, an aura or control it lays, an interrupt (once however
 #               many of these one landing sends). The rules have no
 #               travel time: the hit has landed, so the flight is quick and
-#               the impact waits for it. `shape` is "orb" (a soft star),
-#               "shard" (a diamond along its path) or "crescent" (a thrown
-#               blade's short arc spinning flat). With `returns` set it
+#               the impact waits for it. `shape` is "orb" (a soft star)
+#               or "shard" (a diamond along its path). With `returns` set it
 #               flies back to the caster's hand after it lands, bursting
 #               nothing there (a blade returning to the hand).
 #   beam        instead of a projectile, an instant link from the caster's
@@ -12171,7 +12170,7 @@ align = "ground"
 pin = true
 offset = [0.0, 0.04, 0.0]
 life = [0.85, 0.85]
-size = [2.0, 8.5, 9.8, 10.0]
+size = [3.4, 10.0, 11.8, 12.0]
 color = ["obsidian-1"]
 hot = "arcane-4"
 brightness = [2.6, 1.6, 0.7, 0.1]
@@ -12189,7 +12188,7 @@ direction = "out"
 cone = 8.0
 align = "upright"
 life = [0.4, 0.75]
-speed = [6.0, 13.0]
+speed = [12.0, 18.0]
 drag = 3.4
 gravity = 0.0
 size = [0.7, 1.6, 1.8]
@@ -12217,7 +12216,7 @@ direction = "out"
 align = "velocity"
 stretch = 0.06
 life = [0.3, 0.7]
-speed = [6.0, 13.0]
+speed = [8.0, 16.0]
 drag = 3.0
 gravity = 1.0
 size = [0.4, 0.7, 0.35]
@@ -13230,7 +13229,8 @@ at = "to"
 delay_ms = 30
 
 # Draw the Veil: smoke closes over the body from all sides and it is not
-# there. Only the Nightblade and its friends see the thin dark that stays.
+# there. Only those still shown the Nightblade (its own side, or an enemy
+# within its reach) see the thin dark that stays.
 [fx.draw-the-veil]
 role = "utility"
 tint = { core = "arcane-4", glow = "arcane-1", accent = "arcane-3" }
@@ -13289,7 +13289,7 @@ brightness = [1.0]
 alpha = [0.0, 0.7, 0.3, 0.0]
 at = "chest"
 
-# What its own side sees: low, thin, quiet.
+# What those still shown it see: low, thin, quiet.
 [emitters.vl-low]
 kind = "particles"
 sprite = "ink"
@@ -13754,16 +13754,16 @@ alpha = [0.9]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-rate = 26.0
+rate = 24.0
 shape = "disc"
 fit = true
-radius = 0.85
-offset = [0.0, 0.05, 0.0]
+radius = 0.75
+offset = [0.0, 0.07, 0.0]
 direction = "up"
 cone = 80.0
 life = [1.2, 2.0]
 speed = [0.1, 0.4]
-size = [0.9, 1.5, 1.7]
+size = [0.2, 0.32, 0.36]
 size_jitter = 0.35
 spin = [-0.3, 0.3]
 color = ["night-1"]
