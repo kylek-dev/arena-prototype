@@ -179,6 +179,14 @@ describe("pets and healing dummies in a hub world (ADR 0110 and 0075 amended)", 
       [6, "Team2", "Healing Dummy"],
       [9, "Team3", "Player 3"],
     ]);
+    // The posts keep their mark, so their low health raises no alert.
+    expect(s.roster?.map((u) => u.healingDummy ?? false)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+    ]);
     // A post is never disconnected, even should an engine say so (the
     // user's report of 2026-12-16): no "Disconnected" plate, frame or line.
     const posts = adaptSnapshot(
