@@ -645,6 +645,16 @@ pub(crate) fn on_applied(
     }
 }
 
+/// Whether `spell` purges: its `Dispelled` then draws it as an aura laid
+/// does ([`on_applied`], once a tick), or a spell that does nothing else
+/// (Pare Away) would never show.
+pub(crate) fn purges(spell: SpellId) -> bool {
+    let purge = |e: &&arena_sim::spells::SpellEffect| {
+        matches!(e, arena_sim::spells::SpellEffect::Purge { .. })
+    };
+    spell.spell().leaves().iter().any(purge)
+}
+
 /// What an aura started over draws (`AuraRefreshed`): as one laid
 /// ([`on_applied`]), except one that a swing of its caster's summon
 /// started over this tick (The Hollow Host's claw on Hollow Brand): that

@@ -655,3 +655,26 @@ fn a_timed_cast_is_loosed_with_the_flash_its_look_names() {
     }
     assert!(named >= 3);
 }
+
+/// Pare Away deals no damage and lays no aura: what it takes off its enemy
+/// flies and gestures; a purge with nothing to take draws nothing.
+#[test]
+fn a_purge_draws_its_look_when_it_takes_something() {
+    let pare = spell("pare_away");
+    let mut practice = riftcallers();
+    let taken = ArenaEvent::Dispelled {
+        actor: 0,
+        target: 1,
+        spell: pare,
+        aura_caster: 1,
+        aura: spell("warp_mantle"),
+    };
+    apply(&mut practice, vec![]);
+    assert!(practice.vfx.projectiles.is_empty());
+    apply(&mut practice, vec![taken, taken]);
+    assert_eq!(practice.vfx.projectiles.len(), 1);
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    assert!(practice.vfx.gesture(0).is_some());
+    // A spell that takes nothing by its own rule stays as it was.
+    assert!(purges(pare) && !purges(spell("warp_mantle")));
+}
