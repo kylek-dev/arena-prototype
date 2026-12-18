@@ -85,10 +85,11 @@ with the faster recipe (2026-12-14). What is implemented:
     by one frayed level line, chips of black glass off it and its threads
     thrown loose, the line tearing away behind. The lockout itself draws no
     mark (it is no aura).
-  - *Pocket Fold*: straight creases fall in on the target and lock; it
-    stands in a crystal of cracked, dirty black glass with holes in it,
-    splinters hanging off it and a point over its head, for the 3 s stun,
-    the loudest mark of the kit's control. Who is inside stays clear.
+  - *Pocket Fold*: plates of broken black glass slam in on the target and
+    shut, their cracks flaring as they meet; it stands in a cracked, dirty
+    crystal with holes in it, splinters hanging off it, for the 3 s stun, the
+    loudest mark of the kit's control. The bright glass is behind the target
+    and the dim glass in front, so who is inside stays clear. No drawn lines.
   - *Elsewhere*: nothing flies: glass slivers and bent air gather small
     between the hands while a ragged black tear draws in round the target
     as the 1.7 s cast fills; the hands clench and it snaps shut. The target
