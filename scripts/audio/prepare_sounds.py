@@ -52,6 +52,9 @@ def make(take, recipe):
         samples = samples[start:].copy()
         if start:
             samples[:LEAD] *= np.linspace(0, 1, LEAD)[:, None]
+    if 'skip_ms' in recipe:
+        samples = samples[recipe['skip_ms'] * RATE // 1000:].copy()
+        samples[:LEAD] *= np.linspace(0, 1, LEAD)[:, None]
     samples = samples.copy()
     samples[-FADE:] *= np.linspace(1, 0, FADE)[:, None]
     if 'swell' in recipe:
