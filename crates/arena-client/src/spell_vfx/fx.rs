@@ -2267,9 +2267,9 @@ mod tests {
     #[test]
     fn the_same_moments_make_the_same_particles_and_geometry() {
         let list = [
-            emitter("rc-bolt-flame"),
-            emitter("rc-bolt-sparks"),
-            emitter("rc-bolt-core"),
+            emitter("rb-wake"),
+            emitter("rb-gather-scraps"),
+            emitter("rb-head"),
         ];
         let run = || {
             let mut fx = Fx::new(1200, 192, 48);
@@ -2441,7 +2441,7 @@ mod tests {
         let limits = registry().limits;
         let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
         let streams = [
-            emitter("rc-bolt-flame"),
+            emitter("rb-wake"),
             emitter("rc-rend-embers"),
             emitter("rc-ash-rain"),
             emitter("rc-ash-smoke"),
