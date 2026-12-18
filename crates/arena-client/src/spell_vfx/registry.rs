@@ -24,7 +24,7 @@ pub(crate) const PATH: &str = "assets/data/visuals.toml";
 pub(crate) const NO_SCHOOL: &str = arena_sim::data::NO_SCHOOL;
 
 /// Bounds every number of the file is checked against.
-const MAX_LIMIT: usize = 256;
+const MAX_LIMIT: usize = 1024;
 /// The particle pool's largest cap (ADR 0130).
 const MAX_PARTICLES: usize = 4096;
 const MAX_SIZE: f32 = 10.0;

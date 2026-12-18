@@ -74,7 +74,9 @@
 # Caps on effects drawn at once; past them the oldest goes.
 [limits]
 projectiles = 24
-impacts = 32
+# Long ones count too (a scorch mark may lie for 5 s); when full, the one
+# furthest through its life goes.
+impacts = 96
 trails = 12
 lightning = 12
 flashes = 16

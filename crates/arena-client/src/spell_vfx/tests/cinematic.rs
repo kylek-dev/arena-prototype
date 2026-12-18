@@ -3,21 +3,61 @@
 //! emitters in Rift Bolt's moments, so none of them ships.
 use super::*;
 
-/// Rift Bolt's impact as shipped, which the tests' emitters join.
-const IMPACT: &str = "impact = { emit = [\"rc-hit-flare\", \"rc-hit-sparks\", \"rc-hit-embers\"], duration_ms = 320 }";
-/// Its flight's emitters.
-const FLIGHT: &str = "projectile = { emit = [\"rc-bolt-core\", \"rc-bolt-tail\", \"rc-bolt-flame\", \"rc-bolt-sparks\"]";
-/// Its hand flash's.
-const FLASH: &str = "flash = [\"rc-slit\", \"rc-flash-sparks\"], flash_ms = 260 }\nprojectile = { emit = [\"rc-bolt-core\"";
+/// A look of the tests' own for Rift Bolt, so retuning the shipped one
+/// breaks none of them.
+const LOOK: &str = r#"[fx.rift-bolt]
+role = "damage"
+tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
+clip = "cast"
+cast = { emit = ["t-own"], flash = ["t-own"], flash_ms = 260 }
+projectile = { emit = ["t-own"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
+impact = { emit = ["t-own"], duration_ms = 320 }
+"#;
+const OWN: &str =
+    "\n[emitters.t-own]\nkind = \"particles\"\nsprite = \"spark\"\nburst = 1\nsize = [0.1]\n";
+/// Its moments' lists, which the tests' emitters join.
+const IMPACT: &str = "impact = { emit = [\"t-own\"], duration_ms = 320 }";
+const FLIGHT: &str = "projectile = { emit = [";
+const FLASH: &str = "flash = [";
 
-/// The shipped file with `emitters` added, `impact` the names that join
-/// Rift Bolt's impact for `ms`, with `more` of its fields.
+/// The shipped file with [`LOOK`] for Rift Bolt, less the emitters only
+/// the shipped one ran.
+fn base() -> &'static str {
+    static BASE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let start = EMBEDDED.find("[fx.rift-bolt]\n").unwrap();
+        let end = start + EMBEDDED[start..].find("\n\n").unwrap() + 1;
+        let whole = format!("{}{LOOK}{}{OWN}", &EMBEDDED[..start], &EMBEDDED[end..]);
+        let Err(errors) = Registry::parse(&whole, CombatData::embedded()) else {
+            return whole;
+        };
+        let file: registry::File = toml::from_str(&whole).unwrap();
+        let mut text = whole;
+        for id in file.emitters.keys() {
+            let dead = format!("`emitters.{id}` is run by no look");
+            if errors.iter().any(|error| error.contains(&dead)) {
+                let start = text.find(&format!("[emitters.{id}]\n")).unwrap();
+                let end = text[start..]
+                    .find("\n\n")
+                    .map_or(text.len(), |length| start + length + 1);
+                text.replace_range(start..end, "");
+            }
+        }
+        text
+    });
+    &BASE
+}
+
+/// [`base`] with `emitters` added, `impact` the names that join its
+/// impact for `ms`, with `more` of its fields.
 fn text(emitters: &str, impact: &str, ms: u32, more: &str) -> String {
-    assert_eq!(EMBEDDED.matches(IMPACT).count(), 1);
-    let joined = format!(
-        "impact = {{ emit = [\"rc-hit-flare\", \"rc-hit-sparks\", \"rc-hit-embers\", {impact}], duration_ms = {ms}{more} }}"
-    );
-    format!("{}\n{emitters}\n", EMBEDDED.replacen(IMPACT, &joined, 1))
+    let joined = format!("impact = {{ emit = [\"t-own\", {impact}], duration_ms = {ms}{more} }}");
+    format!("{}\n{emitters}\n", with(IMPACT, &joined))
+}
+
+/// [`base`] with `part` of [`LOOK`] replaced.
+fn with(part: &str, by: &str) -> String {
+    assert_eq!(LOOK.matches(part).count(), 1);
+    base().replacen(LOOK, &LOOK.replacen(part, by, 1), 1)
 }
 
 /// A registry of `text`, and each emitter of `names`' number in it.
@@ -135,11 +175,7 @@ delay_ms = 100
 fn a_delay_or_a_pin_needs_a_moment_with_a_start() {
     let late = "\n[emitters.t-late]\nkind = \"sprite\"\nsprite = \"glow\"\nsize = [1.0]\ndelay_ms = 100\npin = true\n";
     // A flight, a cast's glow, an aura and a ground area last with none.
-    let flight = EMBEDDED.replacen(
-        FLIGHT,
-        &FLIGHT.replace("\"rc-bolt-core\"", "\"t-late\", \"rc-bolt-core\""),
-        1,
-    );
+    let flight = with(FLIGHT, "projectile = { emit = [\"t-late\", ");
     let errors = refused(&format!("{flight}{late}"));
     assert!(
         errors.contains("projectile.emit` `t-late`: `delay_ms`"),
@@ -150,12 +186,7 @@ fn a_delay_or_a_pin_needs_a_moment_with_a_start() {
         "{errors}"
     );
     // A hand flash takes both.
-    assert_eq!(EMBEDDED.matches(FLASH).count(), 1);
-    let flash = EMBEDDED.replacen(
-        FLASH,
-        &FLASH.replacen("\"rc-slit\"", "\"t-late\", \"rc-slit\"", 1),
-        1,
-    );
+    let flash = with(FLASH, "flash = [\"t-late\", ");
     demo(&format!("{flash}{late}"), ["t-late"]);
     // A delay past its moment would never draw; following and staying do
     // not go together.
@@ -496,11 +527,7 @@ fn a_swept_ribbon_leads_with_its_head_and_its_tail_catches_up() {
 #[test]
 fn a_ribbon_is_refused_where_it_has_no_line() {
     let strand = "\n[emitters.t-strand]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n";
-    let flash = EMBEDDED.replacen(
-        FLASH,
-        &FLASH.replacen("\"rc-slit\"", "\"t-strand\", \"rc-slit\"", 1),
-        1,
-    );
+    let flash = with(FLASH, "flash = [\"t-strand\", ");
     let errors = refused(&format!("{flash}{strand}"));
     assert!(errors.contains("lies along its moment's line"), "{errors}");
     // With an arc it goes round its point, and may.
@@ -604,4 +631,134 @@ fn what_covers_is_drawn_back_to_front_before_what_only_adds() {
         let errors = refused(&bad);
         assert!(errors.contains(problem), "{errors}");
     }
+}
+
+#[test]
+fn a_scar_lies_on_the_floor_under_its_blows_line() {
+    let scar = "\n[emitters.t-scar]\nkind = \"sprite\"\nsprite = \"streak\"\nblend = \"alpha\"\nalign = \"path\"\nsize = [0.8]\nuv_metres = 2.0\nlife = [4.0, 4.0]\n";
+    let whole = text(scar, "\"t-scar\"", 4500, "");
+    let (registry, [index]) = demo(&whole, ["t-scar"]);
+    let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], 3);
+    assert!(drawn_once(&registry, &[index], &ctx, 0.1, Run::Once).is_empty());
+    // From a hand at 1.3 m to a chest 6 m off, in the air.
+    ctx.strike_from(Vec3::new(1.0, 1.3, 6.0), Vec3::new(1.0, 2.8, 0.0));
+    let out = drawn_once(&registry, &[index], &ctx, 3.9, Run::Once);
+    assert_eq!(out.positions.len(), 4);
+    let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    for p in &out.positions {
+        lo = lo.min(Vec3::from(*p));
+        hi = hi.max(Vec3::from(*p));
+    }
+    assert!(
+        (0.0..0.1).contains(&lo.y) && lo.y == hi.y,
+        "flat on the floor"
+    );
+    assert!((lo.x - 0.6).abs() < 1e-3 && (hi.x - 1.4).abs() < 1e-3);
+    assert!(lo.z.abs() < 1e-3 && (hi.z - 6.0).abs() < 1e-3);
+    // Two metres a tile along it, the start of the sprite at the caster.
+    for (p, uv) in out.positions.iter().zip(&out.uvs) {
+        assert!((uv[0] - (6.0 - p[2]) / 2.0).abs() < 1e-3, "{p:?} {uv:?}");
+    }
+    // Only a sprite lies so, and only where there is a line.
+    let errors = refused(&whole.replace(
+        "\"streak\"\nblend = \"alpha\"\nalign = \"path\"",
+        "\"streak\"\nat = \"feet\"\nblend = \"alpha\"\nalign = \"path\"",
+    ));
+    assert!(errors.contains("lays a sprite along"), "{errors}");
+}
+
+#[test]
+fn a_mark_left_behind_lies_on_the_floor_though_its_unit_was_in_the_air() {
+    let mark = |pin: bool| {
+        format!(
+            "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"burst\"\nalign = \"ground\"\nat = \"feet\"\npin = {pin}\nsize = [1.0]\n"
+        )
+    };
+    for pin in [true, false] {
+        let (registry, [index]) = demo(&text(&mark(pin), "\"t-mark\"", 900, ""), ["t-mark"]);
+        let mut ctx = Ctx::on(
+            0,
+            &GlobalTransform::from_xyz(0.0, 1.4, 0.0),
+            (At::Chest, Vec3::ZERO),
+            &registry.body,
+            [Vec3::ONE; 3],
+            3,
+        );
+        ctx.pin = Some(ctx.place());
+        let out = drawn_once(&registry, &[index], &ctx, 0.1, Run::Once);
+        assert_eq!(out.positions[0][1] < 0.1, pin);
+    }
+}
+
+#[test]
+fn a_long_mark_neither_starves_new_impacts_nor_is_cut_short_by_them() {
+    let cap = registry().limits.impacts;
+    let of = single_target(|look| look.parts.impact.is_some());
+    let life = registry().look(of).parts.impact.unwrap().duration_ms as f32 / 1000.0;
+    let mut practice = Practice::new(&arena_map::colosseum(), 1);
+    apply(&mut practice, vec![hit(0, 1, Source::Spell(of))]);
+    let Some(first) = practice.vfx.impacts.first().cloned() else {
+        // It flies first: give it one to copy.
+        panic!("{of:?} strikes at once");
+    };
+    let room = practice.vfx.impacts.capacity();
+    assert!(room >= cap);
+    let aged = |share: f32, seed: u32| Impact {
+        age: life * share,
+        seed,
+        ..first.clone()
+    };
+    let mut list = Vec::with_capacity(cap);
+    // The oldest is barely begun (a long mark); one further on is nearly
+    // through.
+    for i in 0..cap {
+        push_impact(
+            &mut list,
+            cap,
+            aged(if i == 5 { 0.9 } else { 0.1 }, i as u32),
+        );
+    }
+    push_impact(&mut list, cap, aged(0.0, 900));
+    assert_eq!(list.len(), cap);
+    assert!(list.iter().all(|impact| impact.seed != 5));
+    assert!(list.iter().any(|impact| impact.seed == 0));
+    // With nothing to choose between them, the oldest goes; the new one is
+    // always let in.
+    push_impact(&mut list, cap, aged(0.0, 901));
+    assert!(list.iter().all(|impact| impact.seed != 0));
+    assert_eq!(list.last().unwrap().seed, 901);
+    assert_eq!(list.capacity(), cap);
+}
+
+#[test]
+fn a_light_shines_by_its_curves_and_the_brightest_win_the_pool() {
+    let light = "\n[emitters.t-light]\nkind = \"light\"\nsize = [6.0, 4.0]\nbrightness = [2.0, 0.0]\ncolor = [\"glow\"]\nlife = [1.0, 1.0]\ndelay_ms = 100\n";
+    let (registry, [index]) = demo(&text(light, "\"t-light\"", 1200, ""), ["t-light"]);
+    let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE, Vec3::new(4.0, 2.0, 0.0), Vec3::ONE], 3);
+    let mut fx = Fx::new(64, 8, 8);
+    fx.run(&registry, &[index], &ctx, (0.0, 0.05), Run::Once);
+    assert!(fx.lights().is_empty(), "not yet");
+    fx.run(&registry, &[index], &ctx, (0.5, 0.6), Run::Once);
+    let [glow] = fx.lights() else { panic!() };
+    assert_eq!(glow.at, Vec3::Y);
+    assert!((glow.intensity - 1.0).abs() < 1e-3 && (glow.range - 5.0).abs() < 1e-3);
+    // Its colour is a hue: how bright it is comes from `brightness` alone.
+    assert!(glow.color.abs_diff_eq(Vec3::new(1.0, 0.5, 0.0), 1e-3));
+    assert_eq!(fx.draws(), (0, 0), "it draws nothing");
+    // More than the pool: the dimmest give way, whatever their order.
+    for k in 0..20 {
+        ctx.intensity = [0.2, 3.0, 0.5, 2.0][k % 4] + k as f32 * 0.001;
+        fx.run(&registry, &[index], &ctx, (0.5, 0.6), Run::Once);
+    }
+    assert_eq!(fx.lights().len(), fx::LIGHTS);
+    assert!(fx.lights().iter().all(|glow| glow.intensity > 1.9));
+    fx.update(0.01, registry.emitters(), |_, _| None);
+    assert!(fx.lights().is_empty(), "asked for anew each frame");
+    let errors = refused(&text(
+        &light.replace("\"light\"", "\"light\"\nsprite = \"glow\""),
+        "\"t-light\"",
+        1200,
+        "",
+    ));
+    assert!(errors.contains("a light draws nothing"), "{errors}");
 }

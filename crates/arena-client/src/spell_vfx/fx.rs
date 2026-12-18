@@ -320,6 +320,25 @@ struct Draw {
     seed: u32,
 }
 
+/// Lights a frame may have at once. Every lit pixel within a light's range
+/// pays for it, so few; the brightest asked for win.
+pub(crate) const LIGHTS: usize = 6;
+/// Lumens of a light of `brightness` 1: some 2,000 lux at 4 m (before its
+/// range fades it), beside the arena's sun at 3,200.
+const LUMENS: f32 = 400_000.0;
+
+/// A light asked for this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Glow {
+    pub at: Vec3,
+    /// Linear, its brightest channel 1.
+    pub color: Vec3,
+    /// 1 for [`LUMENS`].
+    pub intensity: f32,
+    /// Metres.
+    pub range: f32,
+}
+
 /// The particle pool and this frame's sprites and meshes.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Fx {
@@ -328,6 +347,8 @@ pub(crate) struct Fx {
     sprites: Vec<Draw>,
     meshes: Vec<Draw>,
     caps: (usize, usize),
+    /// The brightest lights asked for this frame, at most [`LIGHTS`].
+    lights: Vec<Glow>,
     /// Reused for putting what covers back to front: how far each is, and
     /// which it is ([`Fx::write`]).
     order: Vec<(f32, u32)>,
@@ -343,6 +364,7 @@ impl Fx {
             sprites: Vec::with_capacity(sprites),
             meshes: Vec::with_capacity(meshes),
             caps: (sprites, meshes),
+            lights: Vec::with_capacity(LIGHTS),
             order: Vec::with_capacity(particles + sprites + meshes),
         }
     }
@@ -394,6 +416,28 @@ impl Fx {
         )
     }
 
+    /// This frame's lights.
+    pub(crate) fn lights(&self) -> &[Glow] {
+        &self.lights
+    }
+
+    /// Asks for a light: when the pool is full the dimmest gives way.
+    fn shine(&mut self, glow: Glow) {
+        if glow.intensity <= 0.0 || glow.range <= 0.0 {
+            return;
+        }
+        if self.lights.len() < LIGHTS {
+            self.lights.push(glow);
+        } else if let Some(dimmest) = self
+            .lights
+            .iter_mut()
+            .min_by(|a, b| a.intensity.total_cmp(&b.intensity))
+            && dimmest.intensity < glow.intensity
+        {
+            *dimmest = glow;
+        }
+    }
+
     /// Forgets everything (a new round or world).
     /// (The lab's reload, natively, and the tests.)
     #[cfg(any(test, not(target_arch = "wasm32")))]
@@ -401,6 +445,7 @@ impl Fx {
         self.particles.clear();
         self.sprites.clear();
         self.meshes.clear();
+        self.lights.clear();
     }
 
     /// Ages and moves every particle by `dt`, before this frame's emitters
@@ -415,6 +460,7 @@ impl Fx {
     ) {
         self.sprites.clear();
         self.meshes.clear();
+        self.lights.clear();
         self.particles.retain_mut(|p| {
             p.age += dt;
             if p.age >= p.life {
@@ -468,7 +514,7 @@ impl Fx {
             };
             match e.kind {
                 Kind::Particles => self.emit(registry, index, e, ctx, (t0, t1), run),
-                Kind::Sprite | Kind::Mesh | Kind::Ribbon => {
+                Kind::Sprite | Kind::Mesh | Kind::Ribbon | Kind::Light => {
                     self.queue(registry, index, e, ctx, t1, run)
                 }
             }
@@ -664,8 +710,8 @@ impl Fx {
         let (right, up, forward) = ctx.frame();
         let offset = (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
         let at = ctx.point(e.at, &registry.body) + offset;
-        // A ribbon's offset moves its whole line.
-        let shift = if e.kind == Kind::Ribbon {
+        // A ribbon's or a scar's offset moves its whole line.
+        let shift = if e.kind == Kind::Ribbon || e.align == Align::Path {
             offset
         } else {
             Vec3::ZERO
@@ -693,6 +739,17 @@ impl Fx {
             colors: ctx.colors,
             seed: hash(ctx.seed, u32::from(index)),
         };
+        if e.kind == Kind::Light {
+            let color = e.color_at(&draw.colors, t);
+            let brightest = color.max_element().max(1e-3);
+            self.shine(Glow {
+                at,
+                color: color / brightest,
+                intensity: e.brightness.at(t) * e.alpha.at(t) * draw.light,
+                range: e.size.at(t) * draw.size,
+            });
+            return;
+        }
         let (list, cap) = match e.kind {
             Kind::Mesh | Kind::Ribbon => (&mut self.meshes, self.caps.1),
             _ => (&mut self.sprites, self.caps.0),
@@ -831,7 +888,7 @@ pub(crate) struct View {
 }
 
 /// The flipbook cell `frame` of `frames`, as a UV offset and scale.
-fn cell(frames: u32, frame: u32) -> (Vec2, f32) {
+fn cell(frames: u32, frame: u32) -> (Vec2, Vec2) {
     let grid = match frames {
         4 => 2,
         16 => 4,
@@ -840,7 +897,7 @@ fn cell(frames: u32, frame: u32) -> (Vec2, f32) {
     let frame = frame % (grid * grid);
     (
         Vec2::new((frame % grid) as f32, (frame / grid) as f32) / grid as f32,
-        1.0 / grid as f32,
+        Vec2::splat(1.0 / grid as f32),
     )
 }
 
@@ -917,7 +974,7 @@ fn quad(
     out: &mut FxGeometry,
     centre: Vec3,
     (u, v): (Vec3, Vec3),
-    (cell, span): (Vec2, f32),
+    (cell, span): (Vec2, Vec2),
     noise: (Vec2, f32),
     look: &Look,
 ) {
@@ -968,7 +1025,8 @@ fn axes(
                 across * half,
             )
         }
-        Align::Ground => {
+        // A scar's own axes are its line's (`scar`).
+        Align::Ground | Align::Path => {
             let (sin, cos) = rot.sin_cos();
             (
                 Vec3::new(cos, 0.0, sin) * half,
@@ -1029,6 +1087,10 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     if look.body[3] <= 0.0 {
         return;
     }
+    if e.align == Align::Path {
+        scar(out, e, d, size, look);
+        return;
+    }
     let rot = if upright(e) {
         0.0
     } else {
@@ -1036,7 +1098,13 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     };
     let mut centre = d.at;
     if e.align == Align::Ground {
-        centre.y = centre.y.max(GROUND_LIFT);
+        // A mark left behind lies on the floor (which is level, at 0) even
+        // when its unit was in the air.
+        centre.y = if e.pin {
+            GROUND_LIFT
+        } else {
+            centre.y.max(GROUND_LIFT)
+        };
     }
     let axes = axes(e.align, view, size, rot, d.forward, e.stretch.max(0.0));
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
@@ -1045,6 +1113,35 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
         centre,
         axes,
         cell(e.frames, frame_of(e, d.age, d.t)),
+        (noise, e.noise_scale),
+        &look,
+    );
+}
+
+/// A scar: a quad on the floor along its moment's line, `width` wide, the
+/// sprite's U from the line's start to its end.
+fn scar(out: &mut FxGeometry, e: &Emitter, d: &Draw, width: f32, mut look: Look) {
+    let floor = |p: Vec3| Vec3::new(p.x, GROUND_LIFT, p.z);
+    let (from, to) = (floor(d.path.0), floor(d.path.1));
+    let along = (to - from) * 0.5;
+    let Some(heading) = along.try_normalize() else {
+        return;
+    };
+    let across = Vec3::Y.cross(heading) * width * 0.5;
+    let mut tile = Vec2::from(e.uv_tile);
+    if e.uv_metres > 0.0 {
+        tile.x = along.length() * 2.0 / e.uv_metres;
+    }
+    let scroll = (Vec2::from(e.uv_scroll) * d.clock).fract_gl();
+    if tile != Vec2::ONE || scroll != Vec2::ZERO {
+        look.sheet = tiled(look.sheet);
+    }
+    let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
+    quad(
+        out,
+        from + along,
+        (along, across),
+        (scroll, tile),
         (noise, e.noise_scale),
         &look,
     );
@@ -1323,7 +1420,7 @@ impl Shapes {
 #[derive(Default)]
 pub(crate) struct FxGeometry {
     pub(crate) positions: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
+    pub(crate) uvs: Vec<[f32; 2]>,
     noise_uvs: Vec<[f32; 2]>,
     bodies: Vec<[f32; 4]>,
     hots: Vec<[f32; 4]>,
@@ -1393,7 +1490,7 @@ impl FxGeometry {
             self,
             at,
             (Vec3::X * 0.01, Vec3::Y * 0.01),
-            (Vec2::ZERO, 1.0),
+            (Vec2::ZERO, Vec2::ONE),
             (Vec2::ZERO, 1.0),
             &look,
         );
@@ -1542,7 +1639,15 @@ impl Plugin for FxPlugin {
         app.add_plugins(MaterialPlugin::<FxMaterial>::default())
             .init_resource::<Shapes>()
             .init_resource::<Layers>()
-            .add_systems(Startup, spawn)
+            .add_systems(Startup, (spawn, spawn_lights))
+            // Like the effects they go with: this frame's, before their
+            // visibility is resolved.
+            .add_systems(
+                PostUpdate,
+                light
+                    .after(super::draw)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            )
             .add_systems(Update, (build_layers, copy_shapes));
     }
 }
@@ -1597,6 +1702,56 @@ pub(crate) fn spawn(
         NotShadowReceiver,
         Visibility::Hidden,
     ));
+}
+
+/// One of the pooled lights, by its number.
+#[derive(Component)]
+pub(crate) struct FxLight(usize);
+
+/// Spawns the pool of lights, hidden until an effect asks for one. (On
+/// WebGL2 Bevy keeps one directional light but up to 204 clustered point
+/// lights, so these work there too.)
+pub(crate) fn spawn_lights(mut commands: Commands) {
+    for i in 0..LIGHTS {
+        commands.spawn((
+            Name::new("Spell light"),
+            FxLight(i),
+            PointLight {
+                intensity: 0.0,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+            Transform::default(),
+            Visibility::Hidden,
+        ));
+    }
+}
+
+/// Moves the pooled lights to what this frame's effects asked for.
+pub(crate) fn light(
+    practice: Res<crate::Practice>,
+    mut lights: Query<(
+        &FxLight,
+        &mut PointLight,
+        &mut Transform,
+        &mut GlobalTransform,
+        &mut Visibility,
+    )>,
+) {
+    let wanted = practice.vfx.fx.lights();
+    for (slot, mut light, mut transform, mut global, mut visibility) in &mut lights {
+        let Some(glow) = wanted.get(slot.0) else {
+            visibility.set_if_neq(Visibility::Hidden);
+            continue;
+        };
+        light.color = Color::linear_rgb(glow.color.x, glow.color.y, glow.color.z);
+        light.intensity = glow.intensity * LUMENS;
+        light.range = glow.range;
+        // Transforms have been propagated by now, so both are set.
+        *transform = Transform::from_translation(glow.at);
+        *global = GlobalTransform::from(*transform);
+        visibility.set_if_neq(Visibility::Inherited);
+    }
 }
 
 /// Builds the mipmapped arrays from the stacked PNGs once they have loaded

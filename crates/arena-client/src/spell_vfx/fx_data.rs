@@ -20,6 +20,8 @@ use crate::palette;
 const MAX_SIZE: f32 = 12.0;
 /// A ribbon's longest, past any spell's reach.
 const MAX_LENGTH: f32 = 60.0;
+/// A light's longest range.
+const MAX_REACH: f32 = 20.0;
 const MAX_SPEED: f32 = 200.0;
 const MAX_MS: u32 = 5_000;
 const MAX_LIFE: f32 = 5.0;
@@ -201,6 +203,10 @@ pub(crate) enum Kind {
     /// flight's from its head back, a blow's, a streak's) or, with an
     /// `arc`, swept round its point.
     Ribbon,
+    /// A point light on what stands round it, with no shadows: `size` its
+    /// range in metres, `brightness` its intensity (1 is about
+    /// two thirds of the arena's sun at 4 m). Draws nothing itself.
+    Light,
 }
 
 /// How an element blends: added light, or painted over (smoke).
@@ -288,6 +294,9 @@ pub(crate) enum Align {
     Velocity,
     /// Lying on the floor.
     Ground,
+    /// Lying on the floor along its moment's line, from its start to its
+    /// end, `size` wide (a scar under a lance). Sprites only.
+    Path,
 }
 
 /// What a curve runs over.
@@ -367,7 +376,9 @@ impl ShapeName {
 #[serde(deny_unknown_fields)]
 pub(crate) struct EmitterFile {
     pub kind: Kind,
-    /// A layer of `fx_assets.layers`, or a sheet of `sheet_layers`.
+    /// A layer of `fx_assets.layers`, or a sheet of `sheet_layers`; a light
+    /// has none.
+    #[serde(default)]
     pub sprite: String,
     #[serde(default)]
     pub blend: Blend,
@@ -489,7 +500,8 @@ pub(crate) struct EmitterFile {
     /// and 2/3 stay evenly apart.
     #[serde(default)]
     pub phase: f32,
-    /// The sprite's scroll over a mesh, in tiles a second.
+    /// The sprite's scroll over a mesh, a ribbon or an `align = "path"`
+    /// sprite, in tiles a second.
     #[serde(default)]
     pub uv_scroll: [f32; 2],
     #[serde(default = "unit_tile")]
@@ -501,7 +513,8 @@ pub(crate) struct EmitterFile {
     /// as wide as `size` says.
     #[serde(default)]
     pub tip: f32,
-    /// Metres of a ribbon one tile of its sprite covers, so a strand keeps
+    /// Metres of a ribbon (or an `align = "path"` sprite) one tile of its
+    /// sprite covers, so a strand keeps
     /// its grain however long the line; 0 to spread `uv_tile` over it all.
     #[serde(default)]
     pub uv_metres: f32,
@@ -705,13 +718,15 @@ pub(crate) struct Emitter {
 impl Emitter {
     /// Whether it lies on the floor, under everything that stands there.
     pub(crate) fn on_floor(&self) -> bool {
-        matches!(self.kind, Kind::Particles | Kind::Sprite) && self.align == Align::Ground
+        matches!(self.kind, Kind::Particles | Kind::Sprite)
+            && matches!(self.align, Align::Ground | Align::Path)
     }
 
     /// Whether it lies along its moment's line rather than at its point.
     pub(crate) fn along_line(&self) -> bool {
         (self.kind == Kind::Ribbon && self.arc == 0.0)
             || (self.kind == Kind::Mesh && self.orient == Orient::Path)
+            || (self.kind == Kind::Sprite && self.align == Align::Path)
     }
 
     /// Whether it covers any of what is behind it, so it must be drawn in
@@ -1089,8 +1104,16 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: an emitter's id is lowercase letters and digits in words joined by single hyphens"
         ));
     }
+    let light = e.kind == Kind::Light;
+    if light
+        && (!e.sprite.is_empty() || e.blend != Blend::Add || e.cover != 0.0 || e.mesh.is_some())
+    {
+        errors.push(format!(
+            "{PATH}: `{at}`: a light draws nothing, so it takes no `sprite`, `mesh`, `blend` or `cover`"
+        ));
+    }
     let sheet = assets.sheet(&e.sprite).is_some();
-    if !sheet && !assets.layers.contains(&e.sprite) {
+    if !light && !sheet && !assets.layers.contains(&e.sprite) {
         errors.push(format!(
             "{PATH}: `{at}.sprite` `{}` is not a layer of `fx_assets.layers` nor a sheet of `sheet_layers` (a missing texture)",
             e.sprite
@@ -1111,6 +1134,11 @@ pub(crate) fn check_emitter(
         )),
         _ => {}
     }
+    if e.align == Align::Path && (e.kind != Kind::Sprite || e.at != At::Origin) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `align = \"path\"` lays a sprite along its moment's line; only a sprite, with no `at`"
+        ));
+    }
     if e.kind == Kind::Ribbon {
         if e.arc != 0.0 && e.radius <= 0.0 {
             errors.push(format!("{PATH}: `{at}`: an `arc` needs a `radius`"));
@@ -1124,7 +1152,7 @@ pub(crate) fn check_emitter(
         for (field, set) in [
             ("length", e.length != 0.0),
             ("tip", e.tip != 0.0),
-            ("uv_metres", e.uv_metres != 0.0),
+            ("uv_metres", e.uv_metres != 0.0 && e.align != Align::Path),
             ("wobble", e.wobble != 0.0),
             ("tail_dissolve", e.tail_dissolve != 0.0),
             ("arc", e.arc != 0.0),
@@ -1217,7 +1245,8 @@ pub(crate) fn check_emitter(
         ));
     }
     range(errors, &format!("{at}.fps"), e.fps, 0.0, 60.0);
-    curve(errors, &format!("{at}.size"), &e.size, 0.0, MAX_SIZE);
+    let widest = if light { MAX_REACH } else { MAX_SIZE };
+    curve(errors, &format!("{at}.size"), &e.size, 0.0, widest);
     range(
         errors,
         &format!("{at}.size_jitter"),
@@ -1440,7 +1469,7 @@ pub(crate) fn check_look(
 /// Checks that an element lying along its moment's line runs in a moment
 /// that has one.
 fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
-    let lies = e.kind == Kind::Ribbon && e.arc == 0.0;
+    let lies = (e.kind == Kind::Ribbon && e.arc == 0.0) || e.align == Align::Path;
     if lies && !["projectile.emit", "impact.emit", "trail.emit"].contains(&which) {
         errors.push(format!(
             "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact` and `trail` have one"

@@ -53,9 +53,9 @@ fn unknown_keys_are_refused_in_every_new_table() {
     mentions(&errors, &["stealth"]);
     let errors = refused(
         "[emitters.rc-hand-glow]\nkind = \"sprite\"",
-        "[emitters.rc-hand-glow]\nkind = \"ribbon\"",
+        "[emitters.rc-hand-glow]\nkind = \"strand\"",
     );
-    mentions(&errors, &["ribbon"]);
+    mentions(&errors, &["strand"]);
 }
 
 #[test]

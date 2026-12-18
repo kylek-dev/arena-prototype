@@ -300,6 +300,32 @@ fn push_capped<T>(list: &mut Vec<T>, cap: usize, item: T) {
     list.push(item);
 }
 
+/// Pushes `impact`; when `list` is at `cap`, the one furthest through its
+/// own life goes (the oldest of those that tie). Dropping simply the oldest
+/// would cut a scorch mark short for a spark that has all but gone out, and
+/// dropping the one with least left would let marks starve new sparks.
+fn push_impact(list: &mut Vec<Impact>, cap: usize, impact: Impact) {
+    if list.len() >= cap {
+        let registry = Registry::embedded();
+        let spent = |impact: &Impact| {
+            let life = registry
+                .look_of(impact.of)
+                .and_then(|look| look.parts.impact)
+                .map_or(1, |part| part.duration_ms);
+            impact.age * 1000.0 / life as f32
+        };
+        let mut most = (0, f32::NEG_INFINITY);
+        for (i, held) in list.iter().enumerate() {
+            let spent = spent(held);
+            if spent > most.1 {
+                most = (i, spent);
+            }
+        }
+        list.remove(most.0);
+    }
+    list.push(impact);
+}
+
 impl Effects {
     pub(crate) fn new(limits: Limits) -> Self {
         Self {
@@ -436,7 +462,7 @@ impl Effects {
     }
 
     fn burst(&mut self, impact: Impact) {
-        push_capped(&mut self.impacts, self.limits.impacts, impact);
+        push_impact(&mut self.impacts, self.limits.impacts, impact);
     }
 }
 
@@ -2481,7 +2507,7 @@ fn build_rest(
     });
     // Arrivals start their bursts now, to age from the next frame.
     for impact in arrived.drain(..) {
-        push_capped(&mut effects.impacts, limits.impacts, impact);
+        push_impact(&mut effects.impacts, limits.impacts, impact);
     }
     effects.arrived = arrived;
 }
