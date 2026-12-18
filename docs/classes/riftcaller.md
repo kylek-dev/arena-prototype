@@ -49,8 +49,10 @@ with the faster recipe (2026-12-14). What is implemented:
   the target (cracks, rings, a shell, a veil), defences wrap the caster
   (shell, panes, stitches), moves streak (a beam with a seam at each end),
   utility marks ground or ally (circles, a dome, panes, a shatter).
-  - *Rift Bolt*: embers drawn into a glow at the hand; a seam torn in the
-    air; a white-hot flare trailing ember fire and sparks; a burst of fire.
+  - *Rift Bolt*: a knot of fire gathers in the palm and a cold cut opens
+    ahead of it; a white-hot dart in a rag of flame; a short punch of fire
+    out behind the target, a few splits of light, a thin grey puff and
+    falling embers, all gone in a second.
   - *Score the Air*: a white-blue scratch torn before the hand, motes.
   - *Sundering Lance*: a seam at the hand widening as the 2 s cast fills;
     a lance of folded space from hand to burning head; a wide burst and

@@ -1146,16 +1146,17 @@ body = "ghoul-eyes"
 # Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
 
-# Rift Bolt: the basic 1.5 s cast. Embers drawn into a glow at the hand
-# as it fills, a seam torn in the air as it looses, a white-hot flare
-# trailing ember fire and sparks, and a burst of fire and sparks.
+# Rift Bolt: the basic 1.5 s cast, the lance's matter in small. A knot of
+# fire gathers in the palm and a cold cut opens ahead of it; the throw sends
+# a white-hot dart in a rag of flame; a short punch of fire out behind the
+# target, a few splits of light, a thin grey puff and falling embers.
 [fx.rift-bolt]
 role = "damage"
 tint = { core = "gold-6", glow = "ember-4", accent = "gold-4" }
 clip = "cast_throw"
-cast = { emit = ["rc-hand-glow", "rc-gather-embers"], flash = ["rc-slit", "rc-flash-sparks"], flash_ms = 260 }
-projectile = { emit = ["rc-bolt-core", "rc-bolt-tail", "rc-bolt-flame", "rc-bolt-sparks"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
-impact = { emit = ["rc-hit-flare", "rc-hit-sparks", "rc-hit-embers"], duration_ms = 320 }
+cast = { emit = ["rb-palm-fire", "rb-palm-core", "rb-gather-scraps", "rb-gather-sparks", "rb-cut", "rb-gather-light"], flash = ["rb-loose-flash", "rb-loose-sparks"], flash_ms = 260 }
+projectile = { emit = ["rb-dart", "rb-rag", "rb-head", "rb-wake", "rb-flight-light"], speed = 34.0, max_flight_ms = 360, arc = 0.1 }
+impact = { emit = ["rb-hit-flash", "rb-hit-streaks", "rb-blast", "rb-cuts", "rb-hit-sparks", "rb-hit-smoke", "rb-hit-embers", "rb-after-rag", "rb-hit-light"], duration_ms = 950, shake = 0.1 }
 
 # Score the Air: a quick white-blue scratch torn in the air before the
 # hand and a scatter of motes; the Tear it opens draws its own look.
@@ -1449,6 +1450,364 @@ look = "tear"
 
 
 
+
+# >>> Rift Bolt
+# -- Rift Bolt (ADR 0132), its whole performance in order: the lance's
+# matter, a third of its size and gone in under a second.
+
+# The gathering fire: a ragged knot of it burning in the palm.
+[emitters.rb-palm-fire]
+kind = "particles"
+sprite = "fire-lick"
+at = "hand"
+space = "local"
+shape = "sphere"
+radius = 0.06
+direction = "up"
+cone = 16.0
+rate = 34
+life = [0.1, 0.16]
+speed = [0.9, 1.6]
+align = "velocity"
+size = [0.34, 0.6, 0.42]
+size_jitter = 0.3
+color = ["gold-2", "ember-4"]
+hot = "gold-3"
+brightness = [4.0, 3.6, 1.6]
+cover = 0.75
+fps = 34
+
+[emitters.rb-palm-core]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+offset = [0.0, 0.02, 0.04]
+over = "progress"
+size = [0.08, 0.2, 0.36]
+spin = [2.5, 2.5]
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [2.0, 4.0, 7.0]
+distort = 0.12
+scroll = [0.6, 0.9]
+cover = 0.4
+
+# Threads and scraps of flame drawn into it.
+[emitters.rb-gather-scraps]
+kind = "particles"
+sprite = "flame-scrap"
+at = "hand"
+shape = "sphere"
+radius = 0.7
+direction = "in"
+rate = 26
+life = [0.1, 0.18]
+speed = [2.6, 4.2]
+align = "velocity"
+stretch = 0.02
+size = [0.07, 0.2, 0.08]
+size_jitter = 0.4
+color = ["gold-2", "ember-4"]
+hot = "gold-3"
+brightness = [1.0, 3.0, 5.0]
+dissolve = [0.7, 0.15, 0.0]
+cover = 0.6
+
+[emitters.rb-gather-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "hand"
+shape = "sphere"
+radius = 1.1
+direction = "in"
+rate = 24
+life = [0.28, 0.42]
+speed = [1.8, 3.0]
+align = "velocity"
+stretch = 0.05
+size = [0.05, 0.1, 0.03]
+color = ["gold-3", "gold-2"]
+hot = "gold-5"
+brightness = [1.0, 4.0]
+
+# The cut it will be thrown through, opening ahead of the hand: cold.
+[emitters.rb-cut]
+kind = "sprite"
+sprite = "seam-line"
+at = "hand"
+offset = [0.24, 0.12, 0.45]
+align = "upright"
+over = "progress"
+size = [0.0, 0.1, 0.35, 0.62]
+color = ["sky-6"]
+hot = "white"
+brightness = [0.0, 4.0, 10.0]
+distort = 0.03
+scroll = [0.0, 1.2]
+cover = 0.4
+
+[emitters.rb-gather-light]
+kind = "light"
+at = "hand"
+offset = [0.1, 0.1, 0.2]
+over = "progress"
+size = [2.0, 4.0]
+color = ["gold-2"]
+brightness = [0.1, 0.5, 0.9]
+
+# The throw: a hard small flash and a few sparks with it.
+[emitters.rb-loose-flash]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+life = [0.065, 0.065]
+size = [0.5, 0.95]
+color = ["gold-3"]
+hot = "white"
+brightness = [6.0, 2.5]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.rb-loose-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "hand"
+burst = 10
+direction = "forward"
+cone = 45.0
+life = [0.15, 0.32]
+speed = [3.0, 8.0]
+drag = 4.0
+gravity = 6.0
+align = "velocity"
+stretch = 0.04
+size = [0.13, 0.03]
+color = ["gold-3", "gold-2"]
+hot = "gold-4"
+brightness = [5.0, 1.5]
+
+# In flight: a short white-hot dart in a torn rag of fire.
+[emitters.rb-dart]
+kind = "ribbon"
+sprite = "ribbon-energy"
+life = [0.4, 0.4]
+size = [0.18, 0.14, 0.05]
+length = 1.5
+tip = 0.4
+uv_metres = 1.2
+uv_scroll = [-8.0, 0.0]
+color = ["gold-4", "gold-3"]
+hot = "white"
+brightness = [7.0]
+tail_dissolve = 0.6
+cover = 0.4
+
+[emitters.rb-rag]
+kind = "ribbon"
+sprite = "ribbon-fire"
+life = [0.4, 0.4]
+size = [0.36, 0.5, 0.22]
+length = 3.2
+tip = 0.7
+uv_metres = 1.8
+uv_scroll = [-5.0, 0.0]
+color = ["gold-2", "ember-4"]
+hot = "gold-3"
+brightness = [4.6]
+dissolve = [0.1]
+tail_dissolve = 0.9
+wobble = 0.07
+wobble_speed = 3.5
+distort = 0.06
+scroll = [1.0, 2.0]
+cover = 0.8
+
+[emitters.rb-head]
+kind = "sprite"
+sprite = "bolt-head"
+align = "velocity"
+life = [0.2, 0.2]
+size = [0.75]
+color = ["gold-3"]
+hot = "white"
+brightness = [6.0]
+cover = 0.5
+
+[emitters.rb-wake]
+kind = "particles"
+sprite = "spark-streak"
+direction = "back"
+cone = 40.0
+rate = 70
+life = [0.15, 0.4]
+speed = [1.0, 3.5]
+drag = 2.0
+gravity = 5.0
+align = "velocity"
+stretch = 0.05
+size = [0.11, 0.02]
+color = ["gold-3", "gold-2"]
+hot = "white"
+brightness = [4.0, 1.2]
+
+[emitters.rb-flight-light]
+kind = "light"
+life = [0.4, 0.4]
+size = [3.6]
+color = ["gold-2"]
+brightness = [0.9]
+
+# The hit: a pin of white, fire punched out behind, a few splits of space.
+[emitters.rb-hit-flash]
+kind = "sprite"
+sprite = "flash"
+pin = true
+life = [0.06, 0.06]
+size = [0.7, 1.15]
+color = ["gold-4"]
+hot = "white"
+brightness = [8.0, 3.0]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.rb-hit-streaks]
+kind = "sprite"
+sprite = "burst-streaks"
+pin = true
+life = [0.16, 0.16]
+size = [0.7, 1.7, 2.0]
+color = ["gold-2", "ember-4"]
+hot = "gold-4"
+brightness = [6.0, 3.0, 1.0]
+dissolve = [0.0, 0.35, 0.95]
+cover = 0.55
+
+[emitters.rb-blast]
+kind = "sprite"
+sprite = "fire-burst"
+pin = true
+align = "velocity"
+offset = [0.0, 0.05, 0.9]
+life = [0.4, 0.4]
+size = [2.3, 2.9]
+color = ["gold-2", "ember-4", "gold-2", "gold-1"]
+hot = "gold-3"
+brightness = [4.0, 2.4, 2.4, 1.4]
+cover = 0.9
+
+# Short straight cuts thrown out from it, gone almost at once.
+[emitters.rb-cuts]
+kind = "particles"
+sprite = "rift-cut"
+pin = true
+burst = 6
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.14, 0.26]
+speed = [2.0, 3.6]
+drag = 5.0
+align = "velocity"
+size = [0.35, 0.7, 0.5]
+size_jitter = 0.35
+color = ["sky-5"]
+hot = "white"
+brightness = [7.0, 4.0, 1.0]
+dissolve = [0.0, 0.1, 0.9]
+cover = 0.35
+
+[emitters.rb-hit-sparks]
+kind = "particles"
+sprite = "spark-streak"
+pin = true
+burst = 24
+direction = "forward"
+cone = 48.0
+life = [0.25, 0.6]
+speed = [3.5, 10.0]
+drag = 2.6
+gravity = 9.0
+align = "velocity"
+stretch = 0.04
+size = [0.17, 0.03]
+size_jitter = 0.5
+color = ["gold-3", "gold-2"]
+hot = "gold-5"
+brightness = [6.0, 3.5, 1.5]
+
+# One thin puff of cold grey, drawn off behind.
+[emitters.rb-hit-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+pin = true
+delay_ms = 90
+blend = "alpha"
+burst = 3
+direction = "forward"
+cone = 16.0
+life = [0.6, 0.8]
+speed = [1.4, 2.6]
+drag = 2.0
+gravity = -0.6
+spin = [-0.3, 0.3]
+size = [0.8, 1.6, 2.0]
+size_jitter = 0.25
+color = ["stone-6"]
+hot = "gold-2"
+wash = 0.1
+alpha = [0.0, 0.8, 0.4, 0.0]
+offset = [0.0, 0.15, 0.4]
+
+# A few embers left falling about the target's feet.
+[emitters.rb-hit-embers]
+kind = "particles"
+sprite = "spark"
+pin = true
+delay_ms = 60
+burst = 16
+shape = "sphere"
+radius = 0.3
+direction = "random"
+life = [0.5, 0.95]
+speed = [0.6, 2.4]
+drag = 1.0
+gravity = 4.0
+size = [0.11, 0.09, 0.03]
+size_jitter = 0.5
+color = ["gold-3", "gold-2"]
+hot = "gold-5"
+brightness = [6.0, 4.0, 1.5]
+
+# The rag of fire hangs an instant, then tears.
+[emitters.rb-after-rag]
+kind = "ribbon"
+sprite = "ribbon-fire"
+pin = true
+life = [0.18, 0.18]
+size = [0.4, 0.36, 0.16]
+length = 2.8
+uv_metres = 1.8
+uv_scroll = [-2.0, 0.0]
+color = ["gold-2", "ember-4"]
+hot = "gold-3"
+brightness = [4.5, 2.0, 0.8]
+dissolve = [0.15, 0.5, 0.95]
+tail_dissolve = 0.7
+wobble = 0.06
+distort = 0.06
+scroll = [0.3, 1.0]
+cover = 0.7
+
+[emitters.rb-hit-light]
+kind = "light"
+pin = true
+offset = [0.0, 0.3, 0.6]
+life = [0.32, 0.32]
+size = [5.0]
+color = ["gold-2"]
+brightness = [1.8, 1.0, 0.0]
+
+# <<< Rift Bolt
 
 # >>> Sundering Lance
 # -- Sundering Lance (ADR 0132), its whole performance in order
@@ -2193,65 +2552,6 @@ dissolve = [0.0, 0.8]
 edge = 2.0
 
 # -- In flight
-
-# Rift Bolt's white-hot heart.
-[emitters.rc-bolt-core]
-kind = "sprite"
-sprite = "flare"
-life = [0.15, 0.15]
-size = [0.55, 0.7, 0.55]
-spin = [8.0, 8.0]
-hot = "core"
-brightness = [4.0]
-
-# A painted streak behind the head, along its flight.
-[emitters.rc-bolt-tail]
-kind = "sprite"
-sprite = "streak"
-offset = [0.0, 0.0, -0.55]
-align = "velocity"
-stretch = 1.0
-life = [0.2, 0.2]
-size = [0.3]
-color = ["glow"]
-hot = "accent"
-brightness = [3.0]
-distort = 0.2
-scroll = [-3.0, 0.0]
-
-# Ember fire streaming off behind the head.
-[emitters.rc-bolt-flame]
-kind = "particles"
-sprite = "ember"
-shape = "sphere"
-radius = 0.06
-direction = "back"
-cone = 25.0
-rate = 150
-life = [0.18, 0.3]
-speed = [0.5, 1.5]
-size = [0.32, 0.18, 0.0]
-size_jitter = 0.3
-spin = [-6.0, 6.0]
-color = ["accent", "glow", "ember-2"]
-brightness = [3.0, 1.5, 0.6]
-dissolve = [0.0, 0.3, 0.9]
-distort = 0.25
-scroll = [0.0, 2.0]
-edge = 2.0
-
-[emitters.rc-bolt-sparks]
-kind = "particles"
-sprite = "spark"
-direction = "random"
-rate = 40
-life = [0.15, 0.3]
-speed = [1.0, 2.5]
-align = "velocity"
-stretch = 0.08
-size = [0.136, 0.0]
-color = ["core", "accent"]
-brightness = [3.0]
 
 # Unthread: a thin white thread drawn tight from the hand.
 [emitters.rc-thread-beam]
