@@ -123,6 +123,11 @@ pub(crate) struct ClassLook {
     /// The model held in the right-hand socket, under the served assets.
     #[serde(default)]
     pub weapon: Option<String>,
+    /// The model held in the left-hand socket beside `weapon` (the second
+    /// of a pair: both grip sockets share their axes, so one model fits
+    /// either hand).
+    #[serde(default)]
+    pub weapon_left: Option<String>,
     /// The look of each weapon swing (its auto attack, ADR 0099).
     #[serde(default)]
     pub swing: Option<String>,
@@ -516,8 +521,9 @@ pub(crate) struct Registry {
     pub limits: Limits,
     pub body: Body,
     looks: Vec<Look>,
-    /// By class index: its weapon model and its swings' look.
-    classes: Vec<(Option<String>, Option<Look>)>,
+    /// By class index: its weapon models (right hand, left hand) and its
+    /// swings' look.
+    classes: Vec<([Option<String>; 2], Option<Look>)>,
     /// By unit index (`SummonId`): its own looks.
     units: Vec<UnitLooks>,
     /// By anchor kind index (`AnchorKind`): its looks, if it has any.
@@ -601,13 +607,13 @@ impl Registry {
             .iter()
             .map(|class| match file.classes.get(class.id()) {
                 Some(entry) => (
-                    entry.weapon.clone(),
+                    [entry.weapon.clone(), entry.weapon_left.clone()],
                     entry.swing.as_deref().map(|id| {
                         let none = &file.schools[NO_SCHOOL];
                         look_of(&file, id, false, (&none.core, &none.glow))
                     }),
                 ),
-                None => (None, None),
+                None => ([None, None], None),
             })
             .collect();
         let units = data
@@ -741,8 +747,24 @@ impl Registry {
     pub(crate) fn weapon(&self, class: Class) -> Option<&str> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|(weapon, _)| weapon.as_deref())
+            .and_then(|([right, _], _)| right.as_deref())
             .or(self.held.as_deref())
+    }
+
+    /// The second model of a pair, in `class`'s left hand, if it has one.
+    pub(crate) fn weapon_left(&self, class: Class) -> Option<&str> {
+        self.classes
+            .get(usize::from(class.index()))
+            .and_then(|([_, left], _)| left.as_deref())
+    }
+
+    /// Whether some class holds the weapon model at `path`.
+    pub(crate) fn holds(&self, path: &str) -> bool {
+        self.held.as_deref() == Some(path)
+            || self
+                .classes
+                .iter()
+                .any(|(models, _)| models.iter().flatten().any(|model| model == path))
     }
 }
 
@@ -933,6 +955,14 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         }
         if let Some(model) = &entry.weapon {
             check_weapon(errors, &format!("{at}.weapon"), model);
+        }
+        if let Some(model) = &entry.weapon_left {
+            check_weapon(errors, &format!("{at}.weapon_left"), model);
+            if entry.weapon.is_none() {
+                errors.push(format!(
+                    "{PATH}: `{at}.weapon_left` needs a `weapon` in the right hand"
+                ));
+            }
         }
         if let Some(swing) = &entry.swing {
             if !file.vfx.contains_key(swing) {

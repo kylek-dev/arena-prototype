@@ -422,21 +422,9 @@ its look with `vfx_id` in its class file
   hound needs its own **bite**, **leap**, **rear and howl**, **run** and
   **idle** once it has a model. Every other spell plays the cast gesture.
 - **Weapons the classes lack** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  The Nightblade fights with **a pair of short curved one-handed blades**
-  (docs/classes/nightblade.md), and no such model exists: the shipped
-  weapons are the Gladiator's greatsword and the unequipped Verdant Eclipse
-  glaives and Aetherthorn staff, and the props' bronze sword and table knife
-  are scenery (long and straight, or a kitchen knife, and brown). Until the
-  pair is made the Nightblade goes **empty-handed** (never the greatsword);
-  its swings and strikes still draw their steel arcs. Making them: one
-  curved blade (steel, palette greys, a violet-black grip; no brown),
-  built in the grip socket's frame as the greatsword is
-  (`scripts/finished_kit/`, `weapon_build.py` then `prepare_weapon.py` to
-  `weapons/<name>.glb`), held in `socket_weapon_r` and, mirrored, in
-  `socket_weapon_l`: the kits have both sockets, but `[classes.<id>]`
-  names one model for the right hand only, so a second hand needs a
-  `weapon_left` key and its attach path in `held_weapon.rs` (a small code
-  change, ADR 0127).
+  **Done (2026-12-18):** the Nightblade holds a pair of curved daggers, the
+  Moonlit Voidblade, one model in both hands (`weapon` and `weapon_left`).
+  Still missing: the Sunwarden's hammer and chain, below.
 - **The Riftcaller's Tear** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0117](decisions/0117-ground-anchors.md)). A Tear is drawn as the
   shared anchor sliver (its edge in the viewer's side colour) with a
@@ -512,7 +500,7 @@ its look with `vfx_id` in its class file
   hammer (dark iron head, palette greys with a faint ember glow at the
   face; no brown, so a dark iron or wrapped grip, not wood) built in the
   grip socket's frame as the greatsword is, in `socket_weapon_r`; the
-  chain needs the second hand's `weapon_left` key above, and a chain that
+  chain uses the second hand's `weapon_left` key, and a chain that
   reaches its target (5–20 m) is a drawn effect, not a held model.
 - **Review.** Each new look gets a pending entry in
   [UI-REVIEW.md](UI-REVIEW.md) saying how to trigger it (practice spells,

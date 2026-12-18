@@ -1,7 +1,9 @@
 //! The weapon in hand: held in the right-hand socket of every finished kit
-//! (ADR 0053), or carried on the back when the local player sheathes it.
+//! (ADR 0053), the second of a pair in the left, or carried on the back when
+//! the local player sheathes them.
 //! Which model a fighter holds is the visuals registry's (ADR 0127): its
-//! class's `weapon` (the Gladiator's two-handed greatsword); a class without
+//! class's `weapon` (the Gladiator's two-handed greatsword) and, for a pair,
+//! `weapon_left` (the Nightblade's second dagger); a class without
 //! one goes empty-handed (the user's decision 2026-12-13; until then every
 //! kit held the greatsword, ADR 0053).
 //! Weapon GLBs are built in the hand socket's own frame, so each is
@@ -15,18 +17,72 @@ use bevy::prelude::*;
 use crate::{appearance::KitInstance, spell_vfx::registry::Registry};
 
 /// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
-/// shipped by prepare_weapon.py (the registry names it; its texture is
-/// preloaded by `textures`).
+/// shipped by prepare_weapon.py (the registry names it).
+#[cfg(test)]
 pub const PATH: &str = "weapons/gladiator-greatsword.glb";
-/// The kit node that holds it drawn: +Y along the grip towards the blade.
-pub const SOCKET: &str = "socket_weapon_r";
+/// The hand that holds a weapon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hand {
+    Right,
+    Left,
+}
+
+impl Hand {
+    const BOTH: [Self; 2] = [Self::Right, Self::Left];
+
+    /// The kit node that holds it drawn: +Y along the grip towards the
+    /// blade, +Z the cutting edge, the same in both hands.
+    const fn socket(self) -> &'static str {
+        match self {
+            Self::Right => "socket_weapon_r",
+            Self::Left => "socket_weapon_l",
+        }
+    }
+}
+
 /// The kit node it rests on when sheathed: the model's axes at the upper back.
 pub const BACK_SOCKET: &str = "socket_back";
-/// Sheathed tilt from vertical: hilt over the right shoulder, tip towards the left hip.
-const BACK_TILT_DEGREES: f32 = 25.0;
-/// Where the grip sits from the back socket (glTF axes: +X the character's left,
-/// +Y up, +Z front): right of the spine, above the shoulder blades, clear of the back.
-const BACK_GRIP: Vec3 = Vec3::new(-0.12, 0.20, -0.055);
+
+/// How a sheathed weapon lies, from the back socket (glTF axes: +X the
+/// character's left, +Y up, +Z front).
+#[derive(Clone, Copy, Debug)]
+struct BackPose {
+    /// Degrees from vertical: hilt over its own hand's shoulder, tip towards
+    /// the other hip.
+    tilt: f32,
+    /// Degrees the tip leans in towards the back.
+    lean: f32,
+    /// Degrees turned about its own length, to lie along the shoulder blade.
+    roll: f32,
+    /// Where the grip sits; X counts out from the spine to its own side.
+    grip: Vec3,
+}
+
+/// A weapon alone (the greatsword): right of the spine, above the shoulder
+/// blades, clear of the back.
+const BACK_SINGLE: BackPose = BackPose {
+    tilt: 25.0,
+    lean: 0.0,
+    roll: 0.0,
+    grip: Vec3::new(0.12, 0.20, -0.055),
+};
+/// A pair, right then left: crossed, each resting on the back. Fitted to the
+/// daggers on both bodies' skinned backs, standing and moving: 4 mm from the
+/// skin at the closest standing, 3 mm between the blades where they cross.
+const BACK_PAIR: [BackPose; 2] = [
+    BackPose {
+        tilt: 24.8,
+        lean: 6.5,
+        roll: -15.0,
+        grip: Vec3::new(0.098, 0.182, -0.0297),
+    },
+    BackPose {
+        tilt: 23.9,
+        lean: -3.1,
+        roll: 1.3,
+        grip: Vec3::new(0.139, 0.183, -0.008),
+    },
+];
 
 /// The local player's sheath state, from the browser's sheath keybind.
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +93,9 @@ pub struct Sheathed(pub bool);
 #[derive(Component)]
 pub struct HeldWeapon {
     actor: usize,
+    side: Hand,
+    /// One of a pair: the fighter holds a weapon in each hand.
+    paired: bool,
     model: String,
     hand: Entity,
     back: Option<Entity>,
@@ -59,68 +118,79 @@ pub fn carry(actor: usize, sheathed: bool, has_back: bool) -> Carry {
 }
 
 /// The sword's transform in the back socket: its flat against the back.
-pub fn back_transform() -> Transform {
-    let (s, c) = BACK_TILT_DEGREES.to_radians().sin_cos();
-    let tip = Vec3::new(s, -c, 0.0); // sword +Y: down and towards the character's left
-    let flat = Vec3::NEG_Z; // sword +X: out of the back
-    let edge = flat.cross(tip); // sword +Z
-    Transform::from_translation(BACK_GRIP)
-        .with_rotation(Quat::from_mat3(&Mat3::from_cols(flat, tip, edge)))
+pub fn back_transform(side: Hand, paired: bool) -> Transform {
+    let (pose, out) = match side {
+        Hand::Right if !paired => (BACK_SINGLE, -1.0),
+        Hand::Right => (BACK_PAIR[0], -1.0),
+        Hand::Left => (BACK_PAIR[1], 1.0),
+    };
+    let (s, c) = pose.tilt.to_radians().sin_cos();
+    let (lean_s, lean_c) = pose.lean.to_radians().sin_cos();
+    // Weapon +Y: down, towards the other hip, and in towards the back.
+    let tip = Vec3::new(-out * s, -c, 0.0) * lean_c + Vec3::Z * lean_s;
+    // Weapon +X: its flat, out of the back; then +Z, its edge.
+    let flat = Vec3::NEG_Z.reject_from_normalized(tip).normalize();
+    let hung = Mat3::from_cols(flat, tip, flat.cross(tip));
+    let roll = Mat3::from_rotation_y(out * pose.roll.to_radians());
+    Transform::from_translation(pose.grip * Vec3::new(out, 1.0, 1.0))
+        .with_rotation(Quat::from_mat3(&(hung * roll)))
 }
 
 pub fn read(mut sheathed: ResMut<Sheathed>) {
     sheathed.set_if_neq(Sheathed(crate::platform::read_sheathed()));
 }
 
-/// Sockets that still need a weapon: named `SOCKET` and holding none yet.
+/// Sockets of `side` that still need a weapon: holding none yet.
 pub fn sockets_to_fill<'a>(
+    side: Hand,
     sockets: impl IntoIterator<Item = (Entity, &'a str)>,
     holding: &[Entity],
 ) -> Vec<Entity> {
     sockets
         .into_iter()
-        .filter(|(entity, name)| *name == SOCKET && !holding.contains(entity))
+        .filter(|(entity, name)| *name == side.socket() && !holding.contains(entity))
         .map(|(entity, _)| entity)
         .collect()
 }
 
-/// The model a fighter of `class` holds, if any (`class` `None`: the actor
-/// is not in the roster yet), by the visuals registry.
-pub fn model(registry: &Registry, class: Option<Class>) -> Option<&str> {
-    match class {
-        Some(class) => registry.weapon(class),
-        None => registry.weapon(Class::DEFAULT),
+/// The model a fighter of `class` holds in that hand, if any (`class`
+/// `None`: the actor is not in the roster yet), by the visuals registry.
+pub fn model(registry: &Registry, class: Option<Class>, side: Hand) -> Option<&str> {
+    let class = class.unwrap_or(Class::DEFAULT);
+    match side {
+        Hand::Right => registry.weapon(class),
+        Hand::Left => registry.weapon_left(class),
     }
 }
 
-/// The held weapons (entity, actor, model) whose model is no longer the
-/// one their fighter's class holds (`wanted`, by actor; `None` holds
+/// The held weapons (entity, actor, hand, model) whose model is no longer the
+/// one their fighter's class holds there (`wanted`, by actor; `None` holds
 /// nothing): they go, and [`attach`] fills their sockets again with the
 /// right one, if any.
 pub fn to_replace<'a>(
-    weapons: impl IntoIterator<Item = (Entity, usize, &'a str)>,
-    wanted: impl Fn(usize) -> Option<&'a str>,
+    weapons: impl IntoIterator<Item = (Entity, usize, Hand, &'a str)>,
+    wanted: impl Fn(usize, Hand) -> Option<&'a str>,
 ) -> Vec<Entity> {
     weapons
         .into_iter()
-        .filter(|(_, actor, model)| Some(*model) != wanted(*actor))
-        .map(|(entity, _, _)| entity)
+        .filter(|(_, actor, side, model)| Some(*model) != wanted(*actor, *side))
+        .map(|(entity, ..)| entity)
         .collect()
 }
 
-/// The model the fighter of `actor` holds now, by its class in the
+/// The model the fighter of `actor` holds in that hand now, by its class in the
 /// snapshot the client draws.
-fn wanted(practice: &crate::Practice, actor: usize) -> Option<&'static str> {
+fn wanted(practice: &crate::Practice, actor: usize, side: Hand) -> Option<&'static str> {
     let class = practice
         .arena
         .fighters()
         .get(actor)
         .map(|fighter| fighter.class);
-    model(Registry::embedded(), class)
+    model(Registry::embedded(), class, side)
 }
 
-/// Give every ready kit instance its fighter's weapon, starting in the
-/// hand; a weapon whose fighter's class now holds another model is
+/// Give every ready kit instance its fighter's weapons, starting in the
+/// hands; a weapon whose fighter's class now holds another model is
 /// replaced.
 #[allow(clippy::too_many_arguments)]
 pub fn attach(
@@ -135,8 +205,8 @@ pub fn attach(
 ) {
     let stale = to_replace(
         held.iter()
-            .map(|(entity, weapon)| (entity, weapon.actor, weapon.model.as_str())),
-        |actor| wanted(&practice, actor),
+            .map(|(entity, weapon)| (entity, weapon.actor, weapon.side, weapon.model.as_str())),
+        |actor, side| wanted(&practice, actor, side),
     );
     for &entity in &stale {
         commands.entity(entity).despawn();
@@ -158,34 +228,38 @@ pub fn attach(
             .iter()
             .find(|(_, name)| *name == BACK_SOCKET)
             .map(|(e, _)| *e);
-        let Some(path) = wanted(&practice, instance.actor) else {
-            continue;
-        };
-        for hand in sockets_to_fill(sockets.iter().copied(), &holding) {
-            let handle = scenes
-                .entry(path.to_owned())
-                .or_insert_with(|| {
-                    server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()))
-                })
-                .clone();
-            commands.entity(hand).with_children(|parent| {
-                parent.spawn((
-                    WorldAssetRoot(handle),
-                    Transform::IDENTITY,
-                    Visibility::Inherited,
-                    HeldWeapon {
-                        actor: instance.actor,
-                        model: path.to_owned(),
-                        hand,
-                        back,
-                    },
-                ));
-            });
+        for side in Hand::BOTH {
+            let Some(path) = wanted(&practice, instance.actor, side) else {
+                continue;
+            };
+            for hand in sockets_to_fill(side, sockets.iter().copied(), &holding) {
+                let handle = scenes
+                    .entry(path.to_owned())
+                    .or_insert_with(|| {
+                        server.load(GltfAssetLabel::Scene(0).from_asset(path.to_owned()))
+                    })
+                    .clone();
+                commands.entity(hand).with_children(|parent| {
+                    parent.spawn((
+                        WorldAssetRoot(handle),
+                        Transform::IDENTITY,
+                        Visibility::Inherited,
+                        HeldWeapon {
+                            actor: instance.actor,
+                            side,
+                            paired: wanted(&practice, instance.actor, Hand::Left).is_some(),
+                            model: path.to_owned(),
+                            hand,
+                            back,
+                        },
+                    ));
+                });
+            }
         }
     }
 }
 
-/// Move each sword to the hand or the back as its fighter's sheath state says.
+/// Move each weapon to its hand or the back as its fighter's sheath state says.
 pub fn place(
     mut commands: Commands,
     sheathed: Res<Sheathed>,
@@ -193,7 +267,10 @@ pub fn place(
 ) {
     for (entity, weapon, parent, mut transform) in &mut weapons {
         let (socket, wanted) = match carry(weapon.actor, sheathed.0, weapon.back.is_some()) {
-            Carry::Back => (weapon.back.unwrap_or(weapon.hand), back_transform()),
+            Carry::Back => (
+                weapon.back.unwrap_or(weapon.hand),
+                back_transform(weapon.side, weapon.paired),
+            ),
             Carry::Hand => (weapon.hand, Transform::IDENTITY),
         };
         if parent.parent() != socket {
@@ -213,7 +290,7 @@ mod tests {
     fn the_gladiator_holds_its_greatsword_and_the_model_ships() {
         let registry = Registry::embedded();
         let gladiator = Class::from_id("gladiator").unwrap();
-        assert_eq!(model(registry, Some(gladiator)), Some(PATH));
+        assert_eq!(model(registry, Some(gladiator), Hand::Right), Some(PATH));
         // Its class names it.
         let file: crate::spell_vfx::registry::File =
             toml::from_str(crate::spell_vfx::registry::EMBEDDED).unwrap();
@@ -230,50 +307,62 @@ mod tests {
             Class::Wildkeeper,
             Class::Test,
         ] {
-            assert_eq!(model(registry, Some(caster)), None, "{caster:?}");
+            assert_eq!(
+                model(registry, Some(caster), Hand::Right),
+                None,
+                "{caster:?}"
+            );
         }
-        assert_eq!(model(registry, None), None);
-        // The Nightblade's paired blades are not made yet
-        // (docs/ART-PRODUCTION.md): it goes empty-handed, never with the
-        // greatsword, though its swings have a look of their own.
-        assert_eq!(file.classes["nightblade"].weapon, None);
-        assert_eq!(model(registry, Some(Class::Nightblade)), None);
+        assert_eq!(model(registry, None, Hand::Right), None);
+        // The Nightblade holds a pair: the same dagger in each hand. It is
+        // the only class with a weapon in the left.
+        for class in Class::ALL {
+            let left = (class == Class::Nightblade).then_some("weapons/moonlit-voidblade.glb");
+            assert_eq!(model(registry, Some(class), Hand::Left), left, "{class:?}");
+        }
+        assert_eq!(
+            model(registry, Some(Class::Nightblade), Hand::Right),
+            model(registry, Some(Class::Nightblade), Hand::Left)
+        );
         assert!(registry.swing(Class::Nightblade).is_some());
-        // So is the Sunwarden's forge hammer (and its chain): empty-handed
-        // until they are made, its swings drawing their hot-iron arcs.
+        // The Sunwarden's forge hammer (and its chain) are not made yet:
+        // empty-handed until they are, its swings drawing their hot-iron arcs.
         assert_eq!(file.classes["sunwarden"].weapon, None);
-        assert_eq!(model(registry, Some(Class::Sunwarden)), None);
+        assert_eq!(model(registry, Some(Class::Sunwarden), Hand::Right), None);
         assert!(registry.swing(Class::Sunwarden).is_some());
         // The Necromancer is a caster with no weapon of its own: it holds
         // nothing and never swings (its Ghouls claw in their own look).
         assert!(!file.classes.contains_key("necromancer"));
-        assert_eq!(model(registry, Some(Class::Necromancer)), None);
+        assert_eq!(model(registry, Some(Class::Necromancer), Hand::Right), None);
         assert!(registry.swing(Class::Necromancer).is_none());
         // The Riftcaller too: a caster with no weapon of its own.
         assert!(!file.classes.contains_key("riftcaller"));
-        assert_eq!(model(registry, Some(Class::Riftcaller)), None);
+        assert_eq!(model(registry, Some(Class::Riftcaller), Hand::Right), None);
         assert!(registry.swing(Class::Riftcaller).is_none());
         // So is the PlagueDoctor: no flask, censer or bell model exists yet.
         assert!(!file.classes.contains_key("plaguedoctor"));
-        assert_eq!(model(registry, Some(Class::PlagueDoctor)), None);
+        assert_eq!(
+            model(registry, Some(Class::PlagueDoctor), Hand::Right),
+            None
+        );
         assert!(registry.swing(Class::PlagueDoctor).is_none());
         // And the Bloodbinder: its kit names no held item.
         assert!(!file.classes.contains_key("bloodbinder"));
-        assert_eq!(model(registry, Some(Class::Bloodbinder)), None);
+        assert_eq!(model(registry, Some(Class::Bloodbinder), Hand::Right), None);
         assert!(registry.swing(Class::Bloodbinder).is_none());
         // And the Tidesinger: its kit names no held item.
         assert!(!file.classes.contains_key("tidesinger"));
-        assert_eq!(model(registry, Some(Class::Tidesinger)), None);
+        assert_eq!(model(registry, Some(Class::Tidesinger), Hand::Right), None);
         assert!(registry.swing(Class::Tidesinger).is_none());
         // And the Wildkeeper: its kit names no held item.
         assert!(!file.classes.contains_key("wildkeeper"));
-        assert_eq!(model(registry, Some(Class::Wildkeeper)), None);
+        assert_eq!(model(registry, Some(Class::Wildkeeper), Hand::Right), None);
         assert!(registry.swing(Class::Wildkeeper).is_none());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for class in Class::ALL {
-            let Some(served) = model(registry, Some(class)) else {
+            let Some(served) = model(registry, Some(class), Hand::Right) else {
                 continue;
             };
             let name = served
@@ -290,43 +379,63 @@ mod tests {
         let mut world = World::new();
         let [kept, swapped, unknown] = [(); 3].map(|_| world.spawn_empty().id());
         let sword = "weapons/gladiator-greatsword.glb";
-        let wanted = |actor: usize| match actor {
+        let wanted = |actor: usize, _: Hand| match actor {
             1 => Some("weapons/nightblade-dagger.glb"),
             2 => None,
             _ => Some(sword),
         };
         let emptied = world.spawn_empty().id();
         let weapons = [
-            (kept, 0, sword),
-            (swapped, 1, sword),
-            (emptied, 2, sword),
-            (unknown, 7, sword),
+            (kept, 0, Hand::Right, sword),
+            (swapped, 1, Hand::Right, sword),
+            (emptied, 2, Hand::Right, sword),
+            (unknown, 7, Hand::Right, sword),
         ];
         assert_eq!(to_replace(weapons, wanted), vec![swapped, emptied]);
         // Once it holds the right model, it stays.
-        assert!(to_replace([(swapped, 1, "weapons/nightblade-dagger.glb")], wanted).is_empty());
+        let dagger = "weapons/nightblade-dagger.glb";
+        assert!(to_replace([(swapped, 1, Hand::Right, dagger)], wanted).is_empty());
+        // Each hand is judged by its own model.
+        let right_only = |_: usize, side: Hand| (side == Hand::Right).then_some(dagger);
+        let pair = [
+            (kept, 0, Hand::Right, dagger),
+            (swapped, 0, Hand::Left, dagger),
+        ];
+        assert_eq!(to_replace(pair, right_only), vec![swapped]);
         // The shipped registry: a Gladiator keeps its greatsword; a seat
         // now played by a PlagueDoctor drops it.
         let registry = Registry::embedded();
-        let by_class = |actor: usize| {
+        let by_class = |actor: usize, side: Hand| {
             model(
                 registry,
                 Some([Class::Gladiator, Class::PlagueDoctor][actor % 2]),
+                side,
             )
         };
         assert_eq!(
-            to_replace([(kept, 0, PATH), (swapped, 1, PATH)], by_class),
+            to_replace(
+                [
+                    (kept, 0, Hand::Right, PATH),
+                    (swapped, 1, Hand::Right, PATH)
+                ],
+                by_class
+            ),
             vec![swapped]
         );
     }
 
     #[test]
-    fn only_empty_right_hand_sockets_get_a_sword() {
+    fn only_empty_sockets_of_that_hand_get_a_weapon() {
         let mut world = World::new();
         let [right, left, full] = [(); 3].map(|_| world.spawn_empty().id());
-        let sockets = [(right, SOCKET), (left, "socket_weapon_l"), (full, SOCKET)];
-        assert_eq!(sockets_to_fill(sockets, &[full]), vec![right]);
-        assert!(sockets_to_fill([(left, "socket_weapon_l")], &[]).is_empty());
+        let sockets = [
+            (right, "socket_weapon_r"),
+            (left, "socket_weapon_l"),
+            (full, "socket_weapon_r"),
+        ];
+        assert_eq!(sockets_to_fill(Hand::Right, sockets, &[full]), vec![right]);
+        assert_eq!(sockets_to_fill(Hand::Left, sockets, &[full]), vec![left]);
+        assert!(sockets_to_fill(Hand::Left, sockets, &[left]).is_empty());
     }
 
     #[test]
@@ -339,12 +448,39 @@ mod tests {
 
     #[test]
     fn sheathed_sword_hangs_from_the_right_shoulder_to_the_left_hip() {
-        let t = back_transform();
+        let t = back_transform(Hand::Right, false);
         let tip = t.transform_point(Vec3::Y); // a point towards the tip
         assert!(tip.y < t.translation.y && tip.x > t.translation.x, "{tip}");
         assert!(t.translation.x < 0.0 && t.translation.z < 0.0); // right of the spine, behind the back
         let m = Mat3::from_quat(t.rotation);
         assert!((m.determinant() - 1.0).abs() < 1e-5);
         assert!((m.x_axis - Vec3::NEG_Z).length() < 1e-5); // the flat faces away from the back
+    }
+
+    #[test]
+    fn a_sheathed_pair_crosses_against_the_back() {
+        let [right, left] = Hand::BOTH.map(|side| back_transform(side, true));
+        for (pose, out) in [(right, -1.0), (left, 1.0)] {
+            let along = pose.rotation * Vec3::Y;
+            assert!(pose.translation.x * out > 0.0, "over its own shoulder");
+            assert!(
+                along.x * out < 0.0 && along.y < 0.0,
+                "towards the other hip"
+            );
+            assert!((Mat3::from_quat(pose.rotation).determinant() - 1.0).abs() < 1e-5);
+            // Closer than a weapon alone, whose thicker guard needs the room.
+            assert!(pose.translation.z > back_transform(Hand::Right, false).translation.z);
+        }
+        // The fitted poses, as measured on the bodies: where each tip ends
+        // and which way its flat faces.
+        for (pose, tip, flat) in [
+            (right, [0.0825, -0.2085, 0.0193], [0.2808, 0.0093, -0.9597]),
+            (left, [-0.0362, -0.2123, -0.0314], [0.0426, 0.0402, -0.9983]),
+        ] {
+            let end = pose.transform_point(Vec3::Y * 0.433);
+            assert!((end - Vec3::from(tip)).length() < 2e-3, "{end}");
+            let faces = pose.rotation * Vec3::X;
+            assert!((faces - Vec3::from(flat)).length() < 2e-3, "{faces}");
+        }
     }
 }

@@ -3047,6 +3047,31 @@ sword of the Gladiator slice, held in the finished kit's right-hand socket.
 The user reviewed it in the browser, held and sheathed, and accepted it on
 2026-11-25.
 
+## Moonlit Voidblade (2026-12-18)
+
+`assets/weapons/moonlit-voidblade/moonlit-voidblade.glb`: the Nightblade's
+curved dagger, held as a pair (the same model in both hands' sockets).
+
+- **Generated** with Meshy by the user on 2026-12-18 and supplied as a textured
+  Blender file (414,594 triangles, 4K base colour and normal map). The prompt
+  and task id are not recorded here. Same licence terms as the greatsword
+  (Meshy paid-plan output; confirm the terms before shipping).
+- **Reduced** to 5,000 triangles in Blender 5.3: the small relief of the grip
+  and guard was smoothed on a guide copy before the collapse, so the triangles
+  went to the outline; new UVs (xatlas); base colour and normal map baked from
+  the supplied model with the EL4CTEO `blender-texture-baking` skill (MIT) at
+  2K, halved to 1K. The mean distance to the supplied surface was under 0.1% of
+  its length. Generated roughness and metallic maps are not used in the game.
+- **Placed** by `scripts/finished_kit/weapon_place.py` (`--length 0.57 --grip
+  0.145,0.335 --grip-width 0.76`): scaled to 0.57 m, the grip thinned to what a
+  fist closes around, in the grip socket's frame, JPEG textures, 0.90 MB.
+- **Tools:** Blender 5.3 and Python. Anthropic Claude Opus 5.5 (Claude Code) did
+  the reduction, wrote the placing script and this entry. AI assistance does not
+  establish exclusive rights.
+
+The user accepted the reduced model beside the original on 2026-12-18, and the
+same day in the game, asking only that the sheathed pair sit closer to the back.
+
 ## Shared universal strafe clips (2026-11-14)
 
 `assets/animations/universal-strafes.glb`: two new in-place lateral cycles,

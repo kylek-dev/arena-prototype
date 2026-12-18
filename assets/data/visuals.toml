@@ -177,10 +177,11 @@ Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
 weapon = "weapons/gladiator-greatsword.glb"
 swing = "gladiator-arc"
 
-# The Nightblade's paired blades swing (ADR 0099) but no blade model exists
-# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
-# their steel arcs alone until the pair is made.
+# The Nightblade holds a pair: the same dagger in each hand (both grip
+# sockets share their axes).
 [classes.nightblade]
+weapon = "weapons/moonlit-voidblade.glb"
+weapon_left = "weapons/moonlit-voidblade.glb"
 swing = "nightblade-blades"
 
 # The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
