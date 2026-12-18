@@ -87,3 +87,7 @@
 
 # Python bytecode from the asset scripts.
 __pycache__/
+
+# codebase-memory-mcp: its graph index lives in ~/.cache/codebase-memory-mcp; this is
+# only its opt-in shared snapshot (index_repository persistence: true).
+/.codebase-memory/
