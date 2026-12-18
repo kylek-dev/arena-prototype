@@ -129,10 +129,23 @@ export function spellMaxCooldown(state: Snapshot | null, ability: AbilityId = "p
   return state.pulse.cooldown;
 }
 
+/** The status the engine gives a spell the player's kit lacks; the engine
+ * publishes its kit only (ADR 0109), so a missing spell reads so. */
+export const NOT_IN_KIT = "Not in your kit";
+
+/** The engine's status for `ability`: its kit entry's, "Not in your kit"
+ * for a spell the published kit lacks, `undefined` from an older engine
+ * that publishes no spells. */
+export function engineStatus(state: Snapshot, ability: AbilityId): string | undefined {
+  if (!state.spells) return undefined;
+  return state.spells[ability]?.status ?? NOT_IN_KIT;
+}
+
 export function availability(state: Snapshot | null, ability: AbilityId = "pulse"): string {
   if (!isEngineReady(state)) return "Loading arena";
   if (state.won) return "Round complete";
   const spec = state.spells?.[ability];
+  if (state.spells && !spec) return NOT_IN_KIT;
   if (spec) {
     // Its school locked by an interrupt (ADR 0107): which, and how long.
     if (spec.lockout > 0) {
@@ -181,7 +194,7 @@ export function actionTint(
   const spec = state.spells?.[ability];
   if (!meta.friendly && !state.selected) return undefined;
   if (!meta.friendly && state.selectedPlayer) return "target";
-  const status = spec?.status ?? state.attackStatus;
+  const status = engineStatus(state, ability) ?? state.attackStatus;
   if (
     state.won ||
     (!meta.friendly &&

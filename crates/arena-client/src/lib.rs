@@ -2192,6 +2192,7 @@ fn publish(
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
     mut json: Local<String>,
+    mut spells: Local<SpellsJson>,
     counts: EngineCounts,
 ) {
     use std::fmt::Write;
@@ -2434,7 +2435,7 @@ fn publish(
         attack_range() / 1000,
         attack_cooldown() as f64 / TICKS_PER_SECOND as f64,
     );
-    write_spells_json(&mut json, &practice.arena, practice.selected, rate);
+    spells.write(&mut json, &practice.arena, practice.selected, rate);
     json.push_str(r#"},"nameplates":["#);
     // In player mode actor 0 is the local player and excluded; spectators see all fighters.
     if let Some((camera, view)) = camera_view {
@@ -2657,11 +2658,40 @@ fn write_aiming_json(json: &mut String, practice: &Practice) {
     }
 }
 
+/// The action bar's spells as last published, and the state they were
+/// worked out from. Their statuses run every cast check, so they are worked
+/// out again only when that state changes (a sim tick, a new target or tick
+/// rate), not on every drawn frame.
+#[derive(Default)]
+struct SpellsJson {
+    from: Option<(Arena, Option<usize>, u64)>,
+    json: String,
+}
+
+impl SpellsJson {
+    /// Appends the spells for `arena`, `selected` and `rate` to `out`,
+    /// writing them afresh only when one of those changed since last time.
+    fn write(&mut self, out: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
+        let current = self.from.as_ref().is_some_and(|(from, picked, bits)| {
+            *picked == selected && *bits == rate.to_bits() && from == arena
+        });
+        if !current {
+            self.json.clear();
+            write_spells_json(&mut self.json, arena, selected, rate);
+            self.from = Some((arena.clone(), selected, rate.to_bits()));
+        }
+        out.push_str(&self.json);
+    }
+}
+
+/// The player's own spells for the action bar and spellbook (ADR 0109):
+/// those of its kit, keyed by data id. A spell the kit lacks is left out;
+/// the page reads its absence as "Not in your kit".
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = &arena.fighters()[0];
     let tps = TICKS_PER_SECOND as f64;
-    for (idx, &spell) in SpellId::all().iter().enumerate() {
+    for (idx, &spell) in player.kit().iter().enumerate() {
         if idx > 0 {
             json.push(',');
         }
@@ -3326,13 +3356,23 @@ mod tests {
     }
 
     #[test]
-    fn every_spell_is_published_and_cast_codes_follow_spell_order() {
+    fn only_the_players_kit_is_published() {
         let arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
         let mut json = String::new();
         write_spells_json(&mut json, &arena, Some(1), TICKS_PER_SECOND as f64);
+        let kit = arena.fighters()[0].kit();
+        assert!(!kit.is_empty());
+        assert!(
+            kit.len() < SpellId::all().len(),
+            "the test needs spells outside the kit"
+        );
         for &spell in SpellId::all() {
-            assert!(json.contains(&format!(r#""{}":{{"#, spell.key())));
+            let published = json.contains(&format!(r#""{}":{{"#, spell.key()));
+            assert_eq!(published, kit.contains(&spell), "{}: {json}", spell.key());
         }
+        // One object per kit spell, nothing else.
+        let parsed: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+        assert_eq!(parsed.as_object().unwrap().len(), kit.len());
         // Blight's power is its damage over time, from the data.
         let blight = SpellId::named("blight").spell();
         assert!(
@@ -3343,6 +3383,48 @@ mod tests {
             )),
             "Blight: {json}"
         );
+    }
+
+    /// The spells are worked out again only when what they depend on
+    /// changes: the sim's state, the target or the tick rate.
+    #[test]
+    fn published_spells_follow_the_state_they_depend_on() {
+        let layout = arena_map::colosseum().layout;
+        let arena = Arena::practice(layout.clone(), 1).unwrap();
+        let rate = TICKS_PER_SECOND as f64;
+        let fresh = |arena: &Arena, selected: Option<usize>, rate: f64| {
+            let mut json = String::new();
+            write_spells_json(&mut json, arena, selected, rate);
+            json
+        };
+        let mut cache = SpellsJson::default();
+        let mut out = String::new();
+        cache.write(&mut out, &arena, Some(1), rate);
+        assert_eq!(out, fresh(&arena, Some(1), rate));
+        // Unchanged state: the same text again.
+        out.clear();
+        cache.write(&mut out, &arena, Some(1), rate);
+        assert_eq!(out, fresh(&arena, Some(1), rate));
+        // A new target, a new tick rate and a changed fighter each show.
+        out.clear();
+        cache.write(&mut out, &arena, None, rate);
+        assert_eq!(out, fresh(&arena, None, rate));
+        assert_ne!(
+            out,
+            fresh(&arena, Some(1), rate),
+            "no target reads differently"
+        );
+        out.clear();
+        cache.write(&mut out, &arena, None, rate * 2.0);
+        assert_eq!(out, fresh(&arena, None, rate * 2.0));
+        let mut fighters = arena.fighters().to_vec();
+        let bolt = SpellId::named("rift_bolt").spell().school.unwrap();
+        fighters[0].lockouts.lock(bolt, 60);
+        let locked = Arena::restore(layout, 0, fighters, None).unwrap();
+        out.clear();
+        cache.write(&mut out, &locked, None, rate);
+        assert_eq!(out, fresh(&locked, None, rate));
+        assert_ne!(out, fresh(&arena, None, rate), "the lockout shows");
     }
 
     #[test]
