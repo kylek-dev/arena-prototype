@@ -943,6 +943,61 @@ fn every_teleport_and_swap_leaves_whoever_it_moved_on_the_ground() {
     }
 }
 
+/// A jump pressed on the teleport's own tick, from the ground, is kept
+/// (ADR 0106): whoever was moved rises from its landing, as a jump from
+/// there would, and lands again; nobody appears in the air. For the
+/// caster, a moved target and both units of a swap.
+#[test]
+fn a_jump_pressed_with_a_teleport_from_the_ground_rises_from_the_landing() {
+    use crate::arena::{GRAVITY, JUMP_SPEED};
+    for (key, target, moved) in [
+        ("test_step", 0, &[0][..]),
+        ("test_misplace", 1, &[1]),
+        ("test_crossing", 2, &[0, 2]),
+    ] {
+        let spots = [(45_000, 0), (45_000, 9_000), (48_000, -6_000), (30_000, 0)];
+        let land = |jump: bool| {
+            let mut arena = fixture_match(2, &spots);
+            let spell = SpellId::named(key);
+            clear(&mut arena, 0, spell);
+            let mut commands = vec![ArenaCommand::Cast {
+                actor: 0,
+                spell,
+                target: Some(target),
+            }];
+            if jump {
+                commands.extend(moved.iter().map(|&actor| ArenaCommand::Jump { actor }));
+            }
+            let events = arena.step(&commands);
+            assert!(!rejected(&events), "{key}: {events:?}");
+            assert_eq!(displaced(&events).len(), moved.len(), "{key}");
+            for &actor in moved {
+                assert_eq!(events.contains(&ArenaEvent::Jumped { actor }), jump);
+            }
+            arena
+        };
+        let (still, mut arena) = (land(false), land(true));
+        for &actor in moved {
+            let (stood, jumped) = (&still.fighters[actor], &arena.fighters[actor]);
+            assert_eq!((stood.height, stood.vertical_velocity), (0, 0), "{key}");
+            assert_eq!(jumped.position, stood.position, "{key}: the same landing");
+            assert_eq!(
+                (jumped.height, jumped.vertical_velocity),
+                (JUMP_SPEED, JUMP_SPEED - GRAVITY),
+                "{key}: the first tick of a jump from the floor there"
+            );
+        }
+        idle(&mut arena, 60);
+        for &actor in moved {
+            assert_eq!(arena.fighters[actor].height, 0, "{key}");
+            assert_eq!(
+                arena.fighters[actor].position, still.fighters[actor].position,
+                "{key}: straight up and down"
+            );
+        }
+    }
+}
+
 /// A second teleport of an enemy within the diminishing window lands it
 /// part of the way (ADR 0106), on the ground there too; the third, which
 /// does not move it, leaves its jump alone.
