@@ -4,6 +4,7 @@ import { LayoutSettings } from "../layout-editor/LayoutSettings";
 import { BarSettings } from "./BarSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { GraphicsSettings } from "./GraphicsSettings";
+import { SoundSettings } from "./SoundSettings";
 import { WeaponSettings } from "./WeaponSettings";
 import { NameplateSettings } from "./NameplateSettings";
 import { InterfaceSettings } from "./InterfaceSettings";
@@ -65,6 +66,12 @@ const GROUPS: { title: string; sections: Section[] }[] = [
         label: "Graphics",
         description: "Rendering quality. Saved on this device.",
         render: () => <GraphicsSettings />,
+      },
+      {
+        id: "sound",
+        label: "Sound",
+        description: "How loud the game is. Saved on this device.",
+        render: () => <SoundSettings />,
       },
       {
         id: "weapons",
