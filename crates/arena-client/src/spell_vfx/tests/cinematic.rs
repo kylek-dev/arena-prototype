@@ -327,22 +327,19 @@ fn with_sheets(text: &str, sheets: &str) -> String {
     // Once the shipped file names sheets of its own, these replace them.
     let start = text.find("[fx_assets]").unwrap();
     let end = start + text[start..].find("\n\n").unwrap();
-    let assets: String = text[start..end]
-        .lines()
-        .filter(|line| !line.starts_with("sheet"))
-        .map(|line| format!("{line}\n"))
-        .collect();
-    format!("{}{assets}{sheets}{}", &text[..start], &text[end..])
+    // They come last in the table.
+    let own = text[start..end].find("sheets = ").unwrap();
+    format!("{}{sheets}{}", &text[..start + own], &text[end..])
 }
 
-const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"t-fire\", grid = 4 }, { name = \"t-smoke\", grid = 8 }]\n";
+const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"fire-burst\", grid = 4 }, { name = \"fire-lick\", grid = 8 }, { name = \"smoke-puff\", grid = 4 }, { name = \"dust-roll\", grid = 4 }, { name = \"shatter\", grid = 4 }]\n";
 
 #[test]
 fn an_emitter_may_play_a_flipbook_sheet() {
     let emitters = r#"
 [emitters.t-puff]
 kind = "sprite"
-sprite = "t-smoke"
+sprite = "fire-lick"
 blend = "alpha"
 size = [1.0]
 life = [1.0, 1.0]
@@ -355,7 +352,7 @@ life = [1.0, 1.0]
     for (id, e) in &toml::from_str::<registry::File>(&whole).unwrap().emitters {
         let (_, [index]) = demo(&whole, [id.as_str()]);
         let resolved = &registry.emitters()[usize::from(index)];
-        if id != "t-puff" && resolved.grid == 0 {
+        if !e.sprite.is_empty() && resolved.grid == 0 {
             let layers = &registry.fx_assets().unwrap().layers;
             assert_eq!(layers[usize::from(resolved.layer)], e.sprite, "{id}");
         }
@@ -367,18 +364,22 @@ fn bad_sheets_are_refused_naming_each_problem() {
     let emitters = r#"
 [emitters.t-puff]
 kind = "sprite"
-sprite = "t-smoke"
+sprite = "fire-lick"
 size = [1.0]
 "#;
     let base = text(emitters, "\"t-puff\"", 600, "");
     for (from, to, problem) in [
         ("grid = 8", "grid = 5", "`grid` 5 must be 4 or 8"),
         ("2048", "1000", "`fx_assets.sheet_size` 1000"),
-        ("\"t-fire\"", "\"glow\"", "`glow` is already the name"),
-        ("\"t-fire\"", "\"t-smoke\"", "`t-smoke` is already the name"),
+        ("\"fire-burst\"", "\"glow\"", "`glow` is already the name"),
+        (
+            "\"fire-burst\"",
+            "\"fire-lick\"",
+            "`fire-lick` is already the name",
+        ),
         ("vfx/sheets.png", "../sheets.png", "fx_assets.sheets"),
         ("sheets = \"vfx/sheets.png\"\n", "", "come together"),
-        ("\"t-smoke\"", "\"t-steam\"", "nor a sheet"),
+        ("\"fire-lick\"", "\"t-steam\"", "nor a sheet"),
     ] {
         assert!(SHEETS.contains(from), "{from}");
         let errors = refused(&with_sheets(&base, &SHEETS.replacen(from, to, 1)));
@@ -828,6 +829,31 @@ fn a_warp_is_drawn_apart_from_the_rest_or_faintly_where_nothing_can_bend() {
     bright.sort_by(f32::total_cmp);
     assert!(bright[0] > 0.0 && bright[0] < 0.3, "{bright:?}");
     assert!(bright[1] > bright[0] && bright[3] < bright[4], "{bright:?}");
+    // Another layer may be what bends: packed above the sprite's own.
+    let glassy = WARPS.replace("distort = 0.2", "distort = 0.2\nbend = \"crack\"");
+    let listed = r#""t-near-warp", "t-tinted-warp", "t-plain""#;
+    let (registry, [near, _, _]) = demo(&super::cinematic::text(&glassy, listed, 900, ""), names);
+    let layers = &registry.fx_assets().unwrap().layers;
+    let number = |name: &str| layers.iter().position(|layer| layer == name).unwrap();
+    let out = {
+        let mut fx = Fx::new(64, 8, 8);
+        fx.run(&registry, &[near], &ctx, (0.0, 0.1), Run::Once);
+        let mut out = fx::FxGeometry::default();
+        fx.write_warps(&registry, &fx::Shapes::default(), &view, 0.1, &mut out);
+        out
+    };
+    assert_eq!(
+        out.params[0][0] as usize,
+        number("glow") + 256 * number("crack")
+    );
+    for (bend, problem) in [
+        ("lens", "`bend` `lens`"),
+        ("crack\"\nblend = \"add", "duplicate"),
+    ] {
+        let bad = glassy.replacen("crack", bend, 1);
+        let errors = refused(&super::cinematic::text(&bad, listed, 900, ""));
+        assert!(errors.contains(problem), "{errors}");
+    }
     // The shader bends only where it may read the scene.
     let shader = include_str!("../fx.wesl");
     for line in shader

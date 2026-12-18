@@ -221,15 +221,15 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     let tear = file().fx[&tear.id].clone();
     assert!(tear.tint.unwrap().glow.starts_with("arcane-"));
     // The flights told apart: Unthread's thin, fast thread, Rift Bolt's
-    // burning bolt, Sundering Lance's slow beam of folded space from the
-    // hand; Fold Shut snaps shut with no flight.
+    // burning bolt, Sundering Lance's spear, a strip several times as wide
+    // (ADR 0132); Fold Shut snaps shut with no flight.
     let flight = |id: &str| fx(id).projectile.unwrap();
     let (bolt, lance, thread) = (
         flight("riftcaller_rift_bolt"),
         flight("sundering_lance"),
         flight("unthread"),
     );
-    assert!(thread.speed > bolt.speed && bolt.speed > lance.speed);
+    assert!(thread.speed > bolt.speed && thread.speed > lance.speed);
     let file = file();
     let beam = |list: &[String]| {
         list.iter()
@@ -237,13 +237,23 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             .map(|id| file.emitters[id].scale[0])
             .next()
     };
-    let (lance_width, thread_width) = (beam(&lance.emit).unwrap(), beam(&thread.emit).unwrap());
-    assert!(lance_width > thread_width * 3.0);
+    let strips = || {
+        let strips = lance.emit.iter().map(|id| &file.emitters[id]);
+        strips.filter(|e| e.kind == fx_data::Kind::Ribbon)
+    };
+    let widest = strips()
+        .flat_map(|e| e.size.iter().copied())
+        .fold(0.0, f32::max);
+    assert!(widest > beam(&thread.emit).unwrap() * 3.0);
     assert!(beam(&bolt.emit).is_none(), "the bolt burns, it is no beam");
     assert!(fx("fold_shut").projectile.is_none());
-    // Fold Shut's burst is the kit's widest: the most emitters on landing.
+    // Fold Shut's burst is the widest of the kit's looks of ADR 0130: the
+    // most emitters on landing. (Sundering Lance is built in many layers.)
     let widest = fx("fold_shut").impact.unwrap().emit.len();
     for ability in looked() {
+        if ability.id == "sundering_lance" {
+            continue;
+        }
         if let Some(impact) = fx(&ability.id).impact {
             assert!(impact.emit.len() <= widest, "{}", ability.id);
         }
@@ -298,7 +308,8 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             assert!(
                 emitters_of(&look)
                     .iter()
-                    .any(|id| ["spark", "ember"].contains(&file.emitters[id].sprite.as_str())),
+                    .map(|id| file.emitters[id].sprite.as_str())
+                    .any(|sprite| sprite.starts_with("spark") || sprite == "ember"),
                 "{}",
                 ability.id
             );

@@ -105,7 +105,9 @@ fn behind(frag: vec2<f32>, bend: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let layer = i32(in.params.x + 0.5);
+    // A warp's bend layer is packed above its sprite's.
+    let packed = i32(in.params.x + 0.5);
+    let layer = packed % 256;
     let dissolve = in.params.y;
     let distort = in.params.z;
     // Below 1.5 light is added, covering what is behind by that much; from
@@ -116,14 +118,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Red: smooth noise; green: cells; blue: ridges (the erosion pattern).
     let noise = textureSample(layers, layers_sampler, in.noise_uv, 0);
-    let bend = (noise.rg - vec2<f32>(0.5, 0.5)) * distort;
+    @if(WARP)
+    let bender = packed / 256;
+    @if(WARP)
+    let surface = textureSample(layers, layers_sampler, in.noise_uv, bender);
+    let shift = (noise.rg - vec2<f32>(0.5, 0.5)) * distort;
     // Gradients first, outside the branch: which array is read differs
     // from element to element.
     // A warp keeps its shape: its noise bends the scene, not the sprite.
     @if(WARP)
     let uv = in.uv;
     @else
-    let uv = in.uv + bend;
+    let uv = in.uv + shift;
     let dx = dpdx(uv);
     let dy = dpdy(uv);
     var sprite: vec4<f32>;
@@ -147,15 +153,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let coverage = clamp(sprite.a * keep * in.body.a, 0.0, 1.0);
     @if(WARP)
     {
-        // Every part of the sprite bends by the noise and, like a facet, by
-        // its own shade; its rim (where its coverage falls off) and the
-        // eroding band glow.
-        let facet = (sprite.g - 0.5) * vec2<f32>(1.0, -0.6) * distort;
-        let scene = behind(in.clip.xy, bend + facet, dx, dy);
+        // The scene bends by the red and green of the `bend` layer, a slope
+        // about a half (the noise, unless the emitter names another), and
+        // like a facet by the sprite's own shade. Its rim (where its
+        // coverage falls off), the eroding band and the lines where a
+        // named layer catches the light glow.
+        let facet = (sprite.g - 0.5) * vec2<f32>(1.0, -0.6);
+        let slope = surface.rg - vec2<f32>(0.5, 0.5);
+        let scene = behind(in.clip.xy, (slope + facet) * distort, dx, dy);
         let tint = in.params.w;
         let seen = mix(scene, in.body.rgb * max(tint, 1.0), clamp(tint, 0.0, 1.0));
         let shape = sprite.a * keep;
-        let rim = 4.0 * shape * (1.0 - shape) + band;
+        let rim = 4.0 * shape * (1.0 - shape) + band + surface.a * f32(min(bender, 1));
         return vec4<f32>((seen + in.hot.rgb * rim * in.hot.a) * coverage, coverage);
     }
     @else

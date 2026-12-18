@@ -1020,7 +1020,8 @@ fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), light: f32) ->
         body: (body * shown).extend(alpha).to_array(),
         hot: (hot * shown).extend(e.edge).to_array(),
         params: [
-            f32::from(e.layer),
+            // `fx.wesl` unpacks the two.
+            f32::from(e.layer) + f32::from(e.bend) * 256.0,
             e.dissolve.at(t),
             e.distort,
             match e.blend {
@@ -1540,6 +1541,7 @@ impl FxGeometry {
                 *channel *= strength;
             }
             params[3] = 0.0;
+            params[0] %= 256.0;
         }
         for hot in &mut self.hots[first..] {
             for channel in &mut hot[..3] {
@@ -1760,7 +1762,6 @@ impl Plugin for FxPlugin {
         app.add_plugins(MaterialPlugin::<FxMaterial>::default())
             .init_resource::<Shapes>()
             .init_resource::<Layers>()
-            .init_resource::<crate::camera_shake::CameraShake>()
             .add_systems(Startup, (spawn, spawn_lights))
             // Like the effects they go with: this frame's, before their
             // visibility is resolved.
@@ -2322,7 +2323,7 @@ mod tests {
         assert_eq!(fx.capacity(), before);
         // Sprites and meshes past their caps a frame are skipped.
         let sprites = [emitter("rc-hand-glow")];
-        let meshes = [emitter("rc-gather-seam")];
+        let meshes = [emitter("rc-tear-seam")];
         for unit in 0..10 {
             fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
             fx.run(registry(), &meshes, &ctx(unit), (0.0, 0.1), Run::Lasting);

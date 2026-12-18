@@ -177,10 +177,10 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     mentions(&errors, &["rc-repulse-dust", "#ff00ff"]);
     // A cast's progress drives nothing but the cast.
     let errors = refused(
-        "aura = { emit = [\"rc-fray-seams\", \"rc-fray-embers\"] }",
-        "aura = { emit = [\"rc-fray-seams\", \"rc-fray-embers\", \"rc-hand-glow\"] }",
+        "aura = { emit = [\"rc-bend-motes\"] }",
+        "aura = { emit = [\"rc-bend-motes\", \"rc-hand-glow\"] }",
     );
-    mentions(&errors, &["sundering-lance", "progress"]);
+    mentions(&errors, &["bent-haven", "progress"]);
     // One id in both forms.
     let errors = refused(
         "[fx.unthread]\nrole = \"control\"",
@@ -262,6 +262,6 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
             )
         );
     }
-    // Small enough for the web build.
-    assert!(png.len() < 5_000_000 && glb.len() < 300_000);
+    // Small enough for the web build: thirty 512 px layers come to under 3 MB.
+    assert!(png.len() < 3_000_000 && glb.len() < 300_000);
 }

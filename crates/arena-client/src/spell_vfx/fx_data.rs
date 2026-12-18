@@ -554,6 +554,12 @@ pub(crate) struct EmitterFile {
     /// head leading over its life and its tail catching up.
     #[serde(default)]
     pub arc: f32,
+    /// The layer whose red and green, a slope about a half, bend the scene
+    /// behind a warp, laid over it like the noise (`noise_scale`,
+    /// `scroll`); the noise itself unless given. Its coverage, lines that
+    /// catch the light, glows in `hot` by `edge`.
+    #[serde(default)]
+    pub bend: Option<String>,
     /// How much an added element also covers what is behind it, 0 to 1, so
     /// its colour holds against a bright scene instead of washing out; its
     /// white-hot heart covers half as much. A `blend = "alpha"` one always
@@ -746,6 +752,8 @@ pub(crate) struct Emitter {
     pub arc: f32,
     pub cover: f32,
     pub wash: f32,
+    /// The layer a warp bends by; 0 is the noise.
+    pub bend: u16,
 }
 
 impl Emitter {
@@ -954,6 +962,11 @@ pub(crate) fn resolve_emitters(
             arc: e.arc.to_radians(),
             cover: e.cover,
             wash: e.wash,
+            bend: e
+                .bend
+                .as_ref()
+                .and_then(|bend| assets.layers.iter().position(|name| name == bend))
+                .unwrap_or(0) as u16,
         });
     }
     (out, index)
@@ -1207,6 +1220,13 @@ pub(crate) fn check_emitter(
                 ));
             }
         }
+    }
+    if let Some(bend) = &e.bend
+        && (e.blend != Blend::Warp || !assets.layers.contains(bend))
+    {
+        errors.push(format!(
+            "{PATH}: `{at}`: `bend` `{bend}` must be a layer of `fx_assets.layers`, on a `blend = \"warp\"`"
+        ));
     }
     if e.cover != 0.0 && e.blend != Blend::Add {
         errors.push(format!(

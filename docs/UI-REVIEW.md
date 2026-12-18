@@ -912,3 +912,5 @@ The icon unit tests (70 Python tests, and `test_prepare_icons.py`'s 10 image tes
 - **Performance.** The `?debug` panel with several Riftcallers casting in practice: no frame rate drop against another class.
 
 Automated Rust tests (schema, particle determinism and caps, the Riftcaller's looks) passed locally; the looks were inspected on the native lab contact sheet and in headless Chromium captures as a one-off diagnostic (software rendering; see the ADR's Evidence), not in a real browser on a GPU.
+
+2026-12-17: **pending human review.** Settings → Graphics → Effects has a new row, **Camera shake** (0 to 100%, [ADR 0133](decisions/0133-camera-shake.md)), the same slider row as Interface scale. Check: it reads 100% (0% with the system's reduced motion on) until moved, is kept after a reload, stays as it is when a preset is picked, and goes back with **Reset graphics**. Vitest tests cover the preference; no browser was run.
