@@ -628,6 +628,10 @@ pub(crate) struct EmitterFile {
     /// some are dark, some shine and some flash in `hot` as they turn.
     #[serde(default)]
     pub facet: f32,
+    /// Whether a mesh's `dissolve` takes it face by face, each whole face
+    /// lit as it goes: it breaks, where without it holes spread in it.
+    #[serde(default)]
+    pub crumble: bool,
 }
 
 impl EmitterFile {
@@ -811,6 +815,7 @@ pub(crate) struct Emitter {
     pub cover: f32,
     pub wash: f32,
     pub facet: f32,
+    pub crumble: bool,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -1035,6 +1040,7 @@ pub(crate) fn resolve_emitters(
             cover: e.cover,
             wash: e.wash,
             facet: e.facet,
+            crumble: e.crumble,
             bend: e
                 .bend
                 .as_ref()
@@ -1354,6 +1360,11 @@ pub(crate) fn check_emitter(
         ));
     }
     range(errors, &format!("{at}.facet"), e.facet, 0.0, 1.0);
+    if e.crumble && (e.kind != Kind::Mesh || e.dissolve.iter().all(|key| *key <= 0.0)) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `crumble` breaks a mesh by its `dissolve`, and needs one"
+        ));
+    }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
             "{PATH}: `{at}`: particles need a `rate` or a `burst`"

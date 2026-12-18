@@ -310,10 +310,17 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
     for id in ["ashfall_breach", "bent_haven"] {
         assert!(fx(id).ground.unwrap().phases[2] >= 1.0, "{id}");
     }
-    // Bent Haven raises a dome over its circle.
-    assert!(fx("bent_haven").ground.unwrap().emit.iter().any(|id| {
-        file.emitters[id].mesh == Some(fx_data::ShapeName::Dome) && file.emitters[id].fit
-    }));
+    // Bent Haven raises a broken dome over its circle, and breaks up the
+    // floor along the edge of it.
+    for shape in [
+        fx_data::ShapeName::BrokenDome,
+        fx_data::ShapeName::BrokenRing,
+    ] {
+        assert!(fx("bent_haven").ground.unwrap().emit.iter().any(|id| {
+            let e = &file.emitters[id];
+            e.mesh == Some(shape) && e.fit && (0.99..=1.0).contains(&e.size[0])
+        }));
+    }
     // Every lasting mark of the kit differs from every other.
     let mut auras: Vec<(String, Vec<String>)> = Vec::new();
     for ability in looked() {
@@ -349,7 +356,7 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
         .emit
         .iter()
         .map(|id| &file.emitters[id])
-        .filter(|e| e.mesh == Some(fx_data::ShapeName::Pane) && e.blend != fx_data::Blend::Warp)
+        .filter(|e| e.mesh == Some(fx_data::ShapeName::Blade))
         .map(|e| e.phase)
         .collect();
     assert_eq!(phases.len(), 3);

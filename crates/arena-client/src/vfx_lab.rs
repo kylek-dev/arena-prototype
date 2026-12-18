@@ -113,6 +113,9 @@ pub struct Staging {
     /// Millimetres everyone stands further back, toward the player's gate:
     /// about 12 m puts the target on the sunlit floor, not in shade.
     pub back_mm: i32,
+    /// The player runs in a ring the whole loop, as a look that trails a
+    /// runner needs (Frictionless).
+    pub run: bool,
 }
 
 impl Staging {
@@ -130,6 +133,7 @@ impl Default for Staging {
             view: View::Game,
             foe: false,
             back_mm: 0,
+            run: false,
         }
     }
 }
@@ -245,6 +249,7 @@ impl Plugin for LabPlugin {
                 1.0 / arena_sim::TICKS_PER_SECOND as f64,
             ))
             .add_systems(Update, (keys, drive).chain())
+            .add_systems(FixedPreUpdate, run)
             .add_systems(
                 PostUpdate,
                 frame_view.before(bevy::transform::TransformSystems::Propagate),
@@ -503,6 +508,20 @@ pub(crate) fn seat(
         pitch: if apart_mm > 13_000 { 0.42 } else { start.pitch },
         ..start
     };
+}
+
+/// Seconds a running caster takes round its ring.
+const LAP: f32 = 3.0;
+
+/// Keeps the player running round ([`Staging::run`]), over what the keys
+/// said: first away to the side, then back behind where it stood.
+fn run(staging: Res<Staging>, lab: Res<Lab>, mut practice: ResMut<Practice>) {
+    if staging.run && lab.clock >= 0.0 {
+        let angle = lab.clock / LAP * std::f32::consts::TAU;
+        let way = Vec2::new(-angle.cos(), angle.sin());
+        practice.movement = way;
+        practice.facing = (-way.x).atan2(-way.y);
+    }
 }
 
 /// Places the camera for the views that are not the game's own, over what
