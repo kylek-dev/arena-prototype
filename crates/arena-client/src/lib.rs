@@ -1883,6 +1883,8 @@ fn network_receive(
                     .and_then(|arena| arena.with_preparation(session.preparation_ticks()))
                     .expect("the session only keeps complete rosters and valid round limits");
         }
+        // Nothing opened or ended between an old connection and this one.
+        practice.vfx.edges.settle(session.settling());
         // A target that slips into hiding (ADR 0112) is dropped too.
         practice.hidden = view.hidden.clone();
         if practice

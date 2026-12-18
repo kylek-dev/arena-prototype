@@ -94,7 +94,7 @@ fn file() -> registry::File {
 }
 
 /// Emitter `id`'s number in the registry (they resolve in id order).
-fn emitter(id: &str) -> u16 {
+pub(super) fn emitter(id: &str) -> u16 {
     let file = file();
     file.emitters
         .keys()
@@ -122,6 +122,9 @@ fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
         look.ground.as_ref().map(|m| &m.emit),
         look.trail.as_ref().map(|m| &m.emit),
         look.swing.as_ref().map(|m| &m.emit),
+        look.aura_end.as_ref().map(|m| &m.emit),
+        look.ground_open.as_ref().map(|m| &m.emit),
+        look.ground_end.as_ref().map(|m| &m.emit),
     ]
     .into_iter()
     .flatten()

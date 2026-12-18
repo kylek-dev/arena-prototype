@@ -26,6 +26,7 @@ use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
+use crate::spell_vfx::{fx_data, registry::Registry};
 use crate::{ActiveMap, Orbit, Practice};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -47,6 +48,8 @@ pub(crate) struct Entry {
     pub class: Class,
     /// Seconds a loop lasts: the cast and what follows it.
     pub period: f32,
+    /// Of those, the seconds after the cast is released ([`after`]).
+    pub after: f32,
 }
 
 /// The lab's state while it runs.
@@ -67,6 +70,34 @@ pub(crate) const CAST_AT: f32 = 0.5;
 /// Seconds each loop runs after the cast is released: at least three after
 /// the slowest projectile lands, for a long aftermath.
 const AFTER: f32 = 4.0;
+/// Seconds a loop runs on once a look with an ending has ended.
+const AFTER_END: f32 = 1.5;
+
+/// Seconds `spell`'s loop runs after its release: [`AFTER`], or for a look
+/// with an ending (ADR 0132) long enough to see it.
+fn after(spell: SpellId) -> f32 {
+    let look = Registry::embedded().look(spell);
+    let ends = |burst: &fx_data::Burst| !burst.emit.is_empty();
+    if !look
+        .fx
+        .as_ref()
+        .is_some_and(|fx| ends(&fx.aura_end) || ends(&fx.ground_end))
+    {
+        return AFTER;
+    }
+    let rules = spell.spell();
+    let auras = rules
+        .leaves()
+        .into_iter()
+        .filter_map(SpellEffect::aura_duration);
+    let zone = rules
+        .area
+        .as_ref()
+        .and_then(|area| area.zone.as_ref())
+        .map(|zone| zone.duration_ticks);
+    let lasts = auras.chain(zone).max().unwrap_or(0);
+    AFTER.max(lasts as f32 / arena_sim::TICKS_PER_SECOND as f32 + AFTER_END)
+}
 
 /// Where the lab stands its fighters and its camera.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -126,7 +157,8 @@ impl Lab {
                     look: look.to_owned(),
                     spell,
                     class: kind,
-                    period: CAST_AT + ability.cast_time_ms as f32 / 1000.0 + AFTER,
+                    period: CAST_AT + ability.cast_time_ms as f32 / 1000.0 + after(spell),
+                    after: after(spell),
                 });
             }
             if !entries.is_empty() && whole {
@@ -789,7 +821,7 @@ pub mod native {
     /// The columns of `lab`'s current look: when, in loop seconds.
     fn columns(lab: &Lab) -> Vec<f32> {
         let entry = lab.current();
-        let cast = entry.period - CAST_AT - super::AFTER;
+        let cast = entry.period - CAST_AT - entry.after;
         let release = CAST_AT + cast;
         let mut times = Vec::new();
         if cast > 0.0 {
@@ -938,6 +970,18 @@ mod tests {
                 .period
         };
         assert!(period("sundering-lance") > period("unthread") + 1.5);
+        // A look with an ending loops until it has been seen, from what its
+        // rules last; every other look films as long as it always did.
+        for entry in &class.entries {
+            let lasts = match entry.look.as_str() {
+                "interstice" => 4.0,
+                "bent-haven" => 6.0,
+                "warp-mantle" => 8.0,
+                _ => AFTER - AFTER_END,
+            };
+            let look = &entry.look;
+            assert_eq!(entry.after, AFTER.max(lasts + AFTER_END), "{look}");
+        }
         let one = Lab::resolve("misplace").unwrap();
         assert_eq!(one.entries.len(), 1);
         assert!(Lab::resolve("no-such-look").is_none());

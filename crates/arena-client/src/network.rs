@@ -299,6 +299,8 @@ pub struct View {
 #[derive(Debug, Default)]
 pub struct Session {
     greeted: Option<u32>,
+    /// The tick of this connection's first snapshot ([`Self::settling`]).
+    first_tick: Option<u64>,
     pub phase: Phase,
     seat: Option<usize>,
     spectator: bool,
@@ -514,6 +516,13 @@ impl Session {
             .collect();
         serde_json::to_string(&entries).expect("appearances serialize to json")
     }
+    /// Whether [`Self::view`] still shows a snapshot from before this
+    /// connection, the old one's last (a reconnect keeps them drawn).
+    pub fn settling(&self) -> bool {
+        self.snapshots
+            .front()
+            .is_none_or(|shown| self.first_tick.is_none_or(|first| shown.tick < first))
+    }
     /// Whether intent should be sent now (never true while spectating).
     pub fn joined(&self) -> bool {
         !self.spectator
@@ -549,6 +558,7 @@ impl Session {
         }
         if self.greeted != Some(feed.generation) {
             self.greeted = Some(feed.generation);
+            self.first_tick = None;
             // A new connection (already greeted by the runtime): its
             // sequence numbers start again, and the match continues from
             // whatever the server says next.
@@ -878,6 +888,7 @@ impl Session {
                     if !self.spectator && turned_own(&snapshot.events, local) {
                         self.turned = fighters.first().map(|own| yaw(own.facing));
                     }
+                    self.first_tick.get_or_insert(snapshot.tick);
                     self.snapshots.push_back(Received {
                         tick: snapshot.tick,
                         fighters,
@@ -1811,6 +1822,7 @@ impl Session {
         {
             self.snapshots.pop_back();
         }
+        self.first_tick.get_or_insert(snapshot.tick);
         self.snapshots.push_back(Received {
             tick: snapshot.tick,
             fighters,

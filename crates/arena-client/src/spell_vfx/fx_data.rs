@@ -31,6 +31,10 @@ const MAX_RATE: f32 = 400.0;
 const MAX_BURST: u32 = 128;
 const MAX_BRIGHTNESS: f32 = 16.0;
 const MAX_EMITTERS: usize = 16;
+/// Longest opening or ending (ms), and the latest anything of an ending
+/// may still be seen: it must never look like a ward or an area that is
+/// gone.
+const MAX_EDGE_MS: u32 = 1_200;
 /// Most flipbook sheets: each 2048 px one is 22 MB on the GPU.
 const MAX_SHEETS: usize = 12;
 /// Keys a curve may have.
@@ -109,8 +113,18 @@ pub(crate) struct FxLook {
     pub impact: Option<ImpactMoment>,
     #[serde(default)]
     pub aura: Option<Moment>,
+    /// Once as an aura with this look ends on a unit that lives and is
+    /// shown ([`super::edges`]).
+    #[serde(default)]
+    pub aura_end: Option<BurstMoment>,
     #[serde(default)]
     pub ground: Option<GroundMoment>,
+    /// Once as a ground area begins to act as a zone, in place of `ground`
+    /// while it plays; and once as an area ends.
+    #[serde(default)]
+    pub ground_open: Option<BurstMoment>,
+    #[serde(default)]
+    pub ground_end: Option<BurstMoment>,
     #[serde(default)]
     pub trail: Option<TrailMoment>,
     #[serde(default)]
@@ -200,6 +214,14 @@ pub(crate) struct TrailMoment {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SwingMoment {
+    pub emit: Vec<String>,
+    pub duration_ms: u32,
+}
+
+/// A one-off moment of a lasting look: its opening or its ending.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BurstMoment {
     pub emit: Vec<String>,
     pub duration_ms: u32,
 }
@@ -797,6 +819,13 @@ impl Emitter {
     }
 }
 
+/// An opening or ending, resolved: no emitters when its look has none.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Burst {
+    pub emit: Vec<u16>,
+    pub seconds: f32,
+}
+
 /// A look's moments, each the emitters it runs (indices into the
 /// registry's emitters), with its three colours.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -812,7 +841,10 @@ pub(crate) struct Moments {
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
     pub aura: Vec<u16>,
+    pub aura_end: Burst,
     pub ground: Vec<u16>,
+    pub ground_open: Burst,
+    pub ground_end: Burst,
     pub trail: Vec<u16>,
     pub swing: Vec<u16>,
     /// How hard the view shakes as a cast is released and as it lands.
@@ -988,6 +1020,12 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .filter_map(|id| index.get(id).copied())
             .collect()
     };
+    let burst = |moment: &Option<BurstMoment>| {
+        moment.as_ref().map_or_else(Burst::default, |m| Burst {
+            emit: ids(&m.emit),
+            seconds: m.duration_ms as f32 / 1000.0,
+        })
+    };
     let cast = look.cast.as_ref().map(|c| ids(&c.emit)).unwrap_or_default();
     let flash = look
         .cast
@@ -1011,6 +1049,9 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        aura_end: burst(&look.aura_end),
+        ground_open: burst(&look.ground_open),
+        ground_end: burst(&look.ground_end),
         ground: look
             .ground
             .as_ref()
@@ -1382,6 +1423,20 @@ pub(crate) fn check_emitter(
     }
 }
 
+impl EmitterFile {
+    /// When the last of it is gone, in ms after the start of a one-off
+    /// moment of `lasts` ms: what is drawn stops with the moment, while
+    /// particles live on.
+    fn seen_until(&self, lasts: u32) -> f32 {
+        let life = self.life[1] * 1000.0;
+        let born = (self.delay_ms + self.emit_ms) as f32;
+        match self.kind {
+            Kind::Particles => born + life,
+            _ => (self.delay_ms as f32 + life).min(lasts as f32),
+        }
+    }
+}
+
 /// Checks one new-form look: its swatches, its moments' numbers, and that
 /// every emitter it names exists (and the `progress` curves only on a cast).
 pub(crate) fn check_look(
@@ -1498,6 +1553,57 @@ pub(crate) fn check_look(
         }
         lists.push(("ground.emit", &ground.emit, None));
     }
+    for (which, burst, of, lasting) in [
+        ("aura_end", &look.aura_end, "aura", look.aura.is_some()),
+        (
+            "ground_open",
+            &look.ground_open,
+            "ground",
+            look.ground.is_some(),
+        ),
+        (
+            "ground_end",
+            &look.ground_end,
+            "ground",
+            look.ground.is_some(),
+        ),
+    ] {
+        let Some(burst) = burst else {
+            continue;
+        };
+        count(
+            errors,
+            &format!("{at}.{which}.duration_ms"),
+            burst.duration_ms,
+            1,
+            MAX_EDGE_MS,
+        );
+        if !lasting {
+            errors.push(format!(
+                "{PATH}: `{at}.{which}` is the edge of `{of}`, which the look does not have"
+            ));
+        }
+        if which != "ground_open" {
+            for (name, e) in burst
+                .emit
+                .iter()
+                .filter_map(|n| Some((n, emitters.get(n)?)))
+            {
+                let seen = e.seen_until(burst.duration_ms);
+                if seen > MAX_EDGE_MS as f32 {
+                    errors.push(format!(
+                        "{PATH}: `{at}.{which}` `{name}` is seen for {seen} ms after the end; at most {MAX_EDGE_MS}"
+                    ));
+                }
+            }
+        }
+        let emit = match which {
+            "aura_end" => "aura_end.emit",
+            "ground_open" => "ground_open.emit",
+            _ => "ground_end.emit",
+        };
+        lists.push((emit, &burst.emit, Some(burst.duration_ms)));
+    }
     if let Some(trail) = &look.trail {
         count(
             errors,
@@ -1578,7 +1684,7 @@ fn check_start(
     for (field, asked) in [("delay_ms", e.delay_ms > 0), ("pin", e.pin)] {
         if asked && lasts.is_none() {
             errors.push(format!(
-                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing` and `trail` take it"
+                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing`, `trail`, `aura_end`, `ground_open` and `ground_end` take it"
             ));
         }
     }

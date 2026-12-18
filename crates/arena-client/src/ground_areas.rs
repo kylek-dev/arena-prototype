@@ -63,7 +63,12 @@ pub(crate) enum Footprint {
 /// The circle of an area, if it is one (also the spell visuals' glyph
 /// size, ADR 0122).
 pub(crate) fn radius(area: &GroundArea) -> Option<u32> {
-    match area.spell.spell().area.as_ref()?.shape {
+    radius_of(area.spell)
+}
+
+/// The radius (mm) of the circle `spell` lays, if it lays one.
+pub(crate) fn radius_of(spell: arena_sim::spells::SpellId) -> Option<u32> {
+    match spell.spell().area.as_ref()?.shape {
         Shape::Circle { radius, .. } => Some(radius),
         _ => None,
     }
