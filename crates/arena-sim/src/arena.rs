@@ -467,7 +467,7 @@ pub struct Combatant {
     pub unit: Option<crate::summons::Unit>,
     /// What the rules remember of it (ADR 0114): procs' internal
     /// cooldowns and units fired on, free casts spent, refunds waiting on
-    /// a kill, capped gains this second. Hashed, never on the wire.
+    /// a kill, capped gains this second. Hashed, never in a snapshot.
     pub ledger: crate::procs::Ledger,
 }
 impl Combatant {

@@ -836,7 +836,7 @@ Cooldowns: `charges` (2 to 5) holds that many uses, each recharging over `cooldo
 
 Gain rules (§4.3): `per_second` caps what one rule grants in a second of the match clock (before `ResourceRates`; one such rule a resource); `from_aura = "id"` counts only blows from a dealer bearing the fighter's aura of that ability (`OnDamageTaken`, `OnSwingTaken`, `OnWeaponBlowTaken`).
 
-What the rules remember for these (internal cooldowns, units fired on, free casts spent, refunds waiting, a capped second) is each fighter's ledger: in the state hash, never on the wire.
+What the rules remember for these (internal cooldowns, units fired on, free casts spent, refunds waiting, a capped second) is each fighter's ledger: in the state hash, never in a snapshot (a player who joins again is told its spent free casts, `FreeCastsSpent`).
 
 ```toml
 # Sun Tithe (a passive ability named by { type = "Proc", ability = "sun_tithe" })

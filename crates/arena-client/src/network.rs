@@ -2109,7 +2109,7 @@ fn note_free_casts(
 
 /// The free casts (ADR 0114) the local player (local 0) spent in a tick,
 /// as (spell, local target, the tick after the target's aura ends): the
-/// server's ledger is never sent. A `free_at_aura` spell the player cast
+/// server's ledger is in no snapshot. A `free_at_aura` spell the player cast
 /// (seen by its teleport: Shadeslip, the only one) that left its cooldown
 /// where it was was free, since a free cast neither waits for the
 /// cooldown nor starts it (ADR 0114 amended 2026-12-16); it spent the free
