@@ -989,3 +989,14 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Pall of Night.** The teal ring and the people inside stay readable through the dark, and the frame rate holds while you stand in it (many see-through layers; its cost was not measured).
 - **Shade Pact.** The straight teal line between the two is the shared link's placeholder, not part of this.
 - **The face.** None of it hides the characters for long, and no white hoop, glass or star is left.
+
+2026-12-18: **pending human review.** Bodies drawn as shadows: the Veil and Umbral Double's shade ([ADR 0112](decisions/0112-stealth.md) and [ADR 0111](decisions/0111-companion-relays-and-mirror.md), amended), made overnight without the user; judged by the agent in native VFX lab films only, no browser was run. They replace the pale capsule of 2026-12-12 and the small teal placeholder body. Film them with `cargo run -p arena-proclab -- --vfx-lab draw-the-veil --film DIR` and `--vfx-lab umbral-double`, or play a Nightblade in practice, in both the WebGPU and WebGL2 builds. Check:
+
+- **The Veil.** Your own body, hair and daggers go dark and see-through, thinning and thickening slowly, with a thin violet outline. Too faint on sunlit stone, or too solid for someone unseen?
+- **Coming back.** Leaving the Veil shows the body exactly as before, also after sheathing or drawing the daggers in it, or changing the look in the hub.
+- **The shade.** Full size, your own hair and both daggers, near-black, slightly see-through, its feet fading into the floor. It rises out of nothing and strikes together with you on Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance.
+- **Whose shade.** Only its plate and the target marker tell the sides apart. Is that enough when both teams have a Nightblade?
+- **Beside its target.** The shade still rises close beside its target and the two overlap from some sides (a rule, not a drawing).
+- **The grain.** It is see-through by a fine grain, like film: smoke, not glass. With antialiasing off or FXAA the grain is coarser.
+- **The hidden enemy.** Beyond 2.5 m nothing at all is drawn of it, no outline and no grain.
+- **First use.** No hitch at the first Veil and the first Umbral Double of a match.

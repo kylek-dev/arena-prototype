@@ -273,7 +273,7 @@ impact = { shards = 5, size = 0.5, duration_ms = 240, brightness = 1.6 }
 cast = { size = 0.16, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
 trail = { width = 0.35, duration_ms = 360, height = 1.0, brightness = 2.2 }
 
-# Stealth: the stealth shimmer (ADR 0112) is the look; nothing more.
+# Stealth: the shadowed body (ADR 0112) is the look; nothing more.
 [vfx.veil]
 cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 

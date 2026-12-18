@@ -466,6 +466,9 @@ its look with `vfx_id` in its class file
   brown); a held item, if wanted, could be a conch or a pearl-strung
   charm, which no existing prop provides: a Meshy model would be a paid
   generation, so **ask the user first**.
+- **The Nightblade's shade** needs no model: since 2026-12-18 it is its
+  owner's own body drawn as a shadow ([ADR 0111](decisions/0111-companion-relays-and-mirror.md),
+  amended).
 - **The Wildkeeper's Rootbound Hound and empty hands** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0111](decisions/0111-companion-relays-and-mirror.md)). The hound
   is drawn as the placeholder summon body (its team's colour at 0.75

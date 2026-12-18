@@ -74,6 +74,13 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   slashes alternating hands, both together, a heavy finisher, a throw, a
   spin, a crossed guard and a call for the shadow techniques. Pending human
   review.
+- **Shadows** (2026-12-18): in the Veil its own body, gear and daggers are
+  drawn dark and see-through
+  ([ADR 0112](../decisions/0112-stealth.md), amended), and Umbral Double's
+  shade is its owner's own body as a near-black shadow, which strikes as
+  its owner's blows are repeated
+  ([ADR 0111](../decisions/0111-companion-relays-and-mirror.md), amended).
+  Pending human review.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (twelve placeholders added for
   the Veil, the shade, Shade Pact's share, Shadeslip's offset, Moonless
@@ -502,7 +509,7 @@ is what plays.
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** the Nightblade enters the Veil: enemies cannot see or target
-  it beyond 2.5 m (within 2.5 m they see a faint shimmer they can target).
+  it beyond 2.5 m (within 2.5 m they see a dark, see-through figure they can target).
   Entering the Veil drops every enemy's target on the Nightblade and makes
   casts aimed at it fail as if line of sight were lost. Movement is 15%
   slower while Veiled. Out of combat the Veil lasts until broken; drawn in
@@ -662,7 +669,7 @@ feeds Twilight Reel; opponents who spend defensives early into its
 mini-burst.
 
 **Reading its threats.**
-- A Veiled Nightblade shows as a shimmer within 2.5 m; guarding a healer
+- A Veiled Nightblade shows as a see-through shadow within 2.5 m; guarding a healer
   closely catches the opener.
 - Dread is visible as a resource bar on the Nightblade's frame; at 70+ Dread
   expect Hiltfall or Quiet Severance.

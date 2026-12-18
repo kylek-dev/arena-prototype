@@ -2646,3 +2646,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** a fresh reviewer of the films passed 8 of 22 looks and named one or two faults in 14; all 14 were changed and filmed again by the agent (the stun's crown, states that trailed behind a running body, clean white hoops, Gloomscar drawn like Hollow Rend, flat cuts at the floor). No second outside verdict. A code reviewer found no Critical and three Important, all fixed: a stun's mark was not drawn on a target already bearing three others (older than this slice; controls are drawn first now, with a test seen failing without it), Nightburst's dark fell short of its 5 m, and Pall of Night's mist was far larger than its zone. Minors fixed: a timed cast must show something, the unused `crescent` projectile shape is gone.
 - **Learnings:** An old-form test that failed caught a real omission (Hiltfall had lost its chop). "Unused" needs every field that can name a layer (`bend` too), not only `sprite`. A lasting state needs `space = "local"`, or a running body leaves it behind. With `fit`, every size is multiplied by the area's radius.
 - **Next Recommended Slice:** `auto/nightblade-ghost-bodies`.
+
+## 2026-12-18 — The Veil and Umbral Double's shade are drawn as shadows of the body
+- **Branch / Commit:** `auto/nightblade-ghost-bodies`
+- **Base / PR:** `auto/nightblade-animations`, stacked
+- **Lane:** B (two looks, pending human review)
+- **Task:** [Overnight goal, 2026-12-18]: the Nightblade's two placeholders, the glass capsule round a stealthed unit and the small teal body of Umbral Double's shade.
+- **Changes:** `shade.rs` and `shade.wesl` draw any body, its hair, gear and weapons as a dark, see-through shadow: each mesh gets a twin in a shadow material while the mesh itself is hidden, so nothing of the body is changed and it comes back as it then is. The Veil uses it (ADR 0112 amended), and the shade, which is now lent its owner's look and stance at full size (ADR 0111 amended). The VFX lab follows a raised mirror with one more blow, so its repeated strike is seen. No rule changed.
+- **Checks Observed:** `cargo test -p arena-client`: 566 passed, 0 failed, 3 ignored. Native lab films of both looks, close and at the game's camera. Every shadow pipeline was seen made behind the loading screen, none in the fight. No browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** not yet; by the coordinating agent.
+- **Learnings:** Films showed no daggers until the prepared assets were made again (`ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`): a worktree's `web/public/assets` is ignored by Git and goes stale. The first shade of a round flashed the placeholder body while its kit spawned; only the film's single frames showed it.
+- **Next Recommended Slice:** `auto/nightblade-effects`.
