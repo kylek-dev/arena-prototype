@@ -42,9 +42,9 @@
   --cursor-switch: var(--cursor-game-set);
 }
 :where(
-    input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]),
-    textarea
-  ) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]),
+  textarea
+) {
   cursor: text;
 }
 body {
