@@ -92,15 +92,22 @@ particles = 1200
 fx_sprites = 192
 fx_meshes = 48
 
-# The second generation's painted sprites and effect shapes (ADR 0130):
-# `texture` is `layers` squares of `layer_size` pixels stacked top to
-# bottom (scripts/vfx/make_effect_textures.py; red heat, green erosion,
-# alpha coverage), `noise` always first, and `shapes` one mesh per shape
+# The second generation's sprites and effect shapes (ADR 0130): `texture`
+# is `layers` squares of `layer_size` pixels stacked top to bottom
+# (scripts/vfx/make_effect_textures.py; red heat, green erosion, alpha
+# coverage), `noise` always first, and `shapes` one mesh per shape
 # (scripts/vfx/build_vfx_shapes.py). Emitters name a layer as `sprite`.
+# `ribbon-fire` and `ribbon-energy` tile along U; `glass` tiles both ways
+# (red and green are its slope about 0.5). Streaks, the bolt's head and the
+# scrap of flame point along +U.
 [fx_assets]
 texture = "vfx/effects.png"
-layer_size = 256
-layers = ["noise", "glow", "flare", "spark", "ember", "smoke", "wisp", "crack", "ring", "streak", "energy", "shard", "circle", "flame", "burst", "mote"]
+layer_size = 512
+layers = ["noise", "glow", "flare", "spark", "ember", "smoke", "wisp", "crack",
+  "ring", "streak", "energy", "shard", "circle", "flame", "burst", "mote",
+  "ribbon-fire", "ribbon-energy", "rift-cut", "seam-line", "scorch-line",
+  "scorch-round", "glass", "spark-streak", "flash", "shockwave",
+  "bolt-head", "burst-streaks", "flame-scrap", "fleck"]
 shapes = "vfx/shapes.glb"
 
 # Where effects sit on a body, in metres from a unit's feet: the struck
