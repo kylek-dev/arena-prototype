@@ -2414,7 +2414,7 @@ mod tests {
 
     #[test]
     fn particles_on_a_unit_go_when_it_is_no_longer_shown() {
-        let list = [emitter("is-gap-glass")];
+        let list = [emitter("is-slivers")];
         let mut fx = Fx::new(1200, 192, 48);
         let transform = GlobalTransform::from_xyz(1.0, 0.0, 2.0);
         let ctx = Ctx::on(

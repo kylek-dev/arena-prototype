@@ -85,18 +85,17 @@ with the faster recipe (2026-12-14). What is implemented:
     ribbons behind those thrown; quick motes at their feet while slowed.
   - *Misplace*: a beam from where the enemy stood to the Tear, a seam at
     each end; a ring of seams standing about the feet while rooted.
-  - *Interstice*: a razor of light parts down the body; then two tall
-    white edges bracket it head to foot, the kit's one closed outline, so
-    "cannot be hit" reads from either side; slivers of black glass hang in
-    the gap and a thin ring lies about the feet. All of it goes at once when
-    the 4 s end.
+  - *Interstice*: the air breaks and the caster stands before a ragged black
+    hole in it, plates of dark glass with thin cold edges standing out all
+    round and slivers hanging about the body: "cannot be hit" from either
+    side. It always lies behind the body, never over it, and goes at once
+    when the 4 s end.
   - *Warp Mantle*: one cut drawn round the caster, from which three tall
     blades of black glass open and turn evenly apart for the 8 s, wide gaps
     between them: guarded, not sealed.
-  - *Reknit*: threads pulled in to an upright wound of light in the chest,
-    which closes as three stitches draw tight round the body one after
-    another, smaller on each pulse; a thread winds up the body while it
-    heals over time.
+  - *Reknit*: a dark upright wound on the body, pulled shut by four short
+    bright stitches one after another, smaller on each pulse; the scar
+    glimmers faintly while it heals over time. Nothing circles the body.
   - *Stepthrough*: a flash at the feet, a beam to where it came out, a
     seam at each end.
   - *Frictionless*: a thin ring slips out across the floor; two cold arcs skim
@@ -104,12 +103,14 @@ with the faster recipe (2026-12-14). What is implemented:
   - *Pare Away*: a flat white crescent, thin as paper; a husk of black
     glass opens off the target in three leaves and comes apart, slivers
     falling. Draws only when it takes something.
-  - *Crossing Seam*: one straight cut between the two places, an upright rift
-    standing at each end; two tilted blades of light cross about the ally
-    while it takes less damage.
-  - *Bent Haven*: a cold line lying along the true 5 m edge and thin ribs of
-    light meeting overhead, the floor inside left clear; two short arcs and
-    a few rising flecks about each unit it holds.
+  - *Crossing Seam*: the air tears open behind each of the two, plates and
+    splinters of glass breaking off and grit dragged along between them,
+    gone in half a second; two leaning splinters of dark glass go round the
+    ally while it takes less damage.
+  - *Bent Haven*: a cold line lying along the true 5 m edge and great broken
+    plates of faint glass drifting round it, dense by the floor and all but
+    gone overhead, the floor inside left clear; two low splinters and a few
+    rising flecks about each unit it holds.
   - *Brimming*: sparks jumping and small flames at the head and shoulders.
   - **Tears**: each stands as the sliver whose edge is its side's colour
     (teal for the viewer's team, ember for the other, `anchor_markers.rs`)

@@ -36,8 +36,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["sparkle"]);
     let errors = refused(
-        "\"rk-mend-light\"], duration_ms = 650, periodic = 0.4 }",
-        "\"rk-mend-light\"], duration_ms = 650, periodic = 0.4, shards = 3 }",
+        "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4 }",
+        "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4, shards = 3 }",
     );
     mentions(&errors, &["shards"]);
     let errors = refused(
