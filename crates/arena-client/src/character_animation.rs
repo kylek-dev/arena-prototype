@@ -277,8 +277,10 @@ impl Controller {
         let asked = sample
             .gesture
             .filter(|gesture| self.gesture_tick != Some(gesture.tick));
-        if let Some(gesture) = sample.gesture {
-            self.gesture_tick = Some(gesture.tick);
+        if reset || sample.gesture.is_some() {
+            // A new round counts its ticks afresh: one asked there on the
+            // tick of the last one here is not that one again.
+            self.gesture_tick = sample.gesture.map(|gesture| gesture.tick);
         }
         let performs = self.performs();
         let asked = asked.filter(|_| !reset).map(|gesture| match gesture.clip {
@@ -627,6 +629,12 @@ mod tests {
         assert_eq!(animated.step(reset).clip, Clip::Idle);
         let playback = animated.step(asked(1, ClipName::Attack));
         assert_eq!(playback.clip, Clip::Idle);
+        // The next round's gesture on the very tick of the last round's plays.
+        let mut animated = controller();
+        animated.step(sample(Vec3::ZERO, 4));
+        assert!(animated.step(asked(5, ClipName::Attack)).attack_started);
+        animated.step(sample(Vec3::ZERO, 0));
+        assert!(animated.step(asked(5, ClipName::Attack)).attack_started);
     }
 
     #[test]

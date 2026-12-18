@@ -52,4 +52,6 @@ The curves are 16-bit normalized quaternions with keys dropped where a straight 
 
 ## Evidence
 
-Python tests (`tests/unit/test_casting_clips.py`): each library sits on its kit's own joints and rest pose; clips start and end on Idle, holds close, releases leave the hold; planted feet do not slide or sink; the strikes land in time; adding the clips leaves everything else in the kit unchanged. Rust tests (`spell_clips.rs`, `character_animation.rs`, the Riftcaller's looks): which clip plays when, interruption, chained casts, running off, fallback. Blender frame strips of both bodies were inspected. Not seen in a browser.
+Python tests (`tests/unit/test_casting_clips.py`): each library sits on its kit's own joints and rest pose; clips start and end on Idle, holds close, releases leave the hold; planted feet do not slide or sink; the strikes land in time; adding the clips leaves everything else in the kit unchanged. Rust tests (`spell_clips.rs`, `character_animation.rs`, the Riftcaller's looks): which clip plays when, interruption, chained casts, running off, fallback. Blender frame strips of both bodies were inspected, and the three spells were filmed in the client itself with the native VFX lab (ADR 0130) on both bodies: the strike shows on the frame the projectile leaves. Not seen in a browser.
+
+Filming found an older fault, fixed here: a character kept the tick of the last gesture it played across a new round, so a gesture asked on that same tick of the next round was dropped (the lab repeats ticks exactly; a match rarely would).
