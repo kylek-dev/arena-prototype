@@ -1533,11 +1533,12 @@ mod tests {
             assert_eq!(hub.progress(&server), (0, placed));
             assert!(app.world().get::<WorldAssetRoot>(tree).is_none());
         } else {
+            // Some start at once; failed loads free their places, so count
+            // only the unfinished.
             let started = hub.models.iter().flatten().count();
-            assert!(
-                (1..=limit).contains(&started),
-                "{started} of {limit} started"
-            );
+            let (done, _) = hub.progress(&server);
+            assert!(started >= 1, "nothing started alongside the arena");
+            assert!(started - done <= limit, "{started} started, {done} done");
         }
         app.world_mut()
             .resource_mut::<crate::startup::State>()
