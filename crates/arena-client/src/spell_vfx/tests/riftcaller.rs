@@ -62,10 +62,13 @@ fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() 
         let clip = look.parts.clip;
         match id {
             "stepthrough" | "frictionless" | "brimming" => assert_eq!(clip, None, "{id}"),
-            // Three with a performance of their own (ADR 0134).
+            // Those with a performance of their own (ADR 0134); Elsewhere
+            // clenches with Fold Shut's.
             "riftcaller_rift_bolt" => assert_eq!(clip, Some(ClipName::CastThrow), "{id}"),
             "sundering_lance" => assert_eq!(clip, Some(ClipName::CastHeavy), "{id}"),
-            "fold_shut" => assert_eq!(clip, Some(ClipName::CastCrush), "{id}"),
+            "fold_shut" | "elsewhere" => {
+                assert_eq!(clip, Some(ClipName::CastCrush), "{id}");
+            }
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }
@@ -671,6 +674,7 @@ fn a_completed_cast_asks_its_performances_release_on_every_shown_caster() {
         ("riftcaller_rift_bolt", ClipName::CastThrow),
         ("sundering_lance", ClipName::CastHeavy),
         ("fold_shut", ClipName::CastCrush),
+        ("elsewhere", ClipName::CastCrush),
     ] {
         for actor in 0..2 {
             let mut practice = riftcallers();
@@ -684,7 +688,7 @@ fn a_completed_cast_asks_its_performances_release_on_every_shown_caster() {
         assert!(practice.vfx.gesture(1).is_none(), "{id} hidden");
     }
     let mut practice = riftcallers();
-    apply(&mut practice, vec![completed(0, "elsewhere")]);
+    apply(&mut practice, vec![completed(0, "bile_needle")]);
     assert!(practice.vfx.gesture(0).is_none());
 }
 

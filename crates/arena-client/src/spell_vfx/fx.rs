@@ -2484,8 +2484,8 @@ mod tests {
         assert!(fx.particles().all(|p| !first.contains(&p.seed)));
         assert_eq!(fx.capacity(), before);
         // Sprites and meshes past their caps a frame are skipped.
-        let sprites = [emitter("rc-hand-glow")];
-        let meshes = [emitter("rc-streak-beam")];
+        let sprites = [emitter("rb-palm-core")];
+        let meshes = [emitter("sr-seams")];
         for unit in 0..10 {
             fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
             fx.run(registry(), &meshes, &ctx(unit), (0.0, 0.1), Run::Lasting);
@@ -2502,7 +2502,7 @@ mod tests {
             emitter("sr-fire"),
             emitter("sr-embers"),
             emitter("sr-seams"),
-            emitter("rc-hand-glow"),
+            emitter("rb-palm-core"),
         ];
         let shapes = Shapes::with(
             ShapeName::Beam,
@@ -2622,7 +2622,7 @@ mod tests {
             emitter("ab-pall"),
             emitter("rc-skate-motes"),
         ];
-        let sprites = [emitter("rc-hand-glow"), emitter("te-bend")];
+        let sprites = [emitter("rb-palm-core"), emitter("te-bend")];
         let meshes = [emitter("sr-seams")];
         let shape = Shape {
             // The beam's size: 256 triangles.

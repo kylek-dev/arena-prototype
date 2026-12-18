@@ -12,14 +12,14 @@
 //!
 //! Every loop seats a fresh round: the caster (actor 0) of the look's
 //! class 9 m (or [`Staging::apart_mm`]) from an enemy at a quarter of its health (so an execute
-//! lands), an ally beside it for spells on a friend, full resources, and
+//! lands; an interrupt finds it casting), an ally beside it for spells on a friend, full resources, and
 //! for a class that opens anchors, one of its own beside the enemy (a
 //! Riftcaller's Tear). The cast goes through the practice round's own
 //! inputs, so the look plays from the real events. `]` and `[` step
 //! through the looks, Space holds the current one.
 use arena_sim::anchors::{Anchor, AnchorKind};
 use arena_sim::area::{Centre, Shape};
-use arena_sim::arena::{ActorInput, Arena, CastAction, Position};
+use arena_sim::arena::{ActiveCastState, ActorInput, Arena, CastAction, Position};
 use arena_sim::classes::Class;
 use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellId, SpellTarget, SpellType};
@@ -309,8 +309,15 @@ pub(crate) fn seat(
     // The enemy of one that opens an anchor holds one too: both sides' edges
     // are seen at once.
     let opened = opens(entry.spell).filter(|_| !staging.foe);
+    // An interrupt lands only on a cast, and draws nothing without one
+    // (Unthread): the one struck is of the caster's class, and casting.
+    let interrupts = entry.spell.definition().interrupt_lockout_ticks() > 0;
+    let cut = timed(entry.class).filter(|_| interrupts);
     if opened.is_some() {
         classes[1] = entry.class;
+    }
+    if cut.is_some() {
+        classes[struck] = entry.class;
     }
     let mut fresh = Practice::seated(map, classes);
     let mut fighters = fresh.arena.fighters().to_vec();
@@ -370,6 +377,16 @@ pub(crate) fn seat(
         }
     }
     fighters[struck].health = fighters[struck].max_health() / 4;
+    fighters[struck].active_cast = cut.map(|spell| {
+        let total_ticks = spell.definition().cast_ticks;
+        ActiveCastState {
+            spell,
+            target: Some(caster),
+            point: None,
+            remaining_ticks: total_ticks,
+            total_ticks,
+        }
+    });
     // A spell that uses an anchor finds one of the caster's own beside the
     // enemy; the others are shown without its glow next to theirs.
     if entry.spell.definition().anchor.is_some()
@@ -506,6 +523,18 @@ fn view(view: View, caster: Vec3, target: Vec3) -> Transform {
             Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
         }
     }
+}
+
+/// The first spell of `class` cast over time at an enemy.
+fn timed(class: Class) -> Option<SpellId> {
+    let data = CombatData::embedded().class_of(class)?;
+    data.abilities
+        .iter()
+        .filter_map(|ability| SpellId::from_key(&ability.id))
+        .find(|spell| {
+            let spell = spell.definition();
+            spell.cast_ticks > 0 && spell.target == SpellTarget::Enemy
+        })
 }
 
 /// How far an area centred on its caster reaches, if `spell` has one.
@@ -1049,6 +1078,15 @@ mod tests {
             } else {
                 assert_eq!(gap, 9_000);
             }
+            // An interrupt finds a cast to cut, lasting past its own.
+            let casting = fighters[1].active_cast.map(|cast| cast.remaining_ticks);
+            assert_eq!(
+                casting.is_some(),
+                entry.look == "unthread",
+                "{}",
+                entry.look
+            );
+            assert!(casting.is_none_or(|left| u64::from(left) > arena_sim::TICKS_PER_SECOND));
             // Brimming lights only in its own loop.
             let flux = fighters[0].resources.as_slice()[0];
             assert_eq!(

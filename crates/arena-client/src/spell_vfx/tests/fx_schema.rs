@@ -26,8 +26,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     // An emitter, a look, a moment and the assets each refuse a key they
     // do not know, naming it.
     let errors = refused(
-        "[emitters.rc-hand-glow]\nkind = \"sprite\"",
-        "[emitters.rc-hand-glow]\nkind = \"sprite\"\nglitter = 2",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"\nglitter = 2",
     );
     mentions(&errors, &["glitter"]);
     let errors = refused(
@@ -52,8 +52,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["stealth"]);
     let errors = refused(
-        "[emitters.rc-hand-glow]\nkind = \"sprite\"",
-        "[emitters.rc-hand-glow]\nkind = \"strand\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"",
+        "[emitters.rb-palm-core]\nkind = \"strand\"",
     );
     mentions(&errors, &["strand"]);
 }
@@ -63,25 +63,25 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     let cases: [(&str, &str, &[&str]); 9] = [
         // A size curve of more than four keys, a negative size.
         (
-            "size = [0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\nbrightness = [1.6, 3.2]",
-            &["rc-hand-glow", "size"],
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            &["rb-palm-core", "size"],
         ),
         (
-            "size = [0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            "size = [-0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            &["rc-hand-glow", "size"],
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [-0.3, 0.65]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            &["rb-palm-core", "size"],
         ),
         // Brightness past the HDR ceiling, an alpha past 1, a dissolve past 1.
         (
-            "size = [0.3, 0.65]\nbrightness = [1.6, 3.2]",
-            "size = [0.3, 0.65]\nbrightness = [1.6, 99.0]",
-            &["rc-hand-glow", "brightness"],
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [1.6, 99.0]",
+            &["rb-palm-core", "brightness"],
         ),
         (
-            "color = [\"sky-1\"]\nhot = \"glow\"\nalpha = [0.55]",
-            "color = [\"sky-1\"]\nhot = \"glow\"\nalpha = [1.5]",
-            &["rc-away-veil", "alpha"],
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.62]",
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [1.5]",
+            &["ew-dark", "alpha"],
         ),
         (
             "brightness = [4.5, 3.0, 0.0]\ndissolve = [0.0, 0.25, 0.9]",
@@ -95,9 +95,9 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
             &["sl-gather-sparks", "rate"],
         ),
         (
-            "rate = 16\nlife = [0.36, 0.42]",
-            "rate = 16\nlife = [0.0, 0.42]",
-            &["rc-hand-motes", "life"],
+            "rate = 70\nlife = [0.04, 0.055]",
+            "rate = 70\nlife = [0.0, 0.055]",
+            &["rb-gather-sparks", "life"],
         ),
         (
             "burst = 12\nlife = [0.2, 0.4]",
@@ -129,10 +129,10 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
 fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     // A sprite no layer of the texture holds: a missing texture.
     let errors = refused(
-        "kind = \"sprite\"\nsprite = \"glow\"\nat = \"hand\"",
-        "kind = \"sprite\"\nsprite = \"lens-flare\"\nat = \"hand\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"flash\"",
+        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"lens-flare\"",
     );
-    mentions(&errors, &["rc-hand-glow", "lens-flare"]);
+    mentions(&errors, &["rb-palm-core", "lens-flare"]);
     // A layer list that does not start with the noise, a repeated layer.
     let errors = refused(
         "layers = [\"noise\", \"glow\",",
@@ -164,21 +164,21 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     mentions(&errors, &["teapot"]);
     // A look running an emitter that does not exist; an emitter no look runs.
     let errors = refused(
-        "aura = { emit = [\"rc-slow-motes\"] }",
-        "aura = { emit = [\"rc-slow-glitter\"] }",
+        "aura = { emit = [\"rs-drag-floor\", \"rs-drag-ring\", \"rs-drag-glass\"] }",
+        "aura = { emit = [\"rs-drag-floor\", \"rs-drag-ring\", \"rs-drag-glitter\"] }",
     );
-    mentions(&errors, &["repulse-seam", "rc-slow-glitter"]);
-    mentions(&errors, &["rc-slow-motes", "no look"]);
+    mentions(&errors, &["repulse-seam", "rs-drag-glitter"]);
+    mentions(&errors, &["rs-drag-glass", "no look"]);
     // A colour that is no swatch.
     let errors = refused(
-        "color = [\"night-8\", \"night-6\"]",
-        "color = [\"night-8\", \"#ff00ff\"]",
+        "color = [\"night-3\"]\nhot = \"sky-7\"",
+        "color = [\"#ff00ff\"]\nhot = \"sky-7\"",
     );
-    mentions(&errors, &["rc-repulse-dust", "#ff00ff"]);
+    mentions(&errors, &["rs-shards", "#ff00ff"]);
     // A cast's progress drives nothing but the cast.
     let errors = refused(
         "aura = { emit = [\"rc-bend-motes\"] }",
-        "aura = { emit = [\"rc-bend-motes\", \"rc-hand-glow\"] }",
+        "aura = { emit = [\"rc-bend-motes\", \"rb-palm-core\"] }",
     );
     mentions(&errors, &["bent-haven", "progress"]);
     // One id in both forms.

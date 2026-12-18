@@ -81,18 +81,28 @@ with the faster recipe (2026-12-14). What is implemented:
     of air draw in on the target from all round; then space snaps shut
     along one thin upright line of white light through it, fire shearing
     off its edges; a thread of light hangs a moment over the split floor.
-  - *Unthread*: a thin white thread drawn tight to the target; cold sparks
-    and seams as the cast snaps.
-  - *Pocket Fold*: seams crack about the target; a turning shell of folded
-    space with motes rising inside for the 3 s stun.
-  - *Elsewhere*: a slow pale orb arcing high; a patchy dark veil and loose
-    wisps over the target while incapacitated.
-  - *Soundless Rift*: a small ring snapping shut at the throat and turning
-    there quick for the 3 s silence.
-  - *Stretched Mile*: a pale grain with a streak behind it; long streaks on
-    the floor and a faint ring about the feet while slowed.
-  - *Repulse Seam*: a ring and a wave of dust swept out through the 6 m;
-    ribbons behind those thrown; quick motes at their feet while slowed.
+  - *Unthread*: a hair of white light drawn tight from the hand to the
+    target, the thinnest, fastest flight of the kit; the cast is cut across
+    by one level line and its threads thrown loose, the line fraying away
+    behind. The lockout itself draws no mark (it is no aura).
+  - *Pocket Fold*: straight creases fall in on the target and lock; it
+    stands in a four-edged crystal of dark glass, a point over its head, for
+    the 3 s stun, the loudest mark of the kit's control.
+  - *Elsewhere*: nothing flies: glass slivers and bent air gather small
+    between the hands while a ragged black tear draws in round the target
+    as the 1.7 s cast fills; the hands clench and it snaps shut. The target
+    stands half in the torn dark, broken glass round its edge, while
+    incapacitated.
+  - *Soundless Rift*: black glass slivers snap in round the throat and a dark
+    band shuts over the mouth, cold light at its two edges; it stays there,
+    under the eyes, for the 3 s silence.
+  - *Stretched Mile*: the floor from caster to target is pulled into one long
+    dark seam that fades where it lies; while slowed, dark seams with thin
+    lit cracks lie drawn out ahead of the target, the way it faces.
+  - *Repulse Seam*: a black seam tears open on the caster and a ragged front of
+    black glass and dark dust runs out through the whole 6 m, bent air
+    with it, cracks lighting across the floor; those thrown trail torn
+    glass and dust, and a broken ring drags at their feet while slowed.
   - *Misplace*: a wound of black glass snaps open and shut on the enemy
     where it stood, and the Tear shuts behind it as it comes out, dust and
     broken glass drawn in at the one and thrown out at the other; split
