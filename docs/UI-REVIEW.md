@@ -942,3 +942,13 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **From behind.** A tear at each fist shows on both sides of the caster until the fists meet.
 - **After.** Smoke and dust gone in about a second, the thread of light in about as long; the crack in the floor cools by 2.6 s.
 - **WebGL2.** Nothing bends there; the tears alone must carry the close.
+
+2026-12-18: **pending human review.** The Tear and the four spells round it ([ADR 0136](decisions/0136-the-tear.md), the user's approved concept "standing" with four changes): the Tear is a slim wound of broken black glass with a violet night inside. Open the VFX lab (`?vfxlab=riftcaller`) and play a Riftcaller in practice, in both the WebGPU and WebGL2 builds (docs/BROWSER.md scenario 91). Check:
+
+- **Whose it is.** At game distance and from every side, teal for your team and ember for the other, also with several standing, on pale and on shaded floor. Violet is only inside.
+- **Another place.** Walk round one: the stars, the mist and the night slide against each other, and the outline changes; it is never a flat card.
+- **Rough enough.** The glass and the splinters look like broken rock, not like a smooth dark frame.
+- **Calm.** Standing, it does not draw the eye from the fight. Too quiet, or too bright?
+- **Going through.** Stepthrough and Misplace: the same wound where the body stood and where it comes out; does the link between the two places read without a line?
+- **Seam Collapse.** The marked floor is the true 5 m; the 0.4 s is enough to see it, for both teams; the crush feels heavy.
+- **Performance.** The `?debug` panel with six Tears in view: no frame rate drop.

@@ -309,6 +309,8 @@ pub(crate) struct Effects {
     /// The second-generation effects (ADR 0130): the particle pool and
     /// this frame's sprites and meshes.
     pub(crate) fx: Fx,
+    /// The ground anchors drawn and their bursts (`anchor_markers.rs`).
+    pub(crate) rifts: crate::anchor_markers::Rifts,
     /// What was drawn since the sounds last listened (ADR 0135).
     pub(crate) moments: Vec<crate::audio::Moment>,
     /// How long each unit's animation stays frozen by a blow, in seconds,
@@ -398,6 +400,7 @@ impl Effects {
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
+            rifts: Default::default(),
             moments: Vec::new(),
         }
     }
@@ -1307,6 +1310,13 @@ pub(crate) fn on_displaced(
             age: 0.0,
         },
     );
+    // Through one of its caster's anchors (Stepthrough, Misplace).
+    let arena = &practice.arena;
+    if let Some(used) = spell.spell().anchor.filter(|used| used.consume) {
+        let hostile = arena.team(actor.unwrap_or(target)) != arena.team(0);
+        let path = (world(from), world(to));
+        practice.vfx.rifts.pass(used.kind, hostile, path);
+    }
 }
 
 /// Pushes a lightning bolt, dropping the oldest past the registry's cap.
@@ -1838,6 +1848,16 @@ fn fx_ground(
     true
 }
 
+/// The radius (mm) of the circle `spell` reaches: round each anchor, for
+/// one that uses them.
+pub(crate) fn circle(spell: SpellId) -> Option<u32> {
+    use arena_sim::area::Shape;
+    match spell.spell().area.as_ref()?.shape {
+        Shape::Circle { radius, .. } => Some(radius),
+        _ => None,
+    }
+}
+
 /// A seed for `look` at `point`, so two areas or anchors differ.
 fn place_seed(point: Vec3) -> u32 {
     hash(
@@ -2344,16 +2364,7 @@ fn build_rest(
                 break 'anchors;
             }
             let look = registry.look(flare.spell);
-            let radius = flare
-                .spell
-                .spell()
-                .area
-                .as_ref()
-                .and_then(|area| match area.shape {
-                    arena_sim::area::Shape::Circle { radius, .. } => Some(radius),
-                    _ => None,
-                });
-            let (Some(part), Some(radius_mm)) = (look.parts.ground, radius) else {
+            let (Some(part), Some(radius_mm)) = (look.parts.ground, circle(flare.spell)) else {
                 continue;
             };
             if fx_ground(
@@ -2380,6 +2391,35 @@ fn build_rest(
             glyphs += 1;
         }
     }
+
+    // Each anchor's opening, closing or crushing at its place (ADR 0136),
+    // for every viewer like the anchor itself; a crush reaches as far as
+    // the spell that flared it does (Seam Collapse's 5 m).
+    practice.vfx.rifts.bursts.retain_mut(|burst| {
+        let Some(look) = registry.anchor_burst(burst.kind, burst.which) else {
+            return false;
+        };
+        let (Some(moments), Some(part)) = (&look.fx, look.parts.impact) else {
+            return false;
+        };
+        let before = burst.age;
+        burst.age += dt;
+        if burst.age * 1000.0 >= part.duration_ms as f32 {
+            return false;
+        }
+        let mut ctx = Ctx::at(burst.at, moments.colors, hash(place_seed(burst.at), 0x7ea2));
+        if let Some(radius_mm) = burst.spell.and_then(circle) {
+            ctx.radius = radius_mm as f32 / 1000.0;
+        }
+        fx.run(
+            registry,
+            &moments.impact,
+            &ctx,
+            (before, burst.age),
+            Run::Once,
+        );
+        true
+    });
 
     // Movement trails: sampled while a spell moves a shown unit, fading
     // once the move ends.

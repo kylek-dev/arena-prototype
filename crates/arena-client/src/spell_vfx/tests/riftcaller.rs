@@ -268,14 +268,26 @@ fn the_riftcallers_signature_looks_have_the_parts_its_kit_file_describes() {
             assert!(impact.emit.len() <= widest, "{}", ability.id);
         }
     }
-    // Every move reads: a teleport or swap streaks along a beam with a
-    // seam at each end, a knockback or pull leaves a ribbon.
-    for id in ["stepthrough", "misplace", "crossing_seam"] {
+    // Every move reads: a swap streaks along a beam with a seam at each end,
+    // a knockback or pull leaves a ribbon. Going through a Tear is a cut
+    // where the body stood and one where it comes out, with nothing drawn
+    // between them (ADR 0136).
+    let trail = fx("crossing_seam").trail.unwrap().emit;
+    assert!(beam(&trail).is_some());
+    for end in ["rc-streak-from", "rc-streak-to"] {
+        assert!(trail.iter().any(|e| e == end));
+    }
+    for id in ["stepthrough", "misplace"] {
         let trail = fx(id).trail.unwrap().emit;
-        assert!(beam(&trail).is_some(), "{id}");
-        for end in ["rc-streak-from", "rc-streak-to"] {
-            assert!(trail.iter().any(|e| e == end), "{id}");
-        }
+        let at = |place: fx_data::At| {
+            trail
+                .iter()
+                .filter(|id| file.emitters[*id].at == place)
+                .count()
+        };
+        let (from, to) = (at(fx_data::At::From), at(fx_data::At::To));
+        assert!(from >= 3 && to >= 3, "{id}");
+        assert_eq!(from + to, trail.len(), "{id}: no line joins them");
     }
     for id in ["repulse_seam", "seam_collapse"] {
         assert!(fx(id).trail.is_some(), "{id}");
@@ -395,17 +407,42 @@ fn tears_draw_their_seams_for_every_viewer_and_a_flaring_one_its_collapse_ring()
     };
     let bare = drawn_with(without(with_tears(), &[0, 1]), false);
     assert!(bare.is_empty(), "{bare:?}");
-    // The idle Tear: its seam and its violet glow.
+    // The idle Tear bends the air close round it (its wound is drawn by
+    // `anchor_markers.rs`).
     let idle = drawn_with(without(with_tears(), &[1]), false);
-    let mut tear = vec![emitter("rc-tear-seam"), emitter("rc-tear-glow")];
-    tear.sort_unstable();
-    assert_eq!(idle, tear);
-    // Both: the flaring one adds its own and Seam Collapse's ring.
+    assert_eq!(idle, [emitter("te-bend")]);
+    // Both: the flaring one shows the line it will be crushed to. (Its
+    // ring on the floor is `ground_areas::flaring`.)
     let both = drawn_with(with_tears(), false);
-    assert_eq!(both.len(), 5, "{both:?}");
-    assert!(both.contains(&emitter("rc-collapse-circle")));
+    let bends = both.iter().filter(|e| **e == emitter("te-bend")).count();
+    assert_eq!(bends, 2, "{both:?}");
+    assert!(both.contains(&emitter("sc-strain")));
     // Hidden owners change nothing: the rules show Tears to both teams.
     assert_eq!(drawn_with(with_tears(), true), both);
+}
+
+#[test]
+fn a_tear_bursts_as_it_opens_closes_and_is_crushed() {
+    use crate::spell_vfx::registry::AnchorBurst;
+    let tear = AnchorKind::named("tear").unwrap();
+    let burst = |which| {
+        let look = registry().anchor_burst(tear, which).unwrap();
+        file().fx[&look.id].impact.clone().unwrap().emit
+    };
+    let (open, close, crush) = (
+        burst(AnchorBurst::Open),
+        burst(AnchorBurst::Close),
+        burst(AnchorBurst::Crush),
+    );
+    assert!(open != close && close != crush && open != crush);
+    // Crushed by Seam Collapse, the floor within its reach is dragged in.
+    let file = file();
+    let drags = crush.iter().map(|id| &file.emitters[id]);
+    let dragging = |e: &&fx_data::EmitterFile| e.fit && e.direction == fx_data::Direction::In;
+    assert!(drags.filter(dragging).count() >= 2);
+    // A kind with no such looks bursts as nothing.
+    let plain = AnchorKind::named("test_tear").unwrap();
+    assert!(registry().anchor_burst(plain, AnchorBurst::Open).is_none());
 }
 
 #[test]

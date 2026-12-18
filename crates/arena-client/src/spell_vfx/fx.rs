@@ -2337,7 +2337,7 @@ mod tests {
 
     #[test]
     fn a_burst_fires_once_as_its_moment_starts() {
-        let list = [emitter("rc-hit-sparks")];
+        let list = [emitter("sc-hit-sparks")];
         let burst = registry().emitters()[usize::from(list[0])].burst as usize;
         let mut fx = Fx::new(1200, 192, 48);
         // Before it starts, nothing; its first frame, the burst; then none.
@@ -2370,7 +2370,7 @@ mod tests {
         assert_eq!(fx.capacity(), before);
         // Sprites and meshes past their caps a frame are skipped.
         let sprites = [emitter("rc-hand-glow")];
-        let meshes = [emitter("rc-tear-seam")];
+        let meshes = [emitter("rc-streak-beam")];
         for unit in 0..10 {
             fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
             fx.run(registry(), &meshes, &ctx(unit), (0.0, 0.1), Run::Lasting);
@@ -2468,7 +2468,7 @@ mod tests {
             emitter("rc-ash-smoke"),
             emitter("rc-skate-motes"),
         ];
-        let sprites = [emitter("rc-hand-glow"), emitter("rc-tear-glow")];
+        let sprites = [emitter("rc-hand-glow"), emitter("te-bend")];
         let meshes = [emitter("rc-rend-swirl")];
         let shape = Shape {
             // The swirl's size: 240 triangles.

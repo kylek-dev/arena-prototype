@@ -443,7 +443,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
-        .add_plugins(spell_vfx::fx::FxPlugin)
+        .add_plugins((spell_vfx::fx::FxPlugin, anchor_markers::RiftPlugin))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(audio::AudioPlugin)
@@ -698,7 +698,6 @@ fn setup(
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
-    commands.insert_resource(anchor_markers::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
     commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
