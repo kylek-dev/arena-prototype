@@ -56,10 +56,11 @@ def write_glb(doc, binary):
     return struct.pack("<III", GLB_MAGIC, 2, 12 + len(chunks)) + chunks
 
 
-def externalize(doc, binary, folder):
+def externalize(doc, binary, folder, uri_folder=FOLDER):
     """Moves each image held in the binary chunk to `folder` (a Path; one
     file per distinct content) and drops its bytes, re-packing the buffer
-    views that remain. Returns the new (doc, binary) and the files' names."""
+    views that remain. The GLB refers to each as `<uri_folder>/<name>`.
+    Returns the new (doc, binary) and the files' names."""
     images = doc.get("images", [])
     moved = {}
     for image in images:
@@ -76,7 +77,7 @@ def externalize(doc, binary, folder):
         moved[image["bufferView"]] = name
         image.pop("bufferView")
         image.pop("mimeType")
-        image["uri"] = f"{FOLDER}/{name}"
+        image["uri"] = f"{uri_folder}/{name}"
     if not moved:
         return doc, binary, []
     # Keep the other views, 4-byte aligned, and renumber what points at them.

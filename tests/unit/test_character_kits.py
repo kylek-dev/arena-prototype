@@ -211,6 +211,49 @@ class KitTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     k.prebuilt(out, source)
 
+    def test_browser_kits_load_their_images_as_files_not_one_long_decode(self):
+        jpeg, png = b'\xff\xd8kit colour\xff\xd9', b'\x89PNG\r\n\x1a\nkit brows'
+        positions = struct.pack('<9f', 0, 0, 0, 1, 0, 0, 0, 1, 0)
+        binary = bytearray(positions)
+        views = [{'buffer': 0, 'byteOffset': 0, 'byteLength': len(positions)}]
+        for blob in (jpeg, png):
+            binary.extend(b'\0' * (-len(binary) % 4))
+            views.append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(blob)})
+            binary.extend(blob)
+        document = {'asset': {'version': '2.0'}, 'buffers': [{'byteLength': len(binary)}],
+                    'bufferViews': views,
+                    'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': 3, 'type': 'VEC3'}],
+                    'images': [{'name': 'Skin', 'mimeType': 'image/jpeg', 'bufferView': 1},
+                               {'name': 'Brows', 'mimeType': 'image/png', 'bufferView': 2}]}
+        with tempfile.TemporaryDirectory() as temp:
+            source, out = Path(temp) / 'source', Path(temp) / 'out'
+            out.mkdir()
+            for kit in ('hero-male', 'hero-female'):
+                folder = source / kit
+                folder.mkdir(parents=True)
+                (folder / 'kit.json').write_text(json.dumps({
+                    'id': kit, 'ancestry': 'human', 'body': kit.split('-')[1], 'sole': 0.0,
+                    'path': f'characters/kits/{kit}.glb', 'regions': [], 'groups': {},
+                    'materials': {}}))
+                (folder / f'{kit}.glb').write_bytes(
+                    k.share_textures.write_glb(json.loads(json.dumps(document)), bytes(binary)))
+            stale = out / k.IMAGES / 'old.jpg'
+            stale.parent.mkdir()
+            stale.write_bytes(b'old')
+            self.assertEqual(len(k.prebuilt(out, source)), 2)
+            # The source GLBs keep their images; the shipped ones point at files beside them,
+            # one per distinct image however many kits share it.
+            self.assertIn(jpeg, (source / 'hero-male' / 'hero-male.glb').read_bytes())
+            files = {p.name: p.read_bytes() for p in (out / k.IMAGES).iterdir()}
+            self.assertEqual(sorted(files.values()), sorted([jpeg, png]))
+            for kit in ('hero-male', 'hero-female'):
+                shipped, data = k.share_textures.read_glb((out / f'{kit}.glb').read_bytes())
+                uris = [image['uri'] for image in shipped['images']]
+                self.assertEqual([files[uri.split('/')[1]] for uri in uris], [jpeg, png])
+                self.assertTrue(all(uri.startswith(f'{k.IMAGES}/') for uri in uris))
+                self.assertNotIn(jpeg, data)
+                self.assertEqual(data[:len(positions)], positions, 'geometry survives')
+
     def test_only_finished_kits_ship_by_default(self):
         self.assertEqual(k.SHIPPED, ())
         with tempfile.TemporaryDirectory() as tmp:

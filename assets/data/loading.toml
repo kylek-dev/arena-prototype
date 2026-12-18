@@ -11,3 +11,25 @@
 # Hub models loading at once. Each is fetched, parsed and has its textures
 # decoded before the next one starts in its place. At least 1.
 hub_models_at_once = 2
+
+# The user's report of 2026-12-17: the audio still crackled in every app
+# while the game loaded, and LatencyMon blamed the GPU driver (nvlddmkm.sys
+# and dxgkrnl.sys deferred procedure calls of up to a millisecond) starving
+# the USB audio interface. Bursts of new GPU textures and buffers are what
+# make that driver work, so these spread them over frames.
+
+# Texture data sent to the GPU in one frame, in KiB. Textures past it wait
+# for the next frame. One texture always goes, however large: the biggest
+# are the sky's six 1024 x 1024 faces (25 MB) and a 2048 x 2048 colour map
+# with its mips (22 MB). 0 for no limit.
+texture_upload_kib_per_frame = 8192
+
+# Mesh vertex and index data shares a few large GPU buffers ("slabs"), one
+# per vertex layout, that grow as meshes arrive: each growth makes a new,
+# bigger buffer and copies the old one into it. Bevy starts them at 1 MiB
+# and grows them by half each time: the town's largest layout, about 77 MiB,
+# grew eleven times while its models arrived, each a fresh allocation and a
+# copy of everything before it. Starting at 4 MiB and doubling takes five.
+mesh_slab_start_mib = 4
+# Each growth multiplies the slab by this. More than 1.
+mesh_slab_growth = 2.0

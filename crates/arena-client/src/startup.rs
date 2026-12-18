@@ -51,6 +51,8 @@ pub(crate) struct Renderer {
     frame: u64,
     pending: usize,
     pipelines: usize,
+    /// Uploads and new pipelines while a warmup watched (`?debug`).
+    gpu: crate::loading::GpuLoad,
 }
 
 #[derive(Resource, Default)]
@@ -76,6 +78,9 @@ pub struct State {
     /// assets were done: the camera keeps turning through the headings on
     /// them, so work outstanding in one direction cannot hold it in another.
     busy: u32,
+    /// What loading sent to the GPU, for `?debug` (the user's report of
+    /// 2026-12-17: bursts of it starved their audio).
+    gpu: crate::loading::GpuLoad,
 }
 
 /// Quiet frames a warmup needs: the four views of the sweep, then home.
@@ -153,7 +158,7 @@ impl State {
 
     pub fn json(&self) -> String {
         format!(
-            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}}}}"#,
+            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}},"gpu":{}}}"#,
             if self.phase.is_empty() {
                 "assets"
             } else {
@@ -176,6 +181,7 @@ impl State {
                 .warmup
                 .as_ref()
                 .is_some_and(|warmup| warmup.timed_out),
+            self.gpu.json(),
         )
     }
 
@@ -303,6 +309,7 @@ pub(crate) fn update(
     server: Res<AssetServer>,
     mips: Option<Res<crate::textures::MipQueue>>,
 ) {
+    state.gpu = render.gpu;
     let (textures_loaded, textures_total) = textures.progress();
     let character_done = character.status() != "loading";
     state.loaded = textures_loaded + usize::from(sky.ready()) + usize::from(character_done);
@@ -336,6 +343,7 @@ fn inspect_renderer(
     pipelines: Res<PipelineCache>,
     images: Res<RenderAssets<GpuImage>>,
     meshes: Res<RenderAssets<RenderMesh>>,
+    uploads: Option<Res<crate::loading::FrameUploads>>,
 ) {
     if !main.get_resource::<State>().is_some_and(State::watching) {
         return;
@@ -375,7 +383,13 @@ fn inspect_renderer(
     let mut report = main.resource_mut::<Renderer>();
     report.frame += 1;
     report.pending = pending;
-    report.pipelines = pipelines.pipelines().count();
+    // The last render frame's: pipelines are created all at once in it.
+    let count = pipelines.pipelines().count();
+    let created = count.saturating_sub(report.pipelines) as u64;
+    report.pipelines = count;
+    report
+        .gpu
+        .add(uploads.as_deref().copied().unwrap_or_default(), created);
 }
 
 #[cfg(test)]
@@ -424,6 +438,10 @@ mod tests {
         assert_eq!(distinct, expected);
         assert!(state.json().contains(r#""ready":true"#));
         assert!(state.json().contains(r#""warm":1.00"#), "{}", state.json());
+        // What loading sent to the GPU rides along for `?debug`.
+        let json: serde_json::Value = serde_json::from_str(&state.json()).unwrap();
+        assert_eq!(json["gpu"]["maxFrameBytes"], 0);
+        assert_eq!(json["gpu"]["maxFramePipelines"], 0);
         assert!(!state.timed_out);
         state.advance(false, false, Renderer::default(), DT);
         assert!(

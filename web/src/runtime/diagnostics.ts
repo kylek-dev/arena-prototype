@@ -1,6 +1,7 @@
 import { createStore } from "../state/store";
 import { FrameTiming } from "../domain/frame-timing";
 import { LoadingTrace } from "../domain/loading-trace";
+import type { GpuLoad } from "../bridge/snapshot";
 export const debugEnabled = new URLSearchParams(location.search).has("debug");
 export const diagnosticsVisible = createStore(debugEnabled);
 const started = performance.now();
@@ -41,13 +42,22 @@ export function recordPhase(name: string) {
   loading.phase(name, performance.now());
   if (loading.ready) stopLongTasks();
 }
+/** What the engine last said loading sent to the GPU (the user's report of
+ * 2026-12-17: bursts of uploads kept the GPU driver busy and their audio
+ * crackled); null from older engines. */
+let gpu: GpuLoad | null = null;
 /** The engine's startup report from a state: its phase, or ready. */
-export function recordStartup(startup: { phase: string; ready: boolean } | undefined) {
-  if (startup) recordPhase(startup.ready ? "ready" : startup.phase);
+export function recordStartup(
+  startup: { phase: string; ready: boolean; gpu?: GpuLoad } | undefined,
+) {
+  if (!startup) return;
+  recordPhase(startup.ready ? "ready" : startup.phase);
+  if (startup.gpu) gpu = startup.gpu;
 }
-/** How loading went so far (final once `ready` is among its phases). */
+/** How loading went so far (final once `ready` is among its phases), and
+ * what it sent to the GPU, the hub's loading included. */
 export function loadingSummary() {
-  return loading.summary(performance.now());
+  return { ...loading.summary(performance.now()), gpu };
 }
 export function recordState(frame?: number) {
   const now = performance.now();

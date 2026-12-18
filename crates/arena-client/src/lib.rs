@@ -24,6 +24,7 @@ mod hub;
 mod humanoid;
 mod lighting;
 mod lightning;
+mod loading;
 mod nameplates;
 mod network;
 mod occlusion;
@@ -432,6 +433,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<hub::HealingShades>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
+        .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(spell_vfx::fx::FxPlugin)
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
@@ -507,6 +509,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_systems(
             PostUpdate,
             (
+                // Before the render world sees this frame's new images.
+                textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
                 publish
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems),

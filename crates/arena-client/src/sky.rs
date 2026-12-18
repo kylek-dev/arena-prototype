@@ -28,6 +28,11 @@ impl Sky {
     pub(crate) fn ready(&self) -> bool {
         self.done
     }
+    /// Whether `id` is the sky's image, not yet viewed as a cube: it is
+    /// kept from the GPU until then (`textures::hold_until_prepared`).
+    pub(crate) fn waiting(&self, id: AssetId<Image>) -> bool {
+        !self.done && self.image.id() == id
+    }
     pub(crate) fn load(server: &AssetServer) -> Self {
         let image = server
             .load_builder()
@@ -55,6 +60,7 @@ pub(crate) fn attach(
     server: Res<AssetServer>,
     mut sky: ResMut<Sky>,
     mut images: ResMut<Assets<Image>>,
+    mut held: ResMut<crate::textures::MipQueue>,
     cameras: Query<Entity, With<Camera3d>>,
 ) {
     if sky.done {
@@ -72,6 +78,8 @@ pub(crate) fn attach(
         return;
     };
     make_cube(&mut image);
+    // Sent to the GPU once, as a cube (it was 25 MB twice).
+    held.release(&mut image, sky.image.id());
     // The lit floor's bounce, a warm sand: what walls and undersides see
     // below the horizon in place of the painted sky's dark underside.
     let ground = crate::palette::color(crate::palette::SAND_6)
