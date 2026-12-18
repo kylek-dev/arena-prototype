@@ -3,7 +3,8 @@ MIT License
 Copyright (c) 2026 Arena Prototype contributors
 
 Applies to the newly authored strafe motion curves and animation-carrier
-geometry in universal-strafes.glb. The reference humanoid skeleton and
+geometry in universal-strafes.glb. Also to the newly authored casting
+motion curves in casting/*.glb. The reference humanoid skeleton and
 baseline idle pose are by Quaternius under CC0 1.0; see README.md.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
