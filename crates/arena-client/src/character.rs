@@ -254,7 +254,6 @@ impl CharacterModel {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 /// Whether a kit part is too small, or sits too deep in the head, for its
 /// shadow to show: the eyes (inside the head, six primitives), the brows
 /// and the stubble (flat on the face). Each would otherwise be drawn again
@@ -264,6 +263,7 @@ pub(crate) fn casts_no_shadow(part: &str) -> bool {
     part == "Eyes" || part.starts_with("Brows_") || part == "Beard_Stubble"
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn on_ready(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
