@@ -5,15 +5,14 @@
 //! casts and completions. `character_animation` drives the clips this picks.
 use arena_sim::{TICKS_PER_SECOND, arena::ActiveCastState};
 
-use crate::{armed_clips, character_animation::Clip, spell_vfx::registry::ClipName};
+use crate::{character_animation::Clip, spell_vfx::registry::ClipName};
 
 /// One performance and its authored times (s), as keyed in
 /// `scripts/blender/cast_clip_keys.py`.
 #[derive(Debug, PartialEq)]
 pub(crate) struct SpellClip {
     pub name: ClipName,
-    /// `None` for a strike that only instant spells and swings ask for.
-    pub charge: Option<Clip>,
+    pub charge: Clip,
     pub release: Clip,
     /// The charge gathers until `hold.0`, then loops `hold` for any length:
     /// its two ends are the same pose.
@@ -21,17 +20,16 @@ pub(crate) struct SpellClip {
     /// The release's strike pose: the projectile has just left the hand.
     pub strike: f32,
     /// The release has read by here: a caster who runs off, or casts
-    /// again, leaves the recovery. One that plays over the gait
-    /// (`armed_clips`) is not left for a run.
+    /// again, leaves the recovery.
     pub free: f32,
     /// The release is back at Idle's first pose.
     pub length: f32,
 }
 
-pub(crate) const SPELL_CLIPS: [SpellClip; 11] = [
+pub(crate) const SPELL_CLIPS: [SpellClip; 3] = [
     SpellClip {
         name: ClipName::CastThrow,
-        charge: Some(Clip::ThrowCharge),
+        charge: Clip::ThrowCharge,
         release: Clip::ThrowRelease,
         hold: (0.6, 1.8),
         strike: 0.067,
@@ -40,7 +38,7 @@ pub(crate) const SPELL_CLIPS: [SpellClip; 11] = [
     },
     SpellClip {
         name: ClipName::CastHeavy,
-        charge: Some(Clip::HeavyCharge),
+        charge: Clip::HeavyCharge,
         release: Clip::HeavyRelease,
         hold: (1.0, 2.6),
         strike: 0.067,
@@ -49,40 +47,14 @@ pub(crate) const SPELL_CLIPS: [SpellClip; 11] = [
     },
     SpellClip {
         name: ClipName::CastCrush,
-        charge: Some(Clip::CrushCharge),
+        charge: Clip::CrushCharge,
         release: Clip::CrushRelease,
         hold: (0.45, 1.65),
         strike: 0.067,
         free: 0.32,
         length: 1.0,
     },
-    strike(ClipName::DaggerRight, Clip::SlashRight, 0.56),
-    strike(ClipName::DaggerLeft, Clip::SlashLeft, 0.56),
-    strike(ClipName::DaggerBoth, Clip::SlashBoth, 0.62),
-    strike(ClipName::DaggerFinisher, Clip::Finisher, 0.95),
-    strike(ClipName::DaggerToss, Clip::Toss, 0.6),
-    strike(ClipName::DaggerReel, Clip::Reel, 0.8),
-    strike(ClipName::DaggerGuard, Clip::Guard, 0.9),
-    SpellClip {
-        charge: Some(Clip::CallCharge),
-        hold: (0.4, 1.5),
-        ..strike(ClipName::DaggerCall, Clip::CallRelease, 0.8)
-    },
 ];
-
-/// A dagger strike (`scripts/blender/dagger_clip_keys.py`): wound up on its
-/// first frame.
-const fn strike(name: ClipName, release: Clip, length: f32) -> SpellClip {
-    SpellClip {
-        name,
-        charge: None,
-        release,
-        hold: (0.0, 0.0),
-        strike: 0.067,
-        free: 0.3,
-        length,
-    }
-}
 
 /// The performance `name` asks for; `None` for the shared strike and cast.
 pub(crate) fn named(name: ClipName) -> Option<&'static SpellClip> {
@@ -109,10 +81,7 @@ fn gather_speed(clip: &SpellClip, left: u32, total: u32) -> f32 {
 /// Where a charge at `time` goes on from: past its hold's end, the same
 /// pose a loop earlier. `None` while it need not move.
 pub(crate) fn held(clip: Clip, time: f32) -> Option<f32> {
-    let (start, end) = SPELL_CLIPS
-        .iter()
-        .find(|spell| spell.charge == Some(clip))?
-        .hold;
+    let (start, end) = SPELL_CLIPS.iter().find(|spell| spell.charge == clip)?.hold;
     (time >= end).then(|| start + (time - start).rem_euclid(end - start))
 }
 
@@ -133,8 +102,6 @@ pub(crate) struct Frame {
 pub(crate) struct Pose {
     pub clip: Clip,
     pub speed: f32,
-    /// Where in the clip it is (s).
-    pub time: f32,
     pub started: bool,
 }
 
@@ -165,25 +132,23 @@ impl Performance {
             *time += frame.dt;
             // Its recovery is planted: it cannot carry a moving body, and
             // the next cast's charge takes over from it.
-            let runs = frame.moving && armed_clips::layer(clip.release).is_none();
-            let leaves = (runs || frame.cast.is_some()) && *time >= clip.free;
+            let leaves = (frame.moving || frame.cast.is_some()) && *time >= clip.free;
             if *time >= clip.length || leaves {
                 self.release = None;
             }
         }
-        if let Some((clip, time)) = self.release {
+        if let Some((clip, _)) = self.release {
             self.charge = None;
             return Some(Pose {
                 clip: clip.release,
                 speed: 1.0,
-                time,
                 started,
             });
         }
-        let Some((clip, charge, cast)) = frame.cast.and_then(|(name, cast)| {
-            let clip = name.and_then(named)?;
-            Some((clip, clip.charge?, cast))
-        }) else {
+        let Some((clip, cast)) = frame
+            .cast
+            .and_then(|(name, cast)| Some((name.and_then(named)?, cast)))
+        else {
             self.charge = None;
             return None;
         };
@@ -200,10 +165,9 @@ impl Performance {
                 started = true;
             }
         }
-        self.charge.map(|(_, speed, time)| Pose {
-            clip: charge,
+        self.charge.map(|(clip, speed, _)| Pose {
+            clip: clip.charge,
             speed,
-            time,
             started,
         })
     }
@@ -213,7 +177,7 @@ impl Performance {
 /// is a performance's: a release snaps off the charge it continues; an
 /// interrupted charge and a left recovery ease out.
 pub(crate) fn blend_ms(from: Option<Clip>, to: Clip) -> Option<u64> {
-    let charge = |clip| SPELL_CLIPS.iter().any(|spell| spell.charge == Some(clip));
+    let charge = |clip| SPELL_CLIPS.iter().any(|spell| spell.charge == clip);
     let release = |clip| SPELL_CLIPS.iter().any(|spell| spell.release == clip);
     if release(to) {
         Some(35)
@@ -269,43 +233,16 @@ mod tests {
         }
     }
 
-    /// The performances of timed casts, with their charges.
-    fn charged() -> impl Iterator<Item = (&'static SpellClip, Clip)> {
-        SPELL_CLIPS
-            .iter()
-            .filter_map(|clip| Some((clip, clip.charge?)))
-    }
-
-    #[test]
-    fn a_strike_without_a_charge_leaves_a_timed_cast_to_the_shared_gesture() {
-        assert_eq!(charged().count(), 4);
-        let mut body = Performance::default();
-        assert_eq!(body.step(&casting(ClipName::DaggerRight, 45, 45)), None);
-        // Over the gait it is seen to its end, however far the body runs.
-        let running = || Frame {
-            moving: true,
-            ..quiet()
-        };
-        body.step(&asking(ClipName::DaggerRight));
-        let mut seen = 0.0;
-        while let Some(pose) = body.step(&running()) {
-            assert_eq!(pose.clip, Clip::SlashRight);
-            seen += DT;
-            assert!((pose.time - seen).abs() < 1e-4);
-        }
-        assert!(seen > 0.5, "{seen}");
-    }
-
     #[test]
     fn a_charge_is_held_until_the_cast_ends_and_its_release_follows_once() {
-        for (clip, charge) in charged() {
+        for clip in &SPELL_CLIPS {
             let mut body = Performance::default();
             let pose = body.step(&casting(clip.name, 45, 45)).unwrap();
-            assert_eq!((pose.clip, pose.started), (charge, true));
+            assert_eq!((pose.clip, pose.started), (clip.charge, true));
             // However long the cast lasts (pushback): never started over.
             for _ in 0..600 {
                 let pose = body.step(&casting(clip.name, 20, 45)).unwrap();
-                assert_eq!((pose.clip, pose.started), (charge, false));
+                assert_eq!((pose.clip, pose.started), (clip.charge, false));
             }
             let pose = body.step(&asking(clip.name)).unwrap();
             assert_eq!((pose.clip, pose.started), (clip.release, true));
@@ -357,7 +294,7 @@ mod tests {
             assert!((throw.strike..throw.length).contains(&seen), "{seen}");
             assert_eq!(
                 after.map(|pose| pose.clip),
-                throw.charge.filter(|_| !moving)
+                (!moving).then_some(throw.charge)
             );
         }
     }
@@ -398,11 +335,11 @@ mod tests {
 
     #[test]
     fn a_held_charge_loops_its_hold_only() {
-        for (clip, charge) in charged() {
+        for clip in &SPELL_CLIPS {
             let (start, end) = clip.hold;
-            assert_eq!(held(charge, start * 0.5), None);
-            assert_eq!(held(charge, end - 0.01), None);
-            let wrapped = held(charge, end + 0.02).unwrap();
+            assert_eq!(held(clip.charge, start * 0.5), None);
+            assert_eq!(held(clip.charge, end - 0.01), None);
+            let wrapped = held(clip.charge, end + 0.02).unwrap();
             assert!((wrapped - start - 0.02).abs() < 1e-4);
             assert_eq!(held(clip.release, end + 0.02), None);
         }
@@ -417,27 +354,18 @@ mod tests {
         let mut kits = 0;
         for kit in std::fs::read_dir(root.join("characters/kits")).unwrap() {
             let id = kit.unwrap().file_name().into_string().unwrap();
-            let read = |folder: &str| -> Option<serde_json::Value> {
-                let path = root.join(format!("animations/{folder}/{id}.glb"));
-                let data = std::fs::read(path).ok()?;
-                let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
-                Some(serde_json::from_slice(&data[20..20 + size]).unwrap())
-            };
-            // A kit without the libraries plays the shared clips instead.
-            let (Some(casting), Some(daggers)) = (read("casting"), read("daggers")) else {
+            let path = root.join(format!("animations/casting/{id}.glb"));
+            let Ok(data) = std::fs::read(&path) else {
+                // A kit without a library plays the cast clip instead.
                 continue;
             };
             kits += 1;
-            let clips: Vec<_> = [&casting, &daggers]
-                .iter()
-                .flat_map(|doc| {
-                    let clips = doc["animations"].as_array().unwrap();
-                    clips.iter().map(move |clip| (*doc, clip))
-                })
-                .collect();
+            let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+            let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
+            let clips = doc["animations"].as_array().unwrap();
             assert_eq!(clips.len(), Clip::ALL.len() - Clip::KIT_COUNT, "{id}");
             let length = |clip: Clip| {
-                let (doc, clip) = clips[clip as usize - Clip::KIT_COUNT];
+                let clip = &clips[clip as usize - Clip::KIT_COUNT];
                 clip["samplers"]
                     .as_array()
                     .unwrap()
@@ -449,74 +377,16 @@ mod tests {
                     .fold(0.0, f32::max)
             };
             for spell in &SPELL_CLIPS {
-                let name = |clip: Clip| clips[clip as usize - Clip::KIT_COUNT].1["name"].clone();
-                let release = match spell.release {
-                    Clip::ThrowRelease => "Cast_Throw_Release",
-                    Clip::HeavyRelease => "Cast_Heavy_Release",
-                    Clip::CrushRelease => "Cast_Crush_Release",
-                    Clip::SlashRight => "Dagger_Slash_Right",
-                    Clip::SlashLeft => "Dagger_Slash_Left",
-                    Clip::SlashBoth => "Dagger_Slash_Both",
-                    Clip::Finisher => "Dagger_Finisher",
-                    Clip::Toss => "Dagger_Toss",
-                    Clip::Reel => "Dagger_Reel",
-                    Clip::Guard => "Dagger_Guard",
-                    Clip::CallRelease => "Dagger_Call_Release",
-                    other => panic!("{other:?} is no release"),
-                };
-                assert_eq!(name(spell.release), release, "{id}");
-                // The library's own length, to the frame.
-                assert!((length(spell.release) - spell.length).abs() < 0.018, "{id}");
-                if let Some(charge) = spell.charge {
-                    assert_eq!(name(charge), release.replace("Release", "Charge"), "{id}");
-                    // A tail past the hold, so a slow frame never ends the clip.
-                    assert!(length(charge) >= spell.hold.1 + 0.1, "{id}");
-                }
+                let name = |clip: Clip| clips[clip as usize - Clip::KIT_COUNT]["name"].clone();
+                let stem = format!("{:?}", spell.name).replacen("Cast", "Cast_", 1);
+                assert_eq!(name(spell.charge), format!("{stem}_Charge"), "{id}");
+                assert_eq!(name(spell.release), format!("{stem}_Release"), "{id}");
+                // A tail past the hold, so a slow frame never ends the clip.
+                assert!(length(spell.charge) >= spell.hold.1 + 0.1, "{id}");
+                assert!((length(spell.release) - spell.length).abs() < 1e-3, "{id}");
                 assert!(spell.strike <= 0.08 && spell.strike < spell.free);
             }
         }
         assert!(kits >= 2, "the human kits carry the casting clips");
-    }
-
-    /// The stance's gaits and jump keep the shared clips' lengths, which the
-    /// controller seeks them by (`character::QUATERNIUS_FEMALE`).
-    #[test]
-    fn the_stances_clips_keep_the_shared_clips_times() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        for body in ["male", "female"] {
-            let id = format!("meshy-human-{body}");
-            let lengths = |path: String| -> Vec<f32> {
-                let data = std::fs::read(root.join(path)).unwrap();
-                let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
-                let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
-                let clips = doc["animations"].as_array().unwrap().iter();
-                clips
-                    .map(|clip| {
-                        let samplers = clip["samplers"].as_array().unwrap().iter();
-                        samplers
-                            .map(|sampler| {
-                                let input = sampler["input"].as_u64().unwrap() as usize;
-                                doc["accessors"][input]["max"][0].as_f64().unwrap() as f32
-                            })
-                            .fold(0.0, f32::max)
-                    })
-                    .collect()
-            };
-            let shared = lengths(format!("characters/kits/{id}/{id}.glb"));
-            let daggers = lengths(format!("animations/daggers/{id}.glb"));
-            for clip in [
-                Clip::Forward,
-                Clip::Backward,
-                Clip::Left,
-                Clip::Right,
-                Clip::Jump,
-                Clip::JumpStart,
-                Clip::JumpLand,
-            ] {
-                let armed = crate::armed_clips::Stance::Daggers.clip(clip);
-                let own = daggers[armed as usize - Clip::DaggerIdle as usize];
-                assert!((own - shared[clip as usize]).abs() < 1e-3, "{id} {clip:?}");
-            }
-        }
     }
 }

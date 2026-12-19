@@ -63,8 +63,9 @@ default `../pitborn-assets/audio/` beside the repository.
 | `moonless-hour/aura-end-2` | `9e033910e0869c5fab74d7e7857379cf24623e8f0a2e7016deac2fc470200fe9` | `cdff9606b8f34452047087fbedaa45aa26383a49bffa9d40466ec8bbf7afabfd` |
 | `moonless-hour/release-2` | `51b63f33f25a9e3d624a3ec24ae70cd751d59e6a3038825c4e0b0239dc19c0bd` | `6eb38031fedb6aaa6594d57a70e7a952dc90449a050164d063569d9e27aaee7c` |
 | `moonrun/release-3` | `8260fa6e9af585e18cc49284840e99024ba7bc4e3214f0311b03656ff3c21951` | `d35bbb0ab9c0458ef0090dba344f3d316a14ee837e0cde1098741bc79598aaa3` |
-| `nightblade-swing/hit-1` | `1e15bdc679d704b90fe2efa4a82027c81338bff87a1cbfdcdd775193e90e808e` | `b3039a750fc43297c5579d6add511a6067487057a741cdbd0e41ecbf7ce46ab1` |
-| `nightblade-swing/hit-3` | `efa93ba5930136449c55e604ee78b93036cc900738a489d6823d722b2abfc369` | `0a2e9b9ea94a8acf115f850338a69a2cb35923107e0e607fcf9d89193961b496` |
+| `nightblade-swing/hit-1` | `dd9ddd72da624e9611ce9cc282541cca4e851229d78b42acb99ca9fe3b4a2a7d` | `2b77945604f0af5f997bcf5262958e33d46db4237b434ee6303e9057d49c9185` |
+| `nightblade-swing/hit-2` | `a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02` | `8aa2b404f45233cc9cbc189351f2a35c5a98984bd8b79ad29406946573ecd38b` |
+| `nightblade-swing/hit-3` | `b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `46c79979672c93880ca64a4a5ebf0f040a48119bd4607623d68b9b1526ae1638` |
 | `nightburst/release-2` | `e95328caf2b6869de4dc5157b4acb3a63cf522ab081f09d62f043b0cddee257b` | `ccdc17fac48e4651a71b2cf2311bef5caad9e0e7d005c2f1fcf43c1703b85107` |
 | `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
 | `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
@@ -3133,10 +3134,6 @@ See [reuse instructions, hash, provenance and validation](animations/README.md).
 ### Casting clips (2026-12-17)
 
 `assets/animations/casting/meshy-human-male.glb` and `meshy-human-female.glb`: six original keyframed clips each (a charge and a release for Rift Bolt, Sundering Lance and Fold Shut) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/cast_clips.py`, `cast_clip_keys.py`, Blender 5.3 headless), at the user's request, after concept frames the user approved; no motion capture, generated motion or paid service. New curves MIT; the skeleton and the Idle pose they start from are Quaternius', CC0. See [the casting clips' README](animations/casting/README.md) and [ADR 0134](../docs/decisions/0134-spell-performances.md).
-
-### Dagger clips (2026-12-18)
-
-`assets/animations/daggers/meshy-human-male.glb` and `meshy-human-female.glb`: 17 original keyframed clips each (a stance, gaits, jump and strikes for a dagger in each hand) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/dagger_clips.py`, `dagger_clip_keys.py`, Blender 5.3 headless), at the user's request; no motion capture, generated motion or paid service. New curves MIT; the skeleton, and the gaits' and jump's legs and timing, are Quaternius', CC0. See [the dagger clips' README](animations/daggers/README.md) and [ADR 0138](../docs/decisions/0138-a-stance-and-strikes-for-drawn-weapons.md).
 AI assistance does not establish exclusive rights. Human browser review is
 pending despite numerical checks and Blender pose inspection.
 

@@ -1547,29 +1547,30 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
             glow: file.schools[&ability.school].glow.clone(),
         });
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
-        // Its own performances (ADR 0138): a blade at an enemy strikes, the
-        // shadow is called from between the blades, and the two moves that
+        // A blade at an enemy plays the strike: swept in melee, thrown
+        // from range; a self technique gestures, but the two moves that
         // keep running (no blink or sprint clip yet) play none.
-        let clip = match id {
-            "shadeslip" | "moonrun" => None,
-            "twinfang_cut" => Some(ClipName::DaggerBoth),
-            "gloomscar" => Some(ClipName::DaggerRight),
-            "hollow_rend" | "severed_word" => Some(ClipName::DaggerLeft),
-            "quiet_severance" | "dusk_verdict" | "hiltfall" => Some(ClipName::DaggerFinisher),
-            "crescent_toss" | "pinned_shadows" => Some(ClipName::DaggerToss),
-            "twilight_reel" => Some(ClipName::DaggerReel),
-            "crossed_blades" => Some(ClipName::DaggerGuard),
-            _ => Some(ClipName::DaggerCall),
-        };
-        assert_eq!(look.parts.clip, clip, "{id}");
+        let parts = &look.parts;
+        let at_enemy = ability.target_type == arena_sim::data::TargetType::Enemy;
+        match id {
+            "shadeslip" | "moonrun" => assert_eq!(parts.clip, None, "{id}"),
+            _ if ability.weapon && at_enemy => {
+                assert_eq!(parts.clip, Some(ClipName::Attack), "{id}");
+                assert!(parts.swing.is_some() || parts.projectile.is_some(), "{id}");
+            }
+            _ if ability.target_type == arena_sim::data::TargetType::SelfTarget => {
+                assert_eq!(parts.clip, Some(ClipName::Cast), "{id}");
+            }
+            _ => assert!(parts.clip.is_some(), "{id}"),
+        }
     }
     assert_eq!(seen.len(), class.abilities.len());
-    // Its weapon swings draw its own steel arc and strike with either hand.
+    // Its weapon swings draw its own steel arc and play the strike.
     let blades = registry()
         .swing(NIGHTBLADE)
         .expect("the Nightblade's swings have a look");
     assert!(!SHARED.contains(&blades.id.as_str()) && blades.parts.swing.is_some());
-    assert_eq!(blades.parts.clip, Some(ClipName::DaggerRight));
+    assert_eq!(blades.parts.clip, Some(ClipName::Attack));
     let tint = blades.parts.tint.clone().unwrap();
     assert!(tint.core.starts_with("night-") && tint.glow.starts_with("night-"));
 }
@@ -1722,26 +1723,6 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
 }
 
 #[test]
-fn the_left_hands_swing_is_the_rights_the_other_way_round() {
-    let mut practice = nightblades();
-    for left in [false, true, false] {
-        practice.vfx.swings.clear();
-        practice.vfx.impacts.clear();
-        apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-        assert_eq!(practice.vfx.swings[0].left, left);
-        assert_eq!(practice.vfx.impacts[0].left, left);
-        practice.arena.step(&[]);
-    }
-    // A spell's own strike is drawn as it was written, whichever hand
-    // swung last.
-    practice.vfx.swings.clear();
-    practice.vfx.impacts.clear();
-    let cut = Source::Spell(spell("twinfang_cut"));
-    apply(&mut practice, vec![hit(0, 1, cut)]);
-    assert!(!practice.vfx.swings[0].left && !practice.vfx.impacts[0].left);
-}
-
-#[test]
 fn a_crescent_flies_out_bursts_and_returns_to_the_hand() {
     let toss = spell("crescent_toss");
     let mut practice = nightblades();
@@ -1749,8 +1730,7 @@ fn a_crescent_flies_out_bursts_and_returns_to_the_hand() {
     assert_eq!(practice.vfx.projectiles.len(), 1);
     assert!(!practice.vfx.projectiles[0].back);
     assert!(practice.vfx.impacts.is_empty(), "the burst waits");
-    let asked = practice.vfx.gesture(0).unwrap().clip;
-    assert_eq!(asked, ClipName::DaggerToss);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     frame(&mut practice, 0.01, 0.0);
     assert!(drawn_effects(&practice) > 0);
     // Arrived: the burst starts and the blade turns back.
@@ -1787,20 +1767,7 @@ fn a_nightblade_swing_and_strike_sweep_steel_and_ask_the_strike_clip() {
     assert_eq!(practice.vfx.swings.len(), 1);
     assert_eq!(practice.vfx.swings[0].of, Of::Weapon(NIGHTBLADE));
     assert_eq!(practice.vfx.impacts.len(), 1);
-    let asked = |practice: &Practice| practice.vfx.gesture(0).unwrap().clip;
-    assert_eq!(asked(&practice), ClipName::DaggerRight);
-    // The next swing is the other hand's, and then the first's again.
-    for hand in [ClipName::DaggerLeft, ClipName::DaggerRight] {
-        practice.arena.step(&[]);
-        apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-        assert_eq!(asked(&practice), hand);
-    }
-    // Whoever takes its place opens with the right.
-    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    practice.vfx.forget(0);
-    practice.arena.step(&[]);
-    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    assert_eq!(asked(&practice), ClipName::DaggerRight);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     // Hiltfall: one chop and one clip for its blow and its stun.
     let mut practice = nightblades();
     let hiltfall = spell("hiltfall");
@@ -1819,7 +1786,7 @@ fn a_nightblade_swing_and_strike_sweep_steel_and_ask_the_strike_clip() {
     );
     assert_eq!(practice.vfx.swings.len(), 1);
     assert_eq!(practice.vfx.impacts.len(), 1);
-    assert_eq!(asked(&practice), ClipName::DaggerFinisher);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     // Twilight Reel: one spin however many enemies it strikes.
     let mut practice = Practice::new(&arena_map::colosseum(), 2);
     practice.arena = Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE; 4]).unwrap();
@@ -1843,7 +1810,7 @@ fn the_veil_and_what_keeps_it_draw_only_for_those_who_see_the_nightblade() {
     let mut practice = nightblades();
     apply(&mut practice, vec![applied(0, 0, veil)]);
     assert_eq!(practice.vfx.flashes.len(), 1);
-    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerCall);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Cast);
     // To an enemy it is hidden from: nothing at all.
     let mut practice = nightblades();
     practice.hidden = vec![true, false];

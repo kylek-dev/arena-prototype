@@ -969,16 +969,6 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 
 2026-12-18: **pending human review.** A refresh mid match keeps every cooldown, and the action bar of the page that comes back shows them all, a spent free Shadeslip under Shade Pact included ([ADR 0114](decisions/0114-procs-and-modifiers.md) changed, the user's report "Cooldowns are reset on refresh"). Automatic session, socket and action bar tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 95.
 
-2026-12-18: **pending human review.** The Nightblade's own animations ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)), made overnight without the user; judged by the agent in Blender strips and native VFX lab films only, no browser was run. Play a Nightblade in the hub and in practice, on both bodies. Check:
-
-- **The blades and the legs.** Standing, running each way, jumping and landing: no blade in a leg, the face or the shoulders.
-- **The stance.** Low and ready, blades wide. Too much crouch for standing about in the hub?
-- **Auto attacks.** They take turns, right hand then left. The drawn arc still always sweeps the same way.
-- **On the run and in the air.** A strike plays from the waist up while the legs keep running. Stop or start half way through one: no jump in the pose.
-- **Heavy blows.** Dusk Verdict, Hiltfall and Quiet Severance share one overhead finisher and lunge. Heavy enough, and quick enough to leave?
-- **The call.** The shadow techniques draw the blades together and throw the arms open. This gesture was not on the agreed list; the shared one cut the hip.
-- **Sheathing.** Drawing and sheathing the daggers while standing and running: the body changes stance smoothly.
-
 2026-12-18: **pending human review (Lane B).** The Nightblade's spell effects, all of them ([how they are meant to read](classes/nightblade.md#how-it-looks); [ADR 0132](decisions/0132-cinematic-spell-vfx.md)), made overnight without the user; judged by the agent and one fresh reviewer in native VFX lab films only, no browser was run. Film one with `cargo run -p arena-proclab -- --vfx-lab hiltfall --film DIR`, or play a Nightblade in practice, in both the WebGPU and WebGL2 builds. Check:
 
 - **First: the finishers.** Quiet Severance (one long white line, a breath, a red seam), Dusk Verdict (a red blade from above) and Hiltfall. Dark and heavy enough beside the Riftcaller's Sundering Lance?
@@ -1013,4 +1003,8 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **The Veil.** An enemy that slips into stealth makes no sound while you cannot see it. Its Pall of Night is still heard where it lies, as it is seen.
 - **Weapon swings** have no sound yet.
 
-2026-12-18: **pending human review.** An auto attack is on at the selected enemy or off ([ADR 0099](decisions/0099-melee-auto-attacks.md) amended, the user's request). The attack slot's tooltip says so; nothing on the bar shows yet whether it is on. A landed dagger swing is heard: two soft padded thuds in turn, chosen by measurement and heard by nobody yet. Automatic tests only; no browser was launched. Check docs/BROWSER.md scenario 93.
+2026-12-18: **the rule accepted by the user in the game.** An auto attack is on at the selected enemy or off ([ADR 0099](decisions/0099-melee-auto-attacks.md) amended, the user's request). The attack slot's tooltip says so; nothing on the bar shows yet whether it is on. A landed dagger swing is heard. Automatic tests only; no browser was launched. Check docs/BROWSER.md scenario 93.
+
+2026-12-18: **rejected by the user in the game.** The Nightblade's own animations, both rounds ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)): bent and unnatural, wrists broken, standing to one side, strikes that slap. Removed; the simpler shared clips are back at the user's word. Kept: the weapons come to the hands while an enemy is engaged. **Pending:** that this still looks right with the shared clips.
+
+2026-12-18: **picked by the user by ear, pending in the game.** The dagger hit: the first soft magical thud was "not real enough"; of four realistic kinds the user took the stab (three takes in turn, [ADR 0135](decisions/0135-game-audio.md)). Is it loud enough, and not tiring, once a second in a fight?

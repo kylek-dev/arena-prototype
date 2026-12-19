@@ -12,7 +12,8 @@
 A plan's `[swing.hit]` is the class's weapon connecting (its auto attack, ADR
 0099), named `<class>_swing` here: its three versions are variations of one
 sound, and the game takes turns with every one `choose` finds whole
-(`CLASS_swing=13` takes versions 1 and 3).
+(`CLASS_swing=13` takes versions 1 and 3). A weapon is a real thing hitting
+another, so its prompts get the style of a recording, not of a spell.
 
 CLASS names the plan `scripts/audio/plans/CLASS.toml` (prompts, weights and
 the class's credit budget; the spell-sounds skill says how to write one).
@@ -67,6 +68,10 @@ FPS = 30
 MAGIC = (' Dark fantasy magic spell sound design, otherworldly, smooth and deep, soft edges, mostly '
          'low and middle frequencies, gentle and airy. No harsh highs, no crackle, no grit, no debris, '
          'no metal, no bell, no chime, no voice, no music.')
+# A weapon hit's, in its place: the user turned a magical one down as "not real
+# enough" and took this one at once (2026-12-18).
+REAL = (' Realistic recorded foley, close and dry, one single hit that starts immediately. '
+        'No music, no voice, no ringing metal clang, no room echo.')
 # Every part's three prompts are one style each, in this order: 1 soft low
 # breath and air, 2 a warm hum that blooms and bends, 3 a reversed or
 # underwater swell. The user took the hum in six spells of nine, so it starts
@@ -195,7 +200,8 @@ def load(path):
 def prompt(plan, spell, cue, version):
     part = plan.spells[spell][cue]
     again = plan.state()['retakes'].get(f'{stem(spell)}/{cue}-{version}', [])
-    return part['prompts'][version - 1].strip() + ''.join(REASONS[r] for r in again) + MAGIC
+    return part['prompts'][version - 1].strip() + (
+        ''.join(REASONS[r] for r in again) + (REAL if spell == plan.swing else MAGIC))
 
 
 def api_key():
@@ -317,13 +323,14 @@ def choose(plan, orders, by='user'):
         turns = [int(v) for v in ordered[spell]] if spell in ordered else [max(
             whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))]
         if spell == plan.swing and spell not in ordered:
-            turns = [v for v in whole if means[v] >= taste.FLOOR] or turns
+            turns = whole or turns
         if not set(turns) <= set(rows) or not turns or len(turns) > 1 and spell != plan.swing:
             raise SystemExit(f'{spell}: versions are {VERSIONS}')
         best = turns[0]
-        good = all(v in whole and means[v] >= taste.FLOOR for v in turns)
-        if spell == plan.swing:  # one alone, every second, is a machine
-            good = good and len(turns) > 1
+        # The score was learned from spells and knows nothing of a real blow;
+        # and one alone, every second, is a machine.
+        good = all(v in whole and (spell == plan.swing or means[v] >= taste.FLOOR) for v in turns)
+        good = good and (spell != plan.swing or len(turns) > 1)
         if spell in ordered and by == 'agent' and not good:
             raise SystemExit(f'{spell}: version {best} is not among the well measured; only the user may pick it')
         good = good or spell in ordered

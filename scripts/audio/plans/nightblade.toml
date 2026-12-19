@@ -1,19 +1,21 @@
 # The Nightblade's sounds (spell-sounds skill). What its spells share is a
-# held breath and soft heavy cloth in a dark room: blades are air closing,
-# never steel, and shadow is low, close and smothered.
+# held breath and soft heavy cloth in a dark room: a spell's blades are air
+# closing, never steel, and shadow is low, close and smothered. Only the
+# weapon itself sounds real.
 budget = 3000  # the user's cap for the class, 2026-12-18
 
-# The daggers connecting (the auto attack, every second): a padded touch under
-# the spells, three variations that take turns.
+# The daggers connecting (the auto attack, every second): a realistic stab, the
+# user's pick of four kinds (slice, stab, armor, swish and cut), 2026-12-18.
+# Three takes of one prompt take turns.
 [swing.hit]
 louder_db = -1.5
 weight = "small"
-seconds = 0.5
+seconds = 0.8
 frame = [16, 46, 76]
 prompts = [
-  "One very short soft thud into thick heavy cloth with a faint dark puff of air, immediate, gone in a fifth of a second.",
-  "One very short soft pat on thick cloth with a clear warm puff of breath in the middle, immediate, gone in a fifth of a second.",
-  "One very short deep padded knock into velvet in a dark room, immediate, gone in a fifth of a second.",
+  "A dagger stabbed hard into a body: a short meaty punch with the blade puncturing cloth and flesh.",
+  "A dagger stabbed hard into a body: a short meaty punch with the blade puncturing cloth and flesh.",
+  "A dagger stabbed hard into a body: a short meaty punch with the blade puncturing cloth and flesh.",
 ]
 
 [spells.twinfang_cut.hit]

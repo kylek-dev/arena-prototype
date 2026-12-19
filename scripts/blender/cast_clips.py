@@ -193,28 +193,6 @@ class Kit:
             world[i][:3, 3] = start if joint == upper else elbow
         return end
 
-    def arm(self, world, local, s, start, goal, pole, turned):
-        """Reach `goal` with the hand turned to the frame `turned` (where the fingers point, where the palm
-        faces), and most of its twist taken by the forearm so the wrist skin does not wring."""
-        w0 = self.idle_world
-        self.limb(world, f'upperarm_{s}', f'lowerarm_{s}', f'hand_{s}', start, goal, pole, 0.93, 0.985)
-        turned = turned @ frame(*self.hand_axes(w0, s)).T
-        h, f = self.index[f'hand_{s}'], self.index[f'lowerarm_{s}']
-        goal = turned @ w0[h][:3, :3]
-        fore = world[f][:3, :3]
-        length = fore @ unit(local[h][:3, 3])
-        carried = fore @ local[h][:3, :3]
-        q = mat_to_quat(goal @ carried.T)
-        twist = math.degrees(2 * math.atan2(float(np.dot(q[:3], length)), q[3]))
-        twist = (twist + 180) % 360 - 180
-        world[f][:3, :3] = axis(length, twist * 0.6) @ fore
-        m = np.eye(4)
-        m[:3, :3] = goal
-        m[:3, 3] = (world[f] @ np.append(local[h][:3, 3], 1.0))[:3]
-        world[h] = m
-        self.wrist[s] = (twist, math.degrees(math.acos(np.clip(np.dot(
-            length, unit(goal @ unit(local[self.index[f'middle_01_{s}']][:3, 3]))), -1, 1))))
-
     def solve(self, c):
         """The skeleton's world matrices for one frame of control values `c`."""
         w0, world, delta = self.idle_world, {}, {}
@@ -249,8 +227,26 @@ class Kit:
             place(f'clavicle_{s}', spine @ axis((0, 1, 0), forward * mirror) @ axis((0, 0, 1), -lift * mirror))
             i = self.index[f'upperarm_{s}']
             start = (world[self.parent[i]] @ np.append(local[i][:3, 3], 1.0))[:3]
-            self.arm(world, local, s, start, gl(c[f'hand_{s}']), gl(c[f'elbow_{s}']),
-                     frame(gl(c[f'point_{s}']), gl(c[f'palm_{s}'])))
+            self.limb(world, f'upperarm_{s}', f'lowerarm_{s}', f'hand_{s}', start,
+                      gl(c[f'hand_{s}']), gl(c[f'elbow_{s}']), 0.93, 0.985)
+            # the hand, and most of its twist taken by the forearm so the wrist skin does not wring
+            along0, palm0 = self.hand_axes(w0, s)
+            turned = frame(gl(c[f'point_{s}']), gl(c[f'palm_{s}'])) @ frame(along0, palm0).T
+            h, f = self.index[f'hand_{s}'], self.index[f'lowerarm_{s}']
+            goal = turned @ w0[h][:3, :3]
+            fore = world[f][:3, :3]
+            length = fore @ unit(local[h][:3, 3])
+            carried = fore @ local[h][:3, :3]
+            q = mat_to_quat(goal @ carried.T)
+            twist = math.degrees(2 * math.atan2(float(np.dot(q[:3], length)), q[3]))
+            twist = (twist + 180) % 360 - 180
+            world[f][:3, :3] = axis(length, twist * 0.6) @ fore
+            m = np.eye(4)
+            m[:3, :3] = goal
+            m[:3, 3] = (world[f] @ np.append(local[h][:3, 3], 1.0))[:3]
+            world[h] = m
+            self.wrist[s] = (twist, math.degrees(math.acos(np.clip(np.dot(
+                length, unit(goal @ unit(local[self.index[f'middle_01_{s}']][:3, 3]))), -1, 1))))
             # fingers: shares of the rest (straight) -> Idle (a loose fist) rotation
             near, rest, thumb = c[f'fingers_{s}']
             for finger in (*FINGERS, 'thumb'):
@@ -474,7 +470,7 @@ def write(kit, clips, path):
 def measure(kit, name, spec, times, poses, report):
     def show(v):
         return '(' + ', '.join(f'{x:+.2f}' for x in ruf(v) * SCALE) + ')'
-    marks = [(part, np.ravel(spec[part])[0]) for part in ('hold', 'strike') if part in spec]
+    marks = [('hold', spec['hold'][0])] if 'hold' in spec else [('strike', spec['strike'])]
     for label, at in marks:
         n = min(range(len(times)), key=lambda i: abs(times[i] * 1000 - at))
         r, l = kit.grip(poses[n], 'r'), kit.grip(poses[n], 'l')
@@ -503,9 +499,8 @@ def measure(kit, name, spec, times, poses, report):
 
 # ---- previews ----
 
-def preview(kit, baked, directory, views, only, place=None):
-    """Frame strips of the kit's own meshes, from where the game's camera stands and closer. `place` is called
-    with each pose, to put what the hands hold there."""
+def preview(kit, baked, directory, views, only):
+    """Frame strips of the kit's own meshes, from where the game's camera stands and closer."""
     scene = bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=kit.path)
     arm = next(o for o in scene.objects if o.type == 'ARMATURE')
@@ -577,8 +572,6 @@ def preview(kit, baked, directory, views, only, place=None):
                         up = c @ Matrix(poses[n][p].tolist()) @ bind[p] @ ci @ bones[p].matrix_local
                         link = bones[p].matrix_local.inverted() @ bones[i].matrix_local
                         arm.pose.bones[kit.name[i]].matrix_basis = link.inverted() @ up.inverted() @ m
-                if place:
-                    place(poses[n])
                 bpy.context.view_layer.update()
                 if shots[view]:
                     eye, focus, fov = shots[view]
@@ -647,5 +640,4 @@ def main():
                     option('--views', 'game,shoulder,front,side').split(','), only)
 
 
-if __name__ == '__main__':
-    main()
+main()

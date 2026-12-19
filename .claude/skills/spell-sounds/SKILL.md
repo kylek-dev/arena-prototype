@@ -47,7 +47,7 @@ prompts = [
 
 Parts are the cues of `sounds.toml`: `charge`, `release`, `flight`, `hit`, `aftermath`, `leave`, `arrive`, `aura_start`, `aura_end`, `ground_open`, `ground_end`. Optional: `louder_db`, `delay_ms`, and `film` on the spell.
 
-- **The weapon**: `[swing.hit]` is the class's auto attack connecting (ADR 0135 amended). Its three prompts are variations of one sound, not three styles: `choose` keeps every whole one (`nightblade_swing=13` takes 1 and 3) and the game takes turns. `frame` may be a list, one a swing. Half a second, `small`, a soft padded touch, no metal.
+- **The weapon**: `[swing.hit]` is the class's auto attack connecting (ADR 0135 amended). Its three prompts are variations of one sound, not three styles: `choose` keeps every whole one (`nightblade_swing=13` takes 1 and 3) and the game takes turns; one prompt given three times will do. `frame` may be a list, one a swing. Under a second, `small`. **It is realistic, not magical**: a blade or hammer meeting leather, cloth and flesh, still without a ringing clang. The tool adds `REAL` in place of `MAGIC`, and the score, learned from spells, says nothing about it: offer the user three or four kinds to pick from by ear. The one they took: the Nightblade's plan.
 - **One or two parts a spell.** Usually the release or the hit, and an ending for what lasts. A quick spell gets one.
 - **No loops.** Nothing sounds for as long as an aura or an area lasts.
 - **Frames** come from the text file the lab writes beside the film (cast, release and impact in ms; 30 frames a second) and from looking at it. A sound lands on the frame the eye sees the blow.

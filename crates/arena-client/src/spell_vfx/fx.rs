@@ -99,9 +99,6 @@ pub(crate) struct Ctx {
     /// Where a one-off moment began, for emitters that stay there (`pin`);
     /// `None` for a lasting one, whose emitters all follow it.
     pub pin: Option<Place>,
-    /// Drawn the other way round, left for right: the left hand's swing of
-    /// a pair of weapons, whose look is written for the right's.
-    pub mirror: bool,
     /// A flight under way, whose line bends; `path` runs straight from its
     /// start to its head.
     pub flight: Option<Flight>,
@@ -155,7 +152,6 @@ impl Ctx {
             origin_at: At::Origin,
             hand: [0.0; 3],
             pin: None,
-            mirror: false,
             flight: None,
         }
     }
@@ -234,11 +230,9 @@ impl Ctx {
         )
     }
 
-    /// Right, up and forward of the moment, level; its left for its right
-    /// when mirrored.
+    /// Right, up and forward of the moment, level.
     fn frame(&self) -> (Vec3, Vec3, Vec3) {
-        let (right, up, forward) = frame(self.forward);
-        (if self.mirror { -right } else { right }, up, forward)
+        frame(self.forward)
     }
 }
 
@@ -356,7 +350,6 @@ struct Draw {
     light: f32,
     colors: [Vec3; 3],
     seed: u32,
-    mirror: bool,
 }
 
 /// Lights a frame may have at once. Every lit pixel within a light's range
@@ -806,7 +799,6 @@ impl Fx {
             light: ctx.intensity,
             colors: ctx.colors,
             seed: hash(ctx.seed, u32::from(index)),
-            mirror: ctx.mirror,
         };
         if e.kind == Kind::Light {
             let color = e.color_at(&draw.colors, t);
@@ -1213,7 +1205,7 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     }
     let rot = if upright(e) {
         // Rolled on the screen by its tilt (a cut lies as its blade went).
-        if d.mirror { -e.tilt } else { e.tilt }
+        e.tilt
     } else {
         lerp(e.spin, 0.5) * d.clock + (d.seed % 628) as f32 / 100.0
     };
@@ -1402,7 +1394,6 @@ fn on_line(e: &Emitter, d: &Draw, (tail, head): (f32, f32), s: f32, now: f32) ->
     let along = tail + (head - tail) * s;
     if e.arc != 0.0 {
         let (right, up, forward) = frame(d.forward);
-        let right = if d.mirror { -right } else { right };
         let (sin, cos) = e.tilt.sin_cos();
         let side = right * cos + up * sin;
         let angle =
@@ -2629,7 +2620,6 @@ mod tests {
             light: 1.0,
             colors: [Vec3::ONE; 3],
             seed: 3,
-            mirror: false,
         }
     }
 

@@ -68,12 +68,12 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   [ADR 0132](../decisions/0132-cinematic-spell-vfx.md)); how they are meant
   to read is in [How it looks](#how-it-looks).
   It holds a pair of curved daggers, the Moonlit Voidblade, one in each
-  hand (2026-12-18), and has a stance, gaits, a jump and strikes of its own
-  for them
-  ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)):
-  slashes alternating hands, both together, a heavy finisher, a throw, a
-  spin, a crossed guard and a call for the shadow techniques. Pending human
-  review.
+  hand (2026-12-18). Strikes and throws play the shared Attack clip and the
+  shadow techniques the Cast clip
+  ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md));
+  clips of its own were made and rejected by the user
+  ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)).
+  Pending human review.
 - **Shadows** (2026-12-18): in the Veil its own body, gear and daggers are
   drawn dark and see-through
   ([ADR 0112](../decisions/0112-stealth.md), amended), and Umbral Double's
@@ -84,7 +84,8 @@ after the Gladiator pilot (2026-12-13). What is implemented:
 - **Sounds** (2026-12-18): 28 sounds for its 22 abilities, one or two each
   ([ADR 0135](../decisions/0135-game-audio.md)): dark breath, air and soft
   hums, no metal. They were chosen by measurement and no one has heard
-  them. Weapon swings are silent. Pending human review.
+  them; pending human review. A landed weapon swing is a realistic stab, the
+  user's pick (2026-12-18).
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (twelve placeholders added for
   the Veil, the shade, Shade Pact's share, Shadeslip's offset, Moonless
@@ -97,7 +98,7 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   Energy gain, and `the_nightblade_guide_matches_its_data` fails when a
   retune leaves a typed number stale. Pending human review.
 
-Not built: a stealth crouch, a sprint and a blink step, the shade rising behind its target (it rises beside it), Pall of
+Not built: its own clips, the shade rising behind its target (it rises beside it), Pall of
 Night's circle hidden while its caster is Veiled, and tooltip text for the
 passives (see Open questions).
 
@@ -146,7 +147,7 @@ the right's in a mirror.
 
 | Ability | Reads as | Matter |
 |---|---|---|
-| Weapon swings | one strand from the hand that swings | steel |
+| Weapon swings | one strand across the target | steel |
 | Twinfang Cut | two short crossing cuts | steel |
 | Quiet Severance | one long level line, then a red seam torn open | steel, ink, ember |
 | Hollow Rend | a rising tear that drips into a pool (and Gloomscar's scar, which it also leaves) | ink |
@@ -787,9 +788,11 @@ Found while building (2026-12-13), open for the user:
   Gladiator loses those too); 1v1 mirrors end in mutual draws, 2v2 mirrors
   went 9 to 6. The balance slice above answered it (its re-measure is
   there).
-- **Missing clips:** a stealth crouch for Draw the Veil (it plays the
-  call), a blink step for Shadeslip and a sprint for Moonrun (both play
-  none) ([ART-PRODUCTION.md](../ART-PRODUCTION.md)).
+- **Missing clips:** its strikes and throws play the
+  Attack clip and its shadow techniques the Cast clip until clips exist: a
+  one-handed slash alternating hands, a throw, a stealth crouch, a blink,
+  a sprint, a crossed-blade guard and a spin
+  ([ART-PRODUCTION.md](../ART-PRODUCTION.md)).
 - **Pall of Night's visible circle:** its ground circle stays visible to
   enemies while its caster is Veiled
   ([ADR 0112](../decisions/0112-stealth.md) already accepts the hint).

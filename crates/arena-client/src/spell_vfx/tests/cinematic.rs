@@ -82,7 +82,7 @@ fn struck() -> Practice {
     let bolt = spell("riftcaller_rift_bolt");
     practice
         .vfx
-        .blow(Some(0), 1, Of::Spell(bolt), seed(1, 0, 1, bolt), false);
+        .blow(Some(0), 1, Of::Spell(bolt), seed(1, 0, 1, bolt));
     practice
 }
 
@@ -525,60 +525,6 @@ fn a_swept_ribbon_leads_with_its_head_and_its_tail_catches_up() {
         (head + 90.0).abs() < 2.0 && (-60.0..0.0).contains(&tail),
         "{head} {tail}"
     );
-}
-
-#[test]
-fn a_mirrored_moment_sweeps_and_rolls_the_other_way() {
-    let cut = r#"
-[emitters.t-cut]
-kind = "sprite"
-sprite = "streak"
-align = "upright"
-tilt = 30.0
-offset = [0.5, 0.0, 0.0]
-size = [1.0]
-life = [1.0, 1.0]
-"#;
-    let text = text(
-        &format!("{RIBBONS}{cut}"),
-        r#""t-strand", "t-whole", "t-sweep", "t-cut""#,
-        600,
-        "",
-    );
-    let (registry, [sweep, cut]) = demo(&text, ["t-sweep", "t-cut"]);
-    let right = Ctx::on(
-        0,
-        &GlobalTransform::IDENTITY,
-        (At::Feet, Vec3::ZERO),
-        &registry.body,
-        [Vec3::ONE; 3],
-        3,
-    );
-    let left = Ctx {
-        mirror: true,
-        ..right
-    };
-    let points = |list: &[u16], ctx: &Ctx| -> Vec<Vec3> {
-        let out = drawn_once(&registry, list, ctx, 0.3, Run::Once);
-        out.positions.iter().map(|p| Vec3::from(*p)).collect()
-    };
-    // The sweep's every point is the other's across the body.
-    let (a, b) = (points(&[sweep], &right), points(&[sweep], &left));
-    assert!(!a.is_empty() && a.len() == b.len());
-    let middle = |p: &[Vec3]| p.iter().sum::<Vec3>() / p.len() as f32;
-    assert!((middle(&a).x + middle(&b).x).abs() < 0.05);
-    assert!(middle(&a).x.abs() > 0.2 && (middle(&a).z - middle(&b).z).abs() < 0.05);
-    // So is an upright sprite's place, and it leans as much the other way:
-    // seen along x, its edges rise and fall by turns.
-    let (a, b) = (points(&[cut], &right), points(&[cut], &left));
-    assert!((middle(&a).x - 0.5).abs() < 0.01 && (middle(&b).x + 0.5).abs() < 0.01);
-    let lean = |p: &[Vec3]| {
-        let edge = p[1] - p[0];
-        (edge.y / edge.z).abs()
-    };
-    assert!((lean(&a) - lean(&b)).abs() < 0.01);
-    let rise = |p: &[Vec3]| (p[1] - p[0]).y;
-    assert!(rise(&a) * rise(&b) < 0.0, "{a:?} {b:?}");
 }
 
 #[test]

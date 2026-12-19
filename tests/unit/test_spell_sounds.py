@@ -133,6 +133,10 @@ class SpellSounds(unittest.TestCase):
         swing = self.plan.swing
         self.plan.kit[swing] = {'passive': True}
         self.plan.spells[swing] = {'hit': {**self.plan.spells['unthread']['hit'], 'weight': 'small'}}
+        # A real blow is asked for as a recording, a spell as magic.
+        asked = [spell_sounds.prompt(self.plan, spell, 'hit', 1) for spell in (swing, 'unthread')]
+        self.assertEqual([spell_sounds.REAL in a for a in asked], [True, False])
+        self.assertEqual([spell_sounds.MAGIC in a for a in asked], [False, True])
         # 440 Hz of which the meter hears more, 110, and one that comes late.
         sounds = {1: tone(110), 2: tone(440) * 0.2 + tone(110) * 0.8, 3: tone(120, lead=0.6)}
         for version in sounds:
@@ -141,7 +145,7 @@ class SpellSounds(unittest.TestCase):
             path.touch()
         with mock.patch.object(spell_sounds, 'load', lambda p: sounds[int(p.stem[-1])]), \
                 mock.patch.object(spell_sounds, 'make', lambda p, _: sounds[int(p.stem[-1])]), \
-                mock.patch.object(sound_taste, 'FLOOR', -99):
+                mock.patch.object(sound_taste, 'FLOOR', 99):  # learned from spells, so not asked here
             self.plan.spells.pop('unthread')
             self.quiet(spell_sounds.choose, self.plan, [])
             chosen = self.plan.state()['choices'][swing]

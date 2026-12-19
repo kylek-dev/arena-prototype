@@ -5,7 +5,6 @@ mod anchor_markers;
 mod animation;
 mod animation_lod;
 mod appearance;
-mod armed_clips;
 mod audio;
 mod bond_tether;
 pub mod builder;

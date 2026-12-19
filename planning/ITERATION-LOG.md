@@ -2679,3 +2679,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** one reviewer, reading only: one Important (the auto attack outlived its enemy, so the next unit selected was swung at unasked), five Minor, all fixed, the rules' ones with tests.
 - **Learnings:** A rule "the weapon never picks" must exempt summons: a guard's AI sends it at nobody and relied on the pick; only a headless scenario caught it. The page's own `PROTOCOL_VERSION` must follow the server's.
 - **Next Recommended Slice:** the ready and idle stances (`auto/ready-stance`), then weapon sounds for the Gladiator and the Sunwarden.
+
+## 2026-12-18 — The simpler animations back, and a dagger hit that sounds real
+- **Branch / Commit:** `auto/simple-animations`
+- **Base / PR:** `auto/swings-follow-target`, stacked
+- **Lane:** B (at the user's word; the result pending in the game)
+- **Task:** the user, after playing: the auto attack logic is good, the animations are "basically all bad", the dagger sound "not real enough"; then "go back to the simpler animations for now" and "B is the best sound".
+- **Changes:** The Nightblade's own clips, their scripts and the code that played them are gone, with the left hand's mirrored swings (one shared strike, one hand). An engaged enemy still draws the weapons. The dagger hit is the stab the user picked, three takes in turn; a plan's weapon hit is asked for as a recording, not as magic.
+- **Checks Observed:** see the commit's gates; no browser was run by the agent.
+- **Fresh-Eyes Review:** none: a removal, with the kept part covered by tests.
+- **Learnings:** Clearance, planted feet and film strips all passed on movement no one would call human. Motion is judged moving, by a person, one clip at a time, before a library is built on it.
+- **Next Recommended Slice:** the user's look at this in the game; then sounds for the Gladiator's and the Sunwarden's weapons, the same way.

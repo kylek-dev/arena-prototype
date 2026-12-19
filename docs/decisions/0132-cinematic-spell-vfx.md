@@ -35,11 +35,10 @@ All of it is data in `assets/data/visuals.toml`, range checked, defaulting to wh
 - **`facet`** (0 to 1, for painted or added meshes; 0 unless given): the faces of a mesh catch one fixed light. Each vertex's body and hot colours are scaled by how its normal stands to that light and the eye, with a narrow flash in `hot`, where the mesh is copied into the batch. So neither the shader nor the vertex layout changes, both web builds draw the same, and a mesh without it is written exactly as before.
 - **`crumble`** (2026-12-18, for meshes, off unless given): `dissolve` breaks the mesh instead of eating holes in it. Whole faces go, in some two dozen uneven pieces, each glowing by `edge` just before. The faces are dropped where the mesh is copied into the batch, so neither the shader nor the other meshes change; it costs corners of its own for each face while it breaks. On a smooth mesh the pieces are still flat-sided, so a plate drawn as `shard` breaks cleanly too. The endings use it.
 
-### Two hands and instant casts
+### Upright cuts and instant casts
 
 (2026-12-18, for the Nightblade.)
 
-- **The left hand's blow is a mirror.** A weapon swing that alternates hands ([ADR 0138](0138-a-stance-and-strikes-for-drawn-weapons.md)) draws its `swing` and `impact` for the left hand flipped across the body: offsets, sweeps and the lean of upright sprites. One look serves both hands. A spell's own strike is never flipped: it is written for the clip it plays.
 - **`tilt` leans an `align = "upright"` sprite** on the screen, so one stroke texture can be a cut at any angle.
 - **A cast may have only a `flash`.** `cast.emit` runs while a timed cast fills; an instant never shows it, so a look for one may leave it out. A `cast` with neither is refused, and so is one without `emit` on a spell with a cast time.
 - **What holds a unit is drawn first.** Of the `auras_per_unit` a unit may show, controls (stun, fear, root, silence) come before the rest, whatever the order they landed in: a target carrying a bleed, a scar and a slow still shows the stun.
