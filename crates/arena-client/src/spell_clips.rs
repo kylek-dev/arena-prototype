@@ -363,7 +363,7 @@ mod tests {
             let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
             let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
             let clips = doc["animations"].as_array().unwrap();
-            assert_eq!(clips.len(), Clip::ALL.len() - Clip::KIT_COUNT, "{id}");
+            assert_eq!(clips.len(), 2 * SPELL_CLIPS.len(), "{id}");
             let length = |clip: Clip| {
                 let clip = &clips[clip as usize - Clip::KIT_COUNT];
                 clip["samplers"]

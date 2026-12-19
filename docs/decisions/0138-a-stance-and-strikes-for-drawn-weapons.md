@@ -18,6 +18,8 @@ The checks had passed: no blade through the body, planted feet, loops that close
 - **Until then the Nightblade moves in the shared clips**, with the strike and the cast gesture of [ADR 0127](0127-class-weapons-swings-tints-and-clips.md), and the known fault that the held blades pass through the body in places.
 - **Kept, since the user approved it: an engaged enemy draws the weapons.** While a fighter is engaged ([ADR 0099](0099-melee-auto-attacks.md)) its weapons are in its hands, whatever its player chose, for every class with a weapon; afterwards the player's own choice holds again. Attacking or casting still counts as choosing "drawn", so they usually stay out until the player puts them away. A spectator has no such choice: fighter 0 is somebody else's there. It is in `held_weapon.rs`, and the weapons change place at once, without a movement.
 
+Taken up again the same day, that way: [ADR 0139](0139-weapon-swings-from-captured-moves.md).
+
 ## Checked by
 
 `held_weapon` unit tests (an engaged enemy draws the weapons for as long as it lasts) and the spectator test in `network/tests.rs`.

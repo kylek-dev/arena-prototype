@@ -1570,7 +1570,7 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
         .swing(NIGHTBLADE)
         .expect("the Nightblade's swings have a look");
     assert!(!SHARED.contains(&blades.id.as_str()) && blades.parts.swing.is_some());
-    assert_eq!(blades.parts.clip, Some(ClipName::Attack));
+    assert_eq!(blades.parts.clip, Some(ClipName::DaggerSlash));
     let tint = blades.parts.tint.clone().unwrap();
     assert!(tint.core.starts_with("night-") && tint.glow.starts_with("night-"));
 }
@@ -1767,7 +1767,7 @@ fn a_nightblade_swing_and_strike_sweep_steel_and_ask_the_strike_clip() {
     assert_eq!(practice.vfx.swings.len(), 1);
     assert_eq!(practice.vfx.swings[0].of, Of::Weapon(NIGHTBLADE));
     assert_eq!(practice.vfx.impacts.len(), 1);
-    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerSlash);
     // Hiltfall: one chop and one clip for its blow and its stun.
     let mut practice = nightblades();
     let hiltfall = spell("hiltfall");

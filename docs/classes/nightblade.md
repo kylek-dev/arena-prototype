@@ -68,7 +68,9 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   [ADR 0132](../decisions/0132-cinematic-spell-vfx.md)); how they are meant
   to read is in [How it looks](#how-it-looks).
   It holds a pair of curved daggers, the Moonlit Voidblade, one in each
-  hand (2026-12-18). Strikes and throws play the shared Attack clip and the
+  hand (2026-12-18). Its weapon swings play a dagger slash of their own
+  ([ADR 0139](../decisions/0139-weapon-swings-from-captured-moves.md)).
+  Strikes and throws play the shared Attack clip and the
   shadow techniques the Cast clip
   ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md));
   clips of its own were made and rejected by the user

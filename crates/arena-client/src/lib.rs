@@ -45,6 +45,7 @@ mod spell_vfx;
 mod startup;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
+mod swing_clip;
 mod target_marker;
 mod textures;
 mod venue;

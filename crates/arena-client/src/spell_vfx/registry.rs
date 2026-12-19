@@ -283,7 +283,7 @@ impl Body {
     /// gestures, whose hand is [`Body::hand`].
     pub fn grip(&self, clip: Option<ClipName>) -> Option<Grip> {
         match clip? {
-            ClipName::Attack | ClipName::Cast => None,
+            ClipName::Attack | ClipName::Cast | ClipName::DaggerSlash => None,
             ClipName::CastThrow => Some(self.hands.cast_throw),
             ClipName::CastHeavy => Some(self.hands.cast_heavy),
             ClipName::CastCrush => Some(self.hands.cast_crush),
@@ -373,6 +373,9 @@ pub(crate) enum ClipName {
     CastHeavy,
     /// Both hooked hands slam shut.
     CastCrush,
+    /// A weapon swing's own move (`swing_clip`, ADR 0139): the right dagger
+    /// across, both held low between swings.
+    DaggerSlash,
 }
 
 /// A weapon's arc around its wielder: swept once on an instant cast or a

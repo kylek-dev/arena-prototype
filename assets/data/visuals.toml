@@ -10495,7 +10495,7 @@ at = "chest"
 [fx.nightblade-blades]
 role = "damage"
 tint = { core = "night-12", glow = "night-10", accent = "arcane-2" }
-clip = "attack"
+clip = "dagger_slash"
 swing = { emit = ["nb-arc"], duration_ms = 200 }
 impact = { emit = ["nb-cut", "nb-dark", "nb-steel"], duration_ms = 320 }
 

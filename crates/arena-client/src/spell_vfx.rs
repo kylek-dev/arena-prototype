@@ -283,6 +283,8 @@ pub(crate) struct Effects {
     pub(crate) swings: Vec<Swing>,
     /// The latest clip asked of each unit's character, by actor.
     gestures: Vec<Option<Gesture>>,
+    /// The tick of each actor's last weapon blow.
+    swung: Vec<Option<u64>>,
     /// The blows (caster, target, spell) and flashes (caster, caster,
     /// spell) already drawn, by tick.
     struck: Vec<Struck>,
@@ -393,6 +395,7 @@ impl Effects {
             flashes: Vec::with_capacity(limits.flashes),
             swings: Vec::with_capacity(limits.swings),
             gestures: vec![None; crate::MAX_ACTORS],
+            swung: vec![None; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
             returning: Vec::with_capacity(limits.projectiles),
@@ -471,6 +474,11 @@ impl Effects {
         self.gestures.get(actor).copied().flatten()
     }
 
+    /// The tick of `actor`'s last weapon blow that was seen.
+    pub(crate) fn swung(&self, actor: usize) -> Option<u64> {
+        self.swung.get(actor).copied().flatten()
+    }
+
     /// Forgets everything of `actor`: someone else now holds that slot.
     pub(crate) fn forget(&mut self, actor: usize) {
         self.projectiles
@@ -484,6 +492,9 @@ impl Effects {
         self.edges.forget(actor);
         if let Some(clip) = self.gestures.get_mut(actor) {
             *clip = None;
+        }
+        if let Some(tick) = self.swung.get_mut(actor) {
+            *tick = None;
         }
         if let Some(order) = self.orders.get_mut(actor) {
             *order = None;
@@ -1254,6 +1265,9 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
         }
     };
     if practice.shows(actor) {
+        if let Some(swung) = practice.vfx.swung.get_mut(actor) {
+            *swung = Some(tick);
+        }
         if let Some(clip) = look.parts.clip {
             practice.vfx.ask(actor, tick, clip);
         }

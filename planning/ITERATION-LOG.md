@@ -2690,3 +2690,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** none: a removal, with the kept part covered by tests.
 - **Learnings:** Clearance, planted feet and film strips all passed on movement no one would call human. Motion is judged moving, by a person, one clip at a time, before a library is built on it.
 - **Next Recommended Slice:** the user's look at this in the game; then sounds for the Gladiator's and the Sunwarden's weapons, the same way.
+
+## 2026-12-18 — A captured dagger slash for the Nightblade's auto attack
+- **Branch / Commit:** `auto/nightblade-real-slash`
+- **Base / PR:** `auto/simple-animations`, stacked
+- **Lane:** B (the move approved by the user as a film: "looks good")
+- **Task:** put the one slash the user picked from Meshy's library into the game as the right-hand auto attack.
+- **Changes:** ADR 0139: `motion_clips.py` fits the move to both bodies; `swing_clip.rs` winds it up before the blow the rules will deal, and plays it on the upper body over a gait or a jump. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; no browser was run by the agent.
+- **Fresh-Eyes Review:** none yet; the user judges the movement in the game.
+- **Learnings:** A long strike fits an instant hit when the hits are evenly spaced: wind up for the next one. A clip without curves for the legs is a layer without any mask.
+- **Next Recommended Slice:** the user's look at it in the game, then the next move of their choice.

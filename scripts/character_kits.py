@@ -92,6 +92,10 @@ PREBUILT = ROOT.parent / 'characters/kits'
 CASTING = ROOT.parent / 'animations/casting'
 CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crush')
                       for part in ('Charge', 'Release'))
+# The weapon moves (ADR 0139, scripts/blender/motion_clips.py), after those: each whole, then from the waist up.
+WEAPONS = ROOT.parent / 'animations/weapons'
+WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
+LIBRARIES = ((CASTING, CASTING_CLIPS), (WEAPONS, WEAPON_CLIPS))
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))
 
 
@@ -616,13 +620,13 @@ share_textures = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(share_textures)
 
 
-def add_clips(doc, binary, library, data):
-    """Append the clips of the GLB `library`, `data` to the kit `doc`, `binary`, onto its joints of the same
-    names. Nothing of the kit changes; returns the longer binary."""
-    if tuple(a['name'] for a in library['animations']) != CASTING_CLIPS:
-        raise ValueError('casting library: unexpected clips')
-    if any(a['name'] in CASTING_CLIPS for a in doc['animations']):
-        raise ValueError('the kit already has casting clips')
+def add_clips(doc, binary, library, data, clips):
+    """Append the clips (named `clips`) of the GLB `library`, `data` to the kit `doc`, `binary`, onto its joints
+    of the same names. Nothing of the kit changes; returns the longer binary."""
+    if tuple(a['name'] for a in library['animations']) != clips:
+        raise ValueError('clip library: unexpected clips')
+    if any(a['name'] in clips for a in doc['animations']):
+        raise ValueError('the kit already has these clips')
     names = {doc['nodes'][i]['name']: i for i in doc['skins'][0]['joints']}
     binary = bytearray(binary)
     binary.extend(b'\0' * (-len(binary) % 4))
@@ -644,9 +648,9 @@ def add_clips(doc, binary, library, data):
     return bytes(binary)
 
 
-def ship_glb(source, target, casting=None):
-    """Write the kit GLB at `source` to `target` for the browser, the clips of its `casting` library added
-    when there is one (`add_clips`), its embedded images moved to files
+def ship_glb(source, target, libraries=()):
+    """Write the kit GLB at `source` to `target` for the browser, the clips of its `libraries` (file, clip names)
+    added when it has every one (`add_clips`: the game finds clips by place), its embedded images moved to files
     in `target`'s `images/` folder (named by content, so kits sharing an image share the file).
 
     The game's engine decodes a GLB's embedded images one after another in a single task in the
@@ -659,17 +663,20 @@ def ship_glb(source, target, casting=None):
         target.write_bytes(data)
         return []
     doc, binary = share_textures.read_glb(data)
-    added = casting is not None and casting.is_file()
-    if added:
-        binary = add_clips(doc, binary, *share_textures.read_glb(casting.read_bytes()))
+    missing = [path for path, _ in libraries if not path.is_file()]
+    added = bool(libraries) and not missing
+    if missing and len(missing) < len(libraries):
+        raise ValueError(f'{source.stem}: {missing[0]} is missing')
+    for path, clips in libraries if added else ():
+        binary = add_clips(doc, binary, *share_textures.read_glb(path.read_bytes()), clips)
     doc, binary, names = share_textures.externalize(doc, binary, target.parent / IMAGES, IMAGES)
     target.write_bytes(share_textures.write_glb(doc, binary) if names or added else data)
     return names
 
 
-def prebuilt(out, source=PREBUILT, casting=CASTING):
-    """Copy every finished kit under `source` into `out`, with its clips from `casting`; return their manifest
-    entries."""
+def prebuilt(out, source=PREBUILT, libraries=LIBRARIES):
+    """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names);
+    return their manifest entries."""
     entries = []
     shutil.rmtree(out / IMAGES, ignore_errors=True)
     for manifest in sorted(source.glob('*/kit.json')):
@@ -684,7 +691,7 @@ def prebuilt(out, source=PREBUILT, casting=CASTING):
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
-        ship_glb(glb, out / glb.name, casting / glb.name)
+        ship_glb(glb, out / glb.name, [(folder / glb.name, clips) for folder, clips in libraries])
         # Every kit is drawn at the one shared scale (ADR 0040).
         entries.append({**entry, 'scale': SCALE})
     return entries

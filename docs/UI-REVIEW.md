@@ -1007,4 +1007,6 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 
 2026-12-18: **rejected by the user in the game.** The Nightblade's own animations, both rounds ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)): bent and unnatural, wrists broken, standing to one side, strikes that slap. Removed; the simpler shared clips are back at the user's word. Kept: the weapons come to the hands while an enemy is engaged. **Pending:** that this still looks right with the shared clips.
 
+2026-12-18: **accepted by the user as a film, pending in the game.** The Nightblade's auto attack ([ADR 0139](decisions/0139-weapon-swings-from-captured-moves.md)): a captured right-hand slash, wound up before the blow. To look at: does the cut land with the damage and the sound; does she flow from one into the next while standing; does it look right on the run, on the first blow, and when the enemy steps away in the middle of a wind-up.
+
 2026-12-18: **picked by the user by ear, pending in the game.** The dagger hit: the first soft magical thud was "not real enough"; of four realistic kinds the user took the stab (three takes in turn, [ADR 0135](decisions/0135-game-audio.md)). Is it loud enough, and not tiring, once a second in a fight?

@@ -3131,6 +3131,10 @@ analytic leg poses to reference limb lengths and bakes ordinary glTF keys.
 Source mannequins/downloads are not modified. No QAL race data is redistributed.
 See [reuse instructions, hash, provenance and validation](animations/README.md).
 
+### Weapon moves (2026-12-18)
+
+`assets/animations/weapons/meshy-human-male.glb` and `meshy-human-female.glb`: one dagger slash each, whole and from the waist up, on the finished kits' own skeletons, no mesh. **Motion: Meshy animation library, preset 219 "Right-hand Sword Slash"**, generated on the user's paid plan for this project's Meshy-made human female; chosen by the user, who decided to publish it here. Not original motion and not MIT. Fitted and retimed by `scripts/blender/motion_clips.py` (Anthropic Claude Opus 5.5 assistance). Meshy's terms do not state outright whether a library move may be published as a file of its own: see [the weapon moves' README](animations/weapons/README.md) and [ADR 0139](../docs/decisions/0139-weapon-swings-from-captured-moves.md).
+
 ### Casting clips (2026-12-17)
 
 `assets/animations/casting/meshy-human-male.glb` and `meshy-human-female.glb`: six original keyframed clips each (a charge and a release for Rift Bolt, Sundering Lance and Fold Shut) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/cast_clips.py`, `cast_clip_keys.py`, Blender 5.3 headless), at the user's request, after concept frames the user approved; no motion capture, generated motion or paid service. New curves MIT; the skeleton and the Idle pose they start from are Quaternius', CC0. See [the casting clips' README](animations/casting/README.md) and [ADR 0134](../docs/decisions/0134-spell-performances.md).

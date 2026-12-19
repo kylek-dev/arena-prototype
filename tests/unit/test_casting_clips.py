@@ -1,4 +1,4 @@
-"""The casting clips (ADR 0134): what the libraries hold, and that adding them leaves a kit as it was."""
+"""The casting clips (ADR 0134) and weapon moves (ADR 0139): what the libraries hold, and that adding them leaves a kit as it was."""
 import importlib.util
 from pathlib import Path
 import struct
@@ -130,7 +130,7 @@ class CastingClips(unittest.TestCase):
             before, blob = k.share_textures.read_glb(source)
             after, _ = k.share_textures.read_glb(source)
             library = k.share_textures.read_glb((ROOT / k.CASTING / f'{kit}.glb').read_bytes())
-            longer = k.add_clips(after, blob, *library)
+            longer = k.add_clips(after, blob, *library, k.CASTING_CLIPS)
             self.assertEqual(longer[:len(blob)], blob)
             for key in before:
                 if key in ('animations', 'accessors', 'bufferViews'):
@@ -145,15 +145,39 @@ class CastingClips(unittest.TestCase):
                 theirs = [(library[0]['nodes'][n]['name'], *rest) for n, *rest in tracks(*library, name)]
                 self.assertEqual(ours, theirs)
             with self.assertRaisesRegex(ValueError, 'already has'):
-                k.add_clips(after, longer, *library)
+                k.add_clips(after, longer, *library, k.CASTING_CLIPS)
 
     def test_a_kit_without_a_library_ships_as_built(self):
         with tempfile.TemporaryDirectory() as temp:
             source, out = Path(temp) / 'hero.glb', Path(temp) / 'out.glb'
             data = k.share_textures.write_glb({'asset': {'version': '2.0'}}, b'abcd')
             source.write_bytes(data)
-            self.assertEqual(k.ship_glb(source, out, Path(temp) / 'none.glb'), [])
+            none = [(Path(temp) / 'none.glb', ('A',))]
+            self.assertEqual(k.ship_glb(source, out, none), [])
             self.assertEqual(out.read_bytes(), data)
+            # with some of them its later clips would sit in others' places
+            with self.assertRaisesRegex(ValueError, 'is missing'):
+                k.ship_glb(source, out, [(source, ('A',)), *none])
+
+    def test_a_weapon_move_ends_where_it_begins_and_its_upper_half_leaves_the_legs(self):
+        legs = {'root', 'pelvis', *(f'{j}_{s}' for j in ('thigh', 'calf', 'foot', 'ball') for s in 'lr')}
+        for kit in KITS:
+            document, buffers = q.read_asset(ROOT / k.WEAPONS / f'{kit}.glb')
+            self.assertEqual(tuple(a['name'] for a in document['animations']), k.WEAPON_CLIPS)
+            self.assertNotIn('meshes', document)
+            names = [n['name'] for n in document['nodes']]
+            for clip in k.WEAPON_CLIPS:
+                rows_of = tracks(document, buffers[0], clip)
+                world = [contracts.world_pose(document, rows_of, t) for t in (0.0, 1.0, 1.12, 0.367)]
+                start, end, after, blow = ({n: w[i] for i, n in enumerate(names)} for w in world)
+                for other in (end, after):
+                    distance, turn = self.apart(start, other)
+                    self.assertLess(distance, 0.004, f'{kit} {clip}')
+                    self.assertGreater(turn, 0.9995, f'{kit} {clip}')
+                # the blow: the right hand is out in front, well ahead of where it began
+                self.assertGreater(blow['hand_r'][0][2] - start['hand_r'][0][2], 0.3, f'{kit} {clip}')
+                moved = {names[n] for n, *_ in rows_of}
+                self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
 
 
 if __name__ == '__main__':
