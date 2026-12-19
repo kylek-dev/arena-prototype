@@ -94,6 +94,44 @@ const DAGGERS: [Passage; 5] = [
     },
 ];
 
+/// Where the two draws of a stance meet. The page clears the sheathing
+/// before its attack reaches the rules, so a draw to [`Posture::Out`] is
+/// often under way when the enemy is engaged: it goes over to the draw to
+/// [`Posture::Ready`] at the same point of the arms' way.
+#[derive(Debug, PartialEq)]
+struct Crossing {
+    /// When both blades are over the shoulders and on their way down: in
+    /// the draw to `Out`, and in the one to `Ready`.
+    over: [f32; 2],
+    /// Until when the feet of the draw to `Ready` stand as the other's do.
+    feet: f32,
+    /// From when the arms of the draw to `Out` are nearer the relaxed stance
+    /// than the ready one.
+    lowered: f32,
+}
+
+const DAGGERS_CROSS: Crossing = Crossing {
+    over: [0.575, 0.495],
+    feet: 0.2,
+    lowered: 0.65,
+};
+
+impl Crossing {
+    /// The time in `to` at which the arms are where `from` has them at
+    /// `time`. Each weapon's change of owner falls on its own in the other,
+    /// so none changes twice.
+    fn time(&self, from: &Passage, to: &Passage, time: f32) -> f32 {
+        let marks = |passage: &Passage, over| {
+            let [right, left] = passage.takes.unwrap_or_default();
+            [0.0, right, left, over, passage.length]
+        };
+        let (from, to) = (marks(from, self.over[0]), marks(to, self.over[1]));
+        let part = (1..4).rev().find(|part| time >= from[*part]).unwrap_or(0);
+        let share = (time - from[part]) / (from[part + 1] - from[part]);
+        to[part] + (to[part + 1] - to[part]) * share.min(1.0)
+    }
+}
+
 impl Stance {
     /// The stance's own clip for a shared one in that posture; the others
     /// stay as they are.
@@ -124,6 +162,12 @@ impl Stance {
         }
     }
 
+    fn crossing(self) -> &'static Crossing {
+        match self {
+            Self::Daggers => &DAGGERS_CROSS,
+        }
+    }
+
     /// The move that takes a body in `from` to `to`, or on its way there.
     fn passage(self, from: Posture, to: Posture) -> Option<&'static Passage> {
         let find = |to| {
@@ -139,8 +183,10 @@ impl Stance {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Body {
     Stands,
-    /// Runs, flies or lands.
+    /// Runs or flies.
     Moves,
+    /// Takes up a landing, its feet planted.
+    Lands,
     /// Plays a strike or a charge of its own, which ends in the ready stance.
     Strikes,
     /// Plays a gesture every body shares.
@@ -155,6 +201,42 @@ struct Passing {
     started: bool,
     /// Over moving legs, to its end.
     over: bool,
+    /// The step the legs take under its arms, and its time: a draw that
+    /// went over to another when the feet of that one had already left.
+    legs: Option<(&'static Passage, f32)>,
+}
+
+impl Passing {
+    fn new(passage: &'static Passage) -> Self {
+        Self {
+            passage,
+            time: 0.0,
+            started: true,
+            over: false,
+            legs: None,
+        }
+    }
+
+    /// A draw to `Out` this far on, now that the body is wanted `Ready`.
+    fn cross(&self, stance: Stance) -> Option<Self> {
+        let at = stance.crossing();
+        let step = stance.passage(Posture::Out, Posture::Ready)?;
+        if self.time >= at.lowered {
+            return Some(Self::new(step));
+        }
+        let draw = stance.passage(Posture::Away, Posture::Ready)?;
+        let time = at.time(self.passage, draw, self.time);
+        Some(Self {
+            time,
+            legs: (time > at.feet).then_some((step, 0.0)),
+            ..Self::new(draw)
+        })
+    }
+
+    fn ended(&self) -> bool {
+        let stepped = |(step, time): (&Passage, f32)| time >= step.length;
+        self.time >= self.passage.length && self.legs.is_none_or(stepped)
+    }
 }
 
 /// One character's posture and the move it is in.
@@ -191,15 +273,18 @@ impl Standing {
                 }
                 return;
             }
-            Body::Stands | Body::Moves => {}
+            Body::Stands | Body::Moves | Body::Lands => {}
         }
         if let Some(passing) = &mut self.passing {
             passing.started = false;
             passing.time += dt;
+            if let Some((_, time)) = &mut passing.legs {
+                *time += dt;
+            }
             let Passage {
                 from, to, length, ..
             } = *passing.passage;
-            if passing.time >= length {
+            if passing.ended() {
                 // Over other legs it never set the feet of the ready stance.
                 self.posture = if passing.over {
                     to.min(Posture::Out)
@@ -217,11 +302,28 @@ impl Standing {
                     passing.passage = back;
                     passing.started = true;
                 }
+            } else if body == Body::Stands
+                && !passing.over
+                && (from, to, wanted) == (Posture::Away, Posture::Out, Posture::Ready)
+                && let Some(crossed) = passing.cross(stance)
+            {
+                if crossed.passage.from == Posture::Out {
+                    self.posture = Posture::Out;
+                }
+                *passing = crossed;
             }
+        }
+        // A landing ends in the posture it began in: the next one's own
+        // landing is another crouch.
+        if body == Body::Lands && self.posture == Posture::Ready {
+            return;
         }
         if body == Body::Moves {
             match &mut self.passing {
-                Some(passing) if passing.passage.takes.is_some() => passing.over = true,
+                Some(passing) if passing.passage.takes.is_some() => {
+                    passing.over = true;
+                    passing.legs = None;
+                }
                 // The gaits are the same for both postures with weapons drawn.
                 _ => {
                     if let Some(passing) = self.passing.take() {
@@ -234,7 +336,7 @@ impl Standing {
             }
         }
         if self.passing.is_none() && self.posture != wanted {
-            let over = body == Body::Moves;
+            let over = body != Body::Stands;
             // On the run the weapons come out to the gait's own carry.
             let (from, to) = if over {
                 (self.posture.min(Posture::Out), wanted.min(Posture::Out))
@@ -244,10 +346,8 @@ impl Standing {
             if let Some(passage) = (from != to).then(|| stance.passage(from, to)).flatten() {
                 self.posture = from;
                 self.passing = Some(Passing {
-                    passage,
-                    time: 0.0,
-                    started: true,
                     over,
+                    ..Passing::new(passage)
                 });
             }
         }
@@ -256,12 +356,16 @@ impl Standing {
     /// The move a standing body plays with its legs as well, and its time.
     pub fn whole(&self) -> Option<(Clip, f32)> {
         let passing = self.passing.filter(|passing| !passing.over)?;
-        Some((passing.passage.clip, passing.time))
+        Some(match passing.legs {
+            Some((step, time)) => (step.clip, time.min(step.length)),
+            None => (passing.passage.clip, passing.time),
+        })
     }
 
     /// The move of the arms over the legs' own clip.
     pub fn layer(&self) -> Option<Layer> {
-        let passing = self.passing.filter(|passing| passing.over)?;
+        let apart = |passing: &Passing| passing.over || passing.legs.is_some();
+        let passing = self.passing.filter(apart)?;
         Some(Layer {
             clip: passing.passage.clip,
             time: passing.time,
@@ -400,9 +504,111 @@ mod tests {
             body.step(Stance::Daggers, Away, Body::Stands, DT);
         }
         assert_eq!(body.hands(), IN_HAND);
+        // Back over the draw, then the ready stance's own arms over a step.
         let clips = settle(&mut body, Ready);
         assert_eq!(clips, vec![Clip::DaggerDraw, Clip::DaggerToReady]);
         assert_eq!(body.hands(), IN_HAND);
+    }
+
+    #[test]
+    fn an_enemy_engaged_after_the_draw_began_takes_the_draw_into_the_ready_stance() {
+        // How many frames after the page's "drawn" its attack is accepted.
+        for late in 1..48 {
+            let mut body = standing(Away);
+            let (mut changes, mut last) = ([0; 2], ON_BACK);
+            let mut clips = Vec::new();
+            let mut frames = 0;
+            loop {
+                let wanted = if frames < late { Out } else { Ready };
+                let before = body.passing;
+                body.step(Stance::Daggers, wanted, Body::Stands, DT);
+                frames += 1;
+                let hands = body.hands();
+                for side in 0..2 {
+                    changes[side] += usize::from(hands[side] != last[side]);
+                }
+                last = hands;
+                if frames == late + 1 {
+                    let (before, after) = (before.unwrap(), body.passing.unwrap());
+                    assert!(after.started);
+                    // No hand is ahead of where the draw would have it.
+                    let takes = before.passage.takes.unwrap();
+                    assert_eq!(hands, takes.map(|take| before.time + DT >= take));
+                }
+                let Some((clip, _)) = body.whole() else { break };
+                if clips.last() != Some(&clip) {
+                    clips.push(clip);
+                }
+                let layer = body.layer().map(|layer| layer.clip);
+                assert!(layer.is_none_or(|clip| clip == Clip::DaggerDrawReady));
+                assert!(layer.is_none() || clip == Clip::DaggerToReady);
+            }
+            assert_eq!((changes, last), ([1; 2], IN_HAND), "{late}");
+            assert_eq!(body.posture(), Ready);
+            let second = if late < 17 {
+                Clip::DaggerDrawReady
+            } else {
+                Clip::DaggerToReady
+            };
+            assert_eq!(clips, [Clip::DaggerDraw, second], "{late}");
+            // From the moment it is engaged: the draw's own rest, or the step's.
+            let took = (frames - late) as f32 * DT;
+            assert!(took < [0.67, 0.5][usize::from(late >= 17)], "{late} {took}");
+        }
+        // The other way round, or both at once: that draw from the start.
+        for sheathed_for in 0..3 {
+            let mut body = standing(Away);
+            for frame in 0..10 {
+                let wanted = Posture::wanted(true, frame < sheathed_for);
+                body.step(Stance::Daggers, wanted, Body::Stands, DT);
+                assert_eq!(body.whole().unwrap().0, Clip::DaggerDrawReady);
+            }
+        }
+        // Let go again before it is there: it arrives, then relaxes.
+        let mut body = standing(Away);
+        for wanted in [Out, Out, Ready, Ready] {
+            body.step(Stance::Daggers, wanted, Body::Stands, DT);
+        }
+        let clips = vec![Clip::DaggerDrawReady, Clip::DaggerToIdle];
+        assert_eq!(settle(&mut body, Out), clips);
+        // It runs off over the step: the arms go on over the gait.
+        let mut body = standing(Away);
+        for _ in 0..25 {
+            body.step(Stance::Daggers, Out, Body::Stands, DT);
+        }
+        body.step(Stance::Daggers, Ready, Body::Stands, DT);
+        let layer = body.layer().unwrap();
+        body.step(Stance::Daggers, Ready, Body::Moves, DT);
+        assert_eq!(body.whole(), None);
+        let on = body.layer().unwrap();
+        assert_eq!((on.clip, on.started), (layer.clip, false));
+        assert!((on.time - layer.time - DT).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_landing_keeps_the_posture_it_began_in_to_its_end() {
+        for (begun, wanted, after) in [
+            (Out, Ready, Clip::DaggerToReady),
+            (Ready, Out, Clip::DaggerToIdle),
+            (Ready, Away, Clip::DaggerToIdle),
+        ] {
+            let mut body = standing(begun);
+            body.step(Stance::Daggers, begun, Body::Moves, DT);
+            for _ in 0..30 {
+                body.step(Stance::Daggers, wanted, Body::Lands, DT);
+                assert_eq!((body.posture(), body.layer()), (begun, None));
+            }
+            body.step(Stance::Daggers, wanted, Body::Stands, DT);
+            assert_eq!(body.whole().unwrap().0, after);
+        }
+        // Weapons on the back come out over it, into the same landing.
+        let mut body = standing(Away);
+        for _ in 0..60 {
+            body.step(Stance::Daggers, Ready, Body::Lands, DT);
+        }
+        assert_eq!((body.posture(), body.hands()), (Out, IN_HAND));
+        let land = |posture| Stance::Daggers.clip(Clip::JumpLand, posture);
+        assert_eq!(land(Away), land(Out));
     }
 
     #[test]

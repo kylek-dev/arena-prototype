@@ -98,7 +98,8 @@ pub(crate) struct Layer {
 /// How long a layered strike takes to own the upper body, to give way to
 /// the next one, and to hand it back (s).
 const RISE: f32 = 0.035;
-/// A draw starts from arms that swing with the run, and nothing waits for it.
+/// A draw starts from arms that swing with the run, and nothing waits for
+/// it. One taken up half way finds the arms where it has them.
 const RISE_DRAWING: f32 = 0.16;
 const REPLACED: f32 = 0.05;
 const FALL: f32 = 0.16;
@@ -106,16 +107,19 @@ const FALL: f32 = 0.16;
 /// 1, so a strike's share `s` is a weight of `s / (1 - s)`.
 const FULL: f32 = 0.995;
 
-fn rise(clip: Clip) -> f32 {
-    match clip {
-        Clip::DaggerDraw | Clip::DaggerDrawReady | Clip::DaggerStow => RISE_DRAWING,
+fn rise(begun: &Layer) -> f32 {
+    match begun.clip {
+        Clip::DaggerDraw | Clip::DaggerDrawReady | Clip::DaggerStow if begun.time <= 0.0 => {
+            RISE_DRAWING
+        }
         _ => RISE,
     }
 }
 
-/// The layered strikes a character is blending: node, share.
+/// The layered strikes a character is blending: node, share, and how long
+/// that takes to rise.
 #[derive(Debug, Default)]
-pub(crate) struct Layers(Vec<(AnimationNodeIndex, f32)>);
+pub(crate) struct Layers(Vec<(AnimationNodeIndex, f32, f32)>);
 
 impl Layers {
     /// Forgets them: their player was stopped.
@@ -136,12 +140,12 @@ impl Layers {
     ) {
         let wanted = wanted.and_then(|strike| Some((*nodes.get(layer(strike.clip)?)?, strike)));
         if let Some((node, strike)) = wanted {
-            let playing = self.0.iter().any(|(active, _)| *active == node);
+            let playing = self.0.iter().any(|(active, ..)| *active == node);
             if strike.started || !playing {
                 player.start(node).seek_to(strike.time);
             }
             if !playing {
-                self.0.push((node, 0.0));
+                self.0.push((node, 0.0, rise(&strike)));
             }
         }
         // A strike of the whole body lands too soon to wait for the last one.
@@ -150,9 +154,9 @@ impl Layers {
         } else {
             FALL
         };
-        for (node, share) in &mut self.0 {
+        for (node, share, rise) in &mut self.0 {
             let change = match wanted {
-                Some((wanted, layer)) if wanted == *node => dt / rise(layer.clip),
+                Some((wanted, _)) if wanted == *node => dt / *rise,
                 Some(_) => -dt / REPLACED,
                 None => -dt / fall,
             };
@@ -162,7 +166,7 @@ impl Layers {
                 active.set_weight(part / (1.0 - part)).set_speed(speed);
             }
         }
-        self.0.retain(|(node, share)| {
+        self.0.retain(|(node, share, _)| {
             let gone = *share <= 0.0;
             if gone {
                 player.stop(*node);
@@ -256,6 +260,21 @@ mod tests {
             );
         }
         assert!(player.animation(right).unwrap().weight() > 100.0);
+        // So do arms drawing a weapon, at once; begun here they take longer.
+        for (time, owns) in [(0.3, true), (0.0, false)] {
+            let mut layers = Layers::default();
+            let draw = Some(Layer {
+                clip: Clip::DaggerDrawReady,
+                time,
+                started: true,
+            });
+            for _ in 0..3 {
+                layers.drive(&mut player, &nodes, draw, Clip::Idle, 1.0, DT);
+            }
+            let node = nodes[layer(Clip::DaggerDrawReady).unwrap()];
+            assert_eq!(player.animation(node).unwrap().weight() > 100.0, owns);
+            player.stop(node);
+        }
         // The next strike replaces it within a few frames.
         for _ in 0..4 {
             layers.drive(

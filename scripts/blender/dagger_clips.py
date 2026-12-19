@@ -359,6 +359,14 @@ def main():
                 mixed = [over(kit, poses[n], gait[(n * 2 + phase) % len(gait)])
                          for gait in gaits for phase in (0, 9, 18) for n in range(0, len(poses), 2)]
                 clean &= blades(flesh, f'{name} on the run and aloft', [0.0] * len(mixed), mixed, 1)
+        if {'Dagger_Draw_Ready', 'Dagger_To_Ready'} <= set(baked):
+            # An enemy engaged late in the other draw: these arms from there on, over the step into the stance.
+            (times, arms, _), (_, legs, _) = baked['Dagger_Draw_Ready'], baked['Dagger_To_Ready']
+            for begun in range(next(n for n, t in enumerate(times) if t > 0.2), len(arms) - 5, 3):
+                clock = range(max(len(arms) - begun, len(legs)))
+                at = [min(begun + n, len(arms) - 1) for n in clock]
+                mixed = [over(kit, arms[a], legs[min(n, len(legs) - 1)]) for n, a in zip(clock, at)]
+                clean &= blades(flesh, 'Dagger_Draw_Ready', [times[a] for a in at], mixed, 1)
         if not clean and '--check' not in argv:
             sys.exit('A BLADE CUTS THE BODY: nothing written')
         if not only:

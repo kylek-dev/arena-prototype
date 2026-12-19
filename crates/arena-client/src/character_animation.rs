@@ -247,8 +247,8 @@ impl Playback {
             | Clip::Left
             | Clip::Right
             | Clip::Jump
-            | Clip::JumpStart
-            | Clip::JumpLand => Body::Moves,
+            | Clip::JumpStart => Body::Moves,
+            Clip::JumpLand => Body::Lands,
             _ => Body::Gestures,
         }
     }

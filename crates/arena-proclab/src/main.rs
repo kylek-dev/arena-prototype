@@ -35,7 +35,7 @@
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
 //! female kit; `--camera front|side|back` goes along with it. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
-//! with its weapons, on one timetable (ADR 0138). The assets
+//! with its weapons, on one timetable of 33 s (ADR 0138). The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
 //! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead

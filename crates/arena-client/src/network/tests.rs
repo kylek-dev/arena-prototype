@@ -1489,6 +1489,11 @@ fn spectator_session_keeps_server_order_never_sends_inputs_and_reports_spectator
         &layout(),
     );
     assert!(session.is_spectator());
+    // Fighter 0 is drawn as actor 0: the viewer's own weapons are not its.
+    let own = |session: Option<&Session>, chosen| crate::held_weapon::own_choice(session, chosen).0;
+    assert!(!own(Some(&session), true));
+    assert!(own(None, true) && own(Some(&Session::default()), true));
+    assert!(!own(None, false));
     assert!(!session.joined());
     assert!(session.input([1000, 0], 0, true, Some(1), 0.5).is_none());
     assert!(session.ping(0.5).is_some(), "spectators still measure RTT");

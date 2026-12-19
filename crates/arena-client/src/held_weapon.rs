@@ -15,8 +15,8 @@ use arena_sim::{arena::Combatant, classes::Class};
 use bevy::prelude::*;
 
 use crate::{
-    appearance::KitInstance, character_animation::Controller, spell_vfx::registry::Registry,
-    stances::Posture,
+    appearance::KitInstance, character_animation::Controller, network::Session,
+    spell_vfx::registry::Registry, stances::Posture,
 };
 
 /// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
@@ -87,7 +87,8 @@ const BACK_PAIR: [BackPose; 2] = [
     },
 ];
 
-/// The local player's sheath state, from the browser's sheath keybind.
+/// The local player's sheath state, from the browser's sheath keybind. A
+/// spectator has none: actor 0 is somebody else there.
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sheathed(pub bool);
 
@@ -150,8 +151,13 @@ pub fn back_transform(side: Hand, paired: bool) -> Transform {
         .with_rotation(Quat::from_mat3(&(hung * roll)))
 }
 
-pub fn read(mut sheathed: ResMut<Sheathed>) {
-    sheathed.set_if_neq(Sheathed(crate::platform::read_sheathed()));
+pub fn read(net: Res<crate::Net>, mut sheathed: ResMut<Sheathed>) {
+    let chosen = crate::platform::read_sheathed();
+    sheathed.set_if_neq(own_choice(net.session.as_ref(), chosen));
+}
+
+pub(crate) fn own_choice(session: Option<&Session>, chosen: bool) -> Sheathed {
+    Sheathed(chosen && !session.is_some_and(Session::is_spectator))
 }
 
 /// Sockets of `side` that still need a weapon: holding none yet.

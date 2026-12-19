@@ -253,6 +253,32 @@ class CastingClips(unittest.TestCase):
             for game, keys in zip(map(float, rust.groups()), (spec['length'], *spec['takes'])):
                 self.assertAlmostEqual(game, keys / 1000, delta=0.0015, msg=name)
 
+    def test_the_two_draws_hold_the_same_arms_where_the_game_goes_from_one_to_the_other(self):
+        source = (ROOT / 'crates/arena-client/src/stances.rs').read_text()
+        rust = re.search(r'DAGGERS_CROSS: Crossing = Crossing \{\s*over: \[([\d.]+), ([\d.]+)\],\s*feet: ([\d.]+),\s*'
+                         r'lowered: ([\d.]+)', source)
+        over, over_ready, feet, lowered = map(float, rust.groups())
+        draw, ready = (DAGGER_KEYS.CLIPS[name] for name in ('Dagger_Draw', 'Dagger_Draw_Ready'))
+        marks = [(0, 0), *((a / 1000, b / 1000) for a, b in zip(draw['takes'], ready['takes'])), (over, over_ready),
+                 (draw['length'] / 1000, ready['length'] / 1000)]
+
+        def apart(a, b, joint):
+            return sum((x - y) ** 2 for x, y in zip(a[joint][0], b[joint][0])) ** 0.5
+        for kit in KITS:
+            for (t, m), (t_end, m_end) in zip(marks[:-2], marks[1:]):
+                for share in (0, 0.25, 0.5, 0.75, 1):
+                    time, mapped = t + (t_end - t) * share, m + (m_end - m) * share
+                    a, b = self.pose(kit, 'Dagger_Draw', time), self.pose(kit, 'Dagger_Draw_Ready', mapped)
+                    for side in 'lr':
+                        self.assertLess(apart(a, b, f'hand_{side}'), 0.07, f'{kit} {side} hand at {time}')
+                        if mapped <= feet:
+                            self.assertLess(apart(a, b, f'foot_{side}'), 0.002, f'{kit} {side} foot at {time}')
+            # past that its arms are on their way to the relaxed stance
+            a, b = self.pose(kit, 'Dagger_Draw', lowered), self.pose(kit, 'Dagger_To_Ready', 0)
+            for side in 'lr':
+                self.assertLess(apart(a, b, f'hand_{side}'), 0.32, f'{kit} {side}')
+                self.assertLess(apart(a, b, f'foot_{side}'), 0.002, f'{kit} {side}')
+
     def flat(self, value):
         if isinstance(value, (int, float)):
             return [float(value)]

@@ -10,7 +10,7 @@ use super::{Entry, Lab, Staging};
 use crate::{Practice, held_weapon::Sheathed, spell_vfx::registry::ClipName};
 
 /// Seconds the whole timetable takes.
-const PERIOD: f32 = 25.0;
+const PERIOD: f32 = 33.0;
 
 /// What the player does at a moment of the loop.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -22,7 +22,7 @@ struct Doing {
 }
 
 /// From when (s), and what. Each holds until the next.
-const DOINGS: [(f32, Doing); 16] = {
+const DOINGS: [(f32, Doing); 24] = {
     const fn doing(sheathed: bool, engaged: bool, x: f32, y: f32) -> Doing {
         Doing {
             sheathed,
@@ -37,8 +37,10 @@ const DOINGS: [(f32, Doing); 16] = {
         (3.8, doing(false, true, 0.0, 0.0)),
         (8.2, doing(false, false, 0.0, 0.0)),
         (10.0, doing(true, false, 0.0, 0.0)),
-        // Engaged with the weapons away.
-        (11.8, doing(true, true, 0.0, 0.0)),
+        // An attack with the weapons away: the page draws them first, and
+        // the enemy is engaged a round trip later.
+        (11.8, doing(false, false, 0.0, 0.0)),
+        (11.9, doing(false, true, 0.0, 0.0)),
         // Each way round a square, the weapons drawn.
         (13.5, doing(false, true, 0.0, -1.0)),
         (14.7, doing(false, true, 1.0, 0.0)),
@@ -50,6 +52,14 @@ const DOINGS: [(f32, Doing); 16] = {
         (22.0, doing(true, true, 0.0, -1.0)),
         (23.2, doing(true, true, 0.0, 0.0)),
         (24.2, doing(false, false, 0.0, 0.0)),
+        // Drawn by choice, and the enemy engaged half way and at the end.
+        (25.0, doing(true, false, 0.0, 0.0)),
+        (26.5, doing(false, false, 0.0, 0.0)),
+        (26.95, doing(false, true, 0.0, 0.0)),
+        (28.4, doing(false, false, 0.0, 0.0)),
+        (29.2, doing(true, false, 0.0, 0.0)),
+        (30.7, doing(false, false, 0.0, 0.0)),
+        (31.4, doing(false, true, 0.0, 0.0)),
         (PERIOD, doing(true, false, 0.0, 0.0)),
     ]
 };
@@ -155,6 +165,12 @@ mod tests {
                 &|now| (now.sheathed, now.engaged) == (sheathed, engaged)
             ));
         }
+        // The page's own order: drawn, then engaged.
+        let draws = DOINGS.windows(3).filter(|seen| {
+            let [away, drawn, engaged] = [0, 1, 2].map(|n| seen[n].1);
+            away.sheathed && !drawn.sheathed && !drawn.engaged && engaged.engaged
+        });
+        assert_eq!(draws.count(), 4);
         for way in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y, Vec2::ZERO] {
             assert!(seen(&|now| now.way == way), "{way}");
         }
