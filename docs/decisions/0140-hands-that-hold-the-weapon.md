@@ -1,6 +1,6 @@
 # ADR 0140: Hands that hold the weapon, and a captured move on a body that stands like a person
 
-Date: 2026-12-19. Status: posture, armpits and grip worked out with the user in a live Blender; in the game, pending.
+Date: 2026-12-19. Status: accepted by the user in the game, after working it out in a live Blender.
 
 ## Context
 
@@ -30,4 +30,4 @@ Only the Nightblade's daggers have a hold; the Gladiator's greatsword still lies
 - `weapon_hold.py`: the gap between each finger and the handle, and at most 3.2 mm of skin pressed in.
 - `motion_clips.py`, on every run: both blades against the skinned body, standing and over five gaits; the feet.
 - `weapon_hold` tests: both bodies, both hands, every finger; a hand is turned once, not again each frame; a sheathed weapon gives the clip its hand back.
-- The user, watching it in Blender. How it looks in the game is theirs to say.
+- The user, watching it in Blender and then in the game ("perfect! accepted").

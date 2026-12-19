@@ -1,6 +1,6 @@
 # ADR 0139: Weapon swings from captured moves, wound up before the blow
 
-Date: 2026-12-18. Status: accepted by the user as a film ("looks good"), refused in the game for its posture; amended by [ADR 0140](0140-hands-that-hold-the-weapon.md), pending there.
+Date: 2026-12-18. Status: accepted by the user as a film ("looks good"), refused in the game for its posture; amended by [ADR 0140](0140-hands-that-hold-the-weapon.md) and accepted there, 2026-12-19.
 
 ## Context
 
