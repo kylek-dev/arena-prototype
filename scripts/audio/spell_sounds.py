@@ -378,6 +378,9 @@ def mix(plan, names, films, out, every):
     for spell in plan.chosen_names(names):
         film = Path(films) / plan.spells[spell].get('film', f'{stem(spell)}-game')
         frames = sorted(film.glob('frame_*.png'))
+        if not frames and spell == plan.swing and not names:
+            print(f'{spell}: no film, left out')
+            continue
         if not frames:
             raise SystemExit(f'no frames in {film}')
         versions = VERSIONS if every else (choices[spell]['version'],)

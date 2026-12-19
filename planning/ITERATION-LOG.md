@@ -2668,3 +2668,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** one reviewer, code only: one Critical (the new `thin` fault broke the tool's own test) and three Important (Hollow Rend and Twinfang Cut sounding Gloomscar as well, the shade doubling its owner's sounds, Hiltfall louder than the finishers), all fixed, both doublings with a test seen failing without the fix. Minors fixed: a take lost on the way counts against the budget, a pick of the user's survives a later `choose`, an agent may pick only among the well measured.
 - **Learnings:** The score loves a low hum: the first round's picks were nearly all sub-bass that small speakers drop. A correction does not outweigh a prompt that itself says "deep". The loudness meter also overrates a pure hum, so quick ones needed a few dB more.
 - **Next Recommended Slice:** the user's verdicts on the Nightblade, by eye and ear; then sounds for weapon swings.
+
+## 2026-12-18 — An auto attack on the selected enemy only, and heard
+- **Branch / Commit:** `auto/swings-follow-target`
+- **Base / PR:** `auto/nightblade-sounds`, stacked
+- **Lane:** A + B (rules; sounds pending human review by ear)
+- **Task:** the user's two notes of the evening: attack only the current target and stop on deselecting; a sound for the weapon connecting.
+- **Changes:** ADR 0099 and 0135 amended: an on/off auto attack that follows `InputFrame.target` (rules 57, protocol 49), no weapon of a player's picks an enemy, `[swings.<class>.hit]` in `sounds.toml`, `[swing.hit]` in a sound plan, two variations for the Nightblade's daggers (30 credits).
+- **Checks Observed:** see the commit's gates; no browser was run and nobody has listened.
+- **Fresh-Eyes Review:** one reviewer, reading only: one Important (the auto attack outlived its enemy, so the next unit selected was swung at unasked), five Minor, all fixed, the rules' ones with tests.
+- **Learnings:** A rule "the weapon never picks" must exempt summons: a guard's AI sends it at nobody and relied on the pick; only a headless scenario caught it. The page's own `PROTOCOL_VERSION` must follow the server's.
+- **Next Recommended Slice:** the ready and idle stances (`auto/ready-stance`), then weapon sounds for the Gladiator and the Sunwarden.

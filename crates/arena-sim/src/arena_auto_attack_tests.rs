@@ -632,6 +632,61 @@ fn the_auto_attack_follows_the_selection_and_ends_without_one() {
     }
 }
 
+/// It ends with its enemy: the one the player looks at next is not swung
+/// at, nor the fallen one standing again.
+#[test]
+fn the_auto_attack_ends_as_its_enemy_falls() {
+    let mut arena = melee_2v2([500, 1_500]);
+    arena.fighters[0].engaged = on(1);
+    arena.fighters[1].health = 1;
+    let events = arena.advance(&[selecting(Some(1))]);
+    assert_eq!(swings(&events).len(), 1);
+    assert_eq!(arena.fighters[1].health, 0);
+    assert_eq!(arena.fighters[0].engaged, None);
+    for _ in 0..60 {
+        assert!(swings(&arena.advance(&[selecting(Some(3))])).is_empty());
+    }
+}
+
+/// Inputs folded into one tick leave the last selection standing: an attack
+/// and then nobody selected is no attack.
+#[test]
+fn an_attack_folded_with_a_later_selection_follows_it() {
+    for (selected, after) in [(None, None), (Some(3), on(3)), (Some(1), on(1))] {
+        let mut arena = melee_2v2([500, 1_500]);
+        let events = arena.advance(&[ActorInput {
+            action: Some(CastAction::Attack { target: 1 }),
+            ..selecting(selected)
+        }]);
+        assert_eq!(arena.fighters[0].engaged, after);
+        assert!(
+            swings(&events)
+                .iter()
+                .all(|&(_, target, _)| Some(target) == selected)
+        );
+    }
+}
+
+/// A press held in the buffer turns the auto attack on at once, so a spell
+/// that fires on a tick with no input leaves it on.
+#[test]
+fn a_held_press_at_the_selected_enemy_turns_the_auto_attack_on() {
+    let mut arena = melee_2v2([500, 1_500]);
+    arena.fighters[0].gcd_remaining = 4;
+    arena.advance(&[ActorInput {
+        action: ActorInput::pulse(1),
+        cast_buffer_ticks: 12,
+        ..selecting(Some(1))
+    }]);
+    assert!(arena.fighters[0].buffered_cast.is_some());
+    assert_eq!(arena.fighters[0].engaged, on(1));
+    for _ in 0..6 {
+        arena.advance(&[ActorInput::default()]);
+    }
+    assert!(arena.fighters[0].buffered_cast.is_none());
+    assert_eq!(arena.fighters[0].engaged, on(1));
+}
+
 /// A spell held in the buffer may fire at an enemy after the player turned
 /// to another, or to nobody: the swings do not go back with it.
 #[test]

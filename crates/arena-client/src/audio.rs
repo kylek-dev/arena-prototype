@@ -197,6 +197,18 @@ fn once(arena: &arena_sim::arena::Arena, moments: &mut Vec<Moment>) {
                 _ => false,
             })
     };
+    // A link takes part of a swing's blow (ADR 0113): one swing, one sound.
+    let mut struck = Vec::new();
+    moments.retain(|moment| match *moment {
+        Moment::Struck {
+            from: Some(from), ..
+        } => {
+            let first = !struck.contains(&from);
+            struck.push(from);
+            first
+        }
+        _ => true,
+    });
     for i in (0..moments.len()).rev() {
         let Some((actor, spell)) = of(&moments[i]) else {
             continue;

@@ -1219,6 +1219,7 @@ fn a_weapon_class_auto_attacks_a_training_enemy_over_the_wire() {
         10,
         InputFrame {
             action: WireAction::Attack { target: 0 },
+            target: Some(0),
             ..input(1, 0)
         },
     );

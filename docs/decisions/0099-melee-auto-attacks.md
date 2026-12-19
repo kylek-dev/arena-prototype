@@ -104,7 +104,7 @@ The user: "auto attacks should only happen on your current target and if you det
 
 - **On:** the attack input (ADR 0125), or a hostile spell cast at the selected enemy, turns the auto attack on at it (`engaged`, always `chosen` for a player). Selecting an enemy alone never does, so clicking one to look at it starts no fight.
 - **Follows:** while it is on it goes with the selection to another enemy.
-- **Off:** with nobody, a friend or an invalid target selected; when the enemy falls, hides or may not be targeted; and when the player casts a control that damage breaks (an incapacitate) at it. It stays off until the next attack input or cast. A buffered spell that fires after the player looked away does not turn it back on.
+- **Off:** with nobody, a friend or an invalid target selected; when the enemy falls, hides or may not be targeted; and when the player casts a control that damage breaks (an incapacitate) at it. It stays off until the next attack input or cast. A spell pressed into the cast buffer turns it on as it is pressed; one that fires after the player looked away does not turn it back on.
 - **Nobody else is ever hit:** a weapon no longer picks the nearest enemy. Out of reach or sight, or under a control damage breaks, the swing waits.
 - **Summons keep their own rules** (ADR 0110): they go for the enemy their AI chose, and a guard still strikes whatever enemy comes in reach.
 - `ActorInput::selected` is `None` when no input came this tick (the auto attack stays as it was), else the selection or nobody. Bots always select the enemy they chase.

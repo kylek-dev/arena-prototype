@@ -2598,9 +2598,10 @@ fn auto_attacks_credit_damage_and_the_killing_blow() {
     assert_eq!(board[0].killing_blows, 1);
     assert_eq!(board[1].damage_taken, 2 * damage);
     assert_eq!(board[1].killing_blows, 0);
-    // Each match is a new round: its session starts every weapon ready and
-    // engaged with nobody, whatever the last match left.
-    assert!(session.arena().fighters()[0].engaged.is_some());
+    // The auto attack ended with its enemy (ADR 0099). Each match is a new
+    // round: its session starts every weapon ready and engaged with nobody,
+    // whatever the last match left.
+    assert_eq!(session.arena().fighters()[0].engaged, None);
     let next = running(
         Arena::seated(
             arena_map::colosseum().layout,

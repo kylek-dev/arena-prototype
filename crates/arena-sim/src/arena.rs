@@ -4049,21 +4049,6 @@ impl Arena {
         // visited: a held spell fires on ticks its player sends nothing.
         for (actor, &actor_moving) in moving.iter().enumerate().take(count) {
             let input = inputs.get(actor).copied().unwrap_or_default();
-            // An auto attack follows its player's selection (ADR 0099
-            // amended): to the enemy it selects now, and off with nobody
-            // it may attack selected. Selecting alone never turns it on.
-            if let Some(selected) = input.selected
-                && let Some(engaged) = self.fighters[actor].engaged
-                && self.fighters[actor].unit.is_none()
-                && selected != Some(engaged.actor)
-            {
-                self.fighters[actor].engaged = selected
-                    .filter(|&target| self.engagement_refusal(actor, target).is_none())
-                    .map(|target| Engaged {
-                        actor: target,
-                        chosen: true,
-                    });
-            }
             // The attack input (ADR 0125): a caster's casts its basic
             // spell, exactly as a press of it; a weapon's engages the
             // target (the swings of 4s go to it) and casts nothing: for the
@@ -4096,6 +4081,23 @@ impl Arena {
                 }
                 other => other,
             };
+            // An auto attack follows its player's selection (ADR 0099
+            // amended): to the enemy it selects now, and off with nobody
+            // it may attack selected. Selecting alone never turns it on. After
+            // the attack input: inputs folded into one tick leave the last
+            // selection standing.
+            if let Some(selected) = input.selected
+                && let Some(engaged) = self.fighters[actor].engaged
+                && self.fighters[actor].unit.is_none()
+                && selected != Some(engaged.actor)
+            {
+                self.fighters[actor].engaged = selected
+                    .filter(|&target| self.engagement_refusal(actor, target).is_none())
+                    .map(|target| Engaged {
+                        actor: target,
+                        chosen: true,
+                    });
+            }
             let (spell, target, point, rewind_ticks, buffer_ticks) = match action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
@@ -4190,6 +4192,21 @@ impl Arena {
                     target,
                     point,
                 });
+                // A press at the selected enemy turns the auto attack on at
+                // once (ADR 0099): the spell may fire on a tick with no
+                // input, which says nothing of the selection.
+                if self.auto_attacks
+                    && class_kit(self.fighters[actor].class).auto_attack.is_some()
+                    && !spell.spell().applies_breakable_control()
+                    && input.selected == Some(target)
+                    && let Some(enemy) = target
+                    && self.engagement_refusal(actor, enemy).is_none()
+                {
+                    self.fighters[actor].engaged = Some(Engaged {
+                        actor: enemy,
+                        chosen: true,
+                    });
+                }
                 continue;
             }
             if let Err(reason) = self.fighters[actor].movement_gate(spell) {
@@ -5780,6 +5797,17 @@ impl Arena {
                 {
                     unit.expires = unit.born;
                 }
+            }
+        }
+
+        // An auto attack ends with its enemy (ADR 0099): not on whoever the
+        // player selects next, nor on this one standing up again.
+        for actor in 0..self.fighters.len() {
+            if self.fighters[actor].unit.is_none()
+                && let Some(engaged) = self.fighters[actor].engaged
+                && self.fighters[engaged.actor].health == 0
+            {
+                self.fighters[actor].engaged = None;
             }
         }
 
