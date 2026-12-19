@@ -3,6 +3,19 @@
 # never steel, and shadow is low, close and smothered.
 budget = 3000  # the user's cap for the class, 2026-12-18
 
+# The daggers connecting (the auto attack, every second): a padded touch under
+# the spells, three variations that take turns.
+[swing.hit]
+louder_db = -1.5
+weight = "small"
+seconds = 0.5
+frame = [16, 46, 76]
+prompts = [
+  "One very short soft thud into thick heavy cloth with a faint dark puff of air, immediate, gone in a fifth of a second.",
+  "One very short soft pat on thick cloth with a clear warm puff of breath in the middle, immediate, gone in a fifth of a second.",
+  "One very short deep padded knock into velvet in a dark room, immediate, gone in a fifth of a second.",
+]
+
 [spells.twinfang_cut.hit]
 louder_db = 3  # a pure hum: the meter hears more of it than an ear does
 weight = "small"

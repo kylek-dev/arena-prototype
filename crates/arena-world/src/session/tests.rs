@@ -145,6 +145,7 @@ fn inputs_apply_one_per_tick_in_order_and_only_to_their_seat() {
         action: arena_protocol::WireAction::None,
         view_tick: 0,
         cast_buffer: 0,
+        target: None,
     };
     session.receive(0, conn(0), frame(1));
     session.receive(0, conn(0), second);
@@ -2557,6 +2558,10 @@ fn auto_attacks_credit_damage_and_the_killing_blow() {
         z: fighters[0].position.z,
     };
     fighters[1].health = 2 * damage;
+    fighters[0].engaged = Some(arena_sim::arena::Engaged {
+        actor: 1,
+        chosen: true,
+    });
     let mut session = running(Arena::restore(layout, 0, fighters, None).unwrap());
     let mut swings = 0;
     for _ in 0..120 {
@@ -2739,6 +2744,10 @@ fn ghouls_at_the_kill() -> Arena {
         fighter.swing_remaining = 0;
         fighter.engaged = None;
     }
+    fighters[1].engaged = Some(arena_sim::arena::Engaged {
+        actor: units[0],
+        chosen: true,
+    });
     Arena::restore(layout, arena.tick(), fighters, None).unwrap()
 }
 
@@ -3092,6 +3101,10 @@ fn a_refresh_by_a_fallen_fighter_changes_nothing_the_rules_hold() {
     let arena = close_quarters(&[arena_sim::classes::Class::TestMelee; 4]);
     let mut fighters = arena.fighters().to_vec();
     fighters[0].health = 1;
+    fighters[1].engaged = Some(arena_sim::arena::Engaged {
+        actor: 0,
+        chosen: true,
+    });
     let mut arena = Arena::restore(arena_map::colosseum().layout, 1, fighters, None).unwrap();
     let quell = SpellId::named("quell");
     // It falls to the next swing at it.

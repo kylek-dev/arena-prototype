@@ -647,6 +647,7 @@ fn swings_keep_hitting_a_rooted_unit_and_pause_on_a_feared_one() {
     // Rooted (a threshold control that does not take control away): the
     // swings go on while the root holds.
     cast(&mut arena, 2, "thornbind", 1);
+    arena.fighters[0].engaged = crate::auto_attacks::on(1);
     let mut rooted_swings = 0;
     for _ in 0..90 {
         stand(&mut arena);
@@ -668,6 +669,7 @@ fn swings_keep_hitting_a_rooted_unit_and_pause_on_a_feared_one() {
     stand(&mut arena);
     land(&mut arena, 2, "dread", 1);
     arena.set_auto_attacks(true);
+    arena.fighters[0].engaged = crate::auto_attacks::on(1);
     let mut feared_ticks = 0;
     for _ in 0..90 {
         stand(&mut arena);

@@ -61,7 +61,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
           <TooltipCard
             title="Attack"
             shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
-            description="Engage your target with your weapon: your swings go to it whenever it is in reach. No cast and no global cooldown."
+            description="Turns your auto attack on: your weapon swings at your target whenever it is in reach, goes with your target when you change it and stops when you have none. No cast and no global cooldown."
             footer={weaponStatus === "Ready" ? undefined : weaponStatus}
           />
         ) : ability ? (

@@ -666,6 +666,7 @@ mod tests {
                 action: ActorInput::pulse(1),
                 rewind_ticks: 0,
                 cast_buffer_ticks: 0,
+                selected: None,
             },
         )
     }
@@ -1353,6 +1354,10 @@ mod swing_tests {
             .unwrap()
             .damage;
         fighters[1].health = damage;
+        fighters[0].engaged = Some(arena_sim::arena::Engaged {
+            actor: 1,
+            chosen: true,
+        });
         let walk = ActorInput {
             movement: Some(Axes { x: 0, z: -1000 }),
             ..ActorInput::default()

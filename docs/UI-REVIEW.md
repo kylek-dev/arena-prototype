@@ -1012,3 +1012,5 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Alike.** With one shared breath through the class, can you tell the spells apart with your eyes shut?
 - **The Veil.** An enemy that slips into stealth makes no sound while you cannot see it. Its Pall of Night is still heard where it lies, as it is seen.
 - **Weapon swings** have no sound yet.
+
+2026-12-18: **pending human review.** An auto attack is on at the selected enemy or off ([ADR 0099](decisions/0099-melee-auto-attacks.md) amended, the user's request). The attack slot's tooltip says so; nothing on the bar shows yet whether it is on. A landed dagger swing is heard: two soft padded thuds in turn, chosen by measurement and heard by nobody yet. Automatic tests only; no browser was launched. Check docs/BROWSER.md scenario 93.

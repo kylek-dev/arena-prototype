@@ -59,7 +59,8 @@ def make(take, recipe):
     samples[-FADE:] *= np.linspace(1, 0, FADE)[:, None]
     if 'swell' in recipe:
         samples *= np.linspace(*recipe['swell'], len(samples))[:, None]
-    return samples
+    # Beside others that take turns in one cue: made as loud as they are.
+    return samples * recipe.get('level', 1.0)
 
 
 def main():

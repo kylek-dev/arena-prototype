@@ -233,7 +233,10 @@ use serde::{Deserialize, Serialize};
 ///     a player who joins again hears which of its free casts it already
 ///     spent (ADR 0114 amended 2026-12-18), so its action bar shows the
 ///     cooldown the server still holds.
-pub const PROTOCOL_VERSION: u16 = 48;
+/// 49: `InputFrame.target` (an `Option<u8>`, last): the unit the player has
+///     selected, which its auto attack follows (ADR 0099 amended
+///     2026-12-18).
+pub const PROTOCOL_VERSION: u16 = 49;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -552,7 +555,11 @@ pub const PROTOCOL_VERSION: u16 = 48;
 ///    2026-12-18); the `grounded` option is gone.
 /// 56: an aura with no time left frees no cast: on Shade Pact's last tick a
 ///    second Shadeslip to the ally was free (ADR 0114 amended 2026-12-18).
-pub const RULES_VERSION: u32 = 56;
+/// 57: a weapon never picks an enemy by itself: a player's auto attack is
+///    turned on by the attack input or a hostile cast at the unit it has
+///    selected, follows that selection (`ActorInput::selected`) and ends
+///    when nobody is (ADR 0099 amended, the user's request of 2026-12-18).
+pub const RULES_VERSION: u32 = 57;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -852,6 +859,9 @@ pub struct InputFrame {
     /// The player's cast buffer in ticks for this frame's `Cast` (`0` = off;
     /// the rules cap it at `max_cast_buffer_ticks()`).
     pub cast_buffer: u8,
+    /// The unit the player has selected, if any (protocol 49): its auto
+    /// attack follows it, and ends without one (ADR 0099 amended 2026-12-18).
+    pub target: Option<u8>,
 }
 impl InputFrame {
     /// Convenience action for the default Pulse attack against `target`.
@@ -863,9 +873,9 @@ impl InputFrame {
     }
 
     /// Folds this frame into the slot for the next tick: the latest movement,
-    /// facing and non-empty combat action win, and a jump from any frame is
-    /// kept, so a one-shot press is never lost between ticks and the rules
-    /// still see at most one command of each kind.
+    /// facing, selection and non-empty combat action win, and a jump from any
+    /// frame is kept, so a one-shot press is never lost between ticks and the
+    /// rules still see at most one command of each kind.
     pub fn merge_into(&self, slot: &mut ActorInput) {
         slot.movement = Some(Axes {
             x: self.movement[0],
@@ -873,6 +883,7 @@ impl InputFrame {
         });
         slot.facing = Some(self.facing);
         slot.jump |= self.jump;
+        slot.selected = Some(self.target.map(usize::from));
         match self.action {
             WireAction::None => {}
             WireAction::Cast { spell, target } => {

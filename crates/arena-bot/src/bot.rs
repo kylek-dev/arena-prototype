@@ -704,6 +704,10 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Mem
         action,
         view_tick: 0,
         cast_buffer: input.cast_buffer_ticks,
+        target: input
+            .selected
+            .flatten()
+            .and_then(|target| u8::try_from(target).ok()),
     }
 }
 

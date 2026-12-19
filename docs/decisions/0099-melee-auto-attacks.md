@@ -97,3 +97,18 @@ The user: "Autoattacks don't work in the hub?" They did not, for any class with 
 - Players, pets and healing dummies are friends there and are never engaged; practice posts never act. `valid_hub_roster` (also the wire decoder's check) accepts a player engaged with an enemy it **chose** and refuses a friend or a picked one.
 - `NoSwings` remains for an arena with auto attacks off (a client's replay).
 - `RULES_VERSION` 54, `PROTOCOL_VERSION` 47: no message's layout changed, but a decoder checks a hub snapshot's roster with `valid_hub_roster`, so an older client would refuse a world where a player is engaged as malformed. The version turns it away on joining instead.
+
+## Amended 2026-12-18: an auto attack is on at the selected enemy, or off (proposed)
+
+The user: "auto attacks should only happen on your current target and if you detarget it should stop auto attacking", and "it should not attack anyone near them". This replaces the picking of **Engaging** above, in matches and the hub alike, and is its "later step": the input now carries the selected target.
+
+- **On:** the attack input (ADR 0125), or a hostile spell cast at the selected enemy, turns the auto attack on at it (`engaged`, always `chosen` for a player). Selecting an enemy alone never does, so clicking one to look at it starts no fight.
+- **Follows:** while it is on it goes with the selection to another enemy.
+- **Off:** with nobody, a friend or an invalid target selected; when the enemy falls, hides or may not be targeted; and when the player casts a control that damage breaks (an incapacitate) at it. It stays off until the next attack input or cast. A buffered spell that fires after the player looked away does not turn it back on.
+- **Nobody else is ever hit:** a weapon no longer picks the nearest enemy. Out of reach or sight, or under a control damage breaks, the swing waits.
+- **Summons keep their own rules** (ADR 0110): they go for the enemy their AI chose, and a guard still strikes whatever enemy comes in reach.
+- `ActorInput::selected` is `None` when no input came this tick (the auto attack stays as it was), else the selection or nobody. Bots always select the enemy they chase.
+- `RULES_VERSION` 57, `PROTOCOL_VERSION` 49: `InputFrame.target: Option<u8>`, last in the frame (one or two bytes more).
+- Every snapshot carries `engaged`, so the client can draw a fighter whose auto attack is on as ready to strike.
+
+A landed swing is also heard ([ADR 0135](0135-game-audio.md), amended the same day).

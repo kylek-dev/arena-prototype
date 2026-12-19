@@ -81,6 +81,7 @@ fn input(seq: u32, x: i16) -> InputFrame {
         action: WireAction::None,
         view_tick: 0,
         cast_buffer: 0,
+        target: None,
     }
 }
 

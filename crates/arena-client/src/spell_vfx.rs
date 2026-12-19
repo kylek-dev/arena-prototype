@@ -196,14 +196,17 @@ pub(crate) struct Impact {
 }
 
 impl Impact {
-    /// Notes a spell's direct blow for the sounds (ADR 0135) as it is seen
-    /// to land; a pulse over time is not one.
+    /// Notes a spell's direct blow or a weapon's for the sounds (ADR 0135)
+    /// as it is seen to land; a pulse over time is neither.
     fn heard(&self, moments: &mut Vec<crate::audio::Moment>) {
-        if let Of::Spell(spell) = self.of {
-            let (unit, from) = (self.unit, self.actor);
-            let landed = crate::audio::Moment::Landed { unit, from, spell };
-            crate::audio::note(moments, landed);
-        }
+        use crate::audio::Moment;
+        let (unit, from) = (self.unit, self.actor);
+        let landed = match self.of {
+            Of::Spell(spell) => Moment::Landed { unit, from, spell },
+            Of::Weapon(class) => Moment::Struck { unit, from, class },
+            _ => return,
+        };
+        crate::audio::note(moments, landed);
     }
 }
 

@@ -10,8 +10,10 @@
 #   skip_ms  then drop this much of its start, so that a blow which comes
 #            later in the sound lands with the one that is seen.
 #   swell    [from, to]: a straight rise in level over the whole sound.
+#   level    then this much quieter, for the variations of one cue, which share
+#            its gain, to be equally loud.
 #
-# Every sound is scaled to a peak of 1 (before any swell), as in the mixes
+# Every sound is scaled to a peak of 1 (before any swell or level), as in the mixes
 # the user approved; its level in the game is `gain` in assets/data/sounds.toml.
 
 # Sundering Lance: version 1 of the base takes with rotating layers, as the
@@ -372,3 +374,15 @@ take = "pall-of-night/ground-open-3.mp3"
 [sounds."pall-of-night/ground-end-3"]
 take = "pall-of-night/ground-end-3.mp3"
 onset = true
+
+# nightblade-swing: version 1, chosen by measurement, not yet heard by the user.
+[sounds."nightblade-swing/hit-1"]
+take = "nightblade-swing/hit-1.mp3"
+onset = true
+level = 1.000
+
+# nightblade-swing: version 3, chosen by measurement, not yet heard by the user.
+[sounds."nightblade-swing/hit-3"]
+take = "nightblade-swing/hit-3.mp3"
+onset = true
+level = 0.567

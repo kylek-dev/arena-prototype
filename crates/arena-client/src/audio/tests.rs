@@ -800,7 +800,7 @@ fn own_cues(list: &[(&str, &str)]) -> String {
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 11] = [
+const LASTING: [(&str, &str); 12] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -812,6 +812,7 @@ const LASTING: [(&str, &str); 11] = [
     ("spells.seam_collapse.crush", "sundering-lance/hit-crack-2"),
     ("anchors.tear.open", "sundering-lance/release-1"),
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
+    ("swings.nightblade.hit", "twinfang-cut/hit-2"),
 ];
 
 fn cues(list: &[(&str, &str)]) -> String {
@@ -1080,6 +1081,49 @@ fn each_fall_of_a_zone_is_heard_as_a_blow() {
     round.practice.hidden = vec![true, false];
     round.apply(vec![hit()]);
     assert_eq!(round.lasts(DRAWN).0, [""; 0]);
+}
+
+/// A weapon that connects is heard, one turned aside or of a unit nobody
+/// draws is not, and the shade's repeat of it is not heard beside it.
+#[test]
+fn a_swing_is_heard_as_it_connects() {
+    let swing = |target| ArenaEvent::Hit {
+        actor: ME,
+        target,
+        damage: 1,
+        source: Source::AutoAttack,
+    };
+    let nightblade = Class::from_id("nightblade").unwrap();
+    let mut round = Round::new();
+    round.practice = Practice::seated(&arena_map::colosseum(), vec![nightblade; 2]);
+    round.lasts(0.03);
+    round.apply(vec![swing(ENEMY)]);
+    assert_eq!(
+        round.lasts(0.03).0,
+        [sound_of("swings.nightblade.hit")],
+        "it connects"
+    );
+    round.apply(vec![ArenaEvent::Parried {
+        actor: ME,
+        target: ENEMY,
+        source: Source::AutoAttack,
+    }]);
+    assert!(round.lasts(0.03).0.is_empty(), "it is parried");
+    round.practice.hidden = vec![false, true];
+    round.apply(vec![swing(ENEMY)]);
+    assert!(round.lasts(0.03).0.is_empty(), "nobody is shown there");
+}
+
+#[test]
+fn a_weapons_cue_names_a_class_with_one() {
+    for (class, wanted) in [
+        ("necromancer", "has no weapon"),
+        ("nobody", "no class's id"),
+    ] {
+        let key = format!("swings.{class}.hit");
+        let errors = Sounds::parse(&own_cues(&[(&key, "twinfang-cut/hit-2")])).unwrap_err();
+        assert!(errors.join("\n").contains(wanted), "{errors:?}");
+    }
 }
 
 #[test]

@@ -1440,6 +1440,7 @@ impl Session {
                 spell: SpellId::named("pulse"),
                 target: Some(target),
             }),
+            None,
             now,
         )
     }
@@ -1450,13 +1451,15 @@ impl Session {
     }
 
     /// The input frame for this tick with any spell or cast-cancel action.
-    /// Target indices inside `action` are local indices (0 = local player).
+    /// Target indices inside `action` and `selected`, the unit the player has
+    /// selected, are local indices (0 = local player).
     pub fn input_action(
         &mut self,
         movement: [i16; 2],
         facing: u16,
         jump: bool,
         action: Option<CastAction>,
+        selected: Option<usize>,
         now: f64,
     ) -> Option<Vec<u8>> {
         if !self.joined() {
@@ -1503,6 +1506,7 @@ impl Session {
                     action: None,
                     rewind_ticks: 0,
                     cast_buffer_ticks: 0,
+                    selected: None,
                 },
             );
             if let (Some(predicted), Some(own)) = (predicted, self.own.as_mut()) {
@@ -1547,6 +1551,9 @@ impl Session {
                 .and_then(|actor| u8::try_from(actor).ok())
                 .map_or(WireAction::None, |target| WireAction::Attack { target }),
         };
+        let target = selected
+            .and_then(|local| self.server_actor(local))
+            .and_then(|actor| u8::try_from(actor).ok());
         Some(
             ClientMessage::Input(InputFrame {
                 seq: self.seq,
@@ -1563,6 +1570,7 @@ impl Session {
                 } else {
                     0
                 },
+                target,
             })
             .encode(),
         )

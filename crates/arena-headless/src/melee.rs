@@ -73,6 +73,11 @@ pub fn run(layout: &Layout) -> Result<MeleeReport, String> {
     let step = |d: i64| i32::try_from(d * reach / 2 / length).unwrap_or(0);
     let mut fighters = arena.fighters().to_vec();
     fighters[0].position = near;
+    // Its auto attack is on at the enemy.
+    fighters[0].engaged = Some(arena_sim::arena::Engaged {
+        actor: 1,
+        chosen: true,
+    });
     fighters[1].position = Position {
         x: near.x + step(dx),
         z: near.z + step(dz),

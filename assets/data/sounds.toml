@@ -155,6 +155,8 @@ pause_ms = 120
 "shade-pact/release-3" = { length_ms = 1303 }
 "pall-of-night/ground-open-3" = { length_ms = 2000 }
 "pall-of-night/ground-end-3" = { length_ms = 973 }
+"nightblade-swing/hit-1" = { length_ms = 444 }
+"nightblade-swing/hit-3" = { length_ms = 480 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -880,4 +882,14 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["pall-of-night/ground-end-3"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
+]
+
+# nightblade-swing, version 1 and 3 in turn (chosen by measurement, not yet heard by the user).
+[swings.nightblade.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["nightblade-swing/hit-1", "nightblade-swing/hit-3"], gain = 0.64, pitch = 0.05, volume_db = 1.0 },
 ]

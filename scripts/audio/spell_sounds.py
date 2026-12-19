@@ -9,6 +9,11 @@
     $R scripts/audio/spell_sounds.py mix      CLASS --films DIR --out DIR [--all] [SPELL...]
     $R scripts/audio/spell_sounds.py apply    CLASS [SPELL...]
 
+A plan's `[swing.hit]` is the class's weapon connecting (its auto attack, ADR
+0099), named `<class>_swing` here: its three versions are variations of one
+sound, and the game takes turns with every one `choose` finds whole
+(`CLASS_swing=13` takes versions 1 and 3).
+
 CLASS names the plan `scripts/audio/plans/CLASS.toml` (prompts, weights and
 the class's credit budget; the spell-sounds skill says how to write one).
 
@@ -109,9 +114,17 @@ class Plan:
         self.name, self.budget, self.spells = name, data.get('budget', 0), data.get('spells', {})
         kit = tomllib.loads((ROOT / f'assets/data/classes/{name}.toml').read_text())
         self.kit = {a['id']: a for a in kit['abilities']}
+        if 'swing' in data:
+            self.spells[self.swing] = data['swing']
+            if kit['auto_attack']['weapon'] != 'none':
+                self.kit[self.swing] = {'passive': True}
         wrong = self.wrong()
         if wrong:
             raise SystemExit(f'{path}:\n  ' + '\n  '.join(wrong))
+
+    @property
+    def swing(self):
+        return f'{self.name}_swing'
 
     def wrong(self):
         found = []
@@ -123,8 +136,9 @@ class Plan:
                 continue
             for cue, part in self.parts(spell):
                 where = f'{spell}.{cue}'
-                if cue not in CUES:
-                    found.append(f'{where}: a part is one of {", ".join(CUES)}')
+                cues = ('hit',) if spell == self.swing else CUES
+                if cue not in cues:
+                    found.append(f'{where}: a part is one of {", ".join(cues)}')
                 if len(part.get('prompts', [])) != len(VERSIONS):
                     found.append(f'{where}: needs {len(VERSIONS)} prompts')
                 if part.get('weight') not in WEIGHTS:
@@ -300,18 +314,25 @@ def choose(plan, orders, by='user'):
                 rows[version].append((cue, judge.score(taste.measure(x)), taste.faults(x, cue in SOFT)))
         means = {v: float(np.mean([score for _, score, _ in row])) for v, row in rows.items()}
         whole = [v for v, row in rows.items() if not any(wrong for _, _, wrong in row)]
-        best = int(ordered[spell]) if spell in ordered else max(
-            whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))
-        if best not in rows:
+        turns = [int(v) for v in ordered[spell]] if spell in ordered else [max(
+            whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))]
+        if spell == plan.swing and spell not in ordered:
+            turns = [v for v in whole if means[v] >= taste.FLOOR] or turns
+        if not set(turns) <= set(rows) or not turns or len(turns) > 1 and spell != plan.swing:
             raise SystemExit(f'{spell}: versions are {VERSIONS}')
-        good = best in whole and means[best] >= taste.FLOOR
+        best = turns[0]
+        good = all(v in whole and means[v] >= taste.FLOOR for v in turns)
+        if spell == plan.swing:  # one alone, every second, is a machine
+            good = good and len(turns) > 1
         if spell in ordered and by == 'agent' and not good:
             raise SystemExit(f'{spell}: version {best} is not among the well measured; only the user may pick it')
         good = good or spell in ordered
         state['choices'][spell] = {'version': best, 'score': round(means[best], 2),
                                    'by': by if spell in ordered else 'measured', 'good': good}
+        if spell == plan.swing:
+            state['choices'][spell]['turns'] = turns
         for version, row in rows.items():
-            print(f'{"*" if version == best else " "} {spell:20} {version} {means[version]:+.2f}  '
+            print(f'{"*" if version in turns else " "} {spell:20} {version} {means[version]:+.2f}  '
                   + '  '.join(f'{cue} {score:+.2f}{" " + "+".join(wrong) if wrong else ""}'
                               for cue, score, wrong in row))
         if not good:
@@ -360,13 +381,16 @@ def mix(plan, names, films, out, every):
         if not frames:
             raise SystemExit(f'no frames in {film}')
         versions = VERSIONS if every else (choices[spell]['version'],)
+        swings = choices.get(spell, {}).get('turns', [])
         turns = []
         for version in versions:
             bed = np.zeros((len(frames) * RATE // FPS, 2))
             for cue, part in plan.parts(spell):
                 _, x, gain = ready(plan, spell, cue, version)
                 seen = part.get('frame', 16)
-                for frame in seen if isinstance(seen, list) else [seen]:
+                for number, frame in enumerate(seen if isinstance(seen, list) else [seen]):
+                    if swings and not every:
+                        _, x, gain = ready(plan, spell, cue, swings[number % len(swings)])
                     start = frame * RATE // FPS
                     if cue == 'charge':  # its frame is the one the cast ends on
                         start -= len(x)
@@ -415,6 +439,26 @@ def entries(plan, spell, version, by):
     return recipes, sounds, cues
 
 
+def swing_entries(plan, turns, by):
+    """The same for the weapon: one cue that takes turns, its versions made
+    equally loud."""
+    recipes, sounds, names = [], [], []
+    cue, part = plan.parts(plan.swing)[0]
+    made = {version: ready(plan, plan.swing, cue, version) for version in turns}
+    gain = max(gain for _, _, gain in made.values())
+    for version, (_, _, own) in made.items():
+        more, sound, _ = entries(plan, plan.swing, version, by)
+        recipes += [more[0], more[1] + f'level = {own / gain:.3f}\n']
+        sounds += sound
+        names.append(sound[0].split('"')[1])
+    _, near, far, priority, voices, pitch = WEIGHTS[part['weight']]
+    head = entries(plan, plan.swing, turns[0], by)[2][0].replace(
+        f'version {turns[0]}', f'version {" and ".join(map(str, turns))} in turn')
+    layer = f'  {{ sounds = {json.dumps(names)}, gain = {gain:.2f}, pitch = {pitch}, volume_db = 1.0 }},\n'
+    return recipes, sounds, [head, f'[swings.{plan.name}.{cue}]\nnear = {near}\nfar = {far}\n'
+                             f'priority = {priority}\nvoices = {voices}\nlayers = [\n{layer}]\n']
+
+
 def without(text, spell):
     """sounds.toml or recipes.toml without what an earlier `apply` wrote."""
     name = re.escape(stem(spell))
@@ -422,6 +466,9 @@ def without(text, spell):
     text = re.sub(rf'(?m)^# {name}[:,] version [^\n]*\n', '', text)
     text = re.sub(rf'(?ms)^\[sounds\."{name}/[^\n]*\n.*?(?=^\[|^#|\Z)', '', text)
     text = re.sub(rf'(?ms)^\[spells\.{spell}\.[^\n]*\n.*?(?=^\[|^#|\Z)', '', text)
+    weapon = re.escape(spell.removesuffix('_swing'))
+    if weapon != spell:
+        text = re.sub(rf'(?ms)^\[swings\.{weapon}\.[^\n]*\n.*?(?=^\[|^#|\Z)', '', text)
     return re.sub(r'\n{3,}', '\n\n', text).rstrip('\n') + '\n'
 
 
@@ -461,7 +508,9 @@ def apply(plan, names):
     files = [ROOT / 'scripts/audio/recipes.toml', ROOT / 'assets/data/sounds.toml']
     texts, made = [f.read_text() for f in files], []
     for spell in names:
-        lines = entries(plan, spell, choices[spell]['version'], choices[spell]['by'])
+        chosen = choices[spell]
+        lines = (swing_entries(plan, chosen['turns'], chosen['by']) if spell == plan.swing
+                 else entries(plan, spell, chosen['version'], chosen['by']))
         texts = enter(*texts, spell, lines)
         made += [s.split('"')[1] for s in lines[1]]
     for file, text in zip(files, texts):

@@ -1233,9 +1233,14 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             (practice.movement.y * 1000.0) as i16,
         ];
         session.set_cast_buffer(practice.cast_buffer_ticks);
-        if let Some(frame) =
-            session.input_action(movement, binary_angle(practice.facing), jump, action, now)
-        {
+        if let Some(frame) = session.input_action(
+            movement,
+            binary_angle(practice.facing),
+            jump,
+            action,
+            practice.selected,
+            now,
+        ) {
             platform::send_network(&frame);
         }
         return;
@@ -1253,6 +1258,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         action: take_stop_cast(&mut practice),
         rewind_ticks: 0,
         cast_buffer_ticks: practice.cast_buffer_ticks,
+        selected: Some(practice.selected),
     };
     if let Some(attack) = take_attack(&mut practice) {
         input.action = Some(attack);

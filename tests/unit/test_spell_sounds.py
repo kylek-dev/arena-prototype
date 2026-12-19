@@ -129,6 +129,34 @@ class SpellSounds(unittest.TestCase):
         self.assertEqual([s for s in after['sounds'] if s.startswith('unthread/')], ['unthread/hit-2'])
         self.assertEqual(after['anchors'], before['anchors'])
 
+    def test_a_weapon_takes_turns_with_every_whole_version_made_equally_loud(self):
+        swing = self.plan.swing
+        self.plan.kit[swing] = {'passive': True}
+        self.plan.spells[swing] = {'hit': {**self.plan.spells['unthread']['hit'], 'weight': 'small'}}
+        # 440 Hz of which the meter hears more, 110, and one that comes late.
+        sounds = {1: tone(110), 2: tone(440) * 0.2 + tone(110) * 0.8, 3: tone(120, lead=0.6)}
+        for version in sounds:
+            path = spell_sounds.take(swing, 'hit', version)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        with mock.patch.object(spell_sounds, 'load', lambda p: sounds[int(p.stem[-1])]), \
+                mock.patch.object(spell_sounds, 'make', lambda p, _: sounds[int(p.stem[-1])]), \
+                mock.patch.object(sound_taste, 'FLOOR', -99):
+            self.plan.spells.pop('unthread')
+            self.quiet(spell_sounds.choose, self.plan, [])
+            chosen = self.plan.state()['choices'][swing]
+            self.assertEqual(chosen['turns'], [1, 2])
+            lines = spell_sounds.swing_entries(self.plan, chosen['turns'], 'user')
+        recipes = (ROOT / 'scripts/audio/recipes.toml').read_text()
+        data = (ROOT / 'assets/data/sounds.toml').read_text()
+        once = spell_sounds.enter(recipes, data, swing, lines)
+        self.assertEqual(spell_sounds.enter(*once, swing, lines), once)
+        layer, = tomllib.loads(once[1])['swings']['riftcaller']['hit']['layers']
+        self.assertEqual(layer['sounds'], ['riftcaller-swing/hit-1', 'riftcaller-swing/hit-2'])
+        made = tomllib.loads(once[0])['sounds']
+        loud = [sound_taste.loudness(sounds[v] * made[f'riftcaller-swing/hit-{v}']['level']) for v in (1, 2)]
+        self.assertAlmostEqual(*loud, delta=0.1)
+
     def test_every_plan_in_the_repository_is_whole(self):
         for path in (ROOT / 'scripts/audio/plans').glob('*.toml'):
             spell_sounds.Plan(path.stem)

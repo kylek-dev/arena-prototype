@@ -24,7 +24,9 @@ default `../pitborn-assets/audio/` beside the repository.
   spells were generated on 2026-12-18 from the original prompts in
   `scripts/audio/plans/nightblade.toml` (1,466 credits, the user's cap being
   3,000) and chosen by `scripts/audio/spell_sounds.py` from measurements;
-  Draw the Veil's was the agent's pick. **No person has heard them yet.**
+  Draw the Veil's was the agent's pick. Its daggers' two hits were made and
+  chosen the same way that evening (30 credits). **No person has heard them
+  yet.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
   as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
@@ -61,6 +63,8 @@ default `../pitborn-assets/audio/` beside the repository.
 | `moonless-hour/aura-end-2` | `9e033910e0869c5fab74d7e7857379cf24623e8f0a2e7016deac2fc470200fe9` | `cdff9606b8f34452047087fbedaa45aa26383a49bffa9d40466ec8bbf7afabfd` |
 | `moonless-hour/release-2` | `51b63f33f25a9e3d624a3ec24ae70cd751d59e6a3038825c4e0b0239dc19c0bd` | `6eb38031fedb6aaa6594d57a70e7a952dc90449a050164d063569d9e27aaee7c` |
 | `moonrun/release-3` | `8260fa6e9af585e18cc49284840e99024ba7bc4e3214f0311b03656ff3c21951` | `d35bbb0ab9c0458ef0090dba344f3d316a14ee837e0cde1098741bc79598aaa3` |
+| `nightblade-swing/hit-1` | `1e15bdc679d704b90fe2efa4a82027c81338bff87a1cbfdcdd775193e90e808e` | `b3039a750fc43297c5579d6add511a6067487057a741cdbd0e41ecbf7ce46ab1` |
+| `nightblade-swing/hit-3` | `efa93ba5930136449c55e604ee78b93036cc900738a489d6823d722b2abfc369` | `0a2e9b9ea94a8acf115f850338a69a2cb35923107e0e607fcf9d89193961b496` |
 | `nightburst/release-2` | `e95328caf2b6869de4dc5157b4acb3a63cf522ab081f09d62f043b0cddee257b` | `ccdc17fac48e4651a71b2cf2311bef5caad9e0e7d005c2f1fcf43c1703b85107` |
 | `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
 | `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |

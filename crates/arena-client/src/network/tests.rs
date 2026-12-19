@@ -147,6 +147,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             action: InputFrame::pulse(0),
             view_tick: 0,
             cast_buffer: 0,
+            target: None,
         }))
     );
     // Non-Pulse spells translate local target indices through seat ordering
@@ -161,6 +162,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
                 spell: SpellId::named("rift_bolt"),
                 target: Some(1),
             }),
+            None,
             0.01,
         )
         .unwrap();
@@ -177,6 +179,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             },
             view_tick: 0,
             cast_buffer: 12,
+            target: None,
         }))
     );
     let mend = session
@@ -188,6 +191,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
                 spell: SpellId::named("mend"),
                 target: Some(0),
             }),
+            None,
             0.02,
         )
         .unwrap();
@@ -204,6 +208,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             },
             view_tick: 0,
             cast_buffer: 12,
+            target: None,
         }))
     );
     // A ground cast's point is a world position, sent as it is with the
@@ -221,6 +226,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
                 spell: SpellId::named("test_ground_blast"),
                 point,
             }),
+            None,
             0.025,
         )
         .unwrap();
@@ -234,12 +240,18 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             && arena_sim::arena::Position::from(sent) == point
     ));
     // A frame without a cast never carries the buffer.
+    // Every frame names the selected unit, the enemy here, by its server
+    // actor: an auto attack follows it (ADR 0099 amended).
     let idle = session
-        .input_action([0, 0], 0x4000, false, None, 0.03)
+        .input_action([0, 0], 0x4000, false, None, Some(1), 0.03)
         .unwrap();
     assert!(matches!(
         ClientMessage::decode(&idle),
-        Ok(ClientMessage::Input(InputFrame { cast_buffer: 0, .. }))
+        Ok(ClientMessage::Input(InputFrame {
+            cast_buffer: 0,
+            target: Some(0),
+            ..
+        }))
     ));
     // An acknowledgement 0.1 s later measures input latency.
     let mut server = Arena::practice(layout(), 1).unwrap();
@@ -731,6 +743,7 @@ fn forward() -> ActorInput {
         action: None,
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
+        selected: None,
     }
 }
 
@@ -822,6 +835,7 @@ fn nothing_is_predicted_while_waiting_and_a_new_socket_starts_over() {
         action: WireAction::None,
         view_tick: 0,
         cast_buffer: 0,
+        target: None,
     }
     .merge_into(&mut slot);
     server.advance(&[slot]);
@@ -2252,6 +2266,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
                         spell: SpellId::named("test_cleave"),
                         target: Some(local),
                     }),
+                    Some(local),
                     0.01,
                 )
                 .unwrap();
@@ -2266,6 +2281,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
                 },
                 "seat {seat}, local {local}"
             );
+            assert_eq!(input.target, Some(expected), "seat {seat}, local {local}");
         }
         // Past the roster: nothing is sent.
         let sent = session
@@ -2277,6 +2293,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
                     spell: SpellId::named("test_cleave"),
                     target: Some(9),
                 }),
+                Some(9),
                 0.02,
             )
             .unwrap();
@@ -2284,6 +2301,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
             panic!("an input frame");
         };
         assert_eq!(input.action, arena_protocol::WireAction::None);
+        assert_eq!(input.target, None);
     }
 }
 

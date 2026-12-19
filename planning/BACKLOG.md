@@ -21,7 +21,10 @@ Playtest notes from the user, 2026-12-18 (a stack of `auto/*` branches, one per 
 - [x] (Lane A + B) "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip." — `auto/teleports-stay-grounded`: every teleport and swap now puts whoever it moves on the floor (ADR 0106 changed, rules 55); pending human review.
 - [x] (Lane A + B) "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine." — `auto/refresh-keeps-cooldowns`: a match already kept everything (now pinned by tests); a refreshed page showed a spent free Shadeslip ready, fixed (ADR 0114 changed, protocol 48); pending human review.
 - [x] (Lane B) "Complete the nightblade kit with new VFX and sounds autonomously." — four branches: `auto/nightblade-animations` (ADR 0138), `auto/nightblade-effects` (ADR 0132), `auto/nightblade-ghost-bodies` (ADR 0111 and 0112 amended) and `auto/nightblade-sounds` (ADR 0135); pending human review by eye and ear.
-- [ ] (Lane B) Nightblade, left over: weapon swings have no sound, and their looks were never filmed (the VFX lab cannot cast them).
+- [x] (Lane A + B) "auto attacks should only happen on your current target and if you detarget it should stop auto attacking" — `auto/swings-follow-target`: the attack input or a cast turns the auto attack on, it follows the selection, and no weapon hits anyone else (ADR 0099 amended, rules 57, protocol 49); pending human review.
+- [x] (Lane B) "we need sounds for the weapon connecting for auto attacks" — same branch: any class's weapon may have a sound (`[swings.<class>.hit]`, ADR 0135 amended); the Nightblade's daggers have one, pending human review by ear.
+- [ ] (Lane B) Weapon sounds for the Gladiator's greatsword and the Sunwarden's hammer (a few dozen ElevenLabs credits; ask first), and for summons' claws.
+- [ ] (Lane B) Nightblade, left over: the looks of its weapon swings were never filmed (the VFX lab cannot cast them).
 - [ ] (Lane B) Nightblade, left over: a moving shadow body with TAA (the Ultra preset) may smear; look once, and give it motion vectors if it does.
 - [ ] (Lane B) Shade Pact's tether is still the shared flat teal line (`bond_tether.rs`), out of place beside the new looks.
 - [ ] (Lane B) Nightblade animations not made: a stealth crouch, a sprint and a blink step.

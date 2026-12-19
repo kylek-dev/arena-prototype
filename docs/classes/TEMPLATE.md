@@ -275,14 +275,13 @@ Kits use these so they can be built from data later. Source:
   class (at most 4). Kits write damage, healing and shields as a **percentage of the
   reference health pool**, so they stay right whatever the pool is.
 - **Auto attacks:** played from slice 1.2 ([ADR 0099](../decisions/0099-melee-auto-attacks.md)):
-  a class with a weapon swings on its own at the enemy it is engaged
-  with (the last it cast at or swung at), else the nearest enemy in melee
-  reach and sight under no incapacitate or fear (no control that takes the
-  target out of the fight and that damage may break; rooted and stunned
-  units are still swung at, decided 2026-12-13; the server's stand-in for the
-  selected enemy until targets travel), each weapon at its data swing time
-  and damage. In the hub they swing only at a training enemy the player
-  chose (attacked or cast at, 2026-12-18).
+  the attack input, or a hostile cast at the selected enemy, turns the auto
+  attack on; it follows the selection and ends with nobody selected
+  (2026-12-18). It never hits anyone else. It waits while the target is out
+  of reach or sight, or under an incapacitate or fear (a control that takes
+  the target out of the fight and that damage may break; rooted and stunned
+  units are still swung at, decided 2026-12-13), each weapon at its data
+  swing time and damage.
   Swings continue while moving; casting, Disarm, stun, incapacitate and
   fear stop them, Silence does not. Abilities are weapon blows by their
   data `weapon` tag. No roster melee class has a kit yet; the

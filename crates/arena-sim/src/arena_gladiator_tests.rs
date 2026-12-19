@@ -298,6 +298,7 @@ fn two_handed_arc_swings_slowly_and_builds_momentum() {
     // A caster opponent: no swings of its own to take.
     arena.fighters[1] = Combatant::of_class(Class::Test, near(0, -1_500), HALF_TURN);
     arena.set_auto_attacks(true);
+    arena.fighters[0].engaged = crate::auto_attacks::on(1);
     let events = idle(&mut arena, swing.swing_ticks * 2 + 1);
     let mine: Vec<_> = swings(&events)
         .into_iter()
@@ -318,10 +319,9 @@ fn enemy_weapon_blows_build_momentum_and_spells_do_not() {
     assert_eq!(momentum(&arena), blow);
     cast(&mut arena, 1, "pulse", 0);
     assert_eq!(momentum(&arena), blow, "Pulse is no weapon blow");
-    // The enemy's swing; the Gladiator's own timer just restarted, so it
-    // does not swing back.
-    arena.fighters[0].swing_remaining = class_kit(GLADIATOR).auto_attack.unwrap().swing_ticks;
+    // The enemy's swing; the Gladiator does not attack back.
     arena.set_auto_attacks(true);
+    arena.fighters[1].engaged = crate::auto_attacks::on(0);
     let events = idle(&mut arena, 5);
     let taken = swings(&events)
         .iter()
@@ -741,9 +741,11 @@ fn champions_guard_parries_the_front_and_each_parry_builds_momentum() {
     arena.fighters[3].facing = 0;
     cast(&mut arena, 0, "champions_guard", 0);
     assert_eq!(arena.fighters[0].gcd_remaining, 0, "off the GCD");
-    // The Gladiator's own timer just restarted: only the enemies swing.
-    arena.fighters[0].swing_remaining = class_kit(GLADIATOR).auto_attack.unwrap().swing_ticks;
+    // Only the enemies attack.
     arena.set_auto_attacks(true);
+    for enemy in [1, 3] {
+        arena.fighters[enemy].engaged = crate::auto_attacks::on(0);
+    }
     let events = idle(&mut arena, 5);
     assert!(events.iter().any(|event| matches!(
         event,

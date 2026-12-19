@@ -515,13 +515,17 @@ fn a_parry_takes_weapon_blows_from_the_front_only() {
     arena.fighters[1].facing = 0;
     cast(&mut arena, 1, "test_guard", 1);
     let events = cast(&mut arena, 0, "test_cleave", 1);
-    assert_eq!(parried(&events), [(0, 1, spell("test_cleave"))]);
+    // The cast turned the auto attack on: its swing is parried with it.
+    assert_eq!(
+        parried(&events),
+        [(0, 1, spell("test_cleave")), (0, 1, Source::AutoAttack)]
+    );
     assert!(
         !hits(&events)
             .iter()
             .any(|&(actor, target, _)| (actor, target) == (0, 1))
     );
-    // Swings from the front are parried too.
+    // So is every later one from the front.
     let events = idle(&mut arena, 40);
     assert!(
         parried(&events)
