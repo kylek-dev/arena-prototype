@@ -54,6 +54,14 @@ pub(super) const LOOKS: [Look; 4] = [
     },
 ];
 
+/// The caster in the female kit ([`super::Staging::female`]).
+const FEMALE: Look = Look {
+    body: "female",
+    options: &[("hair", "Hair_Braid"), ("brows", "Brows_Natural")],
+    skin: palette::SKIN_NATURAL,
+    hair: palette::HAIR_AUBURN,
+};
+
 /// The average colour of the atlases a tint multiplies, as in
 /// `appearance.ts` (`skinAtlas`, `hairAtlas`, `irisAtlas`).
 const SKIN_ATLAS: [f32; 3] = [0.86, 0.62, 0.48];
@@ -68,7 +76,7 @@ fn tint(swatch: palette::Swatch, atlas: [f32; 3]) -> Value {
 /// The roster the client's appearance channel takes, from the manifest
 /// `scripts/prepare_character.py` writes, for `fighters` of them: past the
 /// fourth the looks come round again.
-pub(super) fn roster(assets: &Path, fighters: usize) -> Result<String, String> {
+pub(super) fn roster(assets: &Path, fighters: usize, female: bool) -> Result<String, String> {
     let path = assets.join("character.json");
     let text =
         std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -79,7 +87,9 @@ pub(super) fn roster(assets: &Path, fighters: usize) -> Result<String, String> {
         .iter()
         .cycle()
         .take(fighters)
-        .map(|look| {
+        .enumerate()
+        .map(|(actor, look)| {
+            let look = if female && actor == 0 { &FEMALE } else { look };
             let kit = kits
                 .iter()
                 .find(|kit| kit["ancestry"] == "human" && kit["body"] == look.body)
