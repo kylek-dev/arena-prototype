@@ -713,7 +713,8 @@ mod tests {
             }
             let gltf = app.world().resource::<Assets<Gltf>>().get(handle).unwrap();
             // A finished kit also carries the spell performances.
-            assert!([Clip::KIT_COUNT, Clip::ALL.len()].contains(&gltf.animations.len()));
+            let clips = [Clip::KIT_COUNT, Clip::PERFORM_COUNT, Clip::ALL.len()];
+            assert!(clips.contains(&gltf.animations.len()));
             assert!(gltf.named_nodes.contains_key("Eyes"));
             assert!(gltf.named_materials.contains_key("Skin"));
         }

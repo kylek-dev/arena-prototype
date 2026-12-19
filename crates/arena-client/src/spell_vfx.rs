@@ -507,7 +507,7 @@ impl Effects {
         }
     }
 
-    fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
+    pub(crate) fn ask(&mut self, actor: usize, tick: u64, clip: ClipName) {
         if let Some(slot) = self.gestures.get_mut(actor) {
             *slot = Some(Gesture { tick, clip });
         }

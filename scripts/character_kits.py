@@ -95,7 +95,14 @@ CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crus
 # The weapon moves (ADR 0139, scripts/blender/motion_clips.py), after those: each whole, then from the waist up.
 WEAPONS = ROOT.parent / 'animations/weapons'
 WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
+# How a fighter with two daggers stands and the moves between (ADR 0141, scripts/blender/stance_clips.py), last:
+# a kit may have none yet (the male stands in its Idle).
+STANCES = ROOT.parent / 'animations/stances'
+STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
+                'Dagger_Draw_Ready', 'Dagger_Stow', 'Dagger_Draw_Upper', 'Dagger_Draw_Ready_Upper',
+                'Dagger_Stow_Upper')
 LIBRARIES = ((CASTING, CASTING_CLIPS), (WEAPONS, WEAPON_CLIPS))
+OPTIONAL_LIBRARIES = ((STANCES, STANCE_CLIPS),)
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))
 
 
@@ -622,12 +629,16 @@ _spec.loader.exec_module(share_textures)
 
 def add_clips(doc, binary, library, data, clips):
     """Append the clips (named `clips`) of the GLB `library`, `data` to the kit `doc`, `binary`, onto its joints
-    of the same names. Nothing of the kit changes; returns the longer binary."""
+    (or sockets and face controls) of the same names. Every clip there already holds such a node at rest, so that
+    one fades into the other; nothing else of the kit changes. Returns the longer binary."""
     if tuple(a['name'] for a in library['animations']) != clips:
         raise ValueError('clip library: unexpected clips')
     if any(a['name'] in clips for a in doc['animations']):
         raise ValueError('the kit already has these clips')
-    names = {doc['nodes'][i]['name']: i for i in doc['skins'][0]['joints']}
+    joints = set(doc['skins'][0]['joints'])
+    names = {node['name']: i for i, node in enumerate(doc['nodes'])
+             if i in joints or ('mesh' not in node and 'name' in node)}
+    before = list(doc['animations'])
     binary = bytearray(binary)
     binary.extend(b'\0' * (-len(binary) % 4))
     start, views, accessors = len(binary), len(doc['bufferViews']), len(doc['accessors'])
@@ -644,8 +655,34 @@ def add_clips(doc, binary, library, data, clips):
             'channels': [{'sampler': c['sampler'], 'target': {
                 'node': names[library['nodes'][c['target']['node']]['name']], 'path': c['target']['path']}}
                 for c in animation['channels']]})
+    moved = sorted({(c['target']['node'], c['target']['path']) for a in doc['animations'][len(before):]
+                    for c in a['channels'] if c['target']['node'] not in joints})
+    if moved and before:
+        rest_at(doc, binary, before, moved)
     doc['buffers'] = [{'byteLength': len(binary)}]
     return bytes(binary)
+
+
+def rest_at(doc, binary, animations, targets):
+    """Give each of the `animations` a constant curve at rest for the `targets` (node, path) it does not move."""
+    def single(values, shape):
+        doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': 4 * len(values)})
+        binary.extend(struct.pack(f'<{len(values)}f', *values))
+        doc['accessors'].append({'bufferView': len(doc['bufferViews']) - 1, 'componentType': 5126, 'count': 1,
+                                 'type': shape, 'min': list(values), 'max': list(values)})
+        return len(doc['accessors']) - 1
+    binary.extend(b'\0' * (-len(binary) % 4))
+    start = single((0.0,), 'SCALAR')
+    unmoved = {'translation': ((0.0, 0.0, 0.0), 'VEC3'), 'rotation': ((0.0, 0.0, 0.0, 1.0), 'VEC4')}
+    still = {(node, path): single(doc['nodes'][node].get(path, unmoved[path][0]), unmoved[path][1])
+             for node, path in targets}
+    for animation in animations:
+        has = {(c['target']['node'], c['target']['path']) for c in animation['channels']}
+        for (node, path), output in still.items():
+            if (node, path) not in has:
+                animation['samplers'].append({'input': start, 'output': output, 'interpolation': 'STEP'})
+                animation['channels'].append({'sampler': len(animation['samplers']) - 1,
+                                              'target': {'node': node, 'path': path}})
 
 
 def ship_glb(source, target, libraries=()):
@@ -674,9 +711,9 @@ def ship_glb(source, target, libraries=()):
     return names
 
 
-def prebuilt(out, source=PREBUILT, libraries=LIBRARIES):
-    """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names);
-    return their manifest entries."""
+def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRARIES):
+    """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names) and
+    from those `optional` ones that have the kit; return their manifest entries."""
     entries = []
     shutil.rmtree(out / IMAGES, ignore_errors=True)
     for manifest in sorted(source.glob('*/kit.json')):
@@ -691,7 +728,8 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES):
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
-        ship_glb(glb, out / glb.name, [(folder / glb.name, clips) for folder, clips in libraries])
+        with_clips = [*libraries, *(entry for entry in optional if (entry[0] / glb.name).is_file())]
+        ship_glb(glb, out / glb.name, [(folder / glb.name, clips) for folder, clips in with_clips])
         # Every kit is drawn at the one shared scale (ADR 0040).
         entries.append({**entry, 'scale': SCALE})
     return entries

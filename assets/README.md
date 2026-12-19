@@ -3139,6 +3139,12 @@ See [reuse instructions, hash, provenance and validation](animations/README.md).
 
 Both `assets/characters/kits/meshy-human-*/*.glb` were changed in place by `scripts/finished_kit/mend.py`: skin weights and normals round the shoulders, and the painted hem of the female's top. No new source: the paint is computed from the kits' own textures. `assets/data/weapon_holds.toml` is computed by `scripts/finished_kit/weapon_hold.py` from the kits and the Moonlit Voidblade. Both scripts were written with Anthropic Claude Opus 5.5 assistance; MIT.
 
+### Stances and the female's face (2026-12-19)
+
+`assets/animations/stances/meshy-human-female.glb`: three standing loops with a pair of daggers (away, drawn, ready) and the five moves between them, on the finished kit's own skeleton, no mesh. Original motion, posed as code with Anthropic Claude Opus 5.5 assistance in a live Blender 5.3 with the user, who judged and corrected it frame by frame; no motion capture, generated motion or paid service. New curves MIT; they start from Idle (Quaternius, CC0). See [the stances' README](animations/stances/README.md) and [ADR 0141](../docs/decisions/0141-the-accepted-stances-and-a-face-that-moves.md).
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/face.py`: new eyelids, eye white, shapes of the eyes, lids, mouth and brows, the painted brows taken off the skin and turned into tintable strokes. No new source: the paint is computed from the kit's own textures, the shapes are computed from its own mesh. Same assistance; MIT for the new parts, the kit's own terms for what they are made from.
+
 ### Casting clips (2026-12-17)
 
 `assets/animations/casting/meshy-human-male.glb` and `meshy-human-female.glb`: six original keyframed clips each (a charge and a release for Rift Bolt, Sundering Lance and Fold Shut) on the finished kits' own skeletons, no mesh. Authored as code with Anthropic Claude Opus 5.5 assistance (`scripts/blender/cast_clips.py`, `cast_clip_keys.py`, Blender 5.3 headless), at the user's request, after concept frames the user approved; no motion capture, generated motion or paid service. New curves MIT; the skeleton and the Idle pose they start from are Quaternius', CC0. See [the casting clips' README](animations/casting/README.md) and [ADR 0134](../docs/decisions/0134-spell-performances.md).

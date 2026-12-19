@@ -32,7 +32,10 @@
 //! game|close|impact`, `--distance 9` (metres to the enemy), `--foe` (an
 //! enemy casts it, at the viewer's ally in the same place) and `--back 12`
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
-//! keeps the viewer's own caster running in a ring. The assets
+//! keeps the viewer's own caster running in a ring; `--female` gives it the
+//! female kit; `--camera front|side|back|face` goes along with it. `--stances`
+//! shows no spell but how the class stands, draws, runs, jumps and strikes
+//! with its weapons, on one timetable of 42 s (ADR 0141). The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
 //! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead
@@ -151,6 +154,8 @@ impl Options {
                 }
                 "--foe" => options.staging.foe = true,
                 "--run" => options.staging.run = true,
+                "--stances" => options.staging.stances = true,
+                "--female" => options.staging.female = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),
@@ -165,9 +170,13 @@ impl Options {
                         "close" => View::Close,
                         "impact" => View::Impact,
                         "around" => View::Around,
-                        other => {
-                            usage(&format!("--camera game|close|impact|around, not `{other}`"))
-                        }
+                        "front" => View::Front,
+                        "side" => View::Side,
+                        "back" => View::Back,
+                        "face" => View::Face,
+                        other => usage(&format!(
+                            "--camera game|close|impact|around|front|side|back|face, not `{other}`"
+                        )),
                     }
                 }
                 "--gpu" => options.gpu = Some(value()),

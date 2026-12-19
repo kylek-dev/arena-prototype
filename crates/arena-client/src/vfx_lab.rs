@@ -38,6 +38,7 @@ mod bench;
 mod film;
 #[cfg(not(target_arch = "wasm32"))]
 mod kits;
+mod stances;
 
 /// What the lab was asked to show: a class id or a look id.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -122,6 +123,11 @@ pub struct Staging {
     /// The player runs in a ring the whole loop, as a look that trails a
     /// runner needs (Frictionless).
     pub run: bool,
+    /// No spell: the class's stances and gaits with its weapons, on the
+    /// timetable of [`stances`].
+    pub stances: bool,
+    /// The caster wears the female kit, not the male.
+    pub female: bool,
 }
 
 impl Staging {
@@ -152,6 +158,8 @@ impl Default for Staging {
             foe: false,
             back_mm: 0,
             run: false,
+            stances: false,
+            female: false,
         }
     }
 }
@@ -169,6 +177,13 @@ pub enum View {
     /// Walking slowly round the spot beside the enemy where an anchor
     /// opens, at a player's eye height.
     Around,
+    /// Going along with the player, whole, from before them, from their
+    /// right and from behind: to judge how a body stands and moves.
+    Front,
+    Side,
+    Back,
+    /// Their face, close.
+    Face,
 }
 
 impl Lab {
@@ -240,10 +255,14 @@ impl Plugin for LabPlugin {
         };
         #[cfg(not(target_arch = "wasm32"))]
         reload::begin();
-        let Some(lab) = Lab::resolve(&request.0) else {
+        let Some(mut lab) = Lab::resolve(&request.0) else {
             error!("the VFX lab knows no class or look `{}`", request.0);
             return;
         };
+        let staging = app.world().get_resource::<Staging>();
+        if staging.is_some_and(|staging| staging.stances) {
+            stances::only(&mut lab);
+        }
         info!(
             "VFX lab: {} looks ({})",
             lab.entries.len(),
@@ -267,7 +286,14 @@ impl Plugin for LabPlugin {
                 1.0 / arena_sim::TICKS_PER_SECOND as f64,
             ))
             .add_systems(Update, (keys, drive).chain())
-            .add_systems(FixedPreUpdate, run)
+            .add_systems(FixedPreUpdate, (run, stances::steer))
+            .add_systems(
+                Update,
+                stances::stage
+                    .after(drive)
+                    .after(crate::held_weapon::read)
+                    .before(crate::character_animation::animate),
+            )
             .add_systems(
                 PostUpdate,
                 frame_view.before(bevy::transform::TransformSystems::Propagate),
@@ -350,7 +376,7 @@ fn drive(
         practice.selected = Some(staging.cast_by().1);
         practice.cast = Some(blow);
     }
-    if !lab.cast_sent && lab.clock >= CAST_AT {
+    if !lab.cast_sent && lab.clock >= CAST_AT && !staging.stances {
         lab.cast_sent = true;
         let entry = lab.current().clone();
         cast(&mut practice, &entry, *staging);
@@ -436,6 +462,12 @@ pub(crate) fn seat(
             ..place
         };
         fighter.motion = None;
+    }
+    if staging.stances {
+        // Alone on the floor: the others watch from the side.
+        for (fighter, x) in fighters[1..].iter_mut().zip([-13_000, -15_000, -17_000]) {
+            fighter.position = Position { x, z: back };
+        }
     }
     // Full resources, but below any threshold that would light another
     // look in every loop (Brimming) unless that look is the one shown;
@@ -524,6 +556,10 @@ pub(crate) fn seat(
         }];
     }
     let mut facings = crate::spawn_facings(&fighters);
+    if staging.stances {
+        // Along the cameras that go with it.
+        facings[0] = 0.0;
+    }
     if staging.foe {
         // The casting enemy and the ally trade places, the enemy turned to
         // the one it strikes.
@@ -581,6 +617,7 @@ fn frame_view(
     startup: Res<crate::startup::State>,
     practice: Res<Practice>,
     lab: Res<Lab>,
+    bodies: Query<(&crate::FighterVisual, &Transform), Without<Camera3d>>,
     mut cameras: Query<&mut Transform, With<Camera3d>>,
 ) {
     if staging.view == View::Game || startup.sweep().is_some() {
@@ -598,7 +635,14 @@ fn frame_view(
     } else {
         view(
             staging.view,
-            crate::world(viewer.position),
+            match staging.view {
+                // With the body as it is drawn, between two ticks too.
+                View::Front | View::Side | View::Back | View::Face => bodies
+                    .iter()
+                    .find(|(body, _)| body.0 == 0)
+                    .map_or(crate::world(viewer.position), |(_, at)| at.translation),
+                _ => crate::world(viewer.position),
+            },
             crate::world(target.position),
         )
     };
@@ -638,7 +682,19 @@ fn around(spot: Vec3, clock: f32) -> Transform {
 fn view(view: View, caster: Vec3, target: Vec3) -> Transform {
     let ahead = (target - caster).normalize_or(Vec3::NEG_Z);
     let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
+    // Its heading is the one it started with, so the camera never turns.
+    let along = |from: Vec3| {
+        // It rises less than a jump does, so the jump is seen.
+        let at = Vec3::new(caster.x, caster.y * 0.6, caster.z);
+        Transform::from_translation(at + from * 4.2 + Vec3::Y * 1.3)
+            .looking_at(at + Vec3::Y * 1.05, Vec3::Y)
+    };
     match view {
+        View::Front => along(Vec3::NEG_Z),
+        View::Side => along(Vec3::X),
+        View::Back => along(Vec3::Z),
+        View::Face => Transform::from_translation(caster + Vec3::new(0.25, 1.75, -0.95))
+            .looking_at(caster + Vec3::Y * 1.67, Vec3::Y),
         View::Game | View::Close => {
             let eye = caster - ahead * 3.2 + right * 2.5 + Vec3::Y * 1.9;
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
@@ -920,7 +976,7 @@ pub mod native {
             true => bench::FIGHTERS,
             false => kits::LOOKS.len(),
         };
-        match kits::roster(run.assets.as_ref(), fighters) {
+        match kits::roster(run.assets.as_ref(), fighters, run.staging.female) {
             Ok(json) => *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, json)),
             Err(error) => {
                 eprintln!(

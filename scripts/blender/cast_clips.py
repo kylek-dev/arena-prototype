@@ -377,18 +377,16 @@ def frames(kit, spec, fc):
 
 def reduce(times, q, tolerance):
     """Indices of the keys that keep every dropped one within `tolerance` degrees of a slerp."""
+    times, q = np.asarray(times, float), np.asarray(q, float)
     keep, a = [0], 0
     while a < len(q) - 1:
         b = a + 1
         while b + 1 < len(q):
-            trial, ok = b + 1, True
-            for n in range(a + 1, trial):
-                f = (times[n] - times[a]) / (times[trial] - times[a])
-                mid = unit(q[a] * (1 - f) + q[trial] * f)
-                if 2 * math.degrees(math.acos(min(1.0, abs(float(np.dot(mid, q[n])))))) > tolerance:
-                    ok = False
-                    break
-            if not ok:
+            trial = b + 1
+            f = ((times[a + 1:trial] - times[a]) / (times[trial] - times[a]))[:, None]
+            mid = q[a] * (1 - f) + q[trial] * f
+            near = np.abs((mid * q[a + 1:trial]).sum(1)) / np.linalg.norm(mid, axis=1)
+            if 2 * math.degrees(math.acos(min(1.0, float(near.min())))) > tolerance:
                 break
             b = trial
         keep.append(b)
@@ -397,8 +395,9 @@ def reduce(times, q, tolerance):
 
 
 def write(kit, clips, path, only=None, generator='cast_clips.py',
-          copyright='Casting clips: MIT, see LICENSE.txt. Joint names and rest pose of the kit.'):
-    """Writes `clips` as a library without a mesh. `only` names, for a clip, the joints it moves (else all)."""
+          copyright='Casting clips: MIT, see LICENSE.txt. Joint names and rest pose of the kit.', props=None):
+    """Writes `clips` as a library without a mesh. `only` names, for a clip, the joints it moves (else all).
+    `props` moves nodes that are no joints: for a clip, {(node, path): (times, values)}, rotations as x, y, z, w."""
     nodes, views, accessors, blob = [], [], [], bytearray()
     where = {i: n for n, i in enumerate(kit.order)}
     for i in kit.order:
@@ -411,6 +410,9 @@ def write(kit, clips, path, only=None, generator='cast_clips.py',
         if children:
             node['children'] = children
         nodes.append(node)
+    for prop in sorted({node for tracks in (props or {}).values() for node, _ in tracks}):
+        where[prop] = len(nodes)
+        nodes.append({'name': prop})
     shared = {}
 
     def put(array, kind, component, **extra):
@@ -451,10 +453,16 @@ def write(kit, clips, path, only=None, generator='cast_clips.py',
             track(where[i], 'rotation', [times[n] for n in keep], packed, 5122, normalized=True)
             if kit.name[i] == 'pelvis':
                 track(where[i], 'translation', times, np.array([m[:3, 3] for m in local], np.float32), 5126)
+        for (node, target), (at, values) in (props or {}).get(name, {}).items():
+            if target == 'rotation':
+                packed = np.clip(np.round(np.array(values) * 32767), -32767, 32767).astype('<i2')
+                track(where[node], target, at, packed, 5122, normalized=True)
+            else:
+                track(where[node], target, at, np.array(values, np.float32), 5126)
         animations.append({'name': name, 'channels': channels, 'samplers': samplers})
     doc = {'asset': {'version': '2.0', 'generator': f'Pitborn scripts/blender/{generator}',
                      'copyright': copyright},
-           'scene': 0, 'scenes': [{'name': kit.id, 'nodes': [where[kit.order[0]]]}], 'nodes': nodes,
+           'scene': 0, 'scenes': [{'name': kit.id, 'nodes': [where[kit.order[0]], *range(len(kit.order), len(nodes))]}], 'nodes': nodes,
            'animations': animations, 'accessors': accessors, 'bufferViews': views,
            'buffers': [{'byteLength': len(blob) + (-len(blob) % 4)}]}
     text = json.dumps(doc, separators=(',', ':')).encode()

@@ -171,7 +171,8 @@ Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
 
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto
-# attack, ADR 0099) draws, for a class whose weapon swings.
+# attack, ADR 0099) draws, for a class whose weapon swings; `stance`, how
+# its body stands with them, drawn or on the back (ADR 0141).
 [classes.gladiator]
 weapon = "weapons/gladiator-greatsword.glb"
 swing = "gladiator-arc"
@@ -182,6 +183,7 @@ swing = "gladiator-arc"
 weapon = "weapons/moonlit-voidblade.glb"
 weapon_left = "weapons/moonlit-voidblade.glb"
 swing = "nightblade-blades"
+stance = "daggers"
 
 # The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
 # yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw

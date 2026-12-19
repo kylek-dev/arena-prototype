@@ -2712,3 +2712,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** the user, live, frame by frame.
 - **Learnings:** Films at game size hid what a turning view showed in seconds. A joint limit is a better repair than a new pose: one set of limits serves the next moves too. After a new grip, measure every clip again, not only the one on the bench.
 - **Next Recommended Slice:** the next move of the user's choice; a hold for the Gladiator's greatsword the same way.
+
+## 2026-12-19 — The female Nightblade's stances, draw and sheathe, and a face that moves
+- **Branch / Commit:** `auto/nightblade-idles`
+- **Base / PR:** `main`
+- **Lane:** B (worked out with the user in a live Blender; accepted there, pending in the game)
+- **Task:** the user: idle animations that are not stiff, from the one in the game; the unsheathing and sheathing they loved, back; eyes, brows and eyelids repaired.
+- **Changes:** ADR 0141: a third clip library, for the female only; `stances.rs` picks the stance and the move between two; weapon sockets and a face that clips move; `face.py` on her kit. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; filmed in the VFX lab; no browser was run by the agent.
+- **Fresh-Eyes Review:** the user, live, frame by frame, in Blender.
+- **Learnings:** Export what was accepted, not the recipe: the library is made from the accepted poses and measured against them. A node that one clip moves needs a curve at rest in all the others, or a blend leaves it where it was.
+- **Next Recommended Slice:** the user's look at it in the game; then the male's, at their word.

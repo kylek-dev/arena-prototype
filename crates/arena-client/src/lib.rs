@@ -15,6 +15,7 @@ mod character;
 mod character_animation;
 mod combat_log;
 mod combat_text;
+mod face;
 mod fire;
 mod graphics;
 mod ground_areas;
@@ -42,6 +43,7 @@ mod sky;
 mod skylight;
 mod spell_clips;
 mod spell_vfx;
+mod stances;
 mod startup;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
@@ -494,7 +496,6 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 appearance::apply,
                 held_weapon::read,
                 held_weapon::attach,
-                held_weapon::place,
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -520,7 +521,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     bond_tether::place,
                 ),
                 animation::animate,
-                character_animation::animate,
+                // Then the weapons, where this frame's arms have them.
+                (character_animation::animate, held_weapon::place).chain(),
                 weapons::fit_to_body,
                 weapons::animate,
                 weapons::animate_staff,
@@ -534,8 +536,9 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 // Before the render world sees this frame's new images.
                 textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
-                // Fingers close on a weapon over this frame's clips.
-                weapon_hold::close
+                // Fingers close on a weapon over this frame's clips, and the
+                // face takes their expression.
+                (weapon_hold::close, (face::find, face::express).chain())
                     .after(bevy::app::AnimationSystems)
                     .before(bevy::transform::TransformSystems::Propagate),
                 publish

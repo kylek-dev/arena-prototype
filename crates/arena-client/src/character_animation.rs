@@ -5,8 +5,10 @@ use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
 use bevy::prelude::*;
 
 use crate::{
+    held_weapon,
     spell_clips::{self, Performance},
     spell_vfx::registry::{ClipName, Registry},
+    stances::{Body, Stance, Standing},
     swing_clip::{self, SwingClip, Swinging},
 };
 
@@ -35,6 +37,20 @@ pub(crate) enum Clip {
     // A weapon's own move (`swing_clip`), whole and from the waist up.
     SlashRight,
     SlashRightUpper,
+    // How a fighter with a dagger in each hand stands and the moves between
+    // (`stances`), those that go over a gait again from the waist up. A kit
+    // may have none yet.
+    DaggerAway,
+    DaggerOut,
+    DaggerReady,
+    DaggerToReady,
+    DaggerToOut,
+    DaggerDraw,
+    DaggerDrawReady,
+    DaggerStow,
+    DaggerDrawUpper,
+    DaggerDrawReadyUpper,
+    DaggerStowUpper,
 }
 
 impl Clip {
@@ -42,7 +58,9 @@ impl Clip {
     /// What every kit carries; the spell performances and weapon moves
     /// follow.
     pub const KIT_COUNT: usize = 10;
-    pub const ALL: [Self; 18] = [
+    /// With the spell performances and weapon moves; the stances follow.
+    pub const PERFORM_COUNT: usize = 18;
+    pub const ALL: [Self; 29] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -61,13 +79,37 @@ impl Clip {
         Self::CrushRelease,
         Self::SlashRight,
         Self::SlashRightUpper,
+        Self::DaggerAway,
+        Self::DaggerOut,
+        Self::DaggerReady,
+        Self::DaggerToReady,
+        Self::DaggerToOut,
+        Self::DaggerDraw,
+        Self::DaggerDrawReady,
+        Self::DaggerStow,
+        Self::DaggerDrawUpper,
+        Self::DaggerDrawReadyUpper,
+        Self::DaggerStowUpper,
     ];
 
     fn loops(self) -> bool {
         matches!(
             self,
-            Self::Idle | Self::Forward | Self::Backward | Self::Left | Self::Right
+            Self::Idle
+                | Self::Forward
+                | Self::Backward
+                | Self::Left
+                | Self::Right
+                | Self::DaggerAway
+                | Self::DaggerOut
+                | Self::DaggerReady
         )
+    }
+
+    /// Whether the hands of this clip are its own around a weapon: the game
+    /// closes them on it in every other (`weapon_hold`).
+    fn grips(self) -> bool {
+        self as usize >= Self::PERFORM_COUNT
     }
 }
 
@@ -147,7 +189,12 @@ pub(crate) struct Controller {
     /// The weapon move, and its share of a body that runs or flies.
     swinging: Swinging,
     layer: swing_clip::Layer,
+    /// How its class stands with its weapons, and where they are.
+    stance: Option<Stance>,
+    standing: Standing,
+    /// The clip as every body knows it, and the one its stance plays for it.
     current: Option<Clip>,
+    shown: Option<Clip>,
     locomotion: Option<Clip>,
     was_airborne: bool,
     takeoff: bool,
@@ -182,6 +229,24 @@ struct Playback {
     performance_started: bool,
     /// The weapon move playing, over `clip` when it is an upper one.
     swing: Option<swing_clip::Pose>,
+}
+
+impl Playback {
+    /// What the body does, as its stance sees it.
+    fn body(&self) -> Body {
+        match self.clip {
+            _ if self.swing.is_some() => Body::Strikes,
+            Clip::Idle => Body::Stands,
+            Clip::Forward
+            | Clip::Backward
+            | Clip::Left
+            | Clip::Right
+            | Clip::Jump
+            | Clip::JumpStart => Body::Moves,
+            Clip::JumpLand => Body::Lands,
+            _ => Body::Gestures,
+        }
+    }
 }
 
 fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
@@ -263,7 +328,10 @@ impl Controller {
             performance: Performance::default(),
             swinging: Swinging::default(),
             layer: swing_clip::Layer::default(),
+            stance: None,
+            standing: Standing::default(),
             current: None,
+            shown: None,
             locomotion: None,
             was_airborne: false,
             takeoff: false,
@@ -274,7 +342,32 @@ impl Controller {
     /// Whether this character's file carries the spell performances and
     /// weapon moves; others play the shared clips for them.
     pub(crate) fn performs(&self) -> bool {
+        self.nodes.len() >= Clip::PERFORM_COUNT
+    }
+
+    /// Whether it carries the stances as well.
+    fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()
+    }
+
+    /// Whether its right and left weapon are in their hands, if its body
+    /// has a stance to carry them in.
+    pub(crate) fn hands(&self) -> Option<[bool; 2]> {
+        self.stance.map(|_| self.standing.hands())
+    }
+
+    /// The share of its pose that comes from clips whose hands grip by
+    /// themselves ([`Clip::grips`]), as `player` blends them.
+    pub(crate) fn grips(&self, player: &AnimationPlayer) -> f32 {
+        let (mut own, mut all) = (0.0, 0.0);
+        for (node, active) in player.playing_animations() {
+            let at = self.nodes.iter().position(|other| other == node);
+            all += active.weight();
+            if at.is_some_and(|at| Clip::ALL[at].grips()) {
+                own += active.weight();
+            }
+        }
+        if all > 0.0 { own / all } else { 0.0 }
     }
 
     fn step(&mut self, sample: Sample) -> Playback {
@@ -471,11 +564,24 @@ impl Controller {
     }
 }
 
+/// How long the change to a stance, or to a move between two, blends (ms).
+/// A move ends on the first frame of its stance; a stance is left wherever
+/// its breath and its weight are, and a strike or a run ends far from any.
+fn stance_blend_ms(from: Option<Clip>, to: Clip) -> u64 {
+    match from {
+        Some(from) if from.grips() && !from.loops() => 120,
+        Some(from) if from.grips() || from.loops() => 200,
+        _ => 260,
+    }
+    .min(if to.loops() { 260 } else { 200 })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn animate(
     time: Res<Time>,
     fixed: Res<Time<Fixed>>,
     practice: Res<crate::Practice>,
+    sheathed: Option<Res<held_weapon::Sheathed>>,
     model: Res<crate::character::CharacterModel>,
     fighters: Query<(&crate::FighterVisual, &Transform)>,
     mut players: Query<(
@@ -501,6 +607,13 @@ pub(crate) fn animate(
         };
         let controller = &mut *controller;
         let held = practice.vfx.holds(actor);
+        // Its class's stance; a mirror stands in its owner's.
+        let stance = Registry::embedded()
+            .stance(fighter.class)
+            .filter(|_| fighter.unit.is_none() || crate::shade::caster_of(&fighter).is_some())
+            .filter(|_| controller.stands());
+        let sheathed = sheathed.as_deref().is_some_and(|sheathed| sheathed.0);
+        let wanted = held_weapon::wanted_posture(roster, actor, sheathed);
         let tick = practice.arena.tick();
         let overstep = fixed.overstep_fraction();
         let playback = controller.step(Sample {
@@ -519,7 +632,25 @@ pub(crate) fn animate(
         } else {
             &controller.nodes
         };
-        let Some(&index) = nodes.get(playback.clip as usize) else {
+        let standing = &mut controller.standing;
+        if playback.reset || controller.stance != stance {
+            standing.reset(wanted);
+        }
+        controller.stance = stance;
+        // A move from one stance to the next takes the place of standing in
+        // either, or goes over the gait.
+        let (mut shown, mut passing) = (playback.clip, None);
+        let mut over = playback.swing.and_then(swing_clip::Pose::over);
+        if let Some(stance) = stance {
+            let dt = if held { 0.0 } else { time.delta_secs() };
+            if !playback.reset {
+                standing.step(stance, wanted, playback.body(), dt);
+            }
+            passing = standing.whole();
+            over = over.or(standing.layer());
+            shown = passing.map_or(stance.clip(shown, standing.posture()), |(clip, _)| clip);
+        }
+        let Some(&index) = nodes.get(shown as usize) else {
             continue;
         };
         if playback.reset {
@@ -532,6 +663,7 @@ pub(crate) fn animate(
             .is_some_and(|pose| pose.started && pose.swing.whole == playback.clip);
         let change = playback.reset
             || controller.current != Some(playback.clip)
+            || controller.shown != Some(shown)
             || (playback.clip == Clip::Cast && playback.cast_started)
             || (playback.clip == Clip::Attack && playback.attack_started)
             || playback.performance_started
@@ -542,9 +674,9 @@ pub(crate) fn animate(
                 .timing
                 .locomotion_cycle
                 .filter(|_| !playback.reset)
-                .zip(controller.current)
-                .and_then(|(cycle, from)| {
-                    let &from_node = nodes.get(from as usize)?;
+                .zip(controller.current.zip(controller.shown))
+                .and_then(|(cycle, (from, was_shown))| {
+                    let &from_node = nodes.get(was_shown as usize)?;
                     let time = player.animation(from_node)?.seek_time();
                     carried_seek(from, time, playback.clip, cycle)
                 });
@@ -559,16 +691,21 @@ pub(crate) fn animate(
                     let time = playback.swing.map_or(0.0, |pose| pose.time);
                     let blend = swing_clip::blend_ms(controller.current, playback.clip, time)
                         .or_else(|| spell_clips::blend_ms(controller.current, playback.clip));
-                    Duration::from_millis(blend.unwrap_or(120))
+                    Duration::from_millis(if shown.grips() {
+                        stance_blend_ms(controller.shown, shown)
+                    } else {
+                        blend.unwrap_or(120)
+                    })
                 },
             );
-            if playback.clip.loops() {
+            if shown.loops() {
                 active.repeat();
             }
             if let Some(seek) = playback.seek.or(carried) {
                 active.seek_to(seek);
             }
             controller.current = Some(playback.clip);
+            controller.shown = Some(shown);
         }
         if let Some(active) = player.animation_mut(index) {
             // A heavy blow holds both characters a moment (ADR 0132).
@@ -576,6 +713,9 @@ pub(crate) fn animate(
             if matches!(playback.clip, Clip::Jump | Clip::JumpStart | Clip::JumpLand) {
                 // Speed zero, not pause(): paused clips bypass transition cleanup.
                 active.seek_to(playback.seek.unwrap_or_default());
+            } else if let Some((_, time)) = passing {
+                // The weapons change hands by this clock, so the arms keep it.
+                active.set_speed(0.0).seek_to(time);
             } else if let Some(time) = spell_clips::held(playback.clip, active.seek_time()) {
                 // One long frame may have run it out, and a finished clip
                 // does not move again by itself.
@@ -587,7 +727,7 @@ pub(crate) fn animate(
         }
         controller
             .layer
-            .drive(&mut player, nodes, playback.swing, held, time.delta_secs());
+            .drive(&mut player, nodes, over, held, time.delta_secs());
     }
 }
 
@@ -1318,5 +1458,242 @@ mod tests {
                 .get_main_animation(),
             Some(nodes_b[Clip::Forward as usize])
         );
+    }
+
+    #[test]
+    fn a_class_with_a_stance_stands_in_it_and_runs_as_everybody_does() {
+        use crate::{character::QUATERNIUS_FEMALE, held_weapon::Sheathed};
+        use arena_sim::classes::Class;
+        let nightblade = Class::from_id("nightblade").unwrap();
+        for (class, sheathed, clips, stands) in [
+            (nightblade, false, Clip::ALL.len(), Clip::DaggerOut),
+            (nightblade, true, Clip::ALL.len(), Clip::DaggerAway),
+            // A kit without the stances yet, and one without any clip of
+            // its own, and a class that has no stance.
+            (nightblade, false, Clip::PERFORM_COUNT, Clip::Idle),
+            (nightblade, false, Clip::KIT_COUNT, Clip::Idle),
+            (Class::Riftcaller, false, Clip::ALL.len(), Clip::Idle),
+        ] {
+            let mut app = App::new();
+            let nodes: Vec<_> = (0..clips).map(AnimationNodeIndex::new).collect();
+            let mut practice = crate::Practice::new(&arena_map::colosseum(), 1);
+            practice.arena = Arena::seated(arena_map::colosseum().layout, &[class; 2]).unwrap();
+            app.insert_resource(crate::character::CharacterModel::ready(&QUATERNIUS_FEMALE))
+                .init_resource::<Time>()
+                .init_resource::<Time<Fixed>>()
+                .insert_resource(Sheathed(sheathed))
+                .insert_resource(practice)
+                .add_systems(Update, animate);
+            let fighter = (crate::FighterVisual(0), Transform::default());
+            let fighter = app.world_mut().spawn(fighter).id();
+            let player = app
+                .world_mut()
+                .spawn((
+                    Controller::new_for(0, QUATERNIUS_FEMALE.timing, nodes.clone()),
+                    AnimationPlayer::default(),
+                    AnimationTransitions::new(),
+                ))
+                .id();
+            let mut z = 0.0;
+            let mut plays = |app: &mut App, step: f32, clip: Clip| {
+                z -= step;
+                let mut at = app.world_mut().get_mut::<Transform>(fighter).unwrap();
+                at.translation.z = z;
+                app.world_mut()
+                    .resource_mut::<Time>()
+                    .advance_by(Duration::from_secs_f32(1.0 / 60.0));
+                app.world_mut().run_schedule(Update);
+                let transitions = app.world().get::<AnimationTransitions>(player).unwrap();
+                let wanted = nodes[clip as usize];
+                assert_eq!(transitions.get_main_animation(), Some(wanted), "{class:?}");
+            };
+            plays(&mut app, 0.0, stands);
+            plays(&mut app, 0.05, Clip::Forward);
+            if stands != Clip::DaggerAway {
+                continue;
+            }
+            // Drawn on the run: the arms see to it, the legs run on.
+            app.insert_resource(Sheathed(false));
+            let over = nodes[Clip::DaggerDrawUpper as usize];
+            let mut seen = 0;
+            for _ in 0..70 {
+                plays(&mut app, 0.05, Clip::Forward);
+                let body = app.world().get::<AnimationPlayer>(player).unwrap();
+                seen += usize::from(body.animation(over).is_some());
+            }
+            assert!((47..64).contains(&seen), "{seen}");
+            let body = app.world().get::<Controller>(player).unwrap();
+            assert_eq!(body.hands(), Some([true; 2]));
+        }
+    }
+
+    #[test]
+    fn the_share_of_hands_that_grip_by_themselves_is_the_stances_weight() {
+        let body = kit(Clip::ALL.len());
+        let mut player = AnimationPlayer::default();
+        assert_eq!(body.grips(&player), 0.0);
+        player.play(body.nodes[Clip::SlashRight as usize]);
+        assert_eq!(body.grips(&player), 0.0);
+        player
+            .play(body.nodes[Clip::DaggerReady as usize])
+            .set_weight(3.0);
+        assert_eq!(body.grips(&player), 0.75);
+        player.stop(body.nodes[Clip::SlashRight as usize]);
+        assert_eq!(body.grips(&player), 1.0);
+    }
+
+    /// A Nightblade standing alone: the clip it plays and which hands hold
+    /// their daggers, frame by frame.
+    fn watched(
+        sheathed: bool,
+        engaged: impl Fn(usize) -> bool,
+        strikes_at: Option<usize>,
+    ) -> Vec<(Clip, [bool; 2])> {
+        use crate::{character::QUATERNIUS_FEMALE, held_weapon::Sheathed};
+        use arena_sim::{arena::Engaged, classes::Class};
+        let nightblade = Class::from_id("nightblade").unwrap();
+        let nodes: Vec<_> = (0..Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+        let layout = arena_map::colosseum().layout;
+        let seated = Arena::seated(layout.clone(), &[nightblade; 2]).unwrap();
+        let mut app = App::new();
+        app.insert_resource(crate::character::CharacterModel::ready(&QUATERNIUS_FEMALE))
+            .init_resource::<Time>()
+            .init_resource::<Time<Fixed>>()
+            .insert_resource(Sheathed(sheathed))
+            .insert_resource(crate::Practice::new(&arena_map::colosseum(), 1))
+            .add_systems(Update, animate);
+        app.world_mut()
+            .spawn((crate::FighterVisual(0), Transform::default()));
+        let player = app
+            .world_mut()
+            .spawn((
+                Controller::new_for(0, QUATERNIUS_FEMALE.timing, nodes.clone()),
+                AnimationPlayer::default(),
+                AnimationTransitions::new(),
+            ))
+            .id();
+        let mut seen = Vec::new();
+        for frame in 0..240 {
+            let mut fighters = seated.fighters().to_vec();
+            fighters[0].engaged = engaged(frame).then_some(Engaged {
+                actor: 1,
+                chosen: true,
+            });
+            let tick = frame as u64;
+            let mut practice = app.world_mut().resource_mut::<crate::Practice>();
+            practice.arena = Arena::restore(layout.clone(), tick, fighters, None).unwrap();
+            if strikes_at == Some(frame) {
+                practice.vfx.ask(0, tick, ClipName::DaggerSlash);
+            }
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(Duration::from_secs_f32(1.0 / 60.0));
+            app.world_mut().run_schedule(Update);
+            let transitions = app.world().get::<AnimationTransitions>(player).unwrap();
+            let main = transitions.get_main_animation();
+            let clip = Clip::ALL
+                .into_iter()
+                .find(|clip| main == Some(nodes[*clip as usize]));
+            let hands = app.world().get::<Controller>(player).unwrap().hands();
+            seen.push((clip.unwrap(), hands.unwrap()));
+        }
+        seen
+    }
+
+    fn in_order(seen: &[(Clip, [bool; 2])]) -> Vec<Clip> {
+        let mut clips: Vec<_> = seen.iter().map(|(clip, _)| *clip).collect();
+        clips.dedup();
+        clips
+    }
+
+    #[test]
+    fn an_enemy_engaged_brings_the_ready_stance_and_letting_go_the_players_own_choice() {
+        let fight = |frame: usize| (10..100).contains(&frame);
+        let seen = watched(false, fight, None);
+        assert_eq!(
+            in_order(&seen),
+            [
+                Clip::DaggerOut,
+                Clip::DaggerToReady,
+                Clip::DaggerReady,
+                Clip::DaggerToOut,
+                Clip::DaggerOut
+            ]
+        );
+        assert!(seen.iter().all(|(_, hands)| *hands == [true; 2]));
+        // Sheathed: drawn for the fight, and put back after it.
+        let seen = watched(true, fight, None);
+        assert_eq!(
+            in_order(&seen),
+            [
+                Clip::DaggerAway,
+                Clip::DaggerDrawReady,
+                Clip::DaggerReady,
+                Clip::DaggerToOut,
+                Clip::DaggerStow,
+                Clip::DaggerAway
+            ]
+        );
+        assert_eq!((seen[0].1, seen[90].1), ([false; 2], [true; 2]));
+        assert_eq!(seen.last().unwrap().1, [false; 2]);
+    }
+
+    #[test]
+    fn a_strike_never_waits_for_the_weapons_to_be_drawn() {
+        for frame in [10, 20, 40] {
+            let seen = watched(true, |at| at >= 10, Some(frame));
+            assert_eq!(seen[frame], (Clip::SlashRight, [true; 2]), "{frame}");
+            // It ends in the ready stance, with nothing to make up for.
+            let after: Vec<_> = in_order(&seen[frame..]);
+            assert_eq!(after, [Clip::SlashRight, Clip::DaggerReady]);
+        }
+    }
+
+    #[test]
+    fn a_shade_stands_in_its_owners_stance_and_other_summons_do_not() {
+        use crate::character::QUATERNIUS_FEMALE;
+        use arena_sim::{classes::Class, spells::SummonId};
+        let nightblade = Class::from_id("nightblade").unwrap();
+        for (unit, clip) in [
+            ("umbral_shade", Clip::DaggerOut),
+            ("ghoul", Clip::Idle),
+            ("rootbound_hound", Clip::Idle),
+        ] {
+            let mut practice = crate::Practice::new(&arena_map::colosseum(), 1);
+            let layout = arena_map::colosseum().layout;
+            let seated = Arena::seated(layout.clone(), &[nightblade; 2]).unwrap();
+            let mut fighters = seated.fighters().to_vec();
+            fighters.push(Combatant::summoned(
+                SummonId::named(unit).unwrap(),
+                0,
+                nightblade,
+                (fighters[0].position, 0),
+                0,
+            ));
+            practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+            let nodes: Vec<_> = (0..Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+            let mut app = App::new();
+            // Its owner's weapons put away change nothing: it holds its own.
+            app.insert_resource(crate::character::CharacterModel::ready(&QUATERNIUS_FEMALE))
+                .init_resource::<Time>()
+                .init_resource::<Time<Fixed>>()
+                .insert_resource(held_weapon::Sheathed(true))
+                .insert_resource(practice)
+                .add_systems(Update, animate);
+            app.world_mut()
+                .spawn((crate::FighterVisual(2), Transform::default()));
+            let player = app
+                .world_mut()
+                .spawn((
+                    Controller::new_for(2, QUATERNIUS_FEMALE.timing, nodes.clone()),
+                    AnimationPlayer::default(),
+                    AnimationTransitions::new(),
+                ))
+                .id();
+            app.world_mut().run_schedule(Update);
+            let transitions = app.world().get::<AnimationTransitions>(player).unwrap();
+            let playing = transitions.get_main_animation();
+            assert_eq!(playing, Some(nodes[clip as usize]), "{unit}");
+        }
     }
 }

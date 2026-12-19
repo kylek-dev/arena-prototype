@@ -109,6 +109,28 @@ pub(crate) struct Pose {
     pub upper: bool,
 }
 
+impl Pose {
+    /// What it plays over a gait.
+    pub fn over(self) -> Option<Over> {
+        self.upper.then_some(Over {
+            clip: self.swing.upper,
+            time: self.time,
+            started: self.started,
+        })
+    }
+}
+
+/// A clip on the upper body while the legs play another: a weapon move, or
+/// weapons drawn or put away on the run (`stances`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Over {
+    pub clip: Clip,
+    /// How far into it (s): one begun standing goes on where it was.
+    pub time: f32,
+    /// Whether it starts this frame.
+    pub started: bool,
+}
+
 /// One character's weapon move.
 #[derive(Debug, Default)]
 pub(crate) struct Swinging(Option<Playing>);
@@ -188,22 +210,37 @@ pub(crate) fn blend_ms(from: Option<Clip>, to: Clip, time: f32) -> Option<u64> {
     }
 }
 
-/// How long a move over the gait takes to own the upper body and to hand it
-/// back (s).
+/// How long a move over the gait takes to own the upper body, to give way to
+/// another and to hand it back (s).
 const RISE: f32 = 0.06;
+const REPLACED: f32 = 0.06;
 const FALL: f32 = 0.18;
+/// A draw starts from arms that swing with the run, and nothing waits for
+/// it.
+const RISE_DRAWING: f32 = 0.16;
 /// The share of the upper body it takes at most. The gait's weight is 1, so
 /// a share `s` is a weight of `s / (1 - s)`.
 const FULL: f32 = 0.995;
 
-/// The upper-body move a character is blending over its gait, and its share.
+fn rise(begun: &Over) -> f32 {
+    let swings = SWING_CLIPS.iter().any(|swing| swing.upper == begun.clip);
+    // One taken up half way finds the arms where it has them.
+    if swings || begun.time > 0.1 {
+        RISE
+    } else {
+        RISE_DRAWING
+    }
+}
+
+/// The upper-body moves a character is blending over its gait: node, share,
+/// and how long that takes to rise.
 #[derive(Debug, Default)]
-pub(crate) struct Layer(Option<(AnimationNodeIndex, f32)>);
+pub(crate) struct Layer(Vec<(AnimationNodeIndex, f32, f32)>);
 
 impl Layer {
-    /// Forgets it: its player was stopped.
+    /// Forgets them: their player was stopped.
     pub fn clear(&mut self) {
-        self.0 = None;
+        self.0.clear();
     }
 
     /// Blends toward `wanted` over `dt`, or hands the upper body back;
@@ -212,43 +249,42 @@ impl Layer {
         &mut self,
         player: &mut AnimationPlayer,
         nodes: &[AnimationNodeIndex],
-        wanted: Option<Pose>,
+        wanted: Option<Over>,
         held: bool,
         dt: f32,
     ) {
-        let wanted = wanted
-            .filter(|pose| pose.upper)
-            .and_then(|pose| Some((*nodes.get(pose.swing.upper as usize)?, pose)));
-        if let Some((node, pose)) = wanted {
-            let playing = self.0.is_some_and(|(active, _)| active == node);
+        let wanted = wanted.and_then(|over| Some((*nodes.get(over.clip as usize)?, over)));
+        if let Some((node, over)) = wanted {
+            let playing = self.0.iter().any(|(active, ..)| *active == node);
+            if over.started || !playing {
+                player.start(node).seek_to(over.time);
+            }
             if !playing {
-                if let Some((other, _)) = self.0.take() {
-                    player.stop(other);
-                }
-                self.0 = Some((node, 0.0));
-            }
-            if pose.started || !playing {
-                player.start(node).seek_to(pose.time);
+                self.0.push((node, 0.0, rise(&over)));
             }
         }
-        let Some((node, share)) = &mut self.0 else {
-            return;
-        };
-        let change = if wanted.is_some() {
-            dt / RISE
-        } else {
-            -dt / FALL
-        };
-        *share = (*share + change).clamp(0.0, 1.0);
-        if *share <= 0.0 && wanted.is_none() {
-            player.stop(*node);
-            self.0 = None;
-        } else if let Some(active) = player.animation_mut(*node) {
-            let part = *share * FULL;
-            active
-                .set_weight(part / (1.0 - part))
-                .set_speed(if held { 0.0 } else { 1.0 });
+        for (node, share, rise) in &mut self.0 {
+            let change = match wanted {
+                Some((wanted, _)) if wanted == *node => dt / *rise,
+                Some(_) => -dt / REPLACED,
+                None => -dt / FALL,
+            };
+            *share = (*share + change).clamp(0.0, 1.0);
+            if let Some(active) = player.animation_mut(*node) {
+                let part = *share * FULL;
+                active
+                    .set_weight(part / (1.0 - part))
+                    .set_speed(if held { 0.0 } else { 1.0 });
+            }
         }
+        let kept = wanted.map(|(node, _)| node);
+        self.0.retain(|(node, share, _)| {
+            let stays = *share > 0.0 || kept == Some(*node);
+            if !stays {
+                player.stop(*node);
+            }
+            stays
+        });
     }
 }
 
@@ -436,12 +472,13 @@ mod tests {
         let mut player = AnimationPlayer::default();
         let mut layer = Layer::default();
         let pose = |started, upper| {
-            Some(Pose {
+            Pose {
                 swing: SLASH,
                 time: 0.2,
                 started,
                 upper,
-            })
+            }
+            .over()
         };
         // Standing, the whole-body clip plays alone.
         layer.drive(&mut player, &nodes, pose(true, false), false, 0.016);
@@ -459,6 +496,29 @@ mod tests {
             layer.drive(&mut player, &nodes, None, false, 0.016);
         }
         assert_eq!(player.playing_animations().count(), 0);
+        // Arms drawing a weapon rise more slowly, unless they are half way;
+        // a blow takes over from them within a few frames.
+        let draw = nodes[Clip::DaggerDrawUpper as usize];
+        for (time, owns) in [(0.0, false), (0.3, true)] {
+            let over = Over {
+                clip: Clip::DaggerDrawUpper,
+                time,
+                started: false,
+            };
+            for _ in 0..4 {
+                layer.drive(&mut player, &nodes, Some(over), false, 0.016);
+            }
+            let weight = player.animation(draw).unwrap().weight();
+            assert_eq!(weight > 100.0, owns, "{weight}");
+            for _ in 0..5 {
+                layer.drive(&mut player, &nodes, pose(false, true), false, 0.016);
+            }
+            assert!(player.animation(draw).is_none());
+            assert!(player.animation(upper).unwrap().weight() > 100.0);
+            for _ in 0..13 {
+                layer.drive(&mut player, &nodes, None, false, 0.016);
+            }
+        }
     }
 
     #[test]

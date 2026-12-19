@@ -77,6 +77,10 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md));
   clips of its own were made and rejected by the user
   ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)).
+  The female stands in three stances of its own, daggers away, drawn and
+  ready, draws and sheathes them, and has a face that looks about and blinks
+  ([ADR 0141](../decisions/0141-the-accepted-stances-and-a-face-that-moves.md),
+  2026-12-19); the male still stands as before.
   Pending human review.
 - **Shadows** (2026-12-18): in the Veil its own body, gear and daggers are
   drawn dark and see-through

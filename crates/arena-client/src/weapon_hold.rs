@@ -7,7 +7,9 @@
 //! instead, and while it is drawn the fingers' rotations are written over
 //! whatever the clips say, so every gait, cast and swing grips it. The hand
 //! itself turns a little from where the clip has it, which keeps the blades
-//! off the legs: the kits' clips were posed with empty hands.
+//! off the legs: the kits' clips were posed with empty hands. The clips of
+//! the stances (ADR 0141) were posed with the weapons, and keep their own
+//! hands: as one of them fades in, the hold lets go.
 //! Presentation only: no combat rules.
 use std::{
     collections::{BTreeMap, HashMap},
@@ -17,7 +19,10 @@ use std::{
 use bevy::prelude::*;
 use serde::Deserialize;
 
-use crate::held_weapon::{Hand, HeldWeapon};
+use crate::{
+    character_animation::Controller,
+    held_weapon::{Hand, HeldWeapon},
+};
 
 const EMBEDDED: &str = include_str!("../../../assets/data/weapon_holds.toml");
 
@@ -103,23 +108,32 @@ pub enum Joint {
 /// Closes the hand of every drawn weapon, over this frame's clips. `turned`
 /// has the hands as this left them: one that no clip has posed since is not
 /// turned again.
-pub fn close(
+pub(crate) fn close(
     weapons: Query<(&HeldWeapon, &ChildOf)>,
+    bodies: Query<(&Controller, &AnimationPlayer)>,
     mut joints: Query<&mut Transform>,
     mut turned: Local<HashMap<Entity, Quat>>,
 ) {
     let before = std::mem::take(&mut *turned);
     for (weapon, parent) in &weapons {
+        let body = bodies
+            .iter()
+            .find(|(body, _)| body.actor() == weapon.actor());
+        let share = 1.0 - body.map_or(0.0, |(body, player)| body.grips(player));
         for &(entity, joint) in weapon.closed(parent.parent()) {
             let Ok(mut transform) = joints.get_mut(entity) else {
                 continue;
             };
             let rotation = match joint {
-                Joint::Finger(rotation) => rotation,
+                Joint::Finger(rotation) if share >= 1.0 => rotation,
+                Joint::Finger(rotation) => transform.rotation.slerp(rotation, share),
                 Joint::Hand(_) if before.get(&entity) == Some(&transform.rotation) => {
                     transform.rotation
                 }
-                Joint::Hand(turn) => (transform.rotation * turn).normalize(),
+                Joint::Hand(turn) if share >= 1.0 => (transform.rotation * turn).normalize(),
+                Joint::Hand(turn) => {
+                    (transform.rotation * Quat::IDENTITY.slerp(turn, share)).normalize()
+                }
             };
             if let Joint::Hand(_) = joint {
                 turned.insert(entity, rotation);
@@ -134,6 +148,7 @@ pub fn close(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::character_animation::Clip;
 
     const DAGGER: &str = "weapons/moonlit-voidblade.glb";
     const KITS: [&str; 2] = ["meshy-human-male", "meshy-human-female"];
@@ -228,5 +243,26 @@ mod tests {
         app.update();
         assert_eq!(rotation(&app, finger), open.rotation);
         assert_eq!(rotation(&app, hand), open.rotation);
+        // In the hand again in a stance, whose own hands grip it; half way
+        // there it half lets go.
+        let nodes: Vec<_> = (0..Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+        let mut player = AnimationPlayer::default();
+        player.play(nodes[Clip::DaggerOut as usize]);
+        let timing = crate::character::QUATERNIUS_FEMALE.timing;
+        let idle = nodes[Clip::Idle as usize];
+        let body = Controller::new_for(0, timing, nodes);
+        let body = app.world_mut().spawn((body, player)).id();
+        app.world_mut().entity_mut(weapon).insert(ChildOf(socket));
+        app.update();
+        assert_eq!(rotation(&app, finger), open.rotation);
+        assert!(rotation(&app, hand).angle_between(open.rotation) < 1e-3);
+        let next = Transform::from_rotation(Quat::from_rotation_x(0.21));
+        app.world_mut().entity_mut(hand).insert(next);
+        let mut player = app.world_mut().get_mut::<AnimationPlayer>(body).unwrap();
+        player.play(idle);
+        app.update();
+        let half = rotation(&app, hand).angle_between(next.rotation);
+        let whole = turned.angle_between(open.rotation);
+        assert!((half * 2.0 - whole).abs() < 1e-3, "{half} {whole}");
     }
 }

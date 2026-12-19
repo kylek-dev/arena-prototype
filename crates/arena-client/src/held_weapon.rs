@@ -16,7 +16,8 @@ use arena_sim::{arena::Combatant, classes::Class};
 use bevy::prelude::*;
 
 use crate::{
-    appearance::KitInstance, network::Session, spell_vfx::registry::Registry, weapon_hold,
+    appearance::KitInstance, character_animation::Controller, network::Session,
+    spell_vfx::registry::Registry, stances::Posture, weapon_hold,
 };
 
 /// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
@@ -109,6 +110,10 @@ pub struct HeldWeapon {
 }
 
 impl HeldWeapon {
+    pub fn actor(&self) -> usize {
+        self.actor
+    }
+
     /// The joints that hold it while it hangs from `socket`.
     pub fn closed(&self, socket: Entity) -> &[(Entity, weapon_hold::Joint)] {
         if socket == self.hand {
@@ -175,11 +180,21 @@ pub fn back_transform(side: Hand, paired: bool) -> Transform {
 }
 
 /// Whether `actor` is engaged with an enemy (ADR 0099), by the roster the
-/// client draws.
+/// client draws. A mirror fights when its owner does.
 fn engaged(roster: &[Combatant], actor: usize) -> bool {
-    roster
-        .get(actor)
-        .is_some_and(|fighter| fighter.engaged.is_some())
+    roster.get(actor).is_some_and(|fighter| {
+        let of = crate::shade::caster_of(fighter).and_then(|owner| roster.get(owner));
+        of.unwrap_or(fighter).engaged.is_some()
+    })
+}
+
+/// What the weapons of `actor` are wanted for (ADR 0141).
+pub(crate) fn wanted_posture(roster: &[Combatant], actor: usize, sheathed: bool) -> Posture {
+    let engaged = engaged(roster, actor);
+    Posture::wanted(
+        engaged,
+        carry(actor, sheathed, engaged, true) == Carry::Back,
+    )
 }
 
 pub fn read(net: Res<crate::Net>, mut sheathed: ResMut<Sheathed>) {
@@ -316,18 +331,37 @@ pub fn attach(
     }
 }
 
-/// Move each weapon to its hand or the back as its fighter's engagement and
-/// sheath state say.
-pub fn place(
+/// Move each weapon to its hand or the back: where the arms of a body with
+/// a stance have taken it (`stances`), or at once as its fighter's
+/// engagement and sheath state say.
+pub(crate) fn place(
     mut commands: Commands,
     sheathed: Res<Sheathed>,
     practice: Res<crate::Practice>,
+    bodies: Query<&Controller>,
     mut weapons: Query<(Entity, &HeldWeapon, &ChildOf, &mut Transform)>,
 ) {
     for (entity, weapon, parent, mut transform) in &mut weapons {
-        let engaged = engaged(practice.arena.fighters(), weapon.actor);
         let has_back = weapon.back.is_some();
-        let (socket, wanted) = match carry(weapon.actor, sheathed.0, engaged, has_back) {
+        let arms = bodies.iter().find(|body| body.actor() == weapon.actor);
+        let carried = match arms.and_then(Controller::hands) {
+            Some([right, left]) => {
+                let hand = match weapon.side {
+                    Hand::Right => right,
+                    Hand::Left => left,
+                };
+                if hand || !has_back {
+                    Carry::Hand
+                } else {
+                    Carry::Back
+                }
+            }
+            None => {
+                let engaged = engaged(practice.arena.fighters(), weapon.actor);
+                carry(weapon.actor, sheathed.0, engaged, has_back)
+            }
+        };
+        let (socket, wanted) = match carried {
             Carry::Back => (
                 weapon.back.unwrap_or(weapon.hand),
                 back_transform(weapon.side, weapon.paired),
@@ -523,6 +557,23 @@ mod tests {
         assert_eq!(carried(&roster), Carry::Back);
         // A weapon whose fighter left the roster is nobody's fight.
         assert!(!engaged(&roster, 9));
+        // Its shade fights when its owner does, and stands as it does.
+        let shade = arena_sim::spells::SummonId::named("umbral_shade").unwrap();
+        roster.push(Combatant::summoned(shade, 0, gladiator, (at, 0), 0));
+        assert_eq!(wanted_posture(&roster, 0, true), Posture::Away);
+        assert_eq!(wanted_posture(&roster, 0, false), Posture::Out);
+        // Another player's choice is not known here: drawn.
+        assert_eq!(wanted_posture(&roster, 1, true), Posture::Out);
+        assert_eq!(wanted_posture(&roster, 2, true), Posture::Out);
+        roster[0].engaged = Some(arena_sim::arena::Engaged {
+            actor: 1,
+            chosen: true,
+        });
+        for (actor, wanted) in [(0, Posture::Ready), (1, Posture::Out), (2, Posture::Ready)] {
+            for sheathed in [true, false] {
+                assert_eq!(wanted_posture(&roster, actor, sheathed), wanted, "{actor}");
+            }
+        }
     }
 
     #[test]
