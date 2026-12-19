@@ -1,43 +1,18 @@
-//! A class that fights with blades in its hands (ADR 0138): the stance its
-//! body keeps instead of the shared idle, gaits and jump, and strikes that
-//! play on the upper body while the legs run or fly on.
+//! Clips that play on the upper body of a class with blades in its hands
+//! while the legs run or fly on (ADR 0138): its strikes, and weapons drawn
+//! or put away on the move. How such a class stands is `stances`.
 //! Presentation only. `character_animation` drives the clips this picks.
 use bevy::{animation::AnimationTargetId, prelude::*};
-use serde::Deserialize;
 
 use crate::character_animation::Clip;
 
-/// How a class carries its weapons, by its `stance` in
-/// `assets/data/visuals.toml`.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Stance {
-    /// A curved dagger in each hand, clear of the body in every clip.
-    Daggers,
-}
-
-impl Stance {
-    /// The stance's own clip for a shared one; the others stay as they are.
-    pub fn clip(self, clip: Clip) -> Clip {
-        match self {
-            Self::Daggers => match clip {
-                Clip::Idle => Clip::DaggerIdle,
-                Clip::Forward => Clip::DaggerForward,
-                Clip::Backward => Clip::DaggerBackward,
-                Clip::Left => Clip::DaggerLeft,
-                Clip::Right => Clip::DaggerRight,
-                Clip::Jump => Clip::DaggerJump,
-                Clip::JumpStart => Clip::DaggerJumpStart,
-                Clip::JumpLand => Clip::DaggerJumpLand,
-                other => other,
-            },
-        }
-    }
-}
-
-/// Strikes a moving or flying body plays over its gait, each a second graph
-/// node after [`Clip::ALL`]'s. The reel takes the legs too.
-pub(crate) const LAYERED: [Clip; 8] = [
+/// Strikes a moving or flying body plays over its gait, and the moves that
+/// draw its weapons or put them away, each a second graph node after
+/// [`Clip::ALL`]'s. The reel takes the legs too.
+pub(crate) const LAYERED: [Clip; 11] = [
+    Clip::DaggerDraw,
+    Clip::DaggerDrawReady,
+    Clip::DaggerStow,
     Clip::SlashRight,
     Clip::SlashLeft,
     Clip::SlashBoth,
@@ -123,11 +98,20 @@ pub(crate) struct Layer {
 /// How long a layered strike takes to own the upper body, to give way to
 /// the next one, and to hand it back (s).
 const RISE: f32 = 0.035;
+/// A draw starts from arms that swing with the run, and nothing waits for it.
+const RISE_DRAWING: f32 = 0.16;
 const REPLACED: f32 = 0.05;
 const FALL: f32 = 0.16;
 /// The share of the upper body a strike takes at most. The gait's weight is
 /// 1, so a strike's share `s` is a weight of `s / (1 - s)`.
 const FULL: f32 = 0.995;
+
+fn rise(clip: Clip) -> f32 {
+    match clip {
+        Clip::DaggerDraw | Clip::DaggerDrawReady | Clip::DaggerStow => RISE_DRAWING,
+        _ => RISE,
+    }
+}
 
 /// The layered strikes a character is blending: node, share.
 #[derive(Debug, Default)]
@@ -168,7 +152,7 @@ impl Layers {
         };
         for (node, share) in &mut self.0 {
             let change = match wanted {
-                Some((wanted, _)) if wanted == *node => dt / RISE,
+                Some((wanted, layer)) if wanted == *node => dt / rise(layer.clip),
                 Some(_) => -dt / REPLACED,
                 None => -dt / fall,
             };
@@ -329,24 +313,5 @@ mod tests {
             DT,
         );
         assert_eq!(player.playing_animations().count(), 0);
-    }
-
-    #[test]
-    fn the_stance_replaces_what_the_body_does_between_its_gestures() {
-        for clip in Clip::ALL {
-            let armed = Stance::Daggers.clip(clip);
-            let shared = matches!(
-                clip,
-                Clip::Idle
-                    | Clip::Forward
-                    | Clip::Backward
-                    | Clip::Left
-                    | Clip::Right
-                    | Clip::Jump
-                    | Clip::JumpStart
-                    | Clip::JumpLand
-            );
-            assert_eq!(armed != clip, shared, "{clip:?}");
-        }
     }
 }

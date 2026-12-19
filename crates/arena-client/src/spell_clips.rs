@@ -482,6 +482,7 @@ mod tests {
     /// controller seeks them by (`character::QUATERNIUS_FEMALE`).
     #[test]
     fn the_stances_clips_keep_the_shared_clips_times() {
+        use crate::stances::{Posture, Stance};
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for body in ["male", "female"] {
             let id = format!("meshy-human-{body}");
@@ -513,9 +514,19 @@ mod tests {
                 Clip::JumpStart,
                 Clip::JumpLand,
             ] {
-                let armed = crate::armed_clips::Stance::Daggers.clip(clip);
-                let own = daggers[armed as usize - Clip::DaggerIdle as usize];
-                assert!((own - shared[clip as usize]).abs() < 1e-3, "{id} {clip:?}");
+                for posture in [Posture::Ready, Posture::Out] {
+                    let armed = Stance::Daggers.clip(clip, posture);
+                    let own = daggers[armed as usize - Clip::DaggerIdle as usize];
+                    assert!((own - shared[clip as usize]).abs() < 1e-3, "{id} {clip:?}");
+                }
+            }
+            // And the moves between its postures are as long as it says.
+            for passage in Stance::Daggers.passages() {
+                let own = daggers[passage.clip as usize - Clip::DaggerIdle as usize];
+                assert!(
+                    (own - passage.length).abs() < 0.018,
+                    "{id} {passage:?} {own}"
+                );
             }
         }
     }

@@ -43,6 +43,7 @@ mod sky;
 mod skylight;
 mod spell_clips;
 mod spell_vfx;
+mod stances;
 mod startup;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
@@ -493,7 +494,6 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 appearance::apply,
                 held_weapon::read,
                 held_weapon::attach,
-                held_weapon::place,
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -519,7 +519,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     bond_tether::place,
                 ),
                 animation::animate,
-                character_animation::animate,
+                // Then the weapons, where this frame's arms have them.
+                (character_animation::animate, held_weapon::place).chain(),
                 weapons::fit_to_body,
                 weapons::animate,
                 weapons::animate_staff,

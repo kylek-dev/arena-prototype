@@ -13,7 +13,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
-use crate::{armed_clips::Stance, palette};
+use crate::{palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
 pub(crate) const EMBEDDED: &str = include_str!("../../../../assets/data/visuals.toml");

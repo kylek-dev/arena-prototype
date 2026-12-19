@@ -95,7 +95,8 @@ CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crus
 # The clips of a fighter with a dagger in each hand (ADR 0138, scripts/blender/dagger_clips.py), after those.
 DAGGERS = ROOT.parent / 'animations/daggers'
 DAGGER_CLIPS = tuple(f'Dagger_{name}' for name in (
-    'Idle', 'Move_Forward', 'Move_Backward', 'Strafe_Left', 'Strafe_Right', 'Jump', 'Jump_Start', 'Jump_Land',
+    'Idle', 'Ready', 'Rest', 'To_Ready', 'To_Idle', 'Draw', 'Draw_Ready', 'Stow',
+    'Move_Forward', 'Move_Backward', 'Strafe_Left', 'Strafe_Right', 'Jump', 'Jump_Start', 'Jump_Land', 'Ready_Land',
     'Slash_Right', 'Slash_Left', 'Slash_Both', 'Finisher', 'Toss', 'Reel', 'Guard', 'Call_Charge', 'Call_Release'))
 LIBRARIES = ((CASTING, CASTING_CLIPS), (DAGGERS, DAGGER_CLIPS))
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))

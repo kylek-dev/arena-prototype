@@ -1,8 +1,10 @@
 """The casting and dagger clips (ADR 0134, 0138): what the libraries hold, and that adding them leaves a kit as it was."""
 import io
+import ast
 import contextlib
 import importlib.util
 from pathlib import Path
+import re
 import struct
 import sys
 import tempfile
@@ -183,11 +185,8 @@ class CastingClips(unittest.TestCase):
             self.assertEqual(tuple(a['name'] for a in document['animations']), k.DAGGER_CLIPS)
             self.assertEqual(DAGGER_KEYS.ORDER, k.DAGGER_CLIPS)
             self.assertNotIn('meshes', document)
-            self.assertLess((ROOT / k.DAGGERS / f'{kit}.glb').stat().st_size, 420_000)
-            ready = self.pose(kit, 'Dagger_Idle', 0)
-            distance, turn = self.apart(ready, self.pose(kit, 'Dagger_Idle', DAGGER_KEYS.CLIPS['Dagger_Idle']['length'] / 1000))
-            self.assertLess(distance, 0.004)
-            self.assertGreater(turn, 0.9995)
+            self.assertLess((ROOT / k.DAGGERS / f'{kit}.glb').stat().st_size, 620_000)
+            ready = self.pose(kit, 'Dagger_Ready', 0)
             for name, spec in DAGGER_KEYS.CLIPS.items():
                 end = self.pose(kit, name, spec['length'] / 1000)
                 if 'strike' in spec:
@@ -201,11 +200,69 @@ class CastingClips(unittest.TestCase):
                 distance, _ = self.apart(a, b)
                 self.assertLess(distance, 0.004, kit)
 
+    def test_the_dagger_stances_close_and_every_move_between_them_meets_both(self):
+        own = {'ready': 'Dagger_Ready', 'relaxed': 'Dagger_Idle', 'rest': 'Dagger_Rest', 'aloft': 'Dagger_Jump'}
+        for kit in KITS:
+            stood = {posture: self.pose(kit, name, 0) for posture, name in own.items()}
+            for name, at, posture in (
+                    # each loop ends as it starts
+                    *((name, 1, posture) for posture, name in own.items()),
+                    ('Dagger_To_Ready', 0, 'relaxed'), ('Dagger_To_Ready', 1, 'ready'),
+                    ('Dagger_To_Idle', 0, 'ready'), ('Dagger_To_Idle', 1, 'relaxed'),
+                    ('Dagger_Draw', 0, 'rest'), ('Dagger_Draw', 1, 'relaxed'),
+                    ('Dagger_Draw_Ready', 0, 'rest'), ('Dagger_Draw_Ready', 1, 'ready'),
+                    ('Dagger_Stow', 0, 'relaxed'), ('Dagger_Stow', 1, 'rest'),
+                    ('Dagger_Jump_Start', 1, 'aloft'),
+                    ('Dagger_Jump_Land', 1, 'relaxed'), ('Dagger_Ready_Land', 1, 'ready')):
+                there = self.pose(kit, name, at * DAGGER_KEYS.CLIPS[name]['length'] / 1000)
+                distance, turn = self.apart(there, stood[posture])
+                self.assertLess(distance, 0.004, f'{kit} {name} at {at} is not {posture}')
+                self.assertGreater(turn, 0.9995, f'{kit} {name} at {at} is not {posture}')
+
+    def test_the_dagger_stances_stand_still_and_no_joint_jumps(self):
+        standing = ('Dagger_Idle', 'Dagger_Ready', 'Dagger_Rest', 'Dagger_Draw', 'Dagger_Stow')
+        stepping = ('Dagger_To_Ready', 'Dagger_To_Idle', 'Dagger_Draw_Ready')
+        for kit in KITS:
+            for name in (*standing, *stepping, 'Dagger_Jump_Land', 'Dagger_Ready_Land'):
+                length = DAGGER_KEYS.CLIPS[name]['length'] / 1000
+                poses = [self.pose(kit, name, min(n / 60, length)) for n in range(round(length * 60) + 1)]
+                for a, b in zip(poses, poses[1:]):
+                    for side in 'lr':
+                        moved = sum((x - y) ** 2 for x, y in zip(a[f'ball_{side}'][0], b[f'ball_{side}'][0])) ** 0.5
+                        self.assertLess(moved, 0.004 if name in standing else 0.12, f'{kit} {name} {side}')
+                    # a hand may be quick, but never leaps
+                    for hand in ('hand_l', 'hand_r'):
+                        moved = sum((x - y) ** 2 for x, y in zip(a[hand][0], b[hand][0])) ** 0.5
+                        self.assertLess(moved, 0.16, f'{kit} {name} {hand}')
+
+    def test_the_game_and_the_dagger_clips_agree_on_the_sheathed_pair(self):
+        # The clips reach for the daggers where the game hangs them, and
+        # the game moves them to the hands when the clips' hands close.
+        source = (ROOT / 'crates/arena-client/src/held_weapon.rs').read_text()
+        pair = source.split('const BACK_PAIR')[1].split('];')[0]
+        game = [[float(v) for v in re.findall(r'-?\d+\.\d+', part)] for part in pair.split('BackPose {')[1:]]
+        blender = (ROOT / 'scripts/blender/dagger_clips.py').read_text()
+        module = ast.parse(blender)
+        back = next(ast.literal_eval(node.value) for node in module.body if isinstance(node, ast.Assign)
+                    and getattr(node.targets[0], 'id', None) == 'BACK')
+        self.assertEqual([self.flat(back[side]) for side in 'rl'], game)
+        source = (ROOT / 'crates/arena-client/src/stances.rs').read_text().split('#[cfg(test)]')[0]
+        for clip, name in (('DaggerDraw', 'Draw'), ('DaggerDrawReady', 'Draw_Ready'), ('DaggerStow', 'Stow')):
+            rust = re.search(rf'Clip::{clip},\s*length: ([\d.]+),\s*takes: Some\(\[([\d.]+), ([\d.]+)\]\)', source)
+            spec = DAGGER_KEYS.CLIPS[f'Dagger_{name}']
+            for game, keys in zip(map(float, rust.groups()), (spec['length'], *spec['takes'])):
+                self.assertAlmostEqual(game, keys / 1000, delta=0.0015, msg=name)
+
+    def flat(self, value):
+        if isinstance(value, (int, float)):
+            return [float(value)]
+        return [v for part in (value.values() if isinstance(value, dict) else value) for v in self.flat(part)]
+
     def test_the_daggers_gaits_keep_the_kits_own_legs(self):
         legs = [f'{joint}_{side}' for joint in ('thigh', 'calf', 'foot', 'ball') for side in 'lr']
         for kit in KITS:
             body, buffers = q.read_asset(ROOT / k.PREBUILT / kit / f'{kit}.glb')
-            for name in ('Move_Forward', 'Strafe_Left', 'Jump', 'Jump_Land'):
+            for name in ('Move_Forward', 'Move_Backward', 'Strafe_Left', 'Strafe_Right'):
                 own = tracks(body, buffers[0], name)
                 for seconds in (0.0, 0.3, 0.6):
                     world = contracts.world_pose(body, own, seconds)

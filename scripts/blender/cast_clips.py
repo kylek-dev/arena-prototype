@@ -505,7 +505,7 @@ def measure(kit, name, spec, times, poses, report):
 
 def preview(kit, baked, directory, views, only, place=None):
     """Frame strips of the kit's own meshes, from where the game's camera stands and closer. `place` is called
-    with each pose, to put what the hands hold there."""
+    with each pose, its clip and time, to put what the hands hold there."""
     scene = bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=kit.path)
     arm = next(o for o in scene.objects if o.type == 'ARMATURE')
@@ -554,6 +554,8 @@ def preview(kit, baked, directory, views, only, place=None):
         'shoulder': ((-1.9, 4.6, 2.9), (-0.1, -0.25, 0.95), 22),
         'front': ((-1.6, -7, 1.7), (0, 0, 0.92), 16),
         'side': ((-7.5, -0.6, 1.5), (0, -0.2, 0.92), 15.5),
+        'back': ((1.6, 7, 1.9), (0, 0, 0.92), 16),
+        'left': ((7.5, -0.6, 1.5), (0, -0.2, 0.92), 15.5),
         'hands': None,                                     # follows the hands
     }
     c = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0))).to_4x4()      # glTF -> Blender axes
@@ -578,7 +580,7 @@ def preview(kit, baked, directory, views, only, place=None):
                         link = bones[p].matrix_local.inverted() @ bones[i].matrix_local
                         arm.pose.bones[kit.name[i]].matrix_basis = link.inverted() @ up.inverted() @ m
                 if place:
-                    place(poses[n])
+                    place(poses[n], name, times[n])
                 bpy.context.view_layer.update()
                 if shots[view]:
                     eye, focus, fov = shots[view]
