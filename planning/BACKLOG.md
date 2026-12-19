@@ -15,6 +15,21 @@ after jumping near pillars." or "(Lane A) Reconnecting twice within 5s leaves
 opponent nameplate stuck greyed out." (illustrations only, not reported bugs).
 -->
 
+Playtest notes from the user, 2026-12-18 (a stack of `auto/*` branches, one per note):
+
+- [x] (Lane A + B) "Autoattacks don't work in the hub?" — `auto/hub-auto-attacks`: they did not, for every class with a weapon; a player's weapon now swings there at the training enemy the player chose (ADR 0099 amended, rules 54); pending human review.
+- [x] (Lane A + B) "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip." — `auto/teleports-stay-grounded`: every teleport and swap now puts whoever it moves on the floor (ADR 0106 changed, rules 55); pending human review.
+- [x] (Lane A + B) "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine." — `auto/refresh-keeps-cooldowns`: a match already kept everything (now pinned by tests); a refreshed page showed a spent free Shadeslip ready, fixed (ADR 0114 changed, protocol 48); pending human review.
+- [x] (Lane B) "Complete the nightblade kit with new VFX and sounds autonomously." — four branches: `auto/nightblade-animations` (ADR 0138; the user rejected the animations, removed on `auto/simple-animations`), `auto/nightblade-effects` (ADR 0132), `auto/nightblade-ghost-bodies` (ADR 0111 and 0112 amended) and `auto/nightblade-sounds` (ADR 0135); pending human review by eye and ear.
+- [x] (Lane A + B) "auto attacks should only happen on your current target and if you detarget it should stop auto attacking" — `auto/swings-follow-target`: the attack input or a cast turns the auto attack on, it follows the selection, and no weapon hits anyone else (ADR 0099 amended, rules 57, protocol 49); pending human review.
+- [x] (Lane B) "we need sounds for the weapon connecting for auto attacks" — same branch: any class's weapon may have a sound (`[swings.<class>.hit]`, ADR 0135 amended); the Nightblade's daggers have the realistic stab the user picked.
+- [ ] (Lane B) Weapon sounds for the Gladiator's greatsword and the Sunwarden's hammer (realistic; about 100 ElevenLabs credits each for four kinds to pick from; ask first), and for summons' claws.
+- [ ] (Lane B) Nightblade, left over: the looks of its weapon swings were never filmed (the VFX lab cannot cast them).
+- [ ] (Lane B) Nightblade, left over: a moving shadow body with TAA (the Ultra preset) may smear; look once, and give it motion vectors if it does.
+- [ ] (Lane B) Shade Pact's tether is still the shared flat teal line (`bond_tether.rs`), out of place beside the new looks.
+- [ ] (Lane B) A hold for the Gladiator's greatsword ([ADR 0140](../docs/decisions/0140-hands-that-hold-the-weapon.md)): it still lies in the loose fist. `weapon_hold.py` knows one-handed grips; two hands need the left one brought to the handle.
+- [ ] (Lane B) Nightblade animations, one captured move at a time, each approved by the user as a film first ([ADR 0139](../docs/decisions/0139-weapon-swings-from-captured-moves.md)): the right-hand slash is in. Then, at their word: a left-hand attack, a stab, a heavy finisher, a ready stance; a stealth crouch, a sprint and a blink step. Not keyed by script (ADR 0138).
+
 Requests from the user, 2026-12-12 (class kits; [ADR 0091](../docs/decisions/0091-class-kits-and-tunable-combat-data.md), proposed): implement the missing mechanics, then the nine class kits with icons, visuals, tooltips and an in-game class guide. Work through [CLASS-KITS-PLAN.md](CLASS-KITS-PLAN.md) slice by slice and check slices off there.
 
 - [ ] (Lane A + B) Class kits: every slice in `planning/CLASS-KITS-PLAN.md`.

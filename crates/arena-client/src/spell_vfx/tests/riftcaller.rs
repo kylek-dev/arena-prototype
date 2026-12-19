@@ -93,7 +93,7 @@ fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() 
 }
 
 /// The look file as written, for its new-form looks and emitters.
-fn file() -> registry::File {
+pub(super) fn file() -> registry::File {
     toml::from_str(EMBEDDED).unwrap()
 }
 
@@ -107,13 +107,13 @@ pub(super) fn emitter(id: &str) -> u16 {
 }
 
 /// The new-form look an ability (or `tear`) is drawn with.
-fn fx(id: &str) -> fx_data::FxLook {
+pub(super) fn fx(id: &str) -> fx_data::FxLook {
     let look = registry().look(spell(id));
     file().fx[&look.id].clone()
 }
 
 /// Every emitter a look runs, in any moment.
-fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
+pub(super) fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
     let mut all = Vec::new();
     if let Some(cast) = &look.cast {
         all.extend(cast.emit.iter().cloned());

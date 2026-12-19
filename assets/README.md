@@ -20,7 +20,13 @@ default `../pitborn-assets/audio/` beside the repository.
   Warp Mantle, Reknit, Frictionless, Bent Haven, Brimming, Pocket Fold and
   Unthread (3), Elsewhere, Stretched Mile, Misplace, Pare Away and Crossing
   Seam (2); the number in a sound's name is that of its take, 4 to 6 for the
-  second round's versions 1 to 3.
+  second round's versions 1 to 3. The Nightblade's 28 sounds for its 22
+  spells were generated on 2026-12-18 from the original prompts in
+  `scripts/audio/plans/nightblade.toml` (1,466 credits, the user's cap being
+  3,000) and chosen by `scripts/audio/spell_sounds.py` from measurements;
+  Draw the Veil's was the agent's pick. Its daggers' two hits were made and
+  chosen the same way that evening (30 credits). **No person has heard them
+  yet.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
   as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
@@ -29,23 +35,45 @@ default `../pitborn-assets/audio/` beside the repository.
 | --- | --- | --- |
 | `ashfall-breach/hit-5` | `78c5bd262f8b8e090bbf22f9b5d9a643803fdba90ce94e801ec2f693f6dac2ab` | `387a9057940b1a8de76e8fb74cd5f446836785b412fd86be995b3805eb01075f` |
 | `ashfall-breach/open-5` | `e5617a982b3697b0d18e0be58a9f4f0e8557ebbdf92de014a9cb5b5df46d08ac` | `b4a3056ccbaf099eb81234f9807a3443d37ef7544ae82c493dbd7cd78494949b` |
+| `become-the-dark/aura-end-2` | `0c5f04596bffb84471682ad3f19168e3d8c126eb86853815e633166940a77dd0` | `262bff1ca1839a949bda1b76703a8f3d2aac94917a72efe0c39f6c8ce911e534` |
+| `become-the-dark/release-2` | `efde8edf17b538bad6c104cf4ca227eed2cb504c08badd9223706620137e4282` | `0ce857d9fa71dcfecbdde28b08ba0e48bc9c0064616793312a7ab60e449a5f01` |
 | `bent-haven/end-3` | `6bf389b6e342b36be309ae8098b96c02706291456047fcefebaefc47c4b0e00a` | `6075584142c7caca03aea216b46821e5352cf0ce1a95da43832936b58f3ae4c2` |
 | `bent-haven/open-3` | `9a117d9dceb2b7e6905d9ec5e559387ff6be517433806f8befb9c54595e0de3b` | `8bb204d6dab881d6a5c8c1a2e16f9eb5b4c2b660dcaa4b096d84ae09868ee4a3` |
 | `brimming/start-3` | `f953ca10ed925dade0b7d5c3e8e2ec3d44839dc6aeabb6ad90f6797b2cd2cab8` | `0d40a4308302a3a1c8d5f82a6f79d1d8904a4d58781bcb841446b6320994c60c` |
+| `crescent-toss/hit-2` | `8a5561a2524d5d1db39fb7c738fbec103dfe234b8f84168a829a5586303fdec4` | `430a75e215545842b004c6bb001c5da183f9a0fbefea4de3022043c8166decd4` |
+| `crescent-toss/release-2` | `761c5a6b3b46057857a4c7d69584be906253f78f222268a59f78c689fdbd86e4` | `47b589335683d0223a521af24e2f12d72ec26e364d251fd7800254bc523149d9` |
+| `crossed-blades/release-2` | `db2eed07f48c5e81f9752e8a949a6df6a0fe007f62164ba3eedfbc3302ff17fd` | `cc92aac9efe6cb6b60c991b9a414441404fe73f7f695de44d62036e7344ac1ba` |
 | `crossing-seam/arrive-5` | `8c7de6052f1bd6261e2ee783875f50fb73cb96cbebd8403362f0e4fcd5e99ab8` | `99ea526176f6cab85d3f749e0bafb1cee2d267aff2726f2c7c2361908de3049b` |
+| `draw-the-veil/release-1` | `0ef56ad44f037adc6f8d38ddc71db8270722b94245fa8509a0e06a01a781bd7b` | `a4d2d8cd82fb6f688b334664653613a542115125dfae9f0bd291ce7863c85e82` |
+| `dusk-verdict/hit-1` | `83ba98cc281d16093c10afa3d584d3175e22bc6c34db9658cbc20ffa137c47ed` | `b78ecb9e08f8eb5d9ae18a77f7929a8b648bb0be833aca3ec06a0aaa61b946c5` |
 | `elsewhere/charge-5` | `86bdea01abb0325638f47860dfd1d8b04a52c0e02394a81281e10e21bc0c4cd7` | `5fc92116f87782290faf83850fb290bd3bfefa54b542fa8bbc5c26bf6a42575c` |
 | `elsewhere/hit-5` | `d388d70b460fe2fb32636bc149811034433d54f91627deaa6402ea4eb4ba3d0e` | `250cd252b6793001a0dc3b90660a2280cef94ac91aa149967cac8630177915cf` |
+| `feast-of-fear/release-2` | `80b377d905945713dc6e33798aee290c36b10240ac83d9cbac0d9da325c89292` | `7b038416b57f9081bf7ed239d77cffa75324fdfa6cfb0692f312c76b88242c82` |
 | `fold-shut/aftermath-3` | `a6663a0289b3dd7290aff27bf6c93c76dd84c618952ddc72be48c23b8e1d4c09` | `c6528a9eaa7c53f56300bd3fecce80489bb533325e0010ca0aacc749fb520a96` |
 | `fold-shut/charge-3` | `1ed56b169755f74374411049a6c04daafd8e6ffbd4a175524d8f2d54b78a57bb` | `f2606998d441e63729546fc10562c0acc3c6f5410562ad96693d1695d5cdde62` |
 | `fold-shut/hit-3` | `c061f858608252d26bc15743348d3329e7290f7e40524bfe800c189702eb21b9` | `f231843adef4d3113ed7fdab6cdfaf86b1de49dfcdfb72ca704e294c92695efe` |
 | `frictionless/release-3` | `7feb27f5f2babd727f20a6e9faa2088da00d0ea22df1dfd4c560a0259a33b452` | `c969280a051092c49e9f1518012717a77adf8d5bf7dc015158154925f44ef64c` |
+| `gloomscar/hit-3` | `93ad3c4c8b3709cfc3caf415523349bb538ba02ba8018af7c72d6b06a82366bf` | `0eac48d5db4886a21997122e764b16853189cd33c3d01444254f3b0e8ebe33bf` |
+| `hiltfall/hit-2` | `44c234e58a949f1bddccabfe7d8a38282d40b4e38cbcaa99a5b4ab5626eb6863` | `cfe55297faea81ecca842f506bcff28a563981253f059df6961bd1b1887be448` |
+| `hollow-rend/hit-2` | `2a9f6fc0d411ad679d89dcf3d532fa812727cb4582e9b442a0a3a30cecdd729c` | `bd2530c3d0f0d1f23a8b93982213ecf5b859d58ce5fb70ce274dfa13b80afa9f` |
 | `interstice/end-3` | `bd3e7f4982254007cb06e64bffe4531f5526ce89ffca495ce6ee69b50fecbb72` | `8eb811b2544dfceb1a2b25ef1cef0dc53003b81dec0b47cecef44e6b350f1340` |
 | `interstice/release-3` | `bc7d22a1772a24af39659f44e943632ea32db82e197901fa22c1be42ecf15524` | `bcf2b772fb955dbe84456e5bca9d05d846b2d2341ea74ca10791454cbb142709` |
 | `misplace/hit-5` | `2476853d9654ccc57c35e5a2e30069cc3940ce54026994463c1d0766225977e1` | `32d7c3c55059b8ad9d60c6efd4ccb94ddf4e03d8112d5bcc81e8df9d4bce6fbe` |
 | `misplace/leave-5` | `bc70b4dbfda37fb1cbbee8f3e2c081594e92d827f448afd90cc09d5c43f05c92` | `e724e85f43dbf256936b5f39d9985ad7815faa09d28287bc764876f5c2157ef9` |
+| `moonless-hour/aura-end-2` | `9e033910e0869c5fab74d7e7857379cf24623e8f0a2e7016deac2fc470200fe9` | `cdff9606b8f34452047087fbedaa45aa26383a49bffa9d40466ec8bbf7afabfd` |
+| `moonless-hour/release-2` | `51b63f33f25a9e3d624a3ec24ae70cd751d59e6a3038825c4e0b0239dc19c0bd` | `6eb38031fedb6aaa6594d57a70e7a952dc90449a050164d063569d9e27aaee7c` |
+| `moonrun/release-3` | `8260fa6e9af585e18cc49284840e99024ba7bc4e3214f0311b03656ff3c21951` | `d35bbb0ab9c0458ef0090dba344f3d316a14ee837e0cde1098741bc79598aaa3` |
+| `nightblade-swing/hit-1` | `dd9ddd72da624e9611ce9cc282541cca4e851229d78b42acb99ca9fe3b4a2a7d` | `2b77945604f0af5f997bcf5262958e33d46db4237b434ee6303e9057d49c9185` |
+| `nightblade-swing/hit-2` | `a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02` | `8aa2b404f45233cc9cbc189351f2a35c5a98984bd8b79ad29406946573ecd38b` |
+| `nightblade-swing/hit-3` | `b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `46c79979672c93880ca64a4a5ebf0f040a48119bd4607623d68b9b1526ae1638` |
+| `nightburst/release-2` | `e95328caf2b6869de4dc5157b4acb3a63cf522ab081f09d62f043b0cddee257b` | `ccdc17fac48e4651a71b2cf2311bef5caad9e0e7d005c2f1fcf43c1703b85107` |
+| `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
+| `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
 | `pare-away/hit-5` | `895a526dc21f2aa102a513c5004e93062474226e681b1b4caed174f27fa92cca` | `dec08d01aa221399759ea3dbaeb2087ec0de26e904da29dbba98fd74cc62075c` |
 | `pare-away/release-5` | `bd0266397a36a00083939598d44350efa86e2dbaf1397e9baac96185b46a1110` | `a98eaf706a96ba57ee58ec31697725413ad2a5ec5caf9e986d0be857ab1a1acd` |
+| `pinned-shadows/hit-1` | `0d57368a1b82cf8fe6cb179346c936d2d394df26a6817fa592de4f8af189f40b` | `38452ca589a95ff71b1c6a55dada080b7e896c233ef4b6235fa414a3d585ed18` |
 | `pocket-fold/hit-6` | `82b53822070ee92fba56827bb39ebbc5a3609bc5f1c2aeded1d0430f28099467` | `7228818c1047be5fef4922fadda74d134da9a1040bce787a490bf02257889371` |
+| `quiet-severance/hit-2` | `60dc36a73abc69972922b09032d1d9a6857d2ee39947fb6a4760b6d78832cff6` | `c0b9e7286a7c9c2dd71042644e1d266208c2bb69723e6c19a60f205f60f552c9` |
 | `reknit/release-3` | `5fc218fed14434170a3d5be7ca67e53a09e6770942ba90b91292034ae34b10ff` | `5ae62dd5f0f95c495c3b0c799c0e98fdc88131c351cc1ad7cf6d75ad31ae65ea` |
 | `repulse-seam/release-3` | `767f961d06edbcc9a667529123832184d03ef87bbe25ee6007c27421c7b2ab46` | `09a4f8efac27bf8aff18726a25eb178536ebbb08fd7fb3ee7069d9acdbd2b62d` |
 | `rift-bolt/charge-1` | `ca171f60d84973cd60973afd5964933f4c202671dc82f33cbde85bf9c072cc3f` | `b79bf0c1203e7778bcdc7c59bc9c76e11cbdb25e2d61d22cc43a4df0ef28c3f7` |
@@ -57,6 +85,12 @@ default `../pitborn-assets/audio/` beside the repository.
 | `seam-collapse/crush-3` | `f2ec276b12d1e122610a6ffdb92b71159885284b3b2fd8a354826b9566214582` | `dc943c77f6b6ae1a6c2b67accb4227111b3e248021d8bfaad83d506657551882` |
 | `seam-collapse/flare-3` | `7a99f13386a758027b691908e6ef2e77fb10e77c1cfb14cb9c9ff310981b695c` | `0737a605fd587d6fb6df21c737229392a333eb852e33f98abd7f25e1dc1da353` |
 | `seamrend/release-1` | `cbcf2bbca50f4b10235e0392d4a7c4ce3c2eae3c02b3303601e3dbf90a910ccc` | `2a38e8c1e1e164aee468072c923d9d9249985a6efce2c629e18f95be394af024` |
+| `severed-word/hit-1` | `5c56ed3a8f7da786e64278a1be46a5980ccac25bb850b0d2b92748bf6585290d` | `f0802ecd93d06dde430850c817c7c79738d13b5fbac1f683468ea694af84d3c8` |
+| `shade-pact/release-3` | `176f3c8310fc5b0b15e153a1647e7c7872f76eff328919b6e5afac67e0c411af` | `b0eace0727f1419c280202cd23e78b18300247def5c77f98d3a8376cc514a14c` |
+| `shadeslip/arrive-2` | `7ee495c6d73066c14d0f465a35fe4cf94d49957922aed121a1fff2bcc2222e7b` | `42e8266fcbfaae897c72261763595a703565265cda1554e75225c8a7598ba913` |
+| `shadeslip/leave-2` | `056f5153e20a5f9e855ea5b51339114449a32f2f224a7114f1f4e167e9f3f02e` | `f694a66b000c2e50cc9113e1965f2ed0b0fb3bcf1f4e7044ae85205e3b4c9da1` |
+| `shroud-the-eyes/charge-1` | `a24393caf3c62655ca083bc04bf5bdb3f0f80fa301a3b9ca7c8c99bf66f6dbd6` | `04bb53805386545c8f9fa3b69b9f7472bf5d5977c61d60dac4f7600dddea827a` |
+| `shroud-the-eyes/hit-1` | `7d9a9d35dad6552d42dcc138a77e241ce4d2ead4755746bcdb629d71f992714c` | `e42cd7b7bbd5328d36bbb7b8c890cb0aa364558dca7fd4805edb03286a6a3583` |
 | `soundless-rift/hit-3` | `a4145bd960a1799706fcab2d31d7d48df0d9d18d60ab999f75359eace7be32aa` | `a4823e3ddef98135a774e79a2e07e0898627d90736eda687e4af4e140b49bade` |
 | `stepthrough/arrive-1` | `2b8910ac89c81bf9e371d3c4625000cf21b4552e6013162de2add250e3ae6ff6` | `487502450e1511467950bf9ad0bf48dee37068645b89c5c01d2d240df630f0ef` |
 | `stepthrough/leave-1` | `3e630d7891294b9c6141ba11c1c9f1f5974c3c7442fb5b5827e2f4e84cf52b88` | `bae9fe16e62498772abf91d03e23db0fc35ae1572a158edfaaba30106d4a6410` |
@@ -72,6 +106,9 @@ default `../pitborn-assets/audio/` beside the repository.
 | `sundering-lance/hit-crack-2` | `c9da01abdcff0c813b1c2464c6bb297834e7606be3f54ea96cd877a37dad66f5` | `7f9c9ea6632be4b27b741367f5512ac97b7301aa5f09fbabfe60b26e4b5171d9` |
 | `sundering-lance/hit-crack-3` | `ff3ccff83e7ee58323b402ec807a7fe3c95b2ed58f050acb7f69c566a8632563` | `79d7ba83c469f5a46ba095fb4f60b18ea9e77ee54fbc76cfdd22cd68a3084a49` |
 | `sundering-lance/release-1` | `cd4bebf4167ec98b0cda903c5dd0548a6a92a873c1e200ec923f2e5725a298da` | `57db50600415674ec2d6da044e2b45b95c298627b7a6021aa9e1da2600d25915` |
+| `twilight-reel/release-1` | `532d6a317d58a98d5d9f1c2c156335dd08554d17d3cc43e7de2f7bc805465c11` | `bea1ea1de640e749ddbcfb466f0cc6f515fd8fab0d283468cf26c35e2bc0399f` |
+| `twinfang-cut/hit-2` | `8f77073f1c4e71250743500690d1c2c7562929ee20a736b937e4744966222fdc` | `e5ff4b6da1a79d13c35393fe96dce0dd5ec8afb7edc32542c1a0c706cf8c1779` |
+| `umbral-double/release-2` | `02870cca004dc6c90a8dbfcb80d7096ffcbb8d4103519988463ad7f25627003f` | `21f0f121defd70d2fd034112db0d9ad8c90d92776198de541c25b184dc818911` |
 | `unthread/hit-6` | `5c9a95fce64dfa08557ba185020fe9ab96ce64c0d9555763adb7aee67e09e4a9` | `411bd18d41d298dc7c160c682f2bd86e6d6698e7953892b58099211bf7c286c6` |
 | `unthread/release-6` | `6db7754a78afb46d6eb5369ef85d3f7aff2688ed68d857c799584ee5fade1eea` | `aa7c299bff3b91992e9b68bdd5ccdde3bbaaf5eac673abff17a52b2712e152fa` |
 | `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
@@ -102,9 +139,9 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, thirty-three 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, thirty-one 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `671b4f4d1ed319509fc5fa74fe4fedad1d462f1930979ac55ca419f18a409267`): made by
+  `5c3c4f20c3790a6d20245f7a4ddb00dce3f125f8d7354fb9603dcbc37337ce3c`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -112,7 +149,11 @@ downloaded or third-party assets.
   are kept only as a record. `rough-glass`, `torn-rim` and `broken-pane`
   (2026-12-18) are drawn from seeded noise and cracks alone; they were added
   with `--only rough-glass torn-rim broken-pane`, which keeps every other
-  layer's pixels as they are and needs neither masters nor simulations:
+  layer's pixels as they are and needs neither masters nor simulations. `ink`,
+  `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
+  added the same way. Five layers no look names any more (`flare`, `energy`,
+  `circle`, `burst`, `torn-rim`) were taken out the same day, the
+  others' pixels copied as they were. The painted ones:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the
@@ -3089,6 +3130,14 @@ proprietary game animations or motion capture. The authoring script scales
 analytic leg poses to reference limb lengths and bakes ordinary glTF keys.
 Source mannequins/downloads are not modified. No QAL race data is redistributed.
 See [reuse instructions, hash, provenance and validation](animations/README.md).
+
+### Weapon moves (2026-12-18)
+
+`assets/animations/weapons/meshy-human-male.glb` and `meshy-human-female.glb`: one dagger slash each, whole and from the waist up, on the finished kits' own skeletons, no mesh. **Motion: Meshy animation library, preset 219 "Right-hand Sword Slash"**, generated on the user's paid plan for this project's Meshy-made human female; chosen by the user, who decided to publish it here. Not original motion and not MIT. Fitted and retimed by `scripts/blender/motion_clips.py` (Anthropic Claude Opus 5.5 assistance). Meshy's terms do not state outright whether a library move may be published as a file of its own: see [the weapon moves' README](animations/weapons/README.md) and [ADR 0139](../docs/decisions/0139-weapon-swings-from-captured-moves.md). Posture reworked with the user on 2026-12-19 ([ADR 0140](../docs/decisions/0140-hands-that-hold-the-weapon.md)).
+
+### Mended human kits and weapon holds (2026-12-19)
+
+Both `assets/characters/kits/meshy-human-*/*.glb` were changed in place by `scripts/finished_kit/mend.py`: skin weights and normals round the shoulders, and the painted hem of the female's top. No new source: the paint is computed from the kits' own textures. `assets/data/weapon_holds.toml` is computed by `scripts/finished_kit/weapon_hold.py` from the kits and the Moonlit Voidblade. Both scripts were written with Anthropic Claude Opus 5.5 assistance; MIT.
 
 ### Casting clips (2026-12-17)
 

@@ -238,6 +238,7 @@ async fn wander(door: String, guest: u128, seed: u64, until: Instant) -> One {
                 action: WireAction::None,
                 view_tick: 0,
                 cast_buffer: 0,
+                target: None,
             });
             if world.send(Message::binary(input.encode())).await.is_err() {
                 one.closed = true;

@@ -89,11 +89,6 @@ const MIN_FLIGHT: f32 = 0.04;
 const GLYPH_LIFT: f32 = 0.018;
 /// A diamond's width against its length.
 const DIAMOND_ASPECT: f32 = 0.38;
-/// A crescent projectile's span (radians) and turns a second as it flies.
-const CRESCENT_SPAN: f32 = 3.5;
-const CRESCENT_SPIN: f32 = 3.0;
-/// Points along a crescent.
-const CRESCENT_POINTS: usize = 7;
 /// Points along a swing's arc.
 const ARC_POINTS: usize = 12;
 /// Share of a swing's life its leading edge takes to cross the arc.
@@ -199,14 +194,17 @@ pub(crate) struct Impact {
 }
 
 impl Impact {
-    /// Notes a spell's direct blow for the sounds (ADR 0135) as it is seen
-    /// to land; a pulse over time is not one.
+    /// Notes a spell's direct blow or a weapon's for the sounds (ADR 0135)
+    /// as it is seen to land; a pulse over time is neither.
     fn heard(&self, moments: &mut Vec<crate::audio::Moment>) {
-        if let Of::Spell(spell) = self.of {
-            let (unit, from) = (self.unit, self.actor);
-            let landed = crate::audio::Moment::Landed { unit, from, spell };
-            crate::audio::note(moments, landed);
-        }
+        use crate::audio::Moment;
+        let (unit, from) = (self.unit, self.actor);
+        let landed = match self.of {
+            Of::Spell(spell) => Moment::Landed { unit, from, spell },
+            Of::Weapon(class) => Moment::Struck { unit, from, class },
+            _ => return,
+        };
+        crate::audio::note(moments, landed);
     }
 }
 
@@ -285,6 +283,8 @@ pub(crate) struct Effects {
     pub(crate) swings: Vec<Swing>,
     /// The latest clip asked of each unit's character, by actor.
     gestures: Vec<Option<Gesture>>,
+    /// The tick of each actor's last weapon blow.
+    swung: Vec<Option<u64>>,
     /// The blows (caster, target, spell) and flashes (caster, caster,
     /// spell) already drawn, by tick.
     struck: Vec<Struck>,
@@ -395,6 +395,7 @@ impl Effects {
             flashes: Vec::with_capacity(limits.flashes),
             swings: Vec::with_capacity(limits.swings),
             gestures: vec![None; crate::MAX_ACTORS],
+            swung: vec![None; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
             returning: Vec::with_capacity(limits.projectiles),
@@ -473,6 +474,11 @@ impl Effects {
         self.gestures.get(actor).copied().flatten()
     }
 
+    /// The tick of `actor`'s last weapon blow that was seen.
+    pub(crate) fn swung(&self, actor: usize) -> Option<u64> {
+        self.swung.get(actor).copied().flatten()
+    }
+
     /// Forgets everything of `actor`: someone else now holds that slot.
     pub(crate) fn forget(&mut self, actor: usize) {
         self.projectiles
@@ -486,6 +492,9 @@ impl Effects {
         self.edges.forget(actor);
         if let Some(clip) = self.gestures.get_mut(actor) {
             *clip = None;
+        }
+        if let Some(tick) = self.swung.get_mut(actor) {
+            *tick = None;
         }
         if let Some(order) = self.orders.get_mut(actor) {
             *order = None;
@@ -1256,11 +1265,14 @@ fn weapon_blow(practice: &mut Practice, actor: usize, target: Option<usize>) {
         }
     };
     if practice.shows(actor) {
-        if look.parts.swing.is_some() {
-            practice.vfx.swing(actor, of);
+        if let Some(swung) = practice.vfx.swung.get_mut(actor) {
+            *swung = Some(tick);
         }
         if let Some(clip) = look.parts.clip {
             practice.vfx.ask(actor, tick, clip);
+        }
+        if look.parts.swing.is_some() {
+            practice.vfx.swing(actor, of);
         }
     }
     if let Some(target) = target
@@ -2199,6 +2211,8 @@ fn build_rest(
     });
 
     // Auras: motes circling each shown, standing unit, a few spells each.
+    // What holds a unit (a stun, a fear, a root) is drawn before all else
+    // on it: a target worn down by other marks must still show it.
     // Real auras come first for every unit; a summon's own mark (the
     // registry's `units` `body`, the Ghoul's eyes) takes a slot only from
     // what is left, its unit's and the frame's.
@@ -2223,7 +2237,12 @@ fn build_rest(
         }
         let mut seen: [Option<edges::Borne>; edges::BORNE] = [None; edges::BORNE];
         let mut slot = 0;
-        for aura in fighter.auras.iter() {
+        let held = |aura: &&arena_sim::auras::Aura| {
+            let effect = aura.spec().map(|spec| spec.effect);
+            matches!(effect, Some(arena_sim::auras::AuraEffect::Control(_)))
+        };
+        let others = fighter.auras.iter().filter(|aura| !held(aura));
+        for aura in fighter.auras.iter().filter(held).chain(others) {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
                 break;
             }
@@ -2840,15 +2859,6 @@ fn build_rest(
                 colors.1,
                 1.0,
             ),
-            registry::ProjectileShape::Crescent => {
-                // Spinning flat, its leading tip brightest.
-                let turn = now * CRESCENT_SPIN * std::f32::consts::TAU;
-                let points: [Vec3; CRESCENT_POINTS] = std::array::from_fn(|k| {
-                    let angle = turn + CRESCENT_SPAN * k as f32 / (CRESCENT_POINTS - 1) as f32;
-                    head + Vec3::new(angle.cos(), 0.0, angle.sin()) * part.size * 2.0
-                });
-                out.ribbon(&points, view.eye, part.size, colors, (0.15, 1.0));
-            }
         }
         true
     });

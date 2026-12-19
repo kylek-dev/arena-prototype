@@ -11,7 +11,7 @@ From their verdicts on the Riftcaller, December 2026. Quotes are theirs.
 | They said | What it was | Instead |
 | --- | --- | --- |
 | "very basic, cartoony, not cool or epic enough" | glowing dots and rings, additive only | matter that covers the background, broken geometry, light on the scene |
-| "too plastic/perfect and needs to be rougher/textured/more real" | smooth glass, clean edges | the rough kit: `rough-glass`, `torn-rim`, `broken-pane`; meshes `gap`, `crystal`, `blade`, `splinters`, `chunk`, `broken_ring`, `broken_dome`; `facet`, `crumble` |
+| "too plastic/perfect and needs to be rougher/textured/more real" | smooth glass, clean edges | the rough kit: `rough-glass`, `broken-pane`; meshes `gap`, `crystal`, `blade`, `splinters`, `chunk`, `broken_ring`, `broken_dome`; `facet`, `crumble` |
 | "i don't like how it throws a doorway at them when its already closing around them" | two ideas for one event | one idea; if it closes on the target, nothing flies there |
 | "i don't think it needs the straight lines at all" | thin guide lines round a mark | leave them out |
 | "no glass edge" | a bright even rim | a torn edge, broken in places |

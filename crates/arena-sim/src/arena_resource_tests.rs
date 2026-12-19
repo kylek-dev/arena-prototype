@@ -595,6 +595,9 @@ fn enemy_swings_that_strike_grant_by_their_rule() {
     };
     let mut arena = fixture_match(1);
     arena.set_auto_attacks(true);
+    for actor in [0, 1] {
+        arena.fighters[actor].engaged = crate::auto_attacks::on(1 - actor);
+    }
     let events = idle(&mut arena, 40);
     let (by_0, by_1) = (swings(&events, 0), swings(&events, 1));
     assert!(by_0 > 0 && by_1 > 0, "{events:?}");
@@ -605,6 +608,7 @@ fn enemy_swings_that_strike_grant_by_their_rule() {
     arena.fighters[1].facing = 0;
     cast(&mut arena, 1, "test_guard", 1);
     arena.set_auto_attacks(true);
+    arena.fighters[0].engaged = crate::auto_attacks::on(1);
     let events = idle(&mut arena, 10);
     assert!(events.iter().any(|event| matches!(
         event,

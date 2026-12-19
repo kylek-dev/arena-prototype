@@ -49,6 +49,8 @@ use bevy::render::{
     texture::GpuImage,
 };
 
+use crate::shade::{ShadeKey, ShadeMaterial};
+
 /// A render layer no camera or light draws: held meshes wait on it.
 const HELD_LAYER: usize = 31;
 /// Frames a newly shown variant's meshes skip frustum culling: Bevy builds
@@ -74,6 +76,8 @@ pub(crate) struct Variant {
     skinned: bool,
     crossfade: bool,
     shadows: bool,
+    /// Drawn as a shadow (`shade`), with its own material and shader.
+    shade: Option<ShadeKey>,
 }
 
 /// What the render world last made of a held mesh.
@@ -242,12 +246,19 @@ fn pace(
         (Entity, Has<NoFrustumCulling>),
         (
             With<Mesh3d>,
-            With<MeshMaterial3d<StandardMaterial>>,
+            Or<(
+                With<MeshMaterial3d<StandardMaterial>>,
+                With<MeshMaterial3d<ShadeMaterial>>,
+            )>,
             Without<RenderLayers>,
-            Or<(Added<Mesh3d>, Added<MeshMaterial3d<StandardMaterial>>)>,
+            Or<(
+                Added<Mesh3d>,
+                Added<MeshMaterial3d<StandardMaterial>>,
+                Added<MeshMaterial3d<ShadeMaterial>>,
+            )>,
         ),
     >,
-    held: Query<(), With<HeldMesh>>,
+    held: Query<Option<&RenderLayers>, With<HeldMesh>>,
     mut unculled: Query<(Entity, &mut Unculled)>,
 ) {
     for (entity, mut frames) in &mut unculled {
@@ -260,13 +271,20 @@ fn pace(
         }
     }
     let gate = &mut *gate;
+    // A body taken off every layer while it waited (its shadow stands in
+    // for it, `shade`) stays off: only its wait ends.
+    let show = |commands: &mut Commands, entity: Entity| {
+        let mut entity_commands = commands.entity(entity);
+        entity_commands.try_remove::<HeldMesh>();
+        if held.get(entity).ok().flatten() != Some(&RenderLayers::none()) {
+            entity_commands.try_remove::<RenderLayers>();
+        }
+    };
     let pacing = crate::loading::Settings::get().variant_pacing();
     let Some((limit, rest_frames)) = pacing.filter(|_| startup.watching()) else {
         // No loading screen (or no pacing): nothing waits.
         for waiting in gate.held.drain(..) {
-            commands
-                .entity(waiting.entity)
-                .try_remove::<(RenderLayers, HeldMesh)>();
+            show(&mut commands, waiting.entity);
         }
         gate.classes.clear();
         return;
@@ -292,9 +310,7 @@ fn pace(
         rest_frames,
     );
     for &index in &release.shown {
-        commands
-            .entity(gate.held[index].entity)
-            .try_remove::<(RenderLayers, HeldMesh)>();
+        show(&mut commands, gate.held[index].entity);
     }
     for &index in &release.new {
         if !gate.held[index].unculled {
@@ -352,15 +368,13 @@ fn classify(
     {
         let world: &World = &main;
         let materials = world.resource::<Assets<StandardMaterial>>();
+        let shades = world.get_resource::<Assets<ShadeMaterial>>();
         let server = world.resource::<AssetServer>();
         for entity in entities {
             let Ok(entity_ref) = world.get_entity(entity) else {
                 continue;
             };
-            let (Some(mesh), Some(material)) = (
-                entity_ref.get::<Mesh3d>(),
-                entity_ref.get::<MeshMaterial3d<StandardMaterial>>(),
-            ) else {
+            let Some(mesh) = entity_ref.get::<Mesh3d>() else {
                 continue;
             };
             if !entity_ref
@@ -370,37 +384,54 @@ fn classify(
                 classes.insert(entity, Class::Hidden);
                 continue;
             }
-            let (Some(render_mesh), Some(material)) =
-                (meshes.get(mesh.id()), materials.get(material.id()))
-            else {
+            let Some(render_mesh) = meshes.get(mesh.id()) else {
                 continue;
             };
-            let ready = [
-                &material.base_color_texture,
-                &material.normal_map_texture,
-                &material.metallic_roughness_texture,
-                &material.occlusion_texture,
-                &material.emissive_texture,
-            ]
-            .into_iter()
-            .flatten()
-            .all(|image| {
+            let on_gpu = |image: &Handle<Image>| {
                 images.get(image.id()).is_some()
                     || server
                         .get_load_state(image.id())
                         .is_some_and(|state| state.is_failed())
-            });
-            let variant = Variant {
+            };
+            let mut variant = Variant {
                 layout: render_mesh.layout.clone(),
                 mesh: render_mesh.key_bits.bits(),
-                material: StandardMaterialKey::from(material).bits(),
-                alpha: alpha_index(material.alpha_mode),
-                unlit: material.unlit,
+                material: 0,
+                alpha: alpha_index(AlphaMode::Opaque),
+                unlit: false,
                 skinned: entity_ref.contains::<SkinnedMesh>(),
                 crossfade: entity_ref
                     .get::<VisibilityRange>()
                     .is_some_and(|range| !range.is_abrupt()),
                 shadows: !entity_ref.contains::<NotShadowCaster>(),
+                shade: None,
+            };
+            let ready = if let Some(material) = entity_ref
+                .get::<MeshMaterial3d<StandardMaterial>>()
+                .and_then(|material| materials.get(material.id()))
+            {
+                variant.material = StandardMaterialKey::from(material).bits();
+                variant.alpha = alpha_index(material.alpha_mode);
+                variant.unlit = material.unlit;
+                [
+                    &material.base_color_texture,
+                    &material.normal_map_texture,
+                    &material.metallic_roughness_texture,
+                    &material.occlusion_texture,
+                    &material.emissive_texture,
+                ]
+                .into_iter()
+                .flatten()
+                .all(on_gpu)
+            } else if let Some(shade) = entity_ref
+                .get::<MeshMaterial3d<ShadeMaterial>>()
+                .and_then(|shade| shades?.get(shade.id()))
+            {
+                variant.shade = Some(ShadeKey::from(shade));
+                variant.alpha = alpha_index(AlphaMode::AlphaToCoverage);
+                shade.own.iter().all(on_gpu)
+            } else {
+                continue;
             };
             classes.insert(entity, Class::Drawn { variant, ready });
         }
@@ -538,6 +569,7 @@ mod tests {
                 skinned: false,
                 crossfade: false,
                 shadows: true,
+                shade: None,
             },
             ready: true,
         };
@@ -553,6 +585,17 @@ mod tests {
             app.update();
         }
         assert!(app.world().get::<NoFrustumCulling>(early).is_none());
+        // A shadow's mesh (`shade`) waits like any other.
+        let shadow = app
+            .world_mut()
+            .spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(Handle::<ShadeMaterial>::default()),
+            ))
+            .id();
+        app.update();
+        assert_eq!(layers(&app, shadow), Some(RenderLayers::layer(HELD_LAYER)));
+        app.world_mut().despawn(shadow);
         // The game's own render layers are left alone.
         let layered = app
             .world_mut()
@@ -571,11 +614,22 @@ mod tests {
             .id();
         app.update();
         assert!(layers(&app, waiting).is_some());
+        // One whose unit went into shadow as it waited stays undrawn.
+        let covered = app
+            .world_mut()
+            .spawn((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())))
+            .id();
+        app.update();
+        app.world_mut()
+            .entity_mut(covered)
+            .insert(RenderLayers::none());
         app.world_mut()
             .resource_mut::<crate::startup::State>()
             .finish_for_tests();
         app.update();
         assert_eq!(layers(&app, waiting), None);
+        assert_eq!(layers(&app, covered), Some(RenderLayers::none()));
+        assert!(app.world().get::<HeldMesh>(covered).is_none());
         let late = app
             .world_mut()
             .spawn((Mesh3d(mesh), MeshMaterial3d(material)))

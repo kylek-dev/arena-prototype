@@ -47,6 +47,7 @@ prompts = [
 
 Parts are the cues of `sounds.toml`: `charge`, `release`, `flight`, `hit`, `aftermath`, `leave`, `arrive`, `aura_start`, `aura_end`, `ground_open`, `ground_end`. Optional: `louder_db`, `delay_ms`, and `film` on the spell.
 
+- **The weapon**: `[swing.hit]` is the class's auto attack connecting (ADR 0135 amended). Its three prompts are variations of one sound, not three styles: `choose` keeps every whole one (`nightblade_swing=13` takes 1 and 3) and the game takes turns; one prompt given three times will do. `frame` may be a list, one a swing. Under a second, `small`. **It is realistic, not magical**: a blade or hammer meeting leather, cloth and flesh, still without a ringing clang. The tool adds `REAL` in place of `MAGIC`, and the score, learned from spells, says nothing about it: offer the user three or four kinds to pick from by ear. The one they took: the Nightblade's plan.
 - **One or two parts a spell.** Usually the release or the hit, and an ending for what lasts. A quick spell gets one.
 - **No loops.** Nothing sounds for as long as an aura or an area lasts.
 - **Frames** come from the text file the lab writes beside the film (cast, release and impact in ms; 30 frames a second) and from looking at it. A sound lands on the frame the eye sees the blow.
@@ -69,7 +70,9 @@ Accepted ones to learn from: `prompts.json` in each spell's folder under `~/dev/
 `sound_taste.py` holds ten measurements of the 168 takes the user judged, and their verdicts. Tested on spells it had not seen: a take they picked outscores one they rejected 85 times in 100; of three versions it names their pick 12 times in 22 (guessing: 7), and with the small preference for the hum 7 times in 9 on magical rounds. So trust it to turn away a bad batch, less to find the best of three good ones. Nine rounds is little evidence.
 
 - `*` marks the choice. "retake or write new prompts for" lists spells whose best version is broken or under the floor.
-- Faults: `silent`, `clips`, `late` (the attack comes after the blow is seen), `tick`, `cut`, `rings` (a pitch stands out: the clang).
+- Faults: `silent`, `clips`, `late` (the attack comes after the blow is seen), `tick`, `cut`, `rings` (a pitch stands out: the clang), `thin` (only bass: small speakers drop it).
+- **The score loves a low hum.** For the Nightblade it first picked version 2 in twenty-one spells of twenty-two, most of them `thin`. A retake with the reason `thin` did not help while the prompt itself said "deep" or "low": write "a warm breathy hum in a middle voice" instead, keep "deep" for two or three spells, and see that all three styles are used. `choose --by agent SPELL=N` records a pick of yours; without it a pick is recorded as the user's.
+- **A prompt, its corrections and the style together are at most 450 characters**; `generate` refuses before it spends.
 - `retake` reasons add a correction: `harsh`, `rings`, `late`, `sharp`, `tick`, `thin` (only bass, lost on small speakers), `cut`, `again`. After two retakes write a new prompt.
 - The user's own choice always wins: `$S choose nightblade hiltfall=3`, then `apply`.
 

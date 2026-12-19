@@ -442,6 +442,16 @@ fn a_guard_order_without_summons_raises_one_beside_the_ally_to_guard() {
     // With one, none rises.
     assert!(summoned(&cast(&mut arena, 0, "test_wardens", 2)).is_empty());
     assert_eq!(arena.owned(0, ghoul()).count(), 1);
+    // It strikes an enemy that comes in reach, though its AI sends it at
+    // nobody (ADR 0110); only a player's weapon never picks (ADR 0099).
+    arena.set_auto_attacks(true);
+    arena.fighters[1].position = arena.fighters[unit].position;
+    let struck = (0..60).any(|_| {
+        arena.step(&[]).iter().any(
+            |event| matches!(*event, ArenaEvent::Hit { actor, target: 1, .. } if actor == unit),
+        )
+    });
+    assert!(struck);
 }
 
 #[test]

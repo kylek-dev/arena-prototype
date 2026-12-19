@@ -570,7 +570,7 @@ cast_while_moving = true
 school = "Umbral"
 keeps_stealth = true
 free_at_aura = "shade_pact"
-effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500, grounded = true }]
+effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
 
 # Gap Closer / Escape (secondary: opener): the Veil (ADR 0112). Enemies
 # beyond 2.5 m cannot see or target the Nightblade; 15% slower; until

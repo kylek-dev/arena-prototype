@@ -108,6 +108,11 @@ def measure(x):
     }
 
 
+# How far the middle band may lie under the rest (dB). The lowest take the
+# user picked is at -45, three in four of them above -20.
+THIN = -42
+
+
 def faults(x, soft=False):
     """What is plainly broken, whatever the taste. `soft`: a swell or a
     charge, which may rise slowly."""
@@ -129,6 +134,9 @@ def faults(x, soft=False):
     # A low hum is liked; a pitch that stands out of the middle band rings.
     if frames >= 8 and share > 0.5 and mid > -10:
         found.append('rings')
+    # Only a bass, which small speakers drop.
+    if mid < THIN:
+        found.append('thin')
     return found
 
 

@@ -962,3 +962,53 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - **Sheathed.** The pair crosses on the back, resting against it, without flicker or the blades touching, standing and running, on both bodies.
 - **The Veil.** In stealth an enemy sees no daggers where it sees no body; to yourself they stay inside the shimmer.
 - **Known flaw.** The shared strike clip is a punch, so the blades dip through the shoulders in it until a dagger clip exists (ART-PRODUCTION.md).
+
+2026-12-18: **pending human review.** Weapons swing in the hub ([ADR 0099](decisions/0099-melee-auto-attacks.md) amended, the user's report "Autoattacks don't work in the hub?"). The attack slot of a Gladiator, Nightblade or Sunwarden reads Ready at a training dummy, no longer "Weapons rest here", and the swings draw and sound as in a match. Automatic rule and wire tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 93, and whether a swing that resumes on stepping back beside a dummy you attacked earlier feels right or should end when you leave combat.
+
+2026-12-18: **pending human review.** Every teleport and swap lands on the ground ([ADR 0106](decisions/0106-movement.md) changed, the user's request "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip"), and your own is drawn there at once, also when it is short. Automatic rule, prediction and session tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 94, and how the body's pose changes from the jump to standing as it lands.
+
+2026-12-18: **pending human review.** A refresh mid match keeps every cooldown, and the action bar of the page that comes back shows them all, a spent free Shadeslip under Shade Pact included ([ADR 0114](decisions/0114-procs-and-modifiers.md) changed, the user's report "Cooldowns are reset on refresh"). Automatic session, socket and action bar tests only; no browser was launched and no rendered pass is claimed. Check docs/BROWSER.md scenario 95.
+
+2026-12-18: **pending human review (Lane B).** The Nightblade's spell effects, all of them ([how they are meant to read](classes/nightblade.md#how-it-looks); [ADR 0132](decisions/0132-cinematic-spell-vfx.md)), made overnight without the user; judged by the agent and one fresh reviewer in native VFX lab films only, no browser was run. Film one with `cargo run -p arena-proclab -- --vfx-lab hiltfall --film DIR`, or play a Nightblade in practice, in both the WebGPU and WebGL2 builds. Check:
+
+- **First: the finishers.** Quiet Severance (one long white line, a breath, a red seam), Dusk Verdict (a red blade from above) and Hiltfall. Dark and heavy enough beside the Riftcaller's Sundering Lance?
+- **Lasting states from a distance.** Hiltfall's dark crown over a stunned head, Nightburst's dark on a fleeing back, Pinned Shadows' stake and grip, Shroud the Eyes' wrapped head: each told from the others at the game's camera, in shade and in sun? Hiltfall's crown is the least sure on dark stone.
+- **Hollow Rend and Gloomscar.** Hollow Rend also leaves Gloomscar, by the rules, so it shows the scar and its own drips. Are they told apart when only one is on?
+- **Pressed all the time.** Twinfang Cut, the swings and Crescent Toss: small enough not to tire, and does the left hand's swing go the left hand's way? The swings were not filmed (the lab cannot cast them).
+- **Crossed Blades.** A worn cross before the chest for 6 s: a guard, or two plastic bows?
+- **Pall of Night.** The teal ring and the people inside stay readable through the dark, and the frame rate holds while you stand in it (many see-through layers; its cost was not measured).
+- **Shade Pact.** The straight teal line between the two is the shared link's placeholder, not part of this.
+- **The face.** None of it hides the characters for long, and no white hoop, glass or star is left.
+
+2026-12-18: **pending human review.** Bodies drawn as shadows: the Veil and Umbral Double's shade ([ADR 0112](decisions/0112-stealth.md) and [ADR 0111](decisions/0111-companion-relays-and-mirror.md), amended), made overnight without the user; judged by the agent in native VFX lab films only, no browser was run. They replace the pale capsule of 2026-12-12 and the small teal placeholder body. Film them with `cargo run -p arena-proclab -- --vfx-lab draw-the-veil --film DIR` and `--vfx-lab umbral-double`, or play a Nightblade in practice, in both the WebGPU and WebGL2 builds. Check:
+
+- **The Veil.** Your own body, hair and daggers go dark and see-through, thinning and thickening slowly, with a thin violet outline. Too faint on sunlit stone, or too solid for someone unseen?
+- **Coming back.** Leaving the Veil shows the body exactly as before, also after sheathing or drawing the daggers in it, or changing the look in the hub.
+- **The shade.** Full size, your own hair and both daggers, near-black, slightly see-through, its feet fading into the floor. It rises out of nothing and strikes together with you on Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance.
+- **Whose shade.** Only its plate and the target marker tell the sides apart. Is that enough when both teams have a Nightblade?
+- **Beside its target.** The shade still rises close beside its target and the two overlap from some sides (a rule, not a drawing).
+- **The grain.** It is see-through by a fine grain, like film: smoke, not glass. With antialiasing off, FXAA or SMAA the grain is coarser. With TAA (the Ultra preset, WebGPU) a moving shadow may smear, since it writes no motion of its own: look at it once while running.
+- **The hidden enemy.** Beyond 2.5 m nothing at all is drawn of it, no outline and no grain.
+- **First use.** No hitch at the first Veil and the first Umbral Double of a match.
+
+2026-12-18: **pending human review, by ear.** The Nightblade's sounds ([ADR 0135](decisions/0135-game-audio.md), amended): 28 sounds for its 22 abilities. **No person has heard any of them**: they were made in the style accepted for the Riftcaller and chosen by measurement. docs/BROWSER.md (Sound) says how to build with them.
+
+- **Character.** Magical, soft and dark: breath, air and hums. Nothing metallic, gritty or loud, blades included. Name any that breaks this, and it is made again.
+- **Least sure of.** Moonrun and Shroud the Eyes scored lowest. Hiltfall and Shade Pact are nearly all bass: are they heard on small speakers?
+- **Loudness.** Quiet Severance and Dusk Verdict are the loudest; Twinfang Cut and Crescent Toss, pressed all the time, stay small. Eight quiet hums were raised by 2 to 4 dB by judgement, not by ear.
+- **Once a press.** Hollow Rend and Twinfang Cut sound once, though they also lay or renew Gloomscar; a blow the shade repeats is seen twice and heard once.
+- **Severed Word** is silent when it stops no cast.
+- **Timing.** Each blow's sound lands with the strike you see. Pall of Night and Moonless Hour swell in on purpose.
+- **Alike.** With one shared breath through the class, can you tell the spells apart with your eyes shut?
+- **The Veil.** An enemy that slips into stealth makes no sound while you cannot see it. Its Pall of Night is still heard where it lies, as it is seen.
+- **Weapon swings** have no sound yet.
+
+2026-12-18: **the rule accepted by the user in the game.** An auto attack is on at the selected enemy or off ([ADR 0099](decisions/0099-melee-auto-attacks.md) amended, the user's request). The attack slot's tooltip says so; nothing on the bar shows yet whether it is on. A landed dagger swing is heard. Automatic tests only; no browser was launched. Check docs/BROWSER.md scenario 93.
+
+2026-12-18: **rejected by the user in the game.** The Nightblade's own animations, both rounds ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)): bent and unnatural, wrists broken, standing to one side, strikes that slap. Removed; the simpler shared clips are back at the user's word. Kept: the weapons come to the hands while an enemy is engaged. **Pending:** that this still looks right with the shared clips.
+
+2026-12-18: **accepted by the user as a film, pending in the game.** The Nightblade's auto attack ([ADR 0139](decisions/0139-weapon-swings-from-captured-moves.md)): a captured right-hand slash, wound up before the blow. To look at: does the cut land with the damage and the sound; does she flow from one into the next while standing; does it look right on the run, on the first blow, and when the enemy steps away in the middle of a wind-up.
+
+2026-12-18: **picked by the user by ear, pending in the game.** The dagger hit: the first soft magical thud was "not real enough"; of four realistic kinds the user took the stab (three takes in turn, [ADR 0135](decisions/0135-game-audio.md)). Is it loud enough, and not tiring, once a second in a fight?
+
+2026-12-19: **accepted by the user in the game**, after it was refused and repaired with them in Blender. The Nightblade's slash ([ADR 0140](decisions/0140-hands-that-hold-the-weapon.md)): hunched, triangle shoulders, long neck; then broken armpits, a frayed top, a dagger outside the fingers, and a folded shoulder and limp wrist after the cut. What was to be looked at, on both bodies, daggers drawn: standing, running and casting, do the hands hold the grips and the blades stay off the legs; in the slash, do shoulder and wrist stay firm on the way back; the shirt's edge up close.

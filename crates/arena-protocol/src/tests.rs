@@ -29,6 +29,7 @@ fn input(seq: u32) -> InputFrame {
         action: InputFrame::pulse(3),
         view_tick: 0,
         cast_buffer: 0,
+        target: Some(3),
     }
 }
 
@@ -184,6 +185,10 @@ fn melee_snapshot() -> Snapshot {
         x: fighters[0].position.x + 1_000,
         z: fighters[0].position.z,
     };
+    fighters[0].engaged = Some(arena_sim::arena::Engaged {
+        actor: 1,
+        chosen: true,
+    });
     let mut arena = Arena::restore(layout, 0, fighters, None).unwrap();
     let events: Vec<TickEvent> = arena
         .step(&[])
@@ -608,6 +613,11 @@ fn server_samples() -> Vec<ServerMessage> {
         ServerMessage::Snapshot(melee_snapshot()),
         ServerMessage::Pong { nonce: 1 },
         ServerMessage::Countdown { ticks: 150 },
+        ServerMessage::FreeCastsSpent(vec![SpentFreeCast {
+            spell: WireSpell::named("shadeslip"),
+            target: 2,
+            ticks: 150,
+        }]),
         ServerMessage::Error(ErrorCode::VersionMismatch),
         ServerMessage::Error(ErrorCode::ServerShutdown),
         ServerMessage::Appearances(vec![Some(sample_appearance()), None]),
@@ -1032,7 +1042,7 @@ fn ordinary_traffic_is_small() {
     // without events costs each player under 8 KB/s (only the spells cooling
     // down are sent since ADR 0093, so kits of any size cost the same while
     // idle), and input under 0.6 KB/s.
-    assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 20);
+    assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 22);
     let quiet = ServerMessage::Snapshot(Snapshot::capture(
         &colosseum(3),
         70_000,
@@ -1135,7 +1145,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 46);
+    assert_eq!(PROTOCOL_VERSION, 49);
     assert_eq!(
         ClientMessage::Hello {
             protocol: 45,
@@ -1180,6 +1190,18 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         ServerMessage::Countdown { ticks: 150 }.encode(),
         [10, 0x96, 0x01]
+    );
+    // FreeCastsSpent: variant 11, a list of spell, target and ticks (all
+    // varints, the target a byte).
+    let slip = postcard::to_allocvec(&WireSpell::named("shadeslip")).unwrap();
+    assert_eq!(
+        ServerMessage::FreeCastsSpent(vec![SpentFreeCast {
+            spell: WireSpell::named("shadeslip"),
+            target: 2,
+            ticks: 150,
+        }])
+        .encode(),
+        [&[11, 1][..], &slip, &[2, 0x96, 0x01]].concat()
     );
     let compact = WireAppearance {
         ancestry: "elf".into(),
@@ -1253,10 +1275,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 53, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 57, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 53, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 57, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1983,13 +2005,14 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 1, seq 300 (varint), x -1000 / z 707 (zigzag varints),
         // facing 0xC000, jump, WireAction::Cast { the attack spell's index
-        // (a varint), Some(3) }, view_tick 120, cast_buffer 12.
+        // (a varint), Some(3) }, view_tick 120, cast_buffer 12; 49: the
+        // selected target, Some(3) (ADR 0099 amended 2026-12-18).
         [
             &[
                 1, 0xAC, 0x02, 0xCF, 0x0F, 0x86, 0x0B, 0x80, 0x80, 0x03, 1, 1
             ][..],
             &postcard::to_allocvec(&WireSpell::from(SpellId::attack())).unwrap(),
-            &[1, 3, 120, 12],
+            &[1, 3, 120, 12, 1, 3],
         ]
         .concat()
     );
@@ -2100,14 +2123,14 @@ fn malformed_frames_are_rejected_not_trusted() {
     // Unknown variants, invalid bool and enum/option tags.
     assert_eq!(ClientMessage::decode(&[9, 0]), Err(DecodeError::Malformed));
     let mut bad_bool = ClientMessage::Input(input(1)).encode();
-    let jump = bad_bool.len() - 6;
+    let jump = bad_bool.len() - 8;
     bad_bool[jump] = 2;
     assert_eq!(
         ClientMessage::decode(&bad_bool),
         Err(DecodeError::Malformed)
     );
     let mut bad_action = ClientMessage::Input(input(1)).encode();
-    let action_tag = bad_action.len() - 5;
+    let action_tag = bad_action.len() - 7;
     // Past every spell the data holds (a varint of one or more bytes).
     bad_action.splice(action_tag..=action_tag, past_every_spell());
     assert_eq!(
@@ -2115,7 +2138,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         Err(DecodeError::Malformed)
     );
     let mut bad_spell = ClientMessage::Input(input(1)).encode();
-    let spell_tag = bad_spell.len() - 4;
+    let spell_tag = bad_spell.len() - 6;
     bad_spell[spell_tag] = 99;
     assert_eq!(
         ClientMessage::decode(&bad_spell),
@@ -2498,6 +2521,7 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
         action: WireAction::None,
         view_tick: 0,
         cast_buffer: 0,
+        target: Some(5),
     }
     .merge_into(&mut slot);
     assert_eq!(
@@ -2509,6 +2533,8 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
             action: ActorInput::pulse(3),
             rewind_ticks: 0,
             cast_buffer_ticks: 0,
+            // The latest frame's selection, not the press's target.
+            selected: Some(Some(5)),
         }
     );
     InputFrame {
@@ -3650,6 +3676,13 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                 ServerMessage::WorldDelta(delta) => assert!(!delta.body.is_empty()),
                 ServerMessage::Countdown { ticks } => {
                     assert!((1..=MAX_COUNTDOWN_TICKS).contains(ticks));
+                }
+                ServerMessage::FreeCastsSpent(spent) => {
+                    assert!((1..=arena_sim::procs::MAX_ENTRIES).contains(&spent.len()));
+                    for spent in spent {
+                        assert!(usize::from(spent.target) < MAX_WORLD_FIGHTERS);
+                        assert!(spent.ticks > 0);
+                    }
                 }
                 ServerMessage::Handles(handles) => {
                     let count = handles.len();
@@ -4927,6 +4960,10 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
         x: fighters[0].position.x + 1_000,
         z: fighters[0].position.z,
     };
+    fighters[0].engaged = Some(arena_sim::arena::Engaged {
+        actor: 1,
+        chosen: true,
+    });
     let mut arena = Arena::restore(arena_map::colosseum().layout, 0, fighters, None).unwrap();
     let events = arena.step(&[]);
     let swing = events
@@ -4962,7 +4999,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
         snapshot.fighters[0].engaged,
         Some(WireEngaged {
             actor: 1,
-            chosen: false
+            chosen: true
         })
     );
     // An engagement on a friend is refused.

@@ -226,7 +226,17 @@ use serde::{Deserialize, Serialize};
 ///     `WireAppearance` checked as `Hello.appearance` is), which a hub
 ///     world relays to everyone as a fresh `Member` at most once a
 ///     cooldown and a match ignores (a match's look stays locked at join).
-pub const PROTOCOL_VERSION: u16 = 46;
+/// 47: a hub world's snapshot may show a player engaged with a training
+///     enemy it chose (ADR 0099 amended 2026-12-18). The layout is the
+///     same, but an older decoder's roster check refuses such a snapshot.
+/// 48: `ServerMessage::FreeCastsSpent` (variant 11): right after `Welcome`,
+///     a player who joins again hears which of its free casts it already
+///     spent (ADR 0114 amended 2026-12-18), so its action bar shows the
+///     cooldown the server still holds.
+/// 49: `InputFrame.target` (an `Option<u8>`, last): the unit the player has
+///     selected, which its auto attack follows (ADR 0099 amended
+///     2026-12-18).
+pub const PROTOCOL_VERSION: u16 = 49;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -536,7 +546,20 @@ pub const PROTOCOL_VERSION: u16 = 46;
 ///    and interrupts did, so one that reaches nobody (Repulse Seam with
 ///    no enemy near) still shows and sounds (the user's report of
 ///    2026-12-18).
-pub const RULES_VERSION: u32 = 53;
+/// 54: a hub world's player with a weapon auto attacks the training enemy
+///    it chose, by the attack input or by a cast at it, never one it only
+///    stands near (ADR 0099 amended, the user's report of 2026-12-18; no
+///    player's weapon swung in a hub world before).
+/// 55: every teleport and swap puts each unit it moves on the ground, out
+///    of any jump, as Shadeslip does since 50 (the user's request of
+///    2026-12-18); the `grounded` option is gone.
+/// 56: an aura with no time left frees no cast: on Shade Pact's last tick a
+///    second Shadeslip to the ally was free (ADR 0114 amended 2026-12-18).
+/// 57: a weapon never picks an enemy by itself: a player's auto attack is
+///    turned on by the attack input or a hostile cast at the unit it has
+///    selected, follows that selection (`ActorInput::selected`) and ends
+///    when nobody is (ADR 0099 amended, the user's request of 2026-12-18).
+pub const RULES_VERSION: u32 = 57;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -836,6 +859,9 @@ pub struct InputFrame {
     /// The player's cast buffer in ticks for this frame's `Cast` (`0` = off;
     /// the rules cap it at `max_cast_buffer_ticks()`).
     pub cast_buffer: u8,
+    /// The unit the player has selected, if any (protocol 49): its auto
+    /// attack follows it, and ends without one (ADR 0099 amended 2026-12-18).
+    pub target: Option<u8>,
 }
 impl InputFrame {
     /// Convenience action for the default Pulse attack against `target`.
@@ -847,9 +873,9 @@ impl InputFrame {
     }
 
     /// Folds this frame into the slot for the next tick: the latest movement,
-    /// facing and non-empty combat action win, and a jump from any frame is
-    /// kept, so a one-shot press is never lost between ticks and the rules
-    /// still see at most one command of each kind.
+    /// facing, selection and non-empty combat action win, and a jump from any
+    /// frame is kept, so a one-shot press is never lost between ticks and the
+    /// rules still see at most one command of each kind.
     pub fn merge_into(&self, slot: &mut ActorInput) {
         slot.movement = Some(Axes {
             x: self.movement[0],
@@ -857,6 +883,7 @@ impl InputFrame {
         });
         slot.facing = Some(self.facing);
         slot.jump |= self.jump;
+        slot.selected = Some(self.target.map(usize::from));
         match self.action {
             WireAction::None => {}
             WireAction::Cast { spell, target } => {
@@ -1011,6 +1038,30 @@ pub enum ServerMessage {
     Countdown {
         ticks: u16,
     },
+    /// To a seated player alone, right after `Welcome` and only when there
+    /// are any: the free casts (ADR 0114: `free_at_aura`, Shade Pact's
+    /// Shadeslip) its fighter has spent on auras that may still run, as of
+    /// `Welcome.tick`. Nothing else tells a page that was away: the ledger
+    /// is not in snapshots, and without this a spent one would look ready.
+    FreeCastsSpent(Vec<SpentFreeCast>),
+}
+
+/// One free cast a player spent ([`ServerMessage::FreeCastsSpent`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpentFreeCast {
+    pub spell: WireSpell,
+    /// The unit it was cast at, a server index into the snapshot's fighters.
+    pub target: u8,
+    /// Ticks until the rules forget it: no free cast of `spell` at
+    /// `target` while its aura there has no more than these left.
+    pub ticks: u32,
+}
+impl SpentFreeCast {
+    fn is_valid(self) -> bool {
+        usize::from(self.target) < MAX_WORLD_FIGHTERS
+            && (1..=arena_sim::data::ticks(arena_sim::data::MAX_TIME_MS)).contains(&self.ticks)
+            && SpellId::from(self.spell).spell().free_at_aura.is_some()
+    }
 }
 
 /// A hub world snapshot as a delta (`ServerMessage::WorldDelta`).
@@ -4422,6 +4473,24 @@ fn valid_handles(handles: &[Option<Handle>]) -> bool {
 }
 
 impl ServerMessage {
+    /// [`Self::FreeCastsSpent`] for the player of `fighter`, `None` when
+    /// it has spent none at a unit it may know of (none of `hidden`).
+    pub fn free_casts_spent(fighter: &Combatant, hidden: &[usize]) -> Option<Self> {
+        let spent: Vec<SpentFreeCast> = fighter
+            .ledger
+            .entries
+            .iter()
+            .filter(|entry| entry.mark == arena_sim::procs::Mark::FreeCast)
+            .filter(|entry| !hidden.contains(&entry.other))
+            .map(|entry| SpentFreeCast {
+                spell: entry.spell.into(),
+                target: entry.other as u8,
+                ticks: entry.ticks,
+            })
+            .collect();
+        (!spent.is_empty()).then_some(Self::FreeCastsSpent(spent))
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         encode(self)
     }
@@ -4443,6 +4512,12 @@ impl ServerMessage {
             Self::MemberLeft { id: 0 } => Err(DecodeError::OverLimit),
             Self::WorldDelta(delta) if delta.body.is_empty() => Err(DecodeError::OverLimit),
             Self::Countdown { ticks } if !(1..=MAX_COUNTDOWN_TICKS).contains(ticks) => {
+                Err(DecodeError::OverLimit)
+            }
+            Self::FreeCastsSpent(spent)
+                if !(1..=arena_sim::procs::MAX_ENTRIES).contains(&spent.len())
+                    || !spent.iter().all(|spent| spent.is_valid()) =>
+            {
                 Err(DecodeError::OverLimit)
             }
             _ => Ok(message),

@@ -246,7 +246,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 46;
+export const PROTOCOL_VERSION = 49;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -376,6 +376,13 @@ export function isTags(frame: Uint8Array) {
  * ADR 0061): kept when the queue overflows, as it is sent once. */
 export function isCountdown(frame: Uint8Array) {
   return frame.length > 0 && frame[0] === 10;
+}
+
+/** The free casts this player spent before joining again
+ * (`ServerMessage::FreeCastsSpent`, variant 11, ADR 0114): kept when the
+ * queue overflows, as it is sent once. */
+export function isFreeCastsSpent(frame: Uint8Array) {
+  return frame.length > 0 && frame[0] === 11;
 }
 
 /** `ServerMessage::Member` (variant 7) or `MemberLeft` (8): a hub world's

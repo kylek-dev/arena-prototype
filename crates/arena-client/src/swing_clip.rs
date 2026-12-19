@@ -1,0 +1,516 @@
+//! Weapon swings with a move of their own (ADR 0139): wound up before the
+//! blow is due, so the cut lands on the rules' damage and its sound, and on
+//! the upper body alone while the legs run or fly.
+//! Presentation only: the rules decide every blow. A wind-up is a guess at
+//! the next one; when it does not come, the body leaves it.
+//! `character_animation` drives the clips this picks.
+use arena_sim::{TICKS_PER_SECOND, arena::Combatant, data::CombatData, stealth::is_stealthed};
+use bevy::prelude::*;
+
+use crate::{
+    character_animation::Clip,
+    spell_vfx::registry::{ClipName, Registry},
+};
+
+/// One move and its times (s), as `MOVES` in
+/// `scripts/blender/motion_clips.py` cut it.
+#[derive(Debug, PartialEq)]
+pub(crate) struct SwingClip {
+    pub name: ClipName,
+    pub whole: Clip,
+    /// The same from the waist up, without curves for the hips and legs.
+    pub upper: Clip,
+    /// The blade is on the target.
+    pub strike: f32,
+    /// Back in the stance it began in, which it holds a little longer. One
+    /// swing of its weapon, so one move runs into the next.
+    pub length: f32,
+}
+
+pub(crate) const SWING_CLIPS: [SwingClip; 1] = [SwingClip {
+    name: ClipName::DaggerSlash,
+    whole: Clip::SlashRight,
+    upper: Clip::SlashRightUpper,
+    strike: 11.0 / 30.0,
+    length: 1.0,
+}];
+
+/// The move `name` asks for; `None` for the shared gestures.
+pub(crate) fn named(name: ClipName) -> Option<&'static SwingClip> {
+    SWING_CLIPS.iter().find(|clip| clip.name == name)
+}
+
+/// A blow without a wind-up (the first one) starts this long before it
+/// lands: a frame or two late, but the cut itself is seen whole.
+const LATE: f32 = 0.067;
+/// How long the stance is held for the next wind-up.
+const HELD: f32 = 0.1;
+/// How long a wound-up blow is waited for past its time.
+const GRACE: f32 = 0.1;
+
+/// The move of `actor`'s next weapon blow and the seconds until it lands
+/// (a little below 0 when it is late), if it would land as things stand:
+/// its last one was on tick `last`, and `overstep` of a tick has passed.
+pub(crate) fn due(
+    roster: &[Combatant],
+    actor: usize,
+    last: Option<u64>,
+    tick: u64,
+    overstep: f32,
+) -> Option<(&'static SwingClip, f32)> {
+    let fighter = roster.get(actor)?;
+    let clip = Registry::embedded()
+        .swing(fighter.class)?
+        .parts
+        .clip
+        .and_then(named)?;
+    let target = roster.get(fighter.engaged?.actor)?;
+    let reach = i64::from(CombatData::embedded().rules().melee_reach_mm);
+    let swings = fighter.unit.is_none()
+        && fighter.health > 0
+        && fighter.active_cast.is_none()
+        && !fighter.auras.controls().blocks_swings()
+        && !fighter.auras.immunity().stops_swings()
+        && !is_stealthed(&fighter.auras)
+        && target.health > 0
+        && !target.auras.under_breakable_control()
+        && fighter.position.distance_squared(target.position) <= reach * reach;
+    if !swings {
+        return None;
+    }
+    let since = tick.checked_sub(last?)? as f32 + overstep.clamp(0.0, 1.0);
+    let every = fighter.class_kit().auto_attack?.swing_ticks as f32;
+    let left = (every - since) / TICKS_PER_SECOND as f32;
+    (left > -GRACE).then_some((clip, left))
+}
+
+/// What a frame tells the move.
+pub(crate) struct Frame {
+    pub dt: f32,
+    /// A weapon blow landed and asks for this move.
+    pub blow: Option<&'static SwingClip>,
+    /// The next one ([`due`]).
+    pub due: Option<(&'static SwingClip, f32)>,
+    /// A spell's gesture has the body.
+    pub busy: bool,
+    /// The legs are needed for a gait, a flight or a landing.
+    pub legs: bool,
+}
+
+/// The move as it plays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Pose {
+    pub swing: &'static SwingClip,
+    /// How far into it (s).
+    pub time: f32,
+    /// Whether it starts this frame.
+    pub started: bool,
+    /// Over the gait, on the upper body.
+    pub upper: bool,
+}
+
+/// One character's weapon move.
+#[derive(Debug, Default)]
+pub(crate) struct Swinging(Option<Playing>);
+
+#[derive(Debug)]
+struct Playing {
+    pose: Pose,
+    landed: bool,
+}
+
+impl Swinging {
+    /// Forgets it: a reset, or a character without these clips.
+    pub fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    /// This frame's pose, if a weapon move plays.
+    pub fn step(&mut self, frame: &Frame) -> Option<Pose> {
+        if frame.busy {
+            self.0 = None;
+            return None;
+        }
+        let start = |swing: &'static SwingClip, time: f32, landed| {
+            Some(Playing {
+                pose: Pose {
+                    swing,
+                    time,
+                    started: true,
+                    upper: frame.legs,
+                },
+                landed,
+            })
+        };
+        if let Some(playing) = &mut self.0 {
+            playing.pose.time += frame.dt;
+            playing.pose.started = false;
+            // Once the legs have left it, they never snap back into it.
+            playing.pose.upper |= frame.legs;
+        }
+        let wound = self.0.as_ref().filter(|playing| !playing.landed);
+        if let Some(swing) = frame.blow {
+            if wound.is_some_and(|playing| playing.pose.swing == swing) {
+                self.0.as_mut().expect("wound up").landed = true;
+            } else {
+                self.0 = start(swing, swing.strike - LATE, true);
+            }
+        } else if wound.is_some() && frame.due.is_none() {
+            // Out of reach, controlled or away: no blow comes.
+            self.0 = None;
+        }
+        let resting = self.0.as_ref().is_none_or(|playing| {
+            playing.landed && playing.pose.time >= playing.pose.swing.length - HELD
+        });
+        if resting
+            && let Some((swing, left)) = frame.due
+            && (LATE..=swing.strike).contains(&left)
+        {
+            self.0 = start(swing, swing.strike - left, false);
+        }
+        if let Some(playing) = &self.0
+            && playing.pose.time >= playing.pose.swing.length + HELD
+        {
+            self.0 = None;
+        }
+        self.0.as_ref().map(|playing| playing.pose)
+    }
+}
+
+/// How long the change to a move `time` into it blends (ms): a wind-up is
+/// eased into, a blow already landing is not.
+pub(crate) fn blend_ms(from: Option<Clip>, to: Clip, time: f32) -> Option<u64> {
+    let move_of = |clip| SWING_CLIPS.iter().find(|swing| swing.whole == clip);
+    if let Some(swing) = move_of(to) {
+        Some(if time + 0.15 > swing.strike { 45 } else { 130 })
+    } else {
+        from.and_then(move_of).map(|_| 180)
+    }
+}
+
+/// How long a move over the gait takes to own the upper body and to hand it
+/// back (s).
+const RISE: f32 = 0.06;
+const FALL: f32 = 0.18;
+/// The share of the upper body it takes at most. The gait's weight is 1, so
+/// a share `s` is a weight of `s / (1 - s)`.
+const FULL: f32 = 0.995;
+
+/// The upper-body move a character is blending over its gait, and its share.
+#[derive(Debug, Default)]
+pub(crate) struct Layer(Option<(AnimationNodeIndex, f32)>);
+
+impl Layer {
+    /// Forgets it: its player was stopped.
+    pub fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    /// Blends toward `wanted` over `dt`, or hands the upper body back;
+    /// `held` stops it with the rest of the body.
+    pub fn drive(
+        &mut self,
+        player: &mut AnimationPlayer,
+        nodes: &[AnimationNodeIndex],
+        wanted: Option<Pose>,
+        held: bool,
+        dt: f32,
+    ) {
+        let wanted = wanted
+            .filter(|pose| pose.upper)
+            .and_then(|pose| Some((*nodes.get(pose.swing.upper as usize)?, pose)));
+        if let Some((node, pose)) = wanted {
+            let playing = self.0.is_some_and(|(active, _)| active == node);
+            if !playing {
+                if let Some((other, _)) = self.0.take() {
+                    player.stop(other);
+                }
+                self.0 = Some((node, 0.0));
+            }
+            if pose.started || !playing {
+                player.start(node).seek_to(pose.time);
+            }
+        }
+        let Some((node, share)) = &mut self.0 else {
+            return;
+        };
+        let change = if wanted.is_some() {
+            dt / RISE
+        } else {
+            -dt / FALL
+        };
+        *share = (*share + change).clamp(0.0, 1.0);
+        if *share <= 0.0 && wanted.is_none() {
+            player.stop(*node);
+            self.0 = None;
+        } else if let Some(active) = player.animation_mut(*node) {
+            let part = *share * FULL;
+            active
+                .set_weight(part / (1.0 - part))
+                .set_speed(if held { 0.0 } else { 1.0 });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Practice, apply_practice_events};
+    use arena_sim::{
+        arena::{ActorInput, Arena, Position},
+        auto_attacks::Engaged,
+        classes::Class,
+        spells::SpellId,
+    };
+
+    const SLASH: &SwingClip = &SWING_CLIPS[0];
+
+    fn quiet(dt: f32) -> Frame {
+        Frame {
+            dt,
+            blow: None,
+            due: None,
+            busy: false,
+            legs: false,
+        }
+    }
+
+    /// A Nightblade engaged with an enemy `apart` mm before it.
+    fn fight(apart: i32) -> Practice {
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        let layout = arena_map::colosseum().layout;
+        let nightblade = Class::from_id("nightblade").unwrap();
+        practice.arena = Arena::seated(layout.clone(), &[nightblade; 2]).unwrap();
+        let mut fighters = practice.arena.fighters().to_vec();
+        fighters[0].position = Position { x: 0, z: 0 };
+        fighters[1].position = Position { x: 0, z: -apart };
+        fighters[0].engaged = Some(Engaged {
+            actor: 1,
+            chosen: true,
+        });
+        practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+        practice
+    }
+
+    fn next(practice: &Practice, overstep: f32) -> Option<(&'static SwingClip, f32)> {
+        due(
+            practice.arena.fighters(),
+            0,
+            practice.vfx.swung(0),
+            practice.arena.tick(),
+            overstep,
+        )
+    }
+
+    /// One rule tick; whether the Nightblade's weapon struck on it.
+    fn tick(practice: &mut Practice) -> bool {
+        let input = ActorInput {
+            selected: Some(Some(1)),
+            ..default()
+        };
+        let events = practice.arena.advance(&[input]);
+        apply_practice_events(practice, events);
+        practice.vfx.swung(0) == Some(practice.arena.tick())
+    }
+
+    #[test]
+    fn the_cut_lands_on_the_rules_blow_however_fast_the_frames() {
+        for frames in [1, 2, 5] {
+            let mut practice = fight(1_500);
+            let mut body = Swinging::default();
+            let (mut blows, mut starts, mut gaps) = (0, 0, 0);
+            for n in 0..TICKS_PER_SECOND * 10 {
+                let struck = tick(&mut practice);
+                for frame in 0..frames {
+                    let pose = body.step(&Frame {
+                        blow: (struck && frame == 0).then_some(SLASH),
+                        due: next(&practice, frame as f32 / frames as f32),
+                        ..quiet(1.0 / (TICKS_PER_SECOND * frames) as f32)
+                    });
+                    starts += u32::from(pose.is_some_and(|pose| pose.started));
+                    gaps += u32::from(pose.is_none() && blows > 0);
+                    if struck && frame == 0 {
+                        blows += 1;
+                        let time = pose.expect("a blow plays its move").time;
+                        let off = time - SLASH.strike;
+                        // The first has no wind-up; the rest land on it.
+                        let late = if blows == 1 { LATE } else { 0.0 };
+                        assert!((off + late).abs() < 0.04, "{frames} {n}: {off}");
+                    }
+                }
+            }
+            assert!((10..=11).contains(&blows), "{blows}");
+            // Wound up once a blow, and never back to Idle in between.
+            assert!(starts == blows || starts == blows + 1, "{starts}");
+            assert_eq!(gaps, 0, "{frames}");
+        }
+    }
+
+    #[test]
+    fn nothing_is_wound_up_without_a_blow_to_come() {
+        // Out of reach the timer runs out and no swing is due.
+        let mut practice = fight(1_500);
+        assert_eq!(next(&practice, 0.0), None, "no blow yet to count from");
+        while !tick(&mut practice) {}
+        let left = next(&practice, 0.0).unwrap().1;
+        assert!((left - 1.0).abs() < 0.04, "{left}");
+        let set = |practice: &mut Practice, change: &dyn Fn(&mut [Combatant])| {
+            let mut fighters = practice.arena.fighters().to_vec();
+            change(&mut fighters);
+            due(
+                &fighters,
+                0,
+                practice.vfx.swung(0),
+                practice.arena.tick(),
+                0.0,
+            )
+        };
+        assert!(set(&mut practice, &|_| ()).is_some());
+        assert_eq!(set(&mut practice, &|f| f[1].position.z = -9_000), None);
+        assert_eq!(set(&mut practice, &|f| f[0].engaged = None), None);
+        assert_eq!(set(&mut practice, &|f| f[1].health = 0), None);
+        assert_eq!(set(&mut practice, &|f| f[0].health = 0), None);
+        // A class whose swings play the shared strike has none.
+        assert_eq!(
+            set(&mut practice, &|f| f[0].class =
+                Class::from_id("gladiator").unwrap()),
+            None
+        );
+        // Long past its time, or before a new round's first: none.
+        let roster = practice.arena.fighters();
+        assert_eq!(due(roster, 0, Some(10), 60, 0.0), None);
+        assert_eq!(due(roster, 0, Some(10), 5, 0.0), None);
+
+        // The enemy steps away mid wind-up: the body leaves it at once. Once
+        // the blow has landed the move plays out.
+        let mut body = Swinging::default();
+        let wound = Frame {
+            due: Some((SLASH, 0.3)),
+            ..quiet(0.016)
+        };
+        let pose = body.step(&wound).unwrap();
+        assert!(pose.started && (pose.time - (SLASH.strike - 0.3)).abs() < 1e-4);
+        assert_eq!(body.step(&quiet(0.016)), None);
+        let blow = Frame {
+            blow: Some(SLASH),
+            ..quiet(0.016)
+        };
+        assert!(body.step(&blow).unwrap().started);
+        let mut seen = 0.0;
+        while body.step(&quiet(0.016)).is_some() {
+            seen += 0.016;
+        }
+        assert!((0.7..0.9).contains(&seen), "{seen}");
+    }
+
+    #[test]
+    fn a_spell_takes_the_body_and_running_legs_are_never_taken_back() {
+        let mut body = Swinging::default();
+        let blow = Frame {
+            blow: Some(SLASH),
+            ..quiet(0.016)
+        };
+        assert!(!body.step(&blow).unwrap().upper);
+        let runs = Frame {
+            legs: true,
+            ..quiet(0.016)
+        };
+        let pose = body.step(&runs).unwrap();
+        assert!(pose.upper && !pose.started);
+        assert!(body.step(&quiet(0.016)).unwrap().upper);
+        let busy = Frame {
+            busy: true,
+            blow: Some(SLASH),
+            due: Some((SLASH, 0.2)),
+            ..quiet(0.016)
+        };
+        assert_eq!(body.step(&busy), None);
+        // The next move stands again.
+        assert!(!body.step(&blow).unwrap().upper);
+    }
+
+    #[test]
+    fn a_move_over_the_gait_takes_the_upper_body_and_hands_it_back() {
+        let nodes: Vec<_> = (0..Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+        let upper = nodes[Clip::SlashRightUpper as usize];
+        let mut player = AnimationPlayer::default();
+        let mut layer = Layer::default();
+        let pose = |started, upper| {
+            Some(Pose {
+                swing: SLASH,
+                time: 0.2,
+                started,
+                upper,
+            })
+        };
+        // Standing, the whole-body clip plays alone.
+        layer.drive(&mut player, &nodes, pose(true, false), false, 0.016);
+        assert_eq!(player.playing_animations().count(), 0);
+        for _ in 0..5 {
+            layer.drive(&mut player, &nodes, pose(false, true), false, 0.016);
+        }
+        let active = player.animation(upper).unwrap();
+        // Begun standing: it goes on where it was.
+        assert_eq!((active.seek_time(), active.speed()), (0.2, 1.0));
+        assert!(active.weight() > 100.0);
+        layer.drive(&mut player, &nodes, pose(false, true), true, 0.016);
+        assert_eq!(player.animation(upper).unwrap().speed(), 0.0);
+        for _ in 0..13 {
+            layer.drive(&mut player, &nodes, None, false, 0.016);
+        }
+        assert_eq!(player.playing_animations().count(), 0);
+    }
+
+    #[test]
+    fn a_casting_fighter_winds_nothing_up() {
+        let mut practice = fight(1_500);
+        while !tick(&mut practice) {}
+        let mut fighters = practice.arena.fighters().to_vec();
+        fighters[0].active_cast = Some(arena_sim::arena::ActiveCastState {
+            spell: SpellId::named("riftcaller_rift_bolt"),
+            target: Some(1),
+            point: None,
+            remaining_ticks: 10,
+            total_ticks: 20,
+        });
+        let last = practice.vfx.swung(0);
+        assert_eq!(due(&fighters, 0, last, practice.arena.tick(), 0.0), None);
+    }
+
+    /// The times of `MOVES` in `scripts/blender/motion_clips.py`.
+    #[test]
+    fn the_shipped_moves_match_this_table() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let nightblade = Class::from_id("nightblade").unwrap();
+        let blades = Registry::embedded().swing(nightblade).unwrap();
+        assert_eq!(blades.parts.clip.and_then(named), Some(SLASH));
+        let every = arena_sim::spells::class_kit(nightblade)
+            .auto_attack
+            .unwrap()
+            .swing_ticks;
+        assert_eq!(SLASH.length, every as f32 / TICKS_PER_SECOND as f32);
+        for body in ["male", "female"] {
+            let path = root.join(format!("animations/weapons/meshy-human-{body}.glb"));
+            let data = std::fs::read(path).unwrap();
+            let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+            let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
+            let clips = doc["animations"].as_array().unwrap();
+            for (clip, name) in clips
+                .iter()
+                .zip(["Dagger_Slash_Right", "Dagger_Slash_Right_Upper"])
+            {
+                assert_eq!(clip["name"], name);
+                let end = clip["samplers"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|sampler| {
+                        let input = sampler["input"].as_u64().unwrap() as usize;
+                        doc["accessors"][input]["max"][0].as_f64().unwrap() as f32
+                    })
+                    .fold(0.0, f32::max);
+                assert!(end >= SLASH.length + HELD, "{end}");
+            }
+        }
+    }
+}

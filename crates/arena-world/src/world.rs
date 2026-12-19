@@ -420,6 +420,14 @@ impl World {
                 hub: true,
             }),
         });
+        let hidden = self.unseen_by(index);
+        // A page that was away cannot have seen its free casts spent (ADR
+        // 0114 amended), as in a match.
+        if let Some(message) =
+            ServerMessage::free_casts_spent(&self.arena.fighters()[slot], &hidden)
+        {
+            out.push(Out::Send { conn, message });
+        }
         for other in &self.players {
             if !self.blocked(player, other.id) {
                 out.push(Out::Send {
@@ -428,7 +436,6 @@ impl World {
                 });
             }
         }
-        let hidden = self.unseen_by(index);
         let world = self.capture();
         if let Some(snapshot) = self.view_for(index, &world, &hidden) {
             self.players[index].sent = None;

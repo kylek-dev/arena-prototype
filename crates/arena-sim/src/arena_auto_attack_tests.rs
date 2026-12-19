@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::auto_attacks::AutoAttack;
+use crate::auto_attacks::on;
 use crate::data::{CombatData, Weapon};
 use crate::map::Pillar;
 use crate::map::fixture;
@@ -22,10 +23,12 @@ fn attack_of(class: Class) -> AutoAttack {
 }
 
 /// A 1v1: actor 0 plays `class` (seated by hand when no seat may play it
-/// yet), actor 1 the default test class, `spacing` apart along +X.
+/// yet) with its auto attack on at actor 1, the default test class,
+/// `spacing` apart along +X.
 fn duel(class: Class, spacing: i32) -> Arena {
     let mut arena = Arena::seated(fixture(), &[Class::TestMelee, Class::DEFAULT]).unwrap();
     arena.fighters[0] = Combatant::of_class(class, Position { x: 0, z: 0 }, 0);
+    arena.fighters[0].engaged = on(1);
     arena.fighters[1].position = Position { x: spacing, z: 0 };
     arena
 }
@@ -189,45 +192,12 @@ fn swings_need_a_living_enemy_in_reach_and_sight() {
     arena.fighters[1].health = 0;
     assert!(swing_ticks(&mut arena, 60).0.is_empty());
 
-    // A friend in reach is not swung at; the enemy beyond reach is not
-    // either, and once the enemy is nearest in reach it is.
-    let mut arena = Arena::seated(
-        fixture(),
-        &[
-            Class::TestMelee,
-            Class::DEFAULT,
-            Class::DEFAULT,
-            Class::DEFAULT,
-        ],
-    )
-    .unwrap();
-    let place = |x| Position { x, z: 0 };
-    arena.fighters[0].position = place(0);
-    arena.fighters[2].position = place(500);
-    arena.fighters[1].position = place(reach() + 1);
-    arena.fighters[3].position = place(-(reach() + 1));
-    assert!(swing_ticks(&mut arena, 30).0.is_empty());
-    // Two enemies in reach: the nearer is hit, a tie to the lower actor.
-    arena.fighters[1].position = place(reach());
-    arena.fighters[3].position = place(-reach() + 1);
-    assert_eq!(swings(&arena.step(&[]))[0].1, 3);
-    let mut arena = Arena::seated(
-        fixture(),
-        &[
-            Class::TestMelee,
-            Class::DEFAULT,
-            Class::DEFAULT,
-            Class::DEFAULT,
-        ],
-    )
-    .unwrap();
-    arena.fighters[0].position = place(0);
-    arena.fighters[1].position = place(reach());
-    arena.fighters[3].position = place(-reach());
-    assert_eq!(
-        swings(&arena.step(&[])),
-        [(0, 1, attack_of(Class::TestMelee).damage)]
-    );
+    // The one it is on at is beyond reach: the swings wait for it, and go
+    // to no other in reach.
+    let mut arena = melee_2v2([reach() + 1, 500]);
+    arena.fighters[0].engaged = on(1);
+    assert!(swing_ticks(&mut arena, 60).0.is_empty());
+    assert_eq!(arena.fighters[0].engaged, on(1));
 }
 
 /// Moving does not stop swings: a fighter circling its enemy inside reach
@@ -409,10 +379,7 @@ fn swings_take_modifiers_pause_on_incapacitates_and_kill() {
         remaining_ticks: held,
         amount: 0,
     });
-    let chosen = Some(Engaged {
-        actor: 1,
-        chosen: true,
-    });
+    let chosen = on(1);
     arena.fighters[0].engaged = chosen;
     let (at, events) = swing_ticks(&mut arena, held - 1);
     assert!(at.is_empty(), "{at:?}");
@@ -476,6 +443,7 @@ fn the_swing_timer_is_restored_hashed_and_checked() {
         x: arena.fighters[0].position.x + 1_000,
         z: arena.fighters[0].position.z,
     };
+    arena.fighters[0].engaged = on(1);
     arena.step(&[]);
     assert_eq!(arena.fighters[0].swing_remaining, s - 1);
     // Restored mid-cycle, it continues exactly like the original.
@@ -507,7 +475,7 @@ fn the_swing_timer_is_restored_hashed_and_checked() {
 /// client replaying its own movement) never swings.
 #[test]
 fn swings_replay_identically_and_can_be_turned_off() {
-    let run = |on: bool| {
+    let run = |swinging: bool| {
         let mut arena = Arena::seated(
             fixture(),
             &[
@@ -521,8 +489,10 @@ fn swings_replay_identically_and_can_be_turned_off() {
         for (index, x) in [0, 1_500, 600, 2_500].into_iter().enumerate() {
             arena.fighters[index].position = Position { x, z: 0 };
         }
-        arena.set_auto_attacks(on);
-        assert_eq!(arena.auto_attacks(), on);
+        arena.fighters[0].engaged = on(1);
+        arena.fighters[1].engaged = on(0);
+        arena.set_auto_attacks(swinging);
+        assert_eq!(arena.auto_attacks(), swinging);
         let mut log = Vec::new();
         for tick in 0..120u32 {
             let commands = if tick % 20 == 0 {
@@ -571,78 +541,13 @@ fn melee_2v2(xs: [i32; 2]) -> Arena {
 }
 
 /// A swing never hits an enemy under a control damage breaks, so a
-/// teammate's slumber holds: the melee fighter swings at the other enemy,
-/// or at nobody, or pauses on the enemy it chose (ADR 0099).
+/// teammate's slumber holds: the swings pause, on the other enemy too, and
+/// the auto attack stays on (changed by the user, 2026-12-12).
 #[test]
-fn swings_never_pick_an_enemy_whose_control_they_break() {
-    let slumbered = |arena: &Arena| {
-        arena.fighters[1]
-            .auras
-            .controls()
-            .has(Control::Incapacitate)
-    };
-    // The teammate (2) slumbers the nearer enemy (1), which the swings
-    // picked while the slumber was cast.
-    let mut arena = melee_2v2([500, 1_500]);
-    arena.step(&[ArenaCommand::Cast {
-        actor: 2,
-        spell: SpellId::named("slumber"),
-        target: Some(1),
-    }]);
-    for _ in 0..SpellId::named("slumber").spell().cast_ticks {
-        arena.step(&[]);
-    }
-    assert!(slumbered(&arena));
+fn swings_pause_on_an_enemy_whose_control_they_break() {
     let s = attack_of(Class::TestMelee).swing_ticks;
-    let (_, events) = swing_ticks(&mut arena, 2 * s);
-    assert!(slumbered(&arena));
-    assert!(swings(&events).iter().all(|&(_, target, _)| target == 3));
-    assert!(!swings(&events).is_empty());
-    assert_eq!(
-        arena.fighters[0].engaged,
-        Some(Engaged {
-            actor: 3,
-            chosen: false
-        })
-    );
-    // With only the slumbered enemy in reach, nobody is swung at.
-    let mut arena = melee_2v2([500, 3 * reach()]);
-    arena.fighters[1].auras.apply(Aura {
-        spell: SpellId::named("slumber"),
-        effect: 0,
-        caster: 2,
-        remaining_ticks: 3 * s,
-        amount: 0,
-    });
-    let (at, _) = swing_ticks(&mut arena, 2 * s);
-    assert!(at.is_empty());
-    assert!(slumbered(&arena));
-    // An enemy the swings picked by themselves and a teammate then
-    // slumbers is left alone too.
     let mut arena = melee_2v2([500, 1_500]);
-    assert_eq!(
-        swings(&arena.step(&[])),
-        [(0, 1, attack_of(Class::TestMelee).damage)]
-    );
-    arena.fighters[1].auras.apply(Aura {
-        spell: SpellId::named("slumber"),
-        effect: 0,
-        caster: 2,
-        remaining_ticks: 3 * s,
-        amount: 0,
-    });
-    let (_, events) = swing_ticks(&mut arena, 2 * s);
-    assert!(slumbered(&arena));
-    assert!(swings(&events).iter().all(|&(_, target, _)| target == 3));
-    // An enemy the fighter chose (cast at) and a teammate then slumbers:
-    // the swings pause, on the other enemy too, and the engagement stays
-    // (changed by the user, 2026-12-12).
-    let mut arena = melee_2v2([500, 1_500]);
-    let chosen = Some(Engaged {
-        actor: 1,
-        chosen: true,
-    });
-    arena.fighters[0].engaged = chosen;
+    arena.fighters[0].engaged = on(1);
     arena.fighters[1].auras.apply(Aura {
         spell: SpellId::named("slumber"),
         effect: 0,
@@ -652,93 +557,173 @@ fn swings_never_pick_an_enemy_whose_control_they_break() {
     });
     let (at, _) = swing_ticks(&mut arena, 2 * s);
     assert!(at.is_empty(), "{at:?}");
-    assert!(slumbered(&arena));
-    assert_eq!(arena.fighters[0].engaged, chosen);
-}
-
-/// A spell cast at an enemy engages the weapon with it: the swings go to
-/// it, not to a nearer enemy; out of reach, the nearest in reach is engaged
-/// instead (ADR 0099).
-#[test]
-fn swings_follow_the_enemy_the_fighter_cast_at() {
-    let damage = attack_of(Class::TestMelee).damage;
-    let mut arena = melee_2v2([500, 1_500]);
-    let events = arena.step(&[ArenaCommand::Cast {
-        actor: 0,
-        spell: SpellId::attack(),
-        target: Some(3),
-    }]);
-    assert_eq!(swings(&events), [(0, 3, damage)]);
-    assert_eq!(
-        arena.fighters[0].engaged,
-        Some(Engaged {
-            actor: 3,
-            chosen: true
-        })
-    );
-    let s = attack_of(Class::TestMelee).swing_ticks;
-    let (_, events) = swing_ticks(&mut arena, s);
-    assert_eq!(swings(&events), [(0, 3, damage)]);
-    // Chosen, it loses the swings once the fighter incapacitates it
-    // itself: the sap engages nobody, and the swings pick the other enemy.
-    arena.fighters[0].gcd_remaining = 0;
-    let events = arena.step(&[ArenaCommand::Cast {
-        actor: 0,
-        spell: SpellId::named("test_melee_sap"),
-        target: Some(3),
-    }]);
-    assert!(events.iter().any(|event| matches!(
-        event,
-        ArenaEvent::ControlApplied {
-            target: 3,
-            control: Control::Incapacitate,
-            ..
-        }
-    )));
-    let (_, events) = swing_ticks(&mut arena, 2 * s);
     assert!(
-        arena.fighters[3]
+        arena.fighters[1]
             .auras
             .controls()
             .has(Control::Incapacitate)
     );
-    assert!(swings(&events).iter().all(|&(_, target, _)| target == 1));
-    assert!(!swings(&events).is_empty());
-    // A friendly spell engages nobody.
+    assert_eq!(arena.fighters[0].engaged, on(1));
+}
+
+/// Actor 0's input: `selected` and nothing else.
+fn selecting(selected: Option<usize>) -> ActorInput {
+    ActorInput {
+        selected: Some(selected),
+        ..ActorInput::default()
+    }
+}
+
+/// A weapon never swings at an enemy its fighter only stands near, nor at
+/// one it only selected: an attack input or a hostile cast turns the auto
+/// attack on (the user's request of 2026-12-18).
+#[test]
+fn nobody_is_swung_at_until_the_player_attacks() {
+    let damage = attack_of(Class::TestMelee).damage;
+    for input in [ActorInput::default(), selecting(None), selecting(Some(1))] {
+        let mut arena = melee_2v2([500, 1_500]);
+        for _ in 0..60 {
+            assert!(swings(&arena.advance(&[input])).is_empty(), "{input:?}");
+        }
+        assert_eq!(arena.fighters[0].engaged, None);
+    }
+    for action in [ActorInput::attack(3), ActorInput::pulse(3)] {
+        let mut arena = melee_2v2([500, 1_500]);
+        let events = arena.advance(&[ActorInput {
+            action,
+            ..selecting(Some(3))
+        }]);
+        assert_eq!(swings(&events), [(0, 3, damage)], "{action:?}");
+        assert_eq!(arena.fighters[0].engaged, on(3));
+    }
+    // A friendly spell does not turn it on.
     let mut arena = melee_2v2([500, 1_500]);
-    arena.fighters[0].swing_remaining = 5;
     arena.step(&[ArenaCommand::Cast {
         actor: 0,
         spell: SpellId::named("mend"),
         target: Some(2),
     }]);
     assert_eq!(arena.fighters[0].engaged, None);
-    // The engaged enemy steps out of reach: the nearest in reach is
-    // engaged instead.
-    let mut arena = melee_2v2([500, 1_500]);
-    arena.fighters[0].engaged = Some(Engaged {
-        actor: 3,
-        chosen: true,
-    });
-    arena.fighters[3].position = Position {
-        x: reach() + 1,
-        z: 0,
+}
+
+/// On, the auto attack hits the selected enemy alone: it moves with the
+/// selection, ends when nobody or a friend is selected, and then stays off
+/// though the enemy is selected again. A tick with no input changes
+/// nothing.
+#[test]
+fn the_auto_attack_follows_the_selection_and_ends_without_one() {
+    let s = attack_of(Class::TestMelee).swing_ticks;
+    let run = |arena: &mut Arena, input: ActorInput| -> Vec<usize> {
+        (0..2 * s)
+            .flat_map(|_| swings(&arena.advance(&[input])))
+            .map(|(_, target, _)| target)
+            .collect()
     };
-    assert_eq!(swings(&arena.step(&[])), [(0, 1, damage)]);
-    assert_eq!(
-        arena.fighters[0].engaged,
-        Some(Engaged {
-            actor: 1,
-            chosen: false
-        })
-    );
+    let mut arena = melee_2v2([500, 1_500]);
+    arena.fighters[0].engaged = on(1);
+    assert_eq!(run(&mut arena, selecting(Some(1))), [1, 1]);
+    assert_eq!(run(&mut arena, ActorInput::default()), [1, 1]);
+    assert_eq!(run(&mut arena, selecting(Some(3))), [3, 3]);
+    for none in [None, Some(2), Some(0), Some(9)] {
+        arena.fighters[0].engaged = on(3);
+        assert!(run(&mut arena, selecting(none)).is_empty(), "{none:?}");
+        assert_eq!(arena.fighters[0].engaged, None);
+        assert!(run(&mut arena, selecting(Some(3))).is_empty());
+    }
+}
+
+/// It ends with its enemy: the one the player looks at next is not swung
+/// at, nor the fallen one standing again.
+#[test]
+fn the_auto_attack_ends_as_its_enemy_falls() {
+    let mut arena = melee_2v2([500, 1_500]);
+    arena.fighters[0].engaged = on(1);
+    arena.fighters[1].health = 1;
+    let events = arena.advance(&[selecting(Some(1))]);
+    assert_eq!(swings(&events).len(), 1);
+    assert_eq!(arena.fighters[1].health, 0);
+    assert_eq!(arena.fighters[0].engaged, None);
+    for _ in 0..60 {
+        assert!(swings(&arena.advance(&[selecting(Some(3))])).is_empty());
+    }
+}
+
+/// Inputs folded into one tick leave the last selection standing: an attack
+/// and then nobody selected is no attack.
+#[test]
+fn an_attack_folded_with_a_later_selection_follows_it() {
+    for (selected, after) in [(None, None), (Some(3), on(3)), (Some(1), on(1))] {
+        let mut arena = melee_2v2([500, 1_500]);
+        let events = arena.advance(&[ActorInput {
+            action: Some(CastAction::Attack { target: 1 }),
+            ..selecting(selected)
+        }]);
+        assert_eq!(arena.fighters[0].engaged, after);
+        assert!(
+            swings(&events)
+                .iter()
+                .all(|&(_, target, _)| Some(target) == selected)
+        );
+    }
+}
+
+/// A press held in the buffer turns the auto attack on at once, so a spell
+/// that fires on a tick with no input leaves it on.
+#[test]
+fn a_held_press_at_the_selected_enemy_turns_the_auto_attack_on() {
+    let mut arena = melee_2v2([500, 1_500]);
+    arena.fighters[0].gcd_remaining = 4;
+    arena.advance(&[ActorInput {
+        action: ActorInput::pulse(1),
+        cast_buffer_ticks: 12,
+        ..selecting(Some(1))
+    }]);
+    assert!(arena.fighters[0].buffered_cast.is_some());
+    assert_eq!(arena.fighters[0].engaged, on(1));
+    for _ in 0..6 {
+        arena.advance(&[ActorInput::default()]);
+    }
+    assert!(arena.fighters[0].buffered_cast.is_none());
+    assert_eq!(arena.fighters[0].engaged, on(1));
+}
+
+/// A spell held in the buffer may fire at an enemy after the player turned
+/// to another, or to nobody: the swings do not go back with it.
+#[test]
+fn a_buffered_spell_does_not_turn_the_auto_attack_back() {
+    for (later, after) in [
+        (selecting(Some(3)), on(3)),
+        (selecting(None), None),
+        (ActorInput::default(), None),
+    ] {
+        let mut arena = melee_2v2([500, 1_500]);
+        arena.fighters[0].gcd_remaining = 4;
+        let events = arena.advance(&[ActorInput {
+            action: ActorInput::pulse(1),
+            cast_buffer_ticks: 12,
+            ..selecting(Some(1))
+        }]);
+        assert_eq!(refusal(&events, 0), None);
+        assert!(arena.fighters[0].buffered_cast.is_some());
+        arena.fighters[0].engaged = after;
+        let fired = (0..6).any(|_| {
+            let events = arena.advance(&[later]);
+            assert!(swings(&events).iter().all(|&(_, target, _)| target == 3));
+            events
+                .iter()
+                .any(|event| matches!(event, ArenaEvent::CastCompleted { actor: 0, .. }))
+        });
+        assert!(fired, "the held spell fired");
+        assert_eq!(arena.fighters[0].engaged, after);
+    }
 }
 
 /// The engagement is authoritative state: hashed, restored and checked; it
-/// goes with its fighter's death, and the hub has no swings and no
-/// engagements. A fallen fighter never swings.
+/// goes with its fighter's death. A fallen fighter never swings. In the hub
+/// a practice post is never engaged; a player's weapon there is tested in
+/// `tests/hub_world.rs`.
 #[test]
-fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
+fn the_engagement_is_checked_and_the_fallen_never_swing() {
     let mut arena = duel(Class::TestMelee, 1_000);
     arena.fighters = Arena::seated(fixture(), &[Class::TestMelee, Class::DEFAULT])
         .unwrap()
@@ -747,12 +732,9 @@ fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
         x: arena.fighters[0].position.x + 1_000,
         z: arena.fighters[0].position.z,
     };
+    arena.fighters[0].engaged = on(1);
     arena.step(&[]);
-    let engaged = Some(Engaged {
-        actor: 1,
-        chosen: false,
-    });
-    assert_eq!(arena.fighters[0].engaged, engaged);
+    assert_eq!(arena.fighters[0].engaged, on(1));
     let copy = Arena::restore(fixture(), arena.tick(), arena.fighters.clone(), None).unwrap();
     assert_eq!(copy.state_hash(), arena.state_hash());
     let mut fighters = arena.fighters.clone();
@@ -808,34 +790,7 @@ fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
     arena.fighters[0].health = 0;
     assert!(swing_ticks(&mut arena, 60).0.is_empty());
 
-    // The hub: its players never swing, and a player's engagement is
-    // refused; only pets swing there (ADR 0110 amended 2026-12-15).
-    let mut hub = Arena::hub();
-    assert!(hub.auto_attacks(), "pets swing in the hub");
-    let player = hub.join().unwrap();
-    let dummy = 0;
-    let post = hub.fighters[dummy].position;
-    hub.fighters[player] = Combatant::of_class(
-        Class::TestMelee,
-        Position {
-            x: post.x,
-            z: post.z + 1_000,
-        },
-        HALF_TURN,
-    );
-    let health = hub.fighters[dummy].health;
-    for _ in 0..60 {
-        hub.step(&[ArenaCommand::Cast {
-            actor: player,
-            spell: SpellId::named("rift_bolt"),
-            target: Some(dummy),
-        }]);
-        assert_eq!(
-            hub.fighters[player].engaged, None,
-            "a cast engages no weapon"
-        );
-    }
-    assert!(hub.fighters[dummy].health < health, "the casts land");
+    let hub = Arena::hub();
     let mut fighters = hub.fighters().to_vec();
     let slots = hub.slots().to_vec();
     assert!(valid_hub_roster(&slots, &fighters, hub.next_id()));
@@ -847,24 +802,18 @@ fn the_engagement_is_checked_and_the_hub_and_the_fallen_never_swing() {
 }
 
 /// A fighter's own incapacitate is never broken by its own swings (ADR
-/// 0099): a cast that applies a control damage breaks leaves the weapon
-/// engaged with nobody, and a swing never picks an incapacitated enemy.
+/// 0099): a cast that applies a control damage breaks turns the auto attack
+/// off, and it stays off.
 #[test]
 fn a_fighter_s_own_incapacitate_survives_its_swings() {
     let s = attack_of(Class::TestMelee).swing_ticks;
     let sap = SpellId::named("test_melee_sap");
     assert!(sap.spell().applies_control(Control::Incapacitate));
     assert!(class_kit(Class::TestMelee).spells.contains(&sap));
-    // Engaged (by its swings) with its only enemy in reach, it saps it.
+    // Swinging at its enemy, it saps it.
     let mut arena = duel(Class::TestMelee, 1_000);
     assert_eq!(swings(&arena.step(&[])).len(), 1);
-    assert_eq!(
-        arena.fighters[0].engaged,
-        Some(Engaged {
-            actor: 1,
-            chosen: false
-        })
-    );
+    assert_eq!(arena.fighters[0].engaged, on(1));
     arena.fighters[0].gcd_remaining = 0;
     arena.step(&[ArenaCommand::Cast {
         actor: 0,
@@ -999,15 +948,13 @@ fn a_weapons_attack_input_refuses_what_it_may_not_engage() {
     }]);
     assert_eq!(refusal(&held, 2), None);
     check(&mut melee, 0, 3, Rejection::Untargetable);
-    // The hub: nobody swings there.
+    // The hub, with swings off (a client's replay).
     let mut hub = Arena::hub();
     let player = hub.join().unwrap();
-    let dummy = (0..hub.slots().len())
-        .find(|&slot| hub.slots()[slot].occupant == Occupant::TrainingEnemy)
-        .unwrap();
     let at = hub.fighters[player].position;
     hub.fighters[player] = Combatant::of_class(Class::TestMelee, at, 0);
-    check(&mut hub, player, dummy, Rejection::NoSwings);
+    hub.set_auto_attacks(false);
+    check(&mut hub, player, 0, Rejection::NoSwings);
 }
 
 /// A caster's attack input is a cast of its basic spell: the same events
@@ -1089,12 +1036,7 @@ fn a_weapons_attack_input_does_not_hold_back_a_buffered_spell() {
     }
     assert!(fired, "the held Pulse fired under the attack input");
     assert_eq!(arena.fighters[0].buffered_cast, None);
-    // That tick the spell, resolved after the attack input, engaged its own
-    // target (ADR 0099); the next press engages 3 again.
-    assert_eq!(arena.fighters[0].engaged.map(|e| e.actor), Some(1));
-    let mut inputs = vec![ActorInput::default(); arena.fighters.len()];
-    inputs[0].action = ActorInput::attack(3);
-    arena.advance(&inputs);
+    // The auto attack stays where the player put it since (ADR 0099).
     assert_eq!(
         arena.fighters[0].engaged,
         Some(Engaged {

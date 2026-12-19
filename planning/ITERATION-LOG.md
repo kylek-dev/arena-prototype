@@ -2592,3 +2592,123 @@ The clearest questions:
 - **Changes:** 24 icons (21 abilities with Briarcut, the passives The Rootbound Hound and Through the Hound, the emblem), all made with Meshy's image-to-image (`nano-banana-2-1`, 4 credits each, 104 for 26 images) through the Meshy MCP server from the prompts in the brief's template with the same three style references, at the user's request; Trade Ground (first a spiral near a yin-yang) and Stand Over (first with tan legs under a gold light) remade once from tightened prompts; 48 WebPs, provenance with hashes and Meshy task ids, ADR 0120's class list, a UI-REVIEW entry, the kit file's Status and header, the plan's step d note and the Wildkeeper's per-class box ticked (a–g done), the BACKLOG icon note.
 - **Checks Observed:** `python3 -m unittest discover -s tests/unit -p 'test_*.py'` OK (70 tests, 2 skipped without Pillow); `test_prepare_icons.py` under uv with Pillow and NumPy OK (10 tests); `npm test` pass (node unit tests and 898 Vitest); `prepare_icons.py --check` on the 24 Wildkeeper ids: all present. No Rust, WASM or web build run (no code changed).
 - **Next Recommended Slice:** the Bloodbinder's and Tidesinger's icons (in progress elsewhere).
+
+## 2026-12-18 — Weapons auto attack in the hub, at the enemy you chose
+- **Branch / Commit:** `auto/hub-auto-attacks`
+- **Base / PR:** `main` (base of `auto/teleports-stay-grounded`)
+- **Lane:** A (rules and wire tests) + B (the hub attack slot, pending human review)
+- **Task:** The user's playtest note "Autoattacks don't work in the hub?" ([BACKLOG.md](BACKLOG.md)).
+- **Changes:** It was true for every class with a weapon (Gladiator, Nightblade, Sunwarden) and by ADR 0099's own rule: the attack input was refused (`NoSwings`), a cast engaged nobody, the swing step skipped players. A player's weapon now swings there at the training enemy the player chose, by the attack input or a cast, and still never picks one by itself. `RULES_VERSION` 54; ADR 0099 and 0125 amended.
+- **Checks Observed:** the 4 new tests of `tests/hub_world.rs` and the wire test of `arena-world` failed before the fix (`Err(NoSwings)`, "refused: NoSwings") and pass with it; `run-critics.sh --auto --base main` exit 0 (2056 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 936 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 WASM clippy; web build not selected); WebGPU WASM clippy clean.
+- **Fresh-Eyes Review:** by the coordinating agent, after the above. Important: the snapshot decoder calls `valid_hub_roster`, so an older client would refuse a hub player's engagement as malformed; `PROTOCOL_VERSION` 47 (this branch had said no wire change). Stale lines that nobody swings in a hub corrected (ADR 0110, ADR 0125, ABILITIES, CLASS-MECHANICS, PROTOCOL, the `NoSwings` comment). Again after the fixes: `run-critics.sh --smoke --wasm` exit 0 (2056 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 936 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 and WebGPU WASM clippy clean; `tsc --noEmit` and `vite build` into a temporary folder, as the user's running game serves this worktree's `dist`).
+- **Next Recommended Slice:** `auto/teleports-stay-grounded`.
+
+## 2026-12-18 — Every teleport and swap lands on the ground
+- **Branch / Commit:** `auto/teleports-stay-grounded`
+- **Base / PR:** `auto/hub-auto-attacks`, stacked (base of `auto/refresh-keeps-cooldowns`)
+- **Lane:** A (rules, prediction and session tests) + B (the landings, pending human review)
+- **Task:** The user's playtest note "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip" ([BACKLOG.md](BACKLOG.md)).
+- **Changes:** One place in the rules (`put_down`) puts whoever a teleport or swap moves on the floor: Stepthrough, Threadwalk, Sink to the Roots' rise, Misplace's target, both units of Crossing Seam and Trade Ground. The `grounded` option is removed. The client draws the player's own teleport where it landed at once (one under 2 m eased down out of the jump). `RULES_VERSION` 55; ADR 0106 changed.
+- **Checks Observed:** the 2 new rule tests failed before the fix ("misplace: unit 1 hangs in the air", height 1060) and the 2 new session tests with the client fix turned off; all pass with it. `run-critics.sh --smoke --wasm` exit 0 (2059 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 936 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 WASM clippy); WebGPU WASM clippy clean; the web build's commands (`tsc --noEmit`, `vite build`) pass with the output in a temporary folder, not `--auto`, because the user's running game serves this worktree's `dist`.
+- **Fresh-Eyes Review:** by the coordinating agent, after the above. A doc line of the removed `grounded` option still dangled in the generated spell types: removed. A jump pressed on the teleport's own tick had only Shadeslip's test: now one for the caster, a moved target and both units of a swap, which fails if the landing drops the jump. Again after the fixes: `run-critics.sh --smoke --wasm` exit 0 (2060 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 936 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 and WebGPU WASM clippy clean; `tsc --noEmit` and `vite build` into a temporary folder, as the user's running game serves this worktree's `dist`).
+- **Learnings:** A test that walks every ability's effects in the data and fails for one it does not name keeps a rule like this true for later kits.
+- **Next Recommended Slice:** `auto/refresh-keeps-cooldowns`.
+
+## 2026-12-18 — A refresh mid match keeps and shows every cooldown
+- **Branch / Commit:** `auto/refresh-keeps-cooldowns`
+- **Base / PR:** `auto/teleports-stay-grounded`, stacked
+- **Lane:** A (session, socket and action bar tests) + B (the bar after a reload, pending human review)
+- **Task:** The user's playtest note "Cooldowns are reset on refresh, need to make sure this cannot be abused mid match to reset cds, hub is fine" ([BACKLOG.md](BACKLOG.md)).
+- **Changes:** The match server already kept a seat's whole fighter, so nothing could be gained; tests now pin it. One display was wrong: a refreshed page forgot its spent free casts and showed a spent Shadeslip ready under a running Shade Pact. `ServerMessage::FreeCastsSpent` (variant 11, `PROTOCOL_VERSION` 48) tells a joining player its own, right after `Welcome`. ADR 0114 changed, ADR 0044 noted. The hub still starts a refreshed page afresh.
+- **Checks Observed:** the bar test failed with the client ignoring the message ("shown free, held by the server"), the two server tests with the server not sending it, and the tick-for-tick test with an attach that cleared cooldowns (a guard: the server had no such bug); all pass now. `run-critics.sh --smoke --wasm` exit 0 (2065 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 937 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 WASM clippy); WebGPU WASM clippy clean; `tsc --noEmit` and `vite build` pass with the output in a temporary folder, for the reason in the entry above.
+- **Fresh-Eyes Review:** by the coordinating agent, after the above. The second free Shadeslip on Shade Pact's last tick, first left in the backlog, is a mid-match way past a cooldown: fixed in a commit of its own (`free_cast` ignores an aura with no time left, `RULES_VERSION` 56; its test failed before at "0 left"). The refresh test now starts with a spent charge and a free cast in the ledger, and runs during preparation and for a fallen fighter too; an attach made to give back only the charge, only the ledger or every cooldown fails it. ADR 0044 named talents, which no message carries. The message's version became 48. Again after the fixes: `run-critics.sh --smoke --wasm` exit 0 (2069 Rust tests passed, 0 failed, 3 ignored; 111 + 10 + 8 Python tests OK with 12 skipped; 937 Vitest; headless `winner=Some(0)`; server smoke; WebGL2 and WebGPU WASM clippy clean; `tsc --noEmit` and `vite build` into a temporary folder, as the user's running game serves this worktree's `dist`).
+- **Learnings:** State the client works out from events dies with the page; whatever the HUD shows from it must be told again on joining.
+- **Next Recommended Slice:** the user's other playtest notes ([BACKLOG.md](BACKLOG.md)).
+
+## 2026-12-18 — The Nightblade fights with a dagger in each hand
+- **Branch / Commit:** `auto/nightblade-animations`
+- **Base / PR:** `auto/refresh-keeps-cooldowns` (#284), stacked (base of `auto/nightblade-effects`)
+- **Lane:** B (the animations, pending human review)
+- **Task:** [Overnight goal, 2026-12-18]: complete the Nightblade's kit; its animations come first (the user's order), with the dagger faults the user named: sheathed blades touching the legs at rest, and blades through the leg in a jump.
+- **Changes:** A class may have a `stance` (ADR 0138): the Nightblade's own idle, gaits and jump, and nine strikes for a dagger in each hand, 17 clips a body, made by `scripts/blender/dagger_clips.py`. Strikes land by 67 ms, play waist up over moving legs, and weapon swings alternate hands. A Call gesture was added beyond the agreed list, since the shared cast drove a blade through the hip.
+- **Checks Observed:** `dagger_clips.py` on both bodies: every blade clear of the body, strikes over every gait and the jump included. Films of seven abilities in the native lab, male body only; the female only in Blender strips. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** one pass, no Critical; two Important fixed with tests (sheathing on the run restarted the gait; a standing strike was hidden by a fading running one), the minors fixed except that the same layered strike asked twice at once snaps. The wider blade check asked for found a real cut (the double strike on the strafe), fixed.
+- **Learnings:** A gate wrapper must print the gate's own exit code: one that ended in a `grep` hid a failing Clippy. A test that expects "in 3 days" from exactly 3 days ahead fails when WSL's clock steps back: leave half an hour.
+- **Next Recommended Slice:** `auto/nightblade-effects`.
+
+## 2026-12-18 — The Nightblade's spell effects, dark and cinematic
+- **Branch / Commit:** `auto/nightblade-effects`
+- **Base / PR:** `auto/nightblade-animations` (#285), stacked (base of `auto/nightblade-ghost-bodies`)
+- **Lane:** B (24 looks, pending human review)
+- **Task:** [Overnight goal, 2026-12-18]: complete the Nightblade's kit with new effects, without asking; better whatever falls short of earlier decisions.
+- **Changes:** All 22 abilities, the weapon swings and the shade's rising are second-generation looks in two matters, cold steel and torn black ink (the class doc's new "How it looks"). Three new sprite layers (`ink`, `ribbon-ink`, `blade-cut`); five that no look named were taken out, so the sheet is smaller than before (3.08 MB, was 3.45). The drawing code can mirror the left hand's swing, roll an upright sprite (`tilt`) and take an instant cast with only a `flash`. No rule changed.
+- **Checks Observed:** `cargo test -p arena-client --lib`: 561 passed, 0 failed, 3 ignored. Every look filmed in the native lab, several in the sun as well; the weapon swings not. No browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** a fresh reviewer of the films passed 8 of 22 looks and named one or two faults in 14; all 14 were changed and filmed again by the agent (the stun's crown, states that trailed behind a running body, clean white hoops, Gloomscar drawn like Hollow Rend, flat cuts at the floor). No second outside verdict. A code reviewer found no Critical and three Important, all fixed: a stun's mark was not drawn on a target already bearing three others (older than this slice; controls are drawn first now, with a test seen failing without it), Nightburst's dark fell short of its 5 m, and Pall of Night's mist was far larger than its zone. Minors fixed: a timed cast must show something, the unused `crescent` projectile shape is gone.
+- **Learnings:** An old-form test that failed caught a real omission (Hiltfall had lost its chop). "Unused" needs every field that can name a layer (`bend` too), not only `sprite`. A lasting state needs `space = "local"`, or a running body leaves it behind. With `fit`, every size is multiplied by the area's radius.
+- **Next Recommended Slice:** `auto/nightblade-ghost-bodies`.
+
+## 2026-12-18 — The Veil and Umbral Double's shade are drawn as shadows of the body
+- **Branch / Commit:** `auto/nightblade-ghost-bodies`
+- **Base / PR:** `auto/nightblade-effects`, stacked
+- **Lane:** B (two looks, pending human review)
+- **Task:** [Overnight goal, 2026-12-18]: the Nightblade's two placeholders, the glass capsule round a stealthed unit and the small teal body of Umbral Double's shade.
+- **Changes:** `shade.rs` and `shade.wesl` draw any body, its hair, gear and weapons as a dark, see-through shadow: each mesh gets a twin in a shadow material while the mesh itself is hidden, so nothing of the body is changed and it comes back as it then is. The Veil uses it (ADR 0112 amended), and the shade, which is now lent its owner's look and stance at full size (ADR 0111 amended). The VFX lab follows a raised mirror with one more blow, so its repeated strike is seen. No rule changed.
+- **Checks Observed:** `cargo test -p arena-client`: 570 passed, 0 failed, 3 ignored. Native lab films of both looks, close and at the game's camera. Every shadow pipeline was seen made behind the loading screen, none in the fight. No browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** one reviewer, code only: no Critical. Fixed: pinholes in a solid shadow, a shadow keeping the old mesh when model detail changes, a body drawn plainly for a frame when its unit went into shadow while its mesh waited on the loading screen, and the last owner's body showing when a shade's place passes to another's. Left for the human review: how a moving shadow looks with TAA, which the native lab could not draw.
+- **Learnings:** Films showed no daggers until the prepared assets were made again (`ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`): a worktree's `web/public/assets` is ignored by Git and goes stale. The first shade of a round flashed the placeholder body while its kit spawned; only the film's single frames showed it.
+- **Next Recommended Slice:** `auto/nightblade-sounds`.
+
+## 2026-12-18 — Sounds for the whole Nightblade
+- **Branch / Commit:** `auto/nightblade-sounds`
+- **Base / PR:** `auto/nightblade-ghost-bodies`, stacked
+- **Lane:** B (sounds, pending human review by ear)
+- **Task:** [Overnight goal, 2026-12-18]: the second half of the Nightblade pilot, by the `spell-sounds` skill.
+- **Changes:** 28 sounds for 22 abilities in `sounds.toml`, their recipes, the plan `scripts/audio/plans/nightblade.toml` and provenance in `assets/README.md`. The sound files stay out of Git (ADR 0135). The tool now names a take that is only bass (`thin`), records who picked (`choose --by`), and refuses a prompt over 450 characters before spending. In the client one press is heard once: what a shade repeats, and an aura another spell of the same cast lays, no longer sound beside it.
+- **Checks Observed:** `cargo test -p arena-client --lib`: 572 passed, 0 failed, 3 ignored; the tool's 10 tests pass. Every chosen take is without a measured fault and above the score floor; in the mix under the films the attack of each blow falls within about 80 ms of the strike. 1,466 of the 3,000 ElevenLabs credits allowed were spent. Nobody has listened, and no browser was run. Gates: the PR's checks section.
+- **Fresh-Eyes Review:** one reviewer, code only: one Critical (the new `thin` fault broke the tool's own test) and three Important (Hollow Rend and Twinfang Cut sounding Gloomscar as well, the shade doubling its owner's sounds, Hiltfall louder than the finishers), all fixed, both doublings with a test seen failing without the fix. Minors fixed: a take lost on the way counts against the budget, a pick of the user's survives a later `choose`, an agent may pick only among the well measured.
+- **Learnings:** The score loves a low hum: the first round's picks were nearly all sub-bass that small speakers drop. A correction does not outweigh a prompt that itself says "deep". The loudness meter also overrates a pure hum, so quick ones needed a few dB more.
+- **Next Recommended Slice:** the user's verdicts on the Nightblade, by eye and ear; then sounds for weapon swings.
+
+## 2026-12-18 — An auto attack on the selected enemy only, and heard
+- **Branch / Commit:** `auto/swings-follow-target`
+- **Base / PR:** `auto/nightblade-sounds`, stacked
+- **Lane:** A + B (rules; sounds pending human review by ear)
+- **Task:** the user's two notes of the evening: attack only the current target and stop on deselecting; a sound for the weapon connecting.
+- **Changes:** ADR 0099 and 0135 amended: an on/off auto attack that follows `InputFrame.target` (rules 57, protocol 49), no weapon of a player's picks an enemy, `[swings.<class>.hit]` in `sounds.toml`, `[swing.hit]` in a sound plan, two variations for the Nightblade's daggers (30 credits).
+- **Checks Observed:** see the commit's gates; no browser was run and nobody has listened.
+- **Fresh-Eyes Review:** one reviewer, reading only: one Important (the auto attack outlived its enemy, so the next unit selected was swung at unasked), five Minor, all fixed, the rules' ones with tests.
+- **Learnings:** A rule "the weapon never picks" must exempt summons: a guard's AI sends it at nobody and relied on the pick; only a headless scenario caught it. The page's own `PROTOCOL_VERSION` must follow the server's.
+- **Next Recommended Slice:** the ready and idle stances (`auto/ready-stance`), then weapon sounds for the Gladiator and the Sunwarden.
+
+## 2026-12-18 — The simpler animations back, and a dagger hit that sounds real
+- **Branch / Commit:** `auto/simple-animations`
+- **Base / PR:** `auto/swings-follow-target`, stacked
+- **Lane:** B (at the user's word; the result pending in the game)
+- **Task:** the user, after playing: the auto attack logic is good, the animations are "basically all bad", the dagger sound "not real enough"; then "go back to the simpler animations for now" and "B is the best sound".
+- **Changes:** The Nightblade's own clips, their scripts and the code that played them are gone, with the left hand's mirrored swings (one shared strike, one hand). An engaged enemy still draws the weapons. The dagger hit is the stab the user picked, three takes in turn; a plan's weapon hit is asked for as a recording, not as magic.
+- **Checks Observed:** see the commit's gates; no browser was run by the agent.
+- **Fresh-Eyes Review:** none: a removal, with the kept part covered by tests.
+- **Learnings:** Clearance, planted feet and film strips all passed on movement no one would call human. Motion is judged moving, by a person, one clip at a time, before a library is built on it.
+- **Next Recommended Slice:** the user's look at this in the game; then sounds for the Gladiator's and the Sunwarden's weapons, the same way.
+
+## 2026-12-18 — A captured dagger slash for the Nightblade's auto attack
+- **Branch / Commit:** `auto/nightblade-real-slash`
+- **Base / PR:** `auto/simple-animations`, stacked
+- **Lane:** B (the move approved by the user as a film: "looks good")
+- **Task:** put the one slash the user picked from Meshy's library into the game as the right-hand auto attack.
+- **Changes:** ADR 0139: `motion_clips.py` fits the move to both bodies; `swing_clip.rs` winds it up before the blow the rules will deal, and plays it on the upper body over a gait or a jump. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; no browser was run by the agent.
+- **Fresh-Eyes Review:** none yet; the user judges the movement in the game.
+- **Learnings:** A long strike fits an instant hit when the hits are evenly spaced: wind up for the next one. A clip without curves for the legs is a layer without any mask.
+- **Next Recommended Slice:** the user's look at it in the game, then the next move of their choice.
+
+## 2026-12-19 — The slash on a body that stands like a person, and hands that hold the daggers
+- **Branch / Commit:** `auto/nightblade-real-slash`
+- **Base / PR:** `auto/simple-animations`, stacked
+- **Lane:** B (worked out with the user in a live Blender; accepted by them in the game)
+- **Task:** the user, after playing: the body is hunched and its arms bent at weird angles; then the armpits, the shirt's edge, the grip, and a shoulder and a wrist after the cut.
+- **Changes:** ADR 0140: a stance over the captured move and a straight way back to the guard; both kits mended round the shoulders, her hem; a solved grip for the daggers, put on over every clip by the client, with the hand turned so the blades clear the legs. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; no browser was run by the agent.
+- **Fresh-Eyes Review:** the user, live, frame by frame.
+- **Learnings:** Films at game size hid what a turning view showed in seconds. A joint limit is a better repair than a new pose: one set of limits serves the next moves too. After a new grip, measure every clip again, not only the one on the bench.
+- **Next Recommended Slice:** the next move of the user's choice; a hold for the Gladiator's greatsword the same way.

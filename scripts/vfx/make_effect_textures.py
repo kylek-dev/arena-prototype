@@ -19,12 +19,17 @@ not colour (the client loads it linear):
 `noise` is layer 0 and tiles: red smooth noise, green cells, blue ridges.
 The shader scrolls it under every sprite to bend and erode it. `glass` tiles
 too: red and green are how far it bends what is behind it (0.5 for not at
-all), blue its height, alpha the thin lines where it catches the light. The rough ones are for glass
-that must look broken: `rough-glass` (tiles) and `broken-pane` (tiles, with real holes) cover a
-surface, `torn-rim` repeats
-along U, solid at the bottom (V = 1) and splintered at the top.
+all), blue its height, alpha the thin lines where it catches the light. `rough-glass`
+(tiles) and `broken-pane` (tiles, with real holes) cover the surface of glass
+that must look broken.
 
-The first 16 layers keep the names, order and shapes they always had. The
+`ink` (rooted at the bottom, dragged upward), `ribbon-ink` (tiles along U)
+and `blade-cut` (a stroke from left to right, its edge on the outside) are
+the Nightblade's: dark that is lit only along its torn edge, to be painted
+(`blend = "alpha"`), and the cut of a small blade.
+
+A layer no look names any more is taken out: every one is downloaded and
+held in video memory. The
 fiery and streaked ones come from simulated fluid (`layer_fluids.py` and the
 flipbooks of `make_flipbooks.py`, cached under target/vfx-cache); the cracks,
 scorches, rings and glass are drawn here from seeded noise. No flat tonal
@@ -50,14 +55,12 @@ import fx_channels  # noqa: E402
 import fx_preview  # noqa: E402
 
 LAYER_SIZE = 512
-# The first sixteen are older than the rest and keep their places.
 LAYERS = [
-    "noise", "glow", "flare", "spark", "ember", "smoke", "wisp", "crack",
-    "ring", "streak", "energy", "shard", "circle", "flame", "burst", "mote",
-    "ribbon-fire", "ribbon-energy", "rift-cut", "seam-line", "scorch-line",
-    "scorch-round", "glass", "spark-streak", "flash", "shockwave",
-    "bolt-head", "burst-streaks", "flame-scrap", "fleck",
-    "rough-glass", "torn-rim", "broken-pane",
+    "noise", "glow", "spark", "ember", "smoke", "wisp", "crack", "ring", "streak",
+    "shard", "flame", "mote", "ribbon-fire", "ribbon-energy", "rift-cut", "seam-line",
+    "scorch-line", "scorch-round", "glass", "spark-streak", "flash", "shockwave",
+    "bolt-head", "burst-streaks", "flame-scrap", "fleck", "rough-glass", "broken-pane", "ink",
+    "ribbon-ink", "blade-cut",
 ]
 # Layers that repeat both ways and fill their square.
 TILING = ("noise", "glass", "rough-glass", "broken-pane")
@@ -297,27 +300,6 @@ def periodic_noise2(rng: np.random.Generator, cu: int, cv: int) -> np.ndarray:
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
-def make_energy() -> np.ndarray:
-    # Tiles along U (x): noise stretched along it; V fades at the edges.
-    rng = np.random.default_rng(111)
-    stretched = np.zeros((N, N))
-    total = 0.0
-    for cu, cv, amp in [(3, 9, 1.0), (6, 18, 0.5), (12, 36, 0.25), (24, 72, 0.12)]:
-        stretched += periodic_noise2(rng, cu, cv) * amp
-        total += amp
-    stretched /= total
-    stretched = (stretched - stretched.min()) / np.ptp(stretched)
-    _, y = grid()
-    edge = np.clip(1 - np.abs(y) / 0.85, 0, 1) ** 0.8
-    flow = (np.clip((stretched - 0.35) * 2.0, 0, 1))
-    alpha = np.clip(edge * (0.3 + flow * 0.9), 0, 1)
-    heat = np.clip(flow * edge ** 2 * 1.2, 0, 1)
-    erosion = stretched
-    out = np.stack([heat, erosion, np.zeros((N, N)), alpha], axis=-1)
-    out[:2, :, 3] = out[-2:, :, 3] = 0
-    return np.clip(out, 0, 1)
-
-
 def make_shard() -> np.ndarray:
     # A long splinter of dark glass: chipped outline, see-through faces of
     # uneven tone, and light caught along some of its edges only.
@@ -339,26 +321,6 @@ def make_shard() -> np.ndarray:
     heat = np.clip(face * 0.9 + rim * 1.2 + line, 0, 1)
     alpha = inside * np.clip(0.55 + 0.25 * face + rim + line * 0.6, 0, 1)
     return layer(heat, ranks(rim + 0.5 * field(125, 70, 70, 1.4) * 0.5 + 0.4 * (y + 1) / 2, alpha), alpha)
-
-
-def make_circle() -> np.ndarray:
-    x, y = warp(131, 0.04)
-    r = np.hypot(x, y)
-    a = np.arctan2(y, x)
-    rim = np.clip(1 - np.abs(r - 0.9) / 0.05, 0, 1)
-    inner = np.clip(1 - np.abs(r - 0.78) / 0.015, 0, 1) * 0.55
-    rng = np.random.default_rng(132)
-    web = np.zeros((N, N))
-    for k in range(9):
-        angle = k / 9 * 2 * np.pi + rng.uniform(-0.2, 0.2)
-        start = np.array([np.cos(angle), np.sin(angle)]) * 0.88
-        end = np.array([np.cos(angle), np.sin(angle)]) * rng.uniform(0.25, 0.55)
-        draw_polyline(web, jagged_line(rng, start, end, 4, 0.25), 0.012, 0.6)
-    fill = np.clip(1 - r / 0.9, 0, 1) ** 0.5 * 0.18 * (r < 0.9)
-    alpha = (np.clip(rim + inner + web + fill, 0, 1))
-    heat = np.clip(rim * 0.9 + web * 0.5, 0, 1)
-    erosion = (np.sin(a * 4) * 0.5 + 0.5) * 0.3 + fbm(133, 5, 4) * 0.7
-    return layer(heat, erosion, alpha)
 
 
 def make_mote() -> np.ndarray:
@@ -444,19 +406,6 @@ def fine_streaks(seed: int, count: int, reach: tuple, fine: tuple) -> np.ndarray
     return total
 
 
-def make_flare() -> np.ndarray:
-    # A hot point with fine uneven threads of light: no star points.
-    light = fine_streaks(33, 110, (0.10, 0.46), (0.0025, 0.006))
-    rays = 1 - np.exp(-1.5 * light)
-    x, y = warp(31, 0.22)
-    r = np.hypot(x, y)
-    core = np.exp(-((r / 0.13) ** 1.5)) * 1.15
-    bloom = np.exp(-((r / 0.28) ** 1.3)) * 0.45
-    heat = np.clip(np.maximum(rays * 0.6, core), 0, 1)
-    alpha = np.clip(1 - (1 - rays * 0.8) * (1 - np.clip(core + bloom, 0, 1)), 0, 1) * EDGE
-    return layer(heat, ranks((1 - r) + 0.5 * rays, alpha), alpha)
-
-
 def blob(x, y, seed: int, rough: float) -> np.ndarray:
     """A torn scrap: 1 deep inside, 0 at its ragged edge, below 0 outside."""
     return 1 - np.hypot(x, y) + rough * (0.7 * field(seed, 90, 90, 1.5) + 0.5 * field(seed + 1, 34, 34, 1.4))
@@ -514,12 +463,6 @@ def make_flame() -> np.ndarray:
         oy, ox = (k // 2) * half, (k % 2) * half
         out[oy:oy + half, ox:ox + half] = cell
     return out
-
-
-def make_burst() -> np.ndarray:
-    raw = simulated("burst")
-    raw = fitted(raw, raw[..., 2], 0.86, centre=False)
-    return plain(fx_channels.fire(raw, 0.13, gas=0.4, edge=EDGE))
 
 
 def plain(data: np.ndarray) -> np.ndarray:
@@ -910,44 +853,6 @@ def make_rough_glass() -> np.ndarray:
     return np.stack([heat, burns, np.zeros((N, N)), alpha], axis=-1)
 
 
-def make_torn_rim() -> np.ndarray:
-    # The broken lip of a hole, repeating along U: solid at the bottom edge,
-    # its top broken in wide uneven teeth, here a hand deep, there gone.
-    _, y = grid()
-    v = (1 - y) / 2  # 0 at the bottom, 1 at the top
-    u = (np.arange(N)[None, :] + 0.5) / N
-    rng = np.random.default_rng(553)
-    u = u + 0.004 * field(552, 60, 60, 1.5)
-    floor = 0.13 + 0.05 * field(551, 170, 9000, 1.8)[:1]
-    top = np.repeat(np.maximum(floor, 0.03), N, 0)
-    centre = 0.0
-    for _ in range(40):
-        centre += rng.uniform(0.02, 0.085)
-        if centre >= 1:
-            break
-        left, right = rng.uniform(0.012, 0.085, 2)
-        rise = 0.07 + 0.72 * rng.random() ** 2.2
-        off = (u - centre - rng.normal(0, 0.09) * v + 0.5) % 1 - 0.5
-        top = np.maximum(top, floor + rise * (1 - np.where(off > 0, off / right, -off / left)))
-    gone = smoothstep(1.0, 1.4, field(554, 130, 9000, 1.9)[:1])
-    deep = top * (1 - 0.9 * gone) + 0.004 * field(555, 20, 20, 1.1) - v
-    solid = smoothstep(0.0, 0.008, deep) * smoothstep(0.0, 0.02, v)
-    glass = np.roll(make_rough_glass(), 190, 1)
-    # Only the broken lip and the faces below it catch light, and unevenly.
-    caught = smoothstep(-0.5, 1.2, field(556, 60, 200, 1.7))
-    inside = np.clip(deep, 0, 9)
-    lip = np.exp(-inside / 0.009) * (0.20 + 0.95 * caught)
-    bevel = smoothstep(0.052, 0.046, inside) * (0.08 + 0.34 * caught)
-    heat = np.clip(glass[..., 0] * 0.8 + lip * 0.95 + bevel, 0, 1) * (solid > 0)
-    # Crumbs broken off above it.
-    crumbs = smoothstep(2.0, 2.25, field(557, 22, 22, 2.2)) * smoothstep(-0.22, -0.02, deep) * (deep < 0)
-    alpha = np.maximum(solid * np.clip(0.80 + 0.2 * glass[..., 3] + lip, 0, 1), crumbs)
-    heat = np.maximum(heat, 0.5 * crumbs)
-    data = np.stack([heat, ranks(deep + 0.03 * field(558, 50, 50, 1.4), alpha), np.zeros((N, N)), alpha], axis=-1)
-    data[:2, :, 3] = data[-2:, :, 3] = 0
-    return np.clip(data, 0, 1)
-
-
 def make_broken_pane() -> np.ndarray:
     # A pane somebody put a fist through: long cracks with dust in them, dirt
     # in patches, and real holes where pieces fell out. Repeats both ways.
@@ -972,10 +877,95 @@ def make_broken_pane() -> np.ndarray:
     return np.stack([heat, burns, np.zeros((N, N)), alpha], axis=-1)
 
 
+def carried(u: np.ndarray, v: np.ndarray, seed: int, drift, steps: int, push: float, wrap: bool):
+    """Where the dye at each pixel came from: traced back through a curling
+    flow (pixels), so shapes are drawn out into fine filaments that never
+    blur. `drift(u, v)` is the steady flow laid under the curls."""
+    flows = []
+    for k, (size, share) in enumerate(((230, 1.0), (105, 0.75), (46, 0.42))):
+        stream = field(seed + k, size, size, 1.9)
+        # Along the lines of the stream function: no sources, no sinks.
+        flows.append((share * size / 9 * (np.roll(stream, -1, 0) - np.roll(stream, 1, 0)),
+                      -share * size / 9 * (np.roll(stream, -1, 1) - np.roll(stream, 1, 1))))
+    for _ in range(steps):
+        du, dv = drift(u, v)
+        for fu, fv in flows:
+            du, dv = du + push * sample(fu, u, v), dv + push * sample(fv, u, v)
+        u, v = u - du, v - dv
+        if not wrap:
+            u, v = np.clip(u, -N, 2 * N), np.clip(v, -N, 2 * N)
+    return u, v
+
+
+def inked(dye: np.ndarray, seed: int, window: np.ndarray) -> np.ndarray:
+    """Dye as ink: opaque and unlit inside, light only along its torn edge."""
+    alpha = smoothstep(0.10, 0.52, dye) * window
+    thin = smoothstep(0.04, 0.30, dye) * (1 - smoothstep(0.34, 0.80, dye))
+    caught = smoothstep(-0.6, 1.3, field(seed, 80, 80, 1.6))
+    heat = np.clip(thin * (0.25 + 0.75 * caught), 0, 1) * window
+    return layer(heat, ranks(dye + 0.16 * field(seed + 1, 44, 44, 1.5), alpha), alpha)
+
+
+def make_ink() -> np.ndarray:
+    # A tuft of torn dark, rooted at the bottom and dragged up into threads.
+    v, u = np.mgrid[0:N, 0:N].astype(float)
+
+    def drift(u, v):
+        up = np.clip((N * 0.95 - v) / (N * 0.95), 0, 1)
+        return (u / N - 0.5) * 1.1 * up, -(0.9 + 6.2 * up)
+    a, b = carried(u, v, 901, drift, 64, 0.46, False)
+    x, y = a / N * 2 - 1, b / N * 2 - 1
+    at = np.clip(b, 0, N - 1).astype(int), np.clip(a, 0, N - 1).astype(int)
+    # Torn along the pull: the root is many uneven roots, not one lump.
+    root = 1.05 - np.hypot(x / 0.46, (y - 0.70) / 0.20) + 0.42 * field(907, 34, 160, 1.5)[at] + 0.22 * field(908, 70, 70, 1.6)[at]
+    return inked(np.clip(root, 0, 1), 911, EDGE * smoothstep(1.0, 0.84, y_of(v)))
+
+
+def y_of(v: np.ndarray) -> np.ndarray:
+    return (v + 0.5) / N * 2 - 1
+
+
+def make_ribbon_ink() -> np.ndarray:
+    # A band of the same, tiling along U, its edges pulled into threads.
+    v, u = np.mgrid[0:N, 0:N].astype(float)
+    a, b = carried(u, v, 921, lambda u, v: (3.4, 0.0), 44, 0.42, True)
+    y = np.abs(b / N * 2 - 1)
+    grain = 0.36 * sample(field(927, 200, 22, 1.4), a, b) + 0.16 * sample(field(928, 60, 60, 1.6), a, b)
+    dye = np.clip(1.02 - y / 0.34 + grain, 0, 1)
+    return inked(dye, 931, 1 - smoothstep(0.74, 0.97, np.abs(y_of(v))))
+
+
+def make_blade_cut() -> np.ndarray:
+    # One stroke of an edge from left to right, bowed upward: a razor line
+    # along its outside, the light it drags fraying away inside it.
+    x, y = grid()
+    cy, big = 0.86, 1.30
+    far = np.hypot(x, y - cy)
+    way = np.arctan2(x, cy - y)  # 0 at the top of the bow
+    reach = 0.78
+    t = np.clip((way + reach) / (2 * reach), 0, 1)
+    # Thin where the stroke starts, deepest late, gone to a point at its end.
+    body = np.where(np.abs(way) < reach, np.clip(np.sin(np.pi * t**1.7), 0, 1) ** 0.8, 0)
+    inward = big - far + 0.006 * field(941, 300, 300, 1.8)
+    fine = sample(field(942, 900, 7, 1.15), t * N * 0.55, inward * N * 0.62)
+    coarse = sample(field(943, 600, 26, 1.4), t * N * 0.55, inward * N * 0.62)
+    deep = 0.52 * body * (1 + 0.16 * sample(field(944, 120, 120, 1.6), t * N, np.full((N, N), 40.0))) + 1e-4
+    within = np.where(inward > 0, np.clip(inward / deep, 0, 1), 1)
+    near = 1 - within
+    strands = smoothstep(-0.2, 1.5, 0.75 * fine + 0.75 * coarse + 1.5 * near - 0.45)
+    drag = strands * near**0.9 * body**0.5
+    wide = 0.012 * body + 1e-4
+    edge = np.exp(-(((inward - 0.012) / wide) ** 2)) * body
+    halo = np.exp(-np.abs(inward) / 0.025) * body * 0.2
+    alpha = np.clip(np.maximum(edge * 1.2, drag) + halo, 0, 1) * EDGE
+    heat = np.clip(edge * 1.2 + drag * near**2 * 0.85, 0, 1)
+    # It goes from its tail and its inside first; the edge stays longest.
+    return layer(heat, ranks(0.7 * t + 0.9 * edge + 0.8 * near + 0.12 * fine, alpha), alpha)
+
+
 MAKERS = {
     "noise": make_noise,
     "glow": make_glow,
-    "flare": make_flare,
     "spark": make_spark,
     "ember": make_ember,
     "smoke": make_smoke,
@@ -983,11 +973,8 @@ MAKERS = {
     "crack": make_crack,
     "ring": make_ring,
     "streak": make_streak,
-    "energy": make_energy,
     "shard": make_shard,
-    "circle": make_circle,
     "flame": make_flame,
-    "burst": make_burst,
     "mote": make_mote,
     "ribbon-fire": make_ribbon_fire,
     "ribbon-energy": make_ribbon_energy,
@@ -1004,15 +991,18 @@ MAKERS = {
     "flame-scrap": make_flame_scrap,
     "fleck": make_fleck,
     "rough-glass": make_rough_glass,
-    "torn-rim": make_torn_rim,
     "broken-pane": make_broken_pane,
+    "ink": make_ink,
+    "ribbon-ink": make_ribbon_ink,
+    "blade-cut": make_blade_cut,
 }
 
 # How the review sheet draws the layers that are not fire.
 LOOKS = {"smoke": "smoke", "ribbon-energy": "energy", "rift-cut": "energy", "seam-line": "energy",
-         "shockwave": "energy", "energy": "energy", "crack": "energy", "wisp": "energy", "shard": "energy",
+         "shockwave": "energy", "crack": "energy", "wisp": "energy", "shard": "energy",
          "scorch-line": "scorch", "scorch-round": "scorch", "fleck": "scorch",
-         "rough-glass": "energy", "torn-rim": "energy", "broken-pane": "energy"}
+         "rough-glass": "energy", "broken-pane": "energy",
+         "ink": "scorch", "ribbon-ink": "scorch", "blade-cut": "energy"}
 
 
 def from_painting(path: Path) -> np.ndarray:
@@ -1045,9 +1035,9 @@ def stored(name: str, data: np.ndarray) -> np.ndarray:
     ramp, five for where it burns away, all eight for wide soft glows."""
     if name in ("noise", "glass"):
         steps = (127, 127, 127, 127)
-    elif name in ("glow", "flare", "flash", "mote"):
+    elif name in ("glow", "flash", "mote"):
         steps = (127, 31, 31, 255)
-    elif name in TILING or name == "torn-rim":
+    elif name in TILING:
         steps = (63, 15, 15, 31)  # busy all over: coarser, or it packs badly
     else:
         steps = (127, 31, 63, 127)

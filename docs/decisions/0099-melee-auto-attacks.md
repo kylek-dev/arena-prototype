@@ -37,7 +37,7 @@ The class template decided auto attacks on 2026-12-12 (melee only; the weapon se
 - It is an `ArenaEvent::Hit` with `Source::AutoAttack`; it never lands on a unit under a control damage breaks (since 2026-12-12), and a swing that takes the last health is the killing blow (`Died { killer, source: AutoAttack }`), counted on the scoreboard like any other.
 - Each swing grants the class's `OnSwing` gains, capped at each resource's maximum. An `OnSwing` gain on a class without a weapon is refused by validation.
 - Swings resolve in the combat phase after periodic pulses, in actor order. Client prediction never replays them (`Arena::set_auto_attacks(false)` in the predictor): their damage and kills are the server's.
-- **No swings in a hub world**: `Arena::hub` and `Arena::restore_hub` turn auto attacks off (the hub has no fights to start, and training enemies would otherwise be hit by anyone walking past), and a hub roster with an engagement is refused.
+- **No swings in a hub world** (superseded 2026-12-18, below): `Arena::hub` and `Arena::restore_hub` turn auto attacks off (the hub has no fights to start, and training enemies would otherwise be hit by anyone walking past), and a hub roster with an engagement is refused.
 
 ### The weapon-blow tag
 
@@ -66,7 +66,7 @@ The class template decided auto attacks on 2026-12-12 (melee only; the weapon se
 
 ## Open items
 
-- Proposed for the user: automatic engagement (the last enemy cast at or swung at, else the nearest in reach under no incapacitate) until targets travel, ~~a chosen enemy's incapacitate still broken by swings~~ (decided by the user 2026-12-12: swings pause), the timer starting ready and running on while out of reach, swings continuing while moving, swings ignoring facing, no swings in the hub.
+- Proposed for the user: automatic engagement (the last enemy cast at or swung at, else the nearest in reach under no incapacitate) until targets travel, ~~a chosen enemy's incapacitate still broken by swings~~ (decided by the user 2026-12-12: swings pause), the timer starting ready and running on while out of reach, swings continuing while moving, swings ignoring facing, ~~no swings in the hub~~ (changed 2026-12-18, below).
 
 ## Changed by the user, 2026-12-12
 
@@ -87,3 +87,28 @@ The class template decided auto attacks on 2026-12-12 (melee only; the weapon se
 "Melee range is too small, can we extend it to 5m." `melee_reach_mm` is 5,000 (was 2,000), and an ability's `range_mm` may be `"melee"`, which the loader replaces with `melee_reach_mm`, so swings, the companion's heel bite and every melee ability's reach follow the one number. The Gladiator's, Nightblade's and Sunwarden's 2 m abilities (and the fixture's) now say `"melee"`. Bot rules that stood for "in melee" with a fixed 3 or 4 m read the melee ability's range instead. `RULES_VERSION` 41.
 
 The same day the user decided that summons fight at melee reach too: a unit's `attack.reach_mm` may be `"melee"` as well (Umbral Double's shade and the fixture's pets use it; the Necromancer's Ghouls will), and Millwheel's reach and radius and Broadside's cone grew from 4 m to 6 m, past the new melee reach. Abilities whose own 5 m is not meant as melee keep the number: Fistful of Sand (a throw), Chainsweep (the chain's lash) and Nightburst (an area's radius).
+
+## Amended 2026-12-18: weapons swing in the hub, at a chosen enemy (proposed)
+
+The user: "Autoattacks don't work in the hub?" They did not, for any class with a weapon (the Gladiator, Nightblade and Sunwarden): the attack input was refused (`NoSwings`, "Weapons rest here"), a cast at a training dummy engaged nobody, and the swing step passed every player by. A caster's attack is its basic spell (ADR 0125) and always worked there. So a melee player could not try a rotation on the dummies, nor build the resource each swing grants.
+
+- **A player's weapon swings in a hub world at the training enemy the player chose**: by the attack input (ADR 0125) or by a cast at it, with the match's rules for reach, sight, the timer, casting, controls and `OnSwing` gains.
+- **It never picks one by itself.** That keeps the reason for the old rule (the hub has no fights to start, and nobody should hit a dummy by walking past): a weapon with no chosen enemy rests, and one whose chosen enemy is out of reach waits for it and hits no other. Choosing lasts as in a match, so stepping back to the same dummy resumes the swings.
+- Players, pets and healing dummies are friends there and are never engaged; practice posts never act. `valid_hub_roster` (also the wire decoder's check) accepts a player engaged with an enemy it **chose** and refuses a friend or a picked one.
+- `NoSwings` remains for an arena with auto attacks off (a client's replay).
+- `RULES_VERSION` 54, `PROTOCOL_VERSION` 47: no message's layout changed, but a decoder checks a hub snapshot's roster with `valid_hub_roster`, so an older client would refuse a world where a player is engaged as malformed. The version turns it away on joining instead.
+
+## Amended 2026-12-18: an auto attack is on at the selected enemy, or off (proposed)
+
+The user: "auto attacks should only happen on your current target and if you detarget it should stop auto attacking", and "it should not attack anyone near them". This replaces the picking of **Engaging** above, in matches and the hub alike, and is its "later step": the input now carries the selected target.
+
+- **On:** the attack input (ADR 0125), or a hostile spell cast at the selected enemy, turns the auto attack on at it (`engaged`, always `chosen` for a player). Selecting an enemy alone never does, so clicking one to look at it starts no fight.
+- **Follows:** while it is on it goes with the selection to another enemy.
+- **Off:** with nobody, a friend or an invalid target selected; when the enemy falls, hides or may not be targeted; and when the player casts a control that damage breaks (an incapacitate) at it. It stays off until the next attack input or cast. A spell pressed into the cast buffer turns it on as it is pressed; one that fires after the player looked away does not turn it back on.
+- **Nobody else is ever hit:** a weapon no longer picks the nearest enemy. Out of reach or sight, or under a control damage breaks, the swing waits.
+- **Summons keep their own rules** (ADR 0110): they go for the enemy their AI chose, and a guard still strikes whatever enemy comes in reach.
+- `ActorInput::selected` is `None` when no input came this tick (the auto attack stays as it was), else the selection or nobody. Bots always select the enemy they chase.
+- `RULES_VERSION` 57, `PROTOCOL_VERSION` 49: `InputFrame.target: Option<u8>`, last in the frame (one or two bytes more).
+- Every snapshot carries `engaged`, so the client can draw a fighter whose auto attack is on as ready to strike.
+
+A landed swing is also heard ([ADR 0135](0135-game-audio.md), amended the same day).

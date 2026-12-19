@@ -123,7 +123,7 @@ delay_ms = 100
 [emitters.t-late-mesh]
 kind = "mesh"
 mesh = "ring"
-sprite = "energy"
+sprite = "ribbon-energy"
 life = [0.1, 0.1]
 size = [1.0]
 delay_ms = 100
@@ -528,6 +528,22 @@ fn a_swept_ribbon_leads_with_its_head_and_its_tail_catches_up() {
 }
 
 #[test]
+fn an_instant_cast_may_name_only_its_flash_but_not_nothing() {
+    // The shipped Moonless Hour, an instant.
+    let moments = registry().look(spell("moonless_hour")).fx.clone().unwrap();
+    assert!(moments.cast.is_empty() && !moments.flash.is_empty());
+    // Rift Bolt takes time to cast, and must show it.
+    let cast = "cast = { emit = [\"t-own\"], flash = [\"t-own\"], flash_ms = 260 }";
+    let errors = refused(&with(
+        cast,
+        "cast = { flash = [\"t-own\"], flash_ms = 260 }",
+    ));
+    assert!(errors.contains("needs `emit`"), "{errors}");
+    let errors = refused(&with(cast, "cast = { flash_ms = 260 }"));
+    assert!(errors.contains("cast.emit"), "{errors}");
+}
+
+#[test]
 fn a_ribbon_is_refused_where_it_has_no_line() {
     let strand = "\n[emitters.t-strand]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n";
     let flash = with(FLASH, "flash = [\"t-strand\", ");
@@ -678,7 +694,7 @@ fn a_scar_lies_on_the_floor_under_its_blows_line() {
 fn a_mark_left_behind_lies_on_the_floor_though_its_unit_was_in_the_air() {
     let mark = |pin: bool| {
         format!(
-            "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"burst\"\nalign = \"ground\"\nat = \"feet\"\npin = {pin}\nsize = [1.0]\n"
+            "\n[emitters.t-mark]\nkind = \"sprite\"\nsprite = \"scorch-round\"\nalign = \"ground\"\nat = \"feet\"\npin = {pin}\nsize = [1.0]\n"
         )
     };
     for pin in [true, false] {

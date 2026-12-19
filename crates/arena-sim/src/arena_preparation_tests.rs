@@ -353,6 +353,7 @@ fn nobody_swings_before_the_round() {
     // the phase holds their weapons.
     for (actor, x) in [(0, 0), (1, 1_000)] {
         arena.fighters[actor].position = Position { x, z: 0 };
+        arena.fighters[actor].engaged = crate::auto_attacks::on(1 - actor);
     }
     arena.position_history.clear();
     arena.position_history.push(&arena.fighters);

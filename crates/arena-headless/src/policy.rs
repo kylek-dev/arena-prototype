@@ -200,6 +200,12 @@ pub fn decide(
         };
     };
     view.target = Some(index);
+    // Whatever it does, it has its target selected, as a player has: its
+    // weapon's swings follow that one (ADR 0099 amended).
+    let aimed = ActorInput {
+        selected: Some(Some(index)),
+        ..ActorInput::default()
+    };
     // A bot that has lost control acts before it walks (Break Free, ADR
     // 0104), drawing nothing for a movement it cannot make, as before the
     // lists moved to data. Its draws count only if a rule fires; otherwise
@@ -210,7 +216,7 @@ pub fn decide(
             *rng = trial;
             return ActorInput {
                 action: Some(action),
-                ..ActorInput::default()
+                ..aimed
             };
         }
     }
@@ -235,7 +241,7 @@ pub fn decide(
                 still
             },
             facing: Some(facing),
-            ..ActorInput::default()
+            ..aimed
         };
     }
 
@@ -262,7 +268,7 @@ pub fn decide(
             return ActorInput {
                 movement: Some(movement),
                 facing: Some(facing),
-                ..ActorInput::default()
+                ..aimed
             };
         }
         Some(Choice::Act(action)) => Some(action),
@@ -280,7 +286,7 @@ pub fn decide(
             movement: if stands { still } else { Some(movement) },
             facing: Some(facing),
             action: Some(action),
-            ..ActorInput::default()
+            ..aimed
         };
     }
 
@@ -328,8 +334,7 @@ pub fn decide(
         facing: Some(facing),
         jump: !stands && rng.unit() < 1.0 / 90.0,
         action,
-        rewind_ticks: 0,
-        cast_buffer_ticks: 0,
+        ..aimed
     }
 }
 
@@ -905,6 +910,7 @@ mod tests {
                 !matches!(input.action, Some(CastAction::Attack { .. })),
                 "engaged already: {input:?}"
             );
+            assert_eq!(input.selected, Some(Some(1)), "{input:?}");
         }
         let caster = Combatant::of_class(Class::Test, Position { x: 0, z: 0 }, 0);
         let pulsed = (0..20).any(|tick| {

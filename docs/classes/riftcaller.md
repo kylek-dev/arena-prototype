@@ -481,7 +481,7 @@ plays.
 - **Range / target:** 30 m, Enemy; needs a Tear within 20 m of the target
 - **Area:** single target
 - **Effects:** The target is teleported to the caster's newest Tear, which
-  is consumed. It is then **Rooted** 2 s (root DR). Line of sight is
+  is consumed, and stands on the ground there, also out of a jump. It is then **Rooted** 2 s (root DR). Line of sight is
   checked from the caster to the target only. The teleport counts as a
   displacement (Displacement DR): at the second step the target lands
   halfway to the Tear, at the third it does not move and the Tear is not
@@ -561,7 +561,8 @@ plays.
 - **Area:** single target
 - **Effects:** The caster teleports to its newest Tear, which is consumed.
   With no Tear in range, it teleports 10 m forward instead, stopped by
-  walls. It can be used while rooted and removes roots. School: Rift.
+  walls. Either way it lands on the ground, also mid-jump. It can be used
+  while rooted and removes roots. School: Rift.
 - **Dispel:** None (nothing lasts).
 - **Use:** escape melee to a Tear you placed behind a pillar, or reach a
   position you prepared for line of sight.
@@ -604,8 +605,8 @@ plays.
 - **Cost:** none
 - **Range / target:** 30 m, Friendly (not self), line of sight
 - **Area:** single target
-- **Effects:** The caster and the ally swap places. The ally takes 25% less
-  damage for 4 s. School: Rift.
+- **Effects:** The caster and the ally swap places, both on the ground,
+  also mid-jump. The ally takes 25% less damage for 4 s. School: Rift.
 - **Dispel:** Magic (the ally's buff).
 - **Use:** pull a healer out of a melee's reach by taking their spot, ideally
   with Warp Mantle or Repulse Seam ready.

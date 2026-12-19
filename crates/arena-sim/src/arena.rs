@@ -17,10 +17,9 @@
 //!    interrupts, damage, healing, death-interrupts and round completion land
 //!    together; damage and healing over time pulse with them, weapons swing
 //!    with them (auto attacks, ADR 0099: a fighter with a weapon whose swing
-//!    timer is ready hits its engaged enemy, or the nearest in melee reach,
-//!    never one under a control damage breaks (pausing on a chosen enemy
-//!    under one), unless it is casting, disarmed or out of control; no
-//!    swings in a hub world), damage breaks incapacitates, and
+//!    timer is ready hits the enemy its auto attack is on at and no other,
+//!    pausing while that one is under a control damage breaks, unless it is
+//!    casting, disarmed or out of control), damage breaks incapacitates, and
 //!    new auras (buffs and debuffs, ADR 0064) land after;
 //! 5. vertical motion;
 //! 6. end-of-tick GCD, cooldown, lockout, swing timer and aura decay plus
@@ -41,7 +40,7 @@ use std::collections::BTreeMap;
 use crate::TICKS_PER_SECOND;
 use crate::auras::{Aura, AuraEffect, Auras, Landed, modified_damage};
 pub use crate::auto_attacks::Engaged;
-use crate::auto_attacks::{Candidate, swing_target};
+use crate::auto_attacks::{Candidate, swing_reaches};
 use crate::casting::{
     CastError, CasterContext, CastingState, GroundContext, PreparedCast, TargetContext,
 };
@@ -443,9 +442,10 @@ pub struct Combatant {
     /// ready, a swing sets its class's full swing time, and it counts down
     /// every tick. Always 0 for a class without a weapon.
     pub swing_remaining: u32,
-    /// The enemy the fighter's weapon is engaged with (ADR 0099): the last
-    /// it cast a spell at (chosen) or swung at. Only a class with a weapon
-    /// in a match engages; the fallen engage nobody.
+    /// The enemy the fighter's weapon swings at (ADR 0099): its player's
+    /// auto attack is on at it, following [`ActorInput::selected`], or a
+    /// summon's AI chose it. Only a class with a weapon engages; the fallen
+    /// engage nobody.
     pub engaged: Option<Engaged>,
     /// The telegraphs and ground zones this fighter's casts left (ADR
     /// 0102), at most [`crate::zones::MAX_FIGHTER_AREAS`] and one per spell,
@@ -466,7 +466,7 @@ pub struct Combatant {
     pub unit: Option<crate::summons::Unit>,
     /// What the rules remember of it (ADR 0114): procs' internal
     /// cooldowns and units fired on, free casts spent, refunds waiting on
-    /// a kill, capped gains this second. Hashed, never on the wire.
+    /// a kill, capped gains this second. Hashed, never in a snapshot.
     pub ledger: crate::procs::Ledger,
 }
 impl Combatant {
@@ -996,6 +996,11 @@ pub struct ActorInput {
     /// cast, the GCD or its own cooldown still blocks it, ending within this
     /// many ticks, is held and validated on the tick it fires (ADR 0058).
     pub cast_buffer_ticks: u8,
+    /// The unit the player has selected, or nobody (`Some(None)`): an auto
+    /// attack that is on follows it, and ends with nobody selected (ADR 0099
+    /// amended 2026-12-18). `None` says nothing (no input came this tick),
+    /// and the auto attack stays as it was.
+    pub selected: Option<Option<usize>>,
 }
 impl ActorInput {
     pub fn is_idle(&self) -> bool {
@@ -1129,9 +1134,8 @@ pub enum Rejection {
     /// The round has not started: only friendly spells may be cast in its
     /// preparation phase, and no attack (ADR 0119).
     Preparation,
-    /// The attack input of a class with a weapon where weapons do not
-    /// swing: a hub world, or a world with auto attacks turned off (ADR
-    /// 0125).
+    /// The attack input of a class with a weapon where auto attacks are
+    /// turned off (ADR 0125; a client's replay).
     NoSwings,
 }
 /// What happened to a ground anchor (ADR 0117).
@@ -1674,8 +1678,9 @@ pub struct Arena {
     /// replay with the same seed rolls the same. Fixed per match like the
     /// layout, so not part of the state hash. 0 unless set.
     seed: u64,
-    /// Whether weapons swing (ADR 0099): always in a match, and a hub
-    /// world's pets (its players never swing); a client replaying its own
+    /// Whether weapons swing (ADR 0099): always on a server, in a match
+    /// and in a hub world (where a player's weapon goes only to an enemy
+    /// the player chose); a client replaying its own
     /// movement turns them off, as it strips casts, so a replay never
     /// predicts swing damage or a kill. Not part of the state hash.
     auto_attacks: bool,
@@ -1801,8 +1806,9 @@ impl Arena {
             slots: Vec::with_capacity(MAX_ROSTER),
             next_id: 1,
             seed: 0,
-            // Players never swing in the hub (ADR 0099): it has no fights
-            // to start. Their pets do (ADR 0110 amended, 2026-12-15).
+            // Pets swing here (ADR 0110 amended, 2026-12-15), and players
+            // at a training enemy they chose (ADR 0099 amended,
+            // 2026-12-18).
             auto_attacks: true,
             replaying: false,
         };
@@ -2868,8 +2874,9 @@ fn count_players(slots: &[Slot]) -> usize {
 /// them, training enemies on the ground with no cast, and nothing aimed at
 /// a vacant slot. Pets (ADR 0110 amended): a fighter is a summon exactly
 /// when its slot is a pet's, owned by a player's slot, never waiting to
-/// stand up, each player within their limit; only a pet is engaged (its
-/// claws, at an enemy), and no order or focus names a vacant slot. Shared
+/// stand up, each player within their limit; only a pet (its claws) or a
+/// player (a weapon, at an enemy it chose, ADR 0099 amended) is engaged,
+/// each with an enemy, and no order or focus names a vacant slot. Shared
 /// with the wire decoder.
 pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) -> bool {
     if next_id == 0
@@ -2891,10 +2898,11 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
         if !fighter.is_valid(fighters.len()) || pet != fighter.unit.is_some() {
             return false;
         }
-        // Players never swing in the hub (ADR 0099); a pet's claws are at
-        // an enemy.
+        // A pet's claws are at an enemy, and so is a player's weapon, at
+        // one it chose: it never picks one here (ADR 0099 amended).
         if let Some(engaged) = fighter.engaged
-            && (!pet || friendly(slots, actor, engaged.actor) != Some(false))
+            && (friendly(slots, actor, engaged.actor) != Some(false)
+                || !(pet || (slot.occupant == Occupant::Player && engaged.chosen)))
         {
             return false;
         }
@@ -3150,9 +3158,10 @@ impl Arena {
     /// Whether `actor`'s cast of `spell` at `target` would be free of its
     /// cooldown now (ADR 0114: `free_at_aura`, Shade Pact's Shadeslip),
     /// neither waiting for it nor starting it. An action bar shows such a
-    /// spell ready. The ledger is never on the wire (ADR 0114): a network
-    /// client puts the free casts it saw spent on its rebuilt fighter
-    /// (`Session::spent_free_casts`), or this cannot see them.
+    /// spell ready. The ledger is in no snapshot (ADR 0114): a network
+    /// client puts the free casts it saw spent, or was told of on joining
+    /// again, on its rebuilt fighter (`Session::spent_free_casts`), or
+    /// this cannot see them.
     pub fn is_free_cast(&self, actor: usize, spell: SpellId, target: Option<usize>) -> bool {
         free_cast(&self.fighters, actor, spell, target).is_some()
     }
@@ -3314,13 +3323,16 @@ impl Arena {
 
     /// Why `actor`'s weapon may not engage `target` now (ADR 0125), or
     /// `None`: it must stand, the round must be on (not over, not in its
-    /// preparation phase), weapons must swing here (not a hub, auto attacks
-    /// on), and `target` must be a living enemy it may target and see past
+    /// preparation phase), weapons must swing here (auto attacks on), only
+    /// a player acts in a hub world, and `target` must be a living enemy it may target and see past
     /// stealth. Reach and sight are not judged: the swings wait for them
     /// (ADR 0099).
     pub fn engagement_refusal(&self, actor: usize, target: usize) -> Option<Rejection> {
         let fighter = self.fighters.get(actor)?;
-        if fighter.health == 0 || fighter.unit.is_some() {
+        if fighter.health == 0
+            || fighter.unit.is_some()
+            || (self.rules == Rules::Hub && self.slots[actor].occupant != Occupant::Player)
+        {
             return Some(Rejection::InvalidActor);
         }
         if self.result.is_some() {
@@ -3329,7 +3341,7 @@ impl Arena {
         if self.preparing() {
             return Some(Rejection::Preparation);
         }
-        if !self.auto_attacks || self.rules == Rules::Hub {
+        if !self.auto_attacks {
             return Some(Rejection::NoSwings);
         }
         let Some(enemy) = self.fighters.get(target) else {
@@ -4069,6 +4081,23 @@ impl Arena {
                 }
                 other => other,
             };
+            // An auto attack follows its player's selection (ADR 0099
+            // amended): to the enemy it selects now, and off with nobody
+            // it may attack selected. Selecting alone never turns it on. After
+            // the attack input: inputs folded into one tick leave the last
+            // selection standing.
+            if let Some(selected) = input.selected
+                && let Some(engaged) = self.fighters[actor].engaged
+                && self.fighters[actor].unit.is_none()
+                && selected != Some(engaged.actor)
+            {
+                self.fighters[actor].engaged = selected
+                    .filter(|&target| self.engagement_refusal(actor, target).is_none())
+                    .map(|target| Engaged {
+                        actor: target,
+                        chosen: true,
+                    });
+            }
             let (spell, target, point, rewind_ticks, buffer_ticks) = match action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
@@ -4163,6 +4192,21 @@ impl Arena {
                     target,
                     point,
                 });
+                // A press at the selected enemy turns the auto attack on at
+                // once (ADR 0099): the spell may fire on a tick with no
+                // input, which says nothing of the selection.
+                if self.auto_attacks
+                    && class_kit(self.fighters[actor].class).auto_attack.is_some()
+                    && !spell.spell().applies_breakable_control()
+                    && input.selected == Some(target)
+                    && let Some(enemy) = target
+                    && self.engagement_refusal(actor, enemy).is_none()
+                {
+                    self.fighters[actor].engaged = Some(Engaged {
+                        actor: enemy,
+                        chosen: true,
+                    });
+                }
                 continue;
             }
             if let Err(reason) = self.fighters[actor].movement_gate(spell) {
@@ -4245,25 +4289,37 @@ impl Arena {
                     )
                 }
             });
-            // A spell cast at an enemy engages a weapon with it (ADR 0099),
-            // unless it applies a control damage breaks (an incapacitate):
-            // then the weapon is engaged with nobody, so the fighter's own
-            // swings do not break it, and picks an enemy by itself.
+            // A spell cast at an enemy turns the auto attack on at it (ADR
+            // 0099), if it is the one the player has selected: a buffered
+            // spell may fire after the player turned elsewhere. One that
+            // applies a control damage breaks (an incapacitate) turns it
+            // off instead, so the fighter's own swings do not break it.
+            let pressed = matches!(
+                action,
+                Some(CastAction::Cast { .. } | CastAction::CastAt { .. })
+            );
             let engage = (self.auto_attacks
-                && self.rules == Rules::Match
                 && class_kit(self.fighters[actor].class).auto_attack.is_some())
-            .then(|| {
-                target_ctx
-                    .as_ref()
-                    .filter(|seen| !seen.is_friendly)
-                    .map(|seen| {
-                        (!spell.spell().applies_breakable_control()).then_some(Engaged {
-                            actor: seen.id,
-                            chosen: true,
-                        })
-                    })
-            })
-            .flatten();
+            .then_some(target_ctx.as_ref())
+            .flatten()
+            .filter(|seen| !seen.is_friendly)
+            .and_then(|seen| {
+                let aimed = match input.selected {
+                    Some(selected) => selected == Some(seen.id),
+                    None => pressed,
+                };
+                if spell.spell().applies_breakable_control() {
+                    let engaged = self.fighters[actor].engaged;
+                    engaged
+                        .is_some_and(|engaged| engaged.actor == seen.id)
+                        .then_some(None)
+                } else {
+                    aimed.then_some(Some(Engaged {
+                        actor: seen.id,
+                        chosen: true,
+                    }))
+                }
+            });
             // A two-sided spell is hostile at an enemy only (ADR 0106).
             let at_enemy = target_ctx.as_ref().is_some_and(|seen| !seen.is_friendly);
             // A spell that needs the caster's summons (ADR 0110) is refused
@@ -4602,13 +4658,14 @@ impl Arena {
         }
 
         // 4s. Auto attacks (ADR 0099): every fighter whose class has a weapon
-        // and whose timer is ready swings at its engaged enemy, or else the
-        // nearest living enemy in melee reach and sight under no control a
-        // swing would break, against the same pre-damage state, unless it is
-        // casting after this tick's casts, disarmed or out of control. A
-        // chosen enemy under such a control (anyone's) pauses the swings,
-        // still engaged (the user's decision, 2026-12-12). Nobody swings
-        // before the round starts (ADR 0119).
+        // and whose timer is ready swings at the enemy it is engaged with
+        // (its player's auto attack is on at it, or a summon's AI chose it)
+        // and at no other (a summon with nobody to go for strikes the
+        // nearest in reach), against the same pre-damage state, unless it is
+        // casting after this tick's casts, disarmed or out of control. An
+        // enemy under a control a swing would break (anyone's) pauses the
+        // swings, still engaged (the user's decision, 2026-12-12). Nobody
+        // swings before the round starts (ADR 0119).
         if self.auto_attacks && !preparing {
             let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
             let state = Before {
@@ -4640,8 +4697,6 @@ impl Arena {
                                 &def.categories,
                             )
                         }
-                        // A hub world's players never swing (ADR 0099).
-                        None if self.rules == Rules::Hub => continue,
                         None => match before.class_kit().auto_attack {
                             Some(attack) => (
                                 attack.swing_ticks,
@@ -4676,36 +4731,36 @@ impl Arena {
                 {
                     continue;
                 }
-                // A summon swings only at the enemy its AI chose, while
-                // it has one (ADR 0110): none it passes on the way.
-                let aim = before
-                    .unit
-                    .and(self.fighters[actor].engaged)
-                    .map(|engaged| engaged.actor);
-                let candidates = (0..count)
-                    .filter(|&other| other != actor && aim.is_none_or(|aim| aim == other))
-                    .filter_map(|other| {
-                        target_context(pre_combat, &self.slots, &self.layout, actor, other)
-                    })
-                    .map(|seen| Candidate {
-                        actor: seen.id,
+                let aim = self.fighters[actor].engaged.map(|engaged| engaged.actor);
+                let in_reach = |target: usize| {
+                    let seen = target_context(pre_combat, &self.slots, &self.layout, actor, target)
+                        .filter(|_| target != actor)?;
+                    let aimed = Candidate {
                         friendly: seen.is_friendly,
                         alive: seen.health > 0,
                         distance_squared: seen.distance_squared,
                         in_sight: seen.has_line_of_sight,
-                        // A summon leaves alone what its owner holds under
-                        // a fear or an incapacitate (ADR 0110).
+                        // A summon leaves alone what its owner holds under a
+                        // fear or an incapacitate (ADR 0110).
                         breakable: seen.auras.under_breakable_control()
                             || owner.is_some_and(|owner| {
-                                crate::summons::held_by(&pre_combat[seen.id], owner)
+                                crate::summons::held_by(&pre_combat[target], owner)
                             }),
                         untargetable: seen.untargetable,
-                    });
-                let Some(engaged) = swing_target(candidates, reach, self.fighters[actor].engaged)
-                else {
+                    };
+                    swing_reaches(aimed, reach).then_some((seen.distance_squared, target))
+                };
+                let target = match aim {
+                    Some(target) => in_reach(target),
+                    // A summon its AI sends at nobody (a guard, ADR 0110)
+                    // strikes the nearest enemy in reach, ties to the lowest
+                    // actor. A player's weapon never picks.
+                    None if before.unit.is_some() => (0..count).filter_map(in_reach).min(),
+                    None => None,
+                };
+                let Some((_, target)) = target else {
                     continue;
                 };
-                let target = engaged.actor;
                 // An immune target or a parry facing the swing takes
                 // nothing (ADR 0104); else a swing is a Physical blow
                 // (ADR 0103) without passives (a summon's, of its kind's
@@ -4745,7 +4800,10 @@ impl Arena {
                 // (ADR 0108).
                 let fighter = &mut self.fighters[actor];
                 fighter.swing_remaining = swing_ticks;
-                fighter.engaged = Some(engaged);
+                fighter.engaged = fighter.engaged.or(Some(Engaged {
+                    actor: target,
+                    chosen: false,
+                }));
             }
         }
 
@@ -5742,6 +5800,17 @@ impl Arena {
             }
         }
 
+        // An auto attack ends with its enemy (ADR 0099): not on whoever the
+        // player selects next, nor on this one standing up again.
+        for actor in 0..self.fighters.len() {
+            if self.fighters[actor].unit.is_none()
+                && let Some(engaged) = self.fighters[actor].engaged
+                && self.fighters[engaged.actor].health == 0
+            {
+                self.fighters[actor].engaged = None;
+            }
+        }
+
         if self.rules == Rules::Hub {
             // A hub world never ends; the fallen stand up again later.
             self.count_the_fallen();
@@ -6541,12 +6610,7 @@ impl Arena {
                     to,
                 });
             }
-            Moving::Teleport {
-                to,
-                face,
-                used,
-                grounded,
-            } => {
+            Moving::Teleport { to, face, used } => {
                 let full = distance(from, to);
                 let Some(share) = allowed(full, &mut self.fighters, events) else {
                     return;
@@ -6569,19 +6633,7 @@ impl Arena {
                     }
                 };
                 let fighter = &mut self.fighters[moved];
-                fighter.position = to;
-                fighter.momentum = Position { x: 0, z: 0 };
-                fighter.motion = None;
-                // A grounded teleport lands on the floor there (the user's
-                // request, 2026-12-15: Shadeslip): a jump ends as on any
-                // landing, so the unit may jump again on the next tick.
-                // Otherwise it keeps its height and rise or fall. One still
-                // on the floor keeps a jump pressed this tick (its rise
-                // starts in this tick's fall step).
-                if grounded && fighter.height > 0 {
-                    fighter.height = 0;
-                    fighter.vertical_velocity = 0;
-                }
+                put_down(fighter, to);
                 if let Some(face) = face {
                     fighter.facing = face;
                 }
@@ -6606,9 +6658,7 @@ impl Arena {
                 }
                 for (who, from, to) in [(unit, mine, from), (with, from, mine)] {
                     let fighter = &mut self.fighters[who];
-                    fighter.position = to;
-                    fighter.momentum = Position { x: 0, z: 0 };
-                    fighter.motion = None;
+                    put_down(fighter, to);
                     events.push(ArenaEvent::Displaced {
                         actor,
                         target: who,
@@ -6991,6 +7041,8 @@ pub fn valid_engagements(fighters: &[Combatant]) -> bool {
 /// cast neither waits for the cooldown nor starts it, so it is free
 /// whether or not the spell is cooling down (amended 2026-12-16, the
 /// user's decision: a ready Shadeslip to a pacted ally started it).
+/// An aura with no time left, gone as the next tick steps, frees nothing:
+/// the mark of a free cast spent on it has already run out.
 /// `Some((target, the aura's time left))`.
 fn free_cast(
     fighters: &[Combatant],
@@ -7009,7 +7061,7 @@ fn free_cast(
         .get(target)?
         .auras
         .iter()
-        .filter(|aura| aura.spell == of && aura.caster == actor)
+        .filter(|aura| aura.spell == of && aura.caster == actor && aura.remaining_ticks > 0)
         .map(|aura| aura.remaining_ticks)
         .max()?;
     let spent = fighter.ledger.holds(|entry| {
@@ -8025,6 +8077,21 @@ struct QueuedMove {
     what: Moving,
 }
 
+/// Puts `fighter` at `to` at once (a teleport or a swap, ADR 0106): on the
+/// floor there, out of any jump and any timed move, so it may jump again
+/// on the next tick (the user's requests, 2026-12-15 for Shadeslip and
+/// 2026-12-18 for every other). One still on the floor keeps a jump
+/// pressed this tick: its rise starts in this tick's fall step.
+fn put_down(fighter: &mut Combatant, to: Position) {
+    fighter.position = to;
+    fighter.momentum = Position { x: 0, z: 0 };
+    fighter.motion = None;
+    if fighter.height > 0 {
+        fighter.height = 0;
+        fighter.vertical_velocity = 0;
+    }
+}
+
 /// What a [`QueuedMove`] does.
 #[derive(Clone, Copy, Debug)]
 enum Moving {
@@ -8039,13 +8106,11 @@ enum Moving {
     /// An instant move to `to` (reached from where it starts or from its
     /// anchor, so never inside a wall), turning to `face`. Onto `used`,
     /// `(owner, anchor as the tick began)`, a ground anchor its spell may
-    /// consume once the unit has moved (ADR 0117). `grounded`: it lands
-    /// on the floor, out of any jump (the user's request, 2026-12-15).
+    /// consume once the unit has moved (ADR 0117).
     Teleport {
         to: Position,
         face: Option<u16>,
         used: Option<(usize, crate::anchors::Anchor)>,
-        grounded: bool,
     },
     /// The unit and `with` trade places.
     Swap { with: usize },
@@ -9040,7 +9105,6 @@ fn forced_move(
                 to: used.1.centre,
                 face: None,
                 used: Some(used),
-                grounded: false,
             })
         }
         SpellEffect::TeleportTarget { offset_mm, .. } => {
@@ -9050,7 +9114,6 @@ fn forced_move(
                 to,
                 face: None,
                 used: None,
-                grounded: false,
             })
         }
         _ => None,
@@ -9151,7 +9214,6 @@ fn queue_caster_move(
             to,
             distance_mm,
             offset_mm,
-            grounded,
             ..
         } => match to {
             TeleportTo::Point => {
@@ -9162,14 +9224,12 @@ fn queue_caster_move(
                     to: point,
                     face: None,
                     used: None,
-                    grounded,
                 }
             }
             TeleportTo::Forward => Moving::Teleport {
                 to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
                 face: None,
                 used: None,
-                grounded,
             },
             // To the newest anchor found (ADR 0117: Stepthrough), else
             // forward as far as walls let it, if the data says how far.
@@ -9188,14 +9248,12 @@ fn queue_caster_move(
                             to: used.1.centre,
                             face: None,
                             used: Some(used),
-                            grounded,
                         }
                     }
                     None if distance_mm > 0 => Moving::Teleport {
                         to: travel(before.layout, at, along(at, facing, i64::from(distance_mm))),
                         face: None,
                         used: None,
-                        grounded,
                     },
                     None => return,
                 }
@@ -9220,7 +9278,6 @@ fn queue_caster_move(
                     to: landing,
                     face,
                     used: None,
-                    grounded,
                 }
             }
             // Beside the caster's companion (ADR 0111), as beside an ally.
@@ -9238,7 +9295,6 @@ fn queue_caster_move(
                     to: landing,
                     face: None,
                     used: None,
-                    grounded,
                 }
             }
         },
@@ -11123,6 +11179,7 @@ mod tests {
             action: ActorInput::pulse(1),
             rewind_ticks: 0,
             cast_buffer_ticks: 0,
+            selected: None,
         };
         assert_eq!(
             a.advance(&[input]),

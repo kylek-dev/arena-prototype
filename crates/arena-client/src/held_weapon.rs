@@ -7,14 +7,17 @@
 //! one goes empty-handed (the user's decision 2026-12-13; until then every
 //! kit held the greatsword, ADR 0053).
 //! Weapon GLBs are built in the hand socket's own frame, so each is
-//! parented there with an identity transform and follows every clip.
+//! parented there and follows every clip: as built, or seated in a hand that
+//! closes on it (`weapon_hold`, ADR 0140).
 //! Presentation only: no combat rules.
 use std::collections::HashMap;
 
-use arena_sim::classes::Class;
+use arena_sim::{arena::Combatant, classes::Class};
 use bevy::prelude::*;
 
-use crate::{appearance::KitInstance, spell_vfx::registry::Registry};
+use crate::{
+    appearance::KitInstance, network::Session, spell_vfx::registry::Registry, weapon_hold,
+};
 
 /// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
 /// shipped by prepare_weapon.py (the registry names it).
@@ -84,7 +87,8 @@ const BACK_PAIR: [BackPose; 2] = [
     },
 ];
 
-/// The local player's sheath state, from the browser's sheath keybind.
+/// The local player's sheath state, from the browser's sheath keybind. A
+/// spectator has none: actor 0 is somebody else there.
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sheathed(pub bool);
 
@@ -99,6 +103,39 @@ pub struct HeldWeapon {
     model: String,
     hand: Entity,
     back: Option<Entity>,
+    /// Where it sits in the hand socket, and the joints that hold it there.
+    seat: Transform,
+    joints: Vec<(Entity, weapon_hold::Joint)>,
+}
+
+impl HeldWeapon {
+    /// The joints that hold it while it hangs from `socket`.
+    pub fn closed(&self, socket: Entity) -> &[(Entity, weapon_hold::Joint)] {
+        if socket == self.hand {
+            &self.joints
+        } else {
+            &[]
+        }
+    }
+
+    #[cfg(test)]
+    pub fn test(
+        hand: Entity,
+        back: Option<Entity>,
+        seat: Transform,
+        joints: Vec<(Entity, weapon_hold::Joint)>,
+    ) -> Self {
+        Self {
+            actor: 0,
+            side: Hand::Right,
+            paired: true,
+            model: String::new(),
+            hand,
+            back,
+            seat,
+            joints,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,9 +145,10 @@ pub enum Carry {
 }
 
 /// Only the local player (actor 0) can sheathe: other fighters' sheath state
-/// is not sent over the network, so they hold the sword drawn.
-pub fn carry(actor: usize, sheathed: bool, has_back: bool) -> Carry {
-    if actor == 0 && sheathed && has_back {
+/// is not sent over the network, so they hold the sword drawn. An `engaged`
+/// one has it in hand whatever it chose.
+pub fn carry(actor: usize, sheathed: bool, engaged: bool, has_back: bool) -> Carry {
+    if actor == 0 && sheathed && !engaged && has_back {
         Carry::Back
     } else {
         Carry::Hand
@@ -136,8 +174,21 @@ pub fn back_transform(side: Hand, paired: bool) -> Transform {
         .with_rotation(Quat::from_mat3(&(hung * roll)))
 }
 
-pub fn read(mut sheathed: ResMut<Sheathed>) {
-    sheathed.set_if_neq(Sheathed(crate::platform::read_sheathed()));
+/// Whether `actor` is engaged with an enemy (ADR 0099), by the roster the
+/// client draws.
+fn engaged(roster: &[Combatant], actor: usize) -> bool {
+    roster
+        .get(actor)
+        .is_some_and(|fighter| fighter.engaged.is_some())
+}
+
+pub fn read(net: Res<crate::Net>, mut sheathed: ResMut<Sheathed>) {
+    let chosen = crate::platform::read_sheathed();
+    sheathed.set_if_neq(own_choice(net.session.as_ref(), chosen));
+}
+
+pub(crate) fn own_choice(session: Option<&Session>, chosen: bool) -> Sheathed {
+    Sheathed(chosen && !session.is_some_and(Session::is_spectator))
 }
 
 /// Sockets of `side` that still need a weapon: holding none yet.
@@ -232,7 +283,11 @@ pub fn attach(
             let Some(path) = wanted(&practice, instance.actor, side) else {
                 continue;
             };
+            let hold = weapon_hold::hold(path, &instance.path, side);
+            let seat = hold.map_or(Transform::IDENTITY, weapon_hold::Hold::seat);
             for hand in sockets_to_fill(side, sockets.iter().copied(), &holding) {
+                let joints =
+                    hold.map_or_else(Vec::new, |hold| hold.joints(side, sockets.iter().copied()));
                 let handle = scenes
                     .entry(path.to_owned())
                     .or_insert_with(|| {
@@ -242,7 +297,7 @@ pub fn attach(
                 commands.entity(hand).with_children(|parent| {
                     parent.spawn((
                         WorldAssetRoot(handle),
-                        Transform::IDENTITY,
+                        seat,
                         Visibility::Inherited,
                         HeldWeapon {
                             actor: instance.actor,
@@ -251,6 +306,8 @@ pub fn attach(
                             model: path.to_owned(),
                             hand,
                             back,
+                            seat,
+                            joints,
                         },
                     ));
                 });
@@ -259,19 +316,23 @@ pub fn attach(
     }
 }
 
-/// Move each weapon to its hand or the back as its fighter's sheath state says.
+/// Move each weapon to its hand or the back as its fighter's engagement and
+/// sheath state say.
 pub fn place(
     mut commands: Commands,
     sheathed: Res<Sheathed>,
+    practice: Res<crate::Practice>,
     mut weapons: Query<(Entity, &HeldWeapon, &ChildOf, &mut Transform)>,
 ) {
     for (entity, weapon, parent, mut transform) in &mut weapons {
-        let (socket, wanted) = match carry(weapon.actor, sheathed.0, weapon.back.is_some()) {
+        let engaged = engaged(practice.arena.fighters(), weapon.actor);
+        let has_back = weapon.back.is_some();
+        let (socket, wanted) = match carry(weapon.actor, sheathed.0, engaged, has_back) {
             Carry::Back => (
                 weapon.back.unwrap_or(weapon.hand),
                 back_transform(weapon.side, weapon.paired),
             ),
-            Carry::Hand => (weapon.hand, Transform::IDENTITY),
+            Carry::Hand => (weapon.hand, weapon.seat),
         };
         if parent.parent() != socket {
             commands.entity(entity).insert(ChildOf(socket));
@@ -440,10 +501,28 @@ mod tests {
 
     #[test]
     fn only_the_local_player_sheathes_and_only_with_a_back_socket() {
-        assert_eq!(carry(0, true, true), Carry::Back);
-        assert_eq!(carry(0, false, true), Carry::Hand);
-        assert_eq!(carry(0, true, false), Carry::Hand);
-        assert_eq!(carry(3, true, true), Carry::Hand);
+        assert_eq!(carry(0, true, false, true), Carry::Back);
+        assert_eq!(carry(0, false, false, true), Carry::Hand);
+        assert_eq!(carry(0, true, false, false), Carry::Hand);
+        assert_eq!(carry(3, true, false, true), Carry::Hand);
+    }
+
+    #[test]
+    fn an_engaged_enemy_draws_the_weapons_for_as_long_as_it_lasts() {
+        let gladiator = Class::from_id("gladiator").unwrap();
+        let at = arena_sim::arena::Position { x: 0, z: 0 };
+        let mut roster = vec![Combatant::of_class(gladiator, at, 0); 2];
+        let carried = |roster: &[Combatant]| carry(0, true, engaged(roster, 0), true);
+        assert_eq!(carried(&roster), Carry::Back);
+        roster[0].engaged = Some(arena_sim::arena::Engaged {
+            actor: 1,
+            chosen: true,
+        });
+        assert_eq!(carried(&roster), Carry::Hand);
+        roster[0].engaged = None;
+        assert_eq!(carried(&roster), Carry::Back);
+        // A weapon whose fighter left the roster is nobody's fight.
+        assert!(!engaged(&roster, 9));
     }
 
     #[test]

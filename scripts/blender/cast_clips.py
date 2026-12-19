@@ -396,7 +396,9 @@ def reduce(times, q, tolerance):
     return keep
 
 
-def write(kit, clips, path):
+def write(kit, clips, path, only=None, generator='cast_clips.py',
+          copyright='Casting clips: MIT, see LICENSE.txt. Joint names and rest pose of the kit.'):
+    """Writes `clips` as a library without a mesh. `only` names, for a clip, the joints it moves (else all)."""
     nodes, views, accessors, blob = [], [], [], bytearray()
     where = {i: n for n, i in enumerate(kit.order)}
     for i in kit.order:
@@ -435,6 +437,8 @@ def write(kit, clips, path):
             channels.append({'sampler': len(samplers) - 1, 'target': {'node': node, 'path': target}})
 
         for i in kit.order:
+            if only and name in only and kit.name[i] not in only[name]:
+                continue
             p = kit.parent.get(i)
             local = [w[i] if p not in w else np.linalg.inv(w[p]) @ w[i] for w in poses]
             q = np.array([mat_to_quat(m[:3, :3]) for m in local])
@@ -448,8 +452,8 @@ def write(kit, clips, path):
             if kit.name[i] == 'pelvis':
                 track(where[i], 'translation', times, np.array([m[:3, 3] for m in local], np.float32), 5126)
         animations.append({'name': name, 'channels': channels, 'samplers': samplers})
-    doc = {'asset': {'version': '2.0', 'generator': 'Pitborn scripts/blender/cast_clips.py',
-                     'copyright': 'Casting clips: MIT, see LICENSE.txt. Joint names and rest pose of the kit.'},
+    doc = {'asset': {'version': '2.0', 'generator': f'Pitborn scripts/blender/{generator}',
+                     'copyright': copyright},
            'scene': 0, 'scenes': [{'name': kit.id, 'nodes': [where[kit.order[0]]]}], 'nodes': nodes,
            'animations': animations, 'accessors': accessors, 'bufferViews': views,
            'buffers': [{'byteLength': len(blob) + (-len(blob) % 4)}]}
@@ -640,4 +644,5 @@ def main():
                     option('--views', 'game,shoulder,front,side').split(','), only)
 
 
-main()
+if __name__ == '__main__':
+    main()

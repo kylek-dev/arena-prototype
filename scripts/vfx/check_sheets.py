@@ -46,7 +46,7 @@ def main() -> None:
         layer = layers[k * n:(k + 1) * n]
         across = np.abs(layer[:, 0] - layer[:, -1]).mean() / max(np.abs(np.diff(layer, axis=1)).mean(), 1e-6)
         down = np.abs(layer[0] - layer[-1]).mean() / max(np.abs(np.diff(layer, axis=0)).mean(), 1e-6)
-        if name in ("noise", "glass", "ribbon-fire", "ribbon-energy", "energy", "rough-glass", "torn-rim", "broken-pane"):
+        if name in ("noise", "glass", "ribbon-fire", "ribbon-energy", "ribbon-ink", "rough-glass", "broken-pane"):
             print(f"{name}: seam against an ordinary step, across {across:.2f}, down {down:.2f}")
         edge = max(layer[:2, :, 3].max(), layer[-2:, :, 3].max())
         if name not in ("noise", "glass", "rough-glass", "broken-pane") and edge > 0:

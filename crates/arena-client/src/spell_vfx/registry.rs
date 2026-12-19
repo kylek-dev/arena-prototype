@@ -283,7 +283,7 @@ impl Body {
     /// gestures, whose hand is [`Body::hand`].
     pub fn grip(&self, clip: Option<ClipName>) -> Option<Grip> {
         match clip? {
-            ClipName::Attack | ClipName::Cast => None,
+            ClipName::Attack | ClipName::Cast | ClipName::DaggerSlash => None,
             ClipName::CastThrow => Some(self.hands.cast_throw),
             ClipName::CastHeavy => Some(self.hands.cast_heavy),
             ClipName::CastCrush => Some(self.hands.cast_crush),
@@ -373,6 +373,9 @@ pub(crate) enum ClipName {
     CastHeavy,
     /// Both hooked hands slam shut.
     CastCrush,
+    /// A weapon swing's own move (`swing_clip`, ADR 0139): the right dagger
+    /// across, both held low between swings.
+    DaggerSlash,
 }
 
 /// A weapon's arc around its wielder: swept once on an instant cast or a
@@ -413,8 +416,6 @@ pub(crate) struct CastPart {
 pub(crate) enum ProjectileShape {
     Orb,
     Shard,
-    /// A thrown blade: a short arc spinning flat about its flight.
-    Crescent,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -1131,6 +1132,17 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             errors.push(format!(
                 "{PATH}: ability `{}` names `vfx_id` `{id}`, which is not a look of `vfx`",
                 ability.id
+            ));
+        }
+        // Only an instant has nothing to show while it is cast.
+        if ability.cast_time_ms > 0
+            && let Some(id) = ability.vfx_id.as_deref()
+            && let Some(cast) = file.fx.get(id).and_then(|look| look.cast.as_ref())
+            && cast.emit.is_empty()
+        {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.cast` needs `emit`: `{}` takes {} ms to cast",
+                ability.id, ability.cast_time_ms
             ));
         }
     }

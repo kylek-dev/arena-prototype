@@ -645,6 +645,79 @@ fn a_spell_without_a_flight_is_heard_to_land_as_its_cast_completes() {
     assert!(heard.contains(&"fold-shut/hit-3"), "{heard:?}");
 }
 
+/// Hollow Rend puts Gloomscar on and Twinfang Cut starts it over: each
+/// press is one sound, and Gloomscar cast by itself has its own.
+#[test]
+fn an_aura_another_spell_lays_is_not_heard_beside_it() {
+    let named = SpellId::named;
+    let laid = |spell: &str, fresh: bool| {
+        let (actor, target, spell) = (ME, ENEMY, named(spell));
+        let (effect, duration_ticks) = (0, 300);
+        if fresh {
+            ArenaEvent::AuraApplied {
+                actor,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            }
+        } else {
+            ArenaEvent::AuraRefreshed {
+                actor,
+                target,
+                spell,
+                effect,
+                duration_ticks,
+            }
+        }
+    };
+    let cut = ArenaEvent::Hit {
+        actor: ME,
+        target: ENEMY,
+        damage: 1,
+        source: Source::Spell(named("twinfang_cut")),
+    };
+    for (events, only) in [
+        (
+            vec![laid("hollow_rend", true), laid("gloomscar", true)],
+            "hollow-rend/hit-2",
+        ),
+        (vec![cut, laid("gloomscar", false)], "twinfang-cut/hit-2"),
+        (vec![laid("gloomscar", true)], "gloomscar/hit-3"),
+    ] {
+        let mut round = Round::new();
+        round.apply(events);
+        assert_eq!(names(&round.hear()), [only]);
+    }
+}
+
+/// Umbral Double's shade repeats its owner's blow in the same tick: seen
+/// twice, heard once.
+#[test]
+fn a_mirrored_blow_is_heard_once() {
+    let cut = |actor| ArenaEvent::Hit {
+        actor,
+        target: ENEMY,
+        damage: 1,
+        source: Source::Spell(SpellId::named("twinfang_cut")),
+    };
+    let mut round = Round::new();
+    let mut fighters = round.practice.arena.fighters().to_vec();
+    let kind = arena_sim::spells::SummonId::named("umbral_shade").unwrap();
+    let nightblade = Class::from_id("nightblade").unwrap();
+    let at = (fighters[ENEMY].position, fighters[ME].facing);
+    fighters.push(arena_sim::arena::Combatant::summoned(
+        kind, ME, nightblade, at, 0,
+    ));
+    let layout = arena_map::colosseum().layout;
+    round.practice.arena = arena_sim::arena::Arena::restore(layout, 100, fighters, None).unwrap();
+    round.apply(vec![cut(ME), cut(2)]);
+    let struck = round.practice.vfx.moments.iter();
+    let struck = struck.filter(|moment| matches!(moment, Moment::Landed { .. }));
+    assert_eq!(struck.count(), 2, "the visuals draw both");
+    assert_eq!(names(&round.hear()), ["twinfang-cut/hit-2"]);
+}
+
 #[test]
 fn a_real_interrupt_cuts_the_charge() {
     let mut round = Round::new();
@@ -727,7 +800,7 @@ fn own_cues(list: &[(&str, &str)]) -> String {
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 11] = [
+const LASTING: [(&str, &str); 12] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -739,6 +812,7 @@ const LASTING: [(&str, &str); 11] = [
     ("spells.seam_collapse.crush", "sundering-lance/hit-crack-2"),
     ("anchors.tear.open", "sundering-lance/release-1"),
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
+    ("swings.nightblade.hit", "twinfang-cut/hit-2"),
 ];
 
 fn cues(list: &[(&str, &str)]) -> String {
@@ -1007,6 +1081,52 @@ fn each_fall_of_a_zone_is_heard_as_a_blow() {
     round.practice.hidden = vec![true, false];
     round.apply(vec![hit()]);
     assert_eq!(round.lasts(DRAWN).0, [""; 0]);
+}
+
+/// A weapon that connects is heard, one turned aside or of a unit nobody
+/// draws is not, and the shade's repeat of it is not heard beside it.
+#[test]
+fn a_swing_is_heard_as_it_connects() {
+    let swing = |target| ArenaEvent::Hit {
+        actor: ME,
+        target,
+        damage: 1,
+        source: Source::AutoAttack,
+    };
+    let nightblade = Class::from_id("nightblade").unwrap();
+    let mut round = Round::new();
+    round.practice = Practice::seated(&arena_map::colosseum(), vec![nightblade; 2]);
+    round.lasts(0.03);
+    round.apply(vec![swing(ENEMY)]);
+    assert_eq!(
+        round.lasts(0.03).0,
+        [sound_of("swings.nightblade.hit")],
+        "it connects"
+    );
+    // A link takes its share of the same blow: still one sound.
+    round.apply(vec![swing(ENEMY), swing(ENEMY)]);
+    assert_eq!(round.lasts(0.03).0.len(), 1);
+    round.apply(vec![ArenaEvent::Parried {
+        actor: ME,
+        target: ENEMY,
+        source: Source::AutoAttack,
+    }]);
+    assert!(round.lasts(0.03).0.is_empty(), "it is parried");
+    round.practice.hidden = vec![false, true];
+    round.apply(vec![swing(ENEMY)]);
+    assert!(round.lasts(0.03).0.is_empty(), "nobody is shown there");
+}
+
+#[test]
+fn a_weapons_cue_names_a_class_with_one() {
+    for (class, wanted) in [
+        ("necromancer", "has no weapon"),
+        ("nobody", "no class's id"),
+    ] {
+        let key = format!("swings.{class}.hit");
+        let errors = Sounds::parse(&own_cues(&[(&key, "twinfang-cut/hit-2")])).unwrap_err();
+        assert!(errors.join("\n").contains(wanted), "{errors:?}");
+    }
 }
 
 #[test]

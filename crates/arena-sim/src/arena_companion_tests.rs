@@ -264,6 +264,7 @@ fn a_heeling_companion_follows_and_bites_an_enemy_engaged_with_its_owner() {
     let hound = call_hound(&mut arena, 0);
     // The owner fights enemy 1 in weapon reach: the hound joins in.
     place(&mut arena, 1, 45_000, -28_500);
+    arena.fighters[1].engaged = crate::auto_attacks::on(0);
     cast(&mut arena, 0, "test_cleave", 1);
     let events = idle(&mut arena, 120);
     assert!(!hits(&events, hound, 1).is_empty(), "the hound bit");

@@ -1204,7 +1204,8 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
         return;
     }
     let rot = if upright(e) {
-        0.0
+        // Rolled on the screen by its tilt (a cut lies as its blade went).
+        e.tilt
     } else {
         lerp(e.spin, 0.5) * d.clock + (d.seed % 628) as f32 / 100.0
     };

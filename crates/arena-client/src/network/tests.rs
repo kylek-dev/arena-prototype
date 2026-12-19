@@ -147,6 +147,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             action: InputFrame::pulse(0),
             view_tick: 0,
             cast_buffer: 0,
+            target: None,
         }))
     );
     // Non-Pulse spells translate local target indices through seat ordering
@@ -161,6 +162,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
                 spell: SpellId::named("rift_bolt"),
                 target: Some(1),
             }),
+            None,
             0.01,
         )
         .unwrap();
@@ -177,6 +179,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             },
             view_tick: 0,
             cast_buffer: 12,
+            target: None,
         }))
     );
     let mend = session
@@ -188,6 +191,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
                 spell: SpellId::named("mend"),
                 target: Some(0),
             }),
+            None,
             0.02,
         )
         .unwrap();
@@ -204,6 +208,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             },
             view_tick: 0,
             cast_buffer: 12,
+            target: None,
         }))
     );
     // A ground cast's point is a world position, sent as it is with the
@@ -221,6 +226,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
                 spell: SpellId::named("test_ground_blast"),
                 point,
             }),
+            None,
             0.025,
         )
         .unwrap();
@@ -234,12 +240,18 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             && arena_sim::arena::Position::from(sent) == point
     ));
     // A frame without a cast never carries the buffer.
+    // Every frame names the selected unit, the enemy here, by its server
+    // actor: an auto attack follows it (ADR 0099 amended).
     let idle = session
-        .input_action([0, 0], 0x4000, false, None, 0.03)
+        .input_action([0, 0], 0x4000, false, None, Some(1), 0.03)
         .unwrap();
     assert!(matches!(
         ClientMessage::decode(&idle),
-        Ok(ClientMessage::Input(InputFrame { cast_buffer: 0, .. }))
+        Ok(ClientMessage::Input(InputFrame {
+            cast_buffer: 0,
+            target: Some(0),
+            ..
+        }))
     ));
     // An acknowledgement 0.1 s later measures input latency.
     let mut server = Arena::practice(layout(), 1).unwrap();
@@ -731,6 +743,7 @@ fn forward() -> ActorInput {
         action: None,
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
+        selected: None,
     }
 }
 
@@ -822,6 +835,7 @@ fn nothing_is_predicted_while_waiting_and_a_new_socket_starts_over() {
         action: WireAction::None,
         view_tick: 0,
         cast_buffer: 0,
+        target: None,
     }
     .merge_into(&mut slot);
     server.advance(&[slot]);
@@ -1475,6 +1489,11 @@ fn spectator_session_keeps_server_order_never_sends_inputs_and_reports_spectator
         &layout(),
     );
     assert!(session.is_spectator());
+    // Fighter 0 is drawn as actor 0: the viewer's own weapons are not its.
+    let own = |session: Option<&Session>, chosen| crate::held_weapon::own_choice(session, chosen).0;
+    assert!(!own(Some(&session), true));
+    assert!(own(None, true) && own(Some(&Session::default()), true));
+    assert!(!own(None, false));
     assert!(!session.joined());
     assert!(session.input([1000, 0], 0, true, Some(1), 0.5).is_none());
     assert!(session.ping(0.5).is_some(), "spectators still measure RTT");
@@ -2252,6 +2271,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
                         spell: SpellId::named("test_cleave"),
                         target: Some(local),
                     }),
+                    Some(local),
                     0.01,
                 )
                 .unwrap();
@@ -2266,6 +2286,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
                 },
                 "seat {seat}, local {local}"
             );
+            assert_eq!(input.target, Some(expected), "seat {seat}, local {local}");
         }
         // Past the roster: nothing is sent.
         let sent = session
@@ -2277,6 +2298,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
                     spell: SpellId::named("test_cleave"),
                     target: Some(9),
                 }),
+                Some(9),
                 0.02,
             )
             .unwrap();
@@ -2284,6 +2306,7 @@ fn casts_at_summons_name_their_server_actors_from_either_seat() {
             panic!("an input frame");
         };
         assert_eq!(input.action, arena_protocol::WireAction::None);
+        assert_eq!(input.target, None);
     }
 }
 
@@ -2443,4 +2466,107 @@ fn a_new_connection_settles_once_its_first_snapshot_is_shown() {
         assert!(waited < 120, "it settles");
     }
     assert_eq!(session.view(0.0, now).unwrap().tick, server.tick());
+}
+
+/// The user, 2026-12-18: "Teleports drop you mid air, you should stay on
+/// the ground." The rules put a teleported player on the floor; the client
+/// draws it standing there at once, even where the way is too short for a
+/// correction to snap, instead of easing it down out of its jump.
+#[test]
+fn the_players_own_teleport_is_drawn_on_the_ground_at_once_however_short() {
+    use arena_protocol::{WireDisplacement, WireSpell};
+    let landing = |teleport: bool| {
+        let (mut session, mut server) = running_session();
+        // Into a jump: the server agrees with every input.
+        for seq in 1..=4u32 {
+            session
+                .input([0, 0], 0, seq == 1, None, f64::from(seq) / 30.0)
+                .unwrap();
+            server.advance(&[ActorInput {
+                jump: seq == 1,
+                facing: Some(0),
+                ..ActorInput::default()
+            }]);
+            session.receive(
+                &feed(1, vec![snapshot(&server, seq, vec![], &[true, true])]),
+                f64::from(seq) / 30.0,
+                &layout(),
+            );
+        }
+        assert!(session.own().unwrap().current.y > 0.5, "in the air");
+        // Then 1 m aside, on the floor.
+        let mut fighters = server.fighters().to_vec();
+        fighters[0].position.z += 1_000;
+        fighters[0].height = 0;
+        fighters[0].vertical_velocity = 0;
+        let mut server = Arena::restore(layout(), server.tick(), fighters, None).unwrap();
+        server.advance(&[]);
+        let moved = TickEvent {
+            tick: server.tick(),
+            event: WireEvent::Displaced {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named("test_blink"),
+                kind: WireDisplacement::Teleport,
+                from: [0, 0],
+                to: [0, 1_000],
+            },
+        };
+        let events = if teleport { vec![moved] } else { vec![] };
+        session.receive(
+            &feed(1, vec![snapshot(&server, 4, events, &[true, true])]),
+            0.2,
+            &layout(),
+        );
+        (session.own().unwrap(), place(&server.fighters()[0]))
+    };
+    let (own, at) = landing(true);
+    assert_eq!(at.y, 0.0);
+    for fraction in [0.0, 0.5, 1.0] {
+        assert_eq!(own.at(fraction), at);
+    }
+    // Without a teleport so short a correction eases, as before.
+    let (own, at) = landing(false);
+    assert!(own.at(1.0).y > 0.5);
+    assert_eq!(own.current, at);
+}
+
+/// The same in a hub world, by a real Shadeslip cast mid-jump from beside
+/// its landing.
+#[test]
+fn a_short_shadeslip_mid_jump_in_the_hub_is_drawn_on_the_ground_at_once() {
+    let slip = SpellId::named("shadeslip");
+    let (world, me, dummy, mut session) = nightblade_hub();
+    let post = world.fighters()[dummy].clone();
+    let mut probe = world.clone();
+    let mut there = Session::default();
+    hub_tick(&mut probe, &mut there, me, Some((slip, dummy)));
+    let landing = probe.fighters()[me].position;
+    assert_ne!(landing, world.fighters()[me].position);
+    let mut fighters = world.fighters().to_vec();
+    // Half a metre further out than where it lands.
+    let out = |landing: i32, post: i32| landing + (landing - post) / 3;
+    fighters[me].position = arena_sim::arena::Position {
+        x: out(landing.x, post.position.x),
+        z: out(landing.z, post.position.z),
+    };
+    fighters[me].height = 1_000;
+    fighters[me].vertical_velocity = 60;
+    let mut world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    hub_tick(&mut world, &mut session, me, None);
+    assert!(session.own().unwrap().current.y > 0.5, "in the air");
+    hub_tick(&mut world, &mut session, me, Some((slip, dummy)));
+    let at = place(&world.fighters()[me]);
+    assert_eq!(world.fighters()[me].position, landing, "it landed");
+    assert_eq!(at.y, 0.0);
+    let own = session.own().unwrap();
+    for fraction in [0.0, 1.0] {
+        assert!((own.at(fraction) - at).length() < 1e-4, "{own:?} {at:?}");
+    }
 }

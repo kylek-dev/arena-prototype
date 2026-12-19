@@ -81,6 +81,7 @@ fn input(seq: u32, x: i16) -> InputFrame {
         action: WireAction::None,
         view_tick: 0,
         cast_buffer: 0,
+        target: None,
     }
 }
 
@@ -1185,4 +1186,115 @@ fn a_reconnect_with_another_look_shows_it() {
         world.players[0].member.appearance,
         Some(look("female", "black"))
     );
+}
+
+/// The user's report of 2026-12-18, "autoattacks don't work in the hub": a
+/// weapon class presses the attack input at a training enemy over the wire,
+/// is refused nothing, and the enemy is hit by its weapon in snapshots a
+/// client decodes (ADR 0099 amended).
+#[test]
+fn a_weapon_class_auto_attacks_a_training_enemy_over_the_wire() {
+    use arena_protocol::WireSource;
+    let mut world = world();
+    world.attach(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        None,
+        Some(arena_sim::classes::Class::Gladiator),
+    );
+    let slot = world.players[0].slot;
+    let (post, _) = arena_sim::hub::TRAINING_POSTS[0];
+    place(
+        &mut world,
+        slot,
+        arena_sim::arena::Position {
+            x: post.x,
+            z: post.z + 3_000,
+        },
+    );
+    world.resend_full(10);
+    world.receive(
+        10,
+        InputFrame {
+            action: WireAction::Attack { target: 0 },
+            target: Some(0),
+            ..input(1, 0)
+        },
+    );
+    let mut swings = 0;
+    for _ in 0..200 {
+        world.resend_full(10);
+        let snapshot = snapshot_for(&world.tick(), 10);
+        let frame = ServerMessage::Snapshot(snapshot.clone()).encode();
+        assert_eq!(
+            ServerMessage::decode(&frame),
+            Ok(ServerMessage::Snapshot(snapshot.clone()))
+        );
+        for event in &snapshot.events {
+            match event.event {
+                WireEvent::Rejected(reason) => panic!("refused: {reason:?}"),
+                WireEvent::Hit {
+                    actor,
+                    target: 0,
+                    source: WireSource::AutoAttack,
+                    ..
+                } if usize::from(actor) == slot => swings += 1,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(swings, 3, "every 3 s from the first tick, in 200 ticks");
+}
+
+/// ADR 0114 amended 2026-12-18: a connection that drops and comes back
+/// within the grace keeps its fighter, so it is told its spent free casts as
+/// in a match, but nothing at a unit it may no longer see.
+#[test]
+fn a_returning_player_hears_which_free_casts_it_already_spent() {
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let slip = SpellId::named("shadeslip");
+    let mut world = world();
+    world.attach(1, 10, None, Tags::default(), None, Some(Class::Nightblade));
+    join(&mut world, 2, 20);
+    let (me, ally) = (world.players[0].slot, world.players[1].slot);
+    for (seq, spell) in [(1, "shade_pact"), (2, "shadeslip")] {
+        world.receive(
+            10,
+            InputFrame {
+                action: WireAction::Cast {
+                    spell: arena_protocol::WireSpell::named(spell),
+                    target: Some(ally as u8),
+                },
+                ..input(seq, 0)
+            },
+        );
+        world.tick();
+    }
+    assert!(!world.arena().is_free_cast(me, slip, Some(ally)));
+    let told = |out: &[Out], conn| -> Vec<ServerMessage> {
+        sent(out, conn)
+            .into_iter()
+            .filter(|message| matches!(message, ServerMessage::FreeCastsSpent(_)))
+            .collect()
+    };
+    world.detach(10);
+    world.tick();
+    let out = world.attach(1, 11, None, Tags::default(), None, None);
+    let ticks = world.arena().fighters()[me].ledger.entries[0].ticks;
+    assert_eq!(
+        told(&out, 11),
+        vec![ServerMessage::FreeCastsSpent(vec![
+            arena_protocol::SpentFreeCast {
+                spell: slip.into(),
+                target: ally as u8,
+                ticks,
+            }
+        ])]
+    );
+    world.set_blocks(block_set([(1, 2)]));
+    let out = world.attach(1, 12, None, Tags::default(), None, None);
+    assert!(told(&out, 12).is_empty(), "a blocked player is not named");
 }

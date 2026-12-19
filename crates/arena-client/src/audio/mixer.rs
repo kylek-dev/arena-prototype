@@ -6,6 +6,7 @@
 //! A unit the viewer is not shown has no place here ([`Place`]), and without
 //! one nothing of it starts and what plays of it stops (ADR 0112).
 use arena_sim::anchors::AnchorKind;
+use arena_sim::classes::Class;
 use arena_sim::spells::SpellId;
 use bevy::math::Vec3;
 
@@ -22,6 +23,13 @@ pub(crate) enum Moment {
         unit: usize,
         from: Option<usize>,
         spell: SpellId,
+    },
+    /// A weapon swing of a player of `class` (its auto attack) is seen to
+    /// land on `unit`, struck by `from` when the viewer is shown who.
+    Struck {
+        unit: usize,
+        from: Option<usize>,
+        class: Class,
     },
     /// `spell` of `by`, when the viewer is shown who, took `unit` from
     /// `at` at once, and it came out where it is.
@@ -555,6 +563,13 @@ impl Mixer {
                 let who = share(sounds, me, from, Some(unit));
                 self.on_unit(sounds, frame, (spell, Kind::Hit), unit, who);
                 self.on_unit(sounds, frame, (spell, Kind::Aftermath), unit, who);
+            }
+            Moment::Struck { unit, from, class } => {
+                if let Some(at) = frame.shown(unit) {
+                    let who = share(sounds, me, from, Some(unit));
+                    let which = (Of::Swing(class), Kind::Hit);
+                    self.sound(sounds, frame, which, (Some(unit), at), who);
+                }
             }
             Moment::Passed {
                 unit,

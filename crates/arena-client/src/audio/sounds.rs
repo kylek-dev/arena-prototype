@@ -6,6 +6,7 @@ use std::ops::RangeInclusive;
 use std::sync::OnceLock;
 
 use arena_sim::anchors::{AnchorKind, flare_ticks};
+use arena_sim::classes::Class;
 use arena_sim::spells::{SpellEffect, SpellId};
 use serde::Deserialize;
 
@@ -29,6 +30,9 @@ struct File {
     /// By ground anchor kind's id.
     #[serde(default)]
     anchors: BTreeMap<String, AnchorCuesFile>,
+    /// A class's weapon, by class id.
+    #[serde(default)]
+    swings: BTreeMap<String, SwingCuesFile>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -134,6 +138,12 @@ struct AnchorCuesFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct SwingCuesFile {
+    hit: Option<CueFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CueFile {
     near: f32,
     far: f32,
@@ -187,6 +197,8 @@ const KINDS: usize = Kind::Close as usize + 1;
 pub(super) enum Of {
     Spell(SpellId),
     Anchor(AnchorKind),
+    /// The class's weapon: its auto attacks (ADR 0099).
+    Swing(Class),
 }
 
 /// One moment's sounds.
@@ -215,7 +227,7 @@ pub(super) struct Layer {
     pub slot: usize,
 }
 
-/// A spell's or an anchor kind's cues, by [`Kind`].
+/// A spell's, an anchor kind's or a weapon's cues, by [`Kind`].
 type Cues = [Option<Cue>; KINDS];
 
 /// The checked registry.
@@ -229,9 +241,10 @@ pub(super) struct Sounds {
     /// Every sound's name, and its length in seconds.
     pub names: Vec<String>,
     pub lengths: Vec<f32>,
-    /// By spell index, and by anchor kind.
+    /// By spell index, by anchor kind, and by class.
     cues: Vec<Cues>,
     anchors: Vec<Cues>,
+    swings: Vec<Cues>,
     /// How many layers there are in all.
     pub layers: usize,
 }
@@ -523,6 +536,19 @@ impl Sounds {
             ];
             anchors[kind.index()] = resolver.cues(&mut checks, &key, written);
         }
+        let mut swings: Vec<Cues> = Class::ALL.iter().map(|_| Cues::default()).collect();
+        for (id, written) in file.swings {
+            let key = format!("swings.{id}");
+            let Some(class) = Class::from_id(&id) else {
+                checks.0.push(format!("{key} is no class's id"));
+                continue;
+            };
+            if arena_sim::spells::class_kit(class).auto_attack.is_none() {
+                checks.0.push(format!("{key}: this class has no weapon"));
+            }
+            let written = [(Kind::Hit, "hit", written.hit)];
+            swings[usize::from(class.index())] = resolver.cues(&mut checks, &key, written);
+        }
         let Resolver { used, layers, .. } = resolver;
         for (name, used) in names.iter().zip(used) {
             if !used {
@@ -551,6 +577,7 @@ impl Sounds {
             lengths,
             cues,
             anchors,
+            swings,
             layers,
         })
     }
@@ -564,6 +591,7 @@ impl Sounds {
         let cues = match of {
             Of::Spell(spell) => self.cues.get(spell.index()),
             Of::Anchor(anchor) => self.anchors.get(anchor.index()),
+            Of::Swing(class) => self.swings.get(usize::from(class.index())),
         };
         cues?[kind as usize].as_ref()
     }

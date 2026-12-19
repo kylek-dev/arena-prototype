@@ -62,16 +62,34 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   human review.
 - **Looks and clips** (step e): every ability and the weapon swings draw a
   look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (steel
-  Blade arcs, violet-black and moonlit Umbral parts, Crescent Toss's
-  crescent flying out and back), and strikes and throws play the Attack
-  clip, the shadow techniques the Cast clip
-  ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  Nightblade group: 24 `[fx.*]` looks of the second generation, redone
+  2026-12-18,
+  [ADR 0132](../decisions/0132-cinematic-spell-vfx.md)); how they are meant
+  to read is in [How it looks](#how-it-looks).
   It holds a pair of curved daggers, the Moonlit Voidblade, one in each
-  hand (2026-12-18);
-  its missing clips (a one-handed slash, a throw, a stealth crouch, a
-  blink, a sprint, a crossed guard, a spin) are listed in
-  [ART-PRODUCTION.md](../ART-PRODUCTION.md). Pending human review.
+  hand (2026-12-18). Its weapon swings play a dagger slash of their own
+  ([ADR 0139](../decisions/0139-weapon-swings-from-captured-moves.md)), and
+  while they are drawn its fingers close on the grips
+  ([ADR 0140](../decisions/0140-hands-that-hold-the-weapon.md)).
+  Strikes and throws play the shared Attack clip and the
+  shadow techniques the Cast clip
+  ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md));
+  clips of its own were made and rejected by the user
+  ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)).
+  Pending human review.
+- **Shadows** (2026-12-18): in the Veil its own body, gear and daggers are
+  drawn dark and see-through
+  ([ADR 0112](../decisions/0112-stealth.md), amended), and Umbral Double's
+  shade is its owner's own body as a near-black shadow, which strikes as
+  its owner's blows are repeated
+  ([ADR 0111](../decisions/0111-companion-relays-and-mirror.md), amended).
+  Pending human review.
+- **Sounds** (2026-12-18): 28 sounds for its 22 abilities, one or two each
+  ([ADR 0135](../decisions/0135-game-audio.md)): dark breath, air and soft
+  hums, no metal. They were chosen by measurement and no one has heard
+  them; pending human review. A landed weapon swing is a realistic stab, the
+  user's pick (2026-12-18).
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (twelve placeholders added for
   the Veil, the shade, Shade Pact's share, Shadeslip's offset, Moonless
@@ -112,6 +130,50 @@ Veiled Nightblade cannot be targeted, starts the fight on its own terms, and
 can drop out of an in-progress fight to reset. Combined with Dread, which
 rewards attacks from Veil and from behind, it gives the class a rhythm no
 other kit has: hide, strike, vanish, strike again.
+
+## How it looks
+
+Two matters, and nothing borrowed from another class (no glass, no panes, no
+seams in the air: those are the Riftcaller's):
+
+- **Steel** (Blade): thin, cold strands, `night-12` to white, that sweep with
+  the hand and are gone in a fifth of a second. Never a solid crescent.
+- **Ink** (Umbral): black, torn, dragged upward like wet paper, its edge lit
+  `arcane-4` so it shows on the dark floor and the pale one alike. It covers
+  what is behind it (`blend = "alpha"`); it never glows.
+
+An ember seam is kept for the two killing blows, Quiet Severance and Dusk
+Verdict, and only they cast light. What is pressed all the time is small and
+over at once; what holds someone reads for as long as it holds. Control sits
+where it acts: a stun over the head, a fear at the back, a root at the feet,
+a silence at the throat, a blinding over the eyes. The left hand's swing is
+the right's in a mirror.
+
+| Ability | Reads as | Matter |
+|---|---|---|
+| Weapon swings | one strand across the target | steel |
+| Twinfang Cut | two short crossing cuts | steel |
+| Quiet Severance | one long level line, then a red seam torn open | steel, ink, ember |
+| Hollow Rend | a rising tear that drips into a pool (and Gloomscar's scar, which it also leaves) | ink |
+| Moonless Hour | a black sun with a torn rim over the head | ink, steel |
+| Umbral Double | the ink leaves the body and stands up beside the foe | ink |
+| Twilight Reel | strands all the way round | steel, ink |
+| Dusk Verdict | one red blade from above | ember, ink |
+| Severed Word | a short cut across the throat, its smoke choked off | steel, ink |
+| Hiltfall | a black weight into the floor, broken steel over the head | ink, steel |
+| Shroud the Eyes | torn cloth wound over the eyes | ink |
+| Nightburst | spikes of dark out along the floor, hands at the back | ink |
+| Crescent Toss | a thin blade out and back on a strand | steel |
+| Pinned Shadows | a dark stake, and the shadow gripping the feet | ink |
+| Become the Dark | the body sinks into standing ink | ink |
+| Crossed Blades | a worn cross of steel before the chest | steel, ink |
+| Feast of Fear | dark drawn in from all round, sinking into the chest | ink |
+| Shadeslip | ink left standing, ink where it lands | ink |
+| Draw the Veil | the dark closes from all sides, then almost nothing | ink |
+| Moonrun | one cut at the ankles, a long shadow behind | steel, ink |
+| Gloomscar | a shut, cracked black scar across the chest | ink |
+| Shade Pact | the shadow leaves one and stands round the other | ink |
+| Pall of Night | a wall of standing night round its circle | ink |
 
 ## Kit summary
 
@@ -441,7 +503,7 @@ is what plays.
 - **Area:** single target
 - **Effects:** steps through the dark and reappears 1.5 m behind the target,
   facing it, on the ground: cast mid-jump, the jump ends there (the user's
-  request, 2026-12-15). Needs line of sight. Does not break the Veil.
+  request, 2026-12-15; every teleport's rule since 2026-12-18). Needs line of sight. Does not break the Veil.
   School: Umbral.
 - **Dispel:** None (a teleport, nothing lasts).
 - **Use:** close on a caster, get behind a target for From the Dark, or
@@ -456,7 +518,7 @@ is what plays.
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** the Nightblade enters the Veil: enemies cannot see or target
-  it beyond 2.5 m (within 2.5 m they see a faint shimmer they can target).
+  it beyond 2.5 m (within 2.5 m they see a dark, see-through figure they can target).
   Entering the Veil drops every enemy's target on the Nightblade and makes
   casts aimed at it fail as if line of sight were lost. Movement is 15%
   slower while Veiled. Out of combat the Veil lasts until broken; drawn in
@@ -616,7 +678,7 @@ feeds Twilight Reel; opponents who spend defensives early into its
 mini-burst.
 
 **Reading its threats.**
-- A Veiled Nightblade shows as a shimmer within 2.5 m; guarding a healer
+- A Veiled Nightblade shows as a see-through shadow within 2.5 m; guarding a healer
   closely catches the opener.
 - Dread is visible as a resource bar on the Nightblade's frame; at 70+ Dread
   expect Hiltfall or Quiet Severance.
@@ -646,7 +708,7 @@ mini-burst.
 - **Ground zones:** Pall of Night, a 6 s zone applying a damage-taken buff to
   allies while they stand in it (no effect on enemies).
 - **Stealth (the Veil):** untargetable beyond a detection radius (2.5 m),
-  shimmer inside it, break rules (damage dealt, hostile ability, damage taken
+  seen as a shadow inside it, break rules (damage dealt, hostile ability, damage taken
   after 1 s grace), in-combat duration cap, slowed movement, abilities that
   keep it (Shroud the Eyes, Shadeslip, Moonrun).
 - **Target drop:** entering the Veil clears enemy targets on the Nightblade

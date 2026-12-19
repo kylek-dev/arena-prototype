@@ -37,18 +37,20 @@ mod props;
 mod relay_thread;
 mod render_counts;
 pub mod scenery;
+mod shade;
 mod sky;
 mod skylight;
 mod spell_clips;
 mod spell_vfx;
 mod startup;
-mod stealth_shimmer;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
+mod swing_clip;
 mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod weapon_hold;
 mod weapons;
 
 use arena_map::MapFile;
@@ -69,7 +71,8 @@ pub(crate) const MAX_ACTORS: usize = arena_protocol::MAX_WORLD_FIGHTERS;
 /// animator poses every frame).
 const STARTING_VISUALS: usize = 6;
 /// How large a summon's placeholder body is drawn beside a player's (ADR
-/// 0110), until summons have models of their own.
+/// 0110), until summons have models of their own. Umbral Double's shade is
+/// its owner's body at its full size (`shade`).
 const SUMMON_SCALE: f32 = 0.75;
 
 /// Builds fighter visuals for a hub world's extra fighters as they first
@@ -443,7 +446,11 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
-        .add_plugins((spell_vfx::fx::FxPlugin, anchor_markers::RiftPlugin))
+        .add_plugins((
+            spell_vfx::fx::FxPlugin,
+            anchor_markers::RiftPlugin,
+            shade::ShadePlugin,
+        ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(audio::AudioPlugin)
@@ -482,6 +489,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 rebuild_venue.run_if(resource_changed::<ActiveMap>),
                 (character::resolve_assets, character::check_loading).chain(),
+                appearance::lend,
                 appearance::switch_kit,
                 appearance::apply,
                 held_weapon::read,
@@ -510,7 +518,6 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     anchor_markers::place,
                     relay_thread::place,
                     bond_tether::place,
-                    stealth_shimmer::place,
                 ),
                 animation::animate,
                 character_animation::animate,
@@ -527,6 +534,10 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 // Before the render world sees this frame's new images.
                 textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
+                // Fingers close on a weapon over this frame's clips.
+                weapon_hold::close
+                    .after(bevy::app::AnimationSystems)
+                    .before(bevy::transform::TransformSystems::Propagate),
                 publish
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems),
@@ -708,7 +719,6 @@ fn setup(
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));
-    commands.insert_resource(stealth_shimmer::spawn(&mut meshes, &mut materials));
     commands.spawn((
         lighting::ArenaLight::Key,
         DirectionalLight {
@@ -1228,9 +1238,14 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             (practice.movement.y * 1000.0) as i16,
         ];
         session.set_cast_buffer(practice.cast_buffer_ticks);
-        if let Some(frame) =
-            session.input_action(movement, binary_angle(practice.facing), jump, action, now)
-        {
+        if let Some(frame) = session.input_action(
+            movement,
+            binary_angle(practice.facing),
+            jump,
+            action,
+            practice.selected,
+            now,
+        ) {
             platform::send_network(&frame);
         }
         return;
@@ -1248,6 +1263,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         action: take_stop_cast(&mut practice),
         rewind_ticks: 0,
         cast_buffer_ticks: practice.cast_buffer_ticks,
+        selected: Some(practice.selected),
     };
     if let Some(attack) = take_attack(&mut practice) {
         input.action = Some(attack);
@@ -1709,7 +1725,7 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::NoAnchor => "Nothing of yours in reach for that",
         // Before the round only friendly spells (ADR 0119).
         arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
-        // A weapon's attack in the hub (ADR 0125): nobody swings there.
+        // A weapon's attack where auto attacks are off (ADR 0125).
         arena_sim::arena::Rejection::NoSwings => "Weapons don't swing here",
         arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
         // The player's own fighter is down; in a team match the round goes on.
@@ -2230,13 +2246,14 @@ fn present(
         }
         transform.translation = positions[fighter.0];
         // A summon (ADR 0110) is drawn as a smaller body of its team's
-        // colour until it has a model of its own.
+        // colour until it has a model of its own; a mirror is its owner's
+        // shadow, as large as its owner.
         transform.scale = Vec3::splat(
             if practice
                 .arena
                 .fighters()
                 .get(fighter.0)
-                .is_some_and(|unit| unit.unit.is_some())
+                .is_some_and(|unit| unit.unit.is_some() && shade::caster_of(unit).is_none())
             {
                 SUMMON_SCALE
             } else {
@@ -3846,6 +3863,107 @@ mod tests {
         assert_eq!(status, "Recharging");
     }
 
+    /// The user, 2026-12-18: "Cooldowns are reset on refresh." The server
+    /// keeps them, but a page refreshed mid match knew nothing of a free
+    /// Shadeslip it had spent (ADR 0114: the ledger is in no snapshot), and
+    /// showed it ready under the pact while the server still held its
+    /// cooldown. The server now says so as the page joins, and the bar of a
+    /// page that joins again agrees with the rules on every tick.
+    #[test]
+    fn a_refreshed_page_shows_a_spent_free_shadeslip_cooling_down() {
+        use arena_protocol::{ServerMessage, Snapshot, Welcome};
+        use arena_sim::classes::Class;
+        let (slip, pact) = (SpellId::named("shadeslip"), SpellId::named("shade_pact"));
+        // The player sits in seat 1; its ally is server actor 3, local 2.
+        let (me, ally) = (1, 3);
+        let mut classes = [Class::TestMelee; 4];
+        classes[me] = Class::Nightblade;
+        let layout = arena_map::colosseum().layout;
+        let mut server = Arena::seated(layout.clone(), &classes).unwrap();
+        let cast = |spell| arena_sim::arena::ArenaCommand::Cast {
+            actor: me,
+            spell,
+            target: Some(ally),
+        };
+        // Shadeslip on cooldown from before, then a pact and its free one.
+        server.step(&[cast(slip)]);
+        server.step(&[cast(pact)]);
+        server.step(&[cast(slip)]);
+        assert!(server.fighters()[me].cooldown_remaining(slip) > 0);
+        assert!(!server.is_free_cast(me, slip, Some(ally)), "spent");
+
+        // The refreshed page: a session that has seen nothing.
+        let mut session = network::Session::default();
+        let order = network::seat_order(me, 4);
+        let local = |actor: usize| order.iter().position(|&a| a == actor).unwrap();
+        let mut frames = vec![
+            ServerMessage::Welcome(Welcome {
+                protocol: arena_protocol::PROTOCOL_VERSION,
+                actor: me as u8,
+                team_size: 2,
+                tick: server.tick(),
+                tick_rate: 30,
+                round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+                preparation_ticks: 0,
+                rules: arena_protocol::RULES_VERSION,
+                data: arena_protocol::data_version(),
+                map: 7,
+                spectator: false,
+                hub: false,
+            })
+            .encode(),
+            ServerMessage::free_casts_spent(&server.fighters()[me], &[])
+                .expect("one to tell of")
+                .encode(),
+        ];
+        let pacted = |server: &Arena| {
+            server.fighters()[ally]
+                .auras
+                .iter()
+                .any(|aura| aura.spell == pact && aura.remaining_ticks > 0)
+        };
+        let mut ticks = 0;
+        while pacted(&server) {
+            let snapshot = Snapshot::capture(&server, 0, Vec::new(), &[true; 4]).view(Some(me));
+            frames.push(ServerMessage::Snapshot(snapshot).encode());
+            session.receive(
+                &network::Feed {
+                    generation: 1,
+                    frames: std::mem::take(&mut frames),
+                },
+                f64::from(ticks) / 30.0,
+                &layout,
+            );
+            // The bar as the client builds it: the match in local order,
+            // the spent free casts on the player's rebuilt fighter.
+            let mut fighters: Vec<Combatant> = order
+                .iter()
+                .map(|&actor| {
+                    let mut fighter = server.fighters()[actor].clone();
+                    fighter.ledger = Default::default();
+                    fighter.engaged = None;
+                    fighter.auras.remap_casters(&local);
+                    fighter
+                })
+                .collect();
+            fighters[0].ledger.entries = session.spent_free_casts(server.tick());
+            let shown = Arena::restore(layout.clone(), server.tick(), fighters, None).unwrap();
+            assert!(
+                !shown.is_free_cast(0, slip, Some(local(ally))),
+                "tick {ticks}: shown free, held by the server"
+            );
+            let mut json = String::from("{");
+            write_spells_json(&mut json, &shown, Some(local(ally)), 30.0);
+            json.push('}');
+            let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            assert!(value["shadeslip"]["cooldown"].as_f64().unwrap() > 0.0);
+            assert_eq!(value["shadeslip"]["status"], "Recharging", "tick {ticks}");
+            server.step(&[]);
+            ticks += 1;
+        }
+        assert!(ticks > 100, "the pact ran on: {ticks}");
+    }
+
     #[test]
     fn the_cast_buffer_setting_becomes_capped_ticks_and_holds_a_practice_cast() {
         assert_eq!(cast_buffer_ticks(Some(400.0)), Some(12));
@@ -5385,6 +5503,49 @@ mod tests {
                 < 0.001
         );
         assert_eq!(app.world().resource::<Orbit>().distance, 13.0);
+    }
+
+    #[test]
+    fn a_shade_stands_as_tall_as_its_owner_and_other_summons_are_drawn_smaller() {
+        use arena_sim::spells::SummonId;
+        for (unit, size) in [
+            ("umbral_shade", 1.0),
+            ("ghoul", SUMMON_SCALE),
+            ("rootbound_hound", SUMMON_SCALE),
+        ] {
+            let mut practice = Practice::new(&arena_map::colosseum(), 1);
+            let mut fighters = practice.arena.fighters().to_vec();
+            fighters.push(Combatant::summoned(
+                SummonId::named(unit).unwrap(),
+                0,
+                fighters[0].class,
+                (fighters[1].position, 0),
+                0,
+            ));
+            let layout = practice.arena.layout().clone();
+            practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+            let mut app = App::new();
+            app.insert_resource(practice)
+                .init_resource::<Net>()
+                .init_resource::<SpectatorCamera>()
+                .init_resource::<Orbit>()
+                .init_resource::<Time>()
+                .init_resource::<Time<Fixed>>()
+                .init_resource::<startup::State>()
+                .init_resource::<appearance::Preview>()
+                .add_systems(Update, present);
+            let drawn = app
+                .world_mut()
+                .spawn((FighterVisual(2), Transform::default(), Visibility::Hidden))
+                .id();
+            app.world_mut().run_schedule(Update);
+            let at = app.world().get::<Transform>(drawn).unwrap();
+            assert_eq!(at.scale, Vec3::splat(size), "{unit}");
+            assert_eq!(
+                app.world().get::<Visibility>(drawn),
+                Some(&Visibility::Inherited)
+            );
+        }
     }
 
     #[test]

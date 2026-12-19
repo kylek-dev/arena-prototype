@@ -585,7 +585,6 @@ impl Arena {
                     SpellEffect::Teleport {
                         to: crate::forced::TeleportTo::Companion,
                         offset_mm,
-                        grounded,
                         ..
                     } => {
                         // Beside the living companion within the proc's
@@ -620,7 +619,6 @@ impl Arena {
                                     to,
                                     face: None,
                                     used: None,
-                                    grounded: *grounded,
                                 },
                             },
                             pre_combat,

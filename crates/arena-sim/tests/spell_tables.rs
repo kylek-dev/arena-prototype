@@ -901,7 +901,6 @@ fn effect_fields(effect: &EffectData) -> String {
             distance_mm,
             offset_mm,
             blocked_by_root,
-            grounded,
         } => {
             let mut out = format!("{{ type: \"Teleport\", to: {}", quote(&format!("{to:?}")));
             if distance_mm > 0 {
@@ -911,9 +910,6 @@ fn effect_fields(effect: &EffectData) -> String {
                 let _ = write!(out, ", offsetMm: {offset_mm}");
             }
             out.push_str(root(blocked_by_root, false));
-            if grounded {
-                out.push_str(", grounded: true");
-            }
             out.push_str(" }");
             out
         }
@@ -2019,8 +2015,6 @@ export type SpellEffectData = (
       readonly offsetMm?: number;
       /** true: refused while rooted. */
       readonly blockedByRoot?: true;
-      /** true: lands on the floor, ending a jump. */
-      readonly grounded?: true;
     }}
   | {{
       readonly type: \"TeleportTarget\";

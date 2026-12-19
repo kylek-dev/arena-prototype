@@ -9,13 +9,20 @@
     $R scripts/audio/spell_sounds.py mix      CLASS --films DIR --out DIR [--all] [SPELL...]
     $R scripts/audio/spell_sounds.py apply    CLASS [SPELL...]
 
+A plan's `[swing.hit]` is the class's weapon connecting (its auto attack, ADR
+0099), named `<class>_swing` here: its three versions are variations of one
+sound, and the game takes turns with every one `choose` finds whole
+(`CLASS_swing=13` takes versions 1 and 3). A weapon is a real thing hitting
+another, so its prompts get the style of a recording, not of a spell.
+
 CLASS names the plan `scripts/audio/plans/CLASS.toml` (prompts, weights and
 the class's credit budget; the spell-sounds skill says how to write one).
 
 `generate` is the only step that spends: it never makes a take that exists,
 logs each with its cost, and stops before the budget could be passed. `choose`
 measures every version and takes the best (sound_taste.py: a gate, not an
-ear); SPELL=VERSION overrules it, as the user's own pick does. `mix` lays the
+ear); SPELL=VERSION overrules it: the user's own pick,
+or with --by agent one made to keep the class from sounding all alike. `mix` lays the
 chosen version (or with --all every version) under the spell's film, so it can
 be watched. `apply` writes the choices into recipes.toml and sounds.toml,
 makes the game's files in the private folder and records where they came from.
@@ -52,6 +59,8 @@ KEY_FILE = Path('~/.config/pitborn/elevenlabs.env').expanduser()
 MODEL, FORMAT = 'eleven_text_to_sound_v3', 'mp3_44100_192'
 # What a second of sound cost at most in December 2026 (11 to 13 credits).
 CREDITS_A_SECOND = 13
+# The service refuses a longer text (2026-12-18), corrections included.
+MOST_TEXT = 450
 VERSIONS = (1, 2, 3)
 FPS = 30
 # Added to every prompt. With it nine spells in nine had a version the user
@@ -59,6 +68,10 @@ FPS = 30
 MAGIC = (' Dark fantasy magic spell sound design, otherworldly, smooth and deep, soft edges, mostly '
          'low and middle frequencies, gentle and airy. No harsh highs, no crackle, no grit, no debris, '
          'no metal, no bell, no chime, no voice, no music.')
+# A weapon hit's, in its place: the user turned a magical one down as "not real
+# enough" and took this one at once (2026-12-18).
+REAL = (' Realistic recorded foley, close and dry, one single hit that starts immediately. '
+        'No music, no voice, no ringing metal clang, no room echo.')
 # Every part's three prompts are one style each, in this order: 1 soft low
 # breath and air, 2 a warm hum that blooms and bends, 3 a reversed or
 # underwater swell. The user took the hum in six spells of nine, so it starts
@@ -106,9 +119,17 @@ class Plan:
         self.name, self.budget, self.spells = name, data.get('budget', 0), data.get('spells', {})
         kit = tomllib.loads((ROOT / f'assets/data/classes/{name}.toml').read_text())
         self.kit = {a['id']: a for a in kit['abilities']}
+        if 'swing' in data:
+            self.spells[self.swing] = data['swing']
+            if kit['auto_attack']['weapon'] != 'none':
+                self.kit[self.swing] = {'passive': True}
         wrong = self.wrong()
         if wrong:
             raise SystemExit(f'{path}:\n  ' + '\n  '.join(wrong))
+
+    @property
+    def swing(self):
+        return f'{self.name}_swing'
 
     def wrong(self):
         found = []
@@ -120,8 +141,9 @@ class Plan:
                 continue
             for cue, part in self.parts(spell):
                 where = f'{spell}.{cue}'
-                if cue not in CUES:
-                    found.append(f'{where}: a part is one of {", ".join(CUES)}')
+                cues = ('hit',) if spell == self.swing else CUES
+                if cue not in cues:
+                    found.append(f'{where}: a part is one of {", ".join(cues)}')
                 if len(part.get('prompts', [])) != len(VERSIONS):
                     found.append(f'{where}: needs {len(VERSIONS)} prompts')
                 if part.get('weight') not in WEIGHTS:
@@ -178,7 +200,8 @@ def load(path):
 def prompt(plan, spell, cue, version):
     part = plan.spells[spell][cue]
     again = plan.state()['retakes'].get(f'{stem(spell)}/{cue}-{version}', [])
-    return part['prompts'][version - 1].strip() + ''.join(REASONS[r] for r in again) + MAGIC
+    return part['prompts'][version - 1].strip() + (
+        ''.join(REASONS[r] for r in again) + (REAL if spell == plan.swing else MAGIC))
 
 
 def api_key():
@@ -188,6 +211,10 @@ def api_key():
     if not found:
         raise SystemExit(f'no ELEVENLABS_API_KEY in the environment or {KEY_FILE}')
     return found[1].strip().strip('\'"')
+
+
+class Refused(RuntimeError):
+    """The service said no: nothing was made or charged."""
 
 
 def ask(key, text, seconds):
@@ -201,12 +228,15 @@ def ask(key, text, seconds):
         with urllib.request.urlopen(request, timeout=180) as answer:
             return answer.read(), int(answer.headers.get('character-cost') or 0)
     except urllib.error.HTTPError as error:
-        raise RuntimeError(f'{error.code} {error.read().decode()[:300]}'.replace(key, '[key]')) from None
+        raise Refused(f'{error.code} {error.read().decode()[:300]}'.replace(key, '[key]')) from None
 
 
 def generate(plan, names, call=ask):
     jobs = [(s, cue, part['seconds'], v) for s in plan.chosen_names(names)
             for cue, part in plan.parts(s) for v in VERSIONS if not take(s, cue, v).exists()]
+    long = [f'{stem(s)}/{cue}-{v}' for s, cue, _, v in jobs if len(prompt(plan, s, cue, v)) > MOST_TEXT]
+    if long:
+        raise SystemExit(f'over {MOST_TEXT} characters with the style and corrections: {", ".join(long)}')
     spent, need = plan.spent(), sum(seconds for _, _, seconds, _ in jobs) * CREDITS_A_SECOND
     print(f'{len(jobs)} takes, at most {need:.0f} credits; {spent} of {plan.budget} spent')
     if spent + need > plan.budget:
@@ -221,6 +251,11 @@ def generate(plan, names, call=ask):
         try:
             sound, cost = call(key, prompt(plan, spell, cue, version), seconds)
         except Exception as error:  # one lost take must not lose the others' log
+            if not isinstance(error, Refused):  # it may have been made and charged
+                with plan.log.open('a') as log:
+                    log.write(json.dumps({'take': f'{path.parent.name}/{path.stem}', 'lost': True,
+                                          'credits': round(seconds * CREDITS_A_SECOND),
+                                          'at': time.strftime('%Y-%m-%d %H:%M')}) + '\n')
             return f'FAILED {path.parent.name}/{path.stem}: {error}'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(sound)
@@ -235,6 +270,7 @@ def generate(plan, names, call=ask):
         for line in pool.map(one, jobs):
             print(line, flush=True)
     for spell in plan.chosen_names(names):
+        (TAKES / stem(spell)).mkdir(parents=True, exist_ok=True)
         (TAKES / stem(spell) / 'prompts.json').write_text(json.dumps({
             'model': MODEL, 'format': FORMAT, 'prompt_influence': 0.5,
             'made': time.strftime('%Y-%m-%d'),
@@ -263,12 +299,16 @@ def retake(plan, wanted):
     plan.save(state)
 
 
-def choose(plan, orders):
+def choose(plan, orders, by='user'):
     """The best version of each spell: no broken part, the best mean score."""
     ordered = dict(o.split('=') for o in orders)
     plan.chosen_names(list(ordered))
     judge, state, poor = taste.Taste(), plan.state(), []
     for spell in ordered or plan.spells:
+        kept = state['choices'].get(spell, {})
+        if spell not in ordered and kept.get('by') in ('user', 'agent'):
+            print(f'* {spell:20} {kept["version"]} kept: the {kept["by"]}\'s pick')
+            continue
         rows = {}
         for version in VERSIONS:
             rows[version] = []
@@ -280,15 +320,26 @@ def choose(plan, orders):
                 rows[version].append((cue, judge.score(taste.measure(x)), taste.faults(x, cue in SOFT)))
         means = {v: float(np.mean([score for _, score, _ in row])) for v, row in rows.items()}
         whole = [v for v, row in rows.items() if not any(wrong for _, _, wrong in row)]
-        best = int(ordered[spell]) if spell in ordered else max(
-            whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))
-        if best not in rows:
+        turns = [int(v) for v in ordered[spell]] if spell in ordered else [max(
+            whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))]
+        if spell == plan.swing and spell not in ordered:
+            turns = whole or turns
+        if not set(turns) <= set(rows) or not turns or len(turns) > 1 and spell != plan.swing:
             raise SystemExit(f'{spell}: versions are {VERSIONS}')
-        good = spell in ordered or (best in whole and means[best] >= taste.FLOOR)
+        best = turns[0]
+        # The score was learned from spells and knows nothing of a real blow;
+        # and one alone, every second, is a machine.
+        good = all(v in whole and (spell == plan.swing or means[v] >= taste.FLOOR) for v in turns)
+        good = good and (spell != plan.swing or len(turns) > 1)
+        if spell in ordered and by == 'agent' and not good:
+            raise SystemExit(f'{spell}: version {best} is not among the well measured; only the user may pick it')
+        good = good or spell in ordered
         state['choices'][spell] = {'version': best, 'score': round(means[best], 2),
-                                   'by': 'user' if spell in ordered else 'measured', 'good': good}
+                                   'by': by if spell in ordered else 'measured', 'good': good}
+        if spell == plan.swing:
+            state['choices'][spell]['turns'] = turns
         for version, row in rows.items():
-            print(f'{"*" if version == best else " "} {spell:20} {version} {means[version]:+.2f}  '
+            print(f'{"*" if version in turns else " "} {spell:20} {version} {means[version]:+.2f}  '
                   + '  '.join(f'{cue} {score:+.2f}{" " + "+".join(wrong) if wrong else ""}'
                               for cue, score, wrong in row))
         if not good:
@@ -334,16 +385,22 @@ def mix(plan, names, films, out, every):
     for spell in plan.chosen_names(names):
         film = Path(films) / plan.spells[spell].get('film', f'{stem(spell)}-game')
         frames = sorted(film.glob('frame_*.png'))
+        if not frames and spell == plan.swing and not names:
+            print(f'{spell}: no film, left out')
+            continue
         if not frames:
             raise SystemExit(f'no frames in {film}')
         versions = VERSIONS if every else (choices[spell]['version'],)
+        swings = choices.get(spell, {}).get('turns', [])
         turns = []
         for version in versions:
             bed = np.zeros((len(frames) * RATE // FPS, 2))
             for cue, part in plan.parts(spell):
                 _, x, gain = ready(plan, spell, cue, version)
                 seen = part.get('frame', 16)
-                for frame in seen if isinstance(seen, list) else [seen]:
+                for number, frame in enumerate(seen if isinstance(seen, list) else [seen]):
+                    if swings and not every:
+                        _, x, gain = ready(plan, spell, cue, swings[number % len(swings)])
                     start = frame * RATE // FPS
                     if cue == 'charge':  # its frame is the one the cast ends on
                         start -= len(x)
@@ -373,7 +430,9 @@ def mix(plan, names, films, out, every):
 
 def entries(plan, spell, version, by):
     """The lines for recipes.toml, the [sounds] table and the cues."""
-    said = 'the user\'s pick' if by == 'user' else 'chosen by measurement, not yet heard by the user'
+    said = {'user': 'the user\'s pick',
+            'agent': 'the agent\'s pick among the well measured, not yet heard by the user',
+            'measured': 'chosen by measurement, not yet heard by the user'}[by]
     recipes, sounds, cues = [f'\n# {stem(spell)}: version {version}, {said}.'], [], [
         f'\n# {stem(spell)}, version {version} ({said}).']
     for cue, part in plan.parts(spell):
@@ -390,6 +449,26 @@ def entries(plan, spell, version, by):
     return recipes, sounds, cues
 
 
+def swing_entries(plan, turns, by):
+    """The same for the weapon: one cue that takes turns, its versions made
+    equally loud."""
+    recipes, sounds, names = [], [], []
+    cue, part = plan.parts(plan.swing)[0]
+    made = {version: ready(plan, plan.swing, cue, version) for version in turns}
+    gain = max(gain for _, _, gain in made.values())
+    for version, (_, _, own) in made.items():
+        more, sound, _ = entries(plan, plan.swing, version, by)
+        recipes += [more[0], more[1] + f'level = {own / gain:.3f}\n']
+        sounds += sound
+        names.append(sound[0].split('"')[1])
+    _, near, far, priority, voices, pitch = WEIGHTS[part['weight']]
+    head = entries(plan, plan.swing, turns[0], by)[2][0].replace(
+        f'version {turns[0]}', f'version {" and ".join(map(str, turns))} in turn')
+    layer = f'  {{ sounds = {json.dumps(names)}, gain = {gain:.2f}, pitch = {pitch}, volume_db = 1.0 }},\n'
+    return recipes, sounds, [head, f'[swings.{plan.name}.{cue}]\nnear = {near}\nfar = {far}\n'
+                             f'priority = {priority}\nvoices = {voices}\nlayers = [\n{layer}]\n']
+
+
 def without(text, spell):
     """sounds.toml or recipes.toml without what an earlier `apply` wrote."""
     name = re.escape(stem(spell))
@@ -397,6 +476,9 @@ def without(text, spell):
     text = re.sub(rf'(?m)^# {name}[:,] version [^\n]*\n', '', text)
     text = re.sub(rf'(?ms)^\[sounds\."{name}/[^\n]*\n.*?(?=^\[|^#|\Z)', '', text)
     text = re.sub(rf'(?ms)^\[spells\.{spell}\.[^\n]*\n.*?(?=^\[|^#|\Z)', '', text)
+    weapon = re.escape(spell.removesuffix('_swing'))
+    if weapon != spell:
+        text = re.sub(rf'(?ms)^\[swings\.{weapon}\.[^\n]*\n.*?(?=^\[|^#|\Z)', '', text)
     return re.sub(r'\n{3,}', '\n\n', text).rstrip('\n') + '\n'
 
 
@@ -436,7 +518,9 @@ def apply(plan, names):
     files = [ROOT / 'scripts/audio/recipes.toml', ROOT / 'assets/data/sounds.toml']
     texts, made = [f.read_text() for f in files], []
     for spell in names:
-        lines = entries(plan, spell, choices[spell]['version'], choices[spell]['by'])
+        chosen = choices[spell]
+        lines = (swing_entries(plan, chosen['turns'], chosen['by']) if spell == plan.swing
+                 else entries(plan, spell, chosen['version'], chosen['by']))
         texts = enter(*texts, spell, lines)
         made += [s.split('"')[1] for s in lines[1]]
     for file, text in zip(files, texts):
@@ -453,6 +537,7 @@ def main():
     parser.add_argument('--films')
     parser.add_argument('--out')
     parser.add_argument('--all', action='store_true')
+    parser.add_argument('--by', choices=('user', 'agent'), default='user')
     args = parser.parse_args()
     plan = Plan(args.plan)
     if args.step == 'check':
@@ -465,7 +550,7 @@ def main():
     elif args.step == 'retake':
         retake(plan, args.names)
     elif args.step == 'choose':
-        choose(plan, args.names)
+        choose(plan, args.names, args.by)
     elif args.step == 'mix':
         if not args.films or not args.out:
             parser.error('mix needs --films and --out')

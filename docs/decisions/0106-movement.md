@@ -89,6 +89,8 @@ On `test_melee` only (test values, no cost): `test_shove` (knockback around the 
 
 ## Changed by the user, 2026-12-15: Shadeslip lands on the ground
 
+(Its `grounded` option is gone since 2026-12-18, below: every teleport does this.)
+
 The user: "I want shadeslip to put you on the ground if you press it mid jump." A teleport cleared momentum and any timed move but kept the caster's height and rise or fall, so Shadeslip cast mid-jump reappeared in the air behind its target and finished the jump there.
 
 - **`grounded`** (a `Teleport` field, default false) lands the caster on the floor at the landing point: height 0, no rise or fall, momentum cleared as before. The jump is over, as on any landing, so the caster may jump again on the next tick (a jump key pressed on the cast's own tick is read before casts, in phase 3: refused mid-air; from the floor it is kept, since a caster still on the floor is not moved off its jump). The arena and hub floors are flat, so "the floor there" is height 0. Shadeslip is the only teleport that sets it.
@@ -96,3 +98,15 @@ The user: "I want shadeslip to put you on the ground if you press it mid jump." 
 - **A proc's** `Teleport { to = "Companion" }` honours the field too, though none sets it.
 - **Client.** Casts are never predicted (ADR 0048), so the local prediction learns the landing from the snapshot, which carries height and vertical velocity, and replays the inputs since from there: a jump pressed after the landing is predicted from the ground. A teleport snaps the drawn fighter as before.
 - `RULES_VERSION` 50 (no wire change: `grounded` is data, the effect is state already on the wire).
+
+## Changed by the user, 2026-12-18: every teleport and swap lands on the ground
+
+The user: "Teleports drop you mid air, you should stay on the ground, like we fixed for shadeslip." Every other teleport still kept the jump: Stepthrough, Threadwalk and the rise of Sink to the Roots reappeared in the air, and a swap (Crossing Seam, Trade Ground) or a moved target (Misplace) kept each unit's height.
+
+- **All of them now put every unit they move on the floor where it lands**: caster, target, ally or companion; height 0, no rise or fall, momentum and any timed move cleared, free to jump on the next tick. A diminished teleport does so at its share of the way. One that moves nobody (refused, or on the third diminishing step) leaves a jump alone. A unit still on the floor that pressed jump on the same tick keeps that jump and rises from its landing, as with Shadeslip (pinned by a test for the caster, a moved target and both units of a swap).
+- **The `grounded` option is removed** from the data, its validation and the generated spell table: there is one way to teleport, so nothing can forget to ask for it. The rules do it in one place (`put_down` in `arena.rs`).
+- **The floor there** is height 0: a fighter's height is measured from the floor under it, and the arena's and hub's floors are flat.
+- **Timed moves are unchanged**: a charge, leap, dash, knockback or pull carries its unit along the ground plane while a jump it was in falls out by itself.
+- **Client.** The player's own teleport is drawn where it landed at once. A correction under 2 m used to ease over about 0.2 s, so a short teleport out of a jump glided down; a longer one, and everyone else's, already snapped.
+- A test walks every teleport and swap in every class's data with everyone mid-jump, and fails for a new one it does not name.
+- `RULES_VERSION` 55 (no wire change).

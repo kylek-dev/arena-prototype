@@ -463,3 +463,12 @@ tests), and WASM Clippy with warnings denied passed. No browser was
 launched. The practice client's only behavioral change is phase ordering,
 which a lone player cannot observe; human rendered review is not required
 for this step but has not been performed.
+
+## Note, 2026-12-18: a refresh mid match gains nothing
+
+The user asked to make sure a page refresh cannot reset cooldowns mid match; what they saw was the hub, where a refresh leaves the world and arrives as a fresh fighter ([ADR 0057](0057-hub-on-the-world-server.md)), which stays.
+
+- **The server holds the fighter, not the page.** A seat is its ticket's: rejoining (a reload, a reconnect, another tab, after a visit to the hub) only moves the connection. The rules run on meanwhile with no input from the seat. Cooldowns, charges, the global cooldown, resources, auras and debuffs, diminishing returns, health, position, the swing timer and a cast under way stay as the rules leave them; a class or a look asked for on the way back is ignored (the look stays the one locked on joining).
+- **A match that is over cannot be started again by its tickets** (`MatchOver`), and a match is one round, reset once when its preparation ends, never by someone joining.
+- Pinned by tests: the same match with and without a refresh stays equal tick for tick (`a_refresh_mid_match_changes_nothing_the_rules_hold`), and over real sockets (`a_refresh_mid_match_gets_the_same_fighter_back_with_its_cooldowns`).
+- **Practice in the page** is a local round against bots: a refresh starts a new one, with nobody to gain an advantage over and nothing reported.

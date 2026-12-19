@@ -383,9 +383,19 @@ pub struct Session {
     last_world: Option<Snapshot>,
     /// The free casts (ADR 0114) this player spent: a spell, the local
     /// unit it was cast at and the tick that unit's aura would end. The
-    /// wire carries no ledger, so the client keeps this record itself,
+    /// snapshots carry no ledger, so the client keeps this record itself,
     /// for its action bar.
     free_spent: Vec<(SpellId, usize, u64)>,
+    /// The free casts the server says were spent before this connection
+    /// (`FreeCastsSpent`), as `free_spent` but in the server's numbering:
+    /// the next snapshot gives the local one.
+    free_told: Vec<(SpellId, usize, u64)>,
+    /// The tick of the newest `Welcome`, which `FreeCastsSpent` counts from.
+    welcomed_at: u64,
+    /// A snapshot just received teleported or swapped this player (ADR
+    /// 0106): the next reconcile draws it where it landed at once, however
+    /// short the way, never easing down out of a jump.
+    own_teleported: bool,
     pub stats: Stats,
 }
 
@@ -633,9 +643,12 @@ impl Session {
                     // Every Welcome starts the member list afresh: the
                     // server sends it whole right after. Free casts spent
                     // before it are forgotten (the server's ledger is not
-                    // the client's to keep across a join).
+                    // the client's to keep across a join: it tells the ones
+                    // that still count right after, `FreeCastsSpent`).
                     self.members.clear();
                     self.free_spent.clear();
+                    self.free_told.clear();
+                    self.welcomed_at = welcome.tick;
                     self.handles.clear();
                     self.tags.clear();
                     if !self.appearances.is_empty() {
@@ -656,6 +669,8 @@ impl Session {
                 }
                 ServerMessage::Welcome(welcome) => {
                     self.free_spent.clear();
+                    self.free_told.clear();
+                    self.welcomed_at = welcome.tick;
                     // From a hub world into a match: nothing buffered applies.
                     let was_hub = std::mem::take(&mut self.hub);
                     if was_hub {
@@ -878,6 +893,7 @@ impl Session {
                     };
                     let teleported = teleported(&snapshot.events, local);
                     if !self.spectator {
+                        self.own_teleported |= teleported & 1 != 0;
                         let before = self
                             .snapshots
                             .back()
@@ -890,6 +906,8 @@ impl Session {
                             before,
                             local,
                         );
+                        let told = told_free_casts(&mut self.free_told, local);
+                        note_free_casts(&mut self.free_spent, snapshot.tick, told);
                         note_free_casts(&mut self.free_spent, snapshot.tick, spent);
                     }
                     if !self.spectator && turned_own(&snapshot.events, local) {
@@ -986,6 +1004,18 @@ impl Session {
                     self.countdown_ends =
                         Some(now + f64::from(ticks) / arena_sim::TICKS_PER_SECOND as f64);
                 }
+                ServerMessage::FreeCastsSpent(spent) => {
+                    self.free_told = spent
+                        .iter()
+                        .map(|spent| {
+                            (
+                                spent.spell.into(),
+                                usize::from(spent.target),
+                                self.welcomed_at + u64::from(spent.ticks),
+                            )
+                        })
+                        .collect();
+                }
                 ServerMessage::Member(_)
                 | ServerMessage::MemberLeft { .. }
                 | ServerMessage::WorldDelta(_)
@@ -1002,8 +1032,9 @@ impl Session {
 
     /// Rebuilds the prediction from the newest snapshot. A correction moves
     /// the drawn position by nothing at first: the offset absorbs it and
-    /// fades in `view`.
+    /// fades in `view`. A teleport is drawn where it landed at once.
     fn reconcile(&mut self, layout: &Layout) {
+        let teleported = std::mem::take(&mut self.own_teleported);
         let seat = match (self.phase, self.seat) {
             (Phase::Playing, Some(seat)) => seat,
             (Phase::Waiting, Some(_)) => {
@@ -1042,7 +1073,7 @@ impl Session {
         };
         let after = place(&after);
         match (&mut self.own, before) {
-            (Some(own), Some(before)) => {
+            (Some(own), Some(before)) if !teleported => {
                 let shift = after - place(&before);
                 own.previous += shift;
                 own.current = after;
@@ -1409,6 +1440,7 @@ impl Session {
                 spell: SpellId::named("pulse"),
                 target: Some(target),
             }),
+            None,
             now,
         )
     }
@@ -1419,13 +1451,15 @@ impl Session {
     }
 
     /// The input frame for this tick with any spell or cast-cancel action.
-    /// Target indices inside `action` are local indices (0 = local player).
+    /// Target indices inside `action` and `selected`, the unit the player has
+    /// selected, are local indices (0 = local player).
     pub fn input_action(
         &mut self,
         movement: [i16; 2],
         facing: u16,
         jump: bool,
         action: Option<CastAction>,
+        selected: Option<usize>,
         now: f64,
     ) -> Option<Vec<u8>> {
         if !self.joined() {
@@ -1472,6 +1506,7 @@ impl Session {
                     action: None,
                     rewind_ticks: 0,
                     cast_buffer_ticks: 0,
+                    selected: None,
                 },
             );
             if let (Some(predicted), Some(own)) = (predicted, self.own.as_mut()) {
@@ -1516,6 +1551,9 @@ impl Session {
                 .and_then(|actor| u8::try_from(actor).ok())
                 .map_or(WireAction::None, |target| WireAction::Attack { target }),
         };
+        let target = selected
+            .and_then(|local| self.server_actor(local))
+            .and_then(|actor| u8::try_from(actor).ok());
         Some(
             ClientMessage::Input(InputFrame {
                 seq: self.seq,
@@ -1532,6 +1570,7 @@ impl Session {
                 } else {
                     0
                 },
+                target,
             })
             .encode(),
         )
@@ -1772,6 +1811,7 @@ impl Session {
             })
             .collect();
         let teleported = teleported(&snapshot.events, local);
+        self.own_teleported |= !self.spectator && teleported & 1 != 0;
         let turned = !self.spectator && turned_own(&snapshot.events, local);
         let before = self
             .snapshots
@@ -1779,6 +1819,8 @@ impl Session {
             .filter(|before| before.tick + 1 == snapshot.tick)
             .and_then(|before| before.fighters.first());
         let spent = free_casts_spent(snapshot.tick, &snapshot.events, &fighters, before, local);
+        let told = told_free_casts(&mut self.free_told, local);
+        note_free_casts(&mut self.free_spent, snapshot.tick, told);
         note_free_casts(&mut self.free_spent, snapshot.tick, spent);
         let local_slots: Vec<Slot> = self.order.iter().map(|&actor| slots[actor]).collect();
         // Only a player can be disconnected: the server marks every slot no
@@ -2047,6 +2089,18 @@ fn teleported(events: &[TickEvent], local: impl Fn(usize) -> Option<usize>) -> u
         .fold(0, |bits, index| bits | (1 << index))
 }
 
+/// Takes the free casts the server told of, their units in local numbering
+/// (one whose unit is gone is dropped).
+fn told_free_casts(
+    told: &mut Vec<(SpellId, usize, u64)>,
+    local: impl Fn(usize) -> Option<usize>,
+) -> Vec<(SpellId, usize, u64)> {
+    std::mem::take(told)
+        .into_iter()
+        .filter_map(|(spell, target, ends)| Some((spell, local(target)?, ends)))
+        .collect()
+}
+
 /// Keeps the free casts spent at `tick` in `kept` and forgets those whose
 /// aura has ended.
 fn note_free_casts(
@@ -2063,7 +2117,7 @@ fn note_free_casts(
 
 /// The free casts (ADR 0114) the local player (local 0) spent in a tick,
 /// as (spell, local target, the tick after the target's aura ends): the
-/// server's ledger is never sent. A `free_at_aura` spell the player cast
+/// server's ledger is in no snapshot. A `free_at_aura` spell the player cast
 /// (seen by its teleport: Shadeslip, the only one) that left its cooldown
 /// where it was was free, since a free cast neither waits for the
 /// cooldown nor starts it (ADR 0114 amended 2026-12-16); it spent the free
