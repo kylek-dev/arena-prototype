@@ -972,12 +972,23 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 2026-12-18: **pending human review.** The Nightblade's own animations ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)), made overnight without the user; judged by the agent in Blender strips and native VFX lab films only, no browser was run. Play a Nightblade in the hub and in practice, on both bodies. Check:
 
 - **The blades and the legs.** Standing, running each way, jumping and landing: no blade in a leg, the face or the shoulders.
-- **The stance.** Low and ready, blades wide. Too much crouch for standing about in the hub?
+- **The stance.** Replaced the same day by three: see the entry below.
 - **Auto attacks.** They take turns, right hand then left. The drawn arc still always sweeps the same way.
 - **On the run and in the air.** A strike plays from the waist up while the legs keep running. Stop or start half way through one: no jump in the pose.
 - **Heavy blows.** Dusk Verdict, Hiltfall and Quiet Severance share one overhead finisher and lunge. Heavy enough, and quick enough to leave?
 - **The call.** The shadow techniques draw the blades together and throw the arms open. This gesture was not on the agreed list; the shared one cut the hip.
-- **Sheathing.** Drawing and sheathing the daggers while standing and running: the body changes stance smoothly.
+- **Sheathing.** Replaced the same day by a draw and a stow: see the entry below.
+
+2026-12-18: **pending human review.** Three ways to stand, after the user's two reference videos ([ADR 0138](decisions/0138-a-stance-and-strikes-for-drawn-weapons.md), amended). Judged by the agent in Blender strips and native VFX lab films only, no browser was run. Play a Nightblade in the hub and in practice, on both bodies. Check:
+
+- **Ready.** Attack an enemy or a dummy: wide and low, the left blade upright before the chest, the right one low. Does it look ready to strike, and is the bounce alive without being restless?
+- **Out.** Let the enemy go: the body rises and stands at ease with the blades low.
+- **Away.** Press Z: both hands reach over the shoulders and the daggers go to the back, where they sat before. Press Z again to draw.
+- **The moment of the hand-over.** Each dagger changes between back and hand without a jump you can see, at normal speed. Standing, and on the run.
+- **Engaged with the daggers away.** They are drawn by themselves, and the ready stance follows. Any other class with a weapon draws it too, without a move of its own.
+- **Never in the way.** Press an attack in the middle of a draw, a stow or a change of stance: the strike starts at once.
+- **The run, the jump, the landing.** Shoulders against hips on the run; the arms thrown up and out in the jump; the knees take the landing, and the feet stay on the floor.
+- **Strikes.** Each ends in the ready stance, also the one that ends a fight, which then relaxes.
 
 2026-12-18: **pending human review (Lane B).** The Nightblade's spell effects, all of them ([how they are meant to read](classes/nightblade.md#how-it-looks); [ADR 0132](decisions/0132-cinematic-spell-vfx.md)), made overnight without the user; judged by the agent and one fresh reviewer in native VFX lab films only, no browser was run. Film one with `cargo run -p arena-proclab -- --vfx-lab hiltfall --film DIR`, or play a Nightblade in practice, in both the WebGPU and WebGL2 builds. Check:
 

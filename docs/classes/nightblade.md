@@ -68,8 +68,9 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   [ADR 0132](../decisions/0132-cinematic-spell-vfx.md)); how they are meant
   to read is in [How it looks](#how-it-looks).
   It holds a pair of curved daggers, the Moonlit Voidblade, one in each
-  hand (2026-12-18), and has a stance, gaits, a jump and strikes of its own
-  for them
+  hand (2026-12-18). It stands ready while engaged with an enemy, relaxed
+  with the daggers out, and at rest with them on its back, draws them and
+  puts them away, and has gaits, a jump and strikes of its own for them
   ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)):
   slashes alternating hands, both together, a heavy finisher, a throw, a
   spin, a crossed guard and a call for the shadow techniques. Pending human
