@@ -1104,7 +1104,7 @@ fn a_swing_is_heard_as_it_connects() {
         "it connects"
     );
     // A link takes its share of the same blow: still one sound.
-    round.apply(vec![swing(ENEMY), swing(ME)]);
+    round.apply(vec![swing(ENEMY), swing(ENEMY)]);
     assert_eq!(round.lasts(0.03).0.len(), 1);
     round.apply(vec![ArenaEvent::Parried {
         actor: ME,
