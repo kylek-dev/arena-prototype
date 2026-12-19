@@ -2701,3 +2701,14 @@ The clearest questions:
 - **Fresh-Eyes Review:** none yet; the user judges the movement in the game.
 - **Learnings:** A long strike fits an instant hit when the hits are evenly spaced: wind up for the next one. A clip without curves for the legs is a layer without any mask.
 - **Next Recommended Slice:** the user's look at it in the game, then the next move of their choice.
+
+## 2026-12-19 — The slash on a body that stands like a person, and hands that hold the daggers
+- **Branch / Commit:** `auto/nightblade-real-slash`
+- **Base / PR:** `auto/simple-animations`, stacked
+- **Lane:** B (worked out with the user in a live Blender; pending in the game)
+- **Task:** the user, after playing: the body is hunched and its arms bent at weird angles; then the armpits, the shirt's edge, the grip, and a shoulder and a wrist after the cut.
+- **Changes:** ADR 0140: a stance over the captured move and a straight way back to the guard; both kits mended round the shoulders, her hem; a solved grip for the daggers, put on over every clip by the client, with the hand turned so the blades clear the legs. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; no browser was run by the agent.
+- **Fresh-Eyes Review:** the user, live, frame by frame.
+- **Learnings:** Films at game size hid what a turning view showed in seconds. A joint limit is a better repair than a new pose: one set of limits serves the next moves too. After a new grip, measure every clip again, not only the one on the bench.
+- **Next Recommended Slice:** the user's look at it in the game, then the next move of their choice; a hold for the Gladiator's greatsword the same way.

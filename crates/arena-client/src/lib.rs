@@ -50,6 +50,7 @@ mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod weapon_hold;
 mod weapons;
 
 use arena_map::MapFile;
@@ -533,6 +534,10 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 // Before the render world sees this frame's new images.
                 textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
+                // Fingers close on a weapon over this frame's clips.
+                weapon_hold::close
+                    .after(bevy::app::AnimationSystems)
+                    .before(bevy::transform::TransformSystems::Propagate),
                 publish
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems),

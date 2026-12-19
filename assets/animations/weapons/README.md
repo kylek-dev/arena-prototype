@@ -1,6 +1,6 @@
 # Weapon moves
 
-One library a finished kit, `<kit id>.glb`: the kit's own 65 joints and two clips, no mesh, about 44 KB each. `scripts/character_kits.py` adds them to the kit's GLB for the browser, after the casting clips ([ADR 0139](../../../docs/decisions/0139-weapon-swings-from-captured-moves.md)).
+One library a finished kit, `<kit id>.glb`: the kit's own 65 joints and two clips, no mesh, about 47 KB each. `scripts/character_kits.py` adds them to the kit's GLB for the browser, after the casting clips ([ADR 0139](../../../docs/decisions/0139-weapon-swings-from-captured-moves.md)).
 
 | clip | what | length | blow |
 | --- | --- | --- | --- |
@@ -13,11 +13,11 @@ The movement is **Meshy's**: preset 219, "Right-hand Sword Slash", of its animat
 
 It is **not** original motion and **not** under this repository's MIT licence. Meshy's terms of 2026-12-04 say a paid plan owns its output (3.2) and license its "Service Assets", animations among them, for use in that output (3.1); they do not say outright whether a library move may stand as a file of its own. Take these files as part of this game, not as a motion pack. The skeleton and the rest pose are Quaternius', CC0.
 
-Fitting, retiming and the waist-up half: `scripts/blender/motion_clips.py`, written with Anthropic Claude Opus 5.5 assistance. The 20 MB download is kept outside the repository.
+Fitting, posture ([ADR 0140](../../../docs/decisions/0140-hands-that-hold-the-weapon.md)), retiming and the waist-up half: `scripts/blender/motion_clips.py`, written with Anthropic Claude Opus 5.5 assistance. The 20 MB download is kept outside the repository.
 
 ```bash
 blender -b --factory-startup -P scripts/blender/motion_clips.py             # both kits
 blender -b --factory-startup -P scripts/blender/motion_clips.py -- --check  # only measure
 ```
 
-Changed times must also change in `SWING_CLIPS` (`crates/arena-client/src/swing_clip.rs`).
+The hands in these clips are posed for the hold of `assets/data/weapon_holds.toml`, which the game puts on over them: run this again after `scripts/finished_kit/weapon_hold.py`. Changed times must also change in `SWING_CLIPS` (`crates/arena-client/src/swing_clip.rs`).

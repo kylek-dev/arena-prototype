@@ -3133,7 +3133,11 @@ See [reuse instructions, hash, provenance and validation](animations/README.md).
 
 ### Weapon moves (2026-12-18)
 
-`assets/animations/weapons/meshy-human-male.glb` and `meshy-human-female.glb`: one dagger slash each, whole and from the waist up, on the finished kits' own skeletons, no mesh. **Motion: Meshy animation library, preset 219 "Right-hand Sword Slash"**, generated on the user's paid plan for this project's Meshy-made human female; chosen by the user, who decided to publish it here. Not original motion and not MIT. Fitted and retimed by `scripts/blender/motion_clips.py` (Anthropic Claude Opus 5.5 assistance). Meshy's terms do not state outright whether a library move may be published as a file of its own: see [the weapon moves' README](animations/weapons/README.md) and [ADR 0139](../docs/decisions/0139-weapon-swings-from-captured-moves.md).
+`assets/animations/weapons/meshy-human-male.glb` and `meshy-human-female.glb`: one dagger slash each, whole and from the waist up, on the finished kits' own skeletons, no mesh. **Motion: Meshy animation library, preset 219 "Right-hand Sword Slash"**, generated on the user's paid plan for this project's Meshy-made human female; chosen by the user, who decided to publish it here. Not original motion and not MIT. Fitted and retimed by `scripts/blender/motion_clips.py` (Anthropic Claude Opus 5.5 assistance). Meshy's terms do not state outright whether a library move may be published as a file of its own: see [the weapon moves' README](animations/weapons/README.md) and [ADR 0139](../docs/decisions/0139-weapon-swings-from-captured-moves.md). Posture reworked with the user on 2026-12-19 ([ADR 0140](../docs/decisions/0140-hands-that-hold-the-weapon.md)).
+
+### Mended human kits and weapon holds (2026-12-19)
+
+Both `assets/characters/kits/meshy-human-*/*.glb` were changed in place by `scripts/finished_kit/mend.py`: skin weights and normals round the shoulders, and the painted hem of the female's top. No new source: the paint is computed from the kits' own textures. `assets/data/weapon_holds.toml` is computed by `scripts/finished_kit/weapon_hold.py` from the kits and the Moonlit Voidblade. Both scripts were written with Anthropic Claude Opus 5.5 assistance; MIT.
 
 ### Casting clips (2026-12-17)
 

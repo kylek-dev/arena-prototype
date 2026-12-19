@@ -90,6 +90,18 @@ stages. To change one thing, re-run its stage and every later stage.
 | Hair and beards, per style (below) | `hair_refs.py` … `hair_tex.py` | `work/<stem>.npz`, `tex/<stem>*.png` |
 | Stubble | `stubble.py` | `work/stubble.npz`, `tex/stubble.png` |
 | Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-<body>.glb`, `out/kit.json` |
+| Shoulders, armpits, her hem (on the installed kits) | `mend.py human-male human-female` | `assets/characters/kits/*/*.glb` |
+| Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
+
+### After a kit is installed
+
+`mend.py` evens the skin weights under the arms and round the shoulders,
+refills clipped normals there and paints the hem of her top ([ADR
+0140](../../docs/decisions/0140-hands-that-hold-the-weapon.md)). It keeps the
+weights it found in `work/mend_weights.npz` and starts from them each time;
+delete that file after installing a newly built kit. Then run
+`weapon_hold.py` (the grip is solved on the kit's own skin) and
+`scripts/blender/motion_clips.py` (its clips are posed for that grip).
 
 ### Ear fold
 
@@ -270,7 +282,7 @@ All take the built GLB, which is what the game loads.
 ## Status
 
 - `build_kit.py` run from this directory reproduces the installed kit byte for
-  byte (checked on 2026-11-24).
+  byte (checked on 2026-11-24), before `mend.py` (since 2026-12-19).
 - The whole of `run_all.sh` has not been re-run from this directory since the
   scripts moved here from the art workspace.
 - `export_scaffold.py` is the code that was run once in a live Blender; it has

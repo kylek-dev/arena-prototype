@@ -1,6 +1,6 @@
 # ADR 0139: Weapon swings from captured moves, wound up before the blow
 
-Date: 2026-12-18. Status: accepted by the user as a film ("looks good"); in the game, pending.
+Date: 2026-12-18. Status: accepted by the user as a film ("looks good"), refused in the game for its posture; amended by [ADR 0140](0140-hands-that-hold-the-weapon.md), pending there.
 
 ## Context
 
@@ -8,7 +8,7 @@ Movement keyed by script was rejected ([ADR 0138](0138-a-stance-and-strikes-for-
 
 ## Decision
 
-- **Moves are fitted, not authored.** `scripts/blender/motion_clips.py` turns our bones as the source's turn from their bind pose, on each finished body, and keeps the fist closed on the grip. The only changes to the movement: the way back to the stance runs quicker (the cut itself at its captured speed), the last fifth comes home to the first pose exactly, and the elbow opens about 10 degrees for a moment where the blade would graze the chest.
+- **Moves are fitted, not authored.** `scripts/blender/motion_clips.py` turns our bones as the source's turn from their bind pose, on each finished body, and keeps the fist closed on the grip. The only changes to the movement: the way back to the stance runs quicker (the cut itself at its captured speed), the last fifth comes home to the first pose exactly, and the elbow opens for a moment where the blade would graze the body (not needed since ADR 0140, which also sets the posture).
 - **The wind-up comes before the blow.** A weapon's blows are evenly spaced, so after one the next is known. The client starts the move 0.37 s ahead, and the cut lands with the damage and the hit sound. A wind-up is a guess: when the enemy steps out of reach, or a control or a cast stops the swing, the body leaves it. The first blow of a fight cannot be foreseen and starts just before its cut. Rules, server and wire are unchanged.
 - **One move lasts one swing** (1.0 s) and ends in the stance it began in, so a fighter standing in melee flows from one into the next.
 - **On the run and in the air** the upper body plays the cut and the legs go on. That is a second clip without curves for the hips and legs, the chest turning over the whole spine.

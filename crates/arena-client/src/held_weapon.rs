@@ -7,14 +7,17 @@
 //! one goes empty-handed (the user's decision 2026-12-13; until then every
 //! kit held the greatsword, ADR 0053).
 //! Weapon GLBs are built in the hand socket's own frame, so each is
-//! parented there with an identity transform and follows every clip.
+//! parented there and follows every clip: as built, or seated in a hand that
+//! closes on it (`weapon_hold`, ADR 0140).
 //! Presentation only: no combat rules.
 use std::collections::HashMap;
 
 use arena_sim::{arena::Combatant, classes::Class};
 use bevy::prelude::*;
 
-use crate::{appearance::KitInstance, network::Session, spell_vfx::registry::Registry};
+use crate::{
+    appearance::KitInstance, network::Session, spell_vfx::registry::Registry, weapon_hold,
+};
 
 /// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
 /// shipped by prepare_weapon.py (the registry names it).
@@ -100,6 +103,39 @@ pub struct HeldWeapon {
     model: String,
     hand: Entity,
     back: Option<Entity>,
+    /// Where it sits in the hand socket, and the joints that hold it there.
+    seat: Transform,
+    joints: Vec<(Entity, weapon_hold::Joint)>,
+}
+
+impl HeldWeapon {
+    /// The joints that hold it while it hangs from `socket`.
+    pub fn closed(&self, socket: Entity) -> &[(Entity, weapon_hold::Joint)] {
+        if socket == self.hand {
+            &self.joints
+        } else {
+            &[]
+        }
+    }
+
+    #[cfg(test)]
+    pub fn test(
+        hand: Entity,
+        back: Option<Entity>,
+        seat: Transform,
+        joints: Vec<(Entity, weapon_hold::Joint)>,
+    ) -> Self {
+        Self {
+            actor: 0,
+            side: Hand::Right,
+            paired: true,
+            model: String::new(),
+            hand,
+            back,
+            seat,
+            joints,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -247,7 +283,11 @@ pub fn attach(
             let Some(path) = wanted(&practice, instance.actor, side) else {
                 continue;
             };
+            let hold = weapon_hold::hold(path, &instance.path, side);
+            let seat = hold.map_or(Transform::IDENTITY, weapon_hold::Hold::seat);
             for hand in sockets_to_fill(side, sockets.iter().copied(), &holding) {
+                let joints =
+                    hold.map_or_else(Vec::new, |hold| hold.joints(side, sockets.iter().copied()));
                 let handle = scenes
                     .entry(path.to_owned())
                     .or_insert_with(|| {
@@ -257,7 +297,7 @@ pub fn attach(
                 commands.entity(hand).with_children(|parent| {
                     parent.spawn((
                         WorldAssetRoot(handle),
-                        Transform::IDENTITY,
+                        seat,
                         Visibility::Inherited,
                         HeldWeapon {
                             actor: instance.actor,
@@ -266,6 +306,8 @@ pub fn attach(
                             model: path.to_owned(),
                             hand,
                             back,
+                            seat,
+                            joints,
                         },
                     ));
                 });
@@ -290,7 +332,7 @@ pub fn place(
                 weapon.back.unwrap_or(weapon.hand),
                 back_transform(weapon.side, weapon.paired),
             ),
-            Carry::Hand => (weapon.hand, Transform::IDENTITY),
+            Carry::Hand => (weapon.hand, weapon.seat),
         };
         if parent.parent() != socket {
             commands.entity(entity).insert(ChildOf(socket));
