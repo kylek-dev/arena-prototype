@@ -83,6 +83,8 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   2026-12-19); the male still stands as before. Her slash comes down from
   overhead, its blade drags a dark wake, and a hit stops both bodies for a
   moment ([ADR 0142](../decisions/0142-a-slash-with-weight.md), 2026-12-20).
+  While blow follows blow, her left hand cuts in turn, from the side
+  ([ADR 0143](../decisions/0143-both-hands-and-a-shoulder-that-holds.md)).
   Pending human review.
 - **Shadows** (2026-12-18): in the Veil its own body, gear and daggers are
   drawn dark and see-through

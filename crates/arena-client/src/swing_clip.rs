@@ -3,12 +3,15 @@
 //! the upper body alone while the legs run or fly.
 //! Presentation only: the rules decide every blow. A wind-up is a guess at
 //! the next one; when it does not come, the body leaves it.
+//! A body that has them cuts with both hands in turn while blow follows
+//! blow (ADR 0143).
 //! `character_animation` drives the clips this picks.
 use arena_sim::{TICKS_PER_SECOND, arena::Combatant, data::CombatData, stealth::is_stealthed};
 use bevy::prelude::*;
 
 use crate::{
     character_animation::Clip,
+    held_weapon::Hand,
     spell_vfx::registry::{ClipName, Registry},
 };
 
@@ -17,6 +20,7 @@ use crate::{
 #[derive(Debug, PartialEq)]
 pub(crate) struct SwingClip {
     pub name: ClipName,
+    pub hand: Hand,
     pub whole: Clip,
     /// The same from the waist up, without curves for the hips and legs.
     pub upper: Clip,
@@ -29,16 +33,67 @@ pub(crate) struct SwingClip {
     pub length: f32,
 }
 
-pub(crate) const SWING_CLIPS: [SwingClip; 1] = [SwingClip {
+/// The right dagger: the guard, the cut, the guard again.
+const SLASH: SwingClip = SwingClip {
     name: ClipName::DaggerSlash,
+    hand: Hand::Right,
     whole: Clip::SlashRight,
     upper: Clip::SlashRightUpper,
     strike: 11.0 / 30.0,
     cut: (0.27, 0.38),
     length: 1.0,
-}];
+};
 
-/// The move `name` asks for; `None` for the shared gestures.
+pub(crate) const SWING_CLIPS: [SwingClip; 4] = [
+    SLASH,
+    // Between two blows there is no guard: each of these ends in the other
+    // one's wind-up.
+    SwingClip {
+        whole: Clip::PairRight,
+        upper: Clip::PairRightUpper,
+        ..SLASH
+    },
+    SwingClip {
+        hand: Hand::Left,
+        whole: Clip::PairLeft,
+        upper: Clip::PairLeftUpper,
+        ..SLASH
+    },
+    // The left dagger, and home to the guard.
+    SwingClip {
+        hand: Hand::Left,
+        whole: Clip::SlashLeft,
+        upper: Clip::SlashLeftUpper,
+        ..SLASH
+    },
+];
+
+/// When a cut is spent and its body goes on to the next or home (s): until
+/// then [`SwingClip::leading`] and [`SwingClip::home`] are the same.
+const TURN: f32 = 18.0 / 30.0;
+
+impl SwingClip {
+    /// The same cut with its end leading into the other hand's.
+    fn leading(&self) -> &'static Self {
+        &SWING_CLIPS[if self.hand == Hand::Right { 1 } else { 2 }]
+    }
+
+    /// The same cut with its end going back to the guard.
+    fn home(&self) -> &'static Self {
+        &SWING_CLIPS[if self.hand == Hand::Right { 0 } else { 3 }]
+    }
+
+    /// The other hand's cut, if this one leads into it.
+    fn next(&self) -> Option<&'static Self> {
+        match self.whole {
+            Clip::PairRight => Some(&SWING_CLIPS[2]),
+            Clip::PairLeft => Some(&SWING_CLIPS[1]),
+            _ => None,
+        }
+    }
+}
+
+/// The move `name` asks for, its first one; `None` for the shared gestures.
 pub(crate) fn named(name: ClipName) -> Option<&'static SwingClip> {
     SWING_CLIPS.iter().find(|clip| clip.name == name)
 }
@@ -94,6 +149,8 @@ pub(crate) struct Frame {
     pub blow: Option<&'static SwingClip>,
     /// The next one ([`due`]).
     pub due: Option<(&'static SwingClip, f32)>,
+    /// The body has the cuts of both hands.
+    pub pair: bool,
     /// A spell's gesture has the body.
     pub busy: bool,
     /// The legs are needed for a gait, a flight or a landing.
@@ -166,10 +223,15 @@ impl Swinging {
             self.0 = None;
             return None;
         }
+        // Out of a cut that leads on, the other hand's.
+        let next = self.0.as_ref().and_then(|playing| {
+            let pose = playing.pose;
+            (pose.time + frame.dt >= TURN).then(|| pose.swing.next())?
+        });
         let start = |swing: &'static SwingClip, time: f32, landed| {
             Some(Playing {
                 pose: Pose {
-                    swing,
+                    swing: next.filter(|next| next.name == swing.name).unwrap_or(swing),
                     time,
                     started: true,
                     upper: frame.legs,
@@ -178,14 +240,24 @@ impl Swinging {
             })
         };
         if let Some(playing) = &mut self.0 {
+            let turns = playing.pose.time < TURN;
             playing.pose.time += frame.dt;
             playing.pose.started = false;
+            if frame.pair && turns && playing.pose.time >= TURN {
+                let swing = playing.pose.swing;
+                let goes_on = frame.due.is_some_and(|(due, _)| due.name == swing.name);
+                playing.pose.swing = if goes_on {
+                    swing.leading()
+                } else {
+                    swing.home()
+                };
+            }
             // Once the legs have left it, they never snap back into it.
             playing.pose.upper |= frame.legs;
         }
         let wound = self.0.as_ref().filter(|playing| !playing.landed);
         if let Some(swing) = frame.blow {
-            if wound.is_some_and(|playing| playing.pose.swing == swing) {
+            if wound.is_some_and(|playing| playing.pose.swing.name == swing.name) {
                 self.0.as_mut().expect("wound up").landed = true;
             } else {
                 self.0 = start(swing, swing.strike - LATE, true);
@@ -232,7 +304,7 @@ const FALL: f32 = 0.18;
 /// it.
 const RISE_DRAWING: f32 = 0.16;
 /// The share of the upper body it takes at most. The gait's weight is 1, so
-/// a share `s` is a weight of `s / (1 - s)`.
+/// a share `s` alone is a weight of `s / (1 - s)`.
 const FULL: f32 = 0.995;
 
 fn rise(begun: &Over) -> f32 {
@@ -283,10 +355,15 @@ impl Layer {
                 None => -dt / FALL,
             };
             *share = (*share + change).clamp(0.0, 1.0);
+        }
+        // Together they leave the gait what is left: while one takes over
+        // from another, the arms never fall back to the run.
+        let together: f32 = self.0.iter().map(|(_, share, _)| share).sum();
+        let left = 1.0 - together.min(1.0) * FULL;
+        for (node, share, _) in &self.0 {
             if let Some(active) = player.animation_mut(*node) {
-                let part = *share * FULL;
                 active
-                    .set_weight(part / (1.0 - part))
+                    .set_weight(share * FULL / left)
                     .set_speed(if held { 0.0 } else { 1.0 });
             }
         }
@@ -312,13 +389,14 @@ mod tests {
         spells::SpellId,
     };
 
-    const SLASH: &SwingClip = &SWING_CLIPS[0];
+    static SLASH: &SwingClip = &SWING_CLIPS[0];
 
     fn quiet(dt: f32) -> Frame {
         Frame {
             dt,
             blow: None,
             due: None,
+            pair: false,
             busy: false,
             legs: false,
         }
@@ -393,6 +471,88 @@ mod tests {
             assert!(starts == blows || starts == blows + 1, "{starts}");
             assert_eq!(gaps, 0, "{frames}");
         }
+    }
+
+    /// The clip of each swing as it lands, and the last one before rest,
+    /// of a fight whose enemy steps away right after blow number `blows`.
+    fn fought(pair: bool, blows: usize) -> (Vec<Clip>, Clip) {
+        let mut practice = fight(1_500);
+        let mut body = Swinging::default();
+        let (mut landed, mut last) = (Vec::new(), Clip::Idle);
+        for n in 0..TICKS_PER_SECOND as usize * (blows + 2) {
+            if landed.len() == blows {
+                let mut fighters = practice.arena.fighters().to_vec();
+                fighters[1].position.z = -9_000;
+                let layout = arena_map::colosseum().layout;
+                practice.arena =
+                    Arena::restore(layout, practice.arena.tick(), fighters, None).unwrap();
+            }
+            let struck = tick(&mut practice);
+            let pose = body.step(&Frame {
+                blow: struck.then_some(SLASH),
+                due: next(&practice, 0.0),
+                pair,
+                ..quiet(1.0 / TICKS_PER_SECOND as f32)
+            });
+            let Some(pose) = pose else { continue };
+            assert_eq!(pose.swing.name, ClipName::DaggerSlash);
+            last = pose.swing.whole;
+            if struck {
+                let off = (pose.time - pose.swing.strike).abs();
+                assert!(landed.is_empty() || off < 0.04, "{n}: {off}");
+                landed.push(last);
+            }
+        }
+        assert_eq!(body.pose(), None);
+        (landed, last)
+    }
+
+    #[test]
+    fn blow_after_blow_comes_from_the_other_hand_and_the_last_goes_home() {
+        use Clip::{PairLeft, PairRight, SlashLeft, SlashRight};
+        // The first comes from the guard, the others out of one another.
+        let (landed, last) = fought(true, 4);
+        assert_eq!(landed, [SlashRight, PairLeft, PairRight, PairLeft]);
+        assert_eq!(last, SlashLeft);
+        let (landed, last) = fought(true, 3);
+        assert_eq!(landed, [SlashRight, PairLeft, PairRight]);
+        assert_eq!(last, SlashRight);
+        // A body without the pair cuts with its right hand alone.
+        let (landed, last) = fought(false, 4);
+        assert_eq!((landed, last), (vec![SlashRight; 4], SlashRight));
+    }
+
+    #[test]
+    fn the_cuts_of_the_pair_are_the_same_until_they_part() {
+        for swing in &SWING_CLIPS {
+            assert_eq!(swing.leading().hand, swing.hand);
+            assert_eq!(swing.home().hand, swing.hand);
+            assert_eq!(swing.home().next(), None);
+            let next = swing.leading().next().unwrap();
+            assert!(next.hand != swing.hand && next.leading() == next);
+            assert!(swing.cut.1 < TURN && TURN < swing.length - HELD);
+        }
+    }
+
+    #[test]
+    fn one_cut_hands_the_running_arms_to_the_next_without_a_gap() {
+        let nodes: Vec<_> = (0..Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+        let mut player = AnimationPlayer::default();
+        let mut layer = Layer::default();
+        for (swing, frames) in [(1, 10), (2, 10)] {
+            for frame in 0..frames {
+                let over = Pose {
+                    swing: &SWING_CLIPS[swing],
+                    time: 0.0,
+                    started: frame == 0,
+                    upper: true,
+                };
+                layer.drive(&mut player, &nodes, over.over(), false, 0.016);
+                let total: f32 = player.playing_animations().map(|(_, a)| a.weight()).sum();
+                assert!(swing == 1 || total > 100.0, "{frame}: {total}");
+            }
+        }
+        assert_eq!(player.playing_animations().count(), 1);
     }
 
     #[test]
@@ -565,17 +725,28 @@ mod tests {
         // The blade cuts as it lands, and only then.
         assert!(SLASH.cut.0 < SLASH.strike && SLASH.strike < SLASH.cut.1);
         assert!(SLASH.cut.1 - SLASH.cut.0 < 0.2);
-        for body in ["male", "female"] {
-            let path = root.join(format!("animations/weapons/meshy-human-{body}.glb"));
+        let right = ["Dagger_Slash_Right", "Dagger_Slash_Right_Upper"];
+        let pair = [
+            "Dagger_Pair_Right",
+            "Dagger_Pair_Right_Upper",
+            "Dagger_Pair_Left",
+            "Dagger_Pair_Left_Upper",
+            "Dagger_Slash_Left",
+            "Dagger_Slash_Left_Upper",
+        ];
+        for (file, names) in [
+            ("weapons/meshy-human-male", &right[..]),
+            ("weapons/meshy-human-female", &right[..]),
+            ("pairs/meshy-human-female", &pair[..]),
+        ] {
+            let path = root.join(format!("animations/{file}.glb"));
             let data = std::fs::read(path).unwrap();
             let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
             let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
             let clips = doc["animations"].as_array().unwrap();
-            for (clip, name) in clips
-                .iter()
-                .zip(["Dagger_Slash_Right", "Dagger_Slash_Right_Upper"])
-            {
-                assert_eq!(clip["name"], name);
+            assert_eq!(clips.len(), names.len());
+            for (clip, name) in clips.iter().zip(names) {
+                assert_eq!(clip["name"], *name);
                 let end = clip["samplers"]
                     .as_array()
                     .unwrap()

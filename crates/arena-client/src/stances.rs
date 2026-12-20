@@ -694,9 +694,9 @@ mod tests {
         let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
         let doc: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
         let clips = doc["animations"].as_array().unwrap();
-        assert_eq!(clips.len(), Clip::ALL.len() - Clip::PERFORM_COUNT);
-        let of = |clip: Clip| &clips[clip as usize - Clip::PERFORM_COUNT];
-        for clip in &Clip::ALL[Clip::PERFORM_COUNT..] {
+        assert_eq!(clips.len(), Clip::ALL.len() - Clip::STANCES);
+        let of = |clip: Clip| &clips[clip as usize - Clip::STANCES];
+        for clip in &Clip::ALL[Clip::STANCES..] {
             // Dagger_To_Ready is `Clip::DaggerToReady`.
             let name = of(*clip)["name"].as_str().unwrap().replace('_', "");
             assert_eq!(name, format!("{clip:?}"));

@@ -95,14 +95,18 @@ CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crus
 # The weapon moves (ADR 0139, scripts/blender/motion_clips.py), after those: each whole, then from the waist up.
 WEAPONS = ROOT.parent / 'animations/weapons'
 WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
-# How a fighter with two daggers stands and the moves between (ADR 0141, scripts/blender/stance_clips.py), last:
-# a kit may have none yet (the male stands in its Idle).
+# A fight's cuts with both hands in turn (ADR 0143, the same script). A kit has these and the stances or neither
+# (the male, yet), and they come before the stances: those give every clip before them their sockets at rest.
+PAIRS = ROOT.parent / 'animations/pairs'
+PAIR_CLIPS = tuple(f'Dagger_{name}{part}' for name in ('Pair_Right', 'Pair_Left', 'Slash_Left')
+                   for part in ('', '_Upper'))
+# How a fighter with two daggers stands and the moves between (ADR 0141, scripts/blender/stance_clips.py), last.
 STANCES = ROOT.parent / 'animations/stances'
 STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
                 'Dagger_Draw_Ready', 'Dagger_Stow', 'Dagger_Draw_Upper', 'Dagger_Draw_Ready_Upper',
                 'Dagger_Stow_Upper')
 LIBRARIES = ((CASTING, CASTING_CLIPS), (WEAPONS, WEAPON_CLIPS))
-OPTIONAL_LIBRARIES = ((STANCES, STANCE_CLIPS),)
+OPTIONAL_LIBRARIES = ((PAIRS, PAIR_CLIPS), (STANCES, STANCE_CLIPS))
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))
 
 
@@ -713,7 +717,7 @@ def ship_glb(source, target, libraries=()):
 
 def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRARIES):
     """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names) and
-    from those `optional` ones that have the kit; return their manifest entries."""
+    from the `optional` ones if they have the kit; return their manifest entries."""
     entries = []
     shutil.rmtree(out / IMAGES, ignore_errors=True)
     for manifest in sorted(source.glob('*/kit.json')):
@@ -728,7 +732,10 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRAR
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
-        with_clips = [*libraries, *(entry for entry in optional if (entry[0] / glb.name).is_file())]
+        own = [entry for entry in optional if (entry[0] / glb.name).is_file()]
+        if own and len(own) < len(optional):                 # the game finds clips by place
+            raise ValueError(f'{identifier}: it has some of the optional clip libraries')
+        with_clips = [*libraries, *own]
         ship_glb(glb, out / glb.name, [(folder / glb.name, clips) for folder, clips in with_clips])
         # Every kit is drawn at the one shared scale (ADR 0040).
         entries.append({**entry, 'scale': SCALE})

@@ -10,11 +10,7 @@
 use bevy::prelude::*;
 
 use super::{fx::Edge, registry::Registry};
-use crate::{
-    Practice,
-    character_animation::Controller,
-    held_weapon::{Hand, HeldWeapon},
-};
+use crate::{Practice, character_animation::Controller, held_weapon::HeldWeapon};
 
 /// Edges kept of one cut, and the least time between two (s).
 const EDGES: usize = 24;
@@ -99,9 +95,9 @@ pub(crate) fn follow(
             .find(|body| body.actor() == actor)
             .filter(|_| practice.shows(actor));
         let at = wake.and_then(|moments| {
-            body?.swing().filter(|pose| pose.cuts())?;
+            let hand = body?.swing().filter(|pose| pose.cuts())?.swing.hand;
             let (_, _, at) = weapons.iter().find(|(weapon, parent, _)| {
-                weapon.actor() == actor && weapon.is_in(Hand::Right, parent.parent())
+                weapon.actor() == actor && weapon.is_in(hand, parent.parent())
             })?;
             let [heel, tip] = moments.blade;
             Some((

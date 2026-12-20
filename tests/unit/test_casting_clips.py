@@ -67,7 +67,8 @@ class CastingClips(unittest.TestCase):
             self.assertNotIn('meshes', document)
             body, _ = q.read_asset(ROOT / k.PREBUILT / kit / f'{kit}.glb')
             joints = {body['nodes'][i]['name']: body['nodes'][i] for i in body['skins'][0]['joints']}
-            self.assertEqual({n['name'] for n in document['nodes']}, set(joints))
+            self.assertEqual({n['name'] for n in document['nodes']},
+                             {name for name in joints if not name.startswith('shoulder_')})
             for node in document['nodes']:
                 for key in ('translation', 'rotation'):
                     self.assertEqual(node.get(key), joints[node['name']].get(key), node['name'])
@@ -179,6 +180,58 @@ class CastingClips(unittest.TestCase):
                 moved = {names[n] for n, *_ in rows_of}
                 self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
 
+    def test_one_cut_of_the_pair_ends_where_the_other_begins(self):
+        legs = {'root', 'pelvis', *(f'{j}_{s}' for j in ('thigh', 'calf', 'foot', 'ball') for s in 'lr')}
+        # the pair goes with the stances, and the last of its cuts comes home to the right one's guard
+        self.assertEqual([p.stem for p in sorted((ROOT / k.PAIRS).glob('*.glb'))], self.stances())
+        for kit in self.stances():
+            document, buffers = q.read_asset(ROOT / k.PAIRS / f'{kit}.glb')
+            self.assertEqual(tuple(a['name'] for a in document['animations']), k.PAIR_CLIPS)
+            self.assertNotIn('meshes', document)
+            names = [n['name'] for n in document['nodes']]
+
+            def pose(clip, at, of=(document, buffers[0])):
+                world = contracts.world_pose(of[0], tracks(*of, clip), at)
+                return {n: world[i] for i, n in enumerate(names)}
+            first, data = q.read_asset(ROOT / k.WEAPONS / f'{kit}.glb')
+            self.assertEqual([n['name'] for n in first['nodes']], names)
+            right = (first, data[0])
+            for part in ('', '_Upper'):
+                for a, at, b, start in (
+                        (pose(f'Dagger_Pair_Right{part}', 1.0), 'right', f'Dagger_Pair_Left{part}', 0.0),
+                        (pose(f'Dagger_Pair_Left{part}', 1.0), 'left', f'Dagger_Pair_Right{part}', 0.0),
+                        (pose(f'Dagger_Slash_Left{part}', 0.6), 'parting', f'Dagger_Pair_Left{part}', 0.6)):
+                    distance, turn = self.apart(a, pose(b, start))
+                    self.assertLess(distance, 0.004, f'{at}{part}')
+                    self.assertGreater(turn, 0.9995, f'{at}{part}')
+                for a, b in ((pose(f'Dagger_Slash_Left{part}', 1.0), pose(f'Dagger_Slash_Right{part}', 0.0, right)),
+                             (pose(f'Dagger_Pair_Right{part}', 0.6), pose(f'Dagger_Slash_Right{part}', 0.6, right))):
+                    self.assertLess(self.apart(a, b)[0], 0.03, part)
+                # the blow: the left hand is out in front
+                blow = pose(f'Dagger_Pair_Left{part}', 0.367)
+                self.assertGreater(blow['hand_l'][0][2] - blow['spine_03'][0][2], 0.4, part)
+            for clip in k.PAIR_CLIPS:
+                moved = {names[n] for n, *_ in tracks(document, buffers[0], clip)}
+                self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
+
+    def test_a_kit_has_every_optional_library_or_none(self):
+        with tempfile.TemporaryDirectory() as temp:
+            some = [(Path(temp), ('A',)), k.OPTIONAL_LIBRARIES[0]]
+            with self.assertRaisesRegex(ValueError, 'some of the optional'):
+                k.prebuilt(Path(temp), optional=some)
+
+    def test_the_shoulders_helpers_come_last_and_no_clip_moves_them(self):
+        document, _ = k.share_textures.read_glb(
+            (ROOT / k.PREBUILT / 'meshy-human-female/meshy-human-female.glb').read_bytes())
+        names = [document['nodes'][i]['name'] for i in document['skins'][0]['joints']]
+        self.assertEqual((len(names), names[65:]), (67, ['shoulder_l', 'shoulder_r']))
+        moved = {document['nodes'][c['target']['node']]['name']
+                 for a in document['animations'] for c in a['channels']}
+        self.assertFalse(moved & set(names[65:]))
+        for folder, _ in (*k.LIBRARIES, *k.OPTIONAL_LIBRARIES):
+            library, _ = k.share_textures.read_glb((folder / 'meshy-human-female.glb').read_bytes())
+            self.assertFalse({n['name'] for n in library['nodes']} & set(names[65:]))
+
     def stances(self):
         return [p.stem for p in sorted((ROOT / k.STANCES).glob('*.glb'))]
 
@@ -220,7 +273,7 @@ class CastingClips(unittest.TestCase):
                 library = k.share_textures.read_glb((folder / f'{kit}.glb').read_bytes())
                 blob = k.add_clips(document, blob, *library, clips)
             controls = {'socket_weapon_l', 'socket_weapon_r', 'face_eyes', 'face_mouth', 'face_brow'}
-            own = len(document['animations']) - len(k.STANCE_CLIPS)
+            own = len(document['animations']) - len(k.STANCE_CLIPS)  # the stances are last
             for n, animation in enumerate(document['animations']):
                 at = {}
                 for node, path, times, values in tracks(document, blob, animation['name']):

@@ -39,6 +39,7 @@ mod relay_thread;
 mod render_counts;
 pub mod scenery;
 mod shade;
+mod shoulders;
 mod sky;
 mod skylight;
 mod spell_clips;
@@ -536,9 +537,13 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 // Before the render world sees this frame's new images.
                 textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
-                // Fingers close on a weapon over this frame's clips, and the
-                // face takes their expression.
-                (weapon_hold::close, (face::find, face::express).chain())
+                // Fingers close on a weapon over this frame's clips, the
+                // shoulders follow the arms and the face takes its expression.
+                (
+                    weapon_hold::close,
+                    (shoulders::find, shoulders::follow).chain(),
+                    (face::find, face::express).chain(),
+                )
                     .after(bevy::app::AnimationSystems)
                     .before(bevy::transform::TransformSystems::Propagate),
                 publish

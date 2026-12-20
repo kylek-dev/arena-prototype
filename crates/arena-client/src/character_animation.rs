@@ -37,9 +37,16 @@ pub(crate) enum Clip {
     // A weapon's own move (`swing_clip`), whole and from the waist up.
     SlashRight,
     SlashRightUpper,
+    // Both hands in turn while blow follows blow (ADR 0143); a kit may have
+    // none of these and the stances yet.
+    PairRight,
+    PairRightUpper,
+    PairLeft,
+    PairLeftUpper,
+    SlashLeft,
+    SlashLeftUpper,
     // How a fighter with a dagger in each hand stands and the moves between
-    // (`stances`), those that go over a gait again from the waist up. A kit
-    // may have none yet.
+    // (`stances`), those that go over a gait again from the waist up.
     DaggerAway,
     DaggerOut,
     DaggerReady,
@@ -58,9 +65,12 @@ impl Clip {
     /// What every kit carries; the spell performances and weapon moves
     /// follow.
     pub const KIT_COUNT: usize = 10;
-    /// With the spell performances and weapon moves; the stances follow.
+    /// With the spell performances and weapon moves; the pair and the
+    /// stances follow.
     pub const PERFORM_COUNT: usize = 18;
-    pub const ALL: [Self; 29] = [
+    /// Where the stances begin.
+    pub const STANCES: usize = Self::DaggerAway as usize;
+    pub const ALL: [Self; 35] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -79,6 +89,12 @@ impl Clip {
         Self::CrushRelease,
         Self::SlashRight,
         Self::SlashRightUpper,
+        Self::PairRight,
+        Self::PairRightUpper,
+        Self::PairLeft,
+        Self::PairLeftUpper,
+        Self::SlashLeft,
+        Self::SlashLeftUpper,
         Self::DaggerAway,
         Self::DaggerOut,
         Self::DaggerReady,
@@ -109,7 +125,7 @@ impl Clip {
     /// Whether the hands of this clip are its own around a weapon: the game
     /// closes them on it in every other (`weapon_hold`).
     fn grips(self) -> bool {
-        self as usize >= Self::PERFORM_COUNT
+        self as usize >= Self::STANCES
     }
 }
 
@@ -357,7 +373,7 @@ impl Controller {
         self.swinging.pose()
     }
 
-    /// Whether it carries the stances as well.
+    /// Whether it carries the stances and the pair of cuts as well.
     fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()
     }
@@ -491,6 +507,7 @@ impl Controller {
                 dt: played,
                 blow: asked.and_then(swing_clip::named),
                 due: sample.due,
+                pair: self.stands(),
                 busy: channeling || performance.is_some() || gesture > GESTURE_TAIL,
                 legs: airborne || moving != Clip::Idle || self.land_remaining > 0.0,
             })

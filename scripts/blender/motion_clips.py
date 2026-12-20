@@ -3,8 +3,9 @@
     blender -b --factory-startup -P scripts/blender/motion_clips.py -- [--check] [--only female] [--poses DIR]
 
 The moves are Meshy's animation library, put on the human female there and downloaded; the downloads stay
-outside the repository (`$PITBORN_MOTION`, by default ~/dev/pitborn-gen/nightblade). Writes one library a kit to
-assets/animations/weapons/<kit id>.glb, which the web build adds to the kit (scripts/character_kits.py).
+outside the repository (`$PITBORN_MOTION`, by default ~/dev/pitborn-gen/nightblade). Writes two libraries a kit,
+assets/animations/weapons/<kit id>.glb and pairs/<kit id>.glb, which the web build adds to the kit
+(scripts/character_kits.py); the male has no pair yet.
 
 Nothing is keyed by hand. A move's bones turn from their bind pose as the source's do, the hips travel as they
 do, and the fingers keep the kit's loose fist (the game closes them on the weapon: ADR 0140). Then:
@@ -24,7 +25,7 @@ do, and the fingers keep the kit's loose fist (the game closes them on the weapo
   the smallest angle that frees it, rising and falling smoothly.
 
 The female's slash is another capture, made heavier by `power_slash.py`; what is said above of posture, the way back
-and time is the male's.
+and time is the male's. `dagger_pair.py` adds her left hand to it.
 """
 import math
 import os
@@ -50,6 +51,12 @@ MOVES = {'Dagger_Slash_Right': {
              'guard': 33 / 30, 'length': 1.0, 'tail': 0.12, 'arm': 'r'},
     'female': {'source': 'meshy-slash2/combo.glb', 'begin': 0.0, 'strike': 11 / 30, 'length': 1.0, 'tail': 0.12,
                'arm': 'r', 'made_by': 'power_slash'}}}
+# The cuts of a fight that goes on, right and left in turn, and the left one's way home (ADR 0143).
+_PAIRED = {**MOVES['Dagger_Slash_Right']['female'], 'made_by': 'dagger_pair'}
+PAIR = {'Dagger_Pair_Right': {'female': _PAIRED}, 'Dagger_Pair_Left': {'female': {**_PAIRED, 'arm': 'l'}},
+        'Dagger_Slash_Left': {'female': {**_PAIRED, 'arm': 'l'}}}
+# Each a folder of assets/animations.
+LIBRARIES = {'weapons': MOVES, 'pairs': PAIR}
 MAP = {'pelvis': 'Hips', 'spine_01': 'Spine02', 'spine_02': 'Spine01', 'spine_03': 'Spine',
        'neck_01': 'neck', 'Head': 'Head'}
 for _s, _side in (('l', 'Left'), ('r', 'Right')):
@@ -334,7 +341,7 @@ class Flesh:
 
     def clearance(self, world, sides=SIDES):
         """For each side, how far its blade is from the body (m); negative where it passes through."""
-        out = []
+        out, world = [], self.kit.with_helpers(world)
         for position, joints, weights, skin, inverse in self.parts:
             bones = np.stack([world[j] @ inverse[n] for n, j in enumerate(skin)])
             out.append(np.einsum('vk,vkij,vj->vi', weights, bones[joints], position)[:, :3])
@@ -455,6 +462,9 @@ def built(kit, flesh, name, move):
     if move.get('made_by') == 'power_slash':
         import power_slash
         poses = power_slash.poses(kit, flesh, source, times)
+    elif move.get('made_by') == 'dagger_pair':
+        import dagger_pair
+        poses = dagger_pair.poses(kit, flesh, source, times, name)
     else:
         poses = straight_back(kit, source, move, times)
     uppers = [upper(kit, w) for w in poses]
@@ -487,10 +497,18 @@ def main():
         return argv[argv.index(flag) + 1] if flag in argv else None
     for body in [option('--only')] if option('--only') else ['male', 'female']:
         kit = cast.Kit(body)
-        flesh, clips, only = Flesh(kit), {}, {}
+        flesh = Flesh(kit)
         print(kit.id)
-        for name, bodies in MOVES.items():
-            move = bodies[body]
+        for folder, moves in LIBRARIES.items():
+            library(kit, flesh, folder, {name: bodies[body] for name, bodies in moves.items() if body in bodies},
+                    body, option, '--check' not in argv)
+
+
+def library(kit, flesh, folder, moves, body, option, write):
+    """One file of `moves`."""
+    if moves:
+        clips, only = {}, {}
+        for name, move in moves.items():
             times, poses, uppers = built(kit, flesh, name, move)
             for label, w in ((name, poses), (f'{name}_Upper', uppers)):
                 clips[label] = times, [unturned(kit, flesh, p) for p in w]
@@ -500,8 +518,9 @@ def main():
                 for part, w in (('whole', poses), ('upper', uppers)):
                     np.save(os.path.join(option('--poses'), f'{body}-{name}-{part}.npy'),
                             np.array([[p[i] for i in kit.order] for p in w]))
-        if '--check' not in argv:
-            path = os.path.join(ROOT, 'assets/animations/weapons', f'{kit.id}.glb')
+        if write:
+            path = os.path.join(ROOT, 'assets/animations', folder, f'{kit.id}.glb')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             size = cast.write(kit, clips, path, only, 'motion_clips.py',
                               'Motion: Meshy animation library, see README.md. Joint names and rest pose of the kit.')
             print(f'  wrote {path}: {size:,} bytes')
