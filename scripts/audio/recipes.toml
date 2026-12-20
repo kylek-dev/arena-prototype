@@ -258,10 +258,14 @@ blend = [
   { take = "nightblade-swing/hit-3.mp3", lead_ms = 8, at_ms = 75, gain = 0.55 },
 ]
 
-# quiet-severance: version 2, chosen by measurement, not yet heard by the user.
-[sounds."quiet-severance/hit-2"]
-take = "quiet-severance/hit-2.mp3"
-onset = true
+# quiet-severance: a hard cut through leather, number 2, the user's pick of
+# 2026-12-20.
+[sounds."quiet-severance/hit-leather"]
+blend = [
+  { take = "quiet-severance/redo/leather.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "hiltfall/redo/hilt-1.mp3", lead_ms = 8, at_ms = 4, gain = 0.35 },
+  { take = "dusk-verdict/redo/cleave.mp3", lead_ms = 8, at_ms = 60, gain = 0.4 },
+]
 
 # hollow-rend: one big slash, number 2, the user's pick of 2026-12-19.
 [sounds."hollow-rend/hit-slash"]
@@ -281,10 +285,13 @@ onset = true
 take = "umbral-double/release-2.mp3"
 onset = true
 
-# twilight-reel: version 1, chosen by measurement, not yet heard by the user.
-[sounds."twilight-reel/release-1"]
-take = "twilight-reel/release-1.mp3"
-onset = true
+# twilight-reel: one long ripping cut, number 2, the user's pick of
+# 2026-12-20.
+[sounds."twilight-reel/release-rip"]
+blend = [
+  { take = "twilight-reel/redo/long.mp3", lead_ms = 110, gain = 1.0 },
+  { take = "twilight-reel/redo/cloak.mp3", lead_ms = 40, gain = 0.5 },
+]
 
 # dusk-verdict: version 1, chosen by measurement, not yet heard by the user.
 [sounds."dusk-verdict/hit-1"]
@@ -296,10 +303,13 @@ onset = true
 take = "severed-word/hit-1.mp3"
 onset = true
 
-# hiltfall: version 2, chosen by measurement, not yet heard by the user.
-[sounds."hiltfall/hit-2"]
-take = "hiltfall/hit-2.mp3"
-onset = true
+# hiltfall: one huge thump, then knees on stone, number 3, the user's pick of
+# 2026-12-20.
+[sounds."hiltfall/hit-hammer"]
+blend = [
+  { take = "hiltfall/redo/hammer.mp3", lead_ms = 5, gain = 1.0 },
+  { take = "hiltfall/redo/knees.mp3", lead_ms = 20, at_ms = 280, gain = 0.5 },
+]
 
 # shroud-the-eyes: version 1, chosen by measurement, not yet heard by the user.
 [sounds."shroud-the-eyes/charge-1"]
@@ -316,14 +326,13 @@ onset = true
 take = "nightburst/release-2.mp3"
 onset = true
 
-# crescent-toss: version 2, chosen by measurement, not yet heard by the user.
-[sounds."crescent-toss/release-2"]
-take = "crescent-toss/release-2.mp3"
-onset = true
+# crescent-toss: a sharp throw, a knife that sinks in, number 1, the user's pick of
+# 2026-12-20.
+[sounds."crescent-toss/release-whip"]
+blend = [{ take = "crescent-toss/redo/whip.mp3", lead_ms = 15, gain = 1.0 }]
 
-[sounds."crescent-toss/hit-2"]
-take = "crescent-toss/hit-2.mp3"
-onset = true
+[sounds."crescent-toss/hit-thunk"]
+blend = [{ take = "crescent-toss/redo/thunk.mp3", lead_ms = 10, gain = 1.0 }]
 
 # pinned-shadows: version 1, chosen by measurement, not yet heard by the user.
 [sounds."pinned-shadows/hit-1"]
