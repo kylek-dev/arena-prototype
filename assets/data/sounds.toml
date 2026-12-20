@@ -134,8 +134,8 @@ pause_ms = 120
 "moonless-hour/aura-end-2" = { length_ms = 912 }
 "umbral-double/release-2" = { length_ms = 1295 }
 "twilight-reel/release-rip" = { length_ms = 829 }
-"dusk-verdict/hit-1" = { length_ms = 1583 }
-"severed-word/hit-1" = { length_ms = 863 }
+"dusk-verdict/hit-wrench" = { length_ms = 1108 }
+"severed-word/hit-snip" = { length_ms = 521 }
 "hiltfall/hit-hammer" = { length_ms = 1216 }
 "shroud-the-eyes/charge-1" = { length_ms = 1500 }
 "shroud-the-eyes/hit-1" = { length_ms = 1066 }
@@ -158,6 +158,7 @@ pause_ms = 120
 "nightblade-swing/hit-1" = { length_ms = 795 }
 "nightblade-swing/hit-2" = { length_ms = 747 }
 "nightblade-swing/hit-3" = { length_ms = 789 }
+"interrupts/release-staff" = { length_ms = 630 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -186,6 +187,9 @@ pause_ms = 120
 # An anchor kind has cues of its own, `[anchors.<id>.open]` and
 # `[anchors.<id>.close]` (it went without flaring: used up, replaced or run
 # out, which the client is not told apart).
+#
+# Every ability that interrupts plays `[interrupts.release]` beside its own
+# cues, at its caster as it is cast.
 #
 # Nothing sounds for as long as an aura or an area lasts: it is heard to
 # start and to end.
@@ -681,24 +685,24 @@ layers = [
   { sounds = ["twilight-reel/release-rip"], gain = 0.38, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# dusk-verdict, version 1 (chosen by measurement, not yet heard by the user).
+# dusk-verdict, a deep blow, then the dagger wrenched out (the user's pick).
 [spells.dusk_verdict.hit]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["dusk-verdict/hit-1"], gain = 0.92, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["dusk-verdict/hit-wrench"], gain = 0.95, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# severed-word, version 1 (chosen by measurement, not yet heard by the user).
+# severed-word, a fine steel snip, then a dull stop (the user's pick).
 [spells.severed_word.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["severed-word/hit-1"], gain = 0.86, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["severed-word/hit-snip"], gain = 0.85, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # hiltfall, one huge thump, then knees on stone (the user's pick).
@@ -894,4 +898,16 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["nightblade-swing/hit-1", "nightblade-swing/hit-2", "nightblade-swing/hit-3"], gain = 0.29, pitch = 0.05, volume_db = 1.0 },
+]
+
+# Every interrupt, beside its own sounds: a dry wooden staff breaking (a
+# stand-in until the user has picked), 2.5 dB under Severed Word's own. Far
+# and important enough to be made out in any fight.
+[interrupts.release]
+near = 14
+far = 70
+priority = 60
+voices = 3
+layers = [
+  { sounds = ["interrupts/release-staff"], gain = 0.97, pitch = 0.02 },
 ]

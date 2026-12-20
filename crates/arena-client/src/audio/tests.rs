@@ -803,7 +803,7 @@ fn own_cues(list: &[(&str, &str)]) -> String {
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 12] = [
+const LASTING: [(&str, &str); 13] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -816,6 +816,7 @@ const LASTING: [(&str, &str); 12] = [
     ("anchors.tear.open", "sundering-lance/release-1"),
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
     ("swings.nightblade.hit", "twinfang-cut/hit-steel"),
+    ("interrupts.release", "rift-bolt/release-1"),
 ];
 
 fn cues(list: &[(&str, &str)]) -> String {
@@ -1118,6 +1119,39 @@ fn a_swing_is_heard_as_it_connects() {
     round.practice.hidden = vec![false, true];
     round.apply(vec![swing(ENEMY)]);
     assert!(round.lasts(0.03).0.is_empty(), "nobody is shown there");
+}
+
+/// Every class has an interrupt, and all are known by one sound as they are
+/// cast, whether or not they stop anything.
+#[test]
+fn every_interrupt_shares_a_sound_at_its_caster() {
+    let interrupts: Vec<SpellId> = SpellId::all()
+        .iter()
+        .copied()
+        .filter(|spell| spell.spell().interrupt_lockout_ticks() > 0)
+        .collect();
+    for class in Class::ALL.into_iter().filter(|class| class.on_roster()) {
+        let of_class = |spell: &&SpellId| spell.spell().class == Some(class);
+        assert_eq!(interrupts.iter().filter(of_class).count(), 1, "{class:?}");
+    }
+    let shared = sound_of("interrupts.release");
+    let cast = |spell: SpellId, hidden: bool| {
+        let mut round = Round::new();
+        round.lasts(0.03);
+        round.practice.hidden = vec![false, hidden];
+        round.apply(vec![ArenaEvent::CastCompleted {
+            actor: ENEMY,
+            spell,
+            target: Some(ME),
+        }]);
+        let (heard, _) = round.lasts(0.03);
+        heard.iter().filter(|&&sound| sound == shared).count()
+    };
+    for spell in interrupts {
+        assert_eq!(cast(spell, false), 1, "{}", spell.key());
+        assert_eq!(cast(spell, true), 0, "{} of a hidden unit", spell.key());
+    }
+    assert_eq!(cast(SpellId::named("hiltfall"), false), 0);
 }
 
 #[test]

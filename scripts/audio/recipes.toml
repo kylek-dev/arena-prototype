@@ -293,15 +293,22 @@ blend = [
   { take = "twilight-reel/redo/cloak.mp3", lead_ms = 40, gain = 0.5 },
 ]
 
-# dusk-verdict: version 1, chosen by measurement, not yet heard by the user.
-[sounds."dusk-verdict/hit-1"]
-take = "dusk-verdict/hit-1.mp3"
-onset = true
+# dusk-verdict: a deep blow, then the dagger wrenched out, number 3 of the
+# second round, the user's pick of 2026-12-20.
+[sounds."dusk-verdict/hit-wrench"]
+blend = [
+  { take = "dusk-verdict/redo/slam-1.mp3", lead_ms = 8, gain = 0.9 },
+  { take = "quiet-severance/redo/parting-2.mp3", lead_ms = 8, gain = 0.4 },
+  { take = "dusk-verdict/redo/wrench.mp3", lead_ms = 100, at_ms = 300, gain = 0.6 },
+]
 
-# severed-word: version 1, chosen by measurement, not yet heard by the user.
-[sounds."severed-word/hit-1"]
-take = "severed-word/hit-1.mp3"
-onset = true
+# severed-word: a fine steel snip, then a dull stop, number 2 of the second
+# round, the user's pick of 2026-12-20.
+[sounds."severed-word/hit-snip"]
+blend = [
+  { take = "severed-word/redo/snip-1.mp3", lead_ms = 15, gain = 0.9 },
+  { take = "severed-word/redo/hide-2.mp3", lead_ms = 8, at_ms = 70, gain = 1.0 },
+]
 
 # hiltfall: one huge thump, then knees on stone, number 3, the user's pick of
 # 2026-12-20.
@@ -412,3 +419,14 @@ level = 0.867
 take = "nightblade-swing/hit-3.mp3"
 onset = true
 level = 0.891
+
+# Every interrupt, as it is cast: a dry wooden staff breaking, number 2 of
+# three, a stand-in until the user has picked.
+[sounds."interrupts/release-staff"]
+blend = [
+  { take = "interrupt-common/redo/crack-1.mp3", lead_ms = 3, gain = 1.0 },
+  { take = "interrupt-common/redo/latch.mp3", lead_ms = 3, gain = 0.4 },
+  { take = "interrupt-common/redo/crack-2.mp3", lead_ms = 8, at_ms = 60, gain = 0.5 },
+  { take = "interrupt-common/redo/crack-1.mp3", lead_ms = 3, at_ms = 150, gain = 0.25 },
+  { take = "interrupt-common/redo/cord-1.mp3", lead_ms = 8, at_ms = 205, gain = 0.2 },
+]

@@ -89,3 +89,7 @@ The user asked for every spell sound again except the dagger's hit and the Sunde
 - **Magic keeps a real layer.** Repulse Seam is a deep blast in the lance's style with a quiet layer of real cracking under it. This replaces "magic, never material" for spells made from now on.
 - **A physical ability sounds physical.** Magical versions of Hollow Rend and Twinfang Cut were turned down: "the physical nightblade abilities need to be more physical sounding". Hollow Rend is one big slash; Twinfang Cut is two short steel cuts over the dagger's own hits, and 4 dB louder than the sound it replaces, also the user's choice.
 - **`blend` in `recipes.toml`** lays several takes over each other as one sound, strike on strike, so that a blend the user approved is one file in the game, with one gain, and its parts cannot drift apart.
+
+## Amended 2026-12-20: every interrupt is known by one sound
+
+The user: "all interrupts should have a common sound when they are cast as well as this" (the ability's own). `sounds.toml` takes `[interrupts.release]`, and the client plays it at the caster beside the ability's own cues, for any ability with an interrupt effect, whatever its class. It belongs to the cast, not to its success: an interrupt thrown at nothing is heard too, as its cooldown is spent all the same. Nothing is listed by name, so a new class's interrupt has it from the start. As everything else, it is never heard of a unit the viewer is not shown.
