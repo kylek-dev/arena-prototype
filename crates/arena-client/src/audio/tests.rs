@@ -680,9 +680,12 @@ fn an_aura_another_spell_lays_is_not_heard_beside_it() {
     for (events, only) in [
         (
             vec![laid("hollow_rend", true), laid("gloomscar", true)],
-            "hollow-rend/hit-2",
+            "hollow-rend/hit-slash",
         ),
-        (vec![cut, laid("gloomscar", false)], "twinfang-cut/hit-2"),
+        (
+            vec![cut, laid("gloomscar", false)],
+            "twinfang-cut/hit-steel",
+        ),
         (vec![laid("gloomscar", true)], "gloomscar/hit-3"),
     ] {
         let mut round = Round::new();
@@ -715,7 +718,7 @@ fn a_mirrored_blow_is_heard_once() {
     let struck = round.practice.vfx.moments.iter();
     let struck = struck.filter(|moment| matches!(moment, Moment::Landed { .. }));
     assert_eq!(struck.count(), 2, "the visuals draw both");
-    assert_eq!(names(&round.hear()), ["twinfang-cut/hit-2"]);
+    assert_eq!(names(&round.hear()), ["twinfang-cut/hit-steel"]);
 }
 
 #[test]
@@ -812,7 +815,7 @@ const LASTING: [(&str, &str); 12] = [
     ("spells.seam_collapse.crush", "sundering-lance/hit-crack-2"),
     ("anchors.tear.open", "sundering-lance/release-1"),
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
-    ("swings.nightblade.hit", "twinfang-cut/hit-2"),
+    ("swings.nightblade.hit", "twinfang-cut/hit-steel"),
 ];
 
 fn cues(list: &[(&str, &str)]) -> String {
@@ -1124,7 +1127,7 @@ fn a_weapons_cue_names_a_class_with_one() {
         ("nobody", "no class's id"),
     ] {
         let key = format!("swings.{class}.hit");
-        let errors = Sounds::parse(&own_cues(&[(&key, "twinfang-cut/hit-2")])).unwrap_err();
+        let errors = Sounds::parse(&own_cues(&[(&key, "twinfang-cut/hit-steel")])).unwrap_err();
         assert!(errors.join("\n").contains(wanted), "{errors:?}");
     }
 }

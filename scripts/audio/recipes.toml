@@ -12,6 +12,10 @@
 #   swell    [from, to]: a straight rise in level over the whole sound.
 #   level    then this much quieter, for the variations of one cue, which share
 #            its gain, to be equally loud.
+#   blend    instead of all these: takes laid over each other as one sound.
+#            Each is scaled to a peak of 1, then `gain`; it starts `lead_ms`
+#            before its strike (the first sample over half its peak), `at_ms`
+#            after the start of the whole.
 #
 # Every sound is scaled to a peak of 1 (before any swell or level), as in the mixes
 # the user approved; its level in the game is `gain` in assets/data/sounds.toml.
@@ -134,10 +138,13 @@ skip_ms = 50
 take = "soundless-rift/hit-3.mp3"
 onset = true
 
-# repulse-seam: version 3, as the user picked.
-[sounds."repulse-seam/release-3"]
-take = "repulse-seam/release-3.mp3"
-onset = true
+# repulse-seam: in the Sundering Lance's style, number 2, the user's pick of
+# 2026-12-19: its blast with a quiet layer of real cracking.
+[sounds."repulse-seam/release-lance"]
+blend = [
+  { take = "repulse-seam/lance-style/middle.mp3", lead_ms = 15, gain = 1.0 },
+  { take = "repulse-seam/lance-style/grit.mp3", lead_ms = 15, gain = 0.3 },
+]
 
 # interstice: version 3, as the user picked.
 [sounds."interstice/release-3"]
@@ -241,20 +248,24 @@ onset = true
 take = "crossing-seam/arrive-5.mp3"
 onset = true
 
-# twinfang-cut: version 2, chosen by measurement, not yet heard by the user.
-[sounds."twinfang-cut/hit-2"]
-take = "twinfang-cut/hit-2.mp3"
-onset = true
+# twinfang-cut: two steel slashes over two of the dagger's own hits, version D
+# (snappier and louder), the user's pick of 2026-12-19.
+[sounds."twinfang-cut/hit-steel"]
+blend = [
+  { take = "twinfang-cut/steel/slash-1.mp3", lead_ms = 8, gain = 0.8 },
+  { take = "nightblade-swing/hit-2.mp3", lead_ms = 8, gain = 0.44 },
+  { take = "twinfang-cut/steel/slash-2.mp3", lead_ms = 8, at_ms = 75, gain = 1.0 },
+  { take = "nightblade-swing/hit-3.mp3", lead_ms = 8, at_ms = 75, gain = 0.55 },
+]
 
 # quiet-severance: version 2, chosen by measurement, not yet heard by the user.
 [sounds."quiet-severance/hit-2"]
 take = "quiet-severance/hit-2.mp3"
 onset = true
 
-# hollow-rend: version 2, chosen by measurement, not yet heard by the user.
-[sounds."hollow-rend/hit-2"]
-take = "hollow-rend/hit-2.mp3"
-onset = true
+# hollow-rend: one big slash, number 2, the user's pick of 2026-12-19.
+[sounds."hollow-rend/hit-slash"]
+blend = [{ take = "hollow-rend/blades/2.mp3", lead_ms = 50, gain = 1.0 }]
 
 # moonless-hour: version 2, chosen by measurement, not yet heard by the user.
 [sounds."moonless-hour/release-2"]

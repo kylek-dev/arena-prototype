@@ -25,8 +25,11 @@ default `../pitborn-assets/audio/` beside the repository.
   `scripts/audio/plans/nightblade.toml` (1,466 credits, the user's cap being
   3,000) and chosen by `scripts/audio/spell_sounds.py` from measurements;
   Draw the Veil's was the agent's pick. Its daggers' two hits were made and
-  chosen the same way that evening (30 credits). **No person has heard them
-  yet.**
+  chosen the same way that evening (30 credits). On 2026-12-19 the user chose
+  new sounds by ear for Repulse Seam, Hollow Rend and Twinfang Cut, from takes
+  made that day (305 credits for all that were tried), each laid over the
+  others it names in `recipes.toml`. **No person has judged the rest of the
+  Nightblade's one by one.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
   as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
@@ -55,7 +58,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `frictionless/release-3` | `7feb27f5f2babd727f20a6e9faa2088da00d0ea22df1dfd4c560a0259a33b452` | `c969280a051092c49e9f1518012717a77adf8d5bf7dc015158154925f44ef64c` |
 | `gloomscar/hit-3` | `93ad3c4c8b3709cfc3caf415523349bb538ba02ba8018af7c72d6b06a82366bf` | `0eac48d5db4886a21997122e764b16853189cd33c3d01444254f3b0e8ebe33bf` |
 | `hiltfall/hit-2` | `44c234e58a949f1bddccabfe7d8a38282d40b4e38cbcaa99a5b4ab5626eb6863` | `cfe55297faea81ecca842f506bcff28a563981253f059df6961bd1b1887be448` |
-| `hollow-rend/hit-2` | `2a9f6fc0d411ad679d89dcf3d532fa812727cb4582e9b442a0a3a30cecdd729c` | `bd2530c3d0f0d1f23a8b93982213ecf5b859d58ce5fb70ce274dfa13b80afa9f` |
+| `hollow-rend/hit-slash` | `b5372859e4a0cf9bb716625e16fa7b138f204ef23003478ee0eec30d7adda172` | `fabeaec2c3890ced24a76a1b4df63967fd58f0ffd675adf44c2581c57f14f161` |
 | `interstice/end-3` | `bd3e7f4982254007cb06e64bffe4531f5526ce89ffca495ce6ee69b50fecbb72` | `8eb811b2544dfceb1a2b25ef1cef0dc53003b81dec0b47cecef44e6b350f1340` |
 | `interstice/release-3` | `bc7d22a1772a24af39659f44e943632ea32db82e197901fa22c1be42ecf15524` | `bcf2b772fb955dbe84456e5bca9d05d846b2d2341ea74ca10791454cbb142709` |
 | `misplace/hit-5` | `2476853d9654ccc57c35e5a2e30069cc3940ce54026994463c1d0766225977e1` | `32d7c3c55059b8ad9d60c6efd4ccb94ddf4e03d8112d5bcc81e8df9d4bce6fbe` |
@@ -75,7 +78,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `pocket-fold/hit-6` | `82b53822070ee92fba56827bb39ebbc5a3609bc5f1c2aeded1d0430f28099467` | `7228818c1047be5fef4922fadda74d134da9a1040bce787a490bf02257889371` |
 | `quiet-severance/hit-2` | `60dc36a73abc69972922b09032d1d9a6857d2ee39947fb6a4760b6d78832cff6` | `c0b9e7286a7c9c2dd71042644e1d266208c2bb69723e6c19a60f205f60f552c9` |
 | `reknit/release-3` | `5fc218fed14434170a3d5be7ca67e53a09e6770942ba90b91292034ae34b10ff` | `5ae62dd5f0f95c495c3b0c799c0e98fdc88131c351cc1ad7cf6d75ad31ae65ea` |
-| `repulse-seam/release-3` | `767f961d06edbcc9a667529123832184d03ef87bbe25ee6007c27421c7b2ab46` | `09a4f8efac27bf8aff18726a25eb178536ebbb08fd7fb3ee7069d9acdbd2b62d` |
+| `repulse-seam/release-lance` | `3d7a520fed86162efe0dbfb00d923bc8b46d56b1e9ffca37309f1d51fc5d3099 + fdcbd56c6c1fe74aefa7b285a978d8a3934b27cd597214d407fa2b6c870d9e3b` | `f0999dda2b653f32acc7fcb786530094e2ce8619934574266f7fdfb24255a35e` |
 | `rift-bolt/charge-1` | `ca171f60d84973cd60973afd5964933f4c202671dc82f33cbde85bf9c072cc3f` | `b79bf0c1203e7778bcdc7c59bc9c76e11cbdb25e2d61d22cc43a4df0ef28c3f7` |
 | `rift-bolt/hit-1` | `9a2981b531d4895273180f2385a4e44ad44786b0314d7f432031287ef6cca414` | `2b35096650ebe5115c6a4017f37352b0c1f9a390e963288bd8087539b3f82bb9` |
 | `rift-bolt/release-1` | `61bfa64dbb078577aca2da2e428774cba010be48d36cce2ec0cf13b5e8338182` | `1e519e22b96324f7e80ee8b3697e0c33fe0cba14194a427c4f0275400a2a1ba6` |
@@ -107,7 +110,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `sundering-lance/hit-crack-3` | `ff3ccff83e7ee58323b402ec807a7fe3c95b2ed58f050acb7f69c566a8632563` | `79d7ba83c469f5a46ba095fb4f60b18ea9e77ee54fbc76cfdd22cd68a3084a49` |
 | `sundering-lance/release-1` | `cd4bebf4167ec98b0cda903c5dd0548a6a92a873c1e200ec923f2e5725a298da` | `57db50600415674ec2d6da044e2b45b95c298627b7a6021aa9e1da2600d25915` |
 | `twilight-reel/release-1` | `532d6a317d58a98d5d9f1c2c156335dd08554d17d3cc43e7de2f7bc805465c11` | `bea1ea1de640e749ddbcfb466f0cc6f515fd8fab0d283468cf26c35e2bc0399f` |
-| `twinfang-cut/hit-2` | `8f77073f1c4e71250743500690d1c2c7562929ee20a736b937e4744966222fdc` | `e5ff4b6da1a79d13c35393fe96dce0dd5ec8afb7edc32542c1a0c706cf8c1779` |
+| `twinfang-cut/hit-steel` | `653d93a580cb3bd7f6dff976c1f31c8dfb8bf57cbf0da3088a50a4c45001b1cb + a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02 + 0896b7342d47b9d3c20212a229960a469f0d419096aafaf4ff9c36eaa02d0bb7 + b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `b9443f022692b8ae72e5254783a1b76b391c436795c835eb66bcada11f971e90` |
 | `umbral-double/release-2` | `02870cca004dc6c90a8dbfcb80d7096ffcbb8d4103519988463ad7f25627003f` | `21f0f121defd70d2fd034112db0d9ad8c90d92776198de541c25b184dc818911` |
 | `unthread/hit-6` | `5c9a95fce64dfa08557ba185020fe9ab96ce64c0d9555763adb7aee67e09e4a9` | `411bd18d41d298dc7c160c682f2bd86e6d6698e7953892b58099211bf7c286c6` |
 | `unthread/release-6` | `6db7754a78afb46d6eb5369ef85d3f7aff2688ed68d857c799584ee5fade1eea` | `aa7c299bff3b91992e9b68bdd5ccdde3bbaaf5eac673abff17a52b2712e152fa` |

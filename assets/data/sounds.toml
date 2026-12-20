@@ -104,7 +104,7 @@ pause_ms = 120
 "ashfall-breach/hit-5" = { length_ms = 1122 }
 "pocket-fold/hit-6" = { length_ms = 1641 }
 "soundless-rift/hit-3" = { length_ms = 774 }
-"repulse-seam/release-3" = { length_ms = 1964 }
+"repulse-seam/release-lance" = { length_ms = 1980 }
 "interstice/release-3" = { length_ms = 1405 }
 "interstice/end-3" = { length_ms = 1168 }
 "warp-mantle/release-3" = { length_ms = 1176 }
@@ -127,9 +127,9 @@ pause_ms = 120
 "pare-away/release-5" = { length_ms = 530 }
 "pare-away/hit-5" = { length_ms = 984 }
 "crossing-seam/arrive-5" = { length_ms = 1127 }
-"twinfang-cut/hit-2" = { length_ms = 582 }
+"twinfang-cut/hit-steel" = { length_ms = 832 }
 "quiet-severance/hit-2" = { length_ms = 1407 }
-"hollow-rend/hit-2" = { length_ms = 963 }
+"hollow-rend/hit-slash" = { length_ms = 922 }
 "moonless-hour/release-2" = { length_ms = 2092 }
 "moonless-hour/aura-end-2" = { length_ms = 912 }
 "umbral-double/release-2" = { length_ms = 1295 }
@@ -390,14 +390,14 @@ layers = [
   { sounds = ["soundless-rift/hit-3"], gain = 0.86, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# repulse-seam, version 3 (the user's pick).
+# repulse-seam, in the Sundering Lance's style (the user's pick).
 [spells.repulse_seam.release]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["repulse-seam/release-3"], gain = 0.67, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["repulse-seam/release-lance"], gain = 0.89, pitch = 0.03, volume_db = 0.5 },
 ]
 
 # interstice, version 3 (the user's pick).
@@ -611,14 +611,15 @@ layers = [
   { sounds = ["crossing-seam/arrive-5"], gain = 0.43, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# twinfang-cut, version 2 (chosen by measurement, not yet heard by the user).
+# twinfang-cut, steel over the dagger's own hits, 4 dB louder than the sound
+# before it (the user's pick: the snappier, louder one).
 [spells.twinfang_cut.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["twinfang-cut/hit-2"], gain = 0.17, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["twinfang-cut/hit-steel"], gain = 0.56, pitch = 0.05, volume_db = 0.5 },
 ]
 
 # quiet-severance, version 2 (chosen by measurement, not yet heard by the user).
@@ -631,14 +632,14 @@ layers = [
   { sounds = ["quiet-severance/hit-2"], gain = 0.92, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# hollow-rend, version 2 (chosen by measurement, not yet heard by the user).
+# hollow-rend, one big slash (the user's pick).
 [spells.hollow_rend.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["hollow-rend/hit-2"], gain = 0.37, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["hollow-rend/hit-slash"], gain = 0.34, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # moonless-hour, version 2 (chosen by measurement, not yet heard by the user).
