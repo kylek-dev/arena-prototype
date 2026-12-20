@@ -420,13 +420,12 @@ take = "nightblade-swing/hit-3.mp3"
 onset = true
 level = 0.891
 
-# Every interrupt, as it is cast: a dry wooden staff breaking, number 2 of
-# three, a stand-in until the user has picked.
-[sounds."interrupts/release-staff"]
+# Every interrupt, as it is cast: air pulled in hard, then shut dead, number 1
+# of three, the user's pick of 2026-12-20.
+[sounds."interrupts/release-shut"]
 blend = [
-  { take = "interrupt-common/redo/crack-1.mp3", lead_ms = 3, gain = 1.0 },
-  { take = "interrupt-common/redo/latch.mp3", lead_ms = 3, gain = 0.4 },
-  { take = "interrupt-common/redo/crack-2.mp3", lead_ms = 8, at_ms = 60, gain = 0.5 },
-  { take = "interrupt-common/redo/crack-1.mp3", lead_ms = 3, at_ms = 150, gain = 0.25 },
-  { take = "interrupt-common/redo/cord-1.mp3", lead_ms = 8, at_ms = 205, gain = 0.2 },
+  { take = "interrupt-common/redo/suck-3.mp3", lead_ms = 110, gain = 0.8 },
+  { take = "interrupt-common/redo/suck-1.mp3", lead_ms = 10, gain = 0.15 },
+  { take = "interrupt-common/redo/suck-4.mp3", lead_ms = 8, at_ms = 190, gain = 1.0 },
+  { take = "interrupt-common/redo/shut.mp3", lead_ms = 8, at_ms = 190, gain = 0.5 },
 ]
