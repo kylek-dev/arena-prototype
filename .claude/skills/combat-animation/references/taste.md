@@ -29,3 +29,4 @@ All on the female Nightblade, 2026-12-18 to 20. Their words in quotes.
 - From the game camera, in a fight, on the run. An approval in Blender is for the pose, not for the game.
 - They name frames. Say frame numbers back, change only that, and show the same frames again.
 - The male is made only when they say so: hips nearly level, wider, the weight in shoulders and chest.
+- The second cut of a pair must come from a "different angle", not be the mirror image of the first (2026-12-20).

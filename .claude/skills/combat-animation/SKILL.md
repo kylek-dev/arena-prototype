@@ -16,13 +16,13 @@ How the female Nightblade's slash went from "looks like a spank" to accepted (20
 
 Power is contrast: still, then very fast, then still. A swing that moves at one speed is weak however far it goes.
 
-| beat | seen in the films | our accepted slash (30 frames, 1.0 s) | what it must do |
-| --- | --- | --- | --- |
-| gather | 0.15 to 0.4 s | frames 0 to 5 | make the body small and coiled, weapon far from the target |
-| hold | 0.1 to 0.2 s; heavy 0.3 to 0.5 | 5 to 8.3 | almost still, creeping, readable as a picture |
-| cut | 0.1 to 0.15 s, light or heavy | 8.3 to 12.6 (blow on 11) | the whole body travels; 3 to 5 frames, no more |
-| stop | 0.25 to 0.35 s; last of a combo 0.4 to 0.8 | 12.6 to 20 | dead stop in a wide, low pose, then a drift of a few degrees |
-| return | 0.3 s or more, the slowest part | 20 to 30 | walk back, feet one after the other; or go into the next gather |
+| beat   | seen in the films                          | our accepted slash (30 frames, 1.0 s) | what it must do                                                 |
+| ------ | ------------------------------------------ | ------------------------------------- | --------------------------------------------------------------- |
+| gather | 0.15 to 0.4 s                              | frames 0 to 5                         | make the body small and coiled, weapon far from the target      |
+| hold   | 0.1 to 0.2 s; heavy 0.3 to 0.5             | 5 to 8.3                              | almost still, creeping, readable as a picture                   |
+| cut    | 0.1 to 0.15 s, light or heavy              | 8.3 to 12.6 (blow on 11)              | the whole body travels; 3 to 5 frames, no more                  |
+| stop   | 0.25 to 0.35 s; last of a combo 0.4 to 0.8 | 12.6 to 20                            | dead stop in a wide, low pose, then a drift of a few degrees    |
+| return | 0.3 s or more, the slowest part            | 20 to 30                              | walk back, feet one after the other; or go into the next gather |
 
 - A heavier blow gets a **longer hold and stop, not a slower cut**.
 - When time is short, take it from the return, then the gather. Never from the stop.
@@ -48,8 +48,9 @@ Answer with a frame number, not a feeling.
 5. Is the other arm doing something, against the first one?
 6. Every line of `references/taste.md`.
 7. Numbers: blades clear of the body (over 2 cm), feet not through the floor, elbows and wrists within their limits, over every gait (`motion_clips.py -- --check`).
-8. On the run and turning, not only standing: chest over the hips, no more than about 45° of twist.
-9. Two in a row and ten in a row: does the seam show?
+8. The largest turn of each arm bone from one frame to the next: past about 50° inside a cut, or 12° outside one, look at that frame up close. A blade aimed nearly along the forearm leaves its roll undefined, and it flips.
+9. On the run and turning, not only standing: chest over the hips, no more than about 45° of twist.
+10. Two in a row and ten in a row: does the seam show?
 
 ```bash
 blender -b --factory-startup -P scripts/blender/motion_clips.py -- --check
