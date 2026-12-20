@@ -868,6 +868,7 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.ground_end.as_ref().map(|m| m.emit.as_slice()),
                 look.trail.as_ref().map(|m| m.emit.as_slice()),
                 look.swing.as_ref().map(|m| m.emit.as_slice()),
+                look.wake.as_ref().map(|m| m.emit.as_slice()),
             ];
             lists.into_iter().flatten().flatten().any(|name| name == id)
         });

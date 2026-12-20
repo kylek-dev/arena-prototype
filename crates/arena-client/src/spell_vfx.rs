@@ -45,6 +45,7 @@
 //! area where it was placed, a hidden owner's included (ADR 0112). So do
 //! ground anchors (ADR 0117): an anchor's look's motes about it, and a
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
+pub(crate) mod blades;
 mod edges;
 pub(crate) mod fx;
 pub(crate) mod fx_data;
@@ -319,12 +320,24 @@ pub(crate) struct Effects {
     pub(crate) edges: edges::Edges,
     /// What was drawn since the sounds last listened (ADR 0135).
     pub(crate) moments: Vec<crate::audio::Moment>,
-    /// How long each unit's animation stays frozen by a blow, in seconds,
-    /// by actor ([`Effects::holds`]).
-    holds: Vec<f32>,
+    /// How each unit's animation is frozen by a blow, by actor
+    /// ([`Effects::holds`]).
+    holds: Vec<Hold>,
+    /// Each unit's blade over its last cut, by actor ([`blades::follow`]).
+    blades: Vec<blades::Blade>,
+    /// Whose blows the viewer feels as their own: the player's, nobody's
+    /// for a spectator.
+    own: Option<usize>,
     /// The shakes asked of the view since it was last drawn: how hard, and
     /// where.
     shakes: Vec<(f32, Vec3)>,
+}
+
+/// A character's animation frozen for `left` seconds, in `wait` seconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Hold {
+    wait: f32,
+    left: f32,
 }
 
 /// Shakes kept for one frame; more would add nothing to a full one.
@@ -375,7 +388,9 @@ impl Effects {
     /// Whether a blow holds `actor`'s animation where it is (`hit_pause_ms`
     /// of a look's impact). Its character alone: nothing it does waits.
     pub(crate) fn holds(&self, actor: usize) -> bool {
-        self.holds.get(actor).is_some_and(|&left| left > 0.0)
+        self.holds
+            .get(actor)
+            .is_some_and(|hold| hold.wait <= 0.0 && hold.left > 0.0)
     }
 
     /// Asks the view to shake by `amount` for something `at`.
@@ -402,6 +417,8 @@ impl Effects {
             claws: Vec::with_capacity(crate::MAX_ACTORS),
             completed: Vec::with_capacity(crate::MAX_ACTORS),
             holds: Vec::with_capacity(crate::MAX_ACTORS),
+            blades: Vec::with_capacity(crate::MAX_ACTORS),
+            own: Some(0),
             shakes: Vec::with_capacity(SHAKES),
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
@@ -503,7 +520,10 @@ impl Effects {
             *seen = None;
         }
         if let Some(hold) = self.holds.get_mut(actor) {
-            *hold = 0.0;
+            *hold = Hold::default();
+        }
+        if let Some(blade) = self.blades.get_mut(actor) {
+            *blade = blades::Blade::default();
         }
     }
 
@@ -1875,6 +1895,16 @@ pub(crate) fn build(
             .map(|transform| fx::body_point((at, hand), transform, &registry.body))
     });
     let vfx = &mut practice.vfx;
+    for (actor, (blade, fighter)) in vfx.blades.iter().zip(practice.arena.fighters()).enumerate() {
+        if let Some(moments) = registry
+            .swing(fighter.class)
+            .and_then(|look| look.fx.as_ref())
+            && shows(actor)
+        {
+            let seed = hash(actor as u32, 0xb1ade);
+            fx.wake(registry, &moments.wake, blade.edges(), moments.colors, seed);
+        }
+    }
     vfx.edges
         .watch(&practice.arena, registry, drawn, &mut vfx.moments);
     build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
@@ -2876,8 +2906,13 @@ fn build_rest(
     effects.arrived = arrived;
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
-    for left in holds.iter_mut() {
-        *left = (*left - dt).max(0.0);
+    let (blades, own) = (&effects.blades, effects.own);
+    for hold in holds.iter_mut() {
+        if hold.wait > 0.0 {
+            hold.wait = (hold.wait - dt).max(0.0);
+        } else {
+            hold.left = (hold.left - dt).max(0.0);
+        }
     }
     effects.impacts.retain_mut(|impact| {
         let Some(look) = registry.look_of(impact.of) else {
@@ -2917,15 +2952,34 @@ fn build_rest(
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);
                 }
-                Effects::shake(shakes, moments.impact_shake * impact.scale, ctx.origin);
+                // Every weapon swing would shake the view all through a
+                // fight, so only the player's own do.
+                if !matches!(impact.of, Of::Weapon(_)) || impact.actor == own {
+                    Effects::shake(shakes, moments.impact_shake * impact.scale, ctx.origin);
+                }
                 if impact.direct && moments.hit_pause > 0.0 {
                     // Its caster too, when it is one the viewer sees.
                     let caster = impact.actor.filter(|_| line.is_some());
                     for actor in [Some(impact.unit), caster].into_iter().flatten() {
                         if holds.len() <= actor {
-                            holds.resize(actor + 1, 0.0);
+                            holds.resize(actor + 1, Hold::default());
                         }
-                        holds[actor] = holds[actor].max(moments.hit_pause);
+                        // A weapon stops where it meets its target: a first
+                        // blow lands a little before it is seen to.
+                        let wait = match impact.of {
+                            Of::Weapon(_) => blades.get(actor).map_or(0.0, |blade| blade.until),
+                            _ => 0.0,
+                        };
+                        if holds[actor].left < moments.hit_pause {
+                            holds[actor] = Hold {
+                                wait: if Some(actor) == impact.actor {
+                                    wait
+                                } else {
+                                    0.0
+                                },
+                                left: moments.hit_pause,
+                            };
+                        }
                     }
                 }
                 Began {

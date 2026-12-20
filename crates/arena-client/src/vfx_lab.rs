@@ -34,6 +34,7 @@ use crate::{ActiveMap, Orbit, Practice};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod bench;
+mod fight;
 #[cfg(not(target_arch = "wasm32"))]
 mod film;
 #[cfg(not(target_arch = "wasm32"))]
@@ -126,6 +127,9 @@ pub struct Staging {
     /// No spell: the class's stances and gaits with its weapons, on the
     /// timetable of [`stances`].
     pub stances: bool,
+    /// No spell: the class's weapon swings at an enemy in reach
+    /// ([`fight`]).
+    pub fight: bool,
     /// The caster wears the female kit, not the male.
     pub female: bool,
 }
@@ -159,6 +163,7 @@ impl Default for Staging {
             back_mm: 0,
             run: false,
             stances: false,
+            fight: false,
             female: false,
         }
     }
@@ -262,6 +267,8 @@ impl Plugin for LabPlugin {
         let staging = app.world().get_resource::<Staging>();
         if staging.is_some_and(|staging| staging.stances) {
             stances::only(&mut lab);
+        } else if staging.is_some_and(|staging| staging.fight) {
+            fight::only(&mut lab);
         }
         info!(
             "VFX lab: {} looks ({})",
@@ -286,7 +293,7 @@ impl Plugin for LabPlugin {
                 1.0 / arena_sim::TICKS_PER_SECOND as f64,
             ))
             .add_systems(Update, (keys, drive).chain())
-            .add_systems(FixedPreUpdate, (run, stances::steer))
+            .add_systems(FixedPreUpdate, (run, stances::steer, fight::steer))
             .add_systems(
                 Update,
                 stances::stage
@@ -376,7 +383,7 @@ fn drive(
         practice.selected = Some(staging.cast_by().1);
         practice.cast = Some(blow);
     }
-    if !lab.cast_sent && lab.clock >= CAST_AT && !staging.stances {
+    if !lab.cast_sent && lab.clock >= CAST_AT && !staging.stances && !staging.fight {
         lab.cast_sent = true;
         let entry = lab.current().clone();
         cast(&mut practice, &entry, *staging);
@@ -463,6 +470,10 @@ pub(crate) fn seat(
         };
         fighter.motion = None;
     }
+    if staging.fight {
+        fighters[1].position.z = fighters[0].position.z - fight::APART_MM;
+        fighters[2].position.x = -13_000;
+    }
     if staging.stances {
         // Alone on the floor: the others watch from the side.
         for (fighter, x) in fighters[1..].iter_mut().zip([-13_000, -15_000, -17_000]) {
@@ -496,7 +507,9 @@ pub(crate) fn seat(
             *value = below.map_or(resource.max, |at| resource.max.min(at.saturating_sub(1)));
         }
     }
-    fighters[struck].health = fighters[struck].max_health() / 4;
+    if !staging.fight {
+        fighters[struck].health = fighters[struck].max_health() / 4;
+    }
     fighters[struck].active_cast = cut.map(|spell| {
         let total_ticks = spell.definition().cast_ticks;
         ActiveCastState {
@@ -556,8 +569,8 @@ pub(crate) fn seat(
         }];
     }
     let mut facings = crate::spawn_facings(&fighters);
-    if staging.stances {
-        // Along the cameras that go with it.
+    if staging.stances || staging.fight {
+        // Along the cameras that go with it, and at the enemy.
         facings[0] = 0.0;
     }
     if staging.foe {
@@ -574,7 +587,7 @@ pub(crate) fn seat(
     }
     match Arena::restore(fresh.arena.layout().clone(), 0, fighters, None) {
         Some(mut arena) => {
-            arena.set_auto_attacks(false);
+            arena.set_auto_attacks(staging.fight);
             fresh.arena = arena;
         }
         None => warn!("the VFX lab could not place its round"),

@@ -114,6 +114,12 @@ impl HeldWeapon {
         self.actor
     }
 
+    /// Whether it is the weapon of that `side`, held, when it hangs from
+    /// `socket`.
+    pub fn is_in(&self, side: Hand, socket: Entity) -> bool {
+        self.side == side && socket == self.hand
+    }
+
     /// The joints that hold it while it hangs from `socket`.
     pub fn closed(&self, socket: Entity) -> &[(Entity, weapon_hold::Joint)] {
         if socket == self.hand {

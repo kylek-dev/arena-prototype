@@ -1565,11 +1565,12 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
         }
     }
     assert_eq!(seen.len(), class.abilities.len());
-    // Its weapon swings draw its own steel arc and play the strike.
+    // Its weapon swings drag a wake of their own and play the strike.
     let blades = registry()
         .swing(NIGHTBLADE)
         .expect("the Nightblade's swings have a look");
-    assert!(!SHARED.contains(&blades.id.as_str()) && blades.parts.swing.is_some());
+    assert!(!SHARED.contains(&blades.id.as_str()));
+    assert!(!blades.fx.as_ref().unwrap().wake.is_empty());
     assert_eq!(blades.parts.clip, Some(ClipName::DaggerSlash));
     let tint = blades.parts.tint.clone().unwrap();
     assert!(tint.core.starts_with("night-") && tint.glow.starts_with("night-"));
@@ -1578,6 +1579,45 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
 /// How many emitters of the second generation drew anything this frame.
 fn drawn_effects(practice: &Practice) -> usize {
     practice.vfx.fx.drawn_emitters().count() + practice.vfx.fx.particle_count()
+}
+
+#[test]
+fn a_dagger_stops_on_its_target_and_kicks_only_its_own_players_view() {
+    let moments = registry().swing(NIGHTBLADE).unwrap().fx.as_ref().unwrap();
+    let pause = moments.hit_pause;
+    // It must be over before the next wind-up, 0.63 s later.
+    assert!((0.03..=0.1).contains(&pause) && moments.impact_shake > 0.0);
+    let held = |practice: &Practice| [0, 1].map(|actor| practice.vfx.holds(actor));
+    // A blow whose blade is still on its way: the struck body stops at
+    // once, the one that strikes when the blade has got there.
+    let mut practice = nightblades();
+    practice.vfx.blades = vec![blades::Blade::default(); 2];
+    practice.vfx.blades[0].until = 0.05;
+    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
+    frame(&mut practice, 0.01, 0.0);
+    assert_eq!(held(&practice), [false, true]);
+    frame(&mut practice, 0.045, 0.05);
+    assert!(!practice.vfx.holds(0));
+    frame(&mut practice, 0.01, 0.06);
+    assert!(practice.vfx.holds(0));
+    frame(&mut practice, pause, 0.06 + pause);
+    assert_eq!(held(&practice), [false, false]);
+    assert_eq!(practice.vfx.shakes.len(), 1);
+    // Wound up in time: both at once.
+    let mut practice = nightblades();
+    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
+    frame(&mut practice, 0.01, 0.0);
+    assert_eq!(held(&practice), [true, true]);
+    // Somebody else's blow, and any seen by a spectator, leaves the view.
+    let mut practice = nightblades();
+    apply(&mut practice, vec![hit(1, 0, Source::AutoAttack)]);
+    frame(&mut practice, 0.01, 0.0);
+    assert!(practice.vfx.holds(1) && practice.vfx.shakes.is_empty());
+    let mut practice = nightblades();
+    practice.vfx.own = None;
+    apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
+    frame(&mut practice, 0.01, 0.0);
+    assert!(practice.vfx.shakes.is_empty());
 }
 
 #[test]
@@ -1761,11 +1801,11 @@ fn a_crescent_flies_out_bursts_and_returns_to_the_hand() {
 }
 
 #[test]
-fn a_nightblade_swing_and_strike_sweep_steel_and_ask_the_strike_clip() {
+fn a_nightblade_swing_and_strike_ask_their_clips_and_burst() {
+    // No arc beside her for a swing: its wake follows the blade (`blades`).
     let mut practice = nightblades();
     apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    assert_eq!(practice.vfx.swings.len(), 1);
-    assert_eq!(practice.vfx.swings[0].of, Of::Weapon(NIGHTBLADE));
+    assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerSlash);
     // Hiltfall: one chop and one clip for its blow and its stun.

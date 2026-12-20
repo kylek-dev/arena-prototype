@@ -548,8 +548,10 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // Effects follow this frame's drawn units (ADR 0122).
-                spell_vfx::draw
+                // Effects follow this frame's drawn units (ADR 0122) and
+                // their blades.
+                (spell_vfx::blades::follow, spell_vfx::draw)
+                    .chain()
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),

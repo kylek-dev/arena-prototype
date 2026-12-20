@@ -126,6 +126,7 @@ pub(super) fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
         look.ground.as_ref().map(|m| &m.emit),
         look.trail.as_ref().map(|m| &m.emit),
         look.swing.as_ref().map(|m| &m.emit),
+        look.wake.as_ref().map(|m| &m.emit),
         look.aura_end.as_ref().map(|m| &m.emit),
         look.ground_open.as_ref().map(|m| &m.emit),
         look.ground_end.as_ref().map(|m| &m.emit),

@@ -345,6 +345,18 @@ impl Controller {
         self.nodes.len() >= Clip::PERFORM_COUNT
     }
 
+    /// Seconds until the blade of the move it plays is on its target; 0
+    /// with none, or past it.
+    pub(crate) fn until_strike(&self) -> f32 {
+        self.swing()
+            .map_or(0.0, |pose| (pose.swing.strike - pose.time).max(0.0))
+    }
+
+    /// The weapon move it plays, if any.
+    pub(crate) fn swing(&self) -> Option<swing_clip::Pose> {
+        self.swinging.pose()
+    }
+
     /// Whether it carries the stances as well.
     fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()

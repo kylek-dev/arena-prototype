@@ -22,6 +22,8 @@ pub(crate) struct SwingClip {
     pub upper: Clip,
     /// The blade is on the target.
     pub strike: f32,
+    /// From when to when the blade cuts, and so draws its wake.
+    pub cut: (f32, f32),
     /// Back in the stance it began in, which it holds a little longer. One
     /// swing of its weapon, so one move runs into the next.
     pub length: f32,
@@ -32,6 +34,7 @@ pub(crate) const SWING_CLIPS: [SwingClip; 1] = [SwingClip {
     whole: Clip::SlashRight,
     upper: Clip::SlashRightUpper,
     strike: 11.0 / 30.0,
+    cut: (0.27, 0.38),
     length: 1.0,
 }];
 
@@ -110,6 +113,11 @@ pub(crate) struct Pose {
 }
 
 impl Pose {
+    /// Whether the blade cuts now.
+    pub fn cuts(self) -> bool {
+        (self.swing.cut.0..=self.swing.cut.1).contains(&self.time)
+    }
+
     /// What it plays over a gait.
     pub fn over(self) -> Option<Over> {
         self.upper.then_some(Over {
@@ -145,6 +153,11 @@ impl Swinging {
     /// Forgets it: a reset, or a character without these clips.
     pub fn clear(&mut self) {
         self.0 = None;
+    }
+
+    /// The pose of the last frame, if a weapon move plays.
+    pub fn pose(&self) -> Option<Pose> {
+        self.0.as_ref().map(|playing| playing.pose)
     }
 
     /// This frame's pose, if a weapon move plays.
@@ -195,7 +208,7 @@ impl Swinging {
         {
             self.0 = None;
         }
-        self.0.as_ref().map(|playing| playing.pose)
+        self.pose()
     }
 }
 
@@ -549,6 +562,9 @@ mod tests {
             .unwrap()
             .swing_ticks;
         assert_eq!(SLASH.length, every as f32 / TICKS_PER_SECOND as f32);
+        // The blade cuts as it lands, and only then.
+        assert!(SLASH.cut.0 < SLASH.strike && SLASH.strike < SLASH.cut.1);
+        assert!(SLASH.cut.1 - SLASH.cut.0 < 0.2);
         for body in ["male", "female"] {
             let path = root.join(format!("animations/weapons/meshy-human-{body}.glb"));
             let data = std::fs::read(path).unwrap();

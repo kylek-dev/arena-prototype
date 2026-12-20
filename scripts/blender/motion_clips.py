@@ -1,4 +1,4 @@
-"""Fit a captured move onto the finished kits' own skeletons, as weapon clips (ADR 0139).
+"""Fit captured moves onto the finished kits' own skeletons, as weapon clips (ADR 0139, ADR 0142).
 
     blender -b --factory-startup -P scripts/blender/motion_clips.py -- [--check] [--only female] [--poses DIR]
 
@@ -22,6 +22,9 @@ do, and the fingers keep the kit's loose fist (the game closes them on the weapo
   direction in the world, over the three spine bones, and the legs stay the gait's.
 - **clear of the body** (`ease_off`): where a blade comes nearer than `CLEAR`, the elbow opens by
   the smallest angle that frees it, rising and falling smoothly.
+
+The female's slash is another capture, made heavier by `power_slash.py`; what is said above of posture, the way back
+and time is the male's.
 """
 import math
 import os
@@ -39,11 +42,14 @@ from cast_clips import ROOT, SIDES, accessor, axis, local_matrix, mat_to_quat, p
 
 SOURCE = os.path.expanduser(os.environ.get('PITBORN_MOTION', '~/dev/pitborn-gen/nightblade'))
 FPS = 60
-# Seconds of the source: where the clip begins, the blow, where the way back begins, where it ends, and where the
-# arm that struck has its guard again; and the clip's own length, with the stance held after it. `SWING_CLIP` (arena-client's swing_clip.rs) has the same.
+# `length`: one swing (s), then `tail` more of the stance, for a late next one; `strike`: the blow. arena-client's
+# swing_clip.rs has the same for both bodies. The male's: seconds of the source where the clip begins, the blow, where
+# the way back begins, where it ends, and where the arm that struck has its guard again.
 MOVES = {'Dagger_Slash_Right': {
-    'source': 'meshy-slash/slash.glb', 'begin': 5 / 30, 'strike': 16 / 30, 'back': 20 / 30, 'end': 43 / 30,
-    'guard': 33 / 30, 'length': 1.0, 'tail': 0.12, 'arm': 'r'}}
+    'male': {'source': 'meshy-slash/slash.glb', 'begin': 5 / 30, 'strike': 16 / 30, 'back': 20 / 30, 'end': 43 / 30,
+             'guard': 33 / 30, 'length': 1.0, 'tail': 0.12, 'arm': 'r'},
+    'female': {'source': 'meshy-slash2/combo.glb', 'begin': 0.0, 'strike': 11 / 30, 'length': 1.0, 'tail': 0.12,
+               'arm': 'r', 'made_by': 'power_slash'}}}
 MAP = {'pelvis': 'Hips', 'spine_01': 'Spine02', 'spine_02': 'Spine01', 'spine_03': 'Spine',
        'neck_01': 'neck', 'Head': 'Head'}
 for _s, _side in (('l', 'Left'), ('r', 'Right')):
@@ -173,34 +179,35 @@ def soft(x, limit, give=0.12):
     return x if x <= limit else limit + give * (1 - math.exp(-(x - limit) / give))
 
 
-def posed(kit, world):
-    """`world`, a captured pose, on a body that stands like a person (`STANCE`)."""
+def posed(kit, world, changed=None):
+    """`world`, a captured pose, on a body that stands like a person (`STANCE`, and what is `changed` of it)."""
+    stance = STANCE | (changed or {})
     rest, at = kit.rest_world, kit.index
     was = {n: rotation(world[i]) @ rotation(rest[i]).T for n, i in at.items()}
     now = {n: was[n] for n in MAP}
-    now['pelvis'] = upright(was['pelvis'], STANCE['hips'])
-    chest = upright(was['spine_03'], STANCE['lean'])
+    now['pelvis'] = upright(was['pelvis'], stance['hips'])
+    chest = upright(was['spine_03'], stance['lean'])
     for joint, share in (('spine_01', 0.3), ('spine_02', 0.65), ('spine_03', 1.0)):
         now[joint] = now['pelvis'] @ power(now['pelvis'].T @ chest, share)
-    now['Head'] = upright(was['Head'], STANCE['head'])
-    now['neck_01'] = chest @ power(chest.T @ now['Head'], STANCE['neck'])
+    now['Head'] = upright(was['Head'], stance['head'])
+    now['neck_01'] = chest @ power(chest.T @ now['Head'], stance['neck'])
     for s, out in (('l', 1), ('r', -1)):
         collar, upper_, lower, hand = (f'{j}_{s}' for j in ('clavicle', 'upperarm', 'lowerarm', 'hand'))
         bone = rest[at[upper_]][:3, 3] - rest[at[collar]][:3, 3]
         went = was['spine_03'].T @ was[collar] @ bone - bone
-        went = went * [0, STANCE['drop' if went[1] < 0 else 'rise'], STANCE['slide']]
+        went = went * [0, stance['drop' if went[1] < 0 else 'rise'], stance['slide']]
         now[collar] = chest @ about(bone, bone + went)
         place = lambda n: rest[at[f'{n}_{s}']][:3, 3]
         bone, fore = cast.unit(place('lowerarm') - place('upperarm')), cast.unit(place('hand') - place('lowerarm'))
         points = chest.T @ was[upper_] @ bone
-        kept = np.array([-out * soft(-out * points[0], -STANCE['across']), soft(points[1], STANCE['raised']),
-                         -soft(-points[2], STANCE['behind'])])
+        kept = np.array([-out * soft(-out * points[0], -stance['across']), soft(points[1], stance['raised']),
+                         -soft(-points[2], stance['behind'])])
         freed = about(points, kept)
-        follow = chest @ power(freed, STANCE['carry']) @ chest.T
+        follow = chest @ power(freed, stance['carry']) @ chest.T
         # The upper arm: where it points, then how far it rolls (inward is negative).
         arm = freed @ chest.T @ was[upper_]
         hang = about(bone, arm @ bone)
-        roll, (low, high) = -out * rolled(hang.T @ arm, bone), STANCE['rolled']
+        roll, (low, high) = -out * rolled(hang.T @ arm, bone), stance['rolled']
         roll = low - soft(low - roll, 0, 14) if roll < low else soft(roll, high, 14)
         now[upper_] = chest @ hang @ axis(bone, -out * roll)
         # The wrist stays firm, and the forearm shares the hand's roll.
@@ -210,12 +217,12 @@ def posed(kit, world):
         palm = np.cross(main, thumb)
         way, held = follow @ was[lower] @ fore, follow @ was[hand]
         side, bend = (held.T @ way) @ thumb, (held.T @ way) @ palm
-        side = math.copysign(soft(abs(side), STANCE['cocked'], 0.08), side)
-        bend = math.copysign(soft(abs(bend), STANCE['bent'], 0.1), bend)
+        side = math.copysign(soft(abs(side), stance['cocked'], 0.08), side)
+        bend = math.copysign(soft(abs(bend), stance['bent'], 0.1), bend)
         along = math.sqrt(max(1 - side ** 2 - bend ** 2, 0.05))
         now[hand] = about(held @ (main * along + thumb * side + palm * bend), way) @ held
         straight = about(now[upper_] @ fore, way) @ now[upper_]
-        now[lower] = axis(way, rolled(straight.T @ now[hand], fore) * STANCE['shared']) @ straight
+        now[lower] = axis(way, rolled(straight.T @ now[hand], fore) * stance['shared']) @ straight
     out = {}
     for i in kit.order:
         name, parent = kit.name[i], kit.parent.get(i)
@@ -425,10 +432,8 @@ def gait(kit, name, step=4):
     return out
 
 
-def built(kit, flesh, name, move):
-    source = Source(os.path.join(SOURCE, move['source']))
-    count = round((move['length'] + move['tail']) * FPS)
-    times = [n / FPS for n in range(count + 1)]
+def straight_back(kit, source, move, times):
+    """World poses at `times` of the clip: the cut as it was captured, and the shortest way back to its beginning."""
     pose = lambda at: posed(kit, fitted(kit, source, at))
     spent, guard = pose(move['back']), pose(move['guard'])
     poses = [homeward(kit, move, at, pose(at), spent, guard) for at in (speed(move, t) for t in times)]
@@ -440,6 +445,18 @@ def built(kit, flesh, name, move):
             u = u * u * (3 - 2 * u)
             local = locals_of(kit, poses[n])
             poses[n] = kit.world({i: between(local[i], first[i], u) for i in kit.order})
+    return poses
+
+
+def built(kit, flesh, name, move):
+    source = Source(os.path.join(SOURCE, move['source']))
+    count = round((move['length'] + move['tail']) * FPS)
+    times = [n / FPS for n in range(count + 1)]
+    if move.get('made_by') == 'power_slash':
+        import power_slash
+        poses = power_slash.poses(kit, flesh, source, times)
+    else:
+        poses = straight_back(kit, source, move, times)
     uppers = [upper(kit, w) for w in poses]
     print(f'  {name}: {ease_off(kit, flesh, move["arm"], poses, uppers)}')
     strike = round((move['strike'] - move['begin']) * FPS)
@@ -472,7 +489,8 @@ def main():
         kit = cast.Kit(body)
         flesh, clips, only = Flesh(kit), {}, {}
         print(kit.id)
-        for name, move in MOVES.items():
+        for name, bodies in MOVES.items():
+            move = bodies[body]
             times, poses, uppers = built(kit, flesh, name, move)
             for label, w in ((name, poses), (f'{name}_Upper', uppers)):
                 clips[label] = times, [unturned(kit, flesh, p) for p in w]
