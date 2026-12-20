@@ -130,8 +130,8 @@ pause_ms = 120
 "twinfang-cut/hit-steel" = { length_ms = 832 }
 "quiet-severance/hit-leather" = { length_ms = 1200 }
 "hollow-rend/hit-slash" = { length_ms = 922 }
-"moonless-hour/release-2" = { length_ms = 2092 }
-"moonless-hour/aura-end-2" = { length_ms = 912 }
+"moonless-hour/release-lid" = { length_ms = 2000 }
+"moonless-hour/aura-end-lid" = { length_ms = 841 }
 "umbral-double/release-2" = { length_ms = 1295 }
 "twilight-reel/release-rip" = { length_ms = 829 }
 "dusk-verdict/hit-wrench" = { length_ms = 1108 }
@@ -139,12 +139,12 @@ pause_ms = 120
 "hiltfall/hit-hammer" = { length_ms = 1216 }
 "shroud-the-eyes/charge-1" = { length_ms = 1500 }
 "shroud-the-eyes/hit-1" = { length_ms = 1066 }
-"nightburst/release-2" = { length_ms = 1689 }
+"nightburst/release-banners" = { length_ms = 1575 }
 "crescent-toss/release-whip" = { length_ms = 349 }
 "crescent-toss/hit-thunk" = { length_ms = 400 }
-"pinned-shadows/hit-1" = { length_ms = 1219 }
-"become-the-dark/release-2" = { length_ms = 1652 }
-"become-the-dark/aura-end-2" = { length_ms = 812 }
+"pinned-shadows/hit-stake" = { length_ms = 1062 }
+"become-the-dark/release-tar" = { length_ms = 1543 }
+"become-the-dark/aura-end-tar" = { length_ms = 854 }
 "crossed-blades/release-2" = { length_ms = 781 }
 "feast-of-fear/release-2" = { length_ms = 1206 }
 "shadeslip/leave-2" = { length_ms = 634 }
@@ -646,14 +646,14 @@ layers = [
   { sounds = ["hollow-rend/hit-slash"], gain = 0.34, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# moonless-hour, version 2 (chosen by measurement, not yet heard by the user).
+# moonless-hour, a huge lid over the moon, then lifted off (the user's pick).
 [spells.moonless_hour.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["moonless-hour/release-2"], gain = 0.72, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["moonless-hour/release-lid"], gain = 0.95, pitch = 0.03, volume_db = 0.5 },
 ]
 
 [spells.moonless_hour.aura_end]
@@ -662,7 +662,7 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["moonless-hour/aura-end-2"], gain = 0.29, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["moonless-hour/aura-end-lid"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
 ]
 
 # umbral-double, version 2 (chosen by measurement, not yet heard by the user).
@@ -734,14 +734,14 @@ layers = [
   { sounds = ["shroud-the-eyes/hit-1"], gain = 0.83, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# nightburst, version 2 (chosen by measurement, not yet heard by the user).
+# nightburst, a crushing blow, then banners whipping outward (the user's pick).
 [spells.nightburst.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["nightburst/release-2"], gain = 1.15, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["nightburst/release-banners"], gain = 0.45, pitch = 0.03, volume_db = 0.5 },
 ]
 
 # crescent-toss, a sharp throw, a knife that sinks in (the user's pick).
@@ -763,24 +763,24 @@ layers = [
   { sounds = ["crescent-toss/hit-thunk"], gain = 0.41, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# pinned-shadows, version 1 (chosen by measurement, not yet heard by the user).
+# pinned-shadows, a stake into earth, then ropes jerked taut (the user's pick).
 [spells.pinned_shadows.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["pinned-shadows/hit-1"], gain = 0.58, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["pinned-shadows/hit-stake"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# become-the-dark, version 2 (chosen by measurement, not yet heard by the user).
+# become-the-dark, plunging into thick tar, then out of it (the user's pick).
 [spells.become_the_dark.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["become-the-dark/release-2"], gain = 0.75, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["become-the-dark/release-tar"], gain = 0.57, pitch = 0.03, volume_db = 0.5 },
 ]
 
 [spells.become_the_dark.aura_end]
@@ -789,7 +789,7 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["become-the-dark/aura-end-2"], gain = 0.17, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["become-the-dark/aura-end-tar"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
 ]
 
 # crossed-blades, version 2 (chosen by measurement, not yet heard by the user).

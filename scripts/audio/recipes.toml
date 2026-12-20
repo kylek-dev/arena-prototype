@@ -271,14 +271,20 @@ blend = [
 [sounds."hollow-rend/hit-slash"]
 blend = [{ take = "hollow-rend/blades/2.mp3", lead_ms = 50, gain = 1.0 }]
 
-# moonless-hour: version 2, chosen by measurement, not yet heard by the user.
-[sounds."moonless-hour/release-2"]
-take = "moonless-hour/release-2.mp3"
-onset = true
+# moonless-hour: a huge lid over the moon, then lifted off, number 1, the
+# user's pick of 2026-12-20.
+[sounds."moonless-hour/release-lid"]
+blend = [
+  { take = "moonless-hour/redo/lid.mp3", lead_ms = 5, gain = 1.0 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, gain = 0.7 },
+  { take = "shadow-common/redo/cloth.mp3", lead_ms = 100, at_ms = 60, gain = 0.2 },
+]
 
-[sounds."moonless-hour/aura-end-2"]
-take = "moonless-hour/aura-end-2.mp3"
-onset = true
+[sounds."moonless-hour/aura-end-lid"]
+blend = [
+  { take = "moonless-hour/redo/end-lid.mp3", lead_ms = 35, gain = 1.0 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 30, gain = 0.25 },
+]
 
 # umbral-double: version 2, chosen by measurement, not yet heard by the user.
 [sounds."umbral-double/release-2"]
@@ -328,10 +334,16 @@ swell = [0.25, 1.0]
 take = "shroud-the-eyes/hit-1.mp3"
 onset = true
 
-# nightburst: version 2, chosen by measurement, not yet heard by the user.
-[sounds."nightburst/release-2"]
-take = "nightburst/release-2.mp3"
-onset = true
+# nightburst: a crushing blow, then banners whipping outward, number 3, the
+# user's pick of 2026-12-20.
+[sounds."nightburst/release-banners"]
+blend = [
+  { take = "nightburst/redo/wave.mp3", lead_ms = 20, gain = 1.0 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 130, gain = 0.5 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 240, gain = 0.4 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 360, gain = 0.3 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 500, gain = 0.2 },
+]
 
 # crescent-toss: a sharp throw, a knife that sinks in, number 1, the user's pick of
 # 2026-12-20.
@@ -341,19 +353,21 @@ blend = [{ take = "crescent-toss/redo/whip.mp3", lead_ms = 15, gain = 1.0 }]
 [sounds."crescent-toss/hit-thunk"]
 blend = [{ take = "crescent-toss/redo/thunk.mp3", lead_ms = 10, gain = 1.0 }]
 
-# pinned-shadows: version 1, chosen by measurement, not yet heard by the user.
-[sounds."pinned-shadows/hit-1"]
-take = "pinned-shadows/hit-1.mp3"
-onset = true
+# pinned-shadows: a stake into earth, then ropes jerked taut, number 2, the
+# user's pick of 2026-12-20.
+[sounds."pinned-shadows/hit-stake"]
+blend = [
+  { take = "pinned-shadows/redo/stake.mp3", lead_ms = 8, gain = 1.0 },
+  { take = "severed-word/redo/strap-1.mp3", lead_ms = 5, at_ms = 170, gain = 0.4 },
+]
 
-# become-the-dark: version 2, chosen by measurement, not yet heard by the user.
-[sounds."become-the-dark/release-2"]
-take = "become-the-dark/release-2.mp3"
-onset = true
+# become-the-dark: plunging into thick tar, then out of it, number 3, the
+# user's pick of 2026-12-20.
+[sounds."become-the-dark/release-tar"]
+blend = [{ take = "become-the-dark/redo/tar.mp3", lead_ms = 25, gain = 1.0 }]
 
-[sounds."become-the-dark/aura-end-2"]
-take = "become-the-dark/aura-end-2.mp3"
-onset = true
+[sounds."become-the-dark/aura-end-tar"]
+blend = [{ take = "become-the-dark/redo/end-tar.mp3", lead_ms = 18, gain = 1.0 }]
 
 # crossed-blades: version 2, chosen by measurement, not yet heard by the user.
 [sounds."crossed-blades/release-2"]

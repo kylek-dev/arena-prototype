@@ -32,7 +32,8 @@ default `../pitborn-assets/audio/` beside the repository.
   Hiltfall, Crescent Toss and Twilight Reel the same way (276 credits for the
   takes of six abilities), then Dusk Verdict and Severed Word from a second
   round (101 credits). The sound every interrupt shares was made that day too
-  (67 credits for three options). **No person has judged the
+  (67 credits for three options), and Moonless Hour, Nightburst, Pinned
+  Shadows and Become the Dark (433 credits for the takes of six spells). **No person has judged the
   rest of the Nightblade's one by one.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
@@ -42,8 +43,8 @@ default `../pitborn-assets/audio/` beside the repository.
 | --- | --- | --- |
 | `ashfall-breach/hit-5` | `78c5bd262f8b8e090bbf22f9b5d9a643803fdba90ce94e801ec2f693f6dac2ab` | `387a9057940b1a8de76e8fb74cd5f446836785b412fd86be995b3805eb01075f` |
 | `ashfall-breach/open-5` | `e5617a982b3697b0d18e0be58a9f4f0e8557ebbdf92de014a9cb5b5df46d08ac` | `b4a3056ccbaf099eb81234f9807a3443d37ef7544ae82c493dbd7cd78494949b` |
-| `become-the-dark/aura-end-2` | `0c5f04596bffb84471682ad3f19168e3d8c126eb86853815e633166940a77dd0` | `262bff1ca1839a949bda1b76703a8f3d2aac94917a72efe0c39f6c8ce911e534` |
-| `become-the-dark/release-2` | `efde8edf17b538bad6c104cf4ca227eed2cb504c08badd9223706620137e4282` | `0ce857d9fa71dcfecbdde28b08ba0e48bc9c0064616793312a7ab60e449a5f01` |
+| `become-the-dark/aura-end-tar` | `794a3e3084f4efa4a0611c7392b4c3766af567c3b193dc40e93a185dbfaadfd2` | `e3e0500386db384f21cf36999019084cf942e48f87966079f4f67af34cac84fb` |
+| `become-the-dark/release-tar` | `4618dc2b8cfeaa316f25daad75a7c0f78b0be8bdc443caf71b41f4de795ee8f5` | `8b50c3d4f0988a3b4d87cad2c6624daebeb7511bcc1462971fde71554ff04120` |
 | `bent-haven/end-3` | `6bf389b6e342b36be309ae8098b96c02706291456047fcefebaefc47c4b0e00a` | `6075584142c7caca03aea216b46821e5352cf0ce1a95da43832936b58f3ae4c2` |
 | `bent-haven/open-3` | `9a117d9dceb2b7e6905d9ec5e559387ff6be517433806f8befb9c54595e0de3b` | `8bb204d6dab881d6a5c8c1a2e16f9eb5b4c2b660dcaa4b096d84ae09868ee4a3` |
 | `brimming/start-3` | `f953ca10ed925dade0b7d5c3e8e2ec3d44839dc6aeabb6ad90f6797b2cd2cab8` | `0d40a4308302a3a1c8d5f82a6f79d1d8904a4d58781bcb841446b6320994c60c` |
@@ -68,18 +69,18 @@ default `../pitborn-assets/audio/` beside the repository.
 | `interstice/release-3` | `bc7d22a1772a24af39659f44e943632ea32db82e197901fa22c1be42ecf15524` | `bcf2b772fb955dbe84456e5bca9d05d846b2d2341ea74ca10791454cbb142709` |
 | `misplace/hit-5` | `2476853d9654ccc57c35e5a2e30069cc3940ce54026994463c1d0766225977e1` | `32d7c3c55059b8ad9d60c6efd4ccb94ddf4e03d8112d5bcc81e8df9d4bce6fbe` |
 | `misplace/leave-5` | `bc70b4dbfda37fb1cbbee8f3e2c081594e92d827f448afd90cc09d5c43f05c92` | `e724e85f43dbf256936b5f39d9985ad7815faa09d28287bc764876f5c2157ef9` |
-| `moonless-hour/aura-end-2` | `9e033910e0869c5fab74d7e7857379cf24623e8f0a2e7016deac2fc470200fe9` | `cdff9606b8f34452047087fbedaa45aa26383a49bffa9d40466ec8bbf7afabfd` |
-| `moonless-hour/release-2` | `51b63f33f25a9e3d624a3ec24ae70cd751d59e6a3038825c4e0b0239dc19c0bd` | `6eb38031fedb6aaa6594d57a70e7a952dc90449a050164d063569d9e27aaee7c` |
+| `moonless-hour/aura-end-lid` | `f44dc0f9c782c491566f4ab923d15a51433d91f1e95aba241b5a062f718b41b5 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `f39b3d8d25c5badecbd400a33e8fe0c8075ebd7af23db4adf66271b7a4fcf880` |
+| `moonless-hour/release-lid` | `2ffd55bdc034a174155b6db52d0f8f97a69d2b79f41683dfda83283c44cebe6c + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 2419192620f56405829f015b958d700f8c3d45502915298f8076cbf21ad1aab5` | `8a14721dc2efee90a93ac375735b27781097d73cd77cc3cd9f60e25b2dd2fce3` |
 | `moonrun/release-3` | `8260fa6e9af585e18cc49284840e99024ba7bc4e3214f0311b03656ff3c21951` | `d35bbb0ab9c0458ef0090dba344f3d316a14ee837e0cde1098741bc79598aaa3` |
 | `nightblade-swing/hit-1` | `dd9ddd72da624e9611ce9cc282541cca4e851229d78b42acb99ca9fe3b4a2a7d` | `2b77945604f0af5f997bcf5262958e33d46db4237b434ee6303e9057d49c9185` |
 | `nightblade-swing/hit-2` | `a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02` | `8aa2b404f45233cc9cbc189351f2a35c5a98984bd8b79ad29406946573ecd38b` |
 | `nightblade-swing/hit-3` | `b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `46c79979672c93880ca64a4a5ebf0f040a48119bd4607623d68b9b1526ae1638` |
-| `nightburst/release-2` | `e95328caf2b6869de4dc5157b4acb3a63cf522ab081f09d62f043b0cddee257b` | `ccdc17fac48e4651a71b2cf2311bef5caad9e0e7d005c2f1fcf43c1703b85107` |
+| `nightburst/release-banners` | `17839e3599c74499faf6d012688d1ada58201b0582badfca661ac12ea5644283 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `5d4994ae1bfb4695480902f167d3cb1005681e1a0cfea2f18ac739ebc9668aab` |
 | `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
 | `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
 | `pare-away/hit-5` | `895a526dc21f2aa102a513c5004e93062474226e681b1b4caed174f27fa92cca` | `dec08d01aa221399759ea3dbaeb2087ec0de26e904da29dbba98fd74cc62075c` |
 | `pare-away/release-5` | `bd0266397a36a00083939598d44350efa86e2dbaf1397e9baac96185b46a1110` | `a98eaf706a96ba57ee58ec31697725413ad2a5ec5caf9e986d0be857ab1a1acd` |
-| `pinned-shadows/hit-1` | `0d57368a1b82cf8fe6cb179346c936d2d394df26a6817fa592de4f8af189f40b` | `38452ca589a95ff71b1c6a55dada080b7e896c233ef4b6235fa414a3d585ed18` |
+| `pinned-shadows/hit-stake` | `bfb5da46c5974b6b3bc615fe0d7e5ed0f0a54b9a85c3503f50e4b977e5fc8c1b + 4769629f10c476f826f6d87a9705d883942a1ad1150b1000df0a38e29ce08e70` | `ed5a03787fa9ccf288d9ca202ce162ab387abc5c2faef63f4114088fad36826a` |
 | `pocket-fold/hit-6` | `82b53822070ee92fba56827bb39ebbc5a3609bc5f1c2aeded1d0430f28099467` | `7228818c1047be5fef4922fadda74d134da9a1040bce787a490bf02257889371` |
 | `quiet-severance/hit-leather` | `f51d601389979e8f37ce0d25032241ee0f80d99aae11f63da7789e18da8bc608 + f1de1d7ee49988061b3b4417118fedc4816429f1bd85fb592c3b0c4862603676 + bce2d630e23f6652dce3bb034fb9fdbb528b5f04843d359ad356ddb910ff0874` | `2d73afdf9a9b5f2b97f886d46278ff09f26429147528f86b6a06cee84982118f` |
 | `reknit/release-3` | `5fc218fed14434170a3d5be7ca67e53a09e6770942ba90b91292034ae34b10ff` | `5ae62dd5f0f95c495c3b0c799c0e98fdc88131c351cc1ad7cf6d75ad31ae65ea` |
