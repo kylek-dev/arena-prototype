@@ -1029,3 +1029,13 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - the picker for the Nightblade (two hands), the Gladiator (one) and a caster (none);
 - your fighter changing its glow at once when you pick one.
 The agent captured the window in headless Chromium over a fixture door; no logged-in browser session was run.
+
+2026-12-21: **built overnight, pending the user's look.** Display names, titles and names over heads ([ADR 0151](decisions/0151-display-names-titles-and-names-over-heads.md)), and other players' weapon glows ([ADR 0150](decisions/0150-weapon-glows.md) amended). To look at:
+- **Names over heads** in the hub and in a match: friends and enemies in their side's colour, readable on the pale floor and the dark one, sitting on each plate; with a side's plates off, the names alone over heads; tall and short characters (the woman's anchor sits lower).
+- **Titles** in their places: "Arena Veteran Rook" before, "Rook the Steady" after; never on unit frames.
+- **Settings → Nameplates → Names**: "Show my own name" (off by default) puts your name over your own head; "Show other characters' names" turns the rest off.
+- **The unit tooltip**: name with title, then a Player line with the full handle.
+- **The account menu**: "Change display name…", its rules, the daily wait, and "as Rooky" beside the handle.
+- **Other players' glows**, in a match and in the hub, changing at once in the hub when they wear another.
+- **Stealth**: an enemy hidden in stealth shows no name and no glow.
+Automated tests only, plus the headless still noted in the ADR if one was taken; no logged-in browser session was run.
