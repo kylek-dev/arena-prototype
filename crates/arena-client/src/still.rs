@@ -64,6 +64,11 @@ pub fn run(shot: Shot) {
     if shot.hub {
         app.insert_resource(crate::hub::Hub::previewing());
     }
+    // GPU time and pipeline statistics per pass (Vulkan and DX12 only), for
+    // measuring render changes natively (ADR 0161).
+    if std::env::var_os("ARENA_RENDER_DIAGNOSTICS").is_some() {
+        app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
+    }
     app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)))
         // A steady clock, however long the software renderer takes per frame.
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
@@ -113,6 +118,7 @@ fn take(
     mut progress: ResMut<Progress>,
     mut cameras: Query<&mut Transform, With<Offscreen>>,
     mut exit: MessageWriter<AppExit>,
+    measures: Measures,
 ) {
     progress.frames += 1;
     if let Some(taken) = progress.taken {
@@ -149,6 +155,7 @@ fn take(
         return;
     }
     progress.taken = Some(progress.frames);
+    measures.log();
     let mut save = save_to_disk(shot.out.clone());
     commands
         .spawn(Screenshot::image(progress.target.clone()))
@@ -159,4 +166,29 @@ fn take(
                 exit.write(AppExit::Success);
             },
         );
+}
+
+/// What the renderer did for the view, logged when the still is taken: last
+/// frame's draws pass by pass (`render_counts`) and, with
+/// `ARENA_RENDER_DIAGNOSTICS`, each pass's GPU time and work (ADR 0161).
+#[derive(bevy::ecs::system::SystemParam)]
+struct Measures<'w> {
+    draws: Option<Res<'w, crate::render_counts::DrawCounts>>,
+    diagnostics: Option<Res<'w, bevy::diagnostic::DiagnosticsStore>>,
+}
+
+impl Measures<'_> {
+    fn log(&self) {
+        if let Some(draws) = &self.draws {
+            info!("draw counts: {}", draws.json());
+        }
+        for diagnostic in self.diagnostics.iter().flat_map(|store| store.iter()) {
+            let path = diagnostic.path().as_str();
+            if path.starts_with("render/")
+                && let Some(value) = diagnostic.smoothed()
+            {
+                info!("render diagnostic {path} = {value:.3}");
+            }
+        }
+    }
 }
