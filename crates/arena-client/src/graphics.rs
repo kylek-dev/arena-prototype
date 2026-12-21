@@ -302,6 +302,7 @@ pub(crate) fn apply(
     for entity in &cameras {
         let mut camera = commands.entity(entity);
         set_antialiasing(&mut camera, settings.antialiasing);
+        super::gpu_culling::apply(&mut camera);
         camera.insert(settings.shadows.filtering(settings.antialiasing));
         if settings.bloom {
             camera.insert(weapon_bloom());

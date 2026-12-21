@@ -18,6 +18,7 @@ mod combat_text;
 mod face;
 mod field_of_view;
 mod fire;
+mod gpu_culling;
 mod graphics;
 mod ground_areas;
 mod ground_reticle;

@@ -1,0 +1,7 @@
+# GPU occlusion culling on the game camera (presentation only; the rules
+# never read this file). ADR 0161.
+#
+# Off: Bevy 0.20.1 runs it only where GPU culling is fully supported, and
+# the browser's WebGPU through wgpu 30 is not (no `immediates` feature), so
+# there it would only add a depth prepass. Never on in the WebGL2 build.
+occlusion_culling = false
