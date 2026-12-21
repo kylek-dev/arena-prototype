@@ -35,10 +35,12 @@ pub(crate) struct Settings {
 
 impl Settings {
     pub(crate) fn embedded() -> Self {
-        // The weapon swings' times share the file (`swing_clip::Timing`).
+        // The weapon swings' times (`swing_clip::Timing`) and the masks'
+        // table (`animation_masks::Settings`) share the file.
         let mut table: toml::Table =
             toml::from_str(ANIMATION_TOML).expect("assets/data/animation.toml is valid");
         table.remove("swing");
+        table.remove("mask");
         let settings: Self = table
             .try_into()
             .expect("assets/data/animation.toml is valid");

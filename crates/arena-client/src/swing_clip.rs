@@ -251,6 +251,7 @@ impl Pose {
             clip: self.swing.upper,
             time: self.time,
             started: self.started,
+            speed: 1.0,
         })
     }
 }
@@ -264,6 +265,9 @@ pub(crate) struct Over {
     pub time: f32,
     /// Whether it starts this frame.
     pub started: bool,
+    /// How fast it plays: 1 but for a cast or strike over the run
+    /// (`animation_masks`), which keeps its own speed.
+    pub speed: f32,
 }
 
 /// One character's weapon move.
@@ -431,10 +435,13 @@ impl Layer {
         let together: f32 = self.0.iter().map(|(_, share, _)| share).sum();
         let left = 1.0 - together.min(1.0) * FULL;
         for (node, share, _) in &self.0 {
+            let speed = match wanted {
+                _ if held => 0.0,
+                Some((wanted, over)) if wanted == *node => over.speed,
+                _ => 1.0,
+            };
             if let Some(active) = player.animation_mut(*node) {
-                active
-                    .set_weight(share * FULL / left)
-                    .set_speed(if held { 0.0 } else { 1.0 });
+                active.set_weight(share * FULL / left).set_speed(speed);
             }
         }
         let kept = wanted.map(|(node, _)| node);
@@ -749,6 +756,7 @@ mod tests {
                 clip: Clip::DaggerDrawUpper,
                 time,
                 started: false,
+                speed: 1.0,
             };
             for _ in 0..4 {
                 layer.drive(&mut player, &nodes, Some(over), false, 0.016);
