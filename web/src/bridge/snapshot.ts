@@ -84,7 +84,7 @@ export type Snapshot = {
   nameplates?: NameplateProjection[];
   /** Where the player's own plate would stand, for their own name over
    * their head (ADR 0151); `null` when off screen or spectating. */
-  ownPlate?: { x: number; y: number } | null;
+  ownPlate?: { x: number; y: number; metre?: number } | null;
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
   castEnds?: CastEnd[];
@@ -851,7 +851,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         plate.x < 0 ||
         plate.x > 1 ||
         plate.y < 0 ||
-        plate.y > 1
+        plate.y > 1 ||
+        (plate.metre !== undefined && !(Number.isFinite(plate.metre) && plate.metre >= 0))
       )
         throw new Error("Invalid nameplate projection");
       for (let j = 0; j < i; j += 1) {
@@ -860,9 +861,18 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
     }
   }
   if (r.ownPlate !== undefined && r.ownPlate !== null) {
-    const own = r.ownPlate as { x?: unknown; y?: unknown };
+    const own = r.ownPlate as { x?: unknown; y?: unknown; metre?: unknown };
     const inside = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
-    if (typeof own !== "object" || !inside(own.x) || !inside(own.y) || r.spectating === true)
+    const metre =
+      own.metre === undefined ||
+      (typeof own.metre === "number" && Number.isFinite(own.metre) && own.metre >= 0);
+    if (
+      typeof own !== "object" ||
+      !inside(own.x) ||
+      !inside(own.y) ||
+      !metre ||
+      r.spectating === true
+    )
       throw new Error("Invalid own plate projection");
   }
   if (!isAmount(maxHealth) || maxHealth < 1) throw new Error("Invalid maximum health");

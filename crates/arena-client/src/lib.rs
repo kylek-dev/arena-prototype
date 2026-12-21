@@ -2673,14 +2673,15 @@ fn publish(
             let Some(point) = nameplates::anchor(camera, view, pos, statures.factor(actor)) else {
                 continue;
             };
+            let metre = nameplates::metre(camera, view, pos, statures.factor(actor)).unwrap_or(0.0);
             if !first {
                 json.push(',');
             }
             first = false;
             let _ = write!(
                 json,
-                r#"{{"tag":"{}","x":{},"y":{}}}"#,
-                tags[actor], point.x, point.y
+                r#"{{"tag":"{}","x":{},"y":{},"metre":{}}}"#,
+                tags[actor], point.x, point.y, metre
             );
         }
     }
@@ -2690,10 +2691,17 @@ fn publish(
     match camera_view
         .filter(|_| !spectating)
         .zip(visual_positions[0])
-        .and_then(|((camera, view), pos)| nameplates::anchor(camera, view, pos, statures.factor(0)))
-    {
-        Some(point) => {
-            let _ = write!(json, r#"{{"x":{},"y":{}}}"#, point.x, point.y);
+        .and_then(|((camera, view), pos)| {
+            let point = nameplates::anchor(camera, view, pos, statures.factor(0))?;
+            let metre = nameplates::metre(camera, view, pos, statures.factor(0)).unwrap_or(0.0);
+            Some((point, metre))
+        }) {
+        Some((point, metre)) => {
+            let _ = write!(
+                json,
+                r#"{{"x":{},"y":{},"metre":{}}}"#,
+                point.x, point.y, metre
+            );
         }
         None => json.push_str("null"),
     }

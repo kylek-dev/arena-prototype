@@ -6,7 +6,26 @@ export type NameplateProjection = {
   tag: "Player" | `Opponent${1 | 2 | 3}` | `Team${1 | 2 | 3}` | `Summon${number}`;
   x: number;
   y: number;
+  /** How tall one metre stands at the anchor, as a share of the viewport's
+   * height; absent from older engines. */
+  metre?: number;
 };
+
+/** How tall a name over a head is in the world (m): it keeps that size
+ * beside the body at any zoom (the user's wish, 2026-12-22). About 15 px at
+ * the default camera distance and field of view. */
+export const HEAD_NAME_METRES = 0.18;
+/** Under this many pixels a name is too small to read, and is not drawn. */
+export const HEAD_NAME_MIN_PX = 5;
+
+/** A name's size on screen (px) for a unit `metre` tall per metre on a
+ * viewport `height` px high: `undefined` with no measure (an older engine,
+ * which keeps the fixed size), `null` when too small to read. */
+export function headNamePx(metre: number | undefined, height: number): number | null | undefined {
+  if (metre === undefined || !(metre > 0) || !(height > 0)) return undefined;
+  const px = HEAD_NAME_METRES * metre * height;
+  return px < HEAD_NAME_MIN_PX ? null : px;
+}
 
 export function visibleNameplates(
   projections: readonly NameplateProjection[],
@@ -41,6 +60,8 @@ export type HeadName = {
   friendly: boolean;
   /** A player's (with a handle), not a dummy's or another character's. */
   player: boolean;
+  /** The anchor's metre on screen (`NameplateProjection.metre`). */
+  metre?: number;
 };
 
 /** Which colour a name over a head takes (the user's rule, 2026-12-22):
@@ -65,7 +86,7 @@ export function headNameText(unit: Pick<Entity, "name" | "handle" | "title">) {
  * name on the plate instead (`platedNames`), so it is left out here. */
 export function headNames(
   projections: readonly NameplateProjection[],
-  own: { x: number; y: number } | null | undefined,
+  own: { x: number; y: number; metre?: number } | null | undefined,
   roster: UnitRoster,
   preferences: {
     names: { own: boolean; others: boolean };
@@ -88,6 +109,7 @@ export function headNames(
         text: headNameText(unit),
         friendly,
         player: Boolean(unit.handle),
+        ...(projection.metre !== undefined ? { metre: projection.metre } : {}),
       });
     }
   }
@@ -99,6 +121,7 @@ export function headNames(
       text: headNameText(roster.player),
       friendly: true,
       player: true,
+      ...(own.metre !== undefined ? { metre: own.metre } : {}),
     });
   return names;
 }

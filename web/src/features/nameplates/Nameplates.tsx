@@ -9,6 +9,7 @@ import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import {
   headNameKind,
+  headNamePx,
   headNames,
   headNameText,
   visibleNameplates,
@@ -112,7 +113,12 @@ export function Nameplates() {
       }
       aria-label="World health bars"
     >
-      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed }) => {
+      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed, metre }) => {
+        // The name keeps its size in the world; the plate around it is drawn
+        // scaled, so its font is set at the plate's own scale.
+        const px = headNamePx(metre, window.innerHeight);
+        const plateSize =
+          uiScale * style.scale * (style.enlargeTarget && pressed ? TARGET_PLATE_SCALE : 1);
         return (
           <Nameplate
             key={tag}
@@ -128,19 +134,28 @@ export function Nameplates() {
             actor={actor}
             press={press}
             named={names.others && !summon}
+            namePx={px === undefined ? undefined : px === null ? null : px / plateSize}
           />
         );
       })}
-      {standing.map(({ key, x, y, text, friendly, player }) => (
-        <span
-          key={`name-${key}`}
-          className={`head-name ${friendly ? (player ? "player" : "npc") : "enemy"}`}
-          aria-hidden="true"
-          style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
-        >
-          {text}
-        </span>
-      ))}
+      {standing.map(({ key, x, y, text, friendly, player, metre }) => {
+        const px = headNamePx(metre, window.innerHeight);
+        if (px === null) return null;
+        return (
+          <span
+            key={`name-${key}`}
+            className={`head-name ${friendly ? (player ? "player" : "npc") : "enemy"}${px === undefined ? "" : " world-sized"}`}
+            aria-hidden="true"
+            style={{
+              left: `${x * 100}%`,
+              top: `${y * 100}%`,
+              ...(px === undefined ? {} : { fontSize: `${px}px` }),
+            }}
+          >
+            {text}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -167,6 +182,7 @@ function Nameplate({
   actor,
   press,
   named,
+  namePx,
 }: {
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
@@ -184,6 +200,10 @@ function Nameplate({
   /** The plate carries the unit's name over its head (ADR 0151): its
    * display name and title, centred, in its side's colour. */
   named: boolean;
+  /** The name's font size at the plate's scale (px), so it keeps its size
+   * in the world; `null` when too small to read, `undefined` for the fixed
+   * size. */
+  namePx?: number | null;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -256,6 +276,13 @@ function Nameplate({
       <span
         className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}` : ""}`}
         aria-hidden="true"
+        style={
+          named && namePx !== undefined
+            ? namePx === null
+              ? { visibility: "hidden" }
+              : { fontSize: `${namePx}px` }
+            : undefined
+        }
       >
         {named ? headNameText(unit) : shortName(unit)}
         {unit.disconnected ? " · Disconnected" : ""}

@@ -14,7 +14,13 @@ import {
 } from "../../web/src/domain/cosmetics";
 import { withHandles } from "../../web/src/domain/handles";
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
-import { headNameKind, headNames, headNameText } from "../../web/src/domain/units/nameplates";
+import {
+  HEAD_NAME_METRES,
+  headNameKind,
+  headNamePx,
+  headNames,
+  headNameText,
+} from "../../web/src/domain/units/nameplates";
 import { shortName } from "../../web/src/domain/units/selection";
 import { unitRoster } from "../../web/src/runtime/commands";
 import { snapshot, teamSnapshot } from "../ui/fixtures";
@@ -215,4 +221,16 @@ it("colours a name over a head by who it is", () => {
   expect(headNameKind(true, { handle: undefined })).toBe("npc");
   expect(headNameKind(false, { handle: "Rook#0042" })).toBe("enemy");
   expect(headNameKind(false, { handle: undefined })).toBe("enemy");
+});
+
+it("sizes a name over a head from the world, so it keeps its size beside the body", () => {
+  // A metre a tenth of a 1,000 px screen: 0.18 m is 18 px.
+  expect(headNamePx(0.1, 1000)).toBeCloseTo(HEAD_NAME_METRES * 100);
+  // Twice as far away, half as large.
+  expect(headNamePx(0.05, 1000)).toBeCloseTo(HEAD_NAME_METRES * 50);
+  // Too small to read: not drawn.
+  expect(headNamePx(0.01, 1000)).toBeNull();
+  // An older engine sends no measure: the fixed size.
+  expect(headNamePx(undefined, 1000)).toBeUndefined();
+  expect(headNamePx(0, 1000)).toBeUndefined();
 });

@@ -23,6 +23,27 @@ pub(super) fn anchor(
         .then_some(point)
 }
 
+/// How tall one metre stands on screen at a unit's plate anchor, as a share
+/// of the viewport's height: the page sizes the name over the unit's head by
+/// it, so the name keeps its size beside the body at any zoom (the user's
+/// wish, 2026-12-22). `None` where [`anchor`] gives none.
+pub(super) fn metre(
+    camera: &Camera,
+    view: &GlobalTransform,
+    position: Vec3,
+    stature: f32,
+) -> Option<f32> {
+    let size = camera.logical_viewport_size()?;
+    if size.y <= 0.0 {
+        return None;
+    }
+    let head = position + Vec3::Y * 2.25 * stature;
+    let top = camera.world_to_viewport(view, head).ok()?;
+    let foot = camera.world_to_viewport(view, head - Vec3::Y).ok()?;
+    let share = (foot.y - top.y) / size.y;
+    (share.is_finite() && share > 0.0).then_some(share)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,6 +83,17 @@ mod tests {
                 .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
         );
         assert_eq!(anchor(&camera, &turned, Vec3::ZERO, 1.0), None);
+    }
+
+    #[test]
+    fn a_metre_at_the_anchor_shrinks_with_distance() {
+        let camera = test_camera();
+        let near = GlobalTransform::from(Transform::from_xyz(0.0, 2.25, 8.0));
+        let far = GlobalTransform::from(Transform::from_xyz(0.0, 2.25, 16.0));
+        let close = metre(&camera, &near, Vec3::ZERO, 1.0).unwrap();
+        let away = metre(&camera, &far, Vec3::ZERO, 1.0).unwrap();
+        // Twice as far, half as tall (to within the perspective's tilt).
+        assert!((close / away - 2.0).abs() < 0.05, "{close} {away}");
     }
 
     #[test]

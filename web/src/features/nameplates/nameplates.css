@@ -318,3 +318,9 @@ button.nameplate .nameplate-cast {
     scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1)));
   transform-origin: 50% 100%;
 }
+/* Sized from the world (`HEAD_NAME_METRES`): its font already says how big
+   it stands beside the body, so the interface and plate scales do not
+   apply. */
+.nameplates > .head-name.world-sized {
+  transform: translate(-50%, calc(-100% + 6px));
+}
