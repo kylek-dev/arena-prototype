@@ -5,7 +5,7 @@
 
 use crate::arena::{BODY_RADIUS, HALF_TURN, Position};
 use crate::hub_plan::{AREAS, BLOCKS};
-use crate::map::{Layout, Pillar, Rect};
+use crate::map::{Block, Layout, Pillar, Rect};
 
 /// The plaza is a square floor `2 × PLAZA_HALF` on a side (80 m).
 pub const PLAZA_HALF: i32 = 40_000;
@@ -86,11 +86,18 @@ pub fn plaza() -> Layout {
             .collect(),
         rooms: Vec::new(),
         areas: AREAS.into_iter().map(rect).collect(),
-        blocks: BLOCKS.into_iter().map(rect).collect(),
+        blocks: BLOCKS
+            .iter()
+            .map(|&[min_x, min_z, max_x, max_z, top]| Block {
+                rect: rect([min_x, min_z, max_x, max_z]),
+                top,
+            })
+            .collect(),
     }
 }
 
-/// A digest of the town's layout (its floor, pillars, areas and blocks),
+/// A digest of the town's layout (its floor, pillars, areas and blocks with
+/// their tops),
 /// FNV-1a over their little-endian numbers: `Welcome.map` for hub worlds,
 /// so a client with another town notices.
 pub fn plaza_digest() -> u64 {
@@ -114,8 +121,13 @@ pub fn plaza_digest() -> u64 {
             write(value);
         }
     }
-    for area in layout.areas.iter().chain(&layout.blocks) {
+    for area in &layout.areas {
         for value in [area.min.x, area.min.z, area.max.x, area.max.z] {
+            write(value);
+        }
+    }
+    for Block { rect, top } in &layout.blocks {
+        for value in [rect.min.x, rect.min.z, rect.max.x, rect.max.z, *top] {
             write(value);
         }
     }
@@ -413,8 +425,33 @@ mod tests {
             .collect();
         assert!(town.all_reachable(spawn_point(0), &points));
         // Blocks stand where bodies walk, each wholly inside the town.
+        // Every block has a top (ADR 0141); furniture below a jump's apex
+        // (1.32 m) can be stood on, and its top is the ground over it.
+        let apex =
+            crate::arena::JUMP_SPEED * (crate::arena::JUMP_SPEED / crate::arena::GRAVITY + 1) / 2;
+        assert_eq!(apex, 1_320);
+        let low: Vec<_> = town
+            .blocks
+            .iter()
+            .filter(|block| block.top <= apex)
+            .collect();
+        assert!(
+            low.len() >= 20,
+            "only {} blocks can be jumped onto",
+            low.len()
+        );
         for block in &town.blocks {
-            let corners = [block.min, block.max];
+            assert!(block.top > 0, "{block:?} has no height");
+        }
+        for block in low {
+            let middle = Position {
+                x: (block.rect.min.x + block.rect.max.x) / 2,
+                z: (block.rect.min.z + block.rect.max.z) / 2,
+            };
+            assert!(town.ground(middle, apex) >= block.top, "{block:?}");
+        }
+        for block in &town.blocks {
+            let corners = [block.rect.min, block.rect.max];
             assert!(
                 corners.iter().all(|corner| town
                     .regions()

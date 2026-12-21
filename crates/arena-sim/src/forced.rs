@@ -389,10 +389,12 @@ mod tests {
     fn obstacle(thin_block: bool) -> Layout {
         let mut layout = fixture();
         if thin_block {
-            layout.blocks.push(crate::map::Rect {
-                min: at(5_000, -3_000),
-                max: at(5_650, 3_000),
-            });
+            layout
+                .blocks
+                .push(crate::map::Block::tall(crate::map::Rect {
+                    min: at(5_000, -3_000),
+                    max: at(5_650, 3_000),
+                }));
         } else {
             layout.pillars.push(crate::map::Pillar {
                 center: at(5_500, 0),

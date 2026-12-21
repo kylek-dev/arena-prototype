@@ -559,7 +559,15 @@ pub const PROTOCOL_VERSION: u16 = 49;
 ///    turned on by the attack input or a hostile cast at the unit it has
 ///    selected, follows that selection (`ActorInput::selected`) and ends
 ///    when nobody is (ADR 0099 amended, the user's request of 2026-12-18).
-pub const RULES_VERSION: u32 = 57;
+/// 58: blocks have tops (ADR 0141, the user's request of 2026-12-19): feet
+///    at or above a block's top pass over it, land and stand on it, walk
+///    and jump there and fall off its edge; the hub town's furniture below
+///    a jump's apex can be stood on, each part at its own height (a
+///    bench's seat below its back), and its tops enter the map digest. A
+///    body stands on a block within half its radius. A standing jump moves
+///    at half pace while a direction is held. A swap puts each unit on the
+///    highest surface at the other's place.
+pub const RULES_VERSION: u32 = 58;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub

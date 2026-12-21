@@ -429,6 +429,11 @@ impl Predictor {
             .as_ref()
             .and_then(|arena| arena.fighters().get(self.actor).cloned())
     }
+    /// Whether the predicted fighter is in the air: above the floor or the
+    /// block it stands on (ADR 0141). `None` before the first reconcile.
+    pub fn airborne(&self) -> Option<bool> {
+        self.arena.as_ref().map(|arena| arena.airborne(self.actor))
+    }
     /// Inputs sent but not yet acknowledged: how far ahead the prediction runs.
     pub fn pending(&self) -> usize {
         self.pending.len()
