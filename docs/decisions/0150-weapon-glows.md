@@ -134,7 +134,7 @@ Every visual number is in `[glows.*]` and the `gw-*` emitters of `assets/data/vi
 
 ### Icons
 
-- **Path convention.** An infusion's icon is `assets/icons/infusions/<id>-{128,256}.webp`, served like the spell icons. Its catalogue item names it as `"icon": "infusions/<id>"` (a new optional `icon` field of `Item`). The world's API does not send it yet; showing the icons is the inventory window's work, on another branch, which can build the path from the id. A world test fails if a glow's `icon` is not `infusions/<id>` or either file is missing.
+- **Path convention.** An infusion's icon is `assets/icons/infusions/<id>-{128,256}.webp`, served like the spell icons. Its catalogue item names it as `"icon": "infusions/<id>"` (a new optional `icon` field of `Item`). The world's API does not send it yet; `infusionIcon(id)` in `web/src/domain/infusion-icons.ts` gives a screen both sizes' URLs (Vite bundles them where it is imported). Showing them is the inventory window's work, on another branch. A world test fails if a glow's `icon` is not `infusions/<id>` or either file is missing.
 - **Made** with Meshy image-to-image (nano-banana-2, 16 × 6 = 96 credits) from the spell icons' brief and its three style references: the same sword in each, its infusion's light on it, a dark ground in its hue. The masters are gitignored in `assets/icons/source/infusions/`; `scripts/prepare_infusion_icons.py` prepares them like the spell icons. Prompts, task ids and hashes are in `assets/README.md`.
 
 ### Checked by (this amendment)
