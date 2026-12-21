@@ -12,12 +12,13 @@ const RARITY_NAMES: Record<Rarity, string> = {
   epic: "Epic",
   legendary: "Legendary",
 };
-export type ItemKind = "dye" | "banner" | "title" | "spell_look";
+export type ItemKind = "dye" | "banner" | "title" | "spell_look" | "weapon_glow";
 const KINDS: Record<ItemKind, string> = {
   dye: "Dye",
   banner: "Banner",
   title: "Title",
   spell_look: "Spell look",
+  weapon_glow: "Weapon glow",
 };
 
 export type Item = {
@@ -69,7 +70,26 @@ export type Inventory = {
   items: (Item & { acquired: number })[];
   catalogueSize: number;
   odds: Odds;
+  /** The weapon glow worn on each weapon (`<class id>.main` or `.off`),
+   * ADR 0150. */
+  glows: Record<string, string>;
 };
+
+const WEAPON = /^[a-z][a-z0-9-]{0,31}\.(main|off)$/;
+const GLOW = /^glow-[a-z0-9-]{1,58}$/;
+
+/** The worn glows; `{}` when absent (an older door), `null` when malformed. */
+function parseGlows(raw: unknown): Record<string, string> | null {
+  if (raw === undefined) return {};
+  const v = object(raw);
+  if (!v) return null;
+  const glows: Record<string, string> = {};
+  for (const [weapon, glow] of Object.entries(v)) {
+    if (!WEAPON.test(weapon) || typeof glow !== "string" || !GLOW.test(glow)) return null;
+    glows[weapon] = glow;
+  }
+  return glows;
+}
 
 const count = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
@@ -183,7 +203,9 @@ export function parseInventory(raw: unknown): Inventory | null {
   const level = parseLevel(v.level);
   const wallet = parseWallet(v.wallet);
   const odds = parseOdds(v.odds);
-  if (!level || !wallet || !odds || !count(v.experience) || !count(v.catalogue_size)) return null;
+  const glows = parseGlows(v.glows);
+  if (!level || !wallet || !odds || !glows || !count(v.experience) || !count(v.catalogue_size))
+    return null;
   const items: Inventory["items"] = [];
   for (const raw of v.items) {
     const item = parseItem(raw);
@@ -191,7 +213,15 @@ export function parseInventory(raw: unknown): Inventory | null {
     if (!item || !count(acquired)) return null;
     items.push({ ...item, acquired });
   }
-  return { level, experience: v.experience, wallet, items, catalogueSize: v.catalogue_size, odds };
+  return {
+    level,
+    experience: v.experience,
+    wallet,
+    items,
+    catalogueSize: v.catalogue_size,
+    odds,
+    glows,
+  };
 }
 
 export const rarityName = (rarity: Rarity) => RARITY_NAMES[rarity];

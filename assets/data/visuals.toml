@@ -191,6 +191,192 @@ stance = "daggers"
 [classes.sunwarden]
 swing = "sunwarden-hammer"
 
+# ---- Weapon glows (ADR 0150) -------------------------------------------
+#
+# A glow is a cosmetic enchantment on a held weapon's blade: light over the
+# steel running up toward the tip, a white-hot cutting edge broken in
+# places, a soft halo torn by smoke, and while the blade moves a trail of
+# ribbons behind it (drawn like a swing's wake, ADR 0144). Players own
+# them (the economy's catalogue names the same ids, with each one's name
+# and rarity) and wear one per hand. `weapon_glow.rs` draws them.
+#
+#   tint        core: the white-hot edge; glow: the blade's light and its
+#               halo; accent: what trails behind (its smoke or mist)
+#   lean        the light leant toward a second swatch, `by` 0 to 1
+#   body        brightness of the light over the blade's faces
+#   edge        brightness of the line along the cutting edge
+#   rim         brightness of the outline where the eye grazes the steel
+#   halo        brightness of the soft light round it, and `halo_width`
+#               how far it stands out from the steel (m)
+#   cover       0 to 1: how much the light also covers what is behind it,
+#               so its colour holds over the pale floor
+#   torn        0 to 1: how broken the edge line is
+#   flow        blade lengths a second the light runs up the blade
+#   pulse       [depth 0 to 1, breaths a second]
+#   trail       `emit`: ribbon emitters, their `size`, `offset` and `tip`
+#               in blade lengths; drawn while the tip moves at least
+#               `speed` m/s
+#
+# Where each held model's blade runs, in metres up the model (built in the
+# hand socket's frame, +Y along the grip toward the tip): from the top of
+# its guard to its tip. Every model a class holds needs one.
+[blades]
+"weapons/gladiator-greatsword.glb" = { blade = [0.14, 1.04] }
+"weapons/moonlit-voidblade.glb" = { blade = [0.148, 0.433] }
+
+# Ember Temper (uncommon): a blade fresh from the forge, its edge still
+# orange-hot; no smoke, only a short warm streak when it swings.
+[glows.glow-ember-temper]
+tint = { core = "gold-5", glow = "ember-4", accent = "ember-2" }
+lean = { toward = "gold-3", by = 0.45 }
+body = 1.1
+edge = 2.6
+rim = 0.6
+halo = 1.2
+halo_width = 0.025
+cover = 0.75
+torn = 0.55
+flow = 0.3
+pulse = [0.2, 0.5]
+trail = { emit = ["gw-light"], speed = 3.0 }
+
+# Rime Whisper (rare): ice-blue light with a white edge, breathing slowly,
+# a pale frost mist left in the air behind it.
+[glows.glow-rime-whisper]
+tint = { core = "sky-8", glow = "sky-5", accent = "sky-7" }
+lean = { toward = "teal-5", by = 0.2 }
+body = 1.1
+edge = 3.0
+rim = 1.0
+halo = 2.0
+halo_width = 0.04
+cover = 0.7
+torn = 0.4
+flow = 0.25
+pulse = [0.25, 0.4]
+trail = { emit = ["gw-mist", "gw-light"], speed = 2.5 }
+
+# Crimson Oath (epic): the whole blade burns crimson leaning to magenta
+# round a white-hot edge, and drags a torn wall of black smoke behind it.
+[glows.glow-crimson-oath]
+tint = { core = "ember-6", glow = "ember-3", accent = "obsidian-2" }
+lean = { toward = "arcane-4", by = 0.25 }
+body = 1.6
+edge = 4.0
+rim = 1.0
+halo = 2.6
+halo_width = 0.045
+cover = 0.8
+torn = 0.45
+flow = 0.5
+pulse = [0.3, 0.7]
+trail = { emit = ["gw-smoke", "gw-light", "gw-edge"], speed = 2.0 }
+
+# Hollow Star (legendary): violet light round a star-white edge that
+# flickers fast, a deep halo, and a long trail of night-black smoke with a
+# violet light in it.
+[glows.glow-hollow-star]
+tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
+lean = { toward = "arcane-3", by = 0.35 }
+body = 1.0
+edge = 5.0
+rim = 1.4
+halo = 2.8
+halo_width = 0.06
+cover = 0.85
+torn = 0.6
+flow = 0.9
+pulse = [0.45, 1.1]
+trail = { emit = ["gw-smoke-long", "gw-smoke", "gw-light", "gw-edge"], speed = 1.5 }
+
+# The trails' ribbons, sized in blade lengths.
+# Smoke, in the glow's accent, widening and tearing as it ages.
+[emitters.gw-smoke]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.25, 0.0]
+life = [0.5, 0.5]
+size = [1.1, 1.45, 1.8]
+tip = 0.4
+uv_metres = 0.9
+color = ["accent"]
+hot = "glow"
+brightness = [1.6, 1.1, 0.6]
+alpha = [0.95, 0.8, 0.0]
+dissolve = [0.05, 0.35, 0.95]
+noise_scale = 1.2
+edge = 1.4
+tail_dissolve = 0.4
+
+# The legendary's longer smoke, thinner and further behind.
+[emitters.gw-smoke-long]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.35, 0.0]
+life = [0.58, 0.58]
+size = [1.2, 1.7, 2.1]
+tip = 0.6
+uv_metres = 1.2
+color = ["accent"]
+hot = "glow"
+brightness = [1.2, 0.8, 0.4]
+alpha = [0.6, 0.45, 0.0]
+dissolve = [0.15, 0.45, 0.95]
+noise_scale = 1.0
+edge = 1.0
+tail_dissolve = 0.6
+
+# Pale mist, for the cold glows.
+[emitters.gw-mist]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.2, 0.0]
+life = [0.38, 0.38]
+size = [0.9, 1.3, 1.7]
+tip = 0.4
+uv_metres = 0.9
+color = ["accent"]
+hot = "core"
+brightness = [1.1, 0.9, 0.7]
+alpha = [0.35, 0.25, 0.0]
+dissolve = [0.1, 0.4, 0.95]
+noise_scale = 1.4
+edge = 0.8
+tail_dissolve = 0.5
+
+# The light itself, a short streak the shape of the blade's sweep.
+[emitters.gw-light]
+kind = "ribbon"
+sprite = "ribbon-energy"
+offset = [0.0, -0.45, 0.0]
+life = [0.16, 0.16]
+size = [0.8, 0.6, 0.3]
+tip = 0.3
+uv_metres = 1.4
+color = ["glow"]
+hot = "core"
+brightness = [2.2, 1.0, 0.1]
+dissolve = [0.1, 0.45, 0.95]
+cover = 0.35
+
+# A hair of white-hot light on the line the tip took.
+[emitters.gw-edge]
+kind = "ribbon"
+sprite = "ribbon-energy"
+offset = [0.0, -0.02, 0.0]
+life = [0.12, 0.12]
+size = [0.14, 0.08, 0.02]
+tip = 0.3
+uv_metres = 1.4
+color = ["core"]
+hot = "white"
+brightness = [5.0, 2.5, 0.3]
+dissolve = [0.0, 0.2, 0.6]
+cover = 0.5
+
 # The shared looks. Phase 3 adds each class's own.
 
 # A spell's default: hand glow, a soft star flying to the target, a burst,

@@ -159,6 +159,40 @@ it("reads an inventory and words the published odds", () => {
     { ...raw, level: null },
   ])
     expect(parseInventory(bad)).toBeNull();
+  expect(read.glows).toEqual({});
+});
+
+it("reads a weapon glow drop and the glows worn on each weapon", () => {
+  const glow = {
+    id: "glow-crimson-oath",
+    name: "Crimson Oath",
+    kind: "weapon_glow",
+    rarity: "epic",
+    spell: null,
+    acquired: 4,
+  };
+  const raw = {
+    level: level(3, 50, 1200),
+    experience: 2150,
+    wallet,
+    items: [glow],
+    catalogue_size: 28,
+    odds: ODDS,
+    glows: { "nightblade.main": "glow-crimson-oath", "nightblade.off": "glow-crimson-oath" },
+  };
+  const read = parseInventory(raw)!;
+  expect(read.items[0]).toMatchObject({ kind: "weapon_glow", rarity: "epic" });
+  expect(read.glows["nightblade.off"]).toBe("glow-crimson-oath");
+  expect(parseDrop({ ...glow, duplicate: false })).toMatchObject({ kind: "weapon_glow" });
+  for (const glows of [
+    { nightblade: "glow-crimson-oath" },
+    { "nightblade.main": "dye-moss" },
+    { "nightblade.main": 3 },
+    ["glow-crimson-oath"],
+  ])
+    expect(parseInventory({ ...raw, glows })).toBeNull();
+  // A spell look must name its spell, and nothing else may.
+  expect(parseInventory({ ...raw, items: [{ ...glow, spell: "Rift Bolt" }] })).toBeNull();
 });
 
 it("words a reward and a party member's drop for the chat", () => {

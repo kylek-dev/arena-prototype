@@ -23,6 +23,10 @@
     { "id": "look-quell-frostbind", "kind": "spell_look", "rarity": "epic", "name": "Quell: Frostbind", "spell": "Quell" },
     { "id": "title-stormcaller", "kind": "title", "rarity": "legendary", "name": "Stormcaller" },
     { "id": "look-rift-bolt-starfall", "kind": "spell_look", "rarity": "legendary", "name": "Rift Bolt: Starfall", "spell": "Rift Bolt" },
-    { "id": "look-pulse-tempest-crown", "kind": "spell_look", "rarity": "legendary", "name": "Pulse: Tempest Crown", "spell": "Pulse" }
+    { "id": "look-pulse-tempest-crown", "kind": "spell_look", "rarity": "legendary", "name": "Pulse: Tempest Crown", "spell": "Pulse" },
+    { "id": "glow-ember-temper", "kind": "weapon_glow", "rarity": "uncommon", "name": "Ember Temper", "forge": 60, "shop": true },
+    { "id": "glow-rime-whisper", "kind": "weapon_glow", "rarity": "rare", "name": "Rime Whisper", "forge": 160, "shop": true },
+    { "id": "glow-crimson-oath", "kind": "weapon_glow", "rarity": "epic", "name": "Crimson Oath", "forge": 480, "shop": true },
+    { "id": "glow-hollow-star", "kind": "weapon_glow", "rarity": "legendary", "name": "Hollow Star", "forge": 1600 }
   ]
 }

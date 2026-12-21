@@ -115,6 +115,10 @@ To hear it:
 
 **Human listening is pending**; docs/UI-REVIEW.md lists what to check.
 
+## Weapon glows
+
+Enchant-style light on a held weapon, a cosmetic item ([ADR 0150](decisions/0150-weapon-glows.md)). The page cannot choose one yet. To see one on your own fighter in practice, add `?glow=<id>` for both hands, or `?glow=<right>,<left>`: `glow-ember-temper`, `glow-rime-whisper`, `glow-crimson-oath`, `glow-hollow-star`. For example, `http://127.0.0.1:8000/?glow=glow-crimson-oath,glow-rime-whisper` as a Nightblade. The VFX lab also works: add `&glow=...` to `?vfxlab=...`. Natively, set `ARENA_GLOW` to the same value. Check it in both the WebGPU and the WebGL2 build; **neither browser check has been done yet**.
+
 ## Map editor
 
 The map editor is for admins only: **Escape → Map editor** and `/mapeditor`

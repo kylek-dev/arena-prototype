@@ -13,6 +13,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
+use super::glows::{self, BladeFile, Glow, GlowFile};
 use crate::{palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
@@ -80,6 +81,13 @@ pub(crate) struct File {
     /// The painted layers and shapes `emitters` draw with (ADR 0130).
     #[serde(default)]
     pub fx_assets: Option<FxAssets>,
+    /// Weapon glows (ADR 0150), by id: the economy's catalogue names the
+    /// same ids.
+    #[serde(default)]
+    pub glows: BTreeMap<String, GlowFile>,
+    /// Where the blade of each held model is (ADR 0150), by served path.
+    #[serde(default)]
+    pub blades: BTreeMap<String, BladeFile>,
     /// Each emitter's index once resolved (not in the file).
     #[serde(skip)]
     pub emitter_index: BTreeMap<String, u16>,
@@ -553,6 +561,10 @@ pub(crate) struct Registry {
     emitters: Vec<Emitter>,
     /// Where the new form's textures and shapes are served from.
     fx_assets: Option<FxAssets>,
+    /// Every weapon glow, in id order (ADR 0150).
+    glows: Vec<Glow>,
+    /// Each held model's blade, from its guard to its tip (m up the model).
+    blades: BTreeMap<String, [f32; 2]>,
 }
 
 impl Registry {
@@ -605,6 +617,20 @@ impl Registry {
             file.vfx.insert(id.clone(), fx_data::parts_of(look));
         }
         check(&file, data, &mut errors);
+        let held: Vec<&str> = file
+            .classes
+            .values()
+            .flat_map(|class| [class.weapon.as_deref(), class.weapon_left.as_deref()])
+            .chain([file.held.default.as_deref()])
+            .flatten()
+            .collect();
+        glows::check(
+            &file.glows,
+            &file.blades,
+            &file.emitters,
+            &held,
+            &mut errors,
+        );
         if !errors.is_empty() {
             return Err(errors);
         }
@@ -697,6 +723,12 @@ impl Registry {
             procs,
             health_cost,
             beat,
+            glows: glows::resolve(&file.glows, &file.emitter_index),
+            blades: file
+                .blades
+                .iter()
+                .map(|(model, blade)| (model.clone(), blade.blade))
+                .collect(),
             held: file.held.default,
         })
     }
@@ -778,6 +810,25 @@ impl Registry {
         self.classes
             .get(usize::from(class.index()))
             .and_then(|looks| looks.stance)
+    }
+
+    /// Every weapon glow, in id order (ADR 0150).
+    pub(crate) fn glows(&self) -> &[Glow] {
+        &self.glows
+    }
+
+    /// Glow `id`'s index, if there is one.
+    pub(crate) fn glow_named(&self, id: &str) -> Option<u16> {
+        self.glows
+            .binary_search_by(|glow| glow.id.as_str().cmp(id))
+            .ok()
+            .map(|index| index as u16)
+    }
+
+    /// Where the blade of the model at `path` begins and ends, in metres up
+    /// the model, if the file says.
+    pub(crate) fn blade(&self, path: &str) -> Option<[f32; 2]> {
+        self.blades.get(path).copied()
     }
 
     /// Whether some class holds the weapon model at `path`.
@@ -871,9 +922,11 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.wake.as_ref().map(|m| m.emit.as_slice()),
             ];
             lists.into_iter().flatten().flatten().any(|name| name == id)
-        });
+        }) || glows::runs(&file.glows, id);
         if !used {
-            errors.push(format!("{PATH}: `emitters.{id}` is run by no look of `fx`"));
+            errors.push(format!(
+                "{PATH}: `emitters.{id}` is run by no look of `fx` and no glow's trail"
+            ));
         }
     }
 }

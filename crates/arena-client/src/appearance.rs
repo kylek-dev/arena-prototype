@@ -46,6 +46,9 @@ pub struct Spec {
     /// Morph target weights per named node, in the node's own target order
     /// (face presets, ADR 0053). Empty for kits without them.
     pub morphs: Vec<(String, Vec<f32>)>,
+    /// The weapon glow worn in the right and the left hand (ADR 0150), by
+    /// id; one the visuals registry does not know shows nothing.
+    pub glows: [Option<String>; 2],
 }
 
 /// Most nodes and targets per node a spec may set morph weights on.
@@ -133,12 +136,19 @@ impl Spec {
                 })
                 .collect::<Option<Vec<_>>>()?,
         };
+        // `{"main": id, "off": id}`, either left out; a malformed one is
+        // no glow rather than no look.
+        let glows = ["main", "off"].map(|hand| {
+            let id = value.get("glows")?.get(hand)?.as_str()?;
+            arena_sim::data::is_vfx_id(id).then(|| id.to_owned())
+        });
         Some(Self {
             kit,
             parts,
             materials,
             morph,
             morphs,
+            glows,
         })
     }
 
@@ -715,6 +725,33 @@ mod tests {
         "parts":[["Hair_Buns",true],["Body_Torso",false]],
         "materials":[{"name":"Skin","tint":[0.4,0.3,0.2],"texture":null}],
         "morph":null}"#;
+
+    #[test]
+    fn a_spec_names_the_glow_of_each_hand_and_a_bad_one_is_none() {
+        assert_eq!(Spec::parse(SPEC).unwrap().glows, [None, None]);
+        let with = |glows: &str| {
+            let json = SPEC.replacen(
+                "\"morph\":null",
+                &format!("\"morph\":null,\"glows\":{glows}"),
+                1,
+            );
+            Spec::parse(&json).unwrap().glows
+        };
+        assert_eq!(
+            with(r#"{"main":"glow-crimson-oath","off":"glow-rime-whisper"}"#),
+            [
+                Some("glow-crimson-oath".to_owned()),
+                Some("glow-rime-whisper".to_owned())
+            ]
+        );
+        assert_eq!(
+            with(r#"{"off":"glow-rime-whisper"}"#),
+            [None, Some("glow-rime-whisper".to_owned())]
+        );
+        // Never a path or anything but an id; the look itself still stands.
+        assert_eq!(with(r#"{"main":"../x.glb","off":7}"#), [None, None]);
+        assert_eq!(with("null"), [None, None]);
+    }
 
     #[test]
     fn spec_parses_parts_materials_and_kit() {

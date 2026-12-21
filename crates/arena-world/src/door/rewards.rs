@@ -1,17 +1,19 @@
 //! Rewards and loot at the door (ADR 0090): paying each rewarded account
-//! of a kept match, what the page hears about it, and `GET /api/inventory`.
+//! of a kept match, what the page hears about it, and `GET /api/inventory`;
+//! and wearing a weapon glow, `POST /api/glows` (ADR 0150).
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::time::Instant;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 
 use super::auth::no_store;
-use super::auth::{account, refusal};
+use super::auth::{account, limited, refusal};
 use super::queue::ToClient;
 use super::{Door, Metrics};
 use crate::economy::{self, Catalogue, Facts, ItemKind, Level, Progress, Rarity, Reward};
@@ -189,6 +191,13 @@ pub(super) async fn inventory(State(door): State<Arc<Door>>, headers: HeaderMap)
     let Ok((progress, owned)) = store.inventory(me.id).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
+    let Ok(worn) = store.worn_glows(me.id).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let glows: serde_json::Map<String, serde_json::Value> = worn
+        .into_iter()
+        .map(|(weapon, glow)| (weapon, glow.into()))
+        .collect();
     let catalogue = Catalogue::shipped();
     let items: Vec<serde_json::Value> = owned
         .iter()
@@ -208,9 +217,61 @@ pub(super) async fn inventory(State(door): State<Arc<Door>>, headers: HeaderMap)
             "items": items,
             "catalogue_size": catalogue.items.len(),
             "odds": odds(&progress),
+            "glows": glows,
         }))
         .into_response(),
     )
+}
+
+/// `POST /api/glows` with `{"weapon": "<class id>.main" | "<class id>.off",
+/// "glow": id | null}`: wears an owned weapon glow on that weapon, or takes
+/// it off (ADR 0150).
+#[derive(Debug, Deserialize)]
+pub(super) struct WearGlow {
+    weapon: String,
+    glow: Option<String>,
+}
+
+pub(super) async fn wear_glow(
+    State(door): State<Arc<Door>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<WearGlow>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    if limited(&door, peer, &headers) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(store) = door.economy.as_ref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !crate::identity::cookie_allowed(&door.config.origins, &headers, true) {
+        return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
+    }
+    let Some(me) = account(&door, &headers, true).await else {
+        return refusal(StatusCode::UNAUTHORIZED, "not_logged_in", None);
+    };
+    if door.history_reads.take(me.id, Instant::now()).is_err() {
+        return refusal(StatusCode::TOO_MANY_REQUESTS, "rate_limited", None);
+    }
+    let Ok(Json(WearGlow { weapon, glow })) = body else {
+        return refusal(StatusCode::UNPROCESSABLE_ENTITY, "bad_request", None);
+    };
+    let worn = store
+        .wear_glow(me.id, &weapon, glow.as_deref(), Catalogue::shipped())
+        .await;
+    match worn {
+        Ok(economy::store::Worn::Done) => {
+            no_store(Json(serde_json::json!({ "weapon": weapon, "glow": glow })).into_response())
+        }
+        Ok(economy::store::Worn::NoSuchWeapon) => {
+            refusal(StatusCode::UNPROCESSABLE_ENTITY, "no_such_weapon", None)
+        }
+        Ok(economy::store::Worn::NotAGlow) => {
+            refusal(StatusCode::UNPROCESSABLE_ENTITY, "not_a_glow", None)
+        }
+        Ok(economy::store::Worn::NotOwned) => refusal(StatusCode::FORBIDDEN, "not_owned", None),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
 }
 
 #[cfg(test)]

@@ -53,6 +53,7 @@ mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod weapon_glow;
 mod weapon_hold;
 mod weapons;
 
@@ -453,6 +454,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             spell_vfx::fx::FxPlugin,
             anchor_markers::RiftPlugin,
             shade::ShadePlugin,
+            weapon_glow::WeaponGlowPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
@@ -496,7 +498,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 appearance::switch_kit,
                 appearance::apply,
                 held_weapon::read,
-                held_weapon::attach,
+                // A held weapon's glow once its model is in (ADR 0150).
+                (held_weapon::attach, weapon_glow::dress).chain(),
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -554,8 +557,12 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
                 // Effects follow this frame's drawn units (ADR 0122) and
-                // their blades.
-                (spell_vfx::blades::follow, spell_vfx::draw)
+                // their blades, and the trails of glowing ones (ADR 0150).
+                (
+                    spell_vfx::blades::follow,
+                    weapon_glow::follow,
+                    spell_vfx::draw,
+                )
                     .chain()
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems)
@@ -3284,6 +3291,17 @@ mod platform {
         fn arena_vfx_lab_picker(looks: &str);
         fn arena_vfx_lab_pick() -> Option<u32>;
         fn arena_vfx_lab_show(index: u32);
+    }
+    #[wasm_bindgen(
+        inline_js = "export function arena_glow() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('glow'); return typeof what === 'string' ? what : undefined; }"
+    )]
+    extern "C" {
+        fn arena_glow() -> Option<String>;
+    }
+    /// The page's `?glow=<id>[,<id>]`: weapon glows the player tries on
+    /// (ADR 0150), a development switch.
+    pub fn glow_request() -> Option<String> {
+        arena_glow().filter(|what| !what.is_empty())
     }
     /// The VFX lab's picker on the page: a list of `looks` (one per line).
     pub fn lab_picker(looks: &str) {
@@ -6047,6 +6065,13 @@ mod tests {
 }
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
+    /// The glows to try on natively: `ARENA_GLOW=<id>[,<id>]` (the VFX
+    /// lab's `--glow` sets them itself).
+    pub fn glow_request() -> Option<String> {
+        std::env::var("ARENA_GLOW")
+            .ok()
+            .filter(|text| !text.is_empty())
+    }
     /// Numbers from an environment variable, as the browser shell's
     /// callbacks would supply them: `"4,1,1,0"`, or `"3=80,29=700"` to set
     /// single positions. Offscreen stills use these to compare settings.
