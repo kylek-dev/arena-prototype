@@ -1016,8 +1016,8 @@ fn a_gone_pet_never_stands_up_again() {
 /// slot of the oldest pet of the player with the most out.
 #[test]
 fn an_arrival_into_a_world_full_of_pets_frees_a_pets_slot() {
-    // Three players with 18, 18 and 17 Ghouls fill every place.
-    let (mut arena, players) = crowded(3, &[], &[18, 18, 17]);
+    // Three players with 18, 18 and 16 Ghouls fill every place.
+    let (mut arena, players) = crowded(3, &[], &[18, 18, 16]);
     assert_eq!(arena.fighters().len(), MAX_ROSTER);
     assert_valid(&arena);
     let oldest = POSTS + 3;
@@ -1040,7 +1040,7 @@ fn an_arrival_into_a_world_full_of_pets_frees_a_pets_slot() {
 /// than the raiser would after it rose; otherwise it does not rise.
 #[test]
 fn a_full_world_shares_its_pet_places_fairly() {
-    assert_eq!(HUB_PET_PLACES, 36);
+    assert_eq!(HUB_PET_PLACES, 35);
     let classes = [Class::DEFAULT, Class::TestMelee];
     let raise = |arena: &mut Arena, raiser: usize| {
         arena.advance(&inputs(&[(
@@ -1048,8 +1048,8 @@ fn a_full_world_shares_its_pet_places_fairly() {
             cast(SpellId::named("test_raise"), raiser),
         )]))
     };
-    // 20 players, two of them with 18 Ghouls each: every place is held.
-    let mut pets = vec![18, 0, 18];
+    // 20 players, two of them with 18 and 17 Ghouls: every place is held.
+    let mut pets = vec![18, 0, 17];
     pets.resize(HUB_PLAYER_CAP, 0);
     let (mut arena, players) = crowded(HUB_PLAYER_CAP, &classes, &pets);
     assert_eq!(arena.fighters().len(), MAX_ROSTER);
@@ -1069,7 +1069,7 @@ fn a_full_world_shares_its_pet_places_fairly() {
 
     // A raiser with 17 out, beside a player with 18: 18 is not more than
     // the raiser would have, so nothing rises and nothing is replaced.
-    let mut pets = vec![18, 17, 1];
+    let mut pets = vec![18, 17, 0];
     pets.resize(HUB_PLAYER_CAP, 0);
     let (mut arena, players) = crowded(HUB_PLAYER_CAP, &classes, &pets);
     let before = arena.fighters().len();
@@ -1564,4 +1564,184 @@ fn weapons_in_the_hub_never_reach_players_or_healing_dummies() {
         chosen: false,
     });
     assert!(!valid_hub_roster(arena.slots(), &fighters, arena.next_id()));
+}
+
+/// The tank dummy (the user's request of 2026-12-21): the last practice
+/// post.
+const TANK: usize = POSTS - 1;
+
+fn near_tank(dz: i32) -> Position {
+    let (home, _) = arena_sim::hub::TANK_POSTS[0];
+    Position {
+        x: home.x,
+        z: home.z + dz,
+    }
+}
+
+/// The tank dummy's blows on `target` in `events`, with their damage.
+fn tank_blows(events: &[ArenaEvent], target: usize) -> Vec<(u32, Source)> {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::Hit {
+                actor,
+                target: t,
+                damage,
+                source,
+            } if actor == TANK && t == target => Some((damage, source)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_new_world_has_a_tank_dummy_last_an_enemy_on_its_post() {
+    let arena = Arena::hub();
+    let (home, facing) = arena_sim::hub::TANK_POSTS[0];
+    assert_eq!(arena.slots()[TANK].occupant, Occupant::TankDummy);
+    assert!(Occupant::TankDummy.is_post());
+    assert_eq!(arena.team(TANK), Some(1));
+    assert_eq!(arena.fighters()[TANK].position, home);
+    assert_eq!(arena.fighters()[TANK].facing, facing);
+    assert!(valid_hub_roster(
+        arena.slots(),
+        arena.fighters(),
+        arena.next_id()
+    ));
+}
+
+/// It strikes whoever stands nearest within its reach on each beat of
+/// `hub.tank_dummy_swing_ms`, for `hub.tank_dummy_damage`, and leaves
+/// alone anyone beyond its reach; it never moves, falls or engages.
+#[test]
+fn the_tank_dummy_strikes_the_nearest_player_in_reach_on_its_beat() {
+    let hub = arena_sim::data::CombatData::embedded().rules().hub.clone();
+    let beat = hub.tank_dummy_swing_ticks() as usize;
+    let reach = hub.tank_dummy_reach_mm as i32;
+    let (mut arena, players) = world(
+        3,
+        &[
+            near_tank(2_000),
+            near_tank(-(reach - 1_000)),
+            near_tank(reach + 2_000),
+        ],
+    );
+    let (nearest, farther, beyond) = (players[0], players[1], players[2]);
+    let mut blows = [Vec::new(), Vec::new(), Vec::new()];
+    for _ in 0..beat * 3 {
+        let events = arena.advance(&[]);
+        for (seen, player) in blows.iter_mut().zip([nearest, farther, beyond]) {
+            seen.extend(tank_blows(&events, player));
+        }
+        assert!(valid_hub_roster(
+            arena.slots(),
+            arena.fighters(),
+            arena.next_id()
+        ));
+    }
+    assert_eq!(
+        blows[0],
+        vec![(hub.tank_dummy_damage, Source::AutoAttack); 3],
+        "one blow a beat on the nearest"
+    );
+    assert!(blows[1].is_empty(), "only the nearest is struck");
+    assert!(blows[2].is_empty(), "nobody beyond its reach");
+    let full = max_health(arena.fighters()[nearest].class);
+    assert_eq!(
+        arena.fighters()[nearest].health,
+        full - 3 * hub.tank_dummy_damage
+    );
+    let (home, facing) = arena_sim::hub::TANK_POSTS[0];
+    let tank = &arena.fighters()[TANK];
+    assert_eq!((tank.position, tank.facing), (home, facing));
+    assert_eq!(tank.engaged, None);
+    assert_eq!(tank.swing_remaining, 0);
+}
+
+/// Stepping out of its reach ends the blows; a player on its own,
+/// anywhere else in the world, is never struck.
+#[test]
+fn the_tank_dummy_leaves_alone_who_stands_away() {
+    let hub = arena_sim::data::CombatData::embedded().rules().hub.clone();
+    let beat = hub.tank_dummy_swing_ticks() as usize;
+    let (mut arena, players) = world(1, &[NEAR_DUMMY]);
+    for _ in 0..beat * 3 {
+        let events = arena.advance(&[]);
+        assert!(tank_blows(&events, players[0]).is_empty());
+    }
+}
+
+/// Players may hit it like any training enemy, and it never falls.
+#[test]
+fn the_tank_dummy_takes_blows_and_never_falls() {
+    let (arena, players) = world_of(1, &[near_tank(2_000)], &[Class::Gladiator]);
+    let me = players[0];
+    let mut fighters = arena.fighters().to_vec();
+    fighters[TANK].health = 1;
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    let mut hit = false;
+    for _ in 0..TICKS_PER_SECOND as usize * 4 {
+        let events = arena.advance(&inputs(&[(
+            me,
+            ActorInput {
+                action: ActorInput::attack(TANK),
+                selected: Some(Some(TANK)),
+                ..ActorInput::default()
+            },
+        )]));
+        hit |= struck(&events, me, TANK);
+        assert!(arena.fighters()[TANK].health >= 1);
+        assert_eq!(arena.slots()[TANK].respawn_at, None);
+    }
+    assert!(hit, "the player's weapon reached it");
+}
+
+/// The user's report of 2026-12-21: a Bloodbinder's Kinbond on a healing
+/// dummy vanished a second after heals filled it, as the dummy's reset
+/// cleared its auras. The reset keeps the bond (and drops to 1 as ever).
+#[test]
+fn a_healing_dummy_keeps_its_kinbond_through_its_reset() {
+    let dummy = DUMMIES;
+    let (mut arena, players) = world_of(1, &[NEAR_HEALING], &[Class::Bloodbinder]);
+    let binder = players[0];
+    let kinbond = SpellId::named("kinbond");
+    let bonded = |arena: &Arena| {
+        arena.fighters()[dummy]
+            .auras
+            .iter()
+            .any(|aura| aura.spell == kinbond && aura.caster == binder)
+    };
+    let events = arena.advance(&inputs(&[(binder, cast(kinbond, dummy))]));
+    assert!(rejected(&events, binder).is_empty(), "{events:?}");
+    assert!(bonded(&arena));
+    // Full: it waits its second, then drops back to 1, still bonded.
+    let mut fighters = arena.fighters().to_vec();
+    fighters[dummy].health = fighters[dummy].max_health();
+    let mut arena = Arena::restore_hub(
+        arena.tick(),
+        arena.slots().to_vec(),
+        fighters,
+        arena.next_id(),
+    )
+    .unwrap();
+    let reset = arena_sim::data::CombatData::embedded()
+        .rules()
+        .hub
+        .healing_dummy_reset_ticks();
+    for _ in 0..reset + 3 {
+        arena.advance(&[]);
+        assert_valid(&arena);
+    }
+    assert_eq!(arena.fighters()[dummy].health, 1, "it reset");
+    assert!(bonded(&arena), "the bond held");
+    assert_eq!(
+        arena_sim::links::bond_partner(arena.fighters(), binder),
+        Some(dummy)
+    );
 }

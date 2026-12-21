@@ -76,7 +76,7 @@ exports[`the Gladiator's tooltips > fill every ability of its kit from the data 
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Fling sand in an enemy's eyes to incapacitate it for 3 seconds; any damage breaks it.",
+    "text": "Fling sand in an enemy's eyes to incapacitate it for 3 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health.",
   },
   "Grit": {
     "facts": [

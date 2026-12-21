@@ -5,6 +5,7 @@ import {
   iconImage,
   availability,
   spellCooldown,
+  spellRecharge,
   spellLockout,
   spellSchool,
   toggledOn,
@@ -38,6 +39,9 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const meta = ability ? SPELLS[ability] : null;
   const status = ability ? availability(state, ability) : "";
   const cooling = !!ability && spellCooldown(state, ability) > 0;
+  // A charge coming back while another is held: a lighter sweep over a
+  // usable slot (the user's request of 2026-12-21).
+  const recharging = !!ability && !cooling && spellRecharge(state, ability) !== null;
   // Its school locked by an interrupt (ADR 0107): greyed with the timer.
   const lockout = ability ? spellLockout(state, ability) : 0;
   // Charges held and a modifier at work (ADR 0114).
@@ -103,6 +107,8 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
         data-locked={lockout > 0 ? "true" : undefined}
         data-modified={live?.modified ? "true" : undefined}
+        data-proc={live?.proc ? "true" : undefined}
+        data-recharging={recharging ? "true" : undefined}
         data-toggled={toggled ? "true" : undefined}
         data-spell-draggable={!locked && !!ability && !mode.quick && !mode.layout}
         aria-label={`Slot ${number} ${weapon ? "Attack" : meta ? meta.name : "empty"}${
@@ -149,7 +155,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
             {"\u21E5\uFE0E"}
           </span>
         )}
-        {ability && cooling && lockout === 0 && <Cooldown ability={ability} />}
+        {ability && (cooling || recharging) && lockout === 0 && <Cooldown ability={ability} />}
         {live?.maxCharges !== undefined && (
           <span
             className="spell-charges"

@@ -41,7 +41,8 @@ describe("the Bloodbinder's tooltips", () => {
   it("say every health cost in the text and the facts, never as Blood", () => {
     const context = contextFor("bloodbinder");
     const paid = SPELLS.filter((spell) => spell.class === "bloodbinder" && spell.healthCost);
-    expect(paid.length).toBe(11);
+    // 9 since 2026-12-21: Vertigo Bloom and Leaden Veins cost Blood.
+    expect(paid.length).toBe(9);
     for (const spell of paid) {
       const cost = `${formatAmount(spell.healthCost ?? 0)} health`;
       // Never both: a health-cost spell costs no Blood.

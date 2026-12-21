@@ -239,16 +239,22 @@ fn a_fear_breaks_past_its_threshold_counting_only_blows_after_its_grace() {
     )));
 }
 
+/// Damage over time alone breaks a fear or a root once it has struck the
+/// category's `periodic_percent` of the bearer's health (the user's
+/// decision 2026-12-21: a root's share a little larger than a fear's).
 #[test]
 fn damage_over_time_counts_toward_a_threshold_and_a_root_breaks_too() {
     let per_pulse = damage_of("blight");
+    let (fear, root) = (rules_of("dread"), rules_of("thornbind"));
+    assert!(0 < fear.periodic_percent && fear.periodic_percent < root.periodic_percent);
     for key in ["dread", "thornbind"] {
         let mut arena = fixture_match(Class::Test, 2);
         cast(&mut arena, 2, "blight", 1);
         land(&mut arena, 0, key, 1);
-        let (limit, grace) = threshold(&arena, 1, key);
+        let (_, grace) = threshold(&arena, 1, key);
+        let share = rules_of(key).periodic_percent;
+        let limit = (u64::from(arena.fighters[1].max_health()) * u64::from(share) / 100) as u32;
         let pulses = limit.div_ceil(per_pulse);
-        assert!(pulses > 1);
         // The pulses after the grace break it on the one that reaches the
         // threshold, credited to the blight's caster.
         let mut counted = 0;
@@ -386,9 +392,37 @@ fn a_swoon_is_on_one_unit_at_a_time_and_cures_its_casters_own_strains() {
     );
     assert!(held(&arena, 1, "test_fever", 0).is_none());
     assert!(held(&arena, 1, "test_fever", 2).is_some());
-    // Another player's strain still breaks it on its next pulse.
-    let events = idle(&mut arena, 40);
-    assert_eq!(broken(&events, 1), Some((0, Some(2))));
+    // Another player's strain still breaks it, once its pulses reach the
+    // incapacitate's share (not on the first, the user's decision
+    // 2026-12-21).
+    let share = rules_of("test_swoon").periodic_percent;
+    assert!(share > 0);
+    let mut pulses = 0;
+    let by = loop {
+        let events = arena.step(&[]);
+        pulses += events
+            .iter()
+            .filter(|event| {
+                matches!(
+                    event,
+                    ArenaEvent::Hit {
+                        target: 1,
+                        source: Source::Periodic(_),
+                        ..
+                    }
+                )
+            })
+            .count();
+        if let Some(by) = broken(&events, 1) {
+            break by;
+        }
+        assert!(
+            held(&arena, 1, "test_swoon", 0).is_some(),
+            "it held until broken"
+        );
+    };
+    assert_eq!(by, (0, Some(2)));
+    assert!(pulses > 1, "one pulse does not break it");
 
     // A new cast on another unit ends the old one there (`Cancelled`).
     let mut arena = fixture_match(Class::TestMelee, 2);

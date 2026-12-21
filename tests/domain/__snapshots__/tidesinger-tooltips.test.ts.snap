@@ -207,7 +207,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Sing an enemy within 30 m to sleep on the swell: an incapacitate for 6 seconds; any damage breaks it (Magic). Builds 5 Cadence.",
+    "text": "Sing an enemy within 30 m to sleep on the swell: an incapacitate for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic). Builds 5 Cadence.",
   },
   "Sink Beneath": {
     "facts": [

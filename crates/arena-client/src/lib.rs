@@ -481,6 +481,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .init_resource::<hub::HealingShades>()
+        .init_resource::<hub::TankShades>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
@@ -2542,6 +2543,16 @@ fn publish(
         {
             json.push_str(r#","healingDummy":true"#);
         }
+        // A hub world's tank dummy (the user's request of 2026-12-21): a
+        // training enemy that hits back, named apart from the others.
+        if practice
+            .arena
+            .slots()
+            .get(actor)
+            .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::TankDummy)
+        {
+            json.push_str(r#","tankDummy":true"#);
+        }
         // Stealth (ADR 0112): a unit hidden from this player (no plate, no
         // place: its frame shows it unseen), and a stealthed one it sees.
         if practice.hidden(actor) {
@@ -2871,6 +2882,19 @@ fn effective_cooldown(
     }
 }
 
+/// The ticks until the next charge of `spell` comes back and one charge's
+/// cooldown (ADR 0114), while any is still coming back; `None` for a spell
+/// without charges or with all of them held.
+fn recharge_ticks(player: &Combatant, spell: SpellId) -> Option<(u32, u32)> {
+    let def = player.spell(spell);
+    let per = spell.spell().cooldown_ticks.max(1);
+    let debt = player.cooldowns_owed(spell);
+    (def.charges > 0 && debt > 0).then(|| match debt % per {
+        0 => (per, per),
+        next => (next, per),
+    })
+}
+
 /// Server ticks per second on this client's clock, to a tenth, for every
 /// timer the page shows (cooldowns, auras, casts, the round clock): the
 /// measured rate in a network session, otherwise the rules rate. A server
@@ -2952,6 +2976,11 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         let modified = arena_sim::procs::modifiers_of(&player.auras, spell)
             .next()
             .is_some();
+        // A proc ready to spend (the user's request of 2026-12-21): a
+        // modifier its next cast uses up (`consume`, the only kind a proc
+        // may give, ADR 0114 amended), so the slot glows.
+        let proc_ready =
+            arena_sim::procs::modifiers_of(&player.auras, spell).any(|modify| modify.consume);
         let cost: u32 = def.resource_costs.iter().map(|cost| cost.amount).sum();
         // Free at the target it would go to (ADR 0114), as the rules say.
         let free = !spell.targets_ground()
@@ -3001,15 +3030,27 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         // Charges held (ADR 0114), and a modifier at work, only when so.
         json.pop();
         if def.charges > 0 {
-            let _ = write!(
-                json,
-                r#","charges":{},"maxCharges":{}"#,
-                player.charges(spell),
-                def.charges
-            );
+            let held = player.charges(spell);
+            let _ = write!(json, r#","charges":{},"maxCharges":{}"#, held, def.charges);
+            // A charge coming back while one is still held (the user's
+            // request of 2026-12-21): the time to the next, against one
+            // charge's cooldown, so the slot sweeps while still usable.
+            if let Some((next, per)) = recharge_ticks(player, spell)
+                && held > 0
+            {
+                let _ = write!(
+                    json,
+                    r#","recharge":{:.3},"maxRecharge":{:.3}"#,
+                    next as f64 / rate,
+                    per as f64 / rate
+                );
+            }
         }
         if modified {
             json.push_str(r#","modified":true"#);
+        }
+        if proc_ready {
+            json.push_str(r#","proc":true"#);
         }
         json.push('}');
     }
@@ -3681,6 +3722,64 @@ mod tests {
         // Unit frames name the longest lock's school.
         assert_eq!(lockout_school_json(&arena.fighters()[0]), r#""Alchemy""#);
         assert_eq!(lockout_school_json(&arena.fighters()[1]), "null");
+    }
+
+    /// A proc ready to spend (the user's request of 2026-12-21): Arterial
+    /// Surge's beat marks Vein Hook `proc` (its slot glows) until a cast
+    /// spends it; no other spell is marked.
+    #[test]
+    fn a_ready_proc_marks_its_spell() {
+        let classes = [arena_sim::classes::Class::Bloodbinder, Class::Test];
+        let mut arena = Arena::seated(arena_map::colosseum().layout, &classes).unwrap();
+        let hook = SpellId::named("vein_hook");
+        let marked = |arena: &Arena| {
+            let mut json = String::new();
+            write_spells_json(&mut json, arena, Some(1), TICKS_PER_SECOND as f64);
+            let parsed: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+            parsed
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(_, spell)| spell.get("proc") == Some(&serde_json::Value::Bool(true)))
+                .map(|(key, _)| key.clone())
+                .collect::<Vec<_>>()
+        };
+        assert!(marked(&arena).is_empty());
+        // Within one beat (10 s and a tick) the clock readies it.
+        for _ in 0..=10 * TICKS_PER_SECOND + 1 {
+            arena.step(&[]);
+        }
+        assert_eq!(marked(&arena), [hook.key().to_owned()]);
+    }
+
+    /// A charge spent with another held (the user's request of
+    /// 2026-12-21): the spell is still ready (no cooldown) and publishes
+    /// the time to the next charge against one charge's cooldown.
+    #[test]
+    fn a_charge_coming_back_publishes_its_recharge() {
+        let classes = [arena_sim::classes::Class::Bloodbinder, Class::Test];
+        let mut arena = Arena::seated(arena_map::colosseum().layout, &classes).unwrap();
+        let skin = SpellId::named("coagulant_skin");
+        let entry = |arena: &Arena| {
+            let mut json = String::new();
+            write_spells_json(&mut json, arena, Some(1), TICKS_PER_SECOND as f64);
+            let parsed: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+            parsed[skin.key()].clone()
+        };
+        assert!(entry(&arena).get("recharge").is_none(), "all charges held");
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: skin,
+            target: Some(0),
+        }]);
+        arena.step(&[]);
+        let spent = entry(&arena);
+        assert_eq!(spent["charges"], 1);
+        assert_eq!(spent["cooldown"], 0.0, "{spent}");
+        let per = f64::from(skin.spell().cooldown_ticks) / TICKS_PER_SECOND as f64;
+        let recharge = spent["recharge"].as_f64().unwrap();
+        assert!(recharge > 0.0 && recharge < per, "{spent}");
+        assert!((spent["maxRecharge"].as_f64().unwrap() - per).abs() < 1e-3);
     }
 
     #[test]
@@ -4472,17 +4571,17 @@ mod tests {
         // Practice (a 1v1) builds nothing more.
         app.update();
         assert_eq!(count(&mut app), STARTING_VISUALS);
-        // A world of four training enemies, four healing dummies and six
-        // players needs fourteen.
+        // A world of four training enemies, four healing dummies, the tank
+        // dummy and six players needs fifteen.
         let mut world = Arena::hub();
         for _ in 0..6 {
             world.join().unwrap();
         }
         app.world_mut().resource_mut::<Practice>().arena = world;
         app.update();
-        assert_eq!(count(&mut app), 14);
+        assert_eq!(count(&mut app), 15);
         app.update();
-        assert_eq!(count(&mut app), 14, "built once");
+        assert_eq!(count(&mut app), 15, "built once");
     }
 
     #[test]
@@ -4538,6 +4637,8 @@ mod tests {
         // training enemy at an even one is not.
         let mut world = Arena::hub();
         let me = world.join().unwrap();
+        // A player between, so the other lands at an odd local index.
+        world.join().unwrap();
         let other = world.join().unwrap();
         let order = network::world_order(me, world.fighters().len());
         let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();

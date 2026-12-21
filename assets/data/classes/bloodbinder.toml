@@ -23,26 +23,28 @@
 # reference; area caps 3 (the kit text's "two" fixed); Heartseize stuns
 # 3 s (was 4 s); Leaden Veins a 12 s cooldown and a 6 s slow (was no
 # cooldown); Reclaim the Spilled heals 3,780 (was 18%, 5,400); Vein Hook
-# deals 1,800 (was 8%, 2,400) and leeches 50%; Bursting Vessels as
-# written; Bloodless Swoon 7 s, its own bleeds still break it (no
-# `cure_own_periodic`: the bots keep them apart); Opened Artery strictly
+# deals 2,520 (1,800, was 8%, 2,400; 40% more since the user's request of
+# 2026-12-21) and leeches 50%; Bursting Vessels as
+# written; Bloodless Swoon 6 s (was 7 s, the user's request of
+# 2026-12-21), broken by damage as every incapacitate is; Opened Artery strictly
 # below 30%; health costs are not damage, so they never break the
 # Bloodbinder's own controls and no damage bonus raises them (they bypass
 # the blow pipeline, ADR 0108).
 #
 # Lifeprice (the passive below and ADR 0113 amended): a heal of a spell
 # with a health cost never lands on its caster: not directly, not by a
-# link's echo or overheal, and its ground zone gives the caster no place
-# (Crimson Font). Communion of Blood's own heal reaches its linked allies
+# link's echo or overheal, and its ground zone gives the caster no place,
+# unless the ability `heals_caster` (Crimson Font, the user's request of
+# 2026-12-21). Communion of Blood's own heal reaches its linked allies
 # only, though its link holds the Bloodbinder too.
 #
 # Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): two
-# interrupt schools, Lifeblood and Blood, both spells; Ichor Carapace,
+# interrupt schools, Lifeblood and Blood, both spells; Blood Tithe,
 # Coagulant Skin, Threadwalk and Quickened Pulse have none (as Break
 # Free), so no lockout stops them. Every damage effect is of the Blood
 # category. Crowd control Magic; the bleeds (Bursting Vessels, Thinned
 # Blood) Bleed; Thinned Blood's healing cut None; Clotting Ward,
-# Coagulant Skin, Quickened Pulse and Kinbond Magic; Ichor Carapace and
+# Coagulant Skin, Quickened Pulse and Kinbond Magic; Blood Tithe and
 # Communion of Blood None.
 #
 # Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
@@ -73,7 +75,7 @@ role = "Healer of blood magic: pays for heals with its own life and binds allies
 resource = "Blood 0–100, 20 at the start: +1 per 1% health paid, +1 per 2% lost to enemies, Vein Hook +8, a used-up Clotting Ward +10; −3 a second after 8 s without gain. Red Wellspring costs 40, Reclaim 30, Heartseize 25, Vessels 20."
 opener = "Kinbond the partner most likely to be focused (20% of each blow moves to you). Vein Hook and Thinned Blood the kill target from 30 m, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood."
 burst = "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood; Communion of Blood (8 s) splits a major burst; Opened Artery below 30% or Exchanged Hearts (one cooldown). Your push: Bloodless Swoon, Heartseize, Bursting Vessels."
-defensive = "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s) for a mini-burst, Ichor Carapace (60%, 6 s, costs in Blood) for a major one; Quickened Pulse or Threadwalk to cover."
+defensive = "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s, 2 charges) for a burst, Blood Tithe (6 s, costs in Blood) to heal without paying health; Quickened Pulse to cover."
 reset = "Blood decays after 8 s without gain, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up."
 strengths = [
   "Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage",
@@ -83,7 +85,7 @@ strengths = [
 ]
 weaknesses = [
   "Steady pressure on it drains its health and its healing",
-  "Cheap heals cannot heal itself",
+  "Its cheap heals but Crimson Font cannot heal itself",
   "Communion does nothing against spread area damage",
   "No area damage; its offence costs Blood",
 ]
@@ -119,7 +121,7 @@ id = "lifeprice"
 name = "Lifeprice"
 icon_id = "lifeprice"
 effects = [
-  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["vital_offering", "crimson_font", "communion_of_blood", "clotting_ward", "opened_artery", "curdle", "vertigo_bloom", "leaden_veins", "threadwalk", "quickened_pulse", "shoulder_the_wound"] } },
+  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["vital_offering", "crimson_font", "communion_of_blood", "clotting_ward", "opened_artery", "curdle", "threadwalk", "quickened_pulse", "shoulder_the_wound"] } },
   { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnDamageTaken", amount = 1, every_percent = 2 } },
   { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["exchanged_hearts"], caps = [{ ability = "exchanged_hearts", max = 30 }] } },
 ]
@@ -131,6 +133,16 @@ id = "bled_thin"
 name = "Bled Thin"
 icon_id = "bled-thin"
 effects = [{ type = "HealingDone", missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
+
+# Arterial Surge (the user's requests of 2026-12-21): every 10 s of the
+# world's clock, its next Vein Hook is instant and heals three times as
+# much. Its proc is the passive ability `arterial_surge` below.
+[[passives]]
+id = "arterial_surge_passive"
+name = "Arterial Surge"
+# A stand-in: a copy of Vein Hook's painted icon until one is painted.
+icon_id = "arterial-surge"
+effects = [{ type = "Proc", ability = "arterial_surge" }]
 
 # A caster: no weapon swings (its attack input casts Vein Hook).
 [auto_attack]
@@ -161,17 +173,19 @@ effects = [{ type = "Heal", amount = 4_800 }]
 # Efficient Heal / Builder (secondary: area heal): an instant pool for 5%
 # health (1,500): up to 3 allies standing in it, nearest the centre
 # first, heal 2.5% (750) a second for 6 s (15% in all). The Bloodbinder
-# takes no place and is not healed (Lifeprice).
+# is healed by it and takes a place like anyone (`heals_caster`, an
+# exception to Lifeprice: the user's request of 2026-12-21).
 [[abilities]]
 id = "crimson_font"
 name = "Crimson Font"
 icon_id = "crimson-font"
 vfx_id = "crimson-font"
-tooltip = "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_heal} {zone_each}. You are never healed by it and take none of its places. Costs {health_cost}."
+tooltip = "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_heal} {zone_each}, you included. Costs {health_cost}."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
 health_cost = 1_500
+heals_caster = true
 cast_time_ms = 0
 cooldown_ms = 10_000
 gcd = "Normal"
@@ -245,15 +259,16 @@ shape = { type = "AroundCaster", radius_mm = 30_000 }
 affects = "Allies"
 max_targets = 3
 
-# Mini Healing Cooldown: 8% health (2,400): a shield of 20% (6,000) on an
-# ally for 8 s; used up, it gives back 10 Blood. Magic.
+# Mini Healing Cooldown: 8% health (2,400): a shield of 20% (6,000) on a
+# friend, the Bloodbinder included (the user's request of 2026-12-21), for
+# 8 s; used up, it gives back 10 Blood. Magic.
 [[abilities]]
 id = "clotting_ward"
 name = "Clotting Ward"
 icon_id = "clotting-ward"
 vfx_id = "clotting-ward"
-tooltip = "Harden blood over an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you {depleted_gain} back. Costs {health_cost}."
-target_type = "FriendlyNotSelf"
+tooltip = "Harden blood over a friend within {range}, yourself included: it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you {depleted_gain} back. Costs {health_cost}."
+target_type = "Friendly"
 resource = "None"
 resource_cost = 0
 health_cost = 2_400
@@ -271,8 +286,9 @@ amount = 6_000
 duration_ms = 8_000
 on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Blood", amount = 10 }] }
 
-# Emergency Save: off the global cooldown, 20% health (6,000), on an ally
-# strictly below 30%: heals 35% (10,500). It shares one cooldown with
+# Emergency Save: off the global cooldown, 18% health (5,400: 10% less
+# than 6,000), on an ally strictly below 30%: heals 52.5% (15,750: 50%
+# more than 10,500; both the user's request of 2026-12-21). It shares one cooldown with
 # Exchanged Hearts (decision 5, proposed, to confirm).
 [[abilities]]
 id = "opened_artery"
@@ -283,7 +299,7 @@ tooltip = "Open your own vein into an ally below {below} health within {range} (
 target_type = "FriendlyNotSelf"
 resource = "None"
 resource_cost = 0
-health_cost = 6_000
+health_cost = 5_400
 cast_time_ms = 0
 cooldown_ms = 90_000
 gcd = "Off"
@@ -292,17 +308,18 @@ cast_while_moving = true
 school = "Lifeblood"
 shared_cooldown = { abilities = ["exchanged_hearts"], ms = 90_000 }
 conditions = [{ type = "TargetHealthBelow", percent = 30 }]
-effects = [{ type = "Heal", amount = 10_500 }]
+effects = [{ type = "Heal", amount = 15_750 }]
 
-# Damage (Filler) and the basic spell: a 1.5 s cast, 1,800 Blood damage
-# (6%, proposed, to confirm: was 8%), healing the Bloodbinder for half of
-# what it deals; 8 Blood.
+# Damage (Filler) and the basic spell: a 1.5 s cast, 2,520 Blood damage
+# (8.4%: 40% more than 1,800, the user's request of 2026-12-21), healing
+# the Bloodbinder for half of what it deals, or one and a half times it
+# while Arterial Surge empowers it (three times the heal); 8 Blood.
 [[abilities]]
 id = "vein_hook"
 name = "Vein Hook"
 icon_id = "vein-hook"
 vfx_id = "vein-hook"
-tooltip = "Sink a barbed hook of blood into an enemy within {range} for {damage} {category} damage, healing you for {leech} of what it deals. Builds {gain}."
+tooltip = "Sink a barbed hook of blood into an enemy within {range} for {else} Blood damage, healing you for half of what it deals (three times as much, and instant, with Arterial Surge). Builds {gain}."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
@@ -313,18 +330,45 @@ range_mm = 30_000
 cast_while_moving = false
 school = "Blood"
 effects = [
-  { type = "Damage", amount = 1_800, categories = ["Blood"], leech_percent = 50 },
+  { type = "Conditional", condition = { type = "Empowered" }, then = [{ type = "Damage", amount = 2_520, categories = ["Blood"], leech_percent = 150 }], else = [{ type = "Damage", amount = 2_520, categories = ["Blood"], leech_percent = 50 }] },
   { type = "GainResource", resource = "Blood", amount = 8 },
 ]
 
+# Arterial Surge's proc (the passive `arterial_surge_passive` above, the
+# user's requests of 2026-12-21): every 10 s of the world's clock (an
+# `OnBeat`, whatever the Bloodbinder is doing, not a cooldown from its last
+# use) it gets a buff for 15 s that its next Vein Hook spends: that Vein
+# Hook is instant and heals three times as much (its `Empowered` branch).
+# Spent just before a beat, the next comes moments later; held, the beat
+# refreshes it. proposed, user to tune
+[[abilities]]
+id = "arterial_surge"
+name = "Arterial Surge"
+vfx_id = "arterial-surge"
+tooltip = "Every 10 seconds of the world's clock, your next Vein Hook within 15 seconds becomes instant, and it heals you three times as much."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Blood"
+passive = true
+dispel = "None"
+effects = [
+  { type = "Proc", on = "OnBeat", cooldown_ms = 10_000, effects = [{ type = "ModifyAbilities", duration_ms = 15_000, abilities = ["vein_hook"], instant = true, consume = true, dispel = "None" }] },
+]
+
 # Damage (Mini-Burst): 20 Blood, 12% (3,600) Blood damage, then a bleed of
-# 1% (300) a second for 6 s. Its bleed breaks Bloodless Swoon. Bleed.
+# 1% (300) a second for 6 s. Bleed.
 [[abilities]]
 id = "bursting_vessels"
 name = "Bursting Vessels"
 icon_id = "bursting-vessels"
 vfx_id = "bursting-vessels"
-tooltip = "Burst the veins of an enemy within {range}: {damage} {category} damage, then it bleeds {per_tick} {each} for {duration} ({total} in all; {dispel}). The bleed breaks your Bloodless Swoon."
+tooltip = "Burst the veins of an enemy within {range}: {damage} {category} damage, then it bleeds {per_tick} {each} for {duration} ({total} in all; {dispel})."
 target_type = "Enemy"
 resource = "Blood"
 resource_cost = 20
@@ -381,15 +425,16 @@ school = "Blood"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
 
-# Long-Duration CC: a 1.7 s cast for 15 Blood, Incapacitate 7 s, any
-# damage breaks it (its own bleeds too: no `cure_own_periodic`); one
+# Long-Duration CC: a 1.7 s cast for 15 Blood, Incapacitate 6 s (was 7 s,
+# the user's request of 2026-12-21), broken as every incapacitate is
+# (direct damage at once, damage over time past its threshold); one
 # target at a time. Magic.
 [[abilities]]
 id = "bloodless_swoon"
 name = "Bloodless Swoon"
 icon_id = "bloodless-swoon"
 vfx_id = "bloodless-swoon"
-tooltip = "Drain the colour from an enemy's face within {range}: an {control} for {duration}; {breaks}, your own bleeds too ({dispel}). One target at a time."
+tooltip = "Drain the colour from an enemy's face within {range}: an {control} for {duration}; {breaks} ({dispel}). One target at a time."
 target_type = "Enemy"
 resource = "Blood"
 resource_cost = 15
@@ -401,22 +446,23 @@ cast_while_moving = false
 school = "Blood"
 dispel = "Magic"
 one_target = true
-effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 7_000 }]
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
 
-# Micro-CC (secondary: area crowd control): 10% health (3,000), up to 3
-# enemies within 7 m, nearest first, Incapacitate 3 s, any damage breaks
-# it; each under its own diminishing returns, shared with Bloodless
+# Micro-CC (secondary: area crowd control): 10 Blood (was 10% health,
+# 3,000: crowd control costs Blood only, the user's request of
+# 2026-12-21, at Blood Tithe's rate of 1 Blood per 1%), up to 3
+# enemies within 7 m, nearest first, Incapacitate 3 s, a direct hit breaks
+# it (damage over time past 5% of health); each under its own diminishing returns, shared with Bloodless
 # Swoon. Magic.
 [[abilities]]
 id = "vertigo_bloom"
 name = "Vertigo Bloom"
 icon_id = "vertigo-bloom"
 vfx_id = "vertigo-bloom"
-tooltip = "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel}). Costs {health_cost}."
+tooltip = "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel}). Costs {cost}."
 target_type = "Self"
-resource = "None"
-resource_cost = 0
-health_cost = 3_000
+resource = "Blood"
+resource_cost = 10
 cast_time_ms = 0
 cooldown_ms = 40_000
 gcd = "Normal"
@@ -431,18 +477,18 @@ shape = { type = "AroundCaster", radius_mm = 7_000 }
 affects = "Enemies"
 max_targets = 3
 
-# Snare: 4% health (1,200), a 12 s cooldown (proposed, to confirm: was
-# none), 50% slower for 6 s. Magic.
+# Snare: 4 Blood (was 4% health, 1,200: crowd control costs Blood only,
+# the user's request of 2026-12-21), a 12 s cooldown (proposed, to
+# confirm: was none), 50% slower for 6 s. Magic.
 [[abilities]]
 id = "leaden_veins"
 name = "Leaden Veins"
 icon_id = "leaden-veins"
 vfx_id = "leaden-veins"
-tooltip = "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel}). Costs {health_cost}."
+tooltip = "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel}). Costs {cost}."
 target_type = "Enemy"
-resource = "None"
-resource_cost = 0
-health_cost = 1_200
+resource = "Blood"
+resource_cost = 4
 cast_time_ms = 0
 cooldown_ms = 12_000
 gcd = "Normal"
@@ -489,15 +535,16 @@ effects = [{ type = "ApplyCC", category = "Root", duration_ms = 3_000 }]
 
 # ---- Defensives & Anti-CC --------------------------------------------------
 
-# Major Defensive: off the global cooldown, no school, 6 s: 60% less
-# damage taken (moved damage included), and health costs paid in Blood,
-# 1 Blood per 1% (300 health). None.
+# Blood Tithe (was Ichor Carapace; its 60% damage reduction removed and
+# renamed, the user's request of 2026-12-21): off the global cooldown, no
+# school, its own 180 s cooldown, 6 s: health costs paid in Blood, 1 Blood
+# per 1% (300 health). None.
 [[abilities]]
 id = "ichor_carapace"
-name = "Ichor Carapace"
+name = "Blood Tithe"
 icon_id = "ichor-carapace"
 vfx_id = "ichor-carapace"
-tooltip = "Harden your blood into a shell for {duration} ({dispel}): take {percent} less damage, and pay your spells' health costs in Blood instead, {pay_rate}. Off the global cooldown."
+tooltip = "Tithe your blood for {duration} ({dispel}): pay your spells' health costs in Blood instead, {pay_rate}. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -509,12 +556,11 @@ cast_while_moving = true
 school = "None"
 dispel = "None"
 effects = [
-  { type = "DamageTaken", percent = -60, duration_ms = 6_000 },
   { type = "ModifyAbilities", duration_ms = 6_000, pay_health_in = { resource = "Blood", per_percent = 1 } },
 ]
 
 # Minor Defensive: off the global cooldown, no school, 30% less damage
-# taken for 8 s. Magic.
+# taken for 8 s, two charges (the user's request of 2026-12-21). Magic.
 [[abilities]]
 id = "coagulant_skin"
 name = "Coagulant Skin"
@@ -526,6 +572,7 @@ resource = "None"
 resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 60_000
+charges = 2
 gcd = "Off"
 range_mm = 0
 cast_while_moving = true
@@ -610,7 +657,7 @@ id = "thinned_blood"
 name = "Thinned Blood"
 icon_id = "thinned-blood"
 vfx_id = "thinned-blood"
-tooltip = "Thin the blood of an enemy within {range} for {duration}: it bleeds {per_tick} {category} damage {each} ({dispel.1}) and takes {percent} less healing ({dispel.2}). The bleed breaks your Bloodless Swoon."
+tooltip = "Thin the blood of an enemy within {range} for {duration}: it bleeds {per_tick} {category} damage {each} ({dispel.1}) and takes {percent} less healing ({dispel.2})."
 target_type = "Enemy"
 resource = "Blood"
 resource_cost = 10

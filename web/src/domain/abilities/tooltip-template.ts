@@ -191,17 +191,25 @@ function absorbText(effect: Of<"Shield">, context: TooltipContext): string {
   return effect.amount > 0 ? `${formatAmount(effect.amount)} plus ${share}` : share;
 }
 
-/** When damage breaks a control, from its data (ADR 0118). */
+/** When damage breaks a control, from its data (ADR 0118); damage over
+ * time's own share when it has one (the user's decision 2026-12-21). */
 function breaksText(breaks: Of<"ApplyCC">["breaks"]): string {
   switch (breaks.type) {
     case "Never":
       return "damage does not break it";
     case "AnyDamage":
-      return "any damage breaks it";
-    case "Threshold":
-      return breaks.graceMs > 0
-        ? `it breaks after ${formatTime(breaks.graceMs, "short")} once damage reaches ${breaks.percent}% of their maximum health`
-        : `it breaks once damage reaches ${breaks.percent}% of their maximum health`;
+      return breaks.periodicPercent
+        ? `a direct hit breaks it, damage over time once it reaches ${breaks.periodicPercent}% of their maximum health`
+        : "any damage breaks it";
+    case "Threshold": {
+      const reached =
+        breaks.graceMs > 0
+          ? `it breaks after ${formatTime(breaks.graceMs, "short")} once damage reaches ${breaks.percent}% of their maximum health`
+          : `it breaks once damage reaches ${breaks.percent}% of their maximum health`;
+      return breaks.periodicPercent
+        ? `${reached} (damage over time alone: ${breaks.periodicPercent}%)`
+        : reached;
+    }
   }
 }
 

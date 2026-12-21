@@ -160,8 +160,9 @@ pub fn max_cast_buffer_ticks() -> u8 {
 }
 /// Most fighters one arena holds: a match's roster ([`MAX_MATCH_ROSTER`]),
 /// or a hub world's players, practice posts and pets (ADR 0057, ADR 0110
-/// amended 2026-12-15: 20 players, 8 posts (4 training enemies and 4
-/// healing dummies) and 36 places only pets use). Per-tick scratch arrays are this long, so the
+/// amended 2026-12-15: 20 players, 9 posts (4 training enemies, 4
+/// healing dummies and, since 2026-12-21, a tank dummy) and 35 places only
+/// pets use). Per-tick scratch arrays are this long, so the
 /// rules never allocate per fighter.
 pub const MAX_ROSTER: usize = 64;
 // Zones keep who holds a place in them and who entered as `u64` bitsets by
@@ -216,13 +217,25 @@ pub enum Occupant {
     /// 1 after `hub.healing_dummy_reset_ms` (its `respawn_at` is the tick
     /// it does).
     HealingDummy,
+    /// A tank dummy (team 1, the user's request of 2026-12-21): a training
+    /// enemy that hits back. It never casts, moves or falls, and heals to
+    /// full out of combat like a training enemy; every
+    /// `hub.tank_dummy_swing_ms` of the world's clock it swings at the
+    /// nearest enemy of it within `hub.tank_dummy_reach_mm` (a player or a
+    /// pet), a Physical blow of `hub.tank_dummy_damage` before modifiers,
+    /// and it is never engaged with anyone.
+    TankDummy,
 }
 
 impl Occupant {
-    /// A practice post (a training enemy or a healing dummy): it never
-    /// acts, stands on its post and never falls.
+    /// A practice post (a training enemy, a healing dummy or a tank
+    /// dummy): it never casts or moves, stands on its post and never
+    /// falls.
     pub const fn is_post(self) -> bool {
-        matches!(self, Self::TrainingEnemy | Self::HealingDummy)
+        matches!(
+            self,
+            Self::TrainingEnemy | Self::HealingDummy | Self::TankDummy
+        )
     }
 }
 
@@ -255,7 +268,7 @@ impl Slot {
         match self.occupant {
             Occupant::Vacant => None,
             Occupant::Player | Occupant::Summon | Occupant::HealingDummy => Some(0),
-            Occupant::TrainingEnemy => Some(1),
+            Occupant::TrainingEnemy | Occupant::TankDummy => Some(1),
         }
     }
 }
@@ -273,7 +286,7 @@ pub const HUB_PET_PLACES: usize = MAX_ROSTER - HUB_PLAYER_CAP - crate::hub::POST
 pub const HUB_RESPAWN_TICKS: u64 = 5 * TICKS_PER_SECOND;
 const _: () = assert!(HUB_PLAYER_CAP + crate::hub::POSTS <= MAX_ROSTER);
 // Every player can keep a pet out of a full world, a companion included
-// (ADR 0110 amended: 36 places for 20 players).
+// (ADR 0110 amended: 35 places for 20 players since the tank dummy).
 const _: () = assert!(HUB_PET_PLACES >= HUB_PLAYER_CAP);
 // Every player of a full world has an arrival place of their own.
 const _: () = assert!(HUB_PLAYER_CAP <= crate::hub::MAX_HUB_PLAYERS);
@@ -630,6 +643,12 @@ impl Combatant {
             0 => debt,
             charges => debt.saturating_sub((charges - 1).saturating_mul(def.cooldown_ticks)),
         }
+    }
+
+    /// The ticks `spell`'s charges still owe before all are back (ADR
+    /// 0114); for a spell without charges, its cooldown.
+    pub fn cooldowns_owed(&self, spell: SpellId) -> u32 {
+        self.cooldowns[spell.index()]
     }
 
     /// The charges of `spell` this fighter holds now (ADR 0114); 0 for a
@@ -1257,7 +1276,8 @@ pub enum AuraRemoval {
     /// (`ends_on_hostile`).
     Cancelled,
     /// Its caster's `ConsumeAura` took it, dealing what it had left at
-    /// once (ADR 0116).
+    /// once (ADR 0116), or its bearer's cast spent it (a `consume`
+    /// modifier, 2026-12-21).
     Consumed,
 }
 /// Why crowd control did not land (ADR 0098).
@@ -1838,6 +1858,10 @@ impl Arena {
                 arena.fighters[slot].health = 1;
             }
         }
+        // The tank dummy last (the user's request of 2026-12-21).
+        for (home, facing) in crate::hub::TANK_POSTS {
+            arena.occupy(Occupant::TankDummy, home, facing);
+        }
         arena.position_history.push(&arena.fighters);
         arena
     }
@@ -2134,16 +2158,23 @@ impl Arena {
     /// as the class they play (ADR 0128), their telegraphs and zones gone
     /// (whoever held one of their zones lets go of its inside auras, ADR
     /// 0102). A healing dummy whose time at full is up starts over the
-    /// same way, at 1 health, its auras gone (ADR 0075 amended).
+    /// same way, at 1 health, its auras gone but its bonds kept (ADR 0075
+    /// amended).
     fn stand_up_the_fallen(&mut self, events: &mut Vec<ArenaEvent>) {
         for (actor, slot) in self.slots.iter_mut().enumerate() {
             if slot.respawn_at.is_some_and(|at| self.tick >= at) {
                 slot.respawn_at = None;
                 zone_step::drop_all(&mut self.fighters, actor, events);
                 let class = self.fighters[actor].class;
+                // A healing dummy keeps the bonds on it (the user's report
+                // of 2026-12-21: Kinbond on a dummy vanished a second after
+                // heals filled it); its other auras go.
+                let mut bonds = self.fighters[actor].auras;
+                bonds.remove_where(|aura| !crate::links::is_link_aura(aura.spell, aura.effect));
                 self.fighters[actor] = Combatant::of_class(class, slot.home, slot.home_facing);
                 if slot.occupant == Occupant::HealingDummy {
                     self.fighters[actor].health = 1;
+                    self.fighters[actor].auras = bonds;
                 }
                 self.position_history.reset_actor(actor, slot.home);
             }
@@ -2192,7 +2223,9 @@ impl Arena {
     /// it did by falling and standing up before it was spared.
     fn heal_resting_training_enemies(&mut self) {
         for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
-            if slot.occupant == Occupant::TrainingEnemy && !fighter.tempo.in_combat() {
+            if matches!(slot.occupant, Occupant::TrainingEnemy | Occupant::TankDummy)
+                && !fighter.tempo.in_combat()
+            {
                 fighter.health = fighter.max_health();
             }
         }
@@ -4802,10 +4835,32 @@ impl Arena {
                 fired: false,
                 cast_target: None,
             };
+            let hub_rules = &crate::data::CombatData::embedded().rules().hub;
             for (actor, before) in pre_combat.iter().enumerate() {
+                // A tank dummy swings on the world's clock, every
+                // `hub.tank_dummy_swing_ms`, at whoever is nearest (the
+                // user's request of 2026-12-21); it keeps no swing timer.
+                let tank = self
+                    .slots
+                    .get(actor)
+                    .is_some_and(|slot| slot.occupant == Occupant::TankDummy);
+                if tank
+                    && !self
+                        .tick
+                        .is_multiple_of(u64::from(hub_rules.tank_dummy_swing_ticks()))
+                {
+                    continue;
+                }
                 // A summon swings by its kind (ADR 0110): its reach, time,
                 // damage and categories, an order's haste included.
-                let (swing_ticks, damage, reach, categories): (u32, u32, u32, &[_]) =
+                let (swing_ticks, damage, reach, categories): (u32, u32, u32, &[_]) = if tank {
+                    (
+                        0,
+                        hub_rules.tank_dummy_damage,
+                        hub_rules.tank_dummy_reach_mm,
+                        &crate::auto_attacks::SWING_CATEGORIES,
+                    )
+                } else {
                     match before.unit {
                         Some(unit) => {
                             let def = unit.kind.unit();
@@ -4825,7 +4880,8 @@ impl Arena {
                             ),
                             None => continue,
                         },
-                    };
+                    }
+                };
                 let owner = before.unit.map(|unit| unit.owner);
                 // An enemy turning untargetable ends the engagement with
                 // it (ADR 0104).
@@ -4870,6 +4926,9 @@ impl Arena {
                     swing_reaches(aimed, reach).then_some((seen.distance_squared, target))
                 };
                 let target = match aim {
+                    // A tank dummy is never engaged: it strikes the nearest
+                    // enemy in reach, ties to the lowest actor.
+                    _ if tank => (0..count).filter_map(in_reach).min(),
                     Some(target) => in_reach(target),
                     // A summon its AI sends at nobody (a guard, ADR 0110)
                     // strikes the nearest enemy in reach, ties to the lowest
@@ -4917,6 +4976,9 @@ impl Arena {
                 // The timer restarts and the target stays engaged; the
                 // swing's `OnSwing` gains come with the tick's other gains
                 // (ADR 0108).
+                if tank {
+                    continue;
+                }
                 let fighter = &mut self.fighters[actor];
                 fighter.swing_remaining = swing_ticks;
                 fighter.engaged = fighter.engaged.or(Some(Engaged {
@@ -5053,6 +5115,9 @@ impl Arena {
         // What every other unit's blow on each target struck, absorbed or
         // not: a threshold control counts it (ADR 0118).
         let mut struck_damage = [0u32; MAX_ROSTER];
+        // The part of it that was damage over time (counted toward a
+        // control's `periodic_percent`, the user's decision 2026-12-21).
+        let mut struck_periodic = [0u32; MAX_ROSTER];
         let mut drained = Vec::with_capacity(events.len());
         for event in events.drain(..) {
             let ArenaEvent::Hit {
@@ -5078,7 +5143,11 @@ impl Arena {
                 if damage > 0 && struck[target].is_none() {
                     struck[target] = Some(actor);
                 }
-                struck_damage[target] = struck_damage[target].saturating_add(damage);
+                if source.is_periodic() {
+                    struck_periodic[target] = struck_periodic[target].saturating_add(damage);
+                } else {
+                    struck_damage[target] = struck_damage[target].saturating_add(damage);
+                }
             }
             if damage > 0 && friendly(&self.slots, actor, target) == Some(false) {
                 struck_by_enemy[target] = true;
@@ -5255,7 +5324,7 @@ impl Arena {
             };
             proc_step::fire_procs(
                 &mut self.fighters,
-                before,
+                (before, self.tick),
                 landing,
                 &incoming_damage[..count],
                 &mut out,
@@ -5336,7 +5405,7 @@ impl Arena {
                 continue;
             }
             let max_health = self.fighters[target].max_health();
-            let damage = struck_damage[target];
+            let (direct, periodic) = (struck_damage[target], struck_periodic[target]);
             let auras = &mut self.fighters[target].auras;
             let mut broken = Vec::new();
             for slot in 0..auras.len() {
@@ -5347,7 +5416,7 @@ impl Arena {
                 let (AuraEffect::Control(control), Some(rules)) = (spec.effect, spec.hold) else {
                     continue;
                 };
-                match crate::auras::struck_control(aura, rules, damage, max_health) {
+                match crate::auras::struck_control(aura, rules, direct, periodic, max_health) {
                     Some(amount) => aura.amount = amount,
                     None => broken.push((*aura, control)),
                 }
@@ -5822,6 +5891,7 @@ impl Arena {
                 killing_blow(&events, actor, before.health).map(|(killer, _)| (actor, killer))
             })
             .collect();
+        self.spend_modifiers(pre_combat, &completed, &mut events);
         self.resource_step(
             pre_combat,
             &events,
@@ -6209,10 +6279,12 @@ impl Arena {
         } = heal;
         let taken = |unit: usize| pre_combat[unit].auras.healing_taken_percent();
         // Paid in health as its caster cast it: not one a modifier paid
-        // in a resource (ADR 0114, Ichor Carapace).
-        let paid_in_health = source
-            .spell()
-            .is_some_and(|spell| pre_combat[actor].spell(spell).health_cost > 0);
+        // in a resource (ADR 0114, Blood Tithe).
+        // One that `heals_caster` is exempt (Crimson Font, 2026-12-21).
+        let paid_in_health = source.spell().is_some_and(|spell| {
+            let def = pre_combat[actor].spell(spell);
+            def.health_cost > 0 && !def.heals_caster
+        });
         // Lifeprice (ADR 0113 amended): such a heal never lands on its
         // caster, directly (Communion of Blood's own heal) as through a
         // link below.
@@ -6333,6 +6405,53 @@ impl Arena {
                     link: Some(spell),
                 });
             }
+        }
+    }
+
+    /// Modifiers spent by a cast (`consume`, the user's request of
+    /// 2026-12-21): each cast completed this tick takes off its caster
+    /// every such modifier of it the caster bore as the tick began (that
+    /// cast was changed by it; one a proc gave this tick stays for the
+    /// next), as `Consumed`.
+    fn spend_modifiers(
+        &mut self,
+        pre_combat: &[Combatant],
+        completed: &[(usize, SpellId)],
+        events: &mut Vec<ArenaEvent>,
+    ) {
+        for &(actor, spell) in completed {
+            let Some(before) = pre_combat.get(actor) else {
+                continue;
+            };
+            let held = |aura: &crate::auras::Aura| {
+                // Held as the tick began and not refreshed since: a fresh
+                // copy (an `OnBeat` landing this tick) waits for the next
+                // cast.
+                crate::procs::spent_by(aura, spell)
+                    && before.auras.iter().any(|old| {
+                        old.spell == aura.spell
+                            && old.effect == aura.effect
+                            && old.caster == aura.caster
+                            && aura.remaining_ticks <= old.remaining_ticks
+                    })
+            };
+            let spent: Vec<_> = self.fighters[actor]
+                .auras
+                .iter()
+                .filter(|aura| held(aura))
+                .copied()
+                .collect();
+            if spent.is_empty() {
+                continue;
+            }
+            self.fighters[actor].auras.remove_where(|aura| held(aura));
+            events.extend(spent.into_iter().map(|aura| ArenaEvent::AuraRemoved {
+                actor: aura.caster,
+                target: actor,
+                spell: aura.spell,
+                effect: aura.effect,
+                reason: AuraRemoval::Consumed,
+            }));
         }
     }
 
@@ -13211,7 +13330,10 @@ mod tests {
     // branch; the byte layout unchanged) filled its file, moving the spell
     // indices after it (the Bloodbinder's, the Tidesinger's and the test
     // classes') once more.
-    const GOLDEN_STATE_HASH: u64 = 15_537_163_939_037_459_426;
+    // Rules 61: the Bloodbinder's Arterial Surge proc (2026-12-21; the
+    // byte layout unchanged) added a hidden ability to its file, moving
+    // the spell indices after it once more.
+    const GOLDEN_STATE_HASH: u64 = 17_826_154_611_072_404_010;
 }
 
 #[path = "arena_zones.rs"]

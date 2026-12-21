@@ -439,7 +439,7 @@ to clear and pressure on the partner for the saves). Every health-cost rule
 is gated on its own health (`HealthAbove`), so it never pays itself into
 kill range, and none spends health with nobody to heal: Communion of Blood
 wants a bond, Crimson Font a hurt ally (in 1v1 neither fires; the proof
-asks for them in 2v2 only). Ichor Carapace below 35% in combat; Break
+asks for them in 2v2 only). Blood Tithe (`ichor_carapace`) below 35% in combat; Break
 Free; Curdle any cast past 467 ms while above 20%, Heartseize one Curdle
 missed; Heartseize a Ghoul within 6 m below 75%. The saves on their shared
 cooldown: Exchanged Hearts on an ally below 30% from 65% of its own, or

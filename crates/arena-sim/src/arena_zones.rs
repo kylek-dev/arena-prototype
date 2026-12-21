@@ -273,10 +273,10 @@ fn update_zone(
         (before.slots, before.layout),
         true,
     );
-    // Lifeprice (ADR 0113 amended, the Bloodbinder's Crimson Font): a zone
-    // its caster paid health for gives that caster no place, so its slots
-    // go to allies.
-    if def.health_cost > 0 {
+    // Lifeprice (ADR 0113 amended): a zone its caster paid health for
+    // gives that caster no place, so its slots go to allies, unless it
+    // `heals_caster` (Crimson Font since 2026-12-21).
+    if def.health_cost > 0 && !def.heals_caster {
         inside.retain(|&unit| unit != owner);
     }
     let reached = |unit: usize| !untargetable_enemy(before.slots, before.pre_combat, owner, unit);

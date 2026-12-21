@@ -45,7 +45,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Fear",
     ],
-    "text": "Your hound rears and howls; after 0.4 seconds, up to 3 enemies within 8 m of your Rootbound Hound flee from it in fear for 3 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (undispellable). A hound command, usable while silenced. Costs 10 Life Essence.",
+    "text": "Your hound rears and howls; after 0.4 seconds, up to 3 enemies within 8 m of your Rootbound Hound flee from it in fear for 3 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 5%) (undispellable). A hound command, usable while silenced. Costs 10 Life Essence.",
   },
   "Draw Out the Venom": {
     "facts": [
@@ -67,7 +67,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Blow heavy pollen over an enemy within 30 m: it is incapacitated for 6 seconds; any damage breaks it (Magic). Costs 15 Life Essence.",
+    "text": "Blow heavy pollen over an enemy within 30 m: it is incapacitated for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic). Costs 15 Life Essence.",
   },
   "Gnaw Away": {
     "facts": [

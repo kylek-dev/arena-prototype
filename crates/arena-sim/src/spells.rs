@@ -674,6 +674,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         bond_partner: ability.target_type == TargetType::BondPartner,
         resource_costs,
         health_cost: ability.health_cost,
+        heals_caster: ability.heals_caster,
         spend_all: ability.spend_all.as_ref().map(|spend| {
             (
                 Resource::from_name(&spend.resource).expect("validated resource name"),
@@ -1451,6 +1452,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             splash,
             ref pay_health_in,
             spread,
+            consume,
             ..
         } => {
             // Tags name every ability carrying one (ADR 0114).
@@ -1490,6 +1492,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     }),
                     spread_every_ticks: spread.and_then(|spread| spread.every_ms).map(ticks),
                     spread_radius_mm: spread.and_then(|spread| spread.radius_mm),
+                    consume,
                 },
             }
         }
@@ -2201,6 +2204,10 @@ pub struct ControlRules {
     /// Whom a `Flee` runs from.
     pub flee_from: FleeFrom,
     pub breaks: Breaks,
+    /// The share of its bearer's maximum health damage over time must
+    /// strike to break it (0: a pulse counts as a blow; the user's
+    /// decision 2026-12-21, `[controls]` `periodic_percent`).
+    pub periodic_percent: u8,
     /// What the held unit is immune to while it is held (nothing by
     /// default).
     pub immunity: crate::auras::Immunity,
@@ -2925,6 +2932,9 @@ pub struct Spell {
     pub resource_costs: Vec<ResourceAmount>,
     /// Paid in the caster's health on completion, never lethal (ADR 0108).
     pub health_cost: u32,
+    /// Its heals reach its caster although it costs health (an exception
+    /// to Lifeprice: Crimson Font, the user's request of 2026-12-21).
+    pub heals_caster: bool,
     /// A finisher's spend (ADR 0108): all of the resource, at least the
     /// amount.
     pub spend_all: Option<(Resource, u32)>,
@@ -3350,6 +3360,7 @@ impl Spell {
 
             resource_costs: Vec::new(),
             health_cost: 0,
+            heals_caster: false,
             spend_all: None,
             spend_refund: None,
 

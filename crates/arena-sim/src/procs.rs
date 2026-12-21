@@ -69,6 +69,9 @@ pub struct Modify {
     /// strains (ADR 0116).
     pub spread_every_ticks: Option<u32>,
     pub spread_radius_mm: Option<u32>,
+    /// Spent by its bearer's next completed cast of one of its abilities
+    /// (the user's request of 2026-12-21).
+    pub consume: bool,
 }
 impl Modify {
     /// Whether it changes `spell`.
@@ -203,6 +206,14 @@ pub fn spread(auras: &crate::auras::Auras, spell: SpellId) -> Option<crate::spel
 /// The first splash among `spell`'s modifiers.
 pub fn splash(auras: &crate::auras::Auras, spell: SpellId) -> Option<Splash> {
     modifiers_of(auras, spell).find_map(|modify| modify.splash)
+}
+
+/// Whether `aura` is a modifier spent by a cast of `spell` (`consume`).
+pub fn spent_by(aura: &crate::auras::Aura, spell: SpellId) -> bool {
+    matches!(
+        aura.spell.spell().leaves().get(usize::from(aura.effect)).copied(),
+        Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.consume && modify.covers(spell)
+    )
 }
 
 /// Whether a modifier names `spell` (its `Empowered` condition holds).

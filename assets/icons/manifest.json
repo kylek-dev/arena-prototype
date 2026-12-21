@@ -163,7 +163,7 @@
     { "icon": "vertigo-bloom", "class": "bloodbinder", "kind": "ability", "id": "vertigo_bloom", "name": "Vertigo Bloom" },
     { "icon": "leaden-veins", "class": "bloodbinder", "kind": "ability", "id": "leaden_veins", "name": "Leaden Veins" },
     { "icon": "congealing-pool", "class": "bloodbinder", "kind": "ability", "id": "congealing_pool", "name": "Congealing Pool" },
-    { "icon": "ichor-carapace", "class": "bloodbinder", "kind": "ability", "id": "ichor_carapace", "name": "Ichor Carapace" },
+    { "icon": "ichor-carapace", "class": "bloodbinder", "kind": "ability", "id": "ichor_carapace", "name": "Blood Tithe" },
     { "icon": "coagulant-skin", "class": "bloodbinder", "kind": "ability", "id": "coagulant_skin", "name": "Coagulant Skin" },
     { "icon": "reclaim-the-spilled", "class": "bloodbinder", "kind": "ability", "id": "reclaim_the_spilled", "name": "Reclaim the Spilled" },
     { "icon": "threadwalk", "class": "bloodbinder", "kind": "ability", "id": "threadwalk", "name": "Threadwalk" },
@@ -225,6 +225,7 @@
     { "icon": "wildkeeper-emblem", "class": "wildkeeper", "kind": "emblem", "id": "wildkeeper", "name": "Wildkeeper emblem" },
     { "icon": "lifeprice", "class": "bloodbinder", "kind": "passive", "id": "lifeprice", "name": "Lifeprice" },
     { "icon": "bled-thin", "class": "bloodbinder", "kind": "passive", "id": "bled_thin", "name": "Bled Thin" },
+    { "icon": "arterial-surge", "class": "bloodbinder", "kind": "passive", "id": "arterial_surge_passive", "name": "Arterial Surge" },
     { "icon": "bloodbinder-emblem", "class": "bloodbinder", "kind": "emblem", "id": "bloodbinder", "name": "Bloodbinder emblem" },
     { "icon": "call-and-response", "class": "tidesinger", "kind": "passive", "id": "call_and_response", "name": "Call and Response" },
     { "icon": "tidesinger-emblem", "class": "tidesinger", "kind": "emblem", "id": "tidesinger", "name": "Tidesinger emblem" }

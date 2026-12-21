@@ -14,7 +14,7 @@
 //! Exchanged Hearts swaps the Bloodbinder's health for the hurt ally's.
 //! **Control.** Curdle stops the opponent's Rift Bolt at the ally; Heartseize stuns it; Bloodless Swoon takes the partner;
 //! Vertigo Bloom and Congealing Pool hold the opponent; Bursting Vessels
-//! bursts it. **Its own trade.** Coagulant Skin and Ichor Carapace
+//! bursts it. **Its own trade.** Coagulant Skin and Blood Tithe
 //! against the opponent's bolts, Reclaim the Spilled after them,
 //! Quickened Pulse out of its Thornbind, Threadwalk to the ally, and
 //! Opened Artery once its shared cooldown is over and the ally is below
@@ -132,7 +132,8 @@ pub struct BloodbinderReport {
     pub ward: u32,
     /// Vital Offering's heal on the ally, and the health it cost.
     pub offering: (u32, u32),
-    /// Crimson Font's heals on the ally, and on the Bloodbinder (none).
+    /// Crimson Font's heals on the ally, and on the Bloodbinder (which it
+    /// may heal since 2026-12-21, the user's request).
     pub font: (u32, u32),
     /// Shoulder the Wound moved the Blight onto the Bloodbinder.
     pub shouldered: bool,
@@ -152,7 +153,7 @@ pub struct BloodbinderReport {
     pub pooled: bool,
     /// Bursting Vessels' first blow.
     pub vessels: u32,
-    /// Coagulant Skin and Ichor Carapace on the Bloodbinder.
+    /// Coagulant Skin and Blood Tithe on the Bloodbinder.
     pub skin: bool,
     pub carapace: bool,
     /// Reclaim the Spilled's heal; Quickened Pulse freed it.
@@ -288,7 +289,8 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
         Step::Cast("shoulder_the_wound") => {
             when(holds(ally, "blight"), "shoulder_the_wound").or_else(filler)
         }
-        Step::Cast("red_wellspring") => when(below(ally, 90), "red_wellspring").or_else(filler),
+        // Red Wellspring once the ally is hurt past what it heals.
+        Step::Cast("red_wellspring") => when(below(ally, 60), "red_wellspring").or_else(filler),
         // Exchanged Hearts once the ally is lower than it.
         Step::Cast("exchanged_hearts") => {
             when(ally.health + 3_000 < me.health, "exchanged_hearts").or_else(filler)
@@ -386,7 +388,7 @@ fn opponent_acts(
         Some(Step::Cast("shoulder_the_wound")) => once(&mut foe.blighted, "blight", ALLY),
         // Rift Bolts at the ally (shared while Communion holds) until it is
         // hurt enough for Red Wellspring, then for Exchanged Hearts.
-        Some(Step::Cast("red_wellspring")) if !below(ally, 90) && can("rift_bolt", ALLY) => {
+        Some(Step::Cast("red_wellspring")) if !below(ally, 60) && can("rift_bolt", ALLY) => {
             Some(cast("rift_bolt", ALLY))
         }
         Some(Step::Cast("exchanged_hearts"))
@@ -400,9 +402,10 @@ fn opponent_acts(
             once(&mut foe.bolted, "rift_bolt", ALLY)
         }
         // Pulses at the Bloodbinder through its defensives, for Reclaim
-        // the Spilled to heal.
+        // the Spilled to heal: four, and more while Vein Hook's leech
+        // (stronger since 2026-12-21) keeps it above Reclaim's gate.
         Some(Step::Cast("ichor_carapace" | "reclaim_the_spilled"))
-            if foe.struck_me < 4 && can("pulse", ME) =>
+            if (foe.struck_me < 4 || !below(me, 85)) && can("pulse", ME) =>
         {
             foe.struck_me += 1;
             Some(cast("pulse", ME))
@@ -736,11 +739,19 @@ fn observe(
     }
 }
 
+/// `key`'s first direct damage (a `Conditional`'s plain branch for one
+/// that holds it: Vein Hook's since 2026-12-21).
 fn damage(key: &str) -> u32 {
     effects(key)
         .iter()
         .find_map(|effect| match effect {
             SpellEffect::Damage { amount, .. } => Some(*amount),
+            SpellEffect::Conditional { otherwise, .. } => {
+                otherwise.iter().find_map(|effect| match effect {
+                    SpellEffect::Damage { amount, .. } => Some(*amount),
+                    _ => None,
+                })
+            }
             _ => None,
         })
         .unwrap_or(0)
@@ -809,9 +820,9 @@ pub fn check(report: &BloodbinderReport) -> Result<(), String> {
     if report.offering.0 < heal_of("vital_offering") {
         return Err(format!("Vital Offering {:?}", report.offering));
     }
-    if report.font.0 == 0 || report.font.1 != 0 {
+    if report.font.0 == 0 {
         return Err(format!(
-            "Crimson Font on the ally {}, on itself {} (never)",
+            "Crimson Font on the ally {}, on itself {}",
             report.font.0, report.font.1
         ));
     }
@@ -847,7 +858,7 @@ pub fn check(report: &BloodbinderReport) -> Result<(), String> {
     }
     if !(report.skin && report.carapace && report.quickened) || report.reclaimed == 0 {
         return Err(format!(
-            "Coagulant Skin {}, Ichor Carapace {}, Reclaim {}, Quickened Pulse {}",
+            "Coagulant Skin {}, Blood Tithe {}, Reclaim {}, Quickened Pulse {}",
             report.skin, report.carapace, report.reclaimed, report.quickened
         ));
     }

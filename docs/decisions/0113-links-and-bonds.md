@@ -58,3 +58,7 @@ Phase 3 Bloodbinder step e (`auto/bloodbinder-visuals`). The client now draws ea
 - **Links as a separate state** beside auras: more wire and hash surface; an aura already carries a caster, a duration, a dispel type and an amount.
 - **Splitting after shields**: shields would absorb what a link should have moved, against the kits' "before the ally's absorbs".
 - **Remainders shared round-robin**: deterministic too, but the struck unit keeping them is simpler and never favours a receiver.
+
+## Amended 2026-12-21: Crimson Font heals its caster
+
+The user: "Crimson Font should allow you to also be healed from it ... clotting ward as well should also be applied to yourself as well." An ability with a `health_cost` may set `heals_caster`. Its heals then reach the caster, and its zone gives the caster a place, as an exception to Lifeprice (validation refuses `heals_caster` without a health cost). Crimson Font is the only such ability. Clotting Ward, a shield and not a heal, now targets `Friendly`, the caster included. The other health-cost heals still never land on their caster. Rules version 61.
