@@ -298,7 +298,7 @@ is below 70% within reach, Anvilfall inside it on a free target, on a cast
 while Chainbite cools, or with 35 Zeal while the Vigil cools; Crucible Blow
 into a control, in the Vigil, or below 40 Zeal; Scour on any shielded enemy;
 Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
-(White Heat holds after the spend); Scour from 85; Chainsweep on a snared
+(White Heat holds after the spend); Scour from 55; Chainsweep on a snared
 target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
 builder. Melee reach became 5 m (the user's decision 2026-12-14): the rules that
 meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.

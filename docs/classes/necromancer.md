@@ -11,8 +11,8 @@ Reaper's Crescent and the curses. It starts each round at 0 and drains
 and Rend the Ward and are spent to raise Ghouls and to heal. A round starts
 with 2 Souls; out of combat one Soul fades every 6 s. Neither resource
 regenerates passively.
-**Range:** long, 30 m for spells; the Ghouls fight at melee reach (5 m,
-combat.toml's `melee_reach_mm`, the user's decision 2026-12-14) at the
+**Range:** long, 30 m for spells; the Ghouls fight at melee reach (4 m,
+combat.toml's `melee_reach_mm`, the user's decision 2026-12-21) at the
 target. Reaper's Crescent (10 m cone) pulls the Necromancer forward for its
 summons.
 **Damage categories / schools:** Shadow (the Necromancer's spells), Pet
@@ -304,8 +304,8 @@ data is what plays.
 - **Range / target:** 30 m, Enemy
 - **Area:** single target
 - **Effects:** hands erupt from the ground and hold the target: Stun 2.5 s.
-  If one of your Ghouls stands beside the target (within 5 m, the melee
-  reach a clawing Ghoul stands in; proposed), that Ghoul grapples too and
+  If one of your Ghouls stands beside the target (within 5 m, past the
+  melee reach a clawing Ghoul stands in; proposed), that Ghoul grapples too and
   the stun lasts 3 s (the user's decision 2026-12-14, was 4 s); the
   grappling Ghoul does not claw while it holds. School: Necromancy (so a Necromancy lockout blocks it).
 - **Dispel:** Magic (crowd control, the user's decision 2026-12-14).
@@ -541,7 +541,7 @@ data is what plays.
 
 - **Category:** passive (Ghoul rules; Pet category)
 - **Effects:** a Ghoul has 20% of the reference health pool as max health (its own bar), runs at 7.2 m/s,
-  reaches melee reach (5 m, `reach_mm = "melee"`) and claws for 2% Pet damage every 1.5 s; each claw that lands
+  reaches melee reach (4 m, `reach_mm = "melee"`) and claws for 2% Pet damage every 1.5 s; each claw that lands
   gives the Necromancer 2 Suffering. A Ghoul lasts 20 s. At most 4 Ghouls
   (6 in Gravetide); raising one over the cap dissolves the oldest. When
   enemies kill a Ghoul the Necromancer gains 10 Suffering. All Ghouls die
@@ -711,8 +711,8 @@ class has no execute and a slow opener.
 - Is Clutching Dead's longer stun with a Ghoul too strong next to a
   6-Ghoul Gravetide where one is almost always adjacent? **Decided (the
   user, 2026-12-14):** 2.5 s, 3 s with a Ghoul beside the target.
-  **Proposed default:** "beside" is within 5 m, the melee reach a clawing
-  Ghoul stands in (it stops 4.7 m from its target, so the kit's 3 m held
+  **Proposed default:** "beside" is within 5 m, past the melee reach a clawing
+  Ghoul stands in (it stops just inside that reach, so the kit's 3 m held
   only for a Ghoul risen there).
 - Should Sealed Phylactery stop Ghouls too, so it is a pure stall rather
   than a free 5 s of pet damage? **Proposed default:** no, the Ghouls fight

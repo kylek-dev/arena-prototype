@@ -269,9 +269,8 @@ when = [
   { type = "TargetFree" },
 ]
 
-# Pinned Shadows on a target that runs out of the blades' reach (5 m, the
-# same as melee reach since the user's decision 2026-12-14; now read from
-# it).
+# Pinned Shadows on a target that runs out of the blades' reach (melee
+# reach, read from it).
 [[rules]]
 ability = "pinned_shadows"
 when = [

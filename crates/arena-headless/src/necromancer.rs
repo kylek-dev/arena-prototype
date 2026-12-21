@@ -23,7 +23,7 @@
 //! Soul from Soulwither's pulses, and the Hollow Host's claws keep Hollow
 //! Brand up. While a step waits the Necromancer bolts (its builder) where
 //! the step needs Suffering or Souls; until the finish the opponent mends
-//! itself below half health and its partner mends it below 60%.
+//! itself below half health and its partner mends it below 75%.
 //!
 //! It runs on the embedded data and the colosseum with no other input,
 //! deterministically, and the check reads every number from the data, so
@@ -442,7 +442,7 @@ pub fn run(layout: &Layout) -> Result<NecromancerReport, String> {
             });
             if current != Some(Step::Finish)
                 && partner.active_cast.is_none()
-                && opponent.health < opponent.max_health() * 3 / 5
+                && opponent.health < opponent.max_health() * 3 / 4
                 && arena.can_cast(PARTNER, spell("mend"), Some(FOE)).is_ok()
             {
                 commands.push(ArenaCommand::Cast {

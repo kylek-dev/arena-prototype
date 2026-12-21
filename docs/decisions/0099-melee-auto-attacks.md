@@ -88,6 +88,10 @@ The class template decided auto attacks on 2026-12-12 (melee only; the weapon se
 
 The same day the user decided that summons fight at melee reach too: a unit's `attack.reach_mm` may be `"melee"` as well (Umbral Double's shade and the fixture's pets use it; the Necromancer's Ghouls will), and Millwheel's reach and radius and Broadside's cone grew from 4 m to 6 m, past the new melee reach. Abilities whose own 5 m is not meant as melee keep the number: Fistful of Sand (a throw), Chainsweep (the chain's lash) and Nightburst (an area's radius).
 
+## Changed by the user, 2026-12-21 (melee reach)
+
+"lets adjust the melee range across the game, and set it to 4m instead of 5m." `melee_reach_mm` is 4,000, and everything that says `"melee"` follows: swings, melee abilities, summons and the bots' rules. Abilities with their own distance keep it (Millwheel and Broadside 6 m; Fistful of Sand, Chainsweep and Nightburst 5 m), so Chainsweep now reaches a step past the hammer. `RULES_VERSION` 63.
+
 ## Amended 2026-12-18: weapons swing in the hub, at a chosen enemy (proposed)
 
 The user: "Autoattacks don't work in the hub?" They did not, for any class with a weapon (the Gladiator, Nightblade and Sunwarden): the attack input was refused (`NoSwings`, "Weapons rest here"), a cast at a training dummy engaged nobody, and the swing step passed every player by. A caster's attack is its basic spell (ADR 0125) and always worked there. So a melee player could not try a rotation on the dummies, nor build the resource each swing grants.

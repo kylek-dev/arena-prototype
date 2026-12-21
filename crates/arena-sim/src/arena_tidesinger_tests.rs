@@ -613,19 +613,29 @@ fn floodtide_canticle_heals_three_allies_at_most() {
         .filter(|&&unit| gap(&arena, 0, unit) <= 12_000)
         .count();
     assert_eq!(in_reach, 4);
-    let mut events = cast(&mut arena, 0, "floodtide_canticle", 0);
-    events.extend(idle(&mut arena, def.cast_ticks + 1));
-    // The first pulse heals three, and over the song only those three
-    // (a healed-up one takes no more): the fourth is left out.
-    let healed = heals(&events, "floodtide_canticle");
-    let first: Vec<usize> = healed.iter().take(3).map(|&(unit, _)| unit).collect();
-    let mut units: Vec<usize> = healed.iter().map(|&(unit, _)| unit).collect();
-    units.sort_unstable();
-    units.dedup();
-    assert_eq!(units.len(), 3, "{healed:?}");
-    let mut sorted = first.clone();
-    sorted.sort_unstable();
-    assert_eq!(sorted, units, "{healed:?}");
+    cast(&mut arena, 0, "floodtide_canticle", 0);
+    // Every pulse heals three different ones, the first with all four in
+    // reach (the ghoul then walks off to fight).
+    let mut pulses = 0;
+    for _ in 0..=def.cast_ticks {
+        let healed = heals(&idle(&mut arena, 1), "floodtide_canticle");
+        if healed.is_empty() {
+            continue;
+        }
+        if pulses == 0 {
+            assert!(
+                [0, 2, 4, ghoul]
+                    .iter()
+                    .all(|&unit| gap(&arena, 0, unit) <= 12_000)
+            );
+        }
+        pulses += 1;
+        let mut units: Vec<usize> = healed.iter().map(|&(unit, _)| unit).collect();
+        units.sort_unstable();
+        units.dedup();
+        assert_eq!((healed.len(), units.len()), (3, 3), "{healed:?}");
+    }
+    assert!(pulses > 1);
 }
 
 /// Breakwater Veil: a shield on an ally, never herself; used up, it

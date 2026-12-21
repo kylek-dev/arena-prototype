@@ -597,7 +597,8 @@ pub const PROTOCOL_VERSION: u16 = 54;
 ///     as before.
 /// 61: direct heals strike critically too (ADR 0164).
 /// 62: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
-pub const RULES_VERSION: u32 = 62;
+/// 63: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
+pub const RULES_VERSION: u32 = 63;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

@@ -187,7 +187,7 @@ effects = [
 # Mini-Burst: a 3 s channel walked at 70% speed, started at an enemy within
 # 6 m (ADR 0115); 4 pulses of 3% each to the current target and up to 2
 # other enemies within 6 m (both 4 m before the user's decision 2026-12-14,
-# beyond the new 5 m melee reach) carrying the Gladiator's Heel Cutter slow,
+# beyond melee reach) carrying the Gladiator's Heel Cutter slow,
 # Serrated Draw or Champion's Challenge, the target first, then nearest.
 [[abilities]]
 id = "millwheel"
@@ -339,7 +339,7 @@ effects = [
 ]
 
 # Knockback (area crowd control): a 6 m, 120° cone along the facing (4 m
-# before the user's decision 2026-12-14, beyond the new 5 m melee reach),
+# before the user's decision 2026-12-14, beyond melee reach),
 # enemies nearest the caster first, each knocked 5 m straight away from it
 # (Displacement diminishing returns, per enemy); no damage; at most 3
 # enemies (the user's decision 2026-12-13). The 0.3 s flight is proposed
