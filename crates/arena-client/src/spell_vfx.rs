@@ -1932,18 +1932,22 @@ pub(crate) fn build(
             );
         }
     }
-    // The trails of glowing weapons (ADR 0150), sized by their blades.
+    // Glowing weapons (ADR 0150): their trails, sized by their blades, and
+    // what they shed, hold and strike.
     for wake in &vfx.glow_wakes {
         if let Some(glow) = registry.glows().get(usize::from(wake.glow))
-            && shows(wake.actor)
+            && let Some(unit) = drawn.at(wake.actor)
         {
-            fx.wake(
-                registry,
-                &glow.trail,
-                wake.trail.edges(),
-                glow.colors,
-                (wake.seed, wake.scale),
-            );
+            if wake.trail.edges().len() >= 2 {
+                fx.wake(
+                    registry,
+                    &glow.trail,
+                    wake.trail.edges(),
+                    glow.colors,
+                    (wake.seed, wake.scale),
+                );
+            }
+            crate::weapon_glow::shed(&mut fx, registry, wake, (dt, now), unit.translation());
         }
     }
     vfx.edges

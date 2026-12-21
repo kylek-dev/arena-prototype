@@ -74,13 +74,29 @@ fn glows_are_had_by_luck_the_forge_or_the_shop_but_a_legendary_never_bought() {
             Ok(Price::default())
         );
     }
-    // Rarer costs more.
+    // One price a rarity (20, 60, 160, 480, 1,600), and rarer costs more.
     let mut costs: Vec<(Rarity, u64)> = glows
         .iter()
         .map(|glow| (glow.rarity, glow.forge.unwrap()))
         .collect();
     costs.sort();
-    assert!(costs.windows(2).all(|pair| pair[0].1 < pair[1].1));
+    costs.dedup();
+    assert!(
+        costs
+            .windows(2)
+            .all(|pair| pair[0].0 < pair[1].0 && pair[0].1 < pair[1].1),
+        "{costs:?}"
+    );
+    // Each names its painted icon by its own id (ADR 0150), and it is there.
+    let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons");
+    for glow in &glows {
+        let icon = glow.icon.as_deref().unwrap_or_default();
+        assert_eq!(icon, format!("infusions/{}", glow.id));
+        for size in [128, 256] {
+            let file = icons.join(format!("{icon}-{size}.webp"));
+            assert!(file.is_file(), "{} is missing", file.display());
+        }
+    }
     // Nothing else is made or sold yet, and nothing unknown is.
     for item in &catalogue.items {
         if item.kind != ItemKind::WeaponGlow {

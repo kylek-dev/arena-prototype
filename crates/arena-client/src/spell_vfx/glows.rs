@@ -1,5 +1,6 @@
 //! Weapon glows in the visuals registry (ADR 0150): `[glows.<id>]`, how an
-//! enchanted blade shines and what trails behind it. Checked and resolved
+//! enchanted blade shines, what trails behind it, the light it throws and
+//! what it sheds. Players call them infusions; the code keeps "glow". Checked and resolved
 //! with the rest of `visuals.toml`; `weapon_glow` draws them over the part
 //! each weapon model marks as its `Glow`, so nothing here says where a
 //! blade is. Which glow a
@@ -21,6 +22,67 @@ const MAX_HALO_WIDTH: f32 = 0.2;
 const MAX_PULSES: f32 = 8.0;
 const MAX_FLOW: f32 = 10.0;
 const MAX_TRAIL_SPEED: f32 = 50.0;
+/// A glow's light: at most this bright (1 is the effects' light of
+/// brightness 1, `fx::LUMENS`) and this far (m).
+const MAX_LIGHT: f32 = 0.2;
+const MAX_LIGHT_RANGE: f32 = 6.0;
+const MAX_FLICKER_RATE: f32 = 30.0;
+/// Pattern grain and speed, as multiples of the pattern's own.
+const MAX_PATTERN: f32 = 8.0;
+/// Halo smoke drifts at most this fast (m/s), up or down.
+const MAX_DRIFT: f32 = 4.0;
+/// What a glow sheds and holds: lists of emitters, pieces along the blade,
+/// orbs round it, and the longest between two strikes (s).
+const MAX_SHED: usize = 4;
+pub(crate) const MAX_STUDS: usize = 12;
+pub(crate) const MAX_ORBS: usize = 6;
+const MAX_ORBIT_RADIUS: f32 = 0.5;
+const MAX_ORBIT_SPEED: f32 = 4.0;
+const MAX_STRIKE_EVERY: f32 = 20.0;
+const MAX_REACH: f32 = 3.0;
+/// The blade length (m) a shed emitter's `rate` is written for: a longer
+/// blade sheds more, by the square root of how much longer, so a
+/// greatsword is richer than a dagger without burying it.
+pub(crate) const REFERENCE_LENGTH: f32 = 0.6;
+
+/// How the light moves over the blade (`weapon_glow.wesl`): each its own
+/// motion, not only its own colour.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Pattern {
+    /// Streaks of light running up the faces, a broken white-hot edge.
+    #[default]
+    Streaks,
+    /// Arcs crawling and jumping across the blade, flickering.
+    Storm,
+    /// White rime creeping up from the guard over cold light, crystals in it.
+    Frost,
+    /// A black core that eats the light, round a bright torn rim.
+    Void,
+    /// A dark crust cracked over molten light that pulses in the cracks.
+    Molten,
+    /// Glyphs scrolling up the middle of the blade.
+    Runes,
+    /// A sickly bubbling wet light, dark ooze over it, beads on the edge.
+    Venom,
+    /// Flat facets, each its own brightness, bright seams between, glints.
+    Crystal,
+    /// Pale see-through light, flowing fast, flickering like a flame.
+    Spectral,
+    /// Even, warm, near-white light, a soft shimmer.
+    Radiant,
+    /// Dark smoke rolling over the steel, a dim ember edge.
+    Smoke,
+    /// A cold sheen sweeping up the steel now and then.
+    Sheen,
+}
+
+impl Pattern {
+    /// Its number in the shader.
+    pub(crate) fn id(self) -> f32 {
+        f32::from(self as u8)
+    }
+}
 
 /// A glow as written.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -60,6 +122,133 @@ pub(crate) struct GlowFile {
     /// What it leaves behind while the blade moves.
     #[serde(default)]
     pub trail: Option<TrailFile>,
+    /// How the light moves over the blade, and its grain and speed (1:
+    /// the pattern's own).
+    #[serde(default)]
+    pub pattern: Pattern,
+    #[serde(default = "one")]
+    pub pattern_scale: f32,
+    #[serde(default = "one")]
+    pub pattern_speed: f32,
+    /// How far its halo darkens toward the accent instead of shining, 0 to
+    /// 1: smoke round the blade, or a darkness that eats the light.
+    #[serde(default)]
+    pub dark: f32,
+    /// Brightness of a band of light that runs up the blade now and then.
+    #[serde(default)]
+    pub surge: f32,
+    /// Metres a second the halo's smoke drifts: up, or down when negative
+    /// (a cold mist falling).
+    #[serde(default = "rising")]
+    pub drift: f32,
+    /// The light it throws on the hand, arm and floor.
+    #[serde(default)]
+    pub light: Option<LightFile>,
+    /// Particles shed from the blade while it is held.
+    #[serde(default)]
+    pub shed: Vec<ShedFile>,
+    /// Pieces standing out from its edges (crystals).
+    #[serde(default)]
+    pub studs: Option<StudsFile>,
+    /// Orbs circling the blade.
+    #[serde(default)]
+    pub orbit: Option<OrbitFile>,
+    /// Now and then, something from the tip to the ground (an arc).
+    #[serde(default)]
+    pub strike: Option<StrikeFile>,
+}
+
+const fn one() -> f32 {
+    1.0
+}
+
+const fn rising() -> f32 {
+    1.1
+}
+
+const fn whole() -> f32 {
+    1.0
+}
+
+const fn middle() -> f32 {
+    0.5
+}
+
+/// A glow's point light: no shadows, in its glow colour, at `at` along the
+/// blade (0 the heel, 1 the tip).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LightFile {
+    /// 1 is an effect light of brightness 1 (`fx::LUMENS`).
+    pub brightness: f32,
+    /// Metres.
+    pub range: f32,
+    /// How deep it flickers, 0 to 1, and how fast (flickers a second).
+    #[serde(default)]
+    pub flicker: f32,
+    #[serde(default)]
+    pub flicker_rate: f32,
+    #[serde(default = "middle")]
+    pub at: f32,
+}
+
+/// Particle emitters run all the time along the blade from `from` to `to`
+/// (0 the heel, 1 the tip), born anywhere on that line (`shape = "line"`).
+/// Their `rate` is for a blade [`REFERENCE_LENGTH`] long.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ShedFile {
+    pub emit: Vec<String>,
+    #[serde(default)]
+    pub from: f32,
+    #[serde(default = "whole")]
+    pub to: f32,
+}
+
+/// `count` pieces on the blade's edges from `from` to `to`, sides taken in
+/// turn, unevenly spaced, each standing out from the edge: mesh or sprite
+/// emitters drawn there every frame (a mesh with `orient = "path"` points
+/// out of the edge, its `size` its length).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StudsFile {
+    pub emit: Vec<String>,
+    pub count: u32,
+    /// How far each leans from straight out toward the tip, 0 to 1.
+    #[serde(default)]
+    pub lean: f32,
+    #[serde(default)]
+    pub from: f32,
+    #[serde(default = "whole")]
+    pub to: f32,
+}
+
+/// `count` orbs circling the blade's line between `from` and `to`, each at
+/// its own pace about `speed` turns a second, `radius` metres out, drifting
+/// up and down it: sprite and particle emitters run at each.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct OrbitFile {
+    pub emit: Vec<String>,
+    pub count: u32,
+    pub radius: f32,
+    pub speed: f32,
+    #[serde(default)]
+    pub from: f32,
+    #[serde(default = "whole")]
+    pub to: f32,
+}
+
+/// Every `every` seconds, by `chance`, a one-off moment along a line from
+/// the blade's tip to the ground up to `reach` metres away: ribbons along
+/// it, particles at its end (`at = "to"`).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StrikeFile {
+    pub emit: Vec<String>,
+    pub every: f32,
+    pub chance: f32,
+    pub reach: f32,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -96,6 +285,91 @@ pub(crate) struct Glow {
     pub pulse: [f32; 2],
     pub trail: Vec<u16>,
     pub trail_speed: f32,
+    pub pattern: Pattern,
+    pub pattern_scale: f32,
+    pub pattern_speed: f32,
+    pub dark: f32,
+    pub surge: f32,
+    pub drift: f32,
+    pub light: Option<GlowLight>,
+    /// Each list's emitters, and from and to along the blade.
+    pub shed: Vec<(Vec<u16>, [f32; 2])>,
+    pub studs: Option<Studs>,
+    pub orbit: Option<Orbit>,
+    pub strike: Option<Strike>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct GlowLight {
+    pub brightness: f32,
+    pub range: f32,
+    pub flicker: f32,
+    pub flicker_rate: f32,
+    pub at: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Studs {
+    pub emit: Vec<u16>,
+    pub count: usize,
+    pub lean: f32,
+    pub span: [f32; 2],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Orbit {
+    pub emit: Vec<u16>,
+    pub count: usize,
+    pub radius: f32,
+    pub speed: f32,
+    pub span: [f32; 2],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Strike {
+    pub emit: Vec<u16>,
+    pub every: f32,
+    pub chance: f32,
+    pub reach: f32,
+}
+
+/// Checks that `list` (at `at`) names 1 to `MAX_EMITTERS` emitters, each
+/// of one of `kinds`.
+fn check_list(
+    at: &str,
+    list: &[String],
+    kinds: &[Kind],
+    emitters: &BTreeMap<String, EmitterFile>,
+    errors: &mut Vec<String>,
+) {
+    if list.is_empty() || list.len() > fx_data::MAX_EMITTERS {
+        errors.push(format!(
+            "{PATH}: `{at}` names {} emitters; 1 to {}",
+            list.len(),
+            fx_data::MAX_EMITTERS
+        ));
+    }
+    for name in list {
+        match emitters.get(name) {
+            None => errors.push(format!(
+                "{PATH}: `{at}` `{name}` is no emitter of `emitters`"
+            )),
+            Some(e) if !kinds.contains(&e.kind) => errors.push(format!(
+                "{PATH}: `{at}` `{name}` is a {:?}; here only {kinds:?}",
+                e.kind
+            )),
+            Some(_) => {}
+        }
+    }
+}
+
+/// Checks a span along the blade, 0 to 1 and in order.
+fn check_span(at: &str, from: f32, to: f32, errors: &mut Vec<String>) {
+    range(errors, &format!("{at}.from"), from, 0.0, 1.0);
+    range(errors, &format!("{at}.to"), to, 0.0, 1.0);
+    if from > to {
+        errors.push(format!("{PATH}: `{at}`: `from` {from} is past `to` {to}"));
+    }
 }
 
 /// Checks every glow.
@@ -141,9 +415,21 @@ pub(crate) fn check(
             ("flow", glow.flow, MAX_FLOW),
             ("pulse depth", glow.pulse[0], 1.0),
             ("pulse rate", glow.pulse[1], MAX_PULSES),
+            ("pattern_scale", glow.pattern_scale, MAX_PATTERN),
+            ("pattern_speed", glow.pattern_speed, MAX_PATTERN),
+            ("dark", glow.dark, 1.0),
+            ("surge", glow.surge, MAX_BRIGHTNESS),
         ] {
             range(errors, &format!("{at}.{name}"), value, 0.0, most);
         }
+        range(
+            errors,
+            &format!("{at}.drift"),
+            glow.drift,
+            -MAX_DRIFT,
+            MAX_DRIFT,
+        );
+        check_more(&at, glow, emitters, errors);
         let Some(trail) = &glow.trail else {
             continue;
         };
@@ -183,12 +469,151 @@ pub(crate) fn check(
     }
 }
 
-/// Whether emitter `id` is run by some glow's trail.
+/// Checks a glow's light and what it sheds, holds and strikes.
+fn check_more(
+    at: &str,
+    glow: &GlowFile,
+    emitters: &BTreeMap<String, EmitterFile>,
+    errors: &mut Vec<String>,
+) {
+    if let Some(light) = &glow.light {
+        for (name, value, most) in [
+            ("brightness", light.brightness, MAX_LIGHT),
+            ("range", light.range, MAX_LIGHT_RANGE),
+            ("flicker", light.flicker, 1.0),
+            ("flicker_rate", light.flicker_rate, MAX_FLICKER_RATE),
+            ("at", light.at, 1.0),
+        ] {
+            range(errors, &format!("{at}.light.{name}"), value, 0.0, most);
+        }
+    }
+    if glow.shed.len() > MAX_SHED {
+        errors.push(format!(
+            "{PATH}: `{at}.shed` has {} lists; at most {MAX_SHED}",
+            glow.shed.len()
+        ));
+    }
+    for (k, shed) in glow.shed.iter().enumerate() {
+        let at = format!("{at}.shed[{k}]");
+        check_list(
+            &format!("{at}.emit"),
+            &shed.emit,
+            &[Kind::Particles],
+            emitters,
+            errors,
+        );
+        check_span(&at, shed.from, shed.to, errors);
+        for name in &shed.emit {
+            if emitters.get(name).is_some_and(|e| {
+                e.at != fx_data::At::Origin
+                    || e.shape != fx_data::Spawn::Line
+                    || e.space != fx_data::Space::World
+            }) {
+                errors.push(format!(
+                    "{PATH}: `{at}.emit` `{name}`: what a blade sheds is born on its line \
+                     (`shape = \"line\"`, at its origin, in the world)"
+                ));
+            }
+        }
+    }
+    if let Some(studs) = &glow.studs {
+        let at = format!("{at}.studs");
+        check_list(
+            &format!("{at}.emit"),
+            &studs.emit,
+            &[Kind::Mesh, Kind::Sprite],
+            emitters,
+            errors,
+        );
+        check_span(&at, studs.from, studs.to, errors);
+        range(errors, &format!("{at}.lean"), studs.lean, 0.0, 1.0);
+        if !(1..=MAX_STUDS as u32).contains(&studs.count) {
+            errors.push(format!(
+                "{PATH}: `{at}.count` {}; 1 to {MAX_STUDS}",
+                studs.count
+            ));
+        }
+    }
+    if let Some(orbit) = &glow.orbit {
+        let at = format!("{at}.orbit");
+        check_list(
+            &format!("{at}.emit"),
+            &orbit.emit,
+            &[Kind::Sprite, Kind::Particles],
+            emitters,
+            errors,
+        );
+        check_span(&at, orbit.from, orbit.to, errors);
+        if !(1..=MAX_ORBS as u32).contains(&orbit.count) {
+            errors.push(format!(
+                "{PATH}: `{at}.count` {}; 1 to {MAX_ORBS}",
+                orbit.count
+            ));
+        }
+        range(
+            errors,
+            &format!("{at}.radius"),
+            orbit.radius,
+            0.0,
+            MAX_ORBIT_RADIUS,
+        );
+        range(
+            errors,
+            &format!("{at}.speed"),
+            orbit.speed,
+            0.0,
+            MAX_ORBIT_SPEED,
+        );
+    }
+    if let Some(strike) = &glow.strike {
+        let at = format!("{at}.strike");
+        check_list(
+            &format!("{at}.emit"),
+            &strike.emit,
+            &[Kind::Ribbon, Kind::Particles, Kind::Sprite],
+            emitters,
+            errors,
+        );
+        for name in &strike.emit {
+            if emitters
+                .get(name)
+                .is_some_and(|e| e.kind == Kind::Ribbon && e.arc != 0.0)
+            {
+                errors.push(format!(
+                    "{PATH}: `{at}.emit` `{name}`: a strike's ribbon runs along its line, without an `arc`"
+                ));
+            }
+        }
+        range(
+            errors,
+            &format!("{at}.every"),
+            strike.every,
+            0.2,
+            MAX_STRIKE_EVERY,
+        );
+        range(errors, &format!("{at}.chance"), strike.chance, 0.0, 1.0);
+        range(errors, &format!("{at}.reach"), strike.reach, 0.0, MAX_REACH);
+    }
+}
+
+/// Every emitter list of a glow: its trail's, what it sheds, holds and
+/// strikes.
+fn lists(glow: &GlowFile) -> impl Iterator<Item = &Vec<String>> {
+    glow.trail
+        .iter()
+        .map(|trail| &trail.emit)
+        .chain(glow.shed.iter().map(|shed| &shed.emit))
+        .chain(glow.studs.iter().map(|studs| &studs.emit))
+        .chain(glow.orbit.iter().map(|orbit| &orbit.emit))
+        .chain(glow.strike.iter().map(|strike| &strike.emit))
+}
+
+/// Whether emitter `id` is run by some glow.
 pub(crate) fn runs(glows: &BTreeMap<String, GlowFile>, id: &str) -> bool {
     glows
         .values()
-        .filter_map(|glow| glow.trail.as_ref())
-        .any(|trail| trail.emit.iter().any(|name| name == id))
+        .flat_map(lists)
+        .any(|list| list.iter().any(|name| name == id))
 }
 
 /// Every glow of a checked file, in id order.
@@ -206,13 +631,15 @@ pub(crate) fn resolve(
                 glow = glow.lerp(linear(&lean.toward), lean.by);
             }
             let accent = file.tint.accent.as_deref().map_or(glow, linear);
-            let (trail, trail_speed) = file.trail.as_ref().map_or((Vec::new(), 0.0), |trail| {
-                let ids = trail
-                    .emit
-                    .iter()
-                    .filter_map(|name| index.get(name).copied());
-                (ids.collect(), trail.speed)
-            });
+            let ids = |list: &[String]| -> Vec<u16> {
+                list.iter()
+                    .filter_map(|name| index.get(name).copied())
+                    .collect()
+            };
+            let (trail, trail_speed) = file
+                .trail
+                .as_ref()
+                .map_or((Vec::new(), 0.0), |trail| (ids(&trail.emit), trail.speed));
             Glow {
                 id: id.clone(),
                 colors: [core, glow, accent],
@@ -227,6 +654,43 @@ pub(crate) fn resolve(
                 pulse: file.pulse,
                 trail,
                 trail_speed,
+                pattern: file.pattern,
+                pattern_scale: file.pattern_scale,
+                pattern_speed: file.pattern_speed,
+                dark: file.dark,
+                surge: file.surge,
+                drift: file.drift,
+                light: file.light.as_ref().map(|light| GlowLight {
+                    brightness: light.brightness,
+                    range: light.range,
+                    flicker: light.flicker,
+                    flicker_rate: light.flicker_rate,
+                    at: light.at,
+                }),
+                shed: file
+                    .shed
+                    .iter()
+                    .map(|shed| (ids(&shed.emit), [shed.from, shed.to]))
+                    .collect(),
+                studs: file.studs.as_ref().map(|studs| Studs {
+                    emit: ids(&studs.emit),
+                    count: studs.count as usize,
+                    lean: studs.lean,
+                    span: [studs.from, studs.to],
+                }),
+                orbit: file.orbit.as_ref().map(|orbit| Orbit {
+                    emit: ids(&orbit.emit),
+                    count: orbit.count as usize,
+                    radius: orbit.radius,
+                    speed: orbit.speed,
+                    span: [orbit.from, orbit.to],
+                }),
+                strike: file.strike.as_ref().map(|strike| Strike {
+                    emit: ids(&strike.emit),
+                    every: strike.every,
+                    chance: strike.chance,
+                    reach: strike.reach,
+                }),
             }
         })
         .collect()

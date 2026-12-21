@@ -266,3 +266,59 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     // The rough glass ones are busy all over and pack worst.
     assert!(png.len() < 3_600_000 && glb.len() < 300_000);
 }
+
+#[test]
+fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
+    // What a blade sheds is born on its line, in the world.
+    let errors = refused(
+        "[emitters.gw-forge-sparks]\nkind = \"particles\"\nsprite = \"spark\"\nshape = \"line\"",
+        "[emitters.gw-forge-sparks]\nkind = \"particles\"\nsprite = \"spark\"\nshape = \"sphere\"",
+    );
+    mentions(
+        &errors,
+        &[
+            "glows.glow-ember-temper.shed[0].emit",
+            "gw-forge-sparks",
+            "line",
+        ],
+    );
+    // Only particles are shed; studs are meshes or sprites; a strike has no
+    // light; an unknown emitter is named.
+    let errors = refused(
+        "shed = [{ emit = [\"gw-forge-sparks\"] }]",
+        "shed = [{ emit = [\"gw-arc-bolt\"] }]",
+    );
+    mentions(&errors, &["glow-ember-temper.shed[0]", "gw-arc-bolt"]);
+    let errors = refused(
+        "studs = { emit = [\"gw-geode-shard\"], count = 7,",
+        "studs = { emit = [\"gw-geode-glints\"], count = 13,",
+    );
+    mentions(&errors, &["glow-geodeheart.studs.emit", "gw-geode-glints"]);
+    mentions(&errors, &["glow-geodeheart.studs.count", "13"]);
+    let errors = refused(
+        "strike = { emit = [\"gw-arc-bolt\", \"gw-arc-core\", \"gw-arc-splash\"]",
+        "strike = { emit = [\"gw-arc-bolt\", \"gw-nobody\", \"gw-arc-splash\"]",
+    );
+    mentions(&errors, &["glow-thunder-vein.strike.emit", "gw-nobody"]);
+    // Spans run heel to tip, in order; numbers stay in range.
+    let errors = refused(
+        "{ emit = [\"gw-venom-drip\"], from = 0.9 }",
+        "{ emit = [\"gw-venom-drip\"], from = 1.2 }",
+    );
+    mentions(&errors, &["glow-adders-weep.shed[1].from", "1.2"]);
+    mentions(&errors, &["glow-adders-weep.shed[1]", "past `to`"]);
+    let errors = refused(
+        "light = { brightness = 0.03, range = 3.0,",
+        "light = { brightness = 3.0, range = 30.0,",
+    );
+    mentions(&errors, &["glow-vigil-dawn.light.brightness"]);
+    mentions(&errors, &["glow-vigil-dawn.light.range"]);
+    let errors = refused(
+        "orbit = { emit = [\"gw-moon\", \"gw-moon-haze\", \"gw-moon-tail\"], count = 3,",
+        "orbit = { emit = [\"gw-moon\", \"gw-moon-haze\", \"gw-moon-tail\"], count = 9,",
+    );
+    mentions(&errors, &["glow-wandering-moons.orbit.count", "9"]);
+    // A pattern is one the shader draws.
+    let errors = refused("pattern = \"storm\"", "pattern = \"tornado\"");
+    mentions(&errors, &["tornado"]);
+}

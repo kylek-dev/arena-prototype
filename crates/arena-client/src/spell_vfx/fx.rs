@@ -110,6 +110,9 @@ pub(crate) struct Ctx {
     /// A flight under way, whose line bends; `path` runs straight from its
     /// start to its head.
     pub flight: Option<Flight>,
+    /// What its particle emitters' rates are multiplied by: 1, but more
+    /// along a longer glowing blade (ADR 0150).
+    pub density: f32,
 }
 
 /// How far along its arc a flight is.
@@ -162,6 +165,7 @@ impl Ctx {
             stature: 1.0,
             pin: None,
             flight: None,
+            density: 1.0,
         }
     }
 
@@ -369,7 +373,7 @@ struct Draw {
 pub(crate) const LIGHTS: usize = 6;
 /// Lumens of a light of `brightness` 1: some 2,000 lux at 4 m (before its
 /// range fades it), beside the arena's sun at 3,200.
-const LUMENS: f32 = 400_000.0;
+pub(crate) const LUMENS: f32 = 400_000.0;
 
 /// A light asked for this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -625,7 +629,7 @@ impl Fx {
             Run::Lasting => (t0, t1),
             Run::Once => (t0.max(0.0).min(e.emit_s), t1.max(0.0).min(e.emit_s)),
         };
-        let rate = e.rate * if run == Run::Once { ctx.scale } else { 1.0 };
+        let rate = e.rate * ctx.density * if run == Run::Once { ctx.scale } else { 1.0 };
         let first = (from * rate).floor() as i64 + 1;
         let last = (to * rate).floor() as i64;
         // A long frame starts its youngest MAX_SPAWN only: the older ones
@@ -674,7 +678,14 @@ impl Fx {
             Spawn::Cone => (Vec3::ZERO, forward),
             Spawn::Line => {
                 let along = ctx.path.0.lerp(ctx.path.1, rng.unit());
-                (along - base, rng.direction())
+                // Within `radius` of the line, out from it the way it lies
+                // (none: on it, any way out, as before).
+                if radius > 0.0 {
+                    let out = rng.direction();
+                    (along - base + out * radius * rng.unit().cbrt(), out)
+                } else {
+                    (along - base, rng.direction())
+                }
             }
         };
         let path = (ctx.path.1 - ctx.path.0).normalize_or(forward);

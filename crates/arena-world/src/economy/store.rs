@@ -683,6 +683,7 @@ mod tests {
                 spell: None,
                 forge: None,
                 shop: false,
+                icon: None,
             }],
         };
         // Lose until the dry run guarantees a drop; with one item in the

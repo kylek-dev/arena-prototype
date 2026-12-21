@@ -144,6 +144,11 @@ pub struct Item {
     /// which only luck or the forge gives.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shop: bool,
+    /// Its painted icon under `assets/icons/`, without the size and
+    /// extension: `infusions/<id>` is `assets/icons/infusions/<id>-{128,256}.webp`
+    /// (ADR 0150). None yet for the other kinds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// Everything that can drop, from `economy/catalogue.json`.

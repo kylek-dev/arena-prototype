@@ -24,9 +24,21 @@
     { "id": "title-stormcaller", "kind": "title", "rarity": "legendary", "name": "Stormcaller" },
     { "id": "look-rift-bolt-starfall", "kind": "spell_look", "rarity": "legendary", "name": "Rift Bolt: Starfall", "spell": "Rift Bolt" },
     { "id": "look-pulse-tempest-crown", "kind": "spell_look", "rarity": "legendary", "name": "Pulse: Tempest Crown", "spell": "Pulse" },
-    { "id": "glow-ember-temper", "kind": "weapon_glow", "rarity": "uncommon", "name": "Ember Temper", "forge": 60, "shop": true },
-    { "id": "glow-rime-whisper", "kind": "weapon_glow", "rarity": "rare", "name": "Rime Whisper", "forge": 160, "shop": true },
-    { "id": "glow-crimson-oath", "kind": "weapon_glow", "rarity": "epic", "name": "Crimson Oath", "forge": 480, "shop": true },
-    { "id": "glow-hollow-star", "kind": "weapon_glow", "rarity": "legendary", "name": "Hollow Star", "forge": 1600 }
+    { "id": "glow-whetstone-gleam", "kind": "weapon_glow", "rarity": "common", "name": "Whetstone Gleam", "forge": 20, "shop": true, "icon": "infusions/glow-whetstone-gleam" },
+    { "id": "glow-ember-temper", "kind": "weapon_glow", "rarity": "uncommon", "name": "Ember Temper", "forge": 60, "shop": true, "icon": "infusions/glow-ember-temper" },
+    { "id": "glow-adders-weep", "kind": "weapon_glow", "rarity": "uncommon", "name": "Adder's Weep", "forge": 60, "shop": true, "icon": "infusions/glow-adders-weep" },
+    { "id": "glow-ashen-shroud", "kind": "weapon_glow", "rarity": "uncommon", "name": "Ashen Shroud", "forge": 60, "shop": true, "icon": "infusions/glow-ashen-shroud" },
+    { "id": "glow-rime-whisper", "kind": "weapon_glow", "rarity": "rare", "name": "Rime Whisper", "forge": 160, "shop": true, "icon": "infusions/glow-rime-whisper" },
+    { "id": "glow-scrivened-steel", "kind": "weapon_glow", "rarity": "rare", "name": "Scrivened Steel", "forge": 160, "shop": true, "icon": "infusions/glow-scrivened-steel" },
+    { "id": "glow-hoarfrost-creep", "kind": "weapon_glow", "rarity": "rare", "name": "Hoarfrost Creep", "forge": 160, "shop": true, "icon": "infusions/glow-hoarfrost-creep" },
+    { "id": "glow-cinder-fissure", "kind": "weapon_glow", "rarity": "rare", "name": "Cinder Fissure", "forge": 160, "shop": true, "icon": "infusions/glow-cinder-fissure" },
+    { "id": "glow-crimson-oath", "kind": "weapon_glow", "rarity": "epic", "name": "Crimson Oath", "forge": 480, "shop": true, "icon": "infusions/glow-crimson-oath" },
+    { "id": "glow-thunder-vein", "kind": "weapon_glow", "rarity": "epic", "name": "Thunder Vein", "forge": 480, "shop": true, "icon": "infusions/glow-thunder-vein" },
+    { "id": "glow-geodeheart", "kind": "weapon_glow", "rarity": "epic", "name": "Geodeheart", "forge": 480, "shop": true, "icon": "infusions/glow-geodeheart" },
+    { "id": "glow-wandering-moons", "kind": "weapon_glow", "rarity": "epic", "name": "Wandering Moons", "forge": 480, "shop": true, "icon": "infusions/glow-wandering-moons" },
+    { "id": "glow-pale-procession", "kind": "weapon_glow", "rarity": "epic", "name": "Pale Procession", "forge": 480, "shop": true, "icon": "infusions/glow-pale-procession" },
+    { "id": "glow-hollow-star", "kind": "weapon_glow", "rarity": "legendary", "name": "Hollow Star", "forge": 1600, "icon": "infusions/glow-hollow-star" },
+    { "id": "glow-starless-maw", "kind": "weapon_glow", "rarity": "legendary", "name": "Starless Maw", "forge": 1600, "icon": "infusions/glow-starless-maw" },
+    { "id": "glow-vigil-dawn", "kind": "weapon_glow", "rarity": "legendary", "name": "Vigil Dawn", "forge": 1600, "icon": "infusions/glow-vigil-dawn" }
   ]
 }
