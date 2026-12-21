@@ -141,6 +141,9 @@ struct Practice {
     /// Spawn headings: each unit starts facing the opposing team's spawns.
     facings: Vec<f32>,
     selected: Option<usize>,
+    /// The target last frame and whether it stood: its death drops it,
+    /// once (see [`Practice::drop_fallen_target`]).
+    target_seen: Option<(usize, bool)>,
     cast: Option<SpellId>,
     /// The attack input of a class with a weapon (ADR 0125): engage the
     /// selected enemy on the next tick (a caster's attack input is a
@@ -234,6 +237,7 @@ impl Practice {
             facing: facings[0],
             facings,
             selected: None,
+            target_seen: None,
             cast: None,
             attack: false,
             cast_at: None,
@@ -256,6 +260,26 @@ impl Practice {
             scoreboard: None,
             catch_up: CatchUp::default(),
             turned: None,
+        }
+    }
+
+    /// Drops the target the moment it dies (its health reaching 0), once:
+    /// a fallen unit picked afterwards (to look at it) stays picked.
+    fn drop_fallen_target(&mut self) {
+        let standing = |actor: usize| {
+            self.arena
+                .fighters()
+                .get(actor)
+                .is_some_and(|fighter| fighter.health > 0)
+        };
+        let now = self.selected.map(|actor| (actor, standing(actor)));
+        if let (Some((actor, false)), Some((seen, true))) = (now, self.target_seen)
+            && actor == seen
+        {
+            self.selected = None;
+            self.target_seen = None;
+        } else {
+            self.target_seen = now;
         }
     }
 
@@ -875,6 +899,8 @@ fn read_controls(
     lab: Option<Res<vfx_lab::Lab>>,
 ) {
     let mut input = platform::read_input();
+    // The rules (or the server's snapshot) just felled the target.
+    practice.drop_fallen_target();
     // The VFX lab seats its own rounds (ADR 0130).
     if lab.is_some() {
         input.reset = false;
@@ -5037,6 +5063,42 @@ mod tests {
                 .entries
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_target_that_dies_is_dropped_once_and_a_fallen_one_picked_later_stays() {
+        let mut practice = Practice::new(&arena_map::colosseum(), 2);
+        let fell = |practice: &mut Practice, actor: usize| {
+            let mut fighters = practice.arena.fighters().to_vec();
+            fighters[actor].health = 0;
+            practice.arena =
+                Arena::restore(practice.arena.layout().clone(), 1, fighters, None).unwrap();
+        };
+        practice.selected = Some(1);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, Some(1));
+        // Actor 1 falls: the target goes, once.
+        fell(&mut practice, 1);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, None);
+        // Picked again on purpose, the fallen unit stays the target.
+        practice.selected = Some(1);
+        for _ in 0..3 {
+            practice.drop_fallen_target();
+            assert_eq!(practice.selected, Some(1));
+        }
+        // Switching from a standing target to a fallen one keeps it too.
+        practice.selected = Some(0);
+        practice.drop_fallen_target();
+        practice.selected = Some(1);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, Some(1));
+        // A standing target that falls later is dropped.
+        practice.selected = Some(3);
+        practice.drop_fallen_target();
+        fell(&mut practice, 3);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, None);
     }
 
     #[test]
