@@ -199,6 +199,43 @@ describe("tab targeting", () => {
     expect(input.readInput()[17]).toBe(3);
   });
 
+  it("never tabs to a pet in front, after the enemy players", () => {
+    const base = placed(line, null);
+    const s = adaptSnapshot({
+      ...snapshot(),
+      camera: { yaw: 0, pitch: 1, distance: 5 },
+      maxHealth: 100,
+      teamSize: 3,
+      // The last enemy player in front is targeted: the next is the first
+      // player again, never the pet.
+      selectedActor: 3,
+      selected: true,
+      selectedPlayer: false,
+      roster: base.roster,
+      summons: [
+        {
+          actor: 7,
+          tag: "Summon7",
+          kind: "ghoul",
+          owner: 1,
+          x: 0,
+          z: -2000,
+          health: 6000,
+          maxHealth: 6000,
+          order: "Attack",
+          companion: false,
+          regrowMs: 0,
+          untargetable: false,
+          auras: [],
+        },
+      ],
+    });
+    expect(s.summons?.length).toBe(1);
+    engine.set(s);
+    dispatch("nextTarget");
+    expect(input.readInput()[17]).toBe(1);
+  });
+
   it("without positions (older engines) cycles every enemy both ways", () => {
     engine.set(teamSnapshot(3, 3));
     dispatch("previousTarget");

@@ -11,15 +11,11 @@ import {
 import { engine, focus } from "../state/session";
 import { interactEntity, unitRoster } from "./commands";
 
-/** The living enemies, with where they stand when the engine says so:
- * the players, then the enemy summons and companions that may be targeted
- * (ADR 0111), ranked after them. */
+/** The living enemy players, with where they stand when the engine says
+ * so. Summons and companions are never tabbed to (the user, 2026-12-21;
+ * ADR 0111 amended): a click still targets one. */
 function enemies(s: Snapshot): (Entity & { x?: number; z?: number; rank?: number })[] {
-  const roster = unitRoster(s, focus.get());
-  const summons = (roster.summons ?? [])
-    .filter((unit) => !unit.friendly && !unit.untargetable)
-    .map((unit) => ({ ...unit, rank: 1 }));
-  return [...roster.opponents, ...summons].filter((unit) => unit.health > 0);
+  return unitRoster(s, focus.get()).opponents.filter((unit) => unit.health > 0);
 }
 
 function view(s: Snapshot): TabView {
