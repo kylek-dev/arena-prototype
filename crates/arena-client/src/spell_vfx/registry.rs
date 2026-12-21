@@ -13,7 +13,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
-use super::glows::{self, BladeFile, Glow, GlowFile};
+use super::glows::{self, Glow, GlowFile};
 use crate::{palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
@@ -88,9 +88,6 @@ pub(crate) struct File {
     /// same ids.
     #[serde(default)]
     pub glows: BTreeMap<String, GlowFile>,
-    /// Where the blade of each held model is (ADR 0150), by served path.
-    #[serde(default)]
-    pub blades: BTreeMap<String, BladeFile>,
     /// Each emitter's index once resolved (not in the file).
     #[serde(skip)]
     pub emitter_index: BTreeMap<String, u16>,
@@ -632,8 +629,6 @@ pub(crate) struct Registry {
     fx_assets: Option<FxAssets>,
     /// Every weapon glow, in id order (ADR 0150).
     glows: Vec<Glow>,
-    /// Each held model's blade, from its guard to its tip (m up the model).
-    blades: BTreeMap<String, [f32; 2]>,
 }
 
 impl Registry {
@@ -715,20 +710,7 @@ impl Registry {
             file.vfx.insert(id.clone(), fx_data::parts_of(look));
         }
         check(&file, data, &mut errors);
-        let held: Vec<&str> = file
-            .classes
-            .values()
-            .flat_map(|class| [class.weapon.as_deref(), class.weapon_left.as_deref()])
-            .chain([file.held.default.as_deref()])
-            .flatten()
-            .collect();
-        glows::check(
-            &file.glows,
-            &file.blades,
-            &file.emitters,
-            &held,
-            &mut errors,
-        );
+        glows::check(&file.glows, &file.emitters, &mut errors);
         if !errors.is_empty() {
             return Err(errors);
         }
@@ -823,11 +805,6 @@ impl Registry {
             health_cost,
             beat,
             glows: glows::resolve(&file.glows, &file.emitter_index),
-            blades: file
-                .blades
-                .iter()
-                .map(|(model, blade)| (model.clone(), blade.blade))
-                .collect(),
             held: file.held.default,
         })
     }
@@ -922,12 +899,6 @@ impl Registry {
             .binary_search_by(|glow| glow.id.as_str().cmp(id))
             .ok()
             .map(|index| index as u16)
-    }
-
-    /// Where the blade of the model at `path` begins and ends, in metres up
-    /// the model, if the file says.
-    pub(crate) fn blade(&self, path: &str) -> Option<[f32; 2]> {
-        self.blades.get(path).copied()
     }
 
     /// Whether some class holds the weapon model at `path`.

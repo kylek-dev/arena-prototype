@@ -10,6 +10,62 @@ SOURCE = Path('assets/Verdant Eclipse.glb')
 TARGET = Path('web/public/assets/weapons/verdant-eclipse.glb')
 SCENE = 'VERDANT ECLIPSE | Legendary Warglaive'
 
+# Every weapon marks the part a weapon glow draws (ADR 0150): mesh nodes named `Glow` or `Glow.<name>`.
+# Finished weapons are marked in their own GLB (scripts/weapons/mark_glow.py). These two exports
+# already model their glowing parts as separate nodes, so the adapters rename those `Glow.<name>`,
+# leaving the sources untouched. Verdant Eclipse: both blades whole, with the jade faces, emerald
+# channels, energy filaments and sigils laid on them (not the armoured roots or socket emeralds at
+# the grip). Aetherthorn: its head, the six-sided power crystal.
+GLOW_PARTS = {
+    'verdant-eclipse': [
+        f'{side} {part}{copy}'
+        for side in ('Dawn', 'Dusk')
+        for part in ('swept blade', 'jade face', 'emerald channel', 'energy filament',
+                     'sigil 0', 'sigil 1', 'sigil 2', 'sigil 3')
+        for copy in ('', '.001')
+        if part != 'swept blade' or not copy
+    ],
+    'aetherthorn': ['Primary six sided power crystal'],
+}
+
+
+def is_glow(name):
+    """Whether a node named `name` is (part of) a weapon's glowing part."""
+    return name == 'Glow' or name.startswith('Glow.')
+
+
+def mark_glow(nodes, parts):
+    """Renames the nodes named in `parts` to `Glow.<name>`; every one must be there."""
+    found = {node.get('name'): node for node in nodes}
+    missing = [name for name in parts if name not in found]
+    if missing:
+        raise ValueError(f'Glow parts missing from the export: {missing}')
+    for name in parts:
+        found[name]['name'] = f'Glow.{name}'
+
+
+def glow_parts(glb):
+    """The names of a weapon GLB's glowing mesh nodes, reachable from its scene."""
+    json_size = struct.unpack_from('<I', glb, 12)[0]
+    document = json.loads(glb[20:20 + json_size])
+    nodes = document['nodes']
+    scene = document['scenes'][document.get('scene', 0)]
+    found, todo = [], list(scene['nodes'])
+    while todo:
+        node = nodes[todo.pop()]
+        if is_glow(node.get('name', '')) and 'mesh' in node:
+            found.append(node['name'])
+        todo.extend(node.get('children', []))
+    return sorted(found)
+
+
+def check_glow(name, glb):
+    """Refuses a weapon without a marked glow part (ADR 0150)."""
+    if not glow_parts(glb):
+        raise ValueError(f'{name}: no Glow part: every weapon marks the part that glows '
+                         '(scripts/weapons/mark_glow.py, docs/ART-PRODUCTION.md)')
+    return glb
+
 
 def weapon_glb(source):
     magic, version, size = struct.unpack_from('<III', source)
@@ -37,7 +93,8 @@ def weapon_glb(source):
         raise ValueError('Weapon export is missing its handgrip/geometry')
     # Keep mesh/accessor/buffer indices stable; unused mesh data is harmless.
     # Only the reachable weapon nodes enter the game scene.
-    document['nodes'] = [nodes[i] for i in roots]
+    document['nodes'] = [dict(nodes[i]) for i in roots]
+    mark_glow(document['nodes'], GLOW_PARTS['verdant-eclipse'])
     document['scenes'] = [{'name': 'Verdant Eclipse | Weapon only', 'nodes': list(range(len(roots)))}]
     document['scene'] = 0
     payload = json.dumps(document, separators=(',', ':')).encode()
@@ -62,6 +119,7 @@ def finished_weapons(source=FINISHED, target=TARGET.parent):
         data = glb.read_bytes()
         if data[:4] != b'glTF':
             raise ValueError(f'{glb}: not a GLB')
+        check_glow(glb, data)
         (target / glb.name).write_bytes(data)
         ids.append(folder.name)
     return ids
@@ -71,10 +129,10 @@ def main():
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     for identifier in finished_weapons():
         print(f'Weapon asset: {TARGET.parent / identifier}.glb (finished weapon, as built)')
-    TARGET.write_bytes(weapon_glb(SOURCE.read_bytes()))
+    TARGET.write_bytes(check_glow(TARGET.name, weapon_glb(SOURCE.read_bytes())))
     print(f'Weapon asset: {TARGET} (weapon-only scene; source unchanged)')
     target = TARGET.with_name('aetherthorn.glb')
-    target.write_bytes(staff_glb(Path('assets/Aetherthorn.glb').read_bytes()))
+    target.write_bytes(check_glow(target.name, staff_glb(Path('assets/Aetherthorn.glb').read_bytes())))
     print(f'Weapon asset: {target} (staff hierarchy only; source unchanged)')
 
 
@@ -113,6 +171,7 @@ def staff_glb(source):
         if 'children' in node:
             node['children'] = [remap[i] for i in node['children']]
         filtered.append(node)
+    mark_glow(filtered, GLOW_PARTS['aetherthorn'])
     document['nodes'] = filtered
     document['scenes'] = [{'name': 'Aetherthorn | Weapon only', 'nodes': [0]}]
     document['scene'] = 0
