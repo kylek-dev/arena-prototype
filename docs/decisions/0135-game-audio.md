@@ -93,3 +93,11 @@ The user asked for every spell sound again except the dagger's hit and the Sunde
 ## Amended 2026-12-20: every interrupt is known by one sound
 
 The user: "all interrupts should have a common sound when they are cast as well as this" (the ability's own). `sounds.toml` takes `[interrupts.release]`, and the client plays it at the caster beside the ability's own cues, for any ability with an interrupt effect, whatever its class. It belongs to the cast, not to its success: an interrupt thrown at nothing is heard too, as its cooldown is spent all the same. Nothing is listed by name, so a new class's interrupt has it from the start. As everything else, it is never heard of a unit the viewer is not shown.
+
+## Amended 2026-12-20: weapon hits from licensed recordings
+
+Generated weapon hits never satisfied: "i don't like the auto attack sounds", in the style of the user's references, and measured, they rose to full strength in 35 to 47 ms where a recorded blade bites in 2. The user downloaded the Sonniss #GameAudioGDC 2026 bundle and asked for "our own unique variants" made from it.
+
+- **Recordings, layered, not generated.** The Nightblade's dagger hit is now six slices in turn, each a thick blade hiss that swells over 50 to 70 ms with a thick middle under it and, in some, a low thump or boom; no blood ("too wet", four times). The recipe was measured from three hits the user likes that this game may not use; they were analysed, never mixed in.
+- **The licence** allows commercial use and changes without credit, and forbids training AI with the sounds: their measurements never go into `taste.json`, and they are never given to a generator. Like generated takes, the recordings and what is made of them stay outside this repository.
+- Several rounds came before it: a crisp 2 ms click, splashes and padding were each turned down. A weapon's hit is a short swell of steel, not a tick and not a splash.

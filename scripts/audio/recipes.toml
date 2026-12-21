@@ -416,23 +416,27 @@ take = "pall-of-night/ground-open-3.mp3"
 take = "pall-of-night/ground-end-3.mp3"
 onset = true
 
-# nightblade-swing: version 1, the user's pick.
-[sounds."nightblade-swing/hit-1"]
-take = "nightblade-swing/hit-1.mp3"
-onset = true
-level = 1.000
+# nightblade-swing: six slices made from licensed recordings (Sonniss GDC 2026)
+# to the recipe measured from three reference hits the user likes, the user's
+# pick of 2026-12-20 (all six, in turn). Each take is a finished hit written
+# by mix_slice.py beside the takes; nothing is trimmed from its start.
+[sounds."nightblade-swing/slice-1"]
+take = "library-pieces/slice/hit-1.wav"
 
-# nightblade-swing: version 2, the user's pick.
-[sounds."nightblade-swing/hit-2"]
-take = "nightblade-swing/hit-2.mp3"
-onset = true
-level = 0.867
+[sounds."nightblade-swing/slice-2"]
+take = "library-pieces/slice/hit-2.wav"
 
-# nightblade-swing: version 3, the user's pick.
-[sounds."nightblade-swing/hit-3"]
-take = "nightblade-swing/hit-3.mp3"
-onset = true
-level = 0.891
+[sounds."nightblade-swing/slice-3"]
+take = "library-pieces/slice/hit-3.wav"
+
+[sounds."nightblade-swing/slice-4"]
+take = "library-pieces/slice/hit-4.wav"
+
+[sounds."nightblade-swing/slice-5"]
+take = "library-pieces/slice/hit-5.wav"
+
+[sounds."nightblade-swing/slice-6"]
+take = "library-pieces/slice/hit-6.wav"
 
 # Every interrupt, as it is cast: air pulled in hard, then shut dead, number 1
 # of three, the user's pick of 2026-12-20.

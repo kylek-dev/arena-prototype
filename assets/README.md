@@ -33,7 +33,13 @@ default `../pitborn-assets/audio/` beside the repository.
   takes of six abilities), then Dusk Verdict and Severed Word from a second
   round (101 credits). The sound every interrupt shares was made that day too
   (67 credits for three options), and Moonless Hour, Nightburst, Pinned
-  Shadows and Become the Dark (433 credits for the takes of six spells). **No person has judged the
+  Shadows and Become the Dark (433 credits for the takes of six spells).
+  The daggers' hit (`nightblade-swing/slice-1` to `-6`, the user's pick of
+  2026-12-20) is not generated: six slices made by layering recordings of the
+  Sonniss #GameAudioGDC 2026 bundle (royalty-free, commercial use and changes
+  allowed, no credit required; its licence forbids using them to train AI),
+  to a recipe measured from reference hits the user likes, which are not used
+  in them. The recordings stay private with the takes. **No person has judged the
   rest of the Nightblade's one by one.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
@@ -72,9 +78,12 @@ default `../pitborn-assets/audio/` beside the repository.
 | `moonless-hour/aura-end-lid` | `f44dc0f9c782c491566f4ab923d15a51433d91f1e95aba241b5a062f718b41b5 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `f39b3d8d25c5badecbd400a33e8fe0c8075ebd7af23db4adf66271b7a4fcf880` |
 | `moonless-hour/release-lid` | `2ffd55bdc034a174155b6db52d0f8f97a69d2b79f41683dfda83283c44cebe6c + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 2419192620f56405829f015b958d700f8c3d45502915298f8076cbf21ad1aab5` | `8a14721dc2efee90a93ac375735b27781097d73cd77cc3cd9f60e25b2dd2fce3` |
 | `moonrun/release-3` | `8260fa6e9af585e18cc49284840e99024ba7bc4e3214f0311b03656ff3c21951` | `d35bbb0ab9c0458ef0090dba344f3d316a14ee837e0cde1098741bc79598aaa3` |
-| `nightblade-swing/hit-1` | `dd9ddd72da624e9611ce9cc282541cca4e851229d78b42acb99ca9fe3b4a2a7d` | `2b77945604f0af5f997bcf5262958e33d46db4237b434ee6303e9057d49c9185` |
-| `nightblade-swing/hit-2` | `a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02` | `8aa2b404f45233cc9cbc189351f2a35c5a98984bd8b79ad29406946573ecd38b` |
-| `nightblade-swing/hit-3` | `b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `46c79979672c93880ca64a4a5ebf0f040a48119bd4607623d68b9b1526ae1638` |
+| `nightblade-swing/slice-1` | `76d424c0349c06f3118e32fe10b3270107348bad61dd72715beff8ab5c6b236b` | `1a887d02ad26789056432201ae66c42d1cd0517e2716032614a2b14b56fa1988` |
+| `nightblade-swing/slice-2` | `41c26b4f4b0e3a5cff97fda8ee97fdee0b3ebdca28a82785a6a0d0bbfe3f2ff6` | `e6ef6397e57c1fa11e44e2f6b824a280b30bff381f8b8a783c0ee29dc1a43172` |
+| `nightblade-swing/slice-3` | `19e670d230753b04b68bcd6c5f9187fa54d11ce14d373bc32445a2750743897c` | `88cfa7ddbc9ce80c058d1a88245824b8305994c73402c20caeea88905dd4cfb3` |
+| `nightblade-swing/slice-4` | `5433f3880f50f153b3e31e62a80c784a279bb9052aeca9d2e75f5ba4e1aed8dd` | `b7eca8ffe2158ac8ffef7086f5d7739acc3f69171ea8b195fa70ddd14d842c6b` |
+| `nightblade-swing/slice-5` | `35b2455af5b43f6d9e9f5f668a4db4563014c2e6d12db97d72213b096425b370` | `40e13a5e3ab43bd9cc6f8fd5fdc5148b320ae89644cf6caaaaa0915c86bff5b0` |
+| `nightblade-swing/slice-6` | `ef5f52535df315769544e0adea7e6ca5258cbc560d615d3c32e369c6563622cd` | `7a3ce7ff178d23b9aaf56356cc62a6c00abba1294bb62f863cd37a259c083de3` |
 | `nightburst/release-banners` | `17839e3599c74499faf6d012688d1ada58201b0582badfca661ac12ea5644283 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `5d4994ae1bfb4695480902f167d3cb1005681e1a0cfea2f18ac739ebc9668aab` |
 | `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
 | `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
