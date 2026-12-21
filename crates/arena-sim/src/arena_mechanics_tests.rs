@@ -617,7 +617,11 @@ fn crits_and_resilience_stay_off_unless_the_data_enables_them() {
     on.crit.chance_percent = 50;
     on.resilience.enabled = true;
     let spell = SpellId::attack();
-    let roll = |seed, tick| Rolls { seed, tick }.damage(&on, 1_000, (0, 1), spell, 0, 0);
+    let roll = |seed, tick| {
+        Rolls { seed, tick }
+            .damage(&on, 1_000, (0, 1), spell, 0, 0)
+            .0
+    };
     let first: Vec<u32> = (0..200).map(|tick| roll(7, tick)).collect();
     let again: Vec<u32> = (0..200).map(|tick| roll(7, tick)).collect();
     assert_eq!(first, again, "deterministic");

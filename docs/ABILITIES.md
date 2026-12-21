@@ -60,7 +60,7 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `crit.damage_percent` | integer, 100–1000 | A critical strike deals this percentage of the damage |
 | `stats.points` | integer, 0–255 | Stat points every player spreads over cast speed, critical strikes and defense (30, proposed; [ADR 0164](decisions/0164-stat-points.md)). `[stats]` may be left out: no points then |
 | `stats.cast_speed_permille` | integer; times `points` at most 1000 | Cast speed a point gives, in permille (5, so 15% at most, proposed). A timed cast takes `ceil(ticks × 1000 / (1000 + permille))`; the same percentage joins the haste that shortens the global cooldown. A channel keeps its length, a swing its time |
-| `stats.crit_permille` | integer; times `points` at most 1000 | Critical strike chance a point gives, in permille (10, so 30% at most, proposed): direct spell damage and weapon swings, never pulses, heals or damage to oneself |
+| `stats.crit_permille` | integer; times `points` at most 1000 | Critical strike chance a point gives, in permille (10, so 30% at most, proposed): direct spell damage, weapon swings and direct heals, never pulses or damage to oneself |
 | `stats.defense_permille` | integer; times `points` at most 900 | Damage a point takes off every blow and pulse from others, in permille (5, so 15% at most, proposed), before shields |
 | `stats.default_build` | `{ cast_speed, crit, defense }` in points, together at most `points` | The build of a player who chose none (10/10/10, proposed) |
 | `resilience.enabled` | boolean | Whether resilience reduces hits in matches; `false` shipped |

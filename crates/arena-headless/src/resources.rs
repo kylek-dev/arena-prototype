@@ -119,6 +119,7 @@ pub fn run(layout: &Layout) -> Result<ResourcesReport, String> {
                     target,
                     damage,
                     source: Source::Spell(spell),
+                    ..
                 } if spell == sever => report.sever = Some((target, damage)),
                 _ => {}
             }

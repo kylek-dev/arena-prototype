@@ -264,6 +264,7 @@ fn scaled_snapshot() -> Snapshot {
             target: 0,
             damage: arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) / 3,
             source: WireSource::Spell(WireSpell::named("pulse")),
+            critical: false,
         },
     }];
     Snapshot::capture(&arena, 9, events, &[true, true])
@@ -316,6 +317,7 @@ fn busy_snapshot() -> Snapshot {
                 target: 4,
                 damage: u32::MAX,
                 source: WireSource::Spell(WireSpell::named("pulse")),
+                critical: false,
             },
             2 => WireEvent::Rejected(WireRejection::LineOfSight),
             3 => WireEvent::Finished(WireResult::Won { team: 1 }),
@@ -345,6 +347,7 @@ fn busy_snapshot() -> Snapshot {
                 target: 0,
                 amount: 30,
                 source: WireSource::Spell(WireSpell::named("mend")),
+                critical: false,
             },
         };
         events.push(TickEvent {
@@ -1247,7 +1250,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 52);
+    assert_eq!(PROTOCOL_VERSION, 53);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1443,10 +1446,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 60, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 61, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 60, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 61, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1712,6 +1715,7 @@ fn the_wire_layout_is_pinned() {
     // u32::MAX (five bytes) in a Hit event (variant 4).
     // 19: then the source: variant 0 `Spell` or 1 `Periodic` and the spell
     // index (one byte below 128), or 2 `AutoAttack`, 3 `Environment`.
+    // 53: then whether it struck critically.
     let pulse = spell_bytes("pulse");
     let mend = spell_bytes("mend");
     let blight = spell_bytes("blight");
@@ -1721,9 +1725,10 @@ fn the_wire_layout_is_pinned() {
             target: 2,
             damage: 30_000,
             source: WireSource::Spell(WireSpell::named("pulse")),
+            critical: false,
         })
         .unwrap(),
-        tail(&[&[4, 1, 2, 0xB0, 0xEA, 0x01, 0], &pulse])
+        tail(&[&[4, 1, 2, 0xB0, 0xEA, 0x01, 0], &pulse, &[0]])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Healed {
@@ -1731,9 +1736,10 @@ fn the_wire_layout_is_pinned() {
             target: 2,
             amount: u32::MAX,
             source: WireSource::Spell(WireSpell::named("mend")),
+            critical: true,
         })
         .unwrap(),
-        tail(&[&[5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0], &mend])
+        tail(&[&[5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0], &mend, &[1]])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Hit {
@@ -1741,9 +1747,10 @@ fn the_wire_layout_is_pinned() {
             target: 1,
             damage: 5,
             source: WireSource::Periodic(WireSpell::named("blight")),
+            critical: false,
         })
         .unwrap(),
-        tail(&[&[4, 0, 1, 5, 1], &blight])
+        tail(&[&[4, 0, 1, 5, 1], &blight, &[0]])
     );
     assert_eq!(postcard::to_allocvec(&WireSource::AutoAttack).unwrap(), [2]);
     assert_eq!(
@@ -2884,6 +2891,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
                 target: 2,
                 amount: 30,
                 source: Source::Spell(SpellId::named("mend")),
+                critical: false,
             },
             1
         ),
@@ -2892,6 +2900,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
             target: 2,
             amount: 30,
             source: WireSource::Spell(WireSpell::named("mend")),
+            critical: false,
         })
     );
     // Scripted commands naming impossible actors never reach anyone.
@@ -3193,6 +3202,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
             target: 1,
             damage: 25,
             source: Source::Spell(SpellId::named("pulse")),
+            critical: false,
         })
         .is_some()
     );
@@ -3240,6 +3250,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     target: 3,
                     damage: 10,
                     source: WireSource::Spell(WireSpell::named("pulse")),
+                    critical: false,
                 },
             }],
             ..base_snap.clone()
@@ -3252,6 +3263,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     target: 0,
                     amount: 10,
                     source: WireSource::Spell(WireSpell::named("mend")),
+                    critical: false,
                 },
             }],
             ..base_snap.clone()
@@ -4631,18 +4643,21 @@ fn events_the_rules_could_not_send_are_refused() {
             target: 1,
             damage: 5,
             source: WireSource::Periodic(pulse),
+            critical: false,
         },
         WireEvent::Hit {
             actor: 0,
             target: 1,
             damage: 5,
             source: WireSource::Periodic(wellspring),
+            critical: false,
         },
         WireEvent::Healed {
             actor: 0,
             target: 1,
             amount: 5,
             source: WireSource::Periodic(blight),
+            critical: false,
         },
         // A killing blow with a killer but no source, or a source but no
         // killer.
@@ -4699,12 +4714,14 @@ fn events_the_rules_could_not_send_are_refused() {
             target: 1,
             damage: 5,
             source: WireSource::Periodic(blight),
+            critical: false,
         },
         WireEvent::Healed {
             actor: 0,
             target: 1,
             amount: 5,
             source: WireSource::Periodic(wellspring),
+            critical: false,
         },
         WireEvent::Died {
             actor: 1,
@@ -4890,6 +4907,7 @@ fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished()
         target: 1,
         damage: 5,
         source: WireSource::Periodic(WireSpell::named("blight")),
+        critical: false,
     };
     let expired = WireEvent::AuraRemoved {
         actor: 0,
@@ -4923,6 +4941,7 @@ fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished()
         target: 1,
         damage: 5,
         source: WireSource::Spell(WireSpell::named("pulse")),
+        critical: false,
     };
     let mut events = vec![tick(expired); 4];
     events.extend(vec![tick(hit); 20]);
@@ -5002,12 +5021,14 @@ fn emitted_events_must_match_what_their_spells_do() {
         target: 1,
         damage: 5,
         source,
+        critical: false,
     };
     let healed = |source| WireEvent::Healed {
         actor: 0,
         target: 1,
         amount: 5,
         source,
+        critical: false,
     };
     let bad = [
         // An interrupter on a cast that ended for another reason, one whose
@@ -5095,6 +5116,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
         target,
         damage: 300,
         source: WireSource::AutoAttack,
+        critical: false,
     };
     let died = |actor, killer| WireEvent::Died {
         actor,
@@ -5141,6 +5163,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
                 target: 0,
                 amount: 5,
                 source: WireSource::AutoAttack,
+                critical: false,
             },
             false,
         ),
@@ -5156,6 +5179,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
             target: 0,
             damage: 1,
             source: WireSource::Environment,
+            critical: false,
         }
         .is_valid(&classes)
     );
@@ -6043,6 +6067,7 @@ fn what_areas_do_to_a_hidden_unit_is_not_sent_to_those_it_hides_from() {
         target,
         damage: 100,
         source,
+        critical: false,
     };
     let dropped = [
         hit(1, 0, WireSource::Spell(nova)),
@@ -6586,6 +6611,7 @@ fn control_behaviour_events_and_auras_decode_as_the_rules_make_them() {
             target: 0,
             damage: 100,
             source: WireSource::Periodic(fever),
+            critical: false,
         },
     ] {
         assert!(event.reveals(1), "{event:?}");
@@ -6597,6 +6623,7 @@ fn control_behaviour_events_and_auras_decode_as_the_rules_make_them() {
             target: 0,
             damage: 100,
             source: WireSource::Periodic(spell("blight")),
+            critical: false,
         }
         .reveals(1)
     );

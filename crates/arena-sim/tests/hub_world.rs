@@ -210,6 +210,7 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
         target: 0,
         damage: SpellId::named("pulse").spell().damage(),
         source: Source::Spell(SpellId::named("pulse")),
+        critical: false,
     }));
     assert_eq!(
         arena.fighters()[0].health,
@@ -601,6 +602,7 @@ fn scripted_commands_work_with_a_full_roster() {
         target: 0,
         damage: SpellId::named("pulse").spell().damage(),
         source: Source::Spell(SpellId::named("pulse")),
+        critical: false,
     }));
     assert!(events.contains(&ArenaEvent::Jumped {
         actor: *players.last().unwrap()
@@ -1427,6 +1429,7 @@ fn swings_at(arena: &mut Arena, actor: usize, target: usize, ticks: u32) -> Vec<
                 target: t,
                 damage,
                 source: Source::AutoAttack,
+                ..
             } = event
                 && a == actor
             {

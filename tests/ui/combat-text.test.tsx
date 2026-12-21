@@ -53,6 +53,35 @@ it("renders only own outgoing numbers and follows render-rate positions and expi
   expect(container.querySelectorAll("span")).toHaveLength(0);
 });
 
+it("marks critical strikes and heals as CRIT, and only those (ADR 0164)", () => {
+  const entry = {
+    id: 1,
+    source: "Player",
+    target: "Opponent1",
+    delta: -3600,
+    critical: true,
+    x: 0.4,
+    y: 0.3,
+    progress: 0,
+  };
+  error.set("");
+  nameplateScene.set(
+    snapshot({
+      combatText: [
+        entry,
+        { ...entry, id: 2, delta: 1500, x: 0.8 },
+        { ...entry, id: 3, delta: -2400, critical: false, y: 0.7 },
+      ],
+    }),
+  );
+  render(<CombatText />);
+  expect(screen.getByText("CRIT 3,600").dataset.critical).toBe("");
+  expect(screen.getByText("CRIT +1,500").className).toBe("healing");
+  expect(screen.getByText("2,400").dataset.critical).toBeUndefined();
+  // A blow that did nothing is never critical.
+  expect(validCombatText({ ...entry, delta: 0, absorbed: 5 })).toBe(false);
+});
+
 it("writes numbers at scale short and readable (ADR 0094)", () => {
   const entry = {
     id: 1,

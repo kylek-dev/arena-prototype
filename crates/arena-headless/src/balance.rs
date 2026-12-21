@@ -380,6 +380,7 @@ impl MatchObserver for Watch {
                     target,
                     damage,
                     source,
+                    ..
                 } if actor % 2 != target % 2 => {
                     let team = actor % 2;
                     let side = &mut self.matchup.sides[team];

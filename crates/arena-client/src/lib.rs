@@ -1505,7 +1505,8 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 target,
                 damage,
                 source,
-            } => show_hit(practice, actor, target, damage, source),
+                critical,
+            } => show_hit(practice, actor, target, damage, source, critical),
             ArenaEvent::Absorbed {
                 actor,
                 target,
@@ -1535,7 +1536,8 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 target,
                 amount,
                 source,
-            } => show_heal(practice, actor, target, amount, source),
+                critical,
+            } => show_heal(practice, actor, target, amount, source, critical),
             ArenaEvent::CastCompleted {
                 actor,
                 spell,
@@ -1744,8 +1746,17 @@ const NO_POINT_FEEDBACK: &str = "Aim at the ground";
 /// A hit as the player sees it (ADR 0096): a floating number naming its
 /// spell, the player's own feedback line, and the spell's visual (its
 /// `vfx_id` look, ADR 0122).
-fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, source: Source) {
-    practice.combat_text.hit(actor, target, damage, source);
+fn show_hit(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    damage: u32,
+    source: Source,
+    critical: bool,
+) {
+    practice
+        .combat_text
+        .hit(actor, target, damage, source, critical);
     if actor == 0 {
         practice.feedback = source_feedback(source, false);
     }
@@ -1754,10 +1765,17 @@ fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, s
 
 /// A heal as the player sees it: a floating number naming its spell, the
 /// player's own feedback line, and the spell's visual (ADR 0122).
-fn show_heal(practice: &mut Practice, actor: usize, target: usize, amount: u32, source: Source) {
+fn show_heal(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    amount: u32,
+    source: Source,
+    critical: bool,
+) {
     practice
         .combat_text
-        .record(actor, target, i64::from(amount), source);
+        .record(actor, target, i64::from(amount), source, critical);
     if actor == 0 {
         practice.feedback = source_feedback(source, true);
     }
@@ -2059,7 +2077,8 @@ fn network_receive(
                     target,
                     damage,
                     source,
-                } => show_hit(&mut practice, actor, target, damage, source),
+                    critical,
+                } => show_hit(&mut practice, actor, target, damage, source, critical),
                 network::Shown::Absorbed {
                     actor,
                     target,
@@ -2099,7 +2118,8 @@ fn network_receive(
                     target,
                     amount,
                     source,
-                } => show_heal(&mut practice, actor, target, amount, source),
+                    critical,
+                } => show_heal(&mut practice, actor, target, amount, source, critical),
                 network::Shown::CastCompleted {
                     actor,
                     spell,
@@ -2766,7 +2786,7 @@ fn publish(
             );
             let _ = write!(
                 json,
-                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"avoided":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
+                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"avoided":{},"spell":{},"periodic":{},"critical":{},"x":{},"y":{},"progress":{}}}"#,
                 entry.id,
                 tags.get(entry.target).map_or("", String::as_str),
                 entry.delta,
@@ -2777,6 +2797,7 @@ fn publish(
                 ),
                 spell,
                 entry.source.is_periodic(),
+                entry.critical,
                 point.x,
                 point.y,
                 entry.age / 1.2
@@ -5077,6 +5098,7 @@ mod tests {
                         target: 1,
                         damage: 7,
                         source,
+                        critical: false,
                     }],
                 );
                 let drawn = source == Source::Spell(spell) && lightning(spell);
@@ -5098,12 +5120,14 @@ mod tests {
                         target: 1,
                         damage: 7,
                         source,
+                        critical: false,
                     },
                     ArenaEvent::Healed {
                         actor: 0,
                         target: 1,
                         amount: 3,
                         source,
+                        critical: false,
                     },
                 ],
             );
@@ -5118,6 +5142,7 @@ mod tests {
                 target: 1,
                 amount: 3,
                 source: Source::Periodic(SpellId::named("wellspring")),
+                critical: false,
             }],
         );
         assert_eq!(

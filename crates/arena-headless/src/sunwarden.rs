@@ -515,6 +515,7 @@ fn struck(events: &[ArenaEvent], actor: usize, target: usize, key: &str) -> u32 
                 target: to,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if by == actor && to == target && s == spell(key) => Some(damage),
             _ => None,
         })
@@ -638,6 +639,7 @@ fn observe(
                 target: ME,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == SpellId::attack() && holds(&before[ME], "slagskin") => {
                 if report.skin_pulse == 0 {
                     report.skin_pulse = damage + absorbed(events);
@@ -648,6 +650,7 @@ fn observe(
                 target: ME,
                 amount,
                 source: Source::Spell(s),
+                ..
             } if s == spell("ember_mend") => report.mend.0 = amount,
             ArenaEvent::ControlApplied {
                 actor: ME,

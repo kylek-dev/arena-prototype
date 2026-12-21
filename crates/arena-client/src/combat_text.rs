@@ -28,6 +28,8 @@ pub(super) struct Entry {
     /// How the blow was avoided whole (ADR 0104); `None` for one that
     /// landed.
     pub avoided: Option<Avoided>,
+    /// It struck critically (ADR 0164): the page draws it large as CRIT.
+    pub critical: bool,
     pub age: f32,
 }
 
@@ -50,9 +52,17 @@ impl Avoided {
 }
 
 impl CombatText {
-    pub fn record(&mut self, actor: usize, target: usize, delta: i64, source: Source) {
-        if delta != 0 {
-            self.push(actor, target, delta, source, 0, None);
+    pub fn record(
+        &mut self,
+        actor: usize,
+        target: usize,
+        delta: i64,
+        source: Source,
+        critical: bool,
+    ) {
+        if delta != 0 && self.push(actor, target, delta, source, 0, None) {
+            let entry = self.entries.last_mut().expect("just pushed");
+            entry.critical = critical;
         }
     }
 
@@ -81,7 +91,14 @@ impl CombatText {
 
     /// A hit for `damage` to health: a number, or "Absorbed" when shields
     /// took all of it.
-    pub fn hit(&mut self, actor: usize, target: usize, damage: u32, source: Source) {
+    pub fn hit(
+        &mut self,
+        actor: usize,
+        target: usize,
+        damage: u32,
+        source: Source,
+        critical: bool,
+    ) {
         let absorbed = self
             .absorbs
             .iter()
@@ -90,10 +107,11 @@ impl CombatText {
         if damage == 0 && absorbed > 0 {
             self.push(actor, target, 0, source, absorbed, None);
         } else {
-            self.record(actor, target, -i64::from(damage), source);
+            self.record(actor, target, -i64::from(damage), source, critical);
         }
     }
 
+    /// Whether it shows (the player's own, on another unit).
     fn push(
         &mut self,
         actor: usize,
@@ -102,10 +120,10 @@ impl CombatText {
         source: Source,
         absorbed: u32,
         avoided: Option<Avoided>,
-    ) {
+    ) -> bool {
         // Practice actor 0 is local. Never infer attribution from health snapshots.
         if actor != 0 || target == 0 {
-            return;
+            return false;
         }
         self.next_id += 1;
         if self.entries.len() == 32 {
@@ -118,8 +136,10 @@ impl CombatText {
             source,
             absorbed,
             avoided,
+            critical: false,
             age: 0.0,
         });
+        true
     }
 
     pub fn advance(&mut self, seconds: f32) {
@@ -145,12 +165,12 @@ mod tests {
     fn only_own_outgoing_damage_and_healing_survive_until_expiry() {
         let mut text = CombatText::default();
         for delta in [-25, 30] {
-            text.record(1, 0, delta, pulse());
-            text.record(1, 2, delta, pulse());
-            text.record(0, 0, delta, pulse());
-            text.record(0, 1, delta, pulse());
+            text.record(1, 0, delta, pulse(), false);
+            text.record(1, 2, delta, pulse(), false);
+            text.record(0, 0, delta, pulse(), false);
+            text.record(0, 1, delta, pulse(), false);
         }
-        text.record(0, 1, 0, pulse());
+        text.record(0, 1, 0, pulse(), false);
         assert_eq!(text.entries.len(), 2);
         assert_eq!(text.entries[0].delta, -25);
         assert_eq!(text.entries[1].delta, 30);
@@ -159,7 +179,7 @@ mod tests {
         assert_eq!(text.entries.len(), 2);
         text.advance(0.6);
         assert!(text.entries.is_empty());
-        text.record(0, 1, -25, pulse());
+        text.record(0, 1, -25, pulse(), false);
         text = CombatText::default();
         assert!(text.entries.is_empty());
     }
@@ -170,13 +190,13 @@ mod tests {
         // Whole: "Absorbed" with the amount, no number.
         text.absorb(0, 1, 40, pulse());
         text.absorb(0, 1, 20, pulse());
-        text.hit(0, 1, 0, pulse());
+        text.hit(0, 1, 0, pulse(), false);
         // In part: the health number only.
         text.absorb(0, 2, 40, pulse());
-        text.hit(0, 2, 25, pulse());
+        text.hit(0, 2, 25, pulse(), false);
         // Not the player's: nothing.
         text.absorb(1, 0, 40, pulse());
-        text.hit(1, 0, 0, pulse());
+        text.hit(1, 0, 0, pulse(), false);
         let shown: Vec<_> = text
             .entries
             .iter()
@@ -186,10 +206,10 @@ mod tests {
         // Never past the largest amount the page accepts.
         text.absorb(0, 3, MAX_AMOUNT, pulse());
         text.absorb(0, 3, MAX_AMOUNT, pulse());
-        text.hit(0, 3, 0, pulse());
+        text.hit(0, 3, 0, pulse(), false);
         assert_eq!(text.entries[2].absorbed, MAX_AMOUNT);
         // A hit for nothing without an absorb shows nothing.
-        text.hit(0, 1, 0, pulse());
+        text.hit(0, 1, 0, pulse(), false);
         assert_eq!(text.entries.len(), 3);
     }
 
@@ -218,10 +238,28 @@ mod tests {
     }
 
     #[test]
+    fn critical_strikes_and_heals_are_marked_and_nothing_else_is() {
+        let mut text = CombatText::default();
+        text.hit(0, 1, 36, pulse(), true);
+        text.record(0, 2, 15, pulse(), true);
+        text.hit(0, 1, 24, pulse(), false);
+        // Another's, and a critical strike shields took whole.
+        text.hit(1, 2, 36, pulse(), true);
+        text.absorb(0, 1, 36, pulse());
+        text.hit(0, 1, 0, pulse(), true);
+        let shown: Vec<_> = text
+            .entries
+            .iter()
+            .map(|entry| (entry.delta, entry.critical))
+            .collect();
+        assert_eq!(shown, [(-36, true), (15, true), (-24, false), (0, false)]);
+    }
+
+    #[test]
     fn bursts_are_bounded() {
         let mut text = CombatText::default();
         for _ in 0..100 {
-            text.record(0, 1, -1, pulse());
+            text.record(0, 1, -1, pulse(), false);
         }
         assert_eq!(text.entries.len(), 32);
         assert_eq!(text.entries[0].id, 69);

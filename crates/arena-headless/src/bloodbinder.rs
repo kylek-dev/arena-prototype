@@ -626,12 +626,14 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("vein_hook") && report.hook == 0 => report.hook = damage,
             ArenaEvent::Hit {
                 actor: ME,
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("bursting_vessels") && report.vessels == 0 => report.vessels = damage,
             ArenaEvent::Transferred {
                 to: ME,
@@ -661,6 +663,7 @@ fn observe(
                 target,
                 amount,
                 source: Source::Spell(s),
+                ..
             } => {
                 if s == spell("vital_offering") && target == ALLY && report.offering.0 == 0 {
                     report.offering = (
@@ -682,6 +685,7 @@ fn observe(
                 target,
                 amount,
                 source: Source::Periodic(s),
+                ..
             } if s == spell("crimson_font") => {
                 if target == ME {
                     report.font.1 += amount;

@@ -445,6 +445,7 @@ fn a_category_filter_reads_the_hit_leaf_not_the_spell() {
                 target: 1,
                 damage,
                 source: Source::Spell(of),
+                ..
             } if of == spell("test_crucible") => Some(damage),
             _ => None,
         })

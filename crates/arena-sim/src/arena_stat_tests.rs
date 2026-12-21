@@ -1,6 +1,6 @@
 //! Stat points in matches and hub worlds (ADR 0164): cast speed on timed
 //! casts and the global cooldown but never on channels, critical strikes on
-//! direct spell damage and swings but never on pulses or heals, defense on
+//! direct spell damage, swings and direct heals but never on pulses, defense on
 //! everything others do to a unit, each once and before its shields, and
 //! who may be given a build when. Amounts and rates come from the data, so
 //! retuning keeps the tests true.
@@ -359,7 +359,10 @@ fn a_build_adds_to_the_global_chance_and_leaves_its_rolls() {
     let struck = |rules: &crate::data::CombatRules, build: u32| -> Vec<bool> {
         (0..4_000)
             .map(|tick| {
-                Rolls { seed: 3, tick }.damage(rules, 1_000, (0, 1), bolt, 0, build) == crit
+                let (damage, critical) =
+                    Rolls { seed: 3, tick }.damage(rules, 1_000, (0, 1), bolt, 0, build);
+                assert_eq!(critical, damage == crit, "marked exactly when it is");
+                critical
             })
             .collect()
     };
@@ -412,18 +415,42 @@ fn swings_strike_critically_on_rolls_of_their_own() {
     // No spell shares a swing's rolls.
     let critical = |tick, swing: bool| {
         let rolls = Rolls { seed: 21, tick };
-        1_000
-            < if swing {
-                rolls.swing_damage(rules(), 1_000, 0, 1, 300)
-            } else {
-                rolls.damage(rules(), 1_000, (0, 1), spell("pulse"), 0, 300)
-            }
+        if swing {
+            rolls.swing_damage(rules(), 1_000, 0, 1, 300)
+        } else {
+            rolls.damage(rules(), 1_000, (0, 1), spell("pulse"), 0, 300)
+        }
+        .1
     };
     assert!((0..200).any(|tick| critical(tick, true) != critical(tick, false)));
 }
 
 #[test]
-fn pulses_and_heals_never_strike_critically() {
+fn a_critical_strike_is_marked_in_the_events_a_tick_sends() {
+    let mut arena = line(Class::TestMelee, 1).with_seed(4);
+    arena.set_auto_attacks(true);
+    assert!(arena.set_stats(0, CRIT(budget())));
+    arena.fighters[0].engaged = crate::auto_attacks::on(1);
+    let swing = class_kit(Class::TestMelee).auto_attack.unwrap().damage;
+    let mut marked = [0; 2];
+    for _ in 0..300 {
+        arena.fighters[0].swing_remaining = 0;
+        arena.fighters[1].health = max_health(Class::TestMelee);
+        for event in arena.step(&[]) {
+            if let ArenaEvent::Hit {
+                damage, critical, ..
+            } = event
+            {
+                assert_eq!(critical, damage > swing);
+                marked[usize::from(critical)] += 1;
+            }
+        }
+    }
+    assert!(marked[0] > 0 && marked[1] > 0, "{marked:?}");
+}
+
+#[test]
+fn pulses_never_strike_critically_and_direct_heals_do() {
     let mut pulses = Vec::new();
     let mut heals = Vec::new();
     let mut arena = line(Class::TestMelee, 2).with_seed(9);
@@ -448,20 +475,53 @@ fn pulses_and_heals_never_strike_critically() {
         assert_eq!(ticks.len(), 200);
         assert!(ticks[0] > 0 && ticks.iter().all(|amount| amount == &ticks[0]));
     }
-    // Nor do direct heals.
-    let mut arena = line(Class::TestMelee, 2).with_seed(9);
-    assert!(arena.set_stats(0, CRIT(budget())));
-    let direct: Vec<u32> = (0..200)
-        .flat_map(|_| {
-            arena.fighters[2].health = 1;
-            cast(&mut arena, 0, "test_succor", 2)
-        })
-        .filter_map(|event| match event {
-            ArenaEvent::Healed { amount, .. } => Some(amount),
-            _ => None,
-        })
-        .collect();
-    assert!(direct.len() >= 200 && direct.iter().all(|amount| amount == &direct[0]));
+    // Direct heals do, on others and on the healer, marked for the log.
+    let heals =
+        |(class, key, healed): (Class, &str, usize), stats: StatPoints| -> Vec<(u32, bool)> {
+            let mut arena = line(class, 2);
+            let ticks = spell(key).spell().cast_ticks;
+            (0..2_000)
+                .flat_map(|index| {
+                    // A new match before the clock runs out.
+                    if index % 50 == 0 {
+                        arena = line(class, 2).with_seed(9 + index);
+                        assert!(arena.set_stats(0, stats));
+                    }
+                    arena.fighters[healed].health = 1;
+                    let mut events = cast(&mut arena, 0, key, healed);
+                    for _ in 0..ticks {
+                        events.extend(arena.step(&[]));
+                    }
+                    events
+                })
+                .filter_map(|event| match event {
+                    ArenaEvent::Healed {
+                        amount,
+                        critical,
+                        target,
+                        ..
+                    } if target == healed => Some((amount, critical)),
+                    _ => None,
+                })
+                .collect()
+        };
+    for healed in [
+        (Class::TestMelee, "test_succor", 2),
+        (Class::Test, "mend", 0),
+    ] {
+        let plain = heals(healed, StatPoints::NONE);
+        assert!(!plain.is_empty());
+        assert!(plain.iter().all(|heal| *heal == (plain[0].0, false)));
+        let build = CRIT(budget());
+        let struck = heals(healed, build);
+        let amounts: Vec<u32> = struck.iter().map(|heal| heal.0).collect();
+        assert_crit_rate(&amounts, plain[0].0, build.crit_permille(rules()));
+        assert!(
+            struck
+                .iter()
+                .all(|&(amount, critical)| critical == (amount > plain[0].0))
+        );
+    }
 }
 
 #[test]

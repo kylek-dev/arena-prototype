@@ -124,6 +124,7 @@ pub fn run(layout: &Layout) -> Result<ShieldReport, String> {
                     target: 0,
                     damage,
                     source: Source::Spell(spell),
+                    ..
                 } => report.hits.push((actor, spell, damage)),
                 ArenaEvent::Dispelled {
                     actor,

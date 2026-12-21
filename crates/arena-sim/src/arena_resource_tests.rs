@@ -112,6 +112,7 @@ fn hits(events: &[ArenaEvent]) -> Vec<(usize, usize, u32, Source)> {
                 target,
                 damage,
                 source,
+                ..
             } => Some((actor, target, damage, source)),
             _ => None,
         })

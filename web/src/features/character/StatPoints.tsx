@@ -1,15 +1,15 @@
 import { Button } from "@radix-ui/themes";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import { classById, classLabel } from "../../domain/classes";
 import { type LinkState, inMatch } from "../../domain/network";
 import {
   DEFAULT_BUILD,
   STATS,
-  addPoints,
+  type StatBuild,
   buildFor,
   effectText,
+  movePoints,
   pointsLeft,
-  removePoints,
   sameBuild,
 } from "../../domain/stats";
 import { STAT_RULES } from "../../generated/spells.js";
@@ -19,11 +19,9 @@ import { setBuild, statBuilds, statSaveError } from "../../state/stat-builds";
 import { createStore, useStore } from "../../state/store";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
-/** Points a shift-click moves. */
-const SHIFT_POINTS = 5;
 
-/** The stat points of the class the player plays (ADR 0164): a row for each
- * stat with its points and what they do, the points left and the way back
+/** The stat points of the class the player plays (ADR 0164): a slider for
+ * each stat with what its points do, the points left and the way back
  * to the default build. A change is saved on this device and applies at once
  * in the hub and in practice; a match keeps the build it started with. */
 export function StatPoints() {
@@ -37,6 +35,24 @@ export function StatPoints() {
   const row = classById(classId);
   const build = buildFor(builds, classId);
   const left = pointsLeft(build);
+  // The build as a drag began: each move is worked out from it, so dragging
+  // back returns the points the other stats gave.
+  const dragFrom = useRef<StatBuild | null>(null);
+  const startDrag = (from: StatBuild) => {
+    dragFrom.current = from;
+  };
+  useEffect(() => {
+    const end = () => {
+      dragFrom.current = null;
+    };
+    // On the window: the pointer may be let go anywhere.
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, []);
   return (
     <section className="character-stats" aria-label="Stats">
       <h3 className="inventory-section-title">Stats{row ? ` · ${classLabel(row)}` : ""}</h3>
@@ -46,36 +62,23 @@ export function StatPoints() {
         return (
           <div key={id} className="character-stat" role="group" aria-label={name}>
             <span className="character-stat-name">{name}</span>
-            <span className="character-stat-points">
-              <button
-                type="button"
-                className="character-stat-button"
-                aria-label={`Remove a point from ${name}`}
-                disabled={points === 0}
-                onClick={(event) =>
-                  setBuild(classId, removePoints(build, id, event.shiftKey ? SHIFT_POINTS : 1))
-                }
-              >
-                −
-              </button>
-              <output className="character-stat-value" aria-label={`${name} points`}>
-                {points}
-              </output>
-              <button
-                type="button"
-                className="character-stat-button"
-                aria-label={`Add a point to ${name}`}
-                disabled={left === 0}
-                onClick={(event) =>
-                  setBuild(classId, addPoints(build, id, event.shiftKey ? SHIFT_POINTS : 1))
-                }
-              >
-                +
-              </button>
-            </span>
-            <span className="character-stat-bar" data-stat={id} aria-hidden="true">
-              <span style={{ "--stat-share": points / STAT_RULES.points } as CSSProperties} />
-            </span>
+            <output className="character-stat-value">{points}</output>
+            <input
+              type="range"
+              className="character-stat-slider"
+              data-stat={id}
+              aria-label={`${name} points`}
+              aria-valuetext={`${points} points, ${effect}`}
+              min={0}
+              max={STAT_RULES.points}
+              step={1}
+              value={points}
+              style={{ "--stat-share": points / STAT_RULES.points } as CSSProperties}
+              onPointerDown={() => startDrag(build)}
+              onChange={(event) =>
+                setBuild(classId, movePoints(dragFrom.current ?? build, id, +event.target.value))
+              }
+            />
             <span className="character-stat-effect">{effect}</span>
           </div>
         );
@@ -97,7 +100,7 @@ export function StatPoints() {
       <p className="character-stats-note">
         {playing
           ? "This match keeps the stats it started with. Changes apply from your next match."
-          : "Each class keeps its own stats. Shift-click moves 5 points."}
+          : "Each class keeps its own stats. With no points left, raising one takes from the others."}
       </p>
       {saveError && (
         <p className="character-stats-note" role="alert">

@@ -251,7 +251,9 @@ use serde::{Deserialize, Serialize};
 ///     last), `ClientMessage::SetStats` (variant 6), which a hub world
 ///     applies and a match ignores, and `FighterState.stats` (after
 ///     `anchors`; delta mask bit 25).
-pub const PROTOCOL_VERSION: u16 = 52;
+/// 53: `Hit.critical` and `Healed.critical` (a `bool`, last): the blow or
+///     heal struck critically (ADR 0164), for the combat log.
+pub const PROTOCOL_VERSION: u16 = 53;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -591,7 +593,8 @@ pub const PROTOCOL_VERSION: u16 = 52;
 /// 60: stat points (ADR 0164) quicken casts and the global cooldown, strike
 ///     critically and lessen damage taken; a fighter without points plays
 ///     as before.
-pub const RULES_VERSION: u32 = 60;
+/// 61: direct heals strike critically too (ADR 0164).
+pub const RULES_VERSION: u32 = 61;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -3159,12 +3162,14 @@ pub enum WireEvent {
         target: u8,
         damage: u32,
         source: WireSource,
+        critical: bool,
     },
     Healed {
         actor: u8,
         target: u8,
         amount: u32,
         source: WireSource,
+        critical: bool,
     },
     Finished(WireResult),
     /// Only ever sent to the actor whose intent was refused.
@@ -3481,22 +3486,26 @@ impl WireEvent {
                 target,
                 damage,
                 source,
+                critical,
             } => Some(Self::Hit {
                 actor: actor(index)?,
                 target: actor(target)?,
                 damage,
                 source: source.into(),
+                critical,
             }),
             ArenaEvent::Healed {
                 actor: index,
                 target,
                 amount,
                 source,
+                critical,
             } => Some(Self::Healed {
                 actor: actor(index)?,
                 target: actor(target)?,
                 amount,
                 source: source.into(),
+                critical,
             }),
             ArenaEvent::AuraApplied {
                 actor: index,

@@ -91,6 +91,7 @@ fn happenings(
                 target,
                 damage,
                 source,
+                ..
             } => {
                 let amount = damage.saturating_add(std::mem::take(&mut absorbed));
                 let categories = recorded.map(|masks| masks[nth_hit]);
@@ -571,7 +572,7 @@ impl Arena {
                 match effect {
                     SpellEffect::Heal { amount, .. } => {
                         let amount = super::healing(pre_combat, aura.caster, bearer, *amount);
-                        self.apply_heal(aura.caster, bearer, amount, source, events);
+                        self.apply_heal((aura.caster, bearer), amount, source, false, events);
                     }
                     SpellEffect::GainResource { resource, amount } => {
                         let fighter = &mut self.fighters[bearer];

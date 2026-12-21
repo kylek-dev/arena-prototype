@@ -48,7 +48,11 @@ type Blow = Base & {
 };
 /** One authoritative event of the feed, its units by engine actor. */
 export type LogEvent =
-  | (Blow & { kind: "hit" | "heal"; amount: number })
+  | (Blow & {
+      kind: "hit" | "heal";
+      amount: number /** It struck critically (ADR 0164). */;
+      critical?: boolean;
+    })
   | (Blow & { kind: "absorb"; amount: number; shield: SpellKey; shieldCaster: number })
   | (Blow & { kind: "immune" | "parry" })
   | (Base & {
@@ -215,7 +219,12 @@ export function isValidLogEvent(value: unknown): value is LogEvent {
   switch (e.kind) {
     case "hit":
     case "heal":
-      return pair && isCount(e.amount) && isSource(e.source, e.spell);
+      return (
+        pair &&
+        isCount(e.amount) &&
+        isSource(e.source, e.spell) &&
+        (e.critical === undefined || typeof e.critical === "boolean")
+      );
     case "absorb":
       return (
         pair &&
@@ -487,10 +496,10 @@ export function lineText(
   switch (event.kind) {
     case "hit": {
       const absorbed = context.absorbed ? ` — ${formatAmount(context.absorbed)} absorbed` : "";
-      return `${capital(sourceBy(event.source, event.spell, event.actor, units))} hits ${object(event.target, units)} for ${formatAmount(event.amount)}${blowTag(event.source, event.spell)}${absorbed}`;
+      return `${capital(sourceBy(event.source, event.spell, event.actor, units))} ${event.critical ? "critically hits" : "hits"} ${object(event.target, units)} for ${formatAmount(event.amount)}${blowTag(event.source, event.spell)}${absorbed}`;
     }
     case "heal":
-      return `${capital(sourceBy(event.source, event.spell, event.actor, units))} heals ${object(event.target, units)} for ${formatAmount(event.amount)}${event.source === "periodic" ? " (over time)" : ""}`;
+      return `${capital(sourceBy(event.source, event.spell, event.actor, units))} ${event.critical ? "critically heals" : "heals"} ${object(event.target, units)} for ${formatAmount(event.amount)}${event.source === "periodic" ? " (over time)" : ""}`;
     case "absorb":
       // A blow its shields took whole: no hit follows it.
       return `${capital(spellBy(event.shield, event.shieldCaster, units))} absorbs ${formatAmount(event.amount)} of ${sourceBy(event.source, event.spell, event.actor, units)} on ${object(event.target, units)}`;

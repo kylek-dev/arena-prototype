@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STATS_KEY } from "../../web/src/domain/stats";
@@ -33,49 +33,58 @@ afterEach(() => {
 });
 
 describe("the Stats section", () => {
-  const row = (name: string) => screen.getByRole("group", { name });
-  const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+  const slider = (name: string) =>
+    screen.getByRole("slider", { name: `${name} points` }) as HTMLInputElement;
+  const slide = (name: string, value: number) =>
+    fireEvent.change(slider(name), { target: { value: String(value) } });
+  const reset = () => screen.getByRole("button", { name: "Reset to default" }) as HTMLButtonElement;
+  const total = STAT_RULES.points;
 
-  it("spends the class's points up to the budget, saves them, and resets", async () => {
-    const user = userEvent.setup();
+  it("spends the class's points in one slide each, saves them, and resets", async () => {
     setBuild(PLAYER_DEFAULT_CLASS, NONE);
     render(<StatPoints />);
-    const total = STAT_RULES.points;
     expect(screen.getByText(`${total} of ${total} points left`)).toBeTruthy();
-    expect(button("Remove a point from Defense").disabled).toBe(true);
-    await user.click(button("Add a point to Defense"));
-    expect(within(row("Defense")).getByText(/% less damage taken/)).toBeTruthy();
-    expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual({ ...NONE, defense: 1 });
-    // Shift moves five, and never past the budget.
-    await user.keyboard("{Shift>}");
-    await user.click(button("Add a point to Critical strike"));
-    expect(buildOf(PLAYER_DEFAULT_CLASS).crit).toBe(Math.min(5, total - 1));
-    for (let spent = 0; spent < total; spent += 5) {
-      if (!button("Add a point to Cast speed").disabled)
-        await user.click(button("Add a point to Cast speed"));
-    }
-    await user.keyboard("{/Shift}");
+    slide("Defense", 12);
+    expect(
+      within(screen.getByRole("group", { name: "Defense" })).getByText(/less damage/),
+    ).toBeTruthy();
+    expect(slider("Defense").value).toBe("12");
+    expect(screen.getByText(`${total - 12} of ${total} points left`)).toBeTruthy();
+    // Past the points left, the others give theirs.
+    slide("Critical strike", total);
+    expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual({ ...NONE, crit: total });
     expect(screen.getByText(`0 of ${total} points left`)).toBeTruthy();
-    for (const stat of ["Cast speed", "Critical strike", "Defense"])
-      expect(button(`Add a point to ${stat}`).disabled).toBe(true);
     expect(JSON.parse(localStorage.getItem(STATS_KEY) ?? "null")).toEqual({
       [PLAYER_DEFAULT_CLASS]: buildOf(PLAYER_DEFAULT_CLASS),
     });
-    await user.click(button("Reset to default"));
+    await userEvent.setup().click(reset());
     expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual(STAT_RULES.defaultBuild);
-    expect(button("Reset to default").disabled).toBe(true);
+    expect(reset().disabled).toBe(true);
   });
 
-  it("works from the keyboard and keeps one build per class", async () => {
-    const user = userEvent.setup();
+  it("gives the other stats their points back when a drag returns", () => {
     render(<StatPoints />);
-    button("Remove a point from Critical strike").focus();
-    await user.keyboard("{Enter}");
-    expect(buildOf(PLAYER_DEFAULT_CLASS).crit).toBe(STAT_RULES.defaultBuild.crit - 1);
+    const start = STAT_RULES.defaultBuild;
+    fireEvent.pointerDown(slider("Defense"));
+    slide("Defense", total);
+    expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual({ ...NONE, defense: total });
+    slide("Defense", start.defense);
+    expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual(start);
+    // Let go, a new move starts from what is there.
+    slide("Defense", total);
+    fireEvent.pointerUp(window);
+    slide("Defense", 0);
+    expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual(NONE);
+  });
+
+  it("keeps one build per class", () => {
+    render(<StatPoints />);
+    slide("Critical strike", 0);
     expect(screen.getByRole("heading", { name: /Stats · Gladiator/ })).toBeTruthy();
     act(() => classChoice.set("nightblade"));
     expect(screen.getByRole("heading", { name: /Stats · Nightblade/ })).toBeTruthy();
-    expect(button("Reset to default").disabled).toBe(true);
+    expect(reset().disabled).toBe(true);
+    expect(buildOf(PLAYER_DEFAULT_CLASS).crit).toBe(0);
   });
 
   it("says that a match keeps its stats, and a hub world does not", () => {

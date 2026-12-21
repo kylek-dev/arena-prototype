@@ -657,6 +657,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } => {
                 if s == spell("riftcaller_rift_bolt") && report.bolt.0 == 0 {
                     report.bolt = (damage, flux(me).saturating_sub(flux(&before[ME])));
@@ -681,6 +682,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source,
+                ..
             } if source.spell() == Some(spell("ashfall_breach")) => report.ashfall.push(damage),
             ArenaEvent::Anchor {
                 actor: ME,

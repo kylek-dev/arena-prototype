@@ -43,6 +43,7 @@ fn swings(events: &[ArenaEvent]) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::AutoAttack,
+                ..
             } => Some((actor, target, damage)),
             _ => None,
         })

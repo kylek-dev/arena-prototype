@@ -1417,12 +1417,16 @@ pub enum ArenaEvent {
         target: usize,
         damage: u32,
         source: Source,
+        /// The blow struck critically (ADR 0164), for the combat log.
+        critical: bool,
     },
     Healed {
         actor: usize,
         target: usize,
         amount: u32,
         source: Source,
+        /// The heal struck critically (ADR 0164), its echoes with it.
+        critical: bool,
     },
     /// `actor`'s aura from `spell`'s effect number `effect` landed on
     /// `target`, new, for `duration_ticks`.
@@ -4818,6 +4822,7 @@ impl Arena {
                             done: healing_done(pre_combat, aura.caster),
                             source: Source::Periodic(aura.spell),
                             echoes: true,
+                            critical: false,
                         });
                     }
                     _ => {}
@@ -5144,6 +5149,7 @@ impl Arena {
                 target,
                 damage,
                 source,
+                critical,
             } = event
             else {
                 drained.push(event);
@@ -5215,6 +5221,7 @@ impl Arena {
                 target,
                 damage,
                 source,
+                critical,
             });
         }
         drained.extend(strips.into_iter().map(|(_, event)| event));
@@ -5813,6 +5820,7 @@ impl Arena {
                                         target: recipient,
                                         amount: restored,
                                         source: Source::Spell(spell),
+                                        critical: false,
                                     });
                                 }
                             }
@@ -6290,6 +6298,7 @@ impl Arena {
             done,
             source,
             echoes,
+            critical,
         } = heal;
         let taken = |unit: usize| pre_combat[unit].auras.healing_taken_percent();
         // Paid in health as its caster cast it: not one a modifier paid
@@ -6305,7 +6314,7 @@ impl Arena {
         }
         let amount = crate::auras::modified_amount(base, done, taken(target));
         let alive = self.fighters[target].health > 0;
-        let restored = self.apply_heal(actor, target, amount, source, events);
+        let restored = self.apply_heal((actor, target), amount, source, critical, events);
         if !alive {
             return;
         }
@@ -6344,7 +6353,7 @@ impl Arena {
                 kind,
                 link: Some(link),
             });
-            self.apply_heal(actor, to, lands, source, events);
+            self.apply_heal((actor, to), lands, source, critical, events);
         }
     }
 
@@ -6352,10 +6361,10 @@ impl Arena {
     /// what it restored; returns that.
     fn apply_heal(
         &mut self,
-        actor: usize,
-        target: usize,
+        (actor, target): (usize, usize),
         amount: u32,
         source: Source,
+        critical: bool,
         events: &mut Vec<ArenaEvent>,
     ) -> u32 {
         let max = self.fighters[target].max_health();
@@ -6366,6 +6375,7 @@ impl Arena {
                 target,
                 amount: restored,
                 source,
+                critical,
             });
         }
         restored
@@ -8143,7 +8153,13 @@ impl Rolls {
     /// (`build`, in permille, ADR 0164). The roll's last two digits decide
     /// whole percents, as [`Self::percent`] does, and the next one the
     /// tenths, so a build only ever adds critical strikes.
-    fn crit(rules: &CombatRules, damage: u32, build: u32, hash: impl FnOnce() -> u64) -> u32 {
+    /// Returns the amount and whether it struck critically.
+    fn crit(
+        rules: &CombatRules,
+        damage: u32,
+        build: u32,
+        hash: impl FnOnce() -> u64,
+    ) -> (u32, bool) {
         let global = if rules.crit.enabled {
             rules.crit.chance_percent * 10
         } else {
@@ -8151,14 +8167,14 @@ impl Rolls {
         };
         let chance = global + build;
         if chance == 0 {
-            return damage;
+            return (damage, false);
         }
         let hash = hash();
         let roll = (hash % 100 * 10 + hash / 100 % 10) as u32;
         if roll < chance {
-            crate::formulas::critical_damage(rules, damage)
+            (crate::formulas::critical_damage(rules, damage), true)
         } else {
-            damage
+            (damage, false)
         }
     }
 
@@ -8171,9 +8187,25 @@ impl Rolls {
         actor: usize,
         target: usize,
         build: u32,
-    ) -> u32 {
+    ) -> (u32, bool) {
         Self::crit(rules, damage, build, || {
             self.hash_key(actor, target, SWING_KEY, 0, SWING_SALT)
+        })
+    }
+
+    /// A direct heal's `amount` after its critical strike (ADR 0164): the
+    /// roll of a direct blow, with no resilience.
+    fn heal(
+        self,
+        rules: &CombatRules,
+        amount: u32,
+        (actor, target): (usize, usize),
+        spell: SpellId,
+        effect: usize,
+        build: u32,
+    ) -> (u32, bool) {
+        Self::crit(rules, amount, build, || {
+            self.hash(actor, target, spell, effect, 0)
         })
     }
 
@@ -8188,8 +8220,8 @@ impl Rolls {
         spell: SpellId,
         effect: usize,
         build: u32,
-    ) -> u32 {
-        let mut damage = Self::crit(rules, damage, build, || {
+    ) -> (u32, bool) {
+        let (mut damage, critical) = Self::crit(rules, damage, build, || {
             self.hash(actor, target, spell, effect, 0)
         });
         if rules.resilience.enabled && rules.resilience.reduction_percent > 0 {
@@ -8198,7 +8230,7 @@ impl Rolls {
                 % rules.resilience.reduction_percent;
             damage = crate::formulas::resilient_damage(rules, damage, chance, reduction);
         }
-        damage
+        (damage, critical)
     }
 }
 
@@ -8261,6 +8293,8 @@ struct QueuedHeal {
     done: i32,
     source: Source,
     echoes: bool,
+    /// It struck critically (ADR 0164): `amount` already holds that.
+    critical: bool,
 }
 
 /// The rest of what one tick's effects queue for 4c (ADR 0103), each in the
@@ -8990,6 +9024,7 @@ fn queue_effects_on(
                             done: healing_done(pre_combat, actor),
                             source,
                             echoes: false,
+                            critical: false,
                         });
                     }
                 }
@@ -9038,16 +9073,25 @@ fn queue_effects_on(
                 }
             }
             SpellEffect::Heal { amount, scale } => {
+                // A direct heal strikes critically by its healer's build
+                // (ADR 0164), itself healed or another.
+                let rules = crate::data::CombatData::embedded().rules();
+                let (amount, critical) = before.rolls.heal(
+                    rules,
+                    crate::procs::scaled(scaled(*amount, scale).saturating_add(bonus), modified),
+                    (actor, target),
+                    spell,
+                    index,
+                    caster.stats.crit_permille(rules),
+                );
                 out.heals.push(QueuedHeal {
                     actor,
                     target,
-                    amount: crate::procs::scaled(
-                        scaled(*amount, scale).saturating_add(bonus),
-                        modified,
-                    ),
+                    amount,
                     done: healing_done(pre_combat, actor),
                     source,
                     echoes: true,
+                    critical,
                 });
             }
             // An enemy immune to harmful effects refuses an interrupt of its
@@ -9848,7 +9892,7 @@ fn send_blow(
                 rolls.damage(rules, damage, (dealer, taker), spell, effect, build)
             }
             Some(Roll::Swing(rolls)) => rolls.swing_damage(rules, damage, dealer, taker, build),
-            None => damage,
+            None => (damage, false),
         }
     };
     let (done, taken) = if blow.modified {
@@ -9864,7 +9908,8 @@ fn send_blow(
             taken_percent(pre_combat, (dealer, taker), blow.spell, categories),
         )
     };
-    let full = roll(modified_damage(blow.amount, done, taken));
+    // Every part of the blow shares its one roll.
+    let (full, critical) = roll(modified_damage(blow.amount, done, taken));
     let spare = |damage: u32| blow.spare.map_or(damage, |most| damage.min(most));
     // A unit's own blow on itself (Brimming's pulse) stays its own.
     let selfward = dealer == taker;
@@ -9883,6 +9928,7 @@ fn send_blow(
         target,
         damage,
         source: blow.source,
+        critical,
     };
     if moves.is_empty() && share.is_none() {
         let damage = spare(defended(pre_combat, dealer, taker, full));
@@ -9906,7 +9952,7 @@ fn send_blow(
             base = base.saturating_sub(each);
         }
     }
-    let mut struck = roll(modified_damage(base, done, taken));
+    let (mut struck, _) = roll(modified_damage(base, done, taken));
     let reference = struck;
     for moving in moves.iter().filter(|moving| !before(moving.stage)) {
         let (each, _) = split(
@@ -9961,7 +10007,7 @@ fn send_blow(
         }
         let own = taken_percent(pre_combat, (dealer, receiver), blow.spell, categories);
         let mut damage = if before_reductions {
-            roll(modified_damage(part, done, own))
+            roll(modified_damage(part, done, own)).0
         } else {
             modified_damage(part, 0, own)
         };
@@ -10125,6 +10171,7 @@ fn killing_blow(events: &[ArenaEvent], target: usize, health: u32) -> Option<(us
             target: hit,
             damage,
             source,
+            ..
         } if hit == target && damage > 0 && remaining > 0 => {
             remaining = remaining.saturating_sub(damage);
             (remaining == 0).then_some((actor, source))
@@ -10774,6 +10821,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
             ]
         );
@@ -11274,6 +11322,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 attacked(1, 0),
                 ArenaEvent::Hit {
@@ -11281,6 +11330,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 ArenaEvent::Died {
                     actor: 0,
@@ -11342,6 +11392,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 attacked(1, 0),
                 ArenaEvent::Hit {
@@ -11349,6 +11400,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 attacked(3, 0),
                 ArenaEvent::Hit {
@@ -11356,6 +11408,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 // Two hits took the fallen's last health: the second, in
                 // event order, is the killing blow.
@@ -11946,6 +11999,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 ArenaEvent::Finished(RoundResult::TimeLimitDraw)
             ]
@@ -12074,6 +12128,7 @@ mod tests {
                     target: 1,
                     damage: SpellId::named("rift_bolt").spell().damage(),
                     source: Source::Spell(SpellId::named("rift_bolt")),
+                    critical: false,
                 },
             ]
         );
@@ -12229,6 +12284,7 @@ mod tests {
                     target: 2,
                     amount: SpellId::named("mend").spell().heal(),
                     source: Source::Spell(SpellId::named("mend")),
+                    critical: false,
                 },
             ]
         );
@@ -12412,6 +12468,7 @@ mod tests {
                 target: 1,
                 damage: attack_damage(),
                 source: Source::Spell(SpellId::attack()),
+                critical: false,
             }) {
                 fired = Some(tick);
                 break;
@@ -12464,6 +12521,7 @@ mod tests {
                     target: 1,
                     damage: SpellId::named("rift_bolt").spell().damage(),
                     source: Source::Spell(SpellId::named("rift_bolt")),
+                    critical: false,
                 },
                 attacked(0, 1),
                 ArenaEvent::Hit {
@@ -12471,6 +12529,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
             ]
         );
@@ -12528,6 +12587,7 @@ mod tests {
                 target: 1,
                 damage: SpellId::named("pulse").spell().damage(),
                 source: Source::Spell(SpellId::named("pulse")),
+                critical: false,
             }));
         }
 
@@ -12580,6 +12640,7 @@ mod tests {
             target: 0,
             damage: attack_damage(),
             source: Source::Spell(SpellId::attack()),
+            critical: false,
         }));
         // Actor 1 is on GCD (28 ticks left) and cannot cast Rift Bolt,
         // but CAN cast off-GCD Quell to interrupt Actor 0!
@@ -13077,6 +13138,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 }
             ]
         );

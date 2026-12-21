@@ -591,6 +591,7 @@ fn completed() -> Vec<ArenaEvent> {
             target: ME,
             damage: 100,
             source: Source::Spell(lance()),
+            critical: false,
         },
     ]
 }
@@ -619,6 +620,7 @@ fn a_real_cast_is_heard_to_charge_release_and_land_when_its_projectile_does() {
         target: ME,
         damage: 1,
         source: Source::Periodic(lance()),
+        critical: false,
     }]);
     assert!(names(&round.hear()).is_empty());
 }
@@ -638,6 +640,7 @@ fn a_spell_without_a_flight_is_heard_to_land_as_its_cast_completes() {
             target: ME,
             damage: 1,
             source: Source::Spell(fold),
+            critical: false,
         },
     ]);
     crate::spell_vfx::step_for_tests(&mut round.practice, &PLACES, 0.001);
@@ -676,6 +679,7 @@ fn an_aura_another_spell_lays_is_not_heard_beside_it() {
         target: ENEMY,
         damage: 1,
         source: Source::Spell(named("twinfang_cut")),
+        critical: false,
     };
     for (events, only) in [
         (
@@ -703,6 +707,7 @@ fn a_mirrored_blow_is_heard_once() {
         target: ENEMY,
         damage: 1,
         source: Source::Spell(SpellId::named("twinfang_cut")),
+        critical: false,
     };
     let mut round = Round::new();
     let mut fighters = round.practice.arena.fighters().to_vec();
@@ -758,6 +763,7 @@ fn a_stealthed_enemy_is_never_heard_by_a_viewer_who_is_not_shown_it() {
         target: ENEMY,
         damage: 100,
         source: Source::Spell(lance()),
+        critical: false,
     }]);
     round.fly();
     assert!(round.hear().is_empty());
@@ -1067,6 +1073,7 @@ fn each_fall_of_a_zone_is_heard_as_a_blow() {
         target: ME,
         damage: 100,
         source: Source::Spell(SpellId::named("ashfall_breach")),
+        critical: false,
     };
     let mut round = warded();
     let blow = sound_of("spells.ashfall_breach.hit");
@@ -1096,6 +1103,7 @@ fn a_swing_is_heard_as_it_connects() {
         target,
         damage: 1,
         source: Source::AutoAttack,
+        critical: false,
     };
     let nightblade = Class::from_id("nightblade").unwrap();
     let mut round = Round::new();

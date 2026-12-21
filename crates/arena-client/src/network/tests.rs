@@ -348,6 +348,7 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
                         source: arena_protocol::WireSource::Periodic(
                             arena_protocol::WireSpell::named("blight"),
                         ),
+                        critical: false,
                     },
                 },
                 TickEvent {
@@ -378,6 +379,7 @@ fn events_show_when_the_view_reaches_them_and_rejections_at_once() {
             damage: 25,
             // The source carries through as sent: a pulse of Blight.
             source: arena_sim::arena::Source::Periodic(SpellId::named("blight")),
+            critical: false,
         }]
     );
 }
@@ -2462,6 +2464,7 @@ fn the_combat_log_queue_keeps_order_caps_and_clears_on_a_new_match() {
             source: arena_protocol::WireSource::Periodic(arena_protocol::WireSpell::named(
                 "blight",
             )),
+            critical: false,
         },
     };
     let mut frames = Vec::new();

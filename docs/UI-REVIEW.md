@@ -1058,8 +1058,9 @@ The agent captured both windows in headless Chromium from the dev lab over a fix
 Automated tests only. A headless Chromium (software WebGL2) run against a local dev door put two guests in one hub world and found both names in the page ("Guest" over the other guest, and over the player's own with that setting on), but the hub never finished loading in software rendering within 25 minutes, so there is no still. No logged-in browser session was run.
 
 2026-12-21: **built, pending the user's look.** Stat points in the Character window ([ADR 0164](decisions/0164-stat-points.md)). To look at:
-- the Stats section (**U**), between the level and the ranked rows: three rows with square minus and plus buttons, the points between them, a textured bar in the stat's colour (blue for cast speed, red for critical strikes, grey for defense) and one line on what the points do;
-- the points left and **Reset to default** under them; the buttons at their limits;
+- the Stats section (**U**), between the level and the ranked rows: three sliders (the user's request, 2026-12-21, in place of buttons), each a textured bar in the stat's colour (blue for cast speed, red for critical strikes, grey for defense) with a square handle, its points and one line on what they do;
+- the points left and **Reset to default** under them; with no points left, raising one slider lowers the other two, and dragging back returns their points;
+- **CRIT** in the combat text: a critical strike or heal of yours reads `CRIT 3,600`, larger, bold, outlined and popping in, red-orange for damage and green for healing;
 - the section as a guest, under the log-in line; the note during a match;
 - whether the window still fits at your interface scale.
 Automated tests only: no browser was run, so nothing here has been seen rendered. The checks are BROWSER.md item 102.

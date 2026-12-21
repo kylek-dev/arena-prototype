@@ -155,6 +155,7 @@ fn hits(events: &[ArenaEvent], key: &str) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell(key) => Some((actor, target, damage)),
             _ => None,
         })
@@ -171,6 +172,7 @@ fn pulses(events: &[ArenaEvent], key: &str) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::Periodic(s),
+                ..
             } if s == spell(key) => Some((actor, target, damage)),
             _ => None,
         })
@@ -187,6 +189,7 @@ fn claws(arena: &Arena, events: &[ArenaEvent]) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::AutoAttack,
+                ..
             } if arena.fighters[actor]
                 .unit
                 .is_some_and(|unit| unit.owner == 0 && unit.kind == ghoul()) =>

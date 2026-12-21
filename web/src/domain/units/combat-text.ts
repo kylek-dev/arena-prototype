@@ -6,12 +6,18 @@ export type Avoided = "immune" | "parry";
 
 /** A floating number's text: healing with a `+`, damage bare, both short
  * (`7,500`, `12.5k`; ADR 0094); a blow shields took whole says so
- * (ADR 0103), and one an immunity or a parry took names it (ADR 0104). */
-export function combatTextLabel(delta: number, absorbed = 0, avoided?: Avoided | null): string {
+ * (ADR 0103), and one an immunity or a parry took names it (ADR 0104). A
+ * critical strike or heal says CRIT before its number (ADR 0164). */
+export function combatTextLabel(
+  delta: number,
+  absorbed = 0,
+  avoided?: Avoided | null,
+  critical = false,
+): string {
   if (avoided === "immune") return "Immune";
   if (avoided === "parry") return "Parry";
   if (delta === 0 && absorbed > 0) return "Absorbed";
-  return `${delta > 0 ? "+" : ""}${formatShort(Math.abs(delta))}`;
+  return `${critical ? "CRIT " : ""}${delta > 0 ? "+" : ""}${formatShort(Math.abs(delta))}`;
 }
 
 export type CombatTextProjection = {
@@ -30,6 +36,8 @@ export type CombatTextProjection = {
   spell?: SpellKey | null;
   /** A pulse of the spell's damage or healing over time. */
   periodic?: boolean;
+  /** It struck critically (ADR 0164). */
+  critical?: boolean;
   x: number;
   y: number;
   progress: number;
@@ -72,6 +80,10 @@ export function validCombatText(value: CombatTextProjection): boolean {
       value.periodic === false ||
       // A pulse over time always names its spell.
       (value.periodic === true && typeof value.spell === "string")) &&
+    (value.critical === undefined ||
+      value.critical === false ||
+      // Only a number is critical.
+      (value.critical === true && value.delta !== 0)) &&
     // One hit or heal changes health by at most a whole pool, and no pool
     // exceeds the data's limit (ADR 0094).
     Math.abs(value.delta) <= MAX_AMOUNT &&
@@ -97,6 +109,8 @@ export const MAX_LANES = 6;
 /** A number's drawn size at 100% interface scale (24 px bold digits). */
 const TEXT_HEIGHT = 26;
 const DIGIT_WIDTH = 15;
+/** How much larger a critical strike is drawn (combat-text.css: 38 px). */
+const CRIT_SIZE = 38 / 24;
 
 /** The screen, in CSS pixels, and the interface scale, for placing numbers. */
 export type TextView = { width: number; height: number; scale: number };
@@ -112,13 +126,14 @@ export function laneOffset(lane: number): { x: number; y: number } {
 /** Where a number in `lane` is drawn now: its box's centre and size. */
 function box(entry: CombatTextProjection, lane: number, view: TextView) {
   const offset = laneOffset(lane);
-  const chars = combatTextLabel(entry.delta, entry.absorbed, entry.avoided).length;
+  const chars = combatTextLabel(entry.delta, entry.absorbed, entry.avoided, entry.critical).length;
+  const scale = view.scale * (entry.critical ? CRIT_SIZE : 1);
   return {
     x: entry.x * view.width + offset.x * view.scale,
     // Drawn above its anchor (translate -100%): the box's centre.
-    y: entry.y * view.height + (offset.y - TEXT_HEIGHT / 2) * view.scale,
-    width: chars * DIGIT_WIDTH * view.scale,
-    height: TEXT_HEIGHT * view.scale,
+    y: entry.y * view.height + offset.y * view.scale - (TEXT_HEIGHT / 2) * scale,
+    width: chars * DIGIT_WIDTH * scale,
+    height: TEXT_HEIGHT * scale,
   };
 }
 

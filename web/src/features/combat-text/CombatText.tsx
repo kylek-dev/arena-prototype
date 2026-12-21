@@ -56,6 +56,7 @@ export function CombatText() {
             }
             data-spell={entry.spell ?? undefined}
             data-periodic={entry.periodic ? "" : undefined}
+            data-critical={entry.critical ? "" : undefined}
             style={{
               left: `${entry.x * 100}%`,
               top: `${entry.y * 100}%`,
@@ -64,7 +65,7 @@ export function CombatText() {
               ["--lane-y" as string]: `${offset.y}px`,
             }}
           >
-            {combatTextLabel(entry.delta, entry.absorbed, entry.avoided)}
+            {combatTextLabel(entry.delta, entry.absorbed, entry.avoided, entry.critical)}
           </span>
         );
       })}

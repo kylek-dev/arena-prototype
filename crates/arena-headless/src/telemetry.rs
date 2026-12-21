@@ -759,12 +759,14 @@ mod tests {
             target: 1,
             damage: 25,
             source: arena_sim::arena::Source::Spell(SpellId::named("pulse")),
+            critical: false,
         });
         a.record_arena_event(&ArenaEvent::Healed {
             actor: 1,
             target: 1,
             amount: 20,
             source: arena_sim::arena::Source::Spell(SpellId::named("mend")),
+            critical: false,
         });
         a.record_arena_event(&ArenaEvent::Rejected {
             actor: 0,
@@ -819,6 +821,7 @@ mod tests {
             target,
             damage,
             source: pulse,
+            critical: false,
         };
         let mut metrics = CombatMetrics::default();
         metrics.record_tick(&[

@@ -49,23 +49,26 @@ export function parseBuild(value: unknown, rules: StatRules = STAT_RULES): StatB
   return totalPoints(build) <= rules.points ? build : null;
 }
 
-/** `build` with up to `count` more points in `stat`: as many as are left.
- * The same object when none are. */
-export function addPoints(
+/** `build` with `value` points in `stat` (kept within the budget). Points
+ * left are spent first; past them the other stats give theirs, always the
+ * one that has more, so one slider can go all the way up. Lowering a stat
+ * leaves its points to spend. The same object when nothing changes. */
+export function movePoints(
   build: StatBuild,
   stat: StatId,
-  count = 1,
+  value: number,
   rules: StatRules = STAT_RULES,
 ): StatBuild {
-  const added = Math.min(count, pointsLeft(build, rules));
-  return added > 0 ? { ...build, [stat]: build[stat] + added } : build;
-}
-
-/** `build` with up to `count` points taken out of `stat`. The same object
- * when it has none. */
-export function removePoints(build: StatBuild, stat: StatId, count = 1): StatBuild {
-  const removed = Math.min(count, build[stat]);
-  return removed > 0 ? { ...build, [stat]: build[stat] - removed } : build;
+  const next: Record<StatId, number> = {
+    ...build,
+    [stat]: Math.max(0, Math.min(rules.points, Math.round(value))),
+  };
+  const others = STATS.map(({ id }) => id).filter((id) => id !== stat);
+  while (totalPoints(next) > rules.points) {
+    const [a, b] = others;
+    next[next[a] >= next[b] ? a : b] -= 1;
+  }
+  return sameBuild(next, build) ? build : next;
 }
 
 /** Permille as a percentage: `50` is `5%`, `5` is `0.5%`. */
@@ -77,7 +80,7 @@ export function effectText(stat: StatId, points: number, rules: StatRules = STAT
     case "castSpeed":
       return `+${percent(points * rules.castSpeedPermille)} cast speed`;
     case "crit":
-      return `${percent(points * rules.critPermille)} chance to strike for ${rules.critDamagePercent}% damage`;
+      return `${percent(points * rules.critPermille)} chance to hit or heal for ${rules.critDamagePercent}%`;
     case "defense":
       return `${percent(points * rules.defensePermille)} less damage taken`;
   }

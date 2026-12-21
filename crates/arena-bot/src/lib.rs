@@ -1217,6 +1217,7 @@ mod tests {
                         source: arena_protocol::WireSource::Spell(
                             arena_protocol::WireSpell::named("pulse"),
                         ),
+                        critical: false,
                     },
                 },
                 TickEvent {
@@ -1296,6 +1297,7 @@ mod tests {
                     source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
                         "pulse",
                     )),
+                    critical: false,
                 },
             }],
         };
@@ -1340,6 +1342,7 @@ mod tests {
                     source: arena_protocol::WireSource::Spell(arena_protocol::WireSpell::named(
                         "pulse",
                     )),
+                    critical: false,
                 },
             }],
         };

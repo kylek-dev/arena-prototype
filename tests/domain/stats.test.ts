@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_BUILD,
   STATS_KEY,
-  addPoints,
   buildFor,
   effectText,
   loadBuilds,
+  movePoints,
   parseBuild,
   pointsLeft,
-  removePoints,
   sameBuild,
   saveBuilds,
 } from "../../web/src/domain/stats";
@@ -58,25 +57,26 @@ describe("stat builds", () => {
     expect(parseBuild(DEFAULT_BUILD)).toEqual(DEFAULT_BUILD);
   });
 
-  it("adds and removes points only as far as the budget and zero", () => {
+  it("moves a stat anywhere, from the points left and then the other stats", () => {
     const start = build(10, 10, 7);
     expect(pointsLeft(start, RULES)).toBe(3);
-    expect(addPoints(start, "crit", 1, RULES)).toEqual(build(10, 11, 7));
-    expect(addPoints(start, "crit", 5, RULES)).toEqual(build(10, 13, 7));
-    const full = build(10, 10, 10);
-    expect(addPoints(full, "crit", 1, RULES)).toBe(full);
-    expect(removePoints(start, "defense")).toEqual(build(10, 10, 6));
-    expect(removePoints(build(3, 0, 0), "castSpeed", 5)).toEqual(build(0, 0, 0));
-    const none = build(0, 1, 1);
-    expect(removePoints(none, "castSpeed")).toBe(none);
+    expect(movePoints(start, "crit", 13, RULES)).toEqual(build(10, 13, 7));
+    // Past the points left, the stat that has more gives first.
+    expect(movePoints(start, "crit", 16, RULES)).toEqual(build(7, 16, 7));
+    expect(movePoints(start, "crit", 17, RULES)).toEqual(build(6, 17, 7));
+    expect(movePoints(start, "crit", 99, RULES)).toEqual(build(0, 30, 0));
+    // Lowering leaves points to spend, never below none.
+    expect(movePoints(start, "defense", 2, RULES)).toEqual(build(10, 10, 2));
+    expect(movePoints(start, "castSpeed", -4, RULES)).toEqual(build(0, 10, 7));
+    expect(movePoints(start, "crit", 10, RULES)).toBe(start);
     expect(sameBuild(start, build(10, 10, 7))).toBe(true);
-    expect(sameBuild(start, full)).toBe(false);
+    expect(sameBuild(start, build(10, 10, 10))).toBe(false);
   });
 
   it("says what points do in plain words", () => {
     expect(effectText("castSpeed", 10, RULES)).toBe("+5% cast speed");
     expect(effectText("castSpeed", 1, RULES)).toBe("+0.5% cast speed");
-    expect(effectText("crit", 10, RULES)).toBe("10% chance to strike for 150% damage");
+    expect(effectText("crit", 10, RULES)).toBe("10% chance to hit or heal for 150%");
     expect(effectText("defense", 10, RULES)).toBe("5% less damage taken");
     expect(effectText("defense", 0, RULES)).toBe("0% less damage taken");
   });

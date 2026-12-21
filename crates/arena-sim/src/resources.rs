@@ -431,6 +431,7 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
                     target,
                     damage,
                     source,
+                    ..
                 } = *event
                 else {
                     continue;
@@ -880,6 +881,7 @@ mod tests {
             target,
             damage,
             source,
+            critical: false,
         }
     }
 
@@ -1107,6 +1109,7 @@ mod tests {
                 target: 2,
                 amount: 5,
                 source: Source::Periodic(spell("wellspring")),
+                critical: false,
             },
         ];
         let at = |rule: &GainRule| gain(rule, &events, &before, &[], &[], &[]);

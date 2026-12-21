@@ -39,3 +39,33 @@
   color: var(--pal-stone-6);
   font-size: calc(20px * var(--ui-scale, 1));
 }
+/* A critical strike or heal (ADR 0164, the user's request of 2026-12-21):
+   CRIT and its number, large and heavily outlined, popping in. Its size is
+   `CRIT_SIZE` in domain/units/combat-text.ts. */
+.floating-combat-text [data-critical] {
+  z-index: 1;
+  font-size: calc(38px * var(--ui-scale, 1));
+  font-weight: 900;
+  white-space: nowrap;
+  color: var(--pal-ember-5);
+  -webkit-text-stroke: calc(5px * var(--ui-scale, 1)) var(--pal-night-1);
+  paint-order: stroke fill;
+  transform-origin: 50% 100%;
+  animation: combat-text-crit 220ms ease-out;
+}
+.floating-combat-text .healing[data-critical] {
+  color: var(--pal-leaf-5);
+}
+@keyframes combat-text-crit {
+  from {
+    scale: 1.7;
+  }
+  to {
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-combat-text [data-critical] {
+    animation: none;
+  }
+}

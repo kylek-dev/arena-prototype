@@ -617,7 +617,7 @@ fn observe(
                 actor: ME,
                 target: FOE,
                 damage,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("pallid_bolt") && report.bolt.0 == 0 => {
                 report.bolt = (
                     damage,
@@ -637,13 +637,13 @@ fn observe(
                 actor: ME,
                 target: FOE,
                 damage,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("requiem_spike") && report.spike == 0 => report.spike = damage,
             ArenaEvent::Hit {
                 actor: ME,
                 target: FOE,
                 damage,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("carrion_bloom") && report.bloom.0 == 0 => {
                 report.bloom.0 = damage;
                 report.bloom.1 = events.iter().any(|event| {
@@ -700,7 +700,7 @@ fn observe(
                 actor: ME,
                 target: ME,
                 amount,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("stitch_the_vessel") => report.stitched = amount,
             ArenaEvent::Died {
                 actor: FOE,
