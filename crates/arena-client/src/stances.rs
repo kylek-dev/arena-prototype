@@ -1,4 +1,4 @@
-//! How a fighter with weapons stands (ADR 0141): ready while they are
+//! How a fighter with weapons stands (ADR 0143): ready while they are
 //! engaged with an enemy, relaxed while they are only drawn, at rest while
 //! they are on the back, and the moves from one to the other.
 //! Presentation only: which of the three follows the rules' own

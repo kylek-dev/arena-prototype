@@ -1,4 +1,4 @@
-"""Gives a finished kit a helper joint in each shoulder, in place, last of all (ADR 0143).
+"""Gives a finished kit a helper joint in each shoulder, in place, last of all (ADR 0145).
 
     python shoulders.py [human-female]
 

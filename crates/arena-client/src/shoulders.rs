@@ -1,4 +1,4 @@
-//! The helper joints in a kit's shoulders (ADR 0143).
+//! The helper joints in a kit's shoulders (ADR 0145).
 //!
 //! `shoulder_l` and `shoulder_r` sit where the upper arms do, under the same
 //! collarbones, and carry the skin that chest and arm share

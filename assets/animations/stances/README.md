@@ -1,6 +1,6 @@
 # Stances
 
-One library a kit that has them, `<kit id>.glb`: the kit's own 65 joints, its two weapon sockets, three nodes of its face, and eleven clips, no mesh. Only the human female has one so far. `scripts/character_kits.py` adds it to the kit's GLB for the browser, after the weapon moves ([ADR 0141](../../../docs/decisions/0141-the-accepted-stances-and-a-face-that-moves.md)).
+One library a kit that has them, `<kit id>.glb`: the kit's own 65 joints, its two weapon sockets, three nodes of its face, and eleven clips, no mesh. Only the human female has one so far. `scripts/character_kits.py` adds it to the kit's GLB for the browser, after the weapon moves ([ADR 0143](../../../docs/decisions/0143-the-accepted-stances-and-a-face-that-moves.md)).
 
 | clip | what | length | right, left dagger changes between hand and back |
 | --- | --- | --- | --- |

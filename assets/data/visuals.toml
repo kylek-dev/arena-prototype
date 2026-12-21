@@ -172,7 +172,7 @@ Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto
 # attack, ADR 0099) draws, for a class whose weapon swings; `stance`, how
-# its body stands with them, drawn or on the back (ADR 0141).
+# its body stands with them, drawn or on the back (ADR 0143).
 [classes.gladiator]
 weapon = "weapons/gladiator-greatsword.glb"
 swing = "gladiator-arc"
@@ -10495,7 +10495,7 @@ at = "chest"
 # The Nightblade's weapon swings, one a second: the blade drags a torn strip
 # of night behind it with a hair of steel light along its tip, and where it
 # lands one thin white cut and a spark or two. The blow stops both bodies for
-# a blink, and kicks the view when it is the player's own (ADR 0142).
+# a blink, and kicks the view when it is the player's own (ADR 0144).
 [fx.nightblade-blades]
 role = "damage"
 tint = { core = "night-12", glow = "night-10", accent = "arcane-2" }

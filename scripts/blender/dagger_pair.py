@@ -1,4 +1,4 @@
-"""The human female's second dagger cut, with the left hand, and the way between the two (ADR 0143).
+"""The human female's second dagger cut, with the left hand, and the way between the two (ADR 0145).
 
 `motion_clips.py` asks `poses` for three clips of it. The right cut is `power_slash.py`'s, as it stands. The left one
 comes from the side, out wide at the shoulder and across the target, not as the right one's mirror image: "different

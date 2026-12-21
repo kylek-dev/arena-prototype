@@ -194,7 +194,7 @@ fn engaged(roster: &[Combatant], actor: usize) -> bool {
     })
 }
 
-/// What the weapons of `actor` are wanted for (ADR 0141).
+/// What the weapons of `actor` are wanted for (ADR 0143).
 pub(crate) fn wanted_posture(roster: &[Combatant], actor: usize, sheathed: bool) -> Posture {
     let engaged = engaged(roster, actor);
     Posture::wanted(

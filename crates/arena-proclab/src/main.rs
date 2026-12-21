@@ -35,7 +35,7 @@
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
 //! female kit; `--camera front|side|back|face` goes along with it. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
-//! with its weapons, on one timetable of 42 s (ADR 0141); `--fight` its weapon
+//! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
 //! swings at an enemy in reach, standing and then running round it. The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!

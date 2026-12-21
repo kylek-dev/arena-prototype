@@ -5,7 +5,7 @@ description: "Use when making, repairing or judging how a Pitborn character move
 
 # Combat animation
 
-How the female Nightblade's slash went from "looks like a spank" to accepted (2026-12-20, ADR 0142), and what five showcase films of combat animation packs have in common. Load `blender-animation` as well for work in Blender.
+How the female Nightblade's slash went from "looks like a spank" to accepted (2026-12-20, ADR 0144), and what five showcase films of combat animation packs have in common. Load `blender-animation` as well for work in Blender.
 
 - `references/body.md`: what the body does in a strike, two weapons, combos, heavy blows, being hit. Read it before posing.
 - `references/taste.md`: every fault the user named, its cause and its repair. **Check each new move against it before showing it.**

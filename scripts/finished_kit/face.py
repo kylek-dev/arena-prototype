@@ -1,4 +1,4 @@
-"""Puts a face that moves into a finished kit, in place, after mend.py (ADR 0141).
+"""Puts a face that moves into a finished kit, in place, after mend.py (ADR 0143).
 
     python face.py [human-female]
 

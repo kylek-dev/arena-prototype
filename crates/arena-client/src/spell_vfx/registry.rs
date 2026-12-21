@@ -128,7 +128,7 @@ pub(crate) struct ClassLook {
     /// either hand).
     #[serde(default)]
     pub weapon_left: Option<String>,
-    /// How it stands with them, drawn or on the back (ADR 0141).
+    /// How it stands with them, drawn or on the back (ADR 0143).
     #[serde(default)]
     pub stance: Option<Stance>,
     /// The look of each weapon swing (its auto attack, ADR 0099).

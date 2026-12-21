@@ -1,6 +1,6 @@
 # Cuts with both hands in turn
 
-One library a finished kit that has them, `<kit id>.glb`: the kit's joints and six clips, no mesh, about 120 KB ([ADR 0143](../../../docs/decisions/0143-both-hands-and-a-shoulder-that-holds.md)). `scripts/character_kits.py` adds them to the kit's GLB for the browser, between the weapon moves and the stances. Only the human female has one yet.
+One library a finished kit that has them, `<kit id>.glb`: the kit's joints and six clips, no mesh, about 120 KB ([ADR 0145](../../../docs/decisions/0145-both-hands-and-a-shoulder-that-holds.md)). `scripts/character_kits.py` adds them to the kit's GLB for the browser, between the weapon moves and the stances. Only the human female has one yet.
 
 | clip                   | what                                                                                  |
 | ---------------------- | ------------------------------------------------------------------------------------- |

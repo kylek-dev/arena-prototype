@@ -1,4 +1,4 @@
-"""The casting clips (ADR 0134), weapon moves (ADR 0139) and stances (ADR 0141): what the libraries hold, and that adding them leaves a kit as it was."""
+"""The casting clips (ADR 0134), weapon moves (ADR 0139) and stances (ADR 0143): what the libraries hold, and that adding them leaves a kit as it was."""
 import importlib.util
 from pathlib import Path
 import struct

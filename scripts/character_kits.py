@@ -95,12 +95,12 @@ CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crus
 # The weapon moves (ADR 0139, scripts/blender/motion_clips.py), after those: each whole, then from the waist up.
 WEAPONS = ROOT.parent / 'animations/weapons'
 WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
-# A fight's cuts with both hands in turn (ADR 0143, the same script). A kit has these and the stances or neither
+# A fight's cuts with both hands in turn (ADR 0145, the same script). A kit has these and the stances or neither
 # (the male, yet), and they come before the stances: those give every clip before them their sockets at rest.
 PAIRS = ROOT.parent / 'animations/pairs'
 PAIR_CLIPS = tuple(f'Dagger_{name}{part}' for name in ('Pair_Right', 'Pair_Left', 'Slash_Left')
                    for part in ('', '_Upper'))
-# How a fighter with two daggers stands and the moves between (ADR 0141, scripts/blender/stance_clips.py), last.
+# How a fighter with two daggers stands and the moves between (ADR 0143, scripts/blender/stance_clips.py), last.
 STANCES = ROOT.parent / 'animations/stances'
 STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
                 'Dagger_Draw_Ready', 'Dagger_Stow', 'Dagger_Draw_Upper', 'Dagger_Draw_Ready_Upper',

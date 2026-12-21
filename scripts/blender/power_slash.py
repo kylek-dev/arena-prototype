@@ -1,4 +1,4 @@
-"""The human female's dagger slash (ADR 0142): a captured cut, given the weight of a whole body.
+"""The human female's dagger slash (ADR 0144): a captured cut, given the weight of a whole body.
 
 `motion_clips.py` asks `poses` for it. The capture is Meshy's "Weapon Combo", of which one cut is used. The user
 set everything here watching it in Blender, 2026-12-20; the numbers below are theirs to change, in that order:

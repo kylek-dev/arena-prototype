@@ -9,7 +9,7 @@ One library a finished kit, `<kit id>.glb`: the kit's own 65 joints and two clip
 
 ## Where it comes from
 
-**The female's** (2026-12-20, [ADR 0142](../../../docs/decisions/0142-a-slash-with-weight.md)) is **Meshy's** preset 202, "Weapon Combo 1", of its animation library (animation `01a291ca-ac0c-74dc-8ef3-54705cd61c56`), on the same rig and plan as the male's below; its overhead cut, driven harder by `scripts/blender/power_slash.py` as worked out with the user. What is said below of rights holds for it too.
+**The female's** (2026-12-20, [ADR 0144](../../../docs/decisions/0144-a-slash-with-weight.md)) is **Meshy's** preset 202, "Weapon Combo 1", of its animation library (animation `01a291ca-ac0c-74dc-8ef3-54705cd61c56`), on the same rig and plan as the male's below; its overhead cut, driven harder by `scripts/blender/power_slash.py` as worked out with the user. What is said below of rights holds for it too.
 
 **The male's** is **Meshy's** preset 219, "Right-hand Sword Slash", put on this project's human female (itself made with Meshy) on the user's paid plan, 2026-12-18 (remesh `01a28c6b-1a14-7747-848c-a54b0edc1ef3`, rig `01a28c6b-762c-7396-a743-1850b86288a4`, animation `01a28c6b-f130-750c-87cd-37a198f2411a`). The user chose it and decided to publish it here.
 

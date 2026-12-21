@@ -1,4 +1,4 @@
-//! Films how a class stands and moves with its weapons (ADR 0141) instead
+//! Films how a class stands and moves with its weapons (ADR 0143) instead
 //! of a spell: `cargo run -p arena-proclab -- --vfx-lab <class> --stances
 //! --film DIR`. The player puts the weapons away and draws them, is engaged
 //! with an enemy and let go, strikes, runs each way and jumps, on one

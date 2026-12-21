@@ -1,4 +1,4 @@
-//! The face of a kit that has one that moves (ADR 0141): its eyes look
+//! The face of a kit that has one that moves (ADR 0143): its eyes look
 //! about and shut, its brows and mouth go along. A clip moves three nodes
 //! under the head, and this turns them into the weights of the face's
 //! shapes, after the clips. A clip that does not move them holds them at

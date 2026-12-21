@@ -8,7 +8,7 @@
 //! whatever the clips say, so every gait, cast and swing grips it. The hand
 //! itself turns a little from where the clip has it, which keeps the blades
 //! off the legs: the kits' clips were posed with empty hands. The clips of
-//! the stances (ADR 0141) were posed with the weapons, and keep their own
+//! the stances (ADR 0143) were posed with the weapons, and keep their own
 //! hands: as one of them fades in, the hold lets go.
 //! Presentation only: no combat rules.
 use std::{

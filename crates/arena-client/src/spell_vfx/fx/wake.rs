@@ -1,4 +1,4 @@
-//! The wake of a blade (ADR 0142): a strip between where a weapon's edge
+//! The wake of a blade (ADR 0144): a strip between where a weapon's edge
 //! was over the last moments, drawn by ribbon emitters like any other
 //! effect. `spell_vfx::blades` says where the blade was; nothing here knows
 //! about weapons.

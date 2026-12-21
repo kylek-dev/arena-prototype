@@ -1,4 +1,4 @@
-"""How a fighter with a dagger in each hand stands, and the moves between, as clips for the game (ADR 0141).
+"""How a fighter with a dagger in each hand stands, and the moves between, as clips for the game (ADR 0143).
 
     blender -b --factory-startup -P scripts/blender/stance_clips.py -- [--check] [--only female]
 

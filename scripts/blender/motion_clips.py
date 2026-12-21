@@ -1,4 +1,4 @@
-"""Fit captured moves onto the finished kits' own skeletons, as weapon clips (ADR 0139, ADR 0142).
+"""Fit captured moves onto the finished kits' own skeletons, as weapon clips (ADR 0139, ADR 0144).
 
     blender -b --factory-startup -P scripts/blender/motion_clips.py -- [--check] [--only female] [--poses DIR]
 
@@ -51,7 +51,7 @@ MOVES = {'Dagger_Slash_Right': {
              'guard': 33 / 30, 'length': 1.0, 'tail': 0.12, 'arm': 'r'},
     'female': {'source': 'meshy-slash2/combo.glb', 'begin': 0.0, 'strike': 11 / 30, 'length': 1.0, 'tail': 0.12,
                'arm': 'r', 'made_by': 'power_slash'}}}
-# The cuts of a fight that goes on, right and left in turn, and the left one's way home (ADR 0143).
+# The cuts of a fight that goes on, right and left in turn, and the left one's way home (ADR 0145).
 _PAIRED = {**MOVES['Dagger_Slash_Right']['female'], 'made_by': 'dagger_pair'}
 PAIR = {'Dagger_Pair_Right': {'female': _PAIRED}, 'Dagger_Pair_Left': {'female': {**_PAIRED, 'arm': 'l'}},
         'Dagger_Slash_Left': {'female': {**_PAIRED, 'arm': 'l'}}}

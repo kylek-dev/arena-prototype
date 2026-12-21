@@ -1,4 +1,4 @@
-"""Evens the skin round a finished kit's hips, in place, after mend.py (ADR 0142).
+"""Evens the skin round a finished kit's hips, in place, after mend.py (ADR 0144).
 
     python hips.py [human-female]
 

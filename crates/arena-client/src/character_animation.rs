@@ -37,7 +37,7 @@ pub(crate) enum Clip {
     // A weapon's own move (`swing_clip`), whole and from the waist up.
     SlashRight,
     SlashRightUpper,
-    // Both hands in turn while blow follows blow (ADR 0143); a kit may have
+    // Both hands in turn while blow follows blow (ADR 0145); a kit may have
     // none of these and the stances yet.
     PairRight,
     PairRightUpper,

@@ -93,7 +93,7 @@ class Kit:
         self.path = os.path.join(ROOT, 'assets/characters/kits', self.id, f'{self.id}.glb')
         self.doc, self.bin = read_glb(self.path)
         nodes = self.doc['nodes']
-        # The shoulders' helpers (ADR 0143) belong to no clip: the game turns them by the arms.
+        # The shoulders' helpers (ADR 0145) belong to no clip: the game turns them by the arms.
         self.joints = [i for i in self.doc['skins'][0]['joints'] if nodes[i]['name'] not in HELPERS]
         self.helpers = {i: (HELPERS[nodes[i]['name']], local_matrix(nodes[i]))
                         for i in self.doc['skins'][0]['joints'] if i not in self.joints}

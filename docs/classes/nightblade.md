@@ -79,12 +79,12 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   ([ADR 0138](../decisions/0138-a-stance-and-strikes-for-drawn-weapons.md)).
   The female stands in three stances of its own, daggers away, drawn and
   ready, draws and sheathes them, and has a face that looks about and blinks
-  ([ADR 0141](../decisions/0141-the-accepted-stances-and-a-face-that-moves.md),
+  ([ADR 0143](../decisions/0143-the-accepted-stances-and-a-face-that-moves.md),
   2026-12-19); the male still stands as before. Her slash comes down from
   overhead, its blade drags a dark wake, and a hit stops both bodies for a
-  moment ([ADR 0142](../decisions/0142-a-slash-with-weight.md), 2026-12-20).
+  moment ([ADR 0144](../decisions/0144-a-slash-with-weight.md), 2026-12-20).
   While blow follows blow, her left hand cuts in turn, from the side
-  ([ADR 0143](../decisions/0143-both-hands-and-a-shoulder-that-holds.md)).
+  ([ADR 0145](../decisions/0145-both-hands-and-a-shoulder-that-holds.md)).
   Pending human review.
 - **Shadows** (2026-12-18): in the Veil its own body, gear and daggers are
   drawn dark and see-through

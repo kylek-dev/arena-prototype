@@ -1,4 +1,4 @@
-//! Films a class's weapon swings as a fight shows them (ADR 0142): `cargo
+//! Films a class's weapon swings as a fight shows them (ADR 0144): `cargo
 //! run -p arena-proclab -- --vfx-lab <class> --fight --film DIR`. The player
 //! engages an enemy within reach and the rules swing the weapon, standing
 //! first, then running round it: blows, their looks and the clips that wind

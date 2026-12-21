@@ -4,7 +4,7 @@
 //! Presentation only: the rules decide every blow. A wind-up is a guess at
 //! the next one; when it does not come, the body leaves it.
 //! A body that has them cuts with both hands in turn while blow follows
-//! blow (ADR 0143).
+//! blow (ADR 0145).
 //! `character_animation` drives the clips this picks.
 use arena_sim::{TICKS_PER_SECOND, arena::Combatant, data::CombatData, stealth::is_stealthed};
 use bevy::prelude::*;

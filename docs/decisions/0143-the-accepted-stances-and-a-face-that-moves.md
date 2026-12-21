@@ -1,4 +1,4 @@
-# ADR 0141: The stances accepted in Blender, and a face that moves
+# ADR 0143: The stances accepted in Blender, and a face that moves
 
 Date: 2026-12-19. Status: accepted by the user in Blender; pending their look at it in the game. Female human only.
 

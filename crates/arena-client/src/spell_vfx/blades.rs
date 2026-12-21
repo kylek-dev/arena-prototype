@@ -1,4 +1,4 @@
-//! Where the blade of a weapon swing has been (ADR 0142), for the wake its
+//! Where the blade of a weapon swing has been (ADR 0144), for the wake its
 //! look draws behind it (`wake` in visuals.toml).
 //!
 //! It follows the weapon as it is drawn, so the wake lies where the blade

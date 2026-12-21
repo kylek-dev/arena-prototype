@@ -6,7 +6,7 @@ Seen in at least two of the films unless marked; "ours" is what the accepted sla
 
 - **High, then low.** The body rises or coils in the gather and falls with the blade. The drop is the weight. Ours: 3 cm up in the hold, 10 cm down past the blow, with the deeper captured knees about 20 cm in all.
 - **Small, then wide.** Arms and weapon close to the body in the hold; arms flung open in the stop. From above, the change of outline is what is seen; the path of the blade hardly is.
-- **A shoulder goes so far.** An upper arm crosses the chest by 85° at most, measured from its collarbone; chest and collarbone turn for the rest. Past that the skin folds, whatever the rig. The female kit's helper joints (`shoulder_l/r`, ADR 0143) keep the volume up to there.
+- **A shoulder goes so far.** An upper arm crosses the chest by 85° at most, measured from its collarbone; chest and collarbone turn for the rest. Past that the skin folds, whatever the rig. The female kit's helper joints (`shoulder_l/r`, ADR 0145) keep the volume up to there.
 - **The ground first.** A foot lands on the blow or just before. The step is part of the cut, not of the gather. Then hips, chest, shoulder, elbow, wrist, each a frame or less behind (`LEAD`: hips 0.7 of a frame ahead, wrist 0.4 behind).
 - **The stop is a lunge**: front knee bent over the toes, back leg long, chest over the front thigh, the line from back heel to head straight. Bent from the hips, not the spine, and the face still toward the target.
 - **It stops, it does not freeze.** A few degrees of drift in the direction of the cut keep the pose alive.
