@@ -148,6 +148,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             view_tick: 0,
             cast_buffer: 0,
             target: None,
+            cancel_aura: None,
         }))
     );
     // Non-Pulse spells translate local target indices through seat ordering
@@ -180,6 +181,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             view_tick: 0,
             cast_buffer: 12,
             target: None,
+            cancel_aura: None,
         }))
     );
     let mend = session
@@ -209,6 +211,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             view_tick: 0,
             cast_buffer: 12,
             target: None,
+            cancel_aura: None,
         }))
     );
     // A ground cast's point is a world position, sent as it is with the
@@ -744,6 +747,7 @@ fn forward() -> ActorInput {
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
         selected: None,
+        cancel_aura: None,
     }
 }
 
@@ -836,6 +840,7 @@ fn nothing_is_predicted_while_waiting_and_a_new_socket_starts_over() {
         view_tick: 0,
         cast_buffer: 0,
         target: None,
+        cancel_aura: None,
     }
     .merge_into(&mut slot);
     server.advance(&[slot]);
@@ -1608,8 +1613,71 @@ fn member(arena: &Arena, slot: usize, name: &str) -> Vec<u8> {
         handle: Handle::new(name, 1),
         tags: Tags::default(),
         appearance: None,
+        cosmetics: styled(name),
     }))
     .encode()
+}
+
+/// The cosmetics the tests give a named player (ADR 0151): its name as the
+/// display name with a title and a glow, or none for a nameless one.
+fn styled(name: &str) -> arena_protocol::Cosmetics {
+    arena_protocol::Cosmetics {
+        name: arena_protocol::DisplayName::new(&format!("{name}Shown")),
+        title: Some("title-the-steady".into()),
+        glows: vec![arena_protocol::WornGlow {
+            class: arena_protocol::WireClass(arena_sim::classes::Class::Nightblade),
+            off: true,
+            glow: "glow-any".into(),
+        }],
+    }
+}
+
+#[test]
+fn relayed_cosmetics_renumber_into_local_order_and_reach_the_page_as_ids() {
+    use arena_protocol::Cosmetics;
+    // Join as seat 1 in 2v2: seat_order(1, 4) == [1, 0, 3, 2].
+    let mut session = joined(1, 2);
+    assert!(session.cosmetics().is_empty());
+    let server = vec![
+        styled("Ash"),
+        Cosmetics::default(),
+        styled("Bo"),
+        Cosmetics::default(),
+    ];
+    session.receive(
+        &feed(1, vec![ServerMessage::Cosmetics(server).encode()]),
+        0.1,
+        &layout(),
+    );
+    assert_eq!(
+        session.cosmetics(),
+        &[
+            Cosmetics::default(),
+            styled("Ash"),
+            Cosmetics::default(),
+            styled("Bo"),
+        ]
+    );
+    assert_eq!(
+        super::cosmetics_json(session.cosmetics()),
+        r#"[null,{"glows":{"nightblade.off":"glow-any"},"name":"AshShown","title":"title-the-steady"},null,{"glows":{"nightblade.off":"glow-any"},"name":"BoShown","title":"title-the-steady"}]"#
+    );
+    assert_eq!(
+        super::cosmetics_json(&vec![Cosmetics::default(); 2]),
+        "null"
+    );
+    // A relay of the wrong size is ignored; a new connection forgets them.
+    session.receive(
+        &feed(
+            1,
+            vec![ServerMessage::Cosmetics(vec![Cosmetics::default(); 2]).encode()],
+        ),
+        0.2,
+        &layout(),
+    );
+    assert_eq!(session.cosmetics().len(), 4);
+    session.receive(&feed(2, vec![welcome(1, 2)]), 0.3, &layout());
+    assert!(session.cosmetics().is_empty());
 }
 
 fn world_snapshot(arena: &Arena, ack: u32) -> Vec<u8> {
@@ -1654,6 +1722,12 @@ fn a_hub_world_puts_this_player_first_and_relays_who_holds_each_slot() {
         .unwrap();
     assert_eq!(handles[ann], Handle::new("Ann", 1));
     assert_eq!(handles[1], None, "a training enemy");
+    // So do display names, titles and glows (ADR 0151); a training enemy
+    // has none.
+    let cosmetics = session.cosmetics();
+    assert_eq!(cosmetics[0], styled("Bo"));
+    assert_eq!(cosmetics[ann], styled("Ann"));
+    assert_eq!(cosmetics[1], arena_protocol::Cosmetics::default());
     // Someone leaving: their entry goes.
     session.receive(
         &feed(
@@ -1669,6 +1743,10 @@ fn a_hub_world_puts_this_player_first_and_relays_who_holds_each_slot() {
         &layout(),
     );
     assert_eq!(session.handles()[ann], None);
+    assert_eq!(
+        session.cosmetics()[ann],
+        arena_protocol::Cosmetics::default()
+    );
 }
 
 #[test]

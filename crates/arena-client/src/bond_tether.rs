@@ -14,7 +14,9 @@ use bevy::{
 use crate::{Practice, palette, world};
 
 /// The line's thickness (m) and its height above the floor (waist height,
-/// under the relay thread).
+/// under the relay thread) on a body of the visuals file's `stature`: an
+/// end on a unit drawn shorter or taller is lower or higher by its
+/// `Statures::factor`.
 const WIDTH: f32 = 0.035;
 const HEIGHT: f32 = 1.1;
 
@@ -94,7 +96,7 @@ pub(crate) fn spawn(
 /// Stretches a line along each tether, spawning lines as more are needed
 /// and hiding those not in use.
 pub(crate) fn place(
-    practice: Res<Practice>,
+    (practice, statures): (Res<Practice>, Res<crate::stature::Statures>),
     assets: Option<ResMut<TetherAssets>>,
     mut commands: Commands,
     mut parts: Query<(
@@ -109,7 +111,9 @@ pub(crate) fn place(
     };
     let arena = &practice.arena;
     let tethers = tethers(arena, |unit| practice.shows(unit));
-    let at = |unit: usize| world(arena.fighters()[unit].position) + Vec3::Y * HEIGHT;
+    let at = |unit: usize| {
+        world(arena.fighters()[unit].position) + Vec3::Y * HEIGHT * statures.factor(unit)
+    };
     for (part, mut transform, mut visibility, mut material) in &mut parts {
         let Some(tether) = tethers.get(part.0) else {
             *visibility = Visibility::Hidden;

@@ -2,7 +2,8 @@
 //! default class on the colosseum with a 15 s preparation phase. The
 //! shared bot policy plays every seat, told the phase's length as a world
 //! server tells it: behind the closed gates each bot buffs itself with the
-//! spells the phase allows and tries nothing harmful, every unit stays in
+//! spells the phase allows, spends no cooldown longer than the global
+//! cooldown and tries nothing harmful, every unit stays in
 //! its start room's gated region, nobody is hit, and a Pulse at an enemy
 //! is refused as `Preparation`. As the gates open every player's cooldowns,
 //! resources and health are back at their start, and the short buffs cast
@@ -182,6 +183,18 @@ pub fn check(report: &PreparationReport) -> Result<(), String> {
         .find(|(_, _, spell)| !spell.spell().friendly_only())
     {
         return Err(format!("bot {actor} cast {spell:?} in the phase"));
+    }
+    // A cooldown spent behind the gates is wasted (ADR 0119): bots keep
+    // every spell whose cooldown outlasts the global cooldown.
+    let gcd = arena_sim::spells::calculate_gcd_ticks(arena_sim::arena::ARENA_HASTE_PERCENTAGE, 100);
+    if let Some(&(_, actor, spell)) = report
+        .cast
+        .iter()
+        .find(|(_, _, spell)| spell.spell().cooldown_ticks > gcd)
+    {
+        return Err(format!(
+            "bot {actor} spent {spell:?}, a long cooldown, in the phase"
+        ));
     }
     if report.refused.contains(&Rejection::Preparation) {
         return Err(format!(

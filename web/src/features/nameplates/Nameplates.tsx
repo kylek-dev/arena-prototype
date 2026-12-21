@@ -3,11 +3,18 @@ import { PLATE_COLORS, stackPlates, TARGET_PLATE_SCALE } from "../../domain/unit
 import { spellLabel } from "../../domain/casting";
 import { formatAmount } from "../../domain/numbers";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { Spark, useHealthChanges } from "../unit-frames/health-effects";
+import { HealthTrails, Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
 import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
-import { visibleNameplates } from "../../domain/units/nameplates";
+import {
+  headNameKind,
+  headNamePx,
+  headNames,
+  headNameText,
+  plateWorldScale,
+  visibleNameplates,
+} from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
 import { shortName, type Entity } from "../../domain/units/selection";
 import { useConfigSelector } from "../../state/config";
@@ -19,6 +26,7 @@ import { openUnitMenu } from "../../state/unit-menu";
 export function Nameplates() {
   const scene = useStore(nameplateScene, (s) => s);
   const preferences = useConfigSelector((c) => c.nameplates);
+  const names = useConfigSelector((c) => c.unitNames);
   const style = useConfigSelector((c) => c.nameplateStyle);
   const uiScale = useConfigSelector((c) => c.uiScale);
   const mode = useStore(interaction, (s) => s);
@@ -59,7 +67,9 @@ export function Nameplates() {
     const result = stackPlates(
       plates.map((p) => {
         const size =
-          uiScale * style.scale * (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
+          (plateWorldScale(p.metre, window.innerHeight, PLATE_WIDTH) ?? uiScale) *
+          style.scale *
+          (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
         const hanging =
           !!p.unit.cast || endings.has(p.unit.id) || (p.unit.lockoutRemaining ?? 0) > 0;
         return {
@@ -77,6 +87,15 @@ export function Nameplates() {
     stackOrder.current = result.order;
     offsets = result.offsets;
   } else stackOrder.current = [];
+  // Names over heads (ADR 0151): on a unit's plate when it has one, else
+  // alone where the plate would stand; the player's own when chosen.
+  const standing = headNames(
+    scene.nameplates ?? [],
+    scene.ownPlate,
+    roster,
+    { names, plates: preferences },
+    spectating,
+  );
   const pressedAny = plates.some((p) => p.pressed);
   const enemy = PLATE_COLORS[style.enemyColor];
   const friend = PLATE_COLORS[style.friendlyColor];
@@ -97,7 +116,15 @@ export function Nameplates() {
       }
       aria-label="World health bars"
     >
-      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed }) => {
+      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed, metre }) => {
+        // The name keeps its size in the world; the plate around it is drawn
+        // scaled, so its font is set at the plate's own scale.
+        const px = headNamePx(metre, window.innerHeight, names.size);
+        const world = plateWorldScale(metre, window.innerHeight, PLATE_WIDTH);
+        const plateSize =
+          (world ?? uiScale) *
+          style.scale *
+          (style.enlargeTarget && pressed ? TARGET_PLATE_SCALE : 1);
         return (
           <Nameplate
             key={tag}
@@ -112,7 +139,27 @@ export function Nameplates() {
             pressed={pressed}
             actor={actor}
             press={press}
+            named={names.others && !summon}
+            namePx={px === undefined ? undefined : px / plateSize}
+            world={world}
           />
+        );
+      })}
+      {standing.map(({ key, x, y, text, friendly, player, metre }) => {
+        const px = headNamePx(metre, window.innerHeight, names.size);
+        return (
+          <span
+            key={`name-${key}`}
+            className={`head-name ${friendly ? (player ? "player" : "npc") : "enemy"}${px === undefined ? "" : " world-sized"}`}
+            aria-hidden="true"
+            style={{
+              left: `${x * 100}%`,
+              top: `${y * 100}%`,
+              ...(px === undefined ? {} : { fontSize: `${px}px` }),
+            }}
+          >
+            {text}
+          </span>
         );
       })}
     </div>
@@ -122,7 +169,7 @@ export function Nameplates() {
 /** A nameplate's box before scaling (px): its width, its bar and the name
  * above it, and the cast bar (or lockout) that can hang under it. */
 const PLATE_WIDTH = 92;
-const PLATE_ABOVE = 28;
+const PLATE_ABOVE = 30;
 const PLATE_BELOW = 22;
 
 /** One unit's world health bar: health with its spark, heal wave and hit
@@ -140,6 +187,9 @@ function Nameplate({
   pressed,
   actor,
   press,
+  named,
+  namePx,
+  world,
 }: {
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
@@ -154,6 +204,15 @@ function Nameplate({
   pressed: boolean;
   actor: number | null;
   press: RefObject<{ x: number; y: number } | null>;
+  /** The plate carries the unit's name over its head (ADR 0151): its
+   * display name and title, centred, in its side's colour. */
+  named: boolean;
+  /** The name's font size at the plate's scale (px), so it keeps its size
+   * in the world; `undefined` for the fixed size. */
+  namePx?: number;
+  /** The plate's world scale (`plateWorldScale`), in place of the
+   * interface scale; `undefined` for an older engine. */
+  world?: number;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -165,17 +224,20 @@ function Nameplate({
   const shield = unit.disconnected
     ? null
     : absorbSegment(unit.health, unit.maxHealth, absorbTotal(unit.auras));
-  const { trail, heal, endTrail } = useHealthChanges(unit);
+  const { trails, heal } = useHealthChanges(unit);
   const lowHealth = useConfigSelector((c) => c.alerts.lowHealth);
   return (
     <button
       type="button"
       className={`nameplate ${friendly ? "friendly" : "enemy"}${summon ? " summon" : ""}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
-      style={{
-        left: `${x * 100}%`,
-        top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
-      }}
-      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
+      style={
+        {
+          left: `${x * 100}%`,
+          top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
+          ...(world === undefined ? {} : { "--plate-world": world }),
+        } as CSSProperties
+      }
+      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on Shift-right-click" : "Target; attack on right-click, more options on Shift-right-click"}`}
       aria-pressed={pressed}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
@@ -193,28 +255,19 @@ function Nameplate({
       onContextMenu={(e) => {
         e.preventDefault();
         if (spectating) return;
-        // Enemies focus, as arena frames do (Shift opens their menu, with
-        // their class guide, ADR 0124); friends open the unit menu.
-        if (friendly || e.shiftKey)
+        // Right-click interacts (ADR 0146): an enemy is targeted and
+        // attacked, a friend targeted. Shift opens the unit menu (Focus,
+        // and an enemy's class guide, ADR 0124).
+        if (e.shiftKey)
           openUnitMenu({ tag, unitId: unit.id, x: e.clientX, y: e.clientY, frame: null });
-        else interactUnit(tag, "focus");
+        else interactUnit(tag, "interact");
       }}
     >
       <span className="nameplate-fill" style={{ width: `${health}%` }}>
         {heal !== null && <span key={heal} className="health-heal-wave" />}
         <Spark percent={health} />
       </span>
-      {trail && trail.from > trail.to && (
-        <span
-          key={trail.key}
-          className="health-trail"
-          style={{
-            left: `${trail.to * 100}%`,
-            width: `${(trail.from - trail.to) * 100}%`,
-          }}
-          onAnimationEnd={endTrail}
-        />
-      )}
+      <HealthTrails trails={trails} />
       {shield && (
         <span
           className="health-absorb"
@@ -222,8 +275,13 @@ function Nameplate({
           style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
         />
       )}
-      <span className="nameplate-name" aria-hidden="true">
-        {unit.disconnected ? `${shortName(unit)} · Disconnected` : shortName(unit)}
+      <span
+        className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}` : ""}`}
+        aria-hidden="true"
+        style={named && namePx !== undefined ? { fontSize: `${namePx}px` } : undefined}
+      >
+        {named ? headNameText(unit) : shortName(unit)}
+        {unit.disconnected ? " · Disconnected" : ""}
       </span>
       <UnitCast unitId={unit.id} cast={activeCast} who={unit.name} variant="nameplate" />
       {lockedOut && (

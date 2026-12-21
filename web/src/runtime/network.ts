@@ -14,10 +14,12 @@ import type { Appearance } from "../domain/appearance";
 import {
   backoffMs,
   encodeHello,
+  encodeRestyle,
   encodeSetClass,
   encodeSetLook,
   endsLink,
   isAppearances,
+  isCosmetics,
   isMemberRelay,
   isExpired,
   isHandles,
@@ -197,7 +199,7 @@ export function createLink(deps: LinkDeps) {
       lastError = serverError(frame) ?? lastError;
       // Only the newest per-seat relay of each kind matters; replace any
       // queued older copy.
-      for (const relay of [isAppearances, isHandles, isTags]) {
+      for (const relay of [isAppearances, isHandles, isTags, isCosmetics]) {
         if (!relay(frame)) continue;
         const existing = queue.findIndex((queued) => relay(queued));
         if (existing >= 0) queue.splice(existing, 1);
@@ -210,6 +212,7 @@ export function createLink(deps: LinkDeps) {
             !isAppearances(queued) &&
             !isHandles(queued) &&
             !isTags(queued) &&
+            !isCosmetics(queued) &&
             !isCountdown(queued) &&
             !isFreeCastsSpent(queued) &&
             !isMemberRelay(queued),
@@ -319,6 +322,16 @@ export function createLink(deps: LinkDeps) {
      * 0057 amended 2026-12-17); a match keeps the look locked at join. */
     lookChanged() {
       if (socket?.readyState === OPEN) sendLook(socket);
+    },
+    /** The door's fresh hub ticket after the player changed their display
+     * name, title or weapon glows (ADR 0151): the world shows them at once,
+     * and a reconnect presents it. A match keeps what it locked at join. */
+    restyle(ticketHex: string) {
+      if (!ticket || !liveWorld()) return;
+      const frame = encodeRestyle(ticketHex);
+      if (!frame) return;
+      ticket = { ...ticket, ticket: ticketHex };
+      if (socket?.readyState === OPEN) socket.send(frame);
     },
     /** The engine's status report; a final error ends the link. */
     onStatus(raw: unknown) {

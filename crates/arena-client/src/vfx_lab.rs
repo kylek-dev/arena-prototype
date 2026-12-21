@@ -132,6 +132,9 @@ pub struct Staging {
     pub fight: bool,
     /// The caster wears the female kit, not the male.
     pub female: bool,
+    /// The one struck wears the female kit, not the male: to see an effect
+    /// on her body (a stun's stars round her head).
+    pub female_struck: bool,
 }
 
 impl Staging {
@@ -165,6 +168,7 @@ impl Default for Staging {
             stances: false,
             fight: false,
             female: false,
+            female_struck: false,
         }
     }
 }
@@ -189,6 +193,9 @@ pub enum View {
     Back,
     /// Their face, close.
     Face,
+    /// Their hands and what they hold, close, from their right: to judge a
+    /// weapon's infusion (ADR 0150).
+    Blade,
 }
 
 impl Lab {
@@ -629,7 +636,7 @@ fn frame_view(
     staging: Res<Staging>,
     startup: Res<crate::startup::State>,
     practice: Res<Practice>,
-    lab: Res<Lab>,
+    (lab, statures): (Res<Lab>, Res<crate::stature::Statures>),
     bodies: Query<(&crate::FighterVisual, &Transform), Without<Camera3d>>,
     mut cameras: Query<&mut Transform, With<Camera3d>>,
 ) {
@@ -650,13 +657,14 @@ fn frame_view(
             staging.view,
             match staging.view {
                 // With the body as it is drawn, between two ticks too.
-                View::Front | View::Side | View::Back | View::Face => bodies
+                View::Front | View::Side | View::Back | View::Face | View::Blade => bodies
                     .iter()
                     .find(|(body, _)| body.0 == 0)
                     .map_or(crate::world(viewer.position), |(_, at)| at.translation),
                 _ => crate::world(viewer.position),
             },
             crate::world(target.position),
+            statures.factor(0),
         )
     };
     for mut transform in &mut cameras {
@@ -691,23 +699,29 @@ fn around(spot: Vec3, clock: f32) -> Transform {
         .looking_at(spot + Vec3::Y * 1.05, Vec3::Y)
 }
 
-/// The camera of `view` for fighters standing at `caster` and `target`.
-fn view(view: View, caster: Vec3, target: Vec3) -> Transform {
+/// The camera of `view` for fighters standing at `caster` and `target`;
+/// the views of the caster's body frame it as tall as it is drawn
+/// (`stature`, its height over the visuals file's).
+fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Transform {
     let ahead = (target - caster).normalize_or(Vec3::NEG_Z);
     let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
     // Its heading is the one it started with, so the camera never turns.
     let along = |from: Vec3| {
         // It rises less than a jump does, so the jump is seen.
         let at = Vec3::new(caster.x, caster.y * 0.6, caster.z);
-        Transform::from_translation(at + from * 4.2 + Vec3::Y * 1.3)
-            .looking_at(at + Vec3::Y * 1.05, Vec3::Y)
+        Transform::from_translation(at + from * 4.2 + Vec3::Y * 1.3 * stature)
+            .looking_at(at + Vec3::Y * 1.05 * stature, Vec3::Y)
     };
     match view {
         View::Front => along(Vec3::NEG_Z),
         View::Side => along(Vec3::X),
         View::Back => along(Vec3::Z),
-        View::Face => Transform::from_translation(caster + Vec3::new(0.25, 1.75, -0.95))
-            .looking_at(caster + Vec3::Y * 1.67, Vec3::Y),
+        View::Face => Transform::from_translation(caster + Vec3::new(0.25, 1.75 * stature, -0.95))
+            .looking_at(caster + Vec3::Y * 1.67 * stature, Vec3::Y),
+        View::Blade => Transform::from_translation(
+            caster + right * 1.7 + ahead * 0.9 + Vec3::Y * 1.45 * stature,
+        )
+        .looking_at(caster + Vec3::Y * stature, Vec3::Y),
         View::Game | View::Close => {
             let eye = caster - ahead * 3.2 + right * 2.5 + Vec3::Y * 1.9;
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
@@ -989,7 +1003,12 @@ pub mod native {
             true => bench::FIGHTERS,
             false => kits::LOOKS.len(),
         };
-        match kits::roster(run.assets.as_ref(), fighters, run.staging.female) {
+        let staging = run.staging;
+        let female = [
+            staging.female.then_some(0),
+            staging.female_struck.then_some(staging.cast_by().1),
+        ];
+        match kits::roster(run.assets.as_ref(), fighters, &female) {
             Ok(json) => *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, json)),
             Err(error) => {
                 eprintln!(

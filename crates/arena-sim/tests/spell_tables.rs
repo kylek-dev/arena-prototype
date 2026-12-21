@@ -1114,6 +1114,19 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData, icon: Option<&s
     if let Some(ms) = ability.combat_cooldown_ms {
         let _ = writeln!(resources, "    combatCooldownMs: {ms},");
     }
+    // Cancelling and toggles (ADR 0146), written only when set.
+    if ability.no_cancel {
+        resources.push_str("    noCancel: true,\n");
+    }
+    if let Some(toggle) = &ability.toggle {
+        let _ = writeln!(
+            resources,
+            "    toggle: {{ afterMs: {}, cooldownMs: {}, icon: {} }},",
+            toggle.after_ms,
+            toggle.cooldown_ms,
+            toggle.icon_id.as_deref().map_or("null".to_owned(), quote),
+        );
+    }
     // Tags, charges and cooldown rules (ADR 0114), written only when set.
     if !ability.tags.is_empty() {
         let _ = writeln!(resources, "    tags: {},", keys(&ability.tags));
@@ -1457,8 +1470,21 @@ fn table(data: &CombatData) -> String {
     out.push_str(
         "/** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */\nexport const CLASSES = [\n",
     );
+    // The hands a class holds a weapon in come from the client's visuals
+    // (ADR 0127): the page offers a glow for each (ADR 0150).
+    let visuals: toml::Table =
+        toml::from_str(include_str!("../../../assets/data/visuals.toml")).unwrap();
+    let held = |id: &str| -> Vec<String> {
+        let class = visuals.get("classes").and_then(|classes| classes.get(id));
+        [("weapon", "main"), ("weapon_left", "off")]
+            .into_iter()
+            .filter(|(key, _)| class.and_then(|class| class.get(*key)).is_some())
+            .map(|(_, hand)| quote(hand))
+            .collect()
+    };
     for class in Class::ALL {
         let file = data.class_of(class).expect("the data defines every class");
+        let hands = held(&file.id);
         let includes: Vec<_> = file.includes.iter().map(|id| quote(id)).collect();
         let include_tags: Vec<_> = file.include_tags.iter().map(|tag| quote(tag)).collect();
         let kit: Vec<_> = data
@@ -1492,11 +1518,12 @@ fn table(data: &CombatData) -> String {
         }
         let _ = writeln!(
             out,
-            "    ],\n    includes: [{}],\n    includeTags: [{}],\n    kit: [{}],\n    attack: {},\n    passives: [{}],",
+            "    ],\n    includes: [{}],\n    includeTags: [{}],\n    kit: [{}],\n    attack: {},\n    hands: [{}],\n    passives: [{}],",
             includes.join(", "),
             include_tags.join(", "),
             kit.join(", "),
             attack_row(file.attack.as_ref()),
+            hands.join(", "),
             passive_rows(data, file),
         );
         out.push_str(&guide_row(&file.guide));
@@ -2145,6 +2172,16 @@ export type SpellRow = {{
   readonly instantInStealth?: true;
   /** Its cooldown when cast in combat (ADR 0112). */
   readonly combatCooldownMs?: number;
+  /** Its bearer may never cancel its buffs (ADR 0146). */
+  readonly noCancel?: true;
+  /** Pressed again in its own stealth it leaves it, once the stealth has
+   * lasted `afterMs`, then waits `cooldownMs`; its slot shows `icon` (an
+   * icon another ability paints) or its own, marked active (ADR 0146). */
+  readonly toggle?: {{
+    readonly afterMs: number;
+    readonly cooldownMs: number;
+    readonly icon: string | null;
+  }};
   /** Words that ability modifiers name it by (ADR 0114). */
   readonly tags?: readonly string[];
   /** Uses held at once, each recharging over `cooldownMs` (ADR 0114). */
@@ -2339,6 +2376,9 @@ export type ClassRow = {{
   /** What its attack input does (ADR 0125): its weapon swings, or its
    * basic spell is cast; `null` for a class whose data does not say yet. */
   readonly attack: AttackRow | null;
+  /** The hands it holds a weapon in (ADR 0127), each of which may wear a
+   * weapon glow (ADR 0150): `main` the right, `off` the left. */
+  readonly hands: readonly (\"main\" | \"off\")[];
   /** Its passives (ADR 0098), those of the classes it includes first. */
   readonly passives: readonly PassiveRow[];
   /** Its in-game guide (ADR 0124). */

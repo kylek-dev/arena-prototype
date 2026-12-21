@@ -369,6 +369,7 @@ impl Standing {
             clip: passing.passage.upper?,
             time: passing.time,
             started: passing.started,
+            speed: 1.0,
         })
     }
 

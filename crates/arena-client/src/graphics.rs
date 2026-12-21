@@ -65,23 +65,30 @@ impl Shadows {
     }
 
     /// How far from the camera shadows reach and how many cascades share
-    /// that distance. WebGL2 gets one cascade (Bevy's limit there), so it
+    /// that distance, from `[cascades]` in `assets/data/shadows.toml`
+    /// (ADR 0160). WebGL2 gets one cascade (Bevy's limit there), so it
     /// covers a shorter range.
     pub(crate) fn cascades(self) -> bevy::light::CascadeShadowConfig {
-        let (cascades, reach) = match self {
-            Self::Off | Self::Low => (2, if webgl2() { 50.0 } else { 60.0 }),
-            Self::Medium => (3, if webgl2() { 75.0 } else { 100.0 }),
-            Self::High => (4, if webgl2() { 75.0 } else { 160.0 }),
-            Self::Ultra => (4, if webgl2() { 100.0 } else { 200.0 }),
+        let all = crate::shadow_casters::Settings::get().cascades;
+        let cascade = match self {
+            Self::Off | Self::Low => all.low,
+            Self::Medium => all.medium,
+            Self::High => all.high,
+            Self::Ultra => all.ultra,
         };
         let mut builder = bevy::light::CascadeShadowConfigBuilder {
-            minimum_distance: 0.5,
-            maximum_distance: reach,
-            first_cascade_far_bound: 14.0,
+            minimum_distance: cascade.nearest,
+            maximum_distance: if webgl2() {
+                cascade.webgl2_reach
+            } else {
+                cascade.reach
+            },
+            first_cascade_far_bound: cascade.first_far_bound,
+            overlap_proportion: cascade.overlap,
             ..default()
         };
         if !webgl2() {
-            builder.num_cascades = cascades;
+            builder.num_cascades = cascade.count;
         }
         builder.build()
     }
@@ -295,6 +302,7 @@ pub(crate) fn apply(
     for entity in &cameras {
         let mut camera = commands.entity(entity);
         set_antialiasing(&mut camera, settings.antialiasing);
+        super::gpu_culling::apply(&mut camera);
         camera.insert(settings.shadows.filtering(settings.antialiasing));
         if settings.bloom {
             camera.insert(weapon_bloom());

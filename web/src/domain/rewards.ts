@@ -12,14 +12,42 @@ const RARITY_NAMES: Record<Rarity, string> = {
   epic: "Epic",
   legendary: "Legendary",
 };
-export type ItemKind = "dye" | "banner" | "title" | "spell_look";
-const KINDS: Record<ItemKind, string> = {
-  dye: "Dye",
-  banner: "Banner",
-  title: "Title",
-  spell_look: "Spell look",
+export type ItemKind = "dye" | "banner" | "title" | "spell_look" | "weapon_glow";
+/** What a kind is to the player: its name, whether it is an object carried
+ * in the bags (ADR 0153) rather than an unlock shown on a tab of its own,
+ * and a line for its tooltip. A future kind (gear, a consumable) declares
+ * itself physical here and the bags take it. The weapon glow's player name
+ * is "Infusion" (the user's choice of 2026-12-21); code and data keep
+ * "glow". */
+const KINDS: Record<ItemKind, { name: string; physical: boolean; about: string }> = {
+  dye: {
+    name: "Dye",
+    physical: true,
+    about: "A dye for your fighter's gear. Wearing a dye comes in a later update.",
+  },
+  banner: {
+    name: "Banner",
+    physical: true,
+    about: "A banner to fly as your own. Flying a banner comes in a later update.",
+  },
+  title: {
+    name: "Title",
+    physical: false,
+    about: "A title worn with your name. Choose one on the Titles tab.",
+  },
+  spell_look: {
+    name: "Spell look",
+    physical: false,
+    about: "A new look for one of your spells.",
+  },
+  weapon_glow: {
+    name: "Infusion",
+    physical: false,
+    about: "Light infused into a weapon. Choose one per hand on the Infusions tab.",
+  },
 };
 
+export type TitlePosition = "prefix" | "suffix";
 export type Item = {
   id: string;
   name: string;
@@ -27,6 +55,15 @@ export type Item = {
   rarity: Rarity;
   /** The spell a spell look restyles. */
   spell: string | null;
+  /** The painted icon when the door names one, a path under
+   * `assets/icons/` without size or extension (`infusions/<id>`); otherwise
+   * the item's own id is looked up (`domain/item-icons`). */
+  icon?: string;
+  /** Where a title stands beside the name ("Arena Veteran Rook", "Rook
+   * the Bold"); titles only. */
+  position?: TitlePosition;
+  /** How many are held, for a stackable item; 1 when the door says none. */
+  count?: number;
 };
 export type Drop = Item & { duplicate: boolean };
 export type Level = { level: number; into: number; needed: number };
@@ -69,7 +106,33 @@ export type Inventory = {
   items: (Item & { acquired: number })[];
   catalogueSize: number;
   odds: Odds;
+  /** The weapon glow worn on each weapon (`<class id>.main` or `.off`),
+   * ADR 0150. */
+  glows: Record<string, string>;
+  /** What the forge makes, with its price in Materials (ADR 0150). */
+  forge: ForgeItem[];
+  /** The title worn, or none; `null` too from a door that has no titles
+   * yet. */
+  equippedTitle?: string | null;
 };
+export type ForgeItem = Item & { materials: number };
+export type Hand = "main" | "off";
+
+const WEAPON = /^[a-z][a-z0-9_]{0,31}\.(main|off)$/;
+const GLOW = /^glow-[a-z0-9-]{1,58}$/;
+
+/** The worn glows; `{}` when absent (an older door), `null` when malformed. */
+function parseGlows(raw: unknown): Record<string, string> | null {
+  if (raw === undefined) return {};
+  const v = object(raw);
+  if (!v) return null;
+  const glows: Record<string, string> = {};
+  for (const [weapon, glow] of Object.entries(v)) {
+    if (!WEAPON.test(weapon) || typeof glow !== "string" || !GLOW.test(glow)) return null;
+    glows[weapon] = glow;
+  }
+  return glows;
+}
 
 const count = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
@@ -102,15 +165,50 @@ export function parseWallet(raw: unknown): Wallet | null {
   };
 }
 
+const ITEM_ID = /^[a-z0-9-]{1,64}$/;
+/** An icon path under assets/icons/: one or two id-like parts. */
+const ICON_PATH = /^(?:[a-z0-9-]{1,64}\/)?[a-z0-9-]{1,64}$/;
+
+/** Where a title stands: the door's `position`, or from an older door,
+ * read off the name (a title starting "the" follows the name). */
+export function titlePosition(item: Pick<Item, "name" | "position">): TitlePosition {
+  if (item.position) return item.position;
+  return /^the\s/i.test(item.name) ? "suffix" : "prefix";
+}
+
 export function parseItem(raw: unknown): Item | null {
   const v = object(raw);
-  if (!v || typeof v.id !== "string" || !/^[a-z0-9-]{1,64}$/.test(v.id)) return null;
+  if (!v || typeof v.id !== "string" || !ITEM_ID.test(v.id)) return null;
   if (typeof v.name !== "string" || !v.name || v.name.length > 80) return null;
   if (typeof v.kind !== "string" || !(v.kind in KINDS) || !isRarity(v.rarity)) return null;
   const spell = v.spell ?? null;
   if (spell !== null && (typeof spell !== "string" || spell.length > 40)) return null;
   if ((spell !== null) !== (v.kind === "spell_look")) return null;
-  return { id: v.id, name: v.name, kind: v.kind as ItemKind, rarity: v.rarity, spell };
+  const item: Item = { id: v.id, name: v.name, kind: v.kind as ItemKind, rarity: v.rarity, spell };
+  // Optional fields from newer doors; a value not understood is left out
+  // rather than refusing the whole item.
+  if (typeof v.icon === "string" && ICON_PATH.test(v.icon)) item.icon = v.icon;
+  if (v.kind === "title" && (v.position === "prefix" || v.position === "suffix"))
+    item.position = v.position;
+  if (Number.isSafeInteger(v.count) && (v.count as number) > 1 && (v.count as number) <= 9999)
+    item.count = v.count as number;
+  return item;
+}
+
+/** The worn title from `GET /api/inventory`'s `title`; `null` when none,
+ * absent (an older door) or not understood. */
+export function parseEquippedTitle(raw: unknown): string | null {
+  const equipped = object(raw)?.equipped;
+  return typeof equipped === "string" && ITEM_ID.test(equipped) ? equipped : null;
+}
+
+/** `POST /api/title`'s answer: the title now worn; `undefined` when not
+ * understood. */
+export function parseTitleAnswer(raw: unknown): string | null | undefined {
+  const v = object(raw);
+  if (!v || !("equipped" in v)) return undefined;
+  if (v.equipped === null) return null;
+  return typeof v.equipped === "string" && ITEM_ID.test(v.equipped) ? v.equipped : undefined;
 }
 
 /** A drop as the door sends it: an item and whether it was already owned. */
@@ -183,7 +281,18 @@ export function parseInventory(raw: unknown): Inventory | null {
   const level = parseLevel(v.level);
   const wallet = parseWallet(v.wallet);
   const odds = parseOdds(v.odds);
-  if (!level || !wallet || !odds || !count(v.experience) || !count(v.catalogue_size)) return null;
+  const glows = parseGlows(v.glows);
+  const forge = parseForge(v.forge);
+  if (
+    !level ||
+    !wallet ||
+    !odds ||
+    !glows ||
+    !forge ||
+    !count(v.experience) ||
+    !count(v.catalogue_size)
+  )
+    return null;
   const items: Inventory["items"] = [];
   for (const raw of v.items) {
     const item = parseItem(raw);
@@ -191,11 +300,96 @@ export function parseInventory(raw: unknown): Inventory | null {
     if (!item || !count(acquired)) return null;
     items.push({ ...item, acquired });
   }
-  return { level, experience: v.experience, wallet, items, catalogueSize: v.catalogue_size, odds };
+  return {
+    level,
+    experience: v.experience,
+    wallet,
+    items,
+    catalogueSize: v.catalogue_size,
+    odds,
+    glows,
+    forge,
+    equippedTitle: parseEquippedTitle(v.title),
+  };
 }
 
+/** The forge's list; `[]` when absent (an older door), `null` when malformed. */
+function parseForge(raw: unknown): ForgeItem[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > 1_000) return null;
+  const items: ForgeItem[] = [];
+  for (const entry of raw) {
+    const item = parseItem(entry);
+    const materials = object(entry)?.materials;
+    if (!item || !count(materials) || materials === 0) return null;
+    items.push({ ...item, materials });
+  }
+  return items;
+}
+
+/** `POST /api/forge`'s answer: the item made and the wallets after. */
+export function parseCrafted(raw: unknown): { item: Item; wallet: Wallet } | null {
+  const v = object(raw);
+  const item = parseItem(v?.item);
+  const wallet = parseWallet(v?.wallet);
+  return item && wallet ? { item, wallet } : null;
+}
+
+/** A forge item as a row shows it: owned, affordable, or how far short. */
+export function forgeRow(
+  item: ForgeItem,
+  owned: ReadonlySet<string>,
+  materials: number,
+): { state: "owned" | "ready" | "short"; text: string; short?: number } {
+  const price = `${item.materials.toLocaleString("en-US")} Materials`;
+  if (owned.has(item.id)) return { state: "owned", text: price };
+  if (materials >= item.materials) return { state: "ready", text: price };
+  return { state: "short", text: price, short: item.materials - materials };
+}
+
+const REFUSALS: Record<string, string> = {
+  too_poor: "Not enough Materials.",
+  already_owned: "You own it already.",
+  not_craftable: "The forge does not make that.",
+  unknown_item: "That item no longer exists.",
+  not_owned: "You do not own that.",
+  no_such_weapon: "That class holds no such weapon.",
+  not_a_glow: "That is not an infusion.",
+  not_a_title: "That is not a title.",
+  not_logged_in: "Log in to use the forge, infusions and titles.",
+  rate_limited: "Too many requests. Try again in a moment.",
+  offline: "The server could not be reached.",
+};
+/** What a refused forge, infusion or title request means to the player. */
+export const refusalText = (code: string | null) =>
+  (code && REFUSALS[code]) ?? "That did not work. Try again.";
+
+/** The weapon key a glow is worn on (`<class id>.<hand>`). */
+export const weaponKey = (classId: string, hand: Hand) => `${classId}.${hand}`;
+/** The owned infusions (weapon glows), by name. */
+export const ownedGlows = (items: readonly Item[]) =>
+  items
+    .filter((item) => item.kind === "weapon_glow")
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+/** The hand's name as the picker labels it. */
+export const handName = (hand: Hand, hands: readonly Hand[]) =>
+  hands.length === 1 ? "Weapon" : hand === "main" ? "Right hand" : "Left hand";
+
 export const rarityName = (rarity: Rarity) => RARITY_NAMES[rarity];
-export const kindName = (kind: ItemKind) => KINDS[kind];
+export const kindName = (kind: ItemKind) => KINDS[kind].name;
+/** A line about the kind, for an item's tooltip. */
+export const kindAbout = (kind: ItemKind) => KINDS[kind].about;
+/** Whether items of `kind` are objects carried in the bags (ADR 0153). */
+export const isPhysical = (kind: ItemKind) => KINDS[kind].physical;
+/** The owned titles, by name. */
+export const ownedTitles = <T extends Item>(items: readonly T[]) =>
+  items.filter((item) => item.kind === "title").sort((a, b) => a.name.localeCompare(b.name));
+/** How `name` reads wearing `title` ("Arena Veteran Rook", "Rook the
+ * Bold"), or bare with none. */
+export function titledName(name: string, title: Pick<Item, "name" | "position"> | null) {
+  if (!title) return name;
+  return titlePosition(title) === "prefix" ? `${title.name} ${name}` : `${name} ${title.name}`;
+}
 /** Epic and legendary drops get the bigger moment. */
 export const isBigDrop = (rarity: Rarity) => rarity === "epic" || rarity === "legendary";
 

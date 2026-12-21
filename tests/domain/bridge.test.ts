@@ -447,6 +447,7 @@ describe("engine snapshot boundary", () => {
       includeTags: [],
       kit: [0],
       attack: null,
+      hands: [],
       passives: [],
       guide: CLASSES[0].guide,
     });

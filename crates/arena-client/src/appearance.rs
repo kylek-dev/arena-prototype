@@ -6,6 +6,7 @@
 //! and morph weights (a race build, face presets). This module only applies those specs per actor;
 //! it knows nothing about hairstyles or outfits.
 //! Presentation only: nothing here reaches the simulation.
+use arena_sim::classes::Class;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -20,12 +21,17 @@ use crate::character::{
 /// Manifest id meaning "assemble fighters from customizable kits".
 pub const KITS_MODEL: &str = "quaternius-kits";
 
+/// A kit as the manifest gives it: its file, its measured rest sole and
+/// crown (m, as built), and its race and sex, which name how tall it is
+/// drawn (`[body.heights]` of assets/data/visuals.toml).
 #[derive(Clone, Debug, PartialEq)]
 pub struct KitRef {
     pub id: String,
     pub path: String,
     pub sole: f32,
-    pub scale: f32,
+    pub top: f32,
+    pub ancestry: String,
+    pub body: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +52,14 @@ pub struct Spec {
     /// Morph target weights per named node, in the node's own target order
     /// (face presets, ADR 0053). Empty for kits without them.
     pub morphs: Vec<(String, Vec<f32>)>,
+    /// The weapon glows worn (ADR 0150): `(class, off hand, glow id)`, the
+    /// fighter's class picking its own; one the visuals registry does not
+    /// know shows nothing.
+    pub glows: Vec<(Class, bool, String)>,
 }
+
+/// Most weapons a spec may name a glow for: both hands of every class.
+const MAX_GLOWS: usize = 2 * Class::ALL.len();
 
 /// Most nodes and targets per node a spec may set morph weights on.
 const MAX_MORPH_NODES: usize = 16;
@@ -69,11 +82,15 @@ impl Spec {
         if !path.starts_with("characters/") || path.contains("..") || !path.ends_with(".glb") {
             return None;
         }
+        let sole = finite(kit.get("sole")?)?;
         let kit = KitRef {
             id: kit.get("id")?.as_str()?.to_owned(),
             path: path.to_owned(),
-            sole: finite(kit.get("sole")?)?,
-            scale: finite(kit.get("scale")?).filter(|s| *s > 0.1 && *s < 10.0)?,
+            sole,
+            // A rest body 0.1 to 10 m tall, so its scale is a sane one.
+            top: finite(kit.get("top")?).filter(|top| (0.1..10.0).contains(&(top - sole)))?,
+            ancestry: kit.get("ancestry")?.as_str()?.to_owned(),
+            body: kit.get("body")?.as_str()?.to_owned(),
         };
         let parts = value
             .get("parts")?
@@ -133,13 +150,45 @@ impl Spec {
                 })
                 .collect::<Option<Vec<_>>>()?,
         };
+        // `{"<class id>.main" | "<class id>.off": glow id}`, as the door
+        // lists them; a malformed entry is no glow rather than no look.
+        let glows = value
+            .get("glows")
+            .and_then(|glows| glows.as_object())
+            .map(|glows| {
+                glows
+                    .iter()
+                    .filter_map(|(weapon, id)| {
+                        let (class, hand) = weapon.split_once('.')?;
+                        let off = match hand {
+                            "main" => false,
+                            "off" => true,
+                            _ => return None,
+                        };
+                        let id = id.as_str()?;
+                        let class = Class::from_id(class)?;
+                        arena_sim::data::is_vfx_id(id).then(|| (class, off, id.to_owned()))
+                    })
+                    .take(MAX_GLOWS)
+                    .collect()
+            })
+            .unwrap_or_default();
         Some(Self {
             kit,
             parts,
             materials,
             morph,
             morphs,
+            glows,
         })
+    }
+
+    /// The glow a fighter of `class` wears in its off or main hand.
+    pub fn glow(&self, class: Class, off: bool) -> Option<&str> {
+        self.glows
+            .iter()
+            .find(|(worn, hand, _)| *worn == class && *hand == off)
+            .map(|(.., id)| id.as_str())
     }
 
     pub fn visible(&self, name: &str) -> Option<bool> {
@@ -180,18 +229,24 @@ pub fn kit_profile(kit: &KitRef) -> &'static Profile {
         .get_or_init(Default::default)
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let top = kit.sole + crate::character::HEIGHT / kit.scale;
-    if let Some(profile) = profiles
-        .iter()
-        .find(|p| p.id == kit.id && p.path == kit.path && p.sole == kit.sole && p.top == top)
-    {
+    if let Some(profile) = profiles.iter().find(|p| {
+        p.id == kit.id
+            && p.path == kit.path
+            && p.sole == kit.sole
+            && p.top == kit.top
+            && p.ancestry == kit.ancestry
+            && p.sex == kit.body
+    }) {
         return profile;
     }
+    let leak = |text: &str| -> &'static str { Box::leak(text.to_owned().into_boxed_str()) };
     let profile: &'static Profile = Box::leak(Box::new(Profile {
-        id: Box::leak(kit.id.clone().into_boxed_str()),
-        path: Box::leak(kit.path.clone().into_boxed_str()),
+        id: leak(&kit.id),
+        path: leak(&kit.path),
         sole: kit.sole,
-        top,
+        top: kit.top,
+        ancestry: leak(&kit.ancestry),
+        sex: leak(&kit.body),
         // Every kit carries the same retargeted UAL1 clips.
         timing: QUATERNIUS_FEMALE.timing,
     }));
@@ -306,10 +361,12 @@ impl Preview {
         }
     }
 
-    /// Focus height above the feet and boom length for the eased zoom.
-    pub fn framing(&self) -> (f32, f32) {
+    /// Focus height above the feet and boom length for the eased zoom, on
+    /// a body `stature` times the visuals file's (`Statures::factor`): the
+    /// face it zooms to is as high as the body is tall.
+    pub fn framing(&self, stature: f32) -> (f32, f32) {
         let t = self.shown_zoom;
-        (1.0 + 0.68 * t, 3.6 + (0.95 - 3.6) * t)
+        ((1.0 + 0.68 * t) * stature, 3.6 + (0.95 - 3.6) * t)
     }
 }
 
@@ -705,16 +762,49 @@ fn overridden(
 mod tests {
     use super::*;
 
-    const SPEC: &str = r#"{"kit":{"id":"human-male","path":"characters/kits/human-male.glb","sole":-0.0095,"scale":1.0656},
+    const SPEC: &str = r#"{"kit":{"id":"human-male","path":"characters/kits/human-male.glb","sole":-0.0095,"top":1.8,"ancestry":"human","body":"male"},
         "parts":[["Hair_Long",true],["Body_Torso",false]],
         "materials":[{"name":"Skin","tint":[0.8,0.6,0.5],"texture":null},
                      {"name":"Eyes","tint":[1,1,1],"texture":"characters/kits/textures/eye-blue.png"}],
         "morph":null}"#;
 
-    const SPEC_FEMALE: &str = r#"{"kit":{"id":"human-female","path":"characters/kits/human-female.glb","sole":-0.004,"scale":1.0656},
+    const SPEC_FEMALE: &str = r#"{"kit":{"id":"human-female","path":"characters/kits/human-female.glb","sole":-0.004,"top":1.77,"ancestry":"human","body":"female"},
         "parts":[["Hair_Buns",true],["Body_Torso",false]],
         "materials":[{"name":"Skin","tint":[0.4,0.3,0.2],"texture":null}],
         "morph":null}"#;
+
+    #[test]
+    fn a_spec_names_the_glow_each_class_wears_in_each_hand_and_a_bad_one_is_none() {
+        let parse = |glows: &str| {
+            let json = SPEC.replacen(
+                "\"morph\":null",
+                &format!("\"morph\":null,\"glows\":{glows}"),
+                1,
+            );
+            Spec::parse(&json).unwrap()
+        };
+        let blade = Class::from_id("nightblade").unwrap();
+        let sword = Class::from_id("gladiator").unwrap();
+        assert!(Spec::parse(SPEC).unwrap().glows.is_empty());
+        let spec = parse(
+            r#"{"nightblade.main":"glow-crimson-oath","nightblade.off":"glow-rime-whisper",
+                "gladiator.main":"glow-hollow-star"}"#,
+        );
+        assert_eq!(spec.glow(blade, false), Some("glow-crimson-oath"));
+        assert_eq!(spec.glow(blade, true), Some("glow-rime-whisper"));
+        assert_eq!(spec.glow(sword, false), Some("glow-hollow-star"));
+        assert_eq!(spec.glow(sword, true), None);
+        // A bad weapon or id is left out; the look still stands.
+        let spec = parse(
+            r#"{"nightblade.both":"glow-crimson-oath","nobody.main":"glow-crimson-oath",
+                "nightblade.main":"Glow Crimson","nightblade.off":7,"gladiator.off":"glow-ember-temper"}"#,
+        );
+        assert_eq!(
+            spec.glows,
+            vec![(sword, true, "glow-ember-temper".to_owned())]
+        );
+        assert!(parse("[]").glows.is_empty());
+    }
 
     #[test]
     fn spec_parses_parts_materials_and_kit() {
@@ -760,7 +850,9 @@ mod tests {
             SPEC.replace("eye-blue.png", "../../eye.png"),
             SPEC.replace("eye-blue.png", "eye-blue.gif"),
             SPEC.replace("[0.8,0.6,0.5]", "[0.8,0.6]"),
-            SPEC.replace("1.0656", "0"),
+            SPEC.replace("\"top\":1.8", "\"top\":0"),
+            SPEC.replace("\"human\"", "7"),
+            SPEC.replace(",\"body\":\"male\"", ""),
             SPEC.replace("true]", "\"yes\"]"),
             "not json".into(),
         ] {
@@ -821,15 +913,65 @@ mod tests {
     }
 
     #[test]
-    fn kit_profiles_are_shared_and_use_one_scale() {
+    fn kit_profiles_are_shared_and_drawn_at_their_race_and_sex_height() {
         let spec = Spec::parse(SPEC).unwrap();
         let a = kit_profile(&spec.kit);
         assert!(std::ptr::eq(a, kit_profile(&spec.kit)));
         let transform = a.transform();
-        assert!((transform.scale.x - spec.kit.scale).abs() < 1e-4);
+        let crown = |kit: &KitRef, transform: Transform| {
+            transform.transform_point(Vec3::Y * kit.top).y
+                - transform.transform_point(Vec3::Y * kit.sole).y
+        };
+        // A man 6 ft, a woman 5 ft 8 in, whatever their kits' own heights.
+        assert!((crown(&spec.kit, transform) - 1.83).abs() < 1e-4);
+        let female = Spec::parse(SPEC_FEMALE).unwrap();
+        let her = kit_profile(&female.kit).transform();
+        assert!((crown(&female.kit, her) - 1.73).abs() < 1e-4);
         // Bare soles sit on the floor, like every other profile.
         assert!((transform.transform_point(Vec3::Y * spec.kit.sole).y - 0.01).abs() < 1e-4);
         assert_eq!(a.timing, QUATERNIUS_FEMALE.timing);
+        // A race without its own heights is drawn as tall as a human.
+        let elf = KitRef {
+            id: "elf-female".into(),
+            ancestry: "elf".into(),
+            ..female.kit.clone()
+        };
+        assert!((crown(&elf, kit_profile(&elf).transform()) - 1.73).abs() < 1e-4);
+    }
+
+    /// Every shipped kit, measured as built (its kit.json's sole and top),
+    /// is drawn exactly its `[body.heights]` entry tall, within 1 cm.
+    #[test]
+    fn every_shipped_kit_is_drawn_its_table_height() {
+        let registry = crate::spell_vfx::registry::Registry::embedded();
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/characters/kits");
+        let mut kits = 0;
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let manifest = entry.unwrap().path().join("kit.json");
+            let Ok(text) = std::fs::read_to_string(&manifest) else {
+                continue;
+            };
+            let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let spec = serde_json::json!({ "kit": value, "parts": [], "materials": [] });
+            let kit = Spec::from_value(&spec).unwrap().kit;
+            let transform = kit_profile(&kit).transform();
+            let drawn = transform.transform_point(Vec3::Y * kit.top).y
+                - transform.transform_point(Vec3::Y * kit.sole).y;
+            let wanted = registry.height(&kit.ancestry, &kit.body);
+            assert!(
+                (drawn - wanted).abs() < 0.01,
+                "{}: {drawn} m, not {wanted}",
+                kit.id
+            );
+            let feet_and_inches = if kit.body == "female" { 1.73 } else { 1.83 };
+            assert!(
+                (drawn - feet_and_inches).abs() < 0.01,
+                "{}: {drawn} m",
+                kit.id
+            );
+            kits += 1;
+        }
+        assert!(kits >= 4, "{kits} kits");
     }
 
     #[test]
@@ -842,10 +984,13 @@ mod tests {
         assert_eq!(open.pitch, crate::camera::PITCH_LIMIT);
         let below = Preview::from_values(Some(1.0), None, None, Some(-9.0));
         assert_eq!(below.pitch, -crate::camera::PITCH_LIMIT);
-        let body = open.framing();
+        let body = open.framing(1.0);
         open.shown_zoom = 1.0;
-        let face = open.framing();
+        let face = open.framing(1.0);
         assert!(face.0 > body.0 && face.1 < body.1);
+        // A shorter body's face is framed lower, by its height.
+        let short = open.framing(0.9);
+        assert!((short.0 - face.0 * 0.9).abs() < 1e-5 && short.1 == face.1);
     }
 
     #[test]

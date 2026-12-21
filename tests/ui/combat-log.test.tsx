@@ -1,5 +1,5 @@
 // The combat log panel and the death recap (ADR 0123): opened by their keys,
-// filtered, three heights, the recap opening on the player's own death,
+// filtered, three heights, the recap opened by hand (never by a death),
 // dismissed and reopened, and listed on the scoreboard.
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -124,7 +124,7 @@ it("opens with its key, shows readable lines, filters and changes height", async
   expect(panel()).toBeNull();
 });
 
-it("opens the recap on the player's death, dismisses it and reopens it with its key", async () => {
+it("never opens the recap on the player's death; its key opens it and Dismiss closes it", async () => {
   render(
     <>
       <DeathRecap />
@@ -132,6 +132,10 @@ it("opens the recap on the player's death, dismisses it and reopens it with its 
     </>,
   );
   feed([hit, heal, died, cleared]);
+  // Falling (and so losing a match) pops nothing up (2v2 playtest, 2026-12-21).
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(recapShown.get()).toBeNull();
+  act(() => dispatch("deathRecap"));
   const recap = screen.getByRole("dialog", { name: "You died" });
   expect(recap.textContent).toContain(`Killing blow: ${name("rift_bolt")} (Enemy Bot) for 2,400`);
   expect(recap.textContent).toContain("Damage taken2,400");
@@ -187,6 +191,7 @@ it("draws only the newest lines and hides while the layout, quick binding or a c
 it("works a recap out once as it opens, and times deaths from the gates opening", () => {
   render(<DeathRecaps />);
   feed([hit, died]);
+  act(() => dispatch("deathRecap"));
   const opened = shownRecap.get();
   expect(opened?.id).toBe(died.id);
   // Later events leave the open recap as it was.

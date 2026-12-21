@@ -8,6 +8,7 @@ import {
   type NameplateStyle,
   type TargetHighlight,
 } from "../../domain/units/nameplate-style";
+import { NAME_SIZE } from "../../domain/preferences/schema";
 import { updateConfig, useConfigSelector } from "../../state/config";
 import { Check, Group, Row } from "./controls";
 
@@ -15,6 +16,9 @@ export function NameplateSettings() {
   const preferences = useConfigSelector((c) => c.nameplates);
   const keys = useConfigSelector((c) => c.bindings);
   const style = useConfigSelector((c) => c.nameplateStyle);
+  const names = useConfigSelector((c) => c.unitNames);
+  const setNames = (next: Partial<typeof names>) =>
+    updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, ...next } }));
   const set = (next: Partial<NameplateStyle>) =>
     updateConfig((c) => ({ ...c, nameplateStyle: { ...c.nameplateStyle, ...next } }));
   const toggle = (action: string) => {
@@ -42,10 +46,36 @@ export function NameplateSettings() {
           onChange={(checked) => setNameplates("friendly", checked)}
         />
       </Group>
+      <Group
+        title="Names"
+        description="Names and titles over characters' heads, in their side's colour. Saved with this interface profile."
+      >
+        <Check label="Show my own name" checked={names.own} onChange={(own) => setNames({ own })} />
+        <Check
+          label="Show other characters' names"
+          checked={names.others}
+          onChange={(others) => setNames({ others })}
+        />
+        <Row
+          label="Name size"
+          hint="Names keep their size beside the body as the camera moves; this sets how large."
+          value={`${Math.round(names.size * 100)}%`}
+        >
+          <input
+            type="range"
+            min={NAME_SIZE.min}
+            max={NAME_SIZE.max}
+            step={NAME_SIZE.step}
+            value={names.size}
+            aria-valuetext={`${Math.round(names.size * 100)} percent`}
+            onChange={(e) => setNames({ size: Number(e.target.value) })}
+          />
+        </Row>
+      </Group>
       <Group title="Size and overlap">
         <Row
           label="Nameplate scale"
-          hint="On top of the interface scale."
+          hint="Nameplates keep their size beside the body as the camera moves; this sets how large."
           value={`${Math.round(style.scale * 100)}%`}
         >
           <input

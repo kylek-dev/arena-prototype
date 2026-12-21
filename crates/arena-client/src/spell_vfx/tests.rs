@@ -53,6 +53,7 @@ fn drawn() -> Drawn {
             )),
         ],
         Vec::new(),
+        Vec::new(),
     )
 }
 
@@ -704,6 +705,7 @@ fn a_blow_shows_the_batch_then_hides_it_when_every_effect_is_done() {
         .init_resource::<Assets<StandardMaterial>>()
         .init_resource::<Practice>()
         .init_resource::<crate::startup::State>()
+        .init_resource::<crate::stature::Statures>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_millis(50),
         ))
@@ -2640,6 +2642,7 @@ fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
             .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
             .collect(),
         Vec::new(),
+        Vec::new(),
     );
     let motes_drawn = |practice: &mut Practice, drawn: &mut Drawn| {
         let mut out = Geometry::default();
@@ -2862,6 +2865,7 @@ fn drawn_at(arena: &Arena) -> Drawn {
             .iter()
             .map(|fighter| Some(GlobalTransform::from_translation(world(fighter.position))))
             .collect(),
+        Vec::new(),
         Vec::new(),
     )
 }

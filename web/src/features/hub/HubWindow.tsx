@@ -2,6 +2,7 @@ import { inMatch as inMatchOf } from "../../domain/network";
 import { Button } from "@radix-ui/themes";
 import { useEffect, useMemo } from "react";
 import { invitable } from "../../domain/friends";
+import { titledName } from "../../domain/cosmetics";
 import { OUT_OF_HUB, hubNoticeText } from "../../domain/hub";
 import { IDLE_QUEUE } from "../../domain/matchmaking";
 import { LOADING_ACCOUNT } from "../../runtime/account";
@@ -26,7 +27,7 @@ const NO_LIST = createStore(NO_FRIENDS);
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
 /** Someone else in this hub world, as the world server relays them. */
-type HubPlayer = { id: string; handle: string; admin: boolean };
+type HubPlayer = { id: string; handle: string; name: string; admin: boolean };
 
 /** H: the other players in this hub world (ADR 0057), by name, each with
  * Whisper and Invite to group (friends who are on), Add friend (others) and
@@ -49,8 +50,14 @@ export function HubWindow() {
     () =>
       (roster ?? [])
         .filter((unit) => unit.tag.startsWith("Team") && unit.handle)
-        .map((unit) => ({ id: unit.id, handle: unit.handle as string, admin: !!unit.admin }))
-        .sort((a, b) => a.handle.localeCompare(b.handle)),
+        .map((unit) => ({
+          id: unit.id,
+          handle: unit.handle as string,
+          // The display name (ADR 0151), with its title.
+          name: titledName(unit.name, unit.title),
+          admin: !!unit.admin,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name) || a.handle.localeCompare(b.handle)),
     [roster],
   );
   // Friends decide what the menus offer: read the list when the window opens.
@@ -110,7 +117,12 @@ export function HubWindow() {
               {players.map((player) => {
                 const menu = actions(player);
                 return (
-                  <Row key={player.id} handle={player.handle} status="In the hub">
+                  <Row
+                    key={player.id}
+                    handle={player.handle}
+                    name={player.name}
+                    status="In the hub"
+                  >
                     {menu.length > 0 && <RowMenu handle={player.handle} actions={menu} />}
                   </Row>
                 );

@@ -14,8 +14,9 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use arena_protocol::{
-    ErrorCode, FighterState, InputFrame, Member, PROTOCOL_VERSION, RULES_VERSION, ServerMessage,
-    Snapshot, Tags, TickEvent, Welcome, WireAppearance, WireEvent, WireOrder, WireSlot,
+    Cosmetics, ErrorCode, FighterState, InputFrame, Member, PROTOCOL_VERSION, RULES_VERSION,
+    ServerMessage, Snapshot, Tags, TickEvent, Welcome, WireAppearance, WireEvent, WireOrder,
+    WireSlot,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
@@ -121,6 +122,10 @@ struct Player {
     look_changed_at: Option<u64>,
     /// A look sent within the cooldown, relayed once it is over.
     look_waiting: Option<WireAppearance>,
+    /// The world clock of their last cosmetics change (ADR 0151), if any.
+    style_changed_at: Option<u64>,
+    /// Cosmetics sent within the cooldown, relayed once it is over.
+    style_waiting: Option<Cosmetics>,
 }
 
 /// Ticks between a hub player's class changes (ADR 0128): one second.
@@ -293,6 +298,26 @@ impl World {
         appearance: Option<WireAppearance>,
         class: Option<arena_sim::classes::Class>,
     ) -> Vec<Out> {
+        self.attach_styled(player, conn, handle, tags, appearance, class, None)
+    }
+
+    /// [`Self::attach`] with the ticket's cosmetics (ADR 0151): a
+    /// newcomer's `Member` carries them, and a player taking their place
+    /// back shows the ones the newer ticket signed, as a look change
+    /// (`None` keeps those shown).
+    #[allow(clippy::too_many_arguments)]
+    pub fn attach_styled(
+        &mut self,
+        player: u64,
+        conn: ConnId,
+        handle: Option<arena_protocol::Handle>,
+        tags: Tags,
+        appearance: Option<WireAppearance>,
+        class: Option<arena_sim::classes::Class>,
+        cosmetics: Option<Cosmetics>,
+    ) -> Vec<Out> {
+        // Valid by the ticket's check; never shown otherwise.
+        let cosmetics = cosmetics.filter(Cosmetics::is_valid);
         if self.ended {
             return vec![Out::Close {
                 conn,
@@ -340,6 +365,10 @@ impl World {
                 if let Some(look) = appearance {
                     out.extend(self.choose_look(index, look, Some(conn)));
                 }
+                // And so are other cosmetics (ADR 0151).
+                if let Some(cosmetics) = cosmetics {
+                    out.extend(self.choose_style(index, cosmetics, Some(conn)));
+                }
                 index
             }
             None => {
@@ -358,6 +387,7 @@ impl World {
                     handle,
                     tags,
                     appearance,
+                    cosmetics: cosmetics.unwrap_or_default(),
                 };
                 self.players.push(Player {
                     id: player,
@@ -377,6 +407,8 @@ impl World {
                     class_waiting: None,
                     look_changed_at: None,
                     look_waiting: None,
+                    style_changed_at: None,
+                    style_waiting: None,
                 });
                 // An arrival joins as the class it chose (ADR 0128), or
                 // the player default when it names none (slice 4.1), seen
@@ -562,13 +594,71 @@ impl World {
     }
 
     /// Looks whose cooldown is over are relayed (before the tick's
-    /// snapshots, so the `Member` arrives first).
+    /// snapshots, so the `Member` arrives first), and cosmetics likewise.
     fn relay_waiting_looks(&mut self, out: &mut Vec<Out>) {
         for index in 0..self.players.len() {
             if let Some(look) = self.players[index].look_waiting.take() {
                 out.extend(self.choose_look(index, look, None));
             }
+            if let Some(cosmetics) = self.players[index].style_waiting.take() {
+                out.extend(self.choose_style(index, cosmetics, None));
+            }
         }
+    }
+
+    /// The connection's player's cosmetics changed (ADR 0151; from a fresh
+    /// ticket the connection verified for this world and player): their
+    /// `Member` entry takes them and everyone who may see them hears it at
+    /// once, or once the look cooldown since their last change is over
+    /// (the latest winning), as a look change. Ignored for a replaced
+    /// connection or the cosmetics already shown.
+    pub fn restyle(&mut self, conn: ConnId, cosmetics: Cosmetics) -> Vec<Out> {
+        let Some(index) = self.players.iter().position(|p| p.conn == Some(conn)) else {
+            return Vec::new();
+        };
+        if !cosmetics.is_valid() {
+            return Vec::new();
+        }
+        self.choose_style(index, cosmetics, None)
+    }
+
+    /// Player `index` shows `cosmetics`: relayed now (to everyone who may
+    /// see them but `skip`), or once the cooldown of their last change is
+    /// over.
+    fn choose_style(
+        &mut self,
+        index: usize,
+        cosmetics: Cosmetics,
+        skip: Option<ConnId>,
+    ) -> Vec<Out> {
+        let clock = self.clock;
+        let cooldown = self.limits.look_cooldown;
+        let player = &mut self.players[index];
+        if player.member.cosmetics == cosmetics {
+            player.style_waiting = None;
+            return Vec::new();
+        }
+        if player
+            .style_changed_at
+            .is_some_and(|at| clock.saturating_sub(at) < cooldown)
+        {
+            player.style_waiting = Some(cosmetics);
+            return Vec::new();
+        }
+        player.style_waiting = None;
+        player.style_changed_at = Some(clock);
+        player.member.cosmetics = cosmetics;
+        let (id, member) = (player.id, player.member.clone());
+        self.players
+            .iter()
+            .filter(|other| !self.blocked(other.id, id))
+            .filter_map(|other| other.conn)
+            .filter(|&to| Some(to) != skip)
+            .map(|to| Out::Send {
+                conn: to,
+                message: ServerMessage::Member(Box::new(member.clone())),
+            })
+            .collect()
     }
 
     /// Class choices whose cooldown is over apply (before the tick's inputs).

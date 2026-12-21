@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CastEnd } from "../../web/src/bridge/snapshot";
 import type { Entity } from "../../web/src/domain/units/selection";
 import { PlayerCastBar } from "../../web/src/features/cast-bar/PlayerCastBar";
+import { TRAIL_MS } from "../../web/src/features/unit-frames/health-effects";
 import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
 import { DEFAULT_ALERTS } from "../../web/src/domain/units/alerts";
 const LOW_HEALTH = DEFAULT_ALERTS.lowHealth.threshold / 100;
@@ -130,10 +131,23 @@ it("leaves a draining trail for health just lost and a wave for health gained", 
   rerender(<UnitFrame role="target" unit={unit({ health: 50 })} />);
   const trail = container.querySelector<HTMLElement>(".health-trail")!;
   expect([trail.style.left, trail.style.width]).toEqual(["50%", "30%"]);
-  // A second hit while it drains extends it from the first loss.
+  // A second hit while it drains leaves its own trail beside the first;
+  // each goes on its own clock (2026-12-22).
+  act(() => vi.advanceTimersByTime(TRAIL_MS / 2));
   rerender(<UnitFrame role="target" unit={unit({ health: 40 })} />);
-  const again = container.querySelector<HTMLElement>(".health-trail")!;
-  expect([again.style.left, again.style.width]).toEqual(["40%", "40%"]);
+  const both = [...container.querySelectorAll<HTMLElement>(".health-trail")];
+  expect(both.map((t) => [t.style.left, t.style.width])).toEqual([
+    ["50%", "30%"],
+    ["40%", "10%"],
+  ]);
+  act(() => vi.advanceTimersByTime(TRAIL_MS / 2));
+  const second = [...container.querySelectorAll<HTMLElement>(".health-trail")];
+  expect(second.map((t) => [t.style.left, t.style.width])).toEqual([["40%", "10%"]]);
+  // Gone by the timer even where no animation ends (reduced motion).
+  act(() => vi.advanceTimersByTime(TRAIL_MS / 2));
+  expect(container.querySelector(".health-trail")).toBeNull();
+  rerender(<UnitFrame role="target" unit={unit({ health: 30 })} />);
+  expect(container.querySelector(".health-trail")).toBeTruthy();
 
   rerender(<UnitFrame role="target" unit={unit({ health: 70 })} />);
   expect(container.querySelector(".health-trail")).toBeNull();

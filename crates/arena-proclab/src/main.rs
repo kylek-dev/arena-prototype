@@ -33,7 +33,8 @@
 //! enemy casts it, at the viewer's ally in the same place) and `--back 12`
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
-//! female kit; `--camera front|side|back|face` goes along with it. `--stances`
+//! female kit, and `--female-struck` the one its spell strikes (to see an
+//! effect on her body); `--camera front|side|back|face` goes along with it, and `--camera blade` frames its hands and weapons close. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
 //! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
 //! swings at an enemy in reach, standing and then running round it. The assets
@@ -158,6 +159,7 @@ impl Options {
                 "--stances" => options.staging.stances = true,
                 "--fight" => options.staging.fight = true,
                 "--female" => options.staging.female = true,
+                "--female-struck" => options.staging.female_struck = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),
@@ -176,8 +178,9 @@ impl Options {
                         "side" => View::Side,
                         "back" => View::Back,
                         "face" => View::Face,
+                        "blade" => View::Blade,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|front|side|back|face, not `{other}`"
+                            "--camera game|close|impact|around|front|side|back|face|blade, not `{other}`"
                         )),
                     }
                 }
@@ -284,6 +287,9 @@ fn main() -> AppExit {
         });
     }
     if let Some(scene) = &options.client {
+        if let Some(code) = gpu::relaunch(options.gpu.as_deref(), true) {
+            std::process::exit(code);
+        }
         // The game itself, lit and drawn by the client's own code.
         arena_client::still::run(arena_client::still::Shot {
             out: options

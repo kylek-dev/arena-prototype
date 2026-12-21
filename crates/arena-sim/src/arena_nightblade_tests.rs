@@ -2089,3 +2089,124 @@ fn finishers_give_back_energy_by_the_dread_they_spend() {
         );
     }
 }
+
+/// Draw the Veil pressed in its own Veil (ADR 0146): refused as not ready
+/// before the toggle's wait, then it leaves the Veil the way a cancel does
+/// and waits the toggle's cooldown, in place of its combat cooldown; after
+/// that it draws the Veil again.
+#[test]
+fn pressed_again_the_veil_is_left_after_its_wait_and_waits_its_toggle_cooldown() {
+    let veil_spell = spell("draw_the_veil");
+    let toggle = veil_spell.spell().toggle.expect("the Veil toggles");
+    let combat_cooldown = veil_spell.spell().combat_cooldown_ticks.unwrap();
+    assert!(toggle.cooldown_ticks < combat_cooldown);
+    let press = |arena: &mut Arena| {
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: veil_spell,
+            target: Some(0),
+        }])
+    };
+    let age = |arena: &Arena| own_stealth_age(&arena.fighters[0], 0, veil_spell).unwrap();
+    // Struck a moment ago: in combat, so the Veil costs its combat cooldown.
+    let mut arena = duel(1);
+    cast(&mut arena, 1, "test_cleave", 0);
+    assert!(arena.fighters[0].tempo.in_combat());
+    veil(&mut arena);
+    assert!(arena.fighters[0].cooldowns[veil_spell.index()] + 1 >= combat_cooldown);
+    assert!(arena.fighters[0].toggles_off(0, veil_spell));
+    // Half the wait: refused as not ready, still veiled.
+    let wait = toggle.after_ticks / 2 - age(&arena);
+    idle(&mut arena, wait);
+    assert!(age(&arena) < toggle.after_ticks);
+    assert_eq!(
+        arena.can_cast(0, veil_spell, Some(0)),
+        Err(Rejection::Cooldown)
+    );
+    assert_eq!(rejected(&press(&mut arena)), Some(Rejection::Cooldown));
+    assert!(stealthed(&arena));
+    // The whole wait: the press leaves the Veil, as a cancel.
+    let wait = toggle.after_ticks - age(&arena);
+    idle(&mut arena, wait);
+    assert_eq!(age(&arena), toggle.after_ticks);
+    assert_eq!(arena.can_cast(0, veil_spell, Some(0)), Ok(()));
+    let events = press(&mut arena);
+    assert_eq!(rejected(&events), None, "{events:?}");
+    assert!(!stealthed(&arena));
+    assert!(events.iter().any(|event| matches!(
+        *event,
+        ArenaEvent::AuraRemoved {
+            target: 0,
+            spell: s,
+            reason: AuraRemoval::Cancelled,
+            ..
+        } if s == veil_spell
+    )));
+    // Its toggle cooldown, not the combat cooldown.
+    let left = arena.fighters[0].cooldowns[veil_spell.index()];
+    assert!(left <= toggle.cooldown_ticks && left + 1 >= toggle.cooldown_ticks);
+    assert_eq!(rejected(&press(&mut arena)), Some(Rejection::Cooldown));
+    // Once it has waited, it draws the Veil again.
+    let wait = arena.fighters[0].cooldowns[veil_spell.index()];
+    idle(&mut arena, wait);
+    arena.fighters[0].gcd_remaining = 0;
+    assert_eq!(rejected(&press(&mut arena)), None);
+    assert!(stealthed(&arena));
+}
+
+/// However else the Veil ends (ADR 0146 amended, the user's word of
+/// 2026-12-21): broken by a blow, cancelled with a right-click or run out
+/// in combat, the Veil then waits its toggle cooldown, never its combat
+/// cooldown.
+#[test]
+fn a_veil_ended_any_other_way_waits_its_toggle_cooldown() {
+    let veil_spell = spell("draw_the_veil");
+    let toggle = veil_spell.spell().toggle.expect("the Veil toggles");
+    let (rules, combat_ticks, _) = veil_rules();
+    let combat_cooldown = veil_spell.spell().combat_cooldown_ticks.unwrap();
+    assert!(toggle.cooldown_ticks < combat_cooldown);
+    let waits_toggle = |arena: &Arena| {
+        let left = arena.fighters[0].cooldowns[veil_spell.index()];
+        assert!(
+            left <= toggle.cooldown_ticks && left + 1 >= toggle.cooldown_ticks,
+            "{left}"
+        );
+    };
+    let in_combat_veil = || {
+        let mut arena = duel(1);
+        cast(&mut arena, 1, "test_cleave", 0);
+        veil(&mut arena);
+        assert!(arena.fighters[0].cooldowns[veil_spell.index()] + 1 >= combat_cooldown);
+        arena
+    };
+    // Broken by a blow once its grace is over.
+    let mut arena = in_combat_veil();
+    idle(&mut arena, rules.grace_ticks + 1);
+    cast(&mut arena, 1, "test_kick", 0);
+    assert!(!stealthed(&arena), "the blow broke it");
+    waits_toggle(&arena);
+    // Cancelled with a right-click.
+    let mut arena = in_combat_veil();
+    let mut slots = vec![ActorInput::default(); arena.fighters.len()];
+    slots[0].cancel_aura = Some(veil_spell);
+    arena.advance(&slots);
+    assert!(!stealthed(&arena), "cancelled");
+    waits_toggle(&arena);
+    // Run out in combat.
+    let mut arena = in_combat_veil();
+    let mut ticks = 0;
+    while stealthed(&arena) {
+        assert!(ticks <= combat_ticks + 1, "it runs out");
+        idle(&mut arena, 1);
+        ticks += 1;
+    }
+    waits_toggle(&arena);
+    // Out of combat too, where it has no cooldown of its own.
+    let mut arena = duel(1);
+    veil(&mut arena);
+    let mut slots = vec![ActorInput::default(); arena.fighters.len()];
+    slots[0].cancel_aura = Some(veil_spell);
+    arena.advance(&slots);
+    assert!(!stealthed(&arena));
+    waits_toggle(&arena);
+}

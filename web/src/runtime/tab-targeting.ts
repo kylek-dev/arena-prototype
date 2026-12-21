@@ -11,15 +11,11 @@ import {
 import { engine, focus } from "../state/session";
 import { interactEntity, unitRoster } from "./commands";
 
-/** The living enemies, with where they stand when the engine says so:
- * the players, then the enemy summons and companions that may be targeted
- * (ADR 0111), ranked after them. */
+/** The living enemy players, with where they stand when the engine says
+ * so. Summons and companions are never tabbed to (the user, 2026-12-21;
+ * ADR 0111 amended): a click still targets one. */
 function enemies(s: Snapshot): (Entity & { x?: number; z?: number; rank?: number })[] {
-  const roster = unitRoster(s, focus.get());
-  const summons = (roster.summons ?? [])
-    .filter((unit) => !unit.friendly && !unit.untargetable)
-    .map((unit) => ({ ...unit, rank: 1 }));
-  return [...roster.opponents, ...summons].filter((unit) => unit.health > 0);
+  return unitRoster(s, focus.get()).opponents.filter((unit) => unit.health > 0);
 }
 
 function view(s: Snapshot): TabView {
@@ -38,7 +34,8 @@ function candidates(s: Snapshot): TabCandidate[] | null {
 }
 
 /** Tab (`step` 1) or Shift+Tab (`step` −1): the next or previous enemy in
- * the cone in front of the camera (see `domain/units/tab-targeting.ts`). */
+ * the cone in front of the camera, else in range around the player (see
+ * `domain/units/tab-targeting.ts`). Whether it asked for a new target. */
 export function tabTarget(s: Snapshot, step: 1 | -1) {
   const current = unitRoster(s, focus.get()).target?.id ?? null;
   const placed = candidates(s);
@@ -48,7 +45,19 @@ export function tabTarget(s: Snapshot, step: 1 | -1) {
     const ids = enemies(s).map((unit) => unit.id);
     id = step > 0 ? nextTarget(ids, current) : previousId(ids, current);
   }
-  if (id && id !== current) interactEntity(id, "target");
+  if (!id || id === current) return false;
+  interactEntity(id, "target");
+  return true;
+}
+
+/** Before a harmful spell (an "Enemy" one): without a living enemy
+ * targeted (none, a dead one or a friend), targets one as Tab does, so the
+ * press casts at it. Whether it asked for a new target; the engine applies
+ * it before the cast on the same input frame. */
+export function targetEnemyFor(s: Snapshot) {
+  const target = unitRoster(s, focus.get()).target;
+  if (target && enemies(s).some((unit) => unit.id === target.id)) return false;
+  return tabTarget(s, 1);
 }
 
 function previousId(ids: string[], current: string | null) {

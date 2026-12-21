@@ -161,67 +161,72 @@ function ScoreboardModal({
           </div>
         </header>
 
-        <div className="scoreboard-table-wrap">
-          <table className="scoreboard-table">
-            <thead>
-              <tr>
-                <th scope="col" className="scoreboard-player-col">
-                  Player
-                </th>
-                {SCOREBOARD_COLUMNS.map((column) => {
-                  const active = sort.key === column.key;
-                  const ariaSort = active
-                    ? sort.direction === "desc"
-                      ? "descending"
-                      : "ascending"
-                    : "none";
-                  return (
-                    <th
-                      key={column.key}
-                      scope="col"
-                      className={`scoreboard-stat-col${active ? " active" : ""}`}
-                      aria-sort={ariaSort}
-                    >
-                      <button
-                        type="button"
-                        className="scoreboard-sort-button"
-                        aria-label={`Sort by ${column.label}`}
-                        onClick={() =>
-                          setSort((current) => toggleScoreboardSort(current, column.key))
-                        }
+        {/* Everything that can grow after the board opens (death recaps, a
+            reward arriving late) scrolls here: the footer's buttons never
+            move (the user, 2026-12-21). */}
+        <div className="scoreboard-body">
+          <div className="scoreboard-table-wrap">
+            <table className="scoreboard-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="scoreboard-player-col">
+                    Player
+                  </th>
+                  {SCOREBOARD_COLUMNS.map((column) => {
+                    const active = sort.key === column.key;
+                    const ariaSort = active
+                      ? sort.direction === "desc"
+                        ? "descending"
+                        : "ascending"
+                      : "none";
+                    return (
+                      <th
+                        key={column.key}
+                        scope="col"
+                        className={`scoreboard-stat-col${active ? " active" : ""}`}
+                        aria-sort={ariaSort}
                       >
-                        <span className="scoreboard-col-full">{column.label}</span>
-                        <span className="scoreboard-col-short" aria-hidden="true">
-                          {column.shortLabel}
-                        </span>
-                        <span className="scoreboard-sort-indicator" aria-hidden="true">
-                          {active ? (sort.direction === "desc" ? "↓" : "↑") : ""}
-                        </span>
-                      </button>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <TeamRows
-              title={board.spectating ? "Team A" : "Your team"}
-              tone="allies"
-              rows={board.allies}
-              totals={board.allyTotals}
-              sort={sort}
-            />
-            <TeamRows
-              title={board.spectating ? "Team B" : "Opponents"}
-              tone="opponents"
-              rows={board.opponents}
-              totals={board.opponentTotals}
-              sort={sort}
-            />
-          </table>
-        </div>
+                        <button
+                          type="button"
+                          className="scoreboard-sort-button"
+                          aria-label={`Sort by ${column.label}`}
+                          onClick={() =>
+                            setSort((current) => toggleScoreboardSort(current, column.key))
+                          }
+                        >
+                          <span className="scoreboard-col-full">{column.label}</span>
+                          <span className="scoreboard-col-short" aria-hidden="true">
+                            {column.shortLabel}
+                          </span>
+                          <span className="scoreboard-sort-indicator" aria-hidden="true">
+                            {active ? (sort.direction === "desc" ? "↓" : "↑") : ""}
+                          </span>
+                        </button>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <TeamRows
+                title={board.spectating ? "Team A" : "Your team"}
+                tone="allies"
+                rows={board.allies}
+                totals={board.allyTotals}
+                sort={sort}
+              />
+              <TeamRows
+                title={board.spectating ? "Team B" : "Opponents"}
+                tone="opponents"
+                rows={board.opponents}
+                totals={board.opponentTotals}
+                sort={sort}
+              />
+            </table>
+          </div>
 
-        <DeathRecaps />
-        {rewarded && <Rewards reward={rewarded} />}
+          <DeathRecaps />
+          {rewarded && <Rewards reward={rewarded} />}
+        </div>
 
         <footer className="scoreboard-footer">
           {queueAction.hint && (

@@ -1,3 +1,4 @@
+import { clearInventory, loadInventory } from "../state/inventory";
 import { adaptSnapshot, needsImmediateDelivery } from "../bridge/snapshot";
 import { loadEngine } from "../bridge/loader";
 import { readGraphics } from "../state/graphics";
@@ -51,7 +52,14 @@ import { browserSocial, followAccount } from "./social";
 import { installSystemEvents } from "./system-events";
 import { installTelemetry } from "./telemetry";
 import { installAudio } from "./audio";
-import { matchQueue, networkLink, remoteHandles, remoteTags } from "../state/network";
+import {
+  matchQueue,
+  networkLink,
+  remoteCosmetics,
+  remoteHandles,
+  remoteTags,
+} from "../state/network";
+import { parseCosmetics, withCosmetics } from "../domain/cosmetics";
 import { parseHandles, parseTags, withHandles, withTags } from "../domain/handles";
 import { clearPostMatchScoreboard, syncPostMatchScoreboard } from "../state/scoreboard";
 export function startRuntime(canvas: HTMLCanvasElement) {
@@ -100,6 +108,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     () => {
       if (link.state.get().world) link.leave();
     },
+    // A new display name, title or glow shows in the world at once.
+    (ticket) => link.restyle(ticket),
   );
   matchQueue.set(queue);
   // Who is logged in, if this door offers login (ADR 0055).
@@ -108,6 +118,18 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const friends = browserFriends();
   friendsService.set(friends);
   const stopSocial = followAccount(account, queue, friends, browserSocial());
+  // The weapon glows the account wears show on its fighter (ADR 0150):
+  // read the inventory on logging in, forget it on logging out.
+  let inventoryOf: string | null = null;
+  const followInventory = () => {
+    const who = account.state.get().me?.account ?? null;
+    if (who === inventoryOf) return;
+    inventoryOf = who;
+    if (who === null) clearInventory();
+    else void loadInventory();
+  };
+  const stopInventory = account.state.subscribe(followInventory);
+  followInventory();
   const stopSystem = installSystemEvents(queue, friends, engine, link.state);
   void account.refresh();
   const stopPartyLinks = installPartyLinks(queue);
@@ -137,6 +159,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onAppearances,
     onHandles: (raw) => remoteHandles.set(parseHandles(raw)),
     onTags: (raw) => remoteTags.set(parseTags(raw)),
+    onCosmetics: (raw) => remoteCosmetics.set(parseCosmetics(raw)),
     readInput: router.sample,
     readHover: unitHover.read,
     readGraphics,
@@ -148,13 +171,15 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onMapStatus,
     onAudioSetup: sound.onAudioSetup,
     onAudio: sound.onAudio,
-    onFocusUnit: (tag) => interactUnit(tag, "focus"),
+    // A right-click on a unit's body interacts with it (ADR 0146).
+    onInteractUnit: (tag) => interactUnit(tag, "interact"),
     onState(raw) {
       try {
-        // Fighters are named by their relayed handles in a network match.
-        const next = withTags(
-            withHandles(adaptSnapshot(raw), remoteHandles.get()),
-            remoteTags.get(),
+        // Fighters are named by their relayed handles in a network match,
+        // and shown by their display names and titles (ADR 0151).
+        const next = withCosmetics(
+            withTags(withHandles(adaptSnapshot(raw), remoteHandles.get()), remoteTags.get()),
+            remoteCosmetics.get(),
           ),
           previous = engine.get();
         recordState(next.frames);
@@ -216,6 +241,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     matchQueue.set(null);
     stopSystem();
     stopSocial();
+    stopInventory();
     stopAccount();
     accountService.set(null);
     friendsService.set(null);
@@ -224,6 +250,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     remoteAppearances.set(null);
     remoteHandles.set(null);
     remoteTags.set(null);
+    remoteCosmetics.set(null);
     clearPostMatchScoreboard();
     clearCombatLog();
     customLobbyVisible.set(false);

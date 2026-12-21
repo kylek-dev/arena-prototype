@@ -246,7 +246,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 49;
+export const PROTOCOL_VERSION = 51;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -272,7 +272,8 @@ function varint(value: number): number[] {
   return bytes;
 }
 
-const MAX_CLIENT_FRAME = 1024;
+/** Must match `arena_protocol::MAX_CLIENT_FRAME`. */
+const MAX_CLIENT_FRAME = 2048;
 
 function encodeAsciiString(value: string): number[] {
   const bytes = varint(value.length);
@@ -348,6 +349,16 @@ export function encodeSetLook(look: Appearance): Uint8Array | null {
   return new Uint8Array([4, ...encoded]);
 }
 
+/** `ClientMessage::Restyle { ticket }` (variant 5, protocol 51, ADR 0151):
+ * a fresh hub ticket from the door after the player changed their display
+ * name, title or weapon glows, so the world shows them at once. `null` for
+ * a ticket that is not hex or would not fit. */
+export function encodeRestyle(ticketHex: string): Uint8Array | null {
+  if (!isTicketHex(ticketHex)) return null;
+  const ticket = (ticketHex.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16));
+  return new Uint8Array([5, ...varint(ticket.length), ...ticket]);
+}
+
 /** The code of a `ServerMessage::Error` frame, or null for any other frame. */
 export function serverError(frame: Uint8Array): string | null {
   return frame.length === 2 && frame[0] === 3 ? (ERROR_CODES[frame[1]] ?? null) : null;
@@ -371,6 +382,12 @@ export function isHandles(frame: Uint8Array) {
 /** Whether a frame is the server's `Tags` relay (variant 6). */
 export function isTags(frame: Uint8Array) {
   return frame.length > 0 && frame[0] === 6;
+}
+
+/** Whether a frame is the server's `Cosmetics` relay (variant 12, ADR
+ * 0151): display names, titles and weapon glows per seat. */
+export function isCosmetics(frame: Uint8Array) {
+  return frame.length > 0 && frame[0] === 12;
 }
 /** A match's pre-round countdown (`ServerMessage::Countdown`, variant 10,
  * ADR 0061): kept when the queue overflows, as it is sent once. */
@@ -397,7 +414,18 @@ export function backoffMs(attempt: number) {
   return Math.min(500 * 2 ** Math.max(0, Math.floor(attempt)), 8000);
 }
 
-const MAX_TICKET_HEX = 1024;
+/** Must match `arena_protocol::MAX_TICKET` (bytes), as hex. */
+const MAX_TICKET_HEX = 2560;
+/** A ticket as the door writes it: hex, whole bytes, within the limit. */
+export function isTicketHex(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_TICKET_HEX &&
+    value.length % 2 === 0 &&
+    /^[0-9a-f]+$/i.test(value)
+  );
+}
 export function parseTicket(value: unknown): MatchTicket | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
@@ -410,13 +438,7 @@ export function parseTicket(value: unknown): MatchTicket | null {
     return null;
   }
   if (url.protocol !== "ws:" && url.protocol !== "wss:") return null;
-  if (
-    v.ticket.length === 0 ||
-    v.ticket.length > MAX_TICKET_HEX ||
-    v.ticket.length % 2 !== 0 ||
-    !/^[0-9a-f]+$/i.test(v.ticket)
-  )
-    return null;
+  if (!isTicketHex(v.ticket)) return null;
   return {
     server: url.href,
     ticket: v.ticket.toLowerCase(),

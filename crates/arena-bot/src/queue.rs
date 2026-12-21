@@ -22,6 +22,9 @@ pub struct QueueScenario {
     /// `1v1`, `2v2` or `3v3`. Bots queue alone.
     pub mode: String,
     pub bots: usize,
+    /// `host:port` to play on instead of the world server the door names:
+    /// for a local stack whose door hands out `wss://` behind its proxy.
+    pub world: Option<String>,
 }
 
 /// The door's messages this bot reads; others are ignored.
@@ -106,7 +109,10 @@ async fn find_seat(
                 seat,
             } => {
                 return Ok(Found {
-                    server: play_address(&server)?,
+                    server: match &queue.world {
+                        Some(world) => world.clone(),
+                        None => play_address(&server)?,
+                    },
                     match_id: u64::from_str_radix(&match_id, 16)
                         .map_err(|_| format!("bad match id {match_id}"))?,
                     seat,

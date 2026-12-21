@@ -30,7 +30,7 @@ const MAX_LIFE: f32 = 5.0;
 const MAX_RATE: f32 = 400.0;
 const MAX_BURST: u32 = 128;
 const MAX_BRIGHTNESS: f32 = 16.0;
-const MAX_EMITTERS: usize = 16;
+pub(crate) const MAX_EMITTERS: usize = 16;
 /// Longest opening or ending (ms), and the latest anything of an ending
 /// may still be seen: it must never look like a ward or an area that is
 /// gone.
@@ -1136,7 +1136,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
     }
 }
 
-fn range(errors: &mut Vec<String>, at: &str, value: f32, min: f32, max: f32) {
+pub(crate) fn range(errors: &mut Vec<String>, at: &str, value: f32, min: f32, max: f32) {
     if !(value.is_finite() && (min..=max).contains(&value)) {
         errors.push(format!("{PATH}: `{at}` {value} must be {min} to {max}"));
     }
@@ -1148,7 +1148,7 @@ fn count(errors: &mut Vec<String>, at: &str, value: u32, min: u32, max: u32) {
     }
 }
 
-fn pair(errors: &mut Vec<String>, at: &str, value: [f32; 2], min: f32, max: f32) {
+pub(crate) fn pair(errors: &mut Vec<String>, at: &str, value: [f32; 2], min: f32, max: f32) {
     range(errors, &format!("{at} from"), value[0], min, max);
     range(errors, &format!("{at} to"), value[1], min, max);
     if value[0] > value[1] {

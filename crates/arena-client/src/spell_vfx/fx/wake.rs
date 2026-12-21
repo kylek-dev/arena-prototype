@@ -14,8 +14,9 @@ pub(crate) struct Edge {
     pub age: f32,
 }
 
-/// Wakes a frame may have, and the edges of all of them together.
-const WAKES: usize = 16;
+/// Wakes a frame may have, and the edges of all of them together: the
+/// swings' and the weapon glows' trails (ADR 0150).
+const WAKES: usize = 64;
 const EDGES: usize = WAKES * 24;
 /// Drawn between two edges, so a fast cut seen a few times stays round, and
 /// lanes across it: its guard end goes a shorter way than its tip, and a few
@@ -32,6 +33,9 @@ struct Wake {
     len: usize,
     colors: [Vec3; 3],
     seed: u32,
+    /// What its emitters' sizes and offsets are in: metres for a swing's,
+    /// the blade's length for a glow's trail.
+    scale: f32,
 }
 
 /// This frame's wakes.
@@ -88,6 +92,7 @@ impl Wakes {
         }
         let hot = e.hot.resolve(&wake.colors);
         let noise = noise_origin(wake.seed);
+        let scale = wake.scale;
         let tiles = if e.uv_metres > 0.0 {
             1.0 / e.uv_metres
         } else {
@@ -102,13 +107,13 @@ impl Wakes {
             gone += edge.tip.distance(last);
             last = edge.tip;
             let taper = if e.tip > 0.0 {
-                (gone / e.tip).min(1.0).sqrt()
+                (gone / (e.tip * scale)).min(1.0).sqrt()
             } else {
                 1.0
             };
             let along = (edge.tip - edge.heel).normalize_or(Vec3::Y);
-            let centre = edge.tip + along * e.offset.y;
-            let half = along * e.size.at(t) * taper * 0.5;
+            let centre = edge.tip + along * e.offset.y * scale;
+            let half = along * e.size.at(t) * scale * taper * 0.5;
             let shown = look(e, e.color_at(&wake.colors, t), hot, (edge.age, t), 1.0);
             for lane in 0..=LANES {
                 let v = lane as f32 / LANES as f32;
@@ -158,14 +163,14 @@ fn between(edges: &[Edge], x: f32) -> Edge {
 
 impl Fx {
     /// Queues the wake of a blade that was at `edges` (the oldest first)
-    /// for each emitter of `list`.
+    /// for each emitter of `list`, its sizes and offsets times `scale`.
     pub(crate) fn wake(
         &mut self,
         registry: &Registry,
         list: &[u16],
         edges: &[Edge],
         colors: [Vec3; 3],
-        seed: u32,
+        (seed, scale): (u32, f32),
     ) {
         for &emitter in list {
             if registry.emitters().get(usize::from(emitter)).is_none()
@@ -184,6 +189,7 @@ impl Fx {
                 len: edges.len(),
                 colors,
                 seed: super::hash(seed, u32::from(emitter)),
+                scale,
             });
         }
     }
@@ -228,7 +234,13 @@ mod tests {
         let (mut fx, mut out) = (Fx::new(8, 8, 8), FxGeometry::default());
         let room = (fx.wakes.list.capacity(), fx.wakes.edges.capacity());
         for seed in 0..40 {
-            fx.wake(registry, &moments.wake, &swept(24), moments.colors, seed);
+            fx.wake(
+                registry,
+                &moments.wake,
+                &swept(24),
+                moments.colors,
+                (seed, 1.0),
+            );
         }
         assert_eq!((fx.wakes.list.capacity(), fx.wakes.edges.capacity()), room);
         assert_eq!(fx.wakes.list.len(), WAKES);
@@ -254,7 +266,13 @@ mod tests {
         }
         // One edge is no wake, and a new frame starts without any.
         fx.update(0.016, registry.emitters(), |_, _, _| None);
-        fx.wake(registry, &moments.wake, &swept(24)[..1], moments.colors, 1);
+        fx.wake(
+            registry,
+            &moments.wake,
+            &swept(24)[..1],
+            moments.colors,
+            (1, 1.0),
+        );
         assert_eq!(fx.wakes.elements().count(), 0);
     }
 }

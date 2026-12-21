@@ -3,11 +3,9 @@
 // than the PBR one: it compiles quickly, so a first shadow mid fight costs
 // little, and it needs no light of the scene's.
 //
-// It is see-through by leaving pixels out, not by blending: the body writes
-// depth like any solid one, so its own arm never shows through its chest
-// and nothing needs sorting. With multisampling the share left out is
-// spread over each pixel's samples (alpha to coverage); without it, over
-// neighbouring pixels.
+// It is blended, smooth and see-through. Each part is drawn twice: first its
+// depth alone (SHADE_DEPTH), then its colour where it is nearest, so its
+// own arm never shows its chest through it (`shade.rs`).
 import bevy_pbr::render::forward_io::VertexOutput;
 import bevy_pbr::render::mesh_functions::get_tag;
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
@@ -62,22 +60,6 @@ fn smoke(at: vec3<f32>) -> f32 {
     return smoothstep(0.2, 0.55, big * 0.65 + small * 0.35);
 }
 
-// A rough scatter of thresholds over neighbouring pixels, like the grain of
-// film: an even one shows as a weave, and plain chance clumps, so each
-// pixel is set apart from the four round it.
-fn grain(pixel: vec2<f32>) -> f32 {
-    return hash(vec3(pixel, 7.0));
-}
-
-fn scatter(position: vec2<f32>) -> f32 {
-    let p = floor(position);
-    let round = grain(p + vec2(1.0, 0.0)) + grain(p - vec2(1.0, 0.0))
-        + grain(p + vec2(0.0, 1.0)) + grain(p - vec2(0.0, 1.0));
-    // Short of 1, or a body quite solid would keep pinholes and one quite
-    // clear would show specks.
-    return min(smoothstep(-0.62, 0.62, grain(p) - 0.25 * round), 0.999);
-}
-
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var own = shade.base;
@@ -107,19 +89,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let come = f32(get_tag(in.instance_index) & 255u) / 255.0;
     solid = clamp(mix(shade.solid.z, solid, come), 0.0, 1.0);
 
-    let threshold = scatter(in.position.xy);
-@if(ALPHA_TO_COVERAGE) {
-    // Four samples hold five steps: the scatter fills in between them.
-    let covered = floor(solid * 4.0 + threshold) / 4.0;
-    if covered <= 0.0 {
+@if(SHADE_DEPTH) {
+    // Only the depth, where any of it shows.
+    if solid <= 0.02 {
         discard;
     }
-    return vec4(colour, covered);
+    return vec4(0.0);
 }
 @else {
-    if solid <= threshold {
-        discard;
-    }
-    return vec4(colour, 1.0);
+    return vec4(colour, solid);
 }
 }

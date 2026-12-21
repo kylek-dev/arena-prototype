@@ -468,6 +468,7 @@ async fn session(
                         ServerMessage::Appearances(_)
                         | ServerMessage::Handles(_)
                         | ServerMessage::Tags(_)
+                        | ServerMessage::Cosmetics(_)
                         | ServerMessage::Member(_)
                         | ServerMessage::MemberLeft { .. }
                         | ServerMessage::WorldDelta(_)
@@ -708,6 +709,7 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Mem
             .selected
             .flatten()
             .and_then(|target| u8::try_from(target).ok()),
+        cancel_aura: None,
     }
 }
 

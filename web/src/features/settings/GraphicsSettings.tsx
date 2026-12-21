@@ -1,11 +1,13 @@
 import {
   type Antialiasing,
   CAMERA_SHAKE,
+  FIELD_OF_VIEW,
   type GraphicsPreferences,
   type GraphicsPreset,
   type ShadowQuality,
   cameraShakePercent,
   defaultGraphics,
+  fieldOfViewDegrees,
   graphicsPresetOf,
   presetGraphics,
   supportsAntialiasing,
@@ -49,6 +51,7 @@ export function GraphicsSettings() {
   const renderer = window.arenaShell?.renderer;
   const preset = graphicsPresetOf(preferences, renderer);
   const shake = cameraShakePercent(preferences, prefersReducedMotion());
+  const fov = fieldOfViewDegrees(preferences);
   return (
     <div className="settings-stack">
       <Group title="Quality" description="Applies immediately. Saved on this device.">
@@ -154,11 +157,28 @@ export function GraphicsSettings() {
             onChange={(e) => updateGraphics({ cameraShake: Number(e.target.value) })}
           />
         </Row>
+        <Row
+          label="Field of view"
+          hint="How wide the camera sees, in degrees across a 16:9 screen. Wider shows more around you; narrower makes everything bigger."
+          value={`${fov}°`}
+        >
+          <input
+            type="range"
+            min={FIELD_OF_VIEW.min}
+            max={FIELD_OF_VIEW.max}
+            step={FIELD_OF_VIEW.step}
+            value={fov}
+            aria-valuetext={`${fov} degrees`}
+            onChange={(e) => updateGraphics({ fieldOfView: Number(e.target.value) })}
+          />
+        </Row>
       </Group>
       <div className="settings-actions">
         <button
           type="button"
-          onClick={() => updateGraphics({ ...defaultGraphics, cameraShake: undefined })}
+          onClick={() =>
+            updateGraphics({ ...defaultGraphics, cameraShake: undefined, fieldOfView: undefined })
+          }
         >
           Reset graphics
         </button>

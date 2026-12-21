@@ -768,6 +768,11 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         one_target: ability.one_target,
         instant_in_stealth: ability.instant_in_stealth,
         combat_cooldown_ticks: ability.combat_cooldown_ms.map(data::ticks),
+        no_cancel: ability.no_cancel,
+        toggle: ability.toggle.as_ref().map(|toggle| Toggle {
+            after_ticks: data::ticks(toggle.after_ms),
+            cooldown_ticks: data::ticks(toggle.cooldown_ms),
+        }),
         charges: ability.charges.unwrap_or(0),
         shared_cooldown: ability
             .shared_cooldown
@@ -2211,6 +2216,15 @@ impl ControlRules {
     }
 }
 
+/// A stealth ability's toggle (ADR 0146, data `toggle`): pressed again
+/// once its stealth has lasted `after_ticks`, it ends that stealth and
+/// waits `cooldown_ticks` instead of its usual cooldown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Toggle {
+    pub after_ticks: u32,
+    pub cooldown_ticks: u32,
+}
+
 /// Whether a timed aura helps (a buff) or harms (a debuff) its bearer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Polarity {
@@ -2967,6 +2981,11 @@ pub struct Spell {
     pub instant_in_stealth: bool,
     /// Its cooldown when cast in combat (ADR 0112), if it differs.
     pub combat_cooldown_ticks: Option<u32>,
+    /// Its bearer may never cancel its auras (data `no_cancel`, ADR 0146).
+    pub no_cancel: bool,
+    /// Pressed again in its own stealth, it ends it (data `toggle`, ADR
+    /// 0146); `None` for an ability a press only casts.
+    pub toggle: Option<Toggle>,
     /// Its target is the caster's bond partner, whatever the cast names
     /// (ADR 0113: Threadwalk).
     pub bond_partner: bool,
@@ -3350,6 +3369,8 @@ impl Spell {
             one_target: false,
             instant_in_stealth: false,
             combat_cooldown_ticks: None,
+            no_cancel: false,
+            toggle: None,
             bond_partner: false,
             charges: 0,
             shared_cooldown: (Vec::new(), 0),

@@ -38,7 +38,25 @@ fn the_shipped_catalogue_has_every_rarity_and_unique_ids() {
             !item.name.to_lowercase().contains("pitborn"),
             "a working title"
         );
+        // Every title stands before or after the name; nothing else does
+        // (ADR 0151).
+        assert_eq!(
+            item.position.is_some(),
+            item.kind == ItemKind::Title,
+            "{}",
+            item.id
+        );
+        // Every id travels to other players as an id (protocol 51).
+        assert!(arena_protocol::is_item_id(&item.id), "{}", item.id);
     }
+    assert_eq!(
+        catalogue.item("title-the-steady").unwrap().position,
+        Some(TitlePosition::Suffix)
+    );
+    assert_eq!(
+        catalogue.item("title-arena-veteran").unwrap().position,
+        Some(TitlePosition::Prefix)
+    );
     assert_eq!(
         catalogue
             .item("look-rift-bolt-verdant-flame")
@@ -46,6 +64,89 @@ fn the_shipped_catalogue_has_every_rarity_and_unique_ids() {
             .rarity,
         Rarity::Epic
     );
+}
+
+#[test]
+fn glows_are_had_by_luck_the_forge_or_the_shop_but_a_legendary_never_bought() {
+    let catalogue = Catalogue::shipped();
+    let glows: Vec<&Item> = catalogue
+        .items
+        .iter()
+        .filter(|item| item.kind == ItemKind::WeaponGlow)
+        .collect();
+    assert!(glows.len() >= 4);
+    for glow in &glows {
+        assert!(glow.id.starts_with("glow-"), "{}", glow.id);
+        // Made at the forge for more than a duplicate of it salvages into.
+        let made = price(catalogue, &glow.id, Source::Forge).unwrap();
+        assert!(made.materials > glow.rarity.salvage(), "{}", glow.id);
+        assert_eq!(made.marks + made.glory, 0);
+        let sold = price(catalogue, &glow.id, Source::Shop);
+        if glow.rarity == Rarity::Legendary {
+            assert_eq!(sold, Err(Unavailable::NotSold));
+        } else {
+            assert_eq!(sold, Ok(Price::default()), "{}", glow.id);
+        }
+        assert_eq!(
+            price(catalogue, &glow.id, Source::Grant),
+            Ok(Price::default())
+        );
+    }
+    // One price a rarity (20, 60, 160, 480, 1,600), and rarer costs more.
+    let mut costs: Vec<(Rarity, u64)> = glows
+        .iter()
+        .map(|glow| (glow.rarity, glow.forge.unwrap()))
+        .collect();
+    costs.sort();
+    costs.dedup();
+    assert!(
+        costs
+            .windows(2)
+            .all(|pair| pair[0].0 < pair[1].0 && pair[0].1 < pair[1].1),
+        "{costs:?}"
+    );
+    // Each names its painted icon by its own id (ADR 0150), and it is there.
+    let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons");
+    for glow in &glows {
+        let icon = glow.icon.as_deref().unwrap_or_default();
+        assert_eq!(icon, format!("infusions/{}", glow.id));
+        for size in [128, 256] {
+            let file = icons.join(format!("{icon}-{size}.webp"));
+            assert!(file.is_file(), "{} is missing", file.display());
+        }
+    }
+    // Nothing else is made or sold yet, and nothing unknown is.
+    for item in &catalogue.items {
+        if item.kind != ItemKind::WeaponGlow {
+            assert_eq!(item.forge, None);
+            assert!(!item.shop);
+        }
+        assert!(
+            !(item.shop && item.rarity == Rarity::Legendary),
+            "{}",
+            item.id
+        );
+    }
+    assert_eq!(
+        price(catalogue, "glow-nobody-has", Source::Grant),
+        Err(Unavailable::Unknown)
+    );
+}
+
+#[test]
+fn a_glow_is_worn_on_a_class_weapon_in_one_hand() {
+    use arena_sim::classes::Class;
+    assert_eq!(
+        weapon_slot("nightblade.main"),
+        Some((Class::Nightblade, false))
+    );
+    assert_eq!(
+        weapon_slot("nightblade.off"),
+        Some((Class::Nightblade, true))
+    );
+    for bad in ["nightblade", "nightblade.left", "nobody.main", ".main", ""] {
+        assert_eq!(weapon_slot(bad), None, "{bad}");
+    }
 }
 
 #[test]

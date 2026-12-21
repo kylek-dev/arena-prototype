@@ -1721,8 +1721,11 @@ pub fn pick(rules: &[Rule], view: &View<'_>, rng: &mut Rng) -> Option<Choice> {
             continue;
         };
         // An `Always` relay needs its companion standing in control (and
-        // on a self ability within its range): refused otherwise.
+        // on a self ability within its range): refused otherwise. A toggle
+        // in its own stealth (ADR 0146: the Veil) would end it, never cast
+        // it again: a rule never presses it then.
         if !usable(me, ability)
+            || me.toggles_off(view.actor, ability)
             || arena_sim::arena::companion_refusal(view.fighters, view.actor, ability).is_some()
         {
             continue;
@@ -2978,6 +2981,28 @@ mod tests {
             Some(Choice::Hold)
         );
         assert_eq!(choose(&rules, &view(&fighters, Some(1)), &mut rng), None);
+    }
+
+    /// A rule for the Veil never fires in the bot's own Veil (ADR 0146):
+    /// a press there would leave it, not draw it again.
+    #[test]
+    fn a_toggle_is_never_pressed_in_its_own_stealth() {
+        let rules = nightblade_list("[[rules]]\nability = \"draw_the_veil\"\n");
+        let mut rng = Rng::new(1);
+        let mut me = nightblade(0, 0);
+        let enemy = nightblade(0, -1_500);
+        let fighters = [me.clone(), enemy.clone()];
+        assert!(matches!(
+            pick(&rules, &view(&fighters, Some(1)), &mut rng),
+            Some(Choice::Act(CastAction::Cast { spell, .. })) if spell == SpellId::named("draw_the_veil")
+        ));
+        me.auras = Auras::from_list(&[aura_of("draw_the_veil", &|effect| {
+            matches!(effect, AuraEffect::Stealth(_))
+        })])
+        .unwrap();
+        assert!(me.toggles_off(0, SpellId::named("draw_the_veil")));
+        let fighters = [me, enemy];
+        assert_eq!(pick(&rules, &view(&fighters, Some(1)), &mut rng), None);
     }
 
     /// `Ally` tries the most hurt ally first, never the bot or an enemy; a

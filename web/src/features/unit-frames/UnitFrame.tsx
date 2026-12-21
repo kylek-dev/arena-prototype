@@ -2,7 +2,7 @@ import { type CSSProperties, useRef } from "react";
 import { resourcePercent } from "../../domain/casting";
 import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { Spark, useHealthChanges } from "./health-effects";
+import { HealthTrails, Spark, useHealthChanges } from "./health-effects";
 import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
@@ -14,7 +14,8 @@ import {
   spendMark,
   thresholdMark,
 } from "../../domain/units/second-resource";
-import { resourceLabel } from "../../domain/classes";
+import { classById, resourceLabel } from "../../domain/classes";
+import { classEmblem } from "../../domain/class-icons";
 import { useConfigSelector } from "../../state/config";
 import { SPELLS } from "../../domain/abilities/catalog";
 import {
@@ -98,7 +99,7 @@ export function UnitFrame({
   const lockedOut = !unit?.disconnected && (unit?.lockoutRemaining ?? 0) > 0;
   const low = isLowHealth(unit, alerts.lowHealth);
   const lowResource = isLowResource(unit, alerts.lowResource);
-  const { trail, heal, endTrail } = useHealthChanges(unit);
+  const { trails, heal } = useHealthChanges(unit);
   // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
   const frame = useRef<HTMLElement>(null);
   const art = useFrameArt(frame, !portrait, !!second);
@@ -150,6 +151,17 @@ export function UnitFrame({
       <span className="status-time">{lockTime}</span>
     </span>
   ) : null;
+  // With no status, the socket shows the unit's class emblem (the user,
+  // 2026-12-21): any control, lockout or stealth badge takes its place.
+  const classRow = classById(unit?.classId);
+  const emblem = !badge && !unit?.disconnected && classRow ? classEmblem(classRow) : undefined;
+  const socket =
+    badge ??
+    (emblem ? (
+      <span className="unit-status class-emblem" aria-hidden="true">
+        <img src={emblem.x1} srcSet={`${emblem.x1} 1x, ${emblem.x2} 2x`} alt="" draggable={false} />
+      </span>
+    ) : null);
   return (
     <section
       ref={frame}
@@ -169,7 +181,7 @@ export function UnitFrame({
       </div>
       {/* The art's round socket: a glow in the unit's side's colour, and its
           status's badge when it has one. */}
-      {portrait && <span className="unit-socket">{badge}</span>}
+      {portrait && <span className="unit-socket">{socket}</span>}
       <div
         className="health-track"
         role="meter"
@@ -192,14 +204,7 @@ export function UnitFrame({
           {heal !== null && <span key={heal} className="health-heal-wave" />}
           <Spark percent={healthWidth} />
         </div>
-        {trail && trail.from > trail.to && (
-          <span
-            key={trail.key}
-            className="health-trail"
-            style={{ left: `${trail.to * 100}%`, width: `${(trail.from - trail.to) * 100}%` }}
-            onAnimationEnd={endTrail}
-          />
-        )}
+        <HealthTrails trails={trails} />
         {shield && (
           <span
             className="health-absorb"

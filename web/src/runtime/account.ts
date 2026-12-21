@@ -4,6 +4,7 @@
 
 import {
   errorCode,
+  isName,
   logoutTarget,
   parseMe,
   refusalRenameAt,
@@ -23,7 +24,7 @@ export type AccountDeps = {
   pageProtocol: string;
 };
 
-export type AccountAction = "logout" | "logout_everywhere" | "delete" | "handle";
+export type AccountAction = "logout" | "logout_everywhere" | "delete" | "handle" | "display_name";
 export type AccountState = {
   /** `unavailable` when the door does not answer (local practice, no door). */
   status: "loading" | "unavailable" | "ready";
@@ -101,13 +102,15 @@ export function createAccount(deps: AccountDeps) {
     update({ busy: null });
     await refresh();
   };
-  /** Picks or changes the account's name; `true` once the door took it. */
-  const chooseName = async (name: string) => {
+  /** Picks or changes the account's handle name (`handle`), or the name
+   * the game world shows (`display_name`, ADR 0151); `true` once the door
+   * took it. */
+  const choose = async (kind: "handle" | "display_name", name: string) => {
     if (state.get().busy) return false;
-    update({ busy: "handle", error: null });
+    update({ busy: kind, error: null });
     let answer: Answer;
     try {
-      answer = await deps.fetch("/api/auth/handle", {
+      answer = await deps.fetch(`/api/auth/${kind}`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "content-type": "application/json" },
@@ -128,25 +131,35 @@ export function createAccount(deps: AccountDeps) {
       const error = errorCode(body) ?? statusCode(answer.status);
       const me = state.get().me;
       const renameAt = refusalRenameAt(body);
+      const wait = kind === "handle" ? { renameAt } : { displayRenameAt: renameAt };
       update({
         busy: null,
         error,
-        ...(me && renameAt !== null ? { me: { ...me, renameAt } } : {}),
+        ...(me && renameAt !== null ? { me: { ...me, ...wait } } : {}),
       });
       return false;
     }
     // Show the door's answer at once, even if the refresh after it fails.
-    const picked = (await json(answer)) as { handle?: unknown } | null;
+    const picked = (await json(answer)) as { handle?: unknown; display_name?: unknown } | null;
     const me = state.get().me;
-    if (me && isHandle(picked?.handle)) update({ me: { ...me, handle: picked.handle } });
+    if (me && kind === "handle" && isHandle(picked?.handle))
+      update({ me: { ...me, handle: picked.handle } });
+    if (me && kind === "display_name" && isName(picked?.display_name as string))
+      update({ me: { ...me, displayName: picked?.display_name as string } });
     update({ busy: null });
     await refresh();
     return true;
   };
+  /** Picks or changes the account's name; `true` once the door took it. */
+  const chooseName = (name: string) => choose("handle", name);
+  /** Changes the name the game world shows (ADR 0151); `true` once the
+   * door took it. */
+  const chooseDisplayName = (name: string) => choose("display_name", name);
   return {
     state,
     refresh,
     chooseName,
+    chooseDisplayName,
     /** Logs this browser out. */
     logout: () => end("logout"),
     /** Ends every session of the account, on every device. */

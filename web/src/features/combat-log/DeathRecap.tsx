@@ -13,7 +13,7 @@ import { LineIcon, LogLineItem } from "./CombatLogPanel";
 import "./combat-log.css";
 
 /** The death recap (ADR 0123): the seconds before a death, from the log
- * alone. Opens by itself when the player falls; its key reopens it, and the
+ * alone. Opened by hand: its key shows the player's latest death, and the
  * scoreboard lists every death after the match. */
 export function DeathRecap() {
   // Worked out once as it opens, not as the log grows.

@@ -1744,6 +1744,15 @@ pub struct AbilityData {
     /// always.
     #[serde(default)]
     pub combat_cooldown_ms: Option<u32>,
+    /// Its bearer may never cancel its auras (ADR 0146): a buff of it
+    /// stays until it ends by the rules. Default false: its buffs may be
+    /// cancelled by the unit that bears them.
+    #[serde(default)]
+    pub no_cancel: bool,
+    /// Pressed again while its caster bears its stealth, it ends that
+    /// stealth (ADR 0146: Draw the Veil). Default none.
+    #[serde(default)]
+    pub toggle: Option<ToggleData>,
     /// Labels an ability modifier may name instead of ids (ADR 0114, M56):
     /// lowercase words, at most [`MAX_TAGS`]. Default none.
     #[serde(default)]
@@ -1865,6 +1874,27 @@ pub const MAX_VFX_ID_CHARS: usize = MAX_ICON_ID_CHARS;
 /// The class folder of a shared ability's icon master (ADR 0120), which
 /// has no class of its own.
 pub const SHARED_ICON_FOLDER: &str = "shared";
+
+/// A stealth ability that ends its own stealth when pressed again (ADR
+/// 0146, `toggle`): only once the stealth has lasted `after_ms`; however the
+/// stealth ends, the ability then waits `cooldown_ms` instead of its usual
+/// cooldown.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToggleData {
+    /// How long the stealth must have lasted before a press ends it; a
+    /// press sooner is refused (`Cooldown`).
+    pub after_ms: u32,
+    /// The ability's cooldown once its stealth ends, however it ends
+    /// (ADR 0146 amended), in place of `cooldown_ms` and
+    /// `combat_cooldown_ms`.
+    pub cooldown_ms: u32,
+    /// The icon its action bar slot shows while its stealth is on: an icon
+    /// another ability of the data already paints. Default none: its own
+    /// icon, marked active.
+    #[serde(default)]
+    pub icon_id: Option<String>,
+}
 
 /// A cooldown an ability starts on others of its kit (ADR 0114).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -4744,6 +4774,23 @@ fn validate_icons(
         }
         seen.insert(icon, at);
     }
+    // A toggle's icon (ADR 0146) is one the data already paints: no new
+    // art enters the icon pipeline through it.
+    let abilities = classes
+        .iter()
+        .flat_map(|(path, class)| class.abilities.iter().map(move |ability| (*path, ability)))
+        .chain(shared.iter().map(|ability| (combat_path, ability)));
+    for (path, ability) in abilities {
+        if let Some(icon) = ability.toggle.as_ref().and_then(|t| t.icon_id.as_deref())
+            && is_icon_id(icon)
+            && !seen.contains_key(icon)
+        {
+            errors.push(format!(
+                "{path}: ability `{}`: `toggle.icon_id` `{icon}` is not an icon the data paints",
+                ability.id
+            ));
+        }
+    }
 }
 
 /// Checks one ability of `class`, or a shared ability (`None`, ADR 0104);
@@ -4819,10 +4866,39 @@ fn validate_ability(
             "{at}: `instant_in_stealth` is for a timed ability (`cast_time_ms` above 0)"
         ));
     }
-    if (ability.keeps_stealth || ability.instant_in_stealth || ability.combat_cooldown_ms.is_some())
+    if (ability.keeps_stealth
+        || ability.instant_in_stealth
+        || ability.combat_cooldown_ms.is_some()
+        || ability.toggle.is_some())
         && ability.passive
     {
         errors.push(format!("{at}: a passive ability has no stealth rules"));
+    }
+    // A toggle (ADR 0146): an instant `Self` stealth with a plain cooldown.
+    if let Some(toggle) = &ability.toggle {
+        check_time(toggle.after_ms, false, &at, "toggle.after_ms", errors);
+        check_time(toggle.cooldown_ms, true, &at, "toggle.cooldown_ms", errors);
+        let stealth = ability
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, EffectData::Stealth { .. }));
+        if !stealth || ability.target_type != TargetType::SelfTarget {
+            errors.push(format!(
+                "{at}: `toggle` is for a `Self` ability with a `Stealth` effect"
+            ));
+        }
+        if ability.cast_time_ms > 0 || ability.charges.is_some() || ability.channel.is_some() {
+            errors.push(format!(
+                "{at}: `toggle` is for an instant ability without charges"
+            ));
+        }
+        if let Some(icon) = toggle.icon_id.as_deref()
+            && !is_icon_id(icon)
+        {
+            errors.push(format!(
+                "{at}: `toggle.icon_id` `{icon}` must be lowercase letters and digits in words joined by single hyphens, starting with a letter, at most {MAX_ICON_ID_CHARS} characters"
+            ));
+        }
     }
     // What does not stop it (ADR 0104), each named once; the type itself
     // admits only what stops casts.

@@ -414,6 +414,8 @@ async fn players_log_in_and_their_account_rides_in_their_ticket() {
             login: true,
             handle: None,
             rename_at: None,
+            display_name: None,
+            display_rename_at: None,
         }
     );
     // Asking to sign up opens WorkOS's sign-up screen.
@@ -2280,4 +2282,320 @@ async fn ranked_takes_accounts_rates_them_and_locks_out_a_leaver() {
             "{mode}: {answer:?}"
         );
     }
+}
+
+/// `POST` `path` with a JSON `body`, with our Origin unless `origin` is off.
+async fn post_json(
+    addr: SocketAddr,
+    cookie: Option<&str>,
+    path: &str,
+    body: &str,
+    origin: bool,
+) -> (u16, serde_json::Value) {
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let cookie = cookie
+        .map(|cookie| format!("Cookie: __Host-arena_session={cookie}\r\n"))
+        .unwrap_or_default();
+    let origin = if origin { ORIGIN } else { "" };
+    let request = format!(
+        "POST {path} HTTP/1.1\r\nHost: test\r\n{cookie}{origin}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).await.unwrap();
+    let status = response[9..12].parse().unwrap();
+    let json = response.split_once("\r\n\r\n").unwrap().1;
+    (
+        status,
+        serde_json::from_str(json).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// The forge and the glows at the door (ADR 0150): what it makes and for
+/// how much, and every refusal. Making and wearing one with Materials to
+/// spend is the economy store's own test.
+#[tokio::test]
+async fn the_forge_lists_its_glows_and_refuses_the_poor_the_unknown_and_the_unmade() {
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let economy = test_database().await.unwrap();
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| {
+            config.auth_burst = 100;
+            config.economy = Some(economy);
+        },
+    )
+    .await;
+    let addr = door.addr;
+    let erin = log_in_as(addr, &fake, "erin").await;
+    assert_eq!(choose(addr, &erin, "erinx").await.0, 200);
+    let reply = request(
+        addr,
+        "GET",
+        "/api/inventory",
+        &format!("Cookie: __Host-arena_session={erin}\r\n"),
+    )
+    .await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let inventory: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(inventory["glows"], serde_json::json!({}));
+    let forge = inventory["forge"].as_array().unwrap();
+    let prices: Vec<(&str, &str, u64)> = forge
+        .iter()
+        .map(|item| {
+            assert_eq!(item["kind"], "weapon_glow");
+            (
+                item["id"].as_str().unwrap(),
+                item["rarity"].as_str().unwrap(),
+                item["materials"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        prices,
+        [
+            ("glow-whetstone-gleam", "common", 20),
+            ("glow-ember-temper", "uncommon", 60),
+            ("glow-adders-weep", "uncommon", 60),
+            ("glow-ashen-shroud", "uncommon", 60),
+            ("glow-rime-whisper", "rare", 160),
+            ("glow-scrivened-steel", "rare", 160),
+            ("glow-hoarfrost-creep", "rare", 160),
+            ("glow-cinder-fissure", "rare", 160),
+            ("glow-crimson-oath", "epic", 480),
+            ("glow-thunder-vein", "epic", 480),
+            ("glow-geodeheart", "epic", 480),
+            ("glow-wandering-moons", "epic", 480),
+            ("glow-pale-procession", "epic", 480),
+            ("glow-hollow-star", "legendary", 1600),
+            ("glow-starless-maw", "legendary", 1600),
+            ("glow-vigil-dawn", "legendary", 1600),
+        ]
+    );
+    let craft = |body: &'static str| {
+        let erin = erin.clone();
+        async move { post_json(addr, Some(&erin), "/api/forge", body, true).await }
+    };
+    let refused = |(status, body): (u16, serde_json::Value)| (status, body["error"].clone());
+    assert_eq!(
+        refused(craft(r#"{"item":"glow-crimson-oath"}"#).await),
+        (409, "too_poor".into())
+    );
+    assert_eq!(
+        refused(craft(r#"{"item":"dye-moss"}"#).await),
+        (422, "not_craftable".into())
+    );
+    assert_eq!(
+        refused(craft(r#"{"item":"glow-nobody-has"}"#).await),
+        (422, "unknown_item".into())
+    );
+    assert_eq!(
+        refused(craft(r#"{"glow":"glow-crimson-oath"}"#).await),
+        (422, "bad_request".into())
+    );
+    let body = r#"{"item":"glow-ember-temper"}"#;
+    assert_eq!(post_json(addr, None, "/api/forge", body, true).await.0, 401);
+    assert_eq!(
+        post_json(addr, Some(&erin), "/api/forge", body, false)
+            .await
+            .0,
+        403
+    );
+    // A glow not owned is not worn; a weapon must be a class's hand.
+    let wear = |body: &'static str| {
+        let erin = erin.clone();
+        async move { refused(post_json(addr, Some(&erin), "/api/glows", body, true).await) }
+    };
+    assert_eq!(
+        wear(r#"{"weapon":"nightblade.main","glow":"glow-ember-temper"}"#).await,
+        (403, "not_owned".into())
+    );
+    assert_eq!(
+        wear(r#"{"weapon":"nightblade","glow":"glow-ember-temper"}"#).await,
+        (422, "no_such_weapon".into())
+    );
+    assert_eq!(
+        wear(r#"{"weapon":"nightblade.main","glow":"dye-moss"}"#).await,
+        (422, "not_a_glow".into())
+    );
+    // Taking off what is not worn is fine.
+    let (status, _) = post_json(
+        addr,
+        Some(&erin),
+        "/api/glows",
+        r#"{"weapon":"nightblade.main","glow":null}"#,
+        true,
+    )
+    .await;
+    assert_eq!(status, 200);
+    door.stop().await.unwrap();
+}
+
+/// Display names and titles at the door (ADR 0151): `/api/auth/me` shows
+/// the handle's name until another is chosen, `POST /api/auth/display_name`
+/// keeps a handle name's rules and its own daily limit, and `POST
+/// /api/title` wears only an owned title, which `GET /api/inventory` names
+/// with each title's place beside the name.
+#[tokio::test]
+async fn display_names_and_titles_are_chosen_at_the_door_within_their_rules() {
+    use arena_world::economy::store::EconomyStore;
+    use arena_world::economy::{Catalogue, ItemKind, Source};
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let economy = test_database().await.unwrap();
+    let store = EconomyStore::connect(&economy).await.unwrap();
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| {
+            config.auth_burst = 100;
+            config.economy = Some(economy);
+        },
+    )
+    .await;
+    let addr = door.addr;
+    let erin = log_in_as(addr, &fake, "erin").await;
+    let name = |body: &'static str| {
+        let erin = erin.clone();
+        async move { post_json(addr, Some(&erin), "/api/auth/display_name", body, true).await }
+    };
+    // A handle first.
+    assert_eq!(
+        name(r#"{"name":"Erinne"}"#).await,
+        (409, serde_json::json!({"error": "no_handle"}))
+    );
+    assert_eq!(choose(addr, &erin, "Erin").await.0, 200);
+    let shown = me(addr, &erin).await;
+    assert_eq!(shown.display_name.as_deref(), Some("Erin"));
+    assert_eq!(shown.display_rename_at, None);
+    // A handle name's rules; spaces and `#` never pass.
+    for (body, code) in [
+        (r#"{"name":"Er"}"#, "invalid_name"),
+        (r#"{"name":"Erin Two"}"#, "invalid_name"),
+        (r#"{"name":"Erin#0001"}"#, "invalid_name"),
+        (r#"{"name":"Admin"}"#, "blocked_name"),
+        (r#"{"title":"x"}"#, "invalid_name"),
+    ] {
+        let (status, body) = name(body).await;
+        assert_eq!((status, body["error"].as_str()), (422, Some(code)));
+    }
+    assert_eq!(
+        name(r#"{"name":"Erinne"}"#).await,
+        (200, serde_json::json!({"display_name": "Erinne"}))
+    );
+    let shown = me(addr, &erin).await;
+    assert_eq!(shown.display_name.as_deref(), Some("Erinne"));
+    assert!(shown.handle.unwrap().starts_with("Erin#"));
+    let wait = shown.display_rename_at.expect("a wait after a change");
+    let (status, body) = name(r#"{"name":"Wren"}"#).await;
+    assert_eq!((status, body["rename_at"].as_u64()), (429, Some(wait)));
+    assert_eq!(name(r#"{"name":"ERINNE"}"#).await.0, 200, "case is free");
+    let body = r#"{"name":"Wren"}"#;
+    assert_eq!(
+        post_json(addr, None, "/api/auth/display_name", body, true)
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        post_json(addr, Some(&erin), "/api/auth/display_name", body, false)
+            .await
+            .0,
+        403
+    );
+
+    // Titles: none worn; one not owned is refused.
+    let inventory = || {
+        let erin = erin.clone();
+        async move {
+            let reply = request(
+                addr,
+                "GET",
+                "/api/inventory",
+                &format!("Cookie: __Host-arena_session={erin}\r\n"),
+            )
+            .await;
+            assert_eq!(reply.status, 200, "{}", reply.body);
+            serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()
+        }
+    };
+    assert_eq!(
+        inventory().await["title"],
+        serde_json::json!({"equipped": null})
+    );
+    let catalogue = Catalogue::shipped();
+    let title = catalogue
+        .items
+        .iter()
+        .find(|item| item.kind == ItemKind::Title)
+        .unwrap()
+        .id
+        .clone();
+    let wear = |body: String| {
+        let erin = erin.clone();
+        async move { post_json(addr, Some(&erin), "/api/title", &body, true).await }
+    };
+    let wearing = format!(r#"{{"id":"{title}"}}"#);
+    assert_eq!(
+        wear(wearing.clone()).await,
+        (400, serde_json::json!({"error": "not_an_owned_title"}))
+    );
+    let account = u64::from_str_radix(&me(addr, &erin).await.account.unwrap(), 16).unwrap();
+    store
+        .acquire("grant:title", account, &title, Source::Grant, 1, catalogue)
+        .await
+        .unwrap();
+    assert_eq!(
+        wear(wearing.clone()).await,
+        (200, serde_json::json!({"equipped": title}))
+    );
+    let shown = inventory().await;
+    assert_eq!(shown["title"], serde_json::json!({"equipped": title}));
+    let owned = shown["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == title.as_str())
+        .expect("the title is listed");
+    assert!(matches!(
+        owned["position"].as_str(),
+        Some("prefix" | "suffix")
+    ));
+    // Not a title, not even an item, or a malformed body: 400.
+    for body in [
+        r#"{"id":"dye-moss"}"#,
+        r#"{"id":"no-such-thing"}"#,
+        r#"{"title":"x"}"#,
+        r#"{"id":7}"#,
+    ] {
+        assert_eq!(wear(body.into()).await.0, 400, "{body}");
+    }
+    assert_eq!(
+        inventory().await["title"],
+        serde_json::json!({"equipped": title})
+    );
+    assert_eq!(
+        wear(r#"{"id":null}"#.into()).await,
+        (200, serde_json::json!({"equipped": null}))
+    );
+    assert_eq!(
+        post_json(addr, None, "/api/title", &wearing, true).await.0,
+        401
+    );
+    assert_eq!(
+        post_json(addr, Some(&erin), "/api/title", &wearing, false)
+            .await
+            .0,
+        403
+    );
+    door.stop().await.unwrap();
 }

@@ -53,6 +53,8 @@ options, covered regions and texture variants; the model id is
   loaded only when chosen.
 - **One scale.** All kits use the previous dressed-female scale, so bodies keep
   their authored relative heights (male taller); sole is the bare body's.
+  *Superseded 2026-12-21: each body is drawn its race and sex's height (see
+  the amendment below).*
 
 **Runtime.** The browser resolves the saved look against the manifest
 (`web/src/domain/appearance.ts`) into a render spec: kit path, visible part
@@ -95,3 +97,43 @@ player-facing names (no asset ids, file or licence details).
 - Supersedes the single `quaternius-female.glb` output of ADR 0033/0034, whose
   default look the default appearance reproduces (hair is now tinted auburn
   instead of the untinted grey atlas).
+
+## Amendment: heights by race and sex (2026-12-21)
+
+**Status: accepted at the user's request; human browser review pending.** The
+user found the characters too tall: under the one shared scale (1.0656) the
+male kits stood about 1.93 m and the female ones 1.89 m, almost the same. A
+man is now drawn **6 ft (1.83 m)** and a woman **5 ft 8 in (1.73 m)**, sole to
+bare crown, and the undead as tall as the living of their sex.
+
+- **Heights are data.** `[body.heights]` in `assets/data/visuals.toml` gives
+  each race (a kit's `ancestry`) a `male` and a `female` height; a race without
+  an entry (the blood and night elves to come, until they get theirs) is drawn
+  as tall as a human. `[body] stature = 1.9` names the body every other height
+  on a unit in that file is written for.
+- **Each kit's own scale.** The manifest no longer carries a `scale`. The
+  page hands the engine each kit's measured rest `sole` and `top` (kit.json)
+  with its `ancestry` and `body`; `arena-client` scales it by
+  `height / (top - sole)`: the male kits 1.83 / 1.8098 (1.0112), the female
+  1.73 / 1.772 (0.9763). The customizer preview, the hub and every match use
+  the same path, so they agree.
+- **What sits on a body follows it.** Each unit's height over `stature`
+  multiplies the body points (`chest`, `head`, `hand`, `[body.hands]`), the
+  looks' `aura`, `trail` and `swing` heights, an emitter's `offset` up from a
+  body point, the lightning's struck chest and fallback hand, the link tether
+  and relay thread ends, the nameplate and combat text anchor (2.25 m on the
+  file's body), the hover box (1.95 m) and the customizer's framing. The camera
+  pivots on the followed body's chest and eyes as shares of its height (eyes
+  92%). Weapons and gear ride the kit's bones and sockets, so they scale with
+  it, the Nightblade's daggers on the back and the closed hand-hold of
+  ADR 0140 included. Units drawn without a kit (summons, the procedural
+  stand-in while a kit loads) keep the file's 1.9 m body. The ground anchor's
+  wound stands on no unit and keeps its 1.95 m, a little over the tallest
+  body (a test holds that).
+- **The rules do not change.** Collision, reach, hit size and projectile
+  heights stay in `arena-sim` and the server; this is presentation only.
+- **Evidence.** `appearance::tests::every_shipped_kit_is_drawn_its_table_height`
+  measures all four shipped kits at their table height within 1 cm;
+  `spell_vfx::tests::cinematic::effects_on_a_body_sit_as_high_as_it_is_drawn`
+  places a blow's chest, a crown over the head and the hand on 1.9, 1.83 and
+  1.73 m bodies; the camera, nameplate and hover tests cover the rest.

@@ -206,10 +206,11 @@ pub(super) const PITCH_LIMIT: f32 = 1.55;
 /// (distance 0); zooming out of first person starts here.
 pub(super) const NEAREST_BOOM: f32 = 1.5;
 pub(super) const FARTHEST_BOOM: f32 = 22.0;
-/// Pivot height above the feet: chest height for ordinary views, rising to
+/// Pivot height above the feet, as a share of the followed body's drawn
+/// height (`stature::Statures`): chest height for ordinary views, rising to
 /// eye level as the boom shortens below `PIVOT_RISE_WITHIN`.
-const CHEST: f32 = 1.0;
-const EYES: f32 = crate::character::HEIGHT * 0.92;
+const CHEST: f32 = 1.0 / 1.9;
+const EYES: f32 = 0.92;
 const PIVOT_RISE_WITHIN: f32 = 6.0;
 
 pub(super) fn pitch(current: f32, delta: f32) -> f32 {
@@ -250,9 +251,10 @@ pub(super) fn first_person(distance: f32) -> bool {
     distance < NEAREST_BOOM
 }
 
-pub(super) fn focus_height(distance: f32) -> f32 {
+/// The pivot's height above the feet of a body `height` metres tall.
+pub(super) fn focus_height(distance: f32, height: f32) -> f32 {
     let t = (distance / PIVOT_RISE_WITHIN).clamp(0.0, 1.0);
-    EYES + (CHEST - EYES) * t
+    (EYES + (CHEST - EYES) * t) * height
 }
 
 /// Below this distance from the focus the eye is inside the player's own
@@ -570,10 +572,21 @@ mod tests {
 
     #[test]
     fn pivot_rises_to_eye_level_only_for_close_booms() {
-        assert_eq!(focus_height(13.0), CHEST);
-        assert_eq!(focus_height(6.0), CHEST);
-        assert_eq!(focus_height(0.0), EYES);
-        assert!(focus_height(3.0) > CHEST && focus_height(3.0) < EYES);
-        const { assert!(EYES < crate::character::HEIGHT) };
+        let (chest, eyes) = (CHEST * 1.83, EYES * 1.83);
+        assert_eq!(focus_height(13.0, 1.83), chest);
+        assert_eq!(focus_height(6.0, 1.83), chest);
+        assert_eq!(focus_height(0.0, 1.83), eyes);
+        assert!(focus_height(3.0, 1.83) > chest && focus_height(3.0, 1.83) < eyes);
+        const { assert!(EYES < 1.0 && CHEST < EYES) };
+    }
+
+    #[test]
+    fn the_eyes_follow_the_bodys_height() {
+        // A 6 ft man's eyes, a 5 ft 8 in woman's: each 92% of the body.
+        assert!((focus_height(0.0, 1.83) - 1.6836).abs() < 1e-4);
+        assert!((focus_height(0.0, 1.73) - 1.5916).abs() < 1e-4);
+        // The ordinary chest pivot too, by the same share.
+        let ratio = focus_height(13.0, 1.73) / focus_height(13.0, 1.83);
+        assert!((ratio - 1.73 / 1.83).abs() < 1e-5);
     }
 }

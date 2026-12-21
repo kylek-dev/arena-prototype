@@ -181,3 +181,30 @@ class IconPipelineTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+infusion_spec = importlib.util.spec_from_file_location(
+    'prepare_infusion_icons', ROOT / 'scripts/prepare_infusion_icons.py')
+infusion_icons = importlib.util.module_from_spec(infusion_spec)
+infusion_spec.loader.exec_module(infusion_icons)
+
+
+class InfusionIconTests(unittest.TestCase):
+    """Infusions (weapon glows, ADR 0150): one icon per catalogue glow, named by its id."""
+
+    def test_every_catalogue_glow_names_its_icon_by_id_and_a_stray_name_is_refused(self):
+        ids = infusion_icons.infusions()
+        self.assertGreaterEqual(len(ids), 16)
+        self.assertTrue(all(id.startswith('glow-') for id in ids))
+        with tempfile.TemporaryDirectory() as dir:
+            catalogue = Path(dir) / 'catalogue.json'
+            catalogue.write_text(json.dumps({'items': [
+                {'id': 'glow-x', 'kind': 'weapon_glow', 'icon': 'spells/glow-x'},
+            ]}))
+            with self.assertRaisesRegex(infusion_icons.prepare_icons.IconError, 'glow-x.*infusions/glow-x'):
+                infusion_icons.infusions(catalogue)
+
+    def test_every_prepared_icon_is_in_the_repository(self):
+        for id in infusion_icons.infusions():
+            for size in icons.SIZES:
+                self.assertTrue((infusion_icons.OUT / f'{id}-{size}.webp').is_file(), id)

@@ -4,6 +4,7 @@ mod aiming;
 mod anchor_markers;
 mod animation;
 mod animation_lod;
+mod animation_masks;
 mod appearance;
 mod audio;
 mod bond_tether;
@@ -16,7 +17,9 @@ mod character_animation;
 mod combat_log;
 mod combat_text;
 mod face;
+mod field_of_view;
 mod fire;
+mod gpu_culling;
 mod graphics;
 mod ground_areas;
 mod ground_reticle;
@@ -39,6 +42,7 @@ mod relay_thread;
 mod render_counts;
 pub mod scenery;
 mod shade;
+mod shadow_casters;
 mod shoulders;
 mod sky;
 mod skylight;
@@ -46,6 +50,7 @@ mod spell_clips;
 mod spell_vfx;
 mod stances;
 mod startup;
+mod stature;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod swing_clip;
@@ -53,6 +58,7 @@ mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod weapon_glow;
 mod weapon_hold;
 mod weapons;
 
@@ -141,6 +147,9 @@ struct Practice {
     /// Spawn headings: each unit starts facing the opposing team's spawns.
     facings: Vec<f32>,
     selected: Option<usize>,
+    /// The target last frame and whether it stood: its death drops it,
+    /// once (see [`Practice::drop_fallen_target`]).
+    target_seen: Option<(usize, bool)>,
     cast: Option<SpellId>,
     /// The attack input of a class with a weapon (ADR 0125): engage the
     /// selected enemy on the next tick (a caster's attack input is a
@@ -158,6 +167,8 @@ struct Practice {
     aim_confirmed: bool,
     /// "Stop casting" was pressed: cancel the active cast on the next tick.
     stop_cast: bool,
+    /// A buff the player cancels on the next tick (ADR 0146).
+    cancel_aura: Option<SpellId>,
     /// The player's cast buffer in ticks (ADR 0058), from the settings.
     cast_buffer_ticks: u8,
     jump: bool,
@@ -234,6 +245,7 @@ impl Practice {
             facing: facings[0],
             facings,
             selected: None,
+            target_seen: None,
             cast: None,
             attack: false,
             cast_at: None,
@@ -241,6 +253,7 @@ impl Practice {
             aim_point: None,
             aim_confirmed: false,
             stop_cast: false,
+            cancel_aura: None,
             cast_buffer_ticks: 0,
             jump: false,
             feedback: "Select the opponent to begin",
@@ -256,6 +269,26 @@ impl Practice {
             scoreboard: None,
             catch_up: CatchUp::default(),
             turned: None,
+        }
+    }
+
+    /// Drops the target the moment it dies (its health reaching 0), once:
+    /// a fallen unit picked afterwards (to look at it) stays picked.
+    fn drop_fallen_target(&mut self) {
+        let standing = |actor: usize| {
+            self.arena
+                .fighters()
+                .get(actor)
+                .is_some_and(|fighter| fighter.health > 0)
+        };
+        let now = self.selected.map(|actor| (actor, standing(actor)));
+        if let (Some((actor, false)), Some((seen, true))) = (now, self.target_seen)
+            && actor == seen
+        {
+            self.selected = None;
+            self.target_seen = None;
+        } else {
+            self.target_seen = now;
         }
     }
 
@@ -299,6 +332,8 @@ struct Net {
     last_handles: Vec<Option<arena_protocol::Handle>>,
     /// The tags last published to the page.
     last_tags: Vec<arena_protocol::Tags>,
+    /// The cosmetics last published to the page (ADR 0151).
+    last_cosmetics: Vec<arena_protocol::Cosmetics>,
 }
 #[derive(Resource)]
 struct Orbit {
@@ -441,6 +476,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<animation::Settings>()
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
+        .init_resource::<stature::Statures>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
@@ -453,12 +489,16 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             spell_vfx::fx::FxPlugin,
             anchor_markers::RiftPlugin,
             shade::ShadePlugin,
+            weapon_glow::WeaponGlowPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
+        .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
+        .add_plugins(shadow_casters::ShadowCastersPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
+        .add_plugins(animation_masks::AnimationMasksPlugin)
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
@@ -494,9 +534,10 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 (character::resolve_assets, character::check_loading).chain(),
                 appearance::lend,
                 appearance::switch_kit,
-                appearance::apply,
+                (appearance::apply, stature::update).chain(),
                 held_weapon::read,
-                held_weapon::attach,
+                // A held weapon's glow once its model is in (ADR 0150).
+                (held_weapon::attach, weapon_glow::dress).chain(),
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -554,8 +595,12 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
                 // Effects follow this frame's drawn units (ADR 0122) and
-                // their blades.
-                (spell_vfx::blades::follow, spell_vfx::draw)
+                // their blades, and the trails of glowing ones (ADR 0150).
+                (
+                    spell_vfx::blades::follow,
+                    weapon_glow::follow,
+                    spell_vfx::draw,
+                )
                     .chain()
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems)
@@ -869,12 +914,14 @@ fn read_controls(
     time: Res<Time>,
     cameras: Query<(&Camera, &GlobalTransform)>,
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
-    preview: Res<appearance::Preview>,
+    (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
     lab: Option<Res<vfx_lab::Lab>>,
 ) {
     let mut input = platform::read_input();
+    // The rules (or the server's snapshot) just felled the target.
+    practice.drop_fallen_target();
     // The VFX lab seats its own rounds (ADR 0130).
     if lab.is_some() {
         input.reset = false;
@@ -943,6 +990,7 @@ fn read_controls(
         practice.aim.end();
         practice.aim_point = None;
         practice.stop_cast = false;
+        practice.cancel_aura = None;
         practice.jump = false;
         practice.movement = Vec2::ZERO;
         return;
@@ -1010,7 +1058,9 @@ fn read_controls(
                         visuals
                             .iter()
                             .filter(|(unit, _)| present.get(unit.0).copied().unwrap_or(false))
-                            .map(|(unit, transform)| (unit.0, transform.translation())),
+                            .map(|(unit, transform)| {
+                                (unit.0, transform.translation(), statures.factor(unit.0))
+                            }),
                         blockers,
                     )
                 })
@@ -1019,11 +1069,14 @@ fn read_controls(
         if let Some(unit) = update_world_clicks(&mut practice, &input, pick) {
             let tags = unit_tags(&practice.arena);
             if let Some(tag) = tags.get(unit).filter(|tag| !tag.is_empty()) {
-                platform::focus_unit(tag);
+                platform::interact_unit(tag);
             }
         }
     }
     practice.stop_cast |= input.stop_cast;
+    if let Some(spell) = input.cancel_aura {
+        practice.cancel_aura = Some(spell);
+    }
     practice.jump |= input.jump;
     if let Some(ticks) = input.cast_buffer_ticks {
         practice.cast_buffer_ticks = ticks;
@@ -1125,8 +1178,9 @@ fn placeable(arena: &Arena, spell: SpellId, point: Position) -> bool {
     )
 }
 
-// Both buttons use the same rendered-unit/pillar picker. Focus is browser-owned
-// identity state, independent of selection; a right-click miss leaves it alone.
+// Both buttons use the same rendered-unit/pillar picker. A right-click on a
+// unit is the page's interact (ADR 0146: target it, and attack an enemy);
+// a right-click miss does nothing.
 fn update_world_clicks(
     practice: &mut Practice,
     input: &Input,
@@ -1248,6 +1302,10 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             (practice.movement.y * 1000.0) as i16,
         ];
         session.set_cast_buffer(practice.cast_buffer_ticks);
+        // Nothing is predicted: the server's snapshot drops the buff.
+        if let Some(spell) = practice.cancel_aura.take() {
+            session.cancel_aura(spell);
+        }
         if let Some(frame) = session.input_action(
             movement,
             binary_angle(practice.facing),
@@ -1274,6 +1332,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         rewind_ticks: 0,
         cast_buffer_ticks: practice.cast_buffer_ticks,
         selected: Some(practice.selected),
+        cancel_aura: practice.cancel_aura.take(),
     };
     if let Some(attack) = take_attack(&mut practice) {
         input.action = Some(attack);
@@ -1777,10 +1836,12 @@ fn network_receive(
             net.last_appearances_version = 0;
             net.last_handles.clear();
             net.last_tags.clear();
+            net.last_cosmetics.clear();
             *spec_cam = SpectatorCamera::default();
             platform::network_appearances("null");
             platform::network_handles("null");
             platform::network_tags("null");
+            platform::network_cosmetics("null");
             restart(&mut practice, &mut orbit, &map.0, 1);
             practice.feedback = "Left the match · practice round";
         }
@@ -1800,6 +1861,7 @@ fn network_receive(
         last_appearances_version,
         last_handles,
         last_tags,
+        last_cosmetics,
         ..
     } = &mut *net;
     let session = session.get_or_insert_default();
@@ -1817,6 +1879,10 @@ fn network_receive(
     if session.tags() != last_tags.as_slice() {
         *last_tags = session.tags().to_vec();
         platform::network_tags(&network::tags_json(last_tags));
+    }
+    if session.cosmetics() != last_cosmetics.as_slice() {
+        *last_cosmetics = session.cosmetics().to_vec();
+        platform::network_cosmetics(&network::cosmetics_json(last_cosmetics));
     }
     // A new match starts facing where the server placed this player: out of
     // its starting room. The camera starts behind it.
@@ -2107,7 +2173,7 @@ fn present(
     mut orbit: ResMut<Orbit>,
     spec_cam: Res<SpectatorCamera>,
     startup: Res<startup::State>,
-    preview: Res<appearance::Preview>,
+    (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     obstacles: Query<(&camera::Obstacle, Has<hub::PlazaObstacle>)>,
     added_obstacles: Query<(), Added<camera::Obstacle>>,
     mut removed_obstacles: RemovedComponents<camera::Obstacle>,
@@ -2182,7 +2248,12 @@ fn present(
         && !spectating
         && startup.sweep().is_none()
     {
-        *camera = preview_camera(positions[0], practice.facing, &preview, &cached_obstacles);
+        *camera = preview_camera(
+            positions[0],
+            practice.facing,
+            (&preview, statures.factor(0)),
+            &cached_obstacles,
+        );
         // The ordinary boom snaps back from where it was when closed.
         orbit.eye = None;
         orbit.focus = positions[0];
@@ -2210,7 +2281,9 @@ fn present(
             } else {
                 camera::ease_zoom(orbit.shown, orbit.distance, time.delta_secs())
             };
-            let focus = positions[follow_actor] + Vec3::Y * camera::focus_height(orbit.shown);
+            // The eyes and chest of the body followed, however tall it is.
+            let focus = positions[follow_actor]
+                + Vec3::Y * camera::focus_height(orbit.shown, statures.height(follow_actor));
             orbit.focus = focus;
             let direction = Quat::from_rotation_y(orbit.yaw + sweep.unwrap_or(0.0))
                 * Vec3::new(0.0, orbit.pitch.sin(), orbit.pitch.cos());
@@ -2286,10 +2359,10 @@ fn present(
 fn preview_camera(
     feet: Vec3,
     facing: f32,
-    preview: &appearance::Preview,
+    (preview, stature): (&appearance::Preview, f32),
     obstacles: &[camera::Obstacle],
 ) -> Transform {
-    let (height, distance) = preview.framing();
+    let (height, distance) = preview.framing(stature);
     let focus = feet + Vec3::Y * height;
     let forward = Quat::from_rotation_y(facing) * Vec3::NEG_Z;
     let (lift, level) = preview.pitch.sin_cos();
@@ -2316,7 +2389,7 @@ fn publish(
     orbit: Res<Orbit>,
     spec_cam: Res<SpectatorCamera>,
     net: Option<Res<Net>>,
-    character: Res<character::CharacterModel>,
+    (character, statures): (Res<character::CharacterModel>, Res<stature::Statures>),
     cameras: Query<(&Camera, &GlobalTransform)>,
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
     bodies: Query<&character_animation::Controller>,
@@ -2379,7 +2452,7 @@ fn publish(
                 visual_positions
                     .iter()
                     .enumerate()
-                    .filter_map(|(id, pos)| pos.map(|p| (id, p))),
+                    .filter_map(|(id, pos)| pos.map(|p| (id, p, statures.factor(id)))),
                 blockers,
             )
         });
@@ -2597,21 +2670,42 @@ fn publish(
             if tags[actor].is_empty() {
                 continue;
             }
-            let Some(point) = nameplates::anchor(camera, view, pos) else {
+            let Some(point) = nameplates::anchor(camera, view, pos, statures.factor(actor)) else {
                 continue;
             };
+            let metre = nameplates::metre(camera, view, pos, statures.factor(actor)).unwrap_or(0.0);
             if !first {
                 json.push(',');
             }
             first = false;
             let _ = write!(
                 json,
-                r#"{{"tag":"{}","x":{},"y":{}}}"#,
-                tags[actor], point.x, point.y
+                r#"{{"tag":"{}","x":{},"y":{},"metre":{}}}"#,
+                tags[actor], point.x, point.y, metre
             );
         }
     }
-    json.push_str(r#"],"combatText":["#);
+    // Where the player's own name would stand over its head (ADR 0151,
+    // "Show my own name"): the plate anchor of actor 0, which has no plate.
+    json.push_str(r#"],"ownPlate":"#);
+    match camera_view
+        .filter(|_| !spectating)
+        .zip(visual_positions[0])
+        .and_then(|((camera, view), pos)| {
+            let point = nameplates::anchor(camera, view, pos, statures.factor(0))?;
+            let metre = nameplates::metre(camera, view, pos, statures.factor(0)).unwrap_or(0.0);
+            Some((point, metre))
+        }) {
+        Some((point, metre)) => {
+            let _ = write!(
+                json,
+                r#"{{"x":{},"y":{},"metre":{}}}"#,
+                point.x, point.y, metre
+            );
+        }
+        None => json.push_str("null"),
+    }
+    json.push_str(r#","combatText":["#);
     if let Some((camera, view)) = camera_view {
         let mut first = true;
         for entry in &practice.combat_text.entries {
@@ -2621,9 +2715,12 @@ fn publish(
             if tags.get(entry.target).is_none_or(String::is_empty) {
                 continue;
             }
-            let Some(point) =
-                nameplates::anchor(camera, view, pos + Vec3::Y * (0.25 + entry.age * 0.7))
-            else {
+            let Some(point) = nameplates::anchor(
+                camera,
+                view,
+                pos + Vec3::Y * (0.25 + entry.age * 0.7),
+                statures.factor(entry.target),
+            ) else {
                 continue;
             };
             if !first {
@@ -2867,6 +2964,24 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             free,
         );
         let status = spell_status(arena, spell, selected);
+        // A toggle in its own stealth (ADR 0146): a press leaves the
+        // stealth, so its slot shows no cooldown, only whether the stealth
+        // has lasted long enough (`status`). The page marks the slot from
+        // the player's auras.
+        let effective_cd = if player.toggles_off(0, spell) {
+            0
+        } else {
+            effective_cd
+        };
+        // Out of it, a toggle only ever waits its toggle cooldown (ADR 0146
+        // amended), so its sweep is drawn against that, not its usual
+        // cooldown (the Veil's is 0 out of combat: the sweep stayed dark).
+        let max_cd_ticks = match def.toggle {
+            Some(toggle) if effective_cd > 0 && effective_cd <= toggle.cooldown_ticks => {
+                toggle.cooldown_ticks
+            }
+            _ => max_cd_ticks,
+        };
         // The lock on the spell's school, if one stops it (ADR 0107): the
         // action bar greys the school's spells with this timer.
         let lockout = player.lockouts.against(&def);
@@ -3251,6 +3366,9 @@ struct Input {
     /// The class the player chose (field 24, ADR 0128), for practice;
     /// `None` from shells without the field.
     practice_class: Option<Class>,
+    /// A buff the player right-clicked off (field 25, ADR 0146): its
+    /// spell; `None` from shells without the field.
+    cancel_aura: Option<SpellId>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -3259,7 +3377,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_focus(tag) { globalThis.arenaShell.onFocusUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3269,7 +3387,7 @@ mod platform {
         fn arena_weapons() -> js_sys::Array;
         fn arena_lighting() -> js_sys::Array;
         fn arena_state(json: &str);
-        fn arena_focus(tag: &str);
+        fn arena_interact(tag: &str);
         fn arena_map() -> js_sys::Array;
         fn arena_map_status(json: &str);
         fn arena_appearance() -> js_sys::Array;
@@ -3280,10 +3398,22 @@ mod platform {
         fn arena_network_appearances(json: &str);
         fn arena_network_handles(json: &str);
         fn arena_network_tags(json: &str);
+        fn arena_network_cosmetics(json: &str);
         fn arena_vfx_lab() -> Option<String>;
         fn arena_vfx_lab_picker(looks: &str);
         fn arena_vfx_lab_pick() -> Option<u32>;
         fn arena_vfx_lab_show(index: u32);
+    }
+    #[wasm_bindgen(
+        inline_js = "export function arena_glow() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('glow'); return typeof what === 'string' ? what : undefined; }"
+    )]
+    extern "C" {
+        fn arena_glow() -> Option<String>;
+    }
+    /// The page's `?glow=<id>[,<id>]`: weapon glows the player tries on
+    /// (ADR 0150), a development switch.
+    pub fn glow_request() -> Option<String> {
+        arena_glow().filter(|what| !what.is_empty())
     }
     /// The VFX lab's picker on the page: a list of `looks` (one per line).
     pub fn lab_picker(looks: &str) {
@@ -3328,6 +3458,9 @@ mod platform {
     pub fn network_handles(json: &str) {
         arena_network_handles(json);
     }
+    pub fn network_cosmetics(json: &str) {
+        arena_network_cosmetics(json);
+    }
     pub fn network_tags(json: &str) {
         arena_network_tags(json);
     }
@@ -3368,6 +3501,12 @@ mod platform {
     pub fn read_camera_shake() -> f32 {
         let at = super::graphics::VALUE_COUNT as u32;
         super::camera_shake::strength(arena_graphics().get(at).as_f64())
+    }
+    /// The "Field of view" setting, after the camera shake: degrees across
+    /// a 16:9 screen, or nothing from an older shell.
+    pub fn read_field_of_view() -> Option<f64> {
+        let at = super::graphics::VALUE_COUNT as u32 + 1;
+        arena_graphics().get(at).as_f64()
     }
     pub fn read_weapons() -> super::weapons::Selection {
         let values = arena_weapons();
@@ -3451,10 +3590,19 @@ mod platform {
             ground_at_cursor: a.get(23).as_f64() == Some(1.0),
             // Field 24: the chosen class's wire index plus one (0: none).
             practice_class: super::practice_class_field(a.get(24).as_f64()),
+            // Field 25: a buff to cancel (ADR 0146), its cast code (spell
+            // index plus one; 0 or missing: none).
+            cancel_aura: a
+                .get(25)
+                .as_f64()
+                .filter(|n| n.fract() == 0.0 && *n >= 1.0)
+                .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
         }
     }
-    pub fn focus_unit(tag: &str) {
-        arena_focus(tag);
+    /// A right-click on a unit's body (ADR 0146): the page interacts
+    /// with it by its reaction to the player.
+    pub fn interact_unit(tag: &str) {
+        arena_interact(tag);
     }
     pub fn publish(json: &str) {
         arena_state(json);
@@ -4501,6 +4649,7 @@ mod tests {
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
             .init_resource::<appearance::Preview>()
+            .init_resource::<stature::Statures>()
             .init_resource::<Time>()
             .init_resource::<Time<Fixed>>()
             .init_resource::<startup::State>()
@@ -5040,6 +5189,42 @@ mod tests {
     }
 
     #[test]
+    fn a_target_that_dies_is_dropped_once_and_a_fallen_one_picked_later_stays() {
+        let mut practice = Practice::new(&arena_map::colosseum(), 2);
+        let fell = |practice: &mut Practice, actor: usize| {
+            let mut fighters = practice.arena.fighters().to_vec();
+            fighters[actor].health = 0;
+            practice.arena =
+                Arena::restore(practice.arena.layout().clone(), 1, fighters, None).unwrap();
+        };
+        practice.selected = Some(1);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, Some(1));
+        // Actor 1 falls: the target goes, once.
+        fell(&mut practice, 1);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, None);
+        // Picked again on purpose, the fallen unit stays the target.
+        practice.selected = Some(1);
+        for _ in 0..3 {
+            practice.drop_fallen_target();
+            assert_eq!(practice.selected, Some(1));
+        }
+        // Switching from a standing target to a fallen one keeps it too.
+        practice.selected = Some(0);
+        practice.drop_fallen_target();
+        practice.selected = Some(1);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, Some(1));
+        // A standing target that falls later is dropped.
+        practice.selected = Some(3);
+        practice.drop_fallen_target();
+        fell(&mut practice, 3);
+        practice.drop_fallen_target();
+        assert_eq!(practice.selected, None);
+    }
+
+    #[test]
     fn right_model_click_focus_is_independent_of_target_and_misses_or_reset_do_nothing() {
         let mut practice = Practice {
             selected: Some(1),
@@ -5450,27 +5635,27 @@ mod tests {
     fn preview_camera_faces_the_character_and_zooms_to_the_face() {
         let feet = Vec3::new(2.0, 0.0, -3.0);
         let mut preview = appearance::Preview::from_values(Some(1.0), Some(0.0), Some(0.0), None);
-        let body = preview_camera(feet, 0.0, &preview, &[]);
+        let body = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         // Facing 0 looks down -Z, so the front view sits on -Z of the player.
         assert!(body.translation.z < feet.z - 3.0);
         assert!(body.forward().z > 0.9);
         preview.shown_zoom = 1.0;
-        let face = preview_camera(feet, 0.0, &preview, &[]);
+        let face = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         assert!(face.translation.distance(feet) < body.translation.distance(feet));
         assert!(face.translation.y > body.translation.y);
         // Turning the preview walks the eye around the player.
         preview.yaw = std::f32::consts::PI;
-        let back = preview_camera(feet, 0.0, &preview, &[]);
+        let back = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         assert!(back.translation.z > feet.z);
         // Pitch raises the eye above the focus to look down, or lowers it.
         preview.yaw = 0.0;
-        let focus = feet + Vec3::Y * preview.framing().0;
+        let focus = feet + Vec3::Y * preview.framing(1.0).0;
         preview.pitch = 1.0;
-        let above = preview_camera(feet, 0.0, &preview, &[]);
+        let above = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         // (Zoomed to the face: a 0.95 m boom, lifted by sin 1.0 of it.)
         assert!(above.translation.y > focus.y + 0.7 && above.forward().y < -0.5);
         preview.pitch = -0.5;
-        let below = preview_camera(feet, 0.0, &preview, &[]);
+        let below = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         assert!(below.translation.y < focus.y && below.forward().y > 0.2);
         preview.pitch = appearance::Preview::LEVEL_PITCH;
         // A wall right in front still leaves an arm's length to the face.
@@ -5479,11 +5664,11 @@ mod tests {
                 .with_scale(Vec3::new(4.0, 4.0, 0.2)),
         );
         preview.yaw = 0.0;
-        let close = preview_camera(feet, 0.0, &preview, &[wall]);
+        let close = preview_camera(feet, 0.0, (&preview, 1.0), &[wall]);
         assert!(
             (close
                 .translation
-                .distance(feet + Vec3::Y * preview.framing().0)
+                .distance(feet + Vec3::Y * preview.framing(1.0).0)
                 - 0.6)
                 .abs()
                 < 1e-3
@@ -5504,6 +5689,7 @@ mod tests {
             .init_resource::<Time<Fixed>>()
             .init_resource::<startup::State>()
             .init_resource::<appearance::Preview>()
+            .init_resource::<stature::Statures>()
             .add_systems(Update, present);
         let focus = app.world().resource::<Practice>().previous[0] + Vec3::Y;
         let camera = app
@@ -5578,6 +5764,7 @@ mod tests {
                 .init_resource::<Time<Fixed>>()
                 .init_resource::<startup::State>()
                 .init_resource::<appearance::Preview>()
+                .init_resource::<stature::Statures>()
                 .add_systems(Update, present);
             let drawn = app
                 .world_mut()
@@ -5608,7 +5795,11 @@ mod tests {
             .init_resource::<Time<Fixed>>()
             .init_resource::<startup::State>()
             .init_resource::<appearance::Preview>()
+            .init_resource::<stature::Statures>()
             .add_systems(Update, present);
+        app.world_mut()
+            .resource_mut::<stature::Statures>()
+            .set(0, Some(1.73));
         let feet = app.world().resource::<Practice>().previous[0];
         let camera = app
             .world_mut()
@@ -5624,7 +5815,11 @@ mod tests {
             .id();
         app.world_mut().run_schedule(Update);
         let eye = *app.world().get::<Transform>(camera).unwrap();
-        assert!((eye.translation - (feet + Vec3::Y * camera::focus_height(0.0))).length() < 1e-5);
+        assert!(
+            (eye.translation - (feet + Vec3::Y * camera::focus_height(0.0, 1.73))).length() < 1e-5
+        );
+        // The eyes of the body followed: a woman's, 1.73 m tall.
+        assert!((eye.translation.y - feet.y - 1.73 * 0.92).abs() < 1e-4);
         let direction = Vec3::new(0.0, (-0.4f32).sin(), (-0.4f32).cos());
         assert!(eye.forward().dot(-direction) > 0.9999);
         assert_eq!(
@@ -6047,6 +6242,13 @@ mod tests {
 }
 #[cfg(not(target_arch = "wasm32"))]
 mod platform {
+    /// The glows to try on natively: `ARENA_GLOW=<id>[,<id>]` (the VFX
+    /// lab's `--glow` sets them itself).
+    pub fn glow_request() -> Option<String> {
+        std::env::var("ARENA_GLOW")
+            .ok()
+            .filter(|text| !text.is_empty())
+    }
     /// Numbers from an environment variable, as the browser shell's
     /// callbacks would supply them: `"4,1,1,0"`, or `"3=80,29=700"` to set
     /// single positions. Offscreen stills use these to compare settings.
@@ -6089,6 +6291,11 @@ mod platform {
         const AT: usize = super::graphics::VALUE_COUNT;
         super::camera_shake::strength(overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT])
     }
+    /// The default unless `ARENA_GRAPHICS` sets its position (`8=75`).
+    pub fn read_field_of_view() -> Option<f64> {
+        const AT: usize = super::graphics::VALUE_COUNT + 1;
+        overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT]
+    }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None
     }
@@ -6115,7 +6322,7 @@ mod platform {
         super::Input::default()
     }
     pub fn publish(_: &str) {}
-    pub fn focus_unit(_: &str) {}
+    pub fn interact_unit(_: &str) {}
     /// The VFX lab is opened natively through `vfx_lab::native::run`,
     /// whose picker is the keyboard and the window's title.
     pub fn lab_request() -> Option<String> {
@@ -6135,6 +6342,7 @@ mod platform {
     pub static NETWORK_APPEARANCES: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     pub static NETWORK_HANDLES: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     pub static NETWORK_TAGS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    pub static NETWORK_COSMETICS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     pub fn read_network() -> Option<super::network::Feed> {
         NETWORK
             .lock()
@@ -6156,6 +6364,9 @@ mod platform {
     }
     pub fn network_handles(json: &str) {
         *NETWORK_HANDLES.lock().unwrap() = Some(json.to_owned());
+    }
+    pub fn network_cosmetics(json: &str) {
+        *NETWORK_COSMETICS.lock().unwrap() = Some(json.to_owned());
     }
     pub fn network_tags(json: &str) {
         *NETWORK_TAGS.lock().unwrap() = Some(json.to_owned());

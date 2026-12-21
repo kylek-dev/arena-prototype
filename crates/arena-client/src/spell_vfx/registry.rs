@@ -13,6 +13,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
+use super::glows::{self, Glow, GlowFile};
 use crate::{palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
@@ -22,6 +23,9 @@ pub(crate) const PATH: &str = "assets/data/visuals.toml";
 /// The key the schools table gives schoolless abilities (combat data's
 /// `school = "None"`).
 pub(crate) const NO_SCHOOL: &str = arena_sim::data::NO_SCHOOL;
+
+/// The race whose heights a race without its own is drawn at.
+const HUMAN: &str = "human";
 
 /// Bounds every number of the file is checked against.
 const MAX_LIMIT: usize = 1024;
@@ -44,7 +48,7 @@ const WEAPON_DIR: &str = "weapons/";
 #[serde(deny_unknown_fields)]
 pub(crate) struct File {
     pub limits: Limits,
-    pub body: Body,
+    pub body: BodyFile,
     pub schools: BTreeMap<String, SchoolLook>,
     #[serde(default)]
     pub held: Held,
@@ -80,6 +84,10 @@ pub(crate) struct File {
     /// The painted layers and shapes `emitters` draw with (ADR 0130).
     #[serde(default)]
     pub fx_assets: Option<FxAssets>,
+    /// Weapon glows (ADR 0150), by id: the economy's catalogue names the
+    /// same ids.
+    #[serde(default)]
+    pub glows: BTreeMap<String, GlowFile>,
     /// Each emitter's index once resolved (not in the file).
     #[serde(skip)]
     pub emitter_index: BTreeMap<String, u16>,
@@ -258,18 +266,58 @@ pub(crate) struct Limits {
     pub fx_meshes: usize,
 }
 
-/// Where effects sit on a body (m).
+/// `[body]` as written: where effects sit on a body `stature` metres tall,
+/// and how tall each race and sex is drawn.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BodyFile {
+    /// The height (m) every height on a unit in the file is written for.
+    pub stature: f32,
+    pub chest: f32,
+    pub hand: [f32; 3],
+    pub hands: Hands,
+    #[serde(default = "head")]
+    pub head: f32,
+    /// Sole to crown (m), by race, then sex.
+    pub heights: BTreeMap<String, Heights>,
+}
+
+/// How tall a race's men and women are drawn (m).
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct Heights {
+    pub male: f32,
+    pub female: f32,
+}
+
+impl BodyFile {
+    /// Its points, for a body of the file's own `stature`.
+    fn points(&self) -> Body {
+        Body {
+            stature: self.stature,
+            chest: self.chest,
+            hand: self.hand,
+            hands: self.hands,
+            head: self.head,
+            scale: 1.0,
+        }
+    }
+}
+
+/// Where effects sit on a body (m), from its feet.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Body {
+    /// How tall the body these points are on is drawn (m).
+    pub stature: f32,
     pub chest: f32,
     /// Right, up, forward of the unit's facing.
     pub hand: [f32; 3],
     /// The same for a caster playing a performance (ADR 0134).
     pub hands: Hands,
     /// The head, above the feet (m): where a silence or a crown sits.
-    #[serde(default = "head")]
     pub head: f32,
+    /// Its size against the file's body: its stature over the file's.
+    pub scale: f32,
 }
 
 /// Where each performance's hands are (m, as `Body::hand`).
@@ -291,6 +339,28 @@ pub(crate) struct Grip {
 }
 
 impl Body {
+    /// The same points on a body `factor` times as tall (a unit drawn
+    /// shorter or taller than the file's `stature`).
+    pub fn scaled(&self, factor: f32) -> Self {
+        let at = |point: [f32; 3]| point.map(|value| value * factor);
+        let grip = |grip: Grip| Grip {
+            hold: at(grip.hold),
+            strike: at(grip.strike),
+        };
+        Self {
+            stature: self.stature * factor,
+            chest: self.chest * factor,
+            hand: at(self.hand),
+            hands: Hands {
+                cast_throw: grip(self.hands.cast_throw),
+                cast_heavy: grip(self.hands.cast_heavy),
+                cast_crush: grip(self.hands.cast_crush),
+            },
+            head: self.head * factor,
+            scale: self.scale * factor,
+        }
+    }
+
     /// The hands of a caster performing `clip`; `None` for the shared
     /// gestures, whose hand is [`Body::hand`].
     pub fn grip(&self, clip: Option<ClipName>) -> Option<Grip> {
@@ -532,7 +602,11 @@ static CURRENT: std::sync::RwLock<Option<&'static Registry>> = std::sync::RwLock
 #[derive(Clone, Debug)]
 pub(crate) struct Registry {
     pub limits: Limits,
+    /// The file's body points, for a body of its own `stature`: a unit's
+    /// own are these [`Body::scaled`] by its height over that.
     pub body: Body,
+    /// How tall each race's men and women are drawn (`[body.heights]`).
+    heights: BTreeMap<String, Heights>,
     looks: Vec<Look>,
     /// By class index: its weapon models (right hand, left hand) and its
     /// swings' look.
@@ -553,6 +627,8 @@ pub(crate) struct Registry {
     emitters: Vec<Emitter>,
     /// Where the new form's textures and shapes are served from.
     fx_assets: Option<FxAssets>,
+    /// Every weapon glow, in id order (ADR 0150).
+    glows: Vec<Glow>,
 }
 
 impl Registry {
@@ -586,6 +662,35 @@ impl Registry {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(leaked);
     }
 
+    /// How tall a body of `race` (a kit's `ancestry`) and `sex` (its
+    /// `body`: "female", else male) is drawn, sole to crown (m): its
+    /// `[body.heights]` entry, or a human's when its race has none.
+    pub(crate) fn height(&self, race: &str, sex: &str) -> f32 {
+        let heights = self
+            .heights
+            .get(race)
+            .or_else(|| self.heights.get(HUMAN))
+            .copied()
+            .unwrap_or(Heights {
+                male: self.body.stature,
+                female: self.body.stature,
+            });
+        if sex == "female" {
+            heights.female
+        } else {
+            heights.male
+        }
+    }
+
+    /// The tallest body any race and sex is drawn (m).
+    #[cfg(test)]
+    pub(crate) fn tallest(&self) -> f32 {
+        self.heights
+            .values()
+            .flat_map(|heights| [heights.male, heights.female])
+            .fold(0.0, f32::max)
+    }
+
     /// Parses and checks `text` against `data`'s schools and `vfx_id`s;
     /// every problem is reported at once.
     pub(crate) fn parse(text: &str, data: &CombatData) -> Result<Self, Vec<String>> {
@@ -605,6 +710,7 @@ impl Registry {
             file.vfx.insert(id.clone(), fx_data::parts_of(look));
         }
         check(&file, data, &mut errors);
+        glows::check(&file.glows, &file.emitters, &mut errors);
         if !errors.is_empty() {
             return Err(errors);
         }
@@ -687,7 +793,8 @@ impl Registry {
             .map(|id| look_of(&file, id, false, (&none.core, &none.glow)));
         Ok(Self {
             limits: file.limits,
-            body: file.body,
+            body: file.body.points(),
+            heights: file.body.heights.clone(),
             emitters,
             fx_assets: file.fx_assets.clone(),
             looks,
@@ -697,6 +804,7 @@ impl Registry {
             procs,
             health_cost,
             beat,
+            glows: glows::resolve(&file.glows, &file.emitter_index),
             held: file.held.default,
         })
     }
@@ -778,6 +886,19 @@ impl Registry {
         self.classes
             .get(usize::from(class.index()))
             .and_then(|looks| looks.stance)
+    }
+
+    /// Every weapon glow, in id order (ADR 0150).
+    pub(crate) fn glows(&self) -> &[Glow] {
+        &self.glows
+    }
+
+    /// Glow `id`'s index, if there is one.
+    pub(crate) fn glow_named(&self, id: &str) -> Option<u16> {
+        self.glows
+            .binary_search_by(|glow| glow.id.as_str().cmp(id))
+            .ok()
+            .map(|index| index as u16)
     }
 
     /// Whether some class holds the weapon model at `path`.
@@ -871,9 +992,11 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.wake.as_ref().map(|m| m.emit.as_slice()),
             ];
             lists.into_iter().flatten().flatten().any(|name| name == id)
-        });
+        }) || glows::runs(&file.glows, id);
         if !used {
-            errors.push(format!("{PATH}: `emitters.{id}` is run by no look of `fx`"));
+            errors.push(format!(
+                "{PATH}: `emitters.{id}` is run by no look of `fx` and no glow's trail"
+            ));
         }
     }
 }
@@ -906,7 +1029,29 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             limits.particles
         ));
     }
-    let body = file.body;
+    let body = &file.body;
+    range(errors, "body.stature", body.stature, 1.0, 3.0);
+    if !body.heights.contains_key(HUMAN) {
+        errors.push(format!(
+            "{PATH}: `body.heights` must have `{HUMAN}`, the height of a race without its own"
+        ));
+    }
+    for (race, heights) in &body.heights {
+        range(
+            errors,
+            &format!("body.heights.{race}.male"),
+            heights.male,
+            1.0,
+            3.0,
+        );
+        range(
+            errors,
+            &format!("body.heights.{race}.female"),
+            heights.female,
+            1.0,
+            3.0,
+        );
+    }
     range(errors, "body.chest", body.chest, 0.0, 3.0);
     range(errors, "body.head", body.head, 0.0, 3.0);
     let Hands {

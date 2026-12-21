@@ -4,7 +4,9 @@
  * Tab looks only inside a cone in front of the camera, never across the
  * whole screen: turning the camera (or the character, which turns it)
  * changes which enemies are in it. Inside the cone, Tab steps through the
- * enemies nearest first and Shift+Tab steps back. Holding Tab while turning
+ * enemies nearest first and Shift+Tab steps back. With nobody in the cone,
+ * Tab steps through every enemy in range the same way, so it finds the
+ * nearest one beside or behind the player. Holding Tab while turning
  * the camera keeps moving the target onto the enemy nearest the middle of
  * the cone; releasing Tab leaves it there.
  *
@@ -15,8 +17,10 @@
 
 /** Half the cone's width: 45° either side of where the camera looks. */
 export const TAB_CONE_HALF_ANGLE = Math.PI / 4;
-/** How far Tab looks (mm): beyond the longest spell range. */
-export const TAB_RANGE_MM = 40_000;
+/** How far Tab looks (mm): across the arena floor (108 × 84 m), not just
+ * the longest spell range (40 m): an enemy in view is worth targeting
+ * before it is in reach, and the nearest still comes first. */
+export const TAB_RANGE_MM = 100_000;
 /** How long Tab must be held before turning the camera moves the target. */
 export const TAB_HOLD_MS = 250;
 /** How far (radians, about 3°) the camera must turn during a hold before
@@ -57,14 +61,16 @@ export function inCone(
 /** The enemy Tab (`step` 1) or Shift+Tab (`step` −1) selects: the next
  * (or previous) in the cone after the current target, wrapping. A target
  * outside the cone (or none) starts from the nearest (Tab) or the farthest
- * (Shift+Tab). `null` when the cone is empty: the target stays. */
+ * (Shift+Tab). An empty cone widens to every enemy in range, all around
+ * the player; `null` when there is none: the target stays. */
 export function stepTarget(
   view: TabView,
   candidates: readonly TabCandidate[],
   current: string | null,
   step: 1 | -1,
 ): string | null {
-  const ordered = inCone(view, candidates);
+  let ordered = inCone(view, candidates);
+  if (!ordered.length) ordered = inCone(view, candidates, Math.PI);
   if (!ordered.length) return null;
   const index = ordered.findIndex((unit) => unit.id === current);
   if (index < 0) return ordered[step > 0 ? 0 : ordered.length - 1].id;

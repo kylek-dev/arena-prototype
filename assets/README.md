@@ -595,6 +595,120 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## Item icons: dyes and banners (2026-12-21)
+
+`assets/icons/items/{dye-ash-grey,dye-sandstone,dye-moss,dye-rust,dye-cerulean,dye-ember,dye-teal,dye-arcane-violet,dye-gilded,banner-plain-pennant,banner-twin-spears,banner-black-stone,banner-griffin}-{128,256}.webp`:
+the icons of all 13 physical items the bags hold ([ADR 0153](../docs/decisions/0153-inventory-tabs-bags-and-character-window.md)),
+listed in `assets/icons/items.json`. Each dye is the same small stoppered
+glass flask in its own colour, so the nine read as one family; each banner
+is its own cloth on a dark iron crossbar or pole.
+
+- **Made with** Meshy's image-to-image, model `nano-banana-2-1` (4 credits
+  an image, **52 credits** for the 13), on the user's Meshy account at the
+  user's request (a budget of 120 credits), through the Meshy MCP server
+  (`meshy_image_to_image`), one square (1:1) image per call, by Claude on
+  2026-12-21. Image-to-image rather than text-to-image so the three style
+  references could be sent, at the same price: `test/clout.jpg`,
+  `test/blight.jpg` and `shared/break-free.jpg` from
+  `assets/icons/source/`, as for the class icons. Meshy returns 1024 px PNG;
+  each was saved as a JPEG master (quality 95).
+- **Every prompt** was the spell icon brief's template (docs/ART-PRODUCTION.md,
+  "Spell icons") with "inventory item icon" for "ability icon", one object
+  "shown whole and not cropped", "no hands" added, and the emblem's ground:
+  "Square game inventory item icon, a hand-painted stylized fantasy digital
+  painting with visible painterly brushwork, like a painted action-bar
+  icon. One clear object, centred, filling about three quarters of the
+  square, shown whole and not cropped, with a bold readable silhouette and
+  strong light-against-dark contrast so it still reads as a tiny 40 pixel
+  thumbnail. Outside the object's own colour, use only cool blue-black,
+  slate grey stone and iron, and the background colour named below. No
+  text, no letters, no numbers, no runes, no symbols that look like
+  writing, no border, no frame, no ring, no circle, no circular halo, no
+  badge, no UI elements, no watermark, no characters or faces, no hands, no
+  wood, no leather. An original design, not taken from any existing game.
+  Subject: {subject}. Colour: {colour}. Background: a near-black cool
+  blue-black night wash, filling the whole square edge to edge, darkest
+  toward the corners, soft mottled brush texture, no shapes or objects in
+  it. Match only the painting style, brushwork, lighting and full-bleed
+  framing of the reference icons; paint the new subject above, not theirs."
+  - Every dye's subject: "a small squat stoppered glass flask of dye, a
+    rounded glass belly on a short neck with a dark iron stopper and a thin
+    iron wire round the neck, standing upright, three quarters full of thick
+    swirling liquid pigment, a bright highlight on the glass, a single drop
+    of the dye running down the outside of the glass". Colours: Ash Grey
+    "the pigment a pale silvery ash grey with lighter swirls, the glass lit
+    brightly from above so it parts clearly from the dark ground";
+    Sandstone "a warm pale sandstone ochre, light and dusty, not dark
+    brown"; Moss "a deep rich moss green with lighter green swirls"; Rust
+    "a deep rust orange-red with darker swirls"; Cerulean "a bright
+    saturated cerulean sky blue with paler swirls"; Ember "a glowing ember
+    orange, faintly lit from within like hot coals, small bright sparks in
+    it"; Teal "a deep saturated teal green-blue with paler swirls"; Arcane
+    Violet "a luminous arcane violet glowing softly from within, a few tiny
+    bright violet motes rising from the stopper"; Gilded "liquid molten
+    gold, shining and reflective, bright gold highlights, a faint golden
+    shimmer" (each "the pigment ...").
+  - Plain Pennant: "a plain long triangular cloth pennant hanging and
+    fluttering from a short dark iron pole held diagonally, the cloth plain
+    and undecorated with a few soft folds"; "plain undyed pale grey linen
+    cloth lit softly from above, nothing painted on it".
+  - Twin Spears Banner: "a rectangular cloth war banner hanging from a dark
+    iron crossbar with a forked swallowtail lower edge, two crossed spears
+    emblazoned on the cloth as a simple bold emblem"; "deep teal cloth with
+    the two crossed spears in bright silver-white".
+  - Black Stone Banner: "a rectangular cloth banner hanging from a dark
+    iron crossbar with a pointed lower edge, a single squared block of
+    black stone emblazoned on the cloth as a bold emblem, outlined in
+    silver thread"; "black cloth with silver thread and a faint cold blue
+    sheen, the silver outlines bright against the black".
+  - Griffin Banner: "a tall rectangular cloth war banner hanging from a
+    dark iron crossbar with a tattered swallowtail lower edge, a rearing
+    griffin emblazoned on the cloth as a bold heraldic silhouette, wings
+    raised"; "deep royal violet cloth with the griffin embroidered in
+    bright shining gold thread, gold tassels at the crossbar ends".
+- **Remade:** none; all 13 are first takes. Meshy refused none.
+- **Meshy task ids** (image-to-image):
+  `dye-moss` `01a2981f-63dc-7499-ac3c-af7aa11d06cc`,
+  `dye-ash-grey` `01a2981f-e703-7148-822d-f52813effb02`,
+  `dye-sandstone` `01a2981f-f95c-726f-a8e7-37b52ab88ed6`,
+  `dye-rust` `01a29820-0b81-7490-973c-41cc3f03efb9`,
+  `dye-cerulean` `01a29820-1e12-7759-80ea-92d244c0bdce`,
+  `dye-ember` `01a29820-309f-716e-8c98-8471aaca58a4`,
+  `dye-teal` `01a29820-42f2-7476-926a-81e980f1e401`,
+  `dye-arcane-violet` `01a29820-55e9-725e-9629-454f3eadef89`,
+  `dye-gilded` `01a29820-68b2-76cf-a148-d106638a93a7`,
+  `banner-plain-pennant` `01a29820-79d8-72fe-b801-84dfdd5d33a9`,
+  `banner-twin-spears` `01a29820-8b7c-74f7-b618-1bafbca71746`,
+  `banner-black-stone` `01a29820-9d3c-772d-912b-e68c44f6c35a`,
+  `banner-griffin` `01a29820-ae97-71d7-9c09-5da61964287d`.
+- Claude looked at each master against the icon brief's rejection
+  checklist and on a 256 px and a 40 px contact sheet: no text, frame,
+  ring or face; the Plain Pennant came out a square flag rather than a
+  triangle, and the Black Stone Banner's stone block reads as a framed
+  square, both kept. `nano-banana` models are Google's Gemini image models,
+  so the output probably carries Google's invisible SynthID watermark (not
+  checked). AI assistance does not establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/items/`,
+  all 1024² JPEG:
+  `banner-black-stone.jpg` `607e86bc484ef5e1351f2795702ea8810671440b580e3e9a6aa3b55ded360ae3`,
+  `banner-griffin.jpg` `a6c270cf06ff80d09231fc86dcc2a4b369c626b3e4422038dafd6c07109f1263`,
+  `banner-plain-pennant.jpg` `46a52662371ff365e55431db784b7893b7f32a4fb77a4a1d87305ab4ac6dbb94`,
+  `banner-twin-spears.jpg` `51b9035d83afe67a7c286975723a3e0ad22c28368755c852ba8ab4a42953a77a`,
+  `dye-arcane-violet.jpg` `ef8f730a22a6192862784e0116d1ff63bc12b7bc826b9ea3756300bcbf745e06`,
+  `dye-ash-grey.jpg` `c2e74112413b9557a4abbf07a38a8be2be44cc597d908bac72b0a19e3772f09a`,
+  `dye-cerulean.jpg` `27547d9a1748815bb3618065f6e2399e828c80c1603ccdc40c98e68cd1444493`,
+  `dye-ember.jpg` `5b055dfa58f9fa6101e7f31ff96644a2c5abb2b6cef495f8e5517983ed873d0b`,
+  `dye-gilded.jpg` `d205e467ad0cc4d19d4649672badccfa7cca2d7e8693e54c9f0dd3497620d2b3`,
+  `dye-moss.jpg` `39a1219f6b80b4d8c3973a8ad7fadbf824cc48cf6dd11e6afdb868450fe525db`,
+  `dye-rust.jpg` `21c6b4c95eb3a574225d9b4cbab6875a5bc04a37a2bc07df1dce4c674007b84f`,
+  `dye-sandstone.jpg` `632f5a7f42553bddc39294dfa6715933095867770748d37eb6ff31e7d1726fe0`,
+  `dye-teal.jpg` `ab790acf3f15e4a97d9aab340f7eca1ded6a373daa6574cbd431ef0a26ba51e3`.
+- **Prepared** by `scripts/prepare_icons.py --manifest assets/icons/items.json
+  --out assets/icons/items` (the spell icons' script, full-bleed framing,
+  black lifted to `night-1`): 128 and 256 px WebP, 196 KB for all 26.
+- **Status:** shown in the bags and the Collection tab, pending the user's
+  look (docs/UI-REVIEW.md).
+
 ## Riftcaller icons (2026-12-17)
 
 `assets/icons/spells/{riftcaller-rift-bolt,score-the-air,sundering-lance,seam-collapse,seamrend,ashfall-breach,fold-shut,unthread,pocket-fold,elsewhere,soundless-rift,stretched-mile,repulse-seam,misplace,interstice,warp-mantle,reknit,stepthrough,frictionless,pare-away,crossing-seam,bent-haven,restless-space,brimming,riftcaller-emblem}-{128,256}.webp`:
@@ -3106,6 +3220,12 @@ sword of the Gladiator slice, held in the finished kit's right-hand socket.
   textures, 0.67 MB).
 - **Tools:** Blender 5.3 and Python. Anthropic Claude (Claude Code) wrote the
   pipeline and this entry. AI assistance does not establish exclusive rights.
+- **Glow part marked** on 2026-12-21 (ADR 0150, amended) by
+  `scripts/weapons/mark_glow.py` in headless Blender 5.3: the whole blade, from
+  the crossguard's top to the tip (1,369 of the 5,000 triangles), split off as
+  the root's child node `Glow` with the same material. No face copied or moved;
+  the textures are the same bytes; normals within 0.0015 of before (Blender's
+  glTF round trip). Anthropic Claude Opus 5.5 (Claude Code) did the marking.
 
 The user reviewed it in the browser, held and sheathed, and accepted it on
 2026-11-25.
@@ -3131,6 +3251,13 @@ curved dagger, held as a pair (the same model in both hands' sockets).
 - **Tools:** Blender 5.3 and Python. Anthropic Claude Opus 5.5 (Claude Code) did
   the reduction, wrote the placing script and this entry. AI assistance does not
   establish exclusive rights.
+- **Glow part marked** on 2026-12-21 (ADR 0150, amended) by
+  `scripts/weapons/mark_glow.py` in headless Blender 5.3: the whole curved blade,
+  from the guard's hub to the tip, its crescent base between the guard's horns
+  included and the horns left out (690 of the 5,000 triangles), split off as the
+  root's child node `Glow` with the same material. No face copied or moved; the
+  textures are the same bytes; normals within 0.0003 of before. Anthropic Claude
+  Opus 5.5 (Claude Code) did the marking.
 
 The user accepted the reduced model beside the original on 2026-12-18, and the
 same day in the game, asking only that the sheathed pair sit closer to the back.
@@ -3253,6 +3380,47 @@ The user confirmed that `assets/Aetherthorn.glb` and `assets/Verdant Eclipse.glb
 
 Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 deform bones (`pelvis`, `spine_01`–`spine_03`, `neck`, `head`, and per side `clavicle`, `upper_arm`, `forearm`, `hand`, `thumb_01`–`03`, `index`/`middle`/`ring`/`pinky` `_01`–`_02`, `thigh`, `shin`, `foot`, `toe`). The `assets/BaseMale.glb` source was not available locally, so these names follow the documented BaseMale bone set and count rather than a verified name-for-name copy. Body weights are Blender automatic weights with smoothing at shoulders, elbows, hips and knees; garments copy the body weights; face details and hair are rigid to `head`. Body faces fully hidden by the outfit were removed (no complete unclothed body, as with BaseMale). Locomotion clips keep `root` in place; `Jump` carries 0.45 m of root translation for the game to strip. `Idle` is a 2 s loop; the locomotion loops are 1 s, `Jump` 1.1 s, `Attack` 0.9 s and `Cast` 1.2 s. Source SHA-256: `ad7d4bf7f08a4c66ebcc1afacf77d2f13cb5e708871ebf0bfc6fac379f675d7b`. `scripts/blender/base_female/build.py` regenerates the file from code (Blender 5.3: `blender --background --factory-startup --python scripts/blender/base_female/build.py -- --clean`); on 2026-11-14 both a headless run and a run in the authoring session reproduced the hash above byte for byte. The builder scripts were written with the same Claude assistance and are covered by the repository MIT license. Game integration (2026-11-14, same Claude assistance): the player now prefers this model over BaseMale. `scripts/prepare_character.py` writes `web/public/assets/characters/base-female.glb` without overwriting the source, applying the same scene isolation, canonical clip order, extras removal and Jump root-translation stripping as for BaseMale. The client scales it to the shared 1.9 m height and uses its own Jump/Cast timing. At the user's request the same day, rigged players are disabled by default: the build ignores this source unless `ARENA_RIGGED_CHARACTER=1` is set, and the game uses the procedural character. Human rendered/browser review is pending; see [ADR 0029](../docs/decisions/0029-base-female-player-character.md).
 
+## Infusion icons (2026-12-21)
+
+`assets/icons/infusions/{glow-whetstone-gleam,glow-ember-temper,glow-adders-weep,glow-ashen-shroud,glow-rime-whisper,glow-scrivened-steel,glow-hoarfrost-creep,glow-cinder-fissure,glow-crimson-oath,glow-thunder-vein,glow-geodeheart,glow-wandering-moons,glow-pale-procession,glow-hollow-star,glow-starless-maw,glow-vigil-dawn}-{128,256}.webp`: the icons of all 16 infusions (weapon glows, ADR 0150), the four first and the twelve added on 2026-12-21, one per `weapon_glow` item of `crates/arena-world/src/economy/catalogue.json`, which names each as `infusions/<id>`. All 16 were made with Meshy's image-to-image (`meshy_image_to_image`, model `nano-banana-2`, 6 credits each, 96 credits in all, one generation each, none retried) by Claude (Opus 5.5) on 2026-12-21, while the user was away, from one prompt per icon written for the set: the same sword in every icon (a straight double-edged blade running diagonally from a plain dark iron crossguard and grip in the lower left corner to its point near the upper right), its infusion's light and motion on it, a dark ground in its hue.
+
+- **Every prompt** was the spell icons' brief (docs/ART-PRODUCTION.md) word for word, with "no hands" added to its exclusions, the subject "a single straight double-edged sword blade, shown whole and not cropped, running diagonally from a plain dark iron crossguard and short dark grip in the lower left corner up to its point near the upper right corner, the blade {effect}", then "Spell light: {light}. Background: {ground}, filling the whole square edge to edge, darkest toward the corners, soft mottled brush texture, no shapes or objects in it. Match only the painting style, brushwork, lighting and full-bleed framing of the reference icons; paint the new subject above, not theirs.", sent with the same three style references as the class icons (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), with (effect; light; ground) and Meshy task id:
+  - `glow-whetstone-gleam` (`01a29830-118a-72e4-8479-a8a32aca10e5`): bare polished cold steel with a single bright pale silver-white band of sheen sweeping along it and one small sharp white glint on its edge, otherwise plain unlit steel; pale silver-white and cold steel blue, faint; a deep slate blue-grey wash.
+  - `glow-ember-temper` (`01a29830-2318-7687-9006-a5d8ab63f0ea`): fresh from the forge, its cutting edges glowing orange-hot, warm molten gold light running up the flat in streaks, a few bright sparks lifting off it; forge orange and molten gold with a near-white core along the edges; a deep dark ember red wash.
+  - `glow-adders-weep` (`01a29830-350c-7700-9aa7-a5e1dd72c57d`): coated in glowing wet green poison, dark green ooze sliding over the steel, bright green beads along the edge and luminous green drops dripping from the blade and its point, a thin green fume; sickly bright leaf green with a pale green-white core, never yellow; a deep dark green wash.
+  - `glow-ashen-shroud` (`01a29830-4706-75b8-80e6-0320ce7de567`): blackened and wrapped in thick slow charcoal smoke rolling up off it, a few tiny orange embers winking along its edge, flakes of ash drifting; only tiny points of ember orange inside the dark smoke; a dark smoky charcoal blue-grey wash.
+  - `glow-rime-whisper` (`01a29830-576c-7384-9363-d10385d233cf`): glowing pale ice blue all over with a white-hot cutting edge, a soft white frost mist trailing off it; ice blue and white; a deep midnight blue wash.
+  - `glow-scrivened-steel` (`01a29830-74ef-722d-9c66-2e221a7312ff`): dark steel with glowing gold abstract angular carved strokes climbing up the middle of the blade, simple marks that are not letters and not runes, small gold motes rising from it; warm gold with a pale gold-white core; a deep night blue-black wash with a faint warm gold glow behind the blade.
+  - `glow-hoarfrost-creep` (`01a29830-8685-731c-a0d0-621a1d45c5c8`): crusted with feathery white rime frost crystals growing up from the crossguard over its lower half, its upper half glowing cold blue, a cold white mist spilling down off it; white and pale cold blue; a deep cold blue wash.
+  - `glow-cinder-fissure` (`01a29830-981e-7293-9e36-e5b5ab0ef6be`): covered in a black charred crust cracked into plates, bright molten orange-gold light glowing in the cracks like lava, small cinders lifting off it; molten orange and gold, near-white in the widest cracks; a deep dark red-black wash.
+  - `glow-crimson-oath` (`01a29830-a99a-7777-b3f4-42d43aeedaab`): burning hot crimson leaning to magenta all over with a white-hot cutting edge, a torn trail of black smoke dragging behind it, crimson embers; hot crimson and magenta with a white core; a deep dark crimson wash.
+  - `glow-thunder-vein` (`01a2982f-1dd5-7392-bf84-72bdda6d0194`): dark steel with crackling blue-white lightning arcs crawling along it and jumping between its edges, one jagged arc leaping down from its point, small sparks spitting off; electric pale blue and violet-tinted white; a deep stormy indigo wash.
+  - `glow-geodeheart` (`01a29830-baab-75f2-b1c5-fc344db06bbe`): with rough amethyst crystals grown out of both cutting edges like a split geode, the blade between them faceted violet crystal glowing from within, small sharp glints; amethyst violet with pale lavender-white glints; a deep dark violet wash.
+  - `glow-wandering-moons` (`01a29830-daa9-72ae-bb5c-53e1ae90cb24`): softly lit, with three small pale glowing orbs like tiny moons circling it at different heights, each orb leaving a short curved streak of light behind it; pale silver-lavender moonlight; a deep night blue wash.
+  - `glow-pale-procession` (`01a29830-ebbd-7371-85ee-957a7d34985c`): wreathed in a ghostly see-through teal-white flame flowing up the steel, pale ghost wisps curling and rising off it; pale ghostly teal and white; a deep dark teal wash.
+  - `glow-hollow-star` (`01a29830-fd84-71b5-872f-d65761ebacfd`): glowing deep violet round a star-white cutting edge, a long trail of night-black smoke with violet light inside it, small motes of starlight drawn in toward the blade; deep violet with a star-white edge; a deep dark violet-black wash.
+  - `glow-starless-maw` (`01a29831-0f17-7267-946a-31bed8eca7d9`): a pure black void that swallows the light, outlined by a bright torn violet-white rim, black smoke pooling round it and small specks of light being pulled into it; only the thin violet-white rim and the specks of light; a deep violet wash.
+  - `glow-vigil-dawn` (`01a29831-2044-7214-8ee1-10d1d71b13a7`): radiant with warm white-gold holy light, soft straight rays of light standing out from the blade like a sunrise behind it, a band of brighter light climbing it, small gold motes rising; warm white and soft pale gold; a deep dusky blue wash with a warm glow behind the blade.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/infusions/`, all 1024² PNG:
+  `glow-whetstone-gleam.png` `7304834dcc3a46d0cef18c4bc5a8cc9c29e2468f8c7d1130ad817fcf81bbd4ff`,
+  `glow-ember-temper.png` `30a2d7cd493118de2dde47c79277c0672e660cc08f2e02e4a43c2e163bd1fd01`,
+  `glow-adders-weep.png` `b2ab28711280c26f06c3095dac05cb1b1da79e210677bf2b1b7af73c35211491`,
+  `glow-ashen-shroud.png` `68f3cbbc465d3a5060b0d7ccae6c6cdd65019f4782baeac2867d596030d4fd25`,
+  `glow-rime-whisper.png` `a842e5a252374a517fb20f8671f0eb0c750feb64a5057c7017f77653974fb1f5`,
+  `glow-scrivened-steel.png` `b1c7291730822b4a2577dd4cab2c6ee06080cce97193194a28ed0da97f0b686b`,
+  `glow-hoarfrost-creep.png` `965a447f8061fecc407fb532110997b77330fbd06ef20a189ace27f8193eb63e`,
+  `glow-cinder-fissure.png` `831538d6b40e759bebf8be2048eb51395bc4167c7d951d81644acb34e8ac8520`,
+  `glow-crimson-oath.png` `d67bff5e903d8cef37679a2e258451571030b97f0bf1dd6112d848acd81c9d83`,
+  `glow-thunder-vein.png` `f9ba72cd0b604f15a649b1558f5047c8e06d6cde8c3926384b91f9db991d9835`,
+  `glow-geodeheart.png` `50b3fa78a359140d9e45695192f48d657985043864f7ef4a02fc857b0707c416`,
+  `glow-wandering-moons.png` `0f10cd5fd9d1820f54ef9de1249c95ee6bfda8493f5416a3075f65f432cd3dd7`,
+  `glow-pale-procession.png` `b09c7161ae8142047db4af87dd32d3ed1caf1c906738eb6cc6f9038d8201bb19`,
+  `glow-hollow-star.png` `e93e109820152c88fba2ab0942ffdda541297ef8f2c4aad8310df3c9edd9c15c`,
+  `glow-starless-maw.png` `4284634febe7a77d83bfb02718dc41c3da36ad86462fe4e9b08204121cf092d1`,
+  `glow-vigil-dawn.png` `e7fd81e4565ebc7b073cc087b4cc6e91e3bec9c66df8c1fde04ad11e2c063e1e`.
+- **Prepared** by `scripts/prepare_infusion_icons.py`, which uses `scripts/prepare_icons.py`'s downscale (whole square, linear light, blacks lifted to night-1), except Rime Whisper's, whose master came with a thin pale border: its centred 930 px square is used.
+- **Notes from the review:** every icon paints its own infusion on the one sword; none has text, a face, a hand or brown. At 40 px they read by colour and silhouette (the venom's drips, the smoke, the crystals, the moons, the black void blade). Scrivened Steel's gold marks are a zigzag of strokes, near to a pattern of runes though not letters. `nano-banana` models are Google's Gemini image models, so the output probably carries Google's invisible SynthID watermark (not checked). AI assistance does not establish exclusive rights.
+
 ## Aetherthorn crystal staff and selectable palettes (2026-11-07)
 
 `assets/Aetherthorn.glb`: original procedural Blender geometry and shader materials authored via Blender MCP with OpenAI GPT-6.1 Sol assistance, exported by the user. Prompt: “in blender mcp build a glowing crystal staff”; follow-up: “remove the plate at the bottom so it can be used on a character model.” The design was named Aetherthorn in this conversation. Blender 5.3.0 Release Candidate. No external assets, reference imagery, textures or paid generation services were used. The user-exported file contains the staff hierarchy and an unrelated cube; the build adapter extracts only the staff hierarchy without modifying the source. The plate and rim were removed in Blender. Other human edits beyond export are not known. No third-party source URL or attribution applies; AI assistance does not establish exclusive rights. Binary asset publication/licensing is unconfirmed; this is authorized local prototype integration only, not authorization to redistribute or change license terms.
@@ -3263,6 +3431,8 @@ Screenshot-driven presentation follow-up: with the same coding assistance, added
 
 Further user review found that first HDR revision too dark and without a body halo. The correction restores brighter lighting with explicit exposure/Reinhard mapping, raises cloned crystal emission above the bloom threshold and adds original procedural vertex-alpha halo discs and mathematical orbiting sparks in `weapons.rs`. Same OpenAI coding assistance and original-code MIT terms; no external textures, assets, shader services, motion captures or source-GLB edits. Human rendered review of the correction is pending.
 
+Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the staff's head, `Primary six sided power crystal`, to `Glow.Primary six sided power crystal` in the shipped copy (`GLOW_PARTS`); the crown, talons, filaments and motes are left out. Only the node's name changes; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the part.
+
 ## Verdant Eclipse Blender model (2026-11-07)
 
 Runtime palette follow-up: purple, yellow, red and blue variants are authored in `crates/arena-client/src/weapons.rs` with the same OpenAI coding assistance, without new external imagery or generated assets. A random matching pair is chosen per page load; cloned game materials tint energy and jade inlays and match the light/fallback effects. The Blender GLB remains unchanged, with the same provenance and pending binary publication/license confirmation below. Human browser review of the four palettes is pending.
@@ -3270,6 +3440,8 @@ Runtime palette follow-up: purple, yellow, red and blue variants are authored in
 `assets/Verdant Eclipse.glb`: original procedural Blender geometry and shader materials, authored through OpenAI GPT-6.1 Sol assistance and exported to GLB by the user. Prompt: “a glowing green sword that looks legendary and like a warglaive, wielded from the middle with a blade on each end.” No external reference image, downloaded model, texture, proprietary game asset, or paid generation service was used for this design. Blender 5.3.0 Release Candidate was used. Human edits beyond exporting/saving the GLB are not known. No source URL or third-party attribution requirements apply to the authored geometry; AI assistance does not establish exclusive rights. A separate license for this binary asset has not been confirmed; local prototype integration is requested, and publication/licensing must be confirmed before redistribution. Existing code licensing is unchanged.
 
 The source GLB includes the original cube scene and the presentation backdrop. `scripts/prepare_weapon.py` generates `web/public/assets/weapons/verdant-eclipse.glb` with only weapon nodes reachable from its sole scene, retaining binary mesh data and the original emissive materials unchanged. The source is never overwritten. The client rotates the exported XZ blade plane to its back-mount plane and scales the 9.3-unit span to 2.16 m before the existing 0.9 mount scale. Two copies replace the procedural back glaives when ready; loading failures retain procedural visuals. Blender's compositor glow does not export in GLB; the game uses its emissive materials and existing green light spill, without adding bloom. Human browser review is pending.
+
+Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the nodes of both blades in the shipped copy to `Glow.<name>` (`GLOW_PARTS`): `Dawn/Dusk swept blade` and the jade faces, emerald channels, energy filaments and sigils laid on them; the armoured roots and socket emeralds at the grip are left out. Only node names change; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the parts.
 
 ## Arena textures (2026-11-14)
 

@@ -86,3 +86,7 @@ A mirror's `categories` are now applied: each copy is a blow of the mirror's own
 ## Amendment (2026-12-18, the mirror is drawn as its owner's shadow)
 
 Presentation only; the rules are unchanged. Umbral Double's shade was the placeholder summon body (its team's colour at 0.75 scale). A mirror is now its owner's shadow: its owner's body at full size, with the same look and the same drawn weapons, standing in its owner's stance, near-black with a faint violet outline ([ADR 0112](0112-stealth.md), amended the same day, says how a body is drawn as a shadow). `appearance::lend` lends it its owner's look, which it follows; its class, and so its weapons and stance, is its owner's already. It rises out of nothing in 0.4 s. Each copied blow is its own `Hit`, so it already asked for the spell's clip and swing: with a body that has the clips, the shade strikes together with its owner. Its side shows as any unit's does, by its plate and the target marker. Other summons keep the placeholder body until they have models. Pending human review.
+
+## Amendment 2026-12-21: Tab skips summons
+
+The user: "tab target should not target pets". Tab, Shift+Tab, a Tab hold and a harmful ability's automatic target (ADR 0062) choose among the enemy players only. Summons and companions stay clickable and selectable.

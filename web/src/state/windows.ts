@@ -1,5 +1,6 @@
 import { createStore } from "./store";
-// The in-game windows the launcher opens (P Play, F Friends); S Spells uses
+// The in-game windows the launcher opens (P Play, F Friends, U Character,
+// I Inventory); S Spells uses
 // the spellbook panel; the class guide opens from the class picker, the
 // spellbook and a unit's menu. All of them open in the window dock
 // (`WindowDock`).
@@ -7,8 +8,13 @@ export const playWindowVisible = createStore(false);
 export const friendsWindowVisible = createStore(false);
 /** H: the hub's players around you (ADR 0056). */
 export const hubWindowVisible = createStore(false);
-/** I: ranked standings, level, currencies and items (ADRs 0089, 0090). */
+/** I: level, currencies and items in tabs (ADRs 0090, 0153). */
 export const inventoryWindowVisible = createStore(false);
+export type InventoryTab = "bags" | "infusions" | "forge" | "titles" | "collection";
+/** The Inventory window's tab, kept while it is closed. */
+export const inventoryTab = createStore<InventoryTab>("bags");
+/** U: the character, its level and ranked standings (ADRs 0089, 0153). */
+export const characterWindowVisible = createStore(false);
 export type PlayTab = "practice" | "queue" | "host" | "class";
 /** The Play window's tab, kept while it is closed. */
 export const playTab = createStore<PlayTab>("queue");
@@ -35,10 +41,12 @@ export function closeLauncherWindows() {
     friendsWindowVisible.get() ||
     hubWindowVisible.get() ||
     inventoryWindowVisible.get() ||
+    characterWindowVisible.get() ||
     classGuide.get() !== null;
   classGuide.set(null);
   playWindowVisible.set(false);
   inventoryWindowVisible.set(false);
+  characterWindowVisible.set(false);
   friendsWindowVisible.set(false);
   hubWindowVisible.set(false);
   return open;

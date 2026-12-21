@@ -82,6 +82,9 @@ export type Snapshot = {
    * aiming. Escape ends aiming before it opens anything. */
   aiming?: { spell: SpellKey; placeable: boolean | null } | null;
   nameplates?: NameplateProjection[];
+  /** Where the player's own plate would stand, for their own name over
+   * their head (ADR 0151); `null` when off screen or spectating. */
+  ownPlate?: { x: number; y: number; metre?: number } | null;
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
   castEnds?: CastEnd[];
@@ -848,13 +851,29 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         plate.x < 0 ||
         plate.x > 1 ||
         plate.y < 0 ||
-        plate.y > 1
+        plate.y > 1 ||
+        (plate.metre !== undefined && !(Number.isFinite(plate.metre) && plate.metre >= 0))
       )
         throw new Error("Invalid nameplate projection");
       for (let j = 0; j < i; j += 1) {
         if (r.nameplates[j].tag === plate.tag) throw new Error("Invalid nameplate projection");
       }
     }
+  }
+  if (r.ownPlate !== undefined && r.ownPlate !== null) {
+    const own = r.ownPlate as { x?: unknown; y?: unknown; metre?: unknown };
+    const inside = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
+    const metre =
+      own.metre === undefined ||
+      (typeof own.metre === "number" && Number.isFinite(own.metre) && own.metre >= 0);
+    if (
+      typeof own !== "object" ||
+      !inside(own.x) ||
+      !inside(own.y) ||
+      !metre ||
+      r.spectating === true
+    )
+      throw new Error("Invalid own plate projection");
   }
   if (!isAmount(maxHealth) || maxHealth < 1) throw new Error("Invalid maximum health");
   // The page-level limits are the player's class's (older engines send no
@@ -1068,7 +1087,8 @@ declare global {
       readAppearance?: () => unknown[];
       readPreview?: () => number[];
       onMapStatus?: (status: unknown) => void;
-      onFocusUnit?: (tag: UnitTag) => void;
+      /** A right-click on a unit's body in the world (ADR 0146). */
+      onInteractUnit?: (tag: UnitTag) => void;
       /** Network match feed: `[generation, ...frames]`, or empty without a match. */
       readNetwork?: () => unknown[];
       sendNetwork?: (frame: Uint8Array) => void;
@@ -1078,6 +1098,9 @@ declare global {
       onHandles?: (handles: unknown) => void;
       /** Relayed `{admin}` tags per local actor, or `null`. */
       onTags?: (tags: unknown) => void;
+      /** Relayed display names, titles and weapon glows per local actor
+       * (ADR 0151), or `null`. */
+      onCosmetics?: (cosmetics: unknown) => void;
       onState: (state: unknown) => void;
       /** The sounds the engine plays and how, once as it starts (ADR 0135). */
       onAudioSetup?: (setup: unknown) => void;

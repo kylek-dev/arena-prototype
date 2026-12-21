@@ -82,6 +82,7 @@ fn input(seq: u32, x: i16) -> InputFrame {
         view_tick: 0,
         cast_buffer: 0,
         target: None,
+        cancel_aura: None,
     }
 }
 
@@ -1297,4 +1298,121 @@ fn a_returning_player_hears_which_free_casts_it_already_spent() {
     world.set_blocks(block_set([(1, 2)]));
     let out = world.attach(1, 12, None, Tags::default(), None, None);
     assert!(told(&out, 12).is_empty(), "a blocked player is not named");
+}
+
+/// Cosmetics as a door would sign them (ADR 0151): a display name, a
+/// title and a glow, all ids.
+fn styled(name: &str, title: &str) -> arena_protocol::Cosmetics {
+    arena_protocol::Cosmetics {
+        name: arena_protocol::DisplayName::new(name),
+        title: Some(title.into()),
+        glows: vec![arena_protocol::WornGlow {
+            class: arena_protocol::WireClass(arena_sim::classes::Class::Nightblade),
+            off: false,
+            glow: "glow-any".into(),
+        }],
+    }
+}
+
+/// The cosmetics `messages` relay, in order: `(fighter id, cosmetics)`.
+fn relayed_styles(messages: &[ServerMessage]) -> Vec<(u32, arena_protocol::Cosmetics)> {
+    messages
+        .iter()
+        .filter_map(|message| match message {
+            ServerMessage::Member(member) => Some((member.id, member.cosmetics.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every hub player's display name, title and glows (ADR 0151, ADR 0150
+/// amended) reach everyone who may see them with their `Member` entry: on
+/// arriving, and as a fresh `Member` when they change. Who, never where:
+/// a restyle sends nothing but `Member` entries, never to a player blocked
+/// either way, and a stale or invalid one changes nothing.
+#[test]
+fn the_roster_carries_names_titles_and_glows_and_restyles_tell_who_not_where() {
+    let mut world = world();
+    let first = world.attach_styled(
+        1,
+        10,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        None,
+        None,
+        Some(styled("Rooky", "title-the-steady")),
+    );
+    assert!(matches!(sent(&first, 10)[0], ServerMessage::Welcome(_)));
+    let id = world.arena().slots()[world.players[0].slot].id;
+    // Someone arriving hears who is there, cosmetics and all.
+    let out = join(&mut world, 2, 20);
+    assert!(relayed_styles(&sent(&out, 20)).contains(&(id, styled("Rooky", "title-the-steady"))));
+    join(&mut world, 3, 30);
+    world.set_blocks(block_set([(3, 1)]));
+
+    let out = world.restyle(10, styled("Rooky", "title-the-bold"));
+    for conn in [10, 20] {
+        assert_eq!(
+            relayed_styles(&sent(&out, conn)),
+            vec![(id, styled("Rooky", "title-the-bold"))]
+        );
+    }
+    assert!(sent(&out, 30).is_empty(), "a blocked player hears nothing");
+    assert!(
+        out.iter().all(|out| matches!(
+            out,
+            Out::Send {
+                message: ServerMessage::Member(_),
+                ..
+            }
+        )),
+        "a restyle carries no snapshot, so no position"
+    );
+    // The handle, tags and look stay.
+    let member = &world.players[0].member;
+    assert_eq!(member.handle, Handle::new("Rook", 1));
+    // The same again relays nothing; within the cooldown the latest waits.
+    for _ in 0..LIMITS.look_cooldown {
+        world.tick();
+    }
+    assert!(
+        world
+            .restyle(10, styled("Rooky", "title-the-bold"))
+            .is_empty()
+    );
+    let mut bad = styled("Rooky", "title-the-steady");
+    bad.title = Some("Not An Id".into());
+    assert!(world.restyle(10, bad).is_empty());
+    assert_eq!(
+        world.players[0].member.cosmetics,
+        styled("Rooky", "title-the-bold")
+    );
+    // A reconnect with a newer ticket shows its cosmetics; one through
+    // `attach` alone (no ticket cosmetics) keeps those shown.
+    world.detach(10);
+    let out = world.attach_styled(
+        1,
+        11,
+        Handle::new("Rook", 1),
+        Tags::default(),
+        None,
+        None,
+        Some(styled("Rooky", "title-the-unbroken")),
+    );
+    assert_eq!(
+        relayed_styles(&sent(&out, 20)),
+        vec![(id, styled("Rooky", "title-the-unbroken"))]
+    );
+    world.detach(11);
+    world.attach(1, 12, Handle::new("Rook", 1), Tags::default(), None, None);
+    assert_eq!(
+        world.players[0].member.cosmetics,
+        styled("Rooky", "title-the-unbroken")
+    );
+    // A replaced connection's restyle changes nothing.
+    assert!(
+        world
+            .restyle(11, styled("Rooky", "title-the-steady"))
+            .is_empty()
+    );
 }

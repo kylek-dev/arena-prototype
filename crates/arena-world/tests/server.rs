@@ -289,6 +289,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
             handle: None,
             admin: false,
             classes: arena_world::ticket::SeatClasses::unchecked_for_tests(indices),
+            cosmetics: Default::default(),
         })
     };
     let past_last_class = u8::try_from(arena_sim::classes::Class::ALL.len()).unwrap();
@@ -316,6 +317,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -332,6 +334,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -348,6 +351,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -369,6 +373,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -390,6 +395,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -411,6 +417,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -427,6 +434,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
         ),
@@ -1759,6 +1767,7 @@ async fn seats_show_the_handles_their_tickets_name() {
         handle: Handle::new("Watcher", 1),
         admin: false,
         class: None,
+        cosmetics: Default::default(),
     };
     let created = issue_seats(
         &key,
@@ -1770,12 +1779,14 @@ async fn seats_show_the_handles_their_tickets_name() {
                 handle: rook,
                 admin: true,
                 class: None,
+                cosmetics: Default::default(),
             },
             Holder {
                 account: None,
                 handle: ash,
                 admin: false,
                 class: None,
+                cosmetics: Default::default(),
             },
         ],
         &[watcher],
@@ -1826,6 +1837,71 @@ async fn seats_show_the_handles_their_tickets_name() {
     first.leave().await;
     let (mut back, _) = Client::join(addr, &same_match_unnamed).await;
     assert_eq!(next_handles(&mut back).await, [rook, ash]);
+    running.shut_down(Duration::ZERO).await.unwrap();
+}
+
+/// A match relays each seat's display name, title and glows with the
+/// handles (ADR 0151): only the glows of the class the seat plays, and the
+/// handle's name for a seat whose player chose no display name.
+#[tokio::test]
+async fn seats_show_the_cosmetics_their_tickets_sign() {
+    use arena_protocol::{Cosmetics, DisplayName, Handle, WireClass, WornGlow};
+    use arena_sim::classes::Class;
+    use arena_world::ticket::{Holder, issue_seats};
+    let mut config = config(false);
+    config.origins = arena_world::ingress::Origins::Any;
+    let key = config.key.clone();
+    let running = start(config).await.unwrap();
+    let addr = running.addr;
+    let glow = |class, off| WornGlow {
+        class: WireClass(class),
+        off,
+        glow: "glow-any".into(),
+    };
+    let rook = Holder {
+        account: Some(5),
+        handle: Handle::new("Rook", 42),
+        admin: false,
+        class: Some(Class::Gladiator),
+        cosmetics: Cosmetics {
+            name: DisplayName::new("Rooky"),
+            title: Some("title-arena-veteran".into()),
+            glows: vec![glow(Class::Nightblade, false), glow(Class::Gladiator, true)],
+        },
+    };
+    let ash = Holder {
+        account: Some(6),
+        handle: Handle::new("Ash", 7),
+        admin: false,
+        class: None,
+        cosmetics: Cosmetics::default(),
+    };
+    let created = issue_seats(&key, 1, None, &[rook, ash], &[], u64::MAX).unwrap();
+    let (mut first, _) = Client::join(addr, &created.tickets[0]).await;
+    let (mut second, _) = Client::join(addr, &created.tickets[1]).await;
+    let expected = vec![
+        Cosmetics {
+            name: DisplayName::new("Rooky"),
+            title: Some("title-arena-veteran".into()),
+            glows: vec![glow(Class::Gladiator, true)],
+        },
+        Cosmetics {
+            name: DisplayName::new("Ash"),
+            ..Cosmetics::default()
+        },
+    ];
+    for client in [&mut first, &mut second] {
+        loop {
+            match client.next().await {
+                Some(ServerMessage::Cosmetics(cosmetics)) if cosmetics[1].name.is_some() => {
+                    assert_eq!(cosmetics, expected);
+                    break;
+                }
+                Some(_) => {}
+                None => panic!("closed before a Cosmetics relay"),
+            }
+        }
+    }
     running.shut_down(Duration::ZERO).await.unwrap();
 }
 

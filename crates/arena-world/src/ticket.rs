@@ -8,7 +8,7 @@
 //! without talking to the world server. Time is passed in explicitly so
 //! verification is deterministic in tests.
 
-use arena_protocol::{Handle, MAX_TICKET};
+use arena_protocol::{Cosmetics, Handle, MAX_TICKET};
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::MAX_ROUND_TICKS;
 use arena_sim::classes::Class;
@@ -234,7 +234,7 @@ pub enum Role {
     Hub,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Claims {
     pub match_id: u64,
     pub player: u64,
@@ -258,17 +258,23 @@ pub struct Claims {
     /// Every seat's class (ADR 0095); the default class throughout for hub
     /// worlds.
     pub classes: SeatClasses,
+    /// What other players see of the holder beyond their look (ADR 0151):
+    /// display name, equipped title and weapon glows, set by the front door
+    /// from the account's records. Empty for lobby links.
+    pub cosmetics: Cosmetics,
 }
 
 /// Who a ticket is for: the logged-in account, the handle to show, whether
 /// the account is an admin, and the class the seat plays (`None` is the
-/// default class; slice 0.7 fills it from the player's choice).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// default class; slice 0.7 fills it from the player's choice), and what
+/// others see of them (ADR 0151).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Holder {
     pub account: Option<u64>,
     pub handle: Option<Handle>,
     pub admin: bool,
     pub class: Option<Class>,
+    pub cosmetics: Cosmetics,
 }
 
 impl Claims {
@@ -300,6 +306,7 @@ impl Claims {
             || !self.settings.is_none_or(MatchSettings::is_valid)
             || self.account == Some(0)
             || !self.handle.is_none_or(|handle| handle.is_valid())
+            || !self.cosmetics.is_valid()
             || (self.admin && self.account.is_none())
         {
             return false;
@@ -461,17 +468,21 @@ pub fn issue_seats(
     // Account 0 is never issued (treated as a guest); invalid handles drop.
     // Admin only with an account.
     let holder = |slot: Option<&Holder>| {
-        let holder = slot.copied().unwrap_or_default();
+        let holder = slot.cloned().unwrap_or_default();
         let account = holder.account.filter(|id| *id != 0);
         (
             account,
             holder.handle.filter(Handle::is_valid),
             holder.admin && account.is_some(),
+            seat_cosmetics(&holder),
         )
     };
     let match_id = random_u64();
     let tickets = (0..2 * team_size)
         .map(|seat| {
+            let (account, handle, admin, cosmetics) = holder(seats.get(seat));
+            // A seat plays one class: only its weapons' glows are carried.
+            let cosmetics = cosmetics.for_class(seat_classes[seat]);
             to_hex(&key.issue(&Claims {
                 match_id,
                 player: random_u64(),
@@ -479,16 +490,18 @@ pub fn issue_seats(
                 team_size: team_size as u8,
                 expires,
                 settings,
-                account: holder(seats.get(seat)).0,
-                handle: holder(seats.get(seat)).1,
-                admin: holder(seats.get(seat)).2,
+                account,
+                handle,
+                admin,
                 classes,
+                cosmetics,
             }))
         })
         .collect();
     let spectator_tickets = spectators
         .iter()
         .map(|spectator| {
+            let (account, handle, admin, _) = holder(Some(spectator));
             to_hex(&key.issue(&Claims {
                 match_id,
                 player: random_u64(),
@@ -496,10 +509,12 @@ pub fn issue_seats(
                 team_size: team_size as u8,
                 expires,
                 settings,
-                account: holder(Some(spectator)).0,
-                handle: holder(Some(spectator)).1,
-                admin: holder(Some(spectator)).2,
+                account,
+                handle,
+                admin,
                 classes,
+                // A spectator is never seen.
+                cosmetics: Cosmetics::default(),
             }))
         })
         .collect();
@@ -534,7 +549,28 @@ pub fn issue_hub(
         handle: holder.handle.filter(Handle::is_valid),
         admin: holder.admin && account.is_some(),
         classes: SeatClasses::default(),
+        // Every class's glows: a hub player may change class (ADR 0128).
+        cosmetics: seat_cosmetics(&holder),
     })
+}
+
+/// The cosmetics a ticket carries for `holder` (ADR 0151): its own when
+/// they keep the limits, else none at all (a ticket must always verify);
+/// with a handle and no display name, the handle's name, so every named
+/// player shows a display name (a guest's is `Guest`).
+fn seat_cosmetics(holder: &Holder) -> Cosmetics {
+    let mut cosmetics = if holder.cosmetics.is_valid() {
+        holder.cosmetics.clone()
+    } else {
+        Cosmetics::default()
+    };
+    if cosmetics.name.is_none() {
+        cosmetics.name = holder
+            .handle
+            .filter(Handle::is_valid)
+            .map(arena_protocol::DisplayName::from);
+    }
+    cosmetics
 }
 
 pub fn random_u64() -> u64 {
@@ -672,6 +708,11 @@ mod tests {
         handle: None,
         admin: false,
         classes: SeatClasses::DEFAULT,
+        cosmetics: Cosmetics {
+            name: None,
+            title: None,
+            glows: Vec::new(),
+        },
     };
 
     #[test]
@@ -710,6 +751,94 @@ mod tests {
         assert_eq!(key(1).verify(&body, 0), Err(TicketError::Malformed));
     }
 
+    /// Tickets carry the holder's cosmetics (ADR 0151): a hub ticket every
+    /// class's glows, a seat's only its class's, a spectator's none; a
+    /// named holder without a display name shows its handle's; the widest
+    /// fit [`MAX_TICKET`]; and cosmetics past the limits travel as none.
+    #[test]
+    fn tickets_carry_cosmetics_within_the_ticket_limit() {
+        use arena_protocol::{DisplayName, MAX_ITEM_ID, WireClass, WornGlow};
+        let id = |c: char| format!("g{}", c.to_string().repeat(MAX_ITEM_ID - 1));
+        let widest = Cosmetics {
+            name: DisplayName::new("abcdefghijklmnop"),
+            title: Some(id('t')),
+            glows: Class::ALL
+                .into_iter()
+                .flat_map(|class| {
+                    [false, true].map(|off| WornGlow {
+                        class: WireClass(class),
+                        off,
+                        glow: id('x'),
+                    })
+                })
+                .collect(),
+        };
+        let holder = Holder {
+            account: Some(u64::MAX),
+            handle: Handle::new("abcdefghijklmnop", 9999),
+            admin: true,
+            class: Some(Class::Nightblade),
+            cosmetics: widest.clone(),
+        };
+        let hub = issue_hub(&key(1), u64::MAX, u64::MAX, holder.clone(), u64::MAX);
+        assert!(hub.len() <= MAX_TICKET, "{} bytes", hub.len());
+        let claims = key(1).verify(&hub, 0).unwrap();
+        assert!(claims.is_valid());
+        assert_eq!(claims.cosmetics, widest);
+        let created = issue_seats(
+            &key(1),
+            3,
+            None,
+            std::slice::from_ref(&holder),
+            std::slice::from_ref(&holder),
+            u64::MAX,
+        )
+        .unwrap();
+        let seat = key(1)
+            .verify(&from_hex(&created.tickets[0]).unwrap(), 0)
+            .unwrap();
+        assert_eq!(seat.cosmetics, widest.for_class(Class::Nightblade));
+        assert_eq!(seat.cosmetics.glows.len(), 2);
+        let empty = key(1)
+            .verify(&from_hex(&created.tickets[1]).unwrap(), 0)
+            .unwrap();
+        assert_eq!(empty.cosmetics, Cosmetics::default());
+        let watcher = key(1)
+            .verify(&from_hex(&created.spectator_tickets[0]).unwrap(), 0)
+            .unwrap();
+        assert_eq!(watcher.cosmetics, Cosmetics::default());
+        // The handle's name, until a display name is chosen.
+        let plain = Holder {
+            handle: Handle::new("Rook", 7),
+            ..Holder::default()
+        };
+        let claims = key(1)
+            .verify(&issue_hub(&key(1), 1, 2, plain.clone(), 9), 0)
+            .unwrap();
+        assert_eq!(claims.cosmetics.name, DisplayName::new("Rook"));
+        // Past the limits: none at all, and the ticket still verifies.
+        let mut odd = widest;
+        odd.title = Some("Not An Id".into());
+        let claims = key(1)
+            .verify(
+                &issue_hub(
+                    &key(1),
+                    1,
+                    2,
+                    Holder {
+                        cosmetics: odd,
+                        ..plain
+                    },
+                    9,
+                ),
+                0,
+            )
+            .unwrap();
+        assert!(claims.is_valid());
+        assert_eq!(claims.cosmetics.title, None);
+        assert!(claims.cosmetics.glows.is_empty());
+    }
+
     #[test]
     fn seat_tickets_carry_their_players_accounts() {
         let with = |account: Option<u64>, handle: Option<Handle>| Holder {
@@ -717,6 +846,7 @@ mod tests {
             handle,
             admin: account == Some(0xabc),
             class: None,
+            cosmetics: Cosmetics::default(),
         };
         let rook = Handle::new("Rook", 7);
         let created = issue_seats(
@@ -912,6 +1042,7 @@ mod tests {
                 handle,
                 admin: true,
                 class: None,
+                cosmetics: Cosmetics::default(),
             },
             1_000,
         );
@@ -934,6 +1065,7 @@ mod tests {
                 handle: None,
                 admin: true,
                 class: None,
+                cosmetics: Cosmetics::default(),
             },
             1_000,
         );
@@ -950,14 +1082,14 @@ mod tests {
         assert!(
             !Claims {
                 team_size: 1,
-                ..hub
+                ..hub.clone()
             }
             .is_valid()
         );
         assert!(
             !Claims {
                 settings: Some(MatchSettings::default()),
-                ..hub
+                ..hub.clone()
             }
             .is_valid()
         );
@@ -1079,7 +1211,7 @@ mod tests {
             bad[seat] = index;
             let bad = Claims {
                 classes: SeatClasses(bad),
-                ..claims
+                ..claims.clone()
             };
             assert!(!bad.is_valid(), "seat {seat} class {index}");
             assert_eq!(bad.seat_classes(), None);
@@ -1088,14 +1220,14 @@ mod tests {
         assert!(
             !Claims {
                 classes: SeatClasses(bytes),
-                ..hub
+                ..hub.clone()
             }
             .is_valid()
         );
         assert!(
             Claims {
                 classes: SeatClasses(bytes),
-                ..claims
+                ..claims.clone()
             }
             .is_valid()
         );

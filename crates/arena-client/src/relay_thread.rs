@@ -13,7 +13,9 @@ use bevy::{
 use crate::{Practice, palette, world};
 
 /// The beam's thickness (m) and its height above the floor (about chest
-/// height of a hound and a fighter).
+/// height of a hound and a fighter) at each end, on a body of the visuals
+/// file's `stature`: an end on a unit drawn shorter or taller is lower or
+/// higher by its `Statures::factor`.
 const WIDTH: f32 = 0.05;
 const HEIGHT: f32 = 0.9;
 
@@ -22,6 +24,8 @@ const HEIGHT: f32 = 0.9;
 pub(crate) struct Thread {
     pub(crate) from: Vec3,
     pub(crate) to: Vec3,
+    /// The units at its ends: the companion and the target.
+    pub(crate) ends: (usize, usize),
     pub(crate) hostile: bool,
 }
 
@@ -40,6 +44,7 @@ pub(crate) fn threads(arena: &Arena) -> Vec<Thread> {
             Some(Thread {
                 from: world(fighters[via].position),
                 to: world(fighters.get(target)?.position),
+                ends: (via, target),
                 hostile: arena.team(actor) != own,
             })
         })
@@ -82,7 +87,7 @@ pub(crate) fn spawn(
 /// Stretches a beam along each thread, spawning beams as more are needed
 /// and hiding those not in use.
 pub(crate) fn place(
-    practice: Res<Practice>,
+    (practice, statures): (Res<Practice>, Res<crate::stature::Statures>),
     assets: Option<ResMut<ThreadAssets>>,
     mut commands: Commands,
     mut parts: Query<(
@@ -101,7 +106,11 @@ pub(crate) fn place(
             *visibility = Visibility::Hidden;
             continue;
         };
-        let (from, to) = (thread.from + Vec3::Y * HEIGHT, thread.to + Vec3::Y * HEIGHT);
+        let lift = |unit: usize| Vec3::Y * HEIGHT * statures.factor(unit);
+        let (from, to) = (
+            thread.from + lift(thread.ends.0),
+            thread.to + lift(thread.ends.1),
+        );
         let length = from.distance(to);
         if length < 0.01 {
             *visibility = Visibility::Hidden;

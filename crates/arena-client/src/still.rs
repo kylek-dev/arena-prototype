@@ -64,6 +64,11 @@ pub fn run(shot: Shot) {
     if shot.hub {
         app.insert_resource(crate::hub::Hub::previewing());
     }
+    // GPU time and pipeline statistics per pass (Vulkan and DX12 only), for
+    // measuring render changes natively (ADR 0161).
+    if std::env::var_os("ARENA_RENDER_DIAGNOSTICS").is_some() {
+        app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
+    }
     app.add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(1)))
         // A steady clock, however long the software renderer takes per frame.
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
@@ -113,6 +118,7 @@ fn take(
     mut progress: ResMut<Progress>,
     mut cameras: Query<&mut Transform, With<Offscreen>>,
     mut exit: MessageWriter<AppExit>,
+    census: Census,
 ) {
     progress.frames += 1;
     if let Some(taken) = progress.taken {
@@ -149,6 +155,11 @@ fn take(
         return;
     }
     progress.taken = Some(progress.frames);
+    // What the renderer drew for this view, for draw-count work without a
+    // person reading the debug panel (ADR 0160).
+    info!("draw counts: {}", census.json());
+    // Each pass's GPU time and work, with ARENA_RENDER_DIAGNOSTICS (ADR 0161).
+    census.measures.log();
     let mut save = save_to_disk(shot.out.clone());
     commands
         .spawn(Screenshot::image(progress.target.clone()))
@@ -159,4 +170,50 @@ fn take(
                 exit.write(AppExit::Success);
             },
         );
+}
+
+/// The scene's size as the debug panel reports it, read when a still is
+/// taken: entities, meshes, meshes that cast shadows, and last frame's
+/// draws pass by pass (`render_counts`).
+#[derive(bevy::ecs::system::SystemParam)]
+struct Census<'w, 's> {
+    entities: Query<'w, 's, ()>,
+    meshes: Query<'w, 's, (), With<Mesh3d>>,
+    casters: Query<'w, 's, (), (With<Mesh3d>, Without<bevy::light::NotShadowCaster>)>,
+    draws: Option<Res<'w, crate::render_counts::DrawCounts>>,
+    measures: Measures<'w>,
+}
+
+impl Census<'_, '_> {
+    fn json(&self) -> String {
+        format!(
+            r#"{{"entities":{},"meshes":{},"casters":{},"passes":{}}}"#,
+            self.entities.iter().count(),
+            self.meshes.iter().count(),
+            self.casters.iter().count(),
+            self.draws
+                .as_ref()
+                .map_or_else(|| "null".to_owned(), |draws| draws.json()),
+        )
+    }
+}
+
+/// With `ARENA_RENDER_DIAGNOSTICS`, each render pass's GPU time and work,
+/// logged when the still is taken (ADR 0161); the draws are the census's.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Measures<'w> {
+    diagnostics: Option<Res<'w, bevy::diagnostic::DiagnosticsStore>>,
+}
+
+impl Measures<'_> {
+    fn log(&self) {
+        for diagnostic in self.diagnostics.iter().flat_map(|store| store.iter()) {
+            let path = diagnostic.path().as_str();
+            if path.starts_with("render/")
+                && let Some(value) = diagnostic.smoothed()
+            {
+                info!("render diagnostic {path} = {value:.3}");
+            }
+        }
+    }
 }

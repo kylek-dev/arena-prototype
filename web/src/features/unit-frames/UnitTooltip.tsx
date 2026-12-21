@@ -1,5 +1,7 @@
+import { unitClassName } from "../../domain/classes";
 import { resolveUnit } from "../../domain/units/tags";
 import { barText } from "../../domain/units/bar-text";
+import { titledName } from "../../domain/cosmetics";
 import { absorbTotal } from "../../domain/units/auras";
 import { formatAmount } from "../../domain/numbers";
 import type { Entity } from "../../domain/units/selection";
@@ -41,6 +43,7 @@ export function UnitTooltip() {
     !!failed;
   if (!mode.layout && (!unit || suppressed)) return null;
   if (!unit) return null;
+  const className = unitClassName(unit.classId);
   return (
     <Placed
       id="unitTooltip"
@@ -55,8 +58,15 @@ export function UnitTooltip() {
         id="unit-tooltip"
       >
         <TooltipCard
-          title={unit.name}
+          // The name with its title (ADR 0151), and the account's full
+          // handle: display names are not unique, the handle is.
+          title={titledName(unit.name, unit.title)}
           facts={[
+            ...(unit.handle && unit.handle !== unit.name
+              ? [{ label: "Player", value: unit.handle }]
+              : []),
+            // What the unit plays, when the engine names its class.
+            ...(className ? [{ label: "Class", value: className }] : []),
             { label: "Health", value: barText(unit.health, unit.maxHealth, textStyle) },
             // What its shields absorb before health (ADR 0103), if any.
             ...(absorbTotal(unit.auras) > 0

@@ -102,6 +102,9 @@ export type Config = {
    * either way. */
   auraDispelColours: boolean;
   nameplates: { friendly: boolean; enemy: boolean };
+  /** Names over characters' heads (ADR 0151): the player's own (off by
+   * default) and everyone else's. */
+  unitNames: UnitNamePreferences;
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
   uiScale: number;
@@ -121,6 +124,21 @@ export type Config = {
    * added to the game later are placed once (`offerAbilities`), and stay
    * off the bars if the player then removes them. */
   offeredSpells: AbilityId[];
+};
+/** Which names stand over characters' heads (ADR 0151). */
+export type UnitNamePreferences = {
+  own: boolean;
+  others: boolean;
+  /** Multiplies a name's size in the world (`HEAD_NAME_METRES`). */
+  size: number;
+};
+/** The name size setting's range; a little under full size by default (the
+ * user found names a little big, 2026-12-22). */
+export const NAME_SIZE = { min: 0.5, max: 1.5, step: 0.05, initial: 0.8 } as const;
+export const DEFAULT_UNIT_NAMES: UnitNamePreferences = {
+  own: false,
+  others: true,
+  size: NAME_SIZE.initial,
 };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
@@ -195,6 +213,7 @@ export function defaultConfig(): Config {
     groundCastAtCursor: false,
     auraDispelColours: false,
     nameplates: { friendly: true, enemy: true },
+    unitNames: { ...DEFAULT_UNIT_NAMES },
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
@@ -424,6 +443,7 @@ export function validateConfig(value: unknown): Config {
     "toggleSheath",
     "previousTarget",
     "inventory",
+    "character",
     "combatLog",
     "deathRecap",
     "toggleMute",
@@ -550,6 +570,11 @@ export function validateConfig(value: unknown): Config {
     nameplates: {
       friendly: bool(record(r.nameplates).friendly, true),
       enemy: bool(record(r.nameplates).enemy, true),
+    },
+    unitNames: {
+      own: bool(record(r.unitNames).own, DEFAULT_UNIT_NAMES.own),
+      others: bool(record(r.unitNames).others, DEFAULT_UNIT_NAMES.others),
+      size: num(record(r.unitNames).size, NAME_SIZE.initial, NAME_SIZE.min, NAME_SIZE.max),
     },
     uiScale: num(r.uiScale, UI_SCALE.initial, UI_SCALE.min, UI_SCALE.max),
     barText: {

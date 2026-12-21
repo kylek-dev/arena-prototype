@@ -27,6 +27,7 @@ mod admin;
 mod auth;
 mod browser;
 mod chat;
+mod cosmetics;
 mod friends;
 mod history;
 mod hub;
@@ -750,6 +751,10 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
             "/api/auth/handle",
             post(auth::choose_handle).layer(DefaultBodyLimit::max(256)),
         )
+        .route(
+            "/api/auth/display_name",
+            post(auth::choose_display_name).layer(DefaultBodyLimit::max(256)),
+        )
         .route("/api/admin/maps", get(admin::list_maps))
         .route(
             "/api/admin/maps/{file}",
@@ -775,6 +780,18 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         .route("/api/matches/history", get(history::list))
         .route("/api/ranked", get(ranked::standing))
         .route("/api/inventory", get(rewards::inventory))
+        .route(
+            "/api/forge",
+            post(rewards::craft).layer(DefaultBodyLimit::max(256)),
+        )
+        .route(
+            "/api/glows",
+            post(rewards::wear_glow).layer(DefaultBodyLimit::max(256)),
+        )
+        .route(
+            "/api/title",
+            post(rewards::wear_title).layer(DefaultBodyLimit::max(256)),
+        )
         .route(
             "/api/friends/{action}",
             post(friends::act).layer(DefaultBodyLimit::max(256)),

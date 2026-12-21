@@ -315,6 +315,14 @@ pub enum ToClient {
         ticket: String,
         expires: u64,
     },
+    /// The player's display name, title or weapon glows changed while it
+    /// is in a hub world (ADR 0151): a fresh ticket for the same world and
+    /// player, which the page hands its world connection
+    /// (`ClientMessage::Restyle`) so everyone there sees the change at
+    /// once, without leaving.
+    Restyle {
+        ticket: String,
+    },
     /// `from` challenges this player to a 1v1; answer within
     /// `remaining_ms` (ADR 0060).
     Challenged {
@@ -503,6 +511,13 @@ pub(super) enum Command {
     Rename {
         account: u64,
         handle: Option<Handle>,
+    },
+    /// The account's cosmetics changed (ADR 0151): its open connections
+    /// sign them into their tickets from now on, and one in a hub world
+    /// hears a `restyle` ticket to show them there at once.
+    Restyle {
+        account: u64,
+        cosmetics: arena_protocol::Cosmetics,
     },
     /// Deliver an invite from `conn` to the friend `to` (already checked).
     Invite {
@@ -889,6 +904,8 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                                 admin: false,
                                 // The class choice is the player's, not the account's.
                                 class: holder.class,
+                                // A guest shows only the guest name.
+                                cosmetics: Default::default(),
                             };
                             renamed.push(*conn);
                         }
@@ -910,6 +927,11 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     let mut renamed = Vec::new();
                     for (conn, holder) in holders.iter_mut() {
                         if holder.account == Some(account) {
+                            // An admin's clearing takes the chosen display
+                            // name with the handle (ADR 0151).
+                            if handle.is_none() {
+                                holder.cosmetics.name = None;
+                            }
                             holder.handle = Some(handle.unwrap_or_else(|| {
                                 chat.guests.get(conn).map_or_else(
                                     super::auth::guest_handle,
@@ -930,6 +952,26 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     let mut out = mm.announce_lobbies_of(renamed.iter().copied());
                     out.extend(mm.announce_parties_of(renamed));
                     out
+                }
+                Some(Command::Restyle { account, cosmetics }) => {
+                    for (conn, holder) in holders.iter_mut() {
+                        if holder.account != Some(account) {
+                            continue;
+                        }
+                        holder.cosmetics = cosmetics.clone();
+                        // A world shows the cosmetics its ticket carried:
+                        // a fresh one for the same world and player shows
+                        // the new ones there at once.
+                        if let Some(instance) = worlds.instance_of(*conn) {
+                            let player = worlds.player_for(*conn, ticket::random_u64);
+                            let expires = unix_now() + door.config.ticket_ttl.as_secs();
+                            let pass = ticket::issue_hub(
+                                &door.config.key, instance, player, holder.clone(), expires,
+                            );
+                            send(&conns, *conn, ToClient::Restyle { ticket: ticket::to_hex(&pass) });
+                        }
+                    }
+                    Vec::new()
                 }
                 Some(Command::Invite { conn, from, to, to_handle }) => {
                     if holders.get(&conn).and_then(|h| h.account) == Some(from) {
@@ -1017,7 +1059,7 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                 }
                 Some(Command::WorldJoin { conn, follow, account }) => {
                     let party: Vec<QueueConn> = mm.party_mates(conn);
-                    let Some(holder) = holders.get(&conn).copied() else {
+                    let Some(holder) = holders.get(&conn).cloned() else {
                         continue;
                     };
                     if holder.handle.is_none() {
@@ -1512,7 +1554,7 @@ fn issued_match(
         ranked: false,
         seats: seats
             .iter()
-            .map(|conn| holders.get(conn).copied().unwrap_or_default())
+            .map(|conn| holders.get(conn).cloned().unwrap_or_default())
             .collect(),
     }
 }
@@ -1900,7 +1942,7 @@ impl Chat<'_> {
 
     /// Routes a message to its channel's listeners (the sender included).
     fn post(&self, conn: QueueConn, channel: Channel, text: String) -> Option<u64> {
-        let from = *self.holders.get(&conn)?;
+        let from = self.holders.get(&conn)?.clone();
         let (Some(handle), Some(speaker)) = (from.handle, self.speaker(conn, &from)) else {
             self.refuse(conn, "no_name");
             return None;
@@ -2005,7 +2047,7 @@ impl Chat<'_> {
         to_handle: String,
         text: String,
     ) {
-        let Some(sender) = self.holders.get(&conn).copied() else {
+        let Some(sender) = self.holders.get(&conn).cloned() else {
             return;
         };
         if sender.account != Some(from) {
@@ -2565,7 +2607,7 @@ fn start_match(
     let expires = unix_now() + door.config.ticket_ttl.as_secs();
     let seat_accounts: Vec<Holder> = seats
         .iter()
-        .map(|conn| door_seat(holders.get(conn).copied().unwrap_or_default(), false))
+        .map(|conn| door_seat(holders.get(conn).cloned().unwrap_or_default(), false))
         .collect();
     let created = ticket::issue_seats(
         &door.config.key,
@@ -2645,7 +2687,7 @@ fn start_custom_match(
     } else {
         Vec::new()
     };
-    let account_of = |conn: &QueueConn| holders.get(conn).copied().unwrap_or_default();
+    let account_of = |conn: &QueueConn| holders.get(conn).cloned().unwrap_or_default();
     let created = ticket::issue_seats(
         &door.config.key,
         mode.team_size(),
@@ -2734,6 +2776,12 @@ pub(super) async fn upgrade(
     // it is ours; everyone else plays under the guest handle of the guest id
     // their hello names (`guest_handle_for`).
     let account = super::auth::account(&door, &headers, true).await;
+    // What others see of a logged-in player (ADR 0151), as of now; a
+    // change later arrives as a `Restyle`.
+    let cosmetics = match account.as_ref() {
+        Some(account) => super::cosmetics::of(&door, account).await,
+        None => Default::default(),
+    };
     let holder = Holder {
         account: account.map(|account| account.id),
         handle: account.and_then(|account| account.handle),
@@ -2742,6 +2790,7 @@ pub(super) async fn upgrade(
             .zip(door.identity.as_ref())
             .is_some_and(|(account, identity)| identity.is_admin(account.id)),
         class: None,
+        cosmetics,
     };
     ws.max_message_size(MAX_MESSAGE)
         .max_frame_size(MAX_MESSAGE)
@@ -3102,6 +3151,7 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
         Ok(Some(_)) => return refuse(socket, "bad_request", "Send hello first.").await,
     };
     let (sender, mut outbox) = mpsc::channel(OUTBOUND_QUEUE);
+    let account = holder.account;
     let hello = Command::Hello {
         conn,
         guest,
@@ -3114,7 +3164,7 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
     }
     // Players this account blocked: their chat never reaches it. Read
     // after the hello, so a block made meanwhile arrives as a SetBlock.
-    if let (Some(account), Some(identity)) = (holder.account, door.identity.as_ref()) {
+    if let (Some(account), Some(identity)) = (account, door.identity.as_ref()) {
         let blocked = identity.store.blocked_by(account).await.unwrap_or_default();
         if !blocked.is_empty() {
             let _ = door.queue.send(Command::Blocks { conn, blocked }).await;
@@ -3160,7 +3210,7 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                     }
                     Ok(FromClient::Whisper { to, text }) => {
                         let checked = match check_chat(&door, &mut chat_budget, &text) {
-                            Ok(text) => check_whisper(&door, conn, holder.account, to, text).await,
+                            Ok(text) => check_whisper(&door, conn, account, to, text).await,
                             Err(code) => Err(code),
                         };
                         if !forward_or_refuse(socket, &door, checked).await {
@@ -3173,13 +3223,13 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                 // Invites need the store, so they are checked here.
                 let message = match message {
                     Ok(FromClient::WorldJoin { friend }) => {
-                        let follow = follow_of(&door, holder.account, friend).await;
+                        let follow = follow_of(&door, account, friend).await;
                         if door
                             .queue
                             .send(Command::WorldJoin {
                                 conn,
                                 follow,
-                                account: holder.account,
+                                account,
                             })
                             .await
                             .is_err()
@@ -3189,7 +3239,7 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                         continue;
                     }
                     Ok(FromClient::Invite { handle }) => {
-                        match check_invite(&door, conn, holder.account, handle).await {
+                        match check_invite(&door, conn, account, handle).await {
                             Ok(command) => {
                                 if door.queue.send(command).await.is_err() {
                                     break;
@@ -3353,6 +3403,7 @@ mod tests {
             handle: Handle::new(name, number),
             admin: false,
             class: None,
+            cosmetics: Default::default(),
         };
         let holders: HashMap<QueueConn, Holder> = [
             (1, holder(10, "Rook", 42)),
@@ -3368,6 +3419,7 @@ mod tests {
                 kind: ItemKind::Dye,
                 rarity: Rarity::Common,
                 spell: None,
+                position: None,
             },
             duplicate: false,
         };

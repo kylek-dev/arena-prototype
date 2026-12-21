@@ -11,6 +11,7 @@ import { leaveHub } from "../../runtime/hub";
 import { networkLink } from "../../state/network";
 import { createStore } from "../../state/store";
 import type { LinkState } from "../../domain/network";
+import { characterWindowVisible } from "../../state/windows";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
@@ -86,6 +87,16 @@ export function GameMenu() {
           Launcher page
         </Button>
       )}
+      <Button
+        variant="surface"
+        color="gray"
+        onClick={() => {
+          setPanel(null);
+          characterWindowVisible.set(true);
+        }}
+      >
+        Character
+      </Button>
       <Button variant="surface" color="gray" onClick={() => setPanel("settings")}>
         Settings
       </Button>

@@ -7,6 +7,7 @@ import {
   spellCooldown,
   spellLockout,
   spellSchool,
+  toggledOn,
 } from "../../domain/abilities/catalog";
 import { label, shortLabel } from "../../domain/bindings/model";
 import { useConfigSelector } from "../../state/config";
@@ -41,6 +42,9 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const lockout = ability ? spellLockout(state, ability) : 0;
   // Charges held and a modifier at work (ADR 0114).
   const live = ability ? state?.spells?.[ability] : undefined;
+  // A toggle in its own stealth (ADR 0146: the Veil): a press leaves it,
+  // so the slot shows the "leave" look, from the snapshot's auras.
+  const toggled = !!ability && toggledOn(state, ability);
   const eligibility = useRef({ pointer: false, focus: false });
   const dropTarget = useStore(spellDragPreview, (preview) => preview?.target === slot.id);
   const keyHeld = useStore(heldSlots, (slots) => slots.has(slot.id));
@@ -99,8 +103,11 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
         data-locked={lockout > 0 ? "true" : undefined}
         data-modified={live?.modified ? "true" : undefined}
+        data-toggled={toggled ? "true" : undefined}
         data-spell-draggable={!locked && !!ability && !mode.quick && !mode.layout}
-        aria-label={`Slot ${number} ${weapon ? "Attack" : meta ? meta.name : "empty"}`}
+        aria-label={`Slot ${number} ${weapon ? "Attack" : meta ? meta.name : "empty"}${
+          toggled ? " (active: press to leave)" : ""
+        }`}
         aria-disabled={weapon ? weaponStatus !== "Ready" : !ability || status !== "Ready"}
         draggable={false}
         onMouseEnter={() => hover("pointer", true)}
@@ -129,10 +136,17 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
             {"\u2694\uFE0E"}
           </span>
         ) : meta ? (
-          <SpellIcon spell={meta} />
+          <SpellIcon
+            spell={toggled && meta.toggle?.icon ? { ...meta, icon: meta.toggle.icon } : meta}
+          />
         ) : (
           <span className="spell-symbol" aria-hidden="true">
             ·
+          </span>
+        )}
+        {toggled && (
+          <span className="toggle-leave" aria-hidden="true">
+            {"\u21E5\uFE0E"}
           </span>
         )}
         {ability && cooling && lockout === 0 && <Cooldown ability={ability} />}

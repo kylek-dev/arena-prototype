@@ -5,21 +5,27 @@
 //! luck. Every grant goes into an append-only `ledger` under a unique id
 //! (`match:<match id>:<account>` for a match's reward), in the same
 //! transaction that changes the progress, so a repeated report never pays
-//! twice. Items an account owns are in `owned`.
+//! twice. Items an account owns are in `owned`, the weapon glow worn
+//! on each of its weapons in `worn_glows` (ADR 0150), and the title it has
+//! equipped in `worn_title` (ADR 0151).
 
 use deadpool_postgres::Pool;
 use serde::Serialize;
 
-use super::{Catalogue, Drop, Facts, Progress, Rarity, Reward, reward};
+use super::{
+    Catalogue, Drop, Facts, ItemKind, Price, Progress, Rarity, Reward, Source, Unavailable, reward,
+    weapon_slot,
+};
 use crate::identity::store::{Database, StoreResult, open};
 
 const MIGRATION_LOCK: i64 = 0x6172_656e_615f_6563; // "arena_ec"
 
 /// Schema changes, applied in order once each. Never edit a released one:
 /// add the next.
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    "
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        "
     CREATE TABLE progress (
         account BIGINT PRIMARY KEY,
         experience BIGINT NOT NULL DEFAULT 0,
@@ -64,7 +70,69 @@ const MIGRATIONS: &[(i32, &str)] = &[(
         PRIMARY KEY (account, item)
     );
     ",
-)];
+    ),
+    (
+        2,
+        "
+    -- The weapon glow an account wears on each of its weapons (ADR 0150):
+    -- `<class id>.main` or `<class id>.off`. Only an owned glow.
+    CREATE TABLE worn_glows (
+        account BIGINT NOT NULL,
+        weapon TEXT NOT NULL,
+        glow TEXT NOT NULL,
+        PRIMARY KEY (account, weapon)
+    );
+    ",
+    ),
+    (
+        3,
+        "
+    -- The title an account has equipped (ADR 0151): one it owns, or none
+    -- (no row).
+    CREATE TABLE worn_title (
+        account BIGINT PRIMARY KEY,
+        title TEXT NOT NULL
+    );
+    ",
+    ),
+];
+
+/// What came of asking for an item other than as a drop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Acquired {
+    /// Owned now; the wallets after paying for it.
+    Got(Progress),
+    /// This ledger id was already used: nothing done again.
+    AlreadyDone,
+    /// The account owns it already: nothing paid.
+    AlreadyOwned,
+    /// The wallets cannot pay for it.
+    TooPoor,
+    /// Not to be had from that source.
+    Unavailable(Unavailable),
+}
+
+/// What came of wearing a glow on a weapon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Worn {
+    Done,
+    /// Not a weapon (`<class id>.main` or `.off`).
+    NoSuchWeapon,
+    /// Not a weapon glow of the catalogue.
+    NotAGlow,
+    /// A glow the account does not own.
+    NotOwned,
+}
+
+/// What came of equipping a title.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleWorn {
+    Done,
+    /// Not a title of the catalogue.
+    NotATitle,
+    /// A title the account does not own.
+    NotOwned,
+}
 
 /// An item an account owns.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -213,6 +281,214 @@ impl EconomyStore {
         Ok(Some((paid, before, after)))
     }
 
+    /// Gives `account` `item` from `source` under ledger id `id`, paying
+    /// its price from the wallets in the same transaction (ADR 0150). The
+    /// ledger records the spend as negative amounts. A repeated id does
+    /// nothing again, and an item already owned is not paid for twice.
+    pub async fn acquire(
+        &self,
+        id: &str,
+        account: u64,
+        item: &str,
+        source: Source,
+        at: u64,
+        catalogue: &Catalogue,
+    ) -> StoreResult<Acquired> {
+        let price: Price = match super::price(catalogue, item, source) {
+            Ok(price) => price,
+            Err(why) => return Ok(Acquired::Unavailable(why)),
+        };
+        let mut client = self.pool.get().await?;
+        let transaction = client.transaction().await?;
+        let key = account as i64;
+        transaction
+            .execute(
+                "INSERT INTO progress (account) VALUES ($1) ON CONFLICT (account) DO NOTHING",
+                &[&key],
+            )
+            .await?;
+        let row = transaction
+            .query_one(
+                &format!("SELECT {PROGRESS_COLUMNS} FROM progress WHERE account = $1 FOR UPDATE"),
+                &[&key],
+            )
+            .await?;
+        if transaction
+            .query_opt("SELECT 1 FROM ledger WHERE id = $1", &[&id])
+            .await?
+            .is_some()
+        {
+            return Ok(Acquired::AlreadyDone);
+        }
+        if transaction
+            .query_opt(
+                "SELECT 1 FROM owned WHERE account = $1 AND item = $2",
+                &[&key, &item],
+            )
+            .await?
+            .is_some()
+        {
+            return Ok(Acquired::AlreadyOwned);
+        }
+        let mut progress = progress_of(&row);
+        if !price.affordable(&progress) {
+            return Ok(Acquired::TooPoor);
+        }
+        progress.marks -= price.marks;
+        progress.glory -= price.glory;
+        progress.materials -= price.materials;
+        let rarity = catalogue.item(item).map(|item| item.rarity.id());
+        let spent = |amount: u64| -(amount as i64);
+        transaction
+            .execute(
+                "INSERT INTO ledger (id, account, at, reason, experience, marks, glory,
+                     materials, item, rarity)
+                 VALUES ($1, $2, $3, $4, 0, $5, $6, $7, $8, $9)",
+                &[
+                    &id,
+                    &key,
+                    &(at as i64),
+                    &source.reason(),
+                    &spent(price.marks),
+                    &spent(price.glory),
+                    &spent(price.materials),
+                    &item,
+                    &rarity,
+                ],
+            )
+            .await?;
+        transaction
+            .execute(
+                "UPDATE progress SET marks = $2, glory = $3, materials = $4 WHERE account = $1",
+                &[
+                    &key,
+                    &(progress.marks as i64),
+                    &(progress.glory as i64),
+                    &(progress.materials as i64),
+                ],
+            )
+            .await?;
+        transaction
+            .execute(
+                "INSERT INTO owned (account, item, acquired, source) VALUES ($1, $2, $3, $4)",
+                &[&key, &item, &(at as i64), &id],
+            )
+            .await?;
+        transaction.commit().await?;
+        Ok(Acquired::Got(progress))
+    }
+
+    /// Wears `glow` on `account`'s `weapon` (`<class id>.main` or `.off`),
+    /// or takes it off (`None`). Only a weapon glow the account owns.
+    pub async fn wear_glow(
+        &self,
+        account: u64,
+        weapon: &str,
+        glow: Option<&str>,
+        catalogue: &Catalogue,
+    ) -> StoreResult<Worn> {
+        if weapon_slot(weapon).is_none() {
+            return Ok(Worn::NoSuchWeapon);
+        }
+        let client = self.pool.get().await?;
+        let key = account as i64;
+        let Some(glow) = glow else {
+            client
+                .execute(
+                    "DELETE FROM worn_glows WHERE account = $1 AND weapon = $2",
+                    &[&key, &weapon],
+                )
+                .await?;
+            return Ok(Worn::Done);
+        };
+        if catalogue
+            .item(glow)
+            .is_none_or(|item| item.kind != ItemKind::WeaponGlow)
+        {
+            return Ok(Worn::NotAGlow);
+        }
+        // Only while it is owned: the insert finds no row otherwise.
+        let worn = client
+            .execute(
+                "INSERT INTO worn_glows (account, weapon, glow)
+                 SELECT $1, $2, $3 WHERE EXISTS
+                     (SELECT 1 FROM owned WHERE account = $1 AND item = $3)
+                 ON CONFLICT (account, weapon) DO UPDATE SET glow = EXCLUDED.glow",
+                &[&key, &weapon, &glow],
+            )
+            .await?;
+        Ok(if worn == 1 {
+            Worn::Done
+        } else {
+            Worn::NotOwned
+        })
+    }
+
+    /// The glows `account` wears, by weapon, in weapon order.
+    pub async fn worn_glows(&self, account: u64) -> StoreResult<Vec<(String, String)>> {
+        let client = self.pool.get().await?;
+        Ok(client
+            .query(
+                "SELECT weapon, glow FROM worn_glows WHERE account = $1 ORDER BY weapon",
+                &[&(account as i64)],
+            )
+            .await?
+            .iter()
+            .map(|row| (row.get(0), row.get(1)))
+            .collect())
+    }
+
+    /// Equips `title` on `account`, or none (`None`; ADR 0151). Only a
+    /// title of the catalogue the account owns.
+    pub async fn wear_title(
+        &self,
+        account: u64,
+        title: Option<&str>,
+        catalogue: &Catalogue,
+    ) -> StoreResult<TitleWorn> {
+        let client = self.pool.get().await?;
+        let key = account as i64;
+        let Some(title) = title else {
+            client
+                .execute("DELETE FROM worn_title WHERE account = $1", &[&key])
+                .await?;
+            return Ok(TitleWorn::Done);
+        };
+        if catalogue
+            .item(title)
+            .is_none_or(|item| item.kind != ItemKind::Title)
+        {
+            return Ok(TitleWorn::NotATitle);
+        }
+        // Only while it is owned: the insert finds no row otherwise.
+        let worn = client
+            .execute(
+                "INSERT INTO worn_title (account, title)
+                 SELECT $1, $2 WHERE EXISTS
+                     (SELECT 1 FROM owned WHERE account = $1 AND item = $2)
+                 ON CONFLICT (account) DO UPDATE SET title = EXCLUDED.title",
+                &[&key, &title],
+            )
+            .await?;
+        Ok(if worn == 1 {
+            TitleWorn::Done
+        } else {
+            TitleWorn::NotOwned
+        })
+    }
+
+    /// The title `account` has equipped, if any.
+    pub async fn worn_title(&self, account: u64) -> StoreResult<Option<String>> {
+        let client = self.pool.get().await?;
+        Ok(client
+            .query_opt(
+                "SELECT title FROM worn_title WHERE account = $1",
+                &[&(account as i64)],
+            )
+            .await?
+            .map(|row| row.get(0)))
+    }
+
     /// `account`'s progress (all zeros before its first rewarded match)
     /// and the items it owns, oldest first.
     pub async fn inventory(&self, account: u64) -> StoreResult<(Progress, Vec<Owned>)> {
@@ -245,7 +521,7 @@ impl EconomyStore {
         let mut client = self.pool.get().await?;
         let transaction = client.transaction().await?;
         let key = account as i64;
-        for table in ["owned", "ledger", "progress"] {
+        for table in ["worn_title", "worn_glows", "owned", "ledger", "progress"] {
             transaction
                 .execute(&format!("DELETE FROM {table} WHERE account = $1"), &[&key])
                 .await?;
@@ -330,6 +606,211 @@ mod tests {
         );
     }
 
+    /// Sets `account`'s Materials, as salvaged drops would have.
+    async fn rich(store: &EconomyStore, account: u64, materials: u64) {
+        let mut client = store.pool.get().await.unwrap();
+        let transaction = client.transaction().await.unwrap();
+        transaction
+            .execute(
+                "INSERT INTO progress (account, materials) VALUES ($1, $2)
+                 ON CONFLICT (account) DO UPDATE SET materials = $2",
+                &[&(account as i64), &(materials as i64)],
+            )
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn the_forge_makes_a_glow_once_for_its_materials_and_it_is_worn_only_if_owned() {
+        let Some(database) = test_database().await else {
+            return;
+        };
+        let store = EconomyStore::connect(&database).await.unwrap();
+        let catalogue = Catalogue::shipped();
+        let glow = catalogue
+            .items
+            .iter()
+            .find(|item| item.kind == ItemKind::WeaponGlow && item.forge.is_some())
+            .expect("a glow the forge makes");
+        let cost = glow.forge.unwrap();
+        // Not owned: not worn.
+        assert_eq!(
+            store
+                .wear_glow(21, "nightblade.main", Some(&glow.id), catalogue)
+                .await
+                .unwrap(),
+            Worn::NotOwned
+        );
+        // Too poor: nothing changes.
+        rich(&store, 21, cost - 1).await;
+        let forge = |id: &'static str| {
+            let store = store.clone();
+            let item = glow.id.clone();
+            async move {
+                store
+                    .acquire(id, 21, &item, Source::Forge, NOON, catalogue)
+                    .await
+                    .unwrap()
+            }
+        };
+        assert_eq!(forge("forge:1").await, Acquired::TooPoor);
+        assert!(store.inventory(21).await.unwrap().1.is_empty());
+        // Rich enough: made once, paid once, however often asked.
+        rich(&store, 21, cost + 7).await;
+        let Acquired::Got(after) = forge("forge:2").await else {
+            panic!("not made");
+        };
+        assert_eq!(after.materials, 7);
+        assert_eq!(forge("forge:2").await, Acquired::AlreadyDone);
+        assert_eq!(forge("forge:3").await, Acquired::AlreadyOwned);
+        let (progress, owned) = store.inventory(21).await.unwrap();
+        assert_eq!(progress.materials, 7);
+        assert_eq!(owned.len(), 1);
+        assert_eq!(owned[0].item, glow.id);
+        // The shop never sells a legendary, the forge only what it makes.
+        let legendary = catalogue
+            .items
+            .iter()
+            .find(|item| item.kind == ItemKind::WeaponGlow && item.rarity == Rarity::Legendary)
+            .unwrap();
+        assert_eq!(
+            store
+                .acquire("shop:1", 21, &legendary.id, Source::Shop, NOON, catalogue)
+                .await
+                .unwrap(),
+            Acquired::Unavailable(Unavailable::NotSold)
+        );
+        assert_eq!(
+            store
+                .acquire("forge:4", 21, "dye-moss", Source::Forge, NOON, catalogue)
+                .await
+                .unwrap(),
+            Acquired::Unavailable(Unavailable::NotMade)
+        );
+        // Owned: worn on one weapon, changed, taken off; a dye is no glow
+        // and a weapon must be a class's hand.
+        assert_eq!(
+            store
+                .wear_glow(21, "nightblade.main", Some(&glow.id), catalogue)
+                .await
+                .unwrap(),
+            Worn::Done
+        );
+        assert_eq!(
+            store
+                .wear_glow(21, "nightblade.off", Some(&glow.id), catalogue)
+                .await
+                .unwrap(),
+            Worn::Done
+        );
+        assert_eq!(
+            store.worn_glows(21).await.unwrap(),
+            vec![
+                ("nightblade.main".to_owned(), glow.id.clone()),
+                ("nightblade.off".to_owned(), glow.id.clone())
+            ]
+        );
+        assert_eq!(
+            store
+                .wear_glow(21, "nightblade.off", None, catalogue)
+                .await
+                .unwrap(),
+            Worn::Done
+        );
+        assert_eq!(
+            store
+                .wear_glow(21, "nightblade.main", Some("dye-moss"), catalogue)
+                .await
+                .unwrap(),
+            Worn::NotAGlow
+        );
+        for weapon in ["nightblade", "nightblade.both", "nobody.main", ""] {
+            assert_eq!(
+                store
+                    .wear_glow(21, weapon, Some(&glow.id), catalogue)
+                    .await
+                    .unwrap(),
+                Worn::NoSuchWeapon,
+                "{weapon}"
+            );
+        }
+        assert_eq!(store.worn_glows(21).await.unwrap().len(), 1);
+        // Deleting the account forgets what it wore.
+        store.forget(21).await.unwrap();
+        assert!(store.worn_glows(21).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_title_is_equipped_only_while_owned_and_one_at_a_time() {
+        let Some(database) = test_database().await else {
+            return;
+        };
+        let store = EconomyStore::connect(&database).await.unwrap();
+        let catalogue = Catalogue::shipped();
+        let titles: Vec<&str> = catalogue
+            .items
+            .iter()
+            .filter(|item| item.kind == ItemKind::Title)
+            .map(|item| item.id.as_str())
+            .collect();
+        let (first, second) = (titles[0], titles[1]);
+        // None equipped at first; one not owned cannot be.
+        assert_eq!(store.worn_title(31).await.unwrap(), None);
+        assert_eq!(
+            store.wear_title(31, Some(first), catalogue).await.unwrap(),
+            TitleWorn::NotOwned
+        );
+        for (n, title) in [first, second].into_iter().enumerate() {
+            store
+                .acquire(
+                    &format!("grant:{n}"),
+                    31,
+                    title,
+                    Source::Grant,
+                    NOON,
+                    catalogue,
+                )
+                .await
+                .unwrap();
+        }
+        // Owned: equipped, swapped for another, taken off.
+        assert_eq!(
+            store.wear_title(31, Some(first), catalogue).await.unwrap(),
+            TitleWorn::Done
+        );
+        assert_eq!(store.worn_title(31).await.unwrap().as_deref(), Some(first));
+        assert_eq!(
+            store.wear_title(31, Some(second), catalogue).await.unwrap(),
+            TitleWorn::Done
+        );
+        assert_eq!(store.worn_title(31).await.unwrap().as_deref(), Some(second));
+        // Not a title (a glow, a dye, nothing at all): refused, unchanged.
+        for other in ["dye-moss", "glow-not-a-title", ""] {
+            assert_eq!(
+                store.wear_title(31, Some(other), catalogue).await.unwrap(),
+                TitleWorn::NotATitle,
+                "{other}"
+            );
+        }
+        assert_eq!(store.worn_title(31).await.unwrap().as_deref(), Some(second));
+        // Another account's title is not this one's.
+        assert_eq!(
+            store.wear_title(32, Some(second), catalogue).await.unwrap(),
+            TitleWorn::NotOwned
+        );
+        assert_eq!(store.worn_title(32).await.unwrap(), None);
+        assert_eq!(
+            store.wear_title(31, None, catalogue).await.unwrap(),
+            TitleWorn::Done
+        );
+        assert_eq!(store.worn_title(31).await.unwrap(), None);
+        // Deleting the account forgets it.
+        store.wear_title(31, Some(first), catalogue).await.unwrap();
+        store.forget(31).await.unwrap();
+        assert_eq!(store.worn_title(31).await.unwrap(), None);
+    }
+
     #[tokio::test]
     async fn drops_are_owned_once_and_duplicates_become_materials() {
         let Some(database) = test_database().await else {
@@ -343,6 +824,10 @@ mod tests {
                 rarity: Rarity::Common,
                 name: "Only Dye".into(),
                 spell: None,
+                forge: None,
+                shop: false,
+                icon: None,
+                position: None,
             }],
         };
         // Lose until the dry run guarantees a drop; with one item in the

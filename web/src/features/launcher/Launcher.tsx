@@ -7,6 +7,7 @@ import { networkLink } from "../../state/network";
 import { engine, interaction, setPanel } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import {
+  characterWindowVisible,
   friendsWindowVisible,
   hubWindowVisible,
   inventoryWindowVisible,
@@ -32,8 +33,9 @@ type Entry = {
 };
 
 /** The in-game launcher (playtest inbox): one-letter buttons, each with a
- * full tooltip, that open the Play, Friends, Hub, Inventory, Spells and Customize
- * windows.
+ * full tooltip, that open the Play, Friends, Hub, Character, Inventory,
+ * Spells and Customize windows. Character's letter is its key, U, as C is
+ * Customize's (ADR 0153).
  * Movable with the layout editor like the frames. */
 export function Launcher() {
   const value = useConfigSelector((c) => c.frames.launcher);
@@ -43,6 +45,7 @@ export function Launcher() {
   const friends = useStore(friendsWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
   const inventory = useStore(inventoryWindowVisible, (v) => v);
+  const character = useStore(characterWindowVisible, (v) => v);
   const unseen = useStore(inventoryUnseen, (v) => v);
   const customizing = useStore(customizerVisible, (v) => v);
   const kits = useStore(characterKits, (k) => k.length > 0);
@@ -78,11 +81,19 @@ export function Launcher() {
       toggle: () => hubWindowVisible.set(!hub),
     },
     {
+      letter: "U",
+      name: "Character",
+      hint: "Character: your level and your ranked standings.",
+      open: character,
+      disabled: false,
+      toggle: () => characterWindowVisible.set(!character),
+    },
+    {
       letter: "I",
       name: "Inventory",
       hint: unseen
-        ? "Inventory: a new item has arrived. Your ranked standings, level, currencies and items."
-        : "Inventory: your ranked standings, level, currencies and items.",
+        ? "Inventory: a new item has arrived. Your bags, infusions, forge, titles and collection."
+        : "Inventory: your bags, infusions, forge, titles and collection.",
       open: inventory,
       disabled: false,
       toggle: () => inventoryWindowVisible.set(!inventory),

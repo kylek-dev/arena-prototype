@@ -106,6 +106,7 @@ async fn bots_queue_through_the_front_door_accept_and_play_what_it_forms() {
         door: door.addr.to_string(),
         mode: "2v2".into(),
         bots: 4,
+        world: None,
     });
     let report = run(scenario).await.unwrap();
     println!("{report}");

@@ -1018,3 +1018,41 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 2026-12-20: **movement accepted by the user in Blender, pending in the game.** The female Nightblade's new slash ([ADR 0144](decisions/0144-a-slash-with-weight.md)): down from overhead, a dark wake behind the blade, a 60 ms stop and a small camera kick on a hit. To look at: standing and on the run, several in a row; the first blow without a wind-up; whether the stop and the kick are too much or too little; her hip. The agent filmed it natively from the game's camera; no browser was run.
 
 2026-12-20: **accepted by the user in Blender, pending in the game.** The female Nightblade's left-hand cut and her new shoulders ([ADR 0145](decisions/0145-both-hands-and-a-shoulder-that-holds.md)). To look at: several swings in a row, standing and on the run (right overhead, then left from the side); the last one before the enemy is out of reach; the swing after a spell (right again); the shoulders in every cut, cast and stance.
+
+2026-12-21: **pending human review.** Right-click on your own buffs cancels them, right-click on a body or nameplate interacts (an enemy targeted and attacked, a friend targeted; Shift+right-click opens a plate's menu), and the Veil's slot while veiled: an arcane edge, a brighter icon and a ⇥ arrow, its own icon since no "leave" icon is painted ([ADR 0146](decisions/0146-cancel-buffs-interact-and-the-veil-toggle.md)). The checks are BROWSER.md item 99.
+
+2026-12-21: **proposed, pending the user's look.** Weapon glows ([ADR 0150](decisions/0150-weapon-glows.md)): light that covers the blade, torn bright edges, a soft smoky halo and a trail while the weapon moves. To look at: Crimson Oath (epic) and Rime Whisper (rare) on the Nightblade's daggers, Hollow Star (legendary) on the Gladiator's greatsword, and Ember Temper (uncommon); standing, running and fighting; from the game camera and up close; on the pale floor and the dark one; in WebGPU and WebGL2 (`?glow=`, docs/BROWSER.md). The agent filmed them natively in the VFX lab (GL backend); no browser was run.
+
+2026-12-21: **built, pending the user's look.** The forge and the weapon glow picker ([ADR 0150](decisions/0150-weapon-glows.md)), in the Inventory window. To look at:
+- the Forge's rows (rarity, price, Owned) and its result line after forging;
+- a glow you cannot afford: its button off, the shortfall on hover;
+- the picker for the Nightblade (two hands), the Gladiator (one) and a caster (none);
+- your fighter changing its glow at once when you pick one.
+The agent captured the window in headless Chromium over a fixture door; no logged-in browser session was run.
+
+2026-12-21: **built, pending the user's look.** Infusions (weapon glows; [ADR 0150](decisions/0150-weapon-glows.md), its last amendment): a point light on the hand, arm and floor in each infusion's colour; sparks, embers, drops, smoke, motes, crystals, orbiting moons and an arc to the ground, from our own effects; twelve ways the light moves over the blade; twelve new infusions beside the first four (common to legendary), each with a Meshy-made icon in `assets/icons/infusions/`. To look at, with `?glow=<id>` in practice (ids in `docs/BROWSER.md`, Weapon glows), on the Nightblade's daggers and the Gladiator's greatsword:
+- each one from the game camera first: can you tell them apart at a glance?
+- the light: warm enough on the hand and floor, never washing the whole body in colour;
+- Thunder Vein's arc, Geodeheart's crystals on the daggers, Wandering Moons' orbits, Starless Maw's black blade;
+- the 16 icons at 48 px beside the ability icons.
+The agent looked at native VFX-lab stills only (GL backend), copied to the user's `Documents/infusions-review/` with a contact sheet; neither browser build was run, so the WebGL2 shader and lights are claimed from the code, not seen.
+
+2026-12-21: **built, pending the user's look.** The Inventory in tabs, the bags, Titles, Infusions and the Character window ([ADR 0153](decisions/0153-inventory-tabs-bags-and-character-window.md)), an overnight run. To look at:
+- the Inventory window (**I**): five tabs (Bags, Infusions, Forge, Titles, Collection) and the level bar with Marks, Glory and Materials in the footer under each; whether five tabs fit the window's width at your interface scale;
+- **Bags:** the 4×8 grid of square slots, the painted dye and banner icons at 40 px, each slot's rarity edge, the tooltip; dragging an item to an empty slot and onto another item (a swap), the icon following the pointer; the arrangement surviving a reload; a new drop landing in the first empty slot; from the keyboard (Tab to the grid, arrows, Enter, Escape);
+- **Infusions:** the tiles per hand (None and each owned infusion, the worn one edged in gold), the tiles' colours, which stand in until the infusion icons arrive; "Infusion" everywhere a player reads (drop notices, chat, tooltips), no "weapon glow" left;
+- **Titles:** "Shown as" with your name, each title before or after it, choosing one and None (needs the other agent's `POST /api/title`);
+- **Collection:** the rarity groups with icons (spell looks show their spell's icon), the drop rates;
+- the **Character** window: from **U**, the launcher's **U** and Escape → **Character**; your name with its title, the level, the three brackets;
+- the 13 dye and banner icons themselves (assets/README.md): the Plain Pennant came out a square flag, and the Black Stone Banner's emblem reads as a framed square.
+The agent captured both windows in headless Chromium from the dev lab over a fixture door (`/dev/inventory.html`, screenshots in `D:\Documents\inventory-review`); no logged-in game session was run, and nothing was looked at in the WASM client.
+
+2026-12-21: **built overnight, pending the user's look.** Display names, titles and names over heads ([ADR 0151](decisions/0151-display-names-titles-and-names-over-heads.md)), and other players' weapon glows ([ADR 0150](decisions/0150-weapon-glows.md) amended). To look at:
+- **Names over heads** in the hub and in a match: friends and enemies in their side's colour, readable on the pale floor and the dark one, sitting on each plate; with a side's plates off, the names alone over heads; tall and short characters (the woman's anchor sits lower).
+- **Titles** in their places: "Arena Veteran Rook" before, "Rook the Steady" after; never on unit frames.
+- **Settings → Nameplates → Names**: "Show my own name" (off by default) puts your name over your own head; "Show other characters' names" turns the rest off.
+- **The unit tooltip**: name with title, then a Player line with the full handle.
+- **The account menu**: "Change display name…", its rules, the daily wait, and "as Rooky" beside the handle.
+- **Other players' glows**, in a match and in the hub, changing at once in the hub when they wear another.
+- **Stealth**: an enemy hidden in stealth shows no name and no glow.
+Automated tests only. A headless Chromium (software WebGL2) run against a local dev door put two guests in one hub world and found both names in the page ("Guest" over the other guest, and over the player's own with that setting on), but the hub never finished loading in software rendering within 25 minutes, so there is no still. No logged-in browser session was run.

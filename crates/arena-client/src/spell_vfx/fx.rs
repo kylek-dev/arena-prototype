@@ -98,14 +98,21 @@ pub(crate) struct Ctx {
     /// for a point that is no part of a body (a flight's head).
     pub origin_at: At,
     /// Its unit's hand now: right, up and forward of its feet
-    /// (`Body::hand`, or a performance's).
+    /// (`Body::hand`, or a performance's), as tall as the unit is drawn.
     pub hand: [f32; 3],
+    /// Its unit's height over the visuals file's `stature` (`Body::scale`):
+    /// what the file's body points and an emitter's `offset` up from one
+    /// are multiplied by. 1 on no unit.
+    pub stature: f32,
     /// Where a one-off moment began, for emitters that stay there (`pin`);
     /// `None` for a lasting one, whose emitters all follow it.
     pub pin: Option<Place>,
     /// A flight under way, whose line bends; `path` runs straight from its
     /// start to its head.
     pub flight: Option<Flight>,
+    /// What its particle emitters' rates are multiplied by: 1, but more
+    /// along a longer glowing blade (ADR 0150).
+    pub density: f32,
 }
 
 /// How far along its arc a flight is.
@@ -155,8 +162,10 @@ impl Ctx {
             seed,
             origin_at: At::Origin,
             hand: [0.0; 3],
+            stature: 1.0,
             pin: None,
             flight: None,
+            density: 1.0,
         }
     }
 
@@ -191,7 +200,8 @@ impl Ctx {
     }
 
     /// A moment on `unit`, standing at `transform`, at its body point
-    /// `origin_at` (or at `origin` itself when that is no body point).
+    /// `origin_at` (or at `origin` itself when that is no body point);
+    /// `body` is the unit's own, as tall as it is drawn.
     pub(crate) fn on(
         unit: usize,
         transform: &GlobalTransform,
@@ -215,15 +225,17 @@ impl Ctx {
             forward: rotation * Vec3::NEG_Z,
             origin_at,
             hand: body.hand,
+            stature: body.scale,
             ..Self::at(origin, colors, seed)
         }
     }
 
-    /// The point `at` names.
+    /// The point `at` names, `body` the visuals file's own points (scaled
+    /// to its unit's height here).
     fn point(&self, at: At, body: &Body) -> Vec3 {
         let body = Body {
             hand: self.hand,
-            ..*body
+            ..body.scaled(self.stature)
         };
         point(
             at,
@@ -361,7 +373,7 @@ struct Draw {
 pub(crate) const LIGHTS: usize = 6;
 /// Lumens of a light of `brightness` 1: some 2,000 lux at 4 m (before its
 /// range fades it), beside the arena's sun at 3,200.
-const LUMENS: f32 = 400_000.0;
+pub(crate) const LUMENS: f32 = 400_000.0;
 
 /// A light asked for this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -617,7 +629,7 @@ impl Fx {
             Run::Lasting => (t0, t1),
             Run::Once => (t0.max(0.0).min(e.emit_s), t1.max(0.0).min(e.emit_s)),
         };
-        let rate = e.rate * if run == Run::Once { ctx.scale } else { 1.0 };
+        let rate = e.rate * ctx.density * if run == Run::Once { ctx.scale } else { 1.0 };
         let first = (from * rate).floor() as i64 + 1;
         let last = (to * rate).floor() as i64;
         // A long frame starts its youngest MAX_SPAWN only: the older ones
@@ -651,7 +663,7 @@ impl Fx {
         let fit = if e.fit { ctx.radius } else { 1.0 };
         let (right, up, forward) = ctx.frame();
         let base = ctx.point(e.at, &registry.body)
-            + (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
+            + (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
         let radius = e.radius * fit * ctx.scale;
         let around = rng.unit() * std::f32::consts::TAU;
         let level = Vec3::new(around.cos(), 0.0, around.sin());
@@ -666,7 +678,14 @@ impl Fx {
             Spawn::Cone => (Vec3::ZERO, forward),
             Spawn::Line => {
                 let along = ctx.path.0.lerp(ctx.path.1, rng.unit());
-                (along - base, rng.direction())
+                // Within `radius` of the line, out from it the way it lies
+                // (none: on it, any way out, as before).
+                if radius > 0.0 {
+                    let out = rng.direction();
+                    (along - base + out * radius * rng.unit().cbrt(), out)
+                } else {
+                    (along - base, rng.direction())
+                }
             }
         };
         let path = (ctx.path.1 - ctx.path.0).normalize_or(forward);
@@ -777,7 +796,8 @@ impl Fx {
         };
         let fit = if e.fit { ctx.radius } else { 1.0 };
         let (right, up, forward) = ctx.frame();
-        let offset = (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
+        let offset =
+            (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
         let at = ctx.point(e.at, &registry.body) + offset;
         // A ribbon's or a scar's offset moves its whole line.
         let shift = if e.kind == Kind::Ribbon || e.align == Align::Path {

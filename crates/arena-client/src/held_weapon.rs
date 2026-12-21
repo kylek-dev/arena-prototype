@@ -114,6 +114,16 @@ impl HeldWeapon {
         self.actor
     }
 
+    /// The hand it is held in.
+    pub fn side(&self) -> Hand {
+        self.side
+    }
+
+    /// The served path of the model it shows.
+    pub fn model(&self) -> &str {
+        &self.model
+    }
+
     /// Whether it is the weapon of that `side`, held, when it hangs from
     /// `socket`.
     pub fn is_in(&self, side: Hand, socket: Entity) -> bool {

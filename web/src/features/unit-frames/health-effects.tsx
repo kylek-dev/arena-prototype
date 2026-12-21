@@ -6,18 +6,28 @@ import type { Entity } from "../../domain/units/selection";
 /** How long a heal's growth and wave play (ms); see unit-frames.css. */
 const HEAL_MS = 700;
 
-/** A recent loss drawn behind the health, from `to` up to `from` (0–1). */
-type Trail = { key: number; from: number; to: number };
+/** How long a hit's trail stays (ms): its 250 ms hold and 900 ms drain in
+ * unit-frames.css. A timer removes it, not the animation's end, which never
+ * comes with animations off (reduced motion left trails standing, 2026-12-22). */
+export const TRAIL_MS = 1150;
+/** At most this many hits' trails at once; the oldest goes first. */
+const MAX_TRAILS = 8;
+
+/** A hit's loss drawn behind the health, from `to` up to `from` (0–1). */
+export type Trail = { key: number; from: number; to: number };
 
 /**
  * The frame's reactions to its unit's health changing: a heal grows the
- * bar with a wave, a loss leaves a trail that drains away. A different
- * unit in the frame (a new target) starts without either.
+ * bar with a wave; each hit leaves its own trail that drains away on its
+ * own clock, so steady hits do not keep one trail alive (the user,
+ * 2026-12-22). A different unit in the frame (a new target) starts without
+ * either.
  */
 export function useHealthChanges(unit: Entity | null) {
   const previous = useRef<{ id: string; health: number } | null>(null);
   const counter = useRef(0);
-  const [trail, setTrail] = useState<Trail | null>(null);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const [trails, setTrails] = useState<Trail[]>([]);
   const [heal, setHeal] = useState<number | null>(null);
   const id = unit?.id ?? null;
   const health = unit?.health ?? 0;
@@ -26,27 +36,58 @@ export function useHealthChanges(unit: Entity | null) {
     const before = previous.current;
     previous.current = id === null ? null : { id, health };
     if (!before || before.id !== id) {
-      setTrail(null);
+      setTrails([]);
       setHeal(null);
       return;
     }
     if (health < before.health) {
       const key = ++counter.current;
-      const now = health / max;
-      // Hits in quick succession extend the trail still draining.
-      setTrail((t) => ({ key, from: Math.max(t?.from ?? 0, before.health / max), to: now }));
+      const trail = { key, from: before.health / max, to: health / max };
+      setTrails((ts) => [...ts, trail].slice(-MAX_TRAILS));
+      const timer = setTimeout(() => {
+        timers.current.delete(timer);
+        setTrails((ts) => ts.filter((t) => t.key !== key));
+      }, TRAIL_MS);
+      timers.current.add(timer);
       setHeal(null);
     } else if (health > before.health) {
       setHeal(++counter.current);
-      setTrail(null);
+      setTrails([]);
     }
   }, [id, health, max]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending) clearTimeout(timer);
+      pending.clear();
+    };
+  }, []);
   useEffect(() => {
     if (heal === null) return;
     const timer = setTimeout(() => setHeal(null), HEAL_MS);
     return () => clearTimeout(timer);
   }, [heal]);
-  return { trail, heal, endTrail: () => setTrail(null) };
+  return { trails, heal };
+}
+
+/** Each hit's trail behind a health fill. */
+export function HealthTrails({ trails }: { trails: readonly Trail[] }) {
+  return (
+    <>
+      {trails.map((trail) =>
+        trail.from > trail.to ? (
+          <span
+            key={trail.key}
+            className="health-trail"
+            style={{
+              left: `${trail.to * 100}%`,
+              width: `${(trail.from - trail.to) * 100}%`,
+            }}
+          />
+        ) : null,
+      )}
+    </>
+  );
 }
 
 /** The spark on a fill's leading edge: not on an empty or full bar. */

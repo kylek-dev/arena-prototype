@@ -15,7 +15,7 @@ export function humanKit(body = "female"): Kit {
     body,
     path: `characters/kits/human-${body}.glb`,
     sole: -0.008,
-    scale: 1.0656,
+    top: 1.78,
     license: "CC0-1.0",
     regions: ["Body_Head", "Body_Torso", "Body_Hips", "Body_Thighs", "Body_Calves", "Body_Feet"],
     groups: {
@@ -61,7 +61,7 @@ export function finishedKit(): Kit {
     body: "male",
     path: "characters/kits/meshy-human-male.glb",
     sole: 0,
-    scale: 1.0656,
+    top: 1.8098,
     license: "LicenseRef-Meshy-Pro-private",
     regions: ["Body_Head", "Body_Chest", "Body_Forearms", "Body_Hands", "Trunks", "Body_Feet"],
     groups: {

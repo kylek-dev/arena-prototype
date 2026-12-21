@@ -100,7 +100,7 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
     within(launcher)
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["P", "F", "H", "I", "S", "C"]);
+  ).toEqual(["P", "F", "H", "U", "I", "S", "C"]);
   await user.click(within(launcher).getByRole("button", { name: "Spells" }));
   await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
   expect(screen.getByRole("dialog", { name: "Spells" })).toBeTruthy();
@@ -131,6 +131,31 @@ it("opens Spells with the existing P binding and names it in binding settings", 
   await user.type(screen.getByLabelText("Search actions"), "spells");
   expect(screen.getByRole("button", { name: "Bind Spells primary" })).toBeTruthy();
   expect(preferences.get().profiles[0].config.bindings.spellbook[0]?.code).toBe("KeyP");
+});
+
+it("opens the Character window with U, from the launcher and from the game menu", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  expect(preferences.get().profiles[0].config.bindings.character[0]?.code).toBe("KeyU");
+  await user.keyboard("u");
+  expect(screen.getByRole("dialog", { name: "Character" })).toBeTruthy();
+  await user.keyboard("u");
+  expect(screen.queryByRole("dialog", { name: "Character" })).toBeNull();
+  const launcher = screen.getByRole("navigation", { name: "Windows" });
+  await user.click(within(launcher).getByRole("button", { name: "Character" }));
+  expect(screen.getByRole("dialog", { name: "Character" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Close Character" }));
+  await user.keyboard("{Escape}");
+  const menu = screen.getByRole("dialog", { name: "Game menu" });
+  await user.click(within(menu).getByRole("button", { name: "Character" }));
+  expect(screen.queryByRole("dialog", { name: "Game menu" })).toBeNull();
+  expect(screen.getByRole("dialog", { name: "Character" })).toBeTruthy();
+  // It is named, and rebindable, in the binding settings.
+  await user.click(screen.getByRole("button", { name: "Close Character" }));
+  await user.keyboard("o");
+  await user.click(screen.getByRole("button", { name: "Keybindings" }));
+  await user.type(screen.getByLabelText("Search actions"), "character");
+  expect(screen.getByRole("button", { name: "Bind Character primary" })).toBeTruthy();
 });
 
 it("stops the current cast with Escape before closing or opening anything", async () => {

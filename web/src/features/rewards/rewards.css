@@ -133,22 +133,67 @@
   }
 }
 
-/* The inventory (the in-game Inventory window). */
+/* The inventory (the in-game Inventory window, ADR 0153): tabs over a
+   scrolling panel, the level and currencies in a footer under every tab.
+   Square slots and rows on dark glass with black stone edges; a rarity's
+   colour on the name and the slot's edge only. */
+.inventory-window .dock-window-body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
 .inventory {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.inventory-message {
+  padding: 12px 14px;
+}
+.inventory-tabs .rt-TabsTrigger {
+  padding-inline: 2px;
+}
+.inventory-tab-panel {
   display: grid;
-  gap: 12px;
-  min-width: min(520px, 80vw);
+  align-content: start;
+  gap: 10px;
+}
+.inventory-tab-panel > section {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.inventory-summary {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 8px 14px 10px;
+  background: linear-gradient(180deg, var(--pal-obsidian-2), var(--pal-obsidian-1));
+  border-top: 1px solid var(--pal-obsidian-6);
 }
 .inventory-level {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+.inventory-level-text {
+  font-size: 12px;
+  color: var(--pal-gold-5);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .inventory-wallet {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 24px;
+  gap: 4px 18px;
   margin: 0;
+}
+.inventory-wallet > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
 }
 .inventory-wallet dt {
   font-size: 11px;
@@ -158,37 +203,34 @@
 }
 .inventory-wallet dd {
   margin: 0;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.inventory-wallet-note {
+  font-size: 11px;
+  color: var(--gray-10);
 }
 .inventory-count {
   margin: 0;
+}
+.inventory-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 12px;
+  color: var(--gray-11);
+}
+.inventory-section-title {
+  margin: 0;
+  color: var(--pal-gold-4);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .inventory-group h3 {
   margin: 0 0 4px;
   font-size: 13px;
   color: var(--rarity);
-}
-.inventory-group ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-.inventory-group li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 8px;
-  background: var(--pal-night-2);
-  font-size: 13px;
-}
-.inventory-item-name {
-  color: var(--rarity);
-}
-.inventory-item-kind {
-  color: var(--gray-11);
-  font-size: 12px;
 }
 .inventory-odds summary {
   cursor: var(--cursor-game-set);
@@ -202,6 +244,326 @@
   font-size: 12px;
 }
 
+/* An item's icon: its painted square, or a tile in its rarity's colour
+   (an infusion's in its own light, a blade-edge streak across it). */
+.item-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.item-tile {
+  background: linear-gradient(150deg, var(--pal-obsidian-5), var(--pal-obsidian-1));
+  box-shadow: inset 0 0 0 1px var(--rarity, var(--gray-8));
+}
+.infusion-tile {
+  background: linear-gradient(
+    135deg,
+    var(--pal-obsidian-1) 0%,
+    var(--tile-accent) 22%,
+    var(--tile-glow) 44%,
+    var(--tile-core) 52%,
+    var(--tile-glow) 60%,
+    var(--tile-accent) 80%,
+    var(--pal-obsidian-1) 100%
+  );
+}
+.item-name {
+  color: var(--rarity, var(--gray-12));
+}
+
+/* Rows of items (Collection, owned infusions): a small icon, the name in
+   its rarity's colour, the kind at the right. */
+.item-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.item-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px 3px 3px;
+  background: var(--pal-obsidian-2);
+  border: 1px solid var(--pal-obsidian-1);
+  font-size: 13px;
+}
+.item-row > .item-icon {
+  width: 24px;
+  height: 24px;
+  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
+}
+.item-kind {
+  color: var(--gray-11);
+  font-size: 12px;
+}
+
+/* The bags: square slots like the action bar's, recessed in dark stone,
+   a filled slot's edge in its rarity's colour. */
+.bags {
+  --bag-slot-size: 40px;
+}
+.bags-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bags-count {
+  font-variant-numeric: tabular-nums;
+}
+.bag-grid {
+  display: grid;
+  gap: 2px;
+  justify-content: start;
+  justify-self: start;
+  padding: 4px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-6);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--pal-obsidian-1) 80%, transparent);
+}
+.bag-slot {
+  position: relative;
+  width: var(--bag-slot-size);
+  height: var(--bag-slot-size);
+  box-sizing: border-box;
+  padding: 1px;
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(180deg, var(--pal-obsidian-3), var(--pal-obsidian-2));
+  border: 1px solid var(--pal-obsidian-7);
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 1px var(--pal-obsidian-1),
+    var(--obsidian-sheen);
+  cursor: grab;
+}
+.bag-slot.empty {
+  background: color-mix(in srgb, var(--pal-obsidian-2) 70%, var(--pal-obsidian-1));
+  border-color: var(--pal-obsidian-5);
+  box-shadow: inset 0 2px 4px color-mix(in srgb, var(--pal-obsidian-1) 75%, transparent);
+  cursor: default;
+}
+.bag-slot:not(.empty) {
+  border-color: color-mix(in srgb, var(--rarity) 75%, var(--pal-obsidian-1));
+}
+.bag-slot:hover:not(.empty) {
+  border-color: var(--rarity);
+  filter: brightness(1.12);
+}
+.bag-slot:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.bag-slot.lifted {
+  opacity: 0.4;
+}
+.bag-slot.drop-target {
+  outline: 2px solid var(--accent-9);
+  outline-offset: 1px;
+}
+.bag-stack {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--pal-night-12);
+  text-shadow:
+    0 0 2px var(--pal-obsidian-1),
+    1px 1px 1px var(--pal-obsidian-1);
+  pointer-events: none;
+}
+.bag-drag-preview {
+  position: fixed;
+  z-index: 60;
+  width: calc(var(--bag-slot-size) * var(--ui-scale, 1));
+  height: calc(var(--bag-slot-size) * var(--ui-scale, 1));
+  translate: -50% -50%;
+  opacity: 0.85;
+  pointer-events: none !important;
+  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
+}
+
+/* The Infusions tab: for each hand, None and every owned infusion as a
+   square tile; the worn one lit with a gold edge all round. */
+.infusion-hand {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  background: var(--pal-obsidian-2);
+  border: 1px solid var(--pal-obsidian-6);
+}
+.infusion-hand-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.infusion-hand-name {
+  font-weight: 600;
+}
+.infusion-hand-worn {
+  color: var(--gray-11);
+}
+.infusion-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.infusion-choice {
+  width: 44px;
+  height: 44px;
+  padding: 1px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid color-mix(in srgb, var(--rarity, var(--gray-8)) 70%, var(--pal-obsidian-1));
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--pal-obsidian-1);
+}
+.infusion-choice[aria-pressed="true"] {
+  border-color: var(--pal-gold-5);
+  box-shadow:
+    0 0 0 1px var(--pal-gold-3),
+    inset 0 0 0 1px var(--pal-obsidian-1);
+}
+.infusion-choice:disabled {
+  opacity: 0.6;
+}
+.infusion-choice:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 2px;
+}
+.infusion-none {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--gray-11);
+  font-size: 11px;
+  background: linear-gradient(180deg, var(--pal-obsidian-3), var(--pal-obsidian-2));
+}
+
+/* The Titles tab: the name as shown, then each title as it reads. */
+.title-preview {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, var(--pal-obsidian-3), var(--pal-obsidian-2));
+  border: 1px solid var(--pal-obsidian-7);
+  box-shadow: var(--obsidian-sheen);
+}
+.title-preview-name {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--gray-12);
+}
+.title-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.title-choice {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 6px 10px;
+  text-align: left;
+  color: var(--gray-12);
+  background: var(--pal-obsidian-2);
+  border: 1px solid var(--pal-obsidian-5);
+  border-radius: 0;
+  font: inherit;
+}
+.title-choice:hover:not(:disabled) {
+  background: var(--pal-obsidian-3);
+}
+.title-choice[aria-pressed="true"] {
+  background: linear-gradient(180deg, var(--pal-obsidian-5), var(--pal-obsidian-4));
+  border-color: var(--pal-gold-4);
+  box-shadow: var(--obsidian-sheen);
+}
+.title-choice:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.title-choice-name {
+  font-size: 14px;
+  color: var(--gray-12);
+}
+/* The title's part of a name, in its rarity's colour. */
+.title-part {
+  color: var(--rarity, var(--gray-12));
+}
+.title-choice-detail {
+  font-size: 12px;
+  color: var(--gray-11);
+}
+
+/* The Forge tab (ADR 0150): square rows on dark glass like the item
+   list, the rarity's colour on the name only. */
+.forge ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.forge-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px;
+  background: var(--pal-night-2);
+  border: 1px solid var(--pal-obsidian-1);
+  font-size: 13px;
+}
+.forge-name {
+  color: var(--rarity);
+}
+.forge-row > .item-icon {
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
+}
+.forge-label {
+  display: grid;
+  min-width: 0;
+}
+.forge-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.forge-kind,
+.forge-owned {
+  color: var(--gray-11);
+  font-size: 12px;
+}
+.forge-kind,
+.forge-price {
+  white-space: nowrap;
+}
+.forge-price {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  text-align: right;
+}
+.forge-row.short .forge-price {
+  color: var(--gray-10);
+}
+.forge-result {
+  margin: 6px 0 0;
+  min-height: 1.4em;
+  font-size: 12px;
+  color: var(--gray-11);
+}
 /* In-game notices (ADRs 0089, 0090): what a match paid, a rank change and
    a party member's drop, stacked under the queue bar. Square corners and
    a plain border on dark glass; a drop keeps its rarity's colour. */
@@ -299,46 +661,4 @@
   .progress-notice {
     animation: none;
   }
-}
-
-/* The Inventory window (I): the account's ranked standings above the
-   inventory. */
-.inventory-window .inventory {
-  min-width: 0;
-}
-.inventory-ranked {
-  display: grid;
-  gap: 4px;
-  margin: 0 0 12px;
-}
-.inventory-ranked h3,
-.inventory-section-title {
-  margin: 0 0 2px;
-  color: var(--pal-gold-4);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.inventory-ranked-row {
-  display: grid;
-  grid-template-columns: 3em 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  background: var(--pal-obsidian-3);
-  border: 1px solid var(--pal-obsidian-6);
-  font-size: 13px;
-}
-.inventory-ranked-mode {
-  font-weight: 700;
-}
-.inventory-ranked-tier {
-  color: var(--pal-gold-5);
-  font-weight: 600;
-}
-.inventory-ranked-detail {
-  color: var(--gray-11);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }

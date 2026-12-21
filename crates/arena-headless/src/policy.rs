@@ -447,7 +447,10 @@ const COS_60: f64 = 0.5;
 /// start room and casts the first spell of its kit that the phase allows
 /// ([`arena_sim::spells::Spell::friendly_only`]) on itself, leaves a buff
 /// it does not bear yet from itself, needs no ground point, summons, bond
-/// or companion, and is ready and affordable. Nothing harmful is tried.
+/// or companion, and is ready and affordable. Nothing harmful is tried,
+/// and nothing whose cooldown outlasts the arena's global cooldown: a
+/// defensive or a burst cooldown spent behind the gates is wasted and
+/// still recharging when the round starts.
 pub fn prepare(actor: usize, me: &Combatant) -> ActorInput {
     let still = ActorInput {
         movement: Some(Axes { x: 0, z: 0 }),
@@ -456,10 +459,13 @@ pub fn prepare(actor: usize, me: &Combatant) -> ActorInput {
     if me.active_cast.is_some() || me.gcd_remaining > 0 {
         return still;
     }
+    let gcd_ticks =
+        arena_sim::spells::calculate_gcd_ticks(arena_sim::arena::ARENA_HASTE_PERCENTAGE, 100);
     let buff = me.kit().iter().copied().find(|&id| {
         let spell = id.spell();
         use arena_sim::spells::{Polarity, SpellTarget};
         spell.friendly_only()
+            && spell.cooldown_ticks <= gcd_ticks
             && matches!(
                 spell.target,
                 SpellTarget::SelfTarget | SpellTarget::Friendly
@@ -973,6 +979,64 @@ mod tests {
         let plain = decide(0, 100, &[me, enemy], &mut same, &mut Memory::default());
         assert_eq!(fight, plain);
         assert_eq!(memory.preparation_ticks, 100, "the phase is remembered");
+    }
+
+    /// The arena's global cooldown in ticks, as a fighter runs it.
+    fn arena_gcd_ticks() -> u32 {
+        arena_sim::spells::calculate_gcd_ticks(arena_sim::arena::ARENA_HASTE_PERCENTAGE, 100)
+    }
+
+    /// Behind the gates (ADR 0119) no class spends a spell whose cooldown
+    /// outlasts the global cooldown: every spell [`prepare`] would ever
+    /// pick, each in turn as the last one recharges, is checked.
+    #[test]
+    fn no_class_spends_a_long_cooldown_behind_the_gates() {
+        use arena_sim::classes::Class;
+        let gcd = arena_gcd_ticks();
+        for class in Class::ALL {
+            let mut me = Combatant::of_class(class, Position { x: 0, z: 0 }, 0);
+            while let Some(CastAction::Cast { spell, .. }) = prepare(0, &me).action {
+                assert!(
+                    spell.spell().cooldown_ticks <= gcd,
+                    "{class:?} spends {spell:?} ({} ticks) behind the gates",
+                    spell.spell().cooldown_ticks
+                );
+                me.cooldowns[spell.index()] = 1;
+            }
+        }
+    }
+
+    /// A Gladiator hurt behind the gates keeps Grit, a defensive whose
+    /// cooldown outlasts the global cooldown, which the phase would allow;
+    /// once the gates open its priority list spends it at once.
+    #[test]
+    fn a_long_cooldown_waits_for_the_gates() {
+        use arena_sim::classes::Class;
+        let grit = SpellId::named("grit");
+        assert!(grit.spell().friendly_only(), "the phase allows Grit");
+        assert!(grit.spell().cooldown_ticks > arena_gcd_ticks());
+        let mut me = Combatant::of_class(Class::Gladiator, Position { x: 0, z: 0 }, 0);
+        me.health = me.max_health() * 60 / 100;
+        let enemy = Combatant::of_class(Class::Test, Position { x: 0, z: -3_000 }, 0);
+        let mut memory = Memory {
+            preparation_ticks: 100,
+            ..Memory::default()
+        };
+        let mut rng = Rng::new(5);
+        for tick in 0..100 {
+            let input = decide(0, tick, &[me.clone(), enemy.clone()], &mut rng, &mut memory);
+            if let Some(CastAction::Cast { spell, .. }) = input.action {
+                assert!(
+                    spell.spell().cooldown_ticks <= arena_gcd_ticks(),
+                    "{spell:?} spent at tick {tick}"
+                );
+            }
+        }
+        let open = decide(0, 100, &[me, enemy], &mut rng, &mut memory);
+        assert!(
+            matches!(open.action, Some(CastAction::Cast { spell, .. }) if spell == grit),
+            "{open:?}"
+        );
     }
 
     /// With nobody in sight a bot walks to the middle of the floor, where

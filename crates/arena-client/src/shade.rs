@@ -26,7 +26,7 @@ use bevy::{
     mesh::{MeshTag, MeshVertexBufferLayoutRef, morph::MeshMorphWeights, skinning::SkinnedMesh},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
-    render::render_resource::{AsBindGroup, Face, ShaderType},
+    render::render_resource::{AsBindGroup, ColorWrites, Face, ShaderType},
     shader::ShaderRef,
 };
 
@@ -126,18 +126,22 @@ pub(crate) struct ShadeMaterial {
     #[sampler(2)]
     pub(crate) own: Option<Handle<Image>>,
     cull: Option<Face>,
+    /// The body's depth only, drawn just before its blended colour.
+    depth: bool,
 }
 
 /// What a [`ShadeMaterial`]'s pipeline depends on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct ShadeKey {
     pub(crate) cull: Option<Face>,
+    pub(crate) depth: bool,
 }
 
 impl From<&ShadeMaterial> for ShadeKey {
     fn from(material: &ShadeMaterial) -> Self {
         Self {
             cull: material.cull,
+            depth: material.depth,
         }
     }
 }
@@ -149,10 +153,20 @@ impl Material for ShadeMaterial {
         SHADER.into()
     }
 
-    /// Solid to the depth buffer, see-through by the samples left out, so
-    /// a body never shows its own far side and nothing is sorted.
+    /// Blended, smooth and see-through (the user, 2026-12-20: the grain of
+    /// samples left out read as "distorted, grainy/dotted"). Each part is
+    /// drawn twice among the see-through things: first its depth alone, then
+    /// its colour only where it is nearest, so a body never shows its own
+    /// far side.
     fn alpha_mode(&self) -> AlphaMode {
-        AlphaMode::AlphaToCoverage
+        AlphaMode::Blend
+    }
+
+    /// Every part's depth is drawn before any part's colour on the same
+    /// body (`Transparent3d` draws the farthest first; a metre covers a
+    /// body), so no part shows another through it.
+    fn depth_bias(&self) -> f32 {
+        if self.depth { -1.0 } else { 0.0 }
     }
 
     /// A prepass would fill in the depth of what is left out.
@@ -172,13 +186,25 @@ impl Material for ShadeMaterial {
         key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = key.bind_group_data.cull;
+        let fragment = descriptor.fragment.as_mut();
+        if key.bind_group_data.depth {
+            if let Some(depth) = descriptor.depth_stencil.as_mut() {
+                depth.depth_write_enabled = Some(true);
+            }
+            if let Some(fragment) = fragment {
+                fragment.shader_defs.push("SHADE_DEPTH".into());
+                for target in fragment.targets.iter_mut().flatten() {
+                    target.write_mask = ColorWrites::empty();
+                }
+            }
+        }
         Ok(())
     }
 }
 
 impl ShadeMaterial {
     /// `source` drawn as `look`.
-    fn of(source: &StandardMaterial, look: Look) -> Self {
+    fn of(source: &StandardMaterial, look: Look, depth: bool) -> Self {
         let style = look.style();
         let rgb = |swatch, by: f32, w| {
             let c = palette::color(swatch).to_linear();
@@ -200,6 +226,7 @@ impl ShadeMaterial {
             },
             own: source.base_color_texture.clone(),
             cull: source.cull_mode,
+            depth,
         }
     }
 }
@@ -213,13 +240,23 @@ pub(crate) struct Covered(Entity);
 #[derive(Component)]
 pub(crate) struct Twin {
     age: f32,
+    /// Its child drawing the same mesh's depth just before it.
+    depth: Entity,
 }
+
+/// A twin's depth, its child: see [`ShadeMaterial::alpha_mode`].
+#[derive(Component)]
+pub(crate) struct DepthTwin;
+
+/// A part's shadow: its colour's material and its depth's.
+type ColourAndDepth = (Handle<ShadeMaterial>, Handle<ShadeMaterial>);
 
 /// The shadow materials in use, by the body's own and the look: bodies
 /// alike share them, and the bodies' own are never edited.
 #[derive(Resource, Default)]
 pub(crate) struct Shades {
-    materials: HashMap<(AssetId<StandardMaterial>, Look), Handle<ShadeMaterial>>,
+    /// The colour's and the depth's.
+    materials: HashMap<(AssetId<StandardMaterial>, Look), ColourAndDepth>,
     /// The meshes drawn once behind a loading screen already.
     warmed: HashSet<(AssetId<Mesh>, AssetId<StandardMaterial>)>,
 }
@@ -303,6 +340,18 @@ pub(crate) fn wear(
         ),
         Without<MeshMaterial3d<StandardMaterial>>,
     >,
+    mut depths: Query<
+        (
+            &mut MeshTag,
+            &mut MeshMaterial3d<ShadeMaterial>,
+            &mut Mesh3d,
+        ),
+        (
+            With<DepthTwin>,
+            Without<Twin>,
+            Without<MeshMaterial3d<StandardMaterial>>,
+        ),
+    >,
 ) {
     let warming = startup.watching();
     // The meshes whose twins stay.
@@ -333,11 +382,14 @@ pub(crate) fn wear(
                     let Some(source) = materials.get(material.id()) else {
                         continue;
                     };
-                    let handle = made.add(ShadeMaterial::of(source, shown_as));
+                    let handles = (
+                        made.add(ShadeMaterial::of(source, shown_as, false)),
+                        made.add(ShadeMaterial::of(source, shown_as, true)),
+                    );
                     shades
                         .materials
-                        .insert((material.id(), shown_as), handle.clone());
-                    handle
+                        .insert((material.id(), shown_as), handles.clone());
+                    handles
                 }
             };
             kept.insert(part);
@@ -353,8 +405,8 @@ pub(crate) fn wear(
             {
                 // The body's model detail may change under it.
                 shape.set_if_neq(mesh.clone());
-                if worn.0 != wanted {
-                    worn.0 = wanted;
+                if worn.0 != wanted.0 {
+                    worn.0 = wanted.0.clone();
                 }
                 // A warming twin stays clear.
                 twin.age = if look.is_some() {
@@ -364,33 +416,57 @@ pub(crate) fn wear(
                 };
                 let come = (twin.age / shown_as.style().comes).clamp(0.0, 1.0);
                 tag.set_if_neq(MeshTag::new((come * 255.0) as u32));
+                if let Ok((mut tag, mut worn, mut shape)) = depths.get_mut(twin.depth) {
+                    shape.set_if_neq(mesh.clone());
+                    if worn.0 != wanted.1 {
+                        worn.0 = wanted.1.clone();
+                    }
+                    tag.set_if_neq(MeshTag::new((come * 255.0) as u32));
+                }
                 continue;
             }
             if warming {
                 shades.warmed.insert(kind);
             }
-            let mut twin = commands.spawn((
-                Name::new("Shade"),
-                Twin { age: 0.0 },
-                ChildOf(part),
-                mesh.clone(),
-                MeshMaterial3d(wanted),
-                MeshTag::new(0),
-                Transform::default(),
-                Visibility::Inherited,
-                NotShadowCaster,
-                NotShadowReceiver,
-            ));
-            if let Some(skin) = skin {
-                twin.insert(skin.clone());
+            let parts_of = |material: Handle<ShadeMaterial>| {
+                (
+                    mesh.clone(),
+                    MeshMaterial3d(material),
+                    MeshTag::new(0),
+                    Transform::default(),
+                    Visibility::Inherited,
+                    NotShadowCaster,
+                    NotShadowReceiver,
+                )
+            };
+            let depth = commands
+                .spawn((
+                    Name::new("Shade depth"),
+                    DepthTwin,
+                    parts_of(wanted.1.clone()),
+                ))
+                .id();
+            let twin = commands
+                .spawn((
+                    Name::new("Shade"),
+                    Twin { age: 0.0, depth },
+                    ChildOf(part),
+                    parts_of(wanted.0.clone()),
+                ))
+                .id();
+            commands.entity(depth).insert(ChildOf(twin));
+            for drawn in [twin, depth] {
+                let mut drawn = commands.entity(drawn);
+                if let Some(skin) = skin {
+                    drawn.insert(skin.clone());
+                }
+                if bounded {
+                    drawn.insert(DynamicSkinnedMeshBounds);
+                }
+                if let Some(morph) = morph {
+                    drawn.insert(morph.clone());
+                }
             }
-            if bounded {
-                twin.insert(DynamicSkinnedMeshBounds);
-            }
-            if let Some(morph) = morph {
-                twin.insert(morph.clone());
-            }
-            let twin = twin.id();
             commands.entity(part).insert(Covered(twin));
         }
     }

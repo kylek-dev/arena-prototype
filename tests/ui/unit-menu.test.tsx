@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { Nameplates } from "../../web/src/features/nameplates/Nameplates";
 import { installInput } from "../../web/src/runtime/input-router";
+import { input } from "../../web/src/runtime/commands";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { withHandles } from "../../web/src/domain/handles";
 import { Frames } from "../../web/src/features/unit-frames/Frames";
@@ -263,7 +264,7 @@ it("stays on screen near the edges", () => {
   }
 });
 
-it("opens from a friendly nameplate (without Edit layout); an enemy's focuses", () => {
+it("opens from a nameplate with Shift+right-click (without Edit layout); a plain right-click targets a friend and attacks an enemy", () => {
   engine.set(teamSnapshot(3));
   nameplateScene.set({
     ...teamSnapshot(3),
@@ -278,7 +279,13 @@ it("opens from a friendly nameplate (without Edit layout); an enemy's focuses", 
       <UnitMenu />
     </>,
   );
+  // A plain right-click interacts (ADR 0146): a friend is targeted.
   fireEvent.contextMenu(screen.getByRole("button", { name: /^Teammate 1 health/ }));
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(input.readInput()[17]).toBe(teamSnapshot(3).roster?.find((u) => u.tag === "Team1")?.actor);
+  fireEvent.contextMenu(screen.getByRole("button", { name: /^Teammate 1 health/ }), {
+    shiftKey: true,
+  });
   expect(items().map(([label]) => label)).toEqual([
     "Whisper",
     "Invite to group",
@@ -288,9 +295,13 @@ it("opens from a friendly nameplate (without Edit layout); an enemy's focuses", 
     "Focus",
   ]);
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  // An enemy is targeted and attacked; focus stays in the menu.
   fireEvent.contextMenu(screen.getByRole("button", { name: /^Enemy Bot 2 health/ }));
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(focus.get()).toBe(teamSnapshot(3).roster?.[3].id);
+  expect(focus.get()).toBeNull();
+  const sample = input.readInput();
+  expect(sample[2]).toBe(1);
+  expect(sample[17]).toBe(teamSnapshot(3).roster?.[3].actor);
 });
 
 it("whispers a friend through the chat, and explains a friend in a match", async () => {

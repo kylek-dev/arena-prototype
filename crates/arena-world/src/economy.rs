@@ -120,6 +120,18 @@ pub enum ItemKind {
     /// A spell's cast, projectile and impact in a new colour, shape or
     /// particle style; the spell plays exactly the same.
     SpellLook,
+    /// A light on a held weapon's blade (ADR 0150), worn on one weapon
+    /// at a time; the client's visuals registry draws the same id.
+    WeaponGlow,
+}
+
+/// Where a title stands beside its holder's name (ADR 0151): before it
+/// ("Arena Veteran Rook") or after it ("Rook the Steady").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TitlePosition {
+    Prefix,
+    Suffix,
 }
 
 /// One cosmetic in the catalogue.
@@ -133,6 +145,23 @@ pub struct Item {
     /// The spell a spell look restyles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spell: Option<String>,
+    /// Materials the forge asks to make it (ADR 0150); none: it is not
+    /// made, only dropped (or bought).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forge: Option<u64>,
+    /// Sold in the cosmetic shop for money (ADR 0087): never a legendary,
+    /// which only luck or the forge gives.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shop: bool,
+    /// Its painted icon under `assets/icons/`, without the size and
+    /// extension: `infusions/<id>` is `assets/icons/infusions/<id>-{128,256}.webp`
+    /// (ADR 0150). None yet for the other kinds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// A title's place beside the name (ADR 0151): every title has one,
+    /// nothing else does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<TitlePosition>,
 }
 
 /// Everything that can drop, from `economy/catalogue.json`.
@@ -158,6 +187,88 @@ impl Catalogue {
 
     pub fn of(&self, rarity: Rarity) -> impl Iterator<Item = &Item> {
         self.items.iter().filter(move |item| item.rarity == rarity)
+    }
+}
+
+/// How an item is come by other than as a match's drop (ADR 0150).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// Made at the forge from Materials.
+    Forge,
+    /// Bought in the cosmetic shop: paid for in money before it is
+    /// granted, so it costs nothing here.
+    Shop,
+    /// Given outright: a season's reward, or by an admin.
+    Grant,
+}
+
+impl Source {
+    /// The ledger's `reason`.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::Forge => "forge",
+            Self::Shop => "shop",
+            Self::Grant => "grant",
+        }
+    }
+}
+
+/// What an item costs from the wallets.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Price {
+    pub marks: u64,
+    pub glory: u64,
+    pub materials: u64,
+}
+
+impl Price {
+    /// Whether `progress` can pay it.
+    pub fn affordable(self, progress: &Progress) -> bool {
+        progress.marks >= self.marks
+            && progress.glory >= self.glory
+            && progress.materials >= self.materials
+    }
+}
+
+/// Why an item cannot be had from a source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unavailable {
+    /// No such item.
+    Unknown,
+    /// The forge does not make it.
+    NotMade,
+    /// The shop does not sell it.
+    NotSold,
+}
+
+/// What `item` costs from `source`, by the catalogue.
+pub fn price(catalogue: &Catalogue, item: &str, source: Source) -> Result<Price, Unavailable> {
+    let item = catalogue.item(item).ok_or(Unavailable::Unknown)?;
+    match source {
+        Source::Forge => item
+            .forge
+            .map(|materials| Price {
+                materials,
+                ..Price::default()
+            })
+            .ok_or(Unavailable::NotMade),
+        Source::Shop if item.shop && item.rarity != Rarity::Legendary => Ok(Price::default()),
+        Source::Shop => Err(Unavailable::NotSold),
+        Source::Grant => Ok(Price::default()),
+    }
+}
+
+/// The weapon a glow is worn on (ADR 0150): a class's weapon in its main
+/// or its off hand, `"<class id>.main"` or `"<class id>.off"`. Weapons are
+/// the class's own today; a weapon look owned apart from the class would
+/// take this place.
+pub fn weapon_slot(text: &str) -> Option<(arena_sim::classes::Class, bool)> {
+    let (class, hand) = text.split_once('.')?;
+    let class = arena_sim::classes::Class::from_id(class)?;
+    match hand {
+        "main" => Some((class, false)),
+        "off" => Some((class, true)),
+        _ => None,
     }
 }
 

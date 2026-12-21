@@ -79,6 +79,8 @@ pub(crate) enum WorldCommand {
         /// The class to join as (ADR 0128), already checked as one the
         /// door would offer.
         class: Option<arena_sim::classes::Class>,
+        /// From the ticket (ADR 0151). Boxed: most commands are small.
+        cosmetics: Box<arena_protocol::Cosmetics>,
         out: mpsc::Sender<Outbound>,
     },
     Input {
@@ -95,6 +97,12 @@ pub(crate) enum WorldCommand {
     SetLook {
         conn: ConnId,
         appearance: Box<WireAppearance>,
+    },
+    /// The connection's player's cosmetics changed (ADR 0151), from a
+    /// fresh ticket already verified for this world and player.
+    Restyle {
+        conn: ConnId,
+        cosmetics: Box<arena_protocol::Cosmetics>,
     },
     Detach {
         conn: ConnId,
@@ -247,16 +255,18 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
             tags,
             appearance,
             class,
+            cosmetics,
             out,
         } => {
             insert_conn(conns, conn, out);
-            world.attach(
+            world.attach_styled(
                 player,
                 conn,
                 handle,
                 tags,
                 appearance.map(|look| *look),
                 class,
+                Some(*cosmetics),
             )
         }
         WorldCommand::Input { conn, frame } => {
@@ -268,6 +278,7 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
             Vec::new()
         }
         WorldCommand::SetLook { conn, appearance } => world.set_look(conn, *appearance),
+        WorldCommand::Restyle { conn, cosmetics } => world.restyle(conn, *cosmetics),
         WorldCommand::Detach { conn } => {
             remove_conn(conns, conn);
             world.detach(conn);

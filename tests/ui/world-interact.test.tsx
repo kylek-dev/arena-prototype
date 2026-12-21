@@ -32,20 +32,24 @@ beforeEach(() => {
 });
 afterEach(() => stop());
 
-it("routes picked world identities to independent player/opponent focus without target or attack intent", () => {
-  for (const [tag, id] of [
-    ["Player", snapshot().player.id],
-    ["Opponent1", snapshot().target.id],
-  ] as const) {
-    window.arenaShell.onFocusUnit?.(tag);
-    expect(focus.get()).toBe(id);
-    expect(engine.get()?.selected).toBe(true);
-    expect(input.readInput().slice(2, 6)).toEqual([0, 0, 0, 0]);
-    expect(input.selectPlayer).toBe(false);
-  }
+it("routes a right-click on a unit's body to interact: an enemy is targeted and attacked, the player targeted, and focus never changes", () => {
+  window.arenaShell.onInteractUnit?.("Opponent1");
+  // Field 2 is the attack input, 3 selects the opponent (practice).
+  expect(input.readInput().slice(2, 4)).toEqual([1, 1]);
+  expect(focus.get()).toBeNull();
+  window.arenaShell.onInteractUnit?.("Player");
+  const sample = input.readInput();
+  expect(sample[2]).toBe(0);
+  expect(sample[13]).toBe(1);
+  expect(focus.get()).toBeNull();
 });
 
-it("guards delayed world focus while gameplay is suspended or unavailable", () => {
+it("guards a delayed world interact while gameplay is suspended or unavailable", () => {
+  const idle = () => {
+    const sample = input.readInput();
+    expect(sample.slice(2, 4)).toEqual([0, 0]);
+    expect(sample[13]).toBe(0);
+  };
   for (const change of [
     { layout: true },
     { quick: true },
@@ -61,15 +65,16 @@ it("guards delayed world focus while gameplay is suspended or unavailable", () =
       capture: null,
       ...change,
     });
-    window.arenaShell.onFocusUnit?.("Opponent1");
-    expect(focus.get()).toBeNull();
+    window.arenaShell.onInteractUnit?.("Opponent1");
+    idle();
   }
   interaction.set({ ...interaction.get(), capture: null });
   draggingSpell.set(true);
-  window.arenaShell.onFocusUnit?.("Opponent1");
-  expect(focus.get()).toBeNull();
+  window.arenaShell.onInteractUnit?.("Opponent1");
+  idle();
   draggingSpell.set(false);
   engine.set(snapshot({ character: { status: "loading" } }));
-  window.arenaShell.onFocusUnit?.("Opponent1");
+  window.arenaShell.onInteractUnit?.("Opponent1");
+  idle();
   expect(focus.get()).toBeNull();
 });

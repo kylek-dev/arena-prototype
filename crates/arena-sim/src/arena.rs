@@ -1001,18 +1001,28 @@ pub struct ActorInput {
     /// amended 2026-12-18). `None` says nothing (no input came this tick),
     /// and the auto attack stays as it was.
     pub selected: Option<Option<usize>>,
+    /// Cancel the actor's own buffs of this spell (ADR 0146): a
+    /// right-click on its buff. Beside the action, so a cast on the same
+    /// tick still goes.
+    pub cancel_aura: Option<SpellId>,
 }
 impl ActorInput {
     pub fn is_idle(&self) -> bool {
-        self.movement.is_none() && self.facing.is_none() && !self.jump && self.action.is_none()
+        self.movement.is_none()
+            && self.facing.is_none()
+            && !self.jump
+            && self.action.is_none()
+            && self.cancel_aura.is_none()
     }
 
-    /// Commands this input carries (movement, facing, jump, action).
+    /// Commands this input carries (movement, facing, jump, action, aura
+    /// cancel).
     pub fn command_count(&self) -> usize {
         usize::from(self.movement.is_some())
             + usize::from(self.facing.is_some())
             + usize::from(self.jump)
             + usize::from(self.action.is_some())
+            + usize::from(self.cancel_aura.is_some())
     }
 
     /// The attack input at `target` (ADR 0125): its class's `attack`.
@@ -1069,6 +1079,12 @@ pub enum ArenaCommand {
     Jump {
         actor: usize,
     },
+    /// Ends the actor's own buffs of `spell` (ADR 0146): those it may
+    /// cancel ([`crate::auras::cancellable`]), whoever cast them.
+    CancelAura {
+        actor: usize,
+        spell: SpellId,
+    },
 }
 impl ArenaCommand {
     pub fn actor(self) -> usize {
@@ -1079,7 +1095,8 @@ impl ArenaCommand {
             | Self::Cast { actor, .. }
             | Self::CastAt { actor, .. }
             | Self::CancelCast { actor }
-            | Self::Jump { actor } => actor,
+            | Self::Jump { actor }
+            | Self::CancelAura { actor, .. } => actor,
         }
     }
 }
@@ -3232,6 +3249,18 @@ impl Arena {
         if self.preparing() {
             self.preparation_gate(actor, spell, target, point)?;
         }
+        // A toggle in its own stealth (ADR 0146) only ends it: allowed once
+        // the stealth has lasted long enough, whatever its cooldown says.
+        if let Some(toggle) = def.toggle
+            && fighter.health > 0
+            && let Some(age) = own_stealth_age(fighter, actor, spell)
+        {
+            return if age < toggle.after_ticks {
+                Err(Rejection::Cooldown)
+            } else {
+                Ok(())
+            };
+        }
         if let Some(uses) = def.summons
             && self.owned(actor, uses.summon).count() < uses.at_least as usize
         {
@@ -3436,6 +3465,12 @@ impl Arena {
                         true
                     }
                 }
+                ArenaCommand::CancelAura { spell, .. } => {
+                    slot.cancel_aura.is_none() && {
+                        slot.cancel_aura = Some(spell);
+                        true
+                    }
+                }
             };
             if !fresh {
                 events.push(ArenaEvent::Rejected {
@@ -3462,6 +3497,23 @@ impl Arena {
             self.release_gone_pets(&mut events);
             self.raise_hub_companions(&mut events);
         }
+        // Who is in a toggle's own stealth as the tick starts (ADR 0146
+        // amended): however it ends this tick (pressed again, cancelled,
+        // broken, run out), the toggle then waits its toggle cooldown in
+        // place of any other.
+        let toggled: Vec<(usize, SpellId)> = self
+            .fighters
+            .iter()
+            .enumerate()
+            .flat_map(|(actor, fighter)| {
+                fighter
+                    .auras
+                    .iter()
+                    .filter(move |aura| aura.caster == actor && aura.spell.spell().toggle.is_some())
+                    .filter(move |aura| own_stealth_age(fighter, actor, aura.spell).is_some())
+                    .map(move |aura| (actor, aura.spell))
+            })
+            .collect();
         let count = self.fighters.len();
         for (actor, input) in inputs.iter().enumerate().skip(count) {
             if !input.is_idle() {
@@ -3744,6 +3796,27 @@ impl Arena {
                     reject(&mut events, actor, Rejection::Airborne);
                 }
             }
+        }
+
+        // 3b. Buffs cancelled by their bearers (ADR 0146), before combat
+        // judges anything: a stealth cancelled now is gone for this tick's
+        // casts. Only what the bearer may cancel ends; anything else (a
+        // debuff, a link, a `no_cancel` buff, or nothing of the spell) is
+        // left as it is, without a refusal.
+        for (actor, input) in inputs.iter().enumerate() {
+            let Some(spell) = input.cancel_aura else {
+                continue;
+            };
+            if self.fighters[actor].health == 0 {
+                reject(&mut events, actor, Rejection::InvalidActor);
+                continue;
+            }
+            cancel_auras(
+                &mut self.fighters[actor],
+                actor,
+                |aura| aura.spell == spell && crate::auras::cancellable(aura.spell, aura.effect),
+                &mut events,
+            );
         }
 
         // 4. Combat, validated against one shared post-movement state and
@@ -4190,6 +4263,28 @@ impl Arena {
                     |aura| aura.spell == spell && aura.caster == actor,
                     &mut events,
                 );
+                continue;
+            }
+            // A toggle pressed in its own stealth (ADR 0146: Draw the Veil)
+            // ends that stealth the way a cancel does, once it has lasted
+            // long enough (refused `Cooldown` before): no GCD, cost or cast,
+            // and nothing that stops casting stops it. The end of the tick
+            // gives it its toggle cooldown, as for every other way out.
+            if let Some(toggle) = spell.spell().toggle
+                && self.fighters[actor].health > 0
+                && let Some(age) = own_stealth_age(&self.fighters[actor], actor, spell)
+            {
+                if age < toggle.after_ticks {
+                    reject(&mut events, actor, Rejection::Cooldown);
+                } else {
+                    let fighter = &mut self.fighters[actor];
+                    cancel_auras(
+                        fighter,
+                        actor,
+                        |aura| aura.spell == spell && aura.caster == actor,
+                        &mut events,
+                    );
+                }
                 continue;
             }
             // Held when only the GCD or the active cast blocks it now and that
@@ -6015,6 +6110,14 @@ impl Arena {
         if self.rules == Rules::Hub {
             self.heal_resting_training_enemies();
             self.time_healing_dummies();
+        }
+        for (actor, spell) in toggled {
+            if let Some(fighter) = self.fighters.get_mut(actor)
+                && let Some(toggle) = spell.spell().toggle
+                && own_stealth_age(fighter, actor, spell).is_none()
+            {
+                fighter.cooldowns[spell.index()] = toggle.cooldown_ticks;
+            }
         }
         self.tick = next_tick;
         events
@@ -9964,6 +10067,29 @@ fn cancel_auras(
     }
 }
 
+/// How long `fighter` (actor `actor`) has borne its own stealth of `spell`
+/// (ADR 0146), in ticks; `None` without one.
+fn own_stealth_age(fighter: &Combatant, actor: usize, spell: SpellId) -> Option<u32> {
+    fighter.auras.iter().find_map(|aura| {
+        (aura.spell == spell
+            && aura.caster == actor
+            && matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::Stealth(_))
+            ))
+        .then(|| aura.amount.saturating_sub(aura.remaining_ticks))
+    })
+}
+
+impl Combatant {
+    /// Whether a press of `spell` now would end this fighter's own stealth
+    /// of it (ADR 0146: a toggle in its stealth) rather than cast it; bots
+    /// leave such a press alone. `actor` is this fighter's index.
+    pub fn toggles_off(&self, actor: usize, spell: SpellId) -> bool {
+        spell.spell().toggle.is_some() && own_stealth_age(self, actor, spell).is_some()
+    }
+}
+
 /// `bearer` acted with hostility (ADR 0104): each immunity of its that ends
 /// on a hostile action ends, with every other aura its caster's spell left
 /// on the bearer (a quickening that came with it).
@@ -11231,6 +11357,7 @@ mod tests {
             rewind_ticks: 0,
             cast_buffer_ticks: 0,
             selected: None,
+            cancel_aura: None,
         };
         assert_eq!(
             a.advance(&[input]),
@@ -13234,3 +13361,7 @@ mod wildkeeper_tests;
 #[cfg(test)]
 #[path = "arena_class_change_tests.rs"]
 mod class_change_tests;
+
+#[cfg(test)]
+#[path = "arena_cancel_tests.rs"]
+mod cancel_tests;

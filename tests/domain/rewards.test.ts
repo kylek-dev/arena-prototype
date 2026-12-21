@@ -3,6 +3,12 @@ import {
   byRarity,
   dropText,
   duplicateText,
+  forgeRow,
+  handName,
+  ownedGlows,
+  parseCrafted,
+  refusalText,
+  weaponKey,
   isBigDrop,
   levelText,
   oddsLines,
@@ -159,6 +165,40 @@ it("reads an inventory and words the published odds", () => {
     { ...raw, level: null },
   ])
     expect(parseInventory(bad)).toBeNull();
+  expect(read.glows).toEqual({});
+});
+
+it("reads a weapon glow drop and the glows worn on each weapon", () => {
+  const glow = {
+    id: "glow-crimson-oath",
+    name: "Crimson Oath",
+    kind: "weapon_glow",
+    rarity: "epic",
+    spell: null,
+    acquired: 4,
+  };
+  const raw = {
+    level: level(3, 50, 1200),
+    experience: 2150,
+    wallet,
+    items: [glow],
+    catalogue_size: 28,
+    odds: ODDS,
+    glows: { "nightblade.main": "glow-crimson-oath", "nightblade.off": "glow-crimson-oath" },
+  };
+  const read = parseInventory(raw)!;
+  expect(read.items[0]).toMatchObject({ kind: "weapon_glow", rarity: "epic" });
+  expect(read.glows["nightblade.off"]).toBe("glow-crimson-oath");
+  expect(parseDrop({ ...glow, duplicate: false })).toMatchObject({ kind: "weapon_glow" });
+  for (const glows of [
+    { nightblade: "glow-crimson-oath" },
+    { "nightblade.main": "dye-moss" },
+    { "nightblade.main": 3 },
+    ["glow-crimson-oath"],
+  ])
+    expect(parseInventory({ ...raw, glows })).toBeNull();
+  // A spell look must name its spell, and nothing else may.
+  expect(parseInventory({ ...raw, items: [{ ...glow, spell: "Rift Bolt" }] })).toBeNull();
 });
 
 it("words a reward and a party member's drop for the chat", () => {
@@ -216,4 +256,112 @@ it("previews every kind of notice in the door's own format", () => {
   expect(rank("placed")).toBe("Placed in Vanguard III with 1340 points.");
   expect(rank("up")).toBe("+22 points · Up to Vanguard II (1412).");
   expect(rank("down")).toBe("−19 points · Down to Sentinel I (1286).");
+});
+
+it("lists the forge's glows with their price and whether each is owned or affordable", () => {
+  const forge = [
+    {
+      id: "glow-ember-temper",
+      name: "Ember Temper",
+      kind: "weapon_glow",
+      rarity: "uncommon",
+      spell: null,
+      materials: 60,
+    },
+    {
+      id: "glow-hollow-star",
+      name: "Hollow Star",
+      kind: "weapon_glow",
+      rarity: "legendary",
+      spell: null,
+      materials: 1600,
+    },
+  ];
+  const raw = {
+    level: level(3, 50, 1200),
+    experience: 2150,
+    wallet: { ...wallet, materials: 200 },
+    items: [{ ...forge[0], materials: undefined, acquired: 4 }],
+    catalogue_size: 28,
+    odds: ODDS,
+    glows: {},
+    forge,
+  };
+  const read = parseInventory(raw)!;
+  expect(read.forge.map((item) => [item.id, item.materials])).toEqual([
+    ["glow-ember-temper", 60],
+    ["glow-hollow-star", 1600],
+  ]);
+  const owned = new Set(read.items.map((item) => item.id));
+  expect(forgeRow(read.forge[0], owned, 200)).toEqual({ state: "owned", text: "60 Materials" });
+  expect(forgeRow(read.forge[1], owned, 200)).toEqual({
+    state: "short",
+    text: "1,600 Materials",
+    short: 1400,
+  });
+  expect(forgeRow(read.forge[1], new Set(), 1600).state).toBe("ready");
+  for (const bad of [
+    [{ ...forge[0], materials: 0 }],
+    [{ ...forge[0], materials: -1 }],
+    [{ ...forge[0], kind: "sword" }],
+    { glow: forge[0] },
+  ])
+    expect(parseInventory({ ...raw, forge: bad })).toBeNull();
+  // An older door sends no forge.
+  expect(parseInventory({ ...raw, forge: undefined })!.forge).toEqual([]);
+});
+
+it("reads what the forge made and words every refusal", () => {
+  const made = parseCrafted({
+    item: {
+      id: "glow-crimson-oath",
+      name: "Crimson Oath",
+      kind: "weapon_glow",
+      rarity: "epic",
+      spell: null,
+    },
+    wallet: { ...wallet, materials: 20 },
+  })!;
+  expect(made.item.name).toBe("Crimson Oath");
+  expect(made.wallet.materials).toBe(20);
+  expect(parseCrafted({ item: null, wallet })).toBeNull();
+  expect(refusalText("too_poor")).toBe("Not enough Materials.");
+  expect(refusalText("not_owned")).toBe("You do not own that.");
+  expect(refusalText("not_a_glow")).toBe("That is not an infusion.");
+  expect(refusalText(null)).toBe("That did not work. Try again.");
+  expect(refusalText("something_new")).toBe("That did not work. Try again.");
+});
+
+it("names each hand a class wears a glow in and lists the glows owned", () => {
+  expect(weaponKey("nightblade", "off")).toBe("nightblade.off");
+  expect(handName("main", ["main"])).toBe("Weapon");
+  expect(handName("main", ["main", "off"])).toBe("Right hand");
+  expect(handName("off", ["main", "off"])).toBe("Left hand");
+  const items = [
+    {
+      id: "glow-rime-whisper",
+      name: "Rime Whisper",
+      kind: "weapon_glow" as const,
+      rarity: "rare" as const,
+      spell: null,
+    },
+    {
+      id: "dye-moss",
+      name: "Moss Dye",
+      kind: "dye" as const,
+      rarity: "common" as const,
+      spell: null,
+    },
+    {
+      id: "glow-crimson-oath",
+      name: "Crimson Oath",
+      kind: "weapon_glow" as const,
+      rarity: "epic" as const,
+      spell: null,
+    },
+  ];
+  expect(ownedGlows(items).map((item) => item.id)).toEqual([
+    "glow-crimson-oath",
+    "glow-rime-whisper",
+  ]);
 });

@@ -19,3 +19,7 @@ Local verification on 2026-11-08: `./scripts/check.sh` passed, including 62 clie
 ## Human review update — 2026-11-08
 
 The user explicitly approved the completed model right-click focus change. This closes the pending human UI review above, based on user confirmation rather than an agent-run browser session. Browser/device and individual console results were not supplied. See [review record](../UI-REVIEW.md#subsequent-changes).
+
+## Amendment 2026-12-21: right-click interacts
+
+Superseded in part by [ADR 0146](0146-cancel-buffs-interact-and-the-veil-toggle.md), the user's request: a right-click on a world model no longer focuses. The engine picks the unit as before (same coordinates at indices 15–16, the same picker, pillars and misses) and calls the renamed `onInteractUnit` (was `onFocusUnit`); the page's interact targets a friend or the player, and targets and attacks an enemy. Focus is in the unit menu, the focus keybindings and the arena frames' right-click.

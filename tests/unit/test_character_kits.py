@@ -189,12 +189,12 @@ class KitTests(unittest.TestCase):
         self.assertEqual(len(document['materials']), 2)
         self.assertEqual([p['material'] for p in document['meshes'][0]['primitives']], [0, 0, 1])
 
-    def test_prebuilt_kits_ship_as_built_at_the_shared_scale(self):
+    def test_prebuilt_kits_ship_as_built(self):
         with tempfile.TemporaryDirectory() as temp:
             source, out = Path(temp) / 'source', Path(temp) / 'out'
             out.mkdir()
             self.assertEqual(k.prebuilt(out, source), [])
-            entry = {'id': 'hero-male', 'ancestry': 'human', 'body': 'male', 'sole': 0.0,
+            entry = {'id': 'hero-male', 'ancestry': 'human', 'body': 'male', 'sole': 0.0, 'top': 1.8,
                      'path': 'characters/kits/hero-male.glb', 'regions': ['Body_Head'],
                      'groups': {}, 'materials': {'Skin': {'tint': 'skin'}}, 'sockets': {}}
             folder = source / 'hero-male'
@@ -203,10 +203,12 @@ class KitTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'hero-male.glb is missing'):
                 k.prebuilt(out, source)
             (folder / 'hero-male.glb').write_bytes(b'glTF-bytes')
-            self.assertEqual(k.prebuilt(out, source), [{**entry, 'scale': k.SCALE}])
+            # As written: the engine scales it to its race and sex's height (visuals.toml).
+            self.assertEqual(k.prebuilt(out, source), [entry])
             self.assertEqual((out / 'hero-male.glb').read_bytes(), b'glTF-bytes')
             for bad in ({**entry, 'path': 'characters/kits/other.glb'}, {**entry, 'id': 'other'},
-                        {k_: v for k_, v in entry.items() if k_ != 'regions'}):
+                        {k_: v for k_, v in entry.items() if k_ != 'regions'},
+                        {k_: v for k_, v in entry.items() if k_ != 'top'}):
                 (folder / 'kit.json').write_text(json.dumps(bad))
                 with self.assertRaises(ValueError):
                     k.prebuilt(out, source)
@@ -216,7 +218,7 @@ class KitTests(unittest.TestCase):
             source, out, casting = Path(temp) / 'source', Path(temp) / 'out', Path(temp) / 'casting'
             out.mkdir()
             casting.mkdir()
-            entry = {'id': 'undead-male', 'ancestry': 'undead', 'body': 'male', 'sole': 0.0,
+            entry = {'id': 'undead-male', 'ancestry': 'undead', 'body': 'male', 'sole': 0.0, 'top': 1.8,
                      'path': 'characters/kits/undead-male.glb', 'regions': [], 'groups': {},
                      'materials': {'Skin': {'variants': [
                          {'id': 'ashen', 'label': 'Ashen',
@@ -232,7 +234,7 @@ class KitTests(unittest.TestCase):
             libraries = ((casting, ('Cast',)), (weapons, ('Slash',)))
             (casting / 'undead-male.glb').write_bytes(b'its own, never read')
             shipped = k.prebuilt(out, source, libraries)
-            self.assertEqual(shipped, [{**{k_: v for k_, v in entry.items() if k_ != 'clips'}, 'scale': k.SCALE}])
+            self.assertEqual(shipped, [{k_: v for k_, v in entry.items() if k_ != 'clips'}])
             self.assertEqual((out / 'textures' / 'undead-male-skin-ashen.jpg').read_bytes(), b'ashen')
             # The donor's libraries are the ones looked for: one of two present is an error naming it.
             (casting / 'human-male.glb').write_bytes(b'clips')
@@ -260,7 +262,7 @@ class KitTests(unittest.TestCase):
                 folder = source / kit
                 folder.mkdir(parents=True)
                 (folder / 'kit.json').write_text(json.dumps({
-                    'id': kit, 'ancestry': 'human', 'body': kit.split('-')[1], 'sole': 0.0,
+                    'id': kit, 'ancestry': 'human', 'body': kit.split('-')[1], 'sole': 0.0, 'top': 1.8,
                     'path': f'characters/kits/{kit}.glb', 'regions': [], 'groups': {},
                     'materials': {}}))
                 (folder / f'{kit}.glb').write_bytes(
@@ -288,7 +290,7 @@ class KitTests(unittest.TestCase):
             source, out = Path(tmp) / 'source', Path(tmp)
             folder = source / 'hero-male'
             folder.mkdir(parents=True)
-            entry = {'id': 'hero-male', 'ancestry': 'human', 'body': 'male', 'sole': 0.0,
+            entry = {'id': 'hero-male', 'ancestry': 'human', 'body': 'male', 'sole': 0.0, 'top': 1.8,
                      'path': 'characters/kits/hero-male.glb', 'regions': ['Body_Head'],
                      'groups': {}, 'materials': {}}
             (folder / 'kit.json').write_text(json.dumps(entry))

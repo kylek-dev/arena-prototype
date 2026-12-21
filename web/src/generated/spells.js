@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "dcff0c57e744dbf9";
+export const DATA_VERSION = "7e1e8af41234865d";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -42,6 +42,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 345],
     attack: { weapon: true, icon: "two-handed-arc" },
+    hands: ["main"],
     passives: [{ id: "spectacle", name: "Spectacle", icon: "spectacle" }],
     guide: {
       role: "Melee champion with a two-handed greatsword: single-target pressure, a parry against other melee and an execute, building Momentum in the thick of the fight.",
@@ -76,6 +77,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 345],
     attack: { weapon: true, icon: "paired-blades" },
+    hands: ["main", "off"],
     passives: [{ id: "from_the_dark", name: "From the Dark", icon: "from-the-dark" }],
     guide: {
       role: "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly.",
@@ -109,6 +111,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 345],
     attack: { weapon: true, icon: "forge-hammer" },
+    hands: [],
     passives: [{ id: "sun_tithe_passive", name: "Sun Tithe", icon: "sun-tithe" }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat", threshold: { resource: "Zeal", atLeast: 60, ability: "white_heat" } }],
     guide: {
       role: "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge.",
@@ -143,6 +146,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 345],
     attack: { spell: "pallid_bolt" },
+    hands: [],
     passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls" }, { id: "the_hollow_host", name: "The Hollow Host", icon: "the-hollow-host" }],
     guide: {
       role: "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention.",
@@ -177,6 +181,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 345],
     attack: { spell: "bile_needle" },
+    hands: [],
     passives: [{ id: "catching_fever", name: "Catching Fever", icon: "catching-fever" }, { id: "virulent_load", name: "Virulent Load", icon: "virulent-load" }],
     guide: {
       role: "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target.",
@@ -210,6 +215,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 345],
     attack: { spell: "riftcaller_rift_bolt" },
+    hands: [],
     passives: [{ id: "restless_space", name: "Restless Space", icon: "restless-space" }, { id: "brimming_passive", name: "Brimming", icon: "brimming", threshold: { resource: "Flux", atLeast: 80, ability: "brimming" } }],
     guide: {
       role: "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire.",
@@ -243,6 +249,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 345],
     attack: { spell: "briarcut" },
+    hands: [],
     passives: [{ id: "rootbound_hound", name: "The Rootbound Hound", icon: "the-rootbound-hound" }, { id: "through_the_hound", name: "Through the Hound", icon: "through-the-hound" }],
     guide: {
       role: "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced.",
@@ -276,6 +283,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 345],
     attack: { spell: "vein_hook" },
+    hands: [],
     passives: [{ id: "lifeprice", name: "Lifeprice", icon: "lifeprice" }, { id: "bled_thin", name: "Bled Thin", icon: "bled-thin" }],
     guide: {
       role: "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst.",
@@ -309,6 +317,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 345],
     attack: { spell: "saltlash" },
+    hands: [],
     passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response", beat: { resource: "Cadence", amount: 8, windowMs: 3000 } }],
     guide: {
       role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels.",
@@ -343,6 +352,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 345],
     attack: { spell: "pulse" },
+    hands: [],
     passives: [{ id: "test_keen_verdict", name: "Keen Verdict", icon: null }],
     guide: {
       role: "The test kit: the shared four spells (Pulse, Rift Bolt, Quell, Mend) plus one test spell per kind of effect, for custom matches.",
@@ -379,6 +389,7 @@ export const CLASSES = [
     includeTags: ["shared_kit"],
     kit: [198, 199, 200, 201, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345],
     attack: { weapon: true },
+    hands: [],
     passives: [{ id: "test_brimming_passive", name: "Test Brimming", icon: null, threshold: { resource: "Blood", atLeast: 80, ability: "test_brimming" } }, { id: "test_from_the_dark", name: "Test From the Dark", icon: null }, { id: "test_reflexes_passive", name: "Test Reflexes", icon: null }],
     guide: {
       role: "A test fixture for auto attacks and the mechanics of each slice; never offered in the class picker.",
@@ -1438,7 +1449,8 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     combatCooldownMs: 120000,
-    tooltip: "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}, with a cooldown of {combat_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Off the global cooldown.",
+    toggle: { afterMs: 1000, cooldownMs: 2000, icon: null },
+    tooltip: "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}. However it ends, it then has a cooldown of {toggle_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Press it again in the Veil to leave it. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Off",
@@ -7131,6 +7143,7 @@ export const SPELLS = [
     target: "Self",
     resource: "None",
     cost: 0,
+    noCancel: true,
     castMs: 0,
     cooldownMs: 0,
     gcd: "Normal",

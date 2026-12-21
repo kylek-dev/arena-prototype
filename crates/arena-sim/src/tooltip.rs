@@ -59,6 +59,9 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // The cooldown after a use in combat (`combat_cooldown_ms`, ADR 0112):
     // `2 minutes`.
     ("combat_cooldown", Scope::Ability),
+    // A toggle's cooldown once its stealth ends (`toggle.cooldown_ms`,
+    // ADR 0146): `2 seconds`.
+    ("toggle_cooldown", Scope::Ability),
     // A lasting zone's time (ADR 0102): `6 seconds`; and the percent of
     // the first of its rules' effects that has one: `25%`.
     ("zone", Scope::Ability),
@@ -690,6 +693,10 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
         "below" => has_threshold(&ability.conditions, false),
         "aura_gain" => has_aura_gain(ability, class),
         "combat_cooldown" => ability.combat_cooldown_ms.is_some_and(|ms| ms > 0),
+        "toggle_cooldown" => ability
+            .toggle
+            .as_ref()
+            .is_some_and(|toggle| toggle.cooldown_ms > 0),
         "zone" => zone_of(ability).is_some_and(|zone| zone.duration_ms > 0),
         "zone_percent" => zone_of(ability).is_some_and(|zone| {
             zone.rules

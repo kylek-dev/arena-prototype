@@ -36,9 +36,9 @@ DIRECTORY = 'characters/kits'
 # character.json model id: the player is assembled from a kit at runtime. The name is historical: it now
 # means any customizable kits (arena-client's KITS_MODEL).
 IDENTIFIER = 'quaternius-kits'
-# One scale for every kit, so bodies keep their authored relative heights.
-# It matches the previous dressed-female normalization (1.9 m boot-to-buns).
-SCALE = 1.9 / (1.7791516 + 0.0039672535)
+# A kit's entry carries its measured rest `sole` and `top` (m) and its `ancestry` and `body`; the engine
+# draws it as tall as `[body.heights]` in assets/data/visuals.toml names for that race and sex
+# (ADR 0040, amended 2026-12-21), so the manifest has no scale of its own.
 
 HAIRSTYLES = (
     ('Hair_Buns', 'Buns'), ('Hair_Long', 'Long'), ('Hair_SimpleParted', 'Parted'),
@@ -727,7 +727,7 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRAR
             raise ValueError(f'{manifest}: id and path must match the kit folder name')
         if not all(isinstance(entry.get(key), kind) for key, kind in (
                 ('ancestry', str), ('body', str), ('regions', list), ('groups', dict),
-                ('materials', dict), ('sole', (int, float)))):
+                ('materials', dict), ('sole', (int, float)), ('top', (int, float)))):
             raise ValueError(f'{manifest}: incomplete kit manifest')
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
@@ -746,8 +746,7 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRAR
         for image in sorted(manifest.parent.glob('textures/*')):
             (out / 'textures').mkdir(parents=True, exist_ok=True)
             shutil.copyfile(image, out / 'textures' / image.name)
-        # Every kit is drawn at the one shared scale (ADR 0040).
-        entries.append({**entry, 'scale': SCALE})
+        entries.append(entry)
     return entries
 
 
@@ -817,7 +816,7 @@ def prepare(directory, texture_processor=kit_png, iris_processor=iris_png, kits=
         manifest.append({
             'id': kit.id, 'ancestry': kit.ancestry, 'body': kit.body,
             'path': f'{DIRECTORY}/{kit.id}.glb', 'sole': round(low, 6),
-            'top': round(high, 6), 'scale': SCALE, 'license': 'QAL-1.0' if kit.optional else 'CC0-1.0',
+            'top': round(high, 6), 'license': 'QAL-1.0' if kit.optional else 'CC0-1.0',
             'regions': regions, 'groups': groups, 'materials': materials,
             'morph': 'Body_Full' if kit.morph else None,
             'eyes': 'elf' if kit.ancestry == 'elf' else 'orc' if kit.ancestry == 'orc' else 'brown',

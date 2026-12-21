@@ -18,3 +18,38 @@ far_hz = 7.5
 # turned to is never stale for long; it is posed at once when it comes into
 # view near the camera.
 offscreen_hz = 2.0
+
+# The weapon swings' own times (ADR 0139, 0144, 0145; ADR 0162 for why they
+# live here). The dagger cuts were made at 30 frames a second
+# (`MOVES` in scripts/blender/motion_clips.py); every cut shares them.
+[swing]
+frames_per_second = 30.0
+# The blade is on its target.
+strike_frame = 11
+# The cut is spent: the body goes on to the other hand's cut or home.
+turn_frame = 18
+# From when to when the blade cuts, and so draws its wake (s).
+cut_seconds = [0.27, 0.38]
+# Back in the stance it began in: one swing of the weapon (s).
+length_seconds = 1.0
+# A blow without a wind-up (the first) starts this long before it lands.
+late_seconds = 0.067
+# How long the stance is held for the next wind-up.
+held_seconds = 0.1
+# How long a wound-up blow is waited for past its time.
+grace_seconds = 0.1
+
+# Casting and striking over the run (ADR 0163): a prototype, off. When on,
+# a moving character plays the shared cast and strike and the spells'
+# performances on its upper body (an AnimationMask hides `lower_bones` from
+# them), and its legs keep the gait. Off, they take the whole body as
+# before and the legs stop.
+[mask]
+cast_over_gait = false
+# The bones the gait keeps: the same as the weapon moves' upper clips leave
+# out (`LEGS` in scripts/blender/motion_clips.py).
+lower_bones = [
+    "root", "pelvis",
+    "thigh_l", "calf_l", "foot_l", "ball_l",
+    "thigh_r", "calf_r", "foot_r", "ball_r",
+]

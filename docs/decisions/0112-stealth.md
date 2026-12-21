@@ -72,3 +72,13 @@ The pale capsule round a stealthed unit is gone. The unit's own body, hair, gear
 - **Its own small shader, not the PBR one**, so its pipelines are cheap; behind the loading screens each kind of mesh is drawn once as a quite clear shadow, through the same pacing as every other pipeline (`pipeline_pacing.rs`), so the first Veil of a fight compiles nothing.
 - The look's numbers are in `Look::style` (`shade.rs`), colours from the palette.
 - Not chosen: swapping the materials in place (every system that sets a body's look would have to know of it, and late parts would show plain), and blending (an unsorted skinned body shows its far side).
+
+## Amendment 2026-12-20: the shadows blended, and the Veil's pace predicted
+
+- **The shadows are blended, not grained.** The user: the Veil and Umbral Double's shade looked "distorted, grainy/dotted"; "I am fine with transparent/blurry". Leaving samples out is replaced by blending (`AlphaMode::Blend`). So that a body still never shows its own far side, each part is drawn twice among the see-through things: first its depth alone (a copy that writes depth and no colour, sorted a metre farther), then its colour only where it is nearest. Something see-through less than a metre behind a shadow can be hidden by it; that was so before too.
+- **The Veil's slower walk is predicted.** A player's own movement replay kept only crowd control and movement-speed auras, so it dropped stealth and walked at full pace while the server walked at 85%: every snapshot pulled it back (the user: "desync, rubberbanding slightly"). The replay now keeps stealth too; it only counts down there, since weapons do not swing and casts do not complete in it.
+
+
+## Amendment 2026-12-21: leaving the Veil
+
+[ADR 0146](0146-cancel-buffs-interact-and-the-veil-toggle.md), the user's request: a stealth is a buff its bearer may cancel (right-click it in "Your buffs"), which leaves stealth with `AuraRemoved` `Cancelled`. And Draw the Veil is a toggle (`toggle = { after_ms = 1_000, cooldown_ms = 2_000 }`): pressed again once the Veil has lasted 1 s it leaves the Veil the same way and waits 2 s instead of its cooldown or combat cooldown; sooner it is refused `Cooldown`. Stealth broken any other way keeps the rules above.

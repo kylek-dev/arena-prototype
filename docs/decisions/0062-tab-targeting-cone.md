@@ -32,7 +32,14 @@ not be bound at all; it always left the canvas for the page's controls.
   candidate after the current target, nearest first, wrapping; Shift+Tab
   (`previousTarget`, new) takes the previous one. A target outside the cone
   starts again from the nearest (Tab) or the farthest (Shift+Tab). An empty
-  cone leaves the target as it is.
+  cone leaves the target as it is. *Amended 2026-12-21 (2v2 playtest: "tab
+  target has a short range?"):* Tab reaches 100 m, across the 108 × 84 m
+  arena floor, not 40 m, so an enemy in view but beyond spell range can be
+  targeted; and an empty cone widens to every living enemy in range, all
+  around the player, stepped the same way (Tab the nearest first), instead
+  of keeping the target. Only no enemy in range keeps it. A harmful
+  (`Enemy`) spell, or a weapon's attack, pressed without a living enemy
+  targeted first targets one this way and casts at it.
 - **Holding Tab follows the camera.** Once Tab (or Shift+Tab) has been held for
   250 ms and the camera has turned by about 3° since the press, every snapshot
   moves the target onto the enemy nearest the cone's middle; releasing the key
