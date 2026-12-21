@@ -209,15 +209,25 @@ it("looks an item's icon up by its icon field, then its id", () => {
   const files = {
     "/assets/icons/items/dye-moss-128.webp": "moss1",
     "/assets/icons/items/dye-moss-256.webp": "moss2",
-    "/assets/icons/items/glow-x-128.webp": "x1",
-    "/assets/icons/items/glow-x-256.webp": "x2",
+    "/assets/icons/infusions/glow-x-128.webp": "x1",
+    "/assets/icons/infusions/glow-x-256.webp": "x2",
+    "/assets/icons/infusions/glow-y-128.webp": "y1",
+    "/assets/icons/infusions/glow-y-256.webp": "y2",
   };
   expect(itemIcon({ id: "dye-moss" }, files)).toEqual({ x1: "moss1", x2: "moss2" });
-  expect(itemIcon({ id: "glow-ember-temper", icon: "glow-x" }, files)).toEqual({
+  // The catalogue names an infusion's icon by its path under assets/icons/.
+  expect(itemIcon({ id: "glow-ember-temper", icon: "infusions/glow-x" }, files)).toEqual({
     x1: "x1",
     x2: "x2",
   });
+  expect(itemIcon({ id: "glow-y" }, files)).toEqual({ x1: "y1", x2: "y2" });
   expect(itemIcon({ id: "glow-ember-temper", icon: "missing" }, files)).toBeUndefined();
+  // The door's icon field is a path under assets/icons/, read defensively.
+  const glow = item("glow-x", "weapon_glow");
+  expect(parseItem({ ...glow, icon: "infusions/glow-x" })?.icon).toBe("infusions/glow-x");
+  expect(parseItem({ ...glow, icon: "glow-x" })?.icon).toBe("glow-x");
+  for (const junk of ["../secret", "a/b/c", "/abs", "Infusions/X", 7])
+    expect(parseItem({ ...glow, icon: junk })?.icon, String(junk)).toBeUndefined();
   // The shipped dyes and banners have painted icons.
   for (const id of ["dye-moss", "dye-gilded", "banner-griffin", "banner-plain-pennant"])
     expect(itemIcon({ id }), id).toBeDefined();

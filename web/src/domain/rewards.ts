@@ -55,8 +55,9 @@ export type Item = {
   rarity: Rarity;
   /** The spell a spell look restyles. */
   spell: string | null;
-  /** The painted icon's id when the door names one; otherwise the item's
-   * own id is looked up (`domain/item-icons`). */
+  /** The painted icon when the door names one, a path under
+   * `assets/icons/` without size or extension (`infusions/<id>`); otherwise
+   * the item's own id is looked up (`domain/item-icons`). */
   icon?: string;
   /** Where a title stands beside the name ("Arena Veteran Rook", "Rook
    * the Bold"); titles only. */
@@ -165,6 +166,8 @@ export function parseWallet(raw: unknown): Wallet | null {
 }
 
 const ITEM_ID = /^[a-z0-9-]{1,64}$/;
+/** An icon path under assets/icons/: one or two id-like parts. */
+const ICON_PATH = /^(?:[a-z0-9-]{1,64}\/)?[a-z0-9-]{1,64}$/;
 
 /** Where a title stands: the door's `position`, or from an older door,
  * read off the name (a title starting "the" follows the name). */
@@ -184,7 +187,7 @@ export function parseItem(raw: unknown): Item | null {
   const item: Item = { id: v.id, name: v.name, kind: v.kind as ItemKind, rarity: v.rarity, spell };
   // Optional fields from newer doors; a value not understood is left out
   // rather than refusing the whole item.
-  if (typeof v.icon === "string" && ITEM_ID.test(v.icon)) item.icon = v.icon;
+  if (typeof v.icon === "string" && ICON_PATH.test(v.icon)) item.icon = v.icon;
   if (v.kind === "title" && (v.position === "prefix" || v.position === "suffix"))
     item.position = v.position;
   if (Number.isSafeInteger(v.count) && (v.count as number) > 1 && (v.count as number) <= 9999)

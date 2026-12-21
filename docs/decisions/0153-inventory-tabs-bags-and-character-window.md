@@ -41,9 +41,8 @@ An item without a painted icon is a square tile:
 
 The icon lookup is generic, so the infusion icons another agent is painting drop in without code:
 
-- the door's `icon` field, if an item has one;
-- else the item's id;
-- either way among `assets/icons/items/<icon>-{128,256}.webp`.
+- the door's `icon` field, if an item has one: a path under `assets/icons/` without size or extension, as the infusions agent's catalogue names them (`infusions/<id>`, files `assets/icons/infusions/<id>-{128,256}.webp`);
+- else the item's own id, among `assets/icons/items/` (the dyes and banners) and `assets/icons/infusions/`.
 
 ### The Character window (U)
 

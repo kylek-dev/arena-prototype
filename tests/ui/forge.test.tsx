@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { itemIcon } from "../../web/src/domain/item-icons";
 import { defaultAppearance } from "../../web/src/domain/appearance";
 import type { Inventory } from "../../web/src/domain/rewards";
 import { Inventory as InventoryPanel } from "../../web/src/features/rewards/Inventory";
@@ -188,12 +189,16 @@ it("offers one weapon for a class with one, and none for a caster", () => {
   );
 });
 
-it("shows an infusion without a painted icon as a tile in its own light", () => {
+it("shows an infusion's painted icon, or a tile in its own light until it has one", () => {
   inventoryTab.set("infusions");
   render(<InventoryView />);
-  const tile = screen
-    .getByRole("group", { name: "Right hand" })
-    .querySelector(".infusion-tile") as HTMLElement;
+  const hand = screen.getByRole("group", { name: "Right hand" });
+  // The painted infusion icons (ADR 0150) may or may not have landed yet.
+  if (itemIcon(EMBER)) {
+    expect(hand.querySelector("img.item-icon")).not.toBeNull();
+    return;
+  }
+  const tile = hand.querySelector(".infusion-tile") as HTMLElement;
   expect(tile.style.getPropertyValue("--tile-core")).toBe("var(--pal-gold-5)");
   expect(tile.style.getPropertyValue("--tile-glow")).toBe("var(--pal-ember-4)");
 });

@@ -1,7 +1,8 @@
 // Item icons (ADR 0153): an item's painted icon, looked up by the door's
-// `icon` field or else by the item's own id, among the prepared files in
-// `assets/icons/items/<icon>-{128,256}.webp` (scripts/prepare_icons.py with
-// `--manifest assets/icons/items.json`). An item without one is drawn as a
+// `icon` field (a path under `assets/icons/`, as the catalogue's
+// `infusions/<id>`) or else by the item's own id, among the prepared files in
+// `assets/icons/items/` (dyes and banners, `--manifest assets/icons/items.json`)
+// and `assets/icons/infusions/` (ADR 0150), each `<name>-{128,256}.webp`. An item without one is drawn as a
 // tile: an infusion in its own light's colours, anything else in its
 // rarity's.
 
@@ -9,11 +10,14 @@ import { iconImage, SPELLS, type SpellIconImage } from "./abilities/catalog";
 import type { Item } from "./rewards";
 
 /** The prepared item icons, by path; Vite fingerprints the URLs. */
-const ITEM_FILES = import.meta.glob("../../../assets/icons/items/*.webp", {
-  eager: true,
-  query: "?url",
-  import: "default",
-}) as Record<string, string>;
+const ITEM_FILES = import.meta.glob(
+  ["../../../assets/icons/items/*.webp", "../../../assets/icons/infusions/*.webp"],
+  {
+    eager: true,
+    query: "?url",
+    import: "default",
+  },
+) as Record<string, string>;
 
 /** The painted icon of `item` at 1x and 2x, when one is prepared; a spell
  * look without one of its own shows its spell's icon. */
