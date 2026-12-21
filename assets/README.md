@@ -595,6 +595,120 @@ plaque, socket and bar troughs sit.
 - **Status:** in use for review; the user has not yet accepted it in the
   browser ([ADR 0052](../docs/decisions/0052-art-scope-and-quality-bar.md)).
 
+## Item icons: dyes and banners (2026-12-21)
+
+`assets/icons/items/{dye-ash-grey,dye-sandstone,dye-moss,dye-rust,dye-cerulean,dye-ember,dye-teal,dye-arcane-violet,dye-gilded,banner-plain-pennant,banner-twin-spears,banner-black-stone,banner-griffin}-{128,256}.webp`:
+the icons of all 13 physical items the bags hold ([ADR 0153](../docs/decisions/0153-inventory-tabs-bags-and-character-window.md)),
+listed in `assets/icons/items.json`. Each dye is the same small stoppered
+glass flask in its own colour, so the nine read as one family; each banner
+is its own cloth on a dark iron crossbar or pole.
+
+- **Made with** Meshy's image-to-image, model `nano-banana-2-1` (4 credits
+  an image, **52 credits** for the 13), on the user's Meshy account at the
+  user's request (a budget of 120 credits), through the Meshy MCP server
+  (`meshy_image_to_image`), one square (1:1) image per call, by Claude on
+  2026-12-21. Image-to-image rather than text-to-image so the three style
+  references could be sent, at the same price: `test/clout.jpg`,
+  `test/blight.jpg` and `shared/break-free.jpg` from
+  `assets/icons/source/`, as for the class icons. Meshy returns 1024 px PNG;
+  each was saved as a JPEG master (quality 95).
+- **Every prompt** was the spell icon brief's template (docs/ART-PRODUCTION.md,
+  "Spell icons") with "inventory item icon" for "ability icon", one object
+  "shown whole and not cropped", "no hands" added, and the emblem's ground:
+  "Square game inventory item icon, a hand-painted stylized fantasy digital
+  painting with visible painterly brushwork, like a painted action-bar
+  icon. One clear object, centred, filling about three quarters of the
+  square, shown whole and not cropped, with a bold readable silhouette and
+  strong light-against-dark contrast so it still reads as a tiny 40 pixel
+  thumbnail. Outside the object's own colour, use only cool blue-black,
+  slate grey stone and iron, and the background colour named below. No
+  text, no letters, no numbers, no runes, no symbols that look like
+  writing, no border, no frame, no ring, no circle, no circular halo, no
+  badge, no UI elements, no watermark, no characters or faces, no hands, no
+  wood, no leather. An original design, not taken from any existing game.
+  Subject: {subject}. Colour: {colour}. Background: a near-black cool
+  blue-black night wash, filling the whole square edge to edge, darkest
+  toward the corners, soft mottled brush texture, no shapes or objects in
+  it. Match only the painting style, brushwork, lighting and full-bleed
+  framing of the reference icons; paint the new subject above, not theirs."
+  - Every dye's subject: "a small squat stoppered glass flask of dye, a
+    rounded glass belly on a short neck with a dark iron stopper and a thin
+    iron wire round the neck, standing upright, three quarters full of thick
+    swirling liquid pigment, a bright highlight on the glass, a single drop
+    of the dye running down the outside of the glass". Colours: Ash Grey
+    "the pigment a pale silvery ash grey with lighter swirls, the glass lit
+    brightly from above so it parts clearly from the dark ground";
+    Sandstone "a warm pale sandstone ochre, light and dusty, not dark
+    brown"; Moss "a deep rich moss green with lighter green swirls"; Rust
+    "a deep rust orange-red with darker swirls"; Cerulean "a bright
+    saturated cerulean sky blue with paler swirls"; Ember "a glowing ember
+    orange, faintly lit from within like hot coals, small bright sparks in
+    it"; Teal "a deep saturated teal green-blue with paler swirls"; Arcane
+    Violet "a luminous arcane violet glowing softly from within, a few tiny
+    bright violet motes rising from the stopper"; Gilded "liquid molten
+    gold, shining and reflective, bright gold highlights, a faint golden
+    shimmer" (each "the pigment ...").
+  - Plain Pennant: "a plain long triangular cloth pennant hanging and
+    fluttering from a short dark iron pole held diagonally, the cloth plain
+    and undecorated with a few soft folds"; "plain undyed pale grey linen
+    cloth lit softly from above, nothing painted on it".
+  - Twin Spears Banner: "a rectangular cloth war banner hanging from a dark
+    iron crossbar with a forked swallowtail lower edge, two crossed spears
+    emblazoned on the cloth as a simple bold emblem"; "deep teal cloth with
+    the two crossed spears in bright silver-white".
+  - Black Stone Banner: "a rectangular cloth banner hanging from a dark
+    iron crossbar with a pointed lower edge, a single squared block of
+    black stone emblazoned on the cloth as a bold emblem, outlined in
+    silver thread"; "black cloth with silver thread and a faint cold blue
+    sheen, the silver outlines bright against the black".
+  - Griffin Banner: "a tall rectangular cloth war banner hanging from a
+    dark iron crossbar with a tattered swallowtail lower edge, a rearing
+    griffin emblazoned on the cloth as a bold heraldic silhouette, wings
+    raised"; "deep royal violet cloth with the griffin embroidered in
+    bright shining gold thread, gold tassels at the crossbar ends".
+- **Remade:** none; all 13 are first takes. Meshy refused none.
+- **Meshy task ids** (image-to-image):
+  `dye-moss` `01a2981f-63dc-7499-ac3c-af7aa11d06cc`,
+  `dye-ash-grey` `01a2981f-e703-7148-822d-f52813effb02`,
+  `dye-sandstone` `01a2981f-f95c-726f-a8e7-37b52ab88ed6`,
+  `dye-rust` `01a29820-0b81-7490-973c-41cc3f03efb9`,
+  `dye-cerulean` `01a29820-1e12-7759-80ea-92d244c0bdce`,
+  `dye-ember` `01a29820-309f-716e-8c98-8471aaca58a4`,
+  `dye-teal` `01a29820-42f2-7476-926a-81e980f1e401`,
+  `dye-arcane-violet` `01a29820-55e9-725e-9629-454f3eadef89`,
+  `dye-gilded` `01a29820-68b2-76cf-a148-d106638a93a7`,
+  `banner-plain-pennant` `01a29820-79d8-72fe-b801-84dfdd5d33a9`,
+  `banner-twin-spears` `01a29820-8b7c-74f7-b618-1bafbca71746`,
+  `banner-black-stone` `01a29820-9d3c-772d-912b-e68c44f6c35a`,
+  `banner-griffin` `01a29820-ae97-71d7-9c09-5da61964287d`.
+- Claude looked at each master against the icon brief's rejection
+  checklist and on a 256 px and a 40 px contact sheet: no text, frame,
+  ring or face; the Plain Pennant came out a square flag rather than a
+  triangle, and the Black Stone Banner's stone block reads as a framed
+  square, both kept. `nano-banana` models are Google's Gemini image models,
+  so the output probably carries Google's invisible SynthID watermark (not
+  checked). AI assistance does not establish exclusive rights.
+- **Masters** (gitignored), SHA-256, under `assets/icons/source/items/`,
+  all 1024² JPEG:
+  `banner-black-stone.jpg` `607e86bc484ef5e1351f2795702ea8810671440b580e3e9a6aa3b55ded360ae3`,
+  `banner-griffin.jpg` `a6c270cf06ff80d09231fc86dcc2a4b369c626b3e4422038dafd6c07109f1263`,
+  `banner-plain-pennant.jpg` `46a52662371ff365e55431db784b7893b7f32a4fb77a4a1d87305ab4ac6dbb94`,
+  `banner-twin-spears.jpg` `51b9035d83afe67a7c286975723a3e0ad22c28368755c852ba8ab4a42953a77a`,
+  `dye-arcane-violet.jpg` `ef8f730a22a6192862784e0116d1ff63bc12b7bc826b9ea3756300bcbf745e06`,
+  `dye-ash-grey.jpg` `c2e74112413b9557a4abbf07a38a8be2be44cc597d908bac72b0a19e3772f09a`,
+  `dye-cerulean.jpg` `27547d9a1748815bb3618065f6e2399e828c80c1603ccdc40c98e68cd1444493`,
+  `dye-ember.jpg` `5b055dfa58f9fa6101e7f31ff96644a2c5abb2b6cef495f8e5517983ed873d0b`,
+  `dye-gilded.jpg` `d205e467ad0cc4d19d4649672badccfa7cca2d7e8693e54c9f0dd3497620d2b3`,
+  `dye-moss.jpg` `39a1219f6b80b4d8c3973a8ad7fadbf824cc48cf6dd11e6afdb868450fe525db`,
+  `dye-rust.jpg` `21c6b4c95eb3a574225d9b4cbab6875a5bc04a37a2bc07df1dce4c674007b84f`,
+  `dye-sandstone.jpg` `632f5a7f42553bddc39294dfa6715933095867770748d37eb6ff31e7d1726fe0`,
+  `dye-teal.jpg` `ab790acf3f15e4a97d9aab340f7eca1ded6a373daa6574cbd431ef0a26ba51e3`.
+- **Prepared** by `scripts/prepare_icons.py --manifest assets/icons/items.json
+  --out assets/icons/items` (the spell icons' script, full-bleed framing,
+  black lifted to `night-1`): 128 and 256 px WebP, 196 KB for all 26.
+- **Status:** shown in the bags and the Collection tab, pending the user's
+  look (docs/UI-REVIEW.md).
+
 ## Riftcaller icons (2026-12-17)
 
 `assets/icons/spells/{riftcaller-rift-bolt,score-the-air,sundering-lance,seam-collapse,seamrend,ashfall-breach,fold-shut,unthread,pocket-fold,elsewhere,soundless-rift,stretched-mile,repulse-seam,misplace,interstice,warp-mantle,reknit,stepthrough,frictionless,pare-away,crossing-seam,bent-haven,restless-space,brimming,riftcaller-emblem}-{128,256}.webp`:
