@@ -23,12 +23,12 @@ const KINDS: Record<ItemKind, { name: string; physical: boolean; about: string }
   dye: {
     name: "Dye",
     physical: true,
-    about: "A dye for your fighter's gear. Wearing dyes comes in a later update.",
+    about: "A dye for your fighter's gear. Wearing a dye comes in a later update.",
   },
   banner: {
     name: "Banner",
     physical: true,
-    about: "A banner to fly as your own. Flying banners comes in a later update.",
+    about: "A banner to fly as your own. Flying a banner comes in a later update.",
   },
   title: {
     name: "Title",
