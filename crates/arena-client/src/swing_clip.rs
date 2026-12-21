@@ -33,61 +33,139 @@ pub(crate) struct SwingClip {
     pub length: f32,
 }
 
-/// The right dagger: the guard, the cut, the guard again.
-const SLASH: SwingClip = SwingClip {
-    name: ClipName::DaggerSlash,
-    hand: Hand::Right,
-    whole: Clip::SlashRight,
-    upper: Clip::SlashRightUpper,
-    strike: 11.0 / 30.0,
-    cut: (0.27, 0.38),
-    length: 1.0,
-};
+/// The swings' own times, from `[swing]` in `assets/data/animation.toml`
+/// (ADR 0162). All in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Timing {
+    pub strike: f32,
+    /// When a cut is spent and its body goes on to the next or home: until
+    /// then [`SwingClip::leading`] and [`SwingClip::home`] are the same.
+    pub turn: f32,
+    pub cut: (f32, f32),
+    pub length: f32,
+    /// A blow without a wind-up (the first one) starts this long before it
+    /// lands: a frame or two late, but the cut itself is seen whole.
+    pub late: f32,
+    /// How long the stance is held for the next wind-up.
+    pub held: f32,
+    /// How long a wound-up blow is waited for past its time.
+    pub grace: f32,
+}
 
-pub(crate) const SWING_CLIPS: [SwingClip; 4] = [
-    SLASH,
-    // Between two blows there is no guard: each of these ends in the other
-    // one's wind-up.
-    SwingClip {
-        whole: Clip::PairRight,
-        upper: Clip::PairRightUpper,
-        ..SLASH
-    },
-    SwingClip {
-        hand: Hand::Left,
-        whole: Clip::PairLeft,
-        upper: Clip::PairLeftUpper,
-        ..SLASH
-    },
-    // The left dagger, and home to the guard.
-    SwingClip {
-        hand: Hand::Left,
-        whole: Clip::SlashLeft,
-        upper: Clip::SlashLeftUpper,
-        ..SLASH
-    },
-];
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TimingFile {
+    frames_per_second: f32,
+    strike_frame: u32,
+    turn_frame: u32,
+    cut_seconds: [f32; 2],
+    length_seconds: f32,
+    late_seconds: f32,
+    held_seconds: f32,
+    grace_seconds: f32,
+}
 
-/// When a cut is spent and its body goes on to the next or home (s): until
-/// then [`SwingClip::leading`] and [`SwingClip::home`] are the same.
-const TURN: f32 = 18.0 / 30.0;
+impl Timing {
+    fn parse(text: &str) -> Result<Self, String> {
+        let mut table: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
+        let file: TimingFile = table
+            .remove("swing")
+            .ok_or("no [swing] table")?
+            .try_into()
+            .map_err(|error: toml::de::Error| error.to_string())?;
+        let frame = |frame: u32| frame as f32 / file.frames_per_second;
+        let timing = Self {
+            strike: frame(file.strike_frame),
+            turn: frame(file.turn_frame),
+            cut: (file.cut_seconds[0], file.cut_seconds[1]),
+            length: file.length_seconds,
+            late: file.late_seconds,
+            held: file.held_seconds,
+            grace: file.grace_seconds,
+        };
+        let t = timing;
+        // In order through the swing: the cut holds the blow, the turn
+        // comes after the cut and before the stance is held again.
+        let ordered = file.frames_per_second > 0.0
+            && 0.0 < t.late
+            && t.late <= t.strike
+            && t.cut.0 < t.strike
+            && t.strike < t.cut.1
+            && t.cut.1 < t.turn
+            && t.turn < t.length - t.held
+            && t.held > 0.0
+            && t.grace >= 0.0;
+        if !ordered {
+            return Err(format!("[swing] times out of order: {t:?}"));
+        }
+        Ok(timing)
+    }
+}
+
+const ANIMATION_TOML: &str = include_str!("../../../assets/data/animation.toml");
+
+pub(crate) fn timing() -> &'static Timing {
+    static TIMING: std::sync::OnceLock<Timing> = std::sync::OnceLock::new();
+    TIMING.get_or_init(|| {
+        Timing::parse(ANIMATION_TOML).expect("assets/data/animation.toml [swing] is valid")
+    })
+}
+
+/// The moves: the right dagger (the guard, the cut, the guard again), the
+/// pair's two cuts (between two blows there is no guard: each of these ends
+/// in the other one's wind-up), and the left dagger, home to the guard.
+pub(crate) fn swing_clips() -> &'static [SwingClip; 4] {
+    static CLIPS: std::sync::OnceLock<[SwingClip; 4]> = std::sync::OnceLock::new();
+    CLIPS.get_or_init(|| {
+        let t = timing();
+        let slash = SwingClip {
+            name: ClipName::DaggerSlash,
+            hand: Hand::Right,
+            whole: Clip::SlashRight,
+            upper: Clip::SlashRightUpper,
+            strike: t.strike,
+            cut: t.cut,
+            length: t.length,
+        };
+        [
+            SwingClip { ..slash },
+            SwingClip {
+                whole: Clip::PairRight,
+                upper: Clip::PairRightUpper,
+                ..slash
+            },
+            SwingClip {
+                hand: Hand::Left,
+                whole: Clip::PairLeft,
+                upper: Clip::PairLeftUpper,
+                ..slash
+            },
+            SwingClip {
+                hand: Hand::Left,
+                whole: Clip::SlashLeft,
+                upper: Clip::SlashLeftUpper,
+                ..slash
+            },
+        ]
+    })
+}
 
 impl SwingClip {
     /// The same cut with its end leading into the other hand's.
     fn leading(&self) -> &'static Self {
-        &SWING_CLIPS[if self.hand == Hand::Right { 1 } else { 2 }]
+        &swing_clips()[if self.hand == Hand::Right { 1 } else { 2 }]
     }
 
     /// The same cut with its end going back to the guard.
     fn home(&self) -> &'static Self {
-        &SWING_CLIPS[if self.hand == Hand::Right { 0 } else { 3 }]
+        &swing_clips()[if self.hand == Hand::Right { 0 } else { 3 }]
     }
 
     /// The other hand's cut, if this one leads into it.
     fn next(&self) -> Option<&'static Self> {
         match self.whole {
-            Clip::PairRight => Some(&SWING_CLIPS[2]),
-            Clip::PairLeft => Some(&SWING_CLIPS[1]),
+            Clip::PairRight => Some(&swing_clips()[2]),
+            Clip::PairLeft => Some(&swing_clips()[1]),
             _ => None,
         }
     }
@@ -95,16 +173,8 @@ impl SwingClip {
 
 /// The move `name` asks for, its first one; `None` for the shared gestures.
 pub(crate) fn named(name: ClipName) -> Option<&'static SwingClip> {
-    SWING_CLIPS.iter().find(|clip| clip.name == name)
+    swing_clips().iter().find(|clip| clip.name == name)
 }
-
-/// A blow without a wind-up (the first one) starts this long before it
-/// lands: a frame or two late, but the cut itself is seen whole.
-const LATE: f32 = 0.067;
-/// How long the stance is held for the next wind-up.
-const HELD: f32 = 0.1;
-/// How long a wound-up blow is waited for past its time.
-const GRACE: f32 = 0.1;
 
 /// The move of `actor`'s next weapon blow and the seconds until it lands
 /// (a little below 0 when it is late), if it would land as things stand:
@@ -139,7 +209,7 @@ pub(crate) fn due(
     let since = tick.checked_sub(last?)? as f32 + overstep.clamp(0.0, 1.0);
     let every = fighter.class_kit().auto_attack?.swing_ticks as f32;
     let left = (every - since) / TICKS_PER_SECOND as f32;
-    (left > -GRACE).then_some((clip, left))
+    (left > -timing().grace).then_some((clip, left))
 }
 
 /// What a frame tells the move.
@@ -226,7 +296,7 @@ impl Swinging {
         // Out of a cut that leads on, the other hand's.
         let next = self.0.as_ref().and_then(|playing| {
             let pose = playing.pose;
-            (pose.time + frame.dt >= TURN).then(|| pose.swing.next())?
+            (pose.time + frame.dt >= timing().turn).then(|| pose.swing.next())?
         });
         let start = |swing: &'static SwingClip, time: f32, landed| {
             Some(Playing {
@@ -240,10 +310,10 @@ impl Swinging {
             })
         };
         if let Some(playing) = &mut self.0 {
-            let turns = playing.pose.time < TURN;
+            let turns = playing.pose.time < timing().turn;
             playing.pose.time += frame.dt;
             playing.pose.started = false;
-            if frame.pair && turns && playing.pose.time >= TURN {
+            if frame.pair && turns && playing.pose.time >= timing().turn {
                 let swing = playing.pose.swing;
                 let goes_on = frame.due.is_some_and(|(due, _)| due.name == swing.name);
                 playing.pose.swing = if goes_on {
@@ -260,23 +330,23 @@ impl Swinging {
             if wound.is_some_and(|playing| playing.pose.swing.name == swing.name) {
                 self.0.as_mut().expect("wound up").landed = true;
             } else {
-                self.0 = start(swing, swing.strike - LATE, true);
+                self.0 = start(swing, swing.strike - timing().late, true);
             }
         } else if wound.is_some() && frame.due.is_none() {
             // Out of reach, controlled or away: no blow comes.
             self.0 = None;
         }
         let resting = self.0.as_ref().is_none_or(|playing| {
-            playing.landed && playing.pose.time >= playing.pose.swing.length - HELD
+            playing.landed && playing.pose.time >= playing.pose.swing.length - timing().held
         });
         if resting
             && let Some((swing, left)) = frame.due
-            && (LATE..=swing.strike).contains(&left)
+            && (timing().late..=swing.strike).contains(&left)
         {
             self.0 = start(swing, swing.strike - left, false);
         }
         if let Some(playing) = &self.0
-            && playing.pose.time >= playing.pose.swing.length + HELD
+            && playing.pose.time >= playing.pose.swing.length + timing().held
         {
             self.0 = None;
         }
@@ -287,7 +357,7 @@ impl Swinging {
 /// How long the change to a move `time` into it blends (ms): a wind-up is
 /// eased into, a blow already landing is not.
 pub(crate) fn blend_ms(from: Option<Clip>, to: Clip, time: f32) -> Option<u64> {
-    let move_of = |clip| SWING_CLIPS.iter().find(|swing| swing.whole == clip);
+    let move_of = |clip| swing_clips().iter().find(|swing| swing.whole == clip);
     if let Some(swing) = move_of(to) {
         Some(if time + 0.15 > swing.strike { 45 } else { 130 })
     } else {
@@ -308,7 +378,7 @@ const RISE_DRAWING: f32 = 0.16;
 const FULL: f32 = 0.995;
 
 fn rise(begun: &Over) -> f32 {
-    let swings = SWING_CLIPS.iter().any(|swing| swing.upper == begun.clip);
+    let swings = swing_clips().iter().any(|swing| swing.upper == begun.clip);
     // One taken up half way finds the arms where it has them.
     if swings || begun.time > 0.1 {
         RISE
@@ -389,7 +459,9 @@ mod tests {
         spells::SpellId,
     };
 
-    static SLASH: &SwingClip = &SWING_CLIPS[0];
+    fn slash() -> &'static SwingClip {
+        &swing_clips()[0]
+    }
 
     fn quiet(dt: f32) -> Frame {
         Frame {
@@ -450,7 +522,7 @@ mod tests {
                 let struck = tick(&mut practice);
                 for frame in 0..frames {
                     let pose = body.step(&Frame {
-                        blow: (struck && frame == 0).then_some(SLASH),
+                        blow: (struck && frame == 0).then_some(slash()),
                         due: next(&practice, frame as f32 / frames as f32),
                         ..quiet(1.0 / (TICKS_PER_SECOND * frames) as f32)
                     });
@@ -459,9 +531,9 @@ mod tests {
                     if struck && frame == 0 {
                         blows += 1;
                         let time = pose.expect("a blow plays its move").time;
-                        let off = time - SLASH.strike;
+                        let off = time - slash().strike;
                         // The first has no wind-up; the rest land on it.
-                        let late = if blows == 1 { LATE } else { 0.0 };
+                        let late = if blows == 1 { timing().late } else { 0.0 };
                         assert!((off + late).abs() < 0.04, "{frames} {n}: {off}");
                     }
                 }
@@ -489,7 +561,7 @@ mod tests {
             }
             let struck = tick(&mut practice);
             let pose = body.step(&Frame {
-                blow: struck.then_some(SLASH),
+                blow: struck.then_some(slash()),
                 due: next(&practice, 0.0),
                 pair,
                 ..quiet(1.0 / TICKS_PER_SECOND as f32)
@@ -524,13 +596,13 @@ mod tests {
 
     #[test]
     fn the_cuts_of_the_pair_are_the_same_until_they_part() {
-        for swing in &SWING_CLIPS {
+        for swing in swing_clips() {
             assert_eq!(swing.leading().hand, swing.hand);
             assert_eq!(swing.home().hand, swing.hand);
             assert_eq!(swing.home().next(), None);
             let next = swing.leading().next().unwrap();
             assert!(next.hand != swing.hand && next.leading() == next);
-            assert!(swing.cut.1 < TURN && TURN < swing.length - HELD);
+            assert!(swing.cut.1 < timing().turn && timing().turn < swing.length - timing().held);
         }
     }
 
@@ -542,7 +614,7 @@ mod tests {
         for (swing, frames) in [(1, 10), (2, 10)] {
             for frame in 0..frames {
                 let over = Pose {
-                    swing: &SWING_CLIPS[swing],
+                    swing: &swing_clips()[swing],
                     time: 0.0,
                     started: frame == 0,
                     upper: true,
@@ -594,14 +666,14 @@ mod tests {
         // the blow has landed the move plays out.
         let mut body = Swinging::default();
         let wound = Frame {
-            due: Some((SLASH, 0.3)),
+            due: Some((slash(), 0.3)),
             ..quiet(0.016)
         };
         let pose = body.step(&wound).unwrap();
-        assert!(pose.started && (pose.time - (SLASH.strike - 0.3)).abs() < 1e-4);
+        assert!(pose.started && (pose.time - (slash().strike - 0.3)).abs() < 1e-4);
         assert_eq!(body.step(&quiet(0.016)), None);
         let blow = Frame {
-            blow: Some(SLASH),
+            blow: Some(slash()),
             ..quiet(0.016)
         };
         assert!(body.step(&blow).unwrap().started);
@@ -616,7 +688,7 @@ mod tests {
     fn a_spell_takes_the_body_and_running_legs_are_never_taken_back() {
         let mut body = Swinging::default();
         let blow = Frame {
-            blow: Some(SLASH),
+            blow: Some(slash()),
             ..quiet(0.016)
         };
         assert!(!body.step(&blow).unwrap().upper);
@@ -629,8 +701,8 @@ mod tests {
         assert!(body.step(&quiet(0.016)).unwrap().upper);
         let busy = Frame {
             busy: true,
-            blow: Some(SLASH),
-            due: Some((SLASH, 0.2)),
+            blow: Some(slash()),
+            due: Some((slash(), 0.2)),
             ..quiet(0.016)
         };
         assert_eq!(body.step(&busy), None);
@@ -646,7 +718,7 @@ mod tests {
         let mut layer = Layer::default();
         let pose = |started, upper| {
             Pose {
-                swing: SLASH,
+                swing: slash(),
                 time: 0.2,
                 started,
                 upper,
@@ -711,20 +783,45 @@ mod tests {
     }
 
     /// The times of `MOVES` in `scripts/blender/motion_clips.py`.
+    /// The times moved from constants here into `animation.toml` (ADR
+    /// 0162) unchanged, to the bit, so every cue lands where it did.
+    #[test]
+    fn the_shipped_times_are_the_ones_the_moves_were_cut_with() {
+        let t = timing();
+        assert_eq!(t.strike.to_bits(), (11.0_f32 / 30.0).to_bits());
+        assert_eq!(t.turn.to_bits(), (18.0_f32 / 30.0).to_bits());
+        assert_eq!(t.cut, (0.27, 0.38));
+        assert_eq!((t.length, t.late, t.held, t.grace), (1.0, 0.067, 0.1, 0.1));
+        for swing in swing_clips() {
+            assert_eq!(
+                (swing.strike, swing.cut, swing.length),
+                (t.strike, t.cut, t.length)
+            );
+        }
+    }
+
+    #[test]
+    fn swing_times_out_of_order_are_refused() {
+        let broken = ANIMATION_TOML.replace("strike_frame = 11", "strike_frame = 13");
+        assert!(Timing::parse(&broken).unwrap_err().contains("out of order"));
+        let broken = ANIMATION_TOML.replace("turn_frame = 18", "turn_frame = 29");
+        assert!(Timing::parse(&broken).is_err());
+    }
+
     #[test]
     fn the_shipped_moves_match_this_table() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let nightblade = Class::from_id("nightblade").unwrap();
         let blades = Registry::embedded().swing(nightblade).unwrap();
-        assert_eq!(blades.parts.clip.and_then(named), Some(SLASH));
+        assert_eq!(blades.parts.clip.and_then(named), Some(slash()));
         let every = arena_sim::spells::class_kit(nightblade)
             .auto_attack
             .unwrap()
             .swing_ticks;
-        assert_eq!(SLASH.length, every as f32 / TICKS_PER_SECOND as f32);
+        assert_eq!(slash().length, every as f32 / TICKS_PER_SECOND as f32);
         // The blade cuts as it lands, and only then.
-        assert!(SLASH.cut.0 < SLASH.strike && SLASH.strike < SLASH.cut.1);
-        assert!(SLASH.cut.1 - SLASH.cut.0 < 0.2);
+        assert!(slash().cut.0 < slash().strike && slash().strike < slash().cut.1);
+        assert!(slash().cut.1 - slash().cut.0 < 0.2);
         let right = ["Dagger_Slash_Right", "Dagger_Slash_Right_Upper"];
         let pair = [
             "Dagger_Pair_Right",
@@ -756,7 +853,7 @@ mod tests {
                         doc["accessors"][input]["max"][0].as_f64().unwrap() as f32
                     })
                     .fold(0.0, f32::max);
-                assert!(end >= SLASH.length + HELD, "{end}");
+                assert!(end >= slash().length + timing().held, "{end}");
             }
         }
     }
