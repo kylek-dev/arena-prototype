@@ -213,7 +213,7 @@ impl CharacterModel {
     ) -> Self {
         let asset = profile.map(|p| server.load(p.path));
         let (graph, nodes) = if let Some(profile) = profile {
-            let (graph, nodes) = AnimationGraph::from_clips(
+            let (graph, nodes) = crate::animation_masks::graph(
                 (0..profile.clip_count()).map(|_| Handle::<AnimationClip>::default()),
             );
             (graphs.add(graph), nodes)
@@ -443,7 +443,7 @@ impl Profile {
 /// many it has.
 fn parts_of(gltf: &Gltf, profile: &Profile) -> Option<(Handle<WorldAsset>, AnimationGraph, usize)> {
     let scene = gltf.scenes.first()?.clone();
-    let (graph, _) = AnimationGraph::from_clips(
+    let (graph, _) = crate::animation_masks::graph(
         (0..profile.clip_count())
             .map(|index| gltf.animations.get(index).cloned().unwrap_or_default()),
     );

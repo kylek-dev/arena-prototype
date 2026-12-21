@@ -248,6 +248,9 @@ struct Playback {
     performance_started: bool,
     /// The weapon move playing, over `clip` when it is an upper one.
     swing: Option<swing_clip::Pose>,
+    /// A cast or strike on the upper body while `clip` runs
+    /// (`animation_masks`, off by default).
+    over_gait: Option<swing_clip::Over>,
 }
 
 impl Playback {
@@ -558,7 +561,7 @@ impl Controller {
             self.locomotion = Some(moving);
             moving
         };
-        Playback {
+        let mut playback = Playback {
             clip,
             speed: match clip {
                 Clip::Jump | Clip::JumpStart | Clip::JumpLand => 0.0,
@@ -608,7 +611,30 @@ impl Controller {
             attack_started,
             performance_started: performance.is_some_and(|pose| pose.started && pose.clip == clip),
             swing,
+            over_gait: None,
+        };
+        // The prototype of ADR 0163: a moving body casts or strikes from the
+        // waist up, and its legs keep the gait.
+        if crate::animation_masks::goes_over_gait(
+            crate::animation_masks::on(),
+            airborne,
+            moving,
+            playback.clip,
+        ) {
+            playback.over_gait = Some(swing_clip::Over {
+                clip: playback.clip,
+                time: playback.seek.unwrap_or_default(),
+                started: playback.cast_started
+                    || playback.attack_started
+                    || playback.performance_started,
+                speed: playback.speed,
+            });
+            self.locomotion = Some(moving);
+            playback.clip = moving;
+            playback.speed = (velocity.length() / 2.4).clamp(0.65, 2.0);
+            playback.seek = None;
         }
+        playback
     }
 }
 
@@ -715,7 +741,9 @@ pub(crate) fn animate(
         // A move from one stance to the next takes the place of standing in
         // either, or goes over the gait.
         let (mut shown, mut passing) = (playback.clip, None);
-        let mut over = playback.swing.and_then(swing_clip::Pose::over);
+        let mut over = playback
+            .over_gait
+            .or(playback.swing.and_then(swing_clip::Pose::over));
         if let Some(stance) = stance {
             let dt = if held { 0.0 } else { time.delta_secs() };
             if !playback.reset {
@@ -800,9 +828,15 @@ pub(crate) fn animate(
                 active.seek_to(time);
             }
         }
-        controller
-            .layer
-            .drive(&mut player, nodes, over, held, time.delta_secs());
+        // Over the run, a cast or strike plays its masked copy.
+        let over_nodes = crate::animation_masks::over_nodes(nodes);
+        controller.layer.drive(
+            &mut player,
+            over_nodes.as_deref().unwrap_or(nodes),
+            over,
+            held,
+            time.delta_secs(),
+        );
     }
 }
 

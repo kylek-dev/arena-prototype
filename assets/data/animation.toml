@@ -18,3 +18,18 @@ far_hz = 7.5
 # turned to is never stale for long; it is posed at once when it comes into
 # view near the camera.
 offscreen_hz = 2.0
+
+# Casting and striking over the run (ADR 0163): a prototype, off. When on,
+# a moving character plays the shared cast and strike and the spells'
+# performances on its upper body (an AnimationMask hides `lower_bones` from
+# them), and its legs keep the gait. Off, they take the whole body as
+# before and the legs stop.
+[mask]
+cast_over_gait = false
+# The bones the gait keeps: the same as the weapon moves' upper clips leave
+# out (`LEGS` in scripts/blender/motion_clips.py).
+lower_bones = [
+    "root", "pelvis",
+    "thigh_l", "calf_l", "foot_l", "ball_l",
+    "thigh_r", "calf_r", "foot_r", "ball_r",
+]

@@ -4,6 +4,7 @@ mod aiming;
 mod anchor_markers;
 mod animation;
 mod animation_lod;
+mod animation_masks;
 mod appearance;
 mod audio;
 mod bond_tether;
@@ -459,6 +460,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
+        .add_plugins(animation_masks::AnimationMasksPlugin)
         .add_systems(Startup, setup)
         .add_systems(
             PreUpdate,
