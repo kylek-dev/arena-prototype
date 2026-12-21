@@ -65,7 +65,7 @@ export function CombatText() {
               ["--lane-y" as string]: `${offset.y}px`,
             }}
           >
-            {combatTextLabel(entry.delta, entry.absorbed, entry.avoided, entry.critical)}
+            {combatTextLabel(entry.delta, entry.absorbed, entry.avoided)}
           </span>
         );
       })}

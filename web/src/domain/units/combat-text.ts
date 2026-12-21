@@ -6,18 +6,12 @@ export type Avoided = "immune" | "parry";
 
 /** A floating number's text: healing with a `+`, damage bare, both short
  * (`7,500`, `12.5k`; ADR 0094); a blow shields took whole says so
- * (ADR 0103), and one an immunity or a parry took names it (ADR 0104). A
- * critical strike or heal says CRIT before its number (ADR 0164). */
-export function combatTextLabel(
-  delta: number,
-  absorbed = 0,
-  avoided?: Avoided | null,
-  critical = false,
-): string {
+ * (ADR 0103), and one an immunity or a parry took names it (ADR 0104). */
+export function combatTextLabel(delta: number, absorbed = 0, avoided?: Avoided | null): string {
   if (avoided === "immune") return "Immune";
   if (avoided === "parry") return "Parry";
   if (delta === 0 && absorbed > 0) return "Absorbed";
-  return `${critical ? "CRIT " : ""}${delta > 0 ? "+" : ""}${formatShort(Math.abs(delta))}`;
+  return `${delta > 0 ? "+" : ""}${formatShort(Math.abs(delta))}`;
 }
 
 export type CombatTextProjection = {
@@ -109,8 +103,8 @@ export const MAX_LANES = 6;
 /** A number's drawn size at 100% interface scale (24 px bold digits). */
 const TEXT_HEIGHT = 26;
 const DIGIT_WIDTH = 15;
-/** How much larger a critical strike is drawn (combat-text.css: 38 px). */
-const CRIT_SIZE = 38 / 24;
+/** How much larger a critical strike is drawn (combat-text.css: 36 px). */
+const CRIT_SIZE = 36 / 24;
 
 /** The screen, in CSS pixels, and the interface scale, for placing numbers. */
 export type TextView = { width: number; height: number; scale: number };
@@ -126,7 +120,7 @@ export function laneOffset(lane: number): { x: number; y: number } {
 /** Where a number in `lane` is drawn now: its box's centre and size. */
 function box(entry: CombatTextProjection, lane: number, view: TextView) {
   const offset = laneOffset(lane);
-  const chars = combatTextLabel(entry.delta, entry.absorbed, entry.avoided, entry.critical).length;
+  const chars = combatTextLabel(entry.delta, entry.absorbed, entry.avoided).length;
   const scale = view.scale * (entry.critical ? CRIT_SIZE : 1);
   return {
     x: entry.x * view.width + offset.x * view.scale,

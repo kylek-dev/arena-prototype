@@ -53,7 +53,7 @@ it("renders only own outgoing numbers and follows render-rate positions and expi
   expect(container.querySelectorAll("span")).toHaveLength(0);
 });
 
-it("marks critical strikes and heals as CRIT, and only those (ADR 0164)", () => {
+it("marks critical strikes and heals, and only those (ADR 0164)", () => {
   const entry = {
     id: 1,
     source: "Player",
@@ -75,8 +75,8 @@ it("marks critical strikes and heals as CRIT, and only those (ADR 0164)", () => 
     }),
   );
   render(<CombatText />);
-  expect(screen.getByText("CRIT 3,600").dataset.critical).toBe("");
-  expect(screen.getByText("CRIT +1,500").className).toBe("healing");
+  expect(screen.getByText("3,600").dataset.critical).toBe("");
+  expect(screen.getByText("+1,500").className).toBe("healing");
   expect(screen.getByText("2,400").dataset.critical).toBeUndefined();
   // A blow that did nothing is never critical.
   expect(validCombatText({ ...entry, delta: 0, absorbed: 5 })).toBe(false);
