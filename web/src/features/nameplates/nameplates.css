@@ -283,13 +283,14 @@ button.nameplate .nameplate-cast {
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.15;
-  /* A thin dark outline all round, then a soft shadow under it. */
-  text-shadow:
-    1px 0 0 var(--pal-night-1),
-    -1px 0 0 var(--pal-night-1),
-    0 1px 0 var(--pal-night-1),
-    0 -1px 0 var(--pal-night-1),
-    0 1px 3px var(--pal-night-1);
+  /* A smooth dark outline that grows with the letters (a stroke painted
+     under the fill, so half of it shows), then a soft shadow. Four hard
+     1 px shadows left stair-stepped edges once names took any size
+     (2026-12-22). */
+  -webkit-text-stroke: 0.16em var(--pal-night-1);
+  paint-order: stroke fill;
+  text-shadow: 0 0.06em 0.2em color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+  text-rendering: geometricPrecision;
   white-space: nowrap;
   pointer-events: none;
 }
