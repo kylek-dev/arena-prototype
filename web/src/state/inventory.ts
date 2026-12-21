@@ -1,7 +1,14 @@
 // The logged-in account's level, wallets, items and the drop odds (ADR
-// 0090), read from the door when the inventory opens.
+// 0090), read from the door when the inventory opens or the player logs
+// in; and the forge and the weapon glows worn (ADR 0150), changed here.
 
-import { parseInventory, type Inventory } from "../domain/rewards";
+import {
+  parseCrafted,
+  parseInventory,
+  refusalText,
+  type Inventory,
+  type Item,
+} from "../domain/rewards";
 import { createStore } from "./store";
 
 export type InventoryState = {
@@ -9,6 +16,15 @@ export type InventoryState = {
   inventory: Inventory | null;
 };
 export const inventory = createStore<InventoryState>({ status: "idle", inventory: null });
+
+/** The forge's and the glow picker's last answer: busy with an item or a
+ * weapon, what was made, or why not. */
+export type ForgeState = {
+  busy: string | null;
+  made: Item | null;
+  error: string | null;
+};
+export const forgeState = createStore<ForgeState>({ busy: null, made: null, error: null });
 
 /** Reads the inventory; a failed read keeps what is already shown. */
 export async function loadInventory() {
@@ -30,5 +46,84 @@ export async function loadInventory() {
     else failed();
   } catch {
     failed();
+  }
+}
+
+/** Forgets the inventory (logged out). */
+export function clearInventory() {
+  inventory.set({ status: "idle", inventory: null });
+  forgeState.set({ busy: null, made: null, error: null });
+}
+
+async function post(path: string, body: unknown): Promise<{ ok: boolean; json: unknown }> {
+  const answer = await fetch(new URL(path, window.location.origin), {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let json: unknown = null;
+  try {
+    json = await answer.json();
+  } catch {
+    json = null;
+  }
+  return { ok: answer.ok, json };
+}
+
+const errorCode = (json: unknown) => {
+  const error = (json as { error?: unknown } | null)?.error;
+  return typeof error === "string" ? error : null;
+};
+
+/** Makes `id` at the forge; on success it is owned and the wallets show
+ * what is left. */
+export async function craft(id: string) {
+  if (forgeState.get().busy) return;
+  forgeState.set({ busy: id, made: null, error: null });
+  try {
+    const { ok, json } = await post("/api/forge", { item: id });
+    const crafted = ok ? parseCrafted(json) : null;
+    if (!crafted) {
+      forgeState.set({ busy: null, made: null, error: refusalText(errorCode(json)) });
+      return;
+    }
+    const read = inventory.get().inventory;
+    if (read)
+      inventory.set({
+        status: "ready",
+        inventory: {
+          ...read,
+          wallet: crafted.wallet,
+          items: [...read.items, { ...crafted.item, acquired: Math.floor(Date.now() / 1000) }],
+        },
+      });
+    forgeState.set({ busy: null, made: crafted.item, error: null });
+  } catch {
+    forgeState.set({ busy: null, made: null, error: refusalText("offline") });
+  }
+}
+
+/** Wears `glow` on `weapon` (`<class id>.main` or `.off`), or none. */
+export async function wearGlow(weapon: string, glow: string | null) {
+  if (forgeState.get().busy) return;
+  forgeState.set({ busy: weapon, made: null, error: null });
+  try {
+    const { ok, json } = await post("/api/glows", { weapon, glow });
+    if (!ok) {
+      forgeState.set({ busy: null, made: null, error: refusalText(errorCode(json)) });
+      return;
+    }
+    const read = inventory.get().inventory;
+    if (read) {
+      const glows = { ...read.glows };
+      if (glow) glows[weapon] = glow;
+      else delete glows[weapon];
+      inventory.set({ status: "ready", inventory: { ...read, glows } });
+    }
+    forgeState.set({ busy: null, made: null, error: null });
+  } catch {
+    forgeState.set({ busy: null, made: null, error: refusalText("offline") });
   }
 }

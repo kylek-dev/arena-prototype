@@ -776,6 +776,10 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         .route("/api/ranked", get(ranked::standing))
         .route("/api/inventory", get(rewards::inventory))
         .route(
+            "/api/forge",
+            post(rewards::craft).layer(DefaultBodyLimit::max(256)),
+        )
+        .route(
             "/api/glows",
             post(rewards::wear_glow).layer(DefaultBodyLimit::max(256)),
         )

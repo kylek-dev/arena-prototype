@@ -1,6 +1,6 @@
 # ADR 0150: Weapon glows
 
-Date: 2026-12-21. Status: proposed. Look built and filmed natively; the user has not judged it yet. Owning, making and wearing a glow are built on the server; choosing one on the page and showing it to other players are not.
+Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow.
 
 ## Context
 
@@ -43,25 +43,26 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 | Source | Status |
 |---|---|
 | **Won** | Built: an ordinary drop. |
-| **Crafted** | Built in the store: `Source::Forge` costs the item's `forge` price in Materials (60, 160, 480, 1600 by rarity). There is no forge on the page or route yet. |
+| **Crafted** | Built: the forge. `Source::Forge` costs the item's `forge` price in Materials (60, 160, 480, 1600 by rarity), legendaries included. `POST /api/forge {item}`; the Inventory window's Forge lists each glow with its rarity, price and whether it is owned. |
 | **Bought** | Hook only: `Source::Shop` is allowed for items marked `shop`, and never for a legendary. Its price is zero and there is no route, because there is no shop and no paid currency (ADR 0087). |
-| **Applied** | Built as wearing (above). A weapon is a class's hand, because there are no weapon items. |
+| **Applied** | Built as wearing (above). A weapon is a class's hand, because there are no weapon items. The Inventory window's Weapon glows section picks a glow, or none, for each hand of the class being played. |
 
 ## What is missing
 
-1. **The page does not choose or send glows yet.** The client reads `"glows": {"main", "off"}` in each fighter's render spec (`appearance.rs`), but the page never writes it. The page has no picker. Today only `?glow=<id>` (or `?glow=<right>,<left>`) in the browser, and `ARENA_GLOW` natively, show a glow, on your own fighter in practice.
-2. **Other players do not see it.** A worn glow should travel with the look (`WireAppearance.groups` as `glow-main` and `glow-off`). The world relays a look as the client says it is, so the door should put worn glows into the ticket and the world should strip unowned ones.
-3. **No forge or shop routes and no screens.** No route calls `acquire` yet. The shop needs a paid currency and a payment provider: a separate decision.
+1. **Other players do not see it.** Your own fighter wears your glows everywhere: the page reads them from the inventory when you log in and puts them in your render spec, as `{"<class id>.<hand>": id}`, and the client picks the class you play. Everyone else's fighter shows none. Showing them needs a protocol change, and another branch is moving the protocol to 50, so it waits. The design:
+   - a worn glow travels with the look (`WireAppearance.groups`, as `glow-main` and `glow-off`, for the class the seat plays);
+   - the world relays a look as the client sends it, so the door signs the worn glows into the ticket and the world strips any it did not sign.
+2. **No shop.** `Source::Shop` exists, but there is no route and no screen. It needs a paid currency and a payment provider: a separate decision.
+3. **Your own glow, before the inventory is read.** It shows a moment after logging in. A guest has none.
 4. **Only class weapons.** Weapon items, skins or transmogs would change "a weapon" from a class hand to an owned item. `worn_glows.weapon` is text, so that can move.
 5. **The halo does not light the world.** WebGL2 keeps one light (ADR 0067), so there is no point light on the blade.
 
-## Decisions for the user
+## The user's decisions (2026-12-21)
 
-- Which sources come first after drops: the forge (Materials only, buildable now) or the shop (needs a currency).
-- The rarity names (Uncommon, Rare, Epic, Legendary are the economy's) and the glow names.
-- Per weapon (built) or one glow per character.
-- Whether a legendary glow may ever be crafted, or only won (now it may be crafted at 1600 Materials).
-- The forge prices.
+1. **Both the forge and the shop, eventually; the forge first.** The forge is built. The shop waits for a currency.
+2. **The names stay:** the economy's rarity names, and Ember Temper, Rime Whisper, Crimson Oath and Hollow Star.
+3. **One glow per weapon**, as built: each hand of each class wears its own.
+4. **Legendaries can be crafted**, at 60, 160, 480 and 1,600 Materials from uncommon to legendary.
 
 ## Consequences
 
@@ -82,4 +83,9 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
   - forge prices rise with rarity and no legendary is sold;
   - weapon slots parse;
   - the store forges once, refuses when too poor or already owned, wears only owned glows, and forgets them on delete;
-  - the page reads the `weapon_glow` kind and worn glows strictly.
+  - the door lists the forge with prices and refuses: too poor, not craftable, unknown, malformed, logged out, wrong origin; and a glow not owned, a weapon that is not a hand, a dye;
+  - a fighter wears the glow its own class wears, and `?glow=` overrides only the player's;
+  - the page reads the `weapon_glow` kind, worn glows and the forge strictly;
+  - the forge screen forges, shows what was made and the Materials left, and words refusals;
+  - the picker offers each hand of the class played (one for the Gladiator, none for a caster), sends the choice, and the engine's spec carries it.
+- Stills of the Inventory window (headless Chromium over a fixture door; no game, no Playwright).

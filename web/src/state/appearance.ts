@@ -8,6 +8,7 @@ import {
   type Kit,
 } from "../domain/appearance";
 import { createStore } from "./store";
+import { inventory } from "./inventory";
 import { pendingBinding } from "./binding-capture";
 import { customLobbyVisible, customizing, prematch, setPanel } from "./session";
 
@@ -76,6 +77,7 @@ let cache: {
   look: Appearance;
   remote: (Appearance | null)[] | null;
   live: boolean;
+  glows: Record<string, string> | undefined;
   revision: number;
   json: string;
 } | null = null;
@@ -85,24 +87,30 @@ export function readAppearance(): unknown[] {
   const look = appearance.get();
   const remote = remoteAppearances.get();
   const live = ownLookLive.get();
+  // The weapon glows the account wears (ADR 0150), by `<class id>.<hand>`:
+  // the engine picks its fighter's class. Only the player's own fighter.
+  const glows = inventory.get().inventory?.glows;
   if (
     !cache ||
     cache.kits !== kits ||
     cache.look !== look ||
     cache.remote !== remote ||
-    cache.live !== live
+    cache.live !== live ||
+    cache.glows !== glows
   ) {
     if (!practiceCache || practiceCache.kits !== kits) {
       practiceCache = { kits, looks: practiceAppearances(kits) };
     }
-    const specs = resolveRosterSpecs(kits, look, practiceCache.looks, remote, live);
+    const specs: object[] = resolveRosterSpecs(kits, look, practiceCache.looks, remote, live);
     if (!specs.length) return [];
+    if (glows && Object.keys(glows).length) specs[0] = { ...specs[0], glows };
     // Keep top-level actor 0 fields alongside `specs` for backwards compatibility.
     cache = {
       kits,
       look,
       remote,
       live,
+      glows,
       revision: ++revision,
       json: JSON.stringify({ ...specs[0], specs }),
     };

@@ -554,7 +554,13 @@ it("the in-game Inventory window shows ranked standings, level, currencies, item
   const headings = within(dialog())
     .getAllByRole("heading", { level: 3 })
     .map((h) => h.textContent);
-  expect(headings).toEqual(["Ranked · Preseason", "Epic (1)", "Common (1)"]);
+  // The weapon glow picker follows the items (ADR 0150); this door has no forge.
+  expect(headings).toEqual([
+    "Ranked · Preseason",
+    "Epic (1)",
+    "Common (1)",
+    "Weapon glows · Gladiator",
+  ]);
   expect(within(dialog()).getByText("Quell: Frostbind").closest("section")?.className).toContain(
     "rarity-epic",
   );

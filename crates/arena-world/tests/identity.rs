@@ -2281,3 +2281,144 @@ async fn ranked_takes_accounts_rates_them_and_locks_out_a_leaver() {
         );
     }
 }
+
+/// `POST` `path` with a JSON `body`, with our Origin unless `origin` is off.
+async fn post_json(
+    addr: SocketAddr,
+    cookie: Option<&str>,
+    path: &str,
+    body: &str,
+    origin: bool,
+) -> (u16, serde_json::Value) {
+    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let cookie = cookie
+        .map(|cookie| format!("Cookie: __Host-arena_session={cookie}\r\n"))
+        .unwrap_or_default();
+    let origin = if origin { ORIGIN } else { "" };
+    let request = format!(
+        "POST {path} HTTP/1.1\r\nHost: test\r\n{cookie}{origin}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).await.unwrap();
+    let status = response[9..12].parse().unwrap();
+    let json = response.split_once("\r\n\r\n").unwrap().1;
+    (
+        status,
+        serde_json::from_str(json).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// The forge and the glows at the door (ADR 0150): what it makes and for
+/// how much, and every refusal. Making and wearing one with Materials to
+/// spend is the economy store's own test.
+#[tokio::test]
+async fn the_forge_lists_its_glows_and_refuses_the_poor_the_unknown_and_the_unmade() {
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let economy = test_database().await.unwrap();
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| {
+            config.auth_burst = 100;
+            config.economy = Some(economy);
+        },
+    )
+    .await;
+    let addr = door.addr;
+    let erin = log_in_as(addr, &fake, "erin").await;
+    assert_eq!(choose(addr, &erin, "erinx").await.0, 200);
+    let reply = request(
+        addr,
+        "GET",
+        "/api/inventory",
+        &format!("Cookie: __Host-arena_session={erin}\r\n"),
+    )
+    .await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let inventory: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(inventory["glows"], serde_json::json!({}));
+    let forge = inventory["forge"].as_array().unwrap();
+    let prices: Vec<(&str, &str, u64)> = forge
+        .iter()
+        .map(|item| {
+            assert_eq!(item["kind"], "weapon_glow");
+            (
+                item["id"].as_str().unwrap(),
+                item["rarity"].as_str().unwrap(),
+                item["materials"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        prices,
+        [
+            ("glow-ember-temper", "uncommon", 60),
+            ("glow-rime-whisper", "rare", 160),
+            ("glow-crimson-oath", "epic", 480),
+            ("glow-hollow-star", "legendary", 1600),
+        ]
+    );
+    let craft = |body: &'static str| {
+        let erin = erin.clone();
+        async move { post_json(addr, Some(&erin), "/api/forge", body, true).await }
+    };
+    let refused = |(status, body): (u16, serde_json::Value)| (status, body["error"].clone());
+    assert_eq!(
+        refused(craft(r#"{"item":"glow-crimson-oath"}"#).await),
+        (409, "too_poor".into())
+    );
+    assert_eq!(
+        refused(craft(r#"{"item":"dye-moss"}"#).await),
+        (422, "not_craftable".into())
+    );
+    assert_eq!(
+        refused(craft(r#"{"item":"glow-nobody-has"}"#).await),
+        (422, "unknown_item".into())
+    );
+    assert_eq!(
+        refused(craft(r#"{"glow":"glow-crimson-oath"}"#).await),
+        (422, "bad_request".into())
+    );
+    let body = r#"{"item":"glow-ember-temper"}"#;
+    assert_eq!(post_json(addr, None, "/api/forge", body, true).await.0, 401);
+    assert_eq!(
+        post_json(addr, Some(&erin), "/api/forge", body, false)
+            .await
+            .0,
+        403
+    );
+    // A glow not owned is not worn; a weapon must be a class's hand.
+    let wear = |body: &'static str| {
+        let erin = erin.clone();
+        async move { refused(post_json(addr, Some(&erin), "/api/glows", body, true).await) }
+    };
+    assert_eq!(
+        wear(r#"{"weapon":"nightblade.main","glow":"glow-ember-temper"}"#).await,
+        (403, "not_owned".into())
+    );
+    assert_eq!(
+        wear(r#"{"weapon":"nightblade","glow":"glow-ember-temper"}"#).await,
+        (422, "no_such_weapon".into())
+    );
+    assert_eq!(
+        wear(r#"{"weapon":"nightblade.main","glow":"dye-moss"}"#).await,
+        (422, "not_a_glow".into())
+    );
+    // Taking off what is not worn is fine.
+    let (status, _) = post_json(
+        addr,
+        Some(&erin),
+        "/api/glows",
+        r#"{"weapon":"nightblade.main","glow":null}"#,
+        true,
+    )
+    .await;
+    assert_eq!(status, 200);
+    door.stop().await.unwrap();
+}

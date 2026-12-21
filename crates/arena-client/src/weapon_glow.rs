@@ -17,6 +17,7 @@
 //! mirror) or hidden shows none. Presentation only: no combat rules.
 use std::collections::HashMap;
 
+use arena_sim::classes::Class;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
@@ -223,18 +224,23 @@ fn wanted(
     registry: &Registry,
     trying: &Trying,
     desired: &Desired,
+    practice: &Practice,
     actor: usize,
     side: Hand,
 ) -> Option<u16> {
-    let hand = match side {
-        Hand::Right => 0,
-        Hand::Left => 1,
-    };
-    let tried = (actor == 0).then(|| trying.0[hand].as_deref()).flatten();
-    let own = desired
+    let off = side == Hand::Left;
+    let tried = (actor == 0)
+        .then(|| trying.0[usize::from(off)].as_deref())
+        .flatten();
+    let class = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .map_or(Class::DEFAULT, |fighter| fighter.class);
+    let worn = desired
         .spec_for(actor)
-        .and_then(|spec| spec.glows[hand].as_deref());
-    registry.glow_named(tried.or(own)?)
+        .and_then(|spec| spec.glow(class, off));
+    registry.glow_named(tried.or(worn)?)
 }
 
 /// Gives each held weapon the glow its fighter wears: twins on its meshes
@@ -244,6 +250,7 @@ pub(crate) fn dress(
     mut commands: Commands,
     trying: Res<Trying>,
     desired: Res<Desired>,
+    practice: Res<Practice>,
     mut glows: ResMut<Glows>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut made: ResMut<Assets<GlowMaterial>>,
@@ -254,7 +261,14 @@ pub(crate) fn dress(
 ) {
     let registry = Registry::embedded();
     for (entity, weapon, glowing) in &mut weapons {
-        let wanted = wanted(registry, &trying, &desired, weapon.actor(), weapon.side());
+        let wanted = wanted(
+            registry,
+            &trying,
+            &desired,
+            &practice,
+            weapon.actor(),
+            weapon.side(),
+        );
         let mut glowing = match (glowing, wanted) {
             (Some(glowing), Some(glow)) if glowing.glow == glow && glowing.dressed => {
                 // A reloaded file may have changed how it shines.
@@ -722,6 +736,54 @@ mod tests {
     }
 
     #[test]
+    fn a_fighter_wears_the_glow_its_class_wears_and_trying_one_on_wins() {
+        let registry = Registry::embedded();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        let layout = arena_map::colosseum().layout;
+        let blade = Class::from_id("nightblade").unwrap();
+        let sword = Class::from_id("gladiator").unwrap();
+        practice.arena = arena_sim::arena::Arena::seated(layout, &[blade, sword]).unwrap();
+        let spec = crate::appearance::Spec::parse(
+            r#"{"kit":{"id":"k","path":"characters/k.glb","sole":0.0,"scale":1.0},"parts":[],
+                "materials":[],"morph":null,
+                "glows":{"nightblade.main":"glow-crimson-oath","nightblade.off":"glow-rime-whisper",
+                         "gladiator.main":"glow-hollow-star"}}"#,
+        )
+        .unwrap();
+        let mut desired = Desired::default();
+        desired.set_roster([Some(spec.clone()), Some(spec)]);
+        let none = Trying::default();
+        let named = |id: &str| registry.glow_named(id);
+        // Each fighter's own class picks from the same worn list.
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 0, Hand::Right),
+            named("glow-crimson-oath")
+        );
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 0, Hand::Left),
+            named("glow-rime-whisper")
+        );
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 1, Hand::Right),
+            named("glow-hollow-star")
+        );
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 1, Hand::Left),
+            None
+        );
+        // `?glow=` overrides the player's own, and only theirs.
+        let trying = Trying::parse("glow-ember-temper");
+        assert_eq!(
+            wanted(registry, &trying, &desired, &practice, 0, Hand::Right),
+            named("glow-ember-temper")
+        );
+        assert_eq!(
+            wanted(registry, &trying, &desired, &practice, 1, Hand::Right),
+            named("glow-hollow-star")
+        );
+    }
+
+    #[test]
     fn a_glow_tried_on_names_both_hands_or_each() {
         let both = Trying::parse("glow-crimson-oath");
         assert_eq!(both.0[0].as_deref(), Some("glow-crimson-oath"));
@@ -738,16 +800,20 @@ mod tests {
         let registry = Registry::embedded();
         assert!(registry.glows().len() >= 4);
         let desired = Desired::default();
+        let practice = Practice::new(&arena_map::colosseum(), 1);
         for (index, glow) in registry.glows().iter().enumerate() {
             assert_eq!(registry.glow_named(&glow.id), Some(index as u16));
             let trying = Trying::parse(&glow.id);
             for side in [Hand::Right, Hand::Left] {
                 assert_eq!(
-                    wanted(registry, &trying, &desired, 0, side),
+                    wanted(registry, &trying, &desired, &practice, 0, side),
                     Some(index as u16)
                 );
                 // Another fighter does not wear what the player tries on.
-                assert_eq!(wanted(registry, &trying, &desired, 1, side), None);
+                assert_eq!(
+                    wanted(registry, &trying, &desired, &practice, 1, side),
+                    None
+                );
             }
         }
         assert_eq!(registry.glow_named("glow-nobody-has"), None);

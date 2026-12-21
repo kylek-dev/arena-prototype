@@ -73,9 +73,13 @@ export type Inventory = {
   /** The weapon glow worn on each weapon (`<class id>.main` or `.off`),
    * ADR 0150. */
   glows: Record<string, string>;
+  /** What the forge makes, with its price in Materials (ADR 0150). */
+  forge: ForgeItem[];
 };
+export type ForgeItem = Item & { materials: number };
+export type Hand = "main" | "off";
 
-const WEAPON = /^[a-z][a-z0-9-]{0,31}\.(main|off)$/;
+const WEAPON = /^[a-z][a-z0-9_]{0,31}\.(main|off)$/;
 const GLOW = /^glow-[a-z0-9-]{1,58}$/;
 
 /** The worn glows; `{}` when absent (an older door), `null` when malformed. */
@@ -204,7 +208,16 @@ export function parseInventory(raw: unknown): Inventory | null {
   const wallet = parseWallet(v.wallet);
   const odds = parseOdds(v.odds);
   const glows = parseGlows(v.glows);
-  if (!level || !wallet || !odds || !glows || !count(v.experience) || !count(v.catalogue_size))
+  const forge = parseForge(v.forge);
+  if (
+    !level ||
+    !wallet ||
+    !odds ||
+    !glows ||
+    !forge ||
+    !count(v.experience) ||
+    !count(v.catalogue_size)
+  )
     return null;
   const items: Inventory["items"] = [];
   for (const raw of v.items) {
@@ -221,8 +234,70 @@ export function parseInventory(raw: unknown): Inventory | null {
     catalogueSize: v.catalogue_size,
     odds,
     glows,
+    forge,
   };
 }
+
+/** The forge's list; `[]` when absent (an older door), `null` when malformed. */
+function parseForge(raw: unknown): ForgeItem[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > 1_000) return null;
+  const items: ForgeItem[] = [];
+  for (const entry of raw) {
+    const item = parseItem(entry);
+    const materials = object(entry)?.materials;
+    if (!item || !count(materials) || materials === 0) return null;
+    items.push({ ...item, materials });
+  }
+  return items;
+}
+
+/** `POST /api/forge`'s answer: the item made and the wallets after. */
+export function parseCrafted(raw: unknown): { item: Item; wallet: Wallet } | null {
+  const v = object(raw);
+  const item = parseItem(v?.item);
+  const wallet = parseWallet(v?.wallet);
+  return item && wallet ? { item, wallet } : null;
+}
+
+/** A forge item as a row shows it: owned, affordable, or how far short. */
+export function forgeRow(
+  item: ForgeItem,
+  owned: ReadonlySet<string>,
+  materials: number,
+): { state: "owned" | "ready" | "short"; text: string; short?: number } {
+  const price = `${item.materials.toLocaleString("en-US")} Materials`;
+  if (owned.has(item.id)) return { state: "owned", text: price };
+  if (materials >= item.materials) return { state: "ready", text: price };
+  return { state: "short", text: price, short: item.materials - materials };
+}
+
+const REFUSALS: Record<string, string> = {
+  too_poor: "Not enough Materials.",
+  already_owned: "You own it already.",
+  not_craftable: "The forge does not make that.",
+  unknown_item: "That item no longer exists.",
+  not_owned: "You do not own that glow.",
+  no_such_weapon: "That class holds no such weapon.",
+  not_a_glow: "That is not a weapon glow.",
+  not_logged_in: "Log in to use the forge and wear glows.",
+  rate_limited: "Too many requests. Try again in a moment.",
+  offline: "The server could not be reached.",
+};
+/** What a refused forge or glow request means to the player. */
+export const refusalText = (code: string | null) =>
+  (code && REFUSALS[code]) ?? "That did not work. Try again.";
+
+/** The weapon key a glow is worn on (`<class id>.<hand>`). */
+export const weaponKey = (classId: string, hand: Hand) => `${classId}.${hand}`;
+/** The owned weapon glows, by name. */
+export const ownedGlows = (items: readonly Item[]) =>
+  items
+    .filter((item) => item.kind === "weapon_glow")
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+/** The hand's name as the picker labels it. */
+export const handName = (hand: Hand, hands: readonly Hand[]) =>
+  hands.length === 1 ? "Weapon" : hand === "main" ? "Right hand" : "Left hand";
 
 export const rarityName = (rarity: Rarity) => RARITY_NAMES[rarity];
 export const kindName = (kind: ItemKind) => KINDS[kind];

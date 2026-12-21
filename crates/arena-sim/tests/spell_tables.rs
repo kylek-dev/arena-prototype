@@ -1457,8 +1457,21 @@ fn table(data: &CombatData) -> String {
     out.push_str(
         "/** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */\nexport const CLASSES = [\n",
     );
+    // The hands a class holds a weapon in come from the client's visuals
+    // (ADR 0127): the page offers a glow for each (ADR 0150).
+    let visuals: toml::Table =
+        toml::from_str(include_str!("../../../assets/data/visuals.toml")).unwrap();
+    let held = |id: &str| -> Vec<String> {
+        let class = visuals.get("classes").and_then(|classes| classes.get(id));
+        [("weapon", "main"), ("weapon_left", "off")]
+            .into_iter()
+            .filter(|(key, _)| class.and_then(|class| class.get(*key)).is_some())
+            .map(|(_, hand)| quote(hand))
+            .collect()
+    };
     for class in Class::ALL {
         let file = data.class_of(class).expect("the data defines every class");
+        let hands = held(&file.id);
         let includes: Vec<_> = file.includes.iter().map(|id| quote(id)).collect();
         let include_tags: Vec<_> = file.include_tags.iter().map(|tag| quote(tag)).collect();
         let kit: Vec<_> = data
@@ -1492,11 +1505,12 @@ fn table(data: &CombatData) -> String {
         }
         let _ = writeln!(
             out,
-            "    ],\n    includes: [{}],\n    includeTags: [{}],\n    kit: [{}],\n    attack: {},\n    passives: [{}],",
+            "    ],\n    includes: [{}],\n    includeTags: [{}],\n    kit: [{}],\n    attack: {},\n    hands: [{}],\n    passives: [{}],",
             includes.join(", "),
             include_tags.join(", "),
             kit.join(", "),
             attack_row(file.attack.as_ref()),
+            hands.join(", "),
             passive_rows(data, file),
         );
         out.push_str(&guide_row(&file.guide));
@@ -2339,6 +2353,9 @@ export type ClassRow = {{
   /** What its attack input does (ADR 0125): its weapon swings, or its
    * basic spell is cast; `null` for a class whose data does not say yet. */
   readonly attack: AttackRow | null;
+  /** The hands it holds a weapon in (ADR 0127), each of which may wear a
+   * weapon glow (ADR 0150): `main` the right, `off` the left. */
+  readonly hands: readonly (\"main\" | \"off\")[];
   /** Its passives (ADR 0098), those of the classes it includes first. */
   readonly passives: readonly PassiveRow[];
   /** Its in-game guide (ADR 0124). */

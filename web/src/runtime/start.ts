@@ -1,3 +1,4 @@
+import { clearInventory, loadInventory } from "../state/inventory";
 import { adaptSnapshot, needsImmediateDelivery } from "../bridge/snapshot";
 import { loadEngine } from "../bridge/loader";
 import { readGraphics } from "../state/graphics";
@@ -108,6 +109,18 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const friends = browserFriends();
   friendsService.set(friends);
   const stopSocial = followAccount(account, queue, friends, browserSocial());
+  // The weapon glows the account wears show on its fighter (ADR 0150):
+  // read the inventory on logging in, forget it on logging out.
+  let inventoryOf: string | null = null;
+  const followInventory = () => {
+    const who = account.state.get().me?.account ?? null;
+    if (who === inventoryOf) return;
+    inventoryOf = who;
+    if (who === null) clearInventory();
+    else void loadInventory();
+  };
+  const stopInventory = account.state.subscribe(followInventory);
+  followInventory();
   const stopSystem = installSystemEvents(queue, friends, engine, link.state);
   void account.refresh();
   const stopPartyLinks = installPartyLinks(queue);
@@ -216,6 +229,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     matchQueue.set(null);
     stopSystem();
     stopSocial();
+    stopInventory();
     stopAccount();
     accountService.set(null);
     friendsService.set(null);
