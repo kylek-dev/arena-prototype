@@ -211,6 +211,34 @@ class KitTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     k.prebuilt(out, source)
 
+    def test_a_kit_made_from_another_shares_its_clips_and_ships_its_texture_variants(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source, out, casting = Path(temp) / 'source', Path(temp) / 'out', Path(temp) / 'casting'
+            out.mkdir()
+            casting.mkdir()
+            entry = {'id': 'undead-male', 'ancestry': 'undead', 'body': 'male', 'sole': 0.0,
+                     'path': 'characters/kits/undead-male.glb', 'regions': [], 'groups': {},
+                     'materials': {'Skin': {'variants': [
+                         {'id': 'ashen', 'label': 'Ashen',
+                          'texture': 'characters/kits/textures/undead-male-skin-ashen.jpg'}]}},
+                     'clips': 'human-male'}
+            folder = source / 'undead-male'
+            (folder / 'textures').mkdir(parents=True)
+            (folder / 'kit.json').write_text(json.dumps(entry))
+            (folder / 'undead-male.glb').write_bytes(k.share_textures.write_glb({'asset': {'version': '2.0'}}, b''))
+            (folder / 'textures' / 'undead-male-skin-ashen.jpg').write_bytes(b'ashen')
+            weapons = Path(temp) / 'weapons'
+            weapons.mkdir()
+            libraries = ((casting, ('Cast',)), (weapons, ('Slash',)))
+            (casting / 'undead-male.glb').write_bytes(b'its own, never read')
+            shipped = k.prebuilt(out, source, libraries)
+            self.assertEqual(shipped, [{**{k_: v for k_, v in entry.items() if k_ != 'clips'}, 'scale': k.SCALE}])
+            self.assertEqual((out / 'textures' / 'undead-male-skin-ashen.jpg').read_bytes(), b'ashen')
+            # The donor's libraries are the ones looked for: one of two present is an error naming it.
+            (casting / 'human-male.glb').write_bytes(b'clips')
+            with self.assertRaisesRegex(ValueError, 'human-male.glb is missing'):
+                k.prebuilt(out, source, libraries)
+
     def test_browser_kits_load_their_images_as_files_not_one_long_decode(self):
         jpeg, png = b'\xff\xd8kit colour\xff\xd9', b'\x89PNG\r\n\x1a\nkit brows'
         positions = struct.pack('<9f', 0, 0, 0, 1, 0, 0, 0, 1, 0)

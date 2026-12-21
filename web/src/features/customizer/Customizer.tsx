@@ -13,6 +13,7 @@ import {
   selectKit,
   skinTones,
   tintsEyes,
+  tintsSkin,
   type Appearance,
   type Group,
   type Kit,
@@ -23,6 +24,7 @@ import {
   appearanceSaveError,
   characterKits,
   customizerVisible,
+  PREVIEW_PITCH_LIMIT,
   preview,
   updateAppearance,
 } from "../../state/appearance";
@@ -132,7 +134,8 @@ const setGroup = (look: Appearance, group: Group, id: string): Appearance => ({
 function variantChoices(kit: Kit, material: string) {
   return (kit.materials[material]?.variants ?? []).map((v, i) => ({
     id: v.id,
-    label: variantName(material, i, v.label),
+    // The undead's complexions are named; the other kits' skins are numbered shades.
+    label: kit.ancestry === "undead" ? v.label : variantName(material, i, v.label),
   }));
 }
 
@@ -154,17 +157,22 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
       {ancestries.length > 1 && (
         <Choices
           label="Ancestry"
-          options={ancestries.map((id) => ({ id, label: ancestryNames[id] ?? id }))}
+          options={ancestries.map((id) => ({
+            id,
+            label: ancestryNames[id] ?? id,
+          }))}
           value={kit.ancestry}
           onChange={(ancestry) => set({ ...look, ancestry })}
         />
       )}
-      <Swatches
-        label="Skin tone"
-        options={skinTones}
-        value={look.skinTone}
-        onChange={(skinTone) => set({ ...look, skinTone })}
-      />
+      {tintsSkin(kit) && (
+        <Swatches
+          label="Skin tone"
+          options={skinTones}
+          value={look.skinTone}
+          onChange={(skinTone) => set({ ...look, skinTone })}
+        />
+      )}
       {skin.length > 1 && (
         <Choices
           label={kit.ancestry === "human" ? "Underwear" : "Complexion"}
@@ -209,7 +217,10 @@ function HeadTab({ kit, look, set }: TabProps) {
             <Choices
               key={group}
               label={groupLabels[group]}
-              options={kit.groups[group].map((o) => ({ id: o.id, label: optionName(kit, o) }))}
+              options={kit.groups[group].map((o) => ({
+                id: o.id,
+                label: optionName(kit, o),
+              }))}
               value={chosen(kit, look, group)?.id}
               onChange={(id) => set(setGroup(look, group, id))}
             />
@@ -256,7 +267,7 @@ function HeadTab({ kit, look, set }: TabProps) {
       )}
       {!tintedEyes && eyes.length > 0 && (
         <Choices
-          label="Eyes"
+          label={kit.ancestry === "undead" ? "Eye glow" : "Eyes"}
           options={eyes}
           value={chosenVariant(kit, look, "Eyes")?.id}
           onChange={(eyes) => set({ ...look, eyes })}
@@ -314,7 +325,10 @@ function OutfitTab({ kit, look, set }: TabProps) {
         <Choices
           key={slot}
           label={groupLabels[slot]}
-          options={kit.groups[slot].map((o) => ({ id: o.id, label: optionName(kit, o) }))}
+          options={kit.groups[slot].map((o) => ({
+            id: o.id,
+            label: optionName(kit, o),
+          }))}
           value={chosen(kit, look, slot)?.id}
           onChange={(id) => set(setGroup(look, slot, id))}
         />
@@ -332,9 +346,15 @@ function OutfitTab({ kit, look, set }: TabProps) {
   );
 }
 
-/** Drag to turn the character, wheel to zoom; view controls float over it. */
+/** Drag to orbit the character as the ordinary camera does (across turns,
+ * up and down tilts), wheel to zoom; view controls float over it. */
 export function Stage() {
-  const drag = useRef<{ x: number; yaw: number } | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    yaw: number;
+    pitch: number;
+  } | null>(null);
   const view = useStore(preview, (v) => v);
   const status = useStore(engine, (s) => s?.character.status);
   return (
@@ -345,13 +365,18 @@ export function Stage() {
         // No text selection or native drag-and-drop: either makes the browser cancel the pointer mid-turn.
         e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { x: e.clientX, yaw: preview.get().yaw };
+        const { yaw, pitch } = preview.get();
+        drag.current = { x: e.clientX, y: e.clientY ?? 0, yaw, pitch };
       }}
       onPointerMove={(e: PointerEvent) => {
         if (!drag.current) return;
+        // Dragging down lifts the eye to look down, as the ordinary orbit's
+        // 0.004 rad per pixel does.
+        const pitch = drag.current.pitch + ((e.clientY ?? 0) - drag.current.y) * 0.004;
         preview.set({
           ...preview.get(),
           yaw: drag.current.yaw + (e.clientX - drag.current.x) * 0.01,
+          pitch: Math.min(PREVIEW_PITCH_LIMIT, Math.max(-PREVIEW_PITCH_LIMIT, pitch)),
         });
       }}
       onPointerUp={() => {
@@ -417,7 +442,7 @@ export function Stage() {
         </button>
       </div>
       <p className="customizer-hint" aria-hidden="true">
-        Drag to turn · scroll to zoom
+        Drag to turn and tilt · scroll to zoom
       </p>
     </div>
   );

@@ -92,8 +92,9 @@ impl Spec {
                     None | Some(serde_json::Value::Null) => None,
                     Some(t) => {
                         let t = t.as_str()?;
-                        if !t.starts_with("characters/") || t.contains("..") || !t.ends_with(".png")
-                        {
+                        // PNG variants, or JPEG ones (the undead complexions, ADR 0142).
+                        let image = [".png", ".jpg"].iter().any(|ext| t.ends_with(ext));
+                        if !t.starts_with("characters/") || t.contains("..") || !image {
                             return None;
                         }
                         Some(t.to_owned())
@@ -271,6 +272,9 @@ pub struct Preview {
     pub open: bool,
     /// Extra turn around the character, radians.
     pub yaw: f32,
+    /// Camera height angle, radians: positive looks down from above, as the
+    /// ordinary orbit's pitch, and clamped to the same limit.
+    pub pitch: f32,
     /// 0 = full body, 1 = face.
     pub zoom: f32,
     /// Eased zoom actually framed.
@@ -278,13 +282,25 @@ pub struct Preview {
 }
 
 impl Preview {
+    /// The default view's lift, a touch above level.
+    pub const LEVEL_PITCH: f32 = 0.08;
+
     // Called by the browser bridge and tests; native builds read a stub.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    pub fn from_values(open: Option<f64>, yaw: Option<f64>, zoom: Option<f64>) -> Self {
+    pub fn from_values(
+        open: Option<f64>,
+        yaw: Option<f64>,
+        zoom: Option<f64>,
+        pitch: Option<f64>,
+    ) -> Self {
         let finite = |v: Option<f64>| v.filter(|n| n.is_finite()).map(|n| n as f32);
         Self {
             open: open == Some(1.0),
             yaw: finite(yaw).unwrap_or(0.0),
+            // Older shells send no pitch: the slight lift they always had.
+            pitch: finite(pitch)
+                .unwrap_or(Self::LEVEL_PITCH)
+                .clamp(-crate::camera::PITCH_LIMIT, crate::camera::PITCH_LIMIT),
             zoom: finite(zoom).unwrap_or(0.0).clamp(0.0, 1.0),
             shown_zoom: 0.0,
         }
@@ -675,7 +691,12 @@ fn overridden(
     let base = material.base_color.to_srgba();
     material.base_color = Color::srgba(base.red * r, base.green * g, base.blue * b, base.alpha);
     if let Some(path) = &change.texture {
-        material.base_color_texture = Some(server.load(path.clone()));
+        let texture = server.load(path.clone());
+        // A glowing iris (the undead's eyes) glows in its chosen colour too.
+        if material.emissive_texture.is_some() {
+            material.emissive_texture = Some(texture.clone());
+        }
+        material.base_color_texture = Some(texture);
     }
     material
 }
@@ -737,6 +758,7 @@ mod tests {
             SPEC.replace("characters/kits/human-male.glb", "../secret.glb"),
             SPEC.replace("characters/kits/human-male.glb", "https://x/y.glb"),
             SPEC.replace("eye-blue.png", "../../eye.png"),
+            SPEC.replace("eye-blue.png", "eye-blue.gif"),
             SPEC.replace("[0.8,0.6,0.5]", "[0.8,0.6]"),
             SPEC.replace("1.0656", "0"),
             SPEC.replace("true]", "\"yes\"]"),
@@ -744,6 +766,15 @@ mod tests {
         ] {
             assert_eq!(Spec::parse(&bad), None, "{bad}");
         }
+        // The undead complexions are JPEG (ADR 0142): a roster with one must not be refused whole,
+        // which left every fighter on the procedural fallback.
+        let complexion = SPEC.replace("eye-blue.png", "meshy-undead-male-skin-frost.jpg");
+        assert_eq!(
+            Spec::parse(&complexion).unwrap().materials[1]
+                .texture
+                .as_deref(),
+            Some("characters/kits/textures/meshy-undead-male-skin-frost.jpg")
+        );
         let morph = SPEC.replace(
             "\"morph\":null",
             "\"morph\":{\"node\":\"Body_Full\",\"weight\":4}",
@@ -803,10 +834,14 @@ mod tests {
 
     #[test]
     fn preview_values_are_bounded_and_framing_zooms_toward_the_face() {
-        let closed = Preview::from_values(None, Some(f64::NAN), None);
+        let closed = Preview::from_values(None, Some(f64::NAN), None, None);
         assert!(!closed.open && closed.yaw == 0.0);
-        let mut open = Preview::from_values(Some(1.0), Some(0.5), Some(7.0));
+        assert_eq!(closed.pitch, Preview::LEVEL_PITCH);
+        let mut open = Preview::from_values(Some(1.0), Some(0.5), Some(7.0), Some(9.0));
         assert!(open.open && open.zoom == 1.0);
+        assert_eq!(open.pitch, crate::camera::PITCH_LIMIT);
+        let below = Preview::from_values(Some(1.0), None, None, Some(-9.0));
+        assert_eq!(below.pitch, -crate::camera::PITCH_LIMIT);
         let body = open.framing();
         open.shown_zoom = 1.0;
         let face = open.framing();
@@ -828,8 +863,16 @@ mod tests {
         let srgb = skin.base_color.to_srgba();
         assert!((srgb.red - 0.8).abs() < 1e-4 && (srgb.blue - 0.5).abs() < 1e-4);
         assert!(skin.base_color_texture.is_none());
-        let eyes = overridden(source, &spec.materials[1], &server);
+        let eyes = overridden(source.clone(), &spec.materials[1], &server);
         assert!(eyes.base_color_texture.is_some());
+        assert!(eyes.emissive_texture.is_none());
+        // A glowing iris's glow takes the chosen texture with its colour.
+        let glowing = StandardMaterial {
+            emissive_texture: Some(Handle::default()),
+            ..source
+        };
+        let eyes = overridden(glowing, &spec.materials[1], &server);
+        assert_eq!(eyes.emissive_texture, eyes.base_color_texture);
     }
 
     #[test]
