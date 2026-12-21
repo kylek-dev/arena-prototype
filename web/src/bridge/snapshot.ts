@@ -82,6 +82,9 @@ export type Snapshot = {
    * aiming. Escape ends aiming before it opens anything. */
   aiming?: { spell: SpellKey; placeable: boolean | null } | null;
   nameplates?: NameplateProjection[];
+  /** Where the player's own plate would stand, for their own name over
+   * their head (ADR 0151); `null` when off screen or spectating. */
+  ownPlate?: { x: number; y: number } | null;
   combatText?: CombatTextProjection[];
   /** Recent cast endings; absent from older clients. */
   castEnds?: CastEnd[];
@@ -856,6 +859,12 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       }
     }
   }
+  if (r.ownPlate !== undefined && r.ownPlate !== null) {
+    const own = r.ownPlate as { x?: unknown; y?: unknown };
+    const inside = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
+    if (typeof own !== "object" || !inside(own.x) || !inside(own.y) || r.spectating === true)
+      throw new Error("Invalid own plate projection");
+  }
   if (!isAmount(maxHealth) || maxHealth < 1) throw new Error("Invalid maximum health");
   // The page-level limits are the player's class's (older engines send no
   // class and size every unit by them).
@@ -1079,6 +1088,9 @@ declare global {
       onHandles?: (handles: unknown) => void;
       /** Relayed `{admin}` tags per local actor, or `null`. */
       onTags?: (tags: unknown) => void;
+      /** Relayed display names, titles and weapon glows per local actor
+       * (ADR 0151), or `null`. */
+      onCosmetics?: (cosmetics: unknown) => void;
       onState: (state: unknown) => void;
       /** The sounds the engine plays and how, once as it starts (ADR 0135). */
       onAudioSetup?: (setup: unknown) => void;

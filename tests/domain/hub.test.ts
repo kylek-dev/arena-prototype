@@ -57,6 +57,13 @@ describe("hub worlds through the door (ADR 0057)", () => {
       });
     }
     expect(parseQueueMessage(JSON.stringify({ type: "hub_left", reason: "x" }))).toBeNull();
+    // A fresh ticket after a display name, title or glow change (ADR 0151).
+    expect(parseQueueMessage(JSON.stringify({ type: "restyle", ticket: "AB01" }))).toEqual({
+      type: "restyle",
+      ticket: "ab01",
+    });
+    for (const bad of ["", "xyz", "abc", "ab".repeat(1281), 7])
+      expect(parseQueueMessage(JSON.stringify({ type: "restyle", ticket: bad }))).toBeNull();
     // The door's own hub messages are gone.
     expect(parseQueueMessage(JSON.stringify({ type: "hub_state", tick: 1 }))).toBeNull();
   });

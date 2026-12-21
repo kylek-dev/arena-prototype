@@ -158,11 +158,15 @@ export function RowMenu({ handle, actions }: { handle: string; actions: Action[]
 
 export function Row({
   handle,
+  name,
   status,
   presence,
   children,
 }: {
   handle: string;
+  /** A display name to show first (ADR 0151, the hub's roster); the
+   * handle then leads the status line, since display names repeat. */
+  name?: string;
   status: string;
   presence?: string;
   children: ReactNode;
@@ -171,8 +175,8 @@ export function Row({
     <li className="friend">
       <span className={`friend-presence ${presence ?? "none"}`} aria-hidden="true" />
       <span className="friend-name">
-        <span className="friend-handle">{handle}</span>
-        <span className="friend-status">{status}</span>
+        <span className="friend-handle">{name ?? handle}</span>
+        <span className="friend-status">{name ? `${handle} · ${status}` : status}</span>
       </span>
       <span className="friend-actions">{children}</span>
     </li>

@@ -7,7 +7,7 @@ import { Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
 import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
-import { visibleNameplates } from "../../domain/units/nameplates";
+import { headNames, headNameText, visibleNameplates } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
 import { shortName, type Entity } from "../../domain/units/selection";
 import { useConfigSelector } from "../../state/config";
@@ -19,6 +19,7 @@ import { openUnitMenu } from "../../state/unit-menu";
 export function Nameplates() {
   const scene = useStore(nameplateScene, (s) => s);
   const preferences = useConfigSelector((c) => c.nameplates);
+  const names = useConfigSelector((c) => c.unitNames);
   const style = useConfigSelector((c) => c.nameplateStyle);
   const uiScale = useConfigSelector((c) => c.uiScale);
   const mode = useStore(interaction, (s) => s);
@@ -77,6 +78,15 @@ export function Nameplates() {
     stackOrder.current = result.order;
     offsets = result.offsets;
   } else stackOrder.current = [];
+  // Names over heads (ADR 0151): on a unit's plate when it has one, else
+  // alone where the plate would stand; the player's own when chosen.
+  const standing = headNames(
+    scene.nameplates ?? [],
+    scene.ownPlate,
+    roster,
+    { names, plates: preferences },
+    spectating,
+  );
   const pressedAny = plates.some((p) => p.pressed);
   const enemy = PLATE_COLORS[style.enemyColor];
   const friend = PLATE_COLORS[style.friendlyColor];
@@ -112,9 +122,20 @@ export function Nameplates() {
             pressed={pressed}
             actor={actor}
             press={press}
+            named={names.others && !summon}
           />
         );
       })}
+      {standing.map(({ key, x, y, text, friendly }) => (
+        <span
+          key={`name-${key}`}
+          className={`head-name ${friendly ? "friendly" : "enemy"}`}
+          aria-hidden="true"
+          style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+        >
+          {text}
+        </span>
+      ))}
     </div>
   );
 }
@@ -140,6 +161,7 @@ function Nameplate({
   pressed,
   actor,
   press,
+  named,
 }: {
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
@@ -154,6 +176,9 @@ function Nameplate({
   pressed: boolean;
   actor: number | null;
   press: RefObject<{ x: number; y: number } | null>;
+  /** The plate carries the unit's name over its head (ADR 0151): its
+   * display name and title, centred, in its side's colour. */
+  named: boolean;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -223,8 +248,9 @@ function Nameplate({
           style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
         />
       )}
-      <span className="nameplate-name" aria-hidden="true">
-        {unit.disconnected ? `${shortName(unit)} · Disconnected` : shortName(unit)}
+      <span className={`nameplate-name${named ? " head-name" : ""}`} aria-hidden="true">
+        {named ? headNameText(unit) : shortName(unit)}
+        {unit.disconnected ? " · Disconnected" : ""}
       </span>
       <UnitCast unitId={unit.id} cast={activeCast} who={unit.name} variant="nameplate" />
       {lockedOut && (

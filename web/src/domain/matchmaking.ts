@@ -4,7 +4,7 @@
 
 import { parseChatLine, type ChatChannel, type ChatLine } from "./chat";
 import { isHandle } from "./handles";
-import { parseTicket, type MatchTicket } from "./network";
+import { isTicketHex, parseTicket, type MatchTicket } from "./network";
 import { parseStanding, type RankStanding } from "./ranked";
 import { type Drop, parseDrop, parseRewarded, type Reward } from "./rewards";
 
@@ -229,6 +229,9 @@ export type QueueMessage =
   /** Out of the hub world: `left`, `match` (a ticket took them) or
    * `renamed` (ask again for a place under the new name). */
   | { type: "hub_left"; reason: "left" | "match" | "renamed" }
+  /** A fresh hub ticket after a display name, title or glow change (ADR
+   * 0151), for the world connection. */
+  | { type: "restyle"; ticket: string }
   | { type: "invite"; invite: Invite }
   | { type: "invite_sent"; to: string }
   | { type: "challenged"; from: string; remainingMs: number }
@@ -332,6 +335,8 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
         return null;
       return { type: "world", instance: v.instance, ticket: { ...ticket, world: true } };
     }
+    case "restyle":
+      return isTicketHex(v.ticket) ? { type: "restyle", ticket: v.ticket.toLowerCase() } : null;
     case "hub_left":
       return v.reason === "left" || v.reason === "match" || v.reason === "renamed"
         ? { type: "hub_left", reason: v.reason }

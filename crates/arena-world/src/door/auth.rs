@@ -1,7 +1,10 @@
 //! Login routes (ADR 0055, `docs/PROTOCOL.md` "Accounts"):
 //!
-//! - `GET /api/auth/me`: `{account, admin, login, handle, rename_at}` for
-//!   this browser.
+//! - `GET /api/auth/me`: `{account, admin, login, handle, rename_at,
+//!   display_name, display_rename_at}` for this browser.
+//! - `POST /api/auth/handle` picks or changes the `Name#1234` handle, and
+//!   `POST /api/auth/display_name` the display name the game world shows
+//!   (ADR 0151).
 //! - `GET /api/auth/login[?sign_up]`: starts a login (state and PKCE in a
 //!   short-lived signed cookie) and redirects to WorkOS's hosted page. It
 //!   is also the dashboard's "initiate login" URI.
@@ -32,7 +35,9 @@ use crate::identity::cookie::{
     set_cookie,
 };
 use crate::identity::cookie_allowed;
-use crate::identity::store::{Account, HandleError, RENAME_EVERY};
+use crate::identity::store::{
+    Account, DISPLAY_RENAME_EVERY, DisplayNameError, HandleError, RENAME_EVERY,
+};
 use crate::ingress;
 use crate::metrics::Metrics;
 use arena_protocol::{Handle, MAX_HANDLE_NUMBER};
@@ -52,6 +57,14 @@ pub struct Me {
     /// `None` when it may now.
     #[serde(default)]
     pub rename_at: Option<u64>,
+    /// The name the game world shows for this player (ADR 0151): the one
+    /// chosen, else the handle's name; `None` before a handle is picked.
+    #[serde(default)]
+    pub display_name: Option<String>,
+    /// When the display name may next change (Unix seconds); `None` when
+    /// it may now.
+    #[serde(default)]
+    pub display_rename_at: Option<u64>,
 }
 
 pub(super) fn no_store(mut response: Response) -> Response {
@@ -132,6 +145,13 @@ pub(super) async fn me(State(door): State<Arc<Door>>, headers: HeaderMap) -> Res
                 .zip(identity)
                 .is_some_and(|(account, identity)| identity.is_admin(account.id)),
             login: identity.is_some(),
+            display_name: account
+                .and_then(|account| account.display_name())
+                .map(|name| name.to_string()),
+            display_rename_at: account
+                .and_then(|account| account.display_renamed)
+                .map(|changed| changed.saturating_add(DISPLAY_RENAME_EVERY))
+                .filter(|at| *at > now),
         })
         .into_response(),
     )
@@ -426,7 +446,10 @@ pub(super) async fn choose_handle(
         .await;
     match chosen {
         Ok(Ok(handle)) => {
-            // Open queue connections show the new handle from now on.
+            // Open queue connections show the new handle from now on, and
+            // the display name that follows it (ADR 0151): restyled first,
+            // so a hub ticket asked for after leaving carries both.
+            super::cosmetics::restyle(&door, account.id).await;
             let _ = door
                 .queue
                 .send(super::queue::Command::Rename {
@@ -441,6 +464,67 @@ pub(super) async fn choose_handle(
         }
         Ok(Err(HandleError::Full)) => refusal(StatusCode::CONFLICT, "name_full", None),
         Ok(Err(HandleError::NoAccount)) => refusal(StatusCode::UNAUTHORIZED, "not_logged_in", None),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ChooseDisplayName {
+    name: String,
+}
+
+/// `POST /api/auth/display_name` `{"name": "Rook"}`: changes the name the
+/// game world shows for the player (ADR 0151). A display name keeps a
+/// handle name's rules (3–16 ASCII letters and digits starting with a
+/// letter, no blocked words) but need not be unique. Answers
+/// `{"display_name": "Rook"}`, or `{"error": code}` with 401 (not logged
+/// in), 403 (origin), 409 (`no_handle`: pick a handle first), 422
+/// (`invalid_name`, `blocked_name`) or 429 (`too_soon`, with `rename_at`).
+pub(super) async fn choose_display_name(
+    State(door): State<Arc<Door>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<ChooseDisplayName>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    if limited(&door, peer, &headers) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(identity) = door.identity.as_ref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !cookie_allowed(&door.config.origins, &headers, true) {
+        return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
+    }
+    let Some(account) = account(&door, &headers, true).await else {
+        return refusal(StatusCode::UNAUTHORIZED, "not_logged_in", None);
+    };
+    if account.handle.is_none() {
+        return refusal(StatusCode::CONFLICT, "no_handle", None);
+    }
+    let Ok(Json(ChooseDisplayName { name })) = body else {
+        return refusal(StatusCode::UNPROCESSABLE_ENTITY, "invalid_name", None);
+    };
+    if let Err(refused) = identity.blocked.check(&name) {
+        return refusal(StatusCode::UNPROCESSABLE_ENTITY, refused.code(), None);
+    }
+    match identity
+        .store
+        .set_display_name(account.id, &name, unix_now())
+        .await
+    {
+        Ok(Ok(chosen)) => {
+            super::cosmetics::restyle(&door, account.id).await;
+            no_store(
+                Json(serde_json::json!({ "display_name": chosen.to_string() })).into_response(),
+            )
+        }
+        Ok(Err(DisplayNameError::TooSoon(at))) => {
+            refusal(StatusCode::TOO_MANY_REQUESTS, "too_soon", Some(at))
+        }
+        Ok(Err(DisplayNameError::NoAccount)) => {
+            refusal(StatusCode::UNAUTHORIZED, "not_logged_in", None)
+        }
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

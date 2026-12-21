@@ -4,7 +4,7 @@
 use arena_protocol::delta::SnapshotDelta;
 use arena_protocol::prediction::Predictor;
 use arena_protocol::{
-    DecodeError, FighterScore, Handle, MAX_SERVER_FRAME, MAX_WORLD_FIGHTERS, Member,
+    Cosmetics, DecodeError, FighterScore, Handle, MAX_SERVER_FRAME, MAX_WORLD_FIGHTERS, Member,
     PROTOCOL_VERSION, RULES_VERSION, ServerMessage, Snapshot, Tags, TickEvent, Welcome, WireCast,
     WireEvent, WireOccupant, WireResult, WireSpell,
 };
@@ -266,6 +266,7 @@ fn the_member_relay_is_checked() {
         handle: Handle::new("Rook7", 42),
         tags: Tags { admin: true },
         appearance: None,
+        cosmetics: Cosmetics::default(),
     };
     assert_eq!(
         decode(ServerMessage::Member(Box::new(member.clone()))),
@@ -350,6 +351,7 @@ fn more_malformed_hub_frames_are_refused() {
         handle: Handle::new("Rook7", 42),
         tags: Tags::default(),
         appearance: None,
+        cosmetics: Cosmetics::default(),
     }))
     .encode();
     // Corrupt the handle's first name byte into a space (not a letter).
@@ -375,6 +377,7 @@ fn more_malformed_hub_frames_are_refused() {
             handle: None,
             tags: Tags::default(),
             appearance: Some(bad_look),
+            cosmetics: Cosmetics::default(),
         }))),
         Err(DecodeError::OverLimit)
     );

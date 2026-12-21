@@ -1,7 +1,8 @@
 //! Rewards and loot at the door (ADR 0090): paying each rewarded account
 //! of a kept match, what the page hears about it, and `GET /api/inventory`;
-//! crafting at the forge, `POST /api/forge`, and wearing a weapon glow,
-//! `POST /api/glows` (ADR 0150).
+//! crafting at the forge, `POST /api/forge`, wearing a weapon glow,
+//! `POST /api/glows` (ADR 0150), and equipping a title, `POST /api/title`
+//! (ADR 0151).
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -17,7 +18,9 @@ use super::auth::no_store;
 use super::auth::{account, limited, refusal};
 use super::queue::ToClient;
 use super::{Door, Metrics};
-use crate::economy::{self, Catalogue, Facts, ItemKind, Level, Progress, Rarity, Reward};
+use crate::economy::{
+    self, Catalogue, Facts, ItemKind, Level, Progress, Rarity, Reward, TitlePosition,
+};
 use crate::results::Recorded;
 
 /// A catalogue item as the page shows it.
@@ -28,6 +31,9 @@ pub struct ShownItem {
     pub kind: ItemKind,
     pub rarity: Rarity,
     pub spell: Option<String>,
+    /// A title's place beside the name (ADR 0151); only titles have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<TitlePosition>,
 }
 
 impl ShownItem {
@@ -38,6 +44,7 @@ impl ShownItem {
             kind: item.kind,
             rarity: item.rarity,
             spell: item.spell.clone(),
+            position: item.position,
         })
     }
 }
@@ -195,6 +202,9 @@ pub(super) async fn inventory(State(door): State<Arc<Door>>, headers: HeaderMap)
     let Ok(worn) = store.worn_glows(me.id).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
+    let Ok(title) = store.worn_title(me.id).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
     let glows: serde_json::Map<String, serde_json::Value> = worn
         .into_iter()
         .map(|(weapon, glow)| (weapon, glow.into()))
@@ -219,6 +229,7 @@ pub(super) async fn inventory(State(door): State<Arc<Door>>, headers: HeaderMap)
             "catalogue_size": catalogue.items.len(),
             "odds": odds(&progress),
             "glows": glows,
+            "title": { "equipped": title },
             "forge": forge_list(catalogue),
         }))
         .into_response(),
@@ -345,6 +356,8 @@ pub(super) async fn wear_glow(
         .await;
     match worn {
         Ok(economy::store::Worn::Done) => {
+            // Everyone sees it on the fighter (ADR 0150 amended).
+            super::cosmetics::restyle(&door, me.id).await;
             no_store(Json(serde_json::json!({ "weapon": weapon, "glow": glow })).into_response())
         }
         Ok(economy::store::Worn::NoSuchWeapon) => {
@@ -354,6 +367,56 @@ pub(super) async fn wear_glow(
             refusal(StatusCode::UNPROCESSABLE_ENTITY, "not_a_glow", None)
         }
         Ok(economy::store::Worn::NotOwned) => refusal(StatusCode::FORBIDDEN, "not_owned", None),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// `POST /api/title` with `{"id": "<item id>" | null}`: equips a title
+/// the account owns, or none (ADR 0151). Answers `200 {"equipped": id |
+/// null}`; `400` (`not_an_owned_title`, or `bad_request` for a body that
+/// is not one), `401` for a guest, `403` for a page of another origin.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct WearTitle {
+    id: Option<String>,
+}
+
+pub(super) async fn wear_title(
+    State(door): State<Arc<Door>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    body: Result<Json<WearTitle>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    if limited(&door, peer, &headers) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(store) = door.economy.as_ref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !crate::identity::cookie_allowed(&door.config.origins, &headers, true) {
+        return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
+    }
+    let Some(me) = account(&door, &headers, true).await else {
+        return refusal(StatusCode::UNAUTHORIZED, "not_logged_in", None);
+    };
+    if door.history_reads.take(me.id, Instant::now()).is_err() {
+        return refusal(StatusCode::TOO_MANY_REQUESTS, "rate_limited", None);
+    }
+    let Ok(Json(WearTitle { id })) = body else {
+        return refusal(StatusCode::BAD_REQUEST, "bad_request", None);
+    };
+    let worn = store
+        .wear_title(me.id, id.as_deref(), Catalogue::shipped())
+        .await;
+    use economy::store::TitleWorn;
+    match worn {
+        Ok(TitleWorn::Done) => {
+            super::cosmetics::restyle(&door, me.id).await;
+            no_store(Json(serde_json::json!({ "equipped": id })).into_response())
+        }
+        Ok(TitleWorn::NotATitle | TitleWorn::NotOwned) => {
+            refusal(StatusCode::BAD_REQUEST, "not_an_owned_title", None)
+        }
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }

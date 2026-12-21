@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use arena_protocol::{Handle, MAX_HANDLE_NUMBER};
+use arena_protocol::{DisplayName, Handle, MAX_HANDLE_NUMBER};
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 use tokio_postgres::{NoTls, Row};
 
@@ -20,6 +20,33 @@ pub struct Account {
     pub handle: Option<Handle>,
     /// When the handle last changed (Unix seconds).
     pub renamed: Option<u64>,
+    /// The display name the player chose (ADR 0151); `None` shows the
+    /// handle's name ([`Account::display_name`]).
+    pub chosen_name: Option<DisplayName>,
+    /// When the display name last changed (Unix seconds).
+    pub display_renamed: Option<u64>,
+}
+
+impl Account {
+    /// The name the game world shows for this account (ADR 0151): the one
+    /// it chose, else its handle's name; `None` before it has a handle.
+    pub fn display_name(&self) -> Option<DisplayName> {
+        self.chosen_name
+            .or_else(|| self.handle.map(DisplayName::from))
+    }
+}
+
+/// The shortest time between display name changes (ADR 0151; the first
+/// change is free, and a change of letter case only is not a change).
+pub const DISPLAY_RENAME_EVERY: u64 = 24 * 60 * 60;
+
+/// Why a display name could not be set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DisplayNameError {
+    /// The account does not exist (any more).
+    NoAccount,
+    /// Changed too recently; allowed again at this Unix second.
+    TooSoon(u64),
 }
 
 /// The shortest time between handle changes (the first pick is free).
@@ -83,9 +110,10 @@ impl std::fmt::Debug for Database {
 
 /// Schema changes, applied in order once each. Never edit a released one:
 /// add the next.
-const MIGRATIONS: &[(i32, &str)] = &[(
-    1,
-    "
+const MIGRATIONS: &[(i32, &str)] = &[
+    (
+        1,
+        "
     CREATE TABLE accounts (
         id BIGINT PRIMARY KEY,
         -- The WorkOS user id (\"user_...\"); WorkOS holds the email.
@@ -116,12 +144,23 @@ const MIGRATIONS: &[(i32, &str)] = &[(
     );
     CREATE INDEX blocks_blocked ON blocks (blocked);
     ",
-)];
+    ),
+    (
+        2,
+        "
+    -- The display name the player chose (ADR 0151): not unique, shown in
+    -- the game world in place of the handle. NULL shows the handle's name.
+    ALTER TABLE accounts ADD COLUMN display_name TEXT;
+    ALTER TABLE accounts ADD COLUMN display_renamed BIGINT;
+    ",
+    ),
+];
 
 /// Taken by migrations so two doors starting at once take turns.
 const MIGRATION_LOCK: i64 = 0x6172_656e_615f_6964; // "arena_id"
 
-const ACCOUNT_COLUMNS: &str = "id, generation, handle_name, handle_number, renamed";
+const ACCOUNT_COLUMNS: &str =
+    "id, generation, handle_name, handle_number, renamed, display_name, display_renamed";
 
 fn account_of(row: &Row) -> Account {
     let name: Option<String> = row.get(2);
@@ -133,6 +172,10 @@ fn account_of(row: &Row) -> Account {
             .zip(number)
             .and_then(|(name, number)| Handle::new(&name, u16::try_from(number).ok()?)),
         renamed: row.get::<_, Option<i64>>(4).map(|at| at as u64),
+        chosen_name: row
+            .get::<_, Option<String>>(5)
+            .and_then(|name| DisplayName::new(&name)),
+        display_renamed: row.get::<_, Option<i64>>(6).map(|at| at as u64),
     }
 }
 
@@ -383,15 +426,74 @@ impl Store {
         Ok(Ok(handle))
     }
 
+    /// Sets the account's display name to `name` (already checked against
+    /// the naming rules; ADR 0151). Display names need not be unique.
+    /// Changes are limited to one per [`DISPLAY_RENAME_EVERY`]; the first
+    /// is free, and a change of letter case only keeps the clock. Choosing
+    /// the handle's own name clears the choice (the default again).
+    pub async fn set_display_name(
+        &self,
+        id: u64,
+        name: &str,
+        now: u64,
+    ) -> StoreResult<Result<DisplayName, DisplayNameError>> {
+        let Some(chosen) = DisplayName::new(name) else {
+            return Err(StoreError(
+                "display names are checked before the store".into(),
+            ));
+        };
+        let mut client = self.client().await?;
+        let transaction = client.transaction().await?;
+        let Some(row) = transaction
+            .query_opt(
+                &format!("SELECT {ACCOUNT_COLUMNS} FROM accounts WHERE id = $1 FOR UPDATE"),
+                &[&db(id)],
+            )
+            .await?
+        else {
+            return Ok(Err(DisplayNameError::NoAccount));
+        };
+        let account = account_of(&row);
+        let same_name = account
+            .display_name()
+            .is_some_and(|shown| shown.as_str().eq_ignore_ascii_case(name));
+        if let (Some(changed), false) = (account.display_renamed, same_name) {
+            let allowed = changed.saturating_add(DISPLAY_RENAME_EVERY);
+            if now < allowed {
+                return Ok(Err(DisplayNameError::TooSoon(allowed)));
+            }
+        }
+        let changed = if same_name {
+            account.display_renamed
+        } else {
+            Some(now)
+        };
+        // The handle's name exactly is the default: stored as none, so the
+        // display name follows the handle when it changes.
+        let stored = (account.handle.map(|handle| handle.name().to_owned())
+            != Some(name.to_owned()))
+        .then_some(name);
+        transaction
+            .execute(
+                "UPDATE accounts SET display_name = $1, display_renamed = $2 WHERE id = $3",
+                &[&stored, &changed.map(|at| at as i64), &db(id)],
+            )
+            .await?;
+        transaction.commit().await?;
+        Ok(Ok(chosen))
+    }
+
     /// Removes the account's handle (an admin action for names that break
-    /// the rules); the player picks again, with no rename wait.
+    /// the rules), and its chosen display name with it; the player picks
+    /// again, with no rename wait.
     pub async fn clear_handle(&self, id: u64) -> StoreResult<bool> {
         let changed = self
             .client()
             .await?
             .execute(
                 "UPDATE accounts SET handle_name = NULL, handle_key = NULL, handle_number = NULL,
-                 renamed = NULL WHERE id = $1 AND handle_name IS NOT NULL",
+                 renamed = NULL, display_name = NULL, display_renamed = NULL
+                 WHERE id = $1 AND handle_name IS NOT NULL",
                 &[&db(id)],
             )
             .await?;
@@ -615,6 +717,85 @@ mod tests {
         assert_eq!(
             store.set_handle(99, "Rook", 0, ids(&[])).await.unwrap(),
             Err(HandleError::NoAccount)
+        );
+    }
+
+    #[tokio::test]
+    async fn display_names_default_to_the_handle_and_change_once_a_day() {
+        let Some(store) = store().await else { return };
+        store.login("a", 0, ids(&[1])).await.unwrap();
+        store.login("b", 0, ids(&[2])).await.unwrap();
+        // No handle, no display name.
+        assert_eq!(store.get(1).await.unwrap().unwrap().display_name(), None);
+        store
+            .set_handle(1, "Rook", 0, ids(&[41]))
+            .await
+            .unwrap()
+            .unwrap();
+        let shown = |account: Account| account.display_name().map(|n| n.to_string());
+        // By default, the handle's name.
+        let rook = store.get(1).await.unwrap().unwrap();
+        assert_eq!(shown(rook), Some("Rook".to_owned()));
+        assert_eq!(rook.chosen_name, None);
+        // The first change is free; names need not be unique.
+        store
+            .set_handle(2, "Wren", 0, ids(&[6]))
+            .await
+            .unwrap()
+            .unwrap();
+        let chosen = store.set_display_name(1, "Wren", 100).await.unwrap();
+        assert_eq!(chosen.map(|n| n.to_string()), Ok("Wren".to_owned()));
+        assert_eq!(
+            shown(store.get(1).await.unwrap().unwrap()),
+            Some("Wren".into())
+        );
+        assert_eq!(
+            shown(store.get(2).await.unwrap().unwrap()),
+            Some("Wren".into())
+        );
+        // Another within a day is refused; a change of case is not one.
+        assert_eq!(
+            store
+                .set_display_name(1, "Bishop", 100 + DISPLAY_RENAME_EVERY - 1)
+                .await
+                .unwrap(),
+            Err(DisplayNameError::TooSoon(100 + DISPLAY_RENAME_EVERY))
+        );
+        store
+            .set_display_name(1, "WREN", 200)
+            .await
+            .unwrap()
+            .unwrap();
+        let recased = store.get(1).await.unwrap().unwrap();
+        assert_eq!(shown(recased), Some("WREN".into()));
+        assert_eq!(recased.display_renamed, Some(100));
+        store
+            .set_display_name(1, "Bishop", 100 + DISPLAY_RENAME_EVERY)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            shown(store.get(1).await.unwrap().unwrap()),
+            Some("Bishop".into())
+        );
+        // Choosing the handle's own name is the default again: it follows
+        // the handle from then on.
+        store
+            .set_display_name(1, "Rook", 100 + 2 * DISPLAY_RENAME_EVERY)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(store.get(1).await.unwrap().unwrap().chosen_name, None);
+        // Clearing a handle (an admin's) clears the chosen name too.
+        store.set_display_name(2, "Fenn", 0).await.unwrap().unwrap();
+        assert!(store.clear_handle(2).await.unwrap());
+        let cleared = store.get(2).await.unwrap().unwrap();
+        assert_eq!((cleared.chosen_name, cleared.display_name()), (None, None));
+        // An invalid name never reaches the database; no account, no name.
+        assert!(store.set_display_name(1, "Rook Seven", 0).await.is_err());
+        assert_eq!(
+            store.set_display_name(99, "Rook", 0).await.unwrap(),
+            Err(DisplayNameError::NoAccount)
         );
     }
 

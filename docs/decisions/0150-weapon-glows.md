@@ -2,6 +2,8 @@
 
 Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below). Amended again 2026-12-21: infusions, a light, particles, twelve new looks and icons (below), pending the user's look.
 
+Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below). Amended 2026-12-21 overnight: other players see your glows (below, and ADR 0151).
+
 ## Context
 
 The user wants enchant-style light on a held weapon, as a cosmetic: the blade lit along its shape, brightest at its edges, a soft light round it, and a wisp of trail when it moves. A WoW screenshot was the reference for the style only: a curved blade in hot magenta with a dark smoky trail, and icy blue light on the other weapon. No assets, textures or names are taken from it. A glow must be had four ways: applied to a weapon a player owns, won as a random drop, bought in the cosmetic-only shop (ADR 0087), and crafted.
@@ -48,7 +50,7 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 
 ## What is missing
 
-1. **Other players do not see it.** Your own fighter wears your glows everywhere: the page reads them from the inventory when you log in and puts them in your render spec, as `{"<class id>.<hand>": id}`, and the client picks the class you play. Everyone else's fighter shows none. Showing them needs a protocol change, and another branch is moving the protocol to 50, so it waits. The design:
+1. **Other players do not see it** (built since: see the overnight amendment below). Your own fighter wears your glows everywhere: the page reads them from the inventory when you log in and puts them in your render spec, as `{"<class id>.<hand>": id}`, and the client picks the class you play. Everyone else's fighter shows none. Showing them needs a protocol change, and another branch is moving the protocol to 50, so it waits. The design:
    - a worn glow travels with the look (`WireAppearance.groups`, as `glow-main` and `glow-off`, for the class the seat plays);
    - the world relays a look as the client sends it, so the door signs the worn glows into the ticket and the world strips any it did not sign.
 2. **No shop.** `Source::Shop` exists, but there is no route and no screen. It needs a paid currency and a payment provider: a separate decision.
@@ -169,3 +171,16 @@ Every visual number is in `[glows.*]` and the `gw-*` emitters of `assets/data/vi
   - the forge screen forges, shows what was made and the Materials left, and words refusals;
   - the picker offers each hand of the class played (one for the Gladiator, none for a caster), sends the choice, and the engine's spec carries it.
 - Stills of the Inventory window (headless Chromium over a fixture door; no game, no Playwright).
+
+## Amendment (2026-12-21, overnight): everyone sees everyone's glows
+
+Built while the user slept, with display names and titles ([ADR 0151](0151-display-names-titles-and-names-over-heads.md)), which needed the same path. This replaces the design under "What is missing" 1: the glows do not travel in `WireAppearance.groups`.
+
+- **Signed, not sent by the page.** The door reads the account's worn glows (only items of kind `weapon_glow` in its catalogue) and signs them into the ticket with its display name and title, as `Cosmetics.glows`: `(class, off hand, glow id)`, at most one per class and hand. A seat's ticket carries only the glows of the class it plays; a hub ticket every class's. The world relays them as signed (protocol 51: `ServerMessage::Cosmetics` in a match, `Member.cosmetics` in a hub world) and never takes them from a client.
+- **Ids, not looks.** A glow is its catalogue id, a few bytes. The client draws it from its own `[glows.*]` looks; an id it does not know shows nothing. No glow id is written into the protocol, the door or the page: any glow added to the catalogue and to `visuals.toml` travels without a change here.
+- **Into each fighter's render spec.** The page puts each other fighter's relayed glows in its spec, by `<class id>.<hand>`, as it put the player's own; the player's own still come from the inventory, at once.
+- **At once in the hub.** Wearing or taking off a glow at the door sends a player in a hub world a fresh ticket the world relays (`restyle`). A match shows what each seat wore when it joined.
+- **Hidden stays hidden.** A unit in shadow or hidden in stealth shows no glow (unchanged), and the relay says nothing of where anyone is.
+- **Bots** wear none: their tickets carry no glows.
+
+Not built still: the shop, the halo lighting the world.

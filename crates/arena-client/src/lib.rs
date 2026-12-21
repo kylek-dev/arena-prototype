@@ -329,6 +329,8 @@ struct Net {
     last_handles: Vec<Option<arena_protocol::Handle>>,
     /// The tags last published to the page.
     last_tags: Vec<arena_protocol::Tags>,
+    /// The cosmetics last published to the page (ADR 0151).
+    last_cosmetics: Vec<arena_protocol::Cosmetics>,
 }
 #[derive(Resource)]
 struct Orbit {
@@ -1829,10 +1831,12 @@ fn network_receive(
             net.last_appearances_version = 0;
             net.last_handles.clear();
             net.last_tags.clear();
+            net.last_cosmetics.clear();
             *spec_cam = SpectatorCamera::default();
             platform::network_appearances("null");
             platform::network_handles("null");
             platform::network_tags("null");
+            platform::network_cosmetics("null");
             restart(&mut practice, &mut orbit, &map.0, 1);
             practice.feedback = "Left the match · practice round";
         }
@@ -1852,6 +1856,7 @@ fn network_receive(
         last_appearances_version,
         last_handles,
         last_tags,
+        last_cosmetics,
         ..
     } = &mut *net;
     let session = session.get_or_insert_default();
@@ -1869,6 +1874,10 @@ fn network_receive(
     if session.tags() != last_tags.as_slice() {
         *last_tags = session.tags().to_vec();
         platform::network_tags(&network::tags_json(last_tags));
+    }
+    if session.cosmetics() != last_cosmetics.as_slice() {
+        *last_cosmetics = session.cosmetics().to_vec();
+        platform::network_cosmetics(&network::cosmetics_json(last_cosmetics));
     }
     // A new match starts facing where the server placed this player: out of
     // its starting room. The camera starts behind it.
@@ -2670,7 +2679,20 @@ fn publish(
             );
         }
     }
-    json.push_str(r#"],"combatText":["#);
+    // Where the player's own name would stand over its head (ADR 0151,
+    // "Show my own name"): the plate anchor of actor 0, which has no plate.
+    json.push_str(r#"],"ownPlate":"#);
+    match camera_view
+        .filter(|_| !spectating)
+        .zip(visual_positions[0])
+        .and_then(|((camera, view), pos)| nameplates::anchor(camera, view, pos, statures.factor(0)))
+    {
+        Some(point) => {
+            let _ = write!(json, r#"{{"x":{},"y":{}}}"#, point.x, point.y);
+        }
+        None => json.push_str("null"),
+    }
+    json.push_str(r#","combatText":["#);
     if let Some((camera, view)) = camera_view {
         let mut first = true;
         for entry in &practice.combat_text.entries {
@@ -3342,7 +3364,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3363,6 +3385,7 @@ mod platform {
         fn arena_network_appearances(json: &str);
         fn arena_network_handles(json: &str);
         fn arena_network_tags(json: &str);
+        fn arena_network_cosmetics(json: &str);
         fn arena_vfx_lab() -> Option<String>;
         fn arena_vfx_lab_picker(looks: &str);
         fn arena_vfx_lab_pick() -> Option<u32>;
@@ -3421,6 +3444,9 @@ mod platform {
     }
     pub fn network_handles(json: &str) {
         arena_network_handles(json);
+    }
+    pub fn network_cosmetics(json: &str) {
+        arena_network_cosmetics(json);
     }
     pub fn network_tags(json: &str) {
         arena_network_tags(json);
@@ -6303,6 +6329,7 @@ mod platform {
     pub static NETWORK_APPEARANCES: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     pub static NETWORK_HANDLES: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     pub static NETWORK_TAGS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    pub static NETWORK_COSMETICS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
     pub fn read_network() -> Option<super::network::Feed> {
         NETWORK
             .lock()
@@ -6324,6 +6351,9 @@ mod platform {
     }
     pub fn network_handles(json: &str) {
         *NETWORK_HANDLES.lock().unwrap() = Some(json.to_owned());
+    }
+    pub fn network_cosmetics(json: &str) {
+        *NETWORK_COSMETICS.lock().unwrap() = Some(json.to_owned());
     }
     pub fn network_tags(json: &str) {
         *NETWORK_TAGS.lock().unwrap() = Some(json.to_owned());

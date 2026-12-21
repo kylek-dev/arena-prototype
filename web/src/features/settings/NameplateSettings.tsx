@@ -15,6 +15,9 @@ export function NameplateSettings() {
   const preferences = useConfigSelector((c) => c.nameplates);
   const keys = useConfigSelector((c) => c.bindings);
   const style = useConfigSelector((c) => c.nameplateStyle);
+  const names = useConfigSelector((c) => c.unitNames);
+  const setNames = (next: Partial<typeof names>) =>
+    updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, ...next } }));
   const set = (next: Partial<NameplateStyle>) =>
     updateConfig((c) => ({ ...c, nameplateStyle: { ...c.nameplateStyle, ...next } }));
   const toggle = (action: string) => {
@@ -40,6 +43,17 @@ export function NameplateSettings() {
           hint={toggle("toggleFriendlyNameplates")}
           checked={preferences.friendly}
           onChange={(checked) => setNameplates("friendly", checked)}
+        />
+      </Group>
+      <Group
+        title="Names"
+        description="Names and titles over characters' heads, in their side's colour. Saved with this interface profile."
+      >
+        <Check label="Show my own name" checked={names.own} onChange={(own) => setNames({ own })} />
+        <Check
+          label="Show other characters' names"
+          checked={names.others}
+          onChange={(others) => setNames({ others })}
         />
       </Group>
       <Group title="Size and overlap">

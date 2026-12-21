@@ -263,3 +263,41 @@ button.nameplate .nameplate-cast {
 .nameplate .health-trail {
   border-radius: 0 var(--plate-inner-radius) var(--plate-inner-radius) 0;
 }
+
+/* Names over heads (ADR 0151): a character's display name and title,
+   centred over it in its side's colour with a thin dark outline. On its
+   plate when it has one (in place of the plate's own name), else alone
+   where the plate would stand, at the same scale. */
+.nameplates {
+  --head-name-friendly: color-mix(in srgb, var(--plate-friendly-spark) 55%, var(--pal-night-12));
+  --head-name-enemy: color-mix(in srgb, var(--plate-enemy-spark) 55%, var(--pal-night-12));
+}
+.head-name {
+  color: var(--head-name-friendly);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-shadow:
+    0 0 1px var(--pal-night-1),
+    0 0 2px var(--pal-night-1),
+    0 1px 2px var(--pal-night-1);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.head-name.enemy,
+button.nameplate.enemy .head-name {
+  color: var(--head-name-enemy);
+}
+.nameplate-name.head-name {
+  left: 50%;
+  max-width: none;
+  overflow: visible;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.nameplates > .head-name {
+  position: absolute;
+  transform: translate(-50%, -100%) scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1)));
+  transform-origin: 50% 100%;
+}

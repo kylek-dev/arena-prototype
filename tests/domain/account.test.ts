@@ -25,10 +25,24 @@ it("parses the door's me answer", () => {
     login: true,
     handle: "Rook#0042",
     renameAt: 1_800_000_000,
+    displayName: null,
+    displayRenameAt: null,
   });
+  // The display name the game world shows (ADR 0151), and its own wait.
+  expect(parseMe({ ...ME, display_name: "Rooky", display_rename_at: 1_800_000_100 })).toMatchObject(
+    { handle: "Rook#0042", displayName: "Rooky", displayRenameAt: 1_800_000_100 },
+  );
   expect(
     parseMe({ account: null, admin: false, login: true, handle: null, rename_at: null }),
-  ).toEqual({ account: null, admin: false, login: true, handle: null, renameAt: null });
+  ).toEqual({
+    account: null,
+    admin: false,
+    login: true,
+    handle: null,
+    renameAt: null,
+    displayName: null,
+    displayRenameAt: null,
+  });
   // A door without login.
   expect(
     parseMe({ account: null, admin: false, login: false, handle: null, rename_at: null })?.login,
@@ -48,6 +62,11 @@ it("refuses malformed me answers", () => {
     { ...ME, rename_at: -1 },
     { ...ME, rename_at: 1.5 },
     { ...ME, rename_at: "soon" },
+    // A display name keeps a handle name's rules: no spaces, no `#`.
+    { ...ME, display_name: "Rook Seven" },
+    { ...ME, display_name: "Rook#0042" },
+    { ...ME, display_name: 7 },
+    { ...ME, display_rename_at: -1 },
   ])
     expect(parseMe(bad), JSON.stringify(bad)).toBeNull();
 });
@@ -59,7 +78,11 @@ it("never treats a guest as an admin or named", () => {
     login: true,
     handle: null,
     renameAt: null,
+    displayName: null,
+    displayRenameAt: null,
   });
+  // Nor gives a guest a display name.
+  expect(parseMe({ ...ME, account: null, display_name: "Rooky" })?.displayName).toBeNull();
 });
 
 it("opens only web addresses as the logout page", () => {

@@ -468,6 +468,7 @@ async fn session(
                         ServerMessage::Appearances(_)
                         | ServerMessage::Handles(_)
                         | ServerMessage::Tags(_)
+                        | ServerMessage::Cosmetics(_)
                         | ServerMessage::Member(_)
                         | ServerMessage::MemberLeft { .. }
                         | ServerMessage::WorldDelta(_)

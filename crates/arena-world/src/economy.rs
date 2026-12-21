@@ -125,6 +125,15 @@ pub enum ItemKind {
     WeaponGlow,
 }
 
+/// Where a title stands beside its holder's name (ADR 0151): before it
+/// ("Arena Veteran Rook") or after it ("Rook the Steady").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TitlePosition {
+    Prefix,
+    Suffix,
+}
+
 /// One cosmetic in the catalogue.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -149,6 +158,10 @@ pub struct Item {
     /// (ADR 0150). None yet for the other kinds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// A title's place beside the name (ADR 0151): every title has one,
+    /// nothing else does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<TitlePosition>,
 }
 
 /// Everything that can drop, from `economy/catalogue.json`.

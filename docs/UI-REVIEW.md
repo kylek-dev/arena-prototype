@@ -1046,3 +1046,13 @@ The agent looked at native VFX-lab stills only (GL backend), copied to the user'
 - the **Character** window: from **U**, the launcher's **U** and Escape → **Character**; your name with its title, the level, the three brackets;
 - the 13 dye and banner icons themselves (assets/README.md): the Plain Pennant came out a square flag, and the Black Stone Banner's emblem reads as a framed square.
 The agent captured both windows in headless Chromium from the dev lab over a fixture door (`/dev/inventory.html`, screenshots in `D:\Documents\inventory-review`); no logged-in game session was run, and nothing was looked at in the WASM client.
+
+2026-12-21: **built overnight, pending the user's look.** Display names, titles and names over heads ([ADR 0151](decisions/0151-display-names-titles-and-names-over-heads.md)), and other players' weapon glows ([ADR 0150](decisions/0150-weapon-glows.md) amended). To look at:
+- **Names over heads** in the hub and in a match: friends and enemies in their side's colour, readable on the pale floor and the dark one, sitting on each plate; with a side's plates off, the names alone over heads; tall and short characters (the woman's anchor sits lower).
+- **Titles** in their places: "Arena Veteran Rook" before, "Rook the Steady" after; never on unit frames.
+- **Settings → Nameplates → Names**: "Show my own name" (off by default) puts your name over your own head; "Show other characters' names" turns the rest off.
+- **The unit tooltip**: name with title, then a Player line with the full handle.
+- **The account menu**: "Change display name…", its rules, the daily wait, and "as Rooky" beside the handle.
+- **Other players' glows**, in a match and in the hub, changing at once in the hub when they wear another.
+- **Stealth**: an enemy hidden in stealth shows no name and no glow.
+Automated tests only. A headless Chromium (software WebGL2) run against a local dev door put two guests in one hub world and found both names in the page ("Guest" over the other guest, and over the player's own with that setting on), but the hub never finished loading in software rendering within 25 minutes, so there is no still. No logged-in browser session was run.

@@ -197,11 +197,9 @@ it("words a name with its title before or after it", () => {
 it("shows the display name, or the handle before its number", () => {
   const me = { account: "00112233445566ff", admin: false, login: true, handle: "Rook#0042" };
   expect(shownName(parseMe(me))).toBe("Rook");
-  expect(shownName(parseMe({ ...me, displayName: "Rook of Ash" }))).toBe("Rook of Ash");
-  // Not understood: the handle stands in.
-  expect(shownName(parseMe({ ...me, displayName: 12 }))).toBe("Rook");
-  expect(shownName(parseMe({ ...me, displayName: "  " }))).toBe("Rook");
-  expect(shownName(parseMe({ ...me, account: null, handle: null, displayName: "X" }))).toBeNull();
+  expect(shownName(parseMe({ ...me, display_name: "Rooky" }))).toBe("Rooky");
+  expect(shownName(parseMe({ ...me, display_name: null }))).toBe("Rook");
+  expect(shownName(parseMe({ ...me, account: null, handle: null, display_name: "X" }))).toBeNull();
   expect(shownName(null)).toBeNull();
 });
 

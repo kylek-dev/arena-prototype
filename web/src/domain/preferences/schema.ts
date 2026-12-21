@@ -102,6 +102,9 @@ export type Config = {
    * either way. */
   auraDispelColours: boolean;
   nameplates: { friendly: boolean; enemy: boolean };
+  /** Names over characters' heads (ADR 0151): the player's own (off by
+   * default) and everyone else's. */
+  unitNames: UnitNamePreferences;
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
   uiScale: number;
@@ -122,6 +125,9 @@ export type Config = {
    * off the bars if the player then removes them. */
   offeredSpells: AbilityId[];
 };
+/** Which names stand over characters' heads (ADR 0151). */
+export type UnitNamePreferences = { own: boolean; others: boolean };
+export const DEFAULT_UNIT_NAMES: UnitNamePreferences = { own: false, others: true };
 /** The interface scale setting's range. */
 export const UI_SCALE = { min: 0.6, max: 1.6, step: 0.05, initial: 1 } as const;
 /** The cast buffer setting's range. The rules cap it at 12 ticks (400 ms). */
@@ -195,6 +201,7 @@ export function defaultConfig(): Config {
     groundCastAtCursor: false,
     auraDispelColours: false,
     nameplates: { friendly: true, enemy: true },
+    unitNames: { ...DEFAULT_UNIT_NAMES },
     uiScale: UI_SCALE.initial,
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
@@ -551,6 +558,10 @@ export function validateConfig(value: unknown): Config {
     nameplates: {
       friendly: bool(record(r.nameplates).friendly, true),
       enemy: bool(record(r.nameplates).enemy, true),
+    },
+    unitNames: {
+      own: bool(record(r.unitNames).own, DEFAULT_UNIT_NAMES.own),
+      others: bool(record(r.unitNames).others, DEFAULT_UNIT_NAMES.others),
     },
     uiScale: num(r.uiScale, UI_SCALE.initial, UI_SCALE.min, UI_SCALE.max),
     barText: {

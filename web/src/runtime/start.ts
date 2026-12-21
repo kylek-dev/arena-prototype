@@ -52,7 +52,14 @@ import { browserSocial, followAccount } from "./social";
 import { installSystemEvents } from "./system-events";
 import { installTelemetry } from "./telemetry";
 import { installAudio } from "./audio";
-import { matchQueue, networkLink, remoteHandles, remoteTags } from "../state/network";
+import {
+  matchQueue,
+  networkLink,
+  remoteCosmetics,
+  remoteHandles,
+  remoteTags,
+} from "../state/network";
+import { parseCosmetics, withCosmetics } from "../domain/cosmetics";
 import { parseHandles, parseTags, withHandles, withTags } from "../domain/handles";
 import { clearPostMatchScoreboard, syncPostMatchScoreboard } from "../state/scoreboard";
 export function startRuntime(canvas: HTMLCanvasElement) {
@@ -101,6 +108,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     () => {
       if (link.state.get().world) link.leave();
     },
+    // A new display name, title or glow shows in the world at once.
+    (ticket) => link.restyle(ticket),
   );
   matchQueue.set(queue);
   // Who is logged in, if this door offers login (ADR 0055).
@@ -150,6 +159,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onAppearances,
     onHandles: (raw) => remoteHandles.set(parseHandles(raw)),
     onTags: (raw) => remoteTags.set(parseTags(raw)),
+    onCosmetics: (raw) => remoteCosmetics.set(parseCosmetics(raw)),
     readInput: router.sample,
     readHover: unitHover.read,
     readGraphics,
@@ -165,10 +175,11 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onInteractUnit: (tag) => interactUnit(tag, "interact"),
     onState(raw) {
       try {
-        // Fighters are named by their relayed handles in a network match.
-        const next = withTags(
-            withHandles(adaptSnapshot(raw), remoteHandles.get()),
-            remoteTags.get(),
+        // Fighters are named by their relayed handles in a network match,
+        // and shown by their display names and titles (ADR 0151).
+        const next = withCosmetics(
+            withTags(withHandles(adaptSnapshot(raw), remoteHandles.get()), remoteTags.get()),
+            remoteCosmetics.get(),
           ),
           previous = engine.get();
         recordState(next.frames);
@@ -239,6 +250,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     remoteAppearances.set(null);
     remoteHandles.set(null);
     remoteTags.set(null);
+    remoteCosmetics.set(null);
     clearPostMatchScoreboard();
     clearCombatLog();
     customLobbyVisible.set(false);

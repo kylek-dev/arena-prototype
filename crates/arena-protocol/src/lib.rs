@@ -240,7 +240,13 @@ use serde::{Deserialize, Serialize};
 ///     cancels its own buffs of that spell (ADR 0146); decoding accepts
 ///     `AuraRemoved` with reason `Cancelled` for any aura its bearer may
 ///     cancel, and for a toggle's stealth.
-pub const PROTOCOL_VERSION: u16 = 50;
+/// 51: cosmetics (ADR 0151, ADR 0150 amended): `Member.cosmetics` (display
+///     name, equipped title and weapon glows worn, as ids) after
+///     `appearance`, `ServerMessage::Cosmetics` (variant 12, per seat in
+///     matches), `ClientMessage::Restyle` (variant 5, a fresh hub ticket
+///     whose cosmetics a hub world relays at once), and larger limits:
+///     `MAX_TICKET` 1,280 bytes and `MAX_CLIENT_FRAME` 2 KiB.
+pub const PROTOCOL_VERSION: u16 = 51;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -578,8 +584,9 @@ pub const PROTOCOL_VERSION: u16 = 50;
 ///    `after_ms` (refused `Cooldown` sooner), then waits the toggle's
 ///    cooldown instead of its own.
 pub const RULES_VERSION: u32 = 59;
-/// Largest frame a client may send.
-pub const MAX_CLIENT_FRAME: usize = 1024;
+/// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
+/// carries a ticket of up to [`MAX_TICKET`] and a look).
+pub const MAX_CLIENT_FRAME: usize = 2048;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
 /// world with full kits cooling down was about 17 KiB at worst then, and
 /// 30,503 bytes with every fighter's fixture kit of 74 abilities cooling
@@ -602,8 +609,11 @@ pub const MAX_CLIENT_FRAME: usize = 1024;
 /// the largest match with summons 20,498 (22,206). The server never sends
 /// a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
-/// Largest join ticket accepted in `Hello`.
-pub const MAX_TICKET: usize = 512;
+/// Largest join ticket accepted in `Hello` (and `Restyle`): 1,280 bytes
+/// since protocol 51, when tickets began to carry the holder's
+/// [`Cosmetics`] (at worst about 1,100 bytes with a glow on both hands of
+/// every class; ADR 0151).
+pub const MAX_TICKET: usize = 1280;
 /// Longest pre-round countdown a server announces: a minute.
 pub const MAX_COUNTDOWN_TICKS: u16 = 60 * arena_sim::TICKS_PER_SECOND as u16;
 /// Most fighters a match snapshot may describe (3v3).
@@ -719,6 +729,15 @@ pub enum ClientMessage {
     /// messages stay small; the wire bytes are the same.
     SetLook {
         appearance: Box<WireAppearance>,
+    },
+    /// The player's cosmetics changed (protocol 51, ADR 0151): a fresh hub
+    /// ticket from the front door for the same world and player, whose
+    /// signed display name, title and weapon glows a hub world relays to
+    /// everyone as the player's fresh `Member` entry. A ticket for another
+    /// world or player, or one that does not verify, is ignored; a match
+    /// ignores it (cosmetics stay as the seat joined).
+    Restyle {
+        ticket: Vec<u8>,
     },
 }
 
@@ -1014,6 +1033,138 @@ impl std::fmt::Debug for Handle {
     }
 }
 
+/// A player's display name (ADR 0151): the name the game world shows for
+/// them instead of their `Name#1234` handle. The same characters and length
+/// as a handle's name (3–16 ASCII letters and digits starting with a
+/// letter), so it can never read as a handle (no `#`) or as a title (no
+/// spaces), but it need not be unique. Always set by the front door, never
+/// by a client; fixed size, like [`Handle`].
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct DisplayName {
+    /// The name's bytes, then zeros.
+    name: [u8; MAX_HANDLE_NAME],
+}
+
+impl DisplayName {
+    /// `None` unless `name` keeps a handle name's rules.
+    pub fn new(name: &str) -> Option<Self> {
+        Handle::new(name, 1).map(|handle| Self { name: handle.name })
+    }
+
+    pub fn as_str(&self) -> &str {
+        let len = self
+            .name
+            .iter()
+            .position(|b| *b == 0)
+            .unwrap_or(MAX_HANDLE_NAME);
+        std::str::from_utf8(&self.name[..len]).unwrap_or("")
+    }
+
+    /// Whether a decoded name keeps the rules (as [`Handle::is_valid`]).
+    pub fn is_valid(&self) -> bool {
+        Handle {
+            name: self.name,
+            number: 1,
+        }
+        .is_valid()
+    }
+}
+
+impl From<Handle> for DisplayName {
+    /// A handle's name part: every account's display name until it picks
+    /// another, and every guest's (`Guest`).
+    fn from(handle: Handle) -> Self {
+        Self { name: handle.name }
+    }
+}
+
+impl std::fmt::Display for DisplayName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::fmt::Debug for DisplayName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self, f)
+    }
+}
+
+/// Longest cosmetic item id on the wire (a title or a weapon glow,
+/// `economy/catalogue.json`).
+pub const MAX_ITEM_ID: usize = 32;
+/// Most weapons a player wears a glow on: both hands of every class.
+pub const MAX_WORN_GLOWS: usize = 2 * Class::ALL.len();
+
+/// Whether `id` may be a cosmetic item's id on the wire: 1 to
+/// [`MAX_ITEM_ID`] lowercase ASCII letters, digits and `-`, starting with
+/// a letter. Ids only: what an id looks like is the client's data, and an
+/// id it does not know shows nothing.
+pub fn is_item_id(id: &str) -> bool {
+    (1..=MAX_ITEM_ID).contains(&id.len())
+        && id.as_bytes()[0].is_ascii_lowercase()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+/// A weapon glow (ADR 0150, "Infusion" in game) a player wears on one
+/// hand of one class's weapons.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WornGlow {
+    pub class: WireClass,
+    /// The off hand; else the main hand.
+    pub off: bool,
+    /// The glow's item id.
+    pub glow: String,
+}
+
+/// What other players see of a player beyond their look (ADR 0151, ADR
+/// 0150 amended): the display name, the equipped title and the weapon
+/// glows worn, as ids. Set by the front door from the account's own
+/// records and signed into the ticket, never a client's claim. Cosmetic
+/// only: nothing here reaches the rules.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cosmetics {
+    /// `None` for a seat joined by a link that names nobody.
+    pub name: Option<DisplayName>,
+    /// The equipped title's item id.
+    pub title: Option<String>,
+    /// At most one glow per class and hand, at most [`MAX_WORN_GLOWS`].
+    pub glows: Vec<WornGlow>,
+}
+
+impl Cosmetics {
+    /// Whether decoded cosmetics keep the limits: a valid name, item ids,
+    /// and at most one glow per class and hand.
+    pub fn is_valid(&self) -> bool {
+        self.name.as_ref().is_none_or(DisplayName::is_valid)
+            && self.title.as_deref().is_none_or(is_item_id)
+            && self.glows.len() <= MAX_WORN_GLOWS
+            && self.glows.iter().enumerate().all(|(i, worn)| {
+                is_item_id(&worn.glow)
+                    && !self.glows[..i]
+                        .iter()
+                        .any(|before| before.class == worn.class && before.off == worn.off)
+            })
+    }
+
+    /// The same, wearing only the glows of `class`'s weapons (a match seat
+    /// plays one class: the others' glows would never show).
+    pub fn for_class(&self, class: Class) -> Self {
+        Self {
+            name: self.name,
+            title: self.title.clone(),
+            glows: self
+                .glows
+                .iter()
+                .filter(|worn| worn.class.0 == class)
+                .cloned()
+                .collect(),
+        }
+    }
+}
+
 /// Marks shown next to a seat's handle, set by the front door from deploy
 /// configuration and signed into the ticket (social-identity step 5).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1071,6 +1222,12 @@ pub enum ServerMessage {
     /// `Welcome.tick`. Nothing else tells a page that was away: the ledger
     /// is not in snapshots, and without this a spent one would look ready.
     FreeCastsSpent(Vec<SpentFreeCast>),
+    /// Matches: per-seat cosmetics (display name, title, weapon glows; ADR
+    /// 0151) from the seats' tickets, in server actor order
+    /// (`2..=MAX_FIGHTERS`, even), sent with `Handles` whenever any seat
+    /// has any (protocol 51). Each seat wears only its class's glows. Hub
+    /// worlds carry the same in each `Member`.
+    Cosmetics(Vec<Cosmetics>),
 }
 
 /// One free cast a player spent ([`ServerMessage::FreeCastsSpent`]).
@@ -1124,11 +1281,15 @@ pub struct Member {
     pub handle: Option<Handle>,
     pub tags: Tags,
     pub appearance: Option<WireAppearance>,
+    /// Display name, title and weapon glows (protocol 51, ADR 0151): every
+    /// class's glows, as a hub player may change class.
+    pub cosmetics: Cosmetics,
 }
 impl Member {
     pub fn is_valid(&self) -> bool {
         self.id != 0
             && self.handle.as_ref().is_none_or(Handle::is_valid)
+            && self.cosmetics.is_valid()
             && self
                 .appearance
                 .as_ref()
@@ -4359,6 +4520,7 @@ impl ClientMessage {
                 Err(DecodeError::OverLimit)
             }
             Self::SetLook { appearance } if !appearance.is_valid() => Err(DecodeError::OverLimit),
+            Self::Restyle { ticket } if ticket.len() > MAX_TICKET => Err(DecodeError::OverLimit),
             // A point exactly for a ground spell (ADR 0101).
             Self::Input(frame) if !frame.action.is_valid() => Err(DecodeError::OverLimit),
             _ => Ok(message),
@@ -4540,6 +4702,13 @@ impl ServerMessage {
                 Err(DecodeError::OverLimit)
             }
             Self::Member(member) if !member.is_valid() => Err(DecodeError::OverLimit),
+            Self::Cosmetics(cosmetics)
+                if !((2..=MAX_FIGHTERS).contains(&cosmetics.len())
+                    && cosmetics.len().is_multiple_of(2)
+                    && cosmetics.iter().all(Cosmetics::is_valid)) =>
+            {
+                Err(DecodeError::OverLimit)
+            }
             Self::MemberLeft { id: 0 } => Err(DecodeError::OverLimit),
             Self::WorldDelta(delta) if delta.body.is_empty() => Err(DecodeError::OverLimit),
             Self::Countdown { ticks } if !(1..=MAX_COUNTDOWN_TICKS).contains(ticks) => {

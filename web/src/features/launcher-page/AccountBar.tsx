@@ -86,6 +86,84 @@ function ChooseName({ account, me, close }: { account: Account; me: Me; close: (
   );
 }
 
+/** "Display name": the name the game world shows over the player's head,
+ * on frames and in the log (ADR 0151). The handle stays for friends,
+ * whispers and invites. */
+export function ChooseDisplayName({
+  account,
+  me,
+  close,
+}: {
+  account: Pick<Account, "state" | "chooseDisplayName" | "dismiss">;
+  me: Me;
+  close: () => void;
+}) {
+  const busy = useStore(account.state, (s) => !!s.busy);
+  const error = useStore(account.state, (s) => s.error);
+  const [name, setName] = useState("");
+  const wait = renameWait(me.displayRenameAt, Date.now() / 1000);
+  const valid = isName(name);
+  const save = async () => {
+    if (!valid || busy) return;
+    if (await account.chooseDisplayName(name)) close();
+  };
+  return (
+    <form
+      className="account-name"
+      aria-label="Change display name"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <Text size="2" color="gray">
+        Shown over your character and to other players in matches and the hub. Friends, whispers and
+        invites still use {me.handle}. Others may use the same display name.
+      </Text>
+      <label className="account-name-field">
+        <Text size="2">Display name</Text>
+        <Hint text="Use 3 to 16 letters and digits, starting with a letter. Your player name's own is the default.">
+          <input
+            value={name}
+            maxLength={16}
+            placeholder={me.displayName ?? (me.handle ? handleName(me.handle) : "Name")}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setName(event.target.value.trim())}
+          />
+        </Hint>
+      </label>
+      {wait && (
+        <Text size="1" color="gray">
+          You can choose a different display name {wait}. Changes to capitalization are allowed at
+          any time.
+        </Text>
+      )}
+      {error && (
+        <Text size="1" className="account-error" role="alert">
+          {accountErrorText(error)}
+        </Text>
+      )}
+      <div className="account-actions">
+        <Button
+          type="button"
+          variant="soft"
+          color="gray"
+          onClick={() => {
+            account.dismiss();
+            close();
+          }}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!valid || busy}>
+          Save display name
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** Deleting the account: asked once more; a refusal keeps the question open
  * so retrying is one click. */
 function DeleteAccount({ account, close }: { account: Account; close: () => void }) {
@@ -134,7 +212,7 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
   const busy = useStore(account.state, (s) => !!s.busy);
   const error = useStore(account.state, (s) => s.error);
   const [open, setOpen] = useState(false);
-  const [dialog, setDialog] = useState<"name" | "delete" | "history" | null>(
+  const [dialog, setDialog] = useState<"name" | "display" | "delete" | "history" | null>(
     me.handle ? null : "name",
   );
   const root = useRef<HTMLDivElement>(null);
@@ -156,7 +234,7 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
-  const choose = (next: "name" | "delete" | "history" | (() => void)) => {
+  const choose = (next: "name" | "display" | "delete" | "history" | (() => void)) => {
     setOpen(false);
     account.dismiss();
     if (typeof next === "function") next();
@@ -196,6 +274,9 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
           onClick={() => setOpen(!open)}
         >
           <span className="account-handle">{me.handle}</span>
+          {me.displayName && me.displayName !== handleName(me.handle) && (
+            <span className="account-display-name">as {me.displayName}</span>
+          )}
           <span aria-hidden="true">▾</span>
         </button>
       ) : (
@@ -215,6 +296,9 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
           </button>
           <button type="button" role="menuitem" onClick={() => choose("name")}>
             Change name…
+          </button>
+          <button type="button" role="menuitem" onClick={() => choose("display")}>
+            Change display name…
           </button>
           <button
             type="button"
@@ -262,6 +346,17 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
           }}
         >
           <ChooseName account={account} me={me} close={() => setDialog(null)} />
+        </Modal>
+      )}
+      {dialog === "display" && (
+        <Modal
+          title="Change display name"
+          close={() => {
+            account.dismiss();
+            setDialog(null);
+          }}
+        >
+          <ChooseDisplayName account={account} me={me} close={() => setDialog(null)} />
         </Modal>
       )}
       {dialog === "history" && (

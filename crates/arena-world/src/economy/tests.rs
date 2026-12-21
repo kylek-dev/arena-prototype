@@ -38,7 +38,25 @@ fn the_shipped_catalogue_has_every_rarity_and_unique_ids() {
             !item.name.to_lowercase().contains("pitborn"),
             "a working title"
         );
+        // Every title stands before or after the name; nothing else does
+        // (ADR 0151).
+        assert_eq!(
+            item.position.is_some(),
+            item.kind == ItemKind::Title,
+            "{}",
+            item.id
+        );
+        // Every id travels to other players as an id (protocol 51).
+        assert!(arena_protocol::is_item_id(&item.id), "{}", item.id);
     }
+    assert_eq!(
+        catalogue.item("title-the-steady").unwrap().position,
+        Some(TitlePosition::Suffix)
+    );
+    assert_eq!(
+        catalogue.item("title-arena-veteran").unwrap().position,
+        Some(TitlePosition::Prefix)
+    );
     assert_eq!(
         catalogue
             .item("look-rift-bolt-verdant-flame")

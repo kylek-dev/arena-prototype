@@ -80,6 +80,9 @@ export type QueueDeps = {
   /** The door took this page out of its hub world (the world connection
    * ended, or it never connected): close the world link. */
   onWorldLeft?(): void;
+  /** The door's fresh hub ticket after a display name, title or glow change
+   * (ADR 0151): hand it to the world connection. */
+  onRestyle?(ticket: string): void;
   /** The class this player chose (a data id, ADR 0097): sent with every
    * queue, lobby and challenge request and to each new connection. Without
    * it the door plays the player default. */
@@ -429,6 +432,9 @@ export function createQueue(deps: QueueDeps) {
         hub.set({ status: "in", instance: message.instance, notice: null });
         deps.onMatch(message.ticket);
         break;
+      case "restyle":
+        if (hub.get().status === "in") deps.onRestyle?.(message.ticket);
+        break;
       case "hub_left":
         hub.set({ ...OUT_OF_HUB, notice: message.reason });
         forgetChallenges();
@@ -777,7 +783,11 @@ export function createQueue(deps: QueueDeps) {
 }
 export type Queue = ReturnType<typeof createQueue>;
 
-export function browserQueue(onMatch: (ticket: MatchTicket) => void, onWorldLeft?: () => void) {
+export function browserQueue(
+  onMatch: (ticket: MatchTicket) => void,
+  onWorldLeft?: () => void,
+  onRestyle?: (ticket: string) => void,
+) {
   let storage: StorageLike | null = null;
   try {
     storage = window.localStorage;
@@ -792,6 +802,7 @@ export function browserQueue(onMatch: (ticket: MatchTicket) => void, onWorldLeft
     randomBytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
     onMatch,
     onWorldLeft,
+    onRestyle,
     classChoice: () => classChoice.get(),
     customClass: customChoice,
     onLobbyLeft: leaveCustomClass,

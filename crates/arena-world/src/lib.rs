@@ -124,6 +124,8 @@ enum Command {
         /// From the ticket; the client never names or tags itself.
         handle: Option<arena_protocol::Handle>,
         tags: arena_protocol::Tags,
+        /// From the ticket too (ADR 0151). Boxed like the look.
+        cosmetics: Box<arena_protocol::Cosmetics>,
         out: mpsc::Sender<Outbound>,
     },
     AttachSpectator {
@@ -477,6 +479,7 @@ fn apply_command(
             appearance,
             handle,
             tags,
+            cosmetics,
             out,
         }) => {
             insert_conn(conns, conn, out);
@@ -484,7 +487,7 @@ fn apply_command(
             log_attach(span, id, seat, conn, &out);
             if welcomed(&out, conn) {
                 session.note_holder(seat, player, account);
-                out.extend(session.relay_handles(seat, conn, handle, tags));
+                out.extend(session.relay_identity(seat, conn, handle, tags, *cosmetics));
             }
             out
         }
@@ -1286,6 +1289,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                 appearance: appearance.map(Box::new),
                 // Joins as the chosen class (ADR 0128), checked above.
                 class: class.map(|class| class.0),
+                cosmetics: Box::new(claims.cosmetics.clone()),
                 out: out_sender,
             };
             world.send(attach).await.is_ok()
@@ -1303,6 +1307,16 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                     tags: arena_protocol::Tags {
                         admin: claims.admin,
                     },
+                    // Only the seat's class's glows (the door sends no
+                    // more; a seat plays one class).
+                    cosmetics: Box::new(
+                        claims.cosmetics.for_class(
+                            claims
+                                .seat_classes()
+                                .and_then(|classes| classes.get(usize::from(seat)).copied())
+                                .unwrap_or(arena_sim::classes::Class::DEFAULT),
+                        ),
+                    ),
                     out: out_sender,
                 },
                 ticket::Role::Spectator => Command::AttachSpectator {
@@ -1428,6 +1442,31 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                     ClientMessage::SetLook { appearance } => {
                         let Link::World(world) = &link else { continue };
                         let command = worlds::WorldCommand::SetLook { conn, appearance };
+                        if world.send(command).await.is_err() {
+                            break;
+                        }
+                    }
+                    // The player's cosmetics changed (ADR 0151): a fresh
+                    // ticket from the door for this world and player shows
+                    // the ones it signs to everyone there. Anything else
+                    // (another world or player, a bad or stale ticket) is
+                    // ignored; a match keeps what each seat joined with.
+                    ClientMessage::Restyle { ticket } => {
+                        let Link::World(world) = &link else { continue };
+                        let Ok(fresh) = app.config.key.verify(&ticket, unix_now()) else {
+                            continue;
+                        };
+                        if !fresh.is_valid()
+                            || !fresh.is_hub()
+                            || fresh.match_id != claims.match_id
+                            || fresh.player != claims.player
+                        {
+                            continue;
+                        }
+                        let command = worlds::WorldCommand::Restyle {
+                            conn,
+                            cosmetics: Box::new(fresh.cosmetics),
+                        };
                         if world.send(command).await.is_err() {
                             break;
                         }

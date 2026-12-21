@@ -9,6 +9,7 @@ import {
 } from "../domain/appearance";
 import { createStore } from "./store";
 import { inventory } from "./inventory";
+import { remoteCosmetics } from "./network";
 import { pendingBinding } from "./binding-capture";
 import { customLobbyVisible, customizing, prematch, setPanel } from "./session";
 
@@ -78,6 +79,7 @@ let cache: {
   remote: (Appearance | null)[] | null;
   live: boolean;
   glows: Record<string, string> | undefined;
+  cosmetics: ReturnType<typeof remoteCosmetics.get>;
   revision: number;
   json: string;
 } | null = null;
@@ -90,19 +92,29 @@ export function readAppearance(): unknown[] {
   // The weapon glows the account wears (ADR 0150), by `<class id>.<hand>`:
   // the engine picks its fighter's class. Only the player's own fighter.
   const glows = inventory.get().inventory?.glows;
+  // Everyone else's, as the server relays them (ADR 0150 amended): ids
+  // only; the engine hides a hidden unit's weapons, glows and all.
+  const cosmetics = remoteCosmetics.get();
   if (
     !cache ||
     cache.kits !== kits ||
     cache.look !== look ||
     cache.remote !== remote ||
     cache.live !== live ||
-    cache.glows !== glows
+    cache.glows !== glows ||
+    cache.cosmetics !== cosmetics
   ) {
     if (!practiceCache || practiceCache.kits !== kits) {
       practiceCache = { kits, looks: practiceAppearances(kits) };
     }
     const specs: object[] = resolveRosterSpecs(kits, look, practiceCache.looks, remote, live);
     if (!specs.length) return [];
+    if (remote !== null && cosmetics !== null && cosmetics.length === specs.length) {
+      for (let actor = 1; actor < specs.length; actor += 1) {
+        const worn = cosmetics[actor]?.glows;
+        if (worn && Object.keys(worn).length) specs[actor] = { ...specs[actor], glows: worn };
+      }
+    }
     if (glows && Object.keys(glows).length) specs[0] = { ...specs[0], glows };
     // Keep top-level actor 0 fields alongside `specs` for backwards compatibility.
     cache = {
@@ -111,6 +123,7 @@ export function readAppearance(): unknown[] {
       remote,
       live,
       glows,
+      cosmetics,
       revision: ++revision,
       json: JSON.stringify({ ...specs[0], specs }),
     };
