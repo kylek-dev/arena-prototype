@@ -18,10 +18,22 @@ export interface GraphicsPreferences {
   /** How much heavy spells shake the view, in percent; absent until the
    * player chooses (`cameraShakePercent`). No preset sets it. */
   cameraShake?: number | undefined;
+  /** The camera's field of view: degrees across a 16:9 screen; absent
+   * until the player chooses (`fieldOfViewDegrees`). No preset sets it. */
+  fieldOfView?: number | undefined;
 }
 
 /** The camera shake setting's range. */
 export const CAMERA_SHAKE = { min: 0, max: 100, step: 5, initial: 100 } as const;
+
+/** The field of view setting's range, in degrees across a 16:9 screen (a
+ * wider screen sees more at the sides). Must match `field_of_view.rs`. */
+export const FIELD_OF_VIEW = { min: 50, max: 110, step: 1, initial: 90 } as const;
+
+/** The field of view in effect: the player's choice, else the default. */
+export function fieldOfViewDegrees(value: GraphicsPreferences) {
+  return value.fieldOfView ?? FIELD_OF_VIEW.initial;
+}
 
 /** The camera shake in effect: the player's choice, else full, or none when
  * the system asks for reduced motion. */
@@ -127,6 +139,11 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
     typeof shake === "number" && shake >= CAMERA_SHAKE.min && shake <= CAMERA_SHAKE.max
       ? Math.round(shake)
       : undefined;
+  const fov = v.fieldOfView;
+  const fieldOfView =
+    typeof fov === "number" && fov >= FIELD_OF_VIEW.min && fov <= FIELD_OF_VIEW.max
+      ? Math.round(fov)
+      : undefined;
   return {
     version: 1,
     antialiasing: v.antialiasing as Antialiasing,
@@ -142,6 +159,7 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
           : "high",
     ambientOcclusion: v.ambientOcclusion !== false,
     ...(cameraShake !== undefined && { cameraShake }),
+    ...(fieldOfView !== undefined && { fieldOfView }),
   };
 }
 
@@ -158,5 +176,6 @@ export function graphicsValues(value: GraphicsPreferences, reducedMotion = false
     shadowQualities.indexOf(value.shadows),
     value.ambientOcclusion ? 1 : 0,
     cameraShakePercent(value, reducedMotion),
+    fieldOfViewDegrees(value),
   ];
 }

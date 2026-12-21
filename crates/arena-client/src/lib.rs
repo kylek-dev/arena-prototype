@@ -16,6 +16,7 @@ mod character_animation;
 mod combat_log;
 mod combat_text;
 mod face;
+mod field_of_view;
 mod fire;
 mod graphics;
 mod ground_areas;
@@ -483,6 +484,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
+        .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
@@ -3429,6 +3431,12 @@ mod platform {
         let at = super::graphics::VALUE_COUNT as u32;
         super::camera_shake::strength(arena_graphics().get(at).as_f64())
     }
+    /// The "Field of view" setting, after the camera shake: degrees across
+    /// a 16:9 screen, or nothing from an older shell.
+    pub fn read_field_of_view() -> Option<f64> {
+        let at = super::graphics::VALUE_COUNT as u32 + 1;
+        arena_graphics().get(at).as_f64()
+    }
     pub fn read_weapons() -> super::weapons::Selection {
         let values = arena_weapons();
         super::weapons::Selection::from_values(values.get(0).as_f64(), values.get(1).as_f64())
@@ -6193,6 +6201,11 @@ mod platform {
     pub fn read_camera_shake() -> f32 {
         const AT: usize = super::graphics::VALUE_COUNT;
         super::camera_shake::strength(overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT])
+    }
+    /// The default unless `ARENA_GRAPHICS` sets its position (`8=75`).
+    pub fn read_field_of_view() -> Option<f64> {
+        const AT: usize = super::graphics::VALUE_COUNT + 1;
+        overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT]
     }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None

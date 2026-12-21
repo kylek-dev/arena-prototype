@@ -43,3 +43,8 @@ The graphics settings offered 4× MSAA or off, model detail, bloom and shadows o
   - Keeping Meshy's roughness and metal maps.
   - Baked lightmaps (bounced colour). Bevy reads them from a second UV set, but the models do not have one yet.
 - The look of TAA, the shadow levels, the occlusion and frame time on a real GPU are for the browser review, in both builds.
+
+## Amendment, 2026-12-21: field of view
+
+The camera never set a projection, so it drew with Bevy's default, 45° up and down (about 73° across a 16:9 screen), narrow for a third-person arena. At the user's word ("add a slider default it to 90") Graphics gets a **Field of view** slider, 50° to 110°, stored like the camera shake (`fieldOfView`, absent until chosen, no preset sets it) and sent as the graphics channel's ninth value. Its degrees are across a 16:9 screen, as players know the setting from other games; the engine (`field_of_view.rs`) turns them into the vertical angle they make there and keeps that, so a wider screen sees more at the sides ("Hor+"). The default is 90° across (about 59° up and down). The page's and the engine's range and default are the same numbers, held equal by a web test. The review films of `scripts/vfx` draw through the game's camera and now frame at the default too.
+
