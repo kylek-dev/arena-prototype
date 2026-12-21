@@ -146,6 +146,7 @@ fn inputs_apply_one_per_tick_in_order_and_only_to_their_seat() {
         view_tick: 0,
         cast_buffer: 0,
         target: None,
+        cancel_aura: None,
     };
     session.receive(0, conn(0), frame(1));
     session.receive(0, conn(0), second);
@@ -177,6 +178,57 @@ fn inputs_apply_one_per_tick_in_order_and_only_to_their_seat() {
         arena(1).fighters()[1],
         "the other seat did not move"
     );
+}
+
+/// A player's input cancels its own buff on the server (protocol 50, ADR
+/// 0146): the aura goes, everyone hears the `AuraRemoved` (`Cancelled`),
+/// and a cancel of a spell it bears nothing of changes nothing.
+#[test]
+fn an_input_cancels_the_senders_own_buff() {
+    let quicken = arena_protocol::WireSpell::named("quicken");
+    let bears = |session: &Session| {
+        session.arena().fighters()[0]
+            .auras
+            .iter()
+            .any(|aura| aura.spell == SpellId::from(quicken))
+    };
+    let mut session = running(arena(1));
+    session.receive(
+        0,
+        conn(0),
+        InputFrame {
+            seq: 1,
+            action: arena_protocol::WireAction::Cast {
+                spell: quicken,
+                target: Some(0),
+            },
+            ..InputFrame::default()
+        },
+    );
+    session.tick();
+    assert!(bears(&session));
+    session.receive(
+        0,
+        conn(0),
+        InputFrame {
+            seq: 2,
+            cancel_aura: Some(quicken),
+            ..InputFrame::default()
+        },
+    );
+    let out = session.tick();
+    assert!(!bears(&session));
+    let heard = snapshot(&out, conn(1)).unwrap().events.iter().any(|event| {
+        matches!(
+            event.event,
+            arena_protocol::WireEvent::AuraRemoved {
+                target: 0,
+                reason: arena_protocol::WireAuraRemoval::Cancelled,
+                ..
+            }
+        )
+    });
+    assert!(heard, "the other seat hears the buff end");
 }
 
 #[test]

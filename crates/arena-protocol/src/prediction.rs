@@ -673,6 +673,7 @@ mod tests {
                 rewind_ticks: 0,
                 cast_buffer_ticks: 0,
                 selected: None,
+                cancel_aura: None,
             },
         )
     }

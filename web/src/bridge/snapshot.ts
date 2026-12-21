@@ -1068,7 +1068,8 @@ declare global {
       readAppearance?: () => unknown[];
       readPreview?: () => number[];
       onMapStatus?: (status: unknown) => void;
-      onFocusUnit?: (tag: UnitTag) => void;
+      /** A right-click on a unit's body in the world (ADR 0146). */
+      onInteractUnit?: (tag: UnitTag) => void;
       /** Network match feed: `[generation, ...frames]`, or empty without a match. */
       readNetwork?: () => unknown[];
       sendNetwork?: (frame: Uint8Array) => void;

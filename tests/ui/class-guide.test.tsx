@@ -22,6 +22,7 @@ import {
   kitOf,
 } from "../../web/src/domain/classes";
 import { installInput } from "../../web/src/runtime/input-router";
+import { input } from "../../web/src/runtime/commands";
 import { CLASSES, DEFAULT_CLASS, SPELLS, type ClassRow } from "../../web/src/generated/spells.js";
 import { classChoice } from "../../web/src/state/class-choice";
 import { engine, focus, interaction, nameplateScene } from "../../web/src/state/session";
@@ -304,7 +305,7 @@ describe("where the guide opens", () => {
     expect(shownClass()).toBe(classLabel(enemy));
   });
 
-  it("opens from an arena frame or an enemy nameplate with Shift+right-click; a plain one still focuses", () => {
+  it("opens from an arena frame or an enemy nameplate with Shift+right-click; a plain one focuses the frame and attacks from the plate", () => {
     const enemy = OTHER as ClassRow;
     enemyOf(enemy.id);
     render(
@@ -333,8 +334,11 @@ describe("where the guide opens", () => {
     act(() => focus.set(null));
     const plate = screen.getByRole("button", { name: /Enemy Bot health/ });
     fireEvent.contextMenu(plate);
+    // A plain right-click on a plate interacts (ADR 0146): no menu, no
+    // focus, the attack input.
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(focus.get()).not.toBeNull();
+    expect(focus.get()).toBeNull();
+    expect(input.readInput()[2]).toBe(1);
     fireEvent.contextMenu(plate, { shiftKey: true });
     fireEvent.click(screen.getByRole("menuitem", { name: "Class guide" }));
     expect(classGuide.get()).toBe(enemy.id);

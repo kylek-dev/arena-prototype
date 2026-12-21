@@ -163,6 +163,33 @@
 .action-slot[data-modified="true"]:not([data-locked="true"]):not([data-unusable]) {
   border-color: var(--pal-gold-5);
 }
+/* A toggle in its own stealth (ADR 0146: the Veil): pressing it leaves.
+   The slot is marked active: an arcane edge all round, the icon lit, and
+   a "leave" arrow in the bottom left corner (the key holds the top
+   right, charges the bottom right). */
+.action-slot[data-toggled="true"] {
+  border-color: var(--pal-arcane-4);
+  box-shadow:
+    inset 0 0 0 2px var(--pal-arcane-3),
+    inset 0 0 12px var(--pal-arcane-2);
+}
+.action-slot[data-toggled="true"] .spell-icon {
+  filter: brightness(1.2) saturate(1.2);
+}
+.toggle-leave {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  z-index: 2;
+  font-size: max(11px, calc(var(--action-slot-size, 64px) * 0.22));
+  font-weight: 800;
+  line-height: 1;
+  color: var(--pal-arcane-5);
+  text-shadow:
+    0 0 2px var(--pal-night-1),
+    1px 1px 1px var(--pal-night-1);
+  pointer-events: none;
+}
 /* Charges held (ADR 0114), bottom right over the icon. */
 .spell-charges {
   position: absolute;

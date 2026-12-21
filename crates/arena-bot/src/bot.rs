@@ -708,6 +708,7 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Mem
             .selected
             .flatten()
             .and_then(|target| u8::try_from(target).ok()),
+        cancel_aura: None,
     }
 }
 

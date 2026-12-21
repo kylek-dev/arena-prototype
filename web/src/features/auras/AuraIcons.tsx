@@ -69,6 +69,7 @@ export function AuraIcon({
   showTime = true,
   tooltip = true,
   dispel = {},
+  onCancel,
 }: {
   aura: Aura;
   tickRate: number;
@@ -77,6 +78,8 @@ export function AuraIcon({
   tooltip?: boolean;
   /** What it shows of its dispel type (`dispelView`). */
   dispel?: DispelView;
+  /** A right-click cancels it (the player's own buffs, ADR 0146). */
+  onCancel?: (aura: Aura) => void;
 }) {
   const meta = SPELLS[aura.spell];
   const seconds = auraSeconds(aura, tickRate);
@@ -97,6 +100,15 @@ export function AuraIcon({
       aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${
         dispel.label ? `${dispel.label}, ` : ""
       }${untimed ? left.toLowerCase() : `${left} left`}`}
+      data-cancellable={onCancel ? "true" : undefined}
+      onContextMenu={
+        onCancel
+          ? (event) => {
+              event.preventDefault();
+              onCancel(aura);
+            }
+          : undefined
+      }
     >
       <span className="aura-face">
         <SpellIcon spell={meta} />
@@ -129,6 +141,7 @@ export function AuraIcon({
               : []),
             { label: "Time left", value: left },
           ]}
+          footer={onCancel ? "Right-click to cancel" : undefined}
         />
       }
     >
@@ -150,6 +163,7 @@ export function AuraRow({
   showTime,
   tooltips = true,
   hostile = false,
+  onCancel,
 }: {
   auras: readonly Aura[];
   tickRate: number;
@@ -160,6 +174,9 @@ export function AuraRow({
   showTime?: boolean;
   tooltips?: boolean;
   hostile?: boolean;
+  /** A right-click on an icon cancels it (the player's own buffs, ADR
+   * 0146); absent, a right-click does nothing. */
+  onCancel?: (aura: Aura) => void;
 }) {
   const colours = useConfigSelector((c) => c.auraDispelColours);
   const playerClass = useStore(engine, (s) => s?.playerClass);
@@ -180,6 +197,7 @@ export function AuraRow({
           showTime={showTime}
           tooltip={tooltips}
           dispel={dispelView(aura, { colours, hostile, purges })}
+          onCancel={onCancel && !SPELLS[aura.spell]?.noCancel ? onCancel : undefined}
         />
       ))}
     </div>

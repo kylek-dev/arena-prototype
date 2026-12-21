@@ -31,7 +31,7 @@ use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
     ClientMessage, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
     ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAnchorChange, WireAppearance,
-    WireDespawn, WireDisplacement, WireEvent,
+    WireDespawn, WireDisplacement, WireEvent, WireSpell,
 };
 use arena_sim::arena::{
     ActorInput, Axes, CastAction, Combatant, InterruptReason, Interrupter, MAX_ROUND_TICKS,
@@ -348,6 +348,8 @@ pub struct Session {
     last_view_tick: u64,
     /// The player's cast buffer in ticks, sent with each cast (ADR 0058).
     cast_buffer: u8,
+    /// A buff the player cancels (ADR 0146), sent with the next input.
+    cancel_aura: Option<SpellId>,
     /// The frame (its `now`) of the latest input, and inputs sent in it.
     frame_inputs: (f64, u32),
     /// When recent fixed steps ran and inputs were sent (the last second).
@@ -1455,6 +1457,13 @@ impl Session {
         self.cast_buffer = ticks;
     }
 
+    /// Cancels the player's own buffs of `spell` with the next input sent
+    /// (ADR 0146). The server's snapshot shows the result; nothing is
+    /// predicted.
+    pub fn cancel_aura(&mut self, spell: SpellId) {
+        self.cancel_aura = Some(spell);
+    }
+
     /// The input frame for this tick with any spell or cast-cancel action.
     /// Target indices inside `action` and `selected`, the unit the player has
     /// selected, are local indices (0 = local player).
@@ -1512,6 +1521,7 @@ impl Session {
                     rewind_ticks: 0,
                     cast_buffer_ticks: 0,
                     selected: None,
+                    cancel_aura: None,
                 },
             );
             if let (Some(predicted), Some(own)) = (predicted, self.own.as_mut()) {
@@ -1576,6 +1586,7 @@ impl Session {
                     0
                 },
                 target,
+                cancel_aura: self.cancel_aura.take().map(WireSpell::from),
             })
             .encode(),
         )

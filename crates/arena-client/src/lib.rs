@@ -161,6 +161,8 @@ struct Practice {
     aim_confirmed: bool,
     /// "Stop casting" was pressed: cancel the active cast on the next tick.
     stop_cast: bool,
+    /// A buff the player cancels on the next tick (ADR 0146).
+    cancel_aura: Option<SpellId>,
     /// The player's cast buffer in ticks (ADR 0058), from the settings.
     cast_buffer_ticks: u8,
     jump: bool,
@@ -245,6 +247,7 @@ impl Practice {
             aim_point: None,
             aim_confirmed: false,
             stop_cast: false,
+            cancel_aura: None,
             cast_buffer_ticks: 0,
             jump: false,
             feedback: "Select the opponent to begin",
@@ -969,6 +972,7 @@ fn read_controls(
         practice.aim.end();
         practice.aim_point = None;
         practice.stop_cast = false;
+        practice.cancel_aura = None;
         practice.jump = false;
         practice.movement = Vec2::ZERO;
         return;
@@ -1045,11 +1049,14 @@ fn read_controls(
         if let Some(unit) = update_world_clicks(&mut practice, &input, pick) {
             let tags = unit_tags(&practice.arena);
             if let Some(tag) = tags.get(unit).filter(|tag| !tag.is_empty()) {
-                platform::focus_unit(tag);
+                platform::interact_unit(tag);
             }
         }
     }
     practice.stop_cast |= input.stop_cast;
+    if let Some(spell) = input.cancel_aura {
+        practice.cancel_aura = Some(spell);
+    }
     practice.jump |= input.jump;
     if let Some(ticks) = input.cast_buffer_ticks {
         practice.cast_buffer_ticks = ticks;
@@ -1151,8 +1158,9 @@ fn placeable(arena: &Arena, spell: SpellId, point: Position) -> bool {
     )
 }
 
-// Both buttons use the same rendered-unit/pillar picker. Focus is browser-owned
-// identity state, independent of selection; a right-click miss leaves it alone.
+// Both buttons use the same rendered-unit/pillar picker. A right-click on a
+// unit is the page's interact (ADR 0146: target it, and attack an enemy);
+// a right-click miss does nothing.
 fn update_world_clicks(
     practice: &mut Practice,
     input: &Input,
@@ -1274,6 +1282,10 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             (practice.movement.y * 1000.0) as i16,
         ];
         session.set_cast_buffer(practice.cast_buffer_ticks);
+        // Nothing is predicted: the server's snapshot drops the buff.
+        if let Some(spell) = practice.cancel_aura.take() {
+            session.cancel_aura(spell);
+        }
         if let Some(frame) = session.input_action(
             movement,
             binary_angle(practice.facing),
@@ -1300,6 +1312,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         rewind_ticks: 0,
         cast_buffer_ticks: practice.cast_buffer_ticks,
         selected: Some(practice.selected),
+        cancel_aura: practice.cancel_aura.take(),
     };
     if let Some(attack) = take_attack(&mut practice) {
         input.action = Some(attack);
@@ -2893,6 +2906,15 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             free,
         );
         let status = spell_status(arena, spell, selected);
+        // A toggle in its own stealth (ADR 0146): a press leaves the
+        // stealth, so its slot shows no cooldown, only whether the stealth
+        // has lasted long enough (`status`). The page marks the slot from
+        // the player's auras.
+        let effective_cd = if player.toggles_off(0, spell) {
+            0
+        } else {
+            effective_cd
+        };
         // The lock on the spell's school, if one stops it (ADR 0107): the
         // action bar greys the school's spells with this timer.
         let lockout = player.lockouts.against(&def);
@@ -3277,6 +3299,9 @@ struct Input {
     /// The class the player chose (field 24, ADR 0128), for practice;
     /// `None` from shells without the field.
     practice_class: Option<Class>,
+    /// A buff the player right-clicked off (field 25, ADR 0146): its
+    /// spell; `None` from shells without the field.
+    cancel_aura: Option<SpellId>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -3285,7 +3310,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_focus(tag) { globalThis.arenaShell.onFocusUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3295,7 +3320,7 @@ mod platform {
         fn arena_weapons() -> js_sys::Array;
         fn arena_lighting() -> js_sys::Array;
         fn arena_state(json: &str);
-        fn arena_focus(tag: &str);
+        fn arena_interact(tag: &str);
         fn arena_map() -> js_sys::Array;
         fn arena_map_status(json: &str);
         fn arena_appearance() -> js_sys::Array;
@@ -3477,10 +3502,19 @@ mod platform {
             ground_at_cursor: a.get(23).as_f64() == Some(1.0),
             // Field 24: the chosen class's wire index plus one (0: none).
             practice_class: super::practice_class_field(a.get(24).as_f64()),
+            // Field 25: a buff to cancel (ADR 0146), its cast code (spell
+            // index plus one; 0 or missing: none).
+            cancel_aura: a
+                .get(25)
+                .as_f64()
+                .filter(|n| n.fract() == 0.0 && *n >= 1.0)
+                .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
         }
     }
-    pub fn focus_unit(tag: &str) {
-        arena_focus(tag);
+    /// A right-click on a unit's body (ADR 0146): the page interacts
+    /// with it by its reaction to the player.
+    pub fn interact_unit(tag: &str) {
+        arena_interact(tag);
     }
     pub fn publish(json: &str) {
         arena_state(json);
@@ -6177,7 +6211,7 @@ mod platform {
         super::Input::default()
     }
     pub fn publish(_: &str) {}
-    pub fn focus_unit(_: &str) {}
+    pub fn interact_unit(_: &str) {}
     /// The VFX lab is opened natively through `vfx_lab::native::run`,
     /// whose picker is the keyboard and the window's title.
     pub fn lab_request() -> Option<String> {

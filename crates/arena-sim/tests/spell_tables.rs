@@ -1114,6 +1114,19 @@ fn row(index: usize, class: Option<&str>, ability: &AbilityData, icon: Option<&s
     if let Some(ms) = ability.combat_cooldown_ms {
         let _ = writeln!(resources, "    combatCooldownMs: {ms},");
     }
+    // Cancelling and toggles (ADR 0146), written only when set.
+    if ability.no_cancel {
+        resources.push_str("    noCancel: true,\n");
+    }
+    if let Some(toggle) = &ability.toggle {
+        let _ = writeln!(
+            resources,
+            "    toggle: {{ afterMs: {}, cooldownMs: {}, icon: {} }},",
+            toggle.after_ms,
+            toggle.cooldown_ms,
+            toggle.icon_id.as_deref().map_or("null".to_owned(), quote),
+        );
+    }
     // Tags, charges and cooldown rules (ADR 0114), written only when set.
     if !ability.tags.is_empty() {
         let _ = writeln!(resources, "    tags: {},", keys(&ability.tags));
@@ -2145,6 +2158,16 @@ export type SpellRow = {{
   readonly instantInStealth?: true;
   /** Its cooldown when cast in combat (ADR 0112). */
   readonly combatCooldownMs?: number;
+  /** Its bearer may never cancel its buffs (ADR 0146). */
+  readonly noCancel?: true;
+  /** Pressed again in its own stealth it leaves it, once the stealth has
+   * lasted `afterMs`, then waits `cooldownMs`; its slot shows `icon` (an
+   * icon another ability paints) or its own, marked active (ADR 0146). */
+  readonly toggle?: {{
+    readonly afterMs: number;
+    readonly cooldownMs: number;
+    readonly icon: string | null;
+  }};
   /** Words that ability modifiers name it by (ADR 0114). */
   readonly tags?: readonly string[];
   /** Uses held at once, each recharging over `cooldownMs` (ADR 0114). */

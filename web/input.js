@@ -61,6 +61,13 @@ export class InputState {
   setPracticeClass(index) {
     this.practiceClass = Number.isInteger(index) && index >= 0 && index < 255 ? index + 1 : 0;
   }
+  /** Cancels the local player's own buffs of `spell` on the next tick (ABI
+   * field 25, ADR 0146): a right-click on one of its buffs. The rules end
+   * only what the player may cancel. */
+  requestCancelAura(spell) {
+    const code = CAST_CODES[spell] ?? 0;
+    if (code) this.cancelAura = code;
+  }
   /** Cancels the local player's active cast, or ends ground aiming first,
    * on the next tick (ABI field 21). */
   requestStopCast() { this.stopCast = true; }
@@ -135,6 +142,7 @@ export class InputState {
     this.castSpell = 0;
     this.spectatorCmd = -2;
     this.stopCast = false;
+    this.cancelAura = 0;
   }
 
   readInput() {
@@ -151,6 +159,8 @@ export class InputState {
     input.push(this.castBufferMs ?? 0);
     input.push(Number(this.groundAtCursor === true));
     input.push(this.practiceClass ?? 0);
+    input.push(this.cancelAura ?? 0);
+    this.cancelAura = 0;
     this.stopCast = false;
     this.spectatorCmd = -2;
     this.castSpell = 0;

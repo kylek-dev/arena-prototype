@@ -37,6 +37,12 @@ export type SpellMeta = {
   icon?: SpellIconImage;
   description: string;
   friendly?: boolean;
+  /** Its bearer may never cancel its buffs (ADR 0146). */
+  noCancel?: true;
+  /** Pressed again in its own stealth it leaves it (ADR 0146): while the
+   * player bears it, its slot shows `icon` (an icon another ability
+   * paints), or its own icon marked active when the data names none. */
+  toggle?: { icon?: SpellIconImage };
 };
 
 /** Shown for a spell without its own symbol or icon. */
@@ -91,6 +97,11 @@ export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
     const icon = iconImage(spell.icon);
     if (icon) meta.icon = icon;
     if (spell.target !== "Enemy") meta.friendly = true;
+    if ("noCancel" in spell && spell.noCancel) meta.noCancel = true;
+    if ("toggle" in spell && spell.toggle) {
+      const toggleIcon = iconImage(spell.toggle.icon);
+      meta.toggle = toggleIcon ? { icon: toggleIcon } : {};
+    }
     return [spell.id, meta];
   }),
 ) as Record<AbilityId, SpellMeta>;
@@ -102,6 +113,18 @@ export function isEngineReady(state: Snapshot | null): state is Snapshot {
     !!state &&
     state.frames > 10 &&
     ["ready", "failed", "placeholder"].includes(state.character.status)
+  );
+}
+
+/** Whether the player bears its own stealth of `ability`, a toggle (ADR
+ * 0146): a press of it now leaves that stealth, so its slot shows the
+ * "leave" look. Read from the snapshot's auras, as the server sent them. */
+export function toggledOn(state: Snapshot | null, ability: AbilityId): boolean {
+  if (!SPELLS[ability]?.toggle || !state || state.spectating) return false;
+  return (
+    state.player.auras?.some(
+      (aura) => aura.spell === ability && aura.kind === "stealth" && aura.caster === "Player",
+    ) ?? false
   );
 }
 

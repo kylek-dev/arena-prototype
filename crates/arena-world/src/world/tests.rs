@@ -82,6 +82,7 @@ fn input(seq: u32, x: i16) -> InputFrame {
         view_tick: 0,
         cast_buffer: 0,
         target: None,
+        cancel_aura: None,
     }
 }
 

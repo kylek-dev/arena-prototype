@@ -30,6 +30,7 @@ fn input(seq: u32) -> InputFrame {
         view_tick: 0,
         cast_buffer: 0,
         target: Some(3),
+        cancel_aura: None,
     }
 }
 
@@ -132,6 +133,60 @@ fn the_attack_input_merges_as_the_rules_attack() {
     assert_eq!(slot.cast_buffer_ticks, 2);
     let message = ClientMessage::Input(frame);
     assert_eq!(ClientMessage::decode(&message.encode()), Ok(message));
+}
+
+/// A buff cancel crosses in the input (protocol 50, ADR 0146): it
+/// round-trips, merges into the slot beside the frame's action, and a later
+/// frame without one keeps it until the tick; decoding accepts the
+/// `AuraRemoved` (`Cancelled`) the rules send for it, of a buff but not of a
+/// debuff no other rule cancels.
+#[test]
+fn an_aura_cancel_crosses_in_the_input_and_merges_beside_the_action() {
+    let renew = WireSpell::named("test_renew");
+    let frame = InputFrame {
+        seq: 9,
+        action: InputFrame::pulse(1),
+        cancel_aura: Some(renew),
+        ..InputFrame::default()
+    };
+    let message = ClientMessage::Input(frame);
+    assert_eq!(ClientMessage::decode(&message.encode()), Ok(message));
+    let mut slot = ActorInput::default();
+    frame.merge_into(&mut slot);
+    InputFrame {
+        seq: 10,
+        ..InputFrame::default()
+    }
+    .merge_into(&mut slot);
+    assert_eq!(slot.cancel_aura, Some(SpellId::named("test_renew")));
+    assert_eq!(slot.action, ActorInput::pulse(1));
+    // A spell index the data lacks never decodes.
+    let mut bytes = ClientMessage::Input(InputFrame {
+        cancel_aura: Some(renew),
+        ..InputFrame::default()
+    })
+    .encode();
+    bytes.truncate(bytes.len() - postcard::to_allocvec(&renew).unwrap().len());
+    bytes.extend(postcard::to_allocvec(&u16::MAX).unwrap());
+    assert!(ClientMessage::decode(&bytes).is_err());
+    // The removal the rules send decodes for a buff, not for a debuff.
+    let removal = |spell: &str| {
+        let spell = SpellId::named(spell);
+        let effect = (0..8)
+            .find(|&effect| arena_sim::auras::aura_spec(spell, effect).is_some())
+            .unwrap();
+        WireEvent::AuraRemoved {
+            actor: 0,
+            target: 0,
+            spell: spell.into(),
+            effect,
+            reason: WireAuraRemoval::Cancelled,
+        }
+    };
+    let classes = [Class::TestMelee; 2];
+    assert!(removal("test_renew").is_valid(&classes));
+    assert!(removal("test_veil").is_valid(&classes));
+    assert!(!removal("test_venom").is_valid(&classes));
 }
 
 /// A 1v1 snapshot with health and every resource at values that take
@@ -1145,7 +1200,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 49);
+    assert_eq!(PROTOCOL_VERSION, 50);
     assert_eq!(
         ClientMessage::Hello {
             protocol: 45,
@@ -1275,10 +1330,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 58, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 59, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 58, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 59, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -2006,13 +2061,27 @@ fn the_wire_layout_is_pinned() {
         // variant 1, seq 300 (varint), x -1000 / z 707 (zigzag varints),
         // facing 0xC000, jump, WireAction::Cast { the attack spell's index
         // (a varint), Some(3) }, view_tick 120, cast_buffer 12; 49: the
-        // selected target, Some(3) (ADR 0099 amended 2026-12-18).
+        // selected target, Some(3) (ADR 0099 amended 2026-12-18); 50: no
+        // aura cancelled, None (ADR 0146).
         [
             &[
                 1, 0xAC, 0x02, 0xCF, 0x0F, 0x86, 0x0B, 0x80, 0x80, 0x03, 1, 1
             ][..],
             &postcard::to_allocvec(&WireSpell::from(SpellId::attack())).unwrap(),
-            &[1, 3, 120, 12, 1, 3],
+            &[1, 3, 120, 12, 1, 3, 0],
+        ]
+        .concat()
+    );
+    // 50: a cancelled aura is Some, then its spell's index (a varint).
+    assert_eq!(
+        ClientMessage::Input(InputFrame {
+            cancel_aura: Some(WireSpell::from(SpellId::attack())),
+            ..InputFrame::default()
+        })
+        .encode(),
+        [
+            &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1][..],
+            &postcard::to_allocvec(&WireSpell::from(SpellId::attack())).unwrap(),
         ]
         .concat()
     );
@@ -2123,14 +2192,14 @@ fn malformed_frames_are_rejected_not_trusted() {
     // Unknown variants, invalid bool and enum/option tags.
     assert_eq!(ClientMessage::decode(&[9, 0]), Err(DecodeError::Malformed));
     let mut bad_bool = ClientMessage::Input(input(1)).encode();
-    let jump = bad_bool.len() - 8;
+    let jump = bad_bool.len() - 9;
     bad_bool[jump] = 2;
     assert_eq!(
         ClientMessage::decode(&bad_bool),
         Err(DecodeError::Malformed)
     );
     let mut bad_action = ClientMessage::Input(input(1)).encode();
-    let action_tag = bad_action.len() - 7;
+    let action_tag = bad_action.len() - 8;
     // Past every spell the data holds (a varint of one or more bytes).
     bad_action.splice(action_tag..=action_tag, past_every_spell());
     assert_eq!(
@@ -2138,7 +2207,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         Err(DecodeError::Malformed)
     );
     let mut bad_spell = ClientMessage::Input(input(1)).encode();
-    let spell_tag = bad_spell.len() - 6;
+    let spell_tag = bad_spell.len() - 7;
     bad_spell[spell_tag] = 99;
     assert_eq!(
         ClientMessage::decode(&bad_spell),
@@ -2522,6 +2591,7 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
         view_tick: 0,
         cast_buffer: 0,
         target: Some(5),
+        cancel_aura: None,
     }
     .merge_into(&mut slot);
     assert_eq!(
@@ -2535,6 +2605,7 @@ fn merged_inputs_keep_one_command_of_each_kind_and_never_lose_a_press() {
             cast_buffer_ticks: 0,
             // The latest frame's selection, not the press's target.
             selected: Some(Some(5)),
+            cancel_aura: None,
         }
     );
     InputFrame {
@@ -5345,9 +5416,11 @@ fn immunity_parry_and_removal_events_decode_only_when_the_rules_could_send_them(
         parried(0, WireSource::Periodic(spell("blight"))),
         parried(0, WireSource::AutoAttack),
         parried(0, WireSource::Environment),
-        // Only an immunity that ends early is cancelled.
+        // Only an immunity that ends early, or a buff its bearer may
+        // cancel (ADR 0146), is cancelled: not a debuff, nor a buff whose
+        // data says `no_cancel`.
         removed("blight", WireAuraRemoval::Cancelled),
-        removed("test_ward", WireAuraRemoval::Cancelled),
+        removed("test_hide", WireAuraRemoval::Cancelled),
         // A removal takes no buff (a purge does, ADR 0105), and a spell
         // without one removes nothing.
         dispelled("test_antidote", "wellspring"),

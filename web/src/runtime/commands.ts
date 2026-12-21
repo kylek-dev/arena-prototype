@@ -13,6 +13,8 @@ import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
 import { nameplateNotice, setNameplates } from "./nameplate-feedback";
 import { toggleMute } from "./sound-feedback";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
+import { type Reaction, reactionTo } from "../domain/units/reaction";
+import type { Aura } from "../domain/units/auras";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
 import { inventoryWindowVisible } from "../state/windows";
@@ -72,30 +74,82 @@ export function unitRoster(s: Snapshot, focused: string | null): UnitRoster {
     summons: standing,
   };
 }
-export function interactUnit(tag: UnitTag, action: "target" | "focus") {
+/** What a click on a unit does: target it, focus it, or interact with it
+ * (a right-click on its body or nameplate, ADR 0146). */
+export type UnitAction = "target" | "focus" | "interact";
+
+export function interactUnit(tag: UnitTag, action: UnitAction) {
   const s = engine.get();
   if (!s || s.spectating) return;
-  const unit = resolveUnit(tag, unitRoster(s, focus.get()));
-  if (unit) interactEntity(unit.id, action);
+  const roster = unitRoster(s, focus.get());
+  const unit = resolveUnit(tag, roster);
+  if (!unit) return;
+  if (action === "interact") interact(unit.id, reactionTo(unit, roster));
+  else interactEntity(unit.id, action);
 }
-// Local practice identities only; focus never changes selection as a side effect.
-export function interactEntity(id: string, action: "target" | "focus") {
+
+/**
+ * The interact action (ADR 0146): what a right-click on a unit does, by
+ * its reaction to the player. An enemy is targeted and attacked (the
+ * attack input, as the attack slot sends it: a weapon engages it, a caster
+ * casts its basic spell at it); a friend, or the player, is targeted.
+ * Focus stays in the unit menu and its keybinding.
+ */
+export function interact(id: string, reaction: Reaction | null) {
+  switch (reaction) {
+    case "self":
+    case "friendly":
+      interactEntity(id, "target");
+      return;
+    case "hostile":
+      // The engine selects first, then judges the attack at the new
+      // target, both from this one input sample.
+      if (interactEntity(id, "target")) {
+        drawWeapon();
+        input.requestAttack();
+      }
+      return;
+    case null:
+      return;
+  }
+}
+
+// Local practice identities only; focus never changes selection as a side
+// effect. Says whether it acted.
+export function interactEntity(id: string, action: "target" | "focus"): boolean {
   const s = engine.get();
-  if (draggingSpell.get() || error.get() || blocksGameplay() || !isEngineReady(s)) return;
-  if (!s || s.spectating) return;
+  if (draggingSpell.get() || error.get() || blocksGameplay() || !isEngineReady(s)) return false;
+  if (!s || s.spectating) return false;
   const unit =
     s.roster?.find((unit) => unit.id === id) ??
     s.summons?.find((unit) => unit.id === id && unit.health > 0);
-  if (s.roster ? !unit : s.target.id !== id && s.player.id !== id) return;
+  if (s.roster ? !unit : s.target.id !== id && s.player.id !== id) return false;
   if (action === "focus") focus.set(id);
   else {
     if (unit) {
       input.selectActor = unit.actor;
-      return;
+      return true;
     }
     input.select = s.target.id === id;
     input.selectPlayer = s.player.id === id;
   }
+  return true;
+}
+
+/**
+ * A right-click on one of the player's own buffs (ADR 0146): asks the
+ * server to cancel the player's buffs of that spell. Never a debuff, never
+ * another unit's aura, never one its data keeps (`noCancel`); the rules
+ * judge the rest (links and passives stay).
+ */
+export function cancelOwnBuff(aura: Aura) {
+  if (aura.debuff || aura.kind === "link") return;
+  if (draggingSpell.get() || error.get() || blocksGameplay()) return;
+  const s = engine.get();
+  if (!isEngineReady(s) || !s || s.spectating) return;
+  if (SPELLS[aura.spell]?.noCancel) return;
+  if (!s.player.auras?.some((own) => own.spell === aura.spell && !own.debuff)) return;
+  input.requestCancelAura(aura.spell);
 }
 export function activateSlot(id: string) {
   if (draggingSpell.get() || error.get() || blocksGameplay()) return;

@@ -175,7 +175,7 @@ function Nameplate({
         left: `${x * 100}%`,
         top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
       }}
-      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on right-click" : "Target; focus on right-click"}`}
+      aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on Shift-right-click" : "Target; attack on right-click, more options on Shift-right-click"}`}
       aria-pressed={pressed}
       onMouseDown={(e) => {
         press.current = { x: e.clientX, y: e.clientY };
@@ -193,11 +193,12 @@ function Nameplate({
       onContextMenu={(e) => {
         e.preventDefault();
         if (spectating) return;
-        // Enemies focus, as arena frames do (Shift opens their menu, with
-        // their class guide, ADR 0124); friends open the unit menu.
-        if (friendly || e.shiftKey)
+        // Right-click interacts (ADR 0146): an enemy is targeted and
+        // attacked, a friend targeted. Shift opens the unit menu (Focus,
+        // and an enemy's class guide, ADR 0124).
+        if (e.shiftKey)
           openUnitMenu({ tag, unitId: unit.id, x: e.clientX, y: e.clientY, frame: null });
-        else interactUnit(tag, "focus");
+        else interactUnit(tag, "interact");
       }}
     >
       <span className="nameplate-fill" style={{ width: `${health}%` }}>

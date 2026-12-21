@@ -678,7 +678,8 @@ duration_ms = 8_000
 on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Energy", amount = 10 }] }
 on_removed = { to = "Bearer", effects = [{ type = "MovementSpeed", percent = 30, duration_ms = 3_000 }] }
 
-# A shield scaled by the caster's maximum health (15%).
+# A shield scaled by the caster's maximum health (15%). Its bearer cannot
+# cancel it (`no_cancel`, ADR 0146): the fixture's uncancellable buff.
 [[abilities]]
 id = "test_hide"
 name = "Test Hide"
@@ -693,6 +694,7 @@ range_mm = 0
 cast_while_moving = true
 school = "Nature"
 dispel = "Magic"
+no_cancel = true
 effects = [{ type = "Shield", amount = 0, duration_ms = 8_000, scale = { type = "CasterMaxHealth", percent = 15 } }]
 
 # Healing reduction: 30% less healing received for 12 s; a spread copy

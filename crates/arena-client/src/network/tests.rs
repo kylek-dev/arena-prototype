@@ -148,6 +148,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             view_tick: 0,
             cast_buffer: 0,
             target: None,
+            cancel_aura: None,
         }))
     );
     // Non-Pulse spells translate local target indices through seat ordering
@@ -180,6 +181,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             view_tick: 0,
             cast_buffer: 12,
             target: None,
+            cancel_aura: None,
         }))
     );
     let mend = session
@@ -209,6 +211,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             view_tick: 0,
             cast_buffer: 12,
             target: None,
+            cancel_aura: None,
         }))
     );
     // A ground cast's point is a world position, sent as it is with the
@@ -744,6 +747,7 @@ fn forward() -> ActorInput {
         rewind_ticks: 0,
         cast_buffer_ticks: 0,
         selected: None,
+        cancel_aura: None,
     }
 }
 
@@ -836,6 +840,7 @@ fn nothing_is_predicted_while_waiting_and_a_new_socket_starts_over() {
         view_tick: 0,
         cast_buffer: 0,
         target: None,
+        cancel_aura: None,
     }
     .merge_into(&mut slot);
     server.advance(&[slot]);

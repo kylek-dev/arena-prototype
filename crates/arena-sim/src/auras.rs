@@ -367,6 +367,22 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
     *table.get(spell.index())?.get(usize::from(effect))?
 }
 
+/// Whether the unit bearing `spell`'s aura from effect `effect` may cancel
+/// it (ADR 0146): a buff, whoever cast it, but never a link (its two ends
+/// hold each other), a guard order's mark (its caster's order), the aura of
+/// a passive (its passive would put it straight back), or one of an
+/// ability whose data says `no_cancel`. A stealth is a buff: cancelling it
+/// leaves stealth.
+pub fn cancellable(spell: SpellId, effect: u8) -> bool {
+    let def = spell.spell();
+    def.spell_type != crate::spells::SpellType::Passive
+        && !def.no_cancel
+        && aura_spec(spell, effect).is_some_and(|spec| {
+            spec.polarity == Polarity::Buff
+                && !matches!(spec.effect, AuraEffect::Link(_) | AuraEffect::Guarded)
+        })
+}
+
 /// The aura an effect leaves, if it leaves one with valid timing.
 pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
     let duration_ticks = effect.aura_duration().filter(|&ticks| ticks > 0)?;

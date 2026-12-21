@@ -50,7 +50,7 @@ it("marks the targeted plate at render rate, independently of focus and HUD deli
   expect(screen.queryByRole("button", { pressed: true })).toBeNull();
 });
 
-it("shows a small unit name with the health bar and targets/focuses without attacking or mouse look", () => {
+it("shows a small unit name with the health bar, targets on click and targets and attacks on right-click, never focusing or mouse look", () => {
   const { container } = render(<Nameplates />);
   const bar = screen.getByRole("button", { name: /Enemy Bot health 75\/100/ });
   expect(bar.textContent).toBe("Enemy Bot");
@@ -59,11 +59,11 @@ it("shows a small unit name with the health bar and targets/focuses without atta
   expect(container.querySelector(".nameplate-fill")).toBeTruthy();
   fireEvent.click(bar);
   expect(input.readInput()[3]).toBe(1);
+  // A right-click interacts (ADR 0146): an enemy is targeted and attacked.
   expect(fireEvent.contextMenu(bar)).toBe(false);
-  expect(focus.get()).toBe(snapshot().target.id);
-  expect(input.select).toBe(false);
+  expect(focus.get()).toBeNull();
   expect(input.looking).toBe(false);
-  expect(input.readInput()[2]).toBe(0);
+  expect(input.readInput().slice(2, 4)).toEqual([1, 1]);
 });
 
 it("labels friendly and enemy plates with their roster names, never the player", () => {

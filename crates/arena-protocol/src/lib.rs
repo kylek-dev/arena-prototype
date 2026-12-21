@@ -236,7 +236,11 @@ use serde::{Deserialize, Serialize};
 /// 49: `InputFrame.target` (an `Option<u8>`, last): the unit the player has
 ///     selected, which its auto attack follows (ADR 0099 amended
 ///     2026-12-18).
-pub const PROTOCOL_VERSION: u16 = 49;
+/// 50: `InputFrame.cancel_aura` (an `Option<WireSpell>`, last): the sender
+///     cancels its own buffs of that spell (ADR 0146); decoding accepts
+///     `AuraRemoved` with reason `Cancelled` for any aura its bearer may
+///     cancel, and for a toggle's stealth.
+pub const PROTOCOL_VERSION: u16 = 50;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -567,7 +571,13 @@ pub const PROTOCOL_VERSION: u16 = 49;
 ///    body stands on a block within half its radius. A standing jump moves
 ///    at half pace while a direction is held. A swap puts each unit on the
 ///    highest surface at the other's place.
-pub const RULES_VERSION: u32 = 58;
+/// 59: a unit cancels its own buffs (ADR 0146, `ActorInput::cancel_aura`,
+///    phase 3b): those of the spell it names that it may cancel, whoever
+///    cast them, before combat; and a toggle (Draw the Veil) pressed again
+///    in its own stealth ends it once it has lasted the toggle's
+///    `after_ms` (refused `Cooldown` sooner), then waits the toggle's
+///    cooldown instead of its own.
+pub const RULES_VERSION: u32 = 59;
 /// Largest frame a client may send.
 pub const MAX_CLIENT_FRAME: usize = 1024;
 /// Largest frame the server sends (protocol 22, ADR 0100): a full hub
@@ -870,6 +880,10 @@ pub struct InputFrame {
     /// The unit the player has selected, if any (protocol 49): its auto
     /// attack follows it, and ends without one (ADR 0099 amended 2026-12-18).
     pub target: Option<u8>,
+    /// Cancel the sender's own buffs of this spell (protocol 50, ADR
+    /// 0146): a right-click on one of its buffs. The rules end only what
+    /// its bearer may cancel.
+    pub cancel_aura: Option<WireSpell>,
 }
 impl InputFrame {
     /// Convenience action for the default Pulse attack against `target`.
@@ -892,6 +906,11 @@ impl InputFrame {
         slot.facing = Some(self.facing);
         slot.jump |= self.jump;
         slot.selected = Some(self.target.map(usize::from));
+        // The latest cancel wins, and a frame without one keeps an earlier
+        // frame's (a press is never lost between ticks).
+        if let Some(spell) = self.cancel_aura {
+            slot.cancel_aura = Some(spell.into());
+        }
         match self.action {
             WireAction::None => {}
             WireAction::Cast { spell, target } => {
@@ -3732,8 +3751,12 @@ impl WireEvent {
                         // ... or a bond moves (ADR 0113).
                         // ... or an aura on one unit at a time moves (ADR
                         // 0118).
+                        // ... or its bearer cancels a buff (ADR 0146),
+                        // a toggle's stealth among them.
                         WireAuraRemoval::Cancelled => {
-                            ends_early(spell)
+                            arena_sim::auras::cancellable(spell.into(), effect)
+                                || SpellId::from(spell).spell().toggle.is_some()
+                                || ends_early(spell)
                                 || SpellId::from(spell).spell().one_target
                                 || aura_spec(spell.into(), effect).is_some_and(|spec| {
                                     matches!(

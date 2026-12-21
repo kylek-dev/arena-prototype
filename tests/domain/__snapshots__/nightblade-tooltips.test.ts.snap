@@ -54,7 +54,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Enter the Veil: enemies beyond 2.5 m cannot see or target you, every enemy's aim at you drops, and you move 15% slower. Out of combat it lasts until broken; drawn in combat it lasts 6 seconds, with a cooldown of 2 minutes. Dealing damage, a hostile ability, or damage taken once it has lasted 1 second, breaks it. Off the global cooldown.",
+    "text": "Enter the Veil: enemies beyond 2.5 m cannot see or target you, every enemy's aim at you drops, and you move 15% slower. Out of combat it lasts until broken; drawn in combat it lasts 6 seconds, with a cooldown of 2 minutes. Dealing damage, a hostile ability, or damage taken once it has lasted 1 second, breaks it. Press it again in the Veil to leave it. Off the global cooldown.",
   },
   "Dusk Verdict": {
     "facts": [

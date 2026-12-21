@@ -5410,6 +5410,55 @@ fn stealth_effects_and_their_ability_rules_are_checked() {
     assert_error(&with_ability(&enemy).expect_err(error), &[error]);
 }
 
+/// A toggle and `no_cancel` (ADR 0146) read into the rules as written; a
+/// toggle is only for an instant `Self` stealth, its cooldown above 0 and
+/// its icon one the data already paints.
+#[test]
+fn toggles_and_no_cancel_are_checked() {
+    let stealth = r#"[{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000 }]"#;
+    let data = with_ability(&self_ability(
+        stealth,
+        "toggle = { after_ms = 1_000, cooldown_ms = 2_000, icon_id = \"pulse\" }\nno_cancel = true\n",
+    ))
+    .unwrap();
+    let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
+    let probe = kit.spells.last().unwrap();
+    assert_eq!(
+        probe.toggle,
+        Some(crate::spells::Toggle {
+            after_ticks: 30,
+            cooldown_ticks: 60,
+        })
+    );
+    assert!(probe.no_cancel);
+    let cases: [(&str, &str, &str); 4] = [
+        (
+            r#"[{ type = "Heal", amount = 10 }]"#,
+            "toggle = { after_ms = 1_000, cooldown_ms = 2_000 }\n",
+            "`toggle` is for a `Self` ability with a `Stealth` effect",
+        ),
+        (
+            stealth,
+            "toggle = { after_ms = 1_000, cooldown_ms = 0 }\n",
+            "`toggle.cooldown_ms` must be above 0",
+        ),
+        (
+            stealth,
+            "toggle = { after_ms = 1_050, cooldown_ms = 2_000 }\n",
+            "`toggle.after_ms` 1050 ms is not a whole number of ticks",
+        ),
+        (
+            stealth,
+            "toggle = { after_ms = 1_000, cooldown_ms = 2_000, icon_id = \"leave-the-veil\" }\n",
+            "`toggle.icon_id` `leave-the-veil` is not an icon the data paints",
+        ),
+    ];
+    for (effects, more, error) in cases {
+        let errors = with_ability(&self_ability(effects, more)).expect_err(error);
+        assert_error(&errors, &["immunity_probe", error]);
+    }
+}
+
 /// Links, swaps, leech, the bond-partner target, per-source gain caps,
 /// guard shares and the redirect cap (ADR 0113) read into the rules as
 /// written; each refuses what makes no sense.

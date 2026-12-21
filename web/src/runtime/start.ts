@@ -148,7 +148,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onMapStatus,
     onAudioSetup: sound.onAudioSetup,
     onAudio: sound.onAudio,
-    onFocusUnit: (tag) => interactUnit(tag, "focus"),
+    // A right-click on a unit's body interacts with it (ADR 0146).
+    onInteractUnit: (tag) => interactUnit(tag, "interact"),
     onState(raw) {
       try {
         // Fighters are named by their relayed handles in a network match.

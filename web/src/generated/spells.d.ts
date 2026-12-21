@@ -852,6 +852,16 @@ export type SpellRow = {
   readonly instantInStealth?: true;
   /** Its cooldown when cast in combat (ADR 0112). */
   readonly combatCooldownMs?: number;
+  /** Its bearer may never cancel its buffs (ADR 0146). */
+  readonly noCancel?: true;
+  /** Pressed again in its own stealth it leaves it, once the stealth has
+   * lasted `afterMs`, then waits `cooldownMs`; its slot shows `icon` (an
+   * icon another ability paints) or its own, marked active (ADR 0146). */
+  readonly toggle?: {
+    readonly afterMs: number;
+    readonly cooldownMs: number;
+    readonly icon: string | null;
+  };
   /** Words that ability modifiers name it by (ADR 0114). */
   readonly tags?: readonly string[];
   /** Uses held at once, each recharging over `cooldownMs` (ADR 0114). */
