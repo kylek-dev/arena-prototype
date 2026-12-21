@@ -1,0 +1,42 @@
+/* The Character window (U, ADR 0153): the name as the world shows it and
+   the level, then one row per ranked bracket. Square rows on obsidian,
+   no edge stripes. */
+.character {
+  display: grid;
+  gap: 14px;
+}
+.character-standing {
+  display: grid;
+  gap: 8px;
+}
+.character-name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.character-ranked {
+  display: grid;
+  gap: 4px;
+}
+.character-ranked-row {
+  display: grid;
+  grid-template-columns: 3em 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-6);
+  font-size: 13px;
+}
+.character-ranked-mode {
+  font-weight: 700;
+}
+.character-ranked-tier {
+  color: var(--pal-gold-5);
+  font-weight: 600;
+}
+.character-ranked-detail {
+  color: var(--gray-11);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

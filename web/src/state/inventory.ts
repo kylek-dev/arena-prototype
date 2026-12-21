@@ -1,10 +1,12 @@
 // The logged-in account's level, wallets, items and the drop odds (ADR
 // 0090), read from the door when the inventory opens or the player logs
-// in; and the forge and the weapon glows worn (ADR 0150), changed here.
+// in; and the forge, the infusions (weapon glows) worn (ADR 0150) and the
+// title worn (ADR 0153), changed here.
 
 import {
   parseCrafted,
   parseInventory,
+  parseTitleAnswer,
   refusalText,
   type Inventory,
   type Item,
@@ -17,8 +19,8 @@ export type InventoryState = {
 };
 export const inventory = createStore<InventoryState>({ status: "idle", inventory: null });
 
-/** The forge's and the glow picker's last answer: busy with an item or a
- * weapon, what was made, or why not. */
+/** The forge's, the infusion picker's and the title picker's last answer:
+ * busy with an item, a weapon or `title`, what was made, or why not. */
 export type ForgeState = {
   busy: string | null;
   made: Item | null;
@@ -122,6 +124,26 @@ export async function wearGlow(weapon: string, glow: string | null) {
       else delete glows[weapon];
       inventory.set({ status: "ready", inventory: { ...read, glows } });
     }
+    forgeState.set({ busy: null, made: null, error: null });
+  } catch {
+    forgeState.set({ busy: null, made: null, error: refusalText("offline") });
+  }
+}
+
+/** Wears the owned title `id`, or none (`null`), through `POST
+ * /api/title`; the door answers the title now worn. */
+export async function equipTitle(id: string | null) {
+  if (forgeState.get().busy) return;
+  forgeState.set({ busy: "title", made: null, error: null });
+  try {
+    const { ok, json } = await post("/api/title", { id });
+    const equipped = ok ? parseTitleAnswer(json) : undefined;
+    if (equipped === undefined) {
+      forgeState.set({ busy: null, made: null, error: refusalText(errorCode(json)) });
+      return;
+    }
+    const read = inventory.get().inventory;
+    if (read) inventory.set({ status: "ready", inventory: { ...read, equippedTitle: equipped } });
     forgeState.set({ busy: null, made: null, error: null });
   } catch {
     forgeState.set({ busy: null, made: null, error: refusalText("offline") });

@@ -1,45 +1,37 @@
-import { Text } from "@radix-ui/themes";
+import { Tabs, Text } from "@radix-ui/themes";
 import { useEffect } from "react";
-import {
-  byRarity,
-  kindName,
-  levelShare,
-  levelText,
-  oddsLines,
-  rarityName,
-} from "../../domain/rewards";
-import "./rewards.css";
-import { Forge } from "./Forge";
-import { GlowPicker } from "./GlowPicker";
+import { shownName } from "../../domain/account";
+import { levelShare, levelText, type Inventory as InventoryRead } from "../../domain/rewards";
+import { LOADING_ACCOUNT } from "../../runtime/account";
+import { accountService } from "../../state/account";
 import { inventory, loadInventory } from "../../state/inventory";
-import { useStore } from "../../state/store";
+import { createStore, useStore } from "../../state/store";
+import { inventoryTab, type InventoryTab } from "../../state/windows";
+import { Hint } from "../../ui/Tooltip";
+import "./rewards.css";
+import { Bags } from "./Bags";
+import { Collection } from "./Collection";
+import { Forge } from "./Forge";
+import { Infusions } from "./Infusions";
+import { Titles } from "./Titles";
 
 const number = new Intl.NumberFormat("en-US");
+const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 
-/** The logged-in player's level, currencies and cosmetics by rarity, and
- * the published drop odds (ADR 0090). Nothing here changes a match. */
-export function Inventory() {
-  const state = useStore(inventory, (i) => i);
-  useEffect(() => {
-    void loadInventory();
-  }, []);
-  if (state.status === "unavailable")
-    return (
-      <Text size="2" color="gray" role="status">
-        Your inventory cannot be loaded at the moment.
-      </Text>
-    );
-  const read = state.inventory;
-  if (!read)
-    return (
-      <Text size="2" color="gray" role="status">
-        Loading your inventory.
-      </Text>
-    );
-  const groups = byRarity(read.items);
+/** The Inventory window's tabs (ADR 0153), in order. */
+export const INVENTORY_TABS: { id: InventoryTab; label: string; hint: string }[] = [
+  { id: "bags", label: "Bags", hint: "Your dyes and banners. Drag them to arrange your bags." },
+  { id: "infusions", label: "Infusions", hint: "Choose the infusion each weapon wears." },
+  { id: "forge", label: "Forge", hint: "Make infusions with Materials." },
+  { id: "titles", label: "Titles", hint: "Choose the title shown with your name." },
+  { id: "collection", label: "Collection", hint: "Every item you own, and the drop rates." },
+];
+
+/** Level and currencies, under every tab. */
+export function InventorySummary({ read }: { read: InventoryRead }) {
   const { wallet } = read;
   return (
-    <div className="inventory">
+    <div className="inventory-summary">
       <div className="inventory-level">
         <div
           className="rewards-bar"
@@ -52,7 +44,7 @@ export function Inventory() {
         >
           <span style={{ width: `${Math.round(levelShare(read.level) * 100)}%` }} />
         </div>
-        <Text size="2">{levelText(read.level)}</Text>
+        <span className="inventory-level-text">{levelText(read.level)}</span>
       </div>
       <dl className="inventory-wallet" aria-label="Currencies">
         <div>
@@ -63,10 +55,10 @@ export function Inventory() {
           <dt>Glory</dt>
           <dd>
             {number.format(wallet.glory)}
-            <Text size="1" color="gray">
+            <span className="inventory-wallet-note">
               {" "}
               ({number.format(wallet.gloryThisWeek)} / {number.format(wallet.gloryCap)} this week)
-            </Text>
+            </span>
           </dd>
         </div>
         <div>
@@ -74,44 +66,66 @@ export function Inventory() {
           <dd>{number.format(wallet.materials)}</dd>
         </div>
       </dl>
-      <Text size="2" as="p" className="inventory-count">
-        {read.items.length} of {read.catalogueSize} items collected.
+    </div>
+  );
+}
+
+/** The logged-in player's items in tabs (ADRs 0090, 0150, 0153): Bags,
+ * Infusions, Forge, Titles and Collection, with the level and currencies
+ * under every tab. Nothing here changes a match. */
+export function Inventory() {
+  const state = useStore(inventory, (i) => i);
+  const tab = useStore(inventoryTab, (t) => t);
+  const account = useStore(accountService, (a) => a);
+  const me = useStore(account?.state ?? NO_ACCOUNT, (s) => s.me);
+  useEffect(() => {
+    void loadInventory();
+  }, []);
+  if (state.status === "unavailable")
+    return (
+      <Text size="2" color="gray" role="status" className="inventory-message">
+        Your inventory cannot be loaded at the moment.
       </Text>
-      {groups.length === 0 ? (
-        <Text size="2" color="gray" as="p" role="status">
-          No items yet. Finished queue matches can drop dyes, banners, titles, spell looks and
-          weapon glows.
-        </Text>
-      ) : (
-        groups.map(([rarity, items]) => (
-          <section key={rarity} className={`inventory-group rarity-${rarity}`}>
-            <h3>
-              {rarityName(rarity)} ({items.length})
-            </h3>
-            <ul>
-              {items.map((item) => (
-                <li key={item.id}>
-                  <span className="inventory-item-name">{item.name}</span>
-                  <span className="inventory-item-kind">{kindName(item.kind)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
-      )}
-      <GlowPicker read={read} />
-      <Forge read={read} />
-      <details className="inventory-odds">
-        <summary>Drop rates</summary>
-        <ul>
-          {oddsLines(read.odds).map((line) => (
-            <li key={line}>{line}</li>
+    );
+  const read = state.inventory;
+  if (!read)
+    return (
+      <Text size="2" color="gray" role="status" className="inventory-message">
+        Loading your inventory.
+      </Text>
+    );
+  return (
+    <div className="inventory">
+      <Tabs.Root
+        className="play-tabs inventory-tabs"
+        value={tab}
+        onValueChange={(value) => inventoryTab.set(value as InventoryTab)}
+      >
+        <Tabs.List className="play-tabs-list" aria-label="Inventory" size="1">
+          {INVENTORY_TABS.map((entry) => (
+            // The tooltip sits inside the trigger, as in the Play window.
+            <Tabs.Trigger key={entry.id} value={entry.id}>
+              <Hint text={entry.hint}>
+                <span>{entry.label}</span>
+              </Hint>
+            </Tabs.Trigger>
           ))}
-        </ul>
-        <Text size="1" color="gray" as="p">
-          Items are looks only: none changes a match. A duplicate is salvaged into Materials.
-        </Text>
-      </details>
+        </Tabs.List>
+        <Tabs.Content value={tab} className="play-tab-panel inventory-tab-panel">
+          {tab === "bags" ? (
+            <Bags read={read} account={me?.account ?? ""} />
+          ) : tab === "infusions" ? (
+            <Infusions read={read} />
+          ) : tab === "forge" ? (
+            <Forge read={read} />
+          ) : tab === "titles" ? (
+            <Titles read={read} name={shownName(me) ?? "Your name"} />
+          ) : (
+            <Collection read={read} />
+          )}
+        </Tabs.Content>
+      </Tabs.Root>
+      <InventorySummary read={read} />
     </div>
   );
 }

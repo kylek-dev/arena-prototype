@@ -326,7 +326,8 @@ it("reads what the forge made and words every refusal", () => {
   expect(made.wallet.materials).toBe(20);
   expect(parseCrafted({ item: null, wallet })).toBeNull();
   expect(refusalText("too_poor")).toBe("Not enough Materials.");
-  expect(refusalText("not_owned")).toBe("You do not own that glow.");
+  expect(refusalText("not_owned")).toBe("You do not own that.");
+  expect(refusalText("not_a_glow")).toBe("That is not an infusion.");
   expect(refusalText(null)).toBe("That did not work. Try again.");
   expect(refusalText("something_new")).toBe("That did not work. Try again.");
 });

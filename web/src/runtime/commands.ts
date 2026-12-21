@@ -17,7 +17,7 @@ import { type Reaction, reactionTo } from "../domain/units/reaction";
 import type { Aura } from "../domain/units/auras";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
-import { inventoryWindowVisible } from "../state/windows";
+import { characterWindowVisible, inventoryWindowVisible } from "../state/windows";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget, targetEnemyFor } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
@@ -231,6 +231,7 @@ export function dispatch(action: string) {
     "settings",
     "spellbook",
     "inventory",
+    "character",
     "combatLog",
     "deathRecap",
     "quickBind",
@@ -276,6 +277,9 @@ export function dispatch(action: string) {
         break;
       case "inventory":
         inventoryWindowVisible.set(!inventoryWindowVisible.get());
+        break;
+      case "character":
+        characterWindowVisible.set(!characterWindowVisible.get());
         break;
       case "combatLog":
         toggleCombatLog();
@@ -345,6 +349,9 @@ export function dispatch(action: string) {
       break;
     case "inventory":
       inventoryWindowVisible.set(!inventoryWindowVisible.get());
+      break;
+    case "character":
+      characterWindowVisible.set(!characterWindowVisible.get());
       break;
     case "combatLog":
       toggleCombatLog();

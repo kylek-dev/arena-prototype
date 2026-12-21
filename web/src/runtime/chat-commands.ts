@@ -20,7 +20,12 @@ import { characterKits, customizerVisible } from "../state/appearance";
 import { accountService } from "../state/account";
 import { mapEditorVisible } from "../state/map-editor";
 import { networkLink } from "../state/network";
-import { friendsWindowVisible, inventoryWindowVisible, openPlay } from "../state/windows";
+import {
+  characterWindowVisible,
+  friendsWindowVisible,
+  inventoryWindowVisible,
+  openPlay,
+} from "../state/windows";
 import { previewMessages } from "../domain/progress-preview";
 import { togglePerformanceDisplay } from "../features/performance/PerformanceDisplay";
 import { reopenPostMatchScoreboard } from "../state/scoreboard";
@@ -213,8 +218,15 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "inventory",
     aliases: ["inv"],
-    description: "Open the Inventory window: ranked standings, level, currencies and items.",
+    description:
+      "Open the Inventory window: bags, infusions, forge, titles, collection and currencies.",
     run: () => inventoryWindowVisible.set(true),
+  },
+  {
+    name: "character",
+    aliases: ["char"],
+    description: "Open the Character window: your level and ranked standings.",
+    run: () => characterWindowVisible.set(true),
   },
   {
     name: "preview",
