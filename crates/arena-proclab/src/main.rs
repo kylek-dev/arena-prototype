@@ -284,6 +284,9 @@ fn main() -> AppExit {
         });
     }
     if let Some(scene) = &options.client {
+        if let Some(code) = gpu::relaunch(options.gpu.as_deref(), true) {
+            std::process::exit(code);
+        }
         // The game itself, lit and drawn by the client's own code.
         arena_client::still::run(arena_client::still::Shot {
             out: options
