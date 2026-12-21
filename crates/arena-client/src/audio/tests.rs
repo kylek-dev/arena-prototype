@@ -686,7 +686,7 @@ fn an_aura_another_spell_lays_is_not_heard_beside_it() {
             vec![cut, laid("gloomscar", false)],
             "twinfang-cut/hit-steel",
         ),
-        (vec![laid("gloomscar", true)], "gloomscar/hit-3"),
+        (vec![laid("gloomscar", true)], "gloomscar/hit-rend"),
     ] {
         let mut round = Round::new();
         round.apply(events);
