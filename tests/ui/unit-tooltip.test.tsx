@@ -4,6 +4,8 @@ import { Frames } from "../../web/src/features/unit-frames/Frames";
 import { UnitTooltip } from "../../web/src/features/unit-frames/UnitTooltip";
 import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
 import { unitClassName } from "../../web/src/domain/classes";
+import { classEmblem } from "../../web/src/domain/class-icons";
+import type { Aura } from "../../web/src/domain/units/auras";
 import { LayoutSettings } from "../../web/src/features/layout-editor/LayoutSettings";
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import { hoveredFrame, installUnitHover } from "../../web/src/runtime/unit-hover";
@@ -225,4 +227,38 @@ it("names each unit's class in its tooltip, never in the frame", () => {
   const tooltip = screen.getByRole("tooltip");
   expect(within(tooltip).getByText("Class")).toBeTruthy();
   expect(within(tooltip).getByText("PlagueDoctor")).toBeTruthy();
+});
+
+const STUN: Aura = {
+  spell: "clout",
+  kind: "control",
+  control: "stun",
+  debuff: true,
+  remainingTicks: 41,
+  durationTicks: 60,
+  caster: "Player",
+};
+
+it("shows the class emblem in the portrait until a status takes the socket", () => {
+  const emblem = classEmblem({ emblem: "nightblade-emblem" });
+  const unit = (auras: Aura[] = []) => ({
+    id: "practice-actor-2",
+    name: "Kestrel#4821",
+    health: 30_000,
+    maxHealth: 30_000,
+    classId: "nightblade",
+    auras,
+  });
+  const { container, rerender } = render(<UnitFrame role="target" unit={unit()} />);
+  const socket = () => container.querySelector(".unit-socket")!;
+  expect(socket().querySelector(".class-emblem img")?.getAttribute("src") ?? null).toBe(
+    emblem?.x1 ?? null,
+  );
+  // A stun takes the socket: its icon, not the emblem.
+  rerender(<UnitFrame role="target" unit={unit([STUN])} />);
+  expect(socket().querySelector("[data-control]")?.getAttribute("data-control")).toBe("stun");
+  expect(socket().querySelector(".class-emblem")).toBeNull();
+  // A frame without a socket never shows it beside the name.
+  rerender(<UnitFrame role="target" portrait={false} unit={unit()} />);
+  expect(container.querySelector(".class-emblem")).toBeNull();
 });

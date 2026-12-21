@@ -14,7 +14,8 @@ import {
   spendMark,
   thresholdMark,
 } from "../../domain/units/second-resource";
-import { resourceLabel } from "../../domain/classes";
+import { classById, resourceLabel } from "../../domain/classes";
+import { classEmblem } from "../../domain/class-icons";
 import { useConfigSelector } from "../../state/config";
 import { SPELLS } from "../../domain/abilities/catalog";
 import {
@@ -150,6 +151,17 @@ export function UnitFrame({
       <span className="status-time">{lockTime}</span>
     </span>
   ) : null;
+  // With no status, the socket shows the unit's class emblem (the user,
+  // 2026-12-21): any control, lockout or stealth badge takes its place.
+  const classRow = classById(unit?.classId);
+  const emblem = !badge && !unit?.disconnected && classRow ? classEmblem(classRow) : undefined;
+  const socket =
+    badge ??
+    (emblem ? (
+      <span className="unit-status class-emblem" aria-hidden="true">
+        <img src={emblem.x1} srcSet={`${emblem.x1} 1x, ${emblem.x2} 2x`} alt="" draggable={false} />
+      </span>
+    ) : null);
   return (
     <section
       ref={frame}
@@ -169,7 +181,7 @@ export function UnitFrame({
       </div>
       {/* The art's round socket: a glow in the unit's side's colour, and its
           status's badge when it has one. */}
-      {portrait && <span className="unit-socket">{badge}</span>}
+      {portrait && <span className="unit-socket">{socket}</span>}
       <div
         className="health-track"
         role="meter"
