@@ -14,7 +14,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use arena_protocol::{
-    EncodedSnapshotBody, ErrorCode, FighterScore, FighterState, Handle, InputFrame,
+    Cosmetics, EncodedSnapshotBody, ErrorCode, FighterScore, FighterState, Handle, InputFrame,
     MAX_COUNTDOWN_TICKS, MAX_FIGHTERS, MAX_MATCH_FIGHTERS, PROTOCOL_VERSION, RULES_VERSION,
     ServerMessage, Snapshot, Tags, TickEvent, Welcome, WireAction, WireAppearance, WireEvent,
     WireResult,
@@ -160,6 +160,9 @@ struct Seat {
     handle: Option<Handle>,
     /// Tags from that same ticket.
     tags: Tags,
+    /// Display name, title and the seat class's glows from that same
+    /// ticket (ADR 0151).
+    cosmetics: Cosmetics,
     /// The player id and signed account of the first ticket that joined
     /// this seat, for the match's result report (ADR 0087).
     holder: Option<(u64, Option<u64>)>,
@@ -290,7 +293,16 @@ impl Session {
         self.seats.iter().map(|seat| seat.tags).collect()
     }
 
-    /// The `Handles` relay, and `Tags` when any seat has one, for `to`.
+    /// Each seat's cosmetics, in actor order (ADR 0151).
+    pub fn cosmetics(&self) -> Vec<Cosmetics> {
+        self.seats
+            .iter()
+            .map(|seat| seat.cosmetics.clone())
+            .collect()
+    }
+
+    /// The `Handles` relay, `Tags` when any seat has one, and `Cosmetics`
+    /// when any seat has any (ADR 0151), for `to`.
     fn identity_relay(&self, to: ConnId, out: &mut Vec<Out>) {
         let handles = self.handles();
         if handles.iter().all(Option::is_none) {
@@ -307,12 +319,20 @@ impl Session {
                 message: ServerMessage::Tags(tags),
             });
         }
+        let cosmetics = self.cosmetics();
+        if cosmetics.iter().any(|seat| *seat != Cosmetics::default()) {
+            out.push(Out::Send {
+                conn: to,
+                message: ServerMessage::Cosmetics(cosmetics),
+            });
+        }
     }
 
-    /// After `conn` was welcomed to `seat`: locks the seat's handle and tags
-    /// from its ticket the first time one names a handle, and returns the
-    /// `Handles` (and `Tags`) relay, to everyone when they changed, else to
-    /// `conn` alone. Nothing while no seat has a handle.
+    /// After `conn` was welcomed to `seat`: locks the seat's handle, tags
+    /// and cosmetics from its ticket the first time one names a handle, and
+    /// returns the `Handles` (with `Tags` and `Cosmetics`) relay, to
+    /// everyone when they changed, else to `conn` alone. Nothing while no
+    /// seat has a handle. Cosmetics stay as the seat joined, like its look.
     pub fn relay_handles(
         &mut self,
         seat: usize,
@@ -320,10 +340,28 @@ impl Session {
         handle: Option<Handle>,
         tags: Tags,
     ) -> Vec<Out> {
+        self.relay_identity(seat, conn, handle, tags, Cosmetics::default())
+    }
+
+    /// [`Self::relay_handles`] with the ticket's cosmetics.
+    pub fn relay_identity(
+        &mut self,
+        seat: usize,
+        conn: ConnId,
+        handle: Option<Handle>,
+        tags: Tags,
+        cosmetics: Cosmetics,
+    ) -> Vec<Out> {
         let changed = match self.seats.get_mut(seat) {
             Some(slot) if slot.handle.is_none() && handle.is_some() => {
                 slot.handle = handle;
                 slot.tags = tags;
+                // Valid by the ticket's check; only ever its class's glows.
+                slot.cosmetics = if cosmetics.is_valid() {
+                    cosmetics
+                } else {
+                    Cosmetics::default()
+                };
                 true
             }
             _ => false,

@@ -42,6 +42,7 @@ fn ticket(server: &Running, instance: u64, player: u64) -> Vec<u8> {
             handle: arena_protocol::Handle::new("Rook", player as u16),
             admin: false,
             class: None,
+            cosmetics: Default::default(),
         },
         now() + 600,
     )
@@ -428,4 +429,100 @@ async fn a_look_change_in_a_hub_world_reaches_everyone_at_once() {
         .await;
     assert_eq!(error, arena_protocol::ErrorCode::Malformed);
     second.leave().await;
+}
+
+/// Cosmetics as the door signs them (ADR 0151).
+fn styled(title: &str) -> arena_protocol::Cosmetics {
+    arena_protocol::Cosmetics {
+        name: arena_protocol::DisplayName::new("Rooky"),
+        title: Some(title.into()),
+        glows: vec![arena_protocol::WornGlow {
+            class: arena_protocol::WireClass(arena_sim::classes::Class::Nightblade),
+            off: true,
+            glow: "glow-any".into(),
+        }],
+    }
+}
+
+fn styled_ticket(server: &Running, instance: u64, player: u64, title: &str) -> Vec<u8> {
+    issue_hub(
+        server.app.key(),
+        instance,
+        player,
+        Holder {
+            account: Some(player),
+            handle: arena_protocol::Handle::new("Rook", player as u16),
+            admin: false,
+            class: None,
+            cosmetics: styled(title),
+        },
+        now() + 600,
+    )
+}
+
+/// The cosmetics of `handle`'s next `Member` entry.
+async fn shown(
+    client: &mut Client,
+    handle: Option<arena_protocol::Handle>,
+) -> arena_protocol::Cosmetics {
+    client
+        .until(|message| match message {
+            ServerMessage::Member(member) if member.handle == handle => {
+                Some(member.cosmetics.clone())
+            }
+            _ => None,
+        })
+        .await
+}
+
+/// A hub player's display name, title and glows reach everyone with their
+/// `Member` entry, and a restyle (a fresh ticket from the door for the
+/// same world and player) shows new ones at once without reconnecting.
+/// A ticket for another player or world, or not signed by the key, changes
+/// nothing (ADR 0151).
+#[tokio::test]
+async fn a_restyle_in_a_hub_world_reaches_everyone_and_only_with_its_own_ticket() {
+    let server = server().await;
+    let mut first = Client::join(
+        server.addr,
+        styled_ticket(&server, 7, 1, "title-the-steady"),
+    )
+    .await;
+    let _ = first.snapshot().await;
+    let mut second = Client::join(server.addr, ticket(&server, 7, 2)).await;
+    let rook = arena_protocol::Handle::new("Rook", 1);
+    assert_eq!(shown(&mut second, rook).await, styled("title-the-steady"));
+    // Tickets the connection must ignore: another player's, another
+    // world's, and one signed by another key.
+    for stranger in [
+        styled_ticket(&server, 7, 2, "title-the-unbroken"),
+        styled_ticket(&server, 8, 1, "title-the-unbroken"),
+        issue_hub(
+            &TicketKey::random(),
+            7,
+            1,
+            Holder {
+                account: Some(1),
+                handle: rook,
+                admin: false,
+                class: None,
+                cosmetics: styled("title-the-unbroken"),
+            },
+            now() + 600,
+        ),
+    ] {
+        first
+            .send(&ClientMessage::Restyle { ticket: stranger })
+            .await;
+    }
+    first
+        .send(&ClientMessage::Restyle {
+            ticket: styled_ticket(&server, 7, 1, "title-the-bold"),
+        })
+        .await;
+    for client in [&mut second, &mut first] {
+        assert_eq!(shown(client, rook).await, styled("title-the-bold"));
+    }
+    second.leave().await;
+    first.leave().await;
 }

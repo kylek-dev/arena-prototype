@@ -414,6 +414,8 @@ async fn players_log_in_and_their_account_rides_in_their_ticket() {
             login: true,
             handle: None,
             rename_at: None,
+            display_name: None,
+            display_rename_at: None,
         }
     );
     // Asking to sign up opens WorkOS's sign-up screen.
@@ -2420,5 +2422,168 @@ async fn the_forge_lists_its_glows_and_refuses_the_poor_the_unknown_and_the_unma
     )
     .await;
     assert_eq!(status, 200);
+    door.stop().await.unwrap();
+}
+
+/// Display names and titles at the door (ADR 0151): `/api/auth/me` shows
+/// the handle's name until another is chosen, `POST /api/auth/display_name`
+/// keeps a handle name's rules and its own daily limit, and `POST
+/// /api/title` wears only an owned title, which `GET /api/inventory` names
+/// with each title's place beside the name.
+#[tokio::test]
+async fn display_names_and_titles_are_chosen_at_the_door_within_their_rules() {
+    use arena_world::economy::store::EconomyStore;
+    use arena_world::economy::{Catalogue, ItemKind, Source};
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let economy = test_database().await.unwrap();
+    let store = EconomyStore::connect(&economy).await.unwrap();
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| {
+            config.auth_burst = 100;
+            config.economy = Some(economy);
+        },
+    )
+    .await;
+    let addr = door.addr;
+    let erin = log_in_as(addr, &fake, "erin").await;
+    let name = |body: &'static str| {
+        let erin = erin.clone();
+        async move { post_json(addr, Some(&erin), "/api/auth/display_name", body, true).await }
+    };
+    // A handle first.
+    assert_eq!(
+        name(r#"{"name":"Erinne"}"#).await,
+        (409, serde_json::json!({"error": "no_handle"}))
+    );
+    assert_eq!(choose(addr, &erin, "Erin").await.0, 200);
+    let shown = me(addr, &erin).await;
+    assert_eq!(shown.display_name.as_deref(), Some("Erin"));
+    assert_eq!(shown.display_rename_at, None);
+    // A handle name's rules; spaces and `#` never pass.
+    for (body, code) in [
+        (r#"{"name":"Er"}"#, "invalid_name"),
+        (r#"{"name":"Erin Two"}"#, "invalid_name"),
+        (r#"{"name":"Erin#0001"}"#, "invalid_name"),
+        (r#"{"name":"Admin"}"#, "blocked_name"),
+        (r#"{"title":"x"}"#, "invalid_name"),
+    ] {
+        let (status, body) = name(body).await;
+        assert_eq!((status, body["error"].as_str()), (422, Some(code)));
+    }
+    assert_eq!(
+        name(r#"{"name":"Erinne"}"#).await,
+        (200, serde_json::json!({"display_name": "Erinne"}))
+    );
+    let shown = me(addr, &erin).await;
+    assert_eq!(shown.display_name.as_deref(), Some("Erinne"));
+    assert!(shown.handle.unwrap().starts_with("Erin#"));
+    let wait = shown.display_rename_at.expect("a wait after a change");
+    let (status, body) = name(r#"{"name":"Wren"}"#).await;
+    assert_eq!((status, body["rename_at"].as_u64()), (429, Some(wait)));
+    assert_eq!(name(r#"{"name":"ERINNE"}"#).await.0, 200, "case is free");
+    let body = r#"{"name":"Wren"}"#;
+    assert_eq!(
+        post_json(addr, None, "/api/auth/display_name", body, true)
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        post_json(addr, Some(&erin), "/api/auth/display_name", body, false)
+            .await
+            .0,
+        403
+    );
+
+    // Titles: none worn; one not owned is refused.
+    let inventory = || {
+        let erin = erin.clone();
+        async move {
+            let reply = request(
+                addr,
+                "GET",
+                "/api/inventory",
+                &format!("Cookie: __Host-arena_session={erin}\r\n"),
+            )
+            .await;
+            assert_eq!(reply.status, 200, "{}", reply.body);
+            serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()
+        }
+    };
+    assert_eq!(
+        inventory().await["title"],
+        serde_json::json!({"equipped": null})
+    );
+    let catalogue = Catalogue::shipped();
+    let title = catalogue
+        .items
+        .iter()
+        .find(|item| item.kind == ItemKind::Title)
+        .unwrap()
+        .id
+        .clone();
+    let wear = |body: String| {
+        let erin = erin.clone();
+        async move { post_json(addr, Some(&erin), "/api/title", &body, true).await }
+    };
+    let wearing = format!(r#"{{"id":"{title}"}}"#);
+    assert_eq!(
+        wear(wearing.clone()).await,
+        (400, serde_json::json!({"error": "not_an_owned_title"}))
+    );
+    let account = u64::from_str_radix(&me(addr, &erin).await.account.unwrap(), 16).unwrap();
+    store
+        .acquire("grant:title", account, &title, Source::Grant, 1, catalogue)
+        .await
+        .unwrap();
+    assert_eq!(
+        wear(wearing.clone()).await,
+        (200, serde_json::json!({"equipped": title}))
+    );
+    let shown = inventory().await;
+    assert_eq!(shown["title"], serde_json::json!({"equipped": title}));
+    let owned = shown["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == title.as_str())
+        .expect("the title is listed");
+    assert!(matches!(
+        owned["position"].as_str(),
+        Some("prefix" | "suffix")
+    ));
+    // Not a title, not even an item, or a malformed body: 400.
+    for body in [
+        r#"{"id":"dye-moss"}"#,
+        r#"{"id":"no-such-thing"}"#,
+        r#"{"title":"x"}"#,
+        r#"{"id":7}"#,
+    ] {
+        assert_eq!(wear(body.into()).await.0, 400, "{body}");
+    }
+    assert_eq!(
+        inventory().await["title"],
+        serde_json::json!({"equipped": title})
+    );
+    assert_eq!(
+        wear(r#"{"id":null}"#.into()).await,
+        (200, serde_json::json!({"equipped": null}))
+    );
+    assert_eq!(
+        post_json(addr, None, "/api/title", &wearing, true).await.0,
+        401
+    );
+    assert_eq!(
+        post_json(addr, Some(&erin), "/api/title", &wearing, false)
+            .await
+            .0,
+        403
+    );
     door.stop().await.unwrap();
 }

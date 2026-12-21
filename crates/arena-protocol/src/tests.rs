@@ -109,7 +109,31 @@ fn client_samples() -> Vec<ClientMessage> {
         ClientMessage::SetLook {
             appearance: Box::new(sample_appearance()),
         },
+        // A cosmetics change (protocol 51, ADR 0151): the longest ticket.
+        ClientMessage::Restyle {
+            ticket: vec![9; MAX_TICKET],
+        },
     ]
+}
+
+/// Cosmetics at their widest (ADR 0151): the longest name and title id,
+/// and a glow of the longest id on both hands of every class.
+fn widest_cosmetics() -> Cosmetics {
+    let id = |c: char| format!("g{}", c.to_string().repeat(MAX_ITEM_ID - 1));
+    Cosmetics {
+        name: DisplayName::new("abcdefghijklmnop"),
+        title: Some(id('t')),
+        glows: Class::ALL
+            .into_iter()
+            .flat_map(|class| {
+                [false, true].map(|off| WornGlow {
+                    class: WireClass(class),
+                    off,
+                    glow: id('x'),
+                })
+            })
+            .collect(),
+    }
 }
 
 /// The attack input crosses as a target alone (ADR 0125): merged into the
@@ -624,6 +648,7 @@ fn sample_member() -> Member {
         handle: Handle::new("abcdefghijklmnop", 9999),
         tags: Tags { admin: true },
         appearance: Some(sample_appearance()),
+        cosmetics: Cosmetics::default(),
     }
 }
 
@@ -689,7 +714,14 @@ fn server_samples() -> Vec<ServerMessage> {
             handle: None,
             tags: Tags::default(),
             appearance: None,
+            cosmetics: Cosmetics::default(),
         })),
+        ServerMessage::Member(Box::new(Member {
+            cosmetics: widest_cosmetics(),
+            ..sample_member()
+        })),
+        ServerMessage::Cosmetics(vec![widest_cosmetics(), Cosmetics::default()]),
+        ServerMessage::Cosmetics(vec![widest_cosmetics(); MAX_FIGHTERS]),
         ServerMessage::MemberLeft { id: 7 },
         ServerMessage::WorldDelta(Box::new(WorldDelta {
             base: u64::MAX,
@@ -1200,7 +1232,43 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 50);
+    assert_eq!(PROTOCOL_VERSION, 51);
+    // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
+    // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
+    // is its class's wire index, the hand and its id.
+    let mut rook = vec![1];
+    rook.extend_from_slice(b"Rook\0\0\0\0\0\0\0\0\0\0\0\0");
+    assert_eq!(
+        ServerMessage::Cosmetics(vec![
+            Cosmetics {
+                name: DisplayName::new("Rook"),
+                title: Some("t-a".into()),
+                glows: vec![WornGlow {
+                    class: WireClass(Class::Nightblade),
+                    off: true,
+                    glow: "g".into(),
+                }],
+            },
+            Cosmetics::default(),
+        ])
+        .encode(),
+        [
+            &[12, 2][..],
+            &rook,
+            &[1, 3, b't', b'-', b'a'],
+            &[1, Class::Nightblade.index(), 1, 1, b'g'],
+            &[0, 0, 0],
+        ]
+        .concat()
+    );
+    // Restyle: client variant 5, the ticket's length and bytes.
+    assert_eq!(
+        ClientMessage::Restyle {
+            ticket: vec![0xAB, 0xCD]
+        }
+        .encode(),
+        [5, 2, 0xAB, 0xCD]
+    );
     assert_eq!(
         ClientMessage::Hello {
             protocol: 45,
@@ -2036,10 +2104,12 @@ fn the_wire_layout_is_pinned() {
             handle: None,
             tags: Tags { admin: true },
             appearance: None,
+            cosmetics: Cosmetics::default(),
         }))
         .encode(),
-        // variant 7, id 300 (varint), no handle, admin, no look.
-        [7, 0xAC, 0x02, 0, 1, 0]
+        // variant 7, id 300 (varint), no handle, admin, no look, and no
+        // display name, title or glows (51).
+        [7, 0xAC, 0x02, 0, 1, 0, 0, 0, 0]
     );
     assert_eq!(ServerMessage::MemberLeft { id: 7 }.encode(), [8, 7]);
     // 13: a world delta is variant 9, its base tick, then the delta bytes.
@@ -3743,6 +3813,10 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                     assert!((2..=MAX_FIGHTERS).contains(&count) && count.is_multiple_of(2));
                 }
                 ServerMessage::Member(member) => assert!(member.is_valid()),
+                ServerMessage::Cosmetics(cosmetics) => {
+                    assert!((2..=MAX_FIGHTERS).contains(&cosmetics.len()));
+                    assert!(cosmetics.iter().all(Cosmetics::is_valid));
+                }
                 ServerMessage::MemberLeft { id } => assert_ne!(*id, 0),
                 ServerMessage::WorldDelta(delta) => assert!(!delta.body.is_empty()),
                 ServerMessage::Countdown { ticks } => {
@@ -6506,5 +6580,129 @@ fn a_companions_leap_at_a_unit_round_trips() {
     assert_eq!(
         ServerMessage::decode(&ServerMessage::Snapshot(snapshot.clone()).encode()),
         Ok(ServerMessage::Snapshot(snapshot))
+    );
+}
+
+/// Display names keep a handle name's rules (ADR 0151): never a `#`, a
+/// space or anything but ASCII letters and digits after a letter.
+#[test]
+fn display_names_keep_a_handle_names_rules() {
+    for fine in ["Rook", "abc", "abcdefghijklmnop", "Gladiator7"] {
+        let name = DisplayName::new(fine).unwrap();
+        assert_eq!(name.as_str(), fine);
+        assert!(name.is_valid());
+    }
+    for bad in [
+        "ab",
+        "abcdefghijklmnopq",
+        "7Rook",
+        "Rook#0001",
+        "Rook Seven",
+        "Ro_ok",
+        "",
+    ] {
+        assert_eq!(DisplayName::new(bad), None, "{bad}");
+    }
+    let handle = Handle::new("Guest", 42).unwrap();
+    assert_eq!(DisplayName::from(handle).to_string(), "Guest");
+    // A decoded name with bytes after its end is refused.
+    let mut bytes = postcard::to_allocvec(&DisplayName::new("Rook").unwrap()).unwrap();
+    bytes[6] = b'x';
+    let odd: DisplayName = postcard::from_bytes(&bytes).unwrap();
+    assert!(!odd.is_valid());
+}
+
+/// Cosmetics carry ids only, within limits, one glow per class and hand
+/// (ADR 0151, ADR 0150 amended).
+#[test]
+fn cosmetics_carry_ids_within_limits_and_one_glow_per_hand() {
+    assert!(widest_cosmetics().is_valid());
+    assert!(Cosmetics::default().is_valid());
+    for id in ["glow-a", "title-the-steady", "a", "x9-"] {
+        assert!(is_item_id(id), "{id}");
+    }
+    let long = "a".repeat(MAX_ITEM_ID + 1);
+    for id in [
+        "",
+        "Glow",
+        "9glow",
+        "-glow",
+        "glow_ember",
+        "glow ember",
+        long.as_str(),
+    ] {
+        assert!(!is_item_id(id), "{id}");
+    }
+    let glow = |class, off, id: &str| WornGlow {
+        class: WireClass(class),
+        off,
+        glow: id.to_owned(),
+    };
+    let twice = Cosmetics {
+        glows: vec![
+            glow(Class::Nightblade, false, "glow-a"),
+            glow(Class::Nightblade, false, "glow-b"),
+        ],
+        ..Cosmetics::default()
+    };
+    assert!(!twice.is_valid());
+    let bad_title = Cosmetics {
+        title: Some("The Steady".into()),
+        ..Cosmetics::default()
+    };
+    assert!(!bad_title.is_valid());
+    let mut too_many = widest_cosmetics();
+    too_many.glows.push(too_many.glows[0].clone());
+    assert!(!too_many.is_valid());
+    // A seat keeps its class's glows only.
+    let both = Cosmetics {
+        glows: vec![
+            glow(Class::Nightblade, false, "glow-a"),
+            glow(Class::Gladiator, true, "glow-b"),
+            glow(Class::Nightblade, true, "glow-c"),
+        ],
+        ..Cosmetics::default()
+    };
+    let seat = both.for_class(Class::Nightblade);
+    assert_eq!(
+        seat.glows
+            .iter()
+            .map(|g| g.glow.as_str())
+            .collect::<Vec<_>>(),
+        ["glow-a", "glow-c"]
+    );
+    // A relay or member with invalid cosmetics does not decode.
+    let relay = ServerMessage::Cosmetics(vec![twice.clone(), Cosmetics::default()]).encode();
+    assert_eq!(ServerMessage::decode(&relay), Err(DecodeError::OverLimit));
+    let odd = ServerMessage::Cosmetics(vec![Cosmetics::default(); 3]).encode();
+    assert_eq!(ServerMessage::decode(&odd), Err(DecodeError::OverLimit));
+    let member = ServerMessage::Member(Box::new(Member {
+        cosmetics: twice,
+        ..sample_member()
+    }))
+    .encode();
+    assert_eq!(ServerMessage::decode(&member), Err(DecodeError::OverLimit));
+    let restyle = ClientMessage::Restyle {
+        ticket: vec![0; MAX_TICKET + 1],
+    }
+    .encode();
+    assert_eq!(ClientMessage::decode(&restyle), Err(DecodeError::OverLimit));
+}
+
+/// The variants a page tells apart by their first byte keep their places
+/// (`web/src/domain/network.ts`): `Cosmetics` is server variant 12 and
+/// `Restyle` client variant 5.
+#[test]
+fn cosmetics_and_restyle_variants_keep_their_places() {
+    assert_eq!(
+        ServerMessage::Cosmetics(vec![Cosmetics::default(); 2]).encode()[0],
+        12
+    );
+    assert_eq!(
+        ClientMessage::Restyle {
+            ticket: vec![0xab, 0xcd]
+        }
+        .encode(),
+        [5, 2, 0xab, 0xcd]
     );
 }

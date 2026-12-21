@@ -29,7 +29,7 @@ use std::sync::OnceLock;
 
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
-    ClientMessage, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
+    ClientMessage, Cosmetics, ErrorCode, FighterScore, FighterState, Handle, InputFrame, Member,
     ServerMessage, Snapshot, Tags, TickEvent, WireAction, WireAnchorChange, WireAppearance,
     WireDespawn, WireDisplacement, WireEvent, WireSpell,
 };
@@ -374,6 +374,9 @@ pub struct Session {
     handles: Vec<Option<Handle>>,
     /// Relayed per-seat tags (the admin tag) in local actor order.
     tags: Vec<Tags>,
+    /// Relayed per-seat cosmetics (display name, title, weapon glows; ADR
+    /// 0151) in local actor order (empty until the server sends any).
+    cosmetics: Vec<Cosmetics>,
     /// A hub world (ADR 0057): `Welcome.hub`.
     hub: bool,
     /// Hub worlds: who holds each fighter id (the `Member` relay).
@@ -420,6 +423,42 @@ pub fn handles_json(handles: &[Option<Handle>]) -> String {
     let entries: Vec<serde_json::Value> = handles
         .iter()
         .map(|handle| handle.map_or(serde_json::Value::Null, |h| h.to_string().into()))
+        .collect();
+    serde_json::Value::Array(entries).to_string()
+}
+
+/// Relayed cosmetics for the page (ADR 0151): an array per local actor of
+/// `{"name", "title", "glows"}` (the display name or null, the equipped
+/// title's id or null, and the worn glows by `"<class id>.main" | ".off"`,
+/// as the door lists a player's own), or `null` for a unit with none; the
+/// whole is `null` when no unit has any.
+pub fn cosmetics_json(cosmetics: &[Cosmetics]) -> String {
+    if cosmetics.iter().all(|c| *c == Cosmetics::default()) {
+        return "null".to_owned();
+    }
+    let entries: Vec<serde_json::Value> = cosmetics
+        .iter()
+        .map(|c| {
+            if *c == Cosmetics::default() {
+                return serde_json::Value::Null;
+            }
+            let glows: serde_json::Map<String, serde_json::Value> = c
+                .glows
+                .iter()
+                .map(|worn| {
+                    let hand = if worn.off { "off" } else { "main" };
+                    (
+                        format!("{}.{hand}", worn.class.0.id()),
+                        worn.glow.clone().into(),
+                    )
+                })
+                .collect();
+            serde_json::json!({
+                "name": c.name.map(|name| name.to_string()),
+                "title": c.title,
+                "glows": glows,
+            })
+        })
         .collect();
     serde_json::Value::Array(entries).to_string()
 }
@@ -495,6 +534,11 @@ impl Session {
     /// one).
     pub fn tags(&self) -> &[Tags] {
         &self.tags
+    }
+    /// Relayed per-seat cosmetics in local actor order (ADR 0151; empty
+    /// when no seat has any): the server's, from signed tickets.
+    pub fn cosmetics(&self) -> &[Cosmetics] {
+        &self.cosmetics
     }
     /// JSON representation of the relayed local-order appearances for the browser
     /// kit catalog (`null` until received, otherwise an array of `Appearance | null`).
@@ -598,6 +642,7 @@ impl Session {
             // Welcome when any seat has one.
             self.handles.clear();
             self.tags.clear();
+            self.cosmetics.clear();
             self.members.clear();
             self.newest_world = None;
             self.last_world = None;
@@ -975,6 +1020,18 @@ impl Session {
                         continue;
                     }
                     self.tags = self.order.iter().map(|&actor| server_tags[actor]).collect();
+                }
+                ServerMessage::Cosmetics(server_cosmetics) => {
+                    if (self.seat.is_none() && !self.spectator)
+                        || server_cosmetics.len() != self.order.len()
+                    {
+                        continue;
+                    }
+                    self.cosmetics = self
+                        .order
+                        .iter()
+                        .map(|&actor| server_cosmetics[actor].clone())
+                        .collect();
                 }
                 ServerMessage::Member(member) if self.hub => {
                     self.members.insert(member.id, *member);
@@ -1947,8 +2004,13 @@ impl Session {
             .iter()
             .map(|slot| member(slot).and_then(|m| m.appearance.clone()))
             .collect();
+        let cosmetics: Vec<Cosmetics> = slots
+            .iter()
+            .map(|slot| member(slot).map_or_else(Cosmetics::default, |m| m.cosmetics.clone()))
+            .collect();
         self.handles = handles;
         self.tags = tags;
+        self.cosmetics = cosmetics;
         if self.appearances != looks {
             self.appearances = looks;
             self.appearances_version += 1;
