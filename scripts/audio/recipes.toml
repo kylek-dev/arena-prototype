@@ -374,10 +374,13 @@ blend = [{ take = "become-the-dark/redo/end-tar.mp3", lead_ms = 18, gain = 1.0 }
 take = "crossed-blades/release-2.mp3"
 onset = true
 
-# feast-of-fear: version 2, chosen by measurement, not yet heard by the user.
-[sounds."feast-of-fear/release-2"]
-take = "feast-of-fear/release-2.mp3"
-onset = true
+# feast-of-fear: two deep gulps of thick black oil, number 1, the user's pick
+# of 2026-12-20.
+[sounds."feast-of-fear/release-oil"]
+blend = [
+  { take = "feast-of-fear/redo/drain-2.mp3", lead_ms = 40, gain = 1.0 },
+  { take = "hiltfall/redo/hilt-1.mp3", lead_ms = 8, at_ms = 32, gain = 0.3 },
+]
 
 # shadeslip: version 2, chosen by measurement, not yet heard by the user.
 [sounds."shadeslip/leave-2"]
@@ -403,10 +406,13 @@ onset = true
 take = "gloomscar/hit-3.mp3"
 onset = true
 
-# shade-pact: version 3, chosen by measurement, not yet heard by the user.
-[sounds."shade-pact/release-3"]
-take = "shade-pact/release-3.mp3"
-onset = true
+# shade-pact: a heavy weight on a rope, number 3, the user's pick of
+# 2026-12-20.
+[sounds."shade-pact/release-anchor"]
+blend = [
+  { take = "shade-pact/redo/anchor.mp3", lead_ms = 45, gain = 1.0 },
+  { take = "severed-word/redo/strap-1.mp3", lead_ms = 5, at_ms = 330, gain = 0.2 },
+]
 
 # pall-of-night: version 3, chosen by measurement, not yet heard by the user.
 [sounds."pall-of-night/ground-open-3"]

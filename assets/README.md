@@ -33,7 +33,8 @@ default `../pitborn-assets/audio/` beside the repository.
   takes of six abilities), then Dusk Verdict and Severed Word from a second
   round (101 credits). The sound every interrupt shares was made that day too
   (67 credits for three options), and Moonless Hour, Nightburst, Pinned
-  Shadows and Become the Dark (433 credits for the takes of six spells).
+  Shadows and Become the Dark (433 credits for the takes of six spells), then
+  Feast of Fear and Shade Pact from the next round.
   The daggers' hit (`nightblade-swing/slice-1` to `-6`, the user's pick of
   2026-12-20) is not generated: six slices made by layering recordings of the
   Sonniss #GameAudioGDC 2026 bundle (royalty-free, commercial use and changes
@@ -62,7 +63,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `dusk-verdict/hit-wrench` | `529c95aff8db9733e9347642a40017a6a01a1464c31edfdc606537372a5a3ba8 + 79473b6a0a8edac7066d67f3ba9eaddc6e8e651014e4df6e10d0763a1edc6a05 + 7a4a9c2e7e16f74cb935f562f3215871136a8121e3d41f09e3272afe36ebb4e6` | `6105d0ce4b2704327245a39d2d3b427f1972a6feb9cc2bd000d19490715d9b19` |
 | `elsewhere/charge-5` | `86bdea01abb0325638f47860dfd1d8b04a52c0e02394a81281e10e21bc0c4cd7` | `5fc92116f87782290faf83850fb290bd3bfefa54b542fa8bbc5c26bf6a42575c` |
 | `elsewhere/hit-5` | `d388d70b460fe2fb32636bc149811034433d54f91627deaa6402ea4eb4ba3d0e` | `250cd252b6793001a0dc3b90660a2280cef94ac91aa149967cac8630177915cf` |
-| `feast-of-fear/release-2` | `80b377d905945713dc6e33798aee290c36b10240ac83d9cbac0d9da325c89292` | `7b038416b57f9081bf7ed239d77cffa75324fdfa6cfb0692f312c76b88242c82` |
+| `feast-of-fear/release-oil` | `a4c5ef4041d007180f46a8ee858479761e06956f9e29133bf2bd4f4bd9464332 + f1de1d7ee49988061b3b4417118fedc4816429f1bd85fb592c3b0c4862603676` | `76d82c49beb35b30463778b9a733025fe112be0d20e048e7d4eca51312d73846` |
 | `fold-shut/aftermath-3` | `a6663a0289b3dd7290aff27bf6c93c76dd84c618952ddc72be48c23b8e1d4c09` | `c6528a9eaa7c53f56300bd3fecce80489bb533325e0010ca0aacc749fb520a96` |
 | `fold-shut/charge-3` | `1ed56b169755f74374411049a6c04daafd8e6ffbd4a175524d8f2d54b78a57bb` | `f2606998d441e63729546fc10562c0acc3c6f5410562ad96693d1695d5cdde62` |
 | `fold-shut/hit-3` | `c061f858608252d26bc15743348d3329e7290f7e40524bfe800c189702eb21b9` | `f231843adef4d3113ed7fdab6cdfaf86b1de49dfcdfb72ca704e294c92695efe` |
@@ -104,7 +105,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `seam-collapse/flare-3` | `7a99f13386a758027b691908e6ef2e77fb10e77c1cfb14cb9c9ff310981b695c` | `0737a605fd587d6fb6df21c737229392a333eb852e33f98abd7f25e1dc1da353` |
 | `seamrend/release-1` | `cbcf2bbca50f4b10235e0392d4a7c4ce3c2eae3c02b3303601e3dbf90a910ccc` | `2a38e8c1e1e164aee468072c923d9d9249985a6efce2c629e18f95be394af024` |
 | `severed-word/hit-snip` | `83db8fb8c96e439e74ba16fe182ff50434c2297771410af6c38675951b4e2b2d + 5bfa8b5abed46f0b0043b781e21213ecac0fcbd3600e41457fef50a8143d13b3` | `7b93e237789e6f42e2f3e1ec59952ba08fc1b4c47cfe942cefa57b18c4883b4a` |
-| `shade-pact/release-3` | `176f3c8310fc5b0b15e153a1647e7c7872f76eff328919b6e5afac67e0c411af` | `b0eace0727f1419c280202cd23e78b18300247def5c77f98d3a8376cc514a14c` |
+| `shade-pact/release-anchor` | `bd6609c36ccebe95b571275e504db8e428e5b2b8bcf932c5a11f45802ee0a24f + 4769629f10c476f826f6d87a9705d883942a1ad1150b1000df0a38e29ce08e70` | `fe24ab82d60e46215e7847f0b993a723d2b5dbea4cbf2ef3e9ad19fa5407ddc2` |
 | `shadeslip/arrive-2` | `7ee495c6d73066c14d0f465a35fe4cf94d49957922aed121a1fff2bcc2222e7b` | `42e8266fcbfaae897c72261763595a703565265cda1554e75225c8a7598ba913` |
 | `shadeslip/leave-2` | `056f5153e20a5f9e855ea5b51339114449a32f2f224a7114f1f4e167e9f3f02e` | `f694a66b000c2e50cc9113e1965f2ed0b0fb3bcf1f4e7044ae85205e3b4c9da1` |
 | `shroud-the-eyes/charge-1` | `a24393caf3c62655ca083bc04bf5bdb3f0f80fa301a3b9ca7c8c99bf66f6dbd6` | `04bb53805386545c8f9fa3b69b9f7472bf5d5977c61d60dac4f7600dddea827a` |
