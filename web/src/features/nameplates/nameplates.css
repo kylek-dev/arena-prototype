@@ -14,7 +14,13 @@ button.nameplate {
   --plate-target-scale: 1;
   position: absolute;
   transform: translate(-50%, -100%)
-    scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1) * var(--plate-target-scale)));
+    scale(
+      calc(
+        var(--plate-world, var(--ui-scale, 1)) *
+        var(--plate-scale, 1) *
+        var(--plate-target-scale)
+      )
+    );
   transform-origin: 50% 100%;
   width: 92px;
   height: 12px;

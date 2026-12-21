@@ -12,6 +12,7 @@ import {
   headNamePx,
   headNames,
   headNameText,
+  plateWorldScale,
   visibleNameplates,
 } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
@@ -66,7 +67,9 @@ export function Nameplates() {
     const result = stackPlates(
       plates.map((p) => {
         const size =
-          uiScale * style.scale * (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
+          (plateWorldScale(p.metre, window.innerHeight, PLATE_WIDTH) ?? uiScale) *
+          style.scale *
+          (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
         const hanging =
           !!p.unit.cast || endings.has(p.unit.id) || (p.unit.lockoutRemaining ?? 0) > 0;
         return {
@@ -116,9 +119,12 @@ export function Nameplates() {
       {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed, metre }) => {
         // The name keeps its size in the world; the plate around it is drawn
         // scaled, so its font is set at the plate's own scale.
-        const px = headNamePx(metre, window.innerHeight);
+        const px = headNamePx(metre, window.innerHeight, names.size);
+        const world = plateWorldScale(metre, window.innerHeight, PLATE_WIDTH);
         const plateSize =
-          uiScale * style.scale * (style.enlargeTarget && pressed ? TARGET_PLATE_SCALE : 1);
+          (world ?? uiScale) *
+          style.scale *
+          (style.enlargeTarget && pressed ? TARGET_PLATE_SCALE : 1);
         return (
           <Nameplate
             key={tag}
@@ -135,11 +141,12 @@ export function Nameplates() {
             press={press}
             named={names.others && !summon}
             namePx={px === undefined ? undefined : px / plateSize}
+            world={world}
           />
         );
       })}
       {standing.map(({ key, x, y, text, friendly, player, metre }) => {
-        const px = headNamePx(metre, window.innerHeight);
+        const px = headNamePx(metre, window.innerHeight, names.size);
         return (
           <span
             key={`name-${key}`}
@@ -182,6 +189,7 @@ function Nameplate({
   press,
   named,
   namePx,
+  world,
 }: {
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
@@ -202,6 +210,9 @@ function Nameplate({
   /** The name's font size at the plate's scale (px), so it keeps its size
    * in the world; `undefined` for the fixed size. */
   namePx?: number;
+  /** The plate's world scale (`plateWorldScale`), in place of the
+   * interface scale; `undefined` for an older engine. */
+  world?: number;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -219,10 +230,13 @@ function Nameplate({
     <button
       type="button"
       className={`nameplate ${friendly ? "friendly" : "enemy"}${summon ? " summon" : ""}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
-      style={{
-        left: `${x * 100}%`,
-        top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
-      }}
+      style={
+        {
+          left: `${x * 100}%`,
+          top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
+          ...(world === undefined ? {} : { "--plate-world": world }),
+        } as CSSProperties
+      }
       aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on Shift-right-click" : "Target; attack on right-click, more options on Shift-right-click"}`}
       aria-pressed={pressed}
       onMouseDown={(e) => {

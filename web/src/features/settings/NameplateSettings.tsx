@@ -8,6 +8,7 @@ import {
   type NameplateStyle,
   type TargetHighlight,
 } from "../../domain/units/nameplate-style";
+import { NAME_SIZE } from "../../domain/preferences/schema";
 import { updateConfig, useConfigSelector } from "../../state/config";
 import { Check, Group, Row } from "./controls";
 
@@ -55,11 +56,26 @@ export function NameplateSettings() {
           checked={names.others}
           onChange={(others) => setNames({ others })}
         />
+        <Row
+          label="Name size"
+          hint="Names keep their size beside the body as the camera moves; this sets how large."
+          value={`${Math.round(names.size * 100)}%`}
+        >
+          <input
+            type="range"
+            min={NAME_SIZE.min}
+            max={NAME_SIZE.max}
+            step={NAME_SIZE.step}
+            value={names.size}
+            aria-valuetext={`${Math.round(names.size * 100)} percent`}
+            onChange={(e) => setNames({ size: Number(e.target.value) })}
+          />
+        </Row>
       </Group>
       <Group title="Size and overlap">
         <Row
           label="Nameplate scale"
-          hint="On top of the interface scale."
+          hint="Nameplates keep their size beside the body as the camera moves; this sets how large."
           value={`${Math.round(style.scale * 100)}%`}
         >
           <input

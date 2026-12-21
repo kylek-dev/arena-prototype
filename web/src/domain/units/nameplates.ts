@@ -21,11 +21,37 @@ export const HEAD_NAME_METRES = 0.18;
 export const HEAD_NAME_MIN_PX = 9;
 
 /** A name's size on screen (px) for a unit `metre` tall per metre on a
- * viewport `height` px high, never under `HEAD_NAME_MIN_PX`; `undefined`
- * with no measure (an older engine, which keeps the fixed size). */
-export function headNamePx(metre: number | undefined, height: number): number | undefined {
+ * viewport `height` px high, times the name size setting (`size`), never
+ * under `HEAD_NAME_MIN_PX`; `undefined` with no measure (an older engine,
+ * which keeps the fixed size). */
+export function headNamePx(
+  metre: number | undefined,
+  height: number,
+  size = 1,
+): number | undefined {
   if (metre === undefined || !(metre > 0) || !(height > 0)) return undefined;
-  return Math.max(HEAD_NAME_MIN_PX, HEAD_NAME_METRES * metre * height);
+  return Math.max(HEAD_NAME_MIN_PX, HEAD_NAME_METRES * size * metre * height);
+}
+
+/** How wide a nameplate is in the world (m): like names, plates keep their
+ * size beside the body at any zoom (the user, 2026-12-22). About its drawn
+ * 92 px at the default camera distance and field of view. */
+export const PLATE_METRES = 1.1;
+/** A plate's world size never draws it smaller or larger than this many
+ * times its base size: far off it stays usable, close up it stays sane. */
+export const PLATE_WORLD_SCALE = { min: 0.5, max: 3 } as const;
+
+/** The scale a plate `width` px wide at base is drawn at for a unit
+ * `metre` tall per metre on a viewport `height` px high; `undefined` with
+ * no measure (an older engine: the interface scale applies instead). */
+export function plateWorldScale(
+  metre: number | undefined,
+  height: number,
+  width: number,
+): number | undefined {
+  if (metre === undefined || !(metre > 0) || !(height > 0) || !(width > 0)) return undefined;
+  const scale = (PLATE_METRES * metre * height) / width;
+  return Math.min(PLATE_WORLD_SCALE.max, Math.max(PLATE_WORLD_SCALE.min, scale));
 }
 
 export function visibleNameplates(
