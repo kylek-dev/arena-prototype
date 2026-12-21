@@ -1,5 +1,6 @@
 //! Stat points (ADR 0164): every player spreads the same number of points
-//! over cast speed, critical strikes and defense. A build is a sidegrade,
+//! over cast speed, critical strikes, defense and Ruin (damage dealt; ADR 0165).
+//! A build is a sidegrade,
 //! never power: the budget is the same for everyone and what a point is
 //! worth is `[stats]` in `assets/data/combat.toml`.
 
@@ -14,6 +15,8 @@ pub struct StatPoints {
     pub cast_speed: u8,
     pub crit: u8,
     pub defense: u8,
+    /// More damage dealt (ADR 0165).
+    pub ruin: u8,
 }
 
 impl StatPoints {
@@ -21,6 +24,7 @@ impl StatPoints {
         cast_speed: 0,
         crit: 0,
         defense: 0,
+        ruin: 0,
     };
 
     /// The build of a player who chose none (`stats.default_build`).
@@ -29,7 +33,10 @@ impl StatPoints {
     }
 
     pub fn total(self) -> u32 {
-        u32::from(self.cast_speed) + u32::from(self.crit) + u32::from(self.defense)
+        [self.cast_speed, self.crit, self.defense, self.ruin]
+            .into_iter()
+            .map(u32::from)
+            .sum()
     }
 
     /// Within the budget. Points may be left unspent.
@@ -61,5 +68,10 @@ impl StatPoints {
     /// How much less damage is taken, in permille.
     pub fn defense_permille(self, rules: &CombatRules) -> u32 {
         u32::from(self.defense) * rules.stats.defense_permille
+    }
+
+    /// How much more damage is dealt, in permille.
+    pub fn ruin_permille(self, rules: &CombatRules) -> u32 {
+        u32::from(self.ruin) * rules.stats.ruin_permille
     }
 }

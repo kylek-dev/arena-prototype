@@ -2359,7 +2359,8 @@ points = 30
 cast_speed_permille = 5
 crit_permille = 10
 defense_permille = 5
-default_build = { cast_speed = 10, crit = 10, defense = 10 }
+ruin_permille = 5
+default_build = { cast_speed = 9, crit = 10, defense = 10, ruin = 1 }
 
 [resilience]";
     let with = |from: &str, to: &str| {
@@ -2375,15 +2376,16 @@ default_build = { cast_speed = 10, crit = 10, defense = 10 }
         (
             build.cast_speed_permille(&rules),
             build.crit_permille(&rules),
-            build.defense_permille(&rules)
+            build.defense_permille(&rules),
+            build.ruin_permille(&rules)
         ),
-        (50, 100, 50)
+        (45, 100, 50, 5)
     );
     assert!(build.is_valid_under(&rules) && one.is_valid_under(&rules));
     let over = StatPoints { crit: 11, ..build };
     assert!(!over.is_valid_under(&rules));
     // A default build may leave points unspent.
-    with("defense = 10 }", "defense = 0 }").expect("an unspent default loads");
+    with("defense = 10,", "defense = 0,").expect("an unspent default loads");
 
     for (from, to, part) in [
         ("points = 30", "points = 256", "`stats.points` is 256"),
@@ -2407,7 +2409,13 @@ default_build = { cast_speed = 10, crit = 10, defense = 10 }
             "defense_permille = 31",
             "`stats.defense_permille` is 31",
         ),
+        (
+            "\nruin_permille = 5",
+            "\nruin_permille = 34",
+            "`stats.ruin_permille` is 34",
+        ),
         ("crit = 10", "mastery = 10", "mastery"),
+        ("ruin_permille = 5\n", "", "ruin_permille"),
         ("defense_permille = 5\n", "", "defense_permille"),
     ] {
         assert_error(&with(from, to).expect_err(part), &[part]);

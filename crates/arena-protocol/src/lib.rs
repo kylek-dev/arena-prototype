@@ -253,7 +253,9 @@ use serde::{Deserialize, Serialize};
 ///     `anchors`; delta mask bit 25).
 /// 53: `Hit.critical` and `Healed.critical` (a `bool`, last): the blow or
 ///     heal struck critically (ADR 0164), for the combat log.
-pub const PROTOCOL_VERSION: u16 = 53;
+/// 54: Ruin (ADR 0165): a fourth byte, last, in every `WireStats`
+///     (`Hello.stats`, `SetStats`, `FighterState.stats`) and signed build.
+pub const PROTOCOL_VERSION: u16 = 54;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -594,7 +596,8 @@ pub const PROTOCOL_VERSION: u16 = 53;
 ///     critically and lessen damage taken; a fighter without points plays
 ///     as before.
 /// 61: direct heals strike critically too (ADR 0164).
-pub const RULES_VERSION: u32 = 61;
+/// 62: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
+pub const RULES_VERSION: u32 = 62;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -1723,24 +1726,25 @@ impl<'de> Deserialize<'de> for WireClass {
     }
 }
 
-/// A build on the wire (ADR 0164): cast speed, critical strike and defense
-/// points, one byte each. Decoding refuses one over the budget.
+/// A build on the wire (ADR 0164): cast speed, critical strike, defense
+/// and Ruin (protocol 54) points, one byte each. Decoding refuses one over the budget.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WireStats(pub StatPoints);
 
 impl Serialize for WireStats {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (self.0.cast_speed, self.0.crit, self.0.defense).serialize(serializer)
+        (self.0.cast_speed, self.0.crit, self.0.defense, self.0.ruin).serialize(serializer)
     }
 }
 
 impl<'de> Deserialize<'de> for WireStats {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (cast_speed, crit, defense) = <(u8, u8, u8)>::deserialize(deserializer)?;
+        let (cast_speed, crit, defense, ruin) = <(u8, u8, u8, u8)>::deserialize(deserializer)?;
         let stats = StatPoints {
             cast_speed,
             crit,
             defense,
+            ruin,
         };
         if !stats.is_valid() {
             return Err(serde::de::Error::custom("stat points over the budget"));

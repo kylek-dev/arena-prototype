@@ -796,7 +796,8 @@ pub fn parse_seeds(text: &str) -> Result<Vec<u64>, String> {
 }
 
 /// Side 0's and side 1's builds from `--stats`: one for both, or two after
-/// a comma, each `cast speed/crit/defense` in points (`10/10/10,0/30/0`).
+/// a comma, each `cast speed/crit/defense/Ruin` in points
+/// (`10/10/10/0,0/30/0/0`).
 pub fn parse_stats(text: &str) -> Result<[StatPoints; 2], String> {
     let build = |raw: &str| {
         let points = raw
@@ -804,10 +805,11 @@ pub fn parse_stats(text: &str) -> Result<[StatPoints; 2], String> {
             .map(|number| number.trim().parse::<u8>().ok())
             .collect::<Option<Vec<_>>>();
         match points.as_deref() {
-            Some(&[cast_speed, crit, defense]) => Some(StatPoints {
+            Some(&[cast_speed, crit, defense, ruin]) => Some(StatPoints {
                 cast_speed,
                 crit,
                 defense,
+                ruin,
             })
             .filter(|stats| stats.is_valid()),
             _ => None,
@@ -823,7 +825,7 @@ pub fn parse_stats(text: &str) -> Result<[StatPoints; 2], String> {
 /// `stats` as [`parse_stats`] reads them.
 pub fn stats_text(stats: [StatPoints; 2]) -> String {
     stats
-        .map(|s| format!("{}/{}/{}", s.cast_speed, s.crit, s.defense))
+        .map(|s| format!("{}/{}/{}/{}", s.cast_speed, s.crit, s.defense, s.ruin))
         .join(",")
 }
 
@@ -838,11 +840,18 @@ mod tests {
             defense: points,
             ..StatPoints::NONE
         };
-        assert_eq!(parse_stats("0/0/0"), Ok([StatPoints::NONE; 2]));
-        let text = format!("0/0/{points},0/0/0");
+        assert_eq!(parse_stats("0/0/0/0"), Ok([StatPoints::NONE; 2]));
+        let text = format!("0/0/{points}/0,0/0/0/0");
         assert_eq!(parse_stats(&text), Ok([defense, StatPoints::NONE]));
         assert_eq!(stats_text([defense, StatPoints::NONE]), text);
-        for bad in ["", "1/2", "1/2/3/4", "a/0/0", "255/255/255", "0/0/0,"] {
+        for bad in [
+            "",
+            "1/2/3",
+            "1/2/3/4/5",
+            "a/0/0/0",
+            "255/255/255/255",
+            "0/0/0/0,",
+        ] {
             assert!(parse_stats(bad).is_err(), "{bad}");
         }
         let layout = arena_map::colosseum().layout;

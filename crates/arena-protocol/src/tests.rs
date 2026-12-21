@@ -1146,7 +1146,8 @@ fn ordinary_traffic_is_small() {
     // Budgets, not measurements of a network: at 30 Hz a 3v3 snapshot
     // without events costs each player under 8 KB/s (only the spells cooling
     // down are sent since ADR 0093, so kits of any size cost the same while
-    // idle), and input under 0.6 KB/s.
+    // idle), and input under 0.6 KB/s. 266 bytes are 8 KB/s; a build's
+    // fourth stat (protocol 54) brought it from 253 to 259.
     assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 22);
     let quiet = ServerMessage::Snapshot(Snapshot::capture(
         &colosseum(3),
@@ -1154,7 +1155,7 @@ fn ordinary_traffic_is_small() {
         Vec::new(),
         &[true; MAX_FIGHTERS],
     ));
-    assert!(quiet.encode().len() <= 256, "{}", quiet.encode().len());
+    assert!(quiet.encode().len() <= 266, "{}", quiet.encode().len());
 }
 
 /// One of each event added in protocols 19 and 20, in variant order, each
@@ -1250,7 +1251,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 53);
+    assert_eq!(PROTOCOL_VERSION, 54);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1312,11 +1313,12 @@ fn the_wire_layout_is_pinned() {
         [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index(), 0]
     );
     // Hello.stats (protocol 52, ADR 0164): an Option after the class, then
-    // cast speed, critical strikes and defense, a byte each.
+    // cast speed, critical strikes, defense and (54) Ruin, a byte each.
     let stats = WireStats(StatPoints {
         cast_speed: 1,
         crit: 2,
         defense: 3,
+        ruin: 4,
     });
     assert_eq!(
         ClientMessage::Hello {
@@ -1327,15 +1329,15 @@ fn the_wire_layout_is_pinned() {
             stats: Some(stats),
         }
         .encode(),
-        [0, 45, 2, 0xAB, 0xCD, 0, 0, 1, 1, 2, 3]
+        [0, 45, 2, 0xAB, 0xCD, 0, 0, 1, 1, 2, 3, 4]
     );
-    // SetStats: variant 6, the same three bytes.
-    assert_eq!(ClientMessage::SetStats { stats }.encode(), [6, 1, 2, 3]);
+    // SetStats: variant 6, the same four bytes.
+    assert_eq!(ClientMessage::SetStats { stats }.encode(), [6, 1, 2, 3, 4]);
     assert_eq!(
-        ClientMessage::decode(&[6, 1, 2, 3]),
+        ClientMessage::decode(&[6, 1, 2, 3, 4]),
         Ok(ClientMessage::SetStats { stats })
     );
-    assert!(ClientMessage::decode(&[6, 1, 2]).is_err());
+    assert!(ClientMessage::decode(&[6, 1, 2, 3]).is_err());
     // SetClass: variant 3, the class's wire index as one byte (ADR 0128);
     // an index past the last class does not decode.
     let index = Class::Nightblade.index();
@@ -1446,10 +1448,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 61, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 62, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 61, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 62, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1485,19 +1487,19 @@ fn the_wire_layout_is_pinned() {
     // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
     // 0) after `connected` (ADR 0112); 38: the anchors (an empty list 0)
     // after the summon's state (ADR 0117); 52: then the stat points (cast
-    // speed, critical strikes, defense), a byte each (ADR 0164).
+    // speed, critical strikes, defense; 54: Ruin), a byte each (ADR 0164).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 15..],
-        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 16..],
+        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
-    // The build is those three bytes and nothing else of the fighter.
+    // The build is those four bytes and nothing else of the fighter.
     let mut built = fighter.clone();
     built.stats = stats;
     let mut expected = bytes.clone();
-    expected[bytes.len() - 5..bytes.len() - 2].copy_from_slice(&[1, 2, 3]);
+    expected[bytes.len() - 6..bytes.len() - 2].copy_from_slice(&[1, 2, 3, 4]);
     assert_eq!(postcard::to_allocvec(&built).unwrap(), expected);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
@@ -1505,8 +1507,8 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 17..],
-        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 18..],
+        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
@@ -1526,7 +1528,7 @@ fn the_wire_layout_is_pinned() {
     let expected = tail(&[
         &[1, 0],
         &spell_bytes("test_shove"),
-        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
     ]);
     assert_eq!(bytes[bytes.len() - expected.len()..], expected);
     fighter.motion = Some(WireMotion {
@@ -1545,7 +1547,7 @@ fn the_wire_layout_is_pinned() {
         &[1, 3],
         &spell_bytes("test_rush"),
         &[
-            1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+            1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
         ],
     ]);
     assert_eq!(bytes[bytes.len() - expected.len()..], expected);
@@ -1880,7 +1882,7 @@ fn the_wire_layout_is_pinned() {
         &[0, 0, 0],
         &[0],
         &[0],
-        &[0, 0, 0],
+        &[0, 0, 0, 0],
         &[1],
         &[0],
     ]
@@ -6805,6 +6807,13 @@ fn builds_round_trip_within_the_budget_and_never_over_it() {
             cast_speed,
             crit,
             defense,
+            ruin: 0,
+        })
+    };
+    let ruin = |ruin| {
+        WireStats(StatPoints {
+            ruin,
+            ..StatPoints::NONE
         })
     };
     let hello = |stats| ClientMessage::Hello {
@@ -6823,6 +6832,8 @@ fn builds_round_trip_within_the_budget_and_never_over_it() {
         (build(budget, 0, 0), true),
         (build(0, budget, 0), true),
         (build(1, 0, budget - 1), true),
+        (ruin(budget), true),
+        (ruin(budget + 1), false),
         (build(1, 0, budget), false),
         (build(budget + 1, 0, 0), false),
         // Together they would wrap a byte to within the budget.
@@ -6864,7 +6875,7 @@ fn builds_round_trip_within_the_budget_and_never_over_it() {
                 Err(DecodeError::Malformed)
             );
         }
-        // A delta: the mask bit and three bytes, only when it changed.
+        // A delta: the mask bit and four bytes, only when it changed.
         next.fighters[1].stats = stats;
         let (delta, _) = delta::SnapshotDelta::from_pair(&full, &next).unwrap();
         let changed = stats != full.fighters[1].stats;
@@ -6898,6 +6909,7 @@ fn a_hidden_fighters_build_is_sent_and_the_hash_holds() {
         cast_speed: 1,
         crit: 2,
         defense: 3,
+        ruin: 0,
     };
     let (arena, _) = stealth_snapshot();
     let mut fighters = arena.fighters().to_vec();

@@ -1471,15 +1471,17 @@ fn table(data: &CombatData) -> String {
     let stats = &rules.stats;
     let _ = writeln!(
         out,
-        "/** Stat points (ADR 0164): the budget every player spreads, what a point of each gives in permille, and the build of a player who chose none. */\nexport const STAT_RULES = {{\n  points: {},\n  castSpeedPermille: {},\n  critPermille: {},\n  defensePermille: {},\n  critDamagePercent: {},\n  defaultBuild: {{ castSpeed: {}, crit: {}, defense: {} }},\n}};\n",
+        "/** Stat points (ADR 0164): the budget every player spreads, what a point of each gives in permille, and the build of a player who chose none. */\nexport const STAT_RULES = {{\n  points: {},\n  castSpeedPermille: {},\n  critPermille: {},\n  defensePermille: {},\n  ruinPermille: {},\n  critDamagePercent: {},\n  defaultBuild: {{ castSpeed: {}, crit: {}, defense: {}, ruin: {} }},\n}};\n",
         stats.points,
         stats.cast_speed_permille,
         stats.crit_permille,
         stats.defense_permille,
+        stats.ruin_permille,
         rules.crit.damage_percent,
         stats.default_build.cast_speed,
         stats.default_build.crit,
         stats.default_build.defense,
+        stats.default_build.ruin,
     );
     out.push_str(
         "/** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */\nexport const CLASSES = [\n",
@@ -2460,11 +2462,13 @@ export declare const STAT_RULES: {{
   readonly castSpeedPermille: number;
   readonly critPermille: number;
   readonly defensePermille: number;
+  readonly ruinPermille: number;
   readonly critDamagePercent: number;
   readonly defaultBuild: {{
     readonly castSpeed: number;
     readonly crit: number;
     readonly defense: number;
+    readonly ruin: number;
   }};
 }};
 export declare const CLASSES: readonly ClassRow[];

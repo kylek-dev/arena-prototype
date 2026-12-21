@@ -2087,6 +2087,7 @@ async fn a_matchs_fighters_have_the_builds_of_their_tickets() {
         cast_speed,
         crit,
         defense,
+        ruin: 0,
     };
     let running = server().await;
     let builds = [build(10, 0, 20), build(0, 30, 0)];

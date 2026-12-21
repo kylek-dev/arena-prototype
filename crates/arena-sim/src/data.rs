@@ -442,7 +442,7 @@ pub struct CritRules {
 }
 
 /// Stat points (ADR 0164): the budget every player spreads over cast speed,
-/// critical strikes and defense, and what one point of each gives.
+/// critical strikes, defense and Ruin, and what one point of each gives.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StatRules {
@@ -456,6 +456,8 @@ pub struct StatRules {
     pub crit_permille: u32,
     /// Less damage taken per point, in permille.
     pub defense_permille: u32,
+    /// More damage dealt per point, in permille (Ruin, ADR 0165).
+    pub ruin_permille: u32,
 }
 
 /// Resilience (ADR 0098): off unless `enabled`.
@@ -3776,6 +3778,7 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         ("stats.crit_permille", stats.crit_permille, 1_000),
         // Every point in defense still leaves some damage.
         ("stats.defense_permille", stats.defense_permille, 900),
+        ("stats.ruin_permille", stats.ruin_permille, 1_000),
     ] {
         let all = per_point.saturating_mul(stats.points);
         if all > most {

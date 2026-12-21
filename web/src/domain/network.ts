@@ -247,7 +247,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 53;
+export const PROTOCOL_VERSION = 54;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -306,13 +306,13 @@ function encodeWireAppearance(look: Appearance): number[] | null {
   return out;
 }
 
-/** A build's three bytes (`WireStats`, ADR 0164): cast speed, critical
- * strikes, defense. `null` for one the rules do not allow, which the server
+/** A build's four bytes (`WireStats`, ADR 0164): cast speed, critical
+ * strikes, defense, Ruin. `null` for one the rules do not allow, which the server
  * would refuse as a malformed frame. */
 function encodeStats(build: StatBuild | null): number[] | null {
   const checked = parseBuild(build);
   if (!checked) return null;
-  const bytes = [checked.castSpeed, checked.crit, checked.defense];
+  const bytes = [checked.castSpeed, checked.crit, checked.defense, checked.ruin];
   return bytes.every((points) => points <= 0xff) ? bytes : null;
 }
 

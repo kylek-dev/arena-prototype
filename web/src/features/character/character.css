@@ -84,6 +84,9 @@
 .character-stat-slider[data-stat="crit"] {
   --bar-color: var(--pal-ember-3);
 }
+.character-stat-slider[data-stat="ruin"] {
+  --bar-color: var(--pal-arcane-4);
+}
 .character-stat-slider[data-stat="defense"] {
   --bar-color: var(--pal-stone-4);
 }

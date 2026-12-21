@@ -27,10 +27,16 @@ const RULES: typeof STAT_RULES = {
   castSpeedPermille: 5,
   critPermille: 10,
   defensePermille: 5,
+  ruinPermille: 5,
   critDamagePercent: 150,
-  defaultBuild: { castSpeed: 10, crit: 10, defense: 10 },
+  defaultBuild: { castSpeed: 10, crit: 10, defense: 10, ruin: 0 },
 };
-const build = (castSpeed: number, crit: number, defense: number) => ({ castSpeed, crit, defense });
+const build = (castSpeed: number, crit: number, defense: number, ruin = 0) => ({
+  castSpeed,
+  crit,
+  defense,
+  ruin,
+});
 const stored = (text: string | null) => ({
   getItem: (key: string) => (key === STATS_KEY ? text : null),
 });
@@ -46,10 +52,12 @@ describe("stat builds", () => {
       [],
       {},
       build(10, 10, 11),
+      build(10, 10, 10, 1),
+      { castSpeed: 1, crit: 0, defense: 0 },
       build(-1, 0, 0),
       build(1.5, 0, 0),
       build(Number.NaN, 0, 0),
-      { castSpeed: "1", crit: 0, defense: 0 },
+      { castSpeed: "1", crit: 0, defense: 0, ruin: 0 },
       { castSpeed: 1, crit: 0 },
     ])
       expect(parseBuild(bad, RULES), JSON.stringify(bad)).toBeNull();
@@ -65,6 +73,9 @@ describe("stat builds", () => {
     expect(movePoints(start, "crit", 16, RULES)).toEqual(build(7, 16, 7));
     expect(movePoints(start, "crit", 17, RULES)).toEqual(build(6, 17, 7));
     expect(movePoints(start, "crit", 99, RULES)).toEqual(build(0, 30, 0));
+    // Of three others, too, the one with the most gives.
+    expect(movePoints(build(4, 4, 12, 10), "castSpeed", 7, RULES)).toEqual(build(7, 4, 10, 9));
+    expect(movePoints(build(10, 10, 10), "ruin", 3, RULES)).toEqual(build(9, 9, 9, 3));
     // Lowering leaves points to spend, never below none.
     expect(movePoints(start, "defense", 2, RULES)).toEqual(build(10, 10, 2));
     expect(movePoints(start, "castSpeed", -4, RULES)).toEqual(build(0, 10, 7));
@@ -79,6 +90,7 @@ describe("stat builds", () => {
     expect(effectText("crit", 10, RULES)).toBe("10% chance to hit or heal for 150%");
     expect(effectText("defense", 10, RULES)).toBe("5% less damage taken");
     expect(effectText("defense", 0, RULES)).toBe("0% less damage taken");
+    expect(effectText("ruin", 10, RULES)).toBe("5% more damage dealt");
   });
 });
 
@@ -93,6 +105,11 @@ describe("saved stat builds", () => {
     expect(buildFor(loaded, "another")).toEqual(DEFAULT_BUILD);
     // An inherited name is no saved build.
     expect(buildFor(loaded, "constructor")).toEqual(DEFAULT_BUILD);
+  });
+
+  it("reads a build saved before Ruin as none in it (ADR 0165)", () => {
+    const saved = JSON.stringify({ nightblade: { castSpeed: 3, crit: 2, defense: 1 } });
+    expect(loadBuilds(stored(saved))).toEqual({ nightblade: build(3, 2, 1) });
   });
 
   it("falls back to the default build for anything corrupt or over the budget", () => {
@@ -122,8 +139,8 @@ describe("saved stat builds", () => {
 });
 
 describe("stat points at the door", () => {
-  const stats = build(5, 20, 1);
-  const wire = { cast_speed: 5, crit: 20, defense: 1 };
+  const stats = build(5, 20, 1, 3);
+  const wire = { cast_speed: 5, crit: 20, defense: 1, ruin: 3 };
 
   it("go beside the class of every entry request, and only when given", () => {
     for (const text of [

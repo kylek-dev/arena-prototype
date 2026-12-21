@@ -775,6 +775,7 @@ mod tests {
             cast_speed: points,
             crit: 0,
             defense: 0,
+            ruin: 0,
         };
         let mut fighters = Arena::seated(layout(), &[Class::Test; 2])
             .unwrap()

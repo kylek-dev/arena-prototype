@@ -1,13 +1,14 @@
 //! Stat points in matches and hub worlds (ADR 0164): cast speed on timed
 //! casts and the global cooldown but never on channels, critical strikes on
 //! direct spell damage, swings and direct heals but never on pulses, defense on
-//! everything others do to a unit, each once and before its shields, and
+//! everything others do to a unit, each once and before its shields, Ruin
+//! (ADR 0165) on all damage a unit does to others, once, and
 //! who may be given a build when. Amounts and rates come from the data, so
 //! retuning keeps the tests true.
 
 use super::*;
 use crate::data::CombatData;
-use crate::formulas::{critical_damage, defended_damage, hastened_ticks};
+use crate::formulas::{critical_damage, defended_damage, hastened_ticks, ruinous_damage};
 use crate::links::{percent_of, split};
 use crate::map::fixture;
 use crate::stats::StatPoints;
@@ -22,6 +23,10 @@ const CRIT: fn(u8) -> StatPoints = |crit| StatPoints {
 };
 const DEFENSE: fn(u8) -> StatPoints = |defense| StatPoints {
     defense,
+    ..StatPoints::NONE
+};
+const RUIN: fn(u8) -> StatPoints = |ruin| StatPoints {
+    ruin,
     ..StatPoints::NONE
 };
 
@@ -570,6 +575,107 @@ fn defense_lessens_hits_swings_and_pulses_of_others_only() {
     }
 }
 
+/// What `damage` becomes with every point in Ruin.
+fn ruined(damage: u32) -> u32 {
+    ruinous_damage(damage, RUIN(budget()).ruin_permille(rules()))
+}
+
+#[test]
+fn ruin_raises_hits_swings_and_pulses_on_others_once_and_never_heals() {
+    // A hit, before the target's defense; not on what others deal to it.
+    let mut arena = line(Class::TestMelee, 1);
+    assert!(arena.set_stats(0, RUIN(budget())));
+    let pulse = amount("pulse");
+    assert!(ruined(pulse) > pulse);
+    assert_eq!(
+        hits(&cast(&mut arena, 0, "pulse", 1), 0, 1),
+        [ruined(pulse)]
+    );
+    assert_eq!(hits(&cast(&mut arena, 1, "pulse", 0), 1, 0), [pulse]);
+    let mut arena = line(Class::TestMelee, 1);
+    assert!(arena.set_stats(0, RUIN(budget())));
+    assert!(arena.set_stats(1, DEFENSE(budget())));
+    assert_eq!(
+        hits(&cast(&mut arena, 0, "pulse", 1), 0, 1),
+        [after_defense(ruined(pulse), budget())]
+    );
+
+    // A swing.
+    let damage = class_kit(Class::TestMelee).auto_attack.unwrap().damage;
+    let mut arena = line(Class::TestMelee, 1);
+    arena.set_auto_attacks(true);
+    assert!(arena.set_stats(0, RUIN(budget())));
+    arena.fighters[0].engaged = crate::auto_attacks::on(1);
+    assert_eq!(hits(&arena.step(&[]), 0, 1), [ruined(damage)]);
+
+    // A pulse on an enemy, but not one of its own on itself.
+    let pulse = |target: usize, stats| {
+        let mut arena = line(Class::TestMelee, 1);
+        assert!(arena.set_stats(0, stats));
+        about_to_pulse(&mut arena, "test_venom", 0, target);
+        dealt(&arena.step(&[]), 0, target)
+    };
+    for target in [0, 1] {
+        let whole = pulse(target, StatPoints::NONE);
+        assert!(whole > 0);
+        let raised = if target == 0 { whole } else { ruined(whole) };
+        assert_eq!(pulse(target, RUIN(budget())), raised);
+    }
+
+    // A heal.
+    let healed = |stats| {
+        let mut arena = line(Class::TestMelee, 2);
+        assert!(arena.set_stats(0, stats));
+        arena.fighters[2].health = 1;
+        cast(&mut arena, 0, "test_succor", 2);
+        arena.fighters[2].health
+    };
+    assert_eq!(healed(RUIN(budget())), healed(StatPoints::NONE));
+}
+
+#[test]
+fn ruin_and_a_critical_strike_multiply() {
+    let half = budget() / 2;
+    let stats = StatPoints {
+        crit: half,
+        ruin: half,
+        ..StatPoints::NONE
+    };
+    let mut arena = line(Class::Test, 1).with_seed(4);
+    assert!(arena.set_stats(0, stats));
+    let hit = ruinous_damage(amount("pulse"), stats.ruin_permille(rules()));
+    let seen: std::collections::BTreeSet<u32> = (0..100)
+        .flat_map(|_| {
+            arena.fighters[1].health = max_health(Class::Test);
+            hits(&cast(&mut arena, 0, "pulse", 1), 0, 1)
+        })
+        .collect();
+    assert_eq!(seen, [hit, critical_damage(rules(), hit)].into());
+}
+
+#[test]
+fn a_blow_that_links_move_or_share_is_raised_by_ruin_once() {
+    for (link, on, team) in [("test_kinbond", 2, 2), ("test_communion", 0, 3)] {
+        let parts = |stats| -> Vec<u32> {
+            let mut arena = line(Class::TestMelee, team);
+            assert!(arena.set_stats(1, stats));
+            cast(&mut arena, 0, link, on);
+            let events = cast(&mut arena, 1, "pulse", 2);
+            (0..team).map(|ally| dealt(&events, 1, ally * 2)).collect()
+        };
+        let plain = parts(StatPoints::NONE);
+        let raised = parts(RUIN(budget()));
+        assert!(plain.iter().filter(|&&part| part > 0).count() > 1);
+        for (plain, raised) in plain.into_iter().zip(raised) {
+            // Rounding, of the whole or of a part, moves a few points.
+            assert!(
+                ruined(plain).abs_diff(raised) <= 3,
+                "{link}: {plain} {raised}"
+            );
+        }
+    }
+}
+
 #[test]
 fn an_area_blow_meets_each_targets_own_defense() {
     let mut arena = line(Class::TestMelee, 2);
@@ -663,6 +769,7 @@ fn a_match_takes_builds_before_it_starts_and_practice_at_any_time() {
         cast_speed: budget(),
         crit: 1,
         defense: 0,
+        ruin: 0,
     };
     let mut arena = line(Class::TestMelee, 1);
     assert!(!arena.set_stats(0, over) && !arena.set_practice_stats(0, over));

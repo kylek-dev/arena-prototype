@@ -18,8 +18,13 @@ import { fakeQueue } from "./fake-queue";
 
 // Stat points (ADR 0164) in the Character window, and as the door hears them.
 
-const NONE = { castSpeed: 0, crit: 0, defense: 0 };
-const wire = (cast_speed: number, crit: number, defense: number) => ({ cast_speed, crit, defense });
+const NONE = { castSpeed: 0, crit: 0, defense: 0, ruin: 0 };
+const wire = (cast_speed: number, crit: number, defense: number, ruin = 0) => ({
+  cast_speed,
+  crit,
+  defense,
+  ruin,
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -50,6 +55,10 @@ describe("the Stats section", () => {
     ).toBeTruthy();
     expect(slider("Defense").value).toBe("12");
     expect(screen.getByText(`${total - 12} of ${total} points left`)).toBeTruthy();
+    slide("Ruin", 6);
+    expect(
+      within(screen.getByRole("group", { name: "Ruin" })).getByText(/more damage/),
+    ).toBeTruthy();
     // Past the points left, the others give theirs.
     slide("Critical strike", total);
     expect(buildOf(PLAYER_DEFAULT_CLASS)).toEqual({ ...NONE, crit: total });
@@ -132,9 +141,9 @@ describe("the door hears the stat points", () => {
     const fake = door();
     const id = PLAYER_DEFAULT_CLASS;
     fake.queue.queue("1v1");
-    setBuild(id, { castSpeed: 1, crit: 2, defense: 3 });
+    setBuild(id, { castSpeed: 1, crit: 2, defense: 3, ruin: 4 });
     fake.open();
-    const stats = wire(1, 2, 3);
+    const stats = wire(1, 2, 3, 4);
     expect(fake.sent()).toEqual([
       hello,
       { type: "set_class", class: id },
@@ -143,7 +152,7 @@ describe("the door hears the stat points", () => {
     ]);
     // Queued: the build may still change.
     fake.say({ type: "queued", mode: "1v1", waiting: 1, expected_ms: null, waited_ms: 0 });
-    setBuild(id, { castSpeed: 3, crit: 2, defense: 1 });
+    setBuild(id, { castSpeed: 3, crit: 2, defense: 1, ruin: 0 });
     fake.queue.statsChanged();
     expect(fake.sent().slice(4)).toEqual([{ type: "set_stats", stats: wire(3, 2, 1) }]);
     // Another class brings its own.
@@ -186,6 +195,7 @@ describe("the door hears the stat points", () => {
         STAT_RULES.defaultBuild.castSpeed,
         STAT_RULES.defaultBuild.crit,
         STAT_RULES.defaultBuild.defense,
+        STAT_RULES.defaultBuild.ruin,
       ),
     );
   });

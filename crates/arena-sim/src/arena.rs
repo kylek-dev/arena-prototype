@@ -7102,7 +7102,13 @@ impl Arena {
             // Stat points (ADR 0164), only when there are some, likewise.
             if fighter.stats != crate::stats::StatPoints::NONE {
                 let stats = fighter.stats;
-                hash.write(&[0x57, stats.cast_speed, stats.crit, stats.defense]);
+                hash.write(&[
+                    0x57,
+                    stats.cast_speed,
+                    stats.crit,
+                    stats.defense,
+                    stats.ruin,
+                ]);
             }
             // Telegraphs and zones (ADR 0102).
             hash.write(&[fighter.areas.len() as u8]);
@@ -9837,7 +9843,8 @@ struct Landing<'a> {
 /// receiver's own `Hit` (or `Immune`) for each part, all credited to the
 /// dealer. In order: redirects taken before reductions come off the
 /// amount before modifiers (the receiver's own modifiers then apply to
-/// its part); then the struck unit's modifiers, crits and resilience;
+/// its part); then the struck unit's modifiers, the dealer's Ruin (ADR
+/// 0165), crits and resilience;
 /// then redirects taken after reductions and an even share with its
 /// linked group come off what is left (each receiver's own damage-taken
 /// modifiers apply again). Each unit's own defense (ADR 0164) then lessens
@@ -9882,10 +9889,17 @@ fn send_blow(
     let (dealer, taker, categories) = (blow.dealer, blow.taker, blow.categories);
     let roll = |damage: u32| {
         // A build changes nothing a unit does to itself (ADR 0164).
-        let build = if dealer == taker {
-            0
+        let (build, ruin) = if dealer == taker {
+            (0, 0)
         } else {
-            pre_combat[dealer].stats.crit_permille(rules)
+            let stats = pre_combat[dealer].stats;
+            (stats.crit_permille(rules), stats.ruin_permille(rules))
+        };
+        // Its dealer's Ruin (ADR 0165), once: a copy already holds it.
+        let damage = if blow.modified {
+            damage
+        } else {
+            crate::formulas::ruinous_damage(damage, ruin)
         };
         match blow.roll {
             Some(Roll::Spell(rolls, spell, effect)) => {

@@ -1004,8 +1004,8 @@ struct DevMatchQuery {
     /// Each seat's class by data id, comma-separated in seat order (ADR
     /// 0095); an empty entry or a missing one is the default class.
     classes: Option<String>,
-    /// Each seat's build as `cast_speed:crit:defense`, comma-separated in
-    /// seat order (ADR 0164); an empty entry or a missing one is no points.
+    /// Each seat's build as `cast_speed:crit:defense:ruin`, comma-separated
+    /// in seat order (ADR 0164); an empty entry or a missing one is no points.
     stats: Option<String>,
 }
 
@@ -1022,6 +1022,7 @@ fn dev_builds(list: &str) -> Option<Vec<StatPoints>> {
                 cast_speed: points.next()??,
                 crit: points.next()??,
                 defense: points.next()??,
+                ruin: points.next()??,
             };
             points.next().is_none().then_some(stats)
         })
@@ -1060,7 +1061,7 @@ async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuer
         }
         Err(CreateError::InvalidStats) => (
             StatusCode::BAD_REQUEST,
-            "stats must be cast_speed:crit:defense per seat, each within the budget",
+            "stats must be cast_speed:crit:defense:ruin per seat, each within the budget",
         )
             .into_response(),
     }
@@ -1835,13 +1836,21 @@ mod tests {
             cast_speed,
             crit,
             defense,
+            ruin: 0,
         };
         assert_eq!(dev_builds(""), Some(vec![StatPoints::NONE]));
         assert_eq!(
-            dev_builds("1:2:3,, 0:0:9"),
+            dev_builds("1:2:3:0,, 0:0:9:0"),
             Some(vec![build(1, 2, 3), StatPoints::NONE, build(0, 0, 9)])
         );
-        for bad in ["1:2", "1:2:3:4", "-1:0:0", "256:0:0", "a:b:c", "1.2.3"] {
+        for bad in [
+            "1:2:3",
+            "1:2:3:4:5",
+            "-1:0:0:0",
+            "256:0:0:0",
+            "a:b:c:d",
+            "1.2.3.4",
+        ] {
             assert_eq!(dev_builds(bad), None, "{bad}");
         }
     }

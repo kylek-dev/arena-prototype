@@ -3420,7 +3420,7 @@ struct Input {
     /// The class the player chose (field 24, ADR 0128), for practice;
     /// `None` from shells without the field.
     practice_class: Option<Class>,
-    /// The chosen class's stat points (fields 26 to 28, ADR 0164), for
+    /// The chosen class's stat points (fields 26 to 29, ADR 0164), for
     /// practice; `None` from shells without the fields.
     practice_stats: Option<StatPoints>,
     /// A buff the player right-clicked off (field 25, ADR 0146): its
@@ -3654,9 +3654,9 @@ mod platform {
                 .as_f64()
                 .filter(|n| n.fract() == 0.0 && *n >= 1.0)
                 .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
-            // Fields 26 to 28: the chosen class's stat points (ADR 0164).
+            // Fields 26 to 29: the chosen class's stat points (ADR 0164).
             practice_stats: super::practice_stats_fields(
-                [26, 27, 28].map(|field| a.get(field).as_f64()),
+                [26, 27, 28, 29].map(|field| a.get(field).as_f64()),
             ),
         }
     }
@@ -3679,11 +3679,11 @@ fn practice_class_field(value: Option<f64>) -> Option<Class> {
         .and_then(|n| Class::from_index(n as u8 - 1))
 }
 
-/// Input fields 26 to 28 (ADR 0164): the points in cast speed, critical
-/// strikes and defense. Anything but three whole numbers within the budget
+/// Input fields 26 to 29 (ADR 0164): the points in cast speed, critical
+/// strikes, defense and Ruin. Anything but four whole numbers within the budget
 /// (missing, -1, over it) is no choice.
 #[cfg(any(target_arch = "wasm32", test))]
-fn practice_stats_fields(values: [Option<f64>; 3]) -> Option<StatPoints> {
+fn practice_stats_fields(values: [Option<f64>; 4]) -> Option<StatPoints> {
     let points = |value: Option<f64>| {
         value
             .filter(|n| n.fract() == 0.0 && (0.0..=f64::from(u8::MAX)).contains(n))
@@ -3693,6 +3693,7 @@ fn practice_stats_fields(values: [Option<f64>; 3]) -> Option<StatPoints> {
         cast_speed: points(values[0])?,
         crit: points(values[1])?,
         defense: points(values[2])?,
+        ruin: points(values[3])?,
     };
     stats.is_valid().then_some(stats)
 }
@@ -6122,6 +6123,7 @@ mod tests {
             cast_speed: 20,
             crit: 4,
             defense: 6,
+            ruin: 0,
         };
         let map = arena_map::colosseum();
         let seats = |practice: &Practice| -> Vec<StatPoints> {
@@ -6156,20 +6158,28 @@ mod tests {
     }
 
     #[test]
-    fn the_practice_stats_fields_are_three_whole_numbers_within_the_budget() {
-        let fields = |a: f64, b: f64, c: f64| practice_stats_fields([Some(a), Some(b), Some(c)]);
+    fn the_practice_stats_fields_are_four_whole_numbers_within_the_budget() {
+        let fields =
+            |a: f64, b: f64, c: f64| practice_stats_fields([Some(a), Some(b), Some(c), Some(4.0)]);
         assert_eq!(
             fields(1.0, 2.0, 3.0),
             Some(StatPoints {
                 cast_speed: 1,
                 crit: 2,
-                defense: 3
+                defense: 3,
+                ruin: 4
             })
         );
-        assert_eq!(fields(0.0, 0.0, 0.0), Some(StatPoints::NONE));
+        assert_eq!(
+            practice_stats_fields([Some(0.0); 4]),
+            Some(StatPoints::NONE)
+        );
         // An older shell sends none; a page without a choice sends -1.
-        assert_eq!(practice_stats_fields([None; 3]), None);
-        assert_eq!(practice_stats_fields([Some(1.0), Some(1.0), None]), None);
+        assert_eq!(practice_stats_fields([None; 4]), None);
+        assert_eq!(
+            practice_stats_fields([Some(1.0), Some(1.0), Some(1.0), None]),
+            None
+        );
         for (a, b, c) in [
             (-1.0, -1.0, -1.0),
             (1.5, 0.0, 0.0),

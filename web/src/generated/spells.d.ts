@@ -1126,11 +1126,13 @@ export declare const STAT_RULES: {
   readonly castSpeedPermille: number;
   readonly critPermille: number;
   readonly defensePermille: number;
+  readonly ruinPermille: number;
   readonly critDamagePercent: number;
   readonly defaultBuild: {
     readonly castSpeed: number;
     readonly crit: number;
     readonly defense: number;
+    readonly ruin: number;
   };
 };
 export declare const CLASSES: readonly ClassRow[];

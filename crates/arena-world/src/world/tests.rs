@@ -941,6 +941,7 @@ fn build(cast_speed: u8, crit: u8, defense: u8) -> arena_sim::stats::StatPoints 
         cast_speed,
         crit,
         defense,
+        ruin: 0,
     }
 }
 

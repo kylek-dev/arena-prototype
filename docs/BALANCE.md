@@ -117,7 +117,7 @@ for control, the Veil, combat time and kills.
 Fighters in a batch have no stat points
 ([ADR 0164](decisions/0164-stat-points.md)) unless `--stats` gives them, so
 the numbers stay comparable with earlier reports. A build is points in cast
-speed, critical strikes and defense, within the budget in `combat.toml`:
+speed, critical strikes, defense and Ruin, within the budget in `combat.toml`:
 `--stats 10/10/10` for both sides, `--stats 30/0/0,0/0/30` for side 0 and
 side 1. To weigh two builds, play a mirror with one on each side and again
 with them swapped. With builds each match also rolls from its own seed.

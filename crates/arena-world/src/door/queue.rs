@@ -22,7 +22,7 @@
 //!   kit is not built yet (`playable = false`) `class_unavailable`, and the
 //!   request then changes nothing. Without a choice a seat plays the default
 //!   class (ADR 0095).
-//! - `{"type":"set_stats","stats":{"cast_speed":10,"crit":10,"defense":10}}`:
+//! - `{"type":"set_stats","stats":{"cast_speed":10,"crit":10,"defense":10,"ruin":0}}`:
 //!   the build (stat points, ADR 0164) the player's next matches are played
 //!   with. Every request that takes `class` takes the same optional `stats`.
 //!   A negative number or a build over the budget is refused `invalid_stats`
@@ -100,6 +100,7 @@ struct AskedStats {
     cast_speed: i64,
     crit: i64,
     defense: i64,
+    ruin: i64,
 }
 
 impl AskedStats {
@@ -109,6 +110,7 @@ impl AskedStats {
             cast_speed: u8::try_from(self.cast_speed).ok()?,
             crit: u8::try_from(self.crit).ok()?,
             defense: u8::try_from(self.defense).ok()?,
+            ruin: u8::try_from(self.ruin).ok()?,
         };
         stats.is_valid().then_some(stats)
     }
@@ -3674,7 +3676,7 @@ mod tests {
             ]
         };
         let build = |cast: i64, crit: i64, defense: i64| {
-            format!(r#"{{"cast_speed":{cast},"crit":{crit},"defense":{defense}}}"#)
+            format!(r#"{{"cast_speed":{cast},"crit":{crit},"defense":{defense},"ruin":0}}"#)
         };
         for text in wrap(&build(1, 2, 3)) {
             let chosen = choices(3, &parse(&text).unwrap()).unwrap();
@@ -3686,7 +3688,8 @@ mod tests {
                         stats: StatPoints {
                             cast_speed: 1,
                             crit: 2,
-                            defense: 3
+                            defense: 3,
+                            ruin: 0
                         }
                     }]
                 ),
@@ -3736,10 +3739,10 @@ mod tests {
         for bad in [
             r#"{"type":"set_stats"}"#,
             r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":1}}"#,
-            r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":1,"defense":1,"mastery":1}}"#,
-            r#"{"type":"set_stats","stats":{"cast_speed":1.5,"crit":1,"defense":1}}"#,
-            r#"{"type":"set_stats","stats":{"cast_speed":"1","crit":1,"defense":1}}"#,
-            r#"{"type":"accept","stats":{"cast_speed":1,"crit":1,"defense":1}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":1,"defense":1,"ruin":0,"mastery":1}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":1.5,"crit":1,"defense":1,"ruin":0}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":"1","crit":1,"defense":1,"ruin":0}}"#,
+            r#"{"type":"accept","stats":{"cast_speed":1,"crit":1,"defense":1,"ruin":0}}"#,
         ] {
             assert!(parse(bad).is_err(), "{bad}");
         }

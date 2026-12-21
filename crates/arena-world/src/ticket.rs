@@ -1208,6 +1208,7 @@ mod tests {
             cast_speed,
             crit,
             defense,
+            ruin: 0,
         };
         let budget = arena_sim::data::CombatData::embedded().rules().stats.points as u8;
         let all_in = build(0, budget, 0);
@@ -1285,9 +1286,9 @@ mod tests {
             .verify(&from_hex(&plain.tickets[0]).unwrap(), 0)
             .unwrap();
         assert_eq!(claims.seat_stats(), Some(vec![StatPoints::NONE; 2]));
-        // Eighteen bytes, whatever the builds: the largest claims there are
+        // Twenty-four bytes, whatever the builds: the largest claims there are
         // (every class's glows, full custom settings) still fit.
-        assert_eq!(postcard::to_allocvec(&bad.stats).unwrap().len(), 18);
+        assert_eq!(postcard::to_allocvec(&bad.stats).unwrap().len(), 24);
         let id = |c: char| format!("g{}", c.to_string().repeat(arena_protocol::MAX_ITEM_ID - 1));
         let largest = key(1).issue(&Claims {
             match_id: u64::MAX,

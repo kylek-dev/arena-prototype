@@ -498,7 +498,7 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
     // Still open: a refused answer did not answer it.
     say(
         &mut bo,
-        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"plaguedoctor","stats":{"cast_speed":4,"crit":5,"defense":6}}"#
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"plaguedoctor","stats":{"cast_speed":4,"crit":5,"defense":6,"ruin":7}}"#
             .into(),
     )
     .await;
@@ -531,7 +531,8 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
         arena_sim::stats::StatPoints {
             cast_speed: 4,
             crit: 5,
-            defense: 6
+            defense: 6,
+            ruin: 7
         },
         "the accepter's build"
     );
@@ -645,6 +646,7 @@ async fn a_build_in_the_hub_joins_changes_and_outlives_a_class_change() {
             cast_speed,
             crit,
             defense,
+            ruin: 0,
         })
     };
     let key = TicketKey::random();

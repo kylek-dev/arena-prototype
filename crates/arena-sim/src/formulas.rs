@@ -51,6 +51,13 @@ pub fn defended_damage(damage: u32, permille: u32) -> u32 {
     (u64::from(damage) * u64::from(1_000 - permille.min(1_000)) / 1_000) as u32
 }
 
+/// `damage` after `permille` of Ruin (ADR 0165), rounded down like every
+/// damage modifier.
+pub fn ruinous_damage(damage: u32, permille: u32) -> u32 {
+    let damage = u64::from(damage) * u64::from(1_000 + permille) / 1_000;
+    damage.min(u64::from(u32::MAX)) as u32
+}
+
 // Every full `haste.step_percent` of haste removes `haste.step_ms` (5% and
 // 50 ms in combat.toml). Use 100 for normal GCD or 50 for half.
 pub fn calculate_gcd_ticks(haste_percentage: u32, gcd_multiplier_percentage: u32) -> u32 {

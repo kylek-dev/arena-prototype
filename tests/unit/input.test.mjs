@@ -330,8 +330,8 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   move(input, 2, 10, 5);
   // The attack input is field 2 alone: the engine resolves it by class
   // (ADR 0125), so no cast code rides with it.
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1]);
-  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1]);
 });
 
 test('requestCancelAura sends the buff\'s cast code in field 25 once, and cancel clears it (ADR 0146)', () => {
@@ -425,17 +425,17 @@ test('sends the chosen class for practice in field 24 on every frame (ADR 0128)'
   }
 });
 
-test('sends the stat points for practice in fields 26 to 28 on every frame (ADR 0164)', () => {
+test('sends the stat points for practice in fields 26 to 29 on every frame (ADR 0164)', () => {
   const input = new InputState();
   const sent = () => input.readInput().slice(26);
-  assert.deepEqual(sent(), [-1, -1, -1], 'none until chosen');
-  input.setPracticeStats({ castSpeed: 0, crit: 12, defense: 18 });
-  assert.deepEqual(sent(), [0, 12, 18]);
+  assert.deepEqual(sent(), [-1, -1, -1, -1], 'none until chosen');
+  input.setPracticeStats({ castSpeed: 0, crit: 12, defense: 13, ruin: 5 });
+  assert.deepEqual(sent(), [0, 12, 13, 5]);
   input.requestReset();
-  assert.deepEqual(sent(), [0, 12, 18], 'a setting, kept across a reset');
-  for (const bad of [null, {}, { castSpeed: 1, crit: -1, defense: 0 }, { castSpeed: 1.5, crit: 0, defense: 0 }]) {
+  assert.deepEqual(sent(), [0, 12, 13, 5], 'a setting, kept across a reset');
+  for (const bad of [null, {}, { castSpeed: 1, crit: -1, defense: 0, ruin: 0 }, { castSpeed: 1.5, crit: 0, defense: 0, ruin: 0 }, { castSpeed: 1, crit: 1, defense: 1 }]) {
     input.setPracticeStats(bad);
-    assert.deepEqual(sent(), [-1, -1, -1]);
+    assert.deepEqual(sent(), [-1, -1, -1, -1]);
   }
 });
 

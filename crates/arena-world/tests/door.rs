@@ -558,11 +558,11 @@ mod queue {
         let (door, server) = door_server_and_key(Duration::from_secs(5), key.clone()).await;
         let mut ann = Player::hello(door.addr, 241).await;
         let mut bo = Player::hello(door.addr, 242).await;
-        ann.say(r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":2,"defense":3}}"#)
+        ann.say(r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":2,"defense":3,"ruin":0}}"#)
             .await;
         for bad in [
-            r#"{"type":"set_stats","stats":{"cast_speed":-1,"crit":0,"defense":0}}"#,
-            r#"{"type":"queue","mode":"1v1","class":"nightblade","stats":{"cast_speed":200,"crit":0,"defense":0}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":-1,"crit":0,"defense":0,"ruin":0}}"#,
+            r#"{"type":"queue","mode":"1v1","class":"nightblade","stats":{"cast_speed":200,"crit":0,"defense":0,"ruin":0}}"#,
         ] {
             ann.say(bad).await;
             assert_eq!(ann.next_event().await, refused("invalid_stats"), "{bad}");
@@ -583,6 +583,7 @@ mod queue {
             cast_speed: 1,
             crit: 2,
             defense: 3,
+            ruin: 0,
         };
         assert_ne!(expected[ann_seat], expected[bo_seat]);
         for ticket in [&ann_ticket, &bo_ticket] {
@@ -717,7 +718,7 @@ mod queue {
         host.say(r#"{"type":"create_lobby","mode":"1v1","class":"test_melee"}"#)
             .await;
         assert_eq!(host.next_event().await, refused("class_unavailable"));
-        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"plaguedoctor","stats":{"cast_speed":4,"crit":5,"defense":6}}"#)
+        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"plaguedoctor","stats":{"cast_speed":4,"crit":5,"defense":6,"ruin":7}}"#)
             .await;
         let code = match host.next_event().await {
             Some(QueueMessage::Lobby(view)) => view.code,
@@ -773,7 +774,8 @@ mod queue {
             arena_sim::stats::StatPoints {
                 cast_speed: 4,
                 crit: 5,
-                defense: 6
+                defense: 6,
+                ruin: 7
             }
         );
         assert_eq!(
