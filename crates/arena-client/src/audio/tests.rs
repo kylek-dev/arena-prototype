@@ -680,10 +680,13 @@ fn an_aura_another_spell_lays_is_not_heard_beside_it() {
     for (events, only) in [
         (
             vec![laid("hollow_rend", true), laid("gloomscar", true)],
-            "hollow-rend/hit-2",
+            "hollow-rend/hit-slash",
         ),
-        (vec![cut, laid("gloomscar", false)], "twinfang-cut/hit-2"),
-        (vec![laid("gloomscar", true)], "gloomscar/hit-3"),
+        (
+            vec![cut, laid("gloomscar", false)],
+            "twinfang-cut/hit-steel",
+        ),
+        (vec![laid("gloomscar", true)], "gloomscar/hit-rend"),
     ] {
         let mut round = Round::new();
         round.apply(events);
@@ -715,7 +718,7 @@ fn a_mirrored_blow_is_heard_once() {
     let struck = round.practice.vfx.moments.iter();
     let struck = struck.filter(|moment| matches!(moment, Moment::Landed { .. }));
     assert_eq!(struck.count(), 2, "the visuals draw both");
-    assert_eq!(names(&round.hear()), ["twinfang-cut/hit-2"]);
+    assert_eq!(names(&round.hear()), ["twinfang-cut/hit-steel"]);
 }
 
 #[test]
@@ -800,7 +803,7 @@ fn own_cues(list: &[(&str, &str)]) -> String {
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 12] = [
+const LASTING: [(&str, &str); 13] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -812,7 +815,8 @@ const LASTING: [(&str, &str); 12] = [
     ("spells.seam_collapse.crush", "sundering-lance/hit-crack-2"),
     ("anchors.tear.open", "sundering-lance/release-1"),
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
-    ("swings.nightblade.hit", "twinfang-cut/hit-2"),
+    ("swings.nightblade.hit", "twinfang-cut/hit-steel"),
+    ("interrupts.release", "rift-bolt/release-1"),
 ];
 
 fn cues(list: &[(&str, &str)]) -> String {
@@ -1117,6 +1121,39 @@ fn a_swing_is_heard_as_it_connects() {
     assert!(round.lasts(0.03).0.is_empty(), "nobody is shown there");
 }
 
+/// Every class has an interrupt, and all are known by one sound as they are
+/// cast, whether or not they stop anything.
+#[test]
+fn every_interrupt_shares_a_sound_at_its_caster() {
+    let interrupts: Vec<SpellId> = SpellId::all()
+        .iter()
+        .copied()
+        .filter(|spell| spell.spell().interrupt_lockout_ticks() > 0)
+        .collect();
+    for class in Class::ALL.into_iter().filter(|class| class.on_roster()) {
+        let of_class = |spell: &&SpellId| spell.spell().class == Some(class);
+        assert_eq!(interrupts.iter().filter(of_class).count(), 1, "{class:?}");
+    }
+    let shared = sound_of("interrupts.release");
+    let cast = |spell: SpellId, hidden: bool| {
+        let mut round = Round::new();
+        round.lasts(0.03);
+        round.practice.hidden = vec![false, hidden];
+        round.apply(vec![ArenaEvent::CastCompleted {
+            actor: ENEMY,
+            spell,
+            target: Some(ME),
+        }]);
+        let (heard, _) = round.lasts(0.03);
+        heard.iter().filter(|&&sound| sound == shared).count()
+    };
+    for spell in interrupts {
+        assert_eq!(cast(spell, false), 1, "{}", spell.key());
+        assert_eq!(cast(spell, true), 0, "{} of a hidden unit", spell.key());
+    }
+    assert_eq!(cast(SpellId::named("hiltfall"), false), 0);
+}
+
 #[test]
 fn a_weapons_cue_names_a_class_with_one() {
     for (class, wanted) in [
@@ -1124,7 +1161,7 @@ fn a_weapons_cue_names_a_class_with_one() {
         ("nobody", "no class's id"),
     ] {
         let key = format!("swings.{class}.hit");
-        let errors = Sounds::parse(&own_cues(&[(&key, "twinfang-cut/hit-2")])).unwrap_err();
+        let errors = Sounds::parse(&own_cues(&[(&key, "twinfang-cut/hit-steel")])).unwrap_err();
         assert!(errors.join("\n").contains(wanted), "{errors:?}");
     }
 }

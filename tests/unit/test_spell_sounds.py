@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 READY = all(importlib.util.find_spec(m) for m in ('numpy', 'soundfile'))
 if READY:
     import numpy as np
+    import soundfile
     sys.path.insert(0, str(ROOT / 'scripts/audio'))
+    import prepare_sounds
     import sound_taste
     import spell_sounds
 
@@ -160,6 +162,18 @@ class SpellSounds(unittest.TestCase):
         made = tomllib.loads(once[0])['sounds']
         loud = [sound_taste.loudness(sounds[v] * made[f'riftcaller-swing/hit-{v}']['level']) for v in (1, 2)]
         self.assertAlmostEqual(*loud, delta=0.1)
+
+    def test_a_blend_lays_its_takes_strike_on_strike(self):
+        for name, lead in (('early', 100), ('late', 400)):
+            click = np.zeros((44100, 2))
+            click[lead * 44100 // 1000] = 0.5
+            soundfile.write(self.takes / f'{name}.wav', click, 44100)
+        whole = prepare_sounds.blend(self.takes, [
+            {'take': 'early.wav', 'lead_ms': 20, 'gain': 1.0},
+            {'take': 'late.wav', 'lead_ms': 20, 'at_ms': 70, 'gain': 0.5}])
+        heard = np.flatnonzero(whole[:, 0] > 0.1) / 44.1
+        np.testing.assert_allclose(heard, [20, 90], atol=0.1)
+        np.testing.assert_allclose(whole[whole > 0.1], [1, 1, 0.5, 0.5], atol=1e-3)
 
     def test_every_plan_in_the_repository_is_whole(self):
         for path in (ROOT / 'scripts/audio/plans').glob('*.toml'):

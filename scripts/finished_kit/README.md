@@ -91,6 +91,9 @@ stages. To change one thing, re-run its stage and every later stage.
 | Stubble | `stubble.py` | `work/stubble.npz`, `tex/stubble.png` |
 | Kit | `build_kit.py [OUT_DIR]` | `out/meshy-human-<body>.glb`, `out/kit.json` |
 | Shoulders, armpits, her hem (on the installed kits) | `mend.py human-male human-female` | `assets/characters/kits/*/*.glb` |
+| Hips without a step in the shorts (on an installed kit) | `hips.py human-female` | `assets/characters/kits/*/*.glb` |
+| Shoulders that keep their shape (on an installed kit, last) | `shoulders.py human-female` | `assets/characters/kits/*/*.glb` |
+| A face that moves (on an installed kit) | `face.py human-female` | `assets/characters/kits/*/*.glb`, `kit.json` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 
 ### After a kit is installed
@@ -102,6 +105,21 @@ weights it found in `work/mend_weights.npz` and starts from them each time;
 delete that file after installing a newly built kit. Then run
 `weapon_hold.py` (the grip is solved on the kit's own skin) and
 `scripts/blender/motion_clips.py` (its clips are posed for that grip).
+
+`shoulders.py` adds a helper joint to each shoulder and hands it the skin that
+chest and arm share ([ADR 0145](../../docs/decisions/0145-both-hands-and-a-shoulder-that-holds.md));
+the game turns it half as far as the arm. Run it after `mend.py` and `hips.py`.
+
+`hips.py` evens the weights of her shorts between pelvis and thigh ([ADR
+0144](../../docs/decisions/0144-a-slash-with-weight.md)). It keeps the weights it
+found in `work/hips_weights.npz`; delete that file too after installing a
+newly built kit.
+
+`face.py` gives the female the face worked out with the user in a live Blender
+([ADR 0143](../../docs/decisions/0143-the-accepted-stances-and-a-face-that-moves.md)):
+clean eye whites, eyelids, shapes for look, blink, mouth and brows, and brows
+of strokes. Its source is kept in the art workspace; run it after `mend.py`,
+again whenever the kit is built anew.
 
 ### Ear fold
 

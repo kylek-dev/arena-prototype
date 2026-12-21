@@ -558,6 +558,14 @@ impl Mixer {
                     .and_then(|(_, target)| target);
                 let who = share(sounds, me, Some(actor), target);
                 self.on_unit(sounds, frame, (spell, Kind::Release), actor, who);
+                // Known for what it is whoever casts it, and whether or not
+                // there was a cast to stop.
+                if spell.spell().interrupt_lockout_ticks() > 0
+                    && let Some(at) = frame.shown(actor)
+                {
+                    let which = (Of::Interrupt, Kind::Release);
+                    self.sound(sounds, frame, which, (Some(actor), at), who);
+                }
             }
             Moment::Landed { unit, from, spell } => {
                 let who = share(sounds, me, from, Some(unit));

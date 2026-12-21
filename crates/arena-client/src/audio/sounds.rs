@@ -33,6 +33,8 @@ struct File {
     /// A class's weapon, by class id.
     #[serde(default)]
     swings: BTreeMap<String, SwingCuesFile>,
+    /// Every ability that interrupts, beside its own cues.
+    interrupts: Option<InterruptCuesFile>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -144,6 +146,12 @@ struct SwingCuesFile {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct InterruptCuesFile {
+    release: Option<CueFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CueFile {
     near: f32,
     far: f32,
@@ -199,6 +207,8 @@ pub(super) enum Of {
     Anchor(AnchorKind),
     /// The class's weapon: its auto attacks (ADR 0099).
     Swing(Class),
+    /// Any ability that interrupts: one sound for them all.
+    Interrupt,
 }
 
 /// One moment's sounds.
@@ -245,6 +255,7 @@ pub(super) struct Sounds {
     cues: Vec<Cues>,
     anchors: Vec<Cues>,
     swings: Vec<Cues>,
+    interrupts: Cues,
     /// How many layers there are in all.
     pub layers: usize,
 }
@@ -549,6 +560,10 @@ impl Sounds {
             let written = [(Kind::Hit, "hit", written.hit)];
             swings[usize::from(class.index())] = resolver.cues(&mut checks, &key, written);
         }
+        let interrupts = file.interrupts.map_or_else(Cues::default, |written| {
+            let written = [(Kind::Release, "release", written.release)];
+            resolver.cues(&mut checks, "interrupts", written)
+        });
         let Resolver { used, layers, .. } = resolver;
         for (name, used) in names.iter().zip(used) {
             if !used {
@@ -578,6 +593,7 @@ impl Sounds {
             cues,
             anchors,
             swings,
+            interrupts,
             layers,
         })
     }
@@ -592,6 +608,7 @@ impl Sounds {
             Of::Spell(spell) => self.cues.get(spell.index()),
             Of::Anchor(anchor) => self.anchors.get(anchor.index()),
             Of::Swing(class) => self.swings.get(usize::from(class.index())),
+            Of::Interrupt => Some(&self.interrupts),
         };
         cues?[kind as usize].as_ref()
     }

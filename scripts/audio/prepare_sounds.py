@@ -37,12 +37,34 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def make(take, recipe):
+def read(take):
     samples, rate = sf.read(take, always_2d=True)
     if rate != RATE:
         raise SystemExit(f'{take}: {rate} Hz, not {RATE}')
-    if samples.shape[1] == 1:
-        samples = np.repeat(samples, 2, axis=1)
+    return np.repeat(samples, 2, axis=1) if samples.shape[1] == 1 else samples
+
+
+def blend(takes, parts):
+    """Several takes laid over each other as one sound, strike on strike."""
+    laid = []
+    for part in parts:
+        samples = read(takes / part['take'])
+        level = np.abs(samples).max(axis=1)
+        strike = int(np.argmax(level > 0.5 * level.max()))
+        start = max(0, strike - int(part['lead_ms'] / 1000 * RATE))
+        samples = samples[start:] / level.max() * part['gain']
+        samples[:LEAD] *= np.linspace(0, 1, LEAD)[:, None]
+        laid.append((int(part.get('at_ms', 0) / 1000 * RATE), samples))
+    whole = np.zeros((max(at + len(x) for at, x in laid), 2))
+    for at, samples in laid:
+        whole[at:at + len(samples)] += samples
+    whole /= np.abs(whole).max()
+    whole[-FADE:] *= np.linspace(1, 0, FADE)[:, None]
+    return whole
+
+
+def make(take, recipe):
+    samples = read(take)
     if 'keep_ms' in recipe:
         samples = samples[:recipe['keep_ms'] * RATE // 1000]
     samples = samples / np.abs(samples).max()
@@ -78,8 +100,9 @@ def main():
     for name, recipe in recipes.items():
         if args.names and name not in args.names:
             continue
-        take = args.takes / recipe['take']
-        samples = make(take, recipe)
+        parts = recipe.get('blend')
+        takes = [part['take'] for part in parts] if parts else [recipe['take']]
+        samples = blend(args.takes, parts) if parts else make(args.takes / takes[0], recipe)
         path = out / f'{name}.ogg'
         path.parent.mkdir(parents=True, exist_ok=True)
         with sf.SoundFile(path, 'w', RATE, 2, format='OGG', subtype='VORBIS',
@@ -88,7 +111,8 @@ def main():
             for start in range(0, len(samples), 4096):
                 file.write(samples[start:start + 4096])
         record[name] = {
-            'take': recipe['take'], 'take_sha256': digest(take),
+            'take': ' + '.join(takes),
+            'take_sha256': ' + '.join(digest(args.takes / take) for take in takes),
             'sha256': digest(path), 'bytes': path.stat().st_size,
             'length_ms': round(len(samples) / RATE * 1000),
         }

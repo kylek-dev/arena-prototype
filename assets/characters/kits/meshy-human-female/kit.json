@@ -168,6 +168,9 @@
   },
   "Hair_Scalp": {
    "tint": "hair"
+  },
+  "Eyelid": {
+   "tint": "skin"
   }
  },
  "morph": null,
@@ -326,6 +329,7 @@
   "Hair_Bob": 7758,
   "Hair_Pixie": 7846,
   "Hair_Bun": 7847,
-  "Eyes": 560
+  "Eyes": 560,
+  "Eyelids": 768
  }
 }

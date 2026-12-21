@@ -95,7 +95,18 @@ CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crus
 # The weapon moves (ADR 0139, scripts/blender/motion_clips.py), after those: each whole, then from the waist up.
 WEAPONS = ROOT.parent / 'animations/weapons'
 WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
+# A fight's cuts with both hands in turn (ADR 0145, the same script). A kit has these and the stances or neither
+# (the male, yet), and they come before the stances: those give every clip before them their sockets at rest.
+PAIRS = ROOT.parent / 'animations/pairs'
+PAIR_CLIPS = tuple(f'Dagger_{name}{part}' for name in ('Pair_Right', 'Pair_Left', 'Slash_Left')
+                   for part in ('', '_Upper'))
+# How a fighter with two daggers stands and the moves between (ADR 0143, scripts/blender/stance_clips.py), last.
+STANCES = ROOT.parent / 'animations/stances'
+STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
+                'Dagger_Draw_Ready', 'Dagger_Stow', 'Dagger_Draw_Upper', 'Dagger_Draw_Ready_Upper',
+                'Dagger_Stow_Upper')
 LIBRARIES = ((CASTING, CASTING_CLIPS), (WEAPONS, WEAPON_CLIPS))
+OPTIONAL_LIBRARIES = ((PAIRS, PAIR_CLIPS), (STANCES, STANCE_CLIPS))
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))
 
 
@@ -622,12 +633,16 @@ _spec.loader.exec_module(share_textures)
 
 def add_clips(doc, binary, library, data, clips):
     """Append the clips (named `clips`) of the GLB `library`, `data` to the kit `doc`, `binary`, onto its joints
-    of the same names. Nothing of the kit changes; returns the longer binary."""
+    (or sockets and face controls) of the same names. Every clip there already holds such a node at rest, so that
+    one fades into the other; nothing else of the kit changes. Returns the longer binary."""
     if tuple(a['name'] for a in library['animations']) != clips:
         raise ValueError('clip library: unexpected clips')
     if any(a['name'] in clips for a in doc['animations']):
         raise ValueError('the kit already has these clips')
-    names = {doc['nodes'][i]['name']: i for i in doc['skins'][0]['joints']}
+    joints = set(doc['skins'][0]['joints'])
+    names = {node['name']: i for i, node in enumerate(doc['nodes'])
+             if i in joints or ('mesh' not in node and 'name' in node)}
+    before = list(doc['animations'])
     binary = bytearray(binary)
     binary.extend(b'\0' * (-len(binary) % 4))
     start, views, accessors = len(binary), len(doc['bufferViews']), len(doc['accessors'])
@@ -644,8 +659,34 @@ def add_clips(doc, binary, library, data, clips):
             'channels': [{'sampler': c['sampler'], 'target': {
                 'node': names[library['nodes'][c['target']['node']]['name']], 'path': c['target']['path']}}
                 for c in animation['channels']]})
+    moved = sorted({(c['target']['node'], c['target']['path']) for a in doc['animations'][len(before):]
+                    for c in a['channels'] if c['target']['node'] not in joints})
+    if moved and before:
+        rest_at(doc, binary, before, moved)
     doc['buffers'] = [{'byteLength': len(binary)}]
     return bytes(binary)
+
+
+def rest_at(doc, binary, animations, targets):
+    """Give each of the `animations` a constant curve at rest for the `targets` (node, path) it does not move."""
+    def single(values, shape):
+        doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': 4 * len(values)})
+        binary.extend(struct.pack(f'<{len(values)}f', *values))
+        doc['accessors'].append({'bufferView': len(doc['bufferViews']) - 1, 'componentType': 5126, 'count': 1,
+                                 'type': shape, 'min': list(values), 'max': list(values)})
+        return len(doc['accessors']) - 1
+    binary.extend(b'\0' * (-len(binary) % 4))
+    start = single((0.0,), 'SCALAR')
+    unmoved = {'translation': ((0.0, 0.0, 0.0), 'VEC3'), 'rotation': ((0.0, 0.0, 0.0, 1.0), 'VEC4')}
+    still = {(node, path): single(doc['nodes'][node].get(path, unmoved[path][0]), unmoved[path][1])
+             for node, path in targets}
+    for animation in animations:
+        has = {(c['target']['node'], c['target']['path']) for c in animation['channels']}
+        for (node, path), output in still.items():
+            if (node, path) not in has:
+                animation['samplers'].append({'input': start, 'output': output, 'interpolation': 'STEP'})
+                animation['channels'].append({'sampler': len(animation['samplers']) - 1,
+                                              'target': {'node': node, 'path': path}})
 
 
 def ship_glb(source, target, libraries=()):
@@ -674,9 +715,9 @@ def ship_glb(source, target, libraries=()):
     return names
 
 
-def prebuilt(out, source=PREBUILT, libraries=LIBRARIES):
-    """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names);
-    return their manifest entries."""
+def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRARIES):
+    """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names) and
+    from the `optional` ones if they have the kit; return their manifest entries."""
     entries = []
     shutil.rmtree(out / IMAGES, ignore_errors=True)
     for manifest in sorted(source.glob('*/kit.json')):
@@ -692,9 +733,15 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES):
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
         # A kit made from another (the undead from the human, scripts/undead) shares its skeleton and so its
-        # clip libraries: `clips` names the kit whose libraries it takes.
+        # clip libraries: `clips` names the kit whose libraries it takes. The optional ones (weapon moves,
+        # stances, both hands) were made for one kit's own skeleton, so only that kit takes them.
         donor = entry.pop('clips', identifier)
-        ship_glb(glb, out / glb.name, [(folder / f'{donor}.glb', clips) for folder, clips in libraries])
+        own = [library for library in optional if (library[0] / glb.name).is_file()]
+        if own and len(own) < len(optional):                 # the game finds clips by place
+            raise ValueError(f'{identifier}: it has some of the optional clip libraries')
+        with_clips = [(folder / f'{donor}.glb', clips) for folder, clips in libraries]
+        with_clips += [(folder / glb.name, clips) for folder, clips in own]
+        ship_glb(glb, out / glb.name, with_clips)
         # Its texture variants (complexions, eye colours) ship beside the shared ones.
         for image in sorted(manifest.parent.glob('textures/*')):
             (out / 'textures').mkdir(parents=True, exist_ok=True)

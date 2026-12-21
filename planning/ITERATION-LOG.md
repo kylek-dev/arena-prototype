@@ -2712,3 +2712,36 @@ The clearest questions:
 - **Fresh-Eyes Review:** the user, live, frame by frame.
 - **Learnings:** Films at game size hid what a turning view showed in seconds. A joint limit is a better repair than a new pose: one set of limits serves the next moves too. After a new grip, measure every clip again, not only the one on the bench.
 - **Next Recommended Slice:** the next move of the user's choice; a hold for the Gladiator's greatsword the same way.
+
+## 2026-12-19 — The female Nightblade's stances, draw and sheathe, and a face that moves
+- **Branch / Commit:** `auto/nightblade-idles`
+- **Base / PR:** `main`
+- **Lane:** B (worked out with the user in a live Blender; accepted there, pending in the game)
+- **Task:** the user: idle animations that are not stiff, from the one in the game; the unsheathing and sheathing they loved, back; eyes, brows and eyelids repaired.
+- **Changes:** ADR 0143: a third clip library, for the female only; `stances.rs` picks the stance and the move between two; weapon sockets and a face that clips move; `face.py` on her kit. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; filmed in the VFX lab; no browser was run by the agent.
+- **Fresh-Eyes Review:** the user, live, frame by frame, in Blender.
+- **Learnings:** Export what was accepted, not the recipe: the library is made from the accepted poses and measured against them. A node that one clip moves needs a curve at rest in all the others, or a blend leaves it where it was.
+- **Next Recommended Slice:** the user's look at it in the game; then the male's, at their word.
+
+## 2026-12-20 — A slash with weight for the female Nightblade
+- **Branch / Commit:** `auto/power-slash` (on `auto/sound-redo`)
+- **Base / PR:** `main`; no PR until the user has judged it in the game
+- **Lane:** B (movement worked out with the user in a live Blender)
+- **Task:** the user: the slash needs more power, fast and strong, with presence; the hip must not stand out; in the game.
+- **Changes:** ADR 0144: another captured move for her, evened weights at the hips, a wake along the blade's real path, a stop on contact, a kick for the one who struck; the lab's `--fight`. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; filmed natively from the game's camera; no browser was run by the agent.
+- **Fresh-Eyes Review:** the user, live, in Blender.
+- **Learnings:** A wake taken from the drawn weapon needs no tuning per body or gait. A blow can land before its blade arrives; a freeze must wait for it. A flat ribbon whose sides differ in length needs lanes across it, or its picture shears into blocks.
+- **Next Recommended Slice:** the user's verdict in the game, then level hips in the stances on the run.
+
+## 2026-12-20 — The left hand, and helper joints in the shoulders
+- **Branch / Commit:** `auto/power-slash`
+- **Base / PR:** `main`; no PR until the user has judged it in the game
+- **Lane:** B (movement worked out with the user in a live Blender)
+- **Task:** the user: a left-hand attack from a different angle; then "is our skeleton/rig/weights messed up?" and yes to repairing it on the real female.
+- **Changes:** ADR 0145: a helper joint in each shoulder that the game turns, weights handed to it; a left cut from the side, hands in turn while blow follows blow; upper-body moves share the arms without letting the run through. No rule, server or wire change.
+- **Checks Observed:** see the commit's gates; filmed natively from the game's camera; no browser was run by the agent.
+- **Fresh-Eyes Review:** the user, live, in Blender.
+- **Learnings:** Skin between two joints alone collapses when they turn far apart, however good its weights: measure the determinant of the blended matrix. Added joints at the end of a skin break no clip. Clips that part ways late (0.6 s) give a combo and a way home from one set of cuts.
+- **Next Recommended Slice:** the user's verdict in the game; then level hips on the run.

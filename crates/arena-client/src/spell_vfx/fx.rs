@@ -13,6 +13,10 @@
 //! ADR 0132 adds flipbook sheets (a second texture array), ribbons, marks
 //! along a line, a pool of point lights ([`light`]) and warps, which bend
 //! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
+mod wake;
+
+pub(crate) use wake::Edge;
+
 use std::collections::VecDeque;
 
 use bevy::{
@@ -379,6 +383,7 @@ pub(crate) struct Fx {
     sprites: Vec<Draw>,
     meshes: Vec<Draw>,
     caps: (usize, usize),
+    wakes: wake::Wakes,
     /// The brightest lights asked for this frame, at most [`LIGHTS`].
     lights: Vec<Glow>,
     /// Whether this renderer can read back what is behind a warp; without
@@ -399,6 +404,7 @@ impl Fx {
             sprites: Vec::with_capacity(sprites),
             meshes: Vec::with_capacity(meshes),
             caps: (sprites, meshes),
+            wakes: wake::Wakes::default(),
             lights: Vec::with_capacity(LIGHTS),
             bends: !crate::graphics::webgl2(),
             order: Vec::with_capacity(particles + sprites + meshes),
@@ -491,6 +497,7 @@ impl Fx {
         self.sprites.clear();
         self.meshes.clear();
         self.lights.clear();
+        self.wakes.clear();
     }
 
     /// Ages and moves every particle by `dt`, before this frame's emitters
@@ -506,6 +513,7 @@ impl Fx {
         self.sprites.clear();
         self.meshes.clear();
         self.lights.clear();
+        self.wakes.clear();
         self.particles.retain_mut(|p| {
             p.age += dt;
             if p.age >= p.life {
@@ -901,6 +909,7 @@ impl Fx {
             .map(|(i, p)| (i as u32, p.emitter, p.position()))
             .chain(self.sprites.iter().enumerate().map(number(SPRITES)))
             .chain(self.meshes.iter().enumerate().map(number(MESHES)))
+            .chain(self.wakes.elements().map(|(n, e, at)| (WAKES + n, e, at)))
     }
 
     /// Writes element `id` of [`Self::elements`] into `out`.
@@ -915,7 +924,10 @@ impl Fx {
     ) {
         let first = out.params.len();
         let emitter = |index: u16| &registry.emitters()[usize::from(index)];
-        if id >= MESHES {
+        if id >= WAKES {
+            let n = id - WAKES;
+            self.wakes.draw(n, emitter(self.wakes.emitter(n)), out);
+        } else if id >= MESHES {
             let d = &self.meshes[(id - MESHES) as usize];
             let e = emitter(d.emitter);
             if e.kind == Kind::Ribbon {
@@ -932,6 +944,7 @@ impl Fx {
         }
         if !self.bends {
             let warp = match id {
+                WAKES.. => self.wakes.emitter(id - WAKES),
                 MESHES.. => self.meshes[(id - MESHES) as usize].emitter,
                 SPRITES.. => self.sprites[(id - SPRITES) as usize].emitter,
                 _ => self.particles[id as usize].emitter,
@@ -947,6 +960,7 @@ impl Fx {
 /// after the particles.
 const SPRITES: u32 = 1 << 20;
 const MESHES: u32 = 1 << 21;
+const WAKES: u32 = 1 << 22;
 /// Added to the squared distance of what lies on the floor, so it sorts
 /// behind all that stands on it; twice for what covers the floor, so light
 /// on the floor falls over it.

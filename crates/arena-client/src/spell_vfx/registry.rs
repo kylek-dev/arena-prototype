@@ -13,7 +13,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
-use crate::palette;
+use crate::{palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
 pub(crate) const EMBEDDED: &str = include_str!("../../../../assets/data/visuals.toml");
@@ -128,6 +128,9 @@ pub(crate) struct ClassLook {
     /// either hand).
     #[serde(default)]
     pub weapon_left: Option<String>,
+    /// How it stands with them, drawn or on the back (ADR 0143).
+    #[serde(default)]
+    pub stance: Option<Stance>,
     /// The look of each weapon swing (its auto attack, ADR 0099).
     #[serde(default)]
     pub swing: Option<String>,
@@ -209,6 +212,15 @@ pub(crate) enum AnchorBurst {
 struct AnchorLooks {
     look: Look,
     bursts: [Option<Look>; 3],
+}
+
+/// A class's resolved looks.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct ClassLooks {
+    /// The models in its right and its left hand.
+    weapons: [Option<String>; 2],
+    swing: Option<Look>,
+    stance: Option<Stance>,
 }
 
 /// A unit's resolved looks.
@@ -524,7 +536,7 @@ pub(crate) struct Registry {
     looks: Vec<Look>,
     /// By class index: its weapon models (right hand, left hand) and its
     /// swings' look.
-    classes: Vec<([Option<String>; 2], Option<Look>)>,
+    classes: Vec<ClassLooks>,
     /// By unit index (`SummonId`): its own looks.
     units: Vec<UnitLooks>,
     /// By anchor kind index (`AnchorKind`): its looks, if it has any.
@@ -607,14 +619,15 @@ impl Registry {
         let classes = Class::ALL
             .iter()
             .map(|class| match file.classes.get(class.id()) {
-                Some(entry) => (
-                    [entry.weapon.clone(), entry.weapon_left.clone()],
-                    entry.swing.as_deref().map(|id| {
+                Some(entry) => ClassLooks {
+                    weapons: [entry.weapon.clone(), entry.weapon_left.clone()],
+                    swing: entry.swing.as_deref().map(|id| {
                         let none = &file.schools[NO_SCHOOL];
                         look_of(&file, id, false, (&none.core, &none.glow))
                     }),
-                ),
-                None => ([None, None], None),
+                    stance: entry.stance,
+                },
+                None => ClassLooks::default(),
             })
             .collect();
         let units = data
@@ -697,7 +710,7 @@ impl Registry {
     pub(crate) fn swing(&self, class: Class) -> Option<&Look> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|(_, swing)| swing.as_ref())
+            .and_then(|looks| looks.swing.as_ref())
     }
 
     /// The look of the auras `spell`'s proc lays on the unit that set it
@@ -748,7 +761,7 @@ impl Registry {
     pub(crate) fn weapon(&self, class: Class) -> Option<&str> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|([right, _], _)| right.as_deref())
+            .and_then(|looks| looks.weapons[0].as_deref())
             .or(self.held.as_deref())
     }
 
@@ -756,7 +769,15 @@ impl Registry {
     pub(crate) fn weapon_left(&self, class: Class) -> Option<&str> {
         self.classes
             .get(usize::from(class.index()))
-            .and_then(|([_, left], _)| left.as_deref())
+            .and_then(|looks| looks.weapons[1].as_deref())
+    }
+
+    /// How a fighter of `class` stands with its weapons; `None` as everybody
+    /// does.
+    pub(crate) fn stance(&self, class: Class) -> Option<Stance> {
+        self.classes
+            .get(usize::from(class.index()))
+            .and_then(|looks| looks.stance)
     }
 
     /// Whether some class holds the weapon model at `path`.
@@ -765,7 +786,7 @@ impl Registry {
             || self
                 .classes
                 .iter()
-                .any(|(models, _)| models.iter().flatten().any(|model| model == path))
+                .any(|looks| looks.weapons.iter().flatten().any(|model| model == path))
     }
 }
 
@@ -847,6 +868,7 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.ground_end.as_ref().map(|m| m.emit.as_slice()),
                 look.trail.as_ref().map(|m| m.emit.as_slice()),
                 look.swing.as_ref().map(|m| m.emit.as_slice()),
+                look.wake.as_ref().map(|m| m.emit.as_slice()),
             ];
             lists.into_iter().flatten().flatten().any(|name| name == id)
         });

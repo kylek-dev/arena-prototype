@@ -15,6 +15,7 @@ mod character;
 mod character_animation;
 mod combat_log;
 mod combat_text;
+mod face;
 mod fire;
 mod graphics;
 mod ground_areas;
@@ -38,10 +39,12 @@ mod relay_thread;
 mod render_counts;
 pub mod scenery;
 mod shade;
+mod shoulders;
 mod sky;
 mod skylight;
 mod spell_clips;
 mod spell_vfx;
+mod stances;
 mod startup;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
@@ -494,7 +497,6 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 appearance::apply,
                 held_weapon::read,
                 held_weapon::attach,
-                held_weapon::place,
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -520,7 +522,8 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                     bond_tether::place,
                 ),
                 animation::animate,
-                character_animation::animate,
+                // Then the weapons, where this frame's arms have them.
+                (character_animation::animate, held_weapon::place).chain(),
                 weapons::fit_to_body,
                 weapons::animate,
                 weapons::animate_staff,
@@ -534,8 +537,13 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             (
                 // Before the render world sees this frame's new images.
                 textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
-                // Fingers close on a weapon over this frame's clips.
-                weapon_hold::close
+                // Fingers close on a weapon over this frame's clips, the
+                // shoulders follow the arms and the face takes its expression.
+                (
+                    weapon_hold::close,
+                    (shoulders::find, shoulders::follow).chain(),
+                    (face::find, face::express).chain(),
+                )
                     .after(bevy::app::AnimationSystems)
                     .before(bevy::transform::TransformSystems::Propagate),
                 publish
@@ -545,8 +553,10 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // Effects follow this frame's drawn units (ADR 0122).
-                spell_vfx::draw
+                // Effects follow this frame's drawn units (ADR 0122) and
+                // their blades.
+                (spell_vfx::blades::follow, spell_vfx::draw)
+                    .chain()
                     .after(bevy::transform::TransformSystems::Propagate)
                     .after(bevy::camera::CameraUpdateSystems)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),

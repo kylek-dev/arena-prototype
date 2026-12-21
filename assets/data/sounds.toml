@@ -104,7 +104,7 @@ pause_ms = 120
 "ashfall-breach/hit-5" = { length_ms = 1122 }
 "pocket-fold/hit-6" = { length_ms = 1641 }
 "soundless-rift/hit-3" = { length_ms = 774 }
-"repulse-seam/release-3" = { length_ms = 1964 }
+"repulse-seam/release-lance" = { length_ms = 1980 }
 "interstice/release-3" = { length_ms = 1405 }
 "interstice/end-3" = { length_ms = 1168 }
 "warp-mantle/release-3" = { length_ms = 1176 }
@@ -127,37 +127,41 @@ pause_ms = 120
 "pare-away/release-5" = { length_ms = 530 }
 "pare-away/hit-5" = { length_ms = 984 }
 "crossing-seam/arrive-5" = { length_ms = 1127 }
-"twinfang-cut/hit-2" = { length_ms = 582 }
-"quiet-severance/hit-2" = { length_ms = 1407 }
-"hollow-rend/hit-2" = { length_ms = 963 }
-"moonless-hour/release-2" = { length_ms = 2092 }
-"moonless-hour/aura-end-2" = { length_ms = 912 }
+"twinfang-cut/hit-steel" = { length_ms = 832 }
+"quiet-severance/hit-leather" = { length_ms = 1200 }
+"hollow-rend/hit-slash" = { length_ms = 922 }
+"moonless-hour/release-lid" = { length_ms = 2000 }
+"moonless-hour/aura-end-lid" = { length_ms = 841 }
 "umbral-double/release-2" = { length_ms = 1295 }
-"twilight-reel/release-1" = { length_ms = 960 }
-"dusk-verdict/hit-1" = { length_ms = 1583 }
-"severed-word/hit-1" = { length_ms = 863 }
-"hiltfall/hit-2" = { length_ms = 1485 }
+"twilight-reel/release-rip" = { length_ms = 829 }
+"dusk-verdict/hit-wrench" = { length_ms = 1108 }
+"severed-word/hit-snip" = { length_ms = 521 }
+"hiltfall/hit-hammer" = { length_ms = 1216 }
 "shroud-the-eyes/charge-1" = { length_ms = 1500 }
 "shroud-the-eyes/hit-1" = { length_ms = 1066 }
-"nightburst/release-2" = { length_ms = 1689 }
-"crescent-toss/release-2" = { length_ms = 593 }
-"crescent-toss/hit-2" = { length_ms = 523 }
-"pinned-shadows/hit-1" = { length_ms = 1219 }
-"become-the-dark/release-2" = { length_ms = 1652 }
-"become-the-dark/aura-end-2" = { length_ms = 812 }
-"crossed-blades/release-2" = { length_ms = 781 }
-"feast-of-fear/release-2" = { length_ms = 1206 }
+"nightburst/release-banners" = { length_ms = 1575 }
+"crescent-toss/release-whip" = { length_ms = 349 }
+"crescent-toss/hit-thunk" = { length_ms = 400 }
+"pinned-shadows/hit-stake" = { length_ms = 1062 }
+"become-the-dark/release-tar" = { length_ms = 1543 }
+"become-the-dark/aura-end-tar" = { length_ms = 854 }
+"crossed-blades/release-steel" = { length_ms = 720 }
+"feast-of-fear/release-oil" = { length_ms = 1219 }
 "shadeslip/leave-2" = { length_ms = 634 }
 "shadeslip/arrive-2" = { length_ms = 748 }
 "draw-the-veil/release-1" = { length_ms = 1234 }
-"moonrun/release-3" = { length_ms = 1066 }
-"gloomscar/hit-3" = { length_ms = 765 }
-"shade-pact/release-3" = { length_ms = 1303 }
+"moonrun/release-rush" = { length_ms = 1300 }
+"gloomscar/hit-rend" = { length_ms = 1080 }
+"shade-pact/release-anchor" = { length_ms = 1153 }
 "pall-of-night/ground-open-3" = { length_ms = 2000 }
 "pall-of-night/ground-end-3" = { length_ms = 973 }
-"nightblade-swing/hit-1" = { length_ms = 795 }
-"nightblade-swing/hit-2" = { length_ms = 747 }
-"nightblade-swing/hit-3" = { length_ms = 789 }
+"nightblade-swing/slice-1" = { length_ms = 309 }
+"nightblade-swing/slice-2" = { length_ms = 309 }
+"nightblade-swing/slice-3" = { length_ms = 499 }
+"nightblade-swing/slice-4" = { length_ms = 339 }
+"nightblade-swing/slice-5" = { length_ms = 399 }
+"nightblade-swing/slice-6" = { length_ms = 339 }
+"interrupts/release-shut" = { length_ms = 623 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -186,6 +190,9 @@ pause_ms = 120
 # An anchor kind has cues of its own, `[anchors.<id>.open]` and
 # `[anchors.<id>.close]` (it went without flaring: used up, replaced or run
 # out, which the client is not told apart).
+#
+# Every ability that interrupts plays `[interrupts.release]` beside its own
+# cues, at its caster as it is cast.
 #
 # Nothing sounds for as long as an aura or an area lasts: it is heard to
 # start and to end.
@@ -390,14 +397,14 @@ layers = [
   { sounds = ["soundless-rift/hit-3"], gain = 0.86, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# repulse-seam, version 3 (the user's pick).
+# repulse-seam, in the Sundering Lance's style (the user's pick).
 [spells.repulse_seam.release]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["repulse-seam/release-3"], gain = 0.67, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["repulse-seam/release-lance"], gain = 0.89, pitch = 0.03, volume_db = 0.5 },
 ]
 
 # interstice, version 3 (the user's pick).
@@ -611,44 +618,45 @@ layers = [
   { sounds = ["crossing-seam/arrive-5"], gain = 0.43, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# twinfang-cut, version 2 (chosen by measurement, not yet heard by the user).
+# twinfang-cut, steel over the dagger's own hits, 4 dB louder than the sound
+# before it (the user's pick: the snappier, louder one).
 [spells.twinfang_cut.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["twinfang-cut/hit-2"], gain = 0.17, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["twinfang-cut/hit-steel"], gain = 0.56, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# quiet-severance, version 2 (chosen by measurement, not yet heard by the user).
+# quiet-severance, a hard cut through leather (the user's pick).
 [spells.quiet_severance.hit]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["quiet-severance/hit-2"], gain = 0.92, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["quiet-severance/hit-leather"], gain = 1.06, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# hollow-rend, version 2 (chosen by measurement, not yet heard by the user).
+# hollow-rend, one big slash (the user's pick).
 [spells.hollow_rend.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["hollow-rend/hit-2"], gain = 0.37, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["hollow-rend/hit-slash"], gain = 0.34, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# moonless-hour, version 2 (chosen by measurement, not yet heard by the user).
+# moonless-hour, a huge lid over the moon, then lifted off (the user's pick).
 [spells.moonless_hour.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["moonless-hour/release-2"], gain = 0.72, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["moonless-hour/release-lid"], gain = 0.95, pitch = 0.03, volume_db = 0.5 },
 ]
 
 [spells.moonless_hour.aura_end]
@@ -657,7 +665,7 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["moonless-hour/aura-end-2"], gain = 0.29, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["moonless-hour/aura-end-lid"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
 ]
 
 # umbral-double, version 2 (chosen by measurement, not yet heard by the user).
@@ -670,44 +678,44 @@ layers = [
   { sounds = ["umbral-double/release-2"], gain = 0.24, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# twilight-reel, version 1 (chosen by measurement, not yet heard by the user).
+# twilight-reel, one long ripping cut (the user's pick).
 [spells.twilight_reel.release]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["twilight-reel/release-1"], gain = 0.65, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["twilight-reel/release-rip"], gain = 0.38, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# dusk-verdict, version 1 (chosen by measurement, not yet heard by the user).
+# dusk-verdict, a deep blow, then the dagger wrenched out (the user's pick).
 [spells.dusk_verdict.hit]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["dusk-verdict/hit-1"], gain = 0.92, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["dusk-verdict/hit-wrench"], gain = 0.95, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# severed-word, version 1 (chosen by measurement, not yet heard by the user).
+# severed-word, a fine steel snip, then a dull stop (the user's pick).
 [spells.severed_word.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["severed-word/hit-1"], gain = 0.86, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["severed-word/hit-snip"], gain = 0.85, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# hiltfall, version 2 (chosen by measurement, not yet heard by the user).
+# hiltfall, one huge thump, then knees on stone (the user's pick).
 [spells.hiltfall.hit]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["hiltfall/hit-2"], gain = 0.37, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["hiltfall/hit-hammer"], gain = 0.96, pitch = 0.03, volume_db = 0.5 },
 ]
 
 # shroud-the-eyes, version 1 (chosen by measurement, not yet heard by the user).
@@ -729,24 +737,24 @@ layers = [
   { sounds = ["shroud-the-eyes/hit-1"], gain = 0.83, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# nightburst, version 2 (chosen by measurement, not yet heard by the user).
+# nightburst, a crushing blow, then banners whipping outward (the user's pick).
 [spells.nightburst.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["nightburst/release-2"], gain = 1.15, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["nightburst/release-banners"], gain = 0.45, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# crescent-toss, version 2 (chosen by measurement, not yet heard by the user).
+# crescent-toss, a sharp throw, a knife that sinks in (the user's pick).
 [spells.crescent_toss.release]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["crescent-toss/release-2"], gain = 0.21, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["crescent-toss/release-whip"], gain = 0.46, pitch = 0.05, volume_db = 0.5 },
 ]
 
 [spells.crescent_toss.hit]
@@ -755,27 +763,27 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["crescent-toss/hit-2"], gain = 0.29, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["crescent-toss/hit-thunk"], gain = 0.41, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# pinned-shadows, version 1 (chosen by measurement, not yet heard by the user).
+# pinned-shadows, a stake into earth, then ropes jerked taut (the user's pick).
 [spells.pinned_shadows.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["pinned-shadows/hit-1"], gain = 0.58, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["pinned-shadows/hit-stake"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# become-the-dark, version 2 (chosen by measurement, not yet heard by the user).
+# become-the-dark, plunging into thick tar, then out of it (the user's pick).
 [spells.become_the_dark.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["become-the-dark/release-2"], gain = 0.75, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["become-the-dark/release-tar"], gain = 0.57, pitch = 0.03, volume_db = 0.5 },
 ]
 
 [spells.become_the_dark.aura_end]
@@ -784,27 +792,27 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["become-the-dark/aura-end-2"], gain = 0.17, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["become-the-dark/aura-end-tar"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# crossed-blades, version 2 (chosen by measurement, not yet heard by the user).
+# crossed-blades, steel meets steel and holds, from licensed recordings (the user's pick).
 [spells.crossed_blades.release]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["crossed-blades/release-2"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["crossed-blades/release-steel"], gain = 0.48, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# feast-of-fear, version 2 (chosen by measurement, not yet heard by the user).
+# feast-of-fear, two deep gulps of thick black oil (the user's pick).
 [spells.feast_of_fear.release]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["feast-of-fear/release-2"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["feast-of-fear/release-oil"], gain = 0.62, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # shadeslip, version 2 (chosen by measurement, not yet heard by the user).
@@ -836,34 +844,34 @@ layers = [
   { sounds = ["draw-the-veil/release-1"], gain = 0.22, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# moonrun, version 3 (chosen by measurement, not yet heard by the user).
+# moonrun, a rush of wind that speeds away, from licensed recordings (the user's pick).
 [spells.moonrun.release]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["moonrun/release-3"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["moonrun/release-rush"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# gloomscar, version 3 (chosen by measurement, not yet heard by the user).
+# gloomscar, a heavy rending cut with a shadow's wobble after it, from licensed recordings (the user's pick).
 [spells.gloomscar.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["gloomscar/hit-3"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["gloomscar/hit-rend"], gain = 0.41, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# shade-pact, version 3 (chosen by measurement, not yet heard by the user).
+# shade-pact, a heavy weight hauled tight on a rope (the user's pick).
 [spells.shade_pact.release]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["shade-pact/release-3"], gain = 0.66, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["shade-pact/release-anchor"], gain = 0.48, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # pall-of-night, version 3 (chosen by measurement, not yet heard by the user).
@@ -885,12 +893,26 @@ layers = [
   { sounds = ["pall-of-night/ground-end-3"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# nightblade-swing, version 1 and 2 and 3 in turn (the user's pick).
+# nightblade-swing: six slices in turn, made from licensed recordings like the
+# reference hits the user likes (the user's pick, 2026-12-20), as loud as
+# the stab before them.
 [swings.nightblade.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["nightblade-swing/hit-1", "nightblade-swing/hit-2", "nightblade-swing/hit-3"], gain = 0.29, pitch = 0.05, volume_db = 1.0 },
+  { sounds = ["nightblade-swing/slice-1", "nightblade-swing/slice-2", "nightblade-swing/slice-3", "nightblade-swing/slice-4", "nightblade-swing/slice-5", "nightblade-swing/slice-6"], gain = 0.17, pitch = 0.05, volume_db = 1.0 },
+]
+
+# Every interrupt, beside its own sounds: air pulled in hard, then shut dead
+# (the user's pick), 2.5 dB under Severed Word's own. Far
+# and important enough to be made out in any fight.
+[interrupts.release]
+near = 14
+far = 70
+priority = 60
+voices = 3
+layers = [
+  { sounds = ["interrupts/release-shut"], gain = 0.53, pitch = 0.02 },
 ]

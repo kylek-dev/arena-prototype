@@ -171,7 +171,8 @@ Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
 
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto
-# attack, ADR 0099) draws, for a class whose weapon swings.
+# attack, ADR 0099) draws, for a class whose weapon swings; `stance`, how
+# its body stands with them, drawn or on the back (ADR 0143).
 [classes.gladiator]
 weapon = "weapons/gladiator-greatsword.glb"
 swing = "gladiator-arc"
@@ -182,6 +183,7 @@ swing = "gladiator-arc"
 weapon = "weapons/moonlit-voidblade.glb"
 weapon_left = "weapons/moonlit-voidblade.glb"
 swing = "nightblade-blades"
+stance = "daggers"
 
 # The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
 # yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
@@ -9543,7 +9545,7 @@ alpha = [1.0, 0.9, 0.0]
 [fx.twinfang-cut]
 role = "damage"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["tc-right", "tc-left"], duration_ms = 240 }
 impact = { emit = ["tc-dark-one", "tc-one", "tc-dark-two", "tc-two", "tc-flash", "tc-steel", "tc-steel-two", "tc-rags"], duration_ms = 560 }
 
@@ -9736,7 +9738,7 @@ delay_ms = 60
 [fx.quiet-severance]
 role = "damage"
 tint = { core = "night-12", glow = "arcane-3", accent = "ember-3" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["qs-draw", "qs-draw-ink"], duration_ms = 260 }
 impact = { emit = ["qs-line", "qs-flash", "qs-open", "qs-fall", "qs-tufts", "qs-steel", "qs-seam", "qs-light"], duration_ms = 1150, shake = 0.2, hit_pause_ms = 70 }
 
@@ -9928,7 +9930,7 @@ brightness = [0.12, 0.03, 0.0]
 [fx.hiltfall]
 role = "control"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["hf-chop", "hf-chop-edge"], duration_ms = 300 }
 impact = { emit = ["hf-fall", "hf-flash", "hf-burst", "hf-steel", "hf-scar", "hf-ink", "hf-dust", "hf-stone"], duration_ms = 1500, shake = 0.35, hit_pause_ms = 70 }
 aura = { emit = ["hf-crown", "hf-wheel", "hf-run"] }
@@ -10490,30 +10492,63 @@ scroll = [0.0, 0.8]
 edge = 1.2
 at = "chest"
 
-# The Nightblade's weapon swings, a few a second: one thin white cut and a
-# spark or two. Written for the right hand; the left's is its mirror.
+# The Nightblade's weapon swings, one a second: the blade drags a torn strip
+# of night behind it with a hair of steel light along its tip, and where it
+# lands one thin white cut and a spark or two. The blow stops both bodies for
+# a blink, and kicks the view when it is the player's own (ADR 0144).
 [fx.nightblade-blades]
 role = "damage"
 tint = { core = "night-12", glow = "night-10", accent = "arcane-2" }
 clip = "dagger_slash"
-swing = { emit = ["nb-arc"], duration_ms = 200 }
-impact = { emit = ["nb-cut", "nb-dark", "nb-steel"], duration_ms = 320 }
+wake = { emit = ["nb-wake-veil", "nb-wake", "nb-wake-edge"], blade = [0.08, 0.43] }
+impact = { emit = ["nb-cut", "nb-dark", "nb-steel"], duration_ms = 320, shake = 0.42, hit_pause_ms = 60 }
 
-[emitters.nb-arc]
+# The dark itself, as wide as the blade is long.
+[emitters.nb-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, 0.04, 0.0]
+life = [0.34, 0.34]
+size = [1.3, 1.4, 1.2]
+tip = 0.7
+uv_metres = 1.3
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.5, 1.1, 0.5]
+alpha = [1.0, 0.95, 0.0]
+dissolve = [0.0, 0.22, 0.95]
+noise_scale = 1.2
+edge = 1.3
+
+# Violet breath round it, a little longer.
+[emitters.nb-wake-veil]
 kind = "ribbon"
 sprite = "ribbon-energy"
-at = "chest"
-arc = 120.0
-radius = 0.95
-tilt = 24.0
-life = [0.15, 0.15]
-size = [0.045, 0.18, 0.054]
-uv_metres = 1.8
-tail_dissolve = 0.8
+offset = [0.0, 0.06, 0.0]
+life = [0.3, 0.3]
+size = [1.5, 1.7, 1.8]
+tip = 0.8
+uv_metres = 2.2
+color = ["arcane-3"]
+hot = "arcane-5"
+brightness = [1.3, 0.7, 0.1]
+dissolve = [0.05, 0.4, 0.95]
+cover = 0.1
+
+# The steel: a hair of light on the line the tip took.
+[emitters.nb-wake-edge]
+kind = "ribbon"
+sprite = "ribbon-energy"
+offset = [0.0, 0.26, 0.0]
+life = [0.17, 0.17]
+size = [0.2, 0.12, 0.03]
+tip = 0.5
+uv_metres = 1.6
 color = ["night-11"]
 hot = "night-12"
-brightness = [2.6, 1.6, 0.2]
-dissolve = [0.1, 0.3, 0.6]
+brightness = [5.0, 2.4, 0.3]
+dissolve = [0.0, 0.2, 0.6]
 cover = 0.5
 
 [emitters.nb-cut]
@@ -10575,7 +10610,7 @@ cover = 0.4
 [fx.dusk-verdict]
 role = "damage"
 tint = { core = "night-12", glow = "ember-3", accent = "arcane-2" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["dv-draw", "dv-draw-ink"], duration_ms = 280 }
 impact = { emit = ["dv-line", "dv-cut", "dv-cut-dark", "dv-flash", "dv-open", "dv-rags", "dv-embers", "dv-steel", "dv-seam", "dv-light"], duration_ms = 1250, shake = 0.3, hit_pause_ms = 90 }
 
@@ -10789,7 +10824,7 @@ brightness = [0.3, 0.08, 0.0]
 [fx.hollow-rend]
 role = "damage"
 tint = { core = "arcane-5", glow = "arcane-2", accent = "arcane-4" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["hr-drag", "hr-edge"], duration_ms = 280 }
 impact = { emit = ["hr-tear-a", "hr-tear-b", "hr-tear-c", "hr-edge-hit", "hr-well", "hr-rags"], duration_ms = 800, periodic = 0.5, shake = 0.08 }
 aura = { emit = ["hr-run", "hr-pool", "hr-seep"] }
@@ -11161,7 +11196,7 @@ edge = 1.0
 [fx.twilight-reel]
 role = "damage"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["tr-high", "tr-low", "tr-ink-high", "tr-ink-low", "tr-rags", "tr-dust"], duration_ms = 620 }
 impact = { emit = ["tr-cut", "tr-cut-dark", "tr-steel", "tr-hit-rags"], duration_ms = 420, shake = 0.06 }
 
@@ -11372,7 +11407,7 @@ edge = 1.2
 [fx.severed-word]
 role = "control"
 tint = { core = "night-12", glow = "night-11", accent = "arcane-4" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 swing = { emit = ["sw-jab"], duration_ms = 160 }
 impact = { emit = ["sw-line", "sw-flash", "sw-steel", "sw-slivers", "sw-breath"], duration_ms = 760, shake = 0.08, hit_pause_ms = 40 }
 
@@ -11492,7 +11527,7 @@ edge = 1.2
 [fx.crescent-toss]
 role = "damage"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 projectile = { emit = ["ct-spin", "ct-dark"], speed = 26.0, max_flight_ms = 420, arc = 0.3, returns = true }
 impact = { emit = ["ct-cut", "ct-cut-dark", "ct-steel"], duration_ms = 420 }
 aura = { emit = ["ct-drag"] }
@@ -11614,7 +11649,7 @@ offset = [0.0, 0.16, 0.0]
 [fx.pinned-shadows]
 role = "control"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
-clip = "attack"
+clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 projectile = { emit = ["ps-dart", "ps-edge", "ps-tail"], speed = 32.0, max_flight_ms = 340, arc = 0.2 }
 impact = { emit = ["ps-flash", "ps-steel", "ps-splash", "ps-stone"], duration_ms = 900, shake = 0.1 }
 aura = { emit = ["ps-pool", "ps-stake", "ps-grip", "ps-reach"] }

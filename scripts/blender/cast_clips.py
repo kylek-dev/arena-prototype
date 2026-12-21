@@ -34,6 +34,7 @@ from gltfkit import accessor, local_matrix, parents, quat_to_mat, read_glb, mat_
 
 SIDES = ('r', 'l')
 FINGERS = ('index', 'middle', 'ring', 'pinky')
+HELPERS = {f'shoulder_{s}': f'upperarm_{s}' for s in SIDES}
 # The male's shoulder height at rest: the body the keys are written for.
 REFERENCE_SHOULDER = 1.470
 
@@ -92,7 +93,10 @@ class Kit:
         self.path = os.path.join(ROOT, 'assets/characters/kits', self.id, f'{self.id}.glb')
         self.doc, self.bin = read_glb(self.path)
         nodes = self.doc['nodes']
-        self.joints = self.doc['skins'][0]['joints']
+        # The shoulders' helpers (ADR 0145) belong to no clip: the game turns them by the arms.
+        self.joints = [i for i in self.doc['skins'][0]['joints'] if nodes[i]['name'] not in HELPERS]
+        self.helpers = {i: (HELPERS[nodes[i]['name']], local_matrix(nodes[i]))
+                        for i in self.doc['skins'][0]['joints'] if i not in self.joints}
         self.name = {i: nodes[i]['name'] for i in self.joints}
         self.index = {n: i for i, n in self.name.items()}
         self.parent = {i: p for i, p in parents(self.doc).items() if i in self.name and p in self.name}
@@ -124,6 +128,17 @@ class Kit:
             p = self.parent.get(i)
             w[i] = (w[p] if p in w else np.eye(4)) @ local[i]
         return w
+
+    def with_helpers(self, world):
+        """`world` and the helper joints where the game puts them: at half of their arm's turn from rest."""
+        out = dict(world)
+        for i, (arm, rest) in self.helpers.items():
+            arm = self.index[arm]
+            collar = world[self.parent[arm]]
+            m = np.linalg.inv(collar) @ world[arm]
+            m[:3, :3] = rest[:3, :3] @ power(rest[:3, :3].T @ m[:3, :3], 0.5)
+            out[i] = collar @ m
+        return out
 
     def at(self, world, joint):
         return world[self.index[joint]][:3, 3]
@@ -377,18 +392,16 @@ def frames(kit, spec, fc):
 
 def reduce(times, q, tolerance):
     """Indices of the keys that keep every dropped one within `tolerance` degrees of a slerp."""
+    times, q = np.asarray(times, float), np.asarray(q, float)
     keep, a = [0], 0
     while a < len(q) - 1:
         b = a + 1
         while b + 1 < len(q):
-            trial, ok = b + 1, True
-            for n in range(a + 1, trial):
-                f = (times[n] - times[a]) / (times[trial] - times[a])
-                mid = unit(q[a] * (1 - f) + q[trial] * f)
-                if 2 * math.degrees(math.acos(min(1.0, abs(float(np.dot(mid, q[n])))))) > tolerance:
-                    ok = False
-                    break
-            if not ok:
+            trial = b + 1
+            f = ((times[a + 1:trial] - times[a]) / (times[trial] - times[a]))[:, None]
+            mid = q[a] * (1 - f) + q[trial] * f
+            near = np.abs((mid * q[a + 1:trial]).sum(1)) / np.linalg.norm(mid, axis=1)
+            if 2 * math.degrees(math.acos(min(1.0, float(near.min())))) > tolerance:
                 break
             b = trial
         keep.append(b)
@@ -397,8 +410,9 @@ def reduce(times, q, tolerance):
 
 
 def write(kit, clips, path, only=None, generator='cast_clips.py',
-          copyright='Casting clips: MIT, see LICENSE.txt. Joint names and rest pose of the kit.'):
-    """Writes `clips` as a library without a mesh. `only` names, for a clip, the joints it moves (else all)."""
+          copyright='Casting clips: MIT, see LICENSE.txt. Joint names and rest pose of the kit.', props=None):
+    """Writes `clips` as a library without a mesh. `only` names, for a clip, the joints it moves (else all).
+    `props` moves nodes that are no joints: for a clip, {(node, path): (times, values)}, rotations as x, y, z, w."""
     nodes, views, accessors, blob = [], [], [], bytearray()
     where = {i: n for n, i in enumerate(kit.order)}
     for i in kit.order:
@@ -411,6 +425,9 @@ def write(kit, clips, path, only=None, generator='cast_clips.py',
         if children:
             node['children'] = children
         nodes.append(node)
+    for prop in sorted({node for tracks in (props or {}).values() for node, _ in tracks}):
+        where[prop] = len(nodes)
+        nodes.append({'name': prop})
     shared = {}
 
     def put(array, kind, component, **extra):
@@ -451,10 +468,16 @@ def write(kit, clips, path, only=None, generator='cast_clips.py',
             track(where[i], 'rotation', [times[n] for n in keep], packed, 5122, normalized=True)
             if kit.name[i] == 'pelvis':
                 track(where[i], 'translation', times, np.array([m[:3, 3] for m in local], np.float32), 5126)
+        for (node, target), (at, values) in (props or {}).get(name, {}).items():
+            if target == 'rotation':
+                packed = np.clip(np.round(np.array(values) * 32767), -32767, 32767).astype('<i2')
+                track(where[node], target, at, packed, 5122, normalized=True)
+            else:
+                track(where[node], target, at, np.array(values, np.float32), 5126)
         animations.append({'name': name, 'channels': channels, 'samplers': samplers})
     doc = {'asset': {'version': '2.0', 'generator': f'Pitborn scripts/blender/{generator}',
                      'copyright': copyright},
-           'scene': 0, 'scenes': [{'name': kit.id, 'nodes': [where[kit.order[0]]]}], 'nodes': nodes,
+           'scene': 0, 'scenes': [{'name': kit.id, 'nodes': [where[kit.order[0]], *range(len(kit.order), len(nodes))]}], 'nodes': nodes,
            'animations': animations, 'accessors': accessors, 'bufferViews': views,
            'buffers': [{'byteLength': len(blob) + (-len(blob) % 4)}]}
     text = json.dumps(doc, separators=(',', ':')).encode()

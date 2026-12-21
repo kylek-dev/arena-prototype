@@ -1,4 +1,4 @@
-"""The casting clips (ADR 0134) and weapon moves (ADR 0139): what the libraries hold, and that adding them leaves a kit as it was."""
+"""The casting clips (ADR 0134), weapon moves (ADR 0139) and stances (ADR 0143): what the libraries hold, and that adding them leaves a kit as it was."""
 import importlib.util
 import json
 from pathlib import Path
@@ -71,7 +71,8 @@ class CastingClips(unittest.TestCase):
             self.assertNotIn('meshes', document)
             body, _ = q.read_asset(ROOT / k.PREBUILT / kit / f'{kit}.glb')
             joints = {body['nodes'][i]['name']: body['nodes'][i] for i in body['skins'][0]['joints']}
-            self.assertEqual({n['name'] for n in document['nodes']}, set(joints))
+            self.assertEqual({n['name'] for n in document['nodes']},
+                             {name for name in joints if not name.startswith('shoulder_')})
             for node in document['nodes']:
                 for key in ('translation', 'rotation'):
                     self.assertEqual(node.get(key), joints[node['name']].get(key), node['name'])
@@ -182,6 +183,113 @@ class CastingClips(unittest.TestCase):
                 self.assertGreater(blow['hand_r'][0][2] - start['hand_r'][0][2], 0.3, f'{kit} {clip}')
                 moved = {names[n] for n, *_ in rows_of}
                 self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
+
+    def test_one_cut_of_the_pair_ends_where_the_other_begins(self):
+        legs = {'root', 'pelvis', *(f'{j}_{s}' for j in ('thigh', 'calf', 'foot', 'ball') for s in 'lr')}
+        # the pair goes with the stances, and the last of its cuts comes home to the right one's guard
+        self.assertEqual([p.stem for p in sorted((ROOT / k.PAIRS).glob('*.glb'))], self.stances())
+        for kit in self.stances():
+            document, buffers = q.read_asset(ROOT / k.PAIRS / f'{kit}.glb')
+            self.assertEqual(tuple(a['name'] for a in document['animations']), k.PAIR_CLIPS)
+            self.assertNotIn('meshes', document)
+            names = [n['name'] for n in document['nodes']]
+
+            def pose(clip, at, of=(document, buffers[0])):
+                world = contracts.world_pose(of[0], tracks(*of, clip), at)
+                return {n: world[i] for i, n in enumerate(names)}
+            first, data = q.read_asset(ROOT / k.WEAPONS / f'{kit}.glb')
+            self.assertEqual([n['name'] for n in first['nodes']], names)
+            right = (first, data[0])
+            for part in ('', '_Upper'):
+                for a, at, b, start in (
+                        (pose(f'Dagger_Pair_Right{part}', 1.0), 'right', f'Dagger_Pair_Left{part}', 0.0),
+                        (pose(f'Dagger_Pair_Left{part}', 1.0), 'left', f'Dagger_Pair_Right{part}', 0.0),
+                        (pose(f'Dagger_Slash_Left{part}', 0.6), 'parting', f'Dagger_Pair_Left{part}', 0.6)):
+                    distance, turn = self.apart(a, pose(b, start))
+                    self.assertLess(distance, 0.004, f'{at}{part}')
+                    self.assertGreater(turn, 0.9995, f'{at}{part}')
+                for a, b in ((pose(f'Dagger_Slash_Left{part}', 1.0), pose(f'Dagger_Slash_Right{part}', 0.0, right)),
+                             (pose(f'Dagger_Pair_Right{part}', 0.6), pose(f'Dagger_Slash_Right{part}', 0.6, right))):
+                    self.assertLess(self.apart(a, b)[0], 0.03, part)
+                # the blow: the left hand is out in front
+                blow = pose(f'Dagger_Pair_Left{part}', 0.367)
+                self.assertGreater(blow['hand_l'][0][2] - blow['spine_03'][0][2], 0.4, part)
+            for clip in k.PAIR_CLIPS:
+                moved = {names[n] for n, *_ in tracks(document, buffers[0], clip)}
+                self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
+
+    def test_a_kit_has_every_optional_library_or_none(self):
+        with tempfile.TemporaryDirectory() as temp:
+            some = [(Path(temp), ('A',)), k.OPTIONAL_LIBRARIES[0]]
+            with self.assertRaisesRegex(ValueError, 'some of the optional'):
+                k.prebuilt(Path(temp), optional=some)
+
+    def test_the_shoulders_helpers_come_last_and_no_clip_moves_them(self):
+        document, _ = k.share_textures.read_glb(
+            (ROOT / k.PREBUILT / 'meshy-human-female/meshy-human-female.glb').read_bytes())
+        names = [document['nodes'][i]['name'] for i in document['skins'][0]['joints']]
+        self.assertEqual((len(names), names[65:]), (67, ['shoulder_l', 'shoulder_r']))
+        moved = {document['nodes'][c['target']['node']]['name']
+                 for a in document['animations'] for c in a['channels']}
+        self.assertFalse(moved & set(names[65:]))
+        for folder, _ in (*k.LIBRARIES, *k.OPTIONAL_LIBRARIES):
+            library, _ = k.share_textures.read_glb((folder / 'meshy-human-female.glb').read_bytes())
+            self.assertFalse({n['name'] for n in library['nodes']} & set(names[65:]))
+
+    def stances(self):
+        return [p.stem for p in sorted((ROOT / k.STANCES).glob('*.glb'))]
+
+    def test_a_move_between_two_stances_starts_and_ends_in_them(self):
+        self.assertIn('meshy-human-female', self.stances())
+        for kit in self.stances():
+            self.assertIn(kit, KITS)
+            path = ROOT / k.STANCES / f'{kit}.glb'
+            self.assertLess(path.stat().st_size, 500_000)
+            document, buffers = q.read_asset(path)
+            self.assertEqual(tuple(a['name'] for a in document['animations']), k.STANCE_CLIPS)
+            joints = [i for i, n in enumerate(document['nodes']) if not n['name'].startswith(('socket_', 'face_'))]
+            self.assertEqual(len(joints), 65)
+
+            def pose(clip, at):
+                rows_of = tracks(document, buffers[0], clip)
+                seconds = at * max(times[-1] for _, _, times, _ in rows_of)
+                world = contracts.world_pose(document, rows_of, seconds)
+                return {document['nodes'][i]['name']: world[i] for i in joints}
+            for clip, start, end in (
+                    ('Dagger_Away', 'Dagger_Away', 'Dagger_Away'), ('Dagger_Out', 'Dagger_Out', 'Dagger_Out'),
+                    ('Dagger_Ready', 'Dagger_Ready', 'Dagger_Ready'), ('Dagger_To_Ready', 'Dagger_Out', 'Dagger_Ready'),
+                    ('Dagger_To_Out', 'Dagger_Ready', 'Dagger_Out'), ('Dagger_Draw', 'Dagger_Away', 'Dagger_Out'),
+                    ('Dagger_Draw_Ready', 'Dagger_Away', 'Dagger_Ready'), ('Dagger_Stow', 'Dagger_Out', 'Dagger_Away')):
+                for at, stance in ((0, start), (1, end)):
+                    distance, turn = self.apart(pose(clip, at), pose(stance, 0))
+                    # as accepted; the client fades over what is left
+                    self.assertLess(distance, 0.01, f'{clip} {at}')
+                    self.assertGreater(turn, 0.998, f'{clip} {at}')
+            legs = {'root', 'pelvis', *(f'{j}_{s}' for j in ('thigh', 'calf', 'foot', 'ball') for s in 'lr')}
+            for clip in k.STANCE_CLIPS:
+                moved = {document['nodes'][n]['name'] for n, *_ in tracks(document, buffers[0], clip)}
+                self.assertEqual(bool(moved & legs), not clip.endswith('_Upper'), clip)
+
+    def test_every_other_clip_of_a_kit_with_stances_holds_their_sockets_and_face_at_rest(self):
+        for kit in self.stances():
+            document, blob = k.share_textures.read_glb((ROOT / k.PREBUILT / kit / f'{kit}.glb').read_bytes())
+            for folder, clips in (*k.LIBRARIES, *k.OPTIONAL_LIBRARIES):
+                library = k.share_textures.read_glb((folder / f'{kit}.glb').read_bytes())
+                blob = k.add_clips(document, blob, *library, clips)
+            controls = {'socket_weapon_l', 'socket_weapon_r', 'face_eyes', 'face_mouth', 'face_brow'}
+            own = len(document['animations']) - len(k.STANCE_CLIPS)  # the stances are last
+            for n, animation in enumerate(document['animations']):
+                at = {}
+                for node, path, times, values in tracks(document, blob, animation['name']):
+                    node = document['nodes'][node]
+                    if node['name'] in controls:
+                        at.setdefault(node['name'], set()).add(path)
+                        if n < own:
+                            self.assertEqual(len(times), 1, animation['name'])
+                            for a, b in zip(values[0], node[path]):
+                                self.assertAlmostEqual(a, b, 5)
+                self.assertEqual(set(at), controls, animation['name'])
+                self.assertEqual(at['socket_weapon_r'], {'rotation', 'translation'}, animation['name'])
 
 
 if __name__ == '__main__':

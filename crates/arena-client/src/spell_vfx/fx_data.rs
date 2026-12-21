@@ -129,6 +129,8 @@ pub(crate) struct FxLook {
     pub trail: Option<TrailMoment>,
     #[serde(default)]
     pub swing: Option<SwingMoment>,
+    #[serde(default)]
+    pub wake: Option<WakeMoment>,
 }
 
 /// Up to three palette swatches: a hot `core`, a body `glow` and an
@@ -218,6 +220,18 @@ pub(crate) struct TrailMoment {
 pub(crate) struct SwingMoment {
     pub emit: Vec<String>,
     pub duration_ms: u32,
+}
+
+/// What a class's weapon swing leaves behind its blade while it cuts (ADR
+/// 0142): ribbons with no `arc`, drawn across the blade. There `offset`'s
+/// second number moves one along the blade from its tip, `tip` is the length
+/// of the point it begins in, and its curves run back in time over `life`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WakeMoment {
+    pub emit: Vec<String>,
+    /// Where the blade begins and ends, in metres up the weapon's model.
+    pub blade: [f32; 2],
 }
 
 /// A one-off moment of a lasting look: its opening or its ending.
@@ -887,6 +901,8 @@ pub(crate) struct Moments {
     pub ground_end: Burst,
     pub trail: Vec<u16>,
     pub swing: Vec<u16>,
+    pub wake: Vec<u16>,
+    pub blade: [f32; 2],
     /// How hard the view shakes as a cast is released and as it lands.
     pub cast_shake: f32,
     pub impact_shake: f32,
@@ -1109,6 +1125,8 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .as_ref()
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
+        wake: look.wake.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        blade: look.wake.as_ref().map_or([0.0; 2], |m| m.blade),
         cast_shake: look.cast.as_ref().map_or(0.0, |cast| cast.shake),
         impact_shake: look.impact.as_ref().map_or(0.0, |impact| impact.shake),
         hit_pause: look
@@ -1686,6 +1704,29 @@ pub(crate) fn check_look(
         );
         lists.push(("swing.emit", &swing.emit, Some(swing.duration_ms)));
     }
+    if let Some(wake) = &look.wake {
+        pair(
+            errors,
+            &format!("{at}.wake.blade"),
+            wake.blade,
+            0.0,
+            MAX_SIZE,
+        );
+        for (name, e) in wake.emit.iter().filter_map(|n| Some((n, emitters.get(n)?))) {
+            if e.kind != Kind::Ribbon || e.arc != 0.0 {
+                errors.push(format!(
+                    "{PATH}: `{at}.wake.emit` `{name}`: a wake is ribbons without an `arc`"
+                ));
+            }
+            if e.life[0] > super::blades::LONGEST {
+                errors.push(format!(
+                    "{PATH}: `{at}.wake.emit` `{name}`: a wake lives at most {} s",
+                    super::blades::LONGEST
+                ));
+            }
+        }
+        lists.push(("wake.emit", &wake.emit, None));
+    }
     if lists.is_empty() {
         errors.push(format!("{PATH}: `{at}` has no moments"));
     }
@@ -1720,9 +1761,9 @@ pub(crate) fn check_look(
 /// that has one.
 fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
     let lies = (e.kind == Kind::Ribbon && e.arc == 0.0) || e.align == Align::Path;
-    if lies && !["projectile.emit", "impact.emit", "trail.emit"].contains(&which) {
+    if lies && !["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which) {
         errors.push(format!(
-            "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact` and `trail` have one"
+            "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail` and `wake` have one"
         ));
     }
 }

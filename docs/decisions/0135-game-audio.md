@@ -81,3 +81,23 @@ The Riftcaller's sounds were made with scripts outside the repository, and the u
 ## Amended 2026-12-18: weapons are heard connecting
 
 The user asked for "sounds for the weapon connecting for auto attacks". `sounds.toml` takes `[swings.<class>.hit]` for a class with a weapon, and the client plays it at the struck unit as a swing lands (`Moment::Struck`): not when it is parried or met by an immunity, and never at a unit the viewer is not shown. It comes every second, so it sits under the spells (`small`, a little quieter) and two or three variations take turns, made equally loud by their recipes (`level`). In a plan the part is `[swing.hit]`, its three versions being variations of one sound. **A weapon hit is realistic, not magical** (the user, 2026-12-18): the first ones, two soft padded thuds in the spells' style, were "not real enough, since this is a physical dagger hitting other physical materials". `spell_sounds.py` asks for `[swing.hit]` as a close, dry recording (`REAL`), and the taste score, learned from spells, does not judge it; the faults still do. The Nightblade's daggers have the stab the user picked of four kinds (three takes in turn; 138 credits in all); the Gladiator, the Sunwarden and summons' claws have none yet.
+
+## Amended 2026-12-19: the Sundering Lance's style, and blades for blades
+
+The user asked for every spell sound again except the dagger's hit and the Sundering Lance, and chose the first three by ear.
+
+- **Magic keeps a real layer.** Repulse Seam is a deep blast in the lance's style with a quiet layer of real cracking under it. This replaces "magic, never material" for spells made from now on.
+- **A physical ability sounds physical.** Magical versions of Hollow Rend and Twinfang Cut were turned down: "the physical nightblade abilities need to be more physical sounding". Hollow Rend is one big slash; Twinfang Cut is two short steel cuts over the dagger's own hits, and 4 dB louder than the sound it replaces, also the user's choice.
+- **`blend` in `recipes.toml`** lays several takes over each other as one sound, strike on strike, so that a blend the user approved is one file in the game, with one gain, and its parts cannot drift apart.
+
+## Amended 2026-12-20: every interrupt is known by one sound
+
+The user: "all interrupts should have a common sound when they are cast as well as this" (the ability's own). `sounds.toml` takes `[interrupts.release]`, and the client plays it at the caster beside the ability's own cues, for any ability with an interrupt effect, whatever its class. It belongs to the cast, not to its success: an interrupt thrown at nothing is heard too, as its cooldown is spent all the same. Nothing is listed by name, so a new class's interrupt has it from the start. As everything else, it is never heard of a unit the viewer is not shown.
+
+## Amended 2026-12-20: weapon hits from licensed recordings
+
+Generated weapon hits never satisfied: "i don't like the auto attack sounds", in the style of the user's references, and measured, they rose to full strength in 35 to 47 ms where a recorded blade bites in 2. The user downloaded the Sonniss #GameAudioGDC 2026 bundle and asked for "our own unique variants" made from it.
+
+- **Recordings, layered, not generated.** The Nightblade's dagger hit is now six slices in turn, each a thick blade hiss that swells over 50 to 70 ms with a thick middle under it and, in some, a low thump or boom; no blood ("too wet", four times). The recipe was measured from three hits the user likes that this game may not use; they were analysed, never mixed in.
+- **The licence** allows commercial use and changes without credit, and forbids training AI with the sounds: their measurements never go into `taste.json`, and they are never given to a generator. Like generated takes, the recordings and what is made of them stay outside this repository.
+- Several rounds came before it: a crisp 2 ms click, splashes and padding were each turned down. A weapon's hit is a short swell of steel, not a tick and not a splash.
