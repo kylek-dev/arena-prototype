@@ -369,10 +369,10 @@ blend = [{ take = "become-the-dark/redo/tar.mp3", lead_ms = 25, gain = 1.0 }]
 [sounds."become-the-dark/aura-end-tar"]
 blend = [{ take = "become-the-dark/redo/end-tar.mp3", lead_ms = 18, gain = 1.0 }]
 
-# crossed-blades: version 2, chosen by measurement, not yet heard by the user.
-[sounds."crossed-blades/release-2"]
-take = "crossed-blades/release-2.mp3"
-onset = true
+# crossed-blades: steel meets steel and holds, layered from licensed recordings (Sonniss GDC 2026) by
+# mix_nb.py beside the takes, number 3, the user's pick of 2026-12-20.
+[sounds."crossed-blades/release-steel"]
+take = "library-pieces/nb/crossed-blades/release-3.wav"
 
 # feast-of-fear: two deep gulps of thick black oil, number 1, the user's pick
 # of 2026-12-20.
@@ -396,15 +396,15 @@ onset = true
 take = "draw-the-veil/release-1.mp3"
 onset = true
 
-# moonrun: version 3, chosen by measurement, not yet heard by the user.
-[sounds."moonrun/release-3"]
-take = "moonrun/release-3.mp3"
-onset = true
+# moonrun: a rush of wind that speeds away, layered from licensed recordings (Sonniss GDC 2026) by
+# mix_nb.py beside the takes, number 1, the user's pick of 2026-12-20.
+[sounds."moonrun/release-rush"]
+take = "library-pieces/nb/moonrun/release-1.wav"
 
-# gloomscar: version 3, chosen by measurement, not yet heard by the user.
-[sounds."gloomscar/hit-3"]
-take = "gloomscar/hit-3.mp3"
-onset = true
+# gloomscar: a heavy rending cut with a shadow's wobble after it, layered from licensed recordings (Sonniss GDC 2026) by
+# mix_nb.py beside the takes, number 3, the user's pick of 2026-12-20.
+[sounds."gloomscar/hit-rend"]
+take = "library-pieces/nb/gloomscar/hit-3.wav"
 
 # shade-pact: a heavy weight on a rope, number 3, the user's pick of
 # 2026-12-20.

@@ -145,13 +145,13 @@ pause_ms = 120
 "pinned-shadows/hit-stake" = { length_ms = 1062 }
 "become-the-dark/release-tar" = { length_ms = 1543 }
 "become-the-dark/aura-end-tar" = { length_ms = 854 }
-"crossed-blades/release-2" = { length_ms = 781 }
+"crossed-blades/release-steel" = { length_ms = 720 }
 "feast-of-fear/release-oil" = { length_ms = 1219 }
 "shadeslip/leave-2" = { length_ms = 634 }
 "shadeslip/arrive-2" = { length_ms = 748 }
 "draw-the-veil/release-1" = { length_ms = 1234 }
-"moonrun/release-3" = { length_ms = 1066 }
-"gloomscar/hit-3" = { length_ms = 765 }
+"moonrun/release-rush" = { length_ms = 1300 }
+"gloomscar/hit-rend" = { length_ms = 1080 }
 "shade-pact/release-anchor" = { length_ms = 1153 }
 "pall-of-night/ground-open-3" = { length_ms = 2000 }
 "pall-of-night/ground-end-3" = { length_ms = 973 }
@@ -795,14 +795,14 @@ layers = [
   { sounds = ["become-the-dark/aura-end-tar"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# crossed-blades, version 2 (chosen by measurement, not yet heard by the user).
+# crossed-blades, steel meets steel and holds, from licensed recordings (the user's pick).
 [spells.crossed_blades.release]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["crossed-blades/release-2"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["crossed-blades/release-steel"], gain = 0.48, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # feast-of-fear, two deep gulps of thick black oil (the user's pick).
@@ -844,24 +844,24 @@ layers = [
   { sounds = ["draw-the-veil/release-1"], gain = 0.22, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# moonrun, version 3 (chosen by measurement, not yet heard by the user).
+# moonrun, a rush of wind that speeds away, from licensed recordings (the user's pick).
 [spells.moonrun.release]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["moonrun/release-3"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["moonrun/release-rush"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# gloomscar, version 3 (chosen by measurement, not yet heard by the user).
+# gloomscar, a heavy rending cut with a shadow's wobble after it, from licensed recordings (the user's pick).
 [spells.gloomscar.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["gloomscar/hit-3"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["gloomscar/hit-rend"], gain = 0.41, pitch = 0.05, volume_db = 0.5 },
 ]
 
 # shade-pact, a heavy weight hauled tight on a rope (the user's pick).

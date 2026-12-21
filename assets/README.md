@@ -40,7 +40,10 @@ default `../pitborn-assets/audio/` beside the repository.
   Sonniss #GameAudioGDC 2026 bundle (royalty-free, commercial use and changes
   allowed, no credit required; its licence forbids using them to train AI),
   to a recipe measured from reference hits the user likes, which are not used
-  in them. The recordings stay private with the takes. **No person has judged the
+  in them. The recordings stay private with the takes.
+  Gloomscar, Crossed Blades and Moonrun were layered from the same
+  recordings the same day (`gloomscar/hit-rend`, `crossed-blades/release-steel`,
+  `moonrun/release-rush`), the user's picks. **No person has judged the
   rest of the Nightblade's one by one.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
@@ -57,7 +60,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `brimming/start-3` | `f953ca10ed925dade0b7d5c3e8e2ec3d44839dc6aeabb6ad90f6797b2cd2cab8` | `0d40a4308302a3a1c8d5f82a6f79d1d8904a4d58781bcb841446b6320994c60c` |
 | `crescent-toss/hit-thunk` | `eb3bf92506dbc131f1e270c57b243c3ece643e678f62676b5a484cf55e1c61d0` | `822492407071eb215c7cc0f902763977af5c08e997e5fd5a014be40e160627bd` |
 | `crescent-toss/release-whip` | `285f93b56e18c1b308d711ba1a29b51d59de6c2ec27518537d59a6b13cfc1fcd` | `eabcb4fe8450077c34ed914d0272d8cd282490958ce63d0255e48885b524c6cf` |
-| `crossed-blades/release-2` | `db2eed07f48c5e81f9752e8a949a6df6a0fe007f62164ba3eedfbc3302ff17fd` | `cc92aac9efe6cb6b60c991b9a414441404fe73f7f695de44d62036e7344ac1ba` |
+| `crossed-blades/release-steel` | `cfe7d7f240eb6180354406e70c156e5df74f3bb2cf175cee5537ca7ba1a7deb6` | `d723dad8cbb75d57b4bc8df6423a507244b9231928f46c74d9a62644cc9d3c8d` |
 | `crossing-seam/arrive-5` | `8c7de6052f1bd6261e2ee783875f50fb73cb96cbebd8403362f0e4fcd5e99ab8` | `99ea526176f6cab85d3f749e0bafb1cee2d267aff2726f2c7c2361908de3049b` |
 | `draw-the-veil/release-1` | `0ef56ad44f037adc6f8d38ddc71db8270722b94245fa8509a0e06a01a781bd7b` | `a4d2d8cd82fb6f688b334664653613a542115125dfae9f0bd291ce7863c85e82` |
 | `dusk-verdict/hit-wrench` | `529c95aff8db9733e9347642a40017a6a01a1464c31edfdc606537372a5a3ba8 + 79473b6a0a8edac7066d67f3ba9eaddc6e8e651014e4df6e10d0763a1edc6a05 + 7a4a9c2e7e16f74cb935f562f3215871136a8121e3d41f09e3272afe36ebb4e6` | `6105d0ce4b2704327245a39d2d3b427f1972a6feb9cc2bd000d19490715d9b19` |
@@ -68,7 +71,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `fold-shut/charge-3` | `1ed56b169755f74374411049a6c04daafd8e6ffbd4a175524d8f2d54b78a57bb` | `f2606998d441e63729546fc10562c0acc3c6f5410562ad96693d1695d5cdde62` |
 | `fold-shut/hit-3` | `c061f858608252d26bc15743348d3329e7290f7e40524bfe800c189702eb21b9` | `f231843adef4d3113ed7fdab6cdfaf86b1de49dfcdfb72ca704e294c92695efe` |
 | `frictionless/release-3` | `7feb27f5f2babd727f20a6e9faa2088da00d0ea22df1dfd4c560a0259a33b452` | `c969280a051092c49e9f1518012717a77adf8d5bf7dc015158154925f44ef64c` |
-| `gloomscar/hit-3` | `93ad3c4c8b3709cfc3caf415523349bb538ba02ba8018af7c72d6b06a82366bf` | `0eac48d5db4886a21997122e764b16853189cd33c3d01444254f3b0e8ebe33bf` |
+| `gloomscar/hit-rend` | `e2bb196f6261e03a4aae5a6dde509e963921f3d50ff9ca1ca43a96daeccc792e` | `6a2f02d859c742e227ac46b187a4acee835f2d27d4cce3eb1b31be9368370e5e` |
 | `hiltfall/hit-hammer` | `3be25b35204d21852ae0096bdaf2ec97b6fa95d8848932c8fd568c5862013936 + 9286829794bddf03a3b22cb14812028bb39137ace0865180b63e26068097fc6d` | `0216820d4726933a4d17f94242f5409784fde239486614f0e5dbbebbdc831fe8` |
 | `hollow-rend/hit-slash` | `b5372859e4a0cf9bb716625e16fa7b138f204ef23003478ee0eec30d7adda172` | `fabeaec2c3890ced24a76a1b4df63967fd58f0ffd675adf44c2581c57f14f161` |
 | `interrupts/release-shut` | `c97b38b4d38b8f0efb9c2ad24b6369d1e3c1f57636a3a240374f0b77f4c8c805 + da81ee115a9dc982a81e298c6452cf595f0b93552a63e62155ad51573fcd895c + 039d0efde0ef918c109cd57f09e2bb1d3d10589dd0ce0bc2c8219b016b76d617 + adbc02123f7ea1714098296a29da20b0d4e7ea7e7f052309e81d856d61527a69` | `a70aaaf6ee9b2f65413a0fc734df80cd728e19bcaca3dc2e7a344166873fa5c8` |
@@ -78,7 +81,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `misplace/leave-5` | `bc70b4dbfda37fb1cbbee8f3e2c081594e92d827f448afd90cc09d5c43f05c92` | `e724e85f43dbf256936b5f39d9985ad7815faa09d28287bc764876f5c2157ef9` |
 | `moonless-hour/aura-end-lid` | `f44dc0f9c782c491566f4ab923d15a51433d91f1e95aba241b5a062f718b41b5 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `f39b3d8d25c5badecbd400a33e8fe0c8075ebd7af23db4adf66271b7a4fcf880` |
 | `moonless-hour/release-lid` | `2ffd55bdc034a174155b6db52d0f8f97a69d2b79f41683dfda83283c44cebe6c + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 2419192620f56405829f015b958d700f8c3d45502915298f8076cbf21ad1aab5` | `8a14721dc2efee90a93ac375735b27781097d73cd77cc3cd9f60e25b2dd2fce3` |
-| `moonrun/release-3` | `8260fa6e9af585e18cc49284840e99024ba7bc4e3214f0311b03656ff3c21951` | `d35bbb0ab9c0458ef0090dba344f3d316a14ee837e0cde1098741bc79598aaa3` |
+| `moonrun/release-rush` | `6b95d2302e17f7d9c8442176817e379c4ca0ecee8277044ef292761ce3cb6a28` | `dd37d3b0d913817e3ead87887837009b7ff283f4ba553857980a8ea55a0b2a2d` |
 | `nightblade-swing/slice-1` | `76d424c0349c06f3118e32fe10b3270107348bad61dd72715beff8ab5c6b236b` | `1a887d02ad26789056432201ae66c42d1cd0517e2716032614a2b14b56fa1988` |
 | `nightblade-swing/slice-2` | `41c26b4f4b0e3a5cff97fda8ee97fdee0b3ebdca28a82785a6a0d0bbfe3f2ff6` | `e6ef6397e57c1fa11e44e2f6b824a280b30bff381f8b8a783c0ee29dc1a43172` |
 | `nightblade-swing/slice-3` | `19e670d230753b04b68bcd6c5f9187fa54d11ce14d373bc32445a2750743897c` | `88cfa7ddbc9ce80c058d1a88245824b8305994c73402c20caeea88905dd4cfb3` |
