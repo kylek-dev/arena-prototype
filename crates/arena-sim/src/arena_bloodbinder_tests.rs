@@ -876,6 +876,44 @@ fn a_beat_on_the_casts_own_tick_keeps_its_new_surge() {
     }
 }
 
+/// A surge landing while a timed Vein Hook is under way (the user's report
+/// of 2026-12-21) is not spent by it, nor does it empower it: that hook
+/// heals its usual half, and the surge waits for the next one.
+#[test]
+fn a_surge_landing_mid_cast_is_kept_for_the_next_hook() {
+    let surge = spell("arterial_surge");
+    let beat = u64::from(10 * crate::TICKS_PER_SECOND as u32);
+    let took = spell("vein_hook").spell().cast_ticks;
+    assert!(took > 1, "Vein Hook is timed");
+    let surged = |arena: &Arena| arena.fighters[0].auras.iter().any(|a| a.spell == surge);
+    let mut arena = duel(1);
+    arena.fighters[0].health = max(&arena, 0) / 2;
+    // Starts from just before the cast would end at the beat to the
+    // beat's own tick: the beat lands before, during or as it starts.
+    let first = beat - u64::from(took) - 2;
+    let wait = (first - arena.tick()) as u32;
+    idle(&mut arena, wait);
+    for start in first..=beat {
+        let mut tried = arena.clone();
+        idle(&mut tried, (start - first) as u32);
+        assert!(!surged(&tried), "start {start}: no surge yet");
+        let health = tried.fighters[0].health;
+        let events = cast_through(&mut tried, 0, "vein_hook", 1);
+        let [(0, healed)] = heals(&events, "vein_hook")[..] else {
+            panic!("start {start}: {events:?}");
+        };
+        assert_eq!(
+            healed,
+            scaled(damage("vein_hook") / 2, bled_thin(health)),
+            "start {start}: its usual half"
+        );
+        // Past the beat, whenever the cast ended.
+        let past = (beat + 2).saturating_sub(tried.tick()) as u32;
+        idle(&mut tried, past);
+        assert!(surged(&tried), "start {start}: the surge is kept");
+    }
+}
+
 /// Bursting Vessels: an instant hit and a bleed (Bleed).
 #[test]
 fn bursting_vessels_hits_then_bleeds() {

@@ -607,7 +607,10 @@ pub const PROTOCOL_VERSION: u16 = 53;
 ///    health, Bloodless Swoon lasts 6 s; and damage over time breaks an
 ///    incapacitate, fear or root only past the category's
 ///    `periodic_percent` of health (5%, 5%, 8%; ADR 0118 amended).
-pub const RULES_VERSION: u32 = 61;
+/// 62: a `consume` modifier landing while a timed cast of its ability is
+///    under way neither empowers that cast nor is spent by it (the user's
+///    report of 2026-12-21: an Arterial Surge mid-Vein Hook).
+pub const RULES_VERSION: u32 = 62;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
