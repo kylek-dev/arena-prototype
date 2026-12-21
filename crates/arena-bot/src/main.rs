@@ -20,7 +20,7 @@ use arena_bot::link::Link;
 use arena_bot::queue::QueueScenario;
 use arena_bot::{Scenario, run};
 
-const USAGE: &str = "usage: arena-bot [--server HOST:PORT] [--matches N] [--team-size 1|2|3] [--spectators N] [--seconds S] [--rtt MS] [--jitter MS] [--loss-pct PCT] [--clump-ms MS] [--interp-delay-ms MS] [--adaptive-interp] [--unpaced] [--reconnect-every S] [--away-ms MS] [--seed N] [--server-pid PID] [--json] [--queue MODE --door HOST:PORT [--bots N]] [--hub --door HOST:PORT [--bots N]] (hub worlds, ADR 0057)";
+const USAGE: &str = "usage: arena-bot [--server HOST:PORT] [--matches N] [--team-size 1|2|3] [--spectators N] [--seconds S] [--rtt MS] [--jitter MS] [--loss-pct PCT] [--clump-ms MS] [--interp-delay-ms MS] [--adaptive-interp] [--unpaced] [--reconnect-every S] [--away-ms MS] [--seed N] [--server-pid PID] [--json] [--queue MODE --door HOST:PORT [--bots N] [--world HOST:PORT]] [--hub --door HOST:PORT [--bots N]] (hub worlds, ADR 0057)";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -145,7 +145,7 @@ fn parse_args<I: IntoIterator<Item = String>>(iter: I) -> Result<(Option<Scenari
     };
     let (mut rtt, mut jitter, mut loss_pct, mut clump_ms, mut json) =
         (0u64, 0u64, 0.0f64, 0u64, false);
-    let (mut queue, mut door, mut bots) = (None, None, 1usize);
+    let (mut queue, mut door, mut bots, mut world) = (None, None, 1usize, None);
     let mut args = iter.into_iter();
     while let Some(arg) = args.next() {
         let mut value = |name: &str| -> Result<String, String> {
@@ -224,6 +224,7 @@ fn parse_args<I: IntoIterator<Item = String>>(iter: I) -> Result<(Option<Scenari
             "--queue" => queue = Some(value("--queue")?),
             "--door" => door = Some(value("--door")?),
             "--bots" => bots = number("--bots", value("--bots")?)? as usize,
+            "--world" => world = Some(value("--world")?),
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok((None, false));
@@ -235,7 +236,12 @@ fn parse_args<I: IntoIterator<Item = String>>(iter: I) -> Result<(Option<Scenari
         .with_loss(loss_pct / 100.0)
         .with_clump(Duration::from_millis(clump_ms));
     scenario.queue = match (queue, door) {
-        (Some(mode), Some(door)) => Some(QueueScenario { door, mode, bots }),
+        (Some(mode), Some(door)) => Some(QueueScenario {
+            door,
+            mode,
+            bots,
+            world,
+        }),
         (None, None) => None,
         _ => return Err(format!("--queue and --door go together\n{USAGE}")),
     };
