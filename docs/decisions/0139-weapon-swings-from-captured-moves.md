@@ -25,3 +25,7 @@ One right-hand move for every swing. The stance between fights, the gaits with d
 - `swing_clip` tests: over ten seconds of the real rules at three frame rates the cut is within 40 ms of each blow, without a gap between moves; nothing is wound up with no blow to come.
 - `test_casting_clips.py`: the move closes, and its upper half moves no leg.
 - None of this says whether it looks human. The user judges that, moving.
+
+## Amended 2026-12-20: the Nightblade's strikes swing the daggers
+
+"Can you replace the punch animation with starting a new auto attack swing when a melee spell on nightblade is pressed (or throws)": Twinfang Cut, Quiet Severance, Hiltfall, Dusk Verdict, Hollow Rend, Twilight Reel, Severed Word, Crescent Toss and Pinned Shadows ask for `dagger_slash` in `visuals.toml` instead of the kits' `attack` (an unarmed punch). A look that asks for a weapon move starts it as a blow (`swing_clip::Swinging`), so the strike starts a dagger cut of its own, and a wind-up already under way lands with it. A body without the dagger moves still plays the shared Attack clip.

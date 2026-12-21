@@ -1547,7 +1547,8 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
             glow: file.schools[&ability.school].glow.clone(),
         });
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
-        // A blade at an enemy plays the strike: swept in melee, thrown
+        // A blade at an enemy swings a dagger (ADR 0139, amended
+        // 2026-12-20): swept in melee, thrown
         // from range; a self technique gestures, but the two moves that
         // keep running (no blink or sprint clip yet) play none.
         let parts = &look.parts;
@@ -1555,7 +1556,7 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
         match id {
             "shadeslip" | "moonrun" => assert_eq!(parts.clip, None, "{id}"),
             _ if ability.weapon && at_enemy => {
-                assert_eq!(parts.clip, Some(ClipName::Attack), "{id}");
+                assert_eq!(parts.clip, Some(ClipName::DaggerSlash), "{id}");
                 assert!(parts.swing.is_some() || parts.projectile.is_some(), "{id}");
             }
             _ if ability.target_type == arena_sim::data::TargetType::SelfTarget => {
@@ -1770,7 +1771,7 @@ fn a_crescent_flies_out_bursts_and_returns_to_the_hand() {
     assert_eq!(practice.vfx.projectiles.len(), 1);
     assert!(!practice.vfx.projectiles[0].back);
     assert!(practice.vfx.impacts.is_empty(), "the burst waits");
-    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerSlash);
     frame(&mut practice, 0.01, 0.0);
     assert!(drawn_effects(&practice) > 0);
     // Arrived: the burst starts and the blade turns back.
@@ -1826,7 +1827,7 @@ fn a_nightblade_swing_and_strike_ask_their_clips_and_burst() {
     );
     assert_eq!(practice.vfx.swings.len(), 1);
     assert_eq!(practice.vfx.impacts.len(), 1);
-    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerSlash);
     // Twilight Reel: one spin however many enemies it strikes.
     let mut practice = Practice::new(&arena_map::colosseum(), 2);
     practice.arena = Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE; 4]).unwrap();
