@@ -300,14 +300,14 @@ it("wears a title or none, previewing it before or after the player's name", asy
 
 it("previews with the display name, and says why the door refused", async () => {
   inventoryTab.set("titles");
-  logIn({ displayName: "Rook of Ash" });
+  logIn({ display_name: "Rooky" });
   inventory.set({ status: "ready", inventory: { ...READ, equippedTitle: VETERAN.id } });
   vi.mocked(globalThis.fetch).mockImplementation(async () =>
     Response.json({ error: "not_owned" }, { status: 400 }),
   );
   view();
   const titles = screen.getByRole("region", { name: "Titles" });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Arena Veteran Rook of Ash");
+  expect(within(titles).getByTestId("title-preview").textContent).toBe("Arena Veteran Rooky");
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^the Bold/ }));
   });
