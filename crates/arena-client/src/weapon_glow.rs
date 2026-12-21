@@ -744,7 +744,7 @@ mod tests {
         let sword = Class::from_id("gladiator").unwrap();
         practice.arena = arena_sim::arena::Arena::seated(layout, &[blade, sword]).unwrap();
         let spec = crate::appearance::Spec::parse(
-            r#"{"kit":{"id":"k","path":"characters/k.glb","sole":0.0,"scale":1.0},"parts":[],
+            r#"{"kit":{"id":"k","path":"characters/k.glb","sole":0.0,"top":1.8,"ancestry":"human","body":"male"},"parts":[],
                 "materials":[],"morph":null,
                 "glows":{"nightblade.main":"glow-crimson-oath","nightblade.off":"glow-rime-whisper",
                          "gladiator.main":"glow-hollow-star"}}"#,
