@@ -3129,6 +3129,21 @@ impl Arena {
     pub fn layout(&self) -> &Layout {
         &self.layout
     }
+    /// Whether `actor` is in the air: above the surface under it (the
+    /// floor, or a block it can stand on, ADR 0141) or rising from it. A
+    /// unit that does not exist is not.
+    pub fn airborne(&self, actor: usize) -> bool {
+        self.fighters
+            .get(actor)
+            .is_some_and(|fighter| fighter.motion().airborne_in(&self.layout))
+    }
+    /// The surface under `actor` (millimetres above the floor): the floor, or
+    /// the top of the block it stands on or will land on (ADR 0141).
+    pub fn ground_under(&self, actor: usize) -> i32 {
+        self.fighters.get(actor).map_or(0, |fighter| {
+            self.layout.ground(fighter.position, fighter.height)
+        })
+    }
     /// Swaps in an edited, already validated layout mid-round, as the map
     /// editor's live preview does. Succeeds only when every fighter still
     /// stands in walkable space; otherwise nothing changes and the caller
@@ -3144,7 +3159,7 @@ impl Arena {
             .fighters
             .iter()
             .filter(|fighter| fighter.unit.is_none() || fighter.health > 0)
-            .all(|fighter| layout.walkable(fighter.position))
+            .all(|fighter| layout.walkable_at(fighter.position, fighter.height))
         {
             return false;
         }
@@ -3263,7 +3278,8 @@ impl Arena {
             cannot_cast: fighter.auras.immunity().cannot_cast,
             silence_blocks_spell: silence_blocks(fighter, spell),
             disarm_blocks_spell: disarm_blocks(fighter, spell),
-            is_moving: fighter.height > 0 || fighter.motion.is_some(),
+            is_moving: fighter.height > self.layout.ground(fighter.position, fighter.height)
+                || fighter.motion.is_some(),
             ground: point.map(|point| ground_context(&self.layout, fighter.position, point)),
         };
         let target_ctx = target.and_then(|t| {
@@ -3617,7 +3633,7 @@ impl Arena {
             }
             let mut motion = fighter.motion();
             let gate = gates[actor];
-            if motion.carry(|at, by| behind(gate, layout.slide(at, by))) {
+            if motion.carry(&Gated { layout, gate }) {
                 moving[actor] = true;
             }
             fighter.set_motion(motion);
@@ -3649,7 +3665,7 @@ impl Arena {
                     || !(-AXIS_LIMIT..=AXIS_LIMIT).contains(&z)
                 {
                     reject(&mut events, actor, Rejection::InvalidMovement);
-                } else if self.fighters[actor].height == 0
+                } else if !self.airborne(actor)
                     && !controls.cannot_walk()
                     && !held
                     && !forced[actor]
@@ -3657,6 +3673,14 @@ impl Arena {
                     if self.walk(actor, Axes { x, z }, gates[actor]) {
                         *moved = true;
                     }
+                    events.push(ArenaEvent::Moved { actor });
+                } else if !controls.cannot_walk()
+                    && !held
+                    && !forced[actor]
+                    && self.nudge(actor, Axes { x, z }, gates[actor])
+                {
+                    // A standing jump moves while a direction is held (ADR 0141).
+                    *moved = true;
                     events.push(ArenaEvent::Moved { actor });
                 }
             }
@@ -3666,7 +3690,7 @@ impl Arena {
             if let Some(from) = fear
                 && alive
                 && !self.is_post(actor)
-                && self.fighters[actor].height == 0
+                && !self.airborne(actor)
                 && !held
                 && !forced[actor]
             {
@@ -3712,7 +3736,7 @@ impl Arena {
                 // walking.
             } else {
                 let mut motion = fighter.motion();
-                if motion.jump() {
+                if motion.jump(&self.layout) {
                     fighter.set_motion(motion);
                     moving[actor] = true;
                     events.push(ArenaEvent::Jumped { actor });
@@ -5822,10 +5846,11 @@ impl Arena {
             }
         }
 
-        // 5. Vertical motion.
+        // 5. Vertical motion: landing on the floor or on a block whose top
+        // the feet were above (ADR 0141).
         for fighter in &mut self.fighters {
             let mut motion = fighter.motion();
-            motion.fall();
+            motion.fall(&self.layout);
             fighter.set_motion(motion);
         }
         // Whatever moved a practice post this tick, it ends it on its post.
@@ -6633,7 +6658,7 @@ impl Arena {
                     }
                 };
                 let fighter = &mut self.fighters[moved];
-                put_down(fighter, to);
+                put_down(fighter, to, &self.layout);
                 if let Some(face) = face {
                     fighter.facing = face;
                 }
@@ -6658,7 +6683,7 @@ impl Arena {
                 }
                 for (who, from, to) in [(unit, mine, from), (with, from, mine)] {
                     let fighter = &mut self.fighters[who];
-                    put_down(fighter, to);
+                    put_down(fighter, to, &self.layout);
                     events.push(ArenaEvent::Displaced {
                         actor,
                         target: who,
@@ -6679,11 +6704,20 @@ impl Arena {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let walked = motion.walk_at(axes, fighter.speed_percent(), |at, by| {
-            behind(gate, layout.slide(at, by))
-        });
+        let walked = motion.walk_at(axes, fighter.speed_percent(), &Gated { layout, gate });
         fighter.set_motion(motion);
         walked
+    }
+
+    /// `actor`'s move this tick in the air after leaving the ground standing
+    /// still ([`crate::motion::Motion::nudge`]), kept within `gate`.
+    fn nudge(&mut self, actor: usize, axes: Axes, gate: Option<crate::map::Rect>) -> bool {
+        let layout = &self.layout;
+        let fighter = &mut self.fighters[actor];
+        let mut motion = fighter.motion();
+        let moved = motion.nudge(axes, fighter.speed_percent(), &Gated { layout, gate });
+        fighter.set_motion(motion);
+        moved
     }
 
     /// A match's round ends when a team is down or the clock runs out.
@@ -7520,6 +7554,22 @@ fn behind(gate: Option<crate::map::Rect>, at: Position) -> Position {
     gate.map_or(at, |region| region.nearest(at))
 }
 
+/// The layout as a body moves through it, kept [`behind`] a closed gate.
+struct Gated<'a> {
+    layout: &'a Layout,
+    gate: Option<crate::map::Rect>,
+}
+
+impl crate::motion::Terrain for Gated<'_> {
+    fn slide(&self, at: Position, by: Position, feet: i32) -> Position {
+        behind(self.gate, self.layout.slide_at(at, by, feet))
+    }
+
+    fn ground(&self, at: Position, feet: i32) -> i32 {
+        self.layout.ground(at, feet)
+    }
+}
+
 /// Whether `target` is on `actor`'s team: actor parity in a match (no
 /// `slots`), the slots' teams in a hub world, where a vacant slot is on no
 /// team (`None`).
@@ -8078,18 +8128,19 @@ struct QueuedMove {
 }
 
 /// Puts `fighter` at `to` at once (a teleport or a swap, ADR 0106): on the
-/// floor there, out of any jump and any timed move, so it may jump again
+/// highest surface there (the floor, or the block a swapped unit stood on,
+/// ADR 0141), out of any jump and any timed move, so it may jump again
 /// on the next tick (the user's requests, 2026-12-15 for Shadeslip and
-/// 2026-12-18 for every other). One still on the floor keeps a jump
+/// 2026-12-18 for every other). One still on the ground keeps a jump
 /// pressed this tick: its rise starts in this tick's fall step.
-fn put_down(fighter: &mut Combatant, to: Position) {
-    fighter.position = to;
-    fighter.momentum = Position { x: 0, z: 0 };
-    fighter.motion = None;
-    if fighter.height > 0 {
-        fighter.height = 0;
+fn put_down(fighter: &mut Combatant, to: Position, layout: &Layout) {
+    if fighter.height > layout.ground(fighter.position, fighter.height) {
         fighter.vertical_velocity = 0;
     }
+    fighter.position = to;
+    fighter.height = layout.top_at(to);
+    fighter.momentum = Position { x: 0, z: 0 };
+    fighter.motion = None;
 }
 
 /// What a [`QueuedMove`] does.
@@ -13095,6 +13146,10 @@ mod dispel_tests;
 #[cfg(test)]
 #[path = "arena_movement_tests.rs"]
 mod movement_tests;
+
+#[cfg(test)]
+#[path = "arena_ledge_tests.rs"]
+mod ledge_tests;
 
 #[cfg(test)]
 #[path = "arena_school_tests.rs"]

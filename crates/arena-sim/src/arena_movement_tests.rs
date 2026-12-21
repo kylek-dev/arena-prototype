@@ -1090,10 +1090,13 @@ fn two_sided_spells_take_an_enemy_or_a_friend() {
 /// A thin block (blocks hide nothing from sight) from `(x0, z0)` to
 /// `(x1, z1)` on the arena's floor.
 fn add_block(arena: &mut Arena, (x0, z0): (i32, i32), (x1, z1): (i32, i32)) {
-    arena.layout.blocks.push(crate::map::Rect {
-        min: Position { x: x0, z: z0 },
-        max: Position { x: x1, z: z1 },
-    });
+    arena
+        .layout
+        .blocks
+        .push(crate::map::Block::tall(crate::map::Rect {
+            min: Position { x: x0, z: z0 },
+            max: Position { x: x1, z: z1 },
+        }));
 }
 
 /// Unit 0 (facing +Z) teleports unit 1 from (0, 20 m) to the point in

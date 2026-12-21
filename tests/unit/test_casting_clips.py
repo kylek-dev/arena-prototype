@@ -1,5 +1,6 @@
 """The casting clips (ADR 0134), weapon moves (ADR 0139) and stances (ADR 0143): what the libraries hold, and that adding them leaves a kit as it was."""
 import importlib.util
+import json
 from pathlib import Path
 import struct
 import sys
@@ -17,6 +18,9 @@ spec = importlib.util.spec_from_file_location('keys', ROOT / 'scripts/blender/ca
 KEYS = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(KEYS)
 KITS = [p.parent.name for p in sorted((ROOT / k.PREBUILT).glob('*/kit.json'))]
+# A kit made from another (the undead) takes that kit's clips (character_kits.prebuilt).
+DONOR = {p.parent.name: json.loads(p.read_text()).get('clips', p.parent.name)
+         for p in (ROOT / k.PREBUILT).glob('*/kit.json')}
 
 
 def rows(document, binary, index):
@@ -43,7 +47,7 @@ class CastingClips(unittest.TestCase):
     def setUpClass(cls):
         cls.libraries, cls.tracks = {}, {}
         for kit in KITS:
-            document, buffers = q.read_asset(ROOT / k.CASTING / f'{kit}.glb')
+            document, buffers = q.read_asset(ROOT / k.CASTING / f'{DONOR[kit]}.glb')
             cls.libraries[kit] = (document, buffers[0])
             for name in k.CASTING_CLIPS:
                 cls.tracks[kit, name] = tracks(document, buffers[0], name)
@@ -73,7 +77,7 @@ class CastingClips(unittest.TestCase):
                 for key in ('translation', 'rotation'):
                     self.assertEqual(node.get(key), joints[node['name']].get(key), node['name'])
             # two kits cost the browser little: one is a small part of its body's file
-            self.assertLess((ROOT / k.CASTING / f'{kit}.glb').stat().st_size, 260_000)
+            self.assertLess((ROOT / k.CASTING / f'{DONOR[kit]}.glb').stat().st_size, 260_000)
 
     def test_clips_meet_idle_and_each_other_and_holds_close(self):
         for kit in KITS:
@@ -130,7 +134,7 @@ class CastingClips(unittest.TestCase):
             source = (ROOT / k.PREBUILT / kit / f'{kit}.glb').read_bytes()
             before, blob = k.share_textures.read_glb(source)
             after, _ = k.share_textures.read_glb(source)
-            library = k.share_textures.read_glb((ROOT / k.CASTING / f'{kit}.glb').read_bytes())
+            library = k.share_textures.read_glb((ROOT / k.CASTING / f'{DONOR[kit]}.glb').read_bytes())
             longer = k.add_clips(after, blob, *library, k.CASTING_CLIPS)
             self.assertEqual(longer[:len(blob)], blob)
             for key in before:
@@ -163,7 +167,7 @@ class CastingClips(unittest.TestCase):
     def test_a_weapon_move_ends_where_it_begins_and_its_upper_half_leaves_the_legs(self):
         legs = {'root', 'pelvis', *(f'{j}_{s}' for j in ('thigh', 'calf', 'foot', 'ball') for s in 'lr')}
         for kit in KITS:
-            document, buffers = q.read_asset(ROOT / k.WEAPONS / f'{kit}.glb')
+            document, buffers = q.read_asset(ROOT / k.WEAPONS / f'{DONOR[kit]}.glb')
             self.assertEqual(tuple(a['name'] for a in document['animations']), k.WEAPON_CLIPS)
             self.assertNotIn('meshes', document)
             names = [n['name'] for n in document['nodes']]

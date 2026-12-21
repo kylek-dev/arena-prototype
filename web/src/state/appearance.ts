@@ -22,7 +22,17 @@ export const remoteAppearances = createStore<(Appearance | null)[] | null>(null)
 export const ownLookLive = createStore(false);
 export const customizerVisible = customizing;
 export const beforeMatch = prematch;
-export const preview = createStore({ yaw: 0, zoom: 0 });
+/** The customizer's camera: turn, height angle (as the ordinary orbit's
+ * pitch: positive looks down from above) and zoom. */
+export const PREVIEW_LEVEL_PITCH = 0.08;
+/** The ordinary orbit's pitch limit (`camera::PITCH_LIMIT`). */
+export const PREVIEW_PITCH_LIMIT = 1.55;
+export const initialPreview = () => ({
+  yaw: 0,
+  pitch: PREVIEW_LEVEL_PITCH,
+  zoom: 0,
+});
+export const preview = createStore(initialPreview());
 export const appearanceSaveError = createStore("");
 
 export function onAppearances(raw: unknown) {
@@ -104,13 +114,13 @@ export function readPreview(): number[] {
   // The launcher page covers the arena; behind it the saved character waits
   // in its close-up, as it did on the old home screen, when there is one.
   const closeUp = customizerVisible.get() || (prematch.get() && characterKits.get().length > 0);
-  return [closeUp ? 1 : 0, view.yaw, view.zoom];
+  return [closeUp ? 1 : 0, view.yaw, view.zoom, view.pitch];
 }
 /** Leaves the launcher page: a fresh round with the saved look. */
 export function enterArena(reset: () => void) {
   customizing.set(false);
   prematch.set(false);
-  preview.set({ yaw: 0, zoom: 0 });
+  preview.set(initialPreview());
   reset();
 }
 /** Closes the panels and overlays a return (to the launcher page or the
@@ -120,7 +130,7 @@ export function closeOverlays() {
   pendingBinding.set(null);
   customizing.set(false);
   customLobbyVisible.set(false);
-  preview.set({ yaw: 0, zoom: 0 });
+  preview.set(initialPreview());
 }
 /** Returns to the launcher page (outside the game). */
 export function returnToLauncher() {

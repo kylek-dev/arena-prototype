@@ -23,7 +23,10 @@ rejects invalid actors, airborne actors and completed matches. Vertical integrat
 runs after commands; landing clamps height/vertical velocity to zero. Terminal
 rounds freeze physics. Reset constructs fresh state. Replay uses the same rules.
 
-Walls and pillars retain their full planar blocking footprint at every height;
+Walls and pillars retain their full planar blocking footprint at every height
+(blocks low enough to jump onto can be stood on, and a standing jump moves
+at half pace while a direction is held, since 2026-12-19:
+[ADR 0141](0141-standing-on-low-obstacles.md));
 attack range and line of sight also remain planar. This is not a general 3D
 physics or obstacle-vaulting system. Jumping does not evade Pulse or bypass cover.
 Bevy interpolates rule-owned height along with horizontal position, for both the

@@ -13,6 +13,9 @@ import {
   preview,
   readAppearance,
   readPreview,
+  initialPreview,
+  PREVIEW_PITCH_LIMIT,
+  PREVIEW_LEVEL_PITCH,
   remoteAppearances,
 } from "../../web/src/state/appearance";
 import { blocksGameplay, setPanel } from "../../web/src/state/session";
@@ -23,7 +26,7 @@ beforeEach(() => {
   characterKits.set([humanKit(), humanKit("male")]);
   appearance.set({ ...defaultAppearance });
   customizerVisible.set(false);
-  preview.set({ yaw: 0, zoom: 0 });
+  preview.set(initialPreview());
   setPanel(null);
 });
 afterEach(() => {
@@ -49,7 +52,7 @@ it("opens from the launcher's C during play and closes with Done", () => {
   const panel = screen.getByRole("complementary", { name: "Appearance" });
   expect(within(panel).queryByRole("button", { name: "Enter the arena" })).toBeNull();
   expect(blocksGameplay()).toBe(true);
-  expect(readPreview()).toEqual([1, 0, 0]);
+  expect(readPreview()).toEqual([1, 0, 0, PREVIEW_LEVEL_PITCH]);
   fireEvent.click(screen.getByRole("button", { name: "Face" }));
   fireEvent.click(screen.getByRole("button", { name: "Turn right" }));
   expect(readPreview()[2]).toBe(1);
@@ -111,7 +114,11 @@ it("shows player-facing names and updates the saved look and engine spec", () =>
   const parts = JSON.parse((readAppearance() as [number, string])[1]).parts as [string, boolean][];
   expect(parts.filter(([, shown]) => shown).map(([n]) => n)).toContain("Body_Torso");
   fireEvent.click(screen.getByRole("button", { name: "Ranger set" }));
-  expect(appearance.get().groups).toMatchObject({ torso: "Ranger", legs: "Ranger", head: "none" });
+  expect(appearance.get().groups).toMatchObject({
+    torso: "Ranger",
+    legs: "Ranger",
+    head: "none",
+  });
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(appearance.get()).toEqual(defaultAppearance);
 });
@@ -138,7 +145,10 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
   });
   choose("Facial hair colour", "Ginger");
   choose("Hair colour", "Blonde");
-  expect(appearance.get()).toMatchObject({ hairColor: "blonde", facialHairColor: "ginger" });
+  expect(appearance.get()).toMatchObject({
+    hairColor: "blonde",
+    facialHairColor: "ginger",
+  });
   const spec = JSON.parse((readAppearance() as [number, string])[1]);
   expect(spec.morphs).toEqual([
     { node: "Body_Head", weights: [1, 0] },
@@ -157,7 +167,10 @@ it("hides the facial hair picker on a body without beards", () => {
       ...male,
       id: "meshy-human-female",
       body: "female",
-      groups: { ...male.groups, beard: [{ id: "none", label: "None", nodes: [] }] },
+      groups: {
+        ...male.groups,
+        beard: [{ id: "none", label: "None", nodes: [] }],
+      },
       materials,
     },
   ]);
@@ -170,6 +183,53 @@ it("hides the facial hair picker on a body without beards", () => {
   expect(screen.queryByRole("radiogroup", { name: "Facial hair colour" })).toBeNull();
 });
 
+it("offers the undead ancestry with complexions and eye glows instead of skin tones and eye colours", () => {
+  const human = finishedKit();
+  const { Eye_Iris: _iris, ...humanMaterials } = human.materials;
+  const variants = (prefix: string, ids: string[]) =>
+    ids.map((id, i) => ({
+      id,
+      label: id[0].toUpperCase() + id.slice(1),
+      texture: i ? `characters/kits/textures/${prefix}-${id}.jpg` : null,
+    }));
+  const undead = {
+    ...human,
+    id: "meshy-undead-male",
+    ancestry: "undead",
+    materials: {
+      ...humanMaterials,
+      Skin: { variants: variants("skin", ["grave", "ashen"]) },
+      Skin_Head: {
+        follows: "Skin",
+        variants: variants("head", ["grave", "ashen"]),
+      },
+      Eyes: { variants: variants("eyes", ["grave", "ember"]) },
+    },
+    eyes: "grave",
+  };
+  characterKits.set([human, undead]);
+  appearance.set({ ...defaultAppearance, ancestry: "human" });
+  open();
+  fireEvent.click(screen.getByRole("radio", { name: "Undead" }));
+  expect(appearance.get().ancestry).toBe("undead");
+  expect(screen.queryByRole("radiogroup", { name: "Skin tone" })).toBeNull();
+  fireEvent.click(
+    within(screen.getByRole("radiogroup", { name: "Complexion" })).getByRole("radio", {
+      name: "Ashen",
+    }),
+  );
+  expect(appearance.get().variants.Skin).toBe("ashen");
+  fireEvent.click(screen.getByRole("tab", { name: "Head" }));
+  expect(screen.queryByRole("radiogroup", { name: "Eye colour" })).toBeNull();
+  fireEvent.click(
+    within(screen.getByRole("radiogroup", { name: "Eye glow" })).getByRole("radio", {
+      name: "Ember",
+    }),
+  );
+  expect(appearance.get().eyes).toBe("ember");
+  expect(screen.getByRole("radiogroup", { name: "Hairstyle" })).toBeTruthy();
+});
+
 it("dragging the preview turns the character without selecting text", () => {
   open();
   const stage = screen.getByText(/Drag to turn/).parentElement as HTMLElement;
@@ -180,6 +240,18 @@ it("dragging the preview turns the character without selecting text", () => {
   fireEvent.pointerUp(stage, { pointerId: 1 });
   fireEvent.pointerMove(stage, { clientX: 300, pointerId: 1 });
   expect(preview.get().yaw).toBeCloseTo(0.5);
+  // Dragging down tilts the camera to look down, as the ordinary orbit does;
+  // it stops at the same limit.
+  fireEvent.pointerDown(stage, { clientX: 300, clientY: 100, pointerId: 2 });
+  fireEvent.pointerMove(stage, { clientX: 300, clientY: 200, pointerId: 2 });
+  expect(preview.get().yaw).toBeCloseTo(0.5);
+  expect(preview.get().pitch).toBeCloseTo(PREVIEW_LEVEL_PITCH + 0.4);
+  expect(readPreview()[3]).toBeCloseTo(PREVIEW_LEVEL_PITCH + 0.4);
+  fireEvent.pointerMove(stage, { clientX: 300, clientY: 5000, pointerId: 2 });
+  expect(preview.get().pitch).toBe(PREVIEW_PITCH_LIMIT);
+  fireEvent.pointerMove(stage, { clientX: 300, clientY: -5000, pointerId: 2 });
+  expect(preview.get().pitch).toBe(-PREVIEW_PITCH_LIMIT);
+  fireEvent.pointerUp(stage, { pointerId: 2 });
   // The view buttons keep their normal clicks.
   expect(fireEvent.pointerDown(screen.getByRole("button", { name: "Face" }))).toBe(true);
 });
@@ -195,7 +267,9 @@ it("in a hub world the player's own fighter takes a body change at once, a match
   render(<Customizer />);
   const kits = () =>
     (
-      JSON.parse((readAppearance() as [number, string])[1]).specs as { kit: { path: string } }[]
+      JSON.parse((readAppearance() as [number, string])[1]).specs as {
+        kit: { path: string };
+      }[]
     ).map((spec) => spec.kit.path);
   expect(kits()).toEqual(["characters/kits/human-male.glb", "characters/kits/human-male.glb"]);
   fireEvent.click(

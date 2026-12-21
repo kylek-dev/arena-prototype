@@ -222,6 +222,9 @@ struct Sample {
     rotation: Quat,
     tick: u64,
     fighter: Combatant,
+    /// The surface under the fighter (millimetres above the floor): the
+    /// floor, or a block it stands on or is coming down onto (ADR 0141).
+    ground: i32,
     overstep: f32,
     dt: f32,
     /// Whether a heavy blow holds this character (ADR 0132): what its
@@ -288,8 +291,8 @@ fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
 
 /// Map the rule-owned flight onto the authored takeoff-to-landing segment.
 /// Jump root translation is removed at build time; this only poses the limbs.
-fn jump_seek(timing: Timing, fighter: &Combatant, overstep: f32) -> f32 {
-    let phase = flight_phase(fighter, overstep);
+fn jump_seek(timing: Timing, fighter: &Combatant, ground: i32, overstep: f32) -> f32 {
+    let phase = flight_phase(fighter, ground, overstep);
     let (takeoff, landing) = timing.jump;
     takeoff + (landing - takeoff) * phase
 }
@@ -308,9 +311,9 @@ fn carried_seek(from: Clip, time: f32, to: Clip, cycle: f32) -> Option<f32> {
     pose_phase(to, pose_phase(from, time, cycle)?, cycle)
 }
 
-fn flight_phase(fighter: &Combatant, overstep: f32) -> f32 {
+fn flight_phase(fighter: &Combatant, ground: i32, overstep: f32) -> f32 {
     let flight_ticks = 2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0;
-    let elapsed = if fighter.height > 0 {
+    let elapsed = if fighter.height > ground {
         (JUMP_SPEED - fighter.vertical_velocity) as f32 / GRAVITY as f32 - 1.0
             + overstep.clamp(0.0, 1.0)
     } else {
@@ -323,6 +326,11 @@ impl Controller {
     /// The fighter this character shows.
     pub(crate) fn actor(&self) -> usize {
         self.actor
+    }
+
+    /// The clip last played, for the `?debug` state.
+    pub(crate) fn clip(&self) -> Option<Clip> {
+        self.current
     }
 
     pub(crate) fn new(timing: Timing) -> Self {
@@ -463,12 +471,18 @@ impl Controller {
         } else {
             (sample.rotation.inverse() * delta).xz() / sample.dt
         };
-        let airborne = sample.fighter.height > 0 || sample.position.y > 0.01;
+        // Above what it stands on, as the rules have it or as still drawn
+        // coming down to it: on top of a block is on the ground.
+        let ground = sample.ground as f32 / 1000.0;
+        let airborne = sample.fighter.height > sample.ground || sample.position.y > ground + 0.01;
         let landed = !reset && self.was_airborne && !airborne;
         self.takeoff = !reset && airborne && (self.takeoff || !self.was_airborne);
         self.land_remaining = if reset || airborne {
             0.0
-        } else if landed {
+        } else if landed && sample.ground == 0 {
+            // Coming down on something (a bench, a counter) it stands at
+            // once, without the crouched recovery (ADR 0141, the user's
+            // request of 2026-12-19).
             LANDING_SECONDS
         } else {
             (self.land_remaining - played).max(0.0)
@@ -518,7 +532,7 @@ impl Controller {
         }
         // Start follows the first part of actual rule flight: never delay takeoff
         // or play anticipation while the rules say the player is still grounded.
-        let phase = flight_phase(&sample.fighter, sample.overstep);
+        let phase = flight_phase(&sample.fighter, sample.ground, sample.overstep);
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
         let clip = if airborne {
@@ -568,7 +582,12 @@ impl Controller {
                     (self.timing.jump.0 + (phase - TAKEOFF_SHARE).max(0.0) * flight_seconds)
                         .min(self.timing.jump.1),
                 ),
-                Clip::Jump => Some(jump_seek(self.timing, &sample.fighter, sample.overstep)),
+                Clip::Jump => Some(jump_seek(
+                    self.timing,
+                    &sample.fighter,
+                    sample.ground,
+                    sample.overstep,
+                )),
                 Clip::JumpStart => self.timing.jump_edges.map(|edges| {
                     edges.start.0
                         + (edges.start.1 - edges.start.0) * (phase / TAKEOFF_SHARE).clamp(0.0, 1.0)
@@ -605,6 +624,16 @@ fn stance_blend_ms(from: Option<Clip>, to: Clip) -> u64 {
     .min(if to.loops() { 260 } else { 200 })
 }
 
+/// `shown` (the snapshot's fighter: its casts, auras and weapon) moving as
+/// `predicted` does: where it is, its height and its fall.
+fn moved_as(mut shown: Combatant, predicted: &Combatant) -> Combatant {
+    shown.position = predicted.position;
+    shown.height = predicted.height;
+    shown.vertical_velocity = predicted.vertical_velocity;
+    shown.momentum = predicted.momentum;
+    shown
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn animate(
     time: Res<Time>,
@@ -613,6 +642,7 @@ pub(crate) fn animate(
     sheathed: Option<Res<held_weapon::Sheathed>>,
     model: Res<crate::character::CharacterModel>,
     fighters: Query<(&crate::FighterVisual, &Transform)>,
+    net: Option<Res<crate::Net>>,
     mut players: Query<(
         &mut Controller,
         &mut AnimationPlayer,
@@ -626,10 +656,22 @@ pub(crate) fn animate(
         }
     }
     let roster = practice.arena.fighters();
+    // Online, the player's own body is drawn where its prediction is
+    // (`network::Own`), a round trip and the view's delay ahead of the
+    // snapshot: it moves, jumps and lands as drawn (ADR 0141).
+    let own = net
+        .as_ref()
+        .and_then(|net| net.session.as_ref())
+        .filter(|session| !session.is_spectator())
+        .and_then(crate::network::Session::predicted);
     for (mut controller, mut player, mut transitions) in &mut players {
         let actor = controller.actor;
         let Some(fighter) = roster.get(actor).cloned() else {
             continue;
+        };
+        let fighter = match &own {
+            Some(own) if actor == 0 => moved_as(fighter, own),
+            _ => fighter,
         };
         let Some(transform) = transforms.get(actor).copied().flatten() else {
             continue;
@@ -649,6 +691,10 @@ pub(crate) fn animate(
             position: transform.translation,
             rotation: transform.rotation,
             tick,
+            ground: practice
+                .arena
+                .layout()
+                .ground(fighter.position, fighter.height),
             fighter,
             overstep,
             dt: time.delta_secs(),
@@ -779,6 +825,7 @@ mod tests {
                 .unwrap()
                 .fighters()[0]
                 .clone(),
+            ground: 0,
             overstep: 0.5,
             dt: 1.0 / 60.0,
             held: false,
@@ -1138,6 +1185,57 @@ mod tests {
         assert_eq!(QUATERNIUS_FEMALE.timing.locomotion_cycle, Some(cycle));
         assert_eq!(BASE_FEMALE.timing.locomotion_cycle, None);
         assert_eq!(BASE_MALE.timing.locomotion_cycle, None);
+    }
+
+    #[test]
+    fn standing_on_a_block_is_on_the_ground_and_landing_on_it_stands_at_once() {
+        use crate::character::QUATERNIUS_FEMALE;
+        let mut controller = Controller::new(QUATERNIUS_FEMALE.timing);
+        let on_top = |tick| {
+            let mut sample = sample(Vec3::Y * 0.9, tick);
+            sample.fighter.height = 900;
+            sample.ground = 900;
+            sample
+        };
+        // Standing on a 0.9 m block: idle, not flying.
+        assert_eq!(controller.step(on_top(10)).clip, Clip::Idle);
+        assert_eq!(controller.step(on_top(11)).clip, Clip::Idle);
+        // Coming down onto it: in the air until the rules put it on top.
+        let mut falling = sample(Vec3::Y * 1.1, 12);
+        falling.fighter.height = 1_100;
+        falling.fighter.vertical_velocity = -100;
+        falling.ground = 900;
+        assert!(matches!(
+            controller.step(falling).clip,
+            Clip::JumpStart | Clip::Jump
+        ));
+        // Landing on it: standing at once, no crouched landing.
+        assert_eq!(controller.step(on_top(13)).clip, Clip::Idle);
+        assert_eq!(controller.step(on_top(14)).clip, Clip::Idle);
+    }
+
+    #[test]
+    fn an_own_body_landed_by_its_prediction_stands_while_the_snapshot_still_falls() {
+        use crate::character::QUATERNIUS_FEMALE;
+        // The snapshot, a round trip behind, still has the player in the
+        // air over a 0.5 m seat; the prediction (where it is drawn) has it
+        // standing on the seat.
+        let mut late = sample(Vec3::Y * 0.5, 30).fighter;
+        late.height = 1_020;
+        late.vertical_velocity = -120;
+        let mut predicted = late.clone();
+        predicted.height = 500;
+        predicted.vertical_velocity = 0;
+        let body = moved_as(late.clone(), &predicted);
+        assert_eq!((body.height, body.vertical_velocity), (500, 0));
+        assert_eq!(body.health, late.health);
+        let mut controller = Controller::new(QUATERNIUS_FEMALE.timing);
+        for tick in 30..34 {
+            let mut standing = sample(Vec3::Y * 0.5, tick);
+            standing.fighter = body.clone();
+            standing.ground = 500;
+            assert_eq!(controller.step(standing).clip, Clip::Idle);
+        }
     }
 
     #[test]

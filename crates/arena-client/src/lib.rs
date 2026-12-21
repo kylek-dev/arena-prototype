@@ -2279,7 +2279,9 @@ fn present(
     practice.frames = practice.frames.saturating_add(1);
 }
 /// Close-up framing for the customization screen: in front of the player,
-/// turned by the preview yaw, with the character left of centre so the
+/// turned by the preview yaw and raised or lowered by its pitch as the
+/// ordinary orbit is (the floor shortens the boom from below), with the
+/// character left of centre so the
 /// options panel on the right does not cover it.
 fn preview_camera(
     feet: Vec3,
@@ -2290,7 +2292,9 @@ fn preview_camera(
     let (height, distance) = preview.framing();
     let focus = feet + Vec3::Y * height;
     let forward = Quat::from_rotation_y(facing) * Vec3::NEG_Z;
-    let direction = (Quat::from_rotation_y(preview.yaw) * forward + Vec3::Y * 0.08).normalize();
+    let (lift, level) = preview.pitch.sin_cos();
+    let direction =
+        (Quat::from_rotation_y(preview.yaw) * forward * level + Vec3::Y * lift).normalize();
     // Walls still shorten the boom (a starting room is small), but never
     // below arm's length of the face.
     let eye = camera::resolve_eye(focus, direction, distance, None, 0.0, obstacles);
@@ -2315,6 +2319,7 @@ fn publish(
     character: Res<character::CharacterModel>,
     cameras: Query<(&Camera, &GlobalTransform)>,
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
+    bodies: Query<&character_animation::Controller>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
     mut json: Local<String>,
     mut spells: Local<SpellsJson>,
@@ -2541,6 +2546,24 @@ fn publish(
         round_result_json(practice.arena.result()),
     );
     write_scoreboard_json(&mut json, practice.scoreboard.as_deref());
+    // Where the player stands and how it is drawn (ADR 0141): rule height
+    // and the surface under it (mm), the drawn feet (m), the clip.
+    let _ = write!(
+        json,
+        r#","feet":{{"height":{},"velocity":{},"ground":{},"predicted":{},"drawnY":{},"clip":"{:?}"}}"#,
+        player.height,
+        player.vertical_velocity,
+        practice.arena.ground_under(0),
+        net.as_ref()
+            .and_then(|net| net.session.as_ref())
+            .and_then(network::Session::predicted)
+            .map_or(-1, |own| own.height),
+        visual_positions[0].map_or(-1.0, |at| at.y),
+        bodies
+            .iter()
+            .find(|body| body.actor() == 0)
+            .and_then(character_animation::Controller::clip),
+    );
     let _ = write!(
         json,
         r#","maxRoundTicks":{},"preparationTicks":{},"tickRate":{},"camera":{{"yaw":{},"pitch":{},"distance":{}}},"character":{{"status":"{}","meshes":{},"animated":true}},"maxHealth":{},"maxResource":{},"resourceKinds":{},"pulse":{{"damage":{},"range":{},"cooldown":{}}},"spells":{{"#,
@@ -3320,6 +3343,7 @@ mod platform {
             values.get(0).as_f64(),
             values.get(1).as_f64(),
             values.get(2).as_f64(),
+            values.get(3).as_f64(),
         )
     }
     /// The editor's current map as `[revision, json]`; older shells send none.
@@ -5425,7 +5449,7 @@ mod tests {
     #[test]
     fn preview_camera_faces_the_character_and_zooms_to_the_face() {
         let feet = Vec3::new(2.0, 0.0, -3.0);
-        let mut preview = appearance::Preview::from_values(Some(1.0), Some(0.0), Some(0.0));
+        let mut preview = appearance::Preview::from_values(Some(1.0), Some(0.0), Some(0.0), None);
         let body = preview_camera(feet, 0.0, &preview, &[]);
         // Facing 0 looks down -Z, so the front view sits on -Z of the player.
         assert!(body.translation.z < feet.z - 3.0);
@@ -5438,6 +5462,17 @@ mod tests {
         preview.yaw = std::f32::consts::PI;
         let back = preview_camera(feet, 0.0, &preview, &[]);
         assert!(back.translation.z > feet.z);
+        // Pitch raises the eye above the focus to look down, or lowers it.
+        preview.yaw = 0.0;
+        let focus = feet + Vec3::Y * preview.framing().0;
+        preview.pitch = 1.0;
+        let above = preview_camera(feet, 0.0, &preview, &[]);
+        // (Zoomed to the face: a 0.95 m boom, lifted by sin 1.0 of it.)
+        assert!(above.translation.y > focus.y + 0.7 && above.forward().y < -0.5);
+        preview.pitch = -0.5;
+        let below = preview_camera(feet, 0.0, &preview, &[]);
+        assert!(below.translation.y < focus.y && below.forward().y > 0.2);
+        preview.pitch = appearance::Preview::LEVEL_PITCH;
         // A wall right in front still leaves an arm's length to the face.
         let (_, wall) = camera::solid_wall(
             Transform::from_translation(feet + Vec3::new(0.0, 1.0, -0.8))

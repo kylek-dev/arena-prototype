@@ -74,7 +74,19 @@ if [[ "${ARENA_DEBUG_SYMBOLS:-0}" != 1 ]]; then
 fi
 rm -rf web/public/pkg
 wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir web/public/pkg --out-name arena_client "target/wasm32-unknown-unknown/$profile/arena_client.wasm"
-wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir web/public/pkg --out-name arena_client_webgpu "target/webgpu/wasm32-unknown-unknown/$profile/arena_client.wasm"
+# Each build numbers its inline JS snippets in its own order, under the same
+# folder name: the WebGPU build gets its own snippets folder so neither
+# overwrites the other's (otherwise one build imports from the wrong file).
+webgpu_out="$(mktemp -d)"
+trap 'rm -rf "$webgpu_out"' EXIT
+wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir "$webgpu_out" --out-name arena_client_webgpu "target/webgpu/wasm32-unknown-unknown/$profile/arena_client.wasm"
+if [[ -d "$webgpu_out/snippets" ]]; then
+  mv "$webgpu_out/snippets" web/public/pkg/snippets-webgpu
+  # Only the module paths (`from '…'` and `from "…"`): the import object's
+  # keys must keep the names baked into the .wasm.
+  sed -i -E "s#(from )(['\"])\./snippets/#\1\2./snippets-webgpu/#g" "$webgpu_out/arena_client_webgpu.js"
+fi
+mv "$webgpu_out"/* web/public/pkg/
 python3 - <<'PY'
 import gzip, json
 from pathlib import Path

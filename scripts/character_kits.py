@@ -732,11 +732,20 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRAR
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
-        own = [entry for entry in optional if (entry[0] / glb.name).is_file()]
+        # A kit made from another (the undead from the human, scripts/undead) shares its skeleton and so its
+        # clip libraries: `clips` names the kit whose libraries it takes. The optional ones (weapon moves,
+        # stances, both hands) were made for one kit's own skeleton, so only that kit takes them.
+        donor = entry.pop('clips', identifier)
+        own = [library for library in optional if (library[0] / glb.name).is_file()]
         if own and len(own) < len(optional):                 # the game finds clips by place
             raise ValueError(f'{identifier}: it has some of the optional clip libraries')
-        with_clips = [*libraries, *own]
-        ship_glb(glb, out / glb.name, [(folder / glb.name, clips) for folder, clips in with_clips])
+        with_clips = [(folder / f'{donor}.glb', clips) for folder, clips in libraries]
+        with_clips += [(folder / glb.name, clips) for folder, clips in own]
+        ship_glb(glb, out / glb.name, with_clips)
+        # Its texture variants (complexions, eye colours) ship beside the shared ones.
+        for image in sorted(manifest.parent.glob('textures/*')):
+            (out / 'textures').mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image, out / 'textures' / image.name)
         # Every kit is drawn at the one shared scale (ADR 0040).
         entries.append({**entry, 'scale': SCALE})
     return entries
@@ -748,7 +757,7 @@ def prepare(directory, texture_processor=kit_png, iris_processor=iris_png, kits=
     out = directory / DIRECTORY
     textures = out / 'textures'
     textures.mkdir(parents=True, exist_ok=True)
-    for stale in list(out.glob('*.glb')) + list(textures.glob('*.png')):
+    for stale in list(out.glob('*.glb')) + list(textures.glob('*.png')) + list(textures.glob('*.jpg')):
         stale.unlink()
     if not any(available(k) for k in kits):                 # finished kits only: no Quaternius sources needed
         return prebuilt(out, prebuilt_path)

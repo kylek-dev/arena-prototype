@@ -17,6 +17,10 @@ pub const MAX_TEAM: usize = 3;
 /// tick of movement, so bodies cross between floor and room without ever
 /// leaving both.
 const ROOM_OVERLAP: i32 = 1_000;
+/// How near a body's centre must be to a block to stand on it: half its
+/// radius, so a body never hangs in the air beside what it stands on
+/// (ADR 0141). Nearer than its radius, a block is still in its way.
+pub const FOOTING: i32 = BODY_RADIUS / 2;
 /// Grid step for validation sampling (reachability and visibility).
 const SAMPLE: i32 = 500;
 
@@ -205,8 +209,33 @@ pub struct Layout {
     pub areas: Vec<Rect>,
     /// Rectangular obstacles standing in the walkable space (counters,
     /// stalls, a well): bodies slide along their faces and round their
-    /// corners, as round pillars. They don't block sight.
-    pub blocks: Vec<Rect>,
+    /// corners, as round pillars. They don't block sight. A body whose feet
+    /// are at or above a block's top passes over it and can stand on it
+    /// ([ADR 0141](../../../docs/decisions/0141-standing-on-low-obstacles.md)).
+    pub blocks: Vec<Block>,
+}
+
+/// A rectangular obstacle and how high it stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Block {
+    pub rect: Rect,
+    /// Millimetres above the floor: feet at or above it pass over the block
+    /// and stand on it; lower feet are stopped by it.
+    pub top: i32,
+}
+impl Block {
+    /// A block nothing can jump onto (taller than any jump).
+    pub const fn tall(rect: Rect) -> Self {
+        Self {
+            rect,
+            top: i32::MAX,
+        }
+    }
+
+    /// Whether it stops a body whose feet are at `feet` near `p`.
+    fn stops(self, p: Position, feet: i32) -> bool {
+        self.top > feet && self.rect.near(p, BODY_RADIUS)
+    }
 }
 
 /// Axis-aligned rectangle by corners.
@@ -451,25 +480,56 @@ impl Layout {
         self.regions_iter().collect()
     }
 
-    /// Whether a body centred at `p` fits in the walkable space, clear of pillars.
+    /// Whether a body centred at `p` fits in the walkable space, clear of
+    /// pillars and of every block: standing on the floor there.
     pub fn walkable(&self, p: Position) -> bool {
-        self.regions_iter().any(|region| region.contains(p)) && !self.blocked(p)
+        self.walkable_at(p, 0)
     }
 
-    fn blocked(&self, p: Position) -> bool {
+    /// [`Self::walkable`] for a body whose feet are `feet` above the floor:
+    /// blocks it is above do not stop it.
+    pub fn walkable_at(&self, p: Position, feet: i32) -> bool {
+        self.regions_iter().any(|region| region.contains(p)) && !self.blocked(p, feet)
+    }
+
+    fn blocked(&self, p: Position, feet: i32) -> bool {
         self.pillars
             .iter()
             .any(|pillar| pillar.contains(p, BODY_RADIUS))
-            || self.blocks.iter().any(|block| block.near(p, BODY_RADIUS))
+            || self.blocks.iter().any(|block| block.stops(p, feet))
+    }
+
+    /// The surface a body centred at `p` with its feet `feet` above the
+    /// floor stands on, or would land on: the highest top at or below its
+    /// feet among the blocks within [`FOOTING`] of its centre, or the floor
+    /// (0).
+    pub fn ground(&self, p: Position, feet: i32) -> i32 {
+        self.blocks
+            .iter()
+            .filter(|block| block.top <= feet && block.rect.near(p, FOOTING))
+            .map(|block| block.top)
+            .fold(0, i32::max)
+    }
+
+    /// The highest surface at `p`: where a body put down there (a teleport,
+    /// a swap) stands.
+    pub fn top_at(&self, p: Position) -> i32 {
+        self.ground(p, i32::MAX - 1)
     }
 
     /// Moves one axis at a time; each axis goes as far toward its target as
     /// any region containing the body allows. A pillar the step runs into
     /// pushes the body back out to its surface, so it slides along faces and
     /// around corners. If that leaves the body wedged (against a wall or a
-    /// second pillar), pillars veto each axis instead. The same footprint
-    /// applies in the air: jumping cannot bypass cover.
-    pub fn slide(&self, mut p: Position, delta: Position) -> Position {
+    /// second pillar), pillars veto each axis instead. Walls and pillars stop
+    /// it at every height: jumping cannot bypass cover. A body on the floor.
+    pub fn slide(&self, p: Position, delta: Position) -> Position {
+        self.slide_at(p, delta, 0)
+    }
+
+    /// [`Self::slide`] for a body whose feet are `feet` above the floor: it
+    /// passes over the blocks whose tops are at or below its feet (ADR 0141).
+    pub fn slide_at(&self, mut p: Position, delta: Position, feet: i32) -> Position {
         let reach = |p: Position, target: i32, along_x: bool| {
             let coord = |q: Position| if along_x { q.x } else { q.z };
             let start = coord(p);
@@ -495,8 +555,8 @@ impl Layout {
             }
         }
         for block in &self.blocks {
-            if block.near(target, BODY_RADIUS) {
-                target = block.push_out(target, BODY_RADIUS);
+            if block.stops(target, feet) {
+                target = block.rect.push_out(target, BODY_RADIUS);
             }
         }
         // Sliding never outruns the requested step: trim millimetre rounding.
@@ -509,21 +569,21 @@ impl Layout {
                 z: p.z + (i64::from(target.z - p.z) * want / have) as i32,
             };
         }
-        if self.walkable(target) {
+        if self.walkable_at(target, feet) {
             return target;
         }
         let next = Position {
             x: reach(p, p.x + delta.x, true),
             z: p.z,
         };
-        if !self.blocked(next) {
+        if !self.blocked(next, feet) {
             p = next;
         }
         let next = Position {
             x: p.x,
             z: reach(p, p.z + delta.z, false),
         };
-        if !self.blocked(next) {
+        if !self.blocked(next, feet) {
             p = next;
         }
         p
@@ -774,7 +834,7 @@ impl Layout {
                 }
             }
             let lookout = self.lookout(room);
-            if self.blocked(lookout) {
+            if self.blocked(lookout, 0) {
                 errors.push(format!("A pillar blocks room {n}'s opening."));
             }
         }
@@ -1208,14 +1268,24 @@ mod tests {
                 // The room.
                 rect(15_000, -12_000, 28_000, -3_500),
             ],
-            blocks: vec![rect(17_000, -10_000, 26_000, -9_200)],
+            blocks: vec![Block::tall(rect(17_000, -10_000, 26_000, -9_200))],
             ..Layout::default()
         }
     }
 
-    fn walk(layout: &Layout, mut at: Position, step: Position, ticks: u32) -> Position {
+    fn walk(layout: &Layout, at: Position, step: Position, ticks: u32) -> Position {
+        walk_at(layout, at, step, ticks, 0)
+    }
+
+    fn walk_at(
+        layout: &Layout,
+        mut at: Position,
+        step: Position,
+        ticks: u32,
+        feet: i32,
+    ) -> Position {
         for _ in 0..ticks {
-            at = layout.slide(at, step);
+            at = layout.slide_at(at, step, feet);
         }
         at
     }
@@ -1295,7 +1365,7 @@ mod tests {
     #[test]
     fn bodies_slide_along_blocks_and_round_their_corners() {
         let town = town();
-        let block = town.blocks[0];
+        let block = town.blocks[0].rect;
         // Walking into the counter's face at a slant keeps the sideways part.
         let start = Position {
             x: 20_000,
@@ -1324,6 +1394,72 @@ mod tests {
         );
         assert!(!block.near(pressed, BODY_RADIUS - 1), "{pressed:?}");
         assert!(pressed.z > -9_200, "back on the street side: {pressed:?}");
+    }
+
+    #[test]
+    fn feet_above_a_blocks_top_pass_over_it_and_stand_on_it() {
+        let mut town = town();
+        // A crate 900 mm tall inside the doorway's room, in front of the
+        // counter; the counter stays tall.
+        let low = Rect {
+            min: Position {
+                x: 21_000,
+                z: -6_000,
+            },
+            max: Position {
+                x: 22_000,
+                z: -5_000,
+            },
+        };
+        town.blocks.push(Block {
+            rect: low,
+            top: 900,
+        });
+        let before = Position {
+            x: 21_500,
+            z: -3_000,
+        };
+        let step = Position { x: 0, z: -240 };
+        // On the floor, and still below its top, it stops a body.
+        for feet in [0, 899] {
+            let at = walk_at(&town, before, step, 20, feet);
+            assert!(!low.near(at, BODY_RADIUS - 1), "feet {feet}: {at:?}");
+        }
+        // At or above its top the body walks over it.
+        let over = walk_at(&town, before, step, 20, 900);
+        assert!(over.z < -6_000 + BODY_RADIUS, "{over:?}");
+        // Standing on it: its top is the ground there, for feet at or above
+        // it; lower feet (beside it) have the floor.
+        let on = Position {
+            x: 21_500,
+            z: -5_500,
+        };
+        assert_eq!(town.ground(on, 900), 900);
+        assert_eq!(town.ground(on, 1_300), 900);
+        assert_eq!(town.ground(on, 899), 0);
+        assert_eq!(town.top_at(on), 900);
+        // A centre a little past its edge still stands on it; farther out
+        // (though the body still overlaps it) is over the floor.
+        let edge = Position {
+            x: 21_500,
+            z: -5_000 + FOOTING,
+        };
+        assert_eq!(town.ground(edge, 900), 900);
+        let clear = Position {
+            x: 21_500,
+            z: -5_000 + FOOTING + 1,
+        };
+        assert_eq!(town.ground(clear, 900), 0);
+        // On the floor nothing stands it there, and a tall block is never
+        // a surface.
+        assert!(!town.walkable(on));
+        assert!(town.walkable_at(on, 900));
+        let counter = Position {
+            x: 21_000,
+            z: -9_600,
+        };
+        assert_eq!(town.top_at(counter), 0);
+        assert!(!town.walkable_at(counter, i32::MAX - 1));
     }
 
     #[test]

@@ -22,6 +22,8 @@ export interface MaterialVariant {
 export interface KitMaterial {
   tint?: "skin" | "hair" | "facialHair" | "eyes";
   variants?: MaterialVariant[];
+  /** Another material whose chosen variant this one's follows, by id (the undead head's skin follows the body's). */
+  follows?: string;
 }
 export interface Kit {
   id: string;
@@ -332,7 +334,11 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
             : material.tint === "eyes"
               ? swatch(eyeColors, appearance.eyes, kit.eyes)
               : ([1, 1, 1] as Rgb),
-    texture: chosenVariant(kit, appearance, name)?.texture ?? null,
+    texture: material.follows
+      ? (material.variants?.find(
+          (v) => v.id === chosenVariant(kit, appearance, material.follows!)?.id,
+        )?.texture ?? null)
+      : (chosenVariant(kit, appearance, name)?.texture ?? null),
   }));
   return {
     kit: { id: kit.id, path: kit.path, sole: kit.sole, scale: kit.scale },
@@ -344,6 +350,10 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
 }
 
 /** A kit's tinted iris means its eye colours are the shared swatches, not textures. */
+/** A kit whose skin takes the shared skin tones (the undead's complexions are textures instead). */
+export const tintsSkin = (kit: Kit) =>
+  Object.values(kit.materials).some((material) => material.tint === "skin");
+
 export const tintsEyes = (kit: Kit) =>
   Object.values(kit.materials).some((material) => material.tint === "eyes");
 

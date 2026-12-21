@@ -188,10 +188,10 @@ flicker.
   - `solids`: camera boxes;
   - `anchors`: NPC and interaction points with a facing.
 - **The town plan.** `build_town_plan.py` places every plan as the client places its model (`buildings.json`; `centre` places street furniture by its middle), adds `assets/hub/town.json`'s streets and squares, and writes:
-  - `crates/arena-sim/src/hub_plan.rs`: the rules' walkable areas and blocks;
+  - `crates/arena-sim/src/hub_plan.rs`: the rules' walkable areas and blocks, each with its top: a solid's own, a furniture block's measured from its model by `block_heights.py` (run it alone to list them), or too tall for a building's whole footprint ([ADR 0141](../../docs/decisions/0141-standing-on-low-obstacles.md));
   - `assets/hub/anchors.json`.
 - **Checks.** It refuses a doorway that doesn't reach 1.2 m into its room and a street, and two buildings whose solids overlap in plan.
-- **When to rerun it:** after moving a building or changing a plan. Then rebuild the world server: clients compare the map's digest.
+- **When to rerun it:** after moving a building, changing a plan or rebuilding a model with blocks. Then rebuild the world server: clients compare the map's digest.
 
 ### Shared textures ([ADR 0082](../../docs/decisions/0082-hub-models-share-textures.md))
 
