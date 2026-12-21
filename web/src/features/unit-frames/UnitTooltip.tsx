@@ -1,3 +1,4 @@
+import { unitClassName } from "../../domain/classes";
 import { resolveUnit } from "../../domain/units/tags";
 import { barText } from "../../domain/units/bar-text";
 import { absorbTotal } from "../../domain/units/auras";
@@ -41,6 +42,7 @@ export function UnitTooltip() {
     !!failed;
   if (!mode.layout && (!unit || suppressed)) return null;
   if (!unit) return null;
+  const className = unitClassName(unit.classId);
   return (
     <Placed
       id="unitTooltip"
@@ -57,6 +59,8 @@ export function UnitTooltip() {
         <TooltipCard
           title={unit.name}
           facts={[
+            // What the unit plays, when the engine names its class.
+            ...(className ? [{ label: "Class", value: className }] : []),
             { label: "Health", value: barText(unit.health, unit.maxHealth, textStyle) },
             // What its shields absorb before health (ADR 0103), if any.
             ...(absorbTotal(unit.auras) > 0

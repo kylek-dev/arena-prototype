@@ -59,6 +59,17 @@ export function classLabel(row: Pick<ClassRow, "id" | "name">) {
   return row.id === TEST_CLASS ? "Test kit" : row.name;
 }
 
+/** The class name a unit's frame and tooltip show for data id `id` (the
+ * data's `name`, as the picker labels it), or `null` when the engine names
+ * no class or the table has none by that id. */
+export function unitClassName(
+  id: string | null | undefined,
+  classes: readonly ClassRow[] = CLASSES,
+): string | null {
+  const row = classById(id, classes);
+  return row ? classLabel(row) : null;
+}
+
 /** A resource's name as players read it: `LifeEssence` → `Life Essence`. */
 export function resourceLabel(id: string) {
   return id.replace(/([a-z])([A-Z])/g, "$1 $2");

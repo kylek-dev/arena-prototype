@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { SPELLS } from "../../web/src/domain/abilities/catalog";
 import { defaultConfig, initial, validateConfig } from "../../web/src/domain/preferences/schema";
 import { alertControl, type Aura } from "../../web/src/domain/units/auras";
 import { ControlAlert } from "../../web/src/features/auras/ControlAlert";
@@ -86,6 +87,24 @@ it("stays away while the player is down, spectating, or has turned it off or lim
   act(() => updateConfig((c) => ({ ...c, controlAlert: { ...c.controlAlert, enabled: false } })));
   expect(alert()).toBeNull();
   expect(alertControl([stun], { enabled: false, scope: "all" })).toBeNull();
+});
+
+it("shows the controlling spell's own painted icon, in the icon box", () => {
+  // A stun and a root from spells that both have painted icons: the
+  // alert's one image is the stun's (the control it names).
+  hold([
+    { ...root, spell: "pinned_shadows" },
+    { ...stun, spell: "skull_ringer" },
+  ]);
+  const images = alert()!.querySelectorAll("img");
+  expect(images).toHaveLength(1);
+  const icon = alert()!.querySelector(".control-alert-icon > img.spell-icon");
+  expect(icon).not.toBeNull();
+  expect(icon!.getAttribute("src")).toBe(SPELLS.skull_ringer.icon!.x1);
+  expect(SPELLS.skull_ringer.icon!.x1).toContain("skull-ringer-128");
+  // auras.css sizes it as the 44 px box's own child (`.control-alert-icon
+  // .spell-icon`, square, object-fit cover); vitest loads no CSS, so the
+  // drawn size is checked in the browser.
 });
 
 it("shows a sample while the layout is edited", () => {

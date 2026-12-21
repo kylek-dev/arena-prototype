@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { Frames } from "../../web/src/features/unit-frames/Frames";
 import { UnitTooltip } from "../../web/src/features/unit-frames/UnitTooltip";
+import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
+import { unitClassName } from "../../web/src/domain/classes";
 import { LayoutSettings } from "../../web/src/features/layout-editor/LayoutSettings";
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import { hoveredFrame, installUnitHover } from "../../web/src/runtime/unit-hover";
@@ -183,4 +185,42 @@ it("only publishes unpressed canvas coordinates and clears on exit, blur, escape
   move();
   expect(hover.read()).toEqual([]);
   canvas.remove();
+});
+
+it("names each unit's class beside its name on every frame, and in the tooltip", () => {
+  expect(unitClassName("nightblade")).toBe("Nightblade");
+  expect(unitClassName("test")).toBe("Test kit");
+  expect(unitClassName(undefined)).toBeNull();
+  expect(unitClassName("no_such_class")).toBeNull();
+  const unit = (classId?: string) => ({
+    id: "practice-actor-2",
+    name: "Kestrel#4821",
+    health: 30_000,
+    maxHealth: 30_000,
+    ...(classId ? { classId } : {}),
+  });
+  const roles = ["player", "target", "focus", "teammate", "opponent"] as const;
+  for (const role of roles) {
+    const { container, unmount } = render(<UnitFrame role={role} unit={unit("gladiator")} />);
+    const name = container.querySelector(".unit-heading .unit-name")!;
+    expect(name.querySelector("strong")?.textContent).toBe("Kestrel#4821");
+    expect(name.querySelector(".unit-class")?.textContent).toBe("Gladiator");
+    unmount();
+  }
+  // No class named (an older engine, a layout sample): no empty suffix.
+  const { container } = render(<UnitFrame role="target" unit={unit()} />);
+  expect(container.querySelector(".unit-class")).toBeNull();
+  cleanup();
+  render(<UnitTooltip />);
+  act(() =>
+    engine.set(
+      snapshot({
+        hoveredUnit: "Opponent1",
+        target: { ...snapshot().target, classId: "plaguedoctor" },
+      }),
+    ),
+  );
+  const tooltip = screen.getByRole("tooltip");
+  expect(within(tooltip).getByText("Class")).toBeTruthy();
+  expect(within(tooltip).getByText("PlagueDoctor")).toBeTruthy();
 });

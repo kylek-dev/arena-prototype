@@ -14,7 +14,7 @@ import {
   spendMark,
   thresholdMark,
 } from "../../domain/units/second-resource";
-import { resourceLabel } from "../../domain/classes";
+import { resourceLabel, unitClassName } from "../../domain/classes";
 import { useConfigSelector } from "../../state/config";
 import { SPELLS } from "../../domain/abilities/catalog";
 import {
@@ -103,6 +103,9 @@ export function UnitFrame({
   const frame = useRef<HTMLElement>(null);
   const art = useFrameArt(frame, !portrait, !!second);
   const tickRate = useStore(engine, (s) => s?.tickRate ?? 30);
+  // The unit's class beside its name (the playtest of 2026-12-21: frames
+  // named players but not what they play).
+  const className = unitClassName(unit?.classId);
   // The most severe crowd control holding the unit shows in its portrait
   // (ADR 0064), over a lockout.
   const control = unit?.disconnected ? null : priorityControl(unit?.auras);
@@ -164,6 +167,7 @@ export function UnitFrame({
       <div className="unit-heading">
         <span className="unit-name">
           <strong title={unit?.name}>{unit?.name ?? "—"}</strong>
+          {className && <span className="unit-class">{className}</span>}
         </span>
         {!portrait && badge}
       </div>
