@@ -3106,6 +3106,12 @@ sword of the Gladiator slice, held in the finished kit's right-hand socket.
   textures, 0.67 MB).
 - **Tools:** Blender 5.3 and Python. Anthropic Claude (Claude Code) wrote the
   pipeline and this entry. AI assistance does not establish exclusive rights.
+- **Glow part marked** on 2026-12-21 (ADR 0150, amended) by
+  `scripts/weapons/mark_glow.py` in headless Blender 5.3: the whole blade, from
+  the crossguard's top to the tip (1,369 of the 5,000 triangles), split off as
+  the root's child node `Glow` with the same material. No face copied or moved;
+  the textures are the same bytes; normals within 0.0015 of before (Blender's
+  glTF round trip). Anthropic Claude Opus 5.5 (Claude Code) did the marking.
 
 The user reviewed it in the browser, held and sheathed, and accepted it on
 2026-11-25.
@@ -3131,6 +3137,13 @@ curved dagger, held as a pair (the same model in both hands' sockets).
 - **Tools:** Blender 5.3 and Python. Anthropic Claude Opus 5.5 (Claude Code) did
   the reduction, wrote the placing script and this entry. AI assistance does not
   establish exclusive rights.
+- **Glow part marked** on 2026-12-21 (ADR 0150, amended) by
+  `scripts/weapons/mark_glow.py` in headless Blender 5.3: the whole curved blade,
+  from the guard's hub to the tip, its crescent base between the guard's horns
+  included and the horns left out (690 of the 5,000 triangles), split off as the
+  root's child node `Glow` with the same material. No face copied or moved; the
+  textures are the same bytes; normals within 0.0003 of before. Anthropic Claude
+  Opus 5.5 (Claude Code) did the marking.
 
 The user accepted the reduced model beside the original on 2026-12-18, and the
 same day in the game, asking only that the sheathed pair sit closer to the back.
@@ -3263,6 +3276,8 @@ Screenshot-driven presentation follow-up: with the same coding assistance, added
 
 Further user review found that first HDR revision too dark and without a body halo. The correction restores brighter lighting with explicit exposure/Reinhard mapping, raises cloned crystal emission above the bloom threshold and adds original procedural vertex-alpha halo discs and mathematical orbiting sparks in `weapons.rs`. Same OpenAI coding assistance and original-code MIT terms; no external textures, assets, shader services, motion captures or source-GLB edits. Human rendered review of the correction is pending.
 
+Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the staff's head, `Primary six sided power crystal`, to `Glow.Primary six sided power crystal` in the shipped copy (`GLOW_PARTS`); the crown, talons, filaments and motes are left out. Only the node's name changes; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the part.
+
 ## Verdant Eclipse Blender model (2026-11-07)
 
 Runtime palette follow-up: purple, yellow, red and blue variants are authored in `crates/arena-client/src/weapons.rs` with the same OpenAI coding assistance, without new external imagery or generated assets. A random matching pair is chosen per page load; cloned game materials tint energy and jade inlays and match the light/fallback effects. The Blender GLB remains unchanged, with the same provenance and pending binary publication/license confirmation below. Human browser review of the four palettes is pending.
@@ -3270,6 +3285,8 @@ Runtime palette follow-up: purple, yellow, red and blue variants are authored in
 `assets/Verdant Eclipse.glb`: original procedural Blender geometry and shader materials, authored through OpenAI GPT-6.1 Sol assistance and exported to GLB by the user. Prompt: “a glowing green sword that looks legendary and like a warglaive, wielded from the middle with a blade on each end.” No external reference image, downloaded model, texture, proprietary game asset, or paid generation service was used for this design. Blender 5.3.0 Release Candidate was used. Human edits beyond exporting/saving the GLB are not known. No source URL or third-party attribution requirements apply to the authored geometry; AI assistance does not establish exclusive rights. A separate license for this binary asset has not been confirmed; local prototype integration is requested, and publication/licensing must be confirmed before redistribution. Existing code licensing is unchanged.
 
 The source GLB includes the original cube scene and the presentation backdrop. `scripts/prepare_weapon.py` generates `web/public/assets/weapons/verdant-eclipse.glb` with only weapon nodes reachable from its sole scene, retaining binary mesh data and the original emissive materials unchanged. The source is never overwritten. The client rotates the exported XZ blade plane to its back-mount plane and scales the 9.3-unit span to 2.16 m before the existing 0.9 mount scale. Two copies replace the procedural back glaives when ready; loading failures retain procedural visuals. Blender's compositor glow does not export in GLB; the game uses its emissive materials and existing green light spill, without adding bloom. Human browser review is pending.
+
+Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the nodes of both blades in the shipped copy to `Glow.<name>` (`GLOW_PARTS`): `Dawn/Dusk swept blade` and the jade faces, emerald channels, energy filaments and sigils laid on them; the armoured roots and socket emeralds at the grip are left out. Only node names change; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the parts.
 
 ## Arena textures (2026-11-14)
 

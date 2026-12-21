@@ -1,7 +1,8 @@
 //! Weapon glows in the visuals registry (ADR 0150): `[glows.<id>]`, how an
-//! enchanted blade shines and what trails behind it, and `[blades]`, where
-//! the blade of each weapon model begins and ends. Checked and resolved
-//! with the rest of `visuals.toml`; `weapon_glow` draws them. Which glow a
+//! enchanted blade shines and what trails behind it. Checked and resolved
+//! with the rest of `visuals.toml`; `weapon_glow` draws them over the part
+//! each weapon model marks as its `Glow`, so nothing here says where a
+//! blade is. Which glow a
 //! player owns and wears is the economy's (its catalogue names the same
 //! ids); nothing here is a rule.
 use std::collections::BTreeMap;
@@ -9,7 +10,7 @@ use std::collections::BTreeMap;
 use bevy::math::Vec3;
 use serde::Deserialize;
 
-use super::fx_data::{self, EmitterFile, FxTint, Kind, pair, range};
+use super::fx_data::{self, EmitterFile, FxTint, Kind, range};
 use super::registry::PATH;
 use crate::palette;
 
@@ -20,8 +21,6 @@ const MAX_HALO_WIDTH: f32 = 0.2;
 const MAX_PULSES: f32 = 8.0;
 const MAX_FLOW: f32 = 10.0;
 const MAX_TRAIL_SPEED: f32 = 50.0;
-/// The longest blade a model may name (m).
-const MAX_BLADE: f32 = 3.0;
 
 /// A glow as written.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -99,21 +98,10 @@ pub(crate) struct Glow {
     pub trail_speed: f32,
 }
 
-/// Where a model's blade begins (at the guard) and ends (its tip), in
-/// metres up the model, which is built in the hand socket's frame.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct BladeFile {
-    pub blade: [f32; 2],
-}
-
-/// Checks every glow and blade; `held` are the models some class holds,
-/// each of which must say where its blade is.
+/// Checks every glow.
 pub(crate) fn check(
     glows: &BTreeMap<String, GlowFile>,
-    blades: &BTreeMap<String, BladeFile>,
     emitters: &BTreeMap<String, EmitterFile>,
-    held: &[&str],
     errors: &mut Vec<String>,
 ) {
     for (id, glow) in glows {
@@ -191,32 +179,6 @@ pub(crate) fn check(
                     super::blades::LONGEST
                 ));
             }
-        }
-    }
-    for (model, blade) in blades {
-        pair(
-            errors,
-            &format!("blades.\"{model}\".blade"),
-            blade.blade,
-            -MAX_BLADE,
-            MAX_BLADE,
-        );
-        if blade.blade[1] - blade.blade[0] < 0.05 {
-            errors.push(format!(
-                "{PATH}: `blades.\"{model}\".blade` is shorter than 5 cm"
-            ));
-        }
-        if !held.contains(&model.as_str()) {
-            errors.push(format!(
-                "{PATH}: `blades.\"{model}\"` is a model no class holds"
-            ));
-        }
-    }
-    for model in held {
-        if !blades.contains_key(*model) {
-            errors.push(format!(
-                "{PATH}: `{model}` is held but `blades` does not say where its blade is"
-            ));
         }
     }
 }

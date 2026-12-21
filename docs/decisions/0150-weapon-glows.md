@@ -1,6 +1,6 @@
 # ADR 0150: Weapon glows
 
-Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow.
+Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below).
 
 ## Context
 
@@ -12,17 +12,16 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 
 ### The look
 
-- **Drawn again over the weapon, the way Shade is.** Each mesh of a held weapon gets two more draws in the custom glow material (`crates/arena-client/src/weapon_glow.rs`, `weapon_glow.wesl`). Both draw only the blade part: triangles past the guard, from a data range per weapon model.
+- **Drawn again over the weapon, the way Shade is.** Each mesh of a held weapon's glowing part gets two more draws in the custom glow material (`crates/arena-client/src/weapon_glow.rs`, `weapon_glow.wesl`). The part is the one the weapon model marks as its `Glow` (amended 2026-12-21, below), all of it; nothing is cut away.
   - **A shell** 1.5 mm out along the smoothed normals. It covers the steel with the glow's colour, lightest along both cutting edges and the silhouette. The edge line is torn by noise and broken in places, not an even glass rim, and the light creeps up the blade.
   - **A halo** pushed out a few centimetres and tapered to the tip. It is soft at the silhouette and breaks into drifting smoke.
   - Both use premultiplied alpha with real cover, so they read on the pale floor (the spell-vfx taste rule). Both are cheap: no shadows, no prepass, and one material per glow and pass, shared by everyone.
-- **A trail while the blade moves.** The weapon's heel and tip are recorded while the tip moves faster than a data speed. They feed the same wake ribbons that blade swings and spells use (ADR 0144, `spell_vfx/fx/wake.rs`), scaled by the blade's length. A glow names its trail emitters, usually a dark smoke under a thin line of its own light. A still weapon has no trail.
+- **A trail while the blade moves.** The glowing part's heel and tip are recorded while the tip moves faster than a data speed. They feed the same wake ribbons that blade swings and spells use (ADR 0144, `spell_vfx/fx/wake.rs`), scaled by the blade's length. A glow names its trail emitters, usually a dark smoke under a thin line of its own light. A still weapon has no trail.
 - **Seen in both builds.** The shader uses only what WebGL2 has. It was filmed on the GL backend natively; neither browser build has been looked at yet.
-- **Every number is data.** The looks are `[glows.<id>]` in `assets/data/visuals.toml`, beside the emitters their trails use. That file holds the colour swatches (from `docs/palette.json`), the brightness of body, edge, rim and halo, the halo's width in metres, cover, how torn the edge is, flow, pulse, trail emitters and speed. The blade range of each weapon model is in `[blades]`. The registry checks all of it when it loads:
+- **Every number is data.** The looks are `[glows.<id>]` in `assets/data/visuals.toml`, beside the emitters their trails use. That file holds the colour swatches (from `docs/palette.json`), the brightness of body, edge, rim and halo, the halo's width in metres, cover, how torn the edge is, flow, pulse, trail emitters and speed. Where it glows is not data there: it is the weapon model's `Glow` part. The registry checks all of it when it loads:
   - swatches exist;
   - values are in range;
-  - trail emitters are ribbons that die within the wake's life;
-  - every held weapon has a blade range.
+  - trail emitters are ribbons that die within the wake's life.
   The VFX lab reloads the file while it runs, natively.
 
 ### The four samples
@@ -64,9 +63,27 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 3. **One glow per weapon**, as built: each hand of each class wears its own.
 4. **Legendaries can be crafted**, at 60, 160, 480 and 1,600 Materials from uncommon to legendary.
 
+## Amendment (2026-12-21): every weapon marks the part that glows
+
+In the game the glow did not cover the whole blade: it was cut at a guard height per weapon (`[blades]` in `visuals.toml`) and faded in over the first tenth above it. The user does not want the blade worked out at all. Their decision, the pattern for every weapon from now on:
+
+- **Every weapon model marks the part that glows as its own named part.** For a blade that is the whole blade, tip to guard. A staff marks the part that shows where to glow: its head, crystal or the like, judged per staff.
+- **The glow draws exactly that part**, all of it, and nothing else. There is no guard height and no calculation of where the blade is.
+
+The convention:
+
+- The glowing part is one or more mesh nodes named **`Glow`**, or **`Glow.<anything>`** (Blender numbers a second one `Glow.001`; a part renamed from a multi-part export keeps its description, `Glow.Dawn swept blade`). It is a child of the weapon's root node (in a flat export, one of its roots), keeps the weapon's own material and is drawn as ordinary steel: the weapon looks the same without a glow.
+- **Finished weapons** (`assets/weapons/<id>/<id>.glb`) are marked by `scripts/weapons/mark_glow.py` in headless Blender, by a rule per weapon chosen once while preparing the asset: the faces above the guard joined to the tip's, with the blade's steep foot down into the guard. They are split off, not copied: no face is drawn twice, no vertex moves, the root, origin and material are unchanged, and the textures are the same bytes. Normals are rewritten by Blender's glTF round trip to within 0.0015 (under 0.1°). Marked so: the Gladiator greatsword (the blade from the crossguard's top to the tip, 1,369 of 5,000 triangles) and the Moonlit Voidblade (the curved blade from the guard's hub to the tip, its crescent base between the guard's horns included, 690 of 5,000).
+- **Weapons built from multi-part exports** rename their glowing nodes in `scripts/prepare_weapon.py` (`GLOW_PARTS`), leaving the sources untouched: Verdant Eclipse's two blades whole, with the jade faces, emerald channels, filaments and sigils laid on them; Aetherthorn's six-sided power crystal. Neither is held in a hand today (both are back-mounted cosmetics), so neither is drawn with a glow yet.
+- **The client measures the marked part, not the weapon.** Its vertices' place along the part (0 at the end nearer the grip, 1 at the tip) comes from the part's own extent along its longest axis, their nearness to the edge from its second longest, and the trail's heel and tip from the same. The shell covers the whole part from the guard; only the halo rises quickly out of the guard.
+- **A weapon without a `Glow` part shows no glow** and logs one warning. `prepare_weapon.py` refuses to ship one, and two tests fail on one: the client's (every finished weapon and every model a class holds) and `tests/unit/test_prepare_weapon.py` (every shipped weapon, the adapters' included).
+- The step is in `docs/ART-PRODUCTION.md` (Pipeline, step 4) and its definition of done.
+
+Stills of each weapon with its marked part highlighted (Cycles on the CPU) await the user's approval; the glow on the marked parts awaits their judgement in the game.
+
 ## Consequences
 
-- A new held weapon model needs a `[blades]` range, or the registry refuses to load.
+- A new weapon model marks its `Glow` part (amended 2026-12-21), or it shows no glow, is refused by `prepare_weapon.py` and fails the tests.
 - A new glow is a `[glows.*]` look plus a catalogue item with the same id, or a test fails.
 - The wakes' pool grows from 16 to 64 ribbons, so two hands of every fighter can trail at once.
 
@@ -74,7 +91,8 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 
 - Films from the VFX lab (native, GL backend): Nightblade daggers with Crimson Oath and Rime Whisper, from the side, close, standing and fighting, and from the game camera; Gladiator greatsword with Hollow Star.
 - Tests:
-  - the blade mesh keeps the blade and drops the grip;
+  - a glowing part is named `Glow` or `Glow.<name>`; it is measured from itself, heel to tip, and drawn whole, a double blade from its grip out to both tips;
+  - every finished weapon and every held model marks a `Glow` part, and so does every shipped weapon (`test_prepare_weapon.py`);
   - the trail records only while moving and forgets when hidden;
   - `?glow=` parses;
   - shipped glows fit held weapons;

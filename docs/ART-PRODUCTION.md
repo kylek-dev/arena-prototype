@@ -171,6 +171,25 @@ the start.
    `assets/characters/kits/<id>/`; `scripts/character_kits.py` ships every kit
    found there. The tooling is in
    [scripts/finished_kit](../scripts/finished_kit/README.md) (`run_all.sh`).
+   **A weapon** is placed in the hand socket's frame instead
+   (`scripts/finished_kit/weapon_place.py` or `weapon_build.py`) and copied
+   to `assets/weapons/<id>/<id>.glb`; `scripts/prepare_weapon.py` ships every
+   weapon found there.
+   - **Every weapon marks its Glow part** (ADR 0150, the user's decision of
+     2026-12-21). The part a weapon glow draws is its own mesh node, named
+     `Glow` (more than one: `Glow.001`, or `Glow.<name>`), a child of the
+     weapon's root node with the weapon's own material, drawn as ordinary
+     steel. For a blade it is the whole blade, tip to guard; for a staff, the
+     head or crystal that reads as its business end. Add the weapon's rule
+     to `RULES` in `scripts/weapons/mark_glow.py` and run it (headless
+     Blender, through `scripts/with-lock.sh`): it splits the faces off with
+     nothing copied or moved. A weapon made from a multi-part export renames
+     its glowing nodes in `prepare_weapon.py` (`GLOW_PARTS`) instead. Check
+     a still with the part highlighted from at least two sides, and run
+     `blender-asset-qa`'s `qa_check`. The game never works out where a blade
+     is: a weapon without a `Glow` part shows no glow, `prepare_weapon.py`
+     refuses to ship it, and the client's and `test_prepare_weapon.py`'s
+     tests fail.
 5. **QA:** posed renders at combat distance and close up, all clips, Low and
    High settings, then human review in the browser.
 6. **Provenance:** an entry in [assets/README.md](../assets/README.md) with
@@ -516,6 +535,7 @@ its look with `vfx_id` in its class file
 - It meets the quality bar at combat distance and in the customizer close-up.
 - It is within budget, uses the kit skeleton, and holds up in every clip
   (no stretching, poke-through or seams).
+- A weapon marks its `Glow` part (Pipeline, step 4).
 - Its colors are graded to the palette.
 - Its provenance is recorded, it was made on a paid Meshy plan, and it was
   never posted to the Community page.

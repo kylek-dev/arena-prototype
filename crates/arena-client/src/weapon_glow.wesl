@@ -6,10 +6,12 @@
 // normals, coming to a point at the tip: soft light that fades toward its
 // own outline, torn by smoke drifting up through it.
 //
-// Each vertex carries where on the blade it is (how far up, from the
-// guard's 0 to the tip's 1, and how near the cutting edge, from the
-// middle's 0 to the edge's 1) and the blade's length, so the same numbers
-// fit a dagger and a greatsword. Everything is drawn from numbers, with no
+// Only the part the weapon model marks as its `Glow` is drawn (the whole
+// blade, or a staff's head), all of it. Each vertex carries where on that
+// part it is (how far along, from the heel's 0 at the guard to the tip's
+// 1, and how near its edge, from the middle's 0 to the edge's 1) and the
+// part's length, all measured from the part itself, so the same numbers
+// fit a dagger, a greatsword and a crystal. Everything is drawn from numbers, with no
 // texture or storage buffer: WebGPU and WebGL2 show the same. The result
 // is premultiplied: the light adds, and covers what is behind it as much as
 // `cover` says, so its colour holds over the pale floor.
@@ -61,9 +63,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     let along = v.blade.x;
     var out_by = 0.0015;
     if glow.mode.x > 0.5 {
-        // Out from the steel, coming to a point at the tip and growing out
-        // of the guard.
-        let taper = (1.0 - 0.75 * smoothstep(0.7, 1.0, along)) * smoothstep(-0.05, 0.12, along);
+        // Out from the steel, coming to a point at the tip and rising
+        // quickly out of the guard.
+        let taper = (1.0 - 0.75 * smoothstep(0.7, 1.0, along)) * (0.35 + 0.65 * smoothstep(0.0, 0.06, along));
         out_by = glow.light.z * taper;
     }
     let world = (model * vec4<f32>(v.position, 1.0)).xyz + normal * out_by;
@@ -111,8 +113,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // It breathes, each blade in its own time.
     let breath = 0.5 + 0.5 * sin(t * glow.moves.y * TAU + in.seed * 5.0);
     let pulse = 1.0 - glow.moves.x * breath;
-    // Grows out of the guard; the very tip keeps a spark.
-    let base = smoothstep(0.0, 0.1, along);
+    // The whole part shines, from the guard to the tip; only the halo
+    // softens where it leaves the guard.
+    let rise = 0.5 + 0.5 * smoothstep(0.0, 0.06, along);
     // Metres up the blade, running toward the tip.
     let up = (along - t * glow.moves.z) * in.length;
 
@@ -123,7 +126,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let wisp = smoothstep(0.28, 0.8, smoke);
         // Fades toward its own outline, so it has none.
         let soft = pow(facing, 1.3);
-        let h = glow.light.y * soft * (0.3 + 0.7 * wisp) * pulse * base;
+        let h = glow.light.y * soft * (0.3 + 0.7 * wisp) * pulse * rise;
         let colour = mix(glow.glow.rgb, glow.core.rgb, 0.12 * wisp) * h;
         return vec4<f32>(colour, clamp(h * glow.light.w * 0.5, 0.0, 0.9));
     }
@@ -137,8 +140,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let rim = pow(1.0 - facing, 3.0);
     let face = glow.glow.w * (0.5 + 0.7 * streak);
     let hot = (glow.core.w * line * broken + glow.light.x * rim) * (0.5 + 0.7 * streak);
-    let lit = (glow.glow.rgb * face + glow.core.rgb * hot) * pulse * base;
+    let lit = (glow.glow.rgb * face + glow.core.rgb * hot) * pulse;
     // The steel under it is all but gone: the blade is its light.
-    let cover = clamp(glow.light.w * (0.7 + 0.3 * streak) + hot * 0.15, 0.0, 1.0) * base;
+    let cover = clamp(glow.light.w * (0.7 + 0.3 * streak) + hot * 0.15, 0.0, 1.0);
     return vec4<f32>(lit, cover);
 }

@@ -217,12 +217,10 @@ swing = "sunwarden-hammer"
 #               in blade lengths; drawn while the tip moves at least
 #               `speed` m/s
 #
-# Where each held model's blade runs, in metres up the model (built in the
-# hand socket's frame, +Y along the grip toward the tip): from the top of
-# its guard to its tip. Every model a class holds needs one.
-[blades]
-"weapons/gladiator-greatsword.glb" = { blade = [0.14, 1.04] }
-"weapons/moonlit-voidblade.glb" = { blade = [0.148, 0.433] }
+# Where a glow is drawn is not here: every weapon model marks the part that
+# glows as its own mesh nodes, named `Glow` or `Glow.<name>` (the whole
+# blade, or a staff's head; scripts/weapons/mark_glow.py). A model without
+# one shows no glow.
 
 # Ember Temper (uncommon): a blade fresh from the forge, its edge still
 # orange-hot; no smoke, only a short warm streak when it swings.
