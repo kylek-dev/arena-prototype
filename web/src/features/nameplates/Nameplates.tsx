@@ -134,13 +134,12 @@ export function Nameplates() {
             actor={actor}
             press={press}
             named={names.others && !summon}
-            namePx={px === undefined ? undefined : px === null ? null : px / plateSize}
+            namePx={px === undefined ? undefined : px / plateSize}
           />
         );
       })}
       {standing.map(({ key, x, y, text, friendly, player, metre }) => {
         const px = headNamePx(metre, window.innerHeight);
-        if (px === null) return null;
         return (
           <span
             key={`name-${key}`}
@@ -201,9 +200,8 @@ function Nameplate({
    * display name and title, centred, in its side's colour. */
   named: boolean;
   /** The name's font size at the plate's scale (px), so it keeps its size
-   * in the world; `null` when too small to read, `undefined` for the fixed
-   * size. */
-  namePx?: number | null;
+   * in the world; `undefined` for the fixed size. */
+  namePx?: number;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -276,13 +274,7 @@ function Nameplate({
       <span
         className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}` : ""}`}
         aria-hidden="true"
-        style={
-          named && namePx !== undefined
-            ? namePx === null
-              ? { visibility: "hidden" }
-              : { fontSize: `${namePx}px` }
-            : undefined
-        }
+        style={named && namePx !== undefined ? { fontSize: `${namePx}px` } : undefined}
       >
         {named ? headNameText(unit) : shortName(unit)}
         {unit.disconnected ? " · Disconnected" : ""}

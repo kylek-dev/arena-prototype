@@ -15,16 +15,17 @@ export type NameplateProjection = {
  * beside the body at any zoom (the user's wish, 2026-12-22). About 15 px at
  * the default camera distance and field of view. */
 export const HEAD_NAME_METRES = 0.18;
-/** Under this many pixels a name is too small to read, and is not drawn. */
-export const HEAD_NAME_MIN_PX = 5;
+/** The smallest a name is drawn (px): farther off it stops shrinking with
+ * the body and stays readable, rather than vanish (the user, 2026-12-22:
+ * the training dummies' names went at a distance). */
+export const HEAD_NAME_MIN_PX = 9;
 
 /** A name's size on screen (px) for a unit `metre` tall per metre on a
- * viewport `height` px high: `undefined` with no measure (an older engine,
- * which keeps the fixed size), `null` when too small to read. */
-export function headNamePx(metre: number | undefined, height: number): number | null | undefined {
+ * viewport `height` px high, never under `HEAD_NAME_MIN_PX`; `undefined`
+ * with no measure (an older engine, which keeps the fixed size). */
+export function headNamePx(metre: number | undefined, height: number): number | undefined {
   if (metre === undefined || !(metre > 0) || !(height > 0)) return undefined;
-  const px = HEAD_NAME_METRES * metre * height;
-  return px < HEAD_NAME_MIN_PX ? null : px;
+  return Math.max(HEAD_NAME_MIN_PX, HEAD_NAME_METRES * metre * height);
 }
 
 export function visibleNameplates(

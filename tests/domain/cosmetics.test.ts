@@ -16,6 +16,7 @@ import { withHandles } from "../../web/src/domain/handles";
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import {
   HEAD_NAME_METRES,
+  HEAD_NAME_MIN_PX,
   headNameKind,
   headNamePx,
   headNames,
@@ -228,8 +229,8 @@ it("sizes a name over a head from the world, so it keeps its size beside the bod
   expect(headNamePx(0.1, 1000)).toBeCloseTo(HEAD_NAME_METRES * 100);
   // Twice as far away, half as large.
   expect(headNamePx(0.05, 1000)).toBeCloseTo(HEAD_NAME_METRES * 50);
-  // Too small to read: not drawn.
-  expect(headNamePx(0.01, 1000)).toBeNull();
+  // Far off it stops shrinking at the smallest readable size.
+  expect(headNamePx(0.01, 1000)).toBe(HEAD_NAME_MIN_PX);
   // An older engine sends no measure: the fixed size.
   expect(headNamePx(undefined, 1000)).toBeUndefined();
   expect(headNamePx(0, 1000)).toBeUndefined();
