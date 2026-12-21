@@ -48,9 +48,17 @@ export type SpellSnapshot = {
   /** Uses held now and at most (ADR 0114), for a spell with charges. */
   charges?: number;
   maxCharges?: number;
+  /** Seconds until its next charge is back and one charge's cooldown,
+   * while one is coming back and another is held (the user's request of
+   * 2026-12-21): the slot sweeps while it is still usable. */
+  recharge?: number;
+  maxRecharge?: number;
   /** A buff of the player's changes it now (ADR 0114): its cost, cast
    * time or cooldown above already count it. */
   modified?: true;
+  /** A proc is ready on it: a buff its next cast spends (the user's
+   * request of 2026-12-21), so its slot glows. */
+  proc?: true;
 };
 export type Snapshot = {
   tick: number;
@@ -523,7 +531,13 @@ function validateSpells(value: unknown): SpellSnapshots {
           !isNonNegativeSafeInt(entry.charges) ||
           (entry.charges ?? 0) > entry.maxCharges)) ||
       (entry.maxCharges === undefined && entry.charges !== undefined) ||
-      (entry.modified !== undefined && entry.modified !== true)
+      (entry.recharge !== undefined &&
+        (entry.maxCharges === undefined ||
+          !isNonNegativeFinite(entry.recharge) ||
+          !isNonNegativeFinite(entry.maxRecharge))) ||
+      (entry.recharge === undefined && entry.maxRecharge !== undefined) ||
+      (entry.modified !== undefined && entry.modified !== true) ||
+      (entry.proc !== undefined && entry.proc !== true)
     ) {
       throw new Error("Invalid spell metadata");
     }
@@ -539,7 +553,11 @@ function validateSpells(value: unknown): SpellSnapshots {
       ...(entry.maxCharges !== undefined
         ? { charges: entry.charges, maxCharges: entry.maxCharges }
         : {}),
+      ...(entry.recharge !== undefined
+        ? { recharge: entry.recharge, maxRecharge: entry.maxRecharge }
+        : {}),
       ...(entry.modified ? { modified: true as const } : {}),
+      ...(entry.proc ? { proc: true as const } : {}),
     };
   }
   return out;
@@ -560,7 +578,9 @@ function spellCooldownEdgesDiffer(
     // A school locked, locked longer or freed shows at once (ADR 0107).
     if (b.lockout > a.lockout || (b.lockout === 0) !== (a.lockout === 0)) return true;
     // So do a charge spent or back and a modifier on or off (ADR 0114).
-    if (a.charges !== b.charges || a.modified !== b.modified) return true;
+    if (a.charges !== b.charges || a.modified !== b.modified || a.proc !== b.proc) return true;
+    // And a recharge starting or ending.
+    if ((a.recharge === undefined) !== (b.recharge === undefined)) return true;
   }
   // So does one leaving it.
   for (const key in previous) if (!(key in next)) return true;
@@ -667,7 +687,9 @@ function worldRoster(
       tags.has(tag) ||
       !isHealth(unit.health, maxHealth) ||
       (unit.connected !== undefined && typeof unit.connected !== "boolean") ||
-      (unit.healingDummy !== undefined && (unit.healingDummy !== true || !tag.startsWith("Team")))
+      (unit.healingDummy !== undefined &&
+        (unit.healingDummy !== true || !tag.startsWith("Team"))) ||
+      (unit.tankDummy !== undefined && (unit.tankDummy !== true || !tag.startsWith("Opponent")))
     )
       throw new Error("Invalid world unit");
     if (roster.length === 0 && actor !== 0) throw new Error("Invalid world roster");
@@ -689,11 +711,13 @@ function worldRoster(
       name:
         actor === 0
           ? "Player"
-          : tag.startsWith("Opponent")
-            ? "Training Dummy"
-            : unit.healingDummy === true
-              ? "Healing Dummy"
-              : `Player ${number}`,
+          : unit.tankDummy === true
+            ? "Tank Dummy"
+            : tag.startsWith("Opponent")
+              ? "Training Dummy"
+              : unit.healingDummy === true
+                ? "Healing Dummy"
+                : `Player ${number}`,
       ...(unit.healingDummy === true ? { healingDummy: true } : {}),
       // Only a player is ever disconnected: a healing dummy is a post with
       // no socket (the user's report of 2026-12-16), as are the training

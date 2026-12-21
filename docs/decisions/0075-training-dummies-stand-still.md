@@ -60,3 +60,18 @@ The user: "place the enemy dummies in opposite positions to the healing dummies 
 ## Amended 2026-12-18: spells that move a dummy still show and sound
 
 The user, testing the Riftcaller on the dummies, found Misplace and Crossing Seam silent and unseen on them. A dummy still never moves (above), and the rules still send no `Displaced` for one, so nothing is paid for moving it (Restless Space's Flux). The client draws what such a spell would have done instead: when a cast completes on a post (`Occupant::is_post`), its teleport's cuts open where the dummy stands and at the caster's Tear it would have come out of, and a swap's between the two, with their sounds (`spell_vfx::through_post`). Real fighters are drawn from `Displaced` as before.
+
+## Changed by the user, 2026-12-21: a tank dummy
+
+The user: "add a tank damage dummy as well to do damage to you when youre near it". **Status: proposed** (built on `feat/tank-dummy`, for the user's check in the browser).
+
+- **Occupant.** `Occupant::TankDummy`, team 1, of the default class. It is a practice post like the others (`Occupant::is_post`): pinned to its post, spared from falling, never casting. Like a training enemy, players may attack it, and it heals to full out of combat.
+- **It hits back.** In the auto-attack phase, on every tick that is a multiple of `hub.tank_dummy_swing_ms` (2,000 ms) on the world's clock, it strikes the nearest enemy within `hub.tank_dummy_reach_mm` (5,000 mm, the melee reach), ties to the lowest actor. The blow is Physical, `hub.tank_dummy_damage` (1,200) before modifiers, with source `AutoAttack`, so shields, damage-taken modifiers, immunities and a frontal parry all apply. A pet is an enemy of it too. Stuns, disarms and other controls on the dummy stop its swings, as they stop any weapon. It keeps no swing timer and is never engaged with anyone. The beat follows the world's clock, so it needs no new state, and the roster check is unchanged. All three numbers are data in `[hub]` of `combat.toml` and are proposed, for the user to tune.
+- **Post.** One, `arena_sim::hub::TANK_POSTS`: the middle of the sand yard (x 0, z −24.5 m), between the two rows and facing south toward the avenue. It stands 7.5 m from the nearest other post, so someone practising at another post is out of its reach (tested).
+- **Roster.** The posts are now 4 training enemies, 4 healing dummies and the tank dummy, last. A world holds 20 players and 35 places for pets (was 36).
+- **Look.** The same wooden dummy, shaded toward the palette's `ember-3` red as the healing dummy's is toward green. The HUD names it "Tank Dummy".
+- **Wire.** `WireOccupant::TankDummy` (5), protocol 52. Rules version 60.
+
+## Changed by the user, 2026-12-21: a healing dummy keeps its bonds
+
+The user: "For some reason, the kin bond randomly goes away when you're healing the target that has the kin bond on them." Healing never ends Kinbond in the rules (each Bloodbinder heal was tested on a bonded ally). On a healing dummy, though, the heals fill it, and a second later its reset stood it up as a fresh fighter, which took every aura off, Kinbond included. The reset now keeps the link auras on the dummy (`links::is_link_aura`: Kinbond and Communion of Blood) and still clears the rest. Tested by `a_healing_dummy_keeps_its_kinbond_through_its_reset`. Rules version 61.

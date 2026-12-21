@@ -152,6 +152,17 @@
 .cooldown[hidden] {
   display: none;
 }
+/* A charge coming back while another is held (the user's request of
+   2026-12-21): the same sweep and time, lighter, over a slot still ready
+   to press. Proposed, pending human review. */
+.action-slot[data-recharging="true"] .cooldown {
+  font-size: max(11px, calc(var(--action-slot-size, 64px) * 0.24));
+  background: conic-gradient(
+    from 0deg,
+    transparent var(--cooldown-sweep, 0deg),
+    color-mix(in srgb, var(--pal-night-1) 38%, transparent) 0deg
+  );
+}
 /* A school locked by an interrupt (ADR 0107): the spell is greyed under a
    dark veil with an arcane edge, its school's name above the time left.
    Proposed, pending human review (docs/UI-REVIEW.md). */
@@ -162,6 +173,38 @@
    unless a lockout or an unusable state already marks the rim. */
 .action-slot[data-modified="true"]:not([data-locked="true"]):not([data-unusable]) {
   border-color: var(--pal-gold-5);
+}
+/* A proc ready (the user's request of 2026-12-21: Arterial Surge's Vein
+   Hook): a buff the next cast spends. The slot glows and pulses in the accent
+   around and inside the icon, so it is seen from the corner of the eye;
+   still under a lockout's or an unusable state's rim. Proposed, pending
+   human review. */
+.action-slot[data-proc="true"]:not([data-locked="true"]):not([data-unusable]) {
+  border-color: var(--pal-gold-6);
+  animation: proc-glow 0.9s ease-in-out infinite alternate;
+}
+.action-slot[data-proc="true"]:not([data-locked="true"]):not([data-unusable]) .spell-icon {
+  filter: brightness(1.25) saturate(1.15);
+}
+@keyframes proc-glow {
+  from {
+    box-shadow:
+      0 0 4px 1px var(--pal-gold-4),
+      inset 0 0 6px var(--pal-gold-3);
+  }
+  to {
+    box-shadow:
+      0 0 12px 4px var(--pal-gold-5),
+      inset 0 0 14px var(--pal-gold-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .action-slot[data-proc="true"]:not([data-locked="true"]):not([data-unusable]) {
+    animation: none;
+    box-shadow:
+      0 0 10px 3px var(--pal-gold-5),
+      inset 0 0 12px var(--pal-gold-4);
+  }
 }
 /* A toggle in its own stealth (ADR 0146: the Veil): pressing it leaves.
    The slot is marked active: an arcane edge all round, the icon lit, and

@@ -66,7 +66,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Shunt an enemy within 30 m half out of the world: it is incapacitated for 4 seconds; any damage breaks it (Magic).",
+    "text": "Shunt an enemy within 30 m half out of the world: it is incapacitated for 4 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic).",
   },
   "Fold Shut": {
     "facts": [
@@ -110,7 +110,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Root",
     ],
-    "text": "Throw an enemy within 30 m through space onto your newest Tear within 20 m of it, which closes, and root it there for 2 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (Magic). Needs such a Tear.",
+    "text": "Throw an enemy within 30 m through space onto your newest Tear within 20 m of it, which closes, and root it there for 2 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 8%) (Magic). Needs such a Tear.",
   },
   "Pare Away": {
     "facts": [

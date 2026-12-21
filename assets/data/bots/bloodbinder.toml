@@ -8,7 +8,7 @@
 # into burst, Opened Artery or Exchanged Hearts below 30%; Curdle on
 # casts; Vertigo Bloom, Congealing Pool and Leaden Veins to peel melee
 # (the proof's Necromancer brings Ghouls); Bloodless Swoon the other enemy
-# (never one carrying its own bleed, which would break it), Heartseize,
+# (never one carrying its own bleed, whose pulses would break it in time), Heartseize,
 # Bursting Vessels and Thinned Blood on the target while healthy; Vein Hook as the
 # filler (the attack input). The first rule that fires each tick wins;
 # with none, the bot presses its attack input (it casts Vein Hook). Every
@@ -23,8 +23,8 @@ search_arrive_mm = 500
 
 # ---- Loss of control, defensives and interrupts ------------------------
 
-# Ichor Carapace when nearly dead (60% less damage, health costs paid in
-# Blood; off the global cooldown).
+# Blood Tithe (`ichor_carapace`) when low, to keep healing without paying
+# health (its health costs paid in Blood; off the global cooldown).
 [[rules]]
 ability = "ichor_carapace"
 when = [
@@ -71,7 +71,7 @@ when = [
 # The saves, both off the global cooldown and on one shared cooldown:
 # Exchanged Hearts first when it has plenty of health to give a dying
 # ally, or when it is dying itself beside a healthy ally; else Opened
-# Artery on an ally below 30% (its own gate) while it can pay 20%.
+# Artery on an ally below 30% (its own gate) while it can pay 18%.
 [[rules]]
 ability = "exchanged_hearts"
 on = "Ally"
@@ -109,7 +109,8 @@ when = [{ type = "HealthBelow", percent = 70 }]
 
 # Vertigo Bloom when something closes in on it while hurt, or with two
 # enemies (Ghouls count) in reach; never while the target carries its own
-# bleeds, which would break the incapacitate at their next pulse.
+# bleeds, which would break the incapacitate once they reach 5% of its
+# health (about five ticks).
 [[rules]]
 ability = "vertigo_bloom"
 when = [
@@ -199,6 +200,16 @@ when = [
   { type = "InCombat" },
 ]
 
+# Clotting Ward on itself (it may since 2026-12-21, the user's request)
+# when hurt but not yet in kill range.
+[[rules]]
+ability = "clotting_ward"
+when = [
+  { type = "HealthBelow", percent = 75 },
+  { type = "HealthAbove", percent = 45 },
+  { type = "InCombat" },
+]
+
 # Red Wellspring on whoever is low, with the Blood for it.
 [[rules]]
 ability = "red_wellspring"
@@ -274,7 +285,7 @@ when = [
   { type = "ResourceAtLeast", resource = "Blood", amount = 55 },
 ]
 
-# Then hold while its own Bloodless Swoon holds the target (any damage
+# Then hold while its own Bloodless Swoon holds the target (a direct hit
 # breaks it) and the heal the swoon bought is still to cast: the heals
 # above still fire. Once the Blood for Red Wellspring is spent, or it is
 # healthy again, the hold ends and Vein Hook (Blood) resumes.

@@ -812,15 +812,29 @@ pub fn world(at: arena_sim::arena::Position) -> Vec3 {
 }
 
 /// A training dummy drawn for one of a hub world's practice posts, a child
-/// of that actor's fighter visual (ADR 0075): `true` for a healing dummy,
-/// shaded green (amended 2026-12-15).
+/// of that actor's fighter visual (ADR 0075), and which post it is.
 #[derive(Component)]
-pub(crate) struct DummyModel(usize, bool);
+pub(crate) struct DummyModel(usize, DummyKind);
+
+/// Which practice post a [`DummyModel`] stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DummyKind {
+    /// A training enemy: the wood as built.
+    Training,
+    /// A healing dummy, shaded green (ADR 0075 amended 2026-12-15).
+    Healing,
+    /// A tank dummy, shaded red (the user's request of 2026-12-21).
+    Tank,
+}
 
 /// The swatch a healing dummy's wood is shaded toward (ADR 0075 amended
 /// 2026-12-15, the user's request: a green shade), and how far.
 const HEALING_SHADE: palette::Swatch = palette::LEAF_4;
 const HEALING_SHADE_AMOUNT: f32 = 0.55;
+/// The swatch a tank dummy's wood is shaded toward (the user's request of
+/// 2026-12-21): a red that says it hits back. Mixed in as far as the
+/// healing dummy's green.
+const TANK_SHADE: palette::Swatch = palette::EMBER_3;
 
 /// In a hub world, draws each practice post as the wooden dummy: its
 /// humanoid body is hidden and the dummy model stands in its place, turned
@@ -840,12 +854,17 @@ pub(crate) fn dress_training_dummies(
         return;
     }
     let slots = practice.arena.slots();
-    // `Some(healing)` for a practice post.
+    // `Some(kind)` for a practice post.
     let post = |actor: usize| {
+        use arena_sim::arena::Occupant;
         slots
             .get(actor)
             .filter(|slot| hub.active && slot.occupant.is_post())
-            .map(|slot| slot.occupant == arena_sim::arena::Occupant::HealingDummy)
+            .map(|slot| match slot.occupant {
+                Occupant::HealingDummy => DummyKind::Healing,
+                Occupant::TankDummy => DummyKind::Tank,
+                _ => DummyKind::Training,
+            })
     };
     for (body, mut visibility) in &mut bodies {
         visibility.set_if_neq(if post(body.0).is_some() {
@@ -863,25 +882,31 @@ pub(crate) fn dress_training_dummies(
         }
     }
     for (entity, visual) in &visuals {
-        let Some(healing) = post(visual.0) else {
+        let Some(kind) = post(visual.0) else {
             continue;
         };
         if visual.0 < dressed.len() && !dressed[visual.0] {
             commands.entity(entity).with_children(|parent| {
                 let mut model = parent.spawn((
-                    DummyModel(visual.0, healing),
-                    Name::new(if healing {
-                        "Healing dummy"
-                    } else {
-                        "Training dummy"
+                    DummyModel(visual.0, kind),
+                    Name::new(match kind {
+                        DummyKind::Training => "Training dummy",
+                        DummyKind::Healing => "Healing dummy",
+                        DummyKind::Tank => "Tank dummy",
                     }),
                     HubModel(Model::named(DUMMY)),
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
                     DrawReach(ALWAYS_REACH),
                 ));
                 model.observe(limit_draw_reach);
-                if healing {
-                    model.observe(shade_healing_dummy);
+                match kind {
+                    DummyKind::Training => {}
+                    DummyKind::Healing => {
+                        model.observe(shade_healing_dummy);
+                    }
+                    DummyKind::Tank => {
+                        model.observe(shade_tank_dummy);
+                    }
                 }
             });
         }
@@ -894,6 +919,11 @@ pub(crate) fn dress_training_dummies(
 #[derive(Resource, Default)]
 pub(crate) struct HealingShades(Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)>);
 
+/// The tank dummies' shaded materials, as [`HealingShades`] are the
+/// healing dummies'.
+#[derive(Resource, Default)]
+pub(crate) struct TankShades(Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)>);
+
 /// A healing dummy's model, once spawned: each of its materials replaced by
 /// a copy shaded toward [`HEALING_SHADE`] (one copy per source material,
 /// shared by all healing dummies).
@@ -904,30 +934,69 @@ fn shade_healing_dummy(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut shaded: ResMut<HealingShades>,
 ) {
-    for descendant in children.iter_descendants(ready.entity) {
+    shade_dummy(
+        ready.entity,
+        HEALING_SHADE,
+        &children,
+        &mut handles,
+        &mut materials,
+        &mut shaded.0,
+    );
+}
+
+/// A tank dummy's model, once spawned: shaded toward [`TANK_SHADE`] as a
+/// healing dummy's is toward green.
+fn shade_tank_dummy(
+    ready: On<bevy::world_serialization::WorldInstanceReady>,
+    children: Query<&Children>,
+    mut handles: Query<&mut MeshMaterial3d<StandardMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shaded: ResMut<TankShades>,
+) {
+    shade_dummy(
+        ready.entity,
+        TANK_SHADE,
+        &children,
+        &mut handles,
+        &mut materials,
+        &mut shaded.0,
+    );
+}
+
+/// Every material under `root` replaced by a copy shaded toward `swatch`,
+/// one copy per source material kept in `shaded` and shared.
+fn shade_dummy(
+    root: Entity,
+    swatch: palette::Swatch,
+    children: &Query<&Children>,
+    handles: &mut Query<&mut MeshMaterial3d<StandardMaterial>>,
+    materials: &mut Assets<StandardMaterial>,
+    shaded: &mut Vec<(AssetId<StandardMaterial>, Handle<StandardMaterial>)>,
+) {
+    for descendant in children.iter_descendants(root) {
         let Ok(mut handle) = handles.get_mut(descendant) else {
             continue;
         };
         let source = handle.0.id();
-        if let Some((_, copy)) = shaded.0.iter().find(|(id, _)| *id == source) {
+        if let Some((_, copy)) = shaded.iter().find(|(id, _)| *id == source) {
             handle.0 = copy.clone();
             continue;
         }
         let Some(mut material) = materials.get(source).cloned() else {
             continue;
         };
-        material.base_color = shade(material.base_color);
+        material.base_color = shade(material.base_color, swatch);
         let copy = materials.add(material);
         handle.0 = copy.clone();
-        shaded.0.push((source, copy));
+        shaded.push((source, copy));
     }
 }
 
-/// `base` shaded toward [`HEALING_SHADE`]: a multiply by the swatch,
-/// mixed in by [`HEALING_SHADE_AMOUNT`], alpha kept.
-fn shade(base: Color) -> Color {
+/// `base` shaded toward `swatch`: a multiply by the swatch, mixed in by
+/// [`HEALING_SHADE_AMOUNT`], alpha kept.
+fn shade(base: Color, swatch: palette::Swatch) -> Color {
     let base = base.to_linear();
-    let tint = palette::color(HEALING_SHADE).to_linear();
+    let tint = palette::color(swatch).to_linear();
     let mix = |channel: f32, toward: f32| {
         channel * (1.0 - HEALING_SHADE_AMOUNT) + channel * toward * HEALING_SHADE_AMOUNT * 2.0
     };
@@ -1415,7 +1484,8 @@ mod tests {
         use bevy::world_serialization::{WorldInstanceReady, WorldInstanceSpawner};
         let mut app = App::new();
         app.init_resource::<Assets<StandardMaterial>>()
-            .init_resource::<HealingShades>();
+            .init_resource::<HealingShades>()
+            .init_resource::<TankShades>();
         let (wood, cloth) = {
             let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
             (
@@ -1464,7 +1534,7 @@ mod tests {
         assert_eq!(materials.len(), 4, "two sources, two shaded copies");
         assert_eq!(
             materials.get(first[0]).unwrap().base_color,
-            shade(Color::srgb(0.5, 0.4, 0.3))
+            shade(Color::srgb(0.5, 0.4, 0.3), HEALING_SHADE)
         );
     }
 

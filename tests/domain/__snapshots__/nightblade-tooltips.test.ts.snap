@@ -143,7 +143,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Fear",
     ],
-    "text": "A pulse of absolute dark around you: up to 3 enemies within 5 m of you each run in fear for 2 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health. Builds 10 Dread for each enemy caught.",
+    "text": "A pulse of absolute dark around you: up to 3 enemies within 5 m of you each run in fear for 2 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 5%). Builds 10 Dread for each enemy caught.",
   },
   "Pall of Night": {
     "facts": [
@@ -219,7 +219,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Wrap your target's head in living shadow: an incapacitate for 6 seconds; any damage breaks it. It takes 1.5 seconds to cast, but is instant from the Veil and keeps you Veiled. It holds one target at a time.",
+    "text": "Wrap your target's head in living shadow: an incapacitate for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health. It takes 1.5 seconds to cast, but is instant from the Veil and keeps you Veiled. It holds one target at a time.",
   },
   "Twilight Reel": {
     "facts": [

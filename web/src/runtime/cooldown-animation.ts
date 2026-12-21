@@ -1,5 +1,5 @@
 import type { Snapshot } from "../bridge/snapshot";
-import { spellCooldown, spellMaxCooldown } from "../domain/abilities/catalog";
+import { spellCooldown, spellMaxCooldown, spellRecharge } from "../domain/abilities/catalog";
 import { CooldownTimeline, type CooldownVisual } from "../domain/abilities/cooldown-presentation";
 import { ABILITY_IDS, type AbilityId } from "../domain/action-bars/model";
 import { engine } from "../state/session";
@@ -61,12 +61,15 @@ export function createCooldownAnimator(source: Source, clock: FrameClock) {
     const state = source.get();
     const now = clock.now();
     for (const ability of ABILITY_IDS) {
+      // Its cooldown, else a charge coming back (the user's request of
+      // 2026-12-21).
+      const recharge = spellRecharge(state, ability);
       timelines.get(ability)!.observe(
         state
           ? {
               tick: state.tick,
-              remaining: spellCooldown(state, ability),
-              duration: spellMaxCooldown(state, ability),
+              remaining: recharge ? recharge.remaining : spellCooldown(state, ability),
+              duration: recharge ? recharge.duration : spellMaxCooldown(state, ability),
             }
           : null,
         now,

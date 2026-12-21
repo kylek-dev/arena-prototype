@@ -629,8 +629,15 @@ fn drowsing_pollen_incapacitates_until_damage_wakes_it() {
             .controls()
             .has(Control::Incapacitate)
     );
+    // Damage over time wakes it once its pulses reach the incapacitate's
+    // share (the user's decision 2026-12-21), before it would end.
     cast(&mut arena, 0, "gnawing_brambles", 1);
-    idle(&mut arena, 31);
+    let events = idle(&mut arena, control_ticks("drowsing_pollen") - 31);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::ControlBroken { target: 1, .. }))
+    );
     assert!(
         !arena.fighters[1]
             .auras

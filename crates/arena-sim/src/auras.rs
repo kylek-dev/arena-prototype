@@ -299,20 +299,37 @@ pub const fn landing_amount(rules: ControlRules, remaining_ticks: u32) -> u32 {
     }
 }
 
-/// What `damage` struck on its bearer does to a control `aura` with
-/// `rules` (ADR 0118), for a bearer of `max_health`: `None` when it
-/// breaks, else the aura's new `amount` (a threshold's count, unchanged
-/// in its grace).
+/// What `direct` damage and `periodic` damage (over time) struck on its
+/// bearer do to a control `aura` with `rules` (ADR 0118), for a bearer of
+/// `max_health`: `None` when it breaks, else the aura's new `amount` (a
+/// threshold's count, unchanged in its grace). With a `periodic_percent`
+/// (the user's decision 2026-12-21) pulses count toward their own share
+/// instead of breaking as blows.
 pub fn struck_control(
     aura: &Aura,
     rules: ControlRules,
-    damage: u32,
+    direct: u32,
+    periodic: u32,
     max_health: u32,
 ) -> Option<u32> {
+    let pulse_share = rules.periodic_percent;
     match rules.breaks {
         Breaks::Never => Some(aura.amount),
-        Breaks::AnyDamage => None,
+        Breaks::AnyDamage if pulse_share == 0 || direct > 0 => None,
+        // Only pulses struck: counted toward their share.
+        Breaks::AnyDamage => {
+            let counted = aura.amount.saturating_add(periodic);
+            (counted < threshold(pulse_share, max_health))
+                .then_some(counted.min(crate::data::MAX_AMOUNT))
+        }
         Breaks::Threshold { percent, .. } => {
+            // A pulse weighs `percent / pulse_share` of a blow.
+            let damage = if pulse_share == 0 {
+                direct.saturating_add(periodic)
+            } else {
+                let weighted = u64::from(periodic) * u64::from(percent) / u64::from(pulse_share);
+                direct.saturating_add(u32::try_from(weighted).unwrap_or(u32::MAX))
+            };
             let counted = if aura.amount & GRACE_MARK != 0 {
                 if aura.remaining_ticks > aura.amount & !GRACE_MARK {
                     return Some(aura.amount);
@@ -976,14 +993,17 @@ impl Auras {
     /// count reaches its threshold, so none at or past it is ever held.
     pub fn thresholds_hold(&self, max_health: u32) -> bool {
         self.iter().all(|aura| {
-            match aura
-                .spec()
-                .and_then(|spec| spec.hold)
-                .map(|hold| hold.breaks)
-            {
-                Some(Breaks::Threshold { percent, .. }) if aura.amount & GRACE_MARK == 0 => {
-                    aura.amount < threshold(percent, max_health)
-                }
+            match aura.spec().and_then(|spec| spec.hold) {
+                Some(ControlRules {
+                    breaks: Breaks::Threshold { percent, .. },
+                    ..
+                }) if aura.amount & GRACE_MARK == 0 => aura.amount < threshold(percent, max_health),
+                // Pulses counted toward an `AnyDamage` control's share.
+                Some(ControlRules {
+                    breaks: Breaks::AnyDamage,
+                    periodic_percent,
+                    ..
+                }) if periodic_percent > 0 => aura.amount < threshold(periodic_percent, max_health),
                 _ => true,
             }
         })
@@ -1041,6 +1061,13 @@ impl Auras {
                                 aura.amount <= crate::data::MAX_AMOUNT
                             }
                         }
+                        // One damage breaks counts pulses toward their
+                        // share (the user's decision 2026-12-21).
+                        Some(ControlRules {
+                            breaks: Breaks::AnyDamage,
+                            periodic_percent,
+                            ..
+                        }) if periodic_percent > 0 => aura.amount <= crate::data::MAX_AMOUNT,
                         _ => aura.amount == 0,
                     },
                     _ => aura.amount == 0,

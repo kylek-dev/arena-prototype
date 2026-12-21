@@ -212,6 +212,32 @@ describe("pets and healing dummies in a hub world (ADR 0110 and 0075 amended)", 
       ),
     ).toThrow();
   });
+
+  it("names the tank dummy apart from the training dummies, as an enemy", () => {
+    const s = adaptSnapshot(
+      world({
+        roster: [
+          unit(0, "Player", { connected: true }),
+          unit(1, "Opponent1"),
+          unit(9, "Opponent5", { tankDummy: true }),
+        ],
+      }),
+    );
+    expect(s.roster?.map((u) => [u.actor, u.tag, u.name])).toEqual([
+      [0, "Player", "Player"],
+      [1, "Opponent1", "Training Dummy"],
+      [9, "Opponent5", "Tank Dummy"],
+    ]);
+    // Only an enemy's tag may be a tank dummy, and the mark is `true` alone.
+    expect(() =>
+      adaptSnapshot(world({ roster: [unit(0, "Player"), unit(1, "Team1", { tankDummy: true })] })),
+    ).toThrow();
+    expect(() =>
+      adaptSnapshot(
+        world({ roster: [unit(0, "Player"), unit(1, "Opponent1", { tankDummy: false })] }),
+      ),
+    ).toThrow();
+  });
 });
 
 describe("a hub world is not a match", () => {

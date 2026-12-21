@@ -145,6 +145,21 @@ export function spellCooldown(state: Snapshot | null, ability: AbilityId = "puls
   return ability === "pulse" ? state.cooldown : 0;
 }
 
+/** Seconds until a charge of `ability` comes back while another is held
+ * (the user's request of 2026-12-21), and one charge's cooldown; null when
+ * none is coming back or its cooldown already shows. */
+export function spellRecharge(
+  state: Snapshot | null,
+  ability: AbilityId,
+): { remaining: number; duration: number } | null {
+  const spec = state?.spells?.[ability];
+  if (!spec || spec.recharge === undefined || spec.recharge <= 0 || spec.cooldown > 0) return null;
+  return {
+    remaining: spec.recharge,
+    duration: Math.max(spec.maxRecharge ?? 0, spec.recharge, 0.1),
+  };
+}
+
 export function spellMaxCooldown(state: Snapshot | null, ability: AbilityId = "pulse"): number {
   if (!state) return 1;
   const spec = state.spells?.[ability];

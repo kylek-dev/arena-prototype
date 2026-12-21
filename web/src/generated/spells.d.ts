@@ -162,6 +162,7 @@ export type SpellKey =
   | "clotting_ward"
   | "opened_artery"
   | "vein_hook"
+  | "arterial_surge"
   | "bursting_vessels"
   | "curdle"
   | "heartseize"
@@ -360,11 +361,18 @@ export type DamageCategory =
   | "Arcane"
   | "Water";
 /** When damage breaks a control (ADR 0118): never, on any blow, or once the
- * unit has taken `percent` of its health after the first `graceMs`. */
+ * unit has taken `percent` of its health after the first `graceMs`. With
+ * `periodicPercent`, damage over time breaks it only once it has struck that
+ * share of the unit's health (the user's decision 2026-12-21). */
 export type ControlBreaks =
   | { readonly type: "Never" }
-  | { readonly type: "AnyDamage" }
-  | { readonly type: "Threshold"; readonly percent: number; readonly graceMs: number };
+  | { readonly type: "AnyDamage"; readonly periodicPercent?: number }
+  | {
+      readonly type: "Threshold";
+      readonly percent: number;
+      readonly graceMs: number;
+      readonly periodicPercent?: number;
+    };
 export type ControlKind = "Stun" | "Incapacitate" | "Fear" | "Silence" | "Root" | "Disarm";
 /** A diminishing returns kind (ADR 0098): controls of one kind share a
  * counter; "Displacement" is knockbacks, pulls and enemy teleports. */
@@ -565,7 +573,8 @@ export type SpellEffectData = (
         | "OnControlLanded"
         | "OnInterrupt"
         | "OnPetHit"
-        | "OnExpire";
+        | "OnExpire"
+        | "OnBeat";
       readonly durationMs?: number;
       /** Who its effects reach (absent: its bearer). */
       readonly to?: "Other" | "LowestHealthAlly" | "LowestHealthAllyNotSelf";

@@ -70,3 +70,12 @@ A held unit is immune as the control's `immune` says, through the existing immun
 ## Amendment: a unit's own damage (2026-12-14, proposed)
 
 The Riftcaller's Brimming burns its bearer every second, and every blow on a unit counted: a burn broke the incapacitate on it and added to a fear's or root's threshold. Now a blow a unit deals itself never breaks the controls on it and does not count toward a threshold, for every class; blows from anyone else, an ally included, count as before. Nothing new is stored. `RULES_VERSION` 45.
+
+## Amended 2026-12-21: damage over time breaks a control past its own share
+
+The user: "all damage over time effects should break anything that's not a stun ... it should default to where all the damage over time effects just naturally break any CC that's not a stun". Asked how, they answered: "incap / fear -> should have a small threshold that would break the cc but shouldnt be immediately broken. also the roots should have a bigger threshold to break than the incap / fear but not too much". **Status: proposed** (built on `feat/tank-dummy`, the shares to tune).
+
+- **`periodic_percent`.** A category in `[controls]` may name the share of its bearer's maximum health that damage over time (a `Periodic` pulse) must strike to break it. With `AnyDamage`, a direct blow still breaks it at once, and pulses are counted in the aura's `amount` until they reach the share. With a `Threshold`, a pulse counts toward that threshold `percent / periodic_percent` times over, so pulses alone break it at their share and blows at theirs, mixed in proportion. A grace still holds both off. 0, the default, keeps a pulse counting as a blow. A control that `Never` breaks ignores it.
+- **The defaults.** Incapacitate 5%, fear 5% (its blows still 15%), root 8% (its blows still 15%). Stuns, silences and disarms never break. So an incapacitate is no longer broken by a single pulse: Bloodless Swoon, Kiln Flash and Drowsing Pollen now hold through a bleed's first ticks (Slagburn's alone no longer breaks Kiln Flash within its time). `cure_own_periodic` (Slumber Phial) is unchanged.
+- **Tooltips.** `{breaks}` names the share: "a direct hit breaks it, damage over time once it reaches 5% of their maximum health"; for a threshold, "(damage over time alone: 8%)". The Bloodbinder's tooltips no longer say that its bleeds break Bloodless Swoon.
+- Rules version 61.

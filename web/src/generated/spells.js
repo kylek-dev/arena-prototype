@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "7e1e8af41234865d";
+export const DATA_VERSION = "01840d2964178367";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -40,7 +40,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 345],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 346],
     attack: { weapon: true, icon: "two-handed-arc" },
     hands: ["main"],
     passives: [{ id: "spectacle", name: "Spectacle", icon: "spectacle" }],
@@ -75,7 +75,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 345],
+    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 346],
     attack: { weapon: true, icon: "paired-blades" },
     hands: ["main", "off"],
     passives: [{ id: "from_the_dark", name: "From the Dark", icon: "from-the-dark" }],
@@ -109,7 +109,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 345],
+    kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 346],
     attack: { weapon: true, icon: "forge-hammer" },
     hands: [],
     passives: [{ id: "sun_tithe_passive", name: "Sun Tithe", icon: "sun-tithe" }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat", threshold: { resource: "Zeal", atLeast: 60, ability: "white_heat" } }],
@@ -144,7 +144,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 345],
+    kit: [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 346],
     attack: { spell: "pallid_bolt" },
     hands: [],
     passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls" }, { id: "the_hollow_host", name: "The Hollow Host", icon: "the-hollow-host" }],
@@ -179,7 +179,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 345],
+    kit: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 346],
     attack: { spell: "bile_needle" },
     hands: [],
     passives: [{ id: "catching_fever", name: "Catching Fever", icon: "catching-fever" }, { id: "virulent_load", name: "Virulent Load", icon: "virulent-load" }],
@@ -213,7 +213,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 345],
+    kit: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 346],
     attack: { spell: "riftcaller_rift_bolt" },
     hands: [],
     passives: [{ id: "restless_space", name: "Restless Space", icon: "restless-space" }, { id: "brimming_passive", name: "Brimming", icon: "brimming", threshold: { resource: "Flux", atLeast: 80, ability: "brimming" } }],
@@ -247,7 +247,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 345],
+    kit: [131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 346],
     attack: { spell: "briarcut" },
     hands: [],
     passives: [{ id: "rootbound_hound", name: "The Rootbound Hound", icon: "the-rootbound-hound" }, { id: "through_the_hound", name: "Through the Hound", icon: "through-the-hound" }],
@@ -281,19 +281,19 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 345],
+    kit: [153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 346],
     attack: { spell: "vein_hook" },
     hands: [],
-    passives: [{ id: "lifeprice", name: "Lifeprice", icon: "lifeprice" }, { id: "bled_thin", name: "Bled Thin", icon: "bled-thin" }],
+    passives: [{ id: "lifeprice", name: "Lifeprice", icon: "lifeprice" }, { id: "bled_thin", name: "Bled Thin", icon: "bled-thin" }, { id: "arterial_surge_passive", name: "Arterial Surge", icon: "arterial-surge" }],
     guide: {
       role: "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst.",
       resource: "Blood 0–100, 20 at the start: +1 per 1% health paid, +1 per 2% lost to enemies, Vein Hook +8, a used-up Clotting Ward +10; −3 a second after 8 s without gain. Red Wellspring costs 40, Reclaim 30, Heartseize 25, Vessels 20.",
       opener: "Kinbond the partner most likely to be focused (20% of each blow moves to you). Vein Hook and Thinned Blood the kill target from 30 m, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood.",
       burst: "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood; Communion of Blood (8 s) splits a major burst; Opened Artery below 30% or Exchanged Hearts (one cooldown). Your push: Bloodless Swoon, Heartseize, Bursting Vessels.",
-      defensive: "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s) for a mini-burst, Ichor Carapace (60%, 6 s, costs in Blood) for a major one; Quickened Pulse or Threadwalk to cover.",
+      defensive: "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s, 2 charges) for a burst, Blood Tithe (6 s, costs in Blood) to heal without paying health; Quickened Pulse to cover.",
       reset: "Blood decays after 8 s without gain, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up.",
       strengths: ["Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage", "Strong throughput when it plays low (Bled Thin, up to +20% healing)", "Two area peels for melee", "A cleanse that also works on healing reduction"],
-      weaknesses: ["Steady pressure on it drains its health and its healing", "Cheap heals cannot heal itself", "Communion does nothing against spread area damage", "No area damage; its offence costs Blood"],
+      weaknesses: ["Steady pressure on it drains its health and its healing", "Its cheap heals but Crimson Font cannot heal itself", "Communion does nothing against spread area damage", "No area damage; its offence costs Blood"],
       counterplay: ["Pull the Kinbond pair over 40 m apart for 3 s, purge the bond, or kill the partner", "Switch to it while it plays low: health is its mana", "Under 25 Blood it has no stun, under 30 no instant self-heal", "Interrupt Red Wellspring (locks its heals) or Bloodless Swoon (locks its damage and control)"],
       checked: true,
     },
@@ -315,7 +315,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 345],
+    kit: [177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 346],
     attack: { spell: "saltlash" },
     hands: [],
     passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response", beat: { resource: "Cadence", amount: 8, windowMs: 3000 } }],
@@ -350,7 +350,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 345],
+    kit: [199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 346],
     attack: { spell: "pulse" },
     hands: [],
     passives: [{ id: "test_keen_verdict", name: "Keen Verdict", icon: null }],
@@ -387,7 +387,7 @@ export const CLASSES = [
     ],
     includes: ["test"],
     includeTags: ["shared_kit"],
-    kit: [198, 199, 200, 201, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345],
+    kit: [199, 200, 201, 202, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346],
     attack: { weapon: true },
     hands: [],
     passives: [{ id: "test_brimming_passive", name: "Test Brimming", icon: null, threshold: { resource: "Blood", atLeast: 80, ability: "test_brimming" } }, { id: "test_from_the_dark", name: "Test From the Dark", icon: null }, { id: "test_reflexes_passive", name: "Test Reflexes", icon: null }],
@@ -648,7 +648,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 3000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 3000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
@@ -1239,7 +1239,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
@@ -1267,7 +1267,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 5 }, dr: "Fear" },
       { type: "GainResource", resource: "Dread", amount: 10 },
     ],
   },
@@ -1829,7 +1829,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 2500, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 2500, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
@@ -1913,7 +1913,7 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "Pull", to: "CasterFront", distanceMm: 22000, stopMm: 2000, durationMs: 300 },
-      { type: "ApplyCC", category: "Root", durationMs: 1000, afterMove: true, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 1000, afterMove: true, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
@@ -2526,7 +2526,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 6000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 6000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 5 }, dr: "Fear" },
     ],
   },
   {
@@ -2554,7 +2554,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 5 }, dr: "Fear" },
     ],
   },
   {
@@ -2609,7 +2609,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Root", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
@@ -3111,7 +3111,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 7000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 7000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
@@ -3727,7 +3727,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 4000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 4000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
@@ -3839,7 +3839,7 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "TeleportTarget", offsetMm: 0, to: "Anchor" },
-      { type: "ApplyCC", category: "Root", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
@@ -4376,7 +4376,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
@@ -4405,7 +4405,7 @@ export const SPELLS = [
     usableWhile: ["Silence"],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 5 }, dr: "Fear" },
     ],
   },
   {
@@ -4461,7 +4461,7 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "Knockback", from: "Caster", distanceMm: 7000, durationMs: 300 },
-      { type: "ApplyCC", category: "Root", durationMs: 2000, afterMove: true, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 2000, afterMove: true, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
@@ -4757,7 +4757,7 @@ export const SPELLS = [
     cost: 0,
     healthCost: 1500,
     area: { shape: { type: "AtPoint", radiusMm: 5000 }, affects: "Allies", maxTargets: 3, zoneMs: 6000, zoneIntervalMs: 1000, zoneEffects: [{ type: "Heal", amount: 750 }] },
-    tooltip: "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_heal} {zone_each}. You are never healed by it and take none of its places. Costs {health_cost}.",
+    tooltip: "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_heal} {zone_each}, you included. Costs {health_cost}.",
     castMs: 0,
     cooldownMs: 10000,
     gcd: "Normal",
@@ -4838,11 +4838,11 @@ export const SPELLS = [
     name: "Clotting Ward",
     icon: "clotting-ward",
     class: "bloodbinder",
-    target: "FriendlyNotSelf",
+    target: "Friendly",
     resource: "None",
     cost: 0,
     healthCost: 2400,
-    tooltip: "Harden blood over an ally within {range} (never yourself): it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you {depleted_gain} back. Costs {health_cost}.",
+    tooltip: "Harden blood over a friend within {range}, yourself included: it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you {depleted_gain} back. Costs {health_cost}.",
     castMs: 0,
     cooldownMs: 30000,
     gcd: "Normal",
@@ -4869,7 +4869,7 @@ export const SPELLS = [
     target: "FriendlyNotSelf",
     resource: "None",
     cost: 0,
-    healthCost: 6000,
+    healthCost: 5400,
     sharedCooldown: { abilities: ["exchanged_hearts"], ms: 90000 },
     tooltip: "Open your own vein into an ally below {below} health within {range} (never yourself): heal them {heal} at once. Off the global cooldown. Costs {health_cost}.",
     castMs: 0,
@@ -4886,7 +4886,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [{ type: "TargetHealthBelow", percent: 30 }],
     effects: [
-      { type: "Heal", amount: 10500 },
+      { type: "Heal", amount: 15750 },
     ],
   },
   {
@@ -4898,7 +4898,7 @@ export const SPELLS = [
     target: "Enemy",
     resource: "None",
     cost: 0,
-    tooltip: "Sink a barbed hook of blood into an enemy within {range} for {damage} {category} damage, healing you for {leech} of what it deals. Builds {gain}.",
+    tooltip: "Sink a barbed hook of blood into an enemy within {range} for {else} Blood damage, healing you for half of what it deals (three times as much, and instant, with Arterial Surge). Builds {gain}.",
     castMs: 1500,
     cooldownMs: 0,
     gcd: "Normal",
@@ -4913,20 +4913,48 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Damage", amount: 1800, categories: ["Blood"], leechPercent: 50 },
+      { type: "Conditional", condition: { type: "Empowered" }, then: [{ type: "Damage", amount: 2520, categories: ["Blood"], leechPercent: 150 }], else: [{ type: "Damage", amount: 2520, categories: ["Blood"], leechPercent: 50 }] },
       { type: "GainResource", resource: "Blood", amount: 8 },
     ],
   },
   {
-    id: "bursting_vessels",
+    id: "arterial_surge",
     index: 160,
+    name: "Arterial Surge",
+    icon: "arterial-surge",
+    class: "bloodbinder",
+    target: "Self",
+    resource: "None",
+    cost: 0,
+    passive: true,
+    tooltip: "Every 10 seconds of the world's clock, your next Vein Hook within 15 seconds becomes instant, and it heals you three times as much.",
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Off",
+    gcdMs: null,
+    rangeMm: 0,
+    minRangeMm: 0,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    school: "Blood",
+    weapon: false,
+    dispel: "None",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Proc", on: "OnBeat", cooldownMs: 10000, effects: [{ type: "ModifyAbilities", durationMs: 15000, abilities: ["vein_hook"], instant: true, dispel: "None" }] },
+    ],
+  },
+  {
+    id: "bursting_vessels",
+    index: 161,
     name: "Bursting Vessels",
     icon: "bursting-vessels",
     class: "bloodbinder",
     target: "Enemy",
     resource: "Blood",
     cost: 20,
-    tooltip: "Burst the veins of an enemy within {range}: {damage} {category} damage, then it bleeds {per_tick} {each} for {duration} ({total} in all; {dispel}). The bleed breaks your Bloodless Swoon.",
+    tooltip: "Burst the veins of an enemy within {range}: {damage} {category} damage, then it bleeds {per_tick} {each} for {duration} ({total} in all; {dispel}).",
     castMs: 0,
     cooldownMs: 12000,
     gcd: "Normal",
@@ -4947,7 +4975,7 @@ export const SPELLS = [
   },
   {
     id: "curdle",
-    index: 161,
+    index: 162,
     name: "Curdle",
     icon: "curdle",
     class: "bloodbinder",
@@ -4975,7 +5003,7 @@ export const SPELLS = [
   },
   {
     id: "heartseize",
-    index: 162,
+    index: 163,
     name: "Heartseize",
     icon: "heartseize",
     class: "bloodbinder",
@@ -5002,14 +5030,14 @@ export const SPELLS = [
   },
   {
     id: "bloodless_swoon",
-    index: 163,
+    index: 164,
     name: "Bloodless Swoon",
     icon: "bloodless-swoon",
     class: "bloodbinder",
     target: "Enemy",
     resource: "Blood",
     cost: 15,
-    tooltip: "Drain the colour from an enemy's face within {range}: an {control} for {duration}; {breaks}, your own bleeds too ({dispel}). One target at a time.",
+    tooltip: "Drain the colour from an enemy's face within {range}: an {control} for {duration}; {breaks} ({dispel}). One target at a time.",
     castMs: 1700,
     cooldownMs: 0,
     gcd: "Normal",
@@ -5024,21 +5052,20 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 7000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
     id: "vertigo_bloom",
-    index: 164,
+    index: 165,
     name: "Vertigo Bloom",
     icon: "vertigo-bloom",
     class: "bloodbinder",
     target: "Self",
-    resource: "None",
-    cost: 0,
-    healthCost: 3000,
+    resource: "Blood",
+    cost: 10,
     area: { shape: { type: "AroundCaster", radiusMm: 7000 }, affects: "Enemies", maxTargets: 3 },
-    tooltip: "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel}). Costs {health_cost}.",
+    tooltip: "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel}). Costs {cost}.",
     castMs: 0,
     cooldownMs: 40000,
     gcd: "Normal",
@@ -5053,20 +5080,19 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 3000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 3000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
     id: "leaden_veins",
-    index: 165,
+    index: 166,
     name: "Leaden Veins",
     icon: "leaden-veins",
     class: "bloodbinder",
     target: "Enemy",
-    resource: "None",
-    cost: 0,
-    healthCost: 1200,
-    tooltip: "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel}). Costs {health_cost}.",
+    resource: "Blood",
+    cost: 4,
+    tooltip: "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel}). Costs {cost}.",
     castMs: 0,
     cooldownMs: 12000,
     gcd: "Normal",
@@ -5086,14 +5112,14 @@ export const SPELLS = [
   },
   {
     id: "congealing_pool",
-    index: 166,
+    index: 167,
     name: "Congealing Pool",
     icon: "congealing-pool",
     class: "bloodbinder",
     target: "Ground",
     resource: "Blood",
     cost: 15,
-    area: { shape: { type: "AtPoint", radiusMm: 5000 }, affects: "Enemies", maxTargets: 3, delayMs: 1000, zoneMs: 4000, zoneEffects: [{ type: "ApplyCC", category: "Root", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" }] },
+    area: { shape: { type: "AtPoint", radiusMm: 5000 }, affects: "Enemies", maxTargets: 3, delayMs: 1000, zoneMs: 4000, zoneEffects: [{ type: "ApplyCC", category: "Root", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" }] },
     tooltip: "Spill a puddle at a point within {range}. After {delay} it sets for {zone}: {area} are rooted as they first stand in it, each once a cast.",
     castMs: 0,
     cooldownMs: 30000,
@@ -5114,14 +5140,14 @@ export const SPELLS = [
   },
   {
     id: "ichor_carapace",
-    index: 167,
-    name: "Ichor Carapace",
+    index: 168,
+    name: "Blood Tithe",
     icon: "ichor-carapace",
     class: "bloodbinder",
     target: "Self",
     resource: "None",
     cost: 0,
-    tooltip: "Harden your blood into a shell for {duration} ({dispel}): take {percent} less damage, and pay your spells' health costs in Blood instead, {pay_rate}. Off the global cooldown.",
+    tooltip: "Tithe your blood for {duration} ({dispel}): pay your spells' health costs in Blood instead, {pay_rate}. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 180000,
     gcd: "Off",
@@ -5136,19 +5162,19 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "DamageTaken", percent: -60, durationMs: 6000 },
       { type: "ModifyAbilities", durationMs: 6000, payHealthIn: { resource: "Blood", perPercent: 1 } },
     ],
   },
   {
     id: "coagulant_skin",
-    index: 168,
+    index: 169,
     name: "Coagulant Skin",
     icon: "coagulant-skin",
     class: "bloodbinder",
     target: "Self",
     resource: "None",
     cost: 0,
+    charges: 2,
     tooltip: "Thicken your skin into plates: take {percent} less damage for {duration} ({dispel}). Off the global cooldown.",
     castMs: 0,
     cooldownMs: 60000,
@@ -5169,7 +5195,7 @@ export const SPELLS = [
   },
   {
     id: "reclaim_the_spilled",
-    index: 169,
+    index: 170,
     name: "Reclaim the Spilled",
     icon: "reclaim-the-spilled",
     class: "bloodbinder",
@@ -5196,7 +5222,7 @@ export const SPELLS = [
   },
   {
     id: "threadwalk",
-    index: 170,
+    index: 171,
     name: "Threadwalk",
     icon: "threadwalk",
     class: "bloodbinder",
@@ -5224,7 +5250,7 @@ export const SPELLS = [
   },
   {
     id: "quickened_pulse",
-    index: 171,
+    index: 172,
     name: "Quickened Pulse",
     icon: "quickened-pulse",
     class: "bloodbinder",
@@ -5254,14 +5280,14 @@ export const SPELLS = [
   },
   {
     id: "thinned_blood",
-    index: 172,
+    index: 173,
     name: "Thinned Blood",
     icon: "thinned-blood",
     class: "bloodbinder",
     target: "Enemy",
     resource: "Blood",
     cost: 10,
-    tooltip: "Thin the blood of an enemy within {range} for {duration}: it bleeds {per_tick} {category} damage {each} ({dispel.1}) and takes {percent} less healing ({dispel.2}). The bleed breaks your Bloodless Swoon.",
+    tooltip: "Thin the blood of an enemy within {range} for {duration}: it bleeds {per_tick} {category} damage {each} ({dispel.1}) and takes {percent} less healing ({dispel.2}).",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Normal",
@@ -5282,7 +5308,7 @@ export const SPELLS = [
   },
   {
     id: "shoulder_the_wound",
-    index: 173,
+    index: 174,
     name: "Shoulder the Wound",
     icon: "shoulder-the-wound",
     class: "bloodbinder",
@@ -5310,7 +5336,7 @@ export const SPELLS = [
   },
   {
     id: "kinbond",
-    index: 174,
+    index: 175,
     name: "Kinbond",
     icon: "kinbond",
     class: "bloodbinder",
@@ -5337,7 +5363,7 @@ export const SPELLS = [
   },
   {
     id: "exchanged_hearts",
-    index: 175,
+    index: 176,
     name: "Exchanged Hearts",
     icon: "exchanged-hearts",
     class: "bloodbinder",
@@ -5365,7 +5391,7 @@ export const SPELLS = [
   },
   {
     id: "lilting_rill",
-    index: 176,
+    index: 177,
     name: "Lilting Rill",
     icon: "lilting-rill",
     class: "tidesinger",
@@ -5393,7 +5419,7 @@ export const SPELLS = [
   },
   {
     id: "mounting_swell",
-    index: 177,
+    index: 178,
     name: "Mounting Swell",
     icon: "mounting-swell",
     class: "tidesinger",
@@ -5420,7 +5446,7 @@ export const SPELLS = [
   },
   {
     id: "brimwater",
-    index: 178,
+    index: 179,
     name: "Brimwater",
     icon: "brimwater",
     class: "tidesinger",
@@ -5448,7 +5474,7 @@ export const SPELLS = [
   },
   {
     id: "floodtide_canticle",
-    index: 179,
+    index: 180,
     name: "Floodtide Canticle",
     icon: "floodtide-canticle",
     class: "tidesinger",
@@ -5477,7 +5503,7 @@ export const SPELLS = [
   },
   {
     id: "breakwater_veil",
-    index: 180,
+    index: 181,
     name: "Breakwater Veil",
     icon: "breakwater-veil",
     class: "tidesinger",
@@ -5504,7 +5530,7 @@ export const SPELLS = [
   },
   {
     id: "drawn_ashore",
-    index: 181,
+    index: 182,
     name: "Drawn Ashore",
     icon: "drawn-ashore",
     class: "tidesinger",
@@ -5532,7 +5558,7 @@ export const SPELLS = [
   },
   {
     id: "saltlash",
-    index: 182,
+    index: 183,
     name: "Saltlash",
     icon: "saltlash",
     class: "tidesinger",
@@ -5560,7 +5586,7 @@ export const SPELLS = [
   },
   {
     id: "drowned_note",
-    index: 183,
+    index: 184,
     name: "Drowned Note",
     icon: "drowned-note",
     class: "tidesinger",
@@ -5587,7 +5613,7 @@ export const SPELLS = [
   },
   {
     id: "sunken_bell",
-    index: 184,
+    index: 185,
     name: "Sunken Bell",
     icon: "sunken-bell",
     class: "tidesinger",
@@ -5614,7 +5640,7 @@ export const SPELLS = [
   },
   {
     id: "shoalsleep_air",
-    index: 185,
+    index: 186,
     name: "Shoalsleep Air",
     icon: "shoalsleep-air",
     class: "tidesinger",
@@ -5636,13 +5662,13 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
       { type: "GainResource", resource: "Cadence", amount: 5 },
     ],
   },
   {
     id: "saltmouth",
-    index: 186,
+    index: 187,
     name: "Saltmouth",
     icon: "saltmouth",
     class: "tidesinger",
@@ -5669,7 +5695,7 @@ export const SPELLS = [
   },
   {
     id: "dragging_eddy",
-    index: 187,
+    index: 188,
     name: "Dragging Eddy",
     icon: "dragging-eddy",
     class: "tidesinger",
@@ -5697,7 +5723,7 @@ export const SPELLS = [
   },
   {
     id: "spindrift_ring",
-    index: 188,
+    index: 189,
     name: "Spindrift Ring",
     icon: "spindrift-ring",
     class: "tidesinger",
@@ -5725,7 +5751,7 @@ export const SPELLS = [
   },
   {
     id: "rolling_breaker",
-    index: 189,
+    index: 190,
     name: "Rolling Breaker",
     icon: "rolling-breaker",
     class: "tidesinger",
@@ -5754,7 +5780,7 @@ export const SPELLS = [
   },
   {
     id: "sink_beneath",
-    index: 190,
+    index: 191,
     name: "Sink Beneath",
     icon: "sink-beneath",
     class: "tidesinger",
@@ -5783,7 +5809,7 @@ export const SPELLS = [
   },
   {
     id: "nacre_mantle",
-    index: 191,
+    index: 192,
     name: "Nacre Mantle",
     icon: "nacre-mantle",
     class: "tidesinger",
@@ -5810,7 +5836,7 @@ export const SPELLS = [
   },
   {
     id: "freshet",
-    index: 192,
+    index: 193,
     name: "Freshet",
     icon: "freshet",
     class: "tidesinger",
@@ -5837,7 +5863,7 @@ export const SPELLS = [
   },
   {
     id: "wavecrest_glide",
-    index: 193,
+    index: 194,
     name: "Wavecrest Glide",
     icon: "wavecrest-glide",
     class: "tidesinger",
@@ -5864,7 +5890,7 @@ export const SPELLS = [
   },
   {
     id: "flowing_stride",
-    index: 194,
+    index: 195,
     name: "Flowing Stride",
     icon: "flowing-stride",
     class: "tidesinger",
@@ -5893,7 +5919,7 @@ export const SPELLS = [
   },
   {
     id: "clearwater_rinse",
-    index: 195,
+    index: 196,
     name: "Clearwater Rinse",
     icon: "clearwater-rinse",
     class: "tidesinger",
@@ -5920,7 +5946,7 @@ export const SPELLS = [
   },
   {
     id: "clearing_refrain",
-    index: 196,
+    index: 197,
     name: "Clearing Refrain",
     icon: "clearing-refrain",
     class: "tidesinger",
@@ -5948,7 +5974,7 @@ export const SPELLS = [
   },
   {
     id: "hollow_of_the_wave",
-    index: 197,
+    index: 198,
     name: "Hollow of the Wave",
     icon: "hollow-of-the-wave",
     class: "tidesinger",
@@ -5976,7 +6002,7 @@ export const SPELLS = [
   },
   {
     id: "pulse",
-    index: 198,
+    index: 199,
     name: "Pulse",
     icon: "pulse",
     class: "test",
@@ -6004,7 +6030,7 @@ export const SPELLS = [
   },
   {
     id: "rift_bolt",
-    index: 199,
+    index: 200,
     name: "Rift Bolt",
     icon: "rift-bolt",
     class: "test",
@@ -6032,7 +6058,7 @@ export const SPELLS = [
   },
   {
     id: "quell",
-    index: 200,
+    index: 201,
     name: "Quell",
     icon: "quell",
     class: "test",
@@ -6060,7 +6086,7 @@ export const SPELLS = [
   },
   {
     id: "mend",
-    index: 201,
+    index: 202,
     name: "Mend",
     icon: "mend",
     class: "test",
@@ -6088,7 +6114,7 @@ export const SPELLS = [
   },
   {
     id: "haft_strike",
-    index: 202,
+    index: 203,
     name: "Haft Strike",
     icon: null,
     class: "test",
@@ -6115,7 +6141,7 @@ export const SPELLS = [
   },
   {
     id: "blight",
-    index: 203,
+    index: 204,
     name: "Blight",
     icon: "blight",
     class: "test",
@@ -6142,7 +6168,7 @@ export const SPELLS = [
   },
   {
     id: "wellspring",
-    index: 204,
+    index: 205,
     name: "Wellspring",
     icon: null,
     class: "test",
@@ -6169,7 +6195,7 @@ export const SPELLS = [
   },
   {
     id: "clout",
-    index: 205,
+    index: 206,
     name: "Clout",
     icon: "clout",
     class: "test",
@@ -6196,7 +6222,7 @@ export const SPELLS = [
   },
   {
     id: "slumber",
-    index: 206,
+    index: 207,
     name: "Slumber",
     icon: null,
     class: "test",
@@ -6218,12 +6244,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
     id: "dread",
-    index: 207,
+    index: 208,
     name: "Dread",
     icon: null,
     class: "test",
@@ -6245,12 +6271,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 4000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 4000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 5 }, dr: "Fear" },
     ],
   },
   {
     id: "hush",
-    index: 208,
+    index: 209,
     name: "Hush",
     icon: null,
     class: "test",
@@ -6277,7 +6303,7 @@ export const SPELLS = [
   },
   {
     id: "thornbind",
-    index: 209,
+    index: 210,
     name: "Thornbind",
     icon: null,
     class: "test",
@@ -6299,12 +6325,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Root", durationMs: 4000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 4000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
     id: "wrench",
-    index: 210,
+    index: 211,
     name: "Wrench",
     icon: null,
     class: "test",
@@ -6331,7 +6357,7 @@ export const SPELLS = [
   },
   {
     id: "hobble",
-    index: 211,
+    index: 212,
     name: "Hobble",
     icon: null,
     class: "test",
@@ -6358,7 +6384,7 @@ export const SPELLS = [
   },
   {
     id: "quicken",
-    index: 212,
+    index: 213,
     name: "Quicken",
     icon: null,
     class: "test",
@@ -6385,7 +6411,7 @@ export const SPELLS = [
   },
   {
     id: "fervor",
-    index: 213,
+    index: 214,
     name: "Fervor",
     icon: null,
     class: "test",
@@ -6412,7 +6438,7 @@ export const SPELLS = [
   },
   {
     id: "mark_of_ruin",
-    index: 214,
+    index: 215,
     name: "Mark of Ruin",
     icon: null,
     class: "test",
@@ -6439,7 +6465,7 @@ export const SPELLS = [
   },
   {
     id: "bulwark",
-    index: 215,
+    index: 216,
     name: "Bulwark",
     icon: null,
     class: "test",
@@ -6466,7 +6492,7 @@ export const SPELLS = [
   },
   {
     id: "test_verdict",
-    index: 216,
+    index: 217,
     name: "Test Verdict",
     icon: null,
     class: "test",
@@ -6492,7 +6518,7 @@ export const SPELLS = [
   },
   {
     id: "test_mercy",
-    index: 217,
+    index: 218,
     name: "Test Mercy",
     icon: null,
     class: "test",
@@ -6518,7 +6544,7 @@ export const SPELLS = [
   },
   {
     id: "test_tend",
-    index: 218,
+    index: 219,
     name: "Test Tend",
     icon: null,
     class: "test",
@@ -6544,7 +6570,7 @@ export const SPELLS = [
   },
   {
     id: "test_melee_sap",
-    index: 219,
+    index: 220,
     name: "Test Sap",
     icon: null,
     class: "test_melee",
@@ -6565,12 +6591,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
     id: "test_nova",
-    index: 220,
+    index: 221,
     name: "Test Nova",
     icon: null,
     class: "test_melee",
@@ -6597,7 +6623,7 @@ export const SPELLS = [
   },
   {
     id: "test_burst",
-    index: 221,
+    index: 222,
     name: "Test Burst",
     icon: null,
     class: "test_melee",
@@ -6624,7 +6650,7 @@ export const SPELLS = [
   },
   {
     id: "test_cone",
-    index: 222,
+    index: 223,
     name: "Test Cone",
     icon: null,
     class: "test_melee",
@@ -6651,7 +6677,7 @@ export const SPELLS = [
   },
   {
     id: "test_sweep",
-    index: 223,
+    index: 224,
     name: "Test Sweep",
     icon: null,
     class: "test_melee",
@@ -6678,7 +6704,7 @@ export const SPELLS = [
   },
   {
     id: "test_line",
-    index: 224,
+    index: 225,
     name: "Test Line",
     icon: null,
     class: "test_melee",
@@ -6705,7 +6731,7 @@ export const SPELLS = [
   },
   {
     id: "test_lance",
-    index: 225,
+    index: 226,
     name: "Test Lance",
     icon: null,
     class: "test_melee",
@@ -6732,7 +6758,7 @@ export const SPELLS = [
   },
   {
     id: "test_chain",
-    index: 226,
+    index: 227,
     name: "Test Chain",
     icon: null,
     class: "test_melee",
@@ -6759,7 +6785,7 @@ export const SPELLS = [
   },
   {
     id: "test_brand",
-    index: 227,
+    index: 228,
     name: "Test Brand",
     icon: null,
     class: "test_melee",
@@ -6785,7 +6811,7 @@ export const SPELLS = [
   },
   {
     id: "test_reap",
-    index: 228,
+    index: 229,
     name: "Test Reap",
     icon: null,
     class: "test_melee",
@@ -6812,7 +6838,7 @@ export const SPELLS = [
   },
   {
     id: "test_mend_ring",
-    index: 229,
+    index: 230,
     name: "Test Mend Ring",
     icon: null,
     class: "test_melee",
@@ -6839,7 +6865,7 @@ export const SPELLS = [
   },
   {
     id: "test_tithe",
-    index: 230,
+    index: 231,
     name: "Test Tithe",
     icon: null,
     class: "test_melee",
@@ -6866,7 +6892,7 @@ export const SPELLS = [
   },
   {
     id: "test_succor",
-    index: 231,
+    index: 232,
     name: "Test Succor",
     icon: null,
     class: "test_melee",
@@ -6892,7 +6918,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_blast",
-    index: 232,
+    index: 233,
     name: "Test Ground Blast",
     icon: null,
     class: "test_melee",
@@ -6920,7 +6946,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_mend",
-    index: 233,
+    index: 234,
     name: "Test Ground Mend",
     icon: null,
     class: "test_melee",
@@ -6948,7 +6974,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_snare",
-    index: 234,
+    index: 235,
     name: "Test Ground Snare",
     icon: null,
     class: "test_melee",
@@ -6976,7 +7002,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_flare",
-    index: 235,
+    index: 236,
     name: "Test Ground Flare",
     icon: null,
     class: "test_melee",
@@ -7003,7 +7029,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_mire",
-    index: 236,
+    index: 237,
     name: "Test Ground Mire",
     icon: null,
     class: "test_melee",
@@ -7030,7 +7056,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_font",
-    index: 237,
+    index: 238,
     name: "Test Ground Font",
     icon: null,
     class: "test_melee",
@@ -7057,14 +7083,14 @@ export const SPELLS = [
   },
   {
     id: "test_ground_eddy",
-    index: 238,
+    index: 239,
     name: "Test Ground Eddy",
     icon: null,
     class: "test_melee",
     target: "Ground",
     resource: "None",
     cost: 0,
-    area: { shape: { type: "AtPoint", radiusMm: 5000 }, affects: "Enemies", maxTargets: 2, zoneMs: 3000, zoneEffects: [{ type: "MovementSpeed", percent: -30, durationMs: 1000 }, { type: "ApplyCC", category: "Root", durationMs: 1000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" }, { type: "Damage", amount: 900, categories: ["Shadow"] }, { type: "Pull", to: "Centre", distanceMm: 3000, speedMmPerS: 30000 }] },
+    area: { shape: { type: "AtPoint", radiusMm: 5000 }, affects: "Enemies", maxTargets: 2, zoneMs: 3000, zoneEffects: [{ type: "MovementSpeed", percent: -30, durationMs: 1000 }, { type: "ApplyCC", category: "Root", durationMs: 1000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" }, { type: "Damage", amount: 900, categories: ["Shadow"] }, { type: "Pull", to: "Centre", distanceMm: 3000, speedMmPerS: 30000 }] },
     castMs: 0,
     cooldownMs: 15000,
     gcd: "Normal",
@@ -7084,7 +7110,7 @@ export const SPELLS = [
   },
   {
     id: "test_ward",
-    index: 239,
+    index: 240,
     name: "Test Ward",
     icon: null,
     class: "test_melee",
@@ -7110,7 +7136,7 @@ export const SPELLS = [
   },
   {
     id: "test_clot_ward",
-    index: 240,
+    index: 241,
     name: "Test Clot Ward",
     icon: null,
     class: "test_melee",
@@ -7136,7 +7162,7 @@ export const SPELLS = [
   },
   {
     id: "test_hide",
-    index: 241,
+    index: 242,
     name: "Test Hide",
     icon: null,
     class: "test_melee",
@@ -7163,7 +7189,7 @@ export const SPELLS = [
   },
   {
     id: "test_sear",
-    index: 242,
+    index: 243,
     name: "Test Sear",
     icon: null,
     class: "test_melee",
@@ -7189,7 +7215,7 @@ export const SPELLS = [
   },
   {
     id: "test_reopen",
-    index: 243,
+    index: 244,
     name: "Test Reopen",
     icon: null,
     class: "test_melee",
@@ -7216,7 +7242,7 @@ export const SPELLS = [
   },
   {
     id: "test_bled_thin",
-    index: 244,
+    index: 245,
     name: "Test Bled Thin",
     icon: null,
     class: "test_melee",
@@ -7242,7 +7268,7 @@ export const SPELLS = [
   },
   {
     id: "test_challenge",
-    index: 245,
+    index: 246,
     name: "Test Challenge",
     icon: null,
     class: "test_melee",
@@ -7269,7 +7295,7 @@ export const SPELLS = [
   },
   {
     id: "test_guardbreak",
-    index: 246,
+    index: 247,
     name: "Test Guardbreak",
     icon: null,
     class: "test_melee",
@@ -7297,7 +7323,7 @@ export const SPELLS = [
   },
   {
     id: "test_tithe_ward",
-    index: 247,
+    index: 248,
     name: "Test Tithe Ward",
     icon: null,
     class: "test_melee",
@@ -7323,7 +7349,7 @@ export const SPELLS = [
   },
   {
     id: "test_venom",
-    index: 248,
+    index: 249,
     name: "Test Venom",
     icon: null,
     class: "test_melee",
@@ -7349,7 +7375,7 @@ export const SPELLS = [
   },
   {
     id: "test_cleave",
-    index: 249,
+    index: 250,
     name: "Test Cleave",
     icon: null,
     class: "test_melee",
@@ -7375,7 +7401,7 @@ export const SPELLS = [
   },
   {
     id: "test_bash",
-    index: 250,
+    index: 251,
     name: "Test Bash",
     icon: null,
     class: "test_melee",
@@ -7401,7 +7427,7 @@ export const SPELLS = [
   },
   {
     id: "test_pin",
-    index: 251,
+    index: 252,
     name: "Test Pin",
     icon: null,
     class: "test_melee",
@@ -7422,13 +7448,13 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Root", durationMs: 4000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 4000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
       { type: "MovementSpeed", percent: -50, durationMs: 6000 },
     ],
   },
   {
     id: "test_vanish",
-    index: 252,
+    index: 253,
     name: "Test Vanish",
     icon: null,
     class: "test_melee",
@@ -7455,7 +7481,7 @@ export const SPELLS = [
   },
   {
     id: "test_seal",
-    index: 253,
+    index: 254,
     name: "Test Seal",
     icon: null,
     class: "test_melee",
@@ -7481,7 +7507,7 @@ export const SPELLS = [
   },
   {
     id: "test_interstice",
-    index: 254,
+    index: 255,
     name: "Test Interstice",
     icon: null,
     class: "test_melee",
@@ -7508,7 +7534,7 @@ export const SPELLS = [
   },
   {
     id: "test_antidote",
-    index: 255,
+    index: 256,
     name: "Test Antidote",
     icon: null,
     class: "test_melee",
@@ -7536,7 +7562,7 @@ export const SPELLS = [
   },
   {
     id: "test_unchain",
-    index: 256,
+    index: 257,
     name: "Test Unchain",
     icon: null,
     class: "test_melee",
@@ -7565,7 +7591,7 @@ export const SPELLS = [
   },
   {
     id: "test_guard",
-    index: 257,
+    index: 258,
     name: "Test Guard",
     icon: null,
     class: "test_melee",
@@ -7592,7 +7618,7 @@ export const SPELLS = [
   },
   {
     id: "test_hex",
-    index: 258,
+    index: 259,
     name: "Test Hex",
     icon: null,
     class: "test_melee",
@@ -7618,7 +7644,7 @@ export const SPELLS = [
   },
   {
     id: "test_gash",
-    index: 259,
+    index: 260,
     name: "Test Gash",
     icon: null,
     class: "test_melee",
@@ -7645,7 +7671,7 @@ export const SPELLS = [
   },
   {
     id: "test_renew",
-    index: 260,
+    index: 261,
     name: "Test Renew",
     icon: null,
     class: "test_melee",
@@ -7671,7 +7697,7 @@ export const SPELLS = [
   },
   {
     id: "test_rinse",
-    index: 261,
+    index: 262,
     name: "Test Rinse",
     icon: null,
     class: "test_melee",
@@ -7697,7 +7723,7 @@ export const SPELLS = [
   },
   {
     id: "test_salts",
-    index: 262,
+    index: 263,
     name: "Test Salts",
     icon: null,
     class: "test_melee",
@@ -7724,7 +7750,7 @@ export const SPELLS = [
   },
   {
     id: "test_lye",
-    index: 263,
+    index: 264,
     name: "Test Lye",
     icon: null,
     class: "test_melee",
@@ -7750,7 +7776,7 @@ export const SPELLS = [
   },
   {
     id: "test_pare",
-    index: 264,
+    index: 265,
     name: "Test Pare",
     icon: null,
     class: "test_melee",
@@ -7776,7 +7802,7 @@ export const SPELLS = [
   },
   {
     id: "test_shoulder",
-    index: 265,
+    index: 266,
     name: "Test Shoulder",
     icon: null,
     class: "test_melee",
@@ -7802,7 +7828,7 @@ export const SPELLS = [
   },
   {
     id: "test_shove",
-    index: 266,
+    index: 267,
     name: "Test Shove",
     icon: null,
     class: "test_melee",
@@ -7829,7 +7855,7 @@ export const SPELLS = [
   },
   {
     id: "test_haul",
-    index: 267,
+    index: 268,
     name: "Test Haul",
     icon: null,
     class: "test_melee",
@@ -7851,12 +7877,12 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "Pull", to: "CasterFront", distanceMm: 25000, stopMm: 2000, durationMs: 300 },
-      { type: "ApplyCC", category: "Root", durationMs: 1000, afterMove: true, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 1000, afterMove: true, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
     id: "test_rescue",
-    index: 268,
+    index: 269,
     name: "Test Rescue",
     icon: null,
     class: "test_melee",
@@ -7882,7 +7908,7 @@ export const SPELLS = [
   },
   {
     id: "test_vortex",
-    index: 269,
+    index: 270,
     name: "Test Vortex",
     icon: null,
     class: "test_melee",
@@ -7909,7 +7935,7 @@ export const SPELLS = [
   },
   {
     id: "test_rush",
-    index: 270,
+    index: 271,
     name: "Test Rush",
     icon: null,
     class: "test_melee",
@@ -7935,7 +7961,7 @@ export const SPELLS = [
   },
   {
     id: "test_vault",
-    index: 271,
+    index: 272,
     name: "Test Vault",
     icon: null,
     class: "test_melee",
@@ -7962,7 +7988,7 @@ export const SPELLS = [
   },
   {
     id: "test_ashen",
-    index: 272,
+    index: 273,
     name: "Test Ashen",
     icon: null,
     class: "test_melee",
@@ -7989,7 +8015,7 @@ export const SPELLS = [
   },
   {
     id: "test_blink",
-    index: 273,
+    index: 274,
     name: "Test Blink",
     icon: null,
     class: "test_melee",
@@ -8016,7 +8042,7 @@ export const SPELLS = [
   },
   {
     id: "test_step",
-    index: 274,
+    index: 275,
     name: "Test Step",
     icon: null,
     class: "test_melee",
@@ -8044,7 +8070,7 @@ export const SPELLS = [
   },
   {
     id: "test_shadestep",
-    index: 275,
+    index: 276,
     name: "Test Shadestep",
     icon: null,
     class: "test_melee",
@@ -8070,7 +8096,7 @@ export const SPELLS = [
   },
   {
     id: "test_misplace",
-    index: 276,
+    index: 277,
     name: "Test Misplace",
     icon: null,
     class: "test_melee",
@@ -8096,7 +8122,7 @@ export const SPELLS = [
   },
   {
     id: "test_crossing",
-    index: 277,
+    index: 278,
     name: "Test Crossing",
     icon: null,
     class: "test_melee",
@@ -8122,7 +8148,7 @@ export const SPELLS = [
   },
   {
     id: "test_hollow",
-    index: 278,
+    index: 279,
     name: "Test Hollow",
     icon: null,
     class: "test_melee",
@@ -8149,7 +8175,7 @@ export const SPELLS = [
   },
   {
     id: "test_chainvault",
-    index: 279,
+    index: 280,
     name: "Test Chainvault",
     icon: null,
     class: "test_melee",
@@ -8175,7 +8201,7 @@ export const SPELLS = [
   },
   {
     id: "test_kick",
-    index: 280,
+    index: 281,
     name: "Test Kick",
     icon: null,
     class: "test_melee",
@@ -8202,7 +8228,7 @@ export const SPELLS = [
   },
   {
     id: "test_command",
-    index: 281,
+    index: 282,
     name: "Test Command",
     icon: null,
     class: "test_melee",
@@ -8228,7 +8254,7 @@ export const SPELLS = [
   },
   {
     id: "test_sever",
-    index: 282,
+    index: 283,
     name: "Test Sever",
     icon: null,
     class: "test_melee",
@@ -8257,7 +8283,7 @@ export const SPELLS = [
   },
   {
     id: "test_feast",
-    index: 283,
+    index: 284,
     name: "Test Feast",
     icon: null,
     class: "test_melee",
@@ -8285,7 +8311,7 @@ export const SPELLS = [
   },
   {
     id: "test_offering",
-    index: 284,
+    index: 285,
     name: "Test Offering",
     icon: null,
     class: "test_melee",
@@ -8314,7 +8340,7 @@ export const SPELLS = [
   },
   {
     id: "test_sink",
-    index: 285,
+    index: 286,
     name: "Test Sink",
     icon: null,
     class: "test_melee",
@@ -8341,7 +8367,7 @@ export const SPELLS = [
   },
   {
     id: "test_brimming",
-    index: 286,
+    index: 287,
     name: "Test Brimming",
     icon: null,
     class: "test_melee",
@@ -8369,7 +8395,7 @@ export const SPELLS = [
   },
   {
     id: "test_crucible",
-    index: 287,
+    index: 288,
     name: "Test Crucible",
     icon: null,
     class: "test_melee",
@@ -8396,7 +8422,7 @@ export const SPELLS = [
   },
   {
     id: "test_raise",
-    index: 288,
+    index: 289,
     name: "Test Raise",
     icon: null,
     class: "test_melee",
@@ -8422,7 +8448,7 @@ export const SPELLS = [
   },
   {
     id: "test_hands",
-    index: 289,
+    index: 290,
     name: "Test Hands",
     icon: null,
     class: "test_melee",
@@ -8449,7 +8475,7 @@ export const SPELLS = [
   },
   {
     id: "test_unleash",
-    index: 290,
+    index: 291,
     name: "Test Unleash",
     icon: null,
     class: "test_melee",
@@ -8476,7 +8502,7 @@ export const SPELLS = [
   },
   {
     id: "test_wardens",
-    index: 291,
+    index: 292,
     name: "Test Wardens",
     icon: null,
     class: "test_melee",
@@ -8503,7 +8529,7 @@ export const SPELLS = [
   },
   {
     id: "test_ossuary",
-    index: 292,
+    index: 293,
     name: "Test Ossuary",
     icon: null,
     class: "test_melee",
@@ -8530,7 +8556,7 @@ export const SPELLS = [
   },
   {
     id: "test_clutch",
-    index: 293,
+    index: 294,
     name: "Test Clutch",
     icon: null,
     class: "test_melee",
@@ -8556,7 +8582,7 @@ export const SPELLS = [
   },
   {
     id: "test_call_hound",
-    index: 294,
+    index: 295,
     name: "Test Call Hound",
     icon: null,
     class: "test_melee",
@@ -8582,7 +8608,7 @@ export const SPELLS = [
   },
   {
     id: "test_send",
-    index: 295,
+    index: 296,
     name: "Test Send",
     icon: null,
     class: "test_melee",
@@ -8608,7 +8634,7 @@ export const SPELLS = [
   },
   {
     id: "test_relay_mend",
-    index: 296,
+    index: 297,
     name: "Test Relay Mend",
     icon: null,
     class: "test_melee",
@@ -8635,7 +8661,7 @@ export const SPELLS = [
   },
   {
     id: "test_bowl",
-    index: 297,
+    index: 298,
     name: "Test Bowl",
     icon: null,
     class: "test_melee",
@@ -8664,7 +8690,7 @@ export const SPELLS = [
   },
   {
     id: "test_oath",
-    index: 298,
+    index: 299,
     name: "Test Oath",
     icon: null,
     class: "test_melee",
@@ -8692,7 +8718,7 @@ export const SPELLS = [
   },
   {
     id: "test_trade",
-    index: 299,
+    index: 300,
     name: "Test Trade",
     icon: null,
     class: "test_melee",
@@ -8719,7 +8745,7 @@ export const SPELLS = [
   },
   {
     id: "test_rise",
-    index: 300,
+    index: 301,
     name: "Test Rise",
     icon: null,
     class: "test_melee",
@@ -8746,7 +8772,7 @@ export const SPELLS = [
   },
   {
     id: "test_gnaw",
-    index: 301,
+    index: 302,
     name: "Test Gnaw",
     icon: null,
     class: "test_melee",
@@ -8773,7 +8799,7 @@ export const SPELLS = [
   },
   {
     id: "test_umbral",
-    index: 302,
+    index: 303,
     name: "Test Umbral",
     icon: null,
     class: "test_melee",
@@ -8799,7 +8825,7 @@ export const SPELLS = [
   },
   {
     id: "test_bloom",
-    index: 303,
+    index: 304,
     name: "Test Bloom",
     icon: null,
     class: "test_melee",
@@ -8826,7 +8852,7 @@ export const SPELLS = [
   },
   {
     id: "test_veil",
-    index: 304,
+    index: 305,
     name: "Test Veil",
     icon: null,
     class: "test_melee",
@@ -8853,7 +8879,7 @@ export const SPELLS = [
   },
   {
     id: "test_shroud",
-    index: 305,
+    index: 306,
     name: "Test Shroud",
     icon: null,
     class: "test_melee",
@@ -8876,12 +8902,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 6000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
     id: "test_ambush",
-    index: 306,
+    index: 307,
     name: "Test Ambush",
     icon: null,
     class: "test_melee",
@@ -8907,7 +8933,7 @@ export const SPELLS = [
   },
   {
     id: "test_dusk",
-    index: 307,
+    index: 308,
     name: "Test Dusk",
     icon: null,
     class: "test_melee",
@@ -8933,7 +8959,7 @@ export const SPELLS = [
   },
   {
     id: "test_kinbond",
-    index: 308,
+    index: 309,
     name: "Test Kinbond",
     icon: null,
     class: "test_melee",
@@ -8959,7 +8985,7 @@ export const SPELLS = [
   },
   {
     id: "test_communion",
-    index: 309,
+    index: 310,
     name: "Test Communion",
     icon: null,
     class: "test_melee",
@@ -8986,7 +9012,7 @@ export const SPELLS = [
   },
   {
     id: "test_shade_pact",
-    index: 310,
+    index: 311,
     name: "Test Shade Pact",
     icon: null,
     class: "test_melee",
@@ -9012,7 +9038,7 @@ export const SPELLS = [
   },
   {
     id: "test_stand_over",
-    index: 311,
+    index: 312,
     name: "Test Stand Over",
     icon: null,
     class: "test_melee",
@@ -9038,7 +9064,7 @@ export const SPELLS = [
   },
   {
     id: "test_hearts",
-    index: 312,
+    index: 313,
     name: "Test Hearts",
     icon: null,
     class: "test_melee",
@@ -9064,7 +9090,7 @@ export const SPELLS = [
   },
   {
     id: "test_vein_hook",
-    index: 313,
+    index: 314,
     name: "Test Vein Hook",
     icon: null,
     class: "test_melee",
@@ -9090,7 +9116,7 @@ export const SPELLS = [
   },
   {
     id: "test_threadwalk",
-    index: 314,
+    index: 315,
     name: "Test Threadwalk",
     icon: null,
     class: "test_melee",
@@ -9116,7 +9142,7 @@ export const SPELLS = [
   },
   {
     id: "test_retort",
-    index: 315,
+    index: 316,
     name: "Test Retort",
     icon: null,
     class: "test_melee",
@@ -9144,7 +9170,7 @@ export const SPELLS = [
   },
   {
     id: "test_drill",
-    index: 316,
+    index: 317,
     name: "Test Drill",
     icon: null,
     class: "test_melee",
@@ -9171,7 +9197,7 @@ export const SPELLS = [
   },
   {
     id: "test_quarantine",
-    index: 317,
+    index: 318,
     name: "Test Quarantine",
     icon: null,
     class: "test_melee",
@@ -9197,7 +9223,7 @@ export const SPELLS = [
   },
   {
     id: "test_rally",
-    index: 318,
+    index: 319,
     name: "Test Rally",
     icon: null,
     class: "test_melee",
@@ -9225,7 +9251,7 @@ export const SPELLS = [
   },
   {
     id: "test_bell",
-    index: 319,
+    index: 320,
     name: "Test Bell",
     icon: null,
     class: "test_melee",
@@ -9251,7 +9277,7 @@ export const SPELLS = [
   },
   {
     id: "test_quickdraw",
-    index: 320,
+    index: 321,
     name: "Test Quickdraw",
     icon: null,
     class: "test_melee",
@@ -9279,7 +9305,7 @@ export const SPELLS = [
   },
   {
     id: "test_lunge",
-    index: 321,
+    index: 322,
     name: "Test Lunge",
     icon: null,
     class: "test_melee",
@@ -9309,7 +9335,7 @@ export const SPELLS = [
   },
   {
     id: "test_reflexes",
-    index: 322,
+    index: 323,
     name: "Test Reflexes",
     icon: null,
     class: "test_melee",
@@ -9339,7 +9365,7 @@ export const SPELLS = [
   },
   {
     id: "test_millwheel",
-    index: 323,
+    index: 324,
     name: "Test Millwheel",
     icon: null,
     class: "test_melee",
@@ -9367,7 +9393,7 @@ export const SPELLS = [
   },
   {
     id: "test_floodtide",
-    index: 324,
+    index: 325,
     name: "Test Floodtide",
     icon: null,
     class: "test_melee",
@@ -9395,7 +9421,7 @@ export const SPELLS = [
   },
   {
     id: "test_wake",
-    index: 325,
+    index: 326,
     name: "Test Wake",
     icon: null,
     class: "test_melee",
@@ -9423,7 +9449,7 @@ export const SPELLS = [
   },
   {
     id: "test_draught",
-    index: 326,
+    index: 327,
     name: "Test Draught",
     icon: null,
     class: "test_melee",
@@ -9449,7 +9475,7 @@ export const SPELLS = [
   },
   {
     id: "test_fever",
-    index: 327,
+    index: 328,
     name: "Test Fever",
     icon: null,
     class: "test_melee",
@@ -9477,7 +9503,7 @@ export const SPELLS = [
   },
   {
     id: "test_rupture",
-    index: 328,
+    index: 329,
     name: "Test Rupture",
     icon: null,
     class: "test_melee",
@@ -9504,7 +9530,7 @@ export const SPELLS = [
   },
   {
     id: "test_toll",
-    index: 329,
+    index: 330,
     name: "Test Toll",
     icon: null,
     class: "test_melee",
@@ -9530,7 +9556,7 @@ export const SPELLS = [
   },
   {
     id: "test_score",
-    index: 330,
+    index: 331,
     name: "Test Score",
     icon: null,
     class: "test_melee",
@@ -9557,7 +9583,7 @@ export const SPELLS = [
   },
   {
     id: "test_collapse",
-    index: 331,
+    index: 332,
     name: "Test Collapse",
     icon: null,
     class: "test_melee",
@@ -9586,7 +9612,7 @@ export const SPELLS = [
   },
   {
     id: "test_rift",
-    index: 332,
+    index: 333,
     name: "Test Rift",
     icon: null,
     class: "test_melee",
@@ -9609,12 +9635,12 @@ export const SPELLS = [
     conditions: [],
     effects: [
       { type: "TeleportTarget", offsetMm: 0, to: "Anchor" },
-      { type: "ApplyCC", category: "Root", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Root" },
+      { type: "ApplyCC", category: "Root", durationMs: 2000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 8 }, dr: "Root" },
     ],
   },
   {
     id: "test_rend",
-    index: 333,
+    index: 334,
     name: "Test Rend",
     icon: null,
     class: "test_melee",
@@ -9640,7 +9666,7 @@ export const SPELLS = [
   },
   {
     id: "test_hold",
-    index: 334,
+    index: 335,
     name: "Test Hold",
     icon: null,
     class: "test_melee",
@@ -9666,7 +9692,7 @@ export const SPELLS = [
   },
   {
     id: "test_startle",
-    index: 335,
+    index: 336,
     name: "Test Startle",
     icon: null,
     class: "test_melee",
@@ -9687,12 +9713,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 4000, breaks: { type: "AnyDamage" }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 4000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Fear" },
     ],
   },
   {
     id: "test_swoon",
-    index: 336,
+    index: 337,
     name: "Test Swoon",
     icon: null,
     class: "test_melee",
@@ -9713,12 +9739,12 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Incapacitate", durationMs: 7000, breaks: { type: "AnyDamage" }, dr: "Incapacitate" },
+      { type: "ApplyCC", category: "Incapacitate", durationMs: 7000, breaks: { type: "AnyDamage", periodicPercent: 5 }, dr: "Incapacitate" },
     ],
   },
   {
     id: "test_howl",
-    index: 337,
+    index: 338,
     name: "Test Howl",
     icon: null,
     class: "test_melee",
@@ -9741,12 +9767,12 @@ export const SPELLS = [
     usableWhile: ["Silence"],
     conditions: [],
     effects: [
-      { type: "ApplyCC", category: "Fear", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500 }, dr: "Fear" },
+      { type: "ApplyCC", category: "Fear", durationMs: 3000, breaks: { type: "Threshold", percent: 15, graceMs: 500, periodicPercent: 5 }, dr: "Fear" },
     ],
   },
   {
     id: "test_flask",
-    index: 338,
+    index: 339,
     name: "Test Flask",
     icon: null,
     class: "test_melee",
@@ -9773,7 +9799,7 @@ export const SPELLS = [
   },
   {
     id: "test_iron_ward",
-    index: 339,
+    index: 340,
     name: "Test Iron Ward",
     icon: null,
     class: "test_melee",
@@ -9799,7 +9825,7 @@ export const SPELLS = [
   },
   {
     id: "test_shatter",
-    index: 340,
+    index: 341,
     name: "Test Shatter",
     icon: null,
     class: "test_melee",
@@ -9827,7 +9853,7 @@ export const SPELLS = [
   },
   {
     id: "test_wound",
-    index: 341,
+    index: 342,
     name: "Test Wound",
     icon: null,
     class: "test_melee",
@@ -9854,7 +9880,7 @@ export const SPELLS = [
   },
   {
     id: "test_reel",
-    index: 342,
+    index: 343,
     name: "Test Reel",
     icon: null,
     class: "test_melee",
@@ -9881,7 +9907,7 @@ export const SPELLS = [
   },
   {
     id: "test_shadow_ward",
-    index: 343,
+    index: 344,
     name: "Test Shadow Ward",
     icon: null,
     class: "test_melee",
@@ -9907,7 +9933,7 @@ export const SPELLS = [
   },
   {
     id: "test_strike",
-    index: 344,
+    index: 345,
     name: "Test Strike",
     icon: null,
     class: "test_melee",
@@ -9933,7 +9959,7 @@ export const SPELLS = [
   },
   {
     id: "break_free",
-    index: 345,
+    index: 346,
     name: "Break Free",
     icon: "break-free",
     class: null,
