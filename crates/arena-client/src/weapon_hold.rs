@@ -51,10 +51,20 @@ fn stem(path: &str) -> &str {
     file.split('.').next().unwrap_or(file)
 }
 
+/// The kit whose holds a kit takes: the undead kits are the human ones
+/// repainted and drawn in at the limbs (scripts/undead), with the human's hands.
+fn made_from(kit: &str) -> &str {
+    match kit {
+        "meshy-undead-male" => "meshy-human-male",
+        "meshy-undead-female" => "meshy-human-female",
+        other => other,
+    }
+}
+
 /// How `side` of the kit at `kit` holds the weapon at `model`; `None`: as the
 /// clips and the socket have it.
 pub fn hold(model: &str, kit: &str, side: Hand) -> Option<&'static Hold> {
-    let hands = HOLDS.get(stem(model))?.get(stem(kit))?;
+    let hands = HOLDS.get(stem(model))?.get(made_from(stem(kit)))?;
     Some(match side {
         Hand::Right => &hands.r,
         Hand::Left => &hands.l,
@@ -172,6 +182,17 @@ mod tests {
                 [Hand::Right, Hand::Left].map(|side| hold(DAGGER, kit, side).unwrap().seat());
             let mirrored = right.translation * Vec3::new(-1.0, 1.0, 1.0);
             assert!((mirrored - left.translation).length() < 1e-4, "{kit}");
+        }
+    }
+
+    #[test]
+    fn an_undead_kit_holds_as_the_human_it_was_made_from() {
+        for (undead, human) in [
+            ("characters/kits/meshy-undead-male.glb", KITS[0]),
+            ("characters/kits/meshy-undead-female.glb", KITS[1]),
+        ] {
+            let seat = |kit| hold(DAGGER, kit, Hand::Right).unwrap().seat();
+            assert_eq!(seat(undead), seat(human));
         }
     }
 

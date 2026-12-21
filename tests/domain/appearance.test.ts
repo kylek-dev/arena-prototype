@@ -12,11 +12,15 @@ import {
   resolveRosterSpecs,
   selectKit,
   type Appearance,
+  tintsEyes,
+  tintsSkin,
   type Kit,
 } from "../../web/src/domain/appearance";
 
 import femaleManifest from "../../assets/characters/kits/meshy-human-female/kit.json";
 import maleManifest from "../../assets/characters/kits/meshy-human-male/kit.json";
+import undeadFemaleManifest from "../../assets/characters/kits/meshy-undead-female/kit.json";
+import undeadMaleManifest from "../../assets/characters/kits/meshy-undead-male/kit.json";
 import { finishedKit, humanKit } from "./kit-fixture";
 
 const none = { id: "none", label: "None", nodes: [], covers: [] };
@@ -26,7 +30,9 @@ const elf: Kit = {
   ancestry: "elf",
   path: "characters/kits/elf-female.glb",
   regions: ["Body_Full"],
-  groups: { hair: [none, { id: "Race_Hair", label: "Locks", nodes: ["Race_Hair"] }] },
+  groups: {
+    hair: [none, { id: "Race_Hair", label: "Locks", nodes: ["Race_Hair"] }],
+  },
   morph: "Body_Full",
   eyes: "elf",
 };
@@ -34,7 +40,11 @@ const elf: Kit = {
 const quaterniusLook: Appearance = {
   ...defaultAppearance,
   body: "female",
-  groups: { ...defaultAppearance.groups, hair: "Hair_Buns", brows: "Eyebrows_Female" },
+  groups: {
+    ...defaultAppearance.groups,
+    hair: "Hair_Buns",
+    brows: "Eyebrows_Female",
+  },
 };
 const visible = (spec: ReturnType<typeof renderSpec>) =>
   spec.parts.filter(([, shown]) => shown).map(([node]) => node);
@@ -102,9 +112,17 @@ describe("character appearance", () => {
     expect(materials.Skin.texture).toBe("characters/kits/textures/skin-light.png");
     expect(materials.Hair_2.tint).toEqual([0.1, 0.09, 0.08]);
     expect(materials.Eyes.texture).toBe("characters/kits/textures/eye-blue.png");
-    expect(materials.Ranger).toEqual({ name: "Ranger", tint: [1, 1, 1], texture: null });
+    expect(materials.Ranger).toEqual({
+      name: "Ranger",
+      tint: [1, 1, 1],
+      texture: null,
+    });
     // Unknown ids fall back rather than breaking the look.
-    const odd = renderSpec(humanKit(), { ...look, skinTone: "x", eyes: "x" }).materials;
+    const odd = renderSpec(humanKit(), {
+      ...look,
+      skinTone: "x",
+      eyes: "x",
+    }).materials;
     expect(odd.find((m) => m.name === "Skin")?.tint).toEqual([1, 1, 1]);
     expect(odd.find((m) => m.name === "Eyes")?.texture).toContain("eye-brown");
   });
@@ -118,7 +136,12 @@ describe("character appearance", () => {
       hairColor: "black",
       facialHairColor: "ginger",
       eyes: "green",
-      groups: { face: "lean", beard: "Beard_Full", gloves: "Gladiator", pants: "Gladiator" },
+      groups: {
+        face: "lean",
+        beard: "Beard_Full",
+        gloves: "Gladiator",
+        pants: "Gladiator",
+      },
     };
     const spec = renderSpec(kit, look);
     const tint = (name: string) => spec.materials.find((m) => m.name === name)?.tint;
@@ -214,7 +237,10 @@ describe("character appearance", () => {
       "Hair_SweptBack",
     );
     expect(visible(renderSpec(kits[0], defaultAppearance))).toContain("Hair_SweptBack");
-    const bald = renderSpec(her, { ...female, groups: { ...female.groups, hair: "none" } });
+    const bald = renderSpec(her, {
+      ...female,
+      groups: { ...female.groups, hair: "none" },
+    });
     for (const style of her.groups.hair)
       for (const node of style.nodes) expect(visible(bald)).not.toContain(node);
     // She has no beards (the user's choice), so the customizer hides that picker.
@@ -222,8 +248,15 @@ describe("character appearance", () => {
     const styles = her.groups.hair.filter((o) => o.id !== "none");
     expect(styles.length).toBeGreaterThan(1);
     for (const style of styles) {
-      const look = { ...defaultAppearance, body: "female", hairColor: "blonde" };
-      const spec = renderSpec(her, { ...look, groups: { ...look.groups, hair: style.id } });
+      const look = {
+        ...defaultAppearance,
+        body: "female",
+        hairColor: "blonde",
+      };
+      const spec = renderSpec(her, {
+        ...look,
+        groups: { ...look.groups, hair: style.id },
+      });
       for (const node of style.nodes) {
         expect(visible(spec)).toContain(node);
         expect(spec.materials.find((m) => m.name === node)?.tint).toEqual(
@@ -233,11 +266,62 @@ describe("character appearance", () => {
     }
   });
 
+  it("the undead kits pick a complexion and an eye glow, and keep the human's hair and faces", () => {
+    const manifests = [maleManifest, femaleManifest, undeadMaleManifest, undeadFemaleManifest];
+    const kits = parseKits(manifests.map((k) => ({ ...k, scale: 1.0656 })));
+    for (const body of ["male", "female"]) {
+      const look = { ...defaultAppearance, body, ancestry: "undead" };
+      const kit = selectKit(kits, look);
+      const human = selectKit(kits, { ...look, ancestry: "human" });
+      expect(kit?.id).toBe(`meshy-undead-${body}`);
+      if (!kit || !human) return;
+      // Complexions and glows are textures, not the human's skin tones and eye colours.
+      expect(tintsSkin(kit) || tintsEyes(kit)).toBe(false);
+      expect(tintsSkin(human)).toBe(true);
+      expect(Object.keys(kit.groups)).toEqual(Object.keys(human.groups));
+      const skin = kit.materials.Skin.variants ?? [];
+      expect(skin.map((v) => v.id)).toEqual(["grave", "ashen", "frost", "sallow"]);
+      expect(kit.materials.Eyes.variants?.map((v) => v.id)).toEqual([
+        "grave",
+        "frost",
+        "ember",
+        "void",
+      ]);
+      const texture = (spec: ReturnType<typeof renderSpec>, name: string) =>
+        spec.materials.find((m) => m.name === name)?.texture;
+      // The first complexion and glow are the model's own; the head follows the body's choice.
+      const plain = renderSpec(kit, look);
+      expect(texture(plain, "Skin")).toBeNull();
+      expect(texture(plain, "Skin_Head")).toBeNull();
+      expect(texture(plain, "Eyes")).toBeNull();
+      const frost = renderSpec(kit, {
+        ...look,
+        eyes: "ember",
+        variants: { Skin: "frost" },
+      });
+      expect(texture(frost, "Skin")).toBe(
+        `characters/kits/textures/meshy-undead-${body}-skin-frost.jpg`,
+      );
+      expect(texture(frost, "Skin_Head")).toBe(
+        `characters/kits/textures/meshy-undead-${body}-skin-head-frost.jpg`,
+      );
+      expect(texture(frost, "Eyes")).toBe(
+        `characters/kits/textures/meshy-undead-${body}-eyes-ember.png`,
+      );
+      // A random undead look is one the kit offers.
+      const random = randomAppearance([kit], () => 0.7);
+      expect(skin.some((v) => v.id === random.variants.Skin)).toBe(true);
+    }
+  });
+
   it("folds the ears flat while a head piece is worn, and only then", () => {
     const kit = finishedKit();
     kit.groups.head = [none, { id: "Helm", label: "Helm", nodes: ["Helm"], covers: [] }];
     kit.earFold = { node: "Body_Head", target: 2 };
-    const look: Appearance = { ...defaultAppearance, groups: { face: "lean", head: "none" } };
+    const look: Appearance = {
+      ...defaultAppearance,
+      groups: { face: "lean", head: "none" },
+    };
     const weights = (groups: Appearance["groups"]) =>
       Object.fromEntries(
         renderSpec(kit, { ...look, groups }).morphs.map((m) => [m.node, m.weights]),
@@ -266,7 +350,11 @@ describe("character appearance", () => {
     expect(selectKit(kits, { ...quaterniusLook, ancestry: "orc", body: "male" })?.id).toBe(
       "human-male",
     );
-    const spec = renderSpec(elf, { ...quaterniusLook, ancestry: "elf", build: 0.4 });
+    const spec = renderSpec(elf, {
+      ...quaterniusLook,
+      ancestry: "elf",
+      build: 0.4,
+    });
     expect(spec.morph).toEqual({ node: "Body_Full", weight: 0.4 });
     // Missing groups (no outfits on races) fall back to "none"; the human female's buns, which the
     // elf kit lacks, become the elf's own first hairstyle rather than a bald head.
@@ -274,7 +362,10 @@ describe("character appearance", () => {
   });
 
   it("looks saved before facial hair had its own colour use the hair colour", () => {
-    const { facialHairColor: _dropped, ...older } = { ...quaterniusLook, hairColor: "ginger" };
+    const { facialHairColor: _dropped, ...older } = {
+      ...quaterniusLook,
+      hairColor: "ginger",
+    };
     expect(parseAppearance(older)?.facialHairColor).toBe("ginger");
     expect(parseAppearance({ ...older, facialHairColor: "white" })?.facialHairColor).toBe("white");
     expect(parseAppearance({ ...older, facialHairColor: 7 })?.facialHairColor).toBe("ginger");

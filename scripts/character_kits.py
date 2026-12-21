@@ -691,7 +691,14 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES):
         glb = manifest.with_name(f'{identifier}.glb')
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
-        ship_glb(glb, out / glb.name, [(folder / glb.name, clips) for folder, clips in libraries])
+        # A kit made from another (the undead from the human, scripts/undead) shares its skeleton and so its
+        # clip libraries: `clips` names the kit whose libraries it takes.
+        donor = entry.pop('clips', identifier)
+        ship_glb(glb, out / glb.name, [(folder / f'{donor}.glb', clips) for folder, clips in libraries])
+        # Its texture variants (complexions, eye colours) ship beside the shared ones.
+        for image in sorted(manifest.parent.glob('textures/*')):
+            (out / 'textures').mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image, out / 'textures' / image.name)
         # Every kit is drawn at the one shared scale (ADR 0040).
         entries.append({**entry, 'scale': SCALE})
     return entries
@@ -703,7 +710,7 @@ def prepare(directory, texture_processor=kit_png, iris_processor=iris_png, kits=
     out = directory / DIRECTORY
     textures = out / 'textures'
     textures.mkdir(parents=True, exist_ok=True)
-    for stale in list(out.glob('*.glb')) + list(textures.glob('*.png')):
+    for stale in list(out.glob('*.glb')) + list(textures.glob('*.png')) + list(textures.glob('*.jpg')):
         stale.unlink()
     if not any(available(k) for k in kits):                 # finished kits only: no Quaternius sources needed
         return prebuilt(out, prebuilt_path)

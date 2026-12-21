@@ -1072,12 +1072,17 @@ impl Session {
             return;
         };
         let after = place(&after);
+        let grounded = self.predictor.airborne() == Some(false);
         match (&mut self.own, before) {
             (Some(own), Some(before)) if !teleported => {
                 let shift = after - place(&before);
                 own.previous += shift;
                 own.current = after;
-                own.offset = settle(own.offset - shift, self.predictor.predicted().as_ref());
+                own.offset = settle(
+                    own.offset - shift,
+                    self.predictor.predicted().as_ref(),
+                    grounded,
+                );
             }
             (own, _) => {
                 *own = Some(Own {
@@ -2061,11 +2066,15 @@ fn own_cast_event(event: Shown) -> bool {
 /// the predicted fighter is under a timed move (ADR 0106), whose start the
 /// prediction learns a round trip late: that eases, so a knockback, pull,
 /// charge, leap or dash slides into place rather than jumping. A teleport
-/// leaves no move, so it snaps.
-fn settle(offset: Vec3, predicted: Option<&Combatant>) -> Vec3 {
+/// leaves no move, so it snaps. A fighter standing on the floor or on a
+/// block (ADR 0141) is drawn exactly at that height: a correction never
+/// leaves it floating or sinking while the offset fades.
+fn settle(offset: Vec3, predicted: Option<&Combatant>, grounded: bool) -> Vec3 {
     let moving = predicted.is_some_and(|fighter| fighter.motion.is_some());
     if offset.length() > CORRECTION_SNAP && !moving {
         Vec3::ZERO
+    } else if grounded {
+        Vec3::new(offset.x, 0.0, offset.z)
     } else {
         offset
     }

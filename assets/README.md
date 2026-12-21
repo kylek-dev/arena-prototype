@@ -3145,6 +3145,14 @@ Both `assets/characters/kits/meshy-human-*/*.glb` were changed in place by `scri
 AI assistance does not establish exclusive rights. Human browser review is
 pending despite numerical checks and Blender pose inspection.
 
+## Undead kits made from the human kits (2026-12-19)
+
+`assets/characters/kits/meshy-undead-male/` and `meshy-undead-female/` (`<id>.glb`, `kit.json`, `textures/`): the undead ancestry of [ADR 0142](../docs/decisions/0142-undead-ancestry.md), at the user's request, the Gravebound design the user chose from prototypes. Each is made from the finished human kit of the same body by `scripts/undead/make_undead.py` (Blender 5.3 headless, with `bake_ao.py` and `undeadlib.py`), written with Anthropic Claude Opus 5.5 assistance; the scripts are MIT.
+
+- **Shape:** the human kit's mesh drawn in towards its bones and hollowed at the cheeks. Skeleton, rig, morph targets and UVs unchanged. Hair, brows and beards are the human's pieces, moved with the face.
+- **Paint:** the skin, head, underclothes and iris textures are computed. A Cycles occlusion bake, mesh curvature and noise lay palette colours (docs/palette.json) over the human's own painted shading, and wounds, bones, teeth, stitches and ragged hems are drawn as shapes. No image generation, photographs or other sources. The complexions (`*-skin-*.jpg`) and eye glows (`*-eyes-*.png`) in `textures/` are the same painting in other palette colours.
+- **License:** derived from the human kits, so their Meshy terms carry over as `LicenseRef-Meshy-Pro-private` (see above). The added paint and shape changes are original.
+
 ## Quaternius character customization kits (2026-11-14)
 
 At the user's request for a customization screen with "all the options

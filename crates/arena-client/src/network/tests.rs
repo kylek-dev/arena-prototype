@@ -2059,9 +2059,17 @@ fn timed_moves_ease_and_teleports_snap() {
     let mut fighter = Arena::practice(layout(), 1).unwrap().fighters()[0].clone();
     let big = Vec3::new(CORRECTION_SNAP + 1.0, 0.0, 0.0);
     let small = Vec3::new(CORRECTION_SNAP / 2.0, 0.0, 0.0);
-    assert_eq!(settle(big, Some(&fighter)), Vec3::ZERO);
-    assert_eq!(settle(small, Some(&fighter)), small);
-    assert_eq!(settle(big, None), Vec3::ZERO);
+    assert_eq!(settle(big, Some(&fighter), false), Vec3::ZERO);
+    assert_eq!(settle(small, Some(&fighter), false), small);
+    assert_eq!(settle(big, None, false), Vec3::ZERO);
+    // Standing (ADR 0141), the height is drawn exactly: only the ground
+    // correction fades.
+    let lifted = Vec3::new(0.2, 0.3, -0.1);
+    assert_eq!(
+        settle(lifted, Some(&fighter), true),
+        Vec3::new(0.2, 0.0, -0.1)
+    );
+    assert_eq!(settle(lifted, Some(&fighter), false), lifted);
     fighter.motion = Some(ForcedMotion {
         kind: arena_sim::arena::Displacement::Dash,
         spell: SpellId::named("test_ashen"),
@@ -2070,7 +2078,7 @@ fn timed_moves_ease_and_teleports_snap() {
         remaining_ticks: 10,
         untargetable: true,
     });
-    assert_eq!(settle(big, Some(&fighter)), big);
+    assert_eq!(settle(big, Some(&fighter), false), big);
 
     let displaced = |target: u8, kind: WireDisplacement| TickEvent {
         tick: 1,
@@ -2525,9 +2533,12 @@ fn the_players_own_teleport_is_drawn_on_the_ground_at_once_however_short() {
     for fraction in [0.0, 0.5, 1.0] {
         assert_eq!(own.at(fraction), at);
     }
-    // Without a teleport so short a correction eases, as before.
+    // Without a teleport so short a correction eases along the ground, as
+    // before, but a body the rules stand on the floor is drawn on it at
+    // once (ADR 0141): it never floats down out of its jump.
     let (own, at) = landing(false);
-    assert!(own.at(1.0).y > 0.5);
+    assert_eq!(own.at(1.0).y, 0.0);
+    assert_ne!(own.at(1.0), at);
     assert_eq!(own.current, at);
 }
 
