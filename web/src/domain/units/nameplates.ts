@@ -32,14 +32,24 @@ export function visibleNameplates(
 }
 
 /** A name over a character's head (ADR 0151): its display name and title,
- * at the unit's plate anchor, in its side's colour. */
+ * at the unit's plate anchor, coloured by who it is (`headNameKind`). */
 export type HeadName = {
   key: string;
   x: number;
   y: number;
   text: string;
   friendly: boolean;
+  /** A player's (with a handle), not a dummy's or another character's. */
+  player: boolean;
 };
+
+/** Which colour a name over a head takes (the user's rule, 2026-12-22):
+ * a friendly player's light blue, a friendly character's that no player
+ * plays green, and every enemy's red. */
+export function headNameKind(friendly: boolean, unit: Pick<Entity, "handle">) {
+  if (!friendly) return "enemy" as const;
+  return unit.handle ? ("player" as const) : ("npc" as const);
+}
 
 /** The name a character shows over its head and in its tooltip: its
  * display name (a handle cut to its name part) with its title in place. */
@@ -77,6 +87,7 @@ export function headNames(
         y: projection.y,
         text: headNameText(unit),
         friendly,
+        player: Boolean(unit.handle),
       });
     }
   }
@@ -87,6 +98,7 @@ export function headNames(
       y: own.y,
       text: headNameText(roster.player),
       friendly: true,
+      player: true,
     });
   return names;
 }

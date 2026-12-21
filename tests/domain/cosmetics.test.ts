@@ -14,7 +14,7 @@ import {
 } from "../../web/src/domain/cosmetics";
 import { withHandles } from "../../web/src/domain/handles";
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
-import { headNames, headNameText } from "../../web/src/domain/units/nameplates";
+import { headNameKind, headNames, headNameText } from "../../web/src/domain/units/nameplates";
 import { shortName } from "../../web/src/domain/units/selection";
 import { unitRoster } from "../../web/src/runtime/commands";
 import { snapshot, teamSnapshot } from "../ui/fixtures";
@@ -155,7 +155,14 @@ describe("names over heads", () => {
   it("shows the player's own name only when chosen, and never while watching", () => {
     const names = { own: true, others: false };
     expect(headNames(projections, own, roster, { names, plates })).toEqual([
-      { key: "own", x: 0.5, y: 0.6, text: headNameText(state.player), friendly: true },
+      {
+        key: "own",
+        x: 0.5,
+        y: 0.6,
+        text: headNameText(state.player),
+        friendly: true,
+        player: true,
+      },
     ]);
     expect(headNames(projections, null, roster, { names, plates })).toEqual([]);
     expect(headNames(projections, own, roster, { names, plates }, true)).toEqual([]);
@@ -199,4 +206,13 @@ it("keeps 'Show my own name' off by default, and saves both name settings", () =
     own: false,
     others: true,
   });
+});
+
+it("colours a name over a head by who it is", () => {
+  // The user's rule (2026-12-22): friendly players light blue, friendly
+  // characters no player plays green, every enemy red.
+  expect(headNameKind(true, { handle: "Rook#0042" })).toBe("player");
+  expect(headNameKind(true, { handle: undefined })).toBe("npc");
+  expect(headNameKind(false, { handle: "Rook#0042" })).toBe("enemy");
+  expect(headNameKind(false, { handle: undefined })).toBe("enemy");
 });

@@ -7,7 +7,12 @@ import { Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
 import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
-import { headNames, headNameText, visibleNameplates } from "../../domain/units/nameplates";
+import {
+  headNameKind,
+  headNames,
+  headNameText,
+  visibleNameplates,
+} from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
 import { shortName, type Entity } from "../../domain/units/selection";
 import { useConfigSelector } from "../../state/config";
@@ -126,10 +131,10 @@ export function Nameplates() {
           />
         );
       })}
-      {standing.map(({ key, x, y, text, friendly }) => (
+      {standing.map(({ key, x, y, text, friendly, player }) => (
         <span
           key={`name-${key}`}
-          className={`head-name ${friendly ? "friendly" : "enemy"}`}
+          className={`head-name ${friendly ? (player ? "player" : "npc") : "enemy"}`}
           aria-hidden="true"
           style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
         >
@@ -248,7 +253,10 @@ function Nameplate({
           style={{ left: `${shield.left}%`, width: `${shield.width}%` }}
         />
       )}
-      <span className={`nameplate-name${named ? " head-name" : ""}`} aria-hidden="true">
+      <span
+        className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}` : ""}`}
+        aria-hidden="true"
+      >
         {named ? headNameText(unit) : shortName(unit)}
         {unit.disconnected ? " · Disconnected" : ""}
       </span>

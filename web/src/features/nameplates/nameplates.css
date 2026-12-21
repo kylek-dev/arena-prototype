@@ -268,14 +268,16 @@ button.nameplate .nameplate-cast {
    centred over it in its side's colour with a thin dark outline. On its
    plate when it has one (in place of the plate's own name), else alone
    where the plate would stand, at the same scale. */
+/* Names over heads by who they are (the user's rule, 2026-12-22): a
+   friendly player light blue, a friendly character no player plays green,
+   every enemy red. They do not follow the plates' colour settings. */
 .nameplates {
-  /* Strong enough to read against stone and sky, as a side's colour and
-     not a pale tint of it (2026-12-22, the user's comparison). */
-  --head-name-friendly: color-mix(in srgb, var(--plate-friendly-spark) 85%, var(--pal-night-12));
-  --head-name-enemy: color-mix(in srgb, var(--plate-enemy-spark) 85%, var(--pal-night-12));
+  --head-name-player: var(--pal-sky-6);
+  --head-name-npc: var(--pal-leaf-5);
+  --head-name-enemy: color-mix(in srgb, var(--pal-ember-3) 45%, var(--pal-ember-4));
 }
 .head-name {
-  color: var(--head-name-friendly);
+  color: var(--head-name-player);
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
@@ -291,8 +293,10 @@ button.nameplate .nameplate-cast {
   white-space: nowrap;
   pointer-events: none;
 }
-.head-name.enemy,
-button.nameplate.enemy .head-name {
+.head-name.npc {
+  color: var(--head-name-npc);
+}
+.head-name.enemy {
   color: var(--head-name-enemy);
 }
 /* On a plate, the name over the bar a little smaller than standing alone,

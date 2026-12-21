@@ -330,7 +330,8 @@ it("puts names with titles over heads: on plates, alone without one, and the pla
     fireEvent.click(screen.getByRole("checkbox", { name: /show my own name/i }));
   });
   expect(config().unitNames.own).toBe(true);
-  const own = container.querySelector(".nameplates > .head-name.friendly") as HTMLElement;
+  // A player's own name is a friendly player's: light blue (2026-12-22).
+  const own = container.querySelector(".nameplates > .head-name.player") as HTMLElement;
   expect(own.textContent).toBe(titled.player.name);
   expect(own.style.left).toBe("45%");
   // Without enemy plates, the enemy's name stands alone where its plate
