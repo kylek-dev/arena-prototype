@@ -3229,7 +3229,7 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                             .send(Command::WorldJoin {
                                 conn,
                                 follow,
-                                account: account,
+                                account,
                             })
                             .await
                             .is_err()

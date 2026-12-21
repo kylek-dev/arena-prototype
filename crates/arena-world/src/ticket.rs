@@ -785,8 +785,15 @@ mod tests {
         let claims = key(1).verify(&hub, 0).unwrap();
         assert!(claims.is_valid());
         assert_eq!(claims.cosmetics, widest);
-        let created =
-            issue_seats(&key(1), 3, None, &[holder.clone()], &[holder], u64::MAX).unwrap();
+        let created = issue_seats(
+            &key(1),
+            3,
+            None,
+            std::slice::from_ref(&holder),
+            std::slice::from_ref(&holder),
+            u64::MAX,
+        )
+        .unwrap();
         let seat = key(1)
             .verify(&from_hex(&created.tickets[0]).unwrap(), 0)
             .unwrap();
