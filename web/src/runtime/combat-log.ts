@@ -1,6 +1,7 @@
 // The combat log's page state (ADR 0123): the events the engine feeds in,
 // kept in a bounded ring with their lines, the panel's settings, and the
-// death recap shown. A death of the player's own opens its recap.
+// death recap shown. Only the player opens the log or a recap (its key,
+// the scoreboard's deaths): nothing pops up when they fall or a match ends.
 import type { Snapshot } from "../bridge/snapshot";
 import {
   appendLog,
@@ -76,7 +77,8 @@ function sessionOf(next: Snapshot) {
 
 /** Adds the feed's new entries to the log. A new session, or a round or
  * match starting over (the tick going back), clears it first. The
- * player's own death opens its recap. */
+ * player's own death no longer opens its recap: it popped up at the end
+ * of every lost match (2v2 playtest, 2026-12-21). */
 export function observeCombatLog(next: Snapshot) {
   const session = sessionOf(next);
   if (next.tick < lastTick || (lastSession !== null && session !== lastSession)) resetLog();
@@ -95,8 +97,6 @@ export function observeCombatLog(next: Snapshot) {
   lastPlayer = units.player;
   if (!fresh.length) return;
   combatLog.set(appendLog(combatLog.get(), fresh, units, lastRate));
-  const own = fresh.find((event) => event.kind === "died" && event.actor === units.player);
-  if (own) showRecap(own.id);
 }
 
 /** Shows the recap of the death with event id `deathId` (none if the log

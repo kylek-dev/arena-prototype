@@ -1,5 +1,12 @@
 import { InputState } from "../../input.js";
-import { availability, canActivate, canBuffer, isEngineReady } from "../domain/abilities/catalog";
+import {
+  availability,
+  canActivate,
+  canBuffer,
+  isEngineReady,
+  readyButForTarget,
+  SPELLS,
+} from "../domain/abilities/catalog";
 import { isAbilityId } from "../domain/action-bars/model";
 import { isWeaponAttackSlot, ownKit } from "../domain/classes";
 import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
@@ -10,7 +17,7 @@ import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
 import { inventoryWindowVisible } from "../state/windows";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
-import { tabTarget } from "./tab-targeting";
+import { tabTarget, targetEnemyFor } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
 import {
   draggingSpell,
@@ -101,7 +108,10 @@ export function activateSlot(id: string) {
   // The attack slot of a class with a weapon (ADR 0125): its attack
   // input engages the target; the engine answers with its status.
   if (isWeaponAttackSlot(state, slot.ability)) {
-    if (state.attackStatus !== "Ready") {
+    // Without an enemy targeted, the attack picks one as Tab does; the
+    // engine judges the fresh target (its status here is the old one's).
+    const retargeted = !state.won && targetEnemyFor(state);
+    if (!retargeted && state.attackStatus !== "Ready") {
       rejectCast(state.attackStatus);
       return;
     }
@@ -112,7 +122,18 @@ export function activateSlot(id: string) {
   // Another class's spell in the slot: the slot shows empty, and so does nothing.
   if (!ownKit(state).has(slot.ability)) return;
   const { castBufferMs } = config();
-  if (!canActivate(state, slot.ability) && !canBuffer(state, slot.ability, castBufferMs)) {
+  // A harmful spell without an enemy targeted picks one as Tab does; the
+  // engine and the server judge the fresh target, and the cast's feedback
+  // reports a refusal (its status here is the old target's).
+  const retargeted =
+    !SPELLS[slot.ability]?.friendly &&
+    (readyButForTarget(state, slot.ability) || canBuffer(state, slot.ability, castBufferMs)) &&
+    targetEnemyFor(state);
+  if (
+    !retargeted &&
+    !canActivate(state, slot.ability) &&
+    !canBuffer(state, slot.ability, castBufferMs)
+  ) {
     rejectCast(availability(state, slot.ability));
     return;
   }

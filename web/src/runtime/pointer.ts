@@ -20,7 +20,17 @@ export function installPointer(canvas: HTMLCanvasElement, cancelKeyboard: () => 
       /* nonfatal in-page fallback */
     }
   };
-  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), options);
+  // The browser's own menu never opens over the game: not on the canvas,
+  // and not on the HUD's windows (scoreboard, combat log, ...). Text
+  // fields keep it for copy and paste. The game's own right-click menus
+  // open from their elements' handlers before this one runs.
+  document.addEventListener(
+    "contextmenu",
+    (e) => {
+      if (!keepsNativeMenu(e.target)) e.preventDefault();
+    },
+    options,
+  );
   canvas.addEventListener(
     "mousedown",
     (e) => {
@@ -89,4 +99,31 @@ export function installPointer(canvas: HTMLCanvasElement, cancelKeyboard: () => 
       end();
     },
   };
+}
+
+/** Input types without text to copy or paste. */
+const NON_TEXT_INPUTS = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+/** Whether a right click on `target` keeps the browser's menu: in an
+ * editable text field (an input with text, a textarea, contenteditable). */
+export function keepsNativeMenu(target: EventTarget | null) {
+  if (!(target instanceof Element)) return false;
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (target instanceof HTMLInputElement) return !NON_TEXT_INPUTS.has(target.type);
+  // jsdom has no `isContentEditable`; the attribute says the same.
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest('[contenteditable]:not([contenteditable="false"])') !== null)
+  );
 }

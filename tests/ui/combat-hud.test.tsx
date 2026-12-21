@@ -115,7 +115,8 @@ it("shows errors only after an attempted cast, refreshes repeated errors and exp
     expect(area.textContent).toBe(attackStatus);
     act(() => clearCastFeedback());
   }
-  act(() => engine.set(snapshot({ selected: false })));
+  // No enemy to target (the only one is down): nothing to auto-target.
+  act(() => engine.set(snapshot({ selected: false, target: { ...snapshot().target, health: 0 } })));
   expect(area.textContent).toBe("");
   act(() => activateSlot("bar-1-s1"));
   expect(area.textContent).toBe("Select a target");

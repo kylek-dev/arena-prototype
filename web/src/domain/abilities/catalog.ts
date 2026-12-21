@@ -165,6 +165,18 @@ export function canActivate(state: Snapshot | null, ability: AbilityId = "pulse"
   return availability(state, ability) === "Ready";
 }
 
+/** Whether `ability` may be pressed at a target just picked for it, which
+ * the engine has not judged yet: everything the HUD knows apart from the
+ * target (the round, the kit, a lockout, its cooldown). The rules check
+ * the rest when the cast arrives. */
+export function readyButForTarget(state: Snapshot | null, ability: AbilityId) {
+  if (!isEngineReady(state) || state.won) return false;
+  const spec = state.spells?.[ability];
+  if (state.spells && !spec) return false;
+  if (!spec) return spellCooldown(state, ability) <= 0;
+  return spec.lockout <= 0 && spec.cooldown <= 0;
+}
+
 /** How far behind the server the HUD's timers may be (snapshot age and
  * interpolation), so presses near the window's edge still reach it. */
 export const CAST_BUFFER_SLACK_MS = 500;

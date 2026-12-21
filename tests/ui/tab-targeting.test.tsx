@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { adaptSnapshot } from "../../web/src/bridge/snapshot";
+import type { AbilityId } from "../../web/src/domain/action-bars/model";
 import { bind } from "../../web/src/domain/bindings/model";
 import { initial } from "../../web/src/domain/preferences/schema";
-import { TAB_HOLD_MS } from "../../web/src/domain/units/tab-targeting";
-import { dispatch, input } from "../../web/src/runtime/commands";
+import { TAB_HOLD_MS, TAB_RANGE_MM } from "../../web/src/domain/units/tab-targeting";
+import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import { installInput } from "../../web/src/runtime/input-router";
-import { persistence, preferences, updateConfig } from "../../web/src/state/config";
+import { config, persistence, preferences, updateConfig } from "../../web/src/state/config";
 import { engine, error, focus, interaction } from "../../web/src/state/session";
 import { snapshot, teamSnapshot } from "./fixtures";
 
@@ -98,10 +99,23 @@ describe("tab targeting", () => {
     expect(input.readInput()[17]).toBe(5);
   });
 
-  it("keeps the target when no enemy is in front", () => {
+  it("with no enemy in front, targets the nearest one around the player", () => {
     engine.set(placed({ 1: [0, 5000], 3: [0, 8000], 5: [9000, 0] }, null));
     dispatch("nextTarget");
+    expect(input.readInput()[17]).toBe(1);
+  });
+
+  it("keeps the target when no enemy is in range", () => {
+    const far = TAB_RANGE_MM + 1000;
+    engine.set(placed({ 1: [0, far], 3: [far, 0], 5: [0, -far] }, null));
+    dispatch("nextTarget");
     expect(input.readInput()[17]).toBe(-1);
+  });
+
+  it("reaches an enemy in front beyond the longest spell range", () => {
+    engine.set(placed({ 1: [0, 5000], 3: [0, -60_000], 5: [9000, 0] }, null));
+    dispatch("nextTarget");
+    expect(input.readInput()[17]).toBe(3);
   });
 
   it("Shift+Tab is bound by default and no longer leaves the game", () => {
@@ -209,5 +223,70 @@ describe("tab targeting", () => {
     } finally {
       router.dispose();
     }
+  });
+});
+
+describe("a harmful spell pressed without an enemy targeted", () => {
+  /** Puts `ability` in the first slot of the first bar. */
+  function slotted(ability: AbilityId) {
+    updateConfig((c) => ({
+      ...c,
+      bars: c.bars.map((bar, index) =>
+        index === 0
+          ? {
+              ...bar,
+              slots: bar.slots.map((slot, i) => (i === 0 ? { ...slot, ability } : slot)),
+            }
+          : bar,
+      ),
+    }));
+    return config().bars[0].slots[0].id;
+  }
+  const press = (ability: AbilityId) => {
+    activateSlot(slotted(ability));
+    const frame = input.readInput();
+    return { selected: frame[17], cast: frame[19] };
+  };
+
+  it.each([
+    ["no target", null, []],
+    ["a teammate targeted", 2, []],
+    ["the player targeted", 0, []],
+    ["a dead enemy targeted", 1, [1]],
+  ] as const)("with %s, targets the enemy Tab would, then casts", (_, selected, dead) => {
+    engine.set(placed(line, selected, 0, [...dead]));
+    const { selected: picked, cast } = press("rift_bolt");
+    expect(picked).toBe(dead.length ? 3 : 1);
+    expect(cast).not.toBe(0);
+  });
+
+  it("keeps a living enemy target", () => {
+    engine.set(placed(line, 3));
+    const { selected, cast } = press("rift_bolt");
+    expect(selected).toBe(-1);
+    expect(cast).not.toBe(0);
+  });
+
+  it.each(["mend", "quicken"] as const)(
+    "never targets for a friendly or self spell (%s)",
+    (ability) => {
+      engine.set(placed(line, null));
+      const { selected, cast } = press(ability);
+      expect(selected).toBe(-1);
+      expect(cast).not.toBe(0);
+    },
+  );
+
+  it("never targets for a ground spell", () => {
+    engine.set({ ...placed(line, null), playerClass: "test_melee" });
+    const { selected, cast } = press("test_ground_blast");
+    expect(selected).toBe(-1);
+    expect(cast).not.toBe(0);
+  });
+
+  it("never targets while the spell recharges, and blocks it as before", () => {
+    engine.set({ ...placed(line, null), cooldown: 5 });
+    const { selected, cast } = press("pulse");
+    expect([selected, cast]).toEqual([-1, 0]);
   });
 });

@@ -38,7 +38,8 @@ function candidates(s: Snapshot): TabCandidate[] | null {
 }
 
 /** Tab (`step` 1) or Shift+Tab (`step` −1): the next or previous enemy in
- * the cone in front of the camera (see `domain/units/tab-targeting.ts`). */
+ * the cone in front of the camera, else in range around the player (see
+ * `domain/units/tab-targeting.ts`). Whether it asked for a new target. */
 export function tabTarget(s: Snapshot, step: 1 | -1) {
   const current = unitRoster(s, focus.get()).target?.id ?? null;
   const placed = candidates(s);
@@ -48,7 +49,19 @@ export function tabTarget(s: Snapshot, step: 1 | -1) {
     const ids = enemies(s).map((unit) => unit.id);
     id = step > 0 ? nextTarget(ids, current) : previousId(ids, current);
   }
-  if (id && id !== current) interactEntity(id, "target");
+  if (!id || id === current) return false;
+  interactEntity(id, "target");
+  return true;
+}
+
+/** Before a harmful spell (an "Enemy" one): without a living enemy
+ * targeted (none, a dead one or a friend), targets one as Tab does, so the
+ * press casts at it. Whether it asked for a new target; the engine applies
+ * it before the cast on the same input frame. */
+export function targetEnemyFor(s: Snapshot) {
+  const target = unitRoster(s, focus.get()).target;
+  if (target && enemies(s).some((unit) => unit.id === target.id)) return false;
+  return tabTarget(s, 1);
 }
 
 function previousId(ids: string[], current: string | null) {

@@ -54,9 +54,23 @@ describe("tab targeting cone", () => {
     expect(stepTarget(view, units, "behind", -1)).toBe("c");
   });
 
-  it("selects nothing when the cone is empty, so the target stays", () => {
-    expect(stepTarget(view, [ahead("behind", -5)], "behind", 1)).toBeNull();
+  it("with nobody in front, steps through every enemy in range, nearest first", () => {
+    const around = [ahead("behind", -8), { id: "beside", x: 5000, z: 0 }, ahead("ahead-far", 150)];
+    expect(stepTarget(view, around, null, 1)).toBe("beside");
+    expect(stepTarget(view, around, "beside", 1)).toBe("behind");
+    expect(stepTarget(view, around, null, -1)).toBe("behind");
+    // The only enemy, already targeted, stays the target.
+    expect(stepTarget(view, [ahead("behind", -5)], "behind", 1)).toBe("behind");
+  });
+
+  it("selects nothing when no enemy is in range, so the target stays", () => {
+    expect(stepTarget(view, [ahead("far-behind", -(TAB_RANGE_MM / 1000 + 1))], null, 1)).toBeNull();
     expect(stepTarget(view, [], null, -1)).toBeNull();
+  });
+
+  it("reaches across the arena floor, beyond the longest spell range", () => {
+    // The colosseum's floor is 108 × 84 m; spells reach 40 m at most.
+    expect(stepTarget(view, [ahead("across", 70)], null, 1)).toBe("across");
   });
 
   it("while held, picks the enemy nearest the middle, not the nearest", () => {

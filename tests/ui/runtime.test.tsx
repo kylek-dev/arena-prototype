@@ -552,9 +552,17 @@ describe("production input routing", () => {
     key("Digit1");
     expect(router.sample()[19]).toBe(0);
     release("Digit1");
+    // No target: the press targets the enemy as Tab does, and casts at it.
     engine.set(snapshot({ selected: false }));
     key("Digit1");
-    expect(router.sample()[19]).toBe(0);
+    frame = router.sample();
+    expect([frame[3], frame[19]]).toEqual([1, PULSE]);
+    release("Digit1");
+    // With no living enemy to pick, it is blocked as before.
+    engine.set(snapshot({ selected: false, target: { ...snapshot().target, health: 0 } }));
+    key("Digit1");
+    frame = router.sample();
+    expect([frame[3], frame[19]]).toEqual([0, 0]);
     engine.set(snapshot());
     // Another spell's slot is never the attack input.
     activateSlot("bar-1-s2");

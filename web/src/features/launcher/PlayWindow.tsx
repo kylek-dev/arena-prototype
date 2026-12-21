@@ -200,6 +200,16 @@ function QueueTab({ queue }: { queue: Queue }) {
   // Unknown while the account loads; ranked refuses then, and says why.
   const loggedIn = me ? !!me.account : undefined;
   const standings = useStore(rankedStandings, (r) => r.standings);
+  // A queue chosen here closes the window once the search starts (the
+  // queue bar shows it); a refusal keeps it open to explain.
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!asked) return;
+    if (state.phase !== "idle") {
+      setAsked(false);
+      playWindowVisible.set(false);
+    } else if (state.notice) setAsked(false);
+  }, [asked, state.phase, state.notice]);
   // The standings are read when ranked shows, and again after each rating change.
   useEffect(() => {
     if (ranked && loggedIn) void loadRanked();
@@ -280,7 +290,9 @@ function QueueTab({ queue }: { queue: Queue }) {
                         : mode.label
                     }
                     onClick={() => {
-                      if (!blocked) queue.queue(id);
+                      if (blocked) return;
+                      setAsked(true);
+                      queue.queue(id);
                     }}
                   >
                     <span className="play-bracket-size">{mode.label}</span>

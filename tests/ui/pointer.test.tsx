@@ -269,3 +269,23 @@ it("leaves a below-threshold press as a click rather than removing the spell", (
   expect(router.sample()[2]).toBe(1);
   expect(preferences.get().profiles[0].config.bars[0].slots[0].ability).toBe("pulse");
 });
+
+it("keeps the browser's own menu off the game and its windows, but not off text fields", () => {
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<section id="scoreboard"><p id="row">Rook</p><input id="box" type="checkbox"></section>
+     <input id="chat" type="text"><input id="plain"><textarea id="note"></textarea>
+     <div contenteditable="true"><span id="editable">copy me</span></div>`,
+  );
+  const opens = (element: Element) => fireEvent.contextMenu(element);
+  for (const id of ["row", "box", "spell"])
+    expect(opens(document.getElementById(id)!), id).toBe(false);
+  expect(opens(canvas)).toBe(false);
+  for (const id of ["chat", "plain", "note", "editable"])
+    expect(opens(document.getElementById(id)!), id).toBe(true);
+  // The game's own right-click menus still open from their elements.
+  const own = vi.fn((e: Event) => e.preventDefault());
+  document.getElementById("row")!.addEventListener("contextmenu", own);
+  expect(opens(document.getElementById("row")!)).toBe(false);
+  expect(own).toHaveBeenCalledOnce();
+});

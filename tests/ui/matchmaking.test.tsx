@@ -5,7 +5,7 @@ import type { MatchTicket } from "../../web/src/domain/network";
 import { MatchReady } from "../../web/src/features/queue/MatchReady";
 import { QueueBar } from "../../web/src/features/queue/QueueBar";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
-import { playTab } from "../../web/src/state/windows";
+import { playTab, playWindowVisible } from "../../web/src/state/windows";
 import { createQueue, installPartyLinks, type Queue } from "../../web/src/runtime/matchmaking";
 import { matchQueue } from "../../web/src/state/network";
 import { ranked, rankedChosen } from "../../web/src/state/ranked";
@@ -280,6 +280,30 @@ it("the queue bar shows the queue, time waited, expected wait and players, with 
   fake.say({ type: "stopped", reason: "cancelled" });
   fake.say(ALONE);
   expect(screen.queryByRole("status", { name: "Queue" })).toBeNull();
+});
+
+it("the Play window closes once a queue chosen in it starts searching, not on a refusal", () => {
+  const fake = withQueue();
+  playTab.set("queue");
+  playWindowVisible.set(true);
+  render(<PlayWindow />, { wrapper: TooltipProvider });
+  // Refused: the window stays open to say why.
+  fireEvent.click(screen.getByRole("button", { name: "2v2" }));
+  fake.open();
+  fake.say({ type: "refused", code: "rate_limited" });
+  expect(playWindowVisible.get()).toBe(true);
+  // A search this window did not start closes nothing.
+  fake.say({ ...ALONE, queue: "2v2" });
+  expect(playWindowVisible.get()).toBe(true);
+  fake.say({ type: "stopped", reason: "cancelled" });
+  fake.say(ALONE);
+  // Searching: the queue bar takes over.
+  fireEvent.click(screen.getByRole("button", { name: "3v3" }));
+  expect(playWindowVisible.get()).toBe(true);
+  fake.say({ ...ALONE, queue: "3v3" });
+  fake.say(queued("3v3", 4));
+  expect(playWindowVisible.get()).toBe(false);
+  playWindowVisible.set(false);
 });
 
 it("the match-ready window counts down, shows acceptances and takes Accept or Decline", () => {
