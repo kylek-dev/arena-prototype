@@ -1029,3 +1029,13 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - the picker for the Nightblade (two hands), the Gladiator (one) and a caster (none);
 - your fighter changing its glow at once when you pick one.
 The agent captured the window in headless Chromium over a fixture door; no logged-in browser session was run.
+
+2026-12-21: **built, pending the user's look.** The Inventory in tabs, the bags, Titles, Infusions and the Character window ([ADR 0153](decisions/0153-inventory-tabs-bags-and-character-window.md)), an overnight run. To look at:
+- the Inventory window (**I**): five tabs (Bags, Infusions, Forge, Titles, Collection) and the level bar with Marks, Glory and Materials in the footer under each; whether five tabs fit the window's width at your interface scale;
+- **Bags:** the 4×8 grid of square slots, the painted dye and banner icons at 40 px, each slot's rarity edge, the tooltip; dragging an item to an empty slot and onto another item (a swap), the icon following the pointer; the arrangement surviving a reload; a new drop landing in the first empty slot; from the keyboard (Tab to the grid, arrows, Enter, Escape);
+- **Infusions:** the tiles per hand (None and each owned infusion, the worn one edged in gold), the tiles' colours, which stand in until the infusion icons arrive; "Infusion" everywhere a player reads (drop notices, chat, tooltips), no "weapon glow" left;
+- **Titles:** "Shown as" with your name, each title before or after it, choosing one and None (needs the other agent's `POST /api/title`);
+- **Collection:** the rarity groups with icons (spell looks show their spell's icon), the drop rates;
+- the **Character** window: from **U**, the launcher's **U** and Escape → **Character**; your name with its title, the level, the three brackets;
+- the 13 dye and banner icons themselves (assets/README.md): the Plain Pennant came out a square flag, and the Black Stone Banner's emblem reads as a framed square.
+The agent captured both windows in headless Chromium from the dev lab over a fixture door (`/dev/inventory.html`, screenshots in `D:\Documents\inventory-review`); no logged-in game session was run, and nothing was looked at in the WASM client.
