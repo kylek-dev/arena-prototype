@@ -1,11 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { itemIcon } from "../../web/src/domain/item-icons";
 import { defaultAppearance } from "../../web/src/domain/appearance";
 import type { Inventory } from "../../web/src/domain/rewards";
-import { Inventory as InventoryView } from "../../web/src/features/rewards/Inventory";
+import { Inventory as InventoryPanel } from "../../web/src/features/rewards/Inventory";
 import { appearance, characterKits, readAppearance } from "../../web/src/state/appearance";
 import { classChoice } from "../../web/src/state/class-choice";
 import { clearInventory, forgeState, inventory } from "../../web/src/state/inventory";
+import { inventoryTab } from "../../web/src/state/windows";
+import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { humanKit } from "../domain/kit-fixture";
 
 const glow = (id: string, name: string, rarity: "uncommon" | "epic" | "legendary") => ({
@@ -47,7 +50,15 @@ beforeEach(() => {
   appearance.set({ ...defaultAppearance });
   classChoice.set("nightblade");
   inventory.set({ status: "ready", inventory: READ });
+  inventoryTab.set("forge");
 });
+
+/** The inventory, with the tooltips' provider the page has. */
+const InventoryView = () => (
+  <TooltipProvider>
+    <InventoryPanel />
+  </TooltipProvider>
+);
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -120,46 +131,74 @@ it("says why the forge refused", async () => {
   expect(forgeState.get().busy).toBeNull();
 });
 
-it("wears an owned glow in each hand of the class played, and the engine's spec carries it", async () => {
+it("wears an owned infusion in each hand of the class played, and the engine's spec carries it", async () => {
   const posted = door(() => [200, {}]);
+  inventoryTab.set("infusions");
   render(<InventoryView />);
-  const picker = screen.getByRole("region", { name: "Weapon glows" });
+  const picker = screen.getByRole("region", { name: "Infusions" });
   expect(picker.textContent).toContain("Nightblade");
-  const right = within(picker).getByRole("combobox", { name: "Right hand" });
-  const left = within(picker).getByRole("combobox", { name: "Left hand" });
+  const right = within(picker).getByRole("group", { name: "Right hand" });
+  const left = within(picker).getByRole("group", { name: "Left hand" });
+  // None and every owned infusion, as tiles; none worn yet.
   expect(
     within(right)
-      .getAllByRole("option")
-      .map((o) => o.textContent),
-  ).toEqual(["None", "Ember Temper"]);
+      .getAllByRole("button")
+      .map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")]),
+  ).toEqual([
+    ["None", "true"],
+    ["Ember Temper", "false"],
+  ]);
   const before = readAppearance() as [number, string];
   expect(JSON.parse(before[1]).glows).toBeUndefined();
   await act(async () => {
-    fireEvent.change(left, { target: { value: EMBER.id } });
+    fireEvent.click(within(left).getByRole("button", { name: "Ember Temper" }));
   });
   expect(posted).toEqual([["/api/glows", { weapon: "nightblade.off", glow: EMBER.id }]]);
-  expect((left as HTMLSelectElement).value).toBe(EMBER.id);
+  expect(
+    within(left).getByRole("button", { name: "Ember Temper" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(left.textContent).toContain("Ember Temper");
   const after = readAppearance() as [number, string];
   expect(after[0]).toBeGreaterThan(before[0]);
   expect(JSON.parse(after[1]).glows).toEqual({ "nightblade.off": EMBER.id });
   expect(JSON.parse(after[1]).specs[0].glows).toEqual({ "nightblade.off": EMBER.id });
   await act(async () => {
-    fireEvent.change(left, { target: { value: "" } });
+    fireEvent.click(within(left).getByRole("button", { name: "None" }));
   });
   expect(posted[1]).toEqual(["/api/glows", { weapon: "nightblade.off", glow: null }]);
   expect(JSON.parse((readAppearance() as [number, string])[1]).glows).toBeUndefined();
+  // The owned list names each one; never "weapon glow".
+  expect(within(picker).getByRole("list", { name: "Owned infusions" }).textContent).toContain(
+    "Ember Temper",
+  );
+  expect(picker.textContent).not.toMatch(/weapon glow/i);
 });
 
 it("offers one weapon for a class with one, and none for a caster", () => {
+  inventoryTab.set("infusions");
   classChoice.set("gladiator");
   const { unmount } = render(<InventoryView />);
-  const picker = screen.getByRole("region", { name: "Weapon glows" });
-  expect(within(picker).getAllByRole("combobox")).toHaveLength(1);
-  within(picker).getByRole("combobox", { name: "Weapon" });
+  const picker = screen.getByRole("region", { name: "Infusions" });
+  expect(within(picker).getAllByRole("group")).toHaveLength(1);
+  within(picker).getByRole("group", { name: "Weapon" });
   unmount();
   classChoice.set("riftcaller");
   render(<InventoryView />);
-  expect(screen.getByRole("region", { name: "Weapon glows" }).textContent).toContain(
+  expect(screen.getByRole("region", { name: "Infusions" }).textContent).toContain(
     "holds no weapon",
   );
+});
+
+it("shows an infusion's painted icon, or a tile in its own light until it has one", () => {
+  inventoryTab.set("infusions");
+  render(<InventoryView />);
+  const hand = screen.getByRole("group", { name: "Right hand" });
+  // The painted infusion icons (ADR 0150) may or may not have landed yet.
+  if (itemIcon(EMBER)) {
+    expect(hand.querySelector("img.item-icon")).not.toBeNull();
+    return;
+  }
+  const tile = hand.querySelector(".infusion-tile") as HTMLElement;
+  expect(tile.style.getPropertyValue("--tile-core")).toBe("var(--pal-gold-5)");
+  expect(tile.style.getPropertyValue("--tile-glow")).toBe("var(--pal-ember-4)");
 });

@@ -17,6 +17,9 @@ export type Me = {
   handle: string | null;
   /** When a different name may be picked (Unix seconds), or `null` now. */
   renameAt: number | null;
+  /** The name shown in the world (`displayName`), when the door sends one;
+   * otherwise the handle before its `#` stands in (`shownName`). */
+  displayName?: string;
 };
 
 /** Unix seconds up to the year 2286; anything else is not a time. */
@@ -34,13 +37,26 @@ export function parseMe(raw: unknown): Me | null {
   if (v.rename_at !== null && v.rename_at !== undefined && !seconds(v.rename_at)) return null;
   const account = v.account as string | null;
   // A guest has no handle, rename clock or admin role, whatever was sent.
-  return {
+  const me: Me = {
     account,
     admin: account !== null && v.admin,
     login: v.login,
     handle: account === null ? null : ((v.handle as string | undefined) ?? null),
     renameAt: account === null ? null : ((v.rename_at as number | undefined) ?? null),
   };
+  // Newer doors send the shown name; one not understood is left out.
+  const shown = v.displayName;
+  if (account !== null && typeof shown === "string" && shown.trim() && shown.length <= 40)
+    me.displayName = shown.trim();
+  return me;
+}
+
+/** The name the world shows for `me`: its display name, or its handle
+ * before the `#`; `null` for a guest or before a name is picked. */
+export function shownName(me: Me | null): string | null {
+  if (!me?.account) return null;
+  if (me.displayName) return me.displayName;
+  return me.handle ? me.handle.split("#")[0] || null : null;
 }
 
 /** Where the door's login routes are, on the page's own origin. */

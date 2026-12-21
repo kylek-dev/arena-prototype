@@ -424,6 +424,7 @@ export function validateConfig(value: unknown): Config {
     "toggleSheath",
     "previousTarget",
     "inventory",
+    "character",
     "combatLog",
     "deathRecap",
     "toggleMute",

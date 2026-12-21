@@ -9,6 +9,7 @@ import {
 import { useStore } from "../../state/store";
 import { useEffect, useRef } from "react";
 import {
+  characterWindowVisible,
   classGuide,
   closeClassGuide,
   friendsWindowVisible,
@@ -17,6 +18,7 @@ import {
   playWindowVisible,
 } from "../../state/windows";
 import { InventoryWindow } from "../rewards/InventoryWindow";
+import { CharacterWindow } from "../character/CharacterWindow";
 import { HubWindow } from "../hub/HubWindow";
 import { DockWindow } from "../../ui/DockWindow";
 import { Spellbook } from "../spellbook/Spellbook";
@@ -25,8 +27,8 @@ import { FriendsWindow } from "./FriendsWindow";
 import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
-/** The window dock (playtest inbox): Spells, Friends, Play, Hub, Inventory
- * and the class guide (ADR 0124) open here, at the left middle of the
+/** The window dock (playtest inbox): Spells, Friends, Play, Hub, Character,
+ * Inventory and the class guide (ADR 0124) open here, at the left middle of the
  * screen, each the same size, side by side in that order when several are
  * open. */
 export function WindowDock() {
@@ -37,6 +39,7 @@ export function WindowDock() {
   const play = useStore(playWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
   const inventory = useStore(inventoryWindowVisible, (v) => v);
+  const character = useStore(characterWindowVisible, (v) => v);
   const guide = useStore(classGuide, (g) => g !== null);
   // The class guide opened from the custom lobby's picker or the
   // scoreboard's death recap (ADR 0124) is drawn above them, and closes
@@ -51,7 +54,7 @@ export function WindowDock() {
     hadOverlay.current = overlay;
   }, [overlay]);
   const showSpells = spells && !spectating;
-  if (!showSpells && !friends && !play && !hub && !inventory && !guide) return null;
+  if (!showSpells && !friends && !play && !hub && !character && !inventory && !guide) return null;
   return (
     <div className={guide && overlay ? "window-dock raised" : "window-dock"}>
       {showSpells && (
@@ -68,6 +71,7 @@ export function WindowDock() {
       {friends && <FriendsWindow />}
       {play && <PlayWindow />}
       {hub && <HubWindow />}
+      {character && <CharacterWindow />}
       {inventory && <InventoryWindow />}
       {guide && <ClassGuideWindow />}
     </div>
