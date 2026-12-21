@@ -29,9 +29,26 @@ pub fn crit_damage(rules: &CombatRules, damage: u32, chance_percent: u32, roll: 
     if u32::from(roll) >= chance_percent.min(100) {
         return damage;
     }
+    critical_damage(rules, damage)
+}
 
+/// What a critical strike of `damage` deals (`crit.damage_percent`).
+pub fn critical_damage(rules: &CombatRules, damage: u32) -> u32 {
     let critical_damage = u64::from(damage) * u64::from(rules.crit.damage_percent) / 100;
     critical_damage.min(u64::from(u32::MAX)) as u32
+}
+
+/// A cast of `ticks` started `permille` faster (ADR 0164): rounded up to
+/// whole ticks, so a timed cast keeps at least one; an instant one stays
+/// instant.
+pub fn hastened_ticks(ticks: u32, permille: u32) -> u32 {
+    (u64::from(ticks) * 1_000).div_ceil(1_000 + u64::from(permille)) as u32
+}
+
+/// `damage` after `permille` of defense (ADR 0164), rounded down like
+/// every damage modifier.
+pub fn defended_damage(damage: u32, permille: u32) -> u32 {
+    (u64::from(damage) * u64::from(1_000 - permille.min(1_000)) / 1_000) as u32
 }
 
 // Every full `haste.step_percent` of haste removes `haste.step_ms` (5% and

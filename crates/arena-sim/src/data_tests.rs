@@ -2340,6 +2340,80 @@ fn crit_resilience_and_dr_kinds_are_checked() {
     assert!(!rules.crit.enabled && !rules.resilience.enabled);
 }
 
+/// `[stats]` (ADR 0164): absent it gives no points; present, its default
+/// build fits the budget and no stat's points run past what the rules bear.
+#[test]
+fn stat_points_are_optional_and_checked() {
+    use crate::stats::StatPoints;
+    let none = fixture().rules().clone();
+    assert_eq!(none.stats, StatRules::default());
+    assert!(StatPoints::NONE.is_valid_under(&none));
+    let one = StatPoints {
+        crit: 1,
+        ..StatPoints::NONE
+    };
+    assert!(!one.is_valid_under(&none), "nothing to spend");
+
+    const STATS: &str = "[stats]
+points = 30
+cast_speed_permille = 5
+crit_permille = 10
+defense_permille = 5
+default_build = { cast_speed = 10, crit = 10, defense = 10 }
+
+[resilience]";
+    let with = |from: &str, to: &str| {
+        load(
+            &edit(FIXTURE_COMBAT, "[resilience]", &edit(STATS, from, to)),
+            FIXTURE_CLASSES,
+        )
+    };
+    let rules = with("points = 30", "points = 30").unwrap().rules().clone();
+    let build = rules.stats.default_build;
+    assert_eq!(build.total(), 30);
+    assert_eq!(
+        (
+            build.cast_speed_permille(&rules),
+            build.crit_permille(&rules),
+            build.defense_permille(&rules)
+        ),
+        (50, 100, 50)
+    );
+    assert!(build.is_valid_under(&rules) && one.is_valid_under(&rules));
+    let over = StatPoints { crit: 11, ..build };
+    assert!(!over.is_valid_under(&rules));
+    // A default build may leave points unspent.
+    with("defense = 10 }", "defense = 0 }").expect("an unspent default loads");
+
+    for (from, to, part) in [
+        ("points = 30", "points = 256", "`stats.points` is 256"),
+        (
+            "points = 30",
+            "points = 29",
+            "`stats.default_build` spends 30 of 29",
+        ),
+        (
+            "cast_speed_permille = 5",
+            "cast_speed_permille = 34",
+            "`stats.cast_speed_permille` is 34",
+        ),
+        (
+            "\ncrit_permille = 10",
+            "\ncrit_permille = 34",
+            "`stats.crit_permille` is 34",
+        ),
+        (
+            "defense_permille = 5",
+            "defense_permille = 31",
+            "`stats.defense_permille` is 31",
+        ),
+        ("crit = 10", "mastery = 10", "mastery"),
+        ("defense_permille = 5\n", "", "defense_permille"),
+    ] {
+        assert_error(&with(from, to).expect_err(part), &[part]);
+    }
+}
+
 /// An ability for the fixture's test class (`target_type`, `cooldown_ms`,
 /// `effects` and `area` as TOML values; `area` may be empty), ADR 0100.
 fn area_ability(target: &str, cooldown_ms: u32, effects: &str, area: &str) -> String {

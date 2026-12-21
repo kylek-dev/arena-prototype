@@ -22,6 +22,12 @@
 //!   kit is not built yet (`playable = false`) `class_unavailable`, and the
 //!   request then changes nothing. Without a choice a seat plays the default
 //!   class (ADR 0095).
+//! - `{"type":"set_stats","stats":{"cast_speed":10,"crit":10,"defense":10}}`:
+//!   the build (stat points, ADR 0164) the player's next matches are played
+//!   with. Every request that takes `class` takes the same optional `stats`.
+//!   A negative number or a build over the budget is refused `invalid_stats`
+//!   and the request then changes nothing, its `class` included. Without a
+//!   choice a seat has the default build.
 //!
 //! From the door:
 //! - `party` describes the player's party whenever it changes.
@@ -71,6 +77,7 @@ use crate::metrics::Metrics;
 use crate::ticket::{self, Holder, MatchSettings};
 use arena_protocol::Handle;
 use arena_sim::classes::Class;
+use arena_sim::stats::StatPoints;
 
 /// Largest message a queue client may send: room for 200 characters of chat
 /// even when each is a 4-byte character escaped by the client.
@@ -83,6 +90,29 @@ const TICK_EVERY: Duration = Duration::from_millis(250);
 const OUTBOUND_QUEUE: usize = 32;
 /// Longest `Name#1234` a challenge names: anything longer names nobody.
 const MAX_HANDLE_TEXT: usize = 32;
+
+/// A build as the browser asks for it (ADR 0164). Wider than a build holds,
+/// so a negative or huge number is refused `invalid_stats` rather than as an
+/// unreadable message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskedStats {
+    cast_speed: i64,
+    crit: i64,
+    defense: i64,
+}
+
+impl AskedStats {
+    /// The build, if it is within the budget; never trimmed to it.
+    fn checked(self) -> Option<StatPoints> {
+        let stats = StatPoints {
+            cast_speed: u8::try_from(self.cast_speed).ok()?,
+            crit: u8::try_from(self.crit).ok()?,
+            defense: u8::try_from(self.defense).ok()?,
+        };
+        stats.is_valid().then_some(stats)
+    }
+}
 
 /// Empty structs rather than unit variants, so extra fields are refused.
 #[derive(Debug, Deserialize)]
@@ -102,6 +132,8 @@ enum FromClient {
         /// connection's later matches too.
         #[serde(default)]
         class: Option<String>,
+        #[serde(default)]
+        stats: Option<AskedStats>,
     },
     Cancel {},
     Accept {},
@@ -111,11 +143,15 @@ enum FromClient {
         mode: Option<String>,
         #[serde(default)]
         class: Option<String>,
+        #[serde(default)]
+        stats: Option<AskedStats>,
     },
     JoinLobby {
         code: String,
         #[serde(default)]
         class: Option<String>,
+        #[serde(default)]
+        stats: Option<AskedStats>,
     },
     LeaveLobby {},
     SetLobbySlot {
@@ -174,6 +210,8 @@ enum FromClient {
         handle: String,
         #[serde(default)]
         class: Option<String>,
+        #[serde(default)]
+        stats: Option<AskedStats>,
     },
     /// Answer the challenge from the player named `from`.
     AnswerChallenge {
@@ -181,6 +219,8 @@ enum FromClient {
         accept: bool,
         #[serde(default)]
         class: Option<String>,
+        #[serde(default)]
+        stats: Option<AskedStats>,
     },
     /// Take back this player's open challenge.
     WithdrawChallenge {},
@@ -189,6 +229,12 @@ enum FromClient {
     /// only with a refusal.
     SetClass {
         class: String,
+    },
+    /// Play with the build `stats` in this connection's next matches (ADR
+    /// 0164): checked like the `stats` of an entry request, and answered
+    /// only with a refusal.
+    SetStats {
+        stats: AskedStats,
     },
 }
 
@@ -470,6 +516,12 @@ pub(super) enum Command {
     SetClass {
         conn: QueueConn,
         class: Class,
+    },
+    /// The connection's player plays its next matches with the build
+    /// `stats` (ADR 0164); already checked by the connection.
+    SetStats {
+        conn: QueueConn,
+        stats: StatPoints,
     },
     /// The world server's instance directory answered exchange
     /// `generation` (`None` when it did not).
@@ -904,6 +956,8 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                                 admin: false,
                                 // The class choice is the player's, not the account's.
                                 class: holder.class,
+                                // Nor is the build.
+                                stats: holder.stats,
                                 // A guest shows only the guest name.
                                 cosmetics: Default::default(),
                             };
@@ -1149,6 +1203,13 @@ pub(super) async fn run(door: Arc<Door>, mut commands: mpsc::Receiver<Command>) 
                     // the class it was issued with.
                     if let Some(holder) = holders.get_mut(&conn) {
                         holder.class = Some(class);
+                    }
+                    Vec::new()
+                }
+                Some(Command::SetStats { conn, stats }) => {
+                    // As the class: a match already issued keeps its builds.
+                    if let Some(holder) = holders.get_mut(&conn) {
+                        holder.stats = Some(stats);
                     }
                     Vec::new()
                 }
@@ -2790,6 +2851,7 @@ pub(super) async fn upgrade(
             .zip(door.identity.as_ref())
             .is_some_and(|(account, identity)| identity.is_admin(account.id)),
         class: None,
+        stats: None,
         cosmetics,
     };
     ws.max_message_size(MAX_MESSAGE)
@@ -2919,6 +2981,8 @@ fn command(conn: QueueConn, message: FromClient) -> Result<Command, &'static str
         FromClient::WithdrawChallenge {} => Command::WithdrawChallenge { conn },
         // Checked by the connection first (`requested_class`).
         FromClient::SetClass { .. } => return Err("Set the class through the connection."),
+        // Likewise (`requested_stats`).
+        FromClient::SetStats { .. } => return Err("Set the build through the connection."),
     })
 }
 
@@ -2934,6 +2998,36 @@ fn requested_class(message: &FromClient) -> Option<&str> {
         | FromClient::AnswerChallenge { class, .. } => class.as_deref(),
         _ => None,
     }
+}
+
+/// The build a request asks to play with (ADR 0164): `set_stats`, or the
+/// optional `stats` of an entry request.
+fn requested_stats(message: &FromClient) -> Option<AskedStats> {
+    match message {
+        FromClient::SetStats { stats } => Some(*stats),
+        FromClient::Queue { stats, .. }
+        | FromClient::CreateLobby { stats, .. }
+        | FromClient::JoinLobby { stats, .. }
+        | FromClient::Challenge { stats, .. }
+        | FromClient::AnswerChallenge { stats, .. } => *stats,
+        _ => None,
+    }
+}
+
+/// The commands that make `message`'s class (ADR 0097) and build (ADR 0164)
+/// the player's, or the refusal of the whole request: nothing of it applies
+/// then.
+fn choices(conn: QueueConn, message: &FromClient) -> Result<Vec<Command>, &'static str> {
+    let mut commands = Vec::new();
+    if let Some(id) = requested_class(message) {
+        let class = checked_class(message, id).map_err(|error| class_refusal(&error))?;
+        commands.push(Command::SetClass { conn, class });
+    }
+    if let Some(asked) = requested_stats(message) {
+        let stats = asked.checked().ok_or("invalid_stats")?;
+        commands.push(Command::SetStats { conn, stats });
+    }
+    Ok(commands)
 }
 
 /// The refusal for a class nobody may play: `unknown_class` for an id no
@@ -2977,6 +3071,7 @@ fn holds_custom_only(holders: &HashMap<QueueConn, Holder>, conn: QueueConn) -> b
 /// who chose none. Outside a custom match (`custom` false) a class kept for
 /// custom matches is never played: the queue and challenge requests refuse
 /// it first, and a choice changed to it after them plays the player default.
+/// Its build is the held one, or the default build (ADR 0164).
 fn door_seat(holder: Holder, custom: bool) -> Holder {
     let class = match holder.class {
         Some(class) if custom || !arena_sim::data::CombatData::embedded().is_custom_only(class) => {
@@ -2986,6 +3081,7 @@ fn door_seat(holder: Holder, custom: bool) -> Holder {
     };
     Holder {
         class: Some(class),
+        stats: Some(holder.stats.unwrap_or_else(StatPoints::default_build)),
         ..holder
     }
 }
@@ -3260,25 +3356,26 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                 // custom matches with a queue or challenge request (slice
                 // 4.1) refuses the whole request, which then changes
                 // nothing; an offered one is the player's before the
-                // request runs.
-                if let Ok(asked) = &message
-                    && let Some(id) = requested_class(asked)
-                {
-                    match checked_class(asked, id) {
-                        Err(error) => {
-                            let code = class_refusal(&error);
+                // request runs. So is a build (ADR 0164): one over the
+                // budget refuses the request.
+                if let Ok(asked) = &message {
+                    let chosen = match choices(conn, asked) {
+                        Ok(chosen) => chosen,
+                        Err(code) => {
                             if !say(socket, &ToClient::Refused { code: code.into() }).await {
                                 break;
                             }
                             continue;
                         }
-                        Ok(class) => {
-                            if door.queue.send(Command::SetClass { conn, class }).await.is_err() {
-                                break;
-                            }
-                        }
+                    };
+                    let mut closed = false;
+                    for command in chosen {
+                        closed |= door.queue.send(command).await.is_err();
                     }
-                    if matches!(asked, FromClient::SetClass { .. }) {
+                    if closed {
+                        break;
+                    }
+                    if matches!(asked, FromClient::SetClass { .. } | FromClient::SetStats { .. }) {
                         continue;
                     }
                 }
@@ -3403,6 +3500,7 @@ mod tests {
             handle: Handle::new(name, number),
             admin: false,
             class: None,
+            stats: None,
             cosmetics: Default::default(),
         };
         let holders: HashMap<QueueConn, Holder> = [
@@ -3554,6 +3652,113 @@ mod tests {
         // A test fixture is never offered at the door (ADR 0099).
         let fixture = ticket::offered_class(Some("test_melee")).unwrap_err();
         assert_eq!(class_refusal(&fixture), "class_unavailable");
+    }
+
+    /// Builds (ADR 0164) ride on the same requests as classes; one over the
+    /// budget or with a negative number refuses the whole request, its class
+    /// too, and an unreadable one is no message at all.
+    #[test]
+    fn builds_ride_on_entry_requests_and_are_checked() {
+        let parse = |text: &str| serde_json::from_str::<FromClient>(text);
+        let budget = arena_sim::data::CombatData::embedded().rules().stats.points;
+        let wrap = |stats: &str| {
+            [
+                format!(r#"{{"type":"set_stats","stats":{stats}}}"#),
+                format!(r#"{{"type":"queue","mode":"1v1","stats":{stats}}}"#),
+                format!(r#"{{"type":"create_lobby","stats":{stats}}}"#),
+                format!(r#"{{"type":"join_lobby","code":"K7P2QX","stats":{stats}}}"#),
+                format!(r#"{{"type":"challenge","handle":"Rook#0042","stats":{stats}}}"#),
+                format!(
+                    r#"{{"type":"answer_challenge","from":"Rook#0042","accept":true,"stats":{stats}}}"#
+                ),
+            ]
+        };
+        let build = |cast: i64, crit: i64, defense: i64| {
+            format!(r#"{{"cast_speed":{cast},"crit":{crit},"defense":{defense}}}"#)
+        };
+        for text in wrap(&build(1, 2, 3)) {
+            let chosen = choices(3, &parse(&text).unwrap()).unwrap();
+            assert!(
+                matches!(
+                    chosen[..],
+                    [Command::SetStats {
+                        conn: 3,
+                        stats: StatPoints {
+                            cast_speed: 1,
+                            crit: 2,
+                            defense: 3
+                        }
+                    }]
+                ),
+                "{text}"
+            );
+        }
+        // The whole budget in one stat, or none of it.
+        for (points, ok) in [
+            (0, true),
+            (budget.into(), true),
+            (i64::from(budget) + 1, false),
+        ] {
+            let message = parse(&wrap(&build(0, 0, points))[0]).unwrap();
+            assert_eq!(choices(1, &message).is_ok(), ok, "{points}");
+        }
+        for bad in [
+            build(-1, 0, 0),
+            build(-1, 1, 0),
+            build(i64::from(budget), 1, 0),
+            // Would fit if it wrapped to a byte.
+            build(256, 0, 0),
+            build(0, i64::MAX, i64::MAX),
+        ] {
+            for text in wrap(&bad) {
+                assert!(
+                    matches!(choices(1, &parse(&text).unwrap()), Err("invalid_stats")),
+                    "{text}"
+                );
+            }
+        }
+        // Class and build together: both, or neither.
+        let both = |stats: &str| {
+            parse(&format!(
+                r#"{{"type":"queue","mode":"1v1","class":"nightblade","stats":{stats}}}"#
+            ))
+            .unwrap()
+        };
+        assert_eq!(choices(1, &both(&build(1, 1, 1))).unwrap().len(), 2);
+        assert!(choices(1, &both(&build(200, 0, 0))).is_err());
+        // Naming none asks for none.
+        for none in [
+            r#"{"type":"queue","mode":"1v1"}"#,
+            r#"{"type":"queue","mode":"1v1","stats":null}"#,
+        ] {
+            assert!(choices(1, &parse(none).unwrap()).unwrap().is_empty());
+        }
+        for bad in [
+            r#"{"type":"set_stats"}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":1}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":1,"defense":1,"mastery":1}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":1.5,"crit":1,"defense":1}}"#,
+            r#"{"type":"set_stats","stats":{"cast_speed":"1","crit":1,"defense":1}}"#,
+            r#"{"type":"accept","stats":{"cast_speed":1,"crit":1,"defense":1}}"#,
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        // `set_stats` is the connection's alone.
+        assert!(command(3, parse(&wrap(&build(1, 1, 1))[0]).unwrap()).is_err());
+    }
+
+    /// A door-formed seat has its player's build, or the default one.
+    #[test]
+    fn door_seats_have_the_chosen_build_or_the_default() {
+        assert_eq!(
+            door_seat(Holder::default(), false).stats,
+            Some(StatPoints::default_build())
+        );
+        let none = Holder {
+            stats: Some(StatPoints::NONE),
+            ..Holder::default()
+        };
+        assert_eq!(door_seat(none, true).stats, Some(StatPoints::NONE));
     }
 
     #[test]

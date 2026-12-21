@@ -547,6 +547,66 @@ mod queue {
         server.stop().await.unwrap();
     }
 
+    /// The build choice (ADR 0164) on the queue: one over the budget refuses
+    /// the request, its class too; a good one, sent with the request or
+    /// before it, is the build the player's seat has in every ticket and in
+    /// the match; a player who names none has the default build.
+    #[tokio::test]
+    async fn queued_seats_have_the_build_each_player_chose() {
+        use arena_sim::stats::StatPoints;
+        let key = TicketKey::random();
+        let (door, server) = door_server_and_key(Duration::from_secs(5), key.clone()).await;
+        let mut ann = Player::hello(door.addr, 241).await;
+        let mut bo = Player::hello(door.addr, 242).await;
+        ann.say(r#"{"type":"set_stats","stats":{"cast_speed":1,"crit":2,"defense":3}}"#)
+            .await;
+        for bad in [
+            r#"{"type":"set_stats","stats":{"cast_speed":-1,"crit":0,"defense":0}}"#,
+            r#"{"type":"queue","mode":"1v1","class":"nightblade","stats":{"cast_speed":200,"crit":0,"defense":0}}"#,
+        ] {
+            ann.say(bad).await;
+            assert_eq!(ann.next_event().await, refused("invalid_stats"), "{bad}");
+        }
+        ann.queue("1v1").await;
+        bo.queue("1v1").await;
+        ann.confirm().await;
+        bo.confirm().await;
+        let (ann_seat, _, ann_ticket) = ann.seat().await;
+        let (bo_seat, _, bo_ticket) = bo.seat().await;
+        assert_eq!(
+            seat_classes(&key, &ann_ticket)[ann_seat],
+            Class::PLAYER_DEFAULT,
+            "the refused request changed no class"
+        );
+        let mut expected = [StatPoints::default_build(); 2];
+        expected[ann_seat] = StatPoints {
+            cast_speed: 1,
+            crit: 2,
+            defense: 3,
+        };
+        assert_ne!(expected[ann_seat], expected[bo_seat]);
+        for ticket in [&ann_ticket, &bo_ticket] {
+            let claims = key.verify(&from_hex(ticket).unwrap(), 0).unwrap();
+            assert_eq!(claims.seat_stats(), Some(expected.to_vec()));
+        }
+        let (mut socket, _) = join_match(&format!("ws://{}/play", server.addr), &ann_ticket).await;
+        let snapshot = loop {
+            let frame = tokio::time::timeout(WAIT, socket.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            if let Ok(ServerMessage::Snapshot(snapshot)) = ServerMessage::decode(&frame.into_data())
+            {
+                break snapshot;
+            }
+        };
+        assert_eq!(snapshot.fighters[0].stats.0, expected[0]);
+        assert_eq!(snapshot.fighters[1].stats.0, expected[1]);
+        door.stop().await.unwrap();
+        server.stop().await.unwrap();
+    }
+
     /// A party whose other member holds the test class (kept for custom
     /// matches, slice 4.1) does not queue: the leader is told a member's
     /// class is the trouble, not their own. Once the member chooses a
@@ -657,7 +717,7 @@ mod queue {
         host.say(r#"{"type":"create_lobby","mode":"1v1","class":"test_melee"}"#)
             .await;
         assert_eq!(host.next_event().await, refused("class_unavailable"));
-        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"plaguedoctor"}"#)
+        host.say(r#"{"type":"create_lobby","mode":"1v1","class":"plaguedoctor","stats":{"cast_speed":4,"crit":5,"defense":6}}"#)
             .await;
         let code = match host.next_event().await {
             Some(QueueMessage::Lobby(view)) => view.code,
@@ -705,6 +765,21 @@ mod queue {
         let classes = seat_classes(&key, &tickets[0].1);
         assert_eq!(classes[tickets[0].0], Class::PlagueDoctor);
         assert_eq!(classes[tickets[1].0], Class::Test);
+        // And their builds (ADR 0164): the host's, and the default one.
+        let claims = key.verify(&from_hex(&tickets[0].1).unwrap(), 0).unwrap();
+        let builds = claims.seat_stats().unwrap();
+        assert_eq!(
+            builds[tickets[0].0],
+            arena_sim::stats::StatPoints {
+                cast_speed: 4,
+                crit: 5,
+                defense: 6
+            }
+        );
+        assert_eq!(
+            builds[tickets[1].0],
+            arena_sim::stats::StatPoints::default_build()
+        );
         door.stop().await.unwrap();
         server.stop().await.unwrap();
     }

@@ -18,6 +18,7 @@ use arena_sim::arena::{Arena, ArenaEvent, Combatant, RoundResult, Source};
 use arena_sim::classes::Class;
 use arena_sim::map::Layout;
 use arena_sim::spells::{Control, SpellId};
+use arena_sim::stats::StatPoints;
 use arena_sim::stealth::{is_stealth_aura, is_stealthed};
 
 use crate::bot_proof::{PROOF_MATCHES, PROOF_ROUND_TICKS};
@@ -40,6 +41,8 @@ pub struct BalanceConfig {
     pub seeds: Vec<u64>,
     pub matches: usize,
     pub round_ticks: u64,
+    /// Side 0's and side 1's stat points (ADR 0164).
+    pub stats: [StatPoints; 2],
     /// Worker threads, each playing whole matchups (0: one per core). The
     /// results never depend on it: each matchup plays alone and they are
     /// reported in `pairs` × `team_sizes` order.
@@ -56,6 +59,7 @@ impl Default for BalanceConfig {
             seeds: DEFAULT_SEEDS.to_vec(),
             matches: PROOF_MATCHES,
             round_ticks: PROOF_ROUND_TICKS,
+            stats: [StatPoints::NONE; 2],
             jobs: 0,
         }
     }
@@ -261,6 +265,7 @@ pub fn run_matchup(
                 map_name: "balance".into(),
                 include_per_match: false,
                 classes,
+                stats: config.stats,
             },
             &mut watch,
         )?;
@@ -789,9 +794,67 @@ pub fn parse_seeds(text: &str) -> Result<Vec<u64>, String> {
     Ok(seeds)
 }
 
+/// Side 0's and side 1's builds from `--stats`: one for both, or two after
+/// a comma, each `cast speed/crit/defense` in points (`10/10/10,0/30/0`).
+pub fn parse_stats(text: &str) -> Result<[StatPoints; 2], String> {
+    let build = |raw: &str| {
+        let points = raw
+            .split('/')
+            .map(|number| number.trim().parse::<u8>().ok())
+            .collect::<Option<Vec<_>>>();
+        match points.as_deref() {
+            Some(&[cast_speed, crit, defense]) => Some(StatPoints {
+                cast_speed,
+                crit,
+                defense,
+            })
+            .filter(|stats| stats.is_valid()),
+            _ => None,
+        }
+        .ok_or_else(|| format!("invalid or over-budget build {raw:?} in {text:?}"))
+    };
+    match text.split_once(',') {
+        Some((side0, side1)) => Ok([build(side0)?, build(side1)?]),
+        None => Ok([build(text)?; 2]),
+    }
+}
+
+/// `stats` as [`parse_stats`] reads them.
+pub fn stats_text(stats: [StatPoints; 2]) -> String {
+    stats
+        .map(|s| format!("{}/{}/{}", s.cast_speed, s.crit, s.defense))
+        .join(",")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builds_parse_and_change_a_batch() {
+        let points = arena_sim::data::CombatData::embedded().rules().stats.points as u8;
+        let defense = StatPoints {
+            defense: points,
+            ..StatPoints::NONE
+        };
+        assert_eq!(parse_stats("0/0/0"), Ok([StatPoints::NONE; 2]));
+        let text = format!("0/0/{points},0/0/0");
+        assert_eq!(parse_stats(&text), Ok([defense, StatPoints::NONE]));
+        assert_eq!(stats_text([defense, StatPoints::NONE]), text);
+        for bad in ["", "1/2", "1/2/3/4", "a/0/0", "255/255/255", "0/0/0,"] {
+            assert!(parse_stats(bad).is_err(), "{bad}");
+        }
+        let layout = arena_map::colosseum().layout;
+        let plain = small(vec![[Class::Gladiator; 2]]);
+        let built = BalanceConfig {
+            stats: [defense, StatPoints::NONE],
+            ..plain.clone()
+        };
+        let plain = run(&layout, &plain).unwrap();
+        let first = run(&layout, &built).unwrap();
+        assert_ne!(first, plain, "a build changes the matches");
+        assert_eq!(first, run(&layout, &built).unwrap(), "deterministic");
+    }
 
     fn small(pairs: Vec<[Class; 2]>) -> BalanceConfig {
         BalanceConfig {

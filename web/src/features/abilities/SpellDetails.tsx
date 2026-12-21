@@ -35,17 +35,19 @@ function toned(spell: SpellRow, facts: readonly SpellFact[]): TooltipFact[] {
   );
 }
 
-/** The facts as the player casts the spell now: a buff of theirs that
- * changes it (ADR 0114) shows its live cost, cast time and cooldown from
- * the engine; otherwise the data's. */
+/** The facts as the player casts the spell now: its cast time with their
+ * stat points (ADR 0164), and under a buff of theirs that changes it (ADR
+ * 0114) its live cost and cooldown too, from the engine; otherwise the
+ * data's. */
 function liveFacts(spell: SpellRow, spec: SpellSnapshot | undefined): SpellFact[] {
   const facts = spellFacts(spell);
-  if (!spec?.modified) return facts;
+  if (!spec) return facts;
   return facts.map((fact) => {
-    if (fact.label === "Cost" && spell.cost > 0 && spell.resource !== "None")
-      return { ...fact, value: `${formatAmount(spec.cost)} ${resourceLabel(spell.resource)}` };
     if (fact.label === "Cast" && !spell.channel && !spell.passive)
       return { ...fact, value: spec.castTime > 0 ? `${spec.castTime} s` : "Instant" };
+    if (!spec.modified) return fact;
+    if (fact.label === "Cost" && spell.cost > 0 && spell.resource !== "None")
+      return { ...fact, value: `${formatAmount(spec.cost)} ${resourceLabel(spell.resource)}` };
     if (fact.label === "Cooldown" && spell.charges === undefined)
       return { ...fact, value: spec.maxCooldown > 0 ? `${spec.maxCooldown} s` : "None" };
     return fact;
@@ -112,11 +114,15 @@ export function SpellDetails({
   instruction: string;
 }) {
   const spell = spellRow(ability);
+  const spec = state?.spells?.[ability];
+  const context = contextFor(state?.playerClass ?? spell.class);
+  // An instant one now (a buff, the Veil) keeps the data's time in its text.
+  const timed = !spell.channel && spec && spec.castTime > 0;
   return (
     <SpellTooltip
       spell={spell}
-      context={contextFor(state?.playerClass ?? spell.class)}
-      facts={liveFacts(spell, state?.spells?.[ability])}
+      context={timed ? { ...context, castMs: spec.castTime * 1000 } : context}
+      facts={liveFacts(spell, spec)}
       shortcut={shortcut}
       status={availability(state, ability)}
       footer={instruction}

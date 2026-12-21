@@ -239,6 +239,7 @@ pub fn run_one(
         map_name: "proof".into(),
         include_per_match: false,
         classes: [class, opponent],
+        ..HeadlessConfig::default()
     };
     let report = run_matches(layout, &config)?;
     let [uses, _] = report.ability_uses;
@@ -350,6 +351,7 @@ mod tests {
                 map_name: "proof".into(),
                 include_per_match: false,
                 classes: [Class::Gladiator; 2],
+                ..HeadlessConfig::default()
             },
         )
         .unwrap();

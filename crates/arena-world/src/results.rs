@@ -291,6 +291,7 @@ mod tests {
             handle: Handle::new(name, number),
             admin: false,
             class: None,
+            stats: None,
             cosmetics: Default::default(),
         }
     }

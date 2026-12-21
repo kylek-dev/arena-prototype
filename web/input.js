@@ -15,6 +15,7 @@ export class InputState {
     this.castBufferMs = 0;
     this.groundAtCursor = false;
     this.practiceClass = 0;
+    this.practiceStats = null;
     this.cancel();
   }
 
@@ -60,6 +61,13 @@ export class InputState {
    * the round when it changes. */
   setPracticeClass(index) {
     this.practiceClass = Number.isInteger(index) && index >= 0 && index < 255 ? index + 1 : 0;
+  }
+  /** The chosen class's stat points (ABI fields 26-28, ADR 0164: cast speed,
+   * critical strikes, defense), sent every frame (-1 each: none): practice
+   * plays them at once. */
+  setPracticeStats(build) {
+    const points = build ? [build.castSpeed, build.crit, build.defense] : [];
+    this.practiceStats = points.length === 3 && points.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? points : null;
   }
   /** Cancels the local player's own buffs of `spell` on the next tick (ABI
    * field 25, ADR 0146): a right-click on one of its buffs. The rules end
@@ -160,6 +168,7 @@ export class InputState {
     input.push(Number(this.groundAtCursor === true));
     input.push(this.practiceClass ?? 0);
     input.push(this.cancelAura ?? 0);
+    input.push(...(this.practiceStats ?? [-1, -1, -1]));
     this.cancelAura = 0;
     this.stopCast = false;
     this.spectatorCmd = -2;

@@ -6,6 +6,7 @@ import {
   encodeRestyle,
   encodeSetClass,
   encodeSetLook,
+  encodeSetStats,
   ERROR_CODES,
   isCosmetics,
   isFinalError,
@@ -25,6 +26,7 @@ import {
   takeJoinFragment,
   type LinkDeps,
 } from "../../web/src/runtime/network";
+import { STAT_RULES } from "../../web/src/generated/spells.js";
 
 const NOW = 1_800_000_000_000;
 const ticket: MatchTicket = {
@@ -246,19 +248,21 @@ describe("network match identity", () => {
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 51, ticket: [0xab, 0xcd], appearance: None }
-    expect([...encodeHello("abcd")]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 0]);
+    // arena-protocol: Hello { protocol: 52, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 52, 2, 0xab, 0xcd, 0, 0, 0]);
     // Hello.class (ADR 0128): Some, then the class's wire index.
-    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 1, 1]);
-    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 0]);
-    expect(PROTOCOL_VERSION).toBe(51);
+    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([
+      0, 52, 2, 0xab, 0xcd, 0, 1, 1, 0,
+    ]);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 52, 2, 0xab, 0xcd, 0, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(52);
     // The Rust constant and this one move together: a bump on one side
     // alone sent every page to offline practice (2026-12-21).
     expect(protocolSource).toContain(`pub const PROTOCOL_VERSION: u16 = ${PROTOCOL_VERSION};`);
     // Lengths and versions past 127 use more varint bytes.
     const long = encodeHello("00".repeat(300), 300);
     expect([...long.slice(0, 5)]).toEqual([0, 0xac, 0x02, 0xac, 0x02]);
-    expect(long.length).toBe(5 + 300 + 2);
+    expect(long.length).toBe(5 + 300 + 3);
     expect(long[long.length - 1]).toBe(0);
 
     // Golden frame with WireAppearance matching arena-protocol::tests::the_wire_layout_is_pinned.
@@ -277,7 +281,7 @@ describe("protocol corners the runtime speaks itself", () => {
     const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
     expect([...withLook]).toEqual([
       0,
-      51,
+      52,
       2,
       0xab,
       0xcd,
@@ -306,6 +310,7 @@ describe("protocol corners the runtime speaks itself", () => {
       5,
       ...ascii("green"),
       0,
+      0,
     ]);
 
     // Malformed identifiers in appearance safely omit appearance rather than sending invalid wire frames.
@@ -322,7 +327,29 @@ describe("protocol corners the runtime speaks itself", () => {
         groups: {},
         variants: {},
       }),
-    ]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 0]);
+    ]).toEqual([0, 52, 2, 0xab, 0xcd, 0, 0, 0]);
+  });
+
+  it("encodes stat points in Hello and as SetStats (protocol 52, ADR 0164)", () => {
+    const build = { castSpeed: 5, crit: 20, defense: 1 };
+    // After the class: an option, then cast speed, crit and defense.
+    expect([...encodeHello("abcd", null, undefined, 1, build)]).toEqual([
+      0, 52, 2, 0xab, 0xcd, 0, 1, 1, 1, 5, 20, 1,
+    ]);
+    expect([...encodeHello("abcd", null, undefined, null, build)].slice(-5)).toEqual([
+      0, 1, 5, 20, 1,
+    ]);
+    expect([...(encodeSetStats(build) ?? [])]).toEqual([6, 5, 20, 1]);
+    // The server refuses a build over the budget as a malformed frame, so
+    // none is ever written.
+    for (const bad of [
+      { ...build, crit: STAT_RULES.points },
+      { ...build, crit: -1 },
+      { ...build, crit: 1.5 },
+    ]) {
+      expect(encodeSetStats(bad)).toBeNull();
+      expect([...encodeHello("abcd", null, undefined, null, bad)].at(-1)).toBe(0);
+    }
   });
 
   it("encodes Restyle as arena-protocol's golden frame (protocol 51)", () => {
@@ -366,7 +393,7 @@ describe("protocol corners the runtime speaks itself", () => {
       variants: { Ranger: "green" },
     };
     const hello = encodeHello("abcd", look);
-    expect([...(encodeSetLook(look) ?? [])]).toEqual([4, ...hello.slice(6, -1)]);
+    expect([...(encodeSetLook(look) ?? [])]).toEqual([4, ...hello.slice(6, -2)]);
     // A look that does not encode is never sent.
     expect(encodeSetLook({ ...look, body: "../secret" })).toBeNull();
   });
@@ -425,6 +452,49 @@ describe("network link", () => {
     link.join(ticket);
     sockets[1].open();
     link.classChanged();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
+  });
+
+  it("tells a hub world the stat points in Hello, after each class and on each change, never a match", () => {
+    const sockets: FakeSocket[] = [];
+    let chosen = 1;
+    let build = { castSpeed: 30, crit: 0, defense: 0 };
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: () => 0,
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      playClass: () => chosen,
+      stats: () => build,
+    });
+    link.join({ ...ticket, world: true });
+    // Nothing goes out before the socket opens.
+    link.statsChanged();
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", null, undefined, 1, build)]);
+    build = { castSpeed: 0, crit: 10, defense: 20 };
+    link.statsChanged();
+    expect(sockets[0].sent.slice(1)).toEqual([new Uint8Array([6, 0, 10, 20])]);
+    // The class first, then the points it plays with.
+    chosen = 0;
+    build = { castSpeed: 1, crit: 2, defense: 3 };
+    link.classChanged();
+    expect(sockets[0].sent.slice(2)).toEqual([
+      new Uint8Array([3, 0]),
+      new Uint8Array([6, 1, 2, 3]),
+    ]);
+
+    // A match plays what its ticket names: it is never told.
+    link.join(ticket);
+    sockets[1].open();
+    link.classChanged();
+    link.statsChanged();
     expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
   });
 

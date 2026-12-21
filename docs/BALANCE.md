@@ -22,6 +22,7 @@ cargo run -p arena-headless --locked -- balance --pair nightblade,gladiator --br
 | `--sizes 1,2` | `1,2` | Team sizes (1v1, 2v2, 3v3). |
 | `--seeds 1-4` | `1-4` | Seeds: a range, a list or both (`1-3,9`). |
 | `--matches N` | 4 | Matches per seed. |
+| `--stats C/K/D[,C/K/D]` | none | Stat points of both sides, or of side 0 and side 1 ([below](#stat-points)). |
 | `--jobs N` | one per core | Threads, each playing whole matchups. Never changes the numbers: each matchup plays alone and they print in pair order. |
 | `--brief` | | The tables only, no per-side detail. |
 | `--out FILE` | | Also writes the tables as Markdown (with the detail unless `--brief`): the data version, the command, the settings, the per-class tables, the win matrices and every matchup. The same batch writes the same bytes. |
@@ -110,6 +111,18 @@ Then, unless `--brief`, each side of each matchup, per match:
 
 Summons and companions count for their owner's side; only players count
 for control, the Veil, combat time and kills.
+
+## Stat points
+
+Fighters in a batch have no stat points
+([ADR 0164](decisions/0164-stat-points.md)) unless `--stats` gives them, so
+the numbers stay comparable with earlier reports. A build is points in cast
+speed, critical strikes and defense, within the budget in `combat.toml`:
+`--stats 10/10/10` for both sides, `--stats 30/0/0,0/0/30` for side 0 and
+side 1. To weigh two builds, play a mirror with one on each side and again
+with them swapped. With builds each match also rolls from its own seed.
+Bots do not play differently for their build. What a point is worth, the
+budget and the default build are proposed, for the user to tune.
 
 ## Code
 

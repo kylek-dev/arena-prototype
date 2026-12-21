@@ -7,6 +7,7 @@ use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{ActorInput, Arena, MAX_ROUND_TICKS, RoundResult};
 use arena_sim::classes::Class;
 use arena_sim::map::{Edge, Layout, MAX_TEAM};
+use arena_sim::stats::StatPoints;
 
 use crate::policy::{Memory, Rng, decide};
 use arena_sim::arena::{ArenaEvent, CastAction, Combatant};
@@ -31,6 +32,9 @@ pub struct HeadlessConfig {
     pub include_per_match: bool,
     /// The class every member of team 0 and of team 1 plays (ADR 0095).
     pub classes: [Class; 2],
+    /// The stat points every member of team 0 and of team 1 has (ADR
+    /// 0164): none unless asked for.
+    pub stats: [StatPoints; 2],
 }
 
 impl Default for HeadlessConfig {
@@ -43,6 +47,7 @@ impl Default for HeadlessConfig {
             map_name: "Colosseum".into(),
             include_per_match: false,
             classes: [Class::DEFAULT; 2],
+            stats: [StatPoints::NONE; 2],
         }
     }
 }
@@ -74,6 +79,9 @@ impl HeadlessConfig {
                     class.id()
                 ));
             }
+        }
+        if !self.stats.iter().all(|stats| stats.is_valid()) {
+            return Err("a build spends more than the stat points there are".into());
         }
         Ok(())
     }
@@ -145,6 +153,14 @@ pub fn run_matches_observed(
             })?
             .with_round_limit(config.round_ticks)
             .ok_or_else(|| format!("invalid round_ticks {}", config.round_ticks))?;
+        if config.stats != [StatPoints::NONE; 2] {
+            // Critical strikes roll from the seed, so each match needs its
+            // own; without builds the matches stay as they always were.
+            arena = arena.with_seed(match_seed);
+            for actor in 0..actor_count {
+                arena.set_stats(actor, config.stats[actor % 2]);
+            }
+        }
 
         let mut match_combat = CombatMetrics::default();
         let mut inputs = [ActorInput::default(); MAX_TEAM * 2];
@@ -360,6 +376,7 @@ mod tests {
             map_name: map.name.clone(),
             include_per_match: true,
             classes: [Class::DEFAULT; 2],
+            ..HeadlessConfig::default()
         };
         let first = run_matches(&map.layout, &config).unwrap();
         let second = run_matches(&map.layout, &config).unwrap();
@@ -397,6 +414,7 @@ mod tests {
             map_name: map.name.clone(),
             include_per_match: true,
             classes: [Class::DEFAULT; 2],
+            ..HeadlessConfig::default()
         };
         let report = run_matches(&map.layout, &config).unwrap();
         assert_eq!(report.outcomes.matches_finished, 3);
@@ -460,6 +478,7 @@ mod tests {
                 map_name: map.name.clone(),
                 include_per_match: false,
                 classes: [Class::DEFAULT; 2],
+                ..HeadlessConfig::default()
             },
         )
         .unwrap();
@@ -473,6 +492,7 @@ mod tests {
                 map_name: map.name.clone(),
                 include_per_match: false,
                 classes: [Class::DEFAULT; 2],
+                ..HeadlessConfig::default()
             },
         )
         .unwrap();
@@ -557,6 +577,7 @@ mod tests {
                 map_name: "Center Pillar".into(),
                 include_per_match: false,
                 classes: [Class::DEFAULT; 2],
+                ..HeadlessConfig::default()
             },
         )
         .unwrap();
@@ -599,6 +620,7 @@ mod tests {
                 map_name: map.name.clone(),
                 include_per_match: false,
                 classes,
+                ..HeadlessConfig::default()
             };
             let report = run_matches(&map.layout, &config).unwrap();
             assert_eq!(report.classes, classes.map(|class| class.id().to_owned()));
@@ -626,6 +648,7 @@ mod tests {
             map_name: map.name.clone(),
             include_per_match: false,
             classes: [Class::DEFAULT; 2],
+            ..HeadlessConfig::default()
         };
         let mixed = HeadlessConfig {
             classes: [Class::PlagueDoctor, Class::Test],

@@ -35,6 +35,10 @@ One caster's aura from one spell refreshes rather than stacks; death clears aura
 
 [ADR 0091](decisions/0091-class-kits-and-tunable-combat-data.md) (proposed, 2026-12-12): nine classes, three each of melee, caster and healer, built from one [kit template](classes/TEMPLATE.md). Area effects are limited, only melee classes auto attack, and every combat number (health pools in the tens of thousands, resources, damage, cooldowns) is tunable data rather than code. The numbers live in [`assets/data`](../assets/data/combat.toml): `combat.toml` for the global rules and one file per class in `assets/data/classes/` ([ADR 0092](decisions/0092-combat-data-files.md), format in [ABILITIES.md](ABILITIES.md)).
 
+## Stat points
+
+Every player spreads the same 30 points over **cast speed**, **critical strikes** and **defense** ([ADR 0164](decisions/0164-stat-points.md), the user's request of 2026-12-21). A build is a sidegrade: nothing earns or buys more points. Each class keeps its own build, set in the Character window (U); it applies at once in the hub and in practice, and a match plays the one it started with. The numbers are `[stats]` in `combat.toml`.
+
 ## Defer
 
 Open world, MMO progression, guilds, mod scripting, mobile controls and runtime generative AI. These are outside the first playable milestone.

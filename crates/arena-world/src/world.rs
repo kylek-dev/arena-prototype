@@ -22,6 +22,7 @@ use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
     ActorInput, Arena, ArenaEvent, CastAction, HUB_PLAYER_CAP, Slot, vacant_fighter,
 };
+use arena_sim::stats::StatPoints;
 
 use crate::metrics::Metrics;
 use crate::session::ConnId;
@@ -69,6 +70,9 @@ pub struct WorldLimits {
     /// amended 2026-12-17): a look sent sooner waits for it, the latest one
     /// winning, so a client cannot make the world relay its look every tick.
     pub look_cooldown: u64,
+    /// Ticks after a build change before the next one applies (ADR 0164):
+    /// a build sent sooner waits for it, the latest one winning.
+    pub stats_cooldown: u64,
 }
 impl Default for WorldLimits {
     fn default() -> Self {
@@ -79,6 +83,7 @@ impl Default for WorldLimits {
             keyframe_every: KEYFRAME_EVERY,
             class_cooldown: CLASS_COOLDOWN,
             look_cooldown: LOOK_COOLDOWN,
+            stats_cooldown: STATS_COOLDOWN,
         }
     }
 }
@@ -117,6 +122,10 @@ struct Player {
     class_changed_at: Option<u64>,
     /// A class chosen within the cooldown, applied once it is over.
     class_waiting: Option<arena_sim::classes::Class>,
+    /// The world clock of their last build change (ADR 0164), if any.
+    stats_changed_at: Option<u64>,
+    /// A build chosen within the cooldown, applied once it is over.
+    stats_waiting: Option<StatPoints>,
     /// The world clock of their last look change (ADR 0057 amended
     /// 2026-12-17), if any.
     look_changed_at: Option<u64>,
@@ -130,6 +139,9 @@ struct Player {
 
 /// Ticks between a hub player's class changes (ADR 0128): one second.
 pub const CLASS_COOLDOWN: u64 = TICKS_PER_SECOND;
+
+/// Ticks between a hub player's build changes (ADR 0164): one second.
+pub const STATS_COOLDOWN: u64 = TICKS_PER_SECOND;
 
 /// Ticks between the relays of a hub player's look changes (ADR 0057
 /// amended 2026-12-17): one second. The player sees their own change at
@@ -184,6 +196,13 @@ impl World {
             limits,
             metrics,
         }
+    }
+
+    /// Sets the seed critical strikes roll from (ADR 0098, ADR 0164): random
+    /// on a server and never sent, so no client can foretell them.
+    pub fn with_seed(mut self, seed: u64) -> Self {
+        self.arena.set_seed(seed);
+        self
     }
 
     pub fn arena(&self) -> &Arena {
@@ -298,13 +317,15 @@ impl World {
         appearance: Option<WireAppearance>,
         class: Option<arena_sim::classes::Class>,
     ) -> Vec<Out> {
-        self.attach_styled(player, conn, handle, tags, appearance, class, None)
+        self.attach_styled(player, conn, handle, tags, appearance, class, None, None)
     }
 
     /// [`Self::attach`] with the ticket's cosmetics (ADR 0151): a
     /// newcomer's `Member` carries them, and a player taking their place
     /// back shows the ones the newer ticket signed, as a look change
-    /// (`None` keeps those shown).
+    /// (`None` keeps those shown). `stats` is the build of its `Hello` (ADR
+    /// 0164), within the budget: `None` gives a newcomer the default build
+    /// and leaves a player taking their place back the one they have.
     #[allow(clippy::too_many_arguments)]
     pub fn attach_styled(
         &mut self,
@@ -314,6 +335,7 @@ impl World {
         tags: Tags,
         appearance: Option<WireAppearance>,
         class: Option<arena_sim::classes::Class>,
+        stats: Option<StatPoints>,
         cosmetics: Option<Cosmetics>,
     ) -> Vec<Out> {
         // Valid by the ticket's check; never shown otherwise.
@@ -358,6 +380,10 @@ impl World {
                 // like any other: it waits out the cooldown.
                 if let Some(class) = class {
                     self.choose_class(index, class);
+                }
+                // So is a different build (ADR 0164).
+                if let Some(stats) = stats {
+                    self.choose_stats(index, stats);
                 }
                 // So is a different look (a reload after changing it): the
                 // new connection hears every member, its own included,
@@ -405,6 +431,8 @@ impl World {
                     keyframe_in: 0,
                     class_changed_at: None,
                     class_waiting: None,
+                    stats_changed_at: None,
+                    stats_waiting: None,
                     look_changed_at: None,
                     look_waiting: None,
                     style_changed_at: None,
@@ -417,6 +445,9 @@ impl World {
                     slot,
                     class.unwrap_or(arena_sim::classes::Class::PLAYER_DEFAULT),
                 );
+                // With the build it chose, or the default one (ADR 0164).
+                self.arena
+                    .set_stats(slot, stats.unwrap_or_else(StatPoints::default_build));
                 self.empty_since = None;
                 // Everyone who may see the newcomer hears who they are
                 // before the snapshot that first shows them.
@@ -535,9 +566,51 @@ impl World {
             return;
         }
         player.class_waiting = None;
+        let build = self.arena.fighters()[player.slot].stats;
         if let Some(events) = self.arena.change_class(player.slot, class) {
+            // The fresh fighter has no points: the build stays the player's
+            // until they send another (ADR 0164).
+            self.arena.set_stats(player.slot, build);
             player.class_changed_at = Some(clock);
             self.pending_events.extend(events);
+        }
+    }
+
+    /// The connection's player changes build (ADR 0164): their fighter
+    /// plays on with `stats`, seen by everyone from the next snapshot. A
+    /// change within [`WorldLimits::stats_cooldown`] of the last one waits
+    /// until it is over (the latest choice winning). Ignored for a replaced
+    /// connection, a build over the budget or the build already played.
+    pub fn set_stats(&mut self, conn: ConnId, stats: StatPoints) {
+        let Some(index) = self.players.iter().position(|p| p.conn == Some(conn)) else {
+            return;
+        };
+        self.choose_stats(index, stats);
+    }
+
+    /// Player `index` chose the build `stats`: it applies now, or waits out
+    /// the cooldown of their last change.
+    fn choose_stats(&mut self, index: usize, stats: StatPoints) {
+        if !stats.is_valid() {
+            return;
+        }
+        let clock = self.clock;
+        let cooldown = self.limits.stats_cooldown;
+        let player = &mut self.players[index];
+        if self.arena.fighters()[player.slot].stats == stats {
+            player.stats_waiting = None;
+            return;
+        }
+        if player
+            .stats_changed_at
+            .is_some_and(|at| clock.saturating_sub(at) < cooldown)
+        {
+            player.stats_waiting = Some(stats);
+            return;
+        }
+        player.stats_waiting = None;
+        if self.arena.set_stats(player.slot, stats) {
+            player.stats_changed_at = Some(clock);
         }
     }
 
@@ -661,11 +734,15 @@ impl World {
             .collect()
     }
 
-    /// Class choices whose cooldown is over apply (before the tick's inputs).
-    fn apply_waiting_classes(&mut self) {
+    /// Class and build choices whose cooldown is over apply (before the
+    /// tick's inputs).
+    fn apply_waiting_choices(&mut self) {
         for index in 0..self.players.len() {
             if let Some(class) = self.players[index].class_waiting {
                 self.choose_class(index, class);
+            }
+            if let Some(stats) = self.players[index].stats_waiting {
+                self.choose_stats(index, stats);
             }
         }
     }
@@ -752,7 +829,7 @@ impl World {
             return out;
         }
         self.clock += 1;
-        self.apply_waiting_classes();
+        self.apply_waiting_choices();
         self.relay_waiting_looks(&mut out);
         let mut events = std::mem::take(&mut self.pending_events);
         events.extend(self.leave_the_departed(&mut out));

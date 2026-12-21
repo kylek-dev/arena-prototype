@@ -4,6 +4,7 @@ import type { RoundResult } from "../bridge/snapshot";
 import type { Appearance } from "./appearance";
 import { wireAppearance } from "./hub";
 import { roundResultLabel } from "./round-clock";
+import { type StatBuild, parseBuild } from "./stats";
 
 /** A seat or spectator pass in one match: where to connect and the bearer ticket for it. */
 export type MatchTicket = {
@@ -246,7 +247,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 51;
+export const PROTOCOL_VERSION = 52;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -305,14 +306,26 @@ function encodeWireAppearance(look: Appearance): number[] | null {
   return out;
 }
 
-/** `ClientMessage::Hello { protocol, ticket, appearance, class }`: variant
- * 0, then varints, `Option<WireAppearance>` and `Option<WireClass>` (ADR
- * 0128: the class to join a hub world as, its wire index; `null` for none). */
+/** A build's three bytes (`WireStats`, ADR 0164): cast speed, critical
+ * strikes, defense. `null` for one the rules do not allow, which the server
+ * would refuse as a malformed frame. */
+function encodeStats(build: StatBuild | null): number[] | null {
+  const checked = parseBuild(build);
+  if (!checked) return null;
+  const bytes = [checked.castSpeed, checked.crit, checked.defense];
+  return bytes.every((points) => points <= 0xff) ? bytes : null;
+}
+
+/** `ClientMessage::Hello { protocol, ticket, appearance, class, stats }`:
+ * variant 0, then varints, `Option<WireAppearance>`, `Option<WireClass>`
+ * (ADR 0128: the class to join a hub world as, its wire index; `null` for
+ * none) and `Option<WireStats>` (ADR 0164: the build to join it with). */
 export function encodeHello(
   ticketHex: string,
   protocolOrAppearance: number | Appearance | null = PROTOCOL_VERSION,
   protocolOverride?: number,
   classIndex: number | null = null,
+  stats: StatBuild | null = null,
 ): Uint8Array {
   const appearance = typeof protocolOrAppearance === "object" ? protocolOrAppearance : null;
   const protocol =
@@ -325,6 +338,8 @@ export function encodeHello(
     classIndex !== null && Number.isInteger(classIndex) && classIndex >= 0 && classIndex <= 0xff
       ? [1, classIndex]
       : [0];
+  const build = encodeStats(stats);
+  chosen.push(...(build ? [1, ...build] : [0]));
   const encodedLook = appearance ? encodeWireAppearance(appearance) : null;
   if (encodedLook && prefix.length + 1 + encodedLook.length + chosen.length <= MAX_CLIENT_FRAME) {
     return new Uint8Array([...prefix, 1, ...encodedLook, ...chosen]);
@@ -357,6 +372,14 @@ export function encodeRestyle(ticketHex: string): Uint8Array | null {
   if (!isTicketHex(ticketHex)) return null;
   const ticket = (ticketHex.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16));
   return new Uint8Array([5, ...varint(ticket.length), ...ticket]);
+}
+
+/** `ClientMessage::SetStats { stats }` (variant 6, protocol 52, ADR 0164):
+ * the build's three bytes. A hub world plays it at once; a match ignores
+ * it. `null` for a build the rules do not allow. */
+export function encodeSetStats(build: StatBuild): Uint8Array | null {
+  const bytes = encodeStats(build);
+  return bytes ? new Uint8Array([6, ...bytes]) : null;
 }
 
 /** The code of a `ServerMessage::Error` frame, or null for any other frame. */

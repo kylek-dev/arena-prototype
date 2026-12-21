@@ -32,6 +32,7 @@ import { installUnitHover } from "./unit-hover";
 import { input, interactUnit } from "./commands";
 import { classById } from "../domain/classes";
 import { classChoice } from "../state/class-choice";
+import { buildOf, statBuilds } from "../state/stat-builds";
 import { installPerClassBars } from "./class-bars";
 import { installInput } from "./input-router";
 import { installSpellDragging } from "./spell-drag";
@@ -88,6 +89,12 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const practiceClass = () => input.setPracticeClass(classById(classChoice.get())?.index ?? null);
   practiceClass();
   const stopPracticeClass = classChoice.subscribe(practiceClass);
+  // And its stat points (ADR 0164), live.
+  const practiceStats = () => input.setPracticeStats(buildOf(classChoice.get()));
+  practiceStats();
+  const stopPracticeStats = [classChoice, statBuilds].map((store) =>
+    store.subscribe(practiceStats),
+  );
   // Each class keeps its own action bars (ADR 0128).
   const stopClassBars = installPerClassBars(engine);
   // A seat found by the queue is joined like any other, leaving the home
@@ -231,6 +238,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   });
   return () => {
     stopPracticeClass();
+    for (const stop of stopPracticeStats) stop();
     sound.dispose();
     stopClassBars();
     stopJoinWatch();

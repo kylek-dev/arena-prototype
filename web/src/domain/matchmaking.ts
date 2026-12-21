@@ -7,6 +7,7 @@ import { isHandle } from "./handles";
 import { isTicketHex, parseTicket, type MatchTicket } from "./network";
 import { parseStanding, type RankStanding } from "./ranked";
 import { type Drop, parseDrop, parseRewarded, type Reward } from "./rewards";
+import { type StatBuild, doorStats } from "./stats";
 
 export type QueueMode = "1v1" | "2v2" | "3v3";
 export const QUEUE_MODES: readonly {
@@ -172,6 +173,7 @@ export const CHALLENGE_REFUSALS: ReadonlySet<string> = new Set([
   "class_unavailable",
   "class_custom_only",
   "party_class_custom_only",
+  "invalid_stats",
 ]);
 /** ... and those no other request gets. */
 export const CHALLENGE_ONLY_REFUSALS: ReadonlySet<string> = new Set([
@@ -449,24 +451,28 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
   }
 }
 
-/** The optional `class` of an entry request (ADR 0097): the server checks it. */
-const classField = (playClass: string | undefined) => (playClass ? { class: playClass } : {});
+/** The optional `class` of an entry request (ADR 0097) and the stat points
+ * it plays with (ADR 0164): the server checks both. */
+const classField = (playClass: string | undefined, stats: StatBuild | undefined) => ({
+  ...(playClass ? { class: playClass } : {}),
+  ...(stats ? { stats: doorStats(stats) } : {}),
+});
 
 /** Requests to the door. */
 export const requests = {
   hello: (guest: string) => JSON.stringify({ type: "hello", guest }),
-  queue: (mode: QueueId, playClass?: string) =>
-    JSON.stringify({ type: "queue", mode, ...classField(playClass) }),
+  queue: (mode: QueueId, playClass?: string, stats?: StatBuild) =>
+    JSON.stringify({ type: "queue", mode, ...classField(playClass, stats) }),
   cancel: () => JSON.stringify({ type: "cancel" }),
   accept: () => JSON.stringify({ type: "accept" }),
   decline: () => JSON.stringify({ type: "decline" }),
   createParty: () => JSON.stringify({ type: "create_party" }),
   joinParty: (code: string) => JSON.stringify({ type: "join_party", code }),
   leaveParty: () => JSON.stringify({ type: "leave_party" }),
-  createLobby: (mode: QueueMode = "1v1", playClass?: string) =>
-    JSON.stringify({ type: "create_lobby", mode, ...classField(playClass) }),
-  joinLobby: (code: string, playClass?: string) =>
-    JSON.stringify({ type: "join_lobby", code, ...classField(playClass) }),
+  createLobby: (mode: QueueMode = "1v1", playClass?: string, stats?: StatBuild) =>
+    JSON.stringify({ type: "create_lobby", mode, ...classField(playClass, stats) }),
+  joinLobby: (code: string, playClass?: string, stats?: StatBuild) =>
+    JSON.stringify({ type: "join_lobby", code, ...classField(playClass, stats) }),
   leaveLobby: () => JSON.stringify({ type: "leave_lobby" }),
   setLobbySlot: (slot: LobbySlot) => JSON.stringify({ type: "set_lobby_slot", slot }),
   moveLobbyMember: (member: number, slot: LobbySlot) =>
@@ -486,13 +492,15 @@ export const requests = {
     }),
   startLobby: () => JSON.stringify({ type: "start_lobby" }),
   invite: (handle: string) => JSON.stringify({ type: "invite", handle }),
-  challenge: (handle: string, playClass?: string) =>
-    JSON.stringify({ type: "challenge", handle, ...classField(playClass) }),
-  answerChallenge: (from: string, accept: boolean, playClass?: string) =>
-    JSON.stringify({ type: "answer_challenge", from, accept, ...classField(playClass) }),
+  challenge: (handle: string, playClass?: string, stats?: StatBuild) =>
+    JSON.stringify({ type: "challenge", handle, ...classField(playClass, stats) }),
+  answerChallenge: (from: string, accept: boolean, playClass?: string, stats?: StatBuild) =>
+    JSON.stringify({ type: "answer_challenge", from, accept, ...classField(playClass, stats) }),
   /** The class to play in the next matches (ADR 0097); the door answers
    * only a refusal. */
   setClass: (playClass: string) => JSON.stringify({ type: "set_class", class: playClass }),
+  /** The stat points to play the next matches with (ADR 0164), likewise. */
+  setStats: (stats: StatBuild) => JSON.stringify({ type: "set_stats", stats: doorStats(stats) }),
   withdrawChallenge: () => JSON.stringify({ type: "withdraw_challenge" }),
   chat: (channel: Exclude<ChatChannel, "whisper">, text: string) =>
     JSON.stringify({ type: "chat", channel, text }),
@@ -688,6 +696,8 @@ const NOTICES: Record<string, string> = {
     "The test kit is for custom matches only. Choose another class for queues and challenges.",
   party_class_custom_only:
     "A party member has the test kit chosen, which is for custom matches only. They need another class before the party can queue.",
+  invalid_stats:
+    "The server does not accept these stat points. Reset them in the Character window and try again.",
 };
 /** The door's refusals of a class choice (ADR 0097, slice 4.1). */
 export const CLASS_REFUSALS: ReadonlySet<string> = new Set([
@@ -734,6 +744,7 @@ export function challengeText({ with: other, code, mine }: ChallengeNotice) {
     case "unknown_class":
     case "class_unavailable":
     case "class_custom_only":
+    case "invalid_stats":
       return NOTICES[code];
     default:
       return "The challenge could not be made.";

@@ -28,6 +28,27 @@ Date: 2026-12-21. **Status: requested by the user** ("configurable stats where I
 | World, `SetStats` | variant 6, then the same three bytes |
 | Page, `web/src/generated/spells.js` | `STAT_RULES` |
 
+- **Matches and hub worlds roll from a secret random seed.** The server had never set one, so every match rolled from 0 and a modified client could have foretold each critical strike. Random dispel picks use the same seed, so they vary between matches now too.
+- **Deploying.** The protocol (52) and the signed tickets changed, so the page, the front door and the world server go out together.
+
+## First balance reading
+
+Bots, 1v1 class mirrors, all 30 points in one stat, 64 matches a row with sides swapped (`arena-headless balance --stats`, 2026-12-21). Wins, the rest being draws; bots do not play around a build, so these are leads, not verdicts.
+
+| Class | Speed : defense | Crit : defense | Speed : crit |
+| --- | --- | --- | --- |
+| Gladiator | 0 : 64 | 33 : 10 | 40 : 24 |
+| Nightblade | 15 : 48 | 16 : 32 | 42 : 21 |
+| Sunwarden | 25 : 39 | 23 : 39 | 43 : 20 |
+| Riftcaller | 44 : 20 | 38 : 25 | 59 : 5 |
+| Necromancer | 40 : 24 | 20 : 44 | 54 : 10 |
+| Plague Doctor | 14 : 50 | 25 : 39 | 27 : 37 |
+| Bloodbinder | 19 : 3 | 9 : 20 | 42 : 8 |
+| Wildkeeper | 2 : 0 | 0 : 0 | 22 : 1 |
+| Tidesinger | 0 : 0 | 0 : 0 | 0 : 0 |
+
+No stat wins for every class. Defense leads for the melee classes and the Plague Doctor, cast speed for the other casters, and crit is the weakest overall. A Gladiator with all its points in cast speed lost every match against defense, and dealt less damage than its opponent.
+
 ## Rejected
 
 - **Equipment with stats.** ADR 0087 rules it out.

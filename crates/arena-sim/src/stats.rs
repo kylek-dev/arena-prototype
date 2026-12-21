@@ -46,6 +46,13 @@ impl StatPoints {
         u32::from(self.cast_speed) * rules.stats.cast_speed_permille
     }
 
+    /// The haste, in whole percent, that shortens the global cooldown: the
+    /// arena's own and the build's cast speed together.
+    pub fn haste_percentage(self, rules: &CombatRules) -> u32 {
+        // Whole percents are enough: haste counts in full `step_percent`s.
+        crate::arena::ARENA_HASTE_PERCENTAGE + self.cast_speed_permille(rules) / 10
+    }
+
     /// Chance of a critical strike added by the build, in permille.
     pub fn crit_permille(self, rules: &CombatRules) -> u32 {
         u32::from(self.crit) * rules.stats.crit_permille

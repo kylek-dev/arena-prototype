@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_BUILD,
+  STATS_KEY,
+  addPoints,
+  buildFor,
+  effectText,
+  loadBuilds,
+  parseBuild,
+  pointsLeft,
+  removePoints,
+  sameBuild,
+  saveBuilds,
+} from "../../web/src/domain/stats";
+import {
+  challengeText,
+  CHALLENGE_REFUSALS,
+  noticeText,
+  requests,
+} from "../../web/src/domain/matchmaking";
+import { PLAYER_DEFAULT_CLASS, STAT_RULES } from "../../web/src/generated/spells.js";
+
+// Stat points (ADR 0164): one budget spread over three stats, per class.
+
+/** Fixed rules, so tuning the data does not change these tests. */
+const RULES: typeof STAT_RULES = {
+  points: 30,
+  castSpeedPermille: 5,
+  critPermille: 10,
+  defensePermille: 5,
+  critDamagePercent: 150,
+  defaultBuild: { castSpeed: 10, crit: 10, defense: 10 },
+};
+const build = (castSpeed: number, crit: number, defense: number) => ({ castSpeed, crit, defense });
+const stored = (text: string | null) => ({
+  getItem: (key: string) => (key === STATS_KEY ? text : null),
+});
+
+describe("stat builds", () => {
+  it("accepts whole points within the budget and nothing else", () => {
+    expect(parseBuild(build(0, 0, 0), RULES)).toEqual(build(0, 0, 0));
+    expect(parseBuild(build(30, 0, 0), RULES)).toEqual(build(30, 0, 0));
+    expect(parseBuild({ ...build(1, 2, 3), extra: 9 }, RULES)).toEqual(build(1, 2, 3));
+    for (const bad of [
+      null,
+      "10",
+      [],
+      {},
+      build(10, 10, 11),
+      build(-1, 0, 0),
+      build(1.5, 0, 0),
+      build(Number.NaN, 0, 0),
+      { castSpeed: "1", crit: 0, defense: 0 },
+      { castSpeed: 1, crit: 0 },
+    ])
+      expect(parseBuild(bad, RULES), JSON.stringify(bad)).toBeNull();
+    // The shipped default build is one the rules allow.
+    expect(parseBuild(DEFAULT_BUILD)).toEqual(DEFAULT_BUILD);
+  });
+
+  it("adds and removes points only as far as the budget and zero", () => {
+    const start = build(10, 10, 7);
+    expect(pointsLeft(start, RULES)).toBe(3);
+    expect(addPoints(start, "crit", 1, RULES)).toEqual(build(10, 11, 7));
+    expect(addPoints(start, "crit", 5, RULES)).toEqual(build(10, 13, 7));
+    const full = build(10, 10, 10);
+    expect(addPoints(full, "crit", 1, RULES)).toBe(full);
+    expect(removePoints(start, "defense")).toEqual(build(10, 10, 6));
+    expect(removePoints(build(3, 0, 0), "castSpeed", 5)).toEqual(build(0, 0, 0));
+    const none = build(0, 1, 1);
+    expect(removePoints(none, "castSpeed")).toBe(none);
+    expect(sameBuild(start, build(10, 10, 7))).toBe(true);
+    expect(sameBuild(start, full)).toBe(false);
+  });
+
+  it("says what points do in plain words", () => {
+    expect(effectText("castSpeed", 10, RULES)).toBe("+5% cast speed");
+    expect(effectText("castSpeed", 1, RULES)).toBe("+0.5% cast speed");
+    expect(effectText("crit", 10, RULES)).toBe("10% chance to strike for 150% damage");
+    expect(effectText("defense", 10, RULES)).toBe("5% less damage taken");
+    expect(effectText("defense", 0, RULES)).toBe("0% less damage taken");
+  });
+});
+
+describe("saved stat builds", () => {
+  it("keeps one build per class across a reload", () => {
+    let text: string | null = null;
+    const builds = { [PLAYER_DEFAULT_CLASS]: build(3, 2, 1) };
+    expect(saveBuilds({ setItem: (_key, value) => (text = value) }, builds)).toBe(true);
+    const loaded = loadBuilds(stored(text));
+    expect(loaded).toEqual(builds);
+    expect(buildFor(loaded, PLAYER_DEFAULT_CLASS)).toEqual(build(3, 2, 1));
+    expect(buildFor(loaded, "another")).toEqual(DEFAULT_BUILD);
+    // An inherited name is no saved build.
+    expect(buildFor(loaded, "constructor")).toEqual(DEFAULT_BUILD);
+  });
+
+  it("falls back to the default build for anything corrupt or over the budget", () => {
+    for (const text of [null, "", "{", "null", "3", "[]", '"x"'])
+      expect(loadBuilds(stored(text)), String(text)).toEqual({});
+    const over = build(STAT_RULES.points, 1, 0);
+    const saved = JSON.stringify({
+      [PLAYER_DEFAULT_CLASS]: over,
+      nightblade: build(1, 1, 1),
+      no_such_class: build(1, 1, 1),
+    });
+    const loaded = loadBuilds(stored(saved));
+    // Each class on its own: one bad build does not lose the others.
+    expect(loaded).toEqual({ nightblade: build(1, 1, 1) });
+    expect(buildFor(loaded, PLAYER_DEFAULT_CLASS)).toEqual(DEFAULT_BUILD);
+  });
+
+  it("survives storage that is missing or refuses", () => {
+    const refuses = () => {
+      throw new Error("denied");
+    };
+    expect(loadBuilds(null)).toEqual({});
+    expect(loadBuilds({ getItem: refuses })).toEqual({});
+    expect(saveBuilds(null, {})).toBe(false);
+    expect(saveBuilds({ setItem: refuses }, {})).toBe(false);
+  });
+});
+
+describe("stat points at the door", () => {
+  const stats = build(5, 20, 1);
+  const wire = { cast_speed: 5, crit: 20, defense: 1 };
+
+  it("go beside the class of every entry request, and only when given", () => {
+    for (const text of [
+      requests.queue("2v2", "test", stats),
+      requests.createLobby("1v1", "test", stats),
+      requests.joinLobby("K7P2QX", "test", stats),
+      requests.challenge("Rook#42", "test", stats),
+      requests.answerChallenge("Rook#42", true, "test", stats),
+    ])
+      expect(JSON.parse(text)).toMatchObject({ class: "test", stats: wire });
+    expect(JSON.parse(requests.setStats(stats))).toEqual({ type: "set_stats", stats: wire });
+    expect(JSON.parse(requests.queue("2v2", "test"))).not.toHaveProperty("stats");
+  });
+
+  it("a refused build is told in plain words, for a challenge too", () => {
+    expect(noticeText("invalid_stats")).toMatch(/does not accept these stat points/);
+    expect(CHALLENGE_REFUSALS.has("invalid_stats")).toBe(true);
+    expect(challengeText({ with: "Rook#42", code: "invalid_stats", mine: true })).toBe(
+      noticeText("invalid_stats"),
+    );
+  });
+});

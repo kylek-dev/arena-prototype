@@ -204,8 +204,8 @@ fn brimwater_and_rolling_breaker_show_their_footprints_while_cast() {
         spell: spell(id),
         target,
         point,
-        remaining_ticks: 20,
-        total_ticks: 40,
+        remaining_ticks: spell(id).spell().cast_ticks / 2,
+        total_ticks: spell(id).spell().cast_ticks,
     };
     let point = Position {
         x: 4_000,
