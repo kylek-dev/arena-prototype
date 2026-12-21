@@ -309,6 +309,14 @@
   width: 38%;
   height: 38%;
 }
+/* Unseen has no number under it: its glyph sits in the middle of the
+   opening, larger (the user, 2026-12-21: "small and off center"). */
+.unit-socket .unit-status.unseen .status-glyph {
+  left: 22%;
+  top: 22%;
+  width: 56%;
+  height: 56%;
+}
 .unit-socket .unit-status .status-time {
   position: absolute;
   z-index: 2;
