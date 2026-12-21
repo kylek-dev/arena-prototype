@@ -192,7 +192,7 @@ services:
   # loopback: reach Grafana at http://127.0.0.1:3000 on this machine, or over
   # an SSH tunnel. Alloy (below) feeds it; Caddy never routes to any of it.
   lgtm:
-    image: grafana/otel-lgtm:0.43.0
+    image: grafana/otel-lgtm:0.44.0
     profiles: [obs]
     ports:
       - "127.0.0.1:3000:3000"
@@ -225,7 +225,7 @@ services:
   # remote stack with ARENA_OBS_OTLP_ENDPOINT, ARENA_OBS_REMOTE_WRITE_URL and
   # ARENA_OBS_LOKI_URL.
   alloy:
-    image: grafana/alloy:v1.22.1
+    image: grafana/alloy:v1.23.0
     profiles: [obs]
     depends_on: [lgtm]
     command:
