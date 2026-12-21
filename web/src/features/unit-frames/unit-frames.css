@@ -206,7 +206,7 @@
 /* Disconnected (the user's request of 2026-12-16): the frame art at full
    strength, its bars empty troughs, the word across the health bar and the
    name dimmed. A party member away from the match looks the same. */
-.unit-frame:is(.disconnected, .party-away) .unit-heading :is(strong, .unit-class) {
+.unit-frame:is(.disconnected, .party-away) .unit-heading strong {
   opacity: 0.5;
 }
 .unit-frame:is(.disconnected, .party-away)
@@ -393,16 +393,6 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-/* The unit's class after its name (the playtest of 2026-12-21), smaller
-   and quieter; it keeps its width and the name gives way first. */
-.unit-name .unit-class {
-  flex: none;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  color: var(--gray-11);
 }
 /* Bars sit in a recessed track: a faint lit lip below it, and an inner
    shadow drawn over the fill too. The track does not clip, so the spark's

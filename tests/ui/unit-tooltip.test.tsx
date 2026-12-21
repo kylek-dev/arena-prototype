@@ -187,7 +187,7 @@ it("only publishes unpressed canvas coordinates and clears on exit, blur, escape
   canvas.remove();
 });
 
-it("names each unit's class beside its name on every frame, and in the tooltip", () => {
+it("names each unit's class in its tooltip, never in the frame", () => {
   expect(unitClassName("nightblade")).toBe("Nightblade");
   expect(unitClassName("test")).toBe("Test kit");
   expect(unitClassName(undefined)).toBeNull();
@@ -204,7 +204,9 @@ it("names each unit's class beside its name on every frame, and in the tooltip",
     const { container, unmount } = render(<UnitFrame role={role} unit={unit("gladiator")} />);
     const name = container.querySelector(".unit-heading .unit-name")!;
     expect(name.querySelector("strong")?.textContent).toBe("Kestrel#4821");
-    expect(name.querySelector(".unit-class")?.textContent).toBe("Gladiator");
+    // The class shows in the tooltip only, never in the frame (the user,
+    // 2026-12-21).
+    expect(container.querySelector(".unit-class")).toBeNull();
     unmount();
   }
   // No class named (an older engine, a layout sample): no empty suffix.
