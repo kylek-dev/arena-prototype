@@ -1,8 +1,9 @@
 //! The camera's field of view (the Graphics "Field of view" setting): the
 //! player's angle across a 16:9 screen, held as the vertical angle it makes
 //! there, so a wider screen sees more at the sides and a narrower one less
-//! ("Hor+"). Until the player chooses, 90° across (about 59° up and down;
-//! Bevy's own default, 45° up and down, is about 73° across).
+//! ("Hor+"). The widest it goes, and the default until the player chooses,
+//! is 90° across (about 59° up and down; Bevy's own default, 45° up and
+//! down, is about 73° across).
 
 use bevy::prelude::*;
 
@@ -12,7 +13,7 @@ pub const DEFAULT_DEGREES: f32 = 90.0;
 /// The narrowest the setting goes.
 pub const MIN_DEGREES: f32 = 50.0;
 /// The widest the setting goes.
-pub const MAX_DEGREES: f32 = 110.0;
+pub const MAX_DEGREES: f32 = 90.0;
 
 /// The vertical field of view, in radians, for `degrees` across a 16:9
 /// screen: the default when nothing (or nothing finite) is sent, clamped to
@@ -57,7 +58,7 @@ mod tests {
 
     #[test]
     fn the_setting_is_the_angle_across_a_16_9_screen() {
-        for degrees in [50.0, 75.0, 90.0, 110.0] {
+        for degrees in [50.0, 75.0, 90.0] {
             assert!((across_16_9(vertical(Some(degrees))) - degrees as f32).abs() < 1e-3);
         }
         // 90° across is about 59° up and down.
@@ -69,6 +70,6 @@ mod tests {
         assert_eq!(vertical(None), vertical(Some(90.0)));
         assert_eq!(vertical(Some(f64::NAN)), vertical(Some(90.0)));
         assert_eq!(vertical(Some(10.0)), vertical(Some(50.0)));
-        assert_eq!(vertical(Some(170.0)), vertical(Some(110.0)));
+        assert_eq!(vertical(Some(170.0)), vertical(Some(90.0)));
     }
 }

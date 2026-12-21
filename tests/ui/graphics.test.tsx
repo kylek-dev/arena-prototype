@@ -236,7 +236,7 @@ it("sets the field of view, 90 degrees until chosen, and resets it", () => {
   render(<Settings />);
   fireEvent.click(screen.getByRole("button", { name: "Graphics" }));
   const slider = screen.getByLabelText("Field of view") as HTMLInputElement;
-  expect([slider.value, slider.min, slider.max]).toEqual(["90", "50", "110"]);
+  expect([slider.value, slider.min, slider.max]).toEqual(["90", "50", "90"]);
   expect(graphics.get().fieldOfView).toBeUndefined();
   fireEvent.change(slider, { target: { value: "75" } });
   expect(readGraphics()[8]).toBe(75);
@@ -246,7 +246,7 @@ it("sets the field of view, 90 degrees until chosen, and resets it", () => {
   expect(readGraphics()).toEqual(HIGH);
   expect(loadGraphics(localStorage).fieldOfView).toBeUndefined();
   // An odd stored number reads as unchosen and keeps the rest.
-  for (const fieldOfView of [49, 111, Number.NaN, "90", null])
+  for (const fieldOfView of [49, 91, Number.NaN, "90", null])
     expect(parseGraphics({ ...defaultGraphics, bloom: false, fieldOfView })).toEqual({
       ...defaultGraphics,
       bloom: false,

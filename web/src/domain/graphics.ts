@@ -28,7 +28,7 @@ export const CAMERA_SHAKE = { min: 0, max: 100, step: 5, initial: 100 } as const
 
 /** The field of view setting's range, in degrees across a 16:9 screen (a
  * wider screen sees more at the sides). Must match `field_of_view.rs`. */
-export const FIELD_OF_VIEW = { min: 50, max: 110, step: 1, initial: 90 } as const;
+export const FIELD_OF_VIEW = { min: 50, max: 90, step: 1, initial: 90 } as const;
 
 /** The field of view in effect: the player's choice, else the default. */
 export function fieldOfViewDegrees(value: GraphicsPreferences) {
