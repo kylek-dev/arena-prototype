@@ -462,21 +462,23 @@ pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
 }
 
 /// How far from the camera a placed model is drawn (ADR 0084): its meshes
-/// fade out over the last `DRAW_FADE` of that distance, in the main view
+/// fade out over the last `fade_share` of that distance, in the main view
 /// and the shadow maps alike. Buildings reach across the whole town and the
 /// Tourney Field from anywhere (the farthest pair is about 350 m apart);
 /// that draws about as much as standing at the fountain did with the first
 /// limits (160 m), some 2.3M triangles. Props go first; landmarks taller
-/// than `LANDMARK_HEIGHT` (towers, the gate, the chapel, the town hall), the
+/// than `landmark_height` (towers, the gate, the chapel, the town hall), the
 /// planters' trees and the training dummies are always drawn
-/// ([`ALWAYS_REACH`]).
+/// ([`ALWAYS_REACH`]). The numbers are `[fade]` in
+/// `assets/data/shadows.toml` (ADR 0160).
 fn draw_reach(size: Vec3) -> f32 {
-    if size.y > LANDMARK_HEIGHT {
+    let fade = crate::shadow_casters::Settings::get().fade;
+    if size.y > fade.landmark_height {
         ALWAYS_REACH
-    } else if size.max_element() < PROP_SIZE {
-        PROP_REACH
+    } else if size.max_element() < fade.prop_size {
+        fade.prop_reach
     } else {
-        BUILDING_REACH
+        fade.building_reach
     }
 }
 
@@ -488,13 +490,6 @@ fn draw_reach(size: Vec3) -> f32 {
 /// set of pipelines just for these: a native count gave the hub 12 new
 /// pipelines instead of 8 (the user's audio report of 2026-12-17).
 const ALWAYS_REACH: f32 = 100_000.0;
-
-const LANDMARK_HEIGHT: f32 = 18.0;
-const PROP_SIZE: f32 = 4.5;
-const PROP_REACH: f32 = 120.0;
-const BUILDING_REACH: f32 = 360.0;
-/// The share of a reach its meshes fade over: 12 m for props, 36 m for buildings.
-const DRAW_FADE: f32 = 0.1;
 
 /// A placed model's draw distance, applied to its meshes once it spawns.
 #[derive(Component)]
@@ -510,13 +505,7 @@ fn limit_draw_reach(
     let Ok(&DrawReach(reach)) = reaches.get(ready.entity) else {
         return;
     };
-    let range = bevy::camera::visibility::VisibilityRange {
-        start_margin: 0.0..0.0,
-        end_margin: reach * (1.0 - DRAW_FADE)..reach,
-        // From the middle of each mesh's box, not the model's origin at the
-        // front of its base.
-        use_aabb: true,
-    };
+    let range = crate::shadow_casters::Settings::get().fade.range(reach);
     for entity in children.iter_descendants(ready.entity) {
         if meshes.contains(entity) {
             commands.entity(entity).insert(range.clone());
@@ -1686,6 +1675,7 @@ mod tests {
     #[test]
     fn landmarks_are_always_drawn_and_props_fade_first() {
         let reach = |id: &str| draw_reach(Model::named(id).size());
+        let fade = crate::shadow_casters::Settings::get().fade;
         for landmark in [
             "mage-tower",
             "south-gatehouse",
@@ -1696,14 +1686,14 @@ mod tests {
             assert_eq!(reach(landmark), ALWAYS_REACH, "{landmark}");
         }
         for house in ["row-house-a", "row-house-e", "drovers-rest", "warehouse"] {
-            assert_eq!(reach(house), BUILDING_REACH, "{house}");
+            assert_eq!(reach(house), fade.building_reach, "{house}");
         }
         for prop in ["hay-bale", "flower-box", "town-bench", "market-stall-red"] {
-            assert_eq!(reach(prop), PROP_REACH, "{prop}");
+            assert_eq!(reach(prop), fade.prop_reach, "{prop}");
         }
         // Always drawn means beyond any camera, but still a fading range, so
         // landmarks share the faded models' pipelines (no second variant).
-        const { assert!(ALWAYS_REACH * (1.0 - DRAW_FADE) > 10.0 * BUILDING_REACH) };
+        assert!(ALWAYS_REACH * (1.0 - fade.fade_share) > 10.0 * fade.building_reach);
     }
 
     #[test]

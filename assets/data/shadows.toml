@@ -1,0 +1,77 @@
+# Which meshes cast the key light's shadow, how far shadows reach and how
+# small hub props fade out (presentation only; the rules never read this
+# file). ADR 0160.
+#
+# The hub's debug panel showed about 2,600 shadow draws against 80 opaque
+# ones, and the shadow pass is the largest part of a frame's CPU cost on the
+# web: every caster is drawn once for each cascade it falls in. Sizes are
+# a mesh's largest world-space extent in metres; reaches are metres from the
+# game camera.
+
+[casters]
+# Scenery meshes (the hub's plaza and models, the arena's venue and props;
+# never characters) smaller than this cast no shadow at all.
+never_below = 0.5
+# Flat scenery (floors, kerbs, rugs: a world height under this) casts no
+# shadow; it has nothing beneath it to fall on.
+flat_below = 0.05
+# Scenery smaller than this casts only while the camera is within
+# `small_reach` of it.
+small_below = 2.0
+small_reach = 30.0
+# Metres of give either side of `small_reach`, so a prop at the edge does
+# not flicker between casting and not.
+reach_margin = 2.0
+# Seconds between checks of the small casters' distances.
+recheck_seconds = 0.25
+
+[fade]
+# Hub models: the tallest (over `landmark_height`) are always drawn; the
+# rest fade out at `prop_reach` (smaller than `prop_size`) or
+# `building_reach`, over the last `fade_share` of that reach.
+landmark_height = 18.0
+prop_size = 4.5
+prop_reach = 120.0
+building_reach = 360.0
+fade_share = 0.1
+# A hub model's own meshes smaller than this fade out sooner, at
+# `small_reach`. 0 leaves them with their model's reach.
+small_below = 1.0
+small_reach = 60.0
+
+# The key light's shadow cascades, by the Graphics page's shadow quality.
+# `count` cascades share `reach` metres from `nearest`; the first ends at
+# `first_far_bound`; each overlaps the next by `overlap` of its length.
+# The WebGL2 build draws one cascade (Bevy's limit there), reaching
+# `webgl2_reach`.
+[cascades.low]
+count = 2
+reach = 60.0
+webgl2_reach = 50.0
+nearest = 0.5
+first_far_bound = 14.0
+overlap = 0.2
+
+[cascades.medium]
+count = 3
+reach = 100.0
+webgl2_reach = 75.0
+nearest = 0.5
+first_far_bound = 14.0
+overlap = 0.2
+
+[cascades.high]
+count = 3
+reach = 100.0
+webgl2_reach = 75.0
+nearest = 0.5
+first_far_bound = 14.0
+overlap = 0.2
+
+[cascades.ultra]
+count = 4
+reach = 200.0
+webgl2_reach = 100.0
+nearest = 0.5
+first_far_bound = 14.0
+overlap = 0.2

@@ -40,6 +40,7 @@ mod relay_thread;
 mod render_counts;
 pub mod scenery;
 mod shade;
+mod shadow_casters;
 mod shoulders;
 mod sky;
 mod skylight;
@@ -493,6 +494,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
+        .add_plugins(shadow_casters::ShadowCastersPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
         .add_systems(Startup, setup)
         .add_systems(
