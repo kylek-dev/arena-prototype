@@ -143,7 +143,7 @@ export function Nameplates() {
 /** A nameplate's box before scaling (px): its width, its bar and the name
  * above it, and the cast bar (or lockout) that can hang under it. */
 const PLATE_WIDTH = 92;
-const PLATE_ABOVE = 28;
+const PLATE_ABOVE = 30;
 const PLATE_BELOW = 22;
 
 /** One unit's world health bar: health with its spark, heal wave and hit
