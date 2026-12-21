@@ -1056,6 +1056,9 @@ export type ClassRow = {
   /** What its attack input does (ADR 0125): its weapon swings, or its
    * basic spell is cast; `null` for a class whose data does not say yet. */
   readonly attack: AttackRow | null;
+  /** The hands it holds a weapon in (ADR 0127), each of which may wear a
+   * weapon glow (ADR 0150): `main` the right, `off` the left. */
+  readonly hands: readonly ("main" | "off")[];
   /** Its passives (ADR 0098), those of the classes it includes first. */
   readonly passives: readonly PassiveRow[];
   /** Its in-game guide (ADR 0124). */

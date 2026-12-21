@@ -1020,3 +1020,12 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 2026-12-20: **accepted by the user in Blender, pending in the game.** The female Nightblade's left-hand cut and her new shoulders ([ADR 0145](decisions/0145-both-hands-and-a-shoulder-that-holds.md)). To look at: several swings in a row, standing and on the run (right overhead, then left from the side); the last one before the enemy is out of reach; the swing after a spell (right again); the shoulders in every cut, cast and stance.
 
 2026-12-21: **pending human review.** Right-click on your own buffs cancels them, right-click on a body or nameplate interacts (an enemy targeted and attacked, a friend targeted; Shift+right-click opens a plate's menu), and the Veil's slot while veiled: an arcane edge, a brighter icon and a ⇥ arrow, its own icon since no "leave" icon is painted ([ADR 0146](decisions/0146-cancel-buffs-interact-and-the-veil-toggle.md)). The checks are BROWSER.md item 99.
+
+2026-12-21: **proposed, pending the user's look.** Weapon glows ([ADR 0150](decisions/0150-weapon-glows.md)): light that covers the blade, torn bright edges, a soft smoky halo and a trail while the weapon moves. To look at: Crimson Oath (epic) and Rime Whisper (rare) on the Nightblade's daggers, Hollow Star (legendary) on the Gladiator's greatsword, and Ember Temper (uncommon); standing, running and fighting; from the game camera and up close; on the pale floor and the dark one; in WebGPU and WebGL2 (`?glow=`, docs/BROWSER.md). The agent filmed them natively in the VFX lab (GL backend); no browser was run.
+
+2026-12-21: **built, pending the user's look.** The forge and the weapon glow picker ([ADR 0150](decisions/0150-weapon-glows.md)), in the Inventory window. To look at:
+- the Forge's rows (rarity, price, Owned) and its result line after forging;
+- a glow you cannot afford: its button off, the shortfall on hover;
+- the picker for the Nightblade (two hands), the Gladiator (one) and a caster (none);
+- your fighter changing its glow at once when you pick one.
+The agent captured the window in headless Chromium over a fixture door; no logged-in browser session was run.

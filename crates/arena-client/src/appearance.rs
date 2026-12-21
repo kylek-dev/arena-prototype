@@ -6,6 +6,7 @@
 //! and morph weights (a race build, face presets). This module only applies those specs per actor;
 //! it knows nothing about hairstyles or outfits.
 //! Presentation only: nothing here reaches the simulation.
+use arena_sim::classes::Class;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
@@ -51,7 +52,14 @@ pub struct Spec {
     /// Morph target weights per named node, in the node's own target order
     /// (face presets, ADR 0053). Empty for kits without them.
     pub morphs: Vec<(String, Vec<f32>)>,
+    /// The weapon glows worn (ADR 0150): `(class, off hand, glow id)`, the
+    /// fighter's class picking its own; one the visuals registry does not
+    /// know shows nothing.
+    pub glows: Vec<(Class, bool, String)>,
 }
+
+/// Most weapons a spec may name a glow for: both hands of every class.
+const MAX_GLOWS: usize = 2 * Class::ALL.len();
 
 /// Most nodes and targets per node a spec may set morph weights on.
 const MAX_MORPH_NODES: usize = 16;
@@ -142,13 +150,45 @@ impl Spec {
                 })
                 .collect::<Option<Vec<_>>>()?,
         };
+        // `{"<class id>.main" | "<class id>.off": glow id}`, as the door
+        // lists them; a malformed entry is no glow rather than no look.
+        let glows = value
+            .get("glows")
+            .and_then(|glows| glows.as_object())
+            .map(|glows| {
+                glows
+                    .iter()
+                    .filter_map(|(weapon, id)| {
+                        let (class, hand) = weapon.split_once('.')?;
+                        let off = match hand {
+                            "main" => false,
+                            "off" => true,
+                            _ => return None,
+                        };
+                        let id = id.as_str()?;
+                        let class = Class::from_id(class)?;
+                        arena_sim::data::is_vfx_id(id).then(|| (class, off, id.to_owned()))
+                    })
+                    .take(MAX_GLOWS)
+                    .collect()
+            })
+            .unwrap_or_default();
         Some(Self {
             kit,
             parts,
             materials,
             morph,
             morphs,
+            glows,
         })
+    }
+
+    /// The glow a fighter of `class` wears in its off or main hand.
+    pub fn glow(&self, class: Class, off: bool) -> Option<&str> {
+        self.glows
+            .iter()
+            .find(|(worn, hand, _)| *worn == class && *hand == off)
+            .map(|(.., id)| id.as_str())
     }
 
     pub fn visible(&self, name: &str) -> Option<bool> {
@@ -732,6 +772,39 @@ mod tests {
         "parts":[["Hair_Buns",true],["Body_Torso",false]],
         "materials":[{"name":"Skin","tint":[0.4,0.3,0.2],"texture":null}],
         "morph":null}"#;
+
+    #[test]
+    fn a_spec_names_the_glow_each_class_wears_in_each_hand_and_a_bad_one_is_none() {
+        let parse = |glows: &str| {
+            let json = SPEC.replacen(
+                "\"morph\":null",
+                &format!("\"morph\":null,\"glows\":{glows}"),
+                1,
+            );
+            Spec::parse(&json).unwrap()
+        };
+        let blade = Class::from_id("nightblade").unwrap();
+        let sword = Class::from_id("gladiator").unwrap();
+        assert!(Spec::parse(SPEC).unwrap().glows.is_empty());
+        let spec = parse(
+            r#"{"nightblade.main":"glow-crimson-oath","nightblade.off":"glow-rime-whisper",
+                "gladiator.main":"glow-hollow-star"}"#,
+        );
+        assert_eq!(spec.glow(blade, false), Some("glow-crimson-oath"));
+        assert_eq!(spec.glow(blade, true), Some("glow-rime-whisper"));
+        assert_eq!(spec.glow(sword, false), Some("glow-hollow-star"));
+        assert_eq!(spec.glow(sword, true), None);
+        // A bad weapon or id is left out; the look still stands.
+        let spec = parse(
+            r#"{"nightblade.both":"glow-crimson-oath","nobody.main":"glow-crimson-oath",
+                "nightblade.main":"Glow Crimson","nightblade.off":7,"gladiator.off":"glow-ember-temper"}"#,
+        );
+        assert_eq!(
+            spec.glows,
+            vec![(sword, true, "glow-ember-temper".to_owned())]
+        );
+        assert!(parse("[]").glows.is_empty());
+    }
 
     #[test]
     fn spec_parses_parts_materials_and_kit() {

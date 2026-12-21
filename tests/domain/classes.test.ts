@@ -56,6 +56,7 @@ function row(
     includeTags: [],
     kit,
     attack: null,
+    hands: [],
     passives: [],
     guide: guideOf(id, playable),
   };

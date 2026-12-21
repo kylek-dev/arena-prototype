@@ -9,6 +9,8 @@ import {
   rarityName,
 } from "../../domain/rewards";
 import "./rewards.css";
+import { Forge } from "./Forge";
+import { GlowPicker } from "./GlowPicker";
 import { inventory, loadInventory } from "../../state/inventory";
 import { useStore } from "../../state/store";
 
@@ -77,7 +79,8 @@ export function Inventory() {
       </Text>
       {groups.length === 0 ? (
         <Text size="2" color="gray" as="p" role="status">
-          No items yet. Finished queue matches can drop dyes, banners, titles and spell looks.
+          No items yet. Finished queue matches can drop dyes, banners, titles, spell looks and
+          weapon glows.
         </Text>
       ) : (
         groups.map(([rarity, items]) => (
@@ -96,6 +99,8 @@ export function Inventory() {
           </section>
         ))
       )}
+      <GlowPicker read={read} />
+      <Forge read={read} />
       <details className="inventory-odds">
         <summary>Drop rates</summary>
         <ul>

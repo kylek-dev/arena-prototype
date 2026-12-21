@@ -50,6 +50,7 @@ mod edges;
 pub(crate) mod fx;
 pub(crate) mod fx_data;
 mod geometry;
+pub(crate) mod glows;
 pub(crate) mod registry;
 #[cfg(test)]
 mod tests;
@@ -325,6 +326,9 @@ pub(crate) struct Effects {
     holds: Vec<Hold>,
     /// Each unit's blade over its last cut, by actor ([`blades::follow`]).
     blades: Vec<blades::Blade>,
+    /// This frame's glowing blades that trail (ADR 0150,
+    /// [`crate::weapon_glow::follow`]).
+    pub(crate) glow_wakes: Vec<crate::weapon_glow::GlowWake>,
     /// Whose blows the viewer feels as their own: the player's, nobody's
     /// for a spectator.
     own: Option<usize>,
@@ -418,6 +422,7 @@ impl Effects {
             completed: Vec::with_capacity(crate::MAX_ACTORS),
             holds: Vec::with_capacity(crate::MAX_ACTORS),
             blades: Vec::with_capacity(crate::MAX_ACTORS),
+            glow_wakes: Vec::with_capacity(crate::weapon_glow::TRAILS),
             own: Some(0),
             shakes: Vec::with_capacity(SHAKES),
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
@@ -1918,7 +1923,27 @@ pub(crate) fn build(
             && shows(actor)
         {
             let seed = hash(actor as u32, 0xb1ade);
-            fx.wake(registry, &moments.wake, blade.edges(), moments.colors, seed);
+            fx.wake(
+                registry,
+                &moments.wake,
+                blade.edges(),
+                moments.colors,
+                (seed, 1.0),
+            );
+        }
+    }
+    // The trails of glowing weapons (ADR 0150), sized by their blades.
+    for wake in &vfx.glow_wakes {
+        if let Some(glow) = registry.glows().get(usize::from(wake.glow))
+            && shows(wake.actor)
+        {
+            fx.wake(
+                registry,
+                &glow.trail,
+                wake.trail.edges(),
+                glow.colors,
+                (wake.seed, wake.scale),
+            );
         }
     }
     vfx.edges
