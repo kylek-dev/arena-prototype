@@ -3,7 +3,7 @@ import { PLATE_COLORS, stackPlates, TARGET_PLATE_SCALE } from "../../domain/unit
 import { spellLabel } from "../../domain/casting";
 import { formatAmount } from "../../domain/numbers";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { Spark, useHealthChanges } from "../unit-frames/health-effects";
+import { HealthTrails, Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
 import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
@@ -224,7 +224,7 @@ function Nameplate({
   const shield = unit.disconnected
     ? null
     : absorbSegment(unit.health, unit.maxHealth, absorbTotal(unit.auras));
-  const { trail, heal, endTrail } = useHealthChanges(unit);
+  const { trails, heal } = useHealthChanges(unit);
   const lowHealth = useConfigSelector((c) => c.alerts.lowHealth);
   return (
     <button
@@ -267,17 +267,7 @@ function Nameplate({
         {heal !== null && <span key={heal} className="health-heal-wave" />}
         <Spark percent={health} />
       </span>
-      {trail && trail.from > trail.to && (
-        <span
-          key={trail.key}
-          className="health-trail"
-          style={{
-            left: `${trail.to * 100}%`,
-            width: `${(trail.from - trail.to) * 100}%`,
-          }}
-          onAnimationEnd={endTrail}
-        />
-      )}
+      <HealthTrails trails={trails} />
       {shield && (
         <span
           className="health-absorb"

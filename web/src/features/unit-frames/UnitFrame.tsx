@@ -2,7 +2,7 @@ import { type CSSProperties, useRef } from "react";
 import { resourcePercent } from "../../domain/casting";
 import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { Spark, useHealthChanges } from "./health-effects";
+import { HealthTrails, Spark, useHealthChanges } from "./health-effects";
 import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
 import type { FrameRole } from "../../domain/preferences/schema";
@@ -99,7 +99,7 @@ export function UnitFrame({
   const lockedOut = !unit?.disconnected && (unit?.lockoutRemaining ?? 0) > 0;
   const low = isLowHealth(unit, alerts.lowHealth);
   const lowResource = isLowResource(unit, alerts.lowResource);
-  const { trail, heal, endTrail } = useHealthChanges(unit);
+  const { trails, heal } = useHealthChanges(unit);
   // The art pre-shrunk to about the size this frame is drawn (frame-art.ts).
   const frame = useRef<HTMLElement>(null);
   const art = useFrameArt(frame, !portrait, !!second);
@@ -204,14 +204,7 @@ export function UnitFrame({
           {heal !== null && <span key={heal} className="health-heal-wave" />}
           <Spark percent={healthWidth} />
         </div>
-        {trail && trail.from > trail.to && (
-          <span
-            key={trail.key}
-            className="health-trail"
-            style={{ left: `${trail.to * 100}%`, width: `${(trail.from - trail.to) * 100}%` }}
-            onAnimationEnd={endTrail}
-          />
-        )}
+        <HealthTrails trails={trails} />
         {shield && (
           <span
             className="health-absorb"
