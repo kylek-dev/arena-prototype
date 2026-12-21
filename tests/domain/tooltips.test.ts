@@ -153,6 +153,7 @@ describe("the template filler", () => {
         "per_spent",
         "steps",
         "combat_cooldown",
+        "toggle_cooldown",
         "zone",
         "zone_percent",
         "regen",

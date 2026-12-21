@@ -1876,16 +1876,18 @@ pub const MAX_VFX_ID_CHARS: usize = MAX_ICON_ID_CHARS;
 pub const SHARED_ICON_FOLDER: &str = "shared";
 
 /// A stealth ability that ends its own stealth when pressed again (ADR
-/// 0146, `toggle`): only once the stealth has lasted `after_ms`, and the
-/// ability then waits `cooldown_ms` instead of its usual cooldown.
+/// 0146, `toggle`): only once the stealth has lasted `after_ms`; however the
+/// stealth ends, the ability then waits `cooldown_ms` instead of its usual
+/// cooldown.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ToggleData {
     /// How long the stealth must have lasted before a press ends it; a
     /// press sooner is refused (`Cooldown`).
     pub after_ms: u32,
-    /// The ability's cooldown after a press ends its stealth, in place of
-    /// `cooldown_ms` and `combat_cooldown_ms`.
+    /// The ability's cooldown once its stealth ends, however it ends
+    /// (ADR 0146 amended), in place of `cooldown_ms` and
+    /// `combat_cooldown_ms`.
     pub cooldown_ms: u32,
     /// The icon its action bar slot shows while its stealth is on: an icon
     /// another ability of the data already paints. Default none: its own

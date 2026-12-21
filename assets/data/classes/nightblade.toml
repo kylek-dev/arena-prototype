@@ -582,16 +582,18 @@ id = "draw_the_veil"
 name = "Draw the Veil"
 icon_id = "draw-the-veil"
 vfx_id = "draw-the-veil"
-tooltip = "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}, with a cooldown of {combat_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Press it again in the Veil to leave it. Off the global cooldown."
+tooltip = "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}. However it ends, it then has a cooldown of {toggle_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Press it again in the Veil to leave it. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 0
 combat_cooldown_ms = 120_000
-# Pressed again once the Veil has lasted 1 s, it leaves the Veil, and then
-# waits 2 s instead of its cooldown (ADR 0146, the user's request of
-# 2026-12-21). Its slot shows its own icon marked active while veiled.
+# Pressed again once the Veil has lasted 1 s, it leaves the Veil. However
+# the Veil ends (pressed, right-clicked off, broken, run out), it then
+# waits 2 s instead of its cooldown (ADR 0146 and its amendment, the user's
+# requests of 2026-12-21; 2 s is a trial value). Its slot shows its own
+# icon marked active while veiled.
 toggle = { after_ms = 1_000, cooldown_ms = 2_000 }
 gcd = "Off"
 range_mm = 0

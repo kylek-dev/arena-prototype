@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "4694a032a6a247ac";
+export const DATA_VERSION = "7e1e8af41234865d";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -1439,7 +1439,7 @@ export const SPELLS = [
     cost: 0,
     combatCooldownMs: 120000,
     toggle: { afterMs: 1000, cooldownMs: 2000, icon: null },
-    tooltip: "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}, with a cooldown of {combat_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Press it again in the Veil to leave it. Off the global cooldown.",
+    tooltip: "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}. However it ends, it then has a cooldown of {toggle_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Press it again in the Veil to leave it. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Off",

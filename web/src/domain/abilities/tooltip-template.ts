@@ -487,6 +487,9 @@ const ABILITY: Record<string, Reader> = {
   /** The cooldown after a use in combat (ADR 0112): `2 minutes`. */
   combat_cooldown: (spell) =>
     spell.combatCooldownMs ? formatTime(spell.combatCooldownMs) : undefined,
+  /** A toggle's cooldown once its stealth ends (ADR 0146): `2 seconds`. */
+  toggle_cooldown: (spell) =>
+    spell.toggle?.cooldownMs ? formatTime(spell.toggle.cooldownMs) : undefined,
   /** A lasting zone's time (ADR 0102): `6 seconds`. */
   zone: (spell) => (spell.area?.zoneMs ? formatTime(spell.area.zoneMs) : undefined),
   /** The percent of the first zone rule effect with one, without its

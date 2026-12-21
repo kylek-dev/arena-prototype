@@ -3497,6 +3497,23 @@ impl Arena {
             self.release_gone_pets(&mut events);
             self.raise_hub_companions(&mut events);
         }
+        // Who is in a toggle's own stealth as the tick starts (ADR 0146
+        // amended): however it ends this tick (pressed again, cancelled,
+        // broken, run out), the toggle then waits its toggle cooldown in
+        // place of any other.
+        let toggled: Vec<(usize, SpellId)> = self
+            .fighters
+            .iter()
+            .enumerate()
+            .flat_map(|(actor, fighter)| {
+                fighter
+                    .auras
+                    .iter()
+                    .filter(move |aura| aura.caster == actor && aura.spell.spell().toggle.is_some())
+                    .filter(move |aura| own_stealth_age(fighter, actor, aura.spell).is_some())
+                    .map(move |aura| (actor, aura.spell))
+            })
+            .collect();
         let count = self.fighters.len();
         for (actor, input) in inputs.iter().enumerate().skip(count) {
             if !input.is_idle() {
@@ -4250,9 +4267,9 @@ impl Arena {
             }
             // A toggle pressed in its own stealth (ADR 0146: Draw the Veil)
             // ends that stealth the way a cancel does, once it has lasted
-            // long enough (refused `Cooldown` before), and the ability then
-            // waits its toggle cooldown in place of its usual one: no GCD,
-            // cost or cast, and nothing that stops casting stops it.
+            // long enough (refused `Cooldown` before): no GCD, cost or cast,
+            // and nothing that stops casting stops it. The end of the tick
+            // gives it its toggle cooldown, as for every other way out.
             if let Some(toggle) = spell.spell().toggle
                 && self.fighters[actor].health > 0
                 && let Some(age) = own_stealth_age(&self.fighters[actor], actor, spell)
@@ -4267,7 +4284,6 @@ impl Arena {
                         |aura| aura.spell == spell && aura.caster == actor,
                         &mut events,
                     );
-                    fighter.cooldowns[spell.index()] = toggle.cooldown_ticks;
                 }
                 continue;
             }
@@ -6094,6 +6110,14 @@ impl Arena {
         if self.rules == Rules::Hub {
             self.heal_resting_training_enemies();
             self.time_healing_dummies();
+        }
+        for (actor, spell) in toggled {
+            if let Some(fighter) = self.fighters.get_mut(actor)
+                && let Some(toggle) = spell.spell().toggle
+                && own_stealth_age(fighter, actor, spell).is_none()
+            {
+                fighter.cooldowns[spell.index()] = toggle.cooldown_ticks;
+            }
         }
         self.tick = next_tick;
         events

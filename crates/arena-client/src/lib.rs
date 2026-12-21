@@ -2915,6 +2915,15 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         } else {
             effective_cd
         };
+        // Out of it, a toggle only ever waits its toggle cooldown (ADR 0146
+        // amended), so its sweep is drawn against that, not its usual
+        // cooldown (the Veil's is 0 out of combat: the sweep stayed dark).
+        let max_cd_ticks = match def.toggle {
+            Some(toggle) if effective_cd > 0 && effective_cd <= toggle.cooldown_ticks => {
+                toggle.cooldown_ticks
+            }
+            _ => max_cd_ticks,
+        };
         // The lock on the spell's school, if one stops it (ADR 0107): the
         // action bar greys the school's spells with this timer.
         let lockout = player.lockouts.against(&def);
