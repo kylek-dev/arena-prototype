@@ -1,6 +1,6 @@
 # ADR 0150: Weapon glows
 
-Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below).
+Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below). Amended again 2026-12-21: infusions, a light, particles, twelve new looks and icons (below), pending the user's look.
 
 ## Context
 
@@ -54,7 +54,7 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 2. **No shop.** `Source::Shop` exists, but there is no route and no screen. It needs a paid currency and a payment provider: a separate decision.
 3. **Your own glow, before the inventory is read.** It shows a moment after logging in. A guest has none.
 4. **Only class weapons.** Weapon items, skins or transmogs would change "a weapon" from a class hand to an owned item. `worn_glows.weapon` is text, so that can move.
-5. **The halo does not light the world.** WebGL2 keeps one light (ADR 0067), so there is no point light on the blade.
+5. ~~**The halo does not light the world.**~~ Superseded by the later amendment of 2026-12-21: a point light without shadows sits on the marked part.
 
 ## The user's decisions (2026-12-21)
 
@@ -80,6 +80,67 @@ The convention:
 - The step is in `docs/ART-PRODUCTION.md` (Pipeline, step 4) and its definition of done.
 
 Stills of each weapon with its marked part highlighted (Cycles on the CPU) await the user's approval; the glow on the marked parts awaits their judgement in the game.
+
+## Amendment (2026-12-21, later): infusions, a light, things that leave the blade, sixteen looks and icons
+
+Players call weapon glows **infusions**; the renaming of the page's words belongs to another branch (the inventory window is not touched here). The code, the data and this record keep "glow": `[glows.*]`, `weapon_glow.rs`, the `weapon_glow` item kind.
+
+### A light on the hand, the arm and the floor
+
+- A glow with `light = { brightness, range, flicker, flicker_rate, at }` puts one **point light without shadows** at its weapon's marked `Glow` part, `at` of the way from heel to tip, in its glow colour. Its brightness is in the effect lights' unit (1 is `LUMENS`, 400,000 lm) and flickers by `flicker` (0 to 1) at `flicker_rate` a second. It is hidden whenever the blade is (Shade, hidden fighters), and despawned with the glow's draws.
+- **Both builds.** WebGL2 keeps one shadowed directional light (ADR 0067) but clusters point lights (204 in Bevy 0.20's WebGL2 limit, the same path the effect light pool, `spell_vfx::fx::LIGHTS`, already uses). Twelve fighters with two glowing hands is 24 lights, all without shadows. The point light replaces item 5 of "What is missing" ("the halo does not light the world").
+- **No position is worked out.** The light, and everything below, sits on the marked part as measured from itself (the amendment above): its heel, tip, and its width at each height.
+
+### Things that leave the blade, from our own effects
+
+All four are emitters of `visuals.toml` run by the CPU effect system (`spell_vfx/fx.rs`), the same in both builds (no GPU compute, so no bevy_hanabi):
+
+- **`shed`**: particle emitters born anywhere on the blade's line (`from`/`to`, 0 the heel, 1 the tip) at their `rate` for a 0.6 m blade, more on a longer one. `Spawn::Line` gained a `radius`: a particle starts that far off the line and, with `direction = "in"`, is pulled back to it (motes drawn into the blade). Sparks, embers, cinders, ash, drops, glints, wisps, motes and smoke.
+- **`studs`**: `count` mesh or sprite pieces on the blade's two edges, sides in turn, unevenly apart, leaning toward the tip, each where the marked part is as wide as it is there (Geodeheart's crystals).
+- **`orbit`**: `count` orbs circling the blade's line `radius` m out, each at its own pace, phase and height (Wandering Moons).
+- **`strike`**: every `every` s, by `chance`, a one-off arc from the tip to the ground within `reach` m (Thunder Vein): ribbons along it, a splash where it lands.
+
+The registry checks each list's kinds, that a shed emitter is born on the line in the world, spans, counts (12 studs, 6 orbs) and ranges, as it checks the rest.
+
+### The shader moves twelve ways
+
+`weapon_glow.wesl` now draws a `pattern` per glow over the shell: `streaks` (the first four; now three octaves of noise), `storm` (jagged arcs crawling and jumping), `frost` (rime with crystals creeping up and back), `void` (a black core that eats the light inside a torn bright outline), `molten` (a cracked crust over pulsing light), `runes` (glyph strokes climbing the middle, flaring in turn), `venom` (ooze, rings, beads running down the edge), `crystal` (facets, seams and glints), `spectral` (a see-through flame flowing up), `radiant` (rays and a steady warm light), `smoke` (a dark blade rolling with smoke) and `sheen` (a polish sweeping up). Every glow also has `surge` (a band of light climbing the blade now and then), `dark` (the halo darkening toward the accent: smoke that eats light) and `drift` (the halo's smoke rising or falling). The shader keeps to what WebGL2 has; bloom is `graphics::weapon_bloom` as before.
+
+### Sixteen infusions
+
+The first four keep their names and colours and gain a light, a surge and what they shed. Twelve are new. Prices are the forge's by rarity (4× the salvage value): common 20, uncommon 60, rare 160, epic 480, legendary 1,600 Materials. Legendaries are never sold.
+
+| id | name | rarity | how it moves |
+|---|---|---|---|
+| `glow-whetstone-gleam` | Whetstone Gleam | common | cold bare steel, a sheen sweeping up now and then, a glint or two |
+| `glow-ember-temper` | Ember Temper | uncommon | forge-hot edge, sparks lifting off, a warm light on the hand |
+| `glow-adders-weep` | Adder's Weep | uncommon | wet green poison, beads running down the edge, drops falling from the blade and tip, a thin fume |
+| `glow-ashen-shroud` | Ashen Shroud | uncommon | a dark blade in slow rolling smoke, ash drifting off, embers winking on the edge |
+| `glow-rime-whisper` | Rime Whisper | rare | ice-blue breathing light, white edge, mist sinking, cold glints falling |
+| `glow-scrivened-steel` | Scrivened Steel | rare | gold glyph strokes climbing the middle, flaring in turn, gold motes rising |
+| `glow-hoarfrost-creep` | Hoarfrost Creep | rare | rime growing up from the guard and falling back, cold mist spilling down |
+| `glow-cinder-fissure` | Cinder Fissure | rare | black crust cracked over pulsing molten light, cinders and heat smoke |
+| `glow-crimson-oath` | Crimson Oath | epic | crimson leaning magenta round a white-hot edge, embers and black wisps, a torn smoke trail |
+| `glow-thunder-vein` | Thunder Vein | epic | arcs crawling and jumping, sparks spitting, now and then an arc from the tip to the ground; its light flickers with them |
+| `glow-geodeheart` | Geodeheart | epic | amethyst crystals standing out of both edges, faceted light between them |
+| `glow-wandering-moons` | Wandering Moons | epic | three small pale moons circling the blade at their own pace, trailing light |
+| `glow-pale-procession` | Pale Procession | epic | a see-through ghost flame racing up, flickering, ghost wisps rising |
+| `glow-hollow-star` | Hollow Star | legendary | violet round a star-white flickering edge, starlight drawn in, a long black trail |
+| `glow-starless-maw` | Starless Maw | legendary | a black blade that eats the light inside a bright torn outline, darkness pooling, motes pulled in |
+| `glow-vigil-dawn` | Vigil Dawn | legendary | warm near-white radiance, rays, a band of light climbing, gold motes; the brightest light |
+
+Every visual number is in `[glows.*]` and the `gw-*` emitters of `assets/data/visuals.toml`; the format comment at the top of the glows explains each key.
+
+### Icons
+
+- **Path convention.** An infusion's icon is `assets/icons/infusions/<id>-{128,256}.webp`, served like the spell icons. Its catalogue item names it as `"icon": "infusions/<id>"` (a new optional `icon` field of `Item`). The world's API does not send it yet; showing the icons is the inventory window's work, on another branch, which can build the path from the id. A world test fails if a glow's `icon` is not `infusions/<id>` or either file is missing.
+- **Made** with Meshy image-to-image (nano-banana-2, 16 × 6 = 96 credits) from the spell icons' brief and its three style references: the same sword in each, its infusion's light on it, a dark ground in its hue. The masters are gitignored in `assets/icons/source/infusions/`; `scripts/prepare_infusion_icons.py` prepares them like the spell icons. Prompts, task ids and hashes are in `assets/README.md`.
+
+### Checked by (this amendment)
+
+- Films from the VFX lab (native, GL backend), every infusion on the Nightblade's daggers and the Gladiator's greatsword, from a new close camera beside the hands (`--camera blade`) and from the game camera; stills in the user's `Documents/infusions-review/`.
+- Tests: a part knows its sides and its edges' places, between measured bands too (a box blade has vertices only at its ends); studs stand on both edges in turn, unevenly, leaning to the tip; shed particles are born on the blade, crystals and moons are drawn each frame, an arc reaches the ground now and then and not always; every infusion moves its own way and has a light, and the epics and legendaries shed or hold something; the registry refuses a shed emitter not on the line, a ribbon in a shed list, too many studs or orbs, an unknown emitter, spans out of order, a light out of range and an unknown pattern; catalogue icons and their files.
+- Not looked at in either browser build: the WebGL2 shader compile and the light count are claimed from the code and Bevy's limits, not from a browser session.
 
 ## Consequences
 

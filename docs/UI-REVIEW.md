@@ -1029,3 +1029,10 @@ Automated Rust and Vitest tests cover the rules of all this against a stand-in f
 - the picker for the Nightblade (two hands), the Gladiator (one) and a caster (none);
 - your fighter changing its glow at once when you pick one.
 The agent captured the window in headless Chromium over a fixture door; no logged-in browser session was run.
+
+2026-12-21: **built, pending the user's look.** Infusions (weapon glows; [ADR 0150](decisions/0150-weapon-glows.md), its last amendment): a point light on the hand, arm and floor in each infusion's colour; sparks, embers, drops, smoke, motes, crystals, orbiting moons and an arc to the ground, from our own effects; twelve ways the light moves over the blade; twelve new infusions beside the first four (common to legendary), each with a Meshy-made icon in `assets/icons/infusions/`. To look at, with `?glow=<id>` in practice (ids in `docs/BROWSER.md`, Weapon glows), on the Nightblade's daggers and the Gladiator's greatsword:
+- each one from the game camera first: can you tell them apart at a glance?
+- the light: warm enough on the hand and floor, never washing the whole body in colour;
+- Thunder Vein's arc, Geodeheart's crystals on the daggers, Wandering Moons' orbits, Starless Maw's black blade;
+- the 16 icons at 48 px beside the ability icons.
+The agent looked at native VFX-lab stills only (GL backend), copied to the user's `Documents/infusions-review/` with a contact sheet; neither browser build was run, so the WebGL2 shader and lights are claimed from the code, not seen.
