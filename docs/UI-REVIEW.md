@@ -1038,4 +1038,4 @@ The agent captured the window in headless Chromium over a fixture door; no logge
 - **The account menu**: "Change display name…", its rules, the daily wait, and "as Rooky" beside the handle.
 - **Other players' glows**, in a match and in the hub, changing at once in the hub when they wear another.
 - **Stealth**: an enemy hidden in stealth shows no name and no glow.
-Automated tests only, plus the headless still noted in the ADR if one was taken; no logged-in browser session was run.
+Automated tests only. A headless Chromium (software WebGL2) run against a local dev door put two guests in one hub world and found both names in the page ("Guest" over the other guest, and over the player's own with that setting on), but the hub never finished loading in software rendering within 25 minutes, so there is no still. No logged-in browser session was run.
