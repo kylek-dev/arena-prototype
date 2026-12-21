@@ -98,6 +98,7 @@ All four are emitters of `visuals.toml` run by the CPU effect system (`spell_vfx
 - **`shed`**: particle emitters born anywhere on the blade's line (`from`/`to`, 0 the heel, 1 the tip) at their `rate` for a 0.6 m blade, more on a longer one. `Spawn::Line` gained a `radius`: a particle starts that far off the line and, with `direction = "in"`, is pulled back to it (motes drawn into the blade). Sparks, embers, cinders, ash, drops, glints, wisps, motes and smoke.
 - **`studs`**: `count` mesh or sprite pieces on the blade's two edges, sides in turn, unevenly apart, leaning toward the tip, each where the marked part is as wide as it is there (Geodeheart's crystals).
 - **`orbit`**: `count` orbs circling the blade's line `radius` m out, each at its own pace, phase and height (Wandering Moons).
+- Studs and orbs are sized by the blade's length over 0.6 m, within 0.55 to 1.25 (smaller on a dagger than on a greatsword); shed rates rise with the square root of the same.
 - **`strike`**: every `every` s, by `chance`, a one-off arc from the tip to the ground within `reach` m (Thunder Vein): ribbons along it, a splash where it lands.
 
 The registry checks each list's kinds, that a shed emitter is born on the line in the world, spans, counts (12 studs, 6 orbs) and ranges, as it checks the rest.

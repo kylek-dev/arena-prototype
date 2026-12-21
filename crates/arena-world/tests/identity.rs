@@ -2358,10 +2358,22 @@ async fn the_forge_lists_its_glows_and_refuses_the_poor_the_unknown_and_the_unma
     assert_eq!(
         prices,
         [
+            ("glow-whetstone-gleam", "common", 20),
             ("glow-ember-temper", "uncommon", 60),
+            ("glow-adders-weep", "uncommon", 60),
+            ("glow-ashen-shroud", "uncommon", 60),
             ("glow-rime-whisper", "rare", 160),
+            ("glow-scrivened-steel", "rare", 160),
+            ("glow-hoarfrost-creep", "rare", 160),
+            ("glow-cinder-fissure", "rare", 160),
             ("glow-crimson-oath", "epic", 480),
+            ("glow-thunder-vein", "epic", 480),
+            ("glow-geodeheart", "epic", 480),
+            ("glow-wandering-moons", "epic", 480),
+            ("glow-pale-procession", "epic", 480),
             ("glow-hollow-star", "legendary", 1600),
+            ("glow-starless-maw", "legendary", 1600),
+            ("glow-vigil-dawn", "legendary", 1600),
         ]
     );
     let craft = |body: &'static str| {

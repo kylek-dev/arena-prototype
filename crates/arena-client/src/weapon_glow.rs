@@ -826,6 +826,9 @@ fn studs(glow: &Glow, part: &Part, seed: u32) -> ([(Vec3, Vec3); MAX_STUDS], usi
     (out, count)
 }
 
+/// What a glowing blade draws beside the weapon: its twins and its light.
+type Drawn = Or<(With<GlowTwin>, With<GlowLamp>)>;
+
 /// Follows each glowing blade as this frame draws it: its twins and light
 /// hidden while its fighter is in shadow or hidden, its light breathing,
 /// its trail stepped, and all of it handed to the effects.
@@ -833,7 +836,7 @@ pub(crate) fn follow(
     time: Res<Time>,
     mut practice: ResMut<Practice>,
     mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform)>,
-    mut twins: Query<&mut Visibility, Or<(With<GlowTwin>, With<GlowLamp>)>>,
+    mut twins: Query<&mut Visibility, Drawn>,
     mut lamps: Query<&mut PointLight, With<GlowLamp>>,
 ) {
     let registry = Registry::embedded();
@@ -1350,8 +1353,9 @@ mod tests {
                     glow.id,
                     rarity(&glow.id)
                 );
+                // Brighter than the common one's glint, even the dark ones'.
                 let light = glow.light.unwrap();
-                assert!(light.brightness >= 0.01, "{}", glow.id);
+                assert!(light.brightness >= 0.008, "{}", glow.id);
             }
         }
         // At least ten ways to move.

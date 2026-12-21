@@ -718,11 +718,10 @@ fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Transform {
         View::Back => along(Vec3::Z),
         View::Face => Transform::from_translation(caster + Vec3::new(0.25, 1.75 * stature, -0.95))
             .looking_at(caster + Vec3::Y * 1.67 * stature, Vec3::Y),
-        View::Blade => {
-            let at = Vec3::new(caster.x, caster.y * 0.6, caster.z);
-            Transform::from_translation(at + right * 1.7 + ahead * 0.9 + Vec3::Y * 1.45 * stature)
-                .looking_at(at + Vec3::Y * 1.0 * stature, Vec3::Y)
-        }
+        View::Blade => Transform::from_translation(
+            caster + right * 1.7 + ahead * 0.9 + Vec3::Y * 1.45 * stature,
+        )
+        .looking_at(caster + Vec3::Y * stature, Vec3::Y),
         View::Game | View::Close => {
             let eye = caster - ahead * 3.2 + right * 2.5 + Vec3::Y * 1.9;
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
