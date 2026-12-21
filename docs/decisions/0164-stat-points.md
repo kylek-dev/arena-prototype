@@ -15,7 +15,7 @@ Date: 2026-12-21. **Status: requested by the user** ("configurable stats where I
 - **No points, no change.** A fighter without points plays, rolls and hashes exactly as before. Summons and training dummies have none.
 - **The rules carry the build** (`Combatant.stats`, `Arena::set_stats`). It is on the wire and in the state hash, so anyone in a match can see it.
 - **The server checks it.** The page sends the build beside the class: to the door with every queue, lobby and challenge request and as `set_stats`; to a hub world in `Hello.stats` and `SetStats`. A build over the budget is refused (`invalid_stats` at the door, a malformed frame at a world), never trimmed. A player who names none gets the default build, bots included.
-- **A match plays the build its tickets name**, for every seat, like the class ([ADR 0095](0095-class-kits.md)). It cannot change during a match; a change made then waits for the next one. In a hub world and in practice it applies at once.
+- **A match plays the build its tickets name**, for every seat, like the class ([ADR 0095](0095-classes-and-per-player-kits.md)). It cannot change during a match; a change made then waits for the next one. In a hub world and in practice it applies at once.
 - **One build per class**, kept on this device like the class choice. It is edited in the Character window (U).
 
 ### Messages
