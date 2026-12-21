@@ -53,8 +53,6 @@ it("guards a delayed world interact while gameplay is suspended or unavailable",
   for (const change of [
     { layout: true },
     { quick: true },
-    { panel: "menu" as const },
-    { panel: "settings" as const },
     { capture: { action: "menu", entry: 0 as const } },
   ]) {
     interaction.set({

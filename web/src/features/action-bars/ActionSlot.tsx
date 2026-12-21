@@ -118,7 +118,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
           if (!locked && ability) beginSpellPress(event, { ability, source: slot.id });
         }}
         onClick={() => {
-          if (!mode.quick && !mode.layout && !mode.panel) activateSlot(slot.id);
+          if (!mode.quick && !mode.layout && mode.panel !== "spellbook") activateSlot(slot.id);
         }}
         onDragStart={(event) => event.preventDefault()}
       >

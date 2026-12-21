@@ -70,16 +70,13 @@ export const LogLineItem = memo(function LogLineItem({
 /** The combat log panel (ADR 0123): the newest lines the reader may see,
  * newest at the bottom, with category and scope filters and three
  * heights. Its key opens and closes it; it hides while the layout, quick
- * binding, a key capture, the menu or settings take the screen. */
+ * binding or a key capture takes the screen. */
 export function CombatLogPanel() {
   const panel = useStore(combatLogPanel, (p) => p);
   const lines = useStore(combatLog, (s) => s.lines);
   const spectating = useStore(engine, (s) => Boolean(s?.spectating));
   const target = useStore(engine, (s) => s?.selectedActor ?? null);
-  const exclusive = useStore(
-    interaction,
-    (m) => m.layout || m.quick || !!m.capture || m.panel === "menu" || m.panel === "settings",
-  );
+  const exclusive = useStore(interaction, (m) => m.layout || m.quick || !!m.capture);
   const key = useConfigSelector((c) => c.bindings.combatLog)?.find(Boolean) ?? null;
   const list = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);

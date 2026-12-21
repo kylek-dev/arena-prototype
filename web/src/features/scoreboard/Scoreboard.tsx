@@ -138,10 +138,9 @@ function ScoreboardModal({
       <section
         className={`scoreboard ${tone}`}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby="scoreboard-title"
         aria-describedby="scoreboard-meta"
-        data-keyboard-owner="true"
       >
         <header className="scoreboard-header">
           <div className="scoreboard-heading">
@@ -241,7 +240,6 @@ function ScoreboardModal({
             {queueAction.visible && (
               <Button
                 size="2"
-                autoFocus={!queueAction.disabled}
                 disabled={queueAction.disabled}
                 title={queueAction.hint ?? undefined}
                 onClick={onQueueAgain}

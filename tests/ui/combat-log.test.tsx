@@ -178,7 +178,11 @@ it("draws only the newest lines and hides while the layout, quick binding or a c
   expect(drawn).toHaveLength(LOG_RENDER_LIMIT);
   expect(drawn[drawn.length - 1]).toContain(`for ${LOG_RENDER_LIMIT + 50} `);
   expect(combatLog.get().lines).toHaveLength(LOG_RENDER_LIMIT + 50);
-  for (const mode of [{ layout: true }, { quick: true }, { panel: "menu" as const }]) {
+  for (const mode of [
+    { layout: true },
+    { quick: true },
+    { capture: { action: "menu", entry: 0 as const } },
+  ]) {
     act(() => interaction.set({ ...interaction.get(), ...mode }));
     expect(panel(), JSON.stringify(mode)).toBeNull();
     act(() =>

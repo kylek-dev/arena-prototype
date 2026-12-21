@@ -1064,3 +1064,11 @@ Automated tests only. A headless Chromium (software WebGL2) run against a local 
 - the section as a guest, under the log-in line; the note during a match;
 - whether the window still fits at your interface scale.
 Automated tests only: no browser was run, so nothing here has been seen rendered. The checks are BROWSER.md item 102.
+
+2026-12-21: **built, pending the user's look.** Playing with windows open ([ADR 0166](decisions/0166-windows-leave-the-keys-with-the-game.md)). To look at:
+- the game menu and Settings over the game: no dimming behind them; walking, turning the camera with the mouse, autorun and spells all work, and a key held while one opens stays held;
+- the scoreboard and the custom lobby: the dimmed background lets the mouse through; the windows themselves do not;
+- a match-ready prompt while walking: it takes no key, so Space jumps and Accept needs a click;
+- in Settings: a slider, a checkbox and a dropdown each give the keys back once used; a text field keeps them;
+- Escape closes Settings or the menu, once.
+Automated tests only: no browser was run.

@@ -210,8 +210,10 @@ it("renders grouped team stats, highlights local player, replaces banners, and s
   act(() => engine.set(finishedNet2v2("won", [3])));
 
   const dialog = screen.getByRole("dialog", { name: "Victory" });
-  expect(dialog.getAttribute("data-keyboard-owner")).toBe("true");
-  expect(blocksGameplay()).toBe(true);
+  // It leaves the keys with the game (ADR 0166).
+  expect(dialog.hasAttribute("data-keyboard-owner")).toBe(false);
+  expect(dialog.contains(document.activeElement)).toBe(false);
+  expect(blocksGameplay()).toBe(false);
   expect(dialog.textContent).toContain("2v2 · Duration 02:02 · Match closing shortly");
   // Replaces both the RoundClock "match closing shortly" banner and MatchStatus banner.
   expect(screen.queryByRole("timer")).toBeNull();
@@ -395,7 +397,7 @@ it("prefers the finished match mode over stale queueState.mode and guards in-fli
   );
 });
 
-it("closes open combat modals/editors on scoreboard open, stays dismissed during linger, and isolates keyboard input", () => {
+it("closes open combat modals/editors on scoreboard open, stays dismissed during linger, and leaves the keys with the game", () => {
   const { link } = makeFakeLink();
   networkLink.set(link);
   setPanel("menu");
@@ -412,11 +414,11 @@ it("closes open combat modals/editors on scoreboard open, stays dismissed during
     expect(screen.getByRole("dialog", { name: "Victory" })).toBeTruthy();
     expect(interaction.get().panel).toBeNull();
     expect(customizerVisible.get()).toBe(false);
-    expect(blocksGameplay()).toBe(true);
+    expect(blocksGameplay()).toBe(false);
 
-    // Gameplay key presses are blocked while the scoreboard is open.
+    // The player walks with the scoreboard open.
     fireEvent.keyDown(window, { code: "KeyW" });
-    expect(router.sample()[1]).toBe(0);
+    expect(router.sample()[1]).toBe(-1);
 
     // Clicking Leave during the 5 s finish linger stays dismissed even if another finished snapshot arrives.
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));

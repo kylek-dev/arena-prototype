@@ -39,7 +39,6 @@ function Window({ queue }: { queue: Queue }) {
       role="alertdialog"
       aria-labelledby="match-ready-title"
       aria-describedby="match-ready-detail"
-      data-keyboard-owner="true"
     >
       <h2 id="match-ready-title">{ready.title}</h2>
       <div
@@ -68,7 +67,7 @@ function Window({ queue }: { queue: Queue }) {
       </p>
       {ready.you ? null : (
         <div className="match-ready-actions">
-          <Button size="3" className="match-ready-accept" autoFocus onClick={() => queue.accept()}>
+          <Button size="3" className="match-ready-accept" onClick={() => queue.accept()}>
             Accept
           </Button>
           <Button

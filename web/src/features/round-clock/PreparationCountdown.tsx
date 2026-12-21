@@ -21,10 +21,7 @@ export function PreparationCountdown() {
   const link = useStore(networkLink, (l) => l);
   const open = useStore(link?.state ?? NO_LINK, (s) => s.phase === "open");
   const seconds = useStore(engine, preparationSecondsLeft);
-  const suppressed = useStore(
-    interaction,
-    (m) => m.layout || m.quick || !!m.capture || m.panel === "menu" || m.panel === "settings",
-  );
+  const suppressed = useStore(interaction, (m) => m.layout || m.quick || !!m.capture);
   const scoreboardOpen = useStore(scoreboardVisible, (v) => v);
   const failed = useStore(error, Boolean);
   const queueVisible = useQueueBarVisible();

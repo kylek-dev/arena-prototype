@@ -113,8 +113,6 @@ it("suppresses drag clicks and exclusive-mode interaction", () => {
   for (const patch of [
     { layout: true },
     { quick: true },
-    { panel: "menu" as const },
-    { panel: "settings" as const },
     { capture: { action: "menu", entry: 0 as const } },
   ]) {
     act(() =>

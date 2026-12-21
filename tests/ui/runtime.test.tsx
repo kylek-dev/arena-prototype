@@ -5,7 +5,15 @@ import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
 import { bind, chord } from "../../web/src/domain/bindings/model";
 import { initial } from "../../web/src/domain/preferences/schema";
 import { preferences, updateConfig, persistence, config } from "../../web/src/state/config";
-import { engine, error, focus, heldSlots, interaction } from "../../web/src/state/session";
+import {
+  customLobbyVisible,
+  engine,
+  error,
+  focus,
+  heldSlots,
+  interaction,
+  scoreboardVisible,
+} from "../../web/src/state/session";
 import { pendingBinding } from "../../web/src/state/binding-capture";
 import { installInput } from "../../web/src/runtime/input-router";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
@@ -58,7 +66,7 @@ describe("production input routing", () => {
     expect(key("KeyA", { ctrlKey: true }).defaultPrevented).toBe(false);
   });
 
-  it("toggles nameplates once, supports remapping, and respects typing/menu ownership", () => {
+  it("toggles nameplates once, supports remapping, and respects typing but not an open menu", () => {
     key("KeyW");
     key("KeyV");
     expect(config().nameplates).toEqual({ enemy: false, friendly: true });
@@ -84,7 +92,7 @@ describe("production input routing", () => {
     canvas.focus();
     interaction.set({ ...interaction.get(), panel: "menu" });
     key("KeyN");
-    expect(config().nameplates.enemy).toBe(true);
+    expect(config().nameplates.enemy).toBe(false);
   });
   it("lets window sliders own input without blocking gameplay after canvas refocus", () => {
     render(
@@ -107,7 +115,7 @@ describe("production input routing", () => {
     key("KeyW");
     expect(router.sample()[1]).toBe(-1);
   });
-  it("routes a remappable one-shot jump and suppresses it during typing and menus", () => {
+  it("routes a remappable one-shot jump and suppresses it during typing, not menus", () => {
     expect(key("Space").defaultPrevented).toBe(true);
     expect(router.sample()[14]).toBe(1);
     expect(router.sample()[14]).toBe(0);
@@ -127,9 +135,10 @@ describe("production input routing", () => {
     key("KeyJ");
     expect(router.sample()[14]).toBe(0);
     canvas.focus();
+    release("KeyJ");
     interaction.set({ ...interaction.get(), panel: "menu" });
     key("KeyJ");
-    expect(router.sample()[14]).toBe(0);
+    expect(router.sample()[14]).toBe(1);
   });
   it("toggles remappable autorun, cancels it with forward/back, and clears it on blur", () => {
     expect(key("NumLock").defaultPrevented).toBe(true);
@@ -167,7 +176,10 @@ describe("production input routing", () => {
     key("KeyQ");
     expect(router.sample()[1]).toBe(-1);
     release("KeyQ");
+    // A menu leaves it running; the layout editor stops it.
     interaction.set({ ...interaction.get(), panel: "menu" });
+    expect(router.sample()[1]).toBe(-1);
+    interaction.set({ ...interaction.get(), panel: null, layout: true });
     expect(router.sample()[1]).toBe(0);
     key("KeyQ");
     expect(router.sample()[1]).toBe(0);
@@ -223,7 +235,7 @@ describe("production input routing", () => {
     window.dispatchEvent(new Event("blur"));
     expect(heldSlots.get().size).toBe(0);
     key("Digit1");
-    updateConfig((c) => ({ ...c }));
+    updateConfig((c) => ({ ...c, bars: [...c.bars] }));
     expect(heldSlots.get().size).toBe(0);
     key("Digit1");
     document.querySelector("input")!.focus();
@@ -420,15 +432,15 @@ describe("production input routing", () => {
     expect(interaction.get().quick).toBe(false);
   });
 
-  it("typing, modal and layout modes isolate gameplay", () => {
+  it("typing, a key capture and the layout editor isolate gameplay", () => {
     document.querySelector("input")!.focus();
     key("KeyR");
     key("Digit1");
     expect(router.sample().slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
     canvas.focus();
     for (const mode of [
-      { panel: "settings" as const, layout: false },
-      { panel: null, layout: true },
+      { capture: { action: "jump", entry: 0 as const }, layout: false },
+      { capture: null, layout: true },
     ]) {
       interaction.set({ ...interaction.get(), ...mode });
       key("KeyW");
@@ -437,12 +449,90 @@ describe("production input routing", () => {
     }
   });
 
+  it("keeps walking, looking and casting with the game menu, Settings or a window open", () => {
+    key("KeyW");
+    for (const panel of ["menu", "settings", "spellbook"] as const) {
+      interaction.set({ ...interaction.get(), panel });
+      expect(router.sample()[1]).toBe(-1);
+      key("KeyD");
+      expect(router.sample()[0]).toBe(1);
+      release("KeyD");
+      key("Digit1");
+      expect(router.sample()[19]).toBe(PULSE);
+      release("Digit1");
+    }
+    scoreboardVisible.set(true);
+    customLobbyVisible.set(true);
+    expect(router.sample()[1]).toBe(-1);
+    scoreboardVisible.set(false);
+    customLobbyVisible.set(false);
+    expect(router.sample()[1]).toBe(-1);
+  });
+
+  it("a clicked slider or checkbox hands the keys back to the game", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    render(
+      <>
+        <input type="range" aria-label="Scale" />
+        <input type="checkbox" aria-label="Option" />
+      </>,
+    );
+    key("KeyW");
+    for (const control of [screen.getByLabelText("Scale"), screen.getByLabelText("Option")]) {
+      control.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      control.focus();
+      await Promise.resolve();
+      // Held: a drag keeps its slider, and the player keeps walking.
+      expect(document.activeElement).toBe(control);
+      expect(router.sample()[1]).toBe(-1);
+      control.dispatchEvent(new Event("pointerup", { bubbles: true }));
+      control.click();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(canvas);
+    }
+  });
+
+  it("a dropdown hands the keys back once its choice is made", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    render(
+      <select aria-label="Quality">
+        <option>Low</option>
+        <option>High</option>
+      </select>,
+    );
+    const select = screen.getByLabelText("Quality");
+    // Its list is open: keys pick in it.
+    let open = true;
+    const matches = select.matches.bind(select);
+    vi.spyOn(select, "matches").mockImplementation((query: string) =>
+      query === ":open" ? open : matches(query),
+    );
+    select.focus();
+    key("KeyW");
+    expect(router.sample()[1]).toBe(0);
+    release("KeyW");
+    // Closed without a choice, the next key is the game's.
+    open = false;
+    key("KeyD");
+    expect(router.sample()[0]).toBe(1);
+    release("KeyD");
+    select.focus();
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await Promise.resolve();
+    expect(document.activeElement).toBe(canvas);
+    key("KeyW");
+    expect(router.sample()[1]).toBe(-1);
+  });
+
   it("clears held input on blur, binding changes and modifier release", () => {
     key("KeyW");
     window.dispatchEvent(new Event("blur"));
     expect(router.sample()[1]).toBe(0);
     key("KeyW");
-    updateConfig((c) => ({ ...c }));
+    // A setting that is no key or bar changes nothing held.
+    updateConfig((c) => ({ ...c, uiScale: 1.1 }));
+    expect(router.sample()[1]).toBe(-1);
+    updateConfig((c) => ({ ...c, bindings: { ...c.bindings } }));
     expect(router.sample()[1]).toBe(0);
     updateConfig((c) => ({
       ...c,

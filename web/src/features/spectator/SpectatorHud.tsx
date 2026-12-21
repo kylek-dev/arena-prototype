@@ -3,13 +3,7 @@ import type { RosterEntry } from "../../bridge/snapshot";
 import { cycleSpectatorCamera, setSpectatorCamera } from "../../runtime/commands";
 import { returnToHub } from "../../runtime/hub";
 import { matchQueue, networkLink } from "../../state/network";
-import {
-  customLobbyVisible,
-  engine,
-  error,
-  interaction,
-  scoreboardVisible,
-} from "../../state/session";
+import { customLobbyVisible, engine, error, scoreboardVisible } from "../../state/session";
 import { useStore } from "../../state/store";
 import { UnitFrame } from "../unit-frames/UnitFrame";
 
@@ -51,19 +45,12 @@ function SpectatorTeamColumn({
 /** Watch-only spectator HUD: both teams' unit frames and camera controls, with no action bars or targeting. */
 export function SpectatorHud() {
   const snap = useStore(engine, (s) => s);
-  const mode = useStore(interaction, (m) => m);
   const scoreboardOpen = useStore(scoreboardVisible, (v) => v);
   const fatalError = useStore(error, Boolean);
   const link = useStore(networkLink, (l) => l);
   const queue = useStore(matchQueue, (q) => q);
 
-  if (
-    !snap?.spectating ||
-    fatalError ||
-    scoreboardOpen ||
-    mode.panel === "menu" ||
-    mode.panel === "settings"
-  ) {
+  if (!snap?.spectating || fatalError || scoreboardOpen) {
     return null;
   }
 

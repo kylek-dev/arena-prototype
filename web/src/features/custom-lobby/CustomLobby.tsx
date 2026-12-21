@@ -360,10 +360,9 @@ export function CustomLobby() {
       <section
         className="custom-lobby"
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby="custom-lobby-title"
         aria-describedby="custom-lobby-status"
-        data-keyboard-owner="true"
       >
         <header className="custom-lobby-header">
           <div className="custom-lobby-heading">

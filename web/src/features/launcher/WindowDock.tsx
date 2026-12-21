@@ -41,8 +41,9 @@ export function WindowDock() {
   const inventory = useStore(inventoryWindowVisible, (v) => v);
   const character = useStore(characterWindowVisible, (v) => v);
   const guide = useStore(classGuide, (g) => g !== null);
-  // The class guide opened from the custom lobby's picker or the
-  // scoreboard's death recap (ADR 0124) is drawn above them, and closes
+  // Windows opened over the custom lobby or the scoreboard are drawn above
+  // them. The class guide opened from the custom lobby's picker or the
+  // scoreboard's death recap (ADR 0124) closes
   // with them rather than staying behind (they close the other windows as
   // they open, App).
   const lobbyOpen = useStore(customLobbyVisible, (v) => v);
@@ -56,7 +57,7 @@ export function WindowDock() {
   const showSpells = spells && !spectating;
   if (!showSpells && !friends && !play && !hub && !character && !inventory && !guide) return null;
   return (
-    <div className={guide && overlay ? "window-dock raised" : "window-dock"}>
+    <div className={overlay ? "window-dock raised" : "window-dock"}>
       {showSpells && (
         <DockWindow
           title="Spells"
