@@ -30,8 +30,10 @@ export interface Kit {
   ancestry: string;
   body: string;
   path: string;
+  /** Its rest body's lowest sole and bare crown as built (m); the engine scales it to its
+   * race and sex's height (`[body.heights]` in assets/data/visuals.toml). */
   sole: number;
-  scale: number;
+  top: number;
   license: string;
   regions: string[];
   groups: Record<string, KitOption[]>;
@@ -298,7 +300,7 @@ const swatch = (list: Swatch[], id: string, fallback = "natural") =>
   (list.find((s) => s.id === id) ?? list.find((s) => s.id === fallback))?.rgb ?? [1, 1, 1];
 
 export interface RenderSpec {
-  kit: { id: string; path: string; sole: number; scale: number };
+  kit: { id: string; path: string; sole: number; top: number; ancestry: string; body: string };
   parts: [string, boolean][];
   materials: { name: string; tint: Rgb; texture: string | null }[];
   morph: { node: string; weight: number } | null;
@@ -341,7 +343,14 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
       : (chosenVariant(kit, appearance, name)?.texture ?? null),
   }));
   return {
-    kit: { id: kit.id, path: kit.path, sole: kit.sole, scale: kit.scale },
+    kit: {
+      id: kit.id,
+      path: kit.path,
+      sole: kit.sole,
+      top: kit.top,
+      ancestry: kit.ancestry,
+      body: kit.body,
+    },
     parts: [...all].sort().map((node) => [node, shown.has(node)]),
     materials,
     morph: kit.morph ? { node: kit.morph, weight: appearance.build } : null,
@@ -386,7 +395,7 @@ export function parseKits(value: unknown): Kit[] {
       typeof k.ancestry === "string" &&
       typeof k.body === "string" &&
       Number.isFinite(k.sole) &&
-      Number.isFinite(k.scale) &&
+      Number.isFinite(k.top) &&
       Array.isArray(k.regions) &&
       !!k.groups &&
       typeof k.groups === "object" &&

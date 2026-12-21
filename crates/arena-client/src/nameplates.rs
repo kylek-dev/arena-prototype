@@ -1,14 +1,22 @@
 //! Screen-space anchors derived from interpolated presentation, never rule positions.
 use bevy::prelude::*;
 
-pub(super) fn anchor(camera: &Camera, view: &GlobalTransform, position: Vec3) -> Option<Vec2> {
+/// Where a unit standing at `position` has its plate on screen (0 to 1):
+/// above its head, as high as the unit is tall (`stature`, its height over
+/// the visuals file's, `Statures::factor`).
+pub(super) fn anchor(
+    camera: &Camera,
+    view: &GlobalTransform,
+    position: Vec3,
+    stature: f32,
+) -> Option<Vec2> {
     let size = camera.logical_viewport_size()?;
     // Nameplates are an overlay: world geometry must not occlude them.
     if size.min_element() <= 0.0 {
         return None;
     }
     let point = camera
-        .world_to_viewport(view, position + Vec3::Y * 2.25)
+        .world_to_viewport(view, position + Vec3::Y * 2.25 * stature)
         .ok()?
         / size;
     (point.is_finite() && point.cmpge(Vec2::ZERO).all() && point.cmple(Vec2::ONE).all())
@@ -40,17 +48,20 @@ mod tests {
     fn anchors_follow_rendered_translation_and_reject_offscreen_and_behind_camera() {
         let camera = test_camera();
         let view = GlobalTransform::from(Transform::from_xyz(0.0, 2.25, 8.0));
-        let first = anchor(&camera, &view, Vec3::ZERO).unwrap();
+        let first = anchor(&camera, &view, Vec3::ZERO, 1.0).unwrap();
         assert!(first.abs_diff_eq(Vec2::splat(0.5), 0.001));
-        let moved = anchor(&camera, &view, Vec3::new(1.0, 0.5, 0.0)).unwrap();
+        let moved = anchor(&camera, &view, Vec3::new(1.0, 0.5, 0.0), 1.0).unwrap();
         assert!(moved.x > first.x && moved.y < first.y);
-        assert_eq!(anchor(&camera, &view, Vec3::new(100.0, 0.0, 0.0)), None);
-        assert_eq!(anchor(&camera, &view, Vec3::new(0.0, 0.0, 10.0)), None);
+        assert_eq!(
+            anchor(&camera, &view, Vec3::new(100.0, 0.0, 0.0), 1.0),
+            None
+        );
+        assert_eq!(anchor(&camera, &view, Vec3::new(0.0, 0.0, 10.0), 1.0), None);
         let turned = GlobalTransform::from(
             Transform::from_xyz(0.0, 2.25, 8.0)
                 .with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
         );
-        assert_eq!(anchor(&camera, &turned, Vec3::ZERO), None);
+        assert_eq!(anchor(&camera, &turned, Vec3::ZERO, 1.0), None);
     }
 
     #[test]
@@ -67,22 +78,36 @@ mod tests {
         assert_eq!(
             super::super::hover::pick(
                 ray,
-                [(1, position)].into_iter(),
+                [(1, position, 1.0)].into_iter(),
                 &super::super::hover::pillar_blockers(&map)
             ),
             None
         );
         assert!(
-            anchor(&camera, &view, position)
+            anchor(&camera, &view, position, 1.0)
                 .unwrap()
                 .abs_diff_eq(Vec2::splat(0.5), 0.001)
         );
     }
 
     #[test]
+    fn a_shorter_unit_has_its_plate_lower() {
+        let camera = test_camera();
+        let view = GlobalTransform::from(Transform::from_xyz(0.0, 1.5, 8.0));
+        let at = |stature| anchor(&camera, &view, Vec3::ZERO, stature).unwrap().y;
+        // Screen y runs down: a lower plate has a larger y.
+        assert!(at(1.73 / 1.9) > at(1.83 / 1.9));
+    }
+
+    #[test]
     fn missing_viewport_cannot_publish_an_anchor() {
         assert_eq!(
-            anchor(&Camera::default(), &GlobalTransform::default(), Vec3::ZERO),
+            anchor(
+                &Camera::default(),
+                &GlobalTransform::default(),
+                Vec3::ZERO,
+                1.0
+            ),
             None
         );
     }

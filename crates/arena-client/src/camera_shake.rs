@@ -418,7 +418,7 @@ mod tests {
                     .viewport_to_world(view, cursor)
                     .ok()
                     .and_then(crate::aiming::floor_point),
-                crate::nameplates::anchor(camera, view, Vec3::new(1.0, 0.0, -2.0)),
+                crate::nameplates::anchor(camera, view, Vec3::new(1.0, 0.0, -2.0), 1.0),
                 *view,
             )
         };

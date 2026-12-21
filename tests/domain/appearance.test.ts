@@ -56,7 +56,9 @@ describe("character appearance", () => {
       id: "human-female",
       path: "characters/kits/human-female.glb",
       sole: -0.008,
-      scale: 1.0656,
+      top: 1.78,
+      ancestry: "human",
+      body: "female",
     });
     expect(visible(spec)).toEqual(
       [
@@ -220,8 +222,8 @@ describe("character appearance", () => {
   });
 
   it("the shipped finished kits offer a human male and a human female with her own hairstyles", () => {
-    // prepare_character adds the one shared scale to each manifest (character_kits.prebuilt).
-    const kits = parseKits([maleManifest, femaleManifest].map((k) => ({ ...k, scale: 1.0656 })));
+    // The manifests ship as written; the engine scales each to its race and sex's height.
+    const kits = parseKits([maleManifest, femaleManifest]);
     expect(kits.map((k) => k.id)).toEqual(["meshy-human-male", "meshy-human-female"]);
     expect(selectKit(kits, defaultAppearance)?.id).toBe("meshy-human-male");
     const her = selectKit(kits, { ...defaultAppearance, body: "female" });
@@ -268,7 +270,7 @@ describe("character appearance", () => {
 
   it("the undead kits pick a complexion and an eye glow, and keep the human's hair and faces", () => {
     const manifests = [maleManifest, femaleManifest, undeadMaleManifest, undeadFemaleManifest];
-    const kits = parseKits(manifests.map((k) => ({ ...k, scale: 1.0656 })));
+    const kits = parseKits(manifests);
     for (const body of ["male", "female"]) {
       const look = { ...defaultAppearance, body, ancestry: "undead" };
       const kit = selectKit(kits, look);

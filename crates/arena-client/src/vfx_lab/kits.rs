@@ -76,7 +76,11 @@ fn tint(swatch: palette::Swatch, atlas: [f32; 3]) -> Value {
 /// The roster the client's appearance channel takes, from the manifest
 /// `scripts/prepare_character.py` writes, for `fighters` of them: past the
 /// fourth the looks come round again.
-pub(super) fn roster(assets: &Path, fighters: usize, female: bool) -> Result<String, String> {
+pub(super) fn roster(
+    assets: &Path,
+    fighters: usize,
+    female: &[Option<usize>],
+) -> Result<String, String> {
     let path = assets.join("character.json");
     let text =
         std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -89,7 +93,11 @@ pub(super) fn roster(assets: &Path, fighters: usize, female: bool) -> Result<Str
         .take(fighters)
         .enumerate()
         .map(|(actor, look)| {
-            let look = if female && actor == 0 { &FEMALE } else { look };
+            let look = if female.contains(&Some(actor)) {
+                &FEMALE
+            } else {
+                look
+            };
             let kit = kits
                 .iter()
                 .find(|kit| kit["ancestry"] == "human" && kit["body"] == look.body)
@@ -157,7 +165,9 @@ fn spec(kit: &Value, look: &Look) -> Value {
             "id": kit["id"],
             "path": kit["path"],
             "sole": kit["sole"],
-            "scale": kit["scale"],
+            "top": kit["top"],
+            "ancestry": kit["ancestry"],
+            "body": kit["body"],
         },
         "parts": parts,
         "materials": materials,
@@ -178,9 +188,7 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/../../assets/characters/kits/meshy-human-male/kit.json"
         );
-        let mut kit: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        // The build adds the scale to the manifest.
-        kit["scale"] = json!(1.0);
+        let kit: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         for look in &LOOKS {
             for (group, id) in look.options {
                 assert!(

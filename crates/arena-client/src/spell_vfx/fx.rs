@@ -98,8 +98,12 @@ pub(crate) struct Ctx {
     /// for a point that is no part of a body (a flight's head).
     pub origin_at: At,
     /// Its unit's hand now: right, up and forward of its feet
-    /// (`Body::hand`, or a performance's).
+    /// (`Body::hand`, or a performance's), as tall as the unit is drawn.
     pub hand: [f32; 3],
+    /// Its unit's height over the visuals file's `stature` (`Body::scale`):
+    /// what the file's body points and an emitter's `offset` up from one
+    /// are multiplied by. 1 on no unit.
+    pub stature: f32,
     /// Where a one-off moment began, for emitters that stay there (`pin`);
     /// `None` for a lasting one, whose emitters all follow it.
     pub pin: Option<Place>,
@@ -155,6 +159,7 @@ impl Ctx {
             seed,
             origin_at: At::Origin,
             hand: [0.0; 3],
+            stature: 1.0,
             pin: None,
             flight: None,
         }
@@ -191,7 +196,8 @@ impl Ctx {
     }
 
     /// A moment on `unit`, standing at `transform`, at its body point
-    /// `origin_at` (or at `origin` itself when that is no body point).
+    /// `origin_at` (or at `origin` itself when that is no body point);
+    /// `body` is the unit's own, as tall as it is drawn.
     pub(crate) fn on(
         unit: usize,
         transform: &GlobalTransform,
@@ -215,15 +221,17 @@ impl Ctx {
             forward: rotation * Vec3::NEG_Z,
             origin_at,
             hand: body.hand,
+            stature: body.scale,
             ..Self::at(origin, colors, seed)
         }
     }
 
-    /// The point `at` names.
+    /// The point `at` names, `body` the visuals file's own points (scaled
+    /// to its unit's height here).
     fn point(&self, at: At, body: &Body) -> Vec3 {
         let body = Body {
             hand: self.hand,
-            ..*body
+            ..body.scaled(self.stature)
         };
         point(
             at,
@@ -651,7 +659,7 @@ impl Fx {
         let fit = if e.fit { ctx.radius } else { 1.0 };
         let (right, up, forward) = ctx.frame();
         let base = ctx.point(e.at, &registry.body)
-            + (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
+            + (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
         let radius = e.radius * fit * ctx.scale;
         let around = rng.unit() * std::f32::consts::TAU;
         let level = Vec3::new(around.cos(), 0.0, around.sin());
@@ -777,7 +785,8 @@ impl Fx {
         };
         let fit = if e.fit { ctx.radius } else { 1.0 };
         let (right, up, forward) = ctx.frame();
-        let offset = (right * e.offset.x + up * e.offset.y + forward * e.offset.z) * fit;
+        let offset =
+            (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
         let at = ctx.point(e.at, &registry.body) + offset;
         // A ribbon's or a scar's offset moves its whole line.
         let shift = if e.kind == Kind::Ribbon || e.align == Align::Path {

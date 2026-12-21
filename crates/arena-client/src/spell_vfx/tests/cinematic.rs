@@ -1087,12 +1087,56 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
         let path = practice.vfx.fx.queued(line)[0].2;
         assert!(path.0.abs_diff_eq(strike, 1e-4), "{performs}: {path:?}");
     }
-    let far = with("clip", "clip").replacen("hold = [0.50", "hold = [5.0", 1);
+    let far = with("clip", "clip").replacen("hold = [0.49", "hold = [5.0", 1);
     let errors = refused(&far);
     assert!(
         errors.contains("body.hands.cast_throw.hold right"),
         "{errors}"
     );
+}
+
+/// A blow's chest, a crown over the head and the hand sit on a unit as high
+/// as it is drawn: a 6 ft man's and a 5 ft 8 in woman's own, not the file's
+/// 1.9 m body's (ADR 0040, amended).
+#[test]
+fn effects_on_a_body_sit_as_high_as_it_is_drawn() {
+    let sprite = |name: &str, at: &str, offset: &str| {
+        format!(
+            "\n[emitters.{name}]\nkind = \"sprite\"\nsprite = \"glow\"\nat = \"{at}\"\noffset = {offset}\nlife = [1.0, 1.0]\nsize = [1.0]\n"
+        )
+    };
+    let emitters = sprite("t-chest", "chest", "[0.0, 0.0, 0.0]")
+        + &sprite("t-crown", "head", "[0.0, 0.3, 0.0]")
+        + &sprite("t-hand", "hand", "[0.0, 0.0, 0.0]");
+    let whole = text(&emitters, "\"t-chest\", \"t-crown\", \"t-hand\"", 600, "");
+    let names = ["t-chest", "t-crown", "t-hand"];
+    let (registry, [chest, crown, hand]) = demo(&whole, names);
+    let body = registry.body;
+    let stature = body.stature;
+    for height in [1.9, 1.83, 1.73] {
+        let factor = height / stature;
+        let mut units = drawn();
+        // The struck unit (the second) is that tall; its caster's own
+        // height has no say in where the blow lands on it.
+        units.2 = vec![0.8, factor];
+        let mut practice = struck();
+        step(&mut practice, &registry, &mut units, 0.01);
+        let y = |index: u16| practice.vfx.fx.queued(index)[0].0.y;
+        assert!((y(chest) - body.chest * factor).abs() < 1e-4, "{height}");
+        assert!(
+            (y(crown) - (body.head + 0.3) * factor).abs() < 1e-4,
+            "{height}"
+        );
+        assert!((y(hand) - body.hand[1] * factor).abs() < 1e-4, "{height}");
+        // The body points themselves follow: chest, head and every hand.
+        let scaled = units.body(&registry, 1);
+        assert!((scaled.stature - height).abs() < 1e-4);
+        assert!((scaled.head - body.head * factor).abs() < 1e-5);
+        let grip = scaled.grip(Some(ClipName::CastThrow)).unwrap();
+        let file = body.grip(Some(ClipName::CastThrow)).unwrap();
+        assert!((grip.strike[1] - file.strike[1] * factor).abs() < 1e-5);
+        assert!((grip.hold[2] - file.hold[2] * factor).abs() < 1e-5);
+    }
 }
 
 #[test]

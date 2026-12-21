@@ -4,8 +4,7 @@ use std::collections::HashMap;
 use bevy::{prelude::*, world_serialization::WorldInstanceReady};
 
 use crate::character_animation::{Clip, Controller, JumpEdges, Timing};
-
-pub(crate) const HEIGHT: f32 = 1.9;
+use crate::spell_vfx::registry::Registry;
 
 /// Per-model build output, measured rest bounds and authored clip timing.
 /// IDs match the manifest written by scripts/prepare_character.py.
@@ -16,6 +15,10 @@ pub struct Profile {
     /// Measured lowest sole and highest point of the glTF rest meshes.
     pub(crate) sole: f32,
     pub(crate) top: f32,
+    /// Its race and sex, which name how tall it is drawn
+    /// (`[body.heights]` of assets/data/visuals.toml).
+    pub(crate) ancestry: &'static str,
+    pub(crate) sex: &'static str,
     pub timing: Timing,
 }
 
@@ -24,6 +27,8 @@ pub const BASE_FEMALE: Profile = Profile {
     path: "characters/base-female.glb",
     sole: 0.000_058,
     top: 1.747,
+    ancestry: "human",
+    sex: "female",
     // 30 fps keys from t = 0: leaves the floor on frame 8, lands on 25;
     // the Pulse cosmetic starts late in the gather (frame 14) and settles by 36.
     timing: Timing {
@@ -41,6 +46,8 @@ pub const BASE_MALE: Profile = Profile {
     path: "characters/base-male.glb",
     sole: 0.009,
     top: 1.907,
+    ancestry: "human",
+    sex: "male",
     timing: Timing::BASE_MALE,
 };
 
@@ -50,6 +57,8 @@ pub const QUATERNIUS_FEMALE: Profile = Profile {
     // Ranger boot sole to Hair_Buns top; source geometry is in metres.
     sole: -0.003_967_253_5,
     top: 1.779_151_6,
+    ancestry: "human",
+    sex: "female",
     timing: Timing {
         jump: (0.0, 2.5),
         cast: (0.0, 0.5),
@@ -77,10 +86,17 @@ impl Profile {
             .find(|profile| profile.id == id)
     }
 
-    /// Blender -Y becomes glTF +Z. Turn it toward Bevy -Z, normalize the rest
-    /// height to the shared character height and set the sole just above the floor.
+    /// How tall it is drawn, sole to crown (m): its race and sex's entry
+    /// in `[body.heights]`.
+    pub(crate) fn height(&self) -> f32 {
+        Registry::embedded().height(self.ancestry, self.sex)
+    }
+
+    /// Blender -Y becomes glTF +Z. Turn it toward Bevy -Z, scale the rest
+    /// height to its race and sex's drawn height and set the sole just above
+    /// the floor.
     pub fn transform(&self) -> Transform {
-        let scale = HEIGHT / (self.top - self.sole);
+        let scale = self.height() / (self.top - self.sole);
         Transform {
             translation: Vec3::Y * (0.01 - self.sole * scale),
             rotation: Quat::from_rotation_y(std::f32::consts::PI),
@@ -957,14 +973,16 @@ mod tests {
             let sole = transform.transform_point(Vec3::Y * profile.sole);
             let top = transform.transform_point(Vec3::Y * profile.top);
             assert!((sole.y - 0.01).abs() < 0.0001);
-            assert!((top.y - sole.y - HEIGHT).abs() < 0.0001);
+            assert!((top.y - sole.y - profile.height()).abs() < 0.0001);
             assert!((transform.rotation * Vec3::Z).abs_diff_eq(Vec3::NEG_Z, 0.0001));
             // The authored character's left (+X) must become game left (-X).
             assert!((transform.rotation * Vec3::X).abs_diff_eq(Vec3::NEG_X, 0.0001));
         }
-        // BaseMale keeps its previously reviewed placement.
+        // A man is drawn 6 ft tall, a woman 5 ft 8 in.
         let male = BASE_MALE.transform();
-        assert!((male.scale.x - 1.9 / 1.898).abs() < 0.0001);
+        assert!((male.scale.x - 1.83 / 1.898).abs() < 0.0001);
+        let female = BASE_FEMALE.transform();
+        assert!((female.scale.x - 1.73 / (1.747 - 0.000_058)).abs() < 0.0001);
     }
 
     #[test]

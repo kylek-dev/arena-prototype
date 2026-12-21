@@ -47,6 +47,7 @@ mod spell_clips;
 mod spell_vfx;
 mod stances;
 mod startup;
+mod stature;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod swing_clip;
@@ -469,6 +470,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<animation::Settings>()
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
+        .init_resource::<stature::Statures>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
@@ -523,7 +525,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 (character::resolve_assets, character::check_loading).chain(),
                 appearance::lend,
                 appearance::switch_kit,
-                appearance::apply,
+                (appearance::apply, stature::update).chain(),
                 held_weapon::read,
                 held_weapon::attach,
                 // One mip budget a frame: arena textures first, models
@@ -898,7 +900,7 @@ fn read_controls(
     time: Res<Time>,
     cameras: Query<(&Camera, &GlobalTransform)>,
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
-    preview: Res<appearance::Preview>,
+    (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
     lab: Option<Res<vfx_lab::Lab>>,
@@ -1042,7 +1044,9 @@ fn read_controls(
                         visuals
                             .iter()
                             .filter(|(unit, _)| present.get(unit.0).copied().unwrap_or(false))
-                            .map(|(unit, transform)| (unit.0, transform.translation())),
+                            .map(|(unit, transform)| {
+                                (unit.0, transform.translation(), statures.factor(unit.0))
+                            }),
                         blockers,
                     )
                 })
@@ -2148,7 +2152,7 @@ fn present(
     mut orbit: ResMut<Orbit>,
     spec_cam: Res<SpectatorCamera>,
     startup: Res<startup::State>,
-    preview: Res<appearance::Preview>,
+    (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     obstacles: Query<(&camera::Obstacle, Has<hub::PlazaObstacle>)>,
     added_obstacles: Query<(), Added<camera::Obstacle>>,
     mut removed_obstacles: RemovedComponents<camera::Obstacle>,
@@ -2223,7 +2227,12 @@ fn present(
         && !spectating
         && startup.sweep().is_none()
     {
-        *camera = preview_camera(positions[0], practice.facing, &preview, &cached_obstacles);
+        *camera = preview_camera(
+            positions[0],
+            practice.facing,
+            (&preview, statures.factor(0)),
+            &cached_obstacles,
+        );
         // The ordinary boom snaps back from where it was when closed.
         orbit.eye = None;
         orbit.focus = positions[0];
@@ -2251,7 +2260,9 @@ fn present(
             } else {
                 camera::ease_zoom(orbit.shown, orbit.distance, time.delta_secs())
             };
-            let focus = positions[follow_actor] + Vec3::Y * camera::focus_height(orbit.shown);
+            // The eyes and chest of the body followed, however tall it is.
+            let focus = positions[follow_actor]
+                + Vec3::Y * camera::focus_height(orbit.shown, statures.height(follow_actor));
             orbit.focus = focus;
             let direction = Quat::from_rotation_y(orbit.yaw + sweep.unwrap_or(0.0))
                 * Vec3::new(0.0, orbit.pitch.sin(), orbit.pitch.cos());
@@ -2327,10 +2338,10 @@ fn present(
 fn preview_camera(
     feet: Vec3,
     facing: f32,
-    preview: &appearance::Preview,
+    (preview, stature): (&appearance::Preview, f32),
     obstacles: &[camera::Obstacle],
 ) -> Transform {
-    let (height, distance) = preview.framing();
+    let (height, distance) = preview.framing(stature);
     let focus = feet + Vec3::Y * height;
     let forward = Quat::from_rotation_y(facing) * Vec3::NEG_Z;
     let (lift, level) = preview.pitch.sin_cos();
@@ -2357,7 +2368,7 @@ fn publish(
     orbit: Res<Orbit>,
     spec_cam: Res<SpectatorCamera>,
     net: Option<Res<Net>>,
-    character: Res<character::CharacterModel>,
+    (character, statures): (Res<character::CharacterModel>, Res<stature::Statures>),
     cameras: Query<(&Camera, &GlobalTransform)>,
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
     bodies: Query<&character_animation::Controller>,
@@ -2420,7 +2431,7 @@ fn publish(
                 visual_positions
                     .iter()
                     .enumerate()
-                    .filter_map(|(id, pos)| pos.map(|p| (id, p))),
+                    .filter_map(|(id, pos)| pos.map(|p| (id, p, statures.factor(id)))),
                 blockers,
             )
         });
@@ -2638,7 +2649,7 @@ fn publish(
             if tags[actor].is_empty() {
                 continue;
             }
-            let Some(point) = nameplates::anchor(camera, view, pos) else {
+            let Some(point) = nameplates::anchor(camera, view, pos, statures.factor(actor)) else {
                 continue;
             };
             if !first {
@@ -2662,9 +2673,12 @@ fn publish(
             if tags.get(entry.target).is_none_or(String::is_empty) {
                 continue;
             }
-            let Some(point) =
-                nameplates::anchor(camera, view, pos + Vec3::Y * (0.25 + entry.age * 0.7))
-            else {
+            let Some(point) = nameplates::anchor(
+                camera,
+                view,
+                pos + Vec3::Y * (0.25 + entry.age * 0.7),
+                statures.factor(entry.target),
+            ) else {
                 continue;
             };
             if !first {
@@ -4578,6 +4592,7 @@ mod tests {
             .init_resource::<Orbit>()
             .init_resource::<SpectatorCamera>()
             .init_resource::<appearance::Preview>()
+            .init_resource::<stature::Statures>()
             .init_resource::<Time>()
             .init_resource::<Time<Fixed>>()
             .init_resource::<startup::State>()
@@ -5563,27 +5578,27 @@ mod tests {
     fn preview_camera_faces_the_character_and_zooms_to_the_face() {
         let feet = Vec3::new(2.0, 0.0, -3.0);
         let mut preview = appearance::Preview::from_values(Some(1.0), Some(0.0), Some(0.0), None);
-        let body = preview_camera(feet, 0.0, &preview, &[]);
+        let body = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         // Facing 0 looks down -Z, so the front view sits on -Z of the player.
         assert!(body.translation.z < feet.z - 3.0);
         assert!(body.forward().z > 0.9);
         preview.shown_zoom = 1.0;
-        let face = preview_camera(feet, 0.0, &preview, &[]);
+        let face = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         assert!(face.translation.distance(feet) < body.translation.distance(feet));
         assert!(face.translation.y > body.translation.y);
         // Turning the preview walks the eye around the player.
         preview.yaw = std::f32::consts::PI;
-        let back = preview_camera(feet, 0.0, &preview, &[]);
+        let back = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         assert!(back.translation.z > feet.z);
         // Pitch raises the eye above the focus to look down, or lowers it.
         preview.yaw = 0.0;
-        let focus = feet + Vec3::Y * preview.framing().0;
+        let focus = feet + Vec3::Y * preview.framing(1.0).0;
         preview.pitch = 1.0;
-        let above = preview_camera(feet, 0.0, &preview, &[]);
+        let above = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         // (Zoomed to the face: a 0.95 m boom, lifted by sin 1.0 of it.)
         assert!(above.translation.y > focus.y + 0.7 && above.forward().y < -0.5);
         preview.pitch = -0.5;
-        let below = preview_camera(feet, 0.0, &preview, &[]);
+        let below = preview_camera(feet, 0.0, (&preview, 1.0), &[]);
         assert!(below.translation.y < focus.y && below.forward().y > 0.2);
         preview.pitch = appearance::Preview::LEVEL_PITCH;
         // A wall right in front still leaves an arm's length to the face.
@@ -5592,11 +5607,11 @@ mod tests {
                 .with_scale(Vec3::new(4.0, 4.0, 0.2)),
         );
         preview.yaw = 0.0;
-        let close = preview_camera(feet, 0.0, &preview, &[wall]);
+        let close = preview_camera(feet, 0.0, (&preview, 1.0), &[wall]);
         assert!(
             (close
                 .translation
-                .distance(feet + Vec3::Y * preview.framing().0)
+                .distance(feet + Vec3::Y * preview.framing(1.0).0)
                 - 0.6)
                 .abs()
                 < 1e-3
@@ -5617,6 +5632,7 @@ mod tests {
             .init_resource::<Time<Fixed>>()
             .init_resource::<startup::State>()
             .init_resource::<appearance::Preview>()
+            .init_resource::<stature::Statures>()
             .add_systems(Update, present);
         let focus = app.world().resource::<Practice>().previous[0] + Vec3::Y;
         let camera = app
@@ -5691,6 +5707,7 @@ mod tests {
                 .init_resource::<Time<Fixed>>()
                 .init_resource::<startup::State>()
                 .init_resource::<appearance::Preview>()
+                .init_resource::<stature::Statures>()
                 .add_systems(Update, present);
             let drawn = app
                 .world_mut()
@@ -5721,7 +5738,11 @@ mod tests {
             .init_resource::<Time<Fixed>>()
             .init_resource::<startup::State>()
             .init_resource::<appearance::Preview>()
+            .init_resource::<stature::Statures>()
             .add_systems(Update, present);
+        app.world_mut()
+            .resource_mut::<stature::Statures>()
+            .set(0, Some(1.73));
         let feet = app.world().resource::<Practice>().previous[0];
         let camera = app
             .world_mut()
@@ -5737,7 +5758,11 @@ mod tests {
             .id();
         app.world_mut().run_schedule(Update);
         let eye = *app.world().get::<Transform>(camera).unwrap();
-        assert!((eye.translation - (feet + Vec3::Y * camera::focus_height(0.0))).length() < 1e-5);
+        assert!(
+            (eye.translation - (feet + Vec3::Y * camera::focus_height(0.0, 1.73))).length() < 1e-5
+        );
+        // The eyes of the body followed: a woman's, 1.73 m tall.
+        assert!((eye.translation.y - feet.y - 1.73 * 0.92).abs() < 1e-4);
         let direction = Vec3::new(0.0, (-0.4f32).sin(), (-0.4f32).cos());
         assert!(eye.forward().dot(-direction) > 0.9999);
         assert_eq!(

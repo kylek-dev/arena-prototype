@@ -38,7 +38,9 @@ use crate::{
 };
 
 /// The wound's height and the half width of its glass (m), and its gap
-/// above the floor.
+/// above the floor. It stands on its own, on no unit, so it keeps its size
+/// whoever is near: a little taller than the tallest body drawn
+/// (`[body.heights]` in assets/data/visuals.toml, 1.83 m), as a test holds.
 const HEIGHT: f32 = 1.95;
 const HALF_WIDTH: f32 = 0.26;
 const LIFT: f32 = 0.14;
@@ -1083,5 +1085,11 @@ mod tests {
             assert!(out > HALF_WIDTH * 0.9 && out < FLOOR_REACH, "{out}");
             assert!((0.1..HEIGHT + 0.3).contains(y), "{y}");
         }
+    }
+
+    #[test]
+    fn the_wound_stands_a_little_taller_than_any_fighter() {
+        let tallest = Registry::embedded().tallest();
+        assert!(HEIGHT > tallest && HEIGHT < tallest + 0.25, "{tallest}");
     }
 }

@@ -363,7 +363,14 @@ impl Edges {
                         return false;
                     };
                     let seed = super::aura_seed(look, super::borne_salt(unit, borne.0));
-                    super::on(&registry.body, unit, transform, At::Feet, colors, seed)
+                    super::on(
+                        &drawn.body(registry, unit),
+                        unit,
+                        transform,
+                        At::Feet,
+                        colors,
+                        seed,
+                    )
                 }
                 Edge::GroundEnd { laid, .. } | Edge::GroundOpen { laid, .. } => {
                     let centre = crate::world(laid.centre);

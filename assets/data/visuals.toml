@@ -124,7 +124,16 @@ sheet_layers = [
 # Where effects sit on a body, in metres from a unit's feet: the struck
 # point (the chest), and the hand a cast glows in and a projectile leaves
 # from (right, up, forward of the unit's facing).
+#
+# Every height on a unit in this file, these points and the looks' own
+# (`aura.height`, `trail.height`, `swing.height`, an emitter's `offset` up
+# from a body point), is written for a body `stature` metres tall. A unit
+# drawn another height (`[body.heights]`) has them scaled by its height over
+# `stature`, so they land on the same spot of a 1.83 m man and a 1.73 m
+# woman (ADR 0040, amended 2026-12-21). Summons and anything else drawn
+# without a kit keep them as written.
 [body]
+stature = 1.9
 chest = 1.2
 hand = [-0.18, 1.3, 0.4]
 head = 1.7
@@ -133,12 +142,23 @@ head = 1.7
 # `hold` while the cast fills, `strike` for its flash, its projectile and
 # the line of its blow. The throw's right hand; between the hands for the
 # other two. Measured on the male kit, the female's within 5 cm
-# (assets/animations/casting/README.md). A model without those clips keeps
-# `hand`.
+# (assets/animations/casting/README.md), when it was drawn 1.93 m tall;
+# written here for the `stature` above (times 1.9 / 1.93). A model without
+# those clips keeps `hand`.
 [body.hands]
-cast_throw = { hold = [0.50, 1.20, 0.15], strike = [0.21, 1.45, 0.86] }
-cast_heavy = { hold = [0.04, 1.17, 0.29], strike = [0.00, 1.36, 0.90] }
-cast_crush = { hold = [0.00, 1.40, 0.37], strike = [0.00, 1.25, 0.46] }
+cast_throw = { hold = [0.49, 1.18, 0.15], strike = [0.21, 1.43, 0.85] }
+cast_heavy = { hold = [0.04, 1.15, 0.29], strike = [0.00, 1.34, 0.89] }
+cast_crush = { hold = [0.00, 1.38, 0.36], strike = [0.00, 1.23, 0.45] }
+
+# How tall each body is drawn, sole to bare crown (m), by race (a kit's
+# `ancestry`) and sex (its `body`): a man 6 ft (1.83 m), a woman 5 ft 8 in
+# (1.73 m), the undead as tall as the living. Each kit is scaled to its
+# entry from its own measured rest height (`sole` and `top` in its
+# kit.json). A race without an entry is drawn as tall as a human.
+# Presentation only: the rules' collision and reach never read it.
+[body.heights]
+human = { male = 1.83, female = 1.73 }
+undead = { male = 1.83, female = 1.73 }
 
 # Every school of assets/data/combat.toml, and "None" for schoolless
 # abilities: its two swatches and the look an ability without `vfx_id`

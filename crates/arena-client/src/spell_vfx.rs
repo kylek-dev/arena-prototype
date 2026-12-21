@@ -1529,10 +1529,11 @@ pub(crate) fn spawn(
     ));
 }
 
-/// Where each unit is drawn this frame, by actor, and whether its model has
-/// the spell performances (ADR 0134).
+/// Where each unit is drawn this frame, by actor, whether its model has
+/// the spell performances (ADR 0134), and its height over the visuals
+/// file's `stature` (`Statures::factor`; 1 when not given).
 #[derive(Default)]
-pub(crate) struct Drawn(Vec<Option<GlobalTransform>>, Vec<bool>);
+pub(crate) struct Drawn(Vec<Option<GlobalTransform>>, Vec<bool>, Vec<f32>);
 
 /// Whose hands an effect is at: a caster's while its charge is held, or as
 /// its release strikes.
@@ -1547,7 +1548,7 @@ impl Drawn {
     /// hand where that look's performance has it in `pose`, if its model
     /// has the performances ([`Controller::performs`]).
     fn casting(&self, registry: &Registry, actor: usize, look: &Look, pose: Pose) -> Body {
-        let mut body = registry.body;
+        let mut body = self.body(registry, actor);
         if self.1.get(actor) == Some(&true)
             && let Some(grip) = body.grip(look.parts.clip)
         {
@@ -1561,6 +1562,16 @@ impl Drawn {
 
     fn at(&self, actor: usize) -> Option<&GlobalTransform> {
         self.0.get(actor).and_then(Option::as_ref)
+    }
+
+    /// `actor`'s height over the visuals file's `stature`.
+    pub(crate) fn stature(&self, actor: usize) -> f32 {
+        self.2.get(actor).copied().unwrap_or(1.0)
+    }
+
+    /// The body points of `actor`, as tall as it is drawn.
+    pub(crate) fn body(&self, registry: &Registry, actor: usize) -> Body {
+        registry.body.scaled(self.stature(actor))
     }
 }
 
@@ -1583,7 +1594,7 @@ impl View {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
-    startup: Res<crate::startup::State>,
+    (startup, statures): (Res<crate::startup::State>, Res<crate::stature::Statures>),
     (time, real): (Res<Time>, Res<Time<Real>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
@@ -1616,6 +1627,11 @@ pub(crate) fn draw(
         }
         drawn.0[visual.0] = Some(*transform);
     }
+    let count = drawn.0.len();
+    drawn.2.clear();
+    drawn
+        .2
+        .extend((0..count).map(|actor| statures.factor(actor)));
     drawn.1.clear();
     for character in &characters {
         let actor = character.actor();
@@ -1855,9 +1871,9 @@ fn hand(body: &Body, unit: &GlobalTransform) -> Vec3 {
     unit.translation() + unit.rotation() * Vec3::new(right, up, -forward)
 }
 
-/// The point a blow strikes on a unit: its chest.
-fn chest(registry: &Registry, unit: &GlobalTransform) -> Vec3 {
-    unit.translation() + Vec3::Y * registry.body.chest
+/// The point a blow strikes on a unit (`body`, its own): its chest.
+fn chest(body: &Body, unit: &GlobalTransform) -> Vec3 {
+    unit.translation() + Vec3::Y * body.chest
 }
 
 /// One frame of every spell visual into `out`, aging the effects by
@@ -1892,7 +1908,7 @@ pub(crate) fn build(
     fx.update(dt, registry.emitters(), |unit, at, hand| {
         drawn
             .at(unit)
-            .map(|transform| fx::body_point((at, hand), transform, &registry.body))
+            .map(|transform| fx::body_point((at, hand), transform, &drawn.body(registry, unit)))
     });
     let vfx = &mut practice.vfx;
     for (actor, (blade, fighter)) in vfx.blades.iter().zip(practice.arena.fighters()).enumerate() {
@@ -1921,6 +1937,7 @@ pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) 
             .iter()
             .map(|&at| Some(GlobalTransform::from_translation(at)))
             .collect(),
+        Vec::new(),
         Vec::new(),
     );
     let view = View {
@@ -1966,7 +1983,7 @@ fn fx_aura(
     fx: &mut Fx,
     registry: &Registry,
     look: &Look,
-    unit: Option<(usize, &GlobalTransform)>,
+    unit: Option<(usize, &GlobalTransform, f32)>,
     at: Vec3,
     (dt, now): (f32, f32),
     salt: u32,
@@ -1976,8 +1993,8 @@ fn fx_aura(
     };
     let seed = aura_seed(look, salt);
     let ctx = match unit {
-        Some((unit, transform)) => on(
-            &registry.body,
+        Some((unit, transform, stature)) => on(
+            &registry.body.scaled(stature),
             unit,
             transform,
             At::Feet,
@@ -2100,7 +2117,7 @@ fn build_rest(
             if let Some(target) = cast.target.filter(|&target| target != actor)
                 && let Some(there) = drawn.at(target)
             {
-                ctx.path = (ctx.origin, chest(registry, there));
+                ctx.path = (ctx.origin, chest(&drawn.body(registry, target), there));
                 ctx.target = Some(target);
             }
             fx.run(registry, &moments.cast, &ctx, (now - dt, now), Run::Lasting);
@@ -2140,7 +2157,8 @@ fn build_rest(
         }
         let head = now * part.spin * 360.0;
         let tail = head - part.arc.copysign(part.spin);
-        arc(out, look, &part, unit, (tail, head), (0.1, 0.9), view);
+        let at = (unit, drawn.stature(actor));
+        arc(out, look, &part, at, (tail, head), (0.1, 0.9), view);
         turning += 1;
     }
 
@@ -2162,7 +2180,7 @@ fn build_rest(
         if let Some(moments) = &look.fx {
             let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
             let mut ctx = on(
-                &registry.body,
+                &drawn.body(registry, swing.unit),
                 swing.unit,
                 unit,
                 At::Feet,
@@ -2193,7 +2211,7 @@ fn build_rest(
             out,
             look,
             &part,
-            unit,
+            (unit, drawn.stature(swing.unit)),
             (half, head),
             (0.1 * fade, fade),
             view,
@@ -2289,12 +2307,20 @@ fn build_rest(
                 fx,
                 registry,
                 look,
-                Some((actor, unit)),
+                Some((actor, unit, drawn.stature(actor))),
                 unit.translation(),
                 (dt, now),
                 borne_salt(actor, spell),
             ) {
-                motes(out, look, &part, unit.translation(), slot, view, now);
+                motes(
+                    out,
+                    look,
+                    &part,
+                    (unit.translation(), drawn.stature(actor)),
+                    slot,
+                    view,
+                    now,
+                );
             }
             slot += 1;
             auras += 1;
@@ -2330,12 +2356,20 @@ fn build_rest(
             fx,
             registry,
             look,
-            Some((actor, unit)),
+            Some((actor, unit, drawn.stature(actor))),
             unit.translation(),
             (dt, now),
             actor as u32 ^ 0xb0d1,
         ) {
-            motes(out, look, &part, unit.translation(), slot, view, now);
+            motes(
+                out,
+                look,
+                &part,
+                (unit.translation(), drawn.stature(actor)),
+                slot,
+                view,
+                now,
+            );
         }
         auras += 1;
     }
@@ -2361,12 +2395,20 @@ fn build_rest(
             fx,
             registry,
             look,
-            Some((actor, unit)),
+            Some((actor, unit, drawn.stature(actor))),
             unit.translation(),
             (dt, now),
             actor as u32 ^ 0x5191,
         ) {
-            motes(out, look, &part, unit.translation(), 0, view, now);
+            motes(
+                out,
+                look,
+                &part,
+                (unit.translation(), drawn.stature(actor)),
+                0,
+                view,
+                now,
+            );
         }
         auras += 1;
     }
@@ -2389,12 +2431,20 @@ fn build_rest(
             fx,
             registry,
             look,
-            Some((actor, unit)),
+            Some((actor, unit, drawn.stature(actor))),
             unit.translation(),
             (dt, now),
             actor as u32 ^ 0x0de5,
         ) {
-            motes(out, look, &part, unit.translation(), slot, view, now);
+            motes(
+                out,
+                look,
+                &part,
+                (unit.translation(), drawn.stature(actor)),
+                slot,
+                view,
+                now,
+            );
         }
         auras += 1;
     }
@@ -2425,12 +2475,20 @@ fn build_rest(
                 fx,
                 registry,
                 look,
-                Some((actor, unit)),
+                Some((actor, unit, drawn.stature(actor))),
                 unit.translation(),
                 (dt, now),
                 actor as u32 ^ 0xbea7,
             ) {
-                motes(out, look, &part, unit.translation(), 0, view, now);
+                motes(
+                    out,
+                    look,
+                    &part,
+                    (unit.translation(), drawn.stature(actor)),
+                    0,
+                    view,
+                    now,
+                );
             }
             auras += 1;
         }
@@ -2555,7 +2613,7 @@ fn build_rest(
                 && auras < limits.auras
             {
                 if !fx_aura(fx, registry, look, None, at, (dt, now), place_seed(at)) {
-                    motes(out, look, &part, at, 0, view, now);
+                    motes(out, look, &part, (at, 1.0), 0, view, now);
                 }
                 auras += 1;
             }
@@ -2646,13 +2704,13 @@ fn build_rest(
         if !shows(actor) {
             continue;
         }
-        let point = unit.translation() + Vec3::Y * part.height;
+        let point = unit.translation() + Vec3::Y * part.height * drawn.stature(actor);
         if let Some(moments) = &look.fx {
             // Streamed from the unit while it moves; the particles are the
             // trail (ADR 0130).
             let seed = hash(actor as u32, motion.spell.index() as u32 ^ 0x7a11);
             let mut ctx = on(
-                &registry.body,
+                &drawn.body(registry, actor),
                 actor,
                 unit,
                 At::Origin,
@@ -2730,7 +2788,7 @@ fn build_rest(
         if streak.age >= life || !shows(streak.unit) {
             return false;
         }
-        let lift = Vec3::Y * part.height;
+        let lift = Vec3::Y * part.height * drawn.stature(streak.unit);
         if let Some(moments) = &look.fx {
             let seed = hash(streak.unit as u32, streak.spell.index() as u32 ^ 0x57e4);
             let mut ctx = Ctx::at(streak.to + lift, moments.colors, seed);
@@ -2788,10 +2846,11 @@ fn build_rest(
             return false;
         }
         let body = drawn.casting(registry, shot.actor, look, Pose::Strike);
+        let struck = drawn.body(registry, shot.target);
         let (from, to) = if shot.back {
-            (chest(registry, target), hand(&body, caster))
+            (chest(&struck, target), hand(&body, caster))
         } else {
-            (hand(&body, caster), chest(registry, target))
+            (hand(&body, caster), chest(&struck, target))
         };
         let flight = *shot.flight.get_or_insert_with(|| {
             (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
@@ -2931,8 +2990,9 @@ fn build_rest(
             return false;
         }
         if let Some(moments) = &look.fx {
+            let struck = drawn.body(registry, impact.unit);
             let mut ctx = on(
-                &registry.body,
+                &struck,
                 impact.unit,
                 unit,
                 At::Chest,
@@ -2947,7 +3007,7 @@ fn build_rest(
                 let line = impact.actor.and_then(|actor| {
                     let caster = drawn.at(actor)?;
                     let body = drawn.casting(registry, actor, look, Pose::Strike);
-                    Some((hand(&body, caster), chest(registry, unit)))
+                    Some((hand(&body, caster), chest(&struck, unit)))
                 });
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);
@@ -3003,7 +3063,7 @@ fn build_rest(
         let t = impact.age / life;
         let fade = 1.0 - t;
         let size = part.size * impact.scale;
-        let centre = chest(registry, unit);
+        let centre = chest(&drawn.body(registry, impact.unit), unit);
         let colors = (look.core * part.brightness, look.glow * part.brightness);
         out.star(
             centre,
@@ -3041,7 +3101,7 @@ fn arc(
     out: &mut Geometry,
     look: &Look,
     part: &registry::SwingPart,
-    unit: &GlobalTransform,
+    (unit, stature): (&GlobalTransform, f32),
     (from, to): (f32, f32),
     alphas: (f32, f32),
     view: View,
@@ -3052,7 +3112,7 @@ fn arc(
     let right = rotation * Vec3::X;
     let (sin, cos) = part.tilt.to_radians().sin_cos();
     let side = right * cos + Vec3::Y * sin;
-    let centre = unit.translation() + Vec3::Y * part.height;
+    let centre = unit.translation() + Vec3::Y * part.height * stature;
     let points: [Vec3; ARC_POINTS] = std::array::from_fn(|k| {
         let angle = (from + (to - from) * k as f32 / (ARC_POINTS - 1) as f32).to_radians();
         centre + (forward * angle.cos() + side * angle.sin()) * part.radius
@@ -3066,13 +3126,14 @@ fn arc(
     );
 }
 
-/// An aura's motes around a unit standing at `feet`: `slot` lifts and
-/// turns each further aura so two never overlap.
+/// An aura's motes around a unit standing at `feet`, `stature` times the
+/// visuals file's body tall: `slot` lifts and turns each further aura so
+/// two never overlap.
 fn motes(
     out: &mut Geometry,
     look: &Look,
     part: &registry::AuraPart,
-    feet: Vec3,
+    (feet, stature): (Vec3, f32),
     slot: usize,
     view: View,
     now: f32,
@@ -3086,7 +3147,7 @@ fn motes(
         let at = feet
             + Vec3::new(
                 angle.cos() * part.radius,
-                part.height + slot as f32 * 0.25 + bob,
+                (part.height + slot as f32 * 0.25) * stature + bob,
                 angle.sin() * part.radius,
             );
         out.diamond(

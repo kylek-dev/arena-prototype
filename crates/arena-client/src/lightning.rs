@@ -21,7 +21,10 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{FighterVisual, Practice, appearance::PlayerBody};
+use crate::{
+    FighterVisual, Practice, appearance::PlayerBody, spell_vfx::registry::Registry,
+    stature::Statures,
+};
 
 /// How long one Pulse's lightning lasts, in seconds.
 pub(crate) const LIFETIME: f32 = 0.42;
@@ -38,8 +41,6 @@ const DEPTH: u32 = 5;
 const BRANCH_DEPTH: u32 = 3;
 /// Main strands land anywhere within this radius of the target point.
 const LANDING_SPREAD: f32 = 0.17;
-/// Height of the struck point (the chest) above a fighter's origin.
-const CHEST: f32 = 1.2;
 /// Strands leave from just in front of the hand bone, at the fingers.
 const FINGER_REACH: f32 = 0.06;
 /// Ribbon half widths in metres: a hairline core inside a soft glow.
@@ -163,7 +164,7 @@ pub(crate) fn tag_hands(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
-    startup: Res<crate::startup::State>,
+    (startup, statures): (Res<crate::startup::State>, Res<Statures>),
     time: Res<Time>,
     mut bolts: Query<(&Bolt, &mut Visibility)>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -202,7 +203,10 @@ pub(crate) fn draw(
             let Some(target_transform) = fighter(zap.target) else {
                 continue;
             };
-            let target = target_transform.translation() + Vec3::Y * CHEST;
+            // The struck point (the chest) and the caster's hand, on bodies
+            // as tall as each is drawn.
+            let body = |actor: usize| Registry::embedded().body.scaled(statures.factor(actor));
+            let target = target_transform.translation() + Vec3::Y * body(zap.target).chest;
             let hand = if zap.actor == 0 {
                 let candidates = player_candidates.get_or_insert_with(|| {
                     hands
@@ -226,7 +230,8 @@ pub(crate) fn draw(
                 None
             }
             .unwrap_or_else(|| {
-                caster.translation() + caster.rotation() * Vec3::new(-0.18, 1.3, -0.4)
+                let [right, up, forward] = body(zap.actor).hand;
+                caster.translation() + caster.rotation() * Vec3::new(right, up, -forward)
             });
             let origin = hand + (target - hand).normalize_or_zero() * FINGER_REACH;
             ribbons.bolt(origin, target, eye, zap.seed, zap.age);
@@ -736,6 +741,7 @@ mod tests {
             .init_resource::<Assets<StandardMaterial>>()
             .init_resource::<Practice>()
             .init_resource::<crate::startup::State>()
+            .init_resource::<Statures>()
             .insert_resource(TimeUpdateStrategy::ManualDuration(
                 std::time::Duration::from_millis(50),
             ))

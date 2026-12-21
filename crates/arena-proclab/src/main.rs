@@ -33,7 +33,8 @@
 //! enemy casts it, at the viewer's ally in the same place) and `--back 12`
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
-//! female kit; `--camera front|side|back|face` goes along with it. `--stances`
+//! female kit, and `--female-struck` the one its spell strikes (to see an
+//! effect on her body); `--camera front|side|back|face` goes along with it. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
 //! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
 //! swings at an enemy in reach, standing and then running round it. The assets
@@ -158,6 +159,7 @@ impl Options {
                 "--stances" => options.staging.stances = true,
                 "--fight" => options.staging.fight = true,
                 "--female" => options.staging.female = true,
+                "--female-struck" => options.staging.female_struck = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),
