@@ -110,7 +110,14 @@ it("logs out through WorkOS's page, and everywhere through its own route", async
     within(screen.getByRole("menu", { name: "Account" }))
       .getAllByRole("menuitem")
       .map((item) => item.textContent),
-  ).toEqual(["Match history…", "Change name…", "Log out", "Log out everywhere", "Delete account…"]);
+  ).toEqual([
+    "Match history…",
+    "Change name…",
+    "Change display name…",
+    "Log out",
+    "Log out everywhere",
+    "Delete account…",
+  ]);
   // Escape closes it.
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   expect(screen.queryByRole("menu")).toBeNull();
@@ -385,6 +392,60 @@ it("handles name answers without a reason, offline, and after logging out elsewh
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
   expect(calls.filter((call) => call.url === "/api/auth/me")).toHaveLength(2);
   expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+});
+
+it("changes the display name beside the handle, within its rules and wait (ADR 0151)", async () => {
+  const later = Math.floor(Date.now() / 1000) + 20 * 3600 - 600;
+  const { account, calls } = fakeAccount({
+    "/api/auth/me": [
+      { status: 200, body: { ...ROOK, display_name: "Rook" } },
+      { status: 200, body: { ...ROOK, display_name: "Rooky", display_rename_at: later } },
+    ],
+    "/api/auth/display_name": [
+      { status: 422, body: { error: "blocked_name" } },
+      { status: 200, body: { display_name: "Rooky" } },
+      { status: 429, body: { error: "too_soon", rename_at: later } },
+    ],
+  });
+  await account.refresh();
+  bar();
+  // The handle's own name is the default: nothing more beside the handle.
+  expect(screen.queryByText(/^as /)).toBeNull();
+  await pick("Change display name…");
+  const dialog = screen.getByRole("dialog", { name: "Change display name" });
+  expect(dialog.textContent).toMatch(/still use Rook#0042/);
+  const field = within(dialog).getByRole("textbox");
+  expect(field.getAttribute("placeholder")).toBe("Rook");
+  // A space never passes, so a name cannot pose as a title or a handle.
+  fireEvent.change(field, { target: { value: "Rook the Bold" } });
+  expect(
+    (within(dialog).getByRole("button", { name: "Save display name" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.change(field, { target: { value: "Badword" } });
+  await act(async () =>
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save display name" })),
+  );
+  expect(screen.getByRole("alert").textContent).toMatch(/not allowed/i);
+  fireEvent.change(field, { target: { value: "Rooky" } });
+  await act(async () =>
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save display name" })),
+  );
+  expect(calls.filter((call) => call.url === "/api/auth/display_name").at(-1)).toEqual({
+    url: "/api/auth/display_name",
+    method: "POST",
+    body: { name: "Rooky" },
+  });
+  expect(screen.queryByRole("dialog", { name: "Change display name" })).toBeNull();
+  // The handle stays the account's name; the display name shows beside it.
+  expect(screen.getByText("Rook#0042")).toBeTruthy();
+  expect(screen.getByText("as Rooky")).toBeTruthy();
+  // Another change within a day waits.
+  await pick("Change display name…");
+  expect(screen.getByText(/a different display name in 20 hours/i)).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Rookie" } });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save display name" })));
+  expect(screen.getByRole("alert").textContent).toMatch(/changed your name recently/i);
 });
 
 it("shows the match history, each match opening into both teams' scores", async () => {

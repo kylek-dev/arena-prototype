@@ -290,3 +290,61 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
   act(() => nameplateScene.set({ ...teamSnapshot(3, null), nameplates: plates }));
   expect(layer.classList.contains("fade-others")).toBe(false);
 });
+
+it("puts names with titles over heads: on plates, alone without one, and the player's own when chosen (ADR 0151)", () => {
+  const state = teamSnapshot(3);
+  const titled = {
+    ...state,
+    roster: state.roster?.map((unit) =>
+      unit.tag === "Team1"
+        ? { ...unit, name: "Wren", title: { name: "the Steady", position: "suffix" as const } }
+        : unit.tag === "Opponent2"
+          ? { ...unit, name: "Ash", title: { name: "Arena Veteran", position: "prefix" as const } }
+          : unit,
+    ),
+  };
+  nameplateScene.set({
+    ...titled,
+    nameplates: [
+      { tag: "Team1", x: 0.3, y: 0.4 },
+      { tag: "Opponent2", x: 0.5, y: 0.4 },
+    ],
+    ownPlate: { x: 0.45, y: 0.6 },
+  });
+  const { container } = render(
+    <>
+      <Nameplates />
+      <NameplateSettings />
+    </>,
+  );
+  // On each plate, centred in its side's colour, with the title in place.
+  expect(container.querySelector(".nameplate.friendly .head-name")?.textContent).toBe(
+    "Wren the Steady",
+  );
+  expect(container.querySelector(".nameplate.enemy .head-name")?.textContent).toBe(
+    "Arena Veteran Ash",
+  );
+  // The player's own is off by default.
+  expect(container.querySelector(".nameplates > .head-name")).toBeNull();
+  act(() => {
+    fireEvent.click(screen.getByRole("checkbox", { name: /show my own name/i }));
+  });
+  expect(config().unitNames.own).toBe(true);
+  const own = container.querySelector(".nameplates > .head-name.friendly") as HTMLElement;
+  expect(own.textContent).toBe(titled.player.name);
+  expect(own.style.left).toBe("45%");
+  // Without enemy plates, the enemy's name stands alone where its plate
+  // would be; others' names can be turned off.
+  act(() => {
+    fireEvent.click(screen.getByRole("checkbox", { name: "Enemy nameplates" }));
+  });
+  expect(container.querySelector(".nameplates > .head-name.enemy")?.textContent).toBe(
+    "Arena Veteran Ash",
+  );
+  act(() => {
+    fireEvent.click(screen.getByRole("checkbox", { name: /other characters' names/i }));
+  });
+  expect(container.querySelector(".nameplates > .head-name.enemy")).toBeNull();
+  // The friendly plate keeps its own plain name.
+  expect(container.querySelector(".nameplate.friendly .nameplate-name")?.textContent).toBe("Wren");
+});

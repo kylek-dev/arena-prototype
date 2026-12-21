@@ -17,6 +17,12 @@ export type Me = {
   handle: string | null;
   /** When a different name may be picked (Unix seconds), or `null` now. */
   renameAt: number | null;
+  /** The name the game world shows (ADR 0151): the one chosen, else the
+   * handle's name; `null` before a handle is picked. */
+  displayName: string | null;
+  /** When a different display name may be chosen (Unix seconds), or
+   * `null` now. */
+  displayRenameAt: number | null;
 };
 
 /** Unix seconds up to the year 2286; anything else is not a time. */
@@ -32,6 +38,14 @@ export function parseMe(raw: unknown): Me | null {
     return null;
   if (v.handle !== null && v.handle !== undefined && !isHandle(v.handle)) return null;
   if (v.rename_at !== null && v.rename_at !== undefined && !seconds(v.rename_at)) return null;
+  if (v.display_name !== null && v.display_name !== undefined && !isName(v.display_name as string))
+    return null;
+  if (
+    v.display_rename_at !== null &&
+    v.display_rename_at !== undefined &&
+    !seconds(v.display_rename_at)
+  )
+    return null;
   const account = v.account as string | null;
   // A guest has no handle, rename clock or admin role, whatever was sent.
   return {
@@ -40,6 +54,9 @@ export function parseMe(raw: unknown): Me | null {
     login: v.login,
     handle: account === null ? null : ((v.handle as string | undefined) ?? null),
     renameAt: account === null ? null : ((v.rename_at as number | undefined) ?? null),
+    displayName: account === null ? null : ((v.display_name as string | undefined) ?? null),
+    displayRenameAt:
+      account === null ? null : ((v.display_rename_at as number | undefined) ?? null),
   };
 }
 
@@ -77,7 +94,7 @@ export function errorCode(raw: unknown): string | null {
 /** A name the door may accept: 3–16 ASCII letters and digits, starting with
  * a letter (the door also refuses blocked words and picks the number). */
 export function isName(text: string) {
-  return /^[A-Za-z][A-Za-z0-9]{2,15}$/.test(text);
+  return typeof text === "string" && /^[A-Za-z][A-Za-z0-9]{2,15}$/.test(text);
 }
 
 /** The `rename_at` of a `too_soon` refusal, if it is a time. */
@@ -102,6 +119,7 @@ const ACCOUNT_ERRORS: Record<string, string> = {
   blocked_name: "That name is not allowed. Pick another.",
   name_full: "Too many players have that name. Pick another.",
   too_soon: "You changed your name recently. You can change only its capital letters until then.",
+  no_handle: "Choose your player name first.",
   unavailable:
     "The login service could not be reached, so nothing was deleted. Try again in a minute.",
   rate_limited: "Too many requests. Wait a moment and try again.",

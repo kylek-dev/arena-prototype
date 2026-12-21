@@ -86,6 +86,11 @@
 .account-handle {
   font-family: var(--font-mono);
 }
+/* The display name the game world shows, beside the handle (ADR 0151). */
+.account-display-name {
+  color: var(--gray-11);
+  font-size: var(--font-size-1);
+}
 .account-confirm {
   display: grid;
   gap: 6px;

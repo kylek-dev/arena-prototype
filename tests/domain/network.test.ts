@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   backoffMs,
   encodeHello,
+  encodeRestyle,
   encodeSetClass,
   encodeSetLook,
   ERROR_CODES,
+  isCosmetics,
   isFinalError,
   isWelcome,
   matchMessage,
@@ -142,6 +144,8 @@ describe("network match identity", () => {
   it("accepts only websocket servers, hex tickets and real expiry times", () => {
     expect(parseTicket(ticket)).toEqual(ticket);
     expect(parseTicket({ ...ticket, ticket: "AB01" })?.ticket).toBe("ab01");
+    // The widest ticket, with a display name, title and every glow worn.
+    expect(parseTicket({ ...ticket, ticket: "ab".repeat(1280) })).not.toBeNull();
     for (const bad of [
       null,
       { ...ticket, server: "http://example.test/play" },
@@ -149,7 +153,8 @@ describe("network match identity", () => {
       { ...ticket, ticket: "abc" },
       { ...ticket, ticket: "zz" },
       { ...ticket, ticket: "" },
-      { ...ticket, ticket: "ab".repeat(513) },
+      // Past arena-protocol's MAX_TICKET (1280 bytes, protocol 51).
+      { ...ticket, ticket: "ab".repeat(1281) },
       { ...ticket, expires: 1.5 },
       { ...ticket, expires: "soon" },
     ])
@@ -241,12 +246,12 @@ describe("network match identity", () => {
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 50, ticket: [0xab, 0xcd], appearance: None }
-    expect([...encodeHello("abcd")]).toEqual([0, 50, 2, 0xab, 0xcd, 0, 0]);
+    // arena-protocol: Hello { protocol: 51, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 0]);
     // Hello.class (ADR 0128): Some, then the class's wire index.
-    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 50, 2, 0xab, 0xcd, 0, 1, 1]);
-    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 50, 2, 0xab, 0xcd, 0, 0]);
-    expect(PROTOCOL_VERSION).toBe(50);
+    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 1, 1]);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(51);
     // The Rust constant and this one move together: a bump on one side
     // alone sent every page to offline practice (2026-12-21).
     expect(protocolSource).toContain(`pub const PROTOCOL_VERSION: u16 = ${PROTOCOL_VERSION};`);
@@ -272,7 +277,7 @@ describe("protocol corners the runtime speaks itself", () => {
     const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
     expect([...withLook]).toEqual([
       0,
-      50,
+      51,
       2,
       0xab,
       0xcd,
@@ -317,7 +322,25 @@ describe("protocol corners the runtime speaks itself", () => {
         groups: {},
         variants: {},
       }),
-    ]).toEqual([0, 50, 2, 0xab, 0xcd, 0, 0]);
+    ]).toEqual([0, 51, 2, 0xab, 0xcd, 0, 0]);
+  });
+
+  it("encodes Restyle as arena-protocol's golden frame (protocol 51)", () => {
+    // ClientMessage::Restyle { ticket }: variant 5, then the ticket's bytes.
+    expect([...(encodeRestyle("abcd") ?? [])]).toEqual([5, 2, 0xab, 0xcd]);
+    const widest = encodeRestyle("00".repeat(1280));
+    expect([...(widest ?? []).slice(0, 3)]).toEqual([5, 0x80, 0x0a]);
+    for (const bad of ["", "abc", "zz", "00".repeat(1281)]) expect(encodeRestyle(bad)).toBeNull();
+    // The limits move with arena-protocol's.
+    expect(protocolSource).toContain("pub const MAX_TICKET: usize = 1280;");
+    expect(protocolSource).toContain("pub const MAX_CLIENT_FRAME: usize = 2048;");
+  });
+
+  it("keeps the newest Cosmetics relay like the other per-seat relays", () => {
+    // ServerMessage::Cosmetics is variant 12 (protocol 51).
+    expect(isCosmetics(new Uint8Array([12, 2]))).toBe(true);
+    expect(isCosmetics(new Uint8Array([6, 2]))).toBe(false);
+    expect(isCosmetics(new Uint8Array([]))).toBe(false);
   });
 
   it("encodes SetClass as arena-protocol's golden frame (ADR 0128)", () => {
@@ -403,6 +426,40 @@ describe("network link", () => {
     sockets[1].open();
     link.classChanged();
     expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
+  });
+
+  it("hands a hub world the door's restyle ticket at once and greets it with that ticket after (ADR 0151)", () => {
+    const sockets: FakeSocket[] = [];
+    const timers: (() => void)[] = [];
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: (run) => timers.push(run),
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+    });
+    link.join({ ...ticket, world: true });
+    sockets[0].open();
+    link.restyle("cd02");
+    expect(sockets[0].sent.at(-1)).toEqual(encodeRestyle("cd02"));
+    // Nonsense is never sent.
+    link.restyle("zz");
+    expect(sockets[0].sent).toHaveLength(2);
+    // A reconnect presents the newest ticket.
+    sockets[0].drop();
+    timers.shift()?.();
+    sockets[1].open();
+    expect(sockets[1].sent).toEqual([encodeHello("cd02")]);
+    // A match keeps what it locked at join.
+    link.join(ticket);
+    sockets[2].open();
+    link.restyle("ef03");
+    expect(sockets[2].sent).toEqual([encodeHello("ab01")]);
   });
 
   it("tells a hub world each look change and greets it with the current look, never a match", () => {
