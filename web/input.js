@@ -41,10 +41,15 @@ export class InputState {
   /** The attack input (ABI field 2, ADR 0125): the engine resolves it by
    * class, engaging a weapon or casting the basic spell. */
   requestAttack() { this.attack = true; }
-  requestCast(spell) {
+  /** Casts `spell` (ABI field 19). With `targetActor`, an engine actor
+   * index, the cast goes at that unit instead of the selection, which does
+   * not change (ABI field 26, rites); -1 sends none. An invalid
+   * `targetActor` is ignored and the cast aims as usual. */
+  requestCast(spell, targetActor) {
     const code = CAST_CODES[spell] ?? 0;
     if (!code) return;
     this.castSpell = code;
+    this.castTarget = Number.isInteger(targetActor) && targetActor >= 0 ? targetActor : -1;
   }
   /** The cast buffer setting in ms, sent every frame (ABI field 22, ADR 0058). */
   setCastBuffer(ms) {
@@ -140,6 +145,7 @@ export class InputState {
     this.selectActor = -1;
     this.teamSize = 0;
     this.castSpell = 0;
+    this.castTarget = -1;
     this.spectatorCmd = -2;
     this.stopCast = false;
     this.cancelAura = 0;
@@ -161,6 +167,8 @@ export class InputState {
     input.push(this.practiceClass ?? 0);
     input.push(this.cancelAura ?? 0);
     this.cancelAura = 0;
+    input.push(this.castSpell ? (this.castTarget ?? -1) : -1);
+    this.castTarget = -1;
     this.stopCast = false;
     this.spectatorCmd = -2;
     this.castSpell = 0;

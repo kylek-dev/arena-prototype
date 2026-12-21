@@ -13,6 +13,7 @@ import {
   inventoryWindowVisible,
   openPlay,
   playWindowVisible,
+  ritesWindowVisible,
 } from "../../state/windows";
 import { inventoryUnseen } from "../../state/progress";
 import type { LinkState } from "../../domain/network";
@@ -34,7 +35,7 @@ type Entry = {
 
 /** The in-game launcher (playtest inbox): one-letter buttons, each with a
  * full tooltip, that open the Play, Friends, Hub, Character, Inventory,
- * Spells and Customize windows. Character's letter is its key, U, as C is
+ * Spells, Rites and Customize windows. Character's letter is its key, U, as C is
  * Customize's (ADR 0153).
  * Movable with the layout editor like the frames. */
 export function Launcher() {
@@ -46,6 +47,7 @@ export function Launcher() {
   const hub = useStore(hubWindowVisible, (v) => v);
   const inventory = useStore(inventoryWindowVisible, (v) => v);
   const character = useStore(characterWindowVisible, (v) => v);
+  const rites = useStore(ritesWindowVisible, (v) => v);
   const unseen = useStore(inventoryUnseen, (v) => v);
   const customizing = useStore(customizerVisible, (v) => v);
   const kits = useStore(characterKits, (k) => k.length > 0);
@@ -108,6 +110,16 @@ export function Launcher() {
       open: panel === "spellbook",
       disabled: spectating,
       toggle: () => setPanel(panel === "spellbook" ? null : "spellbook"),
+    },
+    {
+      letter: "R",
+      name: "Rites",
+      hint: spectating
+        ? "Rites are unavailable while spectating."
+        : "Rites: write your own casting orders and put them on your action bars.",
+      open: rites,
+      disabled: spectating,
+      toggle: () => ritesWindowVisible.set(!rites),
     },
     {
       letter: "C",

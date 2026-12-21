@@ -234,6 +234,32 @@
   pointer-events: none;
 }
 /* Charges held (ADR 0114), bottom right over the icon. */
+/* A rite (the game's macros) on the slot: a mark in the top left corner,
+   a warning one while the rite has problems. */
+.rite-mark {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  z-index: 2;
+  font-size: max(11px, calc(var(--action-slot-size, 64px) * 0.22));
+  font-weight: 800;
+  line-height: 1;
+  color: var(--pal-sky-5);
+  text-shadow:
+    0 0 2px var(--pal-night-1),
+    1px 1px 1px var(--pal-night-1);
+  pointer-events: none;
+}
+.rite-mark-warning {
+  display: grid;
+  place-items: center;
+  width: max(13px, calc(var(--action-slot-size, 64px) * 0.24));
+  height: max(13px, calc(var(--action-slot-size, 64px) * 0.24));
+  color: var(--pal-night-1);
+  background: var(--pal-ember-5);
+  border-radius: 50%;
+  text-shadow: none;
+}
 .spell-charges {
   position: absolute;
   right: 3px;

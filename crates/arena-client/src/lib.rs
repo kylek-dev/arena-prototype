@@ -151,6 +151,9 @@ struct Practice {
     /// once (see [`Practice::drop_fallen_target`]).
     target_seen: Option<(usize, bool)>,
     cast: Option<SpellId>,
+    /// The unit `cast` goes at instead of the selection (input field 26,
+    /// rites): a rite names it, and the selection stays as it is.
+    cast_target: Option<usize>,
     /// The attack input of a class with a weapon (ADR 0125): engage the
     /// selected enemy on the next tick (a caster's attack input is a
     /// `cast` of its basic spell).
@@ -247,6 +250,7 @@ impl Practice {
             selected: None,
             target_seen: None,
             cast: None,
+            cast_target: None,
             attack: false,
             cast_at: None,
             aim: aiming::Aim::default(),
@@ -986,6 +990,7 @@ fn read_controls(
         }
         practice.selected = None;
         practice.cast = None;
+        practice.cast_target = None;
         practice.attack = false;
         practice.cast_at = None;
         practice.aim.end();
@@ -1138,7 +1143,12 @@ fn update_aim(
     };
     if let Some(spell) = input.cast.or(basic) {
         match practice.aim.press(spell, input.ground_at_cursor) {
-            aiming::Press::Cast(spell) => practice.cast = Some(spell),
+            aiming::Press::Cast(spell) => {
+                practice.cast = Some(spell);
+                // Only the page's own cast names a unit (rites); the
+                // attack input's basic spell aims as usual.
+                practice.cast_target = input.cast_target.filter(|_| input.cast == Some(spell));
+            }
             aiming::Press::AtCursor(spell) => {
                 let point = hover.and_then(&floor_at);
                 cast_at_point(practice, spell, point);
@@ -1159,6 +1169,7 @@ fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position
         Some(point) => {
             practice.aim_confirmed = practice.aim.end();
             practice.cast = None;
+            practice.cast_target = None;
             practice.cast_at = Some((spell, point));
         }
         None => practice.feedback = NO_POINT_FEEDBACK,
@@ -1234,6 +1245,29 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
     practice.movement = Vec2::new(movement.x, movement.z);
 }
 
+/// The snapshot's tick and frame count, and the player's object up to its
+/// `"resources"` key: the local player (actor 0), with `inCombat` from
+/// the rules' combat timer (ADR 0112) for the page's rites.
+fn write_player_head_json(json: &mut String, arena: &Arena, frames: u32) {
+    use std::fmt::Write;
+    let player = &arena.fighters()[0];
+    let _ = write!(
+        json,
+        r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"inCombat":{},"resources":"#,
+        arena.tick(),
+        frames,
+        player.class.index(),
+        player.position.x,
+        player.position.z,
+        player.health,
+        primary_resource(player),
+        player.gcd_remaining,
+        player.lockouts.longest(),
+        lockout_school_json(player),
+        player.tempo.in_combat(),
+    );
+}
+
 fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -> Option<usize> {
     // A spell at the bond partner (ADR 0113) goes where the rules aim it,
     // whoever is selected.
@@ -1275,6 +1309,34 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
     }
 }
 
+/// Where a cast that names `actor` goes (input field 26, rites), the
+/// selection left alone: a spell at the bond partner, a self-only spell
+/// and a ground spell are aimed as [`resolve_cast_target`] aims them (the
+/// rules aim the first two; a ground spell is cast at a point), every
+/// other spell at exactly `actor`, whatever its side: the rules refuse a
+/// wrong one and the refusal is reported.
+fn resolve_explicit_target(arena: &Arena, spell: SpellId, actor: usize) -> Option<usize> {
+    let definition = spell.definition();
+    if definition.bond_partner
+        || matches!(
+            definition.target,
+            SpellTarget::SelfTarget | SpellTarget::NoTarget | SpellTarget::Ground
+        )
+    {
+        return resolve_cast_target(arena, spell, None);
+    }
+    Some(actor)
+}
+
+/// The unit this tick's cast press goes at: the one it names (rites), or
+/// as the selection aims it.
+fn cast_press_target(practice: &Practice, spell: SpellId, named: Option<usize>) -> Option<usize> {
+    match named {
+        Some(actor) => resolve_explicit_target(&practice.arena, spell, actor),
+        None => resolve_cast_target(&practice.arena, spell, practice.selected),
+    }
+}
+
 fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
     let now = net.now;
     if let Some(session) = net.session.as_mut() {
@@ -1285,8 +1347,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         if let Some(attack) = take_attack(&mut practice) {
             action = Some(attack);
         }
+        let named = practice.cast_target.take();
         if let Some(spell) = std::mem::take(&mut practice.cast) {
-            if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
+            if let Some(target) = cast_press_target(&practice, spell, named) {
                 action = Some(CastAction::Cast {
                     spell,
                     target: Some(target),
@@ -1338,8 +1401,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
     if let Some(attack) = take_attack(&mut practice) {
         input.action = Some(attack);
     }
+    let named = practice.cast_target.take();
     if let Some(spell) = std::mem::take(&mut practice.cast) {
-        if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
+        if let Some(target) = cast_press_target(&practice, spell, named) {
             input.action = Some(CastAction::Cast {
                 spell,
                 target: Some(target),
@@ -2565,20 +2629,7 @@ fn publish(
     json.push(']');
     // A hub world's pets too (ADR 0110 amended, 2026-12-15).
     write_summons_json(&mut json, &practice.arena, &tags);
-    let _ = write!(
-        json,
-        r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
-        practice.arena.tick(),
-        practice.frames,
-        player.class.index(),
-        player.position.x,
-        player.position.z,
-        player.health,
-        primary_resource(player),
-        player.gcd_remaining,
-        player.lockouts.longest(),
-        lockout_school_json(player),
-    );
+    write_player_head_json(&mut json, &practice.arena, practice.frames);
     write_resources_json(&mut json, player);
     json.push_str(r#","cast":"#);
     write_active_cast_json(&mut json, player.active_cast);
@@ -3410,6 +3461,9 @@ struct Input {
     /// A buff the player right-clicked off (field 25, ADR 0146): its
     /// spell; `None` from shells without the field.
     cancel_aura: Option<SpellId>,
+    /// The unit `cast` goes at instead of the selection (field 26, rites):
+    /// an actor index; `None` from shells without the field.
+    cast_target: Option<usize>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -3638,6 +3692,9 @@ mod platform {
                 .as_f64()
                 .filter(|n| n.fract() == 0.0 && *n >= 1.0)
                 .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
+            // Field 26: the unit a cast goes at (rites); -1 or missing:
+            // the selection.
+            cast_target: super::cast_target_field(a.get(26).as_f64()),
         }
     }
     /// A right-click on a unit's body (ADR 0146): the page interacts
@@ -3657,6 +3714,15 @@ fn practice_class_field(value: Option<f64>) -> Option<Class> {
     value
         .filter(|n| n.fract() == 0.0 && *n >= 1.0 && *n <= f64::from(u8::MAX))
         .and_then(|n| Class::from_index(n as u8 - 1))
+}
+
+/// Input field 26 (rites): the actor a cast goes at; anything else
+/// (-1, missing, fractional, past the last actor) is none.
+#[cfg(any(target_arch = "wasm32", test))]
+fn cast_target_field(value: Option<f64>) -> Option<usize> {
+    value
+        .filter(|n| n.is_finite() && n.fract() == 0.0 && *n >= 0.0 && *n < MAX_ACTORS as f64)
+        .map(|n| n as usize)
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -6339,6 +6405,144 @@ mod tests {
         assert!(cam.position.x.abs() <= limit_x + 1e-4);
         assert!(cam.position.z.abs() <= limit_z + 1e-4);
         assert!(cam.position.y >= 1.0 && cam.position.y <= max_y + 1e-4);
+    }
+
+    /// A 2v2 practice (actors 0 and 2 the player's side) with enemy 3
+    /// moved close (in range) in front of the player and enemy 1 left far away.
+    fn rites_practice() -> Practice {
+        let mut practice = Practice::new(&arena_map::colosseum(), 2);
+        let mut fighters = practice.arena.fighters().to_vec();
+        let (player, far) = (fighters[0].position, fighters[1].position);
+        fighters[3].position = Position {
+            x: player.x + (far.x - player.x) / 20,
+            z: player.z + (far.z - player.z) / 20,
+        };
+        practice.arena =
+            Arena::restore(practice.arena.layout().clone(), 1, fighters, None).unwrap();
+        practice.selected = Some(1);
+        practice
+    }
+
+    fn cast_once(practice: Practice, spell: &str, named: Option<usize>) -> App {
+        let mut app = App::new();
+        app.insert_resource(practice)
+            .init_resource::<Net>()
+            .add_systems(FixedUpdate, simulate);
+        let mut input = Input {
+            cast: Some(SpellId::named(spell)),
+            cast_target: named,
+            ..default()
+        };
+        update_aim(
+            &mut app.world_mut().resource_mut::<Practice>(),
+            &mut input,
+            |_| None,
+            None,
+        );
+        app.world_mut().run_schedule(FixedUpdate);
+        app
+    }
+
+    #[test]
+    fn input_field_26_names_an_actor_or_nothing() {
+        assert_eq!(cast_target_field(Some(3.0)), Some(3));
+        assert_eq!(cast_target_field(Some(0.0)), Some(0));
+        // Older shells, none, and nonsense: the selection.
+        assert_eq!(cast_target_field(None), None);
+        assert_eq!(cast_target_field(Some(-1.0)), None);
+        assert_eq!(cast_target_field(Some(1.5)), None);
+        assert_eq!(cast_target_field(Some(f64::NAN)), None);
+        assert_eq!(cast_target_field(Some(MAX_ACTORS as f64)), None);
+    }
+
+    #[test]
+    fn a_named_cast_goes_at_its_unit_but_self_bond_and_ground_spells_aim_as_usual() {
+        let practice = rites_practice();
+        let arena = &practice.arena;
+        let named =
+            |spell: &str, actor| resolve_explicit_target(arena, SpellId::named(spell), actor);
+        assert_eq!(named(PULSE, 3), Some(3));
+        assert_eq!(named("mend", 2), Some(2));
+        // A friendly spell at an enemy is sent as named: the rules refuse it.
+        assert_eq!(named("mend", 1), Some(1));
+        assert_eq!(named("quicken", 1), Some(0));
+        assert_eq!(named("test_ground_blast", 1), None);
+    }
+
+    #[test]
+    fn a_named_enemy_spell_overrides_the_selection_and_keeps_it() {
+        let app = cast_once(rites_practice(), "rift_bolt", Some(3));
+        let practice = app.world().resource::<Practice>();
+        let cast = practice.arena.fighters()[0].active_cast.expect("casting");
+        assert_eq!(cast.target, Some(3));
+        assert_eq!(practice.selected, Some(1));
+        assert_eq!(practice.cast_target, None, "drained with the cast");
+        // A unit that is not there: the rules refuse the cast, nothing breaks.
+        let app = cast_once(rites_practice(), PULSE, Some(MAX_ACTORS - 1));
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(practice.arena.fighters()[0].active_cast, None);
+        assert_eq!(practice.selected, Some(1));
+    }
+
+    #[test]
+    fn a_named_friendly_spell_overrides_the_selection_and_a_plain_one_aims_as_before() {
+        let app = cast_once(rites_practice(), "mend", Some(2));
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(
+            practice.arena.fighters()[0]
+                .active_cast
+                .map(|cast| cast.target),
+            Some(Some(2))
+        );
+        assert_eq!(practice.selected, Some(1));
+        // No field 26 (an older shell): an enemy selected, mend goes to
+        // the player as it always has.
+        let app = cast_once(rites_practice(), "mend", None);
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(
+            practice.arena.fighters()[0]
+                .active_cast
+                .map(|cast| cast.target),
+            Some(Some(0))
+        );
+        assert_eq!(practice.selected, Some(1));
+    }
+
+    #[test]
+    fn the_attack_input_and_a_ground_spell_never_take_the_named_unit() {
+        let mut practice = rites_practice();
+        let mut input = Input {
+            attack: true,
+            cast_target: Some(3),
+            ..default()
+        };
+        update_aim(&mut practice, &mut input, |_| None, None);
+        assert_eq!(practice.cast_target, None);
+        let mut practice = ground_practice();
+        let blast = SpellId::named("test_ground_blast");
+        let mut input = Input {
+            cast: Some(blast),
+            cast_target: Some(1),
+            ..default()
+        };
+        update_aim(&mut practice, &mut input, |_| None, None);
+        assert_eq!(practice.aim.spell(), Some(blast));
+        assert_eq!((practice.cast, practice.cast_target), (None, None));
+    }
+
+    #[test]
+    fn the_snapshot_says_whether_the_player_is_in_combat() {
+        let head = |practice: &Practice| {
+            let mut json = String::new();
+            write_player_head_json(&mut json, &practice.arena, practice.frames);
+            json
+        };
+        let practice = rites_practice();
+        assert!(head(&practice).contains(r#""inCombat":false,"#));
+        let app = cast_once(practice, PULSE, Some(3));
+        let practice = app.world().resource::<Practice>();
+        assert!(practice.arena.fighters()[3].health < practice.arena.fighters()[3].max_health());
+        assert!(head(practice).contains(r#""inCombat":true,"#));
     }
 }
 #[cfg(not(target_arch = "wasm32"))]

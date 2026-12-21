@@ -8,8 +8,11 @@ import {
   MAX_BARS,
   MAX_SLOTS,
   offerAbilities,
+  slotEmpty,
   type Bar,
+  type Slot,
 } from "../action-bars/model";
+import { MAX_RITE_NAME, MAX_RITE_TEXT, MAX_RITES, type SavedRite } from "../rites/types";
 import { CLASSES, DEFAULT_CLASS } from "../../generated/spells.js";
 import { classById, kitOf } from "../classes";
 import {
@@ -124,6 +127,9 @@ export type Config = {
    * added to the game later are placed once (`offerAbilities`), and stay
    * off the bars if the player then removes them. */
   offeredSpells: AbilityId[];
+  /** The player's rites (the game's macros), per profile and shared by
+   * every class's bars: a slot holding one names its `id`. */
+  rites: SavedRite[];
 };
 /** Which names stand over characters' heads (ADR 0151). */
 export type UnitNamePreferences = {
@@ -222,6 +228,7 @@ export function defaultConfig(): Config {
     cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
     layoutGrid: { ...DEFAULT_LAYOUT_GRID },
     offeredSpells: [...ABILITY_IDS],
+    rites: [],
   };
 }
 export function initial(): Preferences {
@@ -274,9 +281,45 @@ function cleanLayout(v: unknown, d: Layout): Layout {
   if (d.portrait !== undefined) l.portrait = bool(r.portrait, d.portrait);
   return l;
 }
+/** A saved rite's id: `rite-` and up to 40 lower case letters, digits
+ * and hyphens. */
+export const RITE_ID = /^rite-[a-z0-9-]{1,40}$/;
+/** A fresh rite id, unlike any of `existing`. */
+export function newRiteId(existing: readonly string[]): string {
+  const taken = new Set(existing);
+  for (;;) {
+    const id = `rite-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    if (!taken.has(id)) return id;
+  }
+}
+/** A rite's name as saved: trimmed, at most `MAX_RITE_NAME` characters,
+ * "Rite" when empty. */
+export function cleanRiteName(name: unknown): string {
+  const trimmed = typeof name === "string" ? name.trim().slice(0, MAX_RITE_NAME).trim() : "";
+  return trimmed || "Rite";
+}
+/** A rite's text as saved: at most `MAX_RITE_TEXT` characters. */
+export function cleanRiteText(text: unknown): string {
+  return typeof text === "string" ? text.slice(0, MAX_RITE_TEXT) : "";
+}
+/** Saved rites, checked: at most `MAX_RITES`, ids well formed and unique. */
+function cleanRites(raw: unknown): SavedRite[] {
+  const rites: SavedRite[] = [];
+  const used = new Set<string>();
+  if (Array.isArray(raw))
+    for (const rawRite of raw) {
+      if (rites.length >= MAX_RITES) break;
+      const r = record(rawRite);
+      if (typeof r.id !== "string" || !RITE_ID.test(r.id) || used.has(r.id)) continue;
+      used.add(r.id);
+      rites.push({ id: r.id, name: cleanRiteName(r.name), text: cleanRiteText(r.text) });
+    }
+  return rites;
+}
 /** Saved action bars, checked: at most `MAX_BARS` bars of at most
- * `MAX_SLOTS` slots, ids unique, unknown abilities emptied. */
-function cleanBars(raw: unknown): Bar[] {
+ * `MAX_SLOTS` slots, ids unique, unknown abilities emptied, a rite kept
+ * only when `rites` holds it (it then takes the slot alone). */
+function cleanBars(raw: unknown, rites: ReadonlySet<string>): Bar[] {
   const used = new Set<string>();
   const bars: Bar[] = [];
   if (Array.isArray(raw))
@@ -292,6 +335,8 @@ function cleanBars(raw: unknown): Bar[] {
             sid = id(s.id);
           if (!sid || used.has(sid)) return [];
           used.add(sid);
+          if (typeof s.rite === "string" && rites.has(s.rite))
+            return [{ id: sid, ability: null, rite: s.rite } satisfies Slot];
           return [{ id: sid, ability: isAbilityId(s.ability) ? s.ability : null }];
         });
       if (!slots.length) {
@@ -333,9 +378,9 @@ function slotActions(bars: Bar[]) {
   return bars.flatMap((bar) => bar.slots.map((slot) => `slot:${slot.id}`));
 }
 /** Another class's saved bars and slot keys, checked; `null` without bars. */
-function cleanClassBars(raw: unknown): ClassBars | null {
+function cleanClassBars(raw: unknown, rites: ReadonlySet<string>): ClassBars | null {
   const r = record(raw);
-  const bars = cleanBars(r.bars);
+  const bars = cleanBars(r.bars, rites);
   if (!bars.length) return null;
   const saved = record(r.slots);
   const seen: Chord[] = [];
@@ -376,7 +421,10 @@ export function barsSetUpFor(bars: Bar[]): string {
 export function validateConfig(value: unknown): Config {
   const r = record(value),
     d = defaultConfig();
-  const bars = cleanBars(r.bars);
+  // Rites before bars: a slot keeps only a rite the profile has.
+  const rites = cleanRites(r.rites);
+  const riteIds = new Set(rites.map((rite) => rite.id));
+  const bars = cleanBars(r.bars, riteIds);
   let safeBars = bars.length ? bars : d.bars;
   const bindings = defaults(safeBars);
   const rawBindings = { ...record(r.bindings) };
@@ -394,7 +442,7 @@ export function validateConfig(value: unknown): Config {
     firstBar &&
     firstBar.slots.length >= 4 &&
     firstBar.slots[0].ability === "pulse" &&
-    firstBar.slots.slice(1, 4).every((slot) => slot.ability === null)
+    firstBar.slots.slice(1, 4).every(slotEmpty)
   ) {
     const taken = (candidate: Chord | null) =>
       !!candidate &&
@@ -405,7 +453,7 @@ export function validateConfig(value: unknown): Config {
       // Slots 2-4 are empty (checked above); one past them (Break Free's
       // slot 5) is filled only if it is there and empty, never overwritten.
       const slot = firstBar.slots[i];
-      if (!slot || slot.ability !== null) continue;
+      if (!slot || !slotEmpty(slot)) continue;
       slot.ability = KIT_ABILITIES[i];
       const action = `slot:${firstBar.slots[i].id}`;
       const existing = rawBindings[action];
@@ -432,7 +480,7 @@ export function validateConfig(value: unknown): Config {
   for (const [index, ability] of KIT_ABILITIES.entries()) {
     if (!EVERY_CLASS_ABILITIES.includes(ability) || offered.includes(ability)) continue;
     const home = safeBars[0]?.slots[index];
-    if (!placed.has(ability) && home && home.ability === null) home.ability = ability;
+    if (!placed.has(ability) && home && slotEmpty(home)) home.ability = ability;
   }
   safeBars = offerAbilities(safeBars, offered);
   for (const action of actionList(safeBars)) bindings[action] ??= [null, null];
@@ -444,6 +492,8 @@ export function validateConfig(value: unknown): Config {
     "previousTarget",
     "inventory",
     "character",
+    "rites",
+    "clearFocus",
     "combatLog",
     "deathRecap",
     "toggleMute",
@@ -514,7 +564,7 @@ export function validateConfig(value: unknown): Config {
   const classBars: Record<string, ClassBars> = {};
   for (const [classId, raw] of Object.entries(record(r.classBars))) {
     if (classId === barsClass || !classById(classId)) continue;
-    const saved = cleanClassBars(raw);
+    const saved = cleanClassBars(raw, riteIds);
     if (saved) classBars[classId] = saved;
   }
   return {
@@ -607,6 +657,7 @@ export function validateConfig(value: unknown): Config {
         ) * GRID_SIZE.step,
     },
     offeredSpells: [...ABILITY_IDS],
+    rites,
   };
 }
 export function parsePreferences(text: string): Preferences {
@@ -703,7 +754,7 @@ export function barsForClass(current: readonly Bar[], classId: string): Bar[] {
   const bars: Bar[] = current.map((bar) => ({
     ...bar,
     layout: { ...bar.layout },
-    slots: bar.slots.map((slot) => ({ ...slot, ability: null })),
+    slots: bar.slots.map(({ rite: _rite, ...slot }) => ({ ...slot, ability: null })),
   }));
   const taken = new Set(bars.flatMap((bar) => [bar.id, ...bar.slots.map((slot) => slot.id)]));
   const clashes = (barId: string) =>

@@ -35,6 +35,14 @@ export function installFocusPolicy(
   }
 
   const deferRestore = () => queueMicrotask(restore);
+  // A blur's microtask runs before the browser moves focus to what was
+  // clicked, while the page itself holds focus: a click into a text field
+  // in a window that leaves keys with the game (the Rites window) would be
+  // sent straight back to the canvas. Where focus is going decides.
+  const leaving = (e: FocusEvent) => {
+    const next = e.relatedTarget instanceof Element ? e.relatedTarget : null;
+    if (!needsKeyboard(next)) deferRestore();
+  };
   document.addEventListener(
     "focusin",
     () => {
@@ -44,7 +52,7 @@ export function installFocusPolicy(
     },
     { signal },
   );
-  document.addEventListener("focusout", deferRestore, { signal });
+  document.addEventListener("focusout", leaving, { signal });
   document.addEventListener(
     "pointerdown",
     () => {
@@ -53,7 +61,7 @@ export function installFocusPolicy(
     { signal },
   );
   document.addEventListener("click", deferRestore, { signal });
-  canvas.addEventListener("blur", deferRestore, { signal });
+  canvas.addEventListener("blur", leaving, { signal });
   window.addEventListener("focus", deferRestore, { signal });
   document.addEventListener(
     "visibilitychange",
