@@ -13,7 +13,7 @@ use crate::{
     DecodeError, FighterScore, FighterState, MAX_EVENTS, MAX_MATCH_FIGHTERS, MAX_SERVER_FRAME,
     MAX_WORLD_FIGHTERS, Snapshot, TickEvent, WireAnchors, WireAreas, WireAuras, WireBufferedCast,
     WireCast, WireClass, WireDiminishing, WireLockouts, WireMotion, WireResources, WireResult,
-    WireRoster, WireTempo, valid_snapshot,
+    WireRoster, WireStats, WireTempo, valid_snapshot,
 };
 
 /// Bitmask flags for [`FighterDelta`]. Most frequently changing fields occupy
@@ -73,8 +73,10 @@ pub const MASK_HIDDEN_FLIP: u32 = 1 << 23;
 /// countdown (one opened, closed or began to flare; ADR 0117, protocol
 /// 38).
 pub const MASK_ANCHORS: u32 = 1 << 24;
+/// The stat points changed (ADR 0164, protocol 52).
+pub const MASK_STATS: u32 = 1 << 25;
 /// Every bit a mask may set.
-const MASK_ALL: u32 = (MASK_ANCHORS << 1) - 1;
+const MASK_ALL: u32 = (MASK_STATS << 1) - 1;
 
 /// Per-field change counters accumulated across consecutive snapshots.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -154,6 +156,7 @@ pub struct FighterDelta {
     pub tempo: WireTempo,
     pub unit: Option<crate::WireUnit>,
     pub anchors: WireAnchors,
+    pub stats: WireStats,
 }
 
 /// Lossless delta for one [`Snapshot`] relative to a prior snapshot.
@@ -498,6 +501,10 @@ impl SnapshotDelta {
                 d.mask |= MASK_ANCHORS;
                 d.anchors = c.anchors.clone();
             }
+            if c.stats != p.stats {
+                d.mask |= MASK_STATS;
+                d.stats = c.stats;
+            }
             if c.connected != p.connected {
                 d.mask |= MASK_CONNECTED_FLIP;
                 counts.connected_changed += 1;
@@ -615,6 +622,9 @@ impl SnapshotDelta {
             if f.mask & MASK_ANCHORS != 0 {
                 out = postcard::to_extend(&f.anchors, out).expect("anchors encode");
             }
+            if f.mask & MASK_STATS != 0 {
+                out = postcard::to_extend(&f.stats, out).expect("stats encode");
+            }
         }
         postcard::to_extend(&self.events, out).expect("events encode")
     }
@@ -704,6 +714,9 @@ impl SnapshotDelta {
             if f.mask & MASK_ANCHORS != 0 {
                 total += postcard_len(&f.anchors);
             }
+            if f.mask & MASK_STATS != 0 {
+                total += postcard_len(&f.stats);
+            }
         }
         let events_bytes = postcard_len(&self.events);
         total += events_bytes;
@@ -778,7 +791,7 @@ impl SnapshotDelta {
             let (mask, next) =
                 postcard::take_from_bytes::<u32>(rest).map_err(|_| DecodeError::Malformed)?;
             rest = next;
-            // Every bit up to `MASK_ANCHORS` names a field; a higher one is
+            // Every bit up to `MASK_STATS` names a field; a higher one is
             // not a mask this protocol writes.
             if mask & !MASK_ALL != 0 {
                 return Err(DecodeError::Malformed);
@@ -948,6 +961,12 @@ impl SnapshotDelta {
                     .map_err(|_| DecodeError::Malformed)?;
                 rest = next;
                 f.anchors = anchors;
+            }
+            if mask & MASK_STATS != 0 {
+                let (stats, next) = postcard::take_from_bytes::<WireStats>(rest)
+                    .map_err(|_| DecodeError::Malformed)?;
+                rest = next;
+                f.stats = stats;
             }
             if mask & MASK_CONNECTED_FLIP != 0 {
                 f.connected = !f.connected;
@@ -1754,7 +1773,7 @@ mod tests {
 
         // A mask bit no field names.
         let (mut delta, _) = SnapshotDelta::from_pair(&prev, &again).unwrap();
-        delta.fighters[0].mask |= MASK_ANCHORS << 1;
+        delta.fighters[0].mask |= MASK_STATS << 1;
         assert_eq!(
             SnapshotDelta::apply(&prev, &delta.encode()),
             Err(DecodeError::Malformed)

@@ -74,6 +74,7 @@ impl Client {
             ticket,
             appearance: None,
             class: None,
+            stats: None,
         };
         sink.send(Message::binary(hello.encode())).await.unwrap();
         Self { sink, inbox }

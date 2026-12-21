@@ -50,6 +50,19 @@ chance_percent = 24
 # A critical strike deals this percentage of the normal damage.
 damage_percent = 150
 
+# Stat points (ADR 0164): every player spreads the same `points` over cast
+# speed, critical strikes and defense; a build is a sidegrade, never power.
+# The numbers are permille per point (10 is 1%), so all 30 points give 15%
+# faster casts, 30% critical strikes or 15% less damage taken.
+# proposed, user to tune
+[stats]
+points = 30
+cast_speed_permille = 5
+crit_permille = 10
+defense_permille = 5
+# The build of a player who has not chosen one.
+default_build = { cast_speed = 10, crit = 10, defense = 10 }
+
 # Resilience (ADR 0098): off, as it has always been in matches. When
 # enabled, each direct damage effect of a spell rolls as for crits.
 [resilience]

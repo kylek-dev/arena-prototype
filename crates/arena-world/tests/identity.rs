@@ -1692,6 +1692,7 @@ async fn enter_world((server, ticket): &(String, String)) -> Socket {
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
         class: None,
+        stats: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     socket

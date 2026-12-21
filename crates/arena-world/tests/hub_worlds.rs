@@ -109,6 +109,7 @@ async fn enter(server: &str, ticket: &str) -> WorldSocket {
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
         class: None,
+        stats: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     socket
@@ -548,6 +549,7 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
         ticket: from_hex(&ticket).unwrap(),
         appearance: None,
         class: Some(WireClass(Class::Nightblade)),
+        stats: None,
     };
     world.send(Message::binary(hello.encode())).await.unwrap();
     let ServerMessage::Welcome(welcome) = next_world(&mut world).await else {
@@ -605,6 +607,7 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
             ticket: from_hex(&ticket).unwrap(),
             appearance: None,
             class: Some(WireClass(refused)),
+            stats: None,
         };
         world.send(Message::binary(hello.encode())).await.unwrap();
         assert_eq!(

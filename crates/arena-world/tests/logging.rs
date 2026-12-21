@@ -70,6 +70,7 @@ fn hello(ticket: &str) -> Message {
             ticket: from_hex(ticket).unwrap(),
             appearance: None,
             class: None,
+            stats: None,
         }
         .encode(),
     )

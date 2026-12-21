@@ -146,6 +146,9 @@ pub struct CombatRules {
     pub haste: HasteRules,
     pub modifier_limits: ModifierLimits,
     pub crit: CritRules,
+    /// Stat points (ADR 0164). Default none: no points to spend.
+    #[serde(default)]
+    pub stats: StatRules,
     pub resilience: ResilienceRules,
     pub diminishing_returns: DiminishingReturns,
     /// How each crowd control category behaves unless an ability says
@@ -436,6 +439,23 @@ pub struct CritRules {
     pub chance_percent: u32,
     /// A critical strike deals this percentage of the normal damage.
     pub damage_percent: u32,
+}
+
+/// Stat points (ADR 0164): the budget every player spreads over cast speed,
+/// critical strikes and defense, and what one point of each gives.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatRules {
+    /// Points every player may spend, whatever their class.
+    pub points: u32,
+    /// The build of a player who chose none.
+    pub default_build: crate::stats::StatPoints,
+    /// Faster casts and global cooldown per point, in permille.
+    pub cast_speed_permille: u32,
+    /// Critical strike chance per point, in permille.
+    pub crit_permille: u32,
+    /// Less damage taken per point, in permille.
+    pub defense_permille: u32,
 }
 
 /// Resilience (ADR 0098): off unless `enabled`.
@@ -3744,6 +3764,33 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         "crit.chance_percent",
         errors,
     );
+    let stats = &rules.stats;
+    // A build is one byte a stat on the wire.
+    check_range(stats.points, 0, 255, path, "stats.points", errors);
+    for (field, per_point, most) in [
+        (
+            "stats.cast_speed_permille",
+            stats.cast_speed_permille,
+            1_000,
+        ),
+        ("stats.crit_permille", stats.crit_permille, 1_000),
+        // Every point in defense still leaves some damage.
+        ("stats.defense_permille", stats.defense_permille, 900),
+    ] {
+        let all = per_point.saturating_mul(stats.points);
+        if all > most {
+            errors.push(format!(
+                "{path}: `{field}` is {per_point}: every point in it gives {all}, more than {most}"
+            ));
+        }
+    }
+    if !stats.default_build.is_valid_under(rules) {
+        errors.push(format!(
+            "{path}: `stats.default_build` spends {} of {} points",
+            stats.default_build.total(),
+            stats.points
+        ));
+    }
     check_range(
         u32::from(rules.resilience.reduction_percent),
         0,

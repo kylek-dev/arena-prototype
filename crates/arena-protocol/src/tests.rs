@@ -58,18 +58,21 @@ fn client_samples() -> Vec<ClientMessage> {
             ticket: vec![7; MAX_TICKET],
             appearance: None,
             class: None,
+            stats: None,
         },
         ClientMessage::Hello {
             protocol: PROTOCOL_VERSION,
             ticket: vec![7; 64],
             appearance: Some(Box::new(sample_appearance())),
             class: None,
+            stats: None,
         },
         ClientMessage::Hello {
             protocol: 0,
             ticket: Vec::new(),
             appearance: None,
             class: None,
+            stats: None,
         },
         ClientMessage::Input(input(u32::MAX)),
         ClientMessage::Input(InputFrame {
@@ -1232,7 +1235,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 51);
+    assert_eq!(PROTOCOL_VERSION, 52);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1275,6 +1278,7 @@ fn the_wire_layout_is_pinned() {
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: None,
+            stats: None,
         }
         .encode(),
         [0, 45, 2, 0xAB, 0xCD, 0, 0]
@@ -1287,6 +1291,7 @@ fn the_wire_layout_is_pinned() {
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: Some(WireClass(Class::Gladiator)),
+            stats: None,
         }
         .encode(),
         [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
@@ -1343,6 +1348,7 @@ fn the_wire_layout_is_pinned() {
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact.clone())),
             class: None,
+            stats: None,
         }
         .encode(),
         [
@@ -1368,6 +1374,7 @@ fn the_wire_layout_is_pinned() {
         ticket: vec![0xAB, 0xCD],
         appearance: Some(Box::new(compact.clone())),
         class: None,
+        stats: None,
     }
     .encode();
     let mut set_look = vec![4];
@@ -2294,6 +2301,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         ticket: vec![0; MAX_TICKET + 1],
         appearance: None,
         class: None,
+        stats: None,
     };
     assert_eq!(
         ClientMessage::decode(&long.encode()),
@@ -2356,6 +2364,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             ticket: vec![1, 2],
             appearance: Some(Box::new(bad.clone())),
             class: None,
+            stats: None,
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
@@ -2393,6 +2402,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             ..sample_appearance()
         })),
         class: None,
+        stats: None,
     };
     assert_eq!(
         ClientMessage::decode(&huge_hello.encode()),
@@ -2418,6 +2428,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             ticket: vec![1, 2],
             appearance: Some(Box::new(bad_pair)),
             class: None,
+            stats: None,
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
@@ -2631,6 +2642,7 @@ fn a_hello_reveals_its_version_even_from_a_future_client() {
         ticket: vec![1, 2, 3],
         appearance: None,
         class: None,
+        stats: None,
     };
     assert_eq!(
         peek_hello_protocol(&current.encode()),

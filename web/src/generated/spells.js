@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "7e1e8af41234865d";
+export const DATA_VERSION = "e761b46089a970b4";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -20,6 +20,16 @@ export const DEFAULT_RESOURCES = [
   { id: "Mana", max: 100, start: 100 },
   { id: "Toxicity", max: 100, start: 0 },
 ];
+
+/** Stat points (ADR 0164): the budget every player spreads, what a point of each gives in permille, and the build of a player who chose none. */
+export const STAT_RULES = {
+  points: 30,
+  castSpeedPermille: 5,
+  critPermille: 10,
+  defensePermille: 5,
+  critDamagePercent: 150,
+  defaultBuild: { castSpeed: 10, crit: 10, defense: 10 },
+};
 
 /** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */
 export const CLASSES = [

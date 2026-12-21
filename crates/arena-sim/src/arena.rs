@@ -468,6 +468,8 @@ pub struct Combatant {
     /// cooldowns and units fired on, free casts spent, refunds waiting on
     /// a kill, capped gains this second. Hashed, never in a snapshot.
     pub ledger: crate::procs::Ledger,
+    /// Its player's stat points (ADR 0164): none for a summon or a dummy.
+    pub stats: crate::stats::StatPoints,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -503,6 +505,7 @@ impl Combatant {
             tempo: Tempo::start(class),
             unit: None,
             ledger: crate::procs::Ledger::default(),
+            stats: crate::stats::StatPoints::NONE,
         }
     }
 
@@ -834,6 +837,7 @@ impl Combatant {
         // A seat plays only a playable class (ADR 0095).
         if !class_kit(self.class).playable
             || self.health > self.max_health()
+            || !self.stats.is_valid()
             || !self.resources.is_valid(self.class)
             || !self.tempo.is_valid(self.class)
         {
@@ -2051,6 +2055,23 @@ impl Arena {
         self.fighters[actor] = Combatant::of_class(class, position, facing);
         self.position_history.reset_actor(actor, position);
         Some(events)
+    }
+
+    /// Gives the player in `actor`'s seat the build `stats` (ADR 0164): when
+    /// a match is seated, or at any time in a hub world. The fighter keeps
+    /// everything else, a cast in progress included. `false` (and no
+    /// change) for a build over the budget or a seat without a player, and
+    /// for a match whose first tick has run. Call between ticks.
+    pub fn set_stats(&mut self, actor: usize, stats: crate::stats::StatPoints) -> bool {
+        let player = match self.rules {
+            Rules::Match => self.tick == 0 && actor < self.fighters.len(),
+            Rules::Hub => self.slots.get(actor).map(|slot| slot.occupant) == Some(Occupant::Player),
+        };
+        if !player || self.fighters[actor].unit.is_some() || !stats.is_valid() {
+            return false;
+        }
+        self.fighters[actor].stats = stats;
+        true
     }
 
     /// Ends whatever `caster` has aimed at `target` in this hub world: a
@@ -7005,6 +7026,11 @@ impl Arena {
                     }
                 }
             }
+            // Stat points (ADR 0164), only when there are some, likewise.
+            if fighter.stats != crate::stats::StatPoints::NONE {
+                let stats = fighter.stats;
+                hash.write(&[0x57, stats.cast_speed, stats.crit, stats.defense]);
+            }
             // Telegraphs and zones (ADR 0102).
             hash.write(&[fighter.areas.len() as u8]);
             for area in &fighter.areas {
@@ -11425,6 +11451,7 @@ mod tests {
                     tempo: Tempo::IDLE,
                     unit: None,
                     ledger: crate::procs::Ledger::default(),
+                    stats: crate::stats::StatPoints::NONE,
                 },
                 Combatant {
                     class: Class::Test,
@@ -11496,6 +11523,7 @@ mod tests {
                     tempo: Tempo::IDLE,
                     unit: None,
                     ledger: crate::procs::Ledger::default(),
+                    stats: crate::stats::StatPoints::NONE,
                 },
             ],
             result: None,

@@ -112,6 +112,7 @@ impl Client {
             ticket,
             appearance: None,
             class: None,
+            stats: None,
         })
         .await;
     }
@@ -446,6 +447,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                     ticket: valid.clone(),
                     appearance: None,
                     class: None,
+                    stats: None,
                 }
                 .encode(),
             ),
@@ -503,6 +505,7 @@ fn hello(ticket: Vec<u8>) -> Vec<u8> {
         ticket,
         appearance: None,
         class: None,
+        stats: None,
     }
     .encode()
 }
@@ -1523,6 +1526,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
             ticket: from_hex(&created.tickets[0]).unwrap(),
             appearance: Some(Box::new(bad_look)),
             class: None,
+            stats: None,
         })
         .await;
     assert_eq!(bad_client.error().await, ErrorCode::Malformed);
@@ -1534,6 +1538,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: Some(Box::new(look_a.clone())),
         class: None,
+        stats: None,
     })
     .await;
     assert!(matches!(a.next().await, Some(ServerMessage::Welcome(_))));
@@ -1550,6 +1555,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         ticket: from_hex(&created.tickets[1]).unwrap(),
         appearance: Some(Box::new(look_b.clone())),
         class: None,
+        stats: None,
     })
     .await;
     assert!(matches!(b.next().await, Some(ServerMessage::Welcome(_))));
@@ -1578,6 +1584,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: Some(Box::new(swapped)),
         class: None,
+        stats: None,
     })
     .await;
     assert!(matches!(a2.next().await, Some(ServerMessage::Welcome(_))));
@@ -2012,6 +2019,7 @@ async fn a_refresh_mid_match_gets_the_same_fighter_back_with_its_cooldowns() {
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: None,
         class: Some(WireClass(Class::Nightblade)),
+        stats: None,
     })
     .await;
     let Some(ServerMessage::Welcome(welcome)) = page.next().await else {

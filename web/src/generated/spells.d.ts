@@ -1121,6 +1121,18 @@ export declare const PLAYER_DEFAULT_CLASS: string;
 export declare const MAX_AMOUNT: number;
 export declare const DEFAULT_HEALTH: number;
 export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
+export declare const STAT_RULES: {
+  readonly points: number;
+  readonly castSpeedPermille: number;
+  readonly critPermille: number;
+  readonly defensePermille: number;
+  readonly critDamagePercent: number;
+  readonly defaultBuild: {
+    readonly castSpeed: number;
+    readonly crit: number;
+    readonly defense: number;
+  };
+};
 export declare const CLASSES: readonly ClassRow[];
 export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];

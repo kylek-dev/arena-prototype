@@ -26,6 +26,7 @@ use arena_sim::diminishing::{DR_KINDS, Diminishing, DrEntry, DrKind};
 use arena_sim::resources::{Beat, Tempo};
 use arena_sim::schools::{Lockouts, School};
 use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
+use arena_sim::stats::StatPoints;
 use arena_sim::zones::{GroundArea, MAX_FIGHTER_AREAS, Stage};
 use serde::{Deserialize, Serialize};
 
@@ -246,7 +247,11 @@ use serde::{Deserialize, Serialize};
 ///     matches), `ClientMessage::Restyle` (variant 5, a fresh hub ticket
 ///     whose cosmetics a hub world relays at once), and larger limits:
 ///     `MAX_TICKET` 1,280 bytes and `MAX_CLIENT_FRAME` 2 KiB.
-pub const PROTOCOL_VERSION: u16 = 51;
+/// 52: stat points (ADR 0164): `Hello.stats` (an `Option<WireStats>`,
+///     last), `ClientMessage::SetStats` (variant 6), which a hub world
+///     applies and a match ignores, and `FighterState.stats` (after
+///     `anchors`; delta mask bit 25).
+pub const PROTOCOL_VERSION: u16 = 52;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -583,7 +588,10 @@ pub const PROTOCOL_VERSION: u16 = 51;
 ///    in its own stealth ends it once it has lasted the toggle's
 ///    `after_ms` (refused `Cooldown` sooner), then waits the toggle's
 ///    cooldown instead of its own.
-pub const RULES_VERSION: u32 = 59;
+/// 60: stat points (ADR 0164) quicken casts and the global cooldown, strike
+///     critically and lessen damage taken; a fighter without points plays
+///     as before.
+pub const RULES_VERSION: u32 = 60;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -709,6 +717,10 @@ pub enum ClientMessage {
         /// as it, and refuses a class it does not offer with
         /// `ClassNotOffered` (protocol 44); a match ignores it.
         class: Option<WireClass>,
+        /// The build the player chose (ADR 0164): a hub world seats them
+        /// with it, none being the default build; a match plays the build
+        /// its ticket names and ignores it.
+        stats: Option<WireStats>,
     },
     Input(InputFrame),
     Ping {
@@ -738,6 +750,11 @@ pub enum ClientMessage {
     /// ignores it (cosmetics stay as the seat joined).
     Restyle {
         ticket: Vec<u8>,
+    },
+    /// The build this player changed to (protocol 52, ADR 0164): a hub
+    /// world applies it; a match ignores it.
+    SetStats {
+        stats: WireStats,
     },
 }
 
@@ -1703,6 +1720,32 @@ impl<'de> Deserialize<'de> for WireClass {
     }
 }
 
+/// A build on the wire (ADR 0164): cast speed, critical strike and defense
+/// points, one byte each. Decoding refuses one over the budget.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireStats(pub StatPoints);
+
+impl Serialize for WireStats {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (self.0.cast_speed, self.0.crit, self.0.defense).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for WireStats {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (cast_speed, crit, defense) = <(u8, u8, u8)>::deserialize(deserializer)?;
+        let stats = StatPoints {
+            cast_speed,
+            crit,
+            defense,
+        };
+        if !stats.is_valid() {
+            return Err(serde::de::Error::custom("stat points over the budget"));
+        }
+        Ok(Self(stats))
+    }
+}
+
 /// A fighter's resources on the wire (ADR 0094): a sequence of at most
 /// [`MAX_RESOURCES`] varint values, one per resource of the fighter's class in
 /// the class file's order. Decoding refuses longer lists; whether the count
@@ -2413,6 +2456,8 @@ pub struct FighterState {
     /// The fighter's ground anchors (ADR 0117, protocol 38), sent to
     /// everyone, its hidden form included.
     pub anchors: WireAnchors,
+    /// The player's stat points (ADR 0164, protocol 52), sent to everyone.
+    pub stats: WireStats,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -2458,6 +2503,7 @@ impl FighterState {
             unit: self.unit.map(WireUnit::unit),
             // Never sent (ADR 0114): a client remembers nothing.
             ledger: arena_sim::procs::Ledger::default(),
+            stats: self.stats.0,
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -2484,6 +2530,7 @@ impl FighterState {
             motion: fighter.motion.map(WireMotion::of),
             tempo: WireTempo(fighter.tempo),
             unit: fighter.unit.map(WireUnit::of),
+            stats: WireStats(fighter.stats),
             anchors: WireAnchors(fighter.anchors.clone()),
             connected,
             hidden: false,

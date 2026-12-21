@@ -1085,6 +1085,7 @@ pub fn read_hello(frame: &[u8]) -> Result<Hello, ErrorCode> {
             ticket,
             appearance,
             class,
+            stats: _,
         }) if protocol == PROTOCOL_VERSION => Ok((ticket, appearance.map(|look| *look), class)),
         Ok(ClientMessage::Hello { .. }) => Err(ErrorCode::VersionMismatch),
         Ok(_) => Err(ErrorCode::Malformed),
@@ -1381,6 +1382,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                             ticket: Vec::new(),
                             appearance: appearance.clone(),
                             class: *class,
+                            stats: None,
                         }
                         .to_debug_json()
                         .replacen("\"ticket\":[]", "\"ticket\":\"<redacted>\"", 1),
@@ -1446,6 +1448,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                             break;
                         }
                     }
+                    ClientMessage::SetStats { .. } => {}
                     // The player's cosmetics changed (ADR 0151): a fresh
                     // ticket from the door for this world and player shows
                     // the ones it signs to everyone there. Anything else
@@ -1707,6 +1710,7 @@ mod tests {
                 ticket: vec![1, 2],
                 appearance: None,
                 class: None,
+                stats: None,
             }
             .encode()
         };

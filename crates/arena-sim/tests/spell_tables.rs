@@ -1467,6 +1467,20 @@ fn table(data: &CombatData) -> String {
         out.push_str(&resource_row("  ", resource));
     }
     out.push_str("];\n\n");
+    let rules = data.rules();
+    let stats = &rules.stats;
+    let _ = writeln!(
+        out,
+        "/** Stat points (ADR 0164): the budget every player spreads, what a point of each gives in permille, and the build of a player who chose none. */\nexport const STAT_RULES = {{\n  points: {},\n  castSpeedPermille: {},\n  critPermille: {},\n  defensePermille: {},\n  critDamagePercent: {},\n  defaultBuild: {{ castSpeed: {}, crit: {}, defense: {} }},\n}};\n",
+        stats.points,
+        stats.cast_speed_permille,
+        stats.crit_permille,
+        stats.defense_permille,
+        rules.crit.damage_percent,
+        stats.default_build.cast_speed,
+        stats.default_build.crit,
+        stats.default_build.defense,
+    );
     out.push_str(
         "/** Every class, in wire order (`Class::ALL`): its numbers and its kit, the spell indices a fighter of the class may cast (ADR 0095). */\nexport const CLASSES = [\n",
     );
@@ -2441,6 +2455,18 @@ export declare const PLAYER_DEFAULT_CLASS: string;
 export declare const MAX_AMOUNT: number;
 export declare const DEFAULT_HEALTH: number;
 export declare const DEFAULT_RESOURCES: readonly ResourceRow[];
+export declare const STAT_RULES: {{
+  readonly points: number;
+  readonly castSpeedPermille: number;
+  readonly critPermille: number;
+  readonly defensePermille: number;
+  readonly critDamagePercent: number;
+  readonly defaultBuild: {{
+    readonly castSpeed: number;
+    readonly crit: number;
+    readonly defense: number;
+  }};
+}};
 export declare const CLASSES: readonly ClassRow[];
 export declare const SCHOOLS: readonly SchoolRow[];
 export declare const SPELLS: readonly SpellRow[];
