@@ -119,7 +119,6 @@ fn take(
     mut cameras: Query<&mut Transform, With<Offscreen>>,
     mut exit: MessageWriter<AppExit>,
     census: Census,
-    measures: Measures,
 ) {
     progress.frames += 1;
     if let Some(taken) = progress.taken {
@@ -160,7 +159,7 @@ fn take(
     // person reading the debug panel (ADR 0160).
     info!("draw counts: {}", census.json());
     // Each pass's GPU time and work, with ARENA_RENDER_DIAGNOSTICS (ADR 0161).
-    measures.log();
+    census.measures.log();
     let mut save = save_to_disk(shot.out.clone());
     commands
         .spawn(Screenshot::image(progress.target.clone()))
@@ -182,6 +181,7 @@ struct Census<'w, 's> {
     meshes: Query<'w, 's, (), With<Mesh3d>>,
     casters: Query<'w, 's, (), (With<Mesh3d>, Without<bevy::light::NotShadowCaster>)>,
     draws: Option<Res<'w, crate::render_counts::DrawCounts>>,
+    measures: Measures<'w>,
 }
 
 impl Census<'_, '_> {
