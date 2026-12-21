@@ -480,7 +480,7 @@ impl Predictor {
     /// Rebuilds from the server's state (`fighters` in server actor order,
     /// `actor` this player's seat, `ack` the last input it applied) and
     /// replays the inputs it has not applied yet. Active casts, held spells
-    /// and auras other than crowd control and movement speed are stripped
+    /// and auras other than crowd control, movement speed and stealth are stripped
     /// from the local prediction arena, and weapons do not swing in it, so
     /// timed cast completions, held casts firing, damage, kills, resources,
     /// the GCD and round endings are never client-predicted (ADR 0048,
@@ -549,8 +549,9 @@ impl Predictor {
 }
 
 /// What a movement replay keeps of a fighter (ADR 0048, ADR 0064): no cast
-/// in progress or held spell, and of its auras only crowd control and
-/// movement speed, which change how it moves. Damage and healing over time
+/// in progress or held spell, and of its auras only crowd control,
+/// movement speed and stealth (the Veil slows its walk), which change how it
+/// moves. Damage and healing over time
 /// and damage modifiers are left to the server, so a replay never pulses
 /// damage or predicts a kill. A channel that slows its caster's walk
 /// (ADR 0115) stays, and the replay only counts it down
@@ -573,7 +574,7 @@ fn strip_unpredicted(fighter: &mut Combatant) {
     fighter.auras.remove_where(|aura| {
         !matches!(
             aura.spec().map(|spec| spec.effect),
-            Some(AuraEffect::Control(_) | AuraEffect::MovementSpeed(_))
+            Some(AuraEffect::Control(_) | AuraEffect::MovementSpeed(_) | AuraEffect::Stealth(_))
         )
     });
 }
@@ -1210,6 +1211,42 @@ mod tests {
         assert_eq!(
             predictor.predicted().unwrap().position,
             Position { x: 0, z: 0 }
+        );
+    }
+
+    /// The Veil slows the walk on the server (`Auras::speed_percent`): a
+    /// replay that dropped it walked at full pace and was pulled back by
+    /// every snapshot (the user, 2026-12-20: "rubberbanding slightly").
+    #[test]
+    fn prediction_walks_at_the_veils_pace() {
+        use arena_sim::arena::Position;
+        use arena_sim::auras::{Aura, Auras};
+        use arena_sim::spells::SpellId;
+
+        let mut fighters = Arena::practice(layout(), 1).unwrap().fighters().to_vec();
+        fighters[0].position = Position { x: 0, z: 0 };
+        fighters[1].position = Position { x: 0, z: -3_000 };
+        fighters[0].auras = Auras::from_list(&[Aura {
+            spell: SpellId::named("draw_the_veil"),
+            effect: 0,
+            caster: 0,
+            remaining_ticks: 900,
+            // Stealth holds the duration it was put on with.
+            amount: 900,
+        }])
+        .unwrap();
+        let pace = fighters[0].speed_percent();
+        assert!(pace < 100, "the Veil slows: {pace}");
+        let mut predictor = Predictor::default();
+        predictor.reconcile(&layout(), 10, fighters, None, 0, 0);
+        for seq in 1..=2 {
+            predictor.apply(seq, walk(seq).1);
+        }
+        let predicted = predictor.predicted().unwrap();
+        assert_eq!(predicted.speed_percent(), pace, "the Veil is kept");
+        assert_eq!(
+            predicted.position.z,
+            -2 * (arena_sim::arena::MOVE_PER_TICK * pace / 100)
         );
     }
 
