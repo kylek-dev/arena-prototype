@@ -26,14 +26,14 @@ Effects and sounds are timed to the body, so a class that needs animations of it
 5. **Finish** as in step 8 of the skill.
 6. **Sounds**: the spell-sounds skill, last, because it times each sound to its film.
 7. **Put it where the user plays**: build the page the 8443 server serves, rebuild and restart the server if the rules changed, put films and one sound reel in the Review tab (`~/dev/pitborn-gen/command-center/review.json`).
-8. **One report**: what to look at first, what you are least sure of (spells that needed a third pass, sounds near the floor), credits spent, checks run and not run.
+8. **One report**: what to look at first, what you are least sure of (spells still *again* after two rounds, sounds near the floor), credits spent, checks run and not run.
 
 ## Stop and ask when
 
 - a look needs a change to a rule, number, timing or the protocol;
 - the credit cap would be passed;
 - something needs a new model, an animation not on the agreed list, or a paid tool;
-- two of the three hero spells fail three passes: the language is wrong, and the user should see it before 22 spells follow it.
+- two of the three hero spells are still *again* after two rounds: the language is wrong, and the user should see it before 22 spells follow it.
 
 ## The Nightblade
 

@@ -1,6 +1,6 @@
 # Two-Stage Fresh-Eyes Review Rubric
 
-Use this rubric in **Step 7** of `iterate-game` by invoking a read-only `research`
+Use this rubric in **Step 6** of `iterate-game` by invoking a read-only `research`
 subagent with fresh context. Passing a separate review pass catches scope drift,
 duplicated logic, missing negative tests, and invariant violations before a PR opens.
 
@@ -52,7 +52,7 @@ If no blocking issues exist, state "No Critical or Important findings."
 
 | Severity | Meaning | Required Action |
 | --- | --- | --- |
-| **Critical** | Correctness bug, exploit/authority bypass, determinism break, missing hard invariant, or broken check | Must fix and re-run affected verification gates fresh. |
+| **Critical** | Correctness bug, exploit/authority bypass, determinism break, missing hard invariant, or broken check | Must fix and run the focused tests for it; the full gates follow in Step 7. |
 | **Important** | Missing boundary/negative test, duplicated canonical helper, misleading docs, or scope creep | Fix before commit unless explicitly out of scope (in which case queue in `planning/BACKLOG.md`). |
 | **Minor** | Style polish, naming tweak, or nice-to-have cleanup | Fix if trivial and safe; otherwise ignore to avoid churn. |
 
@@ -61,11 +61,12 @@ If no blocking issues exist, state "No Critical or Important findings."
 ## Verification Red Flags & Rationalization Table
 
 Adapted from proven verification-before-completion practices. If any thought below
-appears, **STOP** and run the full verification command fresh.
+appears, **STOP** and run the check it is avoiding. The full gates run once, after the
+final edit; a later edit needs only the gates it can affect.
 
 | Rationalization / Red Flag | Reality |
 | --- | --- |
-| "Should pass now after that tiny tweak." | Confidence is not evidence. Re-run the full gate fresh. |
+| "Should pass now after that tiny tweak." | Confidence is not evidence. Re-run the gates that edit can affect. |
 | "It's only a comment, doc, or log edit." | Still check `git diff` and run applicable checks (lint/format/unit tests can fail on markdown/JSON/Python). |
 | "Passed before I addressed the review finding." | Prior output is stale after any edit. Re-run affected gates. |
 | "The subagent said everything looks clean." | Review subagents do not replace executable verification gates. |
