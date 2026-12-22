@@ -57,11 +57,18 @@ pub(crate) struct Fade {
 
 impl Fade {
     /// The range a hub model's mesh is drawn to, fading over the last
-    /// `fade_share` of it.
+    /// `fade_share` of it. In a WebGL2 build it ends at once: Bevy 0.20.1
+    /// binds the ranges' uniform as 16 bytes there and its shader reads
+    /// 1,024, so the first mesh that fades stops the game.
     pub(crate) fn range(&self, reach: f32) -> VisibilityRange {
+        self.ranged(reach, !crate::graphics::webgl2())
+    }
+
+    fn ranged(&self, reach: f32, fades: bool) -> VisibilityRange {
+        let share = if fades { self.fade_share } else { 0.0 };
         VisibilityRange {
             start_margin: 0.0..0.0,
-            end_margin: reach * (1.0 - self.fade_share)..reach,
+            end_margin: reach * (1.0 - share)..reach,
             // From the middle of each mesh's box, not the model's origin at
             // the front of its base.
             use_aabb: true,
@@ -383,6 +390,14 @@ mod tests {
             std::f32::consts::FRAC_PI_2,
         )));
         assert!(world_size(&aabb, &upright).y > 1.9);
+    }
+
+    /// A range that fades stops a WebGL2 build (`Fade::range`).
+    #[test]
+    fn a_range_without_a_fade_is_abrupt() {
+        let fade = Settings::parse(SHADOWS_TOML).unwrap().fade;
+        assert!(fade.ranged(120.0, false).is_abrupt());
+        assert!(!fade.ranged(120.0, true).is_abrupt());
     }
 
     #[test]

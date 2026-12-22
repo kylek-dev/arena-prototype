@@ -43,7 +43,7 @@ The server was on the same machine, so the times leave out a real download. Nati
 
 In WebGPU single texture writes now wait 0.2 to 1.5 s behind the loading screen, which they did not without; the page is still while they do. The cause was not found.
 
-WebGL2 was measured with the draw distances' fade off: since `d2cba274` (2026-12-21) the fade stops that build when the hub loads, with or without this change (Bevy declares the ranges' uniform as 16 bytes, its shader reads 1,024).
+WebGL2 was measured with the draw distances' fade off: since `d2cba274` (2026-12-21) the fade stops that build when the hub loads, with or without this change (Bevy declares the ranges' uniform as 16 bytes, its shader reads 1,024); fixed since: in WebGL2 the draw distances end without a fade).
 
 ## Consequences
 
