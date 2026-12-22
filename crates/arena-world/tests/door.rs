@@ -547,7 +547,7 @@ mod queue {
         server.stop().await.unwrap();
     }
 
-    /// The build choice (ADR 0164) on the queue: one over the budget refuses
+    /// The build choice (ADR 0168) on the queue: one over the budget refuses
     /// the request, its class too; a good one, sent with the request or
     /// before it, is the build the player's seat has in every ticket and in
     /// the match; a player who names none has the default build.
@@ -766,7 +766,7 @@ mod queue {
         let classes = seat_classes(&key, &tickets[0].1);
         assert_eq!(classes[tickets[0].0], Class::PlagueDoctor);
         assert_eq!(classes[tickets[1].0], Class::Test);
-        // And their builds (ADR 0164): the host's, and the default one.
+        // And their builds (ADR 0168): the host's, and the default one.
         let claims = key.verify(&from_hex(&tickets[0].1).unwrap(), 0).unwrap();
         let builds = claims.seat_stats().unwrap();
         assert_eq!(

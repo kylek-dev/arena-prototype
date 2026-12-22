@@ -140,7 +140,7 @@ impl SeatClasses {
     }
 }
 
-/// Every seat's build in a match (ADR 0164), in seat order beside its
+/// Every seat's build in a match (ADR 0168), in seat order beside its
 /// [`SeatClasses`]; seats past the match's have no points. Decoding refuses
 /// a build over the budget, so a ticket never carries one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -299,7 +299,7 @@ pub struct Claims {
     /// Every seat's class (ADR 0095); the default class throughout for hub
     /// worlds.
     pub classes: SeatClasses,
-    /// Every seat's build (ADR 0164); no points for hub worlds, where the
+    /// Every seat's build (ADR 0168); no points for hub worlds, where the
     /// `Hello` names it.
     pub stats: SeatStats,
     /// What other players see of the holder beyond their look (ADR 0151):
@@ -312,7 +312,7 @@ pub struct Claims {
 /// the account is an admin, and the class the seat plays (`None` is the
 /// default class; slice 0.7 fills it from the player's choice), the build it
 /// plays with (`None` is no points; the door fills in the player's choice or
-/// the default build, ADR 0164), and what others see of them (ADR 0151).
+/// the default build, ADR 0168), and what others see of them (ADR 0151).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Holder {
     pub account: Option<u64>,
@@ -370,7 +370,7 @@ impl Claims {
         self.classes.seats(2 * usize::from(self.team_size))
     }
     /// Every seat's build, in seat order (none for a hub world), if each is
-    /// within the budget (ADR 0164).
+    /// within the budget (ADR 0168).
     pub fn seat_stats(&self) -> Option<Vec<StatPoints>> {
         self.stats.seats(2 * usize::from(self.team_size))
     }
@@ -456,7 +456,7 @@ pub fn issue_match_with_classes(
 }
 
 /// [`issue_match_with_classes`] where seat `i` also has the build
-/// `stats[i]` (no points past the list; ADR 0164). `None` too for more
+/// `stats[i]` (no points past the list; ADR 0168). `None` too for more
 /// builds than seats or one over the budget.
 pub fn issue_match_with_builds(
     key: &TicketKey,
@@ -507,7 +507,7 @@ fn issue_match_full(
 /// (missing entries get none), and one spectator ticket per entry of
 /// `spectators`. Every ticket carries every seat's class (`seats[i].class`,
 /// the default class where missing; ADR 0095) and build (`seats[i].stats`,
-/// no points where missing; ADR 0164). `None` when the team size or
+/// no points where missing; ADR 0168). `None` when the team size or
 /// settings are invalid, when a seat's class cannot be played or its build
 /// is over the budget, or when spectators are asked for while `settings` forbids them.
 pub fn issue_seats(
@@ -1199,7 +1199,7 @@ mod tests {
         assert!(!key(1).verify_signed("world-directory", b"{}", &tag[..10]));
     }
 
-    /// Each seat's build travels signed in every seat's ticket (ADR 0164):
+    /// Each seat's build travels signed in every seat's ticket (ADR 0168):
     /// a missing one is no points, one over the budget is never issued, and
     /// signed claims with one do not verify.
     #[test]

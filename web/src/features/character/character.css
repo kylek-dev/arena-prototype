@@ -41,7 +41,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Stat points (ADR 0164): a row for each stat: its points, a slim
+/* Stat points (ADR 0168): a row for each stat: its points, a slim
    textured slider and what they do. */
 .character-stats {
   display: grid;

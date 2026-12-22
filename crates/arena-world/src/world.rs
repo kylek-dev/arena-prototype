@@ -70,7 +70,7 @@ pub struct WorldLimits {
     /// amended 2026-12-17): a look sent sooner waits for it, the latest one
     /// winning, so a client cannot make the world relay its look every tick.
     pub look_cooldown: u64,
-    /// Ticks after a build change before the next one applies (ADR 0164):
+    /// Ticks after a build change before the next one applies (ADR 0168):
     /// a build sent sooner waits for it, the latest one winning.
     pub stats_cooldown: u64,
 }
@@ -122,7 +122,7 @@ struct Player {
     class_changed_at: Option<u64>,
     /// A class chosen within the cooldown, applied once it is over.
     class_waiting: Option<arena_sim::classes::Class>,
-    /// The world clock of their last build change (ADR 0164), if any.
+    /// The world clock of their last build change (ADR 0168), if any.
     stats_changed_at: Option<u64>,
     /// A build chosen within the cooldown, applied once it is over.
     stats_waiting: Option<StatPoints>,
@@ -140,7 +140,7 @@ struct Player {
 /// Ticks between a hub player's class changes (ADR 0128): one second.
 pub const CLASS_COOLDOWN: u64 = TICKS_PER_SECOND;
 
-/// Ticks between a hub player's build changes (ADR 0164): one second.
+/// Ticks between a hub player's build changes (ADR 0168): one second.
 pub const STATS_COOLDOWN: u64 = TICKS_PER_SECOND;
 
 /// Ticks between the relays of a hub player's look changes (ADR 0057
@@ -198,7 +198,7 @@ impl World {
         }
     }
 
-    /// Sets the seed critical strikes roll from (ADR 0098, ADR 0164): random
+    /// Sets the seed critical strikes roll from (ADR 0098, ADR 0168): random
     /// on a server and never sent, so no client can foretell them.
     pub fn with_seed(mut self, seed: u64) -> Self {
         self.arena.set_seed(seed);
@@ -381,7 +381,7 @@ impl World {
                 if let Some(class) = class {
                     self.choose_class(index, class);
                 }
-                // So is a different build (ADR 0164).
+                // So is a different build (ADR 0168).
                 if let Some(stats) = stats {
                     self.choose_stats(index, stats);
                 }
@@ -445,7 +445,7 @@ impl World {
                     slot,
                     class.unwrap_or(arena_sim::classes::Class::PLAYER_DEFAULT),
                 );
-                // With the build it chose, or the default one (ADR 0164).
+                // With the build it chose, or the default one (ADR 0168).
                 self.arena
                     .set_stats(slot, stats.unwrap_or_else(StatPoints::default_build));
                 self.empty_since = None;
@@ -569,14 +569,14 @@ impl World {
         let build = self.arena.fighters()[player.slot].stats;
         if let Some(events) = self.arena.change_class(player.slot, class) {
             // The fresh fighter has no points: the build stays the player's
-            // until they send another (ADR 0164).
+            // until they send another (ADR 0168).
             self.arena.set_stats(player.slot, build);
             player.class_changed_at = Some(clock);
             self.pending_events.extend(events);
         }
     }
 
-    /// The connection's player changes build (ADR 0164): their fighter
+    /// The connection's player changes build (ADR 0168): their fighter
     /// plays on with `stats`, seen by everyone from the next snapshot. A
     /// change within [`WorldLimits::stats_cooldown`] of the last one waits
     /// until it is over (the latest choice winning). Ignored for a replaced

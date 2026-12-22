@@ -23,7 +23,7 @@
 //!   request then changes nothing. Without a choice a seat plays the default
 //!   class (ADR 0095).
 //! - `{"type":"set_stats","stats":{"cast_speed":10,"crit":10,"defense":10,"ruin":0}}`:
-//!   the build (stat points, ADR 0164) the player's next matches are played
+//!   the build (stat points, ADR 0168) the player's next matches are played
 //!   with. Every request that takes `class` takes the same optional `stats`.
 //!   A negative number or a build over the budget is refused `invalid_stats`
 //!   and the request then changes nothing, its `class` included. Without a
@@ -91,7 +91,7 @@ const OUTBOUND_QUEUE: usize = 32;
 /// Longest `Name#1234` a challenge names: anything longer names nobody.
 const MAX_HANDLE_TEXT: usize = 32;
 
-/// A build as the browser asks for it (ADR 0164). Wider than a build holds,
+/// A build as the browser asks for it (ADR 0168). Wider than a build holds,
 /// so a negative or huge number is refused `invalid_stats` rather than as an
 /// unreadable message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -520,7 +520,7 @@ pub(super) enum Command {
         class: Class,
     },
     /// The connection's player plays its next matches with the build
-    /// `stats` (ADR 0164); already checked by the connection.
+    /// `stats` (ADR 0168); already checked by the connection.
     SetStats {
         conn: QueueConn,
         stats: StatPoints,
@@ -3002,7 +3002,7 @@ fn requested_class(message: &FromClient) -> Option<&str> {
     }
 }
 
-/// The build a request asks to play with (ADR 0164): `set_stats`, or the
+/// The build a request asks to play with (ADR 0168): `set_stats`, or the
 /// optional `stats` of an entry request.
 fn requested_stats(message: &FromClient) -> Option<AskedStats> {
     match message {
@@ -3016,7 +3016,7 @@ fn requested_stats(message: &FromClient) -> Option<AskedStats> {
     }
 }
 
-/// The commands that make `message`'s class (ADR 0097) and build (ADR 0164)
+/// The commands that make `message`'s class (ADR 0097) and build (ADR 0168)
 /// the player's, or the refusal of the whole request: nothing of it applies
 /// then.
 fn choices(conn: QueueConn, message: &FromClient) -> Result<Vec<Command>, &'static str> {
@@ -3073,7 +3073,7 @@ fn holds_custom_only(holders: &HashMap<QueueConn, Holder>, conn: QueueConn) -> b
 /// who chose none. Outside a custom match (`custom` false) a class kept for
 /// custom matches is never played: the queue and challenge requests refuse
 /// it first, and a choice changed to it after them plays the player default.
-/// Its build is the held one, or the default build (ADR 0164).
+/// Its build is the held one, or the default build (ADR 0168).
 fn door_seat(holder: Holder, custom: bool) -> Holder {
     let class = match holder.class {
         Some(class) if custom || !arena_sim::data::CombatData::embedded().is_custom_only(class) => {
@@ -3358,7 +3358,7 @@ async fn connection(socket: &mut WebSocket, door: Arc<Door>, address: IpAddr, ho
                 // custom matches with a queue or challenge request (slice
                 // 4.1) refuses the whole request, which then changes
                 // nothing; an offered one is the player's before the
-                // request runs. So is a build (ADR 0164): one over the
+                // request runs. So is a build (ADR 0168): one over the
                 // budget refuses the request.
                 if let Ok(asked) = &message {
                     let chosen = match choices(conn, asked) {
@@ -3656,7 +3656,7 @@ mod tests {
         assert_eq!(class_refusal(&fixture), "class_unavailable");
     }
 
-    /// Builds (ADR 0164) ride on the same requests as classes; one over the
+    /// Builds (ADR 0168) ride on the same requests as classes; one over the
     /// budget or with a negative number refuses the whole request, its class
     /// too, and an unreadable one is no message at all.
     #[test]

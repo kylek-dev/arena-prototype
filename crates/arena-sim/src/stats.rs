@@ -1,4 +1,4 @@
-//! Stat points (ADR 0164): every player spreads the same number of points
+//! Stat points (ADR 0168): every player spreads the same number of points
 //! over cast speed, critical strikes, defense and Ruin (damage dealt; ADR 0165).
 //! A build is a sidegrade,
 //! never power: the budget is the same for everyone and what a point is

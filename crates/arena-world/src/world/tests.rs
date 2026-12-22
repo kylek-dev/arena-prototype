@@ -964,7 +964,7 @@ fn join_with(
     )
 }
 
-/// ADR 0164: an arrival has the build it names or the default one, from its
+/// ADR 0168: an arrival has the build it names or the default one, from its
 /// first snapshot; a change applies at once, to everyone's eyes and with no
 /// other effect on the fighter.
 #[test]
@@ -1058,7 +1058,7 @@ fn a_class_change_keeps_the_players_build() {
     );
 }
 
-/// A fallen hub player stands up with the build it had (ADR 0164).
+/// A fallen hub player stands up with the build it had (ADR 0168).
 #[test]
 fn a_fallen_player_stands_up_with_its_build() {
     let mut world = world();

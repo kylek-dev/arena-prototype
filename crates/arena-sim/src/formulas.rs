@@ -38,14 +38,14 @@ pub fn critical_damage(rules: &CombatRules, damage: u32) -> u32 {
     critical_damage.min(u64::from(u32::MAX)) as u32
 }
 
-/// A cast of `ticks` started `permille` faster (ADR 0164): rounded up to
+/// A cast of `ticks` started `permille` faster (ADR 0168): rounded up to
 /// whole ticks, so a timed cast keeps at least one; an instant one stays
 /// instant.
 pub fn hastened_ticks(ticks: u32, permille: u32) -> u32 {
     (u64::from(ticks) * 1_000).div_ceil(1_000 + u64::from(permille)) as u32
 }
 
-/// `damage` after `permille` of defense (ADR 0164), rounded down like
+/// `damage` after `permille` of defense (ADR 0168), rounded down like
 /// every damage modifier.
 pub fn defended_damage(damage: u32, permille: u32) -> u32 {
     (u64::from(damage) * u64::from(1_000 - permille.min(1_000)) / 1_000) as u32

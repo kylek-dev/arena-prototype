@@ -18,7 +18,7 @@ which is kept for custom matches since slice 4.1 of the class kits plan
 ([ADR 0095](decisions/0095-classes-and-per-player-kits.md) amendment); the
 door checks it as a queued player's (`ticket::offered_class`). Bots name no
 build: from the queue they play the default one, and in `/dev/match` matches
-they have no stat points ([ADR 0164](decisions/0164-stat-points.md)). The headless
+they have no stat points ([ADR 0168](decisions/0168-stat-points.md)). The headless
 runner (`arena-headless`) is a test harness, not a match players form: its
 scenarios and batches still seat the rules' default class (`test`) unless
 `--classes` names others, and its proofs name their opponents (the test

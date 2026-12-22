@@ -36,7 +36,7 @@ function toned(spell: SpellRow, facts: readonly SpellFact[]): TooltipFact[] {
 }
 
 /** The facts as the player casts the spell now: its cast time with their
- * stat points (ADR 0164), and under a buff of theirs that changes it (ADR
+ * stat points (ADR 0168), and under a buff of theirs that changes it (ADR
  * 0114) its live cost and cooldown too, from the engine; otherwise the
  * data's. */
 function liveFacts(spell: SpellRow, spec: SpellSnapshot | undefined): SpellFact[] {

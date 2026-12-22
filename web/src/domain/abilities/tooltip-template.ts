@@ -30,7 +30,7 @@ type Of<T extends Effect["type"]> = Extract<SpellEffectData, { type: T }>;
 /** Who reads the tooltip: the health pool of the class casting the spell. */
 export type TooltipContext = {
   readonly pool: number;
-  /** The player's own cast time with their stat points (ADR 0164), for a
+  /** The player's own cast time with their stat points (ADR 0168), for a
    * timed cast shown with the engine running; else the data's. */
   readonly castMs?: number;
 };

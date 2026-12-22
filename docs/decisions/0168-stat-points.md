@@ -1,4 +1,4 @@
-# ADR 0164: Stat points: cast speed, critical strikes and defense
+# ADR 0168: Stat points: cast speed, critical strikes and defense
 
 Date: 2026-12-21. **Status: requested by the user** ("configurable stats where I can change my casting speed, my critical strike chance, and my defense, which reduces damage taken … a certain amount of stat points that I can put in each category"). The numbers and the rules marked *proposed* are the agent's, for the user to tune. The look awaits the user's review ([UI-REVIEW](../UI-REVIEW.md)). [ADR 0165](0165-ruin.md) adds a fourth stat, Ruin, to the build and to every message below (protocol 54).
 

@@ -144,7 +144,7 @@ describe("a line for each kind", () => {
   });
 
   it("names heals, shields, immunities and parries", () => {
-    // A critical strike says so (ADR 0164).
+    // A critical strike says so (ADR 0168).
     const swing = ev("hit", { actor: 3, target: 2, amount: 900, source: "auto", spell: null });
     expect(text({ ...swing, critical: true } as LogEvent)).toContain(" critically hits ");
     expect(text({ ...swing, critical: false } as LogEvent)).toContain(" hits ");

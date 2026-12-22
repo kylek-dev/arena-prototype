@@ -1057,7 +1057,7 @@ The agent captured both windows in headless Chromium from the dev lab over a fix
 - **Stealth**: an enemy hidden in stealth shows no name and no glow.
 Automated tests only. A headless Chromium (software WebGL2) run against a local dev door put two guests in one hub world and found both names in the page ("Guest" over the other guest, and over the player's own with that setting on), but the hub never finished loading in software rendering within 25 minutes, so there is no still. No logged-in browser session was run.
 
-2026-12-21: **built, pending the user's look.** Stat points in the Character window ([ADR 0164](decisions/0164-stat-points.md)). To look at:
+2026-12-21: **built, pending the user's look.** Stat points in the Character window ([ADR 0168](decisions/0168-stat-points.md)). To look at:
 - the Stats section (**U**), between the level and the ranked rows: four sliders (the user's request, 2026-12-21, in place of buttons), each a slim (6 px, the user's request) textured bar in the stat's colour (blue for cast speed, red for critical strikes, violet for Ruin, grey for defense) with a square handle, its points and one line on what they do;
 - the points left and **Reset to default** under them; with no points left, raising one slider lowers the others, the largest first, and dragging back returns their points;
 - critical strikes in the combat text: the number of a critical strike or heal of yours is larger (36 px against 24), bold, outlined and popping in, red-orange for damage and green for healing;

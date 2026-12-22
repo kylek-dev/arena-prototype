@@ -53,7 +53,7 @@ it("renders only own outgoing numbers and follows render-rate positions and expi
   expect(container.querySelectorAll("span")).toHaveLength(0);
 });
 
-it("marks critical strikes and heals, and only those (ADR 0164)", () => {
+it("marks critical strikes and heals, and only those (ADR 0168)", () => {
   const entry = {
     id: 1,
     source: "Player",

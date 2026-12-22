@@ -1,4 +1,4 @@
-// Stat points (ADR 0164): how the player spreads one budget over cast
+// Stat points (ADR 0168): how the player spreads one budget over cast
 // speed, critical strikes, defense and Ruin (damage, ADR 0165), one build per class. The numbers come
 // from the generated rules (`STAT_RULES`); the server checks every build,
 // this only edits, saves and sends it.

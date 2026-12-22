@@ -93,7 +93,7 @@ export type QueueDeps = {
    * matches chosen there, else `classChoice`. Sent with lobby requests and
    * as the standing choice while in a lobby. */
   customClass?(): string | null;
-  /** The stat points class `id` plays with (ADR 0164): sent beside every
+  /** The stat points class `id` plays with (ADR 0168): sent beside every
    * class, and as the standing choice. Without it the door plays the
    * default build. */
   statBuild?(id: string): StatBuild;
@@ -129,7 +129,7 @@ export function createQueue(deps: QueueDeps) {
   const lobbyClass = () => deps.customClass?.() ?? playClass();
   /** The standing choice the door holds: the lobby's while in one. */
   const heldClass = () => (state.get().lobby ? lobbyClass() : playClass());
-  /** The stat points sent beside class `id` (ADR 0164). */
+  /** The stat points sent beside class `id` (ADR 0168). */
   const statsOf = (id: string | undefined) => (id ? deps.statBuild?.(id) : undefined);
   /** The class and its stat points, the last arguments of an entry request. */
   const entry = (id: string | undefined) => [id, statsOf(id)] as const;
@@ -142,7 +142,7 @@ export function createQueue(deps: QueueDeps) {
     if (stats) to.send(requests.setStats(stats));
   };
   /** A request written while offline, carrying the class and stat points
-   * chosen now rather than then (ADR 0097, ADR 0164): a newer choice is
+   * chosen now rather than then (ADR 0097, ADR 0168): a newer choice is
    * never overridden by an old one. */
   const withCurrentClass = (message: string) => {
     if (!message.includes('"class"')) return message;
@@ -705,7 +705,7 @@ export function createQueue(deps: QueueDeps) {
       if (socket?.readyState === OPEN && state.get().connection === "online")
         sendHeld(socket, "class");
     },
-    /** Tells an open connection the stat points chosen now (ADR 0164),
+    /** Tells an open connection the stat points chosen now (ADR 0168),
      * queued or in a lobby included. */
     statsChanged() {
       if (socket?.readyState === OPEN && state.get().connection === "online")

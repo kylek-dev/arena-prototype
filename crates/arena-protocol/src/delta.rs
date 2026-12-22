@@ -73,7 +73,7 @@ pub const MASK_HIDDEN_FLIP: u32 = 1 << 23;
 /// countdown (one opened, closed or began to flare; ADR 0117, protocol
 /// 38).
 pub const MASK_ANCHORS: u32 = 1 << 24;
-/// The stat points changed (ADR 0164, protocol 52).
+/// The stat points changed (ADR 0168, protocol 52).
 pub const MASK_STATS: u32 = 1 << 25;
 /// Every bit a mask may set.
 const MASK_ALL: u32 = (MASK_STATS << 1) - 1;

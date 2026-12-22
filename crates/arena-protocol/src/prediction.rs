@@ -764,7 +764,7 @@ mod tests {
         }
     }
 
-    /// ADR 0164: a player with a build is predicted from like any other,
+    /// ADR 0168: a player with a build is predicted from like any other,
     /// their build with them, while a cast it quickened is in progress.
     #[test]
     fn a_player_with_a_build_is_predicted_without_correction() {

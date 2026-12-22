@@ -50,7 +50,7 @@ type Blow = Base & {
 export type LogEvent =
   | (Blow & {
       kind: "hit" | "heal";
-      amount: number /** It struck critically (ADR 0164). */;
+      amount: number /** It struck critically (ADR 0168). */;
       critical?: boolean;
     })
   | (Blow & { kind: "absorb"; amount: number; shield: SpellKey; shieldCaster: number })

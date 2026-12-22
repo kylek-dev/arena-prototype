@@ -28,7 +28,7 @@ pub(super) struct Entry {
     /// How the blow was avoided whole (ADR 0104); `None` for one that
     /// landed.
     pub avoided: Option<Avoided>,
-    /// It struck critically (ADR 0164): the page draws it large and bold.
+    /// It struck critically (ADR 0168): the page draws it large and bold.
     pub critical: bool,
     pub age: f32,
 }

@@ -92,7 +92,7 @@ pub struct CombatState {
     active_cast: Option<ActiveCast>,
     haste_percentage: u32,
     gcd_multiplier_percentage: u32,
-    // Faster casts from the caster's build (ADR 0164).
+    // Faster casts from the caster's build (ADR 0168).
     cast_speed_permille: u32,
 }
 
@@ -145,14 +145,14 @@ impl CombatState {
         self.gcd_multiplier_percentage = percentage;
     }
 
-    // How much faster timed casts run, in permille (ADR 0164). Like haste,
+    // How much faster timed casts run, in permille (ADR 0168). Like haste,
     // it affects future casts only: one in progress keeps its length.
     pub fn set_cast_speed_permille(&mut self, permille: u32) {
         self.cast_speed_permille = permille;
     }
 
     /// How long a cast of `spell` started now takes: a channel keeps its
-    /// length and its pulses, an instant spell stays instant (ADR 0164).
+    /// length and its pulses, an instant spell stays instant (ADR 0168).
     pub fn cast_ticks_for(&self, spell: &Spell) -> u32 {
         if spell.channel.is_some() {
             spell.cast_ticks

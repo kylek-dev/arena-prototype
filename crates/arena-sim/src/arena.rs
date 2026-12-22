@@ -468,7 +468,7 @@ pub struct Combatant {
     /// cooldowns and units fired on, free casts spent, refunds waiting on
     /// a kill, capped gains this second. Hashed, never in a snapshot.
     pub ledger: crate::procs::Ledger,
-    /// Its player's stat points (ADR 0164): none for a summon or a dummy.
+    /// Its player's stat points (ADR 0168): none for a summon or a dummy.
     pub stats: crate::stats::StatPoints,
 }
 impl Combatant {
@@ -718,7 +718,7 @@ impl Combatant {
     }
 
     /// Its casting timers with nothing running, at the speed of its build
-    /// (ADR 0164) and its class's passives (ADR 0098): the one place both
+    /// (ADR 0168) and its class's passives (ADR 0098): the one place both
     /// join the rules.
     fn casting_speed(&self) -> CombatState {
         let rules = crate::data::CombatData::embedded().rules();
@@ -730,13 +730,13 @@ impl Combatant {
     }
 
     /// A full normal global cooldown of this fighter, in ticks: with its
-    /// build's cast speed (ADR 0164) and its class's passives.
+    /// build's cast speed (ADR 0168) and its class's passives.
     pub fn gcd_ticks(&self) -> u32 {
         self.casting_speed().normal_gcd_ticks()
     }
 
     /// How long a cast of `spell` this fighter started now would take, in
-    /// ticks: shortened by its build's cast speed (ADR 0164), 0 when it
+    /// ticks: shortened by its build's cast speed (ADR 0168), 0 when it
     /// would be instant, a channel its whole length.
     pub fn cast_ticks(&self, spell: SpellId) -> u32 {
         self.casting_speed().cast_ticks_for(&self.spell_now(spell))
@@ -845,7 +845,7 @@ impl Combatant {
             .rules()
             .diminishing_returns;
         self.health <= def.max_health
-            // Only a player has stat points (ADR 0164).
+            // Only a player has stat points (ADR 0168).
             && self.stats == crate::stats::StatPoints::NONE
             && self.resources.is_empty()
             && self.tempo == Tempo::IDLE
@@ -973,7 +973,7 @@ impl Combatant {
 }
 
 /// Whether a timed cast of `def` may last `total` ticks: from the time a
-/// build with the whole budget in cast speed gives (ADR 0164) to the time
+/// build with the whole budget in cast speed gives (ADR 0168) to the time
 /// in the data, and a channel exactly its length. Not the caster's own
 /// build alone: a hub player may change it while the cast runs on.
 fn valid_cast_total(def: &Spell, total: u32) -> bool {
@@ -1421,7 +1421,7 @@ pub enum ArenaEvent {
         target: usize,
         damage: u32,
         source: Source,
-        /// The blow struck critically (ADR 0164), for the combat log.
+        /// The blow struck critically (ADR 0168), for the combat log.
         critical: bool,
     },
     Healed {
@@ -1429,7 +1429,7 @@ pub enum ArenaEvent {
         target: usize,
         amount: u32,
         source: Source,
-        /// The heal struck critically (ADR 0164), its echoes with it.
+        /// The heal struck critically (ADR 0168), its echoes with it.
         critical: bool,
     },
     /// `actor`'s aura from `spell`'s effect number `effect` landed on
@@ -2092,7 +2092,7 @@ impl Arena {
     /// a class no seat may play, or the class they already play. Call
     /// between ticks; the new class acts from the next one. Its stat points
     /// are cleared too: a build belongs to a class, and the caller sets the
-    /// new one's (ADR 0164, [`Self::set_stats`]).
+    /// new one's (ADR 0168, [`Self::set_stats`]).
     pub fn change_class(&mut self, actor: usize, class: Class) -> Option<Vec<ArenaEvent>> {
         if self.rules != Rules::Hub
             || self.slots.get(actor).map(|slot| slot.occupant) != Some(Occupant::Player)
@@ -2126,7 +2126,7 @@ impl Arena {
         Some(events)
     }
 
-    /// Gives the player in `actor`'s seat the build `stats` (ADR 0164): when
+    /// Gives the player in `actor`'s seat the build `stats` (ADR 0168): when
     /// a match is seated, or at any time in a hub world. The fighter keeps
     /// everything else, a cast in progress included. `false` (and no
     /// change) for a build over the budget or a seat without a player, and
@@ -2137,7 +2137,7 @@ impl Arena {
 
     /// [`Self::set_stats`] at any tick of a match too, for local practice
     /// only: a build applies there at once. A server never calls it, as a
-    /// build cannot change during a match (ADR 0164).
+    /// build cannot change during a match (ADR 0168).
     pub fn set_practice_stats(&mut self, actor: usize, stats: crate::stats::StatPoints) -> bool {
         let player = match self.rules {
             Rules::Match => actor < self.fighters.len(),
@@ -2237,7 +2237,7 @@ impl Arena {
             if slot.respawn_at.is_some_and(|at| self.tick >= at) {
                 slot.respawn_at = None;
                 zone_step::drop_all(&mut self.fighters, actor, events);
-                // The class and the build (ADR 0164) are the player's.
+                // The class and the build (ADR 0168) are the player's.
                 let Combatant { class, stats, .. } = self.fighters[actor];
                 self.fighters[actor] = Combatant {
                     stats,
@@ -3051,7 +3051,7 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
             }
         }
         // Practice posts never act or move: no cast, no held spell, no stat
-        // points (ADR 0164), and they stand on their posts, still and
+        // points (ADR 0168), and they stand on their posts, still and
         // facing as placed (ADR 0075).
         if slot.occupant.is_post()
             && (fighter.active_cast.is_some()
@@ -7153,7 +7153,7 @@ impl Arena {
                     }
                 }
             }
-            // Stat points (ADR 0164), only when there are some, likewise.
+            // Stat points (ADR 0168), only when there are some, likewise.
             if fighter.stats != crate::stats::StatPoints::NONE {
                 let stats = fighter.stats;
                 hash.write(&[
@@ -8203,7 +8203,7 @@ fn target_context_with_lag_comp<'a>(
 
 /// The salt of a removal's draws: crits and resilience use 0 to 2.
 const DRAW_SALT: u8 = 3;
-/// The salt and key of a weapon swing's critical strike (ADR 0164): no
+/// The salt and key of a weapon swing's critical strike (ADR 0168): no
 /// spell's roll uses the salt.
 const SWING_SALT: u8 = 4;
 const SWING_KEY: &[u8] = b"auto_attack";
@@ -8247,7 +8247,7 @@ impl Rolls {
 
     /// `damage` after a critical strike rolled from `hash`: by the global
     /// chance, when the data enables it (ADR 0098), and the dealer's build
-    /// (`build`, in permille, ADR 0164). The roll's last two digits decide
+    /// (`build`, in permille, ADR 0168). The roll's last two digits decide
     /// whole percents, as [`Self::percent`] does, and the next one the
     /// tenths, so a build only ever adds critical strikes.
     /// Returns the amount and whether it struck critically.
@@ -8275,7 +8275,7 @@ impl Rolls {
         }
     }
 
-    /// A weapon swing's `damage` after its critical strike (ADR 0164); a
+    /// A weapon swing's `damage` after its critical strike (ADR 0168); a
     /// swing has no resilience roll (ADR 0098).
     fn swing_damage(
         self,
@@ -8290,7 +8290,7 @@ impl Rolls {
         })
     }
 
-    /// A direct heal's `amount` after its critical strike (ADR 0164): the
+    /// A direct heal's `amount` after its critical strike (ADR 0168): the
     /// roll of a direct blow, with no resilience.
     fn heal(
         self,
@@ -8390,7 +8390,7 @@ struct QueuedHeal {
     done: i32,
     source: Source,
     echoes: bool,
-    /// It struck critically (ADR 0164): `amount` already holds that.
+    /// It struck critically (ADR 0168): `amount` already holds that.
     critical: bool,
 }
 
@@ -9171,7 +9171,7 @@ fn queue_effects_on(
             }
             SpellEffect::Heal { amount, scale } => {
                 // A direct heal strikes critically by its healer's build
-                // (ADR 0164), itself healed or another.
+                // (ADR 0168), itself healed or another.
                 let rules = crate::data::CombatData::embedded().rules();
                 let (amount, critical) = before.rolls.heal(
                     rules,
@@ -9887,7 +9887,7 @@ fn taken_percent(
 }
 
 /// What a direct blow's critical strike and resilience roll from (ADR
-/// 0098, ADR 0164).
+/// 0098, ADR 0168).
 #[derive(Clone, Copy, Debug)]
 enum Roll {
     /// A spell's direct blow, by its effect's index.
@@ -9896,7 +9896,7 @@ enum Roll {
     Swing(Rolls),
 }
 
-/// `damage` to `unit` after its build's defense (ADR 0164): the last cut
+/// `damage` to `unit` after its build's defense (ADR 0168): the last cut
 /// before shields. What a unit does to itself is not lessened.
 fn defended(pre_combat: &[Combatant], dealer: usize, unit: usize, damage: u32) -> u32 {
     if dealer == unit {
@@ -9938,7 +9938,7 @@ struct Landing<'a> {
 /// 0165), crits and resilience;
 /// then redirects taken after reductions and an even share with its
 /// linked group come off what is left (each receiver's own damage-taken
-/// modifiers apply again). Each unit's own defense (ADR 0164) then lessens
+/// modifiers apply again). Each unit's own defense (ADR 0168) then lessens
 /// what lands on it alone, never a part on its way to another. Moved parts
 /// never move again (one hop); 4c drains each unit's shields. Returns what
 /// the blow deals in all after reductions (before shields), and what it
@@ -9979,7 +9979,7 @@ fn send_blow(
     let rules = crate::data::CombatData::embedded().rules();
     let (dealer, taker, categories) = (blow.dealer, blow.taker, blow.categories);
     let roll = |damage: u32| {
-        // A build changes nothing a unit does to itself (ADR 0164).
+        // A build changes nothing a unit does to itself (ADR 0168).
         let (build, ruin) = if dealer == taker {
             (0, 0)
         } else {

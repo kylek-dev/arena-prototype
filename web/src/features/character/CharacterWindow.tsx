@@ -101,7 +101,7 @@ function Standing() {
 
 /** U: the character (ADR 0153): its name and title, its level and its
  * ranked standing in each bracket (ADR 0089), and the stat points of the
- * class it plays (ADR 0164), which guests spend too. */
+ * class it plays (ADR 0168), which guests spend too. */
 export function CharacterWindow() {
   const account = useStore(accountService, (a) => a);
   const me = useStore(account?.state ?? NO_ACCOUNT, (s) => s.me);

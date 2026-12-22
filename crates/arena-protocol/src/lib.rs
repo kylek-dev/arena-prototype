@@ -247,12 +247,12 @@ use serde::{Deserialize, Serialize};
 ///     matches), `ClientMessage::Restyle` (variant 5, a fresh hub ticket
 ///     whose cosmetics a hub world relays at once), and larger limits:
 ///     `MAX_TICKET` 1,280 bytes and `MAX_CLIENT_FRAME` 2 KiB.
-/// 52: stat points (ADR 0164): `Hello.stats` (an `Option<WireStats>`,
+/// 52: stat points (ADR 0168): `Hello.stats` (an `Option<WireStats>`,
 ///     last), `ClientMessage::SetStats` (variant 6), which a hub world
 ///     applies and a match ignores, and `FighterState.stats` (after
 ///     `anchors`; delta mask bit 25).
 /// 53: `Hit.critical` and `Healed.critical` (a `bool`, last): the blow or
-///     heal struck critically (ADR 0164), for the combat log.
+///     heal struck critically (ADR 0168), for the combat log.
 /// 54: Ruin (ADR 0165): a fourth byte, last, in every `WireStats`
 ///     (`Hello.stats`, `SetStats`, `FighterState.stats`) and signed build.
 /// 55: `WireRejection::NotFacing` and `WireInterruptReason::NotFacing`,
@@ -594,10 +594,10 @@ pub const PROTOCOL_VERSION: u16 = 55;
 ///    in its own stealth ends it once it has lasted the toggle's
 ///    `after_ms` (refused `Cooldown` sooner), then waits the toggle's
 ///    cooldown instead of its own.
-/// 60: stat points (ADR 0164) quicken casts and the global cooldown, strike
+/// 60: stat points (ADR 0168) quicken casts and the global cooldown, strike
 ///     critically and lessen damage taken; a fighter without points plays
 ///     as before.
-/// 61: direct heals strike critically too (ADR 0164).
+/// 61: direct heals strike critically too (ADR 0168).
 /// 62: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
 /// 63: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
 /// 64: melee reach is 3 m, and swings and melee abilities need their enemy
@@ -728,7 +728,7 @@ pub enum ClientMessage {
         /// as it, and refuses a class it does not offer with
         /// `ClassNotOffered` (protocol 44); a match ignores it.
         class: Option<WireClass>,
-        /// The build the player chose (ADR 0164): a hub world seats them
+        /// The build the player chose (ADR 0168): a hub world seats them
         /// with it, none being the default build; a match plays the build
         /// its ticket names and ignores it.
         stats: Option<WireStats>,
@@ -762,7 +762,7 @@ pub enum ClientMessage {
     Restyle {
         ticket: Vec<u8>,
     },
-    /// The build this player changed to (protocol 52, ADR 0164): a hub
+    /// The build this player changed to (protocol 52, ADR 0168): a hub
     /// world applies it; a match ignores it.
     SetStats {
         stats: WireStats,
@@ -1731,7 +1731,7 @@ impl<'de> Deserialize<'de> for WireClass {
     }
 }
 
-/// A build on the wire (ADR 0164): cast speed, critical strike, defense
+/// A build on the wire (ADR 0168): cast speed, critical strike, defense
 /// and Ruin (protocol 54) points, one byte each. Decoding refuses one over the budget.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WireStats(pub StatPoints);
@@ -2468,7 +2468,7 @@ pub struct FighterState {
     /// The fighter's ground anchors (ADR 0117, protocol 38), sent to
     /// everyone, its hidden form included.
     pub anchors: WireAnchors,
-    /// The player's stat points (ADR 0164, protocol 52), sent to everyone.
+    /// The player's stat points (ADR 0168, protocol 52), sent to everyone.
     pub stats: WireStats,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
@@ -2585,7 +2585,7 @@ fn is_concealed(cooldowns: &[u32], buffered: bool) -> bool {
 /// its stealth's detection radius is sent. It keeps its class, health,
 /// resources, diminishing returns, resource timing, summon state, its
 /// own areas (placed where everyone saw them), its ground anchors
-/// (everyone sees them, ADR 0117) and its stat points (ADR 0164); where it is, where it
+/// (everyone sees them, ADR 0117) and its stat points (ADR 0168); where it is, where it
 /// faces, how it moves, what it casts, its timers, its auras and its
 /// weapon's aim are gone. Idempotent.
 pub fn hide(fighter: &mut Combatant) {

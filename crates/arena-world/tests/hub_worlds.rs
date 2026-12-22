@@ -634,7 +634,7 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
     }
 }
 
-/// The build this player chooses (ADR 0164) goes with their `Hello` into the
+/// The build this player chooses (ADR 0168) goes with their `Hello` into the
 /// hub, changes at once on `SetStats` and stays through a class change.
 #[tokio::test]
 async fn a_build_in_the_hub_joins_changes_and_outlives_a_class_change() {

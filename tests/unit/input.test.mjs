@@ -425,7 +425,7 @@ test('sends the chosen class for practice in field 24 on every frame (ADR 0128)'
   }
 });
 
-test('sends the stat points for practice in fields 26 to 29 on every frame (ADR 0164)', () => {
+test('sends the stat points for practice in fields 26 to 29 on every frame (ADR 0168)', () => {
   const input = new InputState();
   const sent = () => input.readInput().slice(26);
   assert.deepEqual(sent(), [-1, -1, -1, -1], 'none until chosen');

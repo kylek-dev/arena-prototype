@@ -81,7 +81,7 @@ export type LinkDeps = {
    * (`classChanged`), so the player plays it there at once. `null` sends
    * nothing. */
   playClass?: () => number | null;
-  /** The chosen class's stat points (ADR 0164): sent to a hub world in each
+  /** The chosen class's stat points (ADR 0168): sent to a hub world in each
    * `Hello`, after every class change and whenever they change
    * (`statsChanged`). `null` sends nothing: the default build. */
   stats?: () => StatBuild | null;
@@ -191,7 +191,7 @@ export function createLink(deps: LinkDeps) {
       // Frames from an older socket are stale once a new one is open.
       queue = [];
       // A hub world seats the player as the chosen class from the start
-      // with its stat points (ADR 0128, ADR 0164); a match is never told:
+      // with its stat points (ADR 0128, ADR 0168); a match is never told:
       // it plays what its ticket names. A hub world also gets the look
       // as it is now, a match the one locked on joining.
       if (ticket) {
@@ -257,11 +257,11 @@ export function createLink(deps: LinkDeps) {
     const frame = index === null ? null : encodeSetClass(index);
     if (!frame) return;
     to.send(frame);
-    // The world keeps the last build over a class change (ADR 0164): each
+    // The world keeps the last build over a class change (ADR 0168): each
     // class has its own, so it follows.
     sendStats(to);
   };
-  /** Tells a hub world the chosen class's stat points (ADR 0164); a match
+  /** Tells a hub world the chosen class's stat points (ADR 0168); a match
    * is never told. */
   const chosenStats = () => deps.stats?.() ?? null;
   const sendStats = (to: SocketLike) => {
@@ -449,7 +449,7 @@ export function browserLink() {
     clearTimeout(settle);
     settle = setTimeout(() => link.classChanged(), CLASS_SETTLE_MS);
   });
-  // Points are clicked in one by one (ADR 0164): told where they stop.
+  // Points are clicked in one by one (ADR 0168): told where they stop.
   let statSettle: ReturnType<typeof setTimeout> | undefined;
   const stopStats = statBuilds.subscribe(() => {
     clearTimeout(statSettle);

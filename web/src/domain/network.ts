@@ -306,7 +306,7 @@ function encodeWireAppearance(look: Appearance): number[] | null {
   return out;
 }
 
-/** A build's four bytes (`WireStats`, ADR 0164): cast speed, critical
+/** A build's four bytes (`WireStats`, ADR 0168): cast speed, critical
  * strikes, defense, Ruin. `null` for one the rules do not allow, which the server
  * would refuse as a malformed frame. */
 function encodeStats(build: StatBuild | null): number[] | null {
@@ -319,7 +319,7 @@ function encodeStats(build: StatBuild | null): number[] | null {
 /** `ClientMessage::Hello { protocol, ticket, appearance, class, stats }`:
  * variant 0, then varints, `Option<WireAppearance>`, `Option<WireClass>`
  * (ADR 0128: the class to join a hub world as, its wire index; `null` for
- * none) and `Option<WireStats>` (ADR 0164: the build to join it with). */
+ * none) and `Option<WireStats>` (ADR 0168: the build to join it with). */
 export function encodeHello(
   ticketHex: string,
   protocolOrAppearance: number | Appearance | null = PROTOCOL_VERSION,
@@ -374,7 +374,7 @@ export function encodeRestyle(ticketHex: string): Uint8Array | null {
   return new Uint8Array([5, ...varint(ticket.length), ...ticket]);
 }
 
-/** `ClientMessage::SetStats { stats }` (variant 6, protocol 52, ADR 0164):
+/** `ClientMessage::SetStats { stats }` (variant 6, protocol 52, ADR 0168):
  * the build's three bytes. A hub world plays it at once; a match ignores
  * it. `null` for a build the rules do not allow. */
 export function encodeSetStats(build: StatBuild): Uint8Array | null {

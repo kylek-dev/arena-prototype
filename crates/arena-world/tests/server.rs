@@ -2075,7 +2075,7 @@ async fn a_refresh_mid_match_gets_the_same_fighter_back_with_its_cooldowns() {
     running.shut_down(Duration::ZERO).await.unwrap();
 }
 
-/// ADR 0164: a match's fighters have the builds its tickets name, from the
+/// ADR 0168: a match's fighters have the builds its tickets name, from the
 /// first snapshot; a build in the `Hello` or a `SetStats` changes nothing
 /// there, one over the budget is a malformed frame, and `/dev/match` gives
 /// no points unless asked.

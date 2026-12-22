@@ -150,7 +150,7 @@ pub struct CombatRules {
     pub haste: HasteRules,
     pub modifier_limits: ModifierLimits,
     pub crit: CritRules,
-    /// Stat points (ADR 0164). Default none: no points to spend.
+    /// Stat points (ADR 0168). Default none: no points to spend.
     #[serde(default)]
     pub stats: StatRules,
     pub resilience: ResilienceRules,
@@ -445,7 +445,7 @@ pub struct CritRules {
     pub damage_percent: u32,
 }
 
-/// Stat points (ADR 0164): the budget every player spreads over cast speed,
+/// Stat points (ADR 0168): the budget every player spreads over cast speed,
 /// critical strikes, defense and Ruin, and what one point of each gives.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]

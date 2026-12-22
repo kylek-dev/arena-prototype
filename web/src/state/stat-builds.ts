@@ -1,4 +1,4 @@
-// The stat point builds this player chose (ADR 0164), one per class, kept on
+// The stat point builds this player chose (ADR 0168), one per class, kept on
 // this device like the class choice: the door, a hub world and practice are
 // told the build of the class being played.
 

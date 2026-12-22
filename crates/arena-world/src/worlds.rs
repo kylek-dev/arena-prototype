@@ -79,7 +79,7 @@ pub(crate) enum WorldCommand {
         /// The class to join as (ADR 0128), already checked as one the
         /// door would offer.
         class: Option<arena_sim::classes::Class>,
-        /// The build to join with (ADR 0164), within the budget.
+        /// The build to join with (ADR 0168), within the budget.
         stats: Option<arena_sim::stats::StatPoints>,
         /// From the ticket (ADR 0151). Boxed: most commands are small.
         cosmetics: Box<arena_protocol::Cosmetics>,
@@ -94,7 +94,7 @@ pub(crate) enum WorldCommand {
         conn: ConnId,
         class: arena_sim::classes::Class,
     },
-    /// The connection's player chose a build within the budget (ADR 0164).
+    /// The connection's player chose a build within the budget (ADR 0168).
     SetStats {
         conn: ConnId,
         stats: arena_sim::stats::StatPoints,

@@ -16,7 +16,7 @@ import { createStore } from "../../web/src/state/store";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { fakeQueue } from "./fake-queue";
 
-// Stat points (ADR 0164) in the Character window, and as the door hears them.
+// Stat points (ADR 0168) in the Character window, and as the door hears them.
 
 const NONE = { castSpeed: 0, crit: 0, defense: 0, ruin: 0 };
 const wire = (cast_speed: number, crit: number, defense: number, ruin = 0) => ({

@@ -89,7 +89,7 @@ it("shows the data's facts, live while a buff changes the spell, and no status w
   expect(screen.getByText("0.5 s")).toBeTruthy();
   expect(screen.getByText("4.5 s")).toBeTruthy();
   // No buff: the cast time is still the player's own, with their stat points
-  // (ADR 0164); cost and cooldown are the data's.
+  // (ADR 0168); cost and cooldown are the data's.
   const { modified: _, ...plain } = live;
   rerender(
     <SpellDetails
@@ -105,7 +105,7 @@ it("shows the data's facts, live while a buff changes the spell, and no status w
   expect(screen.getByText("Cost")).toBeTruthy();
 });
 
-it("writes the player's own cast time in the description too (ADR 0164)", () => {
+it("writes the player's own cast time in the description too (ADR 0168)", () => {
   const spell = SPELL_ROWS.find(
     (row) => row.castMs > 0 && !row.channel && row.tooltip?.includes("It takes {cast} to cast"),
   );

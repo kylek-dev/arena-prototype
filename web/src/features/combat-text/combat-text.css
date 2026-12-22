@@ -39,7 +39,7 @@
   color: var(--pal-stone-6);
   font-size: calc(20px * var(--ui-scale, 1));
 }
-/* A critical strike or heal (ADR 0164, the user's request of 2026-12-21):
+/* A critical strike or heal (ADR 0168, the user's request of 2026-12-21):
    its number large, bold and heavily outlined, popping in. Its size is
    `CRIT_SIZE` in domain/units/combat-text.ts. */
 .floating-combat-text [data-critical] {

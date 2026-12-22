@@ -120,7 +120,7 @@ pub enum Shown {
         target: usize,
         damage: u32,
         source: Source,
-        /// It struck critically (ADR 0164).
+        /// It struck critically (ADR 0168).
         critical: bool,
     },
     Healed {
@@ -128,7 +128,7 @@ pub enum Shown {
         target: usize,
         amount: u32,
         source: Source,
-        /// It struck critically (ADR 0164).
+        /// It struck critically (ADR 0168).
         critical: bool,
     },
     /// A shield took `amount` of a blow (ADR 0103); its hit follows.

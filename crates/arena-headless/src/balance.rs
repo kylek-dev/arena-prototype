@@ -41,7 +41,7 @@ pub struct BalanceConfig {
     pub seeds: Vec<u64>,
     pub matches: usize,
     pub round_ticks: u64,
-    /// Side 0's and side 1's stat points (ADR 0164).
+    /// Side 0's and side 1's stat points (ADR 0168).
     pub stats: [StatPoints; 2],
     /// Worker threads, each playing whole matchups (0: one per core). The
     /// results never depend on it: each matchup plays alone and they are

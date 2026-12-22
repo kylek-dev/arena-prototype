@@ -20,7 +20,7 @@ import { createStore, useStore } from "../../state/store";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
-/** The stat points of the class the player plays (ADR 0164): a slider for
+/** The stat points of the class the player plays (ADR 0168): a slider for
  * each stat with what its points do, the points left and the way back
  * to the default build. A change is saved on this device and applies at once
  * in the hub and in practice; a match keeps the build it started with. */

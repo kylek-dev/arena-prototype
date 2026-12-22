@@ -21,7 +21,7 @@ export const DEFAULT_RESOURCES = [
   { id: "Toxicity", max: 100, start: 0 },
 ];
 
-/** Stat points (ADR 0164): the budget every player spreads, what a point of each gives in permille, and the build of a player who chose none. */
+/** Stat points (ADR 0168): the budget every player spreads, what a point of each gives in permille, and the build of a player who chose none. */
 export const STAT_RULES = {
   points: 30,
   castSpeedPermille: 5,

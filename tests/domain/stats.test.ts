@@ -19,7 +19,7 @@ import {
 } from "../../web/src/domain/matchmaking";
 import { PLAYER_DEFAULT_CLASS, STAT_RULES } from "../../web/src/generated/spells.js";
 
-// Stat points (ADR 0164): one budget spread over three stats, per class.
+// Stat points (ADR 0168): one budget spread over three stats, per class.
 
 /** Fixed rules, so tuning the data does not change these tests. */
 const RULES: typeof STAT_RULES = {

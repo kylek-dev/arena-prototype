@@ -89,7 +89,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const practiceClass = () => input.setPracticeClass(classById(classChoice.get())?.index ?? null);
   practiceClass();
   const stopPracticeClass = classChoice.subscribe(practiceClass);
-  // And its stat points (ADR 0164), live.
+  // And its stat points (ADR 0168), live.
   const practiceStats = () => input.setPracticeStats(buildOf(classChoice.get()));
   practiceStats();
   const stopPracticeStats = [classChoice, statBuilds].map((store) =>

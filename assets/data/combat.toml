@@ -55,7 +55,7 @@ chance_percent = 24
 # A critical strike deals this percentage of the normal damage.
 damage_percent = 150
 
-# Stat points (ADR 0164): every player spreads the same `points` over cast
+# Stat points (ADR 0168): every player spreads the same `points` over cast
 # speed, critical strikes, defense and Ruin (damage, ADR 0165); a build is a sidegrade, never power.
 # The numbers are permille per point (10 is 1%), so all 30 points give 15%
 # faster casts, 30% critical strikes, 15% less damage taken or 15% more

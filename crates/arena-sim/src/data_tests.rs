@@ -2345,7 +2345,7 @@ fn crit_resilience_and_dr_kinds_are_checked() {
     assert!(!rules.crit.enabled && !rules.resilience.enabled);
 }
 
-/// `[stats]` (ADR 0164): absent it gives no points; present, its default
+/// `[stats]` (ADR 0168): absent it gives no points; present, its default
 /// build fits the budget and no stat's points run past what the rules bear.
 #[test]
 fn stat_points_are_optional_and_checked() {

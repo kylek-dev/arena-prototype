@@ -30,7 +30,7 @@ export type CombatTextProjection = {
   spell?: SpellKey | null;
   /** A pulse of the spell's damage or healing over time. */
   periodic?: boolean;
-  /** It struck critically (ADR 0164). */
+  /** It struck critically (ADR 0168). */
   critical?: boolean;
   x: number;
   y: number;

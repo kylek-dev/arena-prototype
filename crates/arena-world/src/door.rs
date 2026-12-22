@@ -336,7 +336,7 @@ async fn create(
     let expires = unix_now() + door.config.ticket_ttl.as_secs();
     // Link matches are not custom matches: every seat plays the player
     // default (slice 4.1), never the test class, with the default build
-    // (ADR 0164).
+    // (ADR 0168).
     let seats = 2 * request.team_size;
     let Some(created) = ticket::issue_match_with_builds(
         &door.config.key,

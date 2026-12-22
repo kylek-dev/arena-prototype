@@ -109,7 +109,7 @@ fn client_samples() -> Vec<ClientMessage> {
         ClientMessage::SetClass {
             class: WireClass(Class::Gladiator),
         },
-        // A build (ADR 0164), alone and in a hello.
+        // A build (ADR 0168), alone and in a hello.
         ClientMessage::SetStats {
             stats: WireStats(StatPoints::default_build()),
         },
@@ -1312,7 +1312,7 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index(), 0]
     );
-    // Hello.stats (protocol 52, ADR 0164): an Option after the class, then
+    // Hello.stats (protocol 52, ADR 0168): an Option after the class, then
     // cast speed, critical strikes, defense and (54) Ruin, a byte each.
     let stats = WireStats(StatPoints {
         cast_speed: 1,
@@ -1487,7 +1487,7 @@ fn the_wire_layout_is_pinned() {
     // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
     // 0) after `connected` (ADR 0112); 38: the anchors (an empty list 0)
     // after the summon's state (ADR 0117); 52: then the stat points (cast
-    // speed, critical strikes, defense; 54: Ruin), a byte each (ADR 0164).
+    // speed, critical strikes, defense; 54: Ruin), a byte each (ADR 0168).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
@@ -6817,7 +6817,7 @@ fn cosmetics_and_restyle_variants_keep_their_places() {
     );
 }
 
-/// ADR 0164: a build survives the wire within the budget and is refused
+/// ADR 0168: a build survives the wire within the budget and is refused
 /// over it, in every message that carries one; its delta holds it only when
 /// it changed.
 #[test]
@@ -6922,7 +6922,7 @@ fn builds_round_trip_within_the_budget_and_never_over_it() {
     }
 }
 
-/// A hidden fighter keeps its build (ADR 0164), as it keeps its class, so
+/// A hidden fighter keeps its build (ADR 0168), as it keeps its class, so
 /// every recipient still checks the one shared hash.
 #[test]
 fn a_hidden_fighters_build_is_sent_and_the_hash_holds() {

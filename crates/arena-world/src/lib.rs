@@ -313,7 +313,7 @@ impl App {
     }
 
     /// [`Self::issue_match_with_classes`] where seat `i` also has the build
-    /// `stats[i]` (ADR 0164); a missing entry is no points.
+    /// `stats[i]` (ADR 0168); a missing entry is no points.
     pub fn issue_match_with_builds(
         &self,
         team_size: usize,
@@ -378,13 +378,13 @@ impl App {
         // The server decided every seat's class when it issued the tickets
         // (ADR 0095); `is_valid` checked each is one a seat may play.
         let classes = claims.seat_classes().ok_or(ErrorCode::BadTicket)?;
-        // So it did every seat's build (ADR 0164), set before the first tick.
+        // So it did every seat's build (ADR 0168), set before the first tick.
         let builds = claims.seat_stats().ok_or(ErrorCode::BadTicket)?;
         let mut arena = Arena::seated(layout, &classes)
             .and_then(|arena| arena.with_round_limit(round_ticks))
             .and_then(|arena| arena.with_preparation(self.config.preparation_ticks))
             .ok_or(ErrorCode::BadTicket)?
-            // Critical strikes roll from it (ADR 0098, ADR 0164): never sent,
+            // Critical strikes roll from it (ADR 0098, ADR 0168): never sent,
             // or a client could tell which tick strikes critically.
             .with_seed(ticket::random_u64());
         for (seat, build) in builds.into_iter().enumerate() {
@@ -1005,7 +1005,7 @@ struct DevMatchQuery {
     /// 0095); an empty entry or a missing one is the default class.
     classes: Option<String>,
     /// Each seat's build as `cast_speed:crit:defense:ruin`, comma-separated
-    /// in seat order (ADR 0164); an empty entry or a missing one is no points.
+    /// in seat order (ADR 0168); an empty entry or a missing one is no points.
     stats: Option<String>,
 }
 
@@ -1152,7 +1152,7 @@ pub type Hello = (
 
 /// Validates the first frame as a current-version `Hello` and returns its
 /// ticket bytes and optional appearance, class and build choices. A build
-/// over the budget does not decode (ADR 0164).
+/// over the budget does not decode (ADR 0168).
 pub fn read_hello(frame: &[u8]) -> Result<Hello, ErrorCode> {
     match ClientMessage::decode(frame) {
         Ok(ClientMessage::Hello {
@@ -1367,7 +1367,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                 appearance: appearance.map(Box::new),
                 // Joins as the chosen class (ADR 0128), checked above.
                 class: class.map(|class| class.0),
-                // With the chosen build (ADR 0164), checked by the decoder.
+                // With the chosen build (ADR 0168), checked by the decoder.
                 stats: stats.map(|stats| stats.0),
                 cosmetics: Box::new(claims.cosmetics.clone()),
                 out: out_sender,
@@ -1528,7 +1528,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                             break;
                         }
                     }
-                    // A build change (ADR 0164), within the budget or it
+                    // A build change (ADR 0168), within the budget or it
                     // would not have decoded, applies at once in a hub
                     // world, at most once a cooldown there; a match plays
                     // the build its ticket names.

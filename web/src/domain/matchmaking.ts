@@ -452,7 +452,7 @@ export function parseQueueMessage(text: unknown): QueueMessage | null {
 }
 
 /** The optional `class` of an entry request (ADR 0097) and the stat points
- * it plays with (ADR 0164): the server checks both. */
+ * it plays with (ADR 0168): the server checks both. */
 const classField = (playClass: string | undefined, stats: StatBuild | undefined) => ({
   ...(playClass ? { class: playClass } : {}),
   ...(stats ? { stats: doorStats(stats) } : {}),
@@ -499,7 +499,7 @@ export const requests = {
   /** The class to play in the next matches (ADR 0097); the door answers
    * only a refusal. */
   setClass: (playClass: string) => JSON.stringify({ type: "set_class", class: playClass }),
-  /** The stat points to play the next matches with (ADR 0164), likewise. */
+  /** The stat points to play the next matches with (ADR 0168), likewise. */
   setStats: (stats: StatBuild) => JSON.stringify({ type: "set_stats", stats: doorStats(stats) }),
   withdrawChallenge: () => JSON.stringify({ type: "withdraw_challenge" }),
   chat: (channel: Exclude<ChatChannel, "whisper">, text: string) =>

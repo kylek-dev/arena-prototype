@@ -144,7 +144,7 @@ struct Practice {
     /// default (slice 4.1); their teammates and opponents play the player
     /// default too, never the test class.
     player_class: Class,
-    /// The player's stat points in practice (ADR 0164), kept across
+    /// The player's stat points in practice (ADR 0168), kept across
     /// restarts; the arena's fighter plays them.
     player_stats: StatPoints,
     previous: Vec<Vec3>,
@@ -232,7 +232,7 @@ impl Practice {
     /// `class` (ADR 0128) and everyone else the player default class. A
     /// class practice does not offer (in development, a test fixture, or
     /// kept for custom matches like the test class; slice 4.1) plays the
-    /// player default instead. The player has the build `stats` (ADR 0164);
+    /// player default instead. The player has the build `stats` (ADR 0168);
     /// everyone else has no points.
     fn playing(map: &MapFile, size: usize, class: Class, stats: StatPoints) -> Self {
         let mut classes = vec![Class::PLAYER_DEFAULT; size * 2];
@@ -245,7 +245,7 @@ impl Practice {
     }
 
     /// Gives the player the build `stats` at once, this round and after a
-    /// restart (ADR 0164); a build over the budget changes nothing.
+    /// restart (ADR 0168); a build over the budget changes nothing.
     fn set_player_stats(&mut self, stats: StatPoints) {
         if self.arena.set_practice_stats(0, stats) {
             self.player_stats = stats;
@@ -972,7 +972,7 @@ fn read_controls(
         practice.player_class = class;
         input.reset = true;
     }
-    // Other stat points apply at once, the round going on (ADR 0164).
+    // Other stat points apply at once, the round going on (ADR 0168).
     if let Some(stats) = input.practice_stats
         && stats != practice.player_stats
     {
@@ -2923,7 +2923,7 @@ fn effective_cooldown(
         player.cooldown_remaining(spell)
     };
     if uses_gcd && player.gcd_remaining > raw_cd {
-        // With the player's own stat points (ADR 0164).
+        // With the player's own stat points (ADR 0168).
         let gcd_ticks = player.gcd_ticks();
         (player.gcd_remaining, gcd_ticks.max(player.gcd_remaining))
     } else {
@@ -3008,7 +3008,7 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         }
         // As the player casts it now (ADR 0114): its modifiers change its
         // cost, cast time and cooldown, and so do its stat points the cast
-        // time (ADR 0164, `Combatant::cast_ticks`).
+        // time (ADR 0168, `Combatant::cast_ticks`).
         let def = player.spell(spell);
         let modified = arena_sim::procs::modifiers_of(&player.auras, spell)
             .next()
@@ -3427,7 +3427,7 @@ struct Input {
     /// The class the player chose (field 24, ADR 0128), for practice;
     /// `None` from shells without the field.
     practice_class: Option<Class>,
-    /// The chosen class's stat points (fields 26 to 29, ADR 0164), for
+    /// The chosen class's stat points (fields 26 to 29, ADR 0168), for
     /// practice; `None` from shells without the fields.
     practice_stats: Option<StatPoints>,
     /// A buff the player right-clicked off (field 25, ADR 0146): its
@@ -3661,7 +3661,7 @@ mod platform {
                 .as_f64()
                 .filter(|n| n.fract() == 0.0 && *n >= 1.0)
                 .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
-            // Fields 26 to 29: the chosen class's stat points (ADR 0164).
+            // Fields 26 to 29: the chosen class's stat points (ADR 0168).
             practice_stats: super::practice_stats_fields(
                 [26, 27, 28, 29].map(|field| a.get(field).as_f64()),
             ),
@@ -3686,7 +3686,7 @@ fn practice_class_field(value: Option<f64>) -> Option<Class> {
         .and_then(|n| Class::from_index(n as u8 - 1))
 }
 
-/// Input fields 26 to 29 (ADR 0164): the points in cast speed, critical
+/// Input fields 26 to 29 (ADR 0168): the points in cast speed, critical
 /// strikes, defense and Ruin. Anything but four whole numbers within the budget
 /// (missing, -1, over it) is no choice.
 #[cfg(any(target_arch = "wasm32", test))]
@@ -6199,7 +6199,7 @@ mod tests {
     }
 
     /// The GCD sweep and the cast time the page shows are the player's own
-    /// with its stat points (ADR 0164).
+    /// with its stat points (ADR 0168).
     #[test]
     fn the_page_shows_the_gcd_and_cast_time_of_the_players_stat_points() {
         let spell = SpellId::named("rift_bolt");

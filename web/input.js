@@ -62,7 +62,7 @@ export class InputState {
   setPracticeClass(index) {
     this.practiceClass = Number.isInteger(index) && index >= 0 && index < 255 ? index + 1 : 0;
   }
-  /** The chosen class's stat points (ABI fields 26-29, ADR 0164: cast speed,
+  /** The chosen class's stat points (ABI fields 26-29, ADR 0168: cast speed,
    * critical strikes, defense, Ruin), sent every frame (-1 each: none): practice
    * plays them at once. */
   setPracticeStats(build) {

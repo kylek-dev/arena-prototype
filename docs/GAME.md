@@ -37,7 +37,7 @@ One caster's aura from one spell refreshes rather than stacks; death clears aura
 
 ## Stat points
 
-Every player spreads the same 30 points over **cast speed**, **critical strikes**, **defense** and **Ruin**, more damage dealt ([ADR 0165](decisions/0165-ruin.md)) ([ADR 0164](decisions/0164-stat-points.md), the user's request of 2026-12-21). A build is a sidegrade: nothing earns or buys more points. Each class keeps its own build, set in the Character window (U); it applies at once in the hub and in practice, and a match plays the one it started with. The numbers are `[stats]` in `combat.toml`.
+Every player spreads the same 30 points over **cast speed**, **critical strikes**, **defense** and **Ruin**, more damage dealt ([ADR 0165](decisions/0165-ruin.md)) ([ADR 0168](decisions/0168-stat-points.md), the user's request of 2026-12-21). A build is a sidegrade: nothing earns or buys more points. Each class keeps its own build, set in the Character window (U); it applies at once in the hub and in practice, and a match plays the one it started with. The numbers are `[stats]` in `combat.toml`.
 
 ## Defer
 

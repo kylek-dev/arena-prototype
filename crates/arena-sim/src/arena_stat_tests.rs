@@ -1,4 +1,4 @@
-//! Stat points in matches and hub worlds (ADR 0164): cast speed on timed
+//! Stat points in matches and hub worlds (ADR 0168): cast speed on timed
 //! casts and the global cooldown but never on channels, critical strikes on
 //! direct spell damage, swings and direct heals but never on pulses, defense on
 //! everything others do to a unit, each once and before its shields, Ruin
