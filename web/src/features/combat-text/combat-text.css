@@ -6,8 +6,13 @@
 }
 .floating-combat-text span {
   position: absolute;
-  transform: translate(-50%, -100%);
-  font-size: 24px;
+  /* Numbers that land together take lanes (CombatText.tsx), offset by the
+     interface scale. */
+  transform: translate(
+    calc(-50% + var(--lane-x, 0px) * var(--ui-scale, 1)),
+    calc(-100% + var(--lane-y, 0px) * var(--ui-scale, 1))
+  );
+  font-size: calc(24px * var(--ui-scale, 1));
   font-weight: 800;
   text-shadow:
     0 2px 3px var(--pal-night-1),
@@ -17,4 +22,50 @@
 }
 .floating-combat-text .healing {
   color: var(--pal-leaf-5);
+}
+/* A blow shields took whole (ADR 0103): the word, in the shield's sky. */
+.floating-combat-text .absorbed {
+  color: var(--pal-sky-6);
+  font-size: calc(20px * var(--ui-scale, 1));
+}
+/* A blow an immunity or a parry took whole (ADR 0104): the word, pale
+   for an immunity, steel for a parry. Proposed; pending human review
+   (docs/UI-REVIEW.md). */
+.floating-combat-text .immune {
+  color: var(--pal-sand-7);
+  font-size: calc(20px * var(--ui-scale, 1));
+}
+.floating-combat-text .parry {
+  color: var(--pal-stone-6);
+  font-size: calc(20px * var(--ui-scale, 1));
+}
+/* A critical strike or heal (ADR 0168, the user's request of 2026-12-21):
+   its number large, bold and heavily outlined, popping in. Its size is
+   `CRIT_SIZE` in domain/units/combat-text.ts. */
+.floating-combat-text [data-critical] {
+  z-index: 1;
+  font-size: calc(36px * var(--ui-scale, 1));
+  font-weight: 900;
+  white-space: nowrap;
+  color: var(--pal-ember-5);
+  -webkit-text-stroke: calc(5px * var(--ui-scale, 1)) var(--pal-night-1);
+  paint-order: stroke fill;
+  transform-origin: 50% 100%;
+  animation: combat-text-crit 220ms ease-out;
+}
+.floating-combat-text .healing[data-critical] {
+  color: var(--pal-leaf-5);
+}
+@keyframes combat-text-crit {
+  from {
+    scale: 1.7;
+  }
+  to {
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating-combat-text [data-critical] {
+    animation: none;
+  }
 }

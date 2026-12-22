@@ -1,0 +1,291 @@
+/* The window dock: Spells, Friends and Play open at the left middle of the
+   screen, each the same size, side by side when several are open (they
+   shrink to fit rather than overlap). Colors are palette swatches or the
+   Radix scales the palette drives. */
+.window-dock {
+  position: fixed;
+  /* Centered by flexbox over the full height, never by a transform: a
+     transform would become the containing block of fixed-position menus
+     inside the windows (the Friends ⋮ menu) and push them off screen. */
+  top: 0;
+  bottom: 0;
+  left: 16px;
+  /* Above the loading screen and customizer (15), below the launcher page
+     (17) and scrims (20). */
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+/* The class guide opened over the custom lobby (23) or the scoreboard
+   (25) is drawn above them (ADR 0124), below the death recap (30). */
+.window-dock.raised {
+  z-index: 26;
+}
+.dock-window {
+  display: flex;
+  /* Sized by the interface scale (their Radix contents follow --scaling). */
+  flex: 0 1 calc(400px * var(--ui-scale, 1));
+  flex-direction: column;
+  box-sizing: border-box;
+  width: calc(400px * var(--ui-scale, 1));
+  min-width: 220px;
+  height: min(calc(680px * var(--ui-scale, 1)), calc(100dvh - 160px));
+  color: var(--gray-12);
+  background: var(--pal-night-2);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-4);
+  box-shadow: var(--shadow-5);
+  pointer-events: auto;
+}
+.dock-window.drag-through {
+  opacity: 0.12;
+  pointer-events: none;
+}
+.dock-window.drag-through * {
+  pointer-events: none !important;
+}
+.dock-window-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--gray-6);
+}
+.dock-window-title h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.dock-window-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--gray-11);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-2);
+  font-size: 18px;
+  cursor: var(--cursor-game-set);
+}
+.dock-window-close:hover,
+.dock-window-close:focus-visible {
+  color: var(--gray-12);
+  background: var(--gray-4);
+}
+.dock-window-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+.dock-window-footer {
+  border-top: 1px solid var(--gray-6);
+}
+/* The Play window: Radix tabs under the title, the panel scrolling below. */
+.play-window .dock-window-body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.play-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The active tab: bold with its underline (Radix), plus a soft highlight
+   so the current section is unmistakable. */
+.play-tabs .rt-TabsTrigger[data-state="active"] .rt-BaseTabListTriggerInner {
+  background-color: var(--gray-a4);
+  color: var(--gray-12);
+}
+/* The tab row keeps its height. Radix's list scrolls sideways, so as a
+   flex item it may shrink to nothing: a tall panel (the Class tab's
+   picker) then slid up over the tabs. Only the panel gives way, from a
+   zero basis, and scrolls. */
+.play-tabs-list {
+  flex: none;
+}
+.play-tab-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+/* Play window contents. */
+.play-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.play-field select,
+.play-field input {
+  min-width: 0;
+}
+.play-join {
+  display: flex;
+  gap: 6px;
+}
+.play-join input {
+  flex: 1 1 auto;
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.play-row {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.play-status {
+  margin: 0;
+  color: var(--gray-11);
+  font-size: 13px;
+}
+.play-notice {
+  margin: 0;
+  color: var(--pal-gold-5);
+  font-size: 13px;
+}
+/* The Queue tab (ADR 0089): the unranked/ranked switch, the season line,
+   then one row per bracket: its size large at the left, who may queue,
+   and in ranked the standing at the right (tier and points, or the
+   placement matches as squares). Square corners and a plain border,
+   like the stone windows: no coloured edge stripes. */
+.play-queue-modes {
+  display: grid;
+  gap: 8px;
+}
+.play-queue-modes > * {
+  width: 100%;
+}
+.play-ranked-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-6);
+  border-radius: 0;
+}
+.play-ranked-switch button {
+  padding: 7px 10px;
+  color: var(--gray-11);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.play-ranked-switch button:hover {
+  color: var(--gray-12);
+}
+.play-ranked-switch button[aria-checked="true"] {
+  color: var(--pal-gold-5);
+  background: linear-gradient(180deg, var(--pal-obsidian-5), var(--pal-obsidian-4));
+  box-shadow:
+    inset 0 -2px 0 var(--pal-gold-3),
+    var(--obsidian-sheen);
+}
+.play-ranked-switch button:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.play-season {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 8px;
+  color: var(--gray-11);
+  font-size: 12px;
+  border-bottom: 1px solid var(--pal-obsidian-6);
+}
+.play-season-name {
+  color: var(--pal-gold-4);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.play-bracket {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  color: var(--gray-12);
+  text-align: left;
+  background: var(--pal-obsidian-3);
+  border: 1px solid var(--pal-obsidian-7);
+  border-radius: 0;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+}
+.play-queue-modes .play-bracket:not([aria-disabled]):hover {
+  background: var(--pal-obsidian-4);
+  border-color: var(--pal-gold-2);
+}
+.play-queue-modes .play-bracket:not([aria-disabled]):hover .play-bracket-size {
+  color: var(--pal-gold-5);
+}
+.play-bracket:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 1px;
+}
+.play-bracket[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: var(--cursor-game-set);
+}
+.play-bracket-size {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.play-bracket-body,
+.play-bracket-standing {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.play-bracket-standing {
+  justify-items: end;
+}
+.play-bracket-name,
+.play-bracket-tier {
+  font-size: 13px;
+  font-weight: 600;
+}
+.play-bracket-tier {
+  color: var(--pal-gold-5);
+}
+.play-bracket-party,
+.play-bracket-points {
+  color: var(--gray-11);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.play-bracket-pips {
+  display: flex;
+  gap: 3px;
+}
+.play-bracket-pips > span {
+  width: 9px;
+  height: 9px;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-8);
+}
+.play-bracket-pips > span[data-done] {
+  background: var(--pal-gold-3);
+  border-color: var(--pal-gold-4);
+}
+.play-queue-modes .play-bracket[aria-disabled]:hover {
+  border-color: var(--pal-obsidian-7);
+}

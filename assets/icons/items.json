@@ -1,0 +1,96 @@
+{
+  "about": "The bag items' painted icons (ADR 0151): masters in assets/icons/source/items/<icon>.jpg (gitignored), prepared with `uv run --no-project --with pillow --with numpy python scripts/prepare_icons.py --manifest assets/icons/items.json --out assets/icons/items`.",
+  "icons": [
+    {
+      "icon": "dye-ash-grey",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-ash-grey",
+      "name": "Ash Grey Dye"
+    },
+    {
+      "icon": "dye-sandstone",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-sandstone",
+      "name": "Sandstone Dye"
+    },
+    {
+      "icon": "dye-moss",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-moss",
+      "name": "Moss Dye"
+    },
+    {
+      "icon": "dye-rust",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-rust",
+      "name": "Rust Dye"
+    },
+    {
+      "icon": "dye-cerulean",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-cerulean",
+      "name": "Cerulean Dye"
+    },
+    {
+      "icon": "dye-ember",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-ember",
+      "name": "Ember Dye"
+    },
+    {
+      "icon": "dye-teal",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-teal",
+      "name": "Teal Dye"
+    },
+    {
+      "icon": "dye-arcane-violet",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-arcane-violet",
+      "name": "Arcane Violet Dye"
+    },
+    {
+      "icon": "dye-gilded",
+      "class": "items",
+      "kind": "item",
+      "id": "dye-gilded",
+      "name": "Gilded Dye"
+    },
+    {
+      "icon": "banner-plain-pennant",
+      "class": "items",
+      "kind": "item",
+      "id": "banner-plain-pennant",
+      "name": "Plain Pennant"
+    },
+    {
+      "icon": "banner-twin-spears",
+      "class": "items",
+      "kind": "item",
+      "id": "banner-twin-spears",
+      "name": "Twin Spears Banner"
+    },
+    {
+      "icon": "banner-black-stone",
+      "class": "items",
+      "kind": "item",
+      "id": "banner-black-stone",
+      "name": "Black Stone Banner"
+    },
+    {
+      "icon": "banner-griffin",
+      "class": "items",
+      "kind": "item",
+      "id": "banner-griffin",
+      "name": "Griffin Banner"
+    }
+  ]
+}

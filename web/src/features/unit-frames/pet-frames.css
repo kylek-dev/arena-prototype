@@ -1,0 +1,57 @@
+/* The pet frame (ADR 0111): rows under the player's frame, each the
+   frames' own textured health bar with the pet's name and order above it,
+   in a black stone border like the frames' (an obsidian edge with a worn
+   grey bevel inside it, all round). No background of its own. */
+.pet-frames {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  width: 70%;
+  pointer-events: auto;
+}
+.pet-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 5px 4px;
+  border: 2px solid var(--pal-night-1);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px var(--pal-stone-1),
+    inset 0 1px 0 1px color-mix(in srgb, var(--pal-stone-3) 45%, transparent),
+    0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+  background: none;
+  color: var(--pal-night-12);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: var(--cursor-game-set);
+}
+.pet-frame[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1px var(--pal-teal-4),
+    0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+}
+.pet-frame.waiting {
+  cursor: var(--cursor-game-set);
+  color: var(--pal-night-8);
+}
+.pet-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-shadow: 0 1px 2px var(--pal-night-1);
+}
+.pet-order {
+  color: var(--pal-night-10);
+}
+.pet-frame .health-track {
+  position: relative;
+  display: block;
+  height: 8px;
+}
+.pet-frame .health-fill {
+  display: block;
+  height: 100%;
+}

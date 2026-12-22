@@ -1,16 +1,23 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { adaptSnapshot } from "../../web/src/bridge/snapshot";
+import { withHandles, withTags } from "../../web/src/domain/handles";
 import type { MatchTicket } from "../../web/src/domain/network";
 import { Diagnostics } from "../../web/src/features/diagnostics/Diagnostics";
 import { MatchStatus } from "../../web/src/features/match-status/MatchStatus";
 import { GameMenu } from "../../web/src/features/menu/GameMenu";
+import { Launcher } from "../../web/src/features/launcher/Launcher";
+import { TooltipProvider } from "../../web/src/ui/Tooltip";
+import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
+import { openPlay } from "../../web/src/state/windows";
 import { Nameplates } from "../../web/src/features/nameplates/Nameplates";
 import { Frames } from "../../web/src/features/unit-frames/Frames";
 import { diagnosticsVisible } from "../../web/src/runtime/diagnostics";
 import { createLink, type Link } from "../../web/src/runtime/network";
+import { characterKits } from "../../web/src/state/appearance";
 import { networkLink } from "../../web/src/state/network";
 import { engine, error, focus, interaction, nameplateScene } from "../../web/src/state/session";
+import { humanKit } from "../domain/kit-fixture";
 import { snapshot, teamSnapshot } from "./fixtures";
 
 vi.mock("../../web/src/runtime/diagnostics", async (original) => ({
@@ -179,6 +186,42 @@ it("names network opponents and marks disconnected players, leaving practice unc
   expect(adaptSnapshot({ ...snapshot(), maxHealth: 100 }).networked).toBe(false);
 });
 
+it("shows handles in full on unit frames and by name on nameplates", () => {
+  const named = withHandles(networkSnapshot(), ["Rook#0042", "Ash#1000", null, "Guest#0007"]);
+  engine.set(named);
+  nameplateScene.set(named);
+  render(
+    <>
+      <Frames />
+      <Nameplates />
+    </>,
+  );
+  expect(screen.getAllByText("Ash#1000").length).toBeGreaterThan(0);
+  expect(screen.getByText("Ash")).toBeTruthy();
+  expect(screen.getByText("Teammate 1 · Disconnected")).toBeTruthy();
+  expect(screen.getByText("Guest · Disconnected")).toBeTruthy();
+});
+
+it("shows admins like everyone else in frames and on nameplates (no tag)", () => {
+  const named = withTags(withHandles(networkSnapshot(), ["Rook#0042", "Ash#1000", null, null]), [
+    { admin: false },
+    { admin: true },
+    { admin: false },
+    { admin: false },
+  ]);
+  engine.set(named);
+  nameplateScene.set(named);
+  render(
+    <>
+      <Frames />
+      <Nameplates />
+    </>,
+  );
+  expect(screen.queryByText("Admin")).toBeNull();
+  expect(screen.getAllByText(/^Ash/).length).toBeGreaterThanOrEqual(2);
+  expect(screen.getByRole("button", { name: /^Ash#1000 health/ })).toBeTruthy();
+});
+
 it("greys out disconnected unit frames and nameplates with a label", () => {
   engine.set(networkSnapshot());
   nameplateScene.set(networkSnapshot());
@@ -245,24 +288,46 @@ it("tells the player about connecting, waiting, reconnecting, the end and a rejo
   );
   fireEvent.click(screen.getByRole("button", { name: "Play here" }));
   expect(link.state.get().phase).toBe("connecting");
+  // Leaving a finished match forgets it, so no stale Rejoin prompt appears.
+  fake.open();
+  fake.report("finished");
+  act(() => link.leave());
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(link.remembered()).toBeNull();
 });
 
 it("offers leaving in the menu during a match and hides practice-only controls", () => {
+  characterKits.set([humanKit()]);
   engine.set(snapshot());
-  render(<GameMenu />);
-  expect(screen.getByText("Local solo practice")).toBeTruthy();
+  openPlay("practice");
+  render(
+    <TooltipProvider>
+      <GameMenu />
+      <Launcher />
+      <PlayWindow />
+    </TooltipProvider>,
+  );
+  const customize = () => screen.getByRole("button", { name: "Customize character" });
+  expect(document.querySelector(".game-menu > .rt-Text")?.textContent).toBe("Practice");
   expect(screen.getByRole("combobox", { name: "Practice mode" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Reset practice" })).toBeTruthy();
+  expect(customize().getAttribute("aria-disabled")).toBeNull();
   expect(screen.queryByRole("button", { name: "Leave match" })).toBeNull();
   act(() => link.join(ticket));
   expect(screen.getByText("Network match")).toBeTruthy();
   expect(screen.queryByRole("combobox", { name: "Practice mode" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Reset practice" })).toBeNull();
+  expect(screen.getByText("These options are available outside a match.")).toBeTruthy();
+  // Character look is locked once in a match.
+  expect(customize().getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Leave match" }));
   expect(link.state.get().phase).toBe("idle");
   expect(link.read()).toEqual([]);
-  // Back in practice, the match can be rejoined from the menu.
+  // Back in practice, the match can be rejoined from the menu and customization returns.
+  expect(customize().getAttribute("aria-disabled")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Rejoin last match" }));
   expect(link.state.get().phase).toBe("connecting");
+  characterKits.set([]);
 });
 
 it("shows network statistics in the diagnostics overlay during a match", () => {
@@ -285,4 +350,125 @@ it("shows network statistics in the diagnostics overlay during a match", () => {
   expect(stats.getByText("27.52/s")).toBeTruthy();
   fake.drop();
   expect(stats.getByText("reconnecting · attempt 1")).toBeTruthy();
+});
+
+it("a match joined after another ended starts clean, without the ended match's last frames", () => {
+  const fake = fakeLink();
+  const { link } = fake;
+  act(() => link.join(ticket));
+  fake.open();
+  expect(link.read()[0]).toBe(1);
+  // The server ends the match: `Error(MatchOver)`, then it closes.
+  fake.closeWith(3);
+  expect(link.state.get()).toMatchObject({ phase: "ended", ended: "MatchOver" });
+  expect(link.read()).toEqual([]);
+  // The next match (a queue found it): until its socket opens, the engine
+  // must see nothing — not the old generation and its `MatchOver` frame,
+  // which would end the new match before it starts.
+  act(() => link.join({ ...ticket, ticket: "cd02" }));
+  expect(link.read()).toEqual([0]);
+  fake.open();
+  expect(link.read()).toEqual([2]);
+  expect(link.state.get().phase).toBe("open");
+});
+
+it("retains the time-limit draw outcome in MatchStatus after MatchOver closes the socket", () => {
+  render(<MatchStatus />);
+  act(() => link.join(ticket));
+  fake.open();
+  fake.report("playing");
+  act(() =>
+    engine.set(
+      adaptSnapshot({
+        ...teamSnapshot(1),
+        maxHealth: 100,
+        tick: 36_000,
+        maxRoundTicks: 36_000,
+        tickRate: 30,
+        won: true,
+        roundResult: "time_limit_draw",
+        roster: teamSnapshot(1).roster?.map((unit) => ({
+          actor: unit.actor,
+          tag: unit.tag,
+          health: unit.health,
+          connected: true,
+        })),
+      }),
+    ),
+  );
+  // While the match lingers in finished state, MatchStatus stays hidden (RoundClock owns the banner).
+  fake.report("finished");
+  expect(screen.queryByRole("status")).toBeNull();
+  // Server sends Error(MatchOver) and closes; engine resets to local practice.
+  fake.closeWith(3);
+  act(() =>
+    engine.set(snapshot({ tick: 0, maxRoundTicks: 36_000, tickRate: 30, roundResult: null })),
+  );
+  const banner = screen.getByRole("status");
+  expect(banner.textContent).toContain("Time's up · draw · The match is over.");
+  expect(banner.className).toContain("warning");
+  // Dismissing clears the remembered outcome for subsequent matches.
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByRole("status")).toBeNull();
+  act(() => link.join(ticket));
+  fake.open();
+  fake.closeWith(3);
+  expect(screen.getByRole("status").textContent).toContain("The match is over.");
+  expect(screen.getByRole("status").textContent).not.toContain("Time's up");
+});
+
+it("preserves MatchOver outcome across batched/reconnecting closes and never leaks across fast rematches", () => {
+  const finishedNetSnap = () =>
+    adaptSnapshot({
+      ...teamSnapshot(1),
+      maxHealth: 100,
+      tick: 36_000,
+      maxRoundTicks: 36_000,
+      tickRate: 30,
+      won: true,
+      roundResult: "time_limit_draw",
+      roster: teamSnapshot(1).roster?.map((unit) => ({
+        actor: unit.actor,
+        tag: unit.tag,
+        health: unit.health,
+        connected: true,
+      })),
+    });
+
+  render(<MatchStatus />);
+
+  // 1) Batched finished snapshot + MatchOver in one render pass before any open-phase effect runs,
+  //    then engine resets to practice.
+  act(() => link.join(ticket));
+  fake.open();
+  fake.report("playing");
+  act(() => {
+    engine.set(finishedNetSnap());
+    fake.closeWith(3);
+  });
+  act(() =>
+    engine.set(snapshot({ tick: 0, maxRoundTicks: 36_000, tickRate: 30, roundResult: null })),
+  );
+  expect(screen.getByRole("status").textContent).toContain("Time's up · draw · The match is over.");
+
+  // 2) Reconnecting while final snapshot drains, engine resets to practice, then MatchOver closes.
+  act(() => link.join(ticket));
+  fake.open();
+  fake.report("playing");
+  fake.drop();
+  act(() => engine.set(finishedNetSnap()));
+  act(() =>
+    engine.set(snapshot({ tick: 0, maxRoundTicks: 36_000, tickRate: 30, roundResult: null })),
+  );
+  fake.report("closed", "MatchOver");
+  expect(screen.getByRole("status").textContent).toContain("Time's up · draw · The match is over.");
+
+  // 3) Fast rematch: engine still carries prior match's finished snapshot while new socket opens
+  //    (before Bevy processes Welcome / reports status). Prior outcome must NOT leak.
+  act(() => engine.set(finishedNetSnap()));
+  act(() => link.join({ ...ticket, ticket: "cd02" }));
+  fake.open();
+  fake.closeWith(3);
+  expect(screen.getByRole("status").textContent).toContain("The match is over.");
+  expect(screen.getByRole("status").textContent).not.toContain("Time's up");
 });

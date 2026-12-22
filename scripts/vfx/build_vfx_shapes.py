@@ -1,0 +1,799 @@
+"""Build the spell-effect mesh shapes and export them as one binary glTF.
+
+Run headless (through the machine lock, as every Blender run on this machine):
+  nice -n 10 scripts/with-lock.sh --timeout 600 -- \
+    ~/dev/blender-5.3/blender -b --factory-startup -P scripts/vfx/build_vfx_shapes.py -- \
+    --out assets/vfx/shapes.glb [--blend target/vfx-review/shapes.blend]
+
+Every shape is built from scratch with bmesh, from formulas in this file (original
+work, no imported assets, no add-ons). The only randomness is the `seam` zigzag and
+the broken shapes, drawn from seeded random.Random, so a rerun writes the same geometry.
+The broken shapes have flat facets (a normal a face) for an emitter's `facet` light.
+
+Frames and conventions
+- Coordinates are written in the GAME frame: +Y up, -Z forward, +X right, metres.
+  Blender is Z-up; the glTF exporter's Y-up conversion maps Blender (x, y, z) to
+  glTF (x, z, -y), so a game point (gx, gy, gz) is placed at Blender (gx, -gz, gy).
+- Angles around Y use `heading`: 0 deg points to -Z (forward), +90 deg to +X (right).
+  Ring, cone, shell, dome and swirl run around in that direction (clockwise seen
+  from above).
+- UVs: elongated shapes have U along the length (0 at the start, 1 at the end) and
+  V across; the game scrolls textures along U. Closed loops repeat their seam
+  vertex in the glTF (U or V = 1.0 at the seam end) so the coordinate never wraps
+  back inside a face. In Blender the seam is welded and only the UVs differ, so the
+  exporter splits it there and nowhere else, and normals stay smooth across it.
+    crescent  U along the arc (-90 deg end -> +90 deg end), V inner edge -> outer edge
+    swirl     U along the spiral bottom -> top, V lower edge -> upper edge
+    ring      U around, V inner radius -> outer radius
+    cone      U around, V apex -> rim.  NOTE: the length axis of the cone is V, so
+              effects that scroll "outward" along a cone must scroll V, not U.
+    beam      U along the tube y=0 -> y=1, V around
+    seam      U along the height bottom -> top, V left edge -> right edge
+    shell     U around, V bottom pole -> top pole
+    pane      U along the arc (-50 deg, the -X side, -> +50 deg), V bottom -> top
+    dome      U around, V base rim -> top pole
+    gap         a ragged upright opening facing +Z, hollow behind: U and V across the
+                whole of it (-1 to 1 m), a tile a metre
+    gap_rim     its broken lip: U around, V the opening's edge -> outward
+    crystal     a chipped four-edged crystal, y -1 to 1: a tile a metre on each face
+    blade       a knapped blade of glass, 1 m tall, standing 1 m in front (-Z) like the
+                middle of `pane`, so `turn` carries it round: U across, V up
+    splinters   nine slivers hanging in a circle of 1 m: U across, V along each
+    chunk       one lump of glass about 1 m long: a tile a metre on each face
+    broken_ring slabs of a ring kicked up, some missing: U around, V inner -> outer
+    broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
+- Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
+  9 vertex rings; cone 6 spans from the apex; shell 12 latitude spans pole to pole;
+  dome 8 spans base to pole). Crescent, swirl, ring and seam have 3 vertex rows across
+  (edges plus a mid line). The crescent and seam tips are single vertices.
+- Swirl: the lower edge starts at y=0 and the upper edge ends at y=1 (centre line from
+  y=0.033 to y=0.967); its width is 30% at the ends and full from 25% to 75% along.
+- Seen from the normal side, crescent, ring and beam UVs read unmirrored; the others
+  read mirrored (U/V directions are fixed above, so this follows from them). Use a
+  non-directional texture or flip U in the material if a shape needs readable text.
+- Normals are analytic per corner (custom normals): outward for the curved shapes,
+  +Y for crescent and ring, +Z for seam. Face winding matches them.
+- Export holds POSITION, NORMAL, TEXCOORD_0 and indices only: no materials,
+  tangents, colours, animations, cameras or lights. Each object and its mesh carry
+  the shape name, which becomes the glTF mesh name the game looks up.
+"""
+import json
+import math
+import os
+import random
+import struct
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+
+SEED = 1729
+TAU = 2.0 * math.pi
+MAX_TRIS = 700
+
+
+# ---------------------------------------------------------------- helpers
+
+def heading(theta):
+    """Unit direction in the game XZ plane: 0 -> -Z, +pi/2 -> +X."""
+    return math.sin(theta), -math.cos(theta)
+
+
+def to_blender(p):
+    gx, gy, gz = p
+    return Vector((gx, -gz, gy))
+
+
+def smoothstep(e0, e1, x):
+    t = min(max((x - e0) / (e1 - e0), 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def norm(v):
+    length = math.sqrt(sum(c * c for c in v))
+    return tuple(c / length for c in v)
+
+
+class Grid:
+    """A (nu+1) x (nv+1) lattice of game-frame points with UVs.
+
+    key(i, j) names the vertex a lattice point welds to (a wrapped seam, a pole,
+    an apex or a tip shares one key), so the Blender mesh has no duplicates; UVs
+    stay per corner. normal(p, face_centre) is the analytic outward normal.
+    """
+
+    def __init__(self, nu, nv, pos, uv, normal, key=None):
+        self.nu, self.nv = nu, nv
+        self.pos, self.uv, self.normal = pos, uv, normal
+        self.key = key or (lambda i, j: (i, j))
+
+
+def build_mesh(name, grid):
+    bm = bmesh.new()
+    verts = {}
+    pos_game = {}
+
+    def vert(i, j):
+        k = grid.key(i, j)
+        if k not in verts:
+            p = grid.pos(i, j)
+            verts[k] = bm.verts.new(to_blender(p))
+            pos_game[verts[k]] = p
+        return verts[k]
+
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for i in range(grid.nu):
+        for j in range(grid.nv):
+            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            ring = []
+            for c in corners:
+                v = vert(*c)
+                uv = grid.uv(*c)
+                if ring and ring[-1][0] is v:
+                    prev = ring[-1][1]
+                    ring[-1] = (v, ((prev[0] + uv[0]) / 2, (prev[1] + uv[1]) / 2))
+                    continue
+                ring.append((v, uv))
+            if len(ring) > 1 and ring[0][0] is ring[-1][0]:
+                a, b = ring[0][1], ring[-1][1]
+                ring[0] = (ring[0][0], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+                ring.pop()
+            if len(ring) < 3:
+                continue
+            face = bm.faces.new([r[0] for r in ring])
+            for loop, (_, uv) in zip(face.loops, ring):
+                loop[uv_layer].uv = uv
+            # Wind the face so its geometric normal agrees with the analytic one.
+            face.normal_update()
+            centre = tuple(sum(pos_game[r[0]][k] for r in ring) / len(ring) for k in range(3))
+            want = to_blender(grid.normal(centre, centre))
+            if face.normal.dot(want) < 0.0:
+                face.normal_flip()
+
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    for f in bm.faces:
+        f.smooth = True
+    # Analytic custom normals, one per corner (apex/pole corners use the face centre).
+    corner_normals = []
+    for f in bm.faces:
+        centre = tuple(sum(pos_game[l.vert][k] for l in f.loops) / 3.0 for k in range(3))
+        for l in f.loops:
+            corner_normals.append(tuple(to_blender(grid.normal(pos_game[l.vert], centre))))
+
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if me.validate(verbose=True):
+        raise SystemExit(f"{name}: mesh failed validation")
+    me.normals_split_custom_set(corner_normals)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def radial_normal(p, centre):
+    """Horizontal outward normal; falls back to the face centre on the axis."""
+    x, _, z = p
+    if math.hypot(x, z) < 1e-9:
+        x, _, z = centre
+    return norm((x, 0.0, z))
+
+
+# ---------------------------------------------------------------- shapes
+
+def crescent():
+    segs, across = 40, 2  # 3 vertex rows: inner, middle, outer
+
+    def width(t):
+        return 0.28 * math.sin(math.pi * t)
+
+    def pos(i, j):
+        t = i / segs
+        r = 1.0 - width(t) * (1.0 - j / across)
+        dx, dz = heading(math.radians(-90.0 + 180.0 * t))
+        return (r * dx, 0.0, r * dz)
+
+    def key(i, j):
+        return ("tip", i) if i in (0, segs) else (i, j)
+
+    return Grid(segs, across, pos, lambda i, j: (i / segs, j / across),
+                lambda p, c: (0.0, 1.0, 0.0), key)
+
+
+def swirl():
+    segs, across = 60, 2
+    turns, r0, r1, w_max = 1.25, 1.0, 0.55, 0.22
+    w_end = 0.3 * w_max
+
+    def width(t):
+        return w_max * (0.3 + 0.7 * smoothstep(0.0, 0.25, t) * smoothstep(0.0, 0.25, 1.0 - t))
+
+    def centre_line(t):
+        # Centre rises so the lower edge starts at y=0 and the upper edge ends at y=1.
+        y = w_end / 2 + (1.0 - w_end) * t
+        r = r0 + (r1 - r0) * t
+        dx, dz = heading(TAU * turns * t)
+        return r, y, dx, dz
+
+    def pos(i, j):
+        t = i / segs
+        r, y, dx, dz = centre_line(t)
+        return (r * dx, y + width(t) * (j / across - 0.5), r * dz)
+
+    def normal(p, c):
+        # Ribbon spans the tangent and +Y; its normal is horizontal, tangent x Y, outward.
+        x, _, z = p
+        theta = math.atan2(x, -z)
+        # Recover the parameter from height is ambiguous across turns; the radial
+        # shrink is slow, so use the helix tangent at this heading and radius.
+        r = math.hypot(x, z)
+        dr_dtheta = (r1 - r0) / (TAU * turns)
+        sx, sz = heading(theta)
+        tx, tz = math.cos(theta), math.sin(theta)  # d(heading)/dtheta
+        tangent = (dr_dtheta * sx + r * tx, 0.0, dr_dtheta * sz + r * tz)
+        n = (-tangent[2], 0.0, tangent[0])  # tangent x (0,1,0) = (-tz, 0, tx)
+        if n[0] * sx + n[2] * sz < 0.0:
+            n = (-n[0], 0.0, -n[2])
+        return norm(n)
+
+    return Grid(segs, across, pos, lambda i, j: (i / segs, j / across), normal)
+
+
+def ring():
+    segs, across = 64, 2  # inner, mid, outer
+
+    def pos(i, j):
+        r = 0.72 + 0.28 * j / across
+        dx, dz = heading(TAU * i / segs)
+        return (r * dx, 0.0, r * dz)
+
+    return Grid(segs, across, pos, lambda i, j: (i / segs, j / across),
+                lambda p, c: (0.0, 1.0, 0.0), lambda i, j: (i % segs, j))
+
+
+def cone():
+    segs, rings, k = 32, 6, 0.6
+
+    def pos(i, j):
+        y = j / rings
+        dx, dz = heading(TAU * i / segs)
+        return (k * y * dx, y, k * y * dz)
+
+    def normal(p, c):
+        hx, _, hz = radial_normal(p, c)
+        return norm((hx, -k, hz))
+
+    def key(i, j):
+        return "apex" if j == 0 else (i % segs, j)
+
+    return Grid(segs, rings, pos, lambda i, j: (i / segs, j / rings), normal, key)
+
+
+def beam():
+    along, sides = 8, 16
+
+    def pos(i, j):
+        dx, dz = heading(TAU * j / sides)
+        return (dx, i / along, dz)
+
+    return Grid(along, sides, pos, lambda i, j: (i / along, j / sides),
+                radial_normal, lambda i, j: (i, j % sides))
+
+
+def seam():
+    segs, across = 32, 2  # left edge, centre, right edge
+    rng = random.Random(SEED)
+    # Zigzag: kinks at irregular spacing, alternating side, irregular size.
+    kinks = [(0, 0.0)]
+    i, side = 0, rng.choice((-1.0, 1.0))
+    while True:
+        i += rng.randint(2, 4)
+        if i >= segs - 1:
+            break
+        kinks.append((i, side * rng.uniform(0.025, 0.06)))
+        side = -side
+    kinks.append((segs, 0.0))
+    offset = []
+    for n in range(segs + 1):
+        for (a, oa), (b, ob) in zip(kinks, kinks[1:]):
+            if a <= n <= b:
+                offset.append(oa + (ob - oa) * (n - a) / (b - a))
+                break
+    jitter = [rng.uniform(0.82, 1.0) for _ in range(segs + 1)]
+    half = [0.07 * math.sin(math.pi * n / segs) ** 0.75 * jitter[n] for n in range(segs + 1)]
+
+    def pos(i, j):
+        return (offset[i] + half[i] * (j / across * 2.0 - 1.0), i / segs, 0.0)
+
+    def key(i, j):
+        return ("tip", i) if i in (0, segs) else (i, j)
+
+    return Grid(segs, across, pos, lambda i, j: (i / segs, j / across),
+                lambda p, c: (0.0, 0.0, 1.0), key)
+
+
+def sphere_grid(around, rings, lat0):
+    """Latitude from lat0 (radians, -pi/2 is the bottom pole) up to the top pole."""
+
+    def pos(i, j):
+        lat = lat0 + (math.pi / 2 - lat0) * j / rings
+        dx, dz = heading(TAU * i / around)
+        return (math.cos(lat) * dx, math.sin(lat), math.cos(lat) * dz)
+
+    def normal(p, c):
+        return norm(p)
+
+    def key(i, j):
+        if j == rings:
+            return "top"
+        if j == 0 and lat0 <= -math.pi / 2 + 1e-12:
+            return "bottom"
+        return (i % around, j)
+
+    return Grid(around, rings, pos, lambda i, j: (i / around, j / rings), normal, key)
+
+
+def shell():
+    return sphere_grid(24, 12, -math.pi / 2)
+
+
+def dome():
+    return sphere_grid(32, 8, 0.0)
+
+
+def pane():
+    along, up = 20, 6
+
+    def pos(i, j):
+        dx, dz = heading(math.radians(-50.0 + 100.0 * i / along))
+        return (dx, -0.5 + j / up, dz)
+
+    return Grid(along, up, pos, lambda i, j: (i / along, j / up), radial_normal)
+
+
+# ---------------------------------------------------------------- broken shapes
+
+class Facets:
+    """Flat faces in the game frame, each a list of (point, uv); `centre` is what
+    closed shapes face away from (None: faces keep their winding)."""
+
+    def __init__(self, faces, centre=None):
+        self.faces, self.centre = faces, centre
+
+
+def build_facets(name, facets):
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for corners in facets.faces:
+        face = bm.faces.new([bm.verts.new(to_blender(p)) for p, _ in corners])
+        for loop, (_, uv) in zip(face.loops, corners):
+            loop[uv_layer].uv = uv
+        face.smooth = False
+        if facets.centre:
+            face.normal_update()
+            away = face.calc_center_median() - to_blender(facets.centre(corners) if callable(facets.centre) else facets.centre)
+            if face.normal.dot(away) < 0.0:
+                face.normal_flip()
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if me.validate(verbose=True):
+        raise SystemExit(f"{name}: mesh failed validation")
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def lattice(rows, uvs, closed=True):
+    """Quads between rows of points (one list a row, all as long)."""
+    faces = []
+    for a, b, ua, ub in zip(rows, rows[1:], uvs, uvs[1:]):
+        n = len(a)
+        for i in range(n if closed else n - 1):
+            k = (i + 1) % n
+            end = lambda u: (1.0, u[1]) if closed and k == 0 and u[0] == 0.0 else u
+            # Two triangles, not a quad: the four corners are rarely in a plane.
+            faces.append([(a[i], ua[i]), (a[k], end(ua[k])), (b[k], end(ub[k]))])
+            faces.append([(a[i], ua[i]), (b[k], end(ub[k])), (b[i], ub[i])])
+    return faces
+
+
+def opening(count, rng):
+    """The torn outline of `gap`: pointed at both ends, kinked, uneven."""
+    angles = sorted((i + rng.uniform(-0.36, 0.36)) / count * TAU for i in range(count))
+    out = []
+    for i, a in enumerate(angles):
+        y = math.cos(a)
+        wide = 0.40 * abs(math.sin(a)) ** 0.8 * (1.0 + 0.10 * math.sin(3.1 * y + 0.7))
+        kink = (0.055 if i % 2 else -0.045) * rng.uniform(0.2, 1.4)
+        x = math.copysign(max(wide + kink, 0.015), math.sin(a)) + 0.05 * math.sin(2.3 * y + 1.0)
+        out.append((x, y * rng.uniform(0.96, 1.03)))
+    return out
+
+
+def gap():
+    rng = random.Random(SEED + 1)
+    outline = opening(26, rng)
+    # Points strewn inside it, pushed back the more the further from the edge,
+    # and joined every which way: breaks with no middle they all run to.
+    def inside(x, y):
+        odd = False
+        for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+            if (ay > y) != (by > y) and x < ax + (y - ay) / (by - ay) * (bx - ax):
+                odd = not odd
+        return odd
+
+    strewn = []
+    for _ in range(4000):
+        x, y = rng.uniform(-0.5, 0.5), rng.uniform(-1.0, 1.0)
+        near = min(math.hypot(x - px, y - py) for px, py in outline)
+        if near > 0.10 and inside(x, y) and all(math.hypot(x - q[0], y - q[1]) > 0.20 for q in strewn):
+            strewn.append((x, y, -min(near * 1.3, 0.34) * rng.uniform(0.45, 1.15)))
+    points = [(x, y, 0.0) for x, y in outline] + strewn
+    n = len(outline)
+    flat, _, tris, origin, _, _ = delaunay_2d_cdt(
+        [Vector(p[:2]) for p in points], [(i, (i + 1) % n) for i in range(n)], [], 1, 1e-6)
+    uv = lambda p: (p[0] * 0.5 + 0.5, p[1] * 0.5 + 0.5)
+    # Where the torn edge crosses itself there is a point more, on the edge.
+    points = [points[o[0]] if o else (at.x, at.y, 0.0) for at, o in zip(flat, origin)]
+    return Facets([[(points[i], uv(points[i])) for i in tri] for tri in tris])
+
+
+def gap_rim():
+    rng = random.Random(SEED + 1)
+    outline = opening(26, rng)  # the same one
+    rng = random.Random(SEED + 2)
+    points = []
+    for i, (x, y) in enumerate(outline):
+        nx, ny = outline[(i + 1) % len(outline)]
+        t = rng.uniform(0.35, 0.65)
+        points += [(x, y), (x + (nx - x) * t + rng.uniform(-0.012, 0.012), y + (ny - y) * t)]
+    n = len(points)
+    inner, ridge, outer = [], [], []
+    for i, (x, y) in enumerate(points):
+        ax, ay = points[i - 1]
+        bx, by = points[(i + 1) % n]
+        ox, oy, _ = norm((-(by - ay), bx - ax, 0.0))
+        if ox * x + oy * y * 0.3 < 0:
+            ox, oy = -ox, -oy
+        spike = rng.random() < 0.28
+        w_in, w_out = rng.uniform(0.005, 0.035), rng.uniform(0.11, 0.26) if spike else rng.uniform(0.015, 0.075)
+        lift = rng.uniform(0.02, 0.07)
+        inner.append((x - ox * w_in, y - oy * w_in, rng.uniform(-0.05, 0.0)))
+        ridge.append((x + ox * w_out * 0.3, y + oy * w_out * 0.3, lift))
+        lean = rng.uniform(-0.05, 0.05) if spike else 0.0
+        outer.append((x + ox * w_out - oy * lean, y + oy * w_out + ox * lean, rng.uniform(-0.03, 0.02)))
+    uvs = [[(i / n, v) for i in range(n)] for v in (0.0, 0.35, 1.0)]
+    return Facets(lattice([inner, ridge, outer], uvs))
+
+
+def flat_uv(points, normal, shift):
+    """UVs in the plane of a face, a tile a metre, V up it as far as it can."""
+    n = Vector(normal).normalized()
+    up = Vector((0, 1, 0)) if abs(n.y) < 0.95 else Vector((0, 0, 1))
+    u = up.cross(n).normalized()
+    v = n.cross(u)
+    return [(Vector(p).dot(u) + shift[0], Vector(p).dot(v) + shift[1]) for p in points]
+
+
+def chipped(points, cuts, rng):
+    """The hull of `points` with pieces struck off: `cuts` gives planes (a point
+    and an outward normal); what is outside each is gone."""
+    bm = bmesh.new()
+    for p in points:
+        bm.verts.new(p)
+    bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts[:], edges=bm.edges[:])
+    for at, way in cuts:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5,
+                               plane_co=at, plane_no=way, clear_outer=True)
+        rim = [e for e in bm.edges if e.is_boundary]
+        if rim:
+            bmesh.ops.holes_fill(bm, edges=rim, sides=0)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.004)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    faces = []
+    for f in bm.faces:
+        ps = [tuple(v.co) for v in f.verts]
+        if len(ps) > 2 and f.calc_area() > 1e-6:
+            faces.append(list(zip(ps, flat_uv(ps, f.normal, (rng.random(), rng.random())))))
+    bm.free()
+    return faces
+
+
+def crystal():
+    rng = random.Random(SEED + 3)
+    top, low = Vector((0.03, 1.0, -0.02)), Vector((-0.02, -1.0, 0.02))
+    belt = []
+    for k, (r, y) in enumerate(((0.56, 0.03), (0.50, -0.06), (0.58, 0.05), (0.52, -0.02))):
+        a = math.radians(90.0 * k + rng.uniform(-9, 9) + 45.0)
+        belt.append(Vector((r * math.sin(a), y, -r * math.cos(a))))
+    edges = [(p, q) for p in belt for q in (top, low)] + list(zip(belt, belt[1:] + belt[:1]))
+    cuts = []
+    for a, b in edges:
+        for _ in range(2):
+            at = a.lerp(b, rng.uniform(0.12, 0.88))
+            # Square to the edge, near enough, so a chip takes the edge alone.
+            flat = Vector((at.x, 0.0, at.z)).normalized()
+            rise = 0.0 if abs(a.y) < 0.5 and abs(b.y) < 0.5 else math.copysign(0.45, b.y)
+            way = (flat + Vector((0.0, rise, 0.0)) + Vector([rng.uniform(-0.20, 0.20) for _ in range(3)])).normalized()
+            cuts.append((at - way * rng.uniform(0.012, 0.030), way))
+    for tip, sign in ((top, 1.0), (low, -1.0)):
+        way = Vector((rng.uniform(-0.7, 0.7), sign, rng.uniform(-0.7, 0.7))).normalized()
+        cuts.append((tip - way * 0.07, way))
+    return Facets(chipped([top, low] + belt, cuts, rng), (0.0, 0.0, 0.0))
+
+
+def chunk():
+    rng = random.Random(SEED + 4)
+    points = [Vector((x * 0.30, y * 0.52, z * 0.22)) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+    cuts = []
+    for _ in range(15):
+        way = Vector((rng.gauss(0, 1), rng.gauss(0, 0.75), rng.gauss(0, 1))).normalized()
+        reach = 1.0 / math.sqrt((way.x / 0.27) ** 2 + (way.y / 0.50) ** 2 + (way.z / 0.20) ** 2)
+        cuts.append((way * reach * rng.uniform(0.92, 1.2), way))
+    return Facets(chipped(points, cuts, rng), (0.0, 0.0, 0.0))
+
+
+def knapped(rows, across, wide, thick, rng, place):
+    """A blade worked from both faces, thin ragged edges round a thick middle:
+    `wide(t)` gives its left and right edge, `place` sets it in the world."""
+    front, back, uvs = [], [], []
+    for i in range(rows + 1):
+        t = i / rows
+        left, right = wide(t)
+        line_f, line_b, line_uv = [], [], []
+        for j in range(across + 1):
+            s = j / across
+            rim = i in (0, rows) or j in (0, across)
+            wob = 0.0 if rim else 1.0
+            x = left + (right - left) * (s + wob * rng.uniform(-0.28, 0.28) / across)
+            y = t + wob * rng.uniform(-0.30, 0.30) / rows
+            z = 0.0 if rim else thick * math.sin(math.pi * s) ** 0.6 * rng.uniform(0.45, 1.25)
+            zb = 0.0 if rim else thick * math.sin(math.pi * s) ** 0.6 * rng.uniform(0.35, 1.0)
+            line_f.append(place(x, y, z))
+            line_b.append(place(x, y, -zb))
+            line_uv.append((x + 0.5, y))
+        front.append(line_f)
+        back.append(line_b)
+        uvs.append(line_uv)
+    shifted = [[(u + 0.37, v + 0.21) for u, v in row] for row in uvs]
+    faces = lattice(front, uvs, closed=False) + [list(reversed(f)) for f in lattice(back, shifted, closed=False)]
+    area = lambda f: (Vector(f[1][0]) - Vector(f[0][0])).cross(Vector(f[2][0]) - Vector(f[0][0])).length
+    return [f for f in faces if area(f) > 1e-6]
+
+
+def blade():
+    rng = random.Random(SEED + 5)
+    rows = 13
+    chips = [(rng.uniform(-0.055, 0.03), rng.uniform(-0.055, 0.03)) for _ in range(rows + 1)]
+
+    def wide(t):
+        a, b = chips[round(t * rows)]
+        half = 0.30 * min(t / 0.42, 1.0) ** 0.7 * min((1.0 - t) / 0.50, 1.0) ** 0.85
+        lean = 0.07 * math.sin(2.6 * t + 0.4) - 0.03
+        ends = 0.0 if t in (0.0, 1.0) else 1.0
+        return lean - half - a * ends, lean + half * 0.86 + b * ends
+
+    # Bent a little round the one it guards, outward -Z.
+    place = lambda x, y, z: (x * 0.98, y - 0.5, -(1.0 - 0.45 * x * x) - z)
+    return Facets(knapped(rows, 5, wide, 0.060, rng, place))
+
+
+def splinters():
+    rng = random.Random(SEED + 6)
+    faces = []
+    for k in range(9):
+        a = (k + rng.uniform(-0.35, 0.35)) / 9 * TAU
+        r, y0 = rng.uniform(0.78, 1.08), rng.uniform(-0.42, 0.42)
+        long, fat = rng.uniform(0.12, 0.34), rng.uniform(0.025, 0.06)
+        axis = Vector((rng.gauss(0, 0.5), 1.0, rng.gauss(0, 0.5))).normalized()
+        side = axis.orthogonal().normalized()
+        other = axis.cross(side)
+        at = Vector((r * math.sin(a), y0, -r * math.cos(a)))
+        sides = 4 if k % 2 else 5
+        low, top = at - axis * long * rng.uniform(0.35, 0.6), at + axis * long * rng.uniform(0.4, 0.65)
+        belt = []
+        for j in range(sides):
+            w = (j + rng.uniform(-0.25, 0.25)) / sides * TAU
+            belt.append(at + (side * math.cos(w) + other * math.sin(w)) * fat * rng.uniform(0.6, 1.5) + axis * long * rng.uniform(-0.15, 0.15))
+        for j in range(sides):
+            p, q = belt[j], belt[(j + 1) % sides]
+            u0, u1 = j / sides + k * 0.31, (j + 1) / sides + k * 0.31
+            for tip, v in ((top, 1.0), (low, 0.0)):
+                tri = [(tuple(p), (u0, 0.5)), (tuple(q), (u1, 0.5)), (tuple(tip), ((u0 + u1) / 2, v))]
+                n = (q - p).cross(tip - p)
+                faces.append(tri if n.dot(p + q - at * 2) > 0 else tri[::-1])
+    return Facets(faces)
+
+
+def broken_ring():
+    rng = random.Random(SEED + 7)
+    faces, u = [], 0.0
+    while u < 1.0:
+        wide = rng.uniform(0.020, 0.062)
+        end = min(u + wide, 1.0)
+        if rng.random() > 0.20 and end - u > 0.012:
+            gap_ = rng.uniform(0.0008, 0.005)
+            a, b = u + gap_, end - gap_
+            kick = rng.uniform(0.02, 0.15) * (2.0 if rng.random() < 0.15 else 1.0)
+            tip = rng.uniform(-0.5, 0.5) * kick
+            row = lambda r, y, spread=0.02: [(r * rng.uniform(1 - spread, 1 + spread), y0) for y0 in y]
+            inner = row(rng.uniform(0.70, 0.86), (0.0, 0.0), 0.04)
+            crest = row(rng.uniform(0.90, 0.97), (max(kick - tip, 0.01), max(kick + tip, 0.01)))
+            foot = row(rng.uniform(0.96, 1.04), (0.0, 0.0), 0.03)
+            at = lambda t, ry: (ry[0] * math.sin(TAU * t), ry[1], -ry[0] * math.cos(TAU * t))
+            ps = [[at(a, r[0]), at((a + b) / 2 + rng.uniform(-0.3, 0.3) * (b - a), (r[0][0] * rng.uniform(0.97, 1.03), (r[0][1] + r[1][1]) / 2 * rng.uniform(0.7, 1.25))), at(b, r[1])] for r in (inner, crest, foot)]
+            uv = [[(a, v), ((a + b) / 2, v), (b, v)] for v in (0.0, 0.7, 1.0)]
+            faces += lattice(ps, uv, closed=False)
+            # The broken sides, so a kicked slab has a thickness.
+            for c, t in ((0, a), (2, b)):
+                # U runs on over it, or the layer would smear.
+                tri = [(ps[r][c], (t + 0.04 * n, v)) for n, (r, v) in enumerate(((0, 0.0), (1, 0.7), (2, 0.2)))]
+                faces.append(tri if c else tri[::-1])
+        u = end
+    return Facets(faces)
+
+
+def broken_dome():
+    rng = random.Random(SEED + 8)
+    faces = []
+    panes = [(0.02, 20, 0.36), (0.17, 33, 0.40), (0.33, 17, 0.33), (0.46, 38, 0.36), (0.62, 22, 0.42), (0.78, 36, 0.34), (0.90, 15, 0.27)]
+    for turn, lat, half in panes:
+        a, l = TAU * (turn + rng.uniform(-0.02, 0.02)), math.radians(lat)
+        n = Vector((math.cos(l) * math.sin(a), math.sin(l), -math.cos(l) * math.cos(a)))
+        u = Vector((0, 1, 0)).cross(n).normalized()
+        v = n.cross(u)
+        count = 11
+        edge = []
+        for k in range(count):
+            w = (k + rng.uniform(-0.3, 0.3)) / count * TAU
+            r = half * rng.uniform(0.62, 1.18) * (1.0 if k % 2 else 0.86)
+            edge.append((r * math.cos(w) * 1.15, r * math.sin(w)))
+        mid = [(x * rng.uniform(0.42, 0.62), y * rng.uniform(0.42, 0.62)) for x, y in edge]
+        def on(p):
+            q = (n + u * p[0] + v * p[1]).normalized() * rng.uniform(0.985, 1.0)
+            return (q.x, max(q.y, 0.0), q.z)
+        shift = (rng.random(), rng.random())
+        uv = lambda p: (p[0] + shift[0], p[1] + shift[1])
+        rows = [[on(p) for p in edge], [on(p) for p in mid]]
+        faces += lattice(rows, [[uv(p) for p in edge], [uv(p) for p in mid]])
+        heart, flat = on((0.0, 0.0)), uv((0.0, 0.0))
+        for k in range(count):
+            j = (k + 1) % count
+            faces.append([(rows[1][k], uv(mid[k])), (rows[1][j], uv(mid[j])), (heart, flat)])
+    return Facets(faces, (0.0, 0.0, 0.0))
+
+
+SHAPES = {
+    "crescent": crescent,
+    "swirl": swirl,
+    "ring": ring,
+    "cone": cone,
+    "beam": beam,
+    "seam": seam,
+    "shell": shell,
+    "pane": pane,
+    "dome": dome,
+    "gap": gap,
+    "gap_rim": gap_rim,
+    "crystal": crystal,
+    "blade": blade,
+    "splinters": splinters,
+    "chunk": chunk,
+    "broken_ring": broken_ring,
+    "broken_dome": broken_dome,
+}
+
+
+# ---------------------------------------------------------------- export + readback
+
+def export(path):
+    op = bpy.ops.export_scene.gltf
+    known = {p.identifier for p in op.get_rna_type().properties}
+    want = dict(
+        filepath=path, export_format="GLB", use_selection=False, export_yup=True,
+        export_apply=True, export_texcoords=True, export_normals=True, export_tangents=False,
+        export_materials="NONE", export_vertex_color="NONE", export_all_vertex_colors=False,
+        export_active_vertex_color_when_no_material=False, export_attributes=False,
+        export_animations=False, export_cameras=False, export_lights=False, export_extras=False,
+        export_skins=False, export_morph=False, export_image_format="NONE",
+        export_draco_mesh_compression_enable=False, export_meshopt_compression_enable=False,
+    )
+    missing = sorted(set(want) - known)
+    if missing:
+        raise SystemExit(f"glTF exporter lacks options {missing}")
+    result = op(**want)
+    if result != {"FINISHED"}:
+        raise SystemExit(f"glTF export failed: {result}")
+
+
+def read_back(path):
+    with open(path, "rb") as fh:
+        data = fh.read()
+    magic, _version, _length = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF":
+        raise SystemExit("not a GLB")
+    json_len, json_type = struct.unpack_from("<I4s", data, 12)
+    assert json_type == b"JSON"
+    gltf = json.loads(data[20:20 + json_len])
+    problems = []
+    for k in ("materials", "animations", "cameras", "skins", "textures", "images"):
+        if gltf.get(k):
+            problems.append(f"unexpected top-level {k}")
+    if gltf.get("extensionsUsed"):
+        problems.append(f"extensions {gltf['extensionsUsed']}")
+    names = [m["name"] for m in gltf["meshes"]]
+    print("glTF mesh names:", names)
+    acc = gltf["accessors"]
+    for m in gltf["meshes"]:
+        tris = 0
+        lo, hi = [math.inf] * 3, [-math.inf] * 3
+        for prim in m["primitives"]:
+            attrs = sorted(prim["attributes"])
+            if attrs != ["NORMAL", "POSITION", "TEXCOORD_0"]:
+                problems.append(f"{m['name']}: attributes {attrs}")
+            if "material" in prim or prim.get("targets"):
+                problems.append(f"{m['name']}: material or morph targets present")
+            if prim.get("mode", 4) != 4:
+                problems.append(f"{m['name']}: primitive mode {prim.get('mode')}")
+            tris += acc[prim["indices"]]["count"] // 3
+            pa = acc[prim["attributes"]["POSITION"]]
+            lo = [min(a, b) for a, b in zip(lo, pa["min"])]
+            hi = [max(a, b) for a, b in zip(hi, pa["max"])]
+        if tris > MAX_TRIS:
+            problems.append(f"{m['name']}: {tris} triangles > {MAX_TRIS}")
+        print(f"  {m['name']:11s} tris={tris:4d}  min=({lo[0]:+.3f}, {lo[1]:+.3f}, {lo[2]:+.3f})"
+              f"  max=({hi[0]:+.3f}, {hi[1]:+.3f}, {hi[2]:+.3f})")
+    if sorted(names) != sorted(SHAPES):
+        problems.append(f"mesh names {names} != {sorted(SHAPES)}")
+    for node in gltf["nodes"]:
+        for k in ("rotation", "scale", "translation", "matrix"):
+            if k in node:
+                problems.append(f"node {node.get('name')} has {k}")
+    if problems:
+        for p in problems:
+            print("PROBLEM:", p)
+        raise SystemExit(1)
+    print("glTF readback OK")
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    out = "assets/vfx/shapes.glb"
+    blend = None
+    while argv:
+        a = argv.pop(0)
+        if a == "--out":
+            out = argv.pop(0)
+        elif a == "--blend":
+            blend = argv.pop(0)
+        else:
+            raise SystemExit(f"unknown argument {a}")
+    out = os.path.abspath(out)
+
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.cameras, bpy.data.lights):
+        for block in list(coll):
+            coll.remove(block)
+
+    for name, make in SHAPES.items():
+        made = make()
+        ob = (build_facets if isinstance(made, Facets) else build_mesh)(name, made)
+        print(f"built {name}: {len(ob.data.vertices)} verts, {len(ob.data.polygons)} tris")
+
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    export(out)
+    read_back(out)
+    if blend:
+        blend = os.path.abspath(blend)
+        os.makedirs(os.path.dirname(blend), exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=blend, compress=False)
+        print("saved", blend)
+
+
+main()

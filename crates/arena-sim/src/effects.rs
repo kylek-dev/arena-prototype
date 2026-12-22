@@ -1,7 +1,10 @@
-use crate::spells::{Spell, SpellEffect};
+//! Health and resource arithmetic the rules share. Spells resolve in
+//! `arena.rs` (all of a tick's effects land together), so there is no
+//! per-spell resolver here (the old `apply_spell_effects` was removed in
+//! slice 1.1, ADR 0098).
 
 // Returns the amount of HP actually removed.
-pub fn apply_damage(health: &mut u16, amount: u16) -> u16 {
+pub fn apply_damage(health: &mut u32, amount: u32) -> u32 {
     if amount >= *health {
         let actual_damage = *health;
         *health = 0;
@@ -13,7 +16,7 @@ pub fn apply_damage(health: &mut u16, amount: u16) -> u16 {
 }
 
 // Returns the amount of HP actually restored.
-pub fn apply_heal(health: &mut u16, max_health: u16, amount: u16) -> u16 {
+pub fn apply_heal(health: &mut u32, max_health: u32, amount: u32) -> u32 {
     // Normal healing cannot revive a dead unit.
     if *health == 0 || *health >= max_health {
         return 0;
@@ -30,39 +33,7 @@ pub fn apply_heal(health: &mut u16, max_health: u16, amount: u16) -> u16 {
     amount
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EffectError {
-    UnsupportedEffect,
-}
-
-pub fn apply_spell_effects(
-    spell: &Spell,
-    health: &mut u16,
-    max_health: u16,
-) -> Result<(), EffectError> {
-    let mut updated_health = *health;
-
-    for effect in &spell.effects {
-        match effect {
-            SpellEffect::Damage { amount, .. } => {
-                apply_damage(&mut updated_health, *amount);
-            }
-
-            SpellEffect::Heal { amount } => {
-                apply_heal(&mut updated_health, max_health, *amount);
-            }
-
-            _ => {
-                return Err(EffectError::UnsupportedEffect);
-            }
-        }
-    }
-
-    *health = updated_health;
-    Ok(())
-}
-
-pub fn gain_resource(current: &mut u16, maximum: u16, amount: u16) -> u16 {
+pub fn gain_resource(current: &mut u32, maximum: u32, amount: u32) -> u32 {
     let gained = amount.min(maximum.saturating_sub(*current));
     *current += gained;
     gained
@@ -77,7 +48,7 @@ mod tests {
         let mut current = 95;
         assert_eq!(gain_resource(&mut current, 100, 20), 5);
         assert_eq!(current, 100);
-        assert_eq!(gain_resource(&mut current, 100, u16::MAX), 0);
+        assert_eq!(gain_resource(&mut current, 100, u32::MAX), 0);
         assert_eq!(current, 100);
     }
 }

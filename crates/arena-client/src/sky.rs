@@ -6,7 +6,7 @@ use bevy::image::{
     ImageAddressMode, ImageArrayLayout, ImageFilterMode, ImageLoaderSettings, ImageSampler,
     ImageSamplerDescriptor,
 };
-use bevy::light::Skybox;
+use bevy::light::{EnvironmentMapLight, Skybox};
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureViewDescriptor, TextureViewDimension};
 
@@ -14,6 +14,9 @@ pub const PATH: &str = "textures/sky.png";
 /// Skybox luminance in cd/m²; with the arena's ~EV 9–10 exposure this keeps
 /// the painted colours near their authored values after tonemapping.
 pub(crate) const BRIGHTNESS: f32 = 1000.0;
+/// How bright the lit floor is beside the palette's sand, as the sky light
+/// sees it from below.
+const GROUND_BOUNCE: f32 = 0.9;
 
 #[derive(Resource)]
 pub(crate) struct Sky {
@@ -24,6 +27,11 @@ pub(crate) struct Sky {
 impl Sky {
     pub(crate) fn ready(&self) -> bool {
         self.done
+    }
+    /// Whether `id` is the sky's image, not yet viewed as a cube: it is
+    /// kept from the GPU until then (`textures::hold_until_prepared`).
+    pub(crate) fn waiting(&self, id: AssetId<Image>) -> bool {
+        !self.done && self.image.id() == id
     }
     pub(crate) fn load(server: &AssetServer) -> Self {
         let image = server
@@ -52,6 +60,7 @@ pub(crate) fn attach(
     server: Res<AssetServer>,
     mut sky: ResMut<Sky>,
     mut images: ResMut<Assets<Image>>,
+    mut held: ResMut<crate::textures::MipQueue>,
     cameras: Query<Entity, With<Camera3d>>,
 ) {
     if sky.done {
@@ -69,12 +78,35 @@ pub(crate) fn attach(
         return;
     };
     make_cube(&mut image);
+    // Sent to the GPU once, as a cube (it was 25 MB twice).
+    held.release(&mut image, sky.image.id());
+    // The lit floor's bounce, a warm sand: what walls and undersides see
+    // below the horizon in place of the painted sky's dark underside.
+    let ground = crate::palette::color(crate::palette::SAND_6)
+        .to_linear()
+        .to_vec3()
+        * GROUND_BOUNCE;
+    let light = crate::skylight::bake(&image, ground);
+    drop(image);
+    let light = light.map(|(diffuse, specular)| EnvironmentMapLight {
+        diffuse_map: images.add(diffuse),
+        specular_map: images.add(specular),
+        intensity: crate::lighting::Settings::default().sky(),
+        ..default()
+    });
+    if light.is_none() {
+        warn!("Sky texture is not a stacked cube; the sky casts no light");
+    }
     for camera in &cameras {
-        commands.entity(camera).insert(Skybox {
+        let mut camera = commands.entity(camera);
+        camera.insert(Skybox {
             image: Some(sky.image.clone()),
             brightness: BRIGHTNESS,
             ..default()
         });
+        if let Some(light) = &light {
+            camera.insert(light.clone());
+        }
     }
     sky.done = true;
 }

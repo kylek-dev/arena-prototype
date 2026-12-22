@@ -1,0 +1,41 @@
+# The test class's bot priority list (ADR 0126; format: docs/BOTS.md),
+# for the shared 4-spell kit (Pulse, Rift Bolt, Quell, Mend). It was the
+# PlagueDoctor's until the PlagueDoctor's own kit replaced those four (its
+# Phase 3 slice 1); the melee fixture (`test_melee`) includes the test
+# class, so it plays this list too. It is the policy the bots played
+# before the list moved to data: Break Free out of a held control, Quell a cast past a
+# reaction time, and now and then a timed Rift Bolt; otherwise the attack
+# input (Pulse, or a weapon for a class with one). Times are rounded to
+# the nearest tick (667 ms is 20 ticks, 467 ms 14). Proposed, user to tune.
+
+class = "test"
+
+# With nobody in sight (enemies hidden in stealth or untargetable), the bot
+# walks to the middle of the floor and stops within this many millimetres
+# of it, inside a stealth's detection radius, so hidden teams meet.
+search_arrive_mm = 500
+
+# Break Free (ADR 0104) once a stun, incapacitate or fear has held a
+# reaction time, counted from when the bot first saw it.
+[[rules]]
+ability = "break_free"
+when = [{ type = "LostControlFor", at_least_ms = 667 }]
+
+# Quell any enemy in range whose cast has run a reaction time, so cast bars
+# stay readable.
+[[rules]]
+ability = "quell"
+on = "AnyEnemy"
+when = [{ type = "TargetCasting", at_least_ms = 467 }]
+
+# A timed Rift Bolt now and then: more often while the target is beyond
+# Pulse's range, so bots weave visible casts across mid range and combat.
+[[rules]]
+ability = "rift_bolt"
+chance_percent = 6
+when = [{ type = "TargetBeyond", range_of = "pulse" }]
+
+[[rules]]
+ability = "rift_bolt"
+chance_percent = 4
+when = [{ type = "TargetWithin", range_of = "pulse" }]

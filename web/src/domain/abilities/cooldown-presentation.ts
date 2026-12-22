@@ -1,6 +1,16 @@
 export type CooldownSample = { tick: number; remaining: number; duration: number };
 export type CooldownVisual = { active: boolean; sweep: number; label: string };
 
+/** Cooldown numbers on the action buttons (Settings → Interface → General
+ * → Cooldowns): shown or not. */
+export type CooldownNumbers = { enabled: boolean };
+export const DEFAULT_COOLDOWN_NUMBERS: CooldownNumbers = { enabled: true };
+
+/** The number a button shows over its cooldown sweep, or "" for none. */
+export function cooldownNumber(visual: CooldownVisual, numbers: CooldownNumbers) {
+  return visual.active && numbers.enabled ? visual.label : "";
+}
+
 // Presentation only: callers supply timestamps explicitly. This never changes
 // an authoritative sample or decides whether an ability can be activated.
 export class CooldownTimeline {

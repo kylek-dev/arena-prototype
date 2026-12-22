@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { newBar, place, removeAssignment } from "../../web/src/domain/action-bars/model";
+import {
+  ABILITY_IDS,
+  CROWD_CONTROL_TEST_ABILITIES,
+  MAX_BARS,
+  newBar,
+  offerAbilities,
+  place,
+  removeAssignment,
+} from "../../web/src/domain/action-bars/model";
 import {
   bind,
   BindingResolver,
@@ -7,6 +15,10 @@ import {
   conflicts,
   defaults,
   unsupported,
+  label,
+  shortLabel,
+  mouseButtonCode,
+  wheelCode,
 } from "../../web/src/domain/bindings/model";
 import { layout, move, position } from "../../web/src/domain/layout/model";
 import { initial, parsePreferences, validateConfig } from "../../web/src/domain/preferences/schema";
@@ -40,6 +52,46 @@ describe("bindings", () => {
     migrated.bindings.autorun = [null, null];
     expect(validateConfig(migrated).bindings.autorun).toEqual([null, null]);
     expect(unsupported(chord({ code: "NumLock" }))).toBeNull();
+  });
+  it("binds the middle and side mouse buttons and the wheel, never left or right", () => {
+    expect([0, 1, 2, 3, 4].map(mouseButtonCode)).toEqual([
+      null,
+      "MouseMiddle",
+      null,
+      "Mouse4",
+      "Mouse5",
+    ]);
+    expect(wheelCode({ deltaX: 0, deltaY: -100 })).toBe("WheelUp");
+    expect(wheelCode({ deltaX: 0, deltaY: 100 })).toBe("WheelDown");
+    // Shift turns the wheel sideways in some browsers.
+    expect(wheelCode({ deltaX: -100, deltaY: 0 })).toBe("WheelUp");
+    expect(wheelCode({ deltaX: 0, deltaY: 0 })).toBeNull();
+    for (const code of ["MouseMiddle", "Mouse4", "Mouse5", "WheelUp", "WheelDown"])
+      expect(unsupported(chord({ code }))).toBeNull();
+    expect(unsupported(chord({ code: "WheelUp", ctrlKey: true }))).toContain("Reserved");
+    const config = initial().profiles[0].config;
+    config.bindings["slot:bar-1-s2"] = [chord({ code: "WheelUp", shiftKey: true }), null];
+    expect(validateConfig(config).bindings["slot:bar-1-s2"][0]).toEqual(
+      chord({ code: "WheelUp", shiftKey: true }),
+    );
+    expect(label(chord({ code: "MouseMiddle" }))).toBe("Middle mouse");
+    expect(label(chord({ code: "WheelDown", shiftKey: true }))).toBe("Shift+Wheel down");
+  });
+  it("shortens a slot's key to a few characters", () => {
+    expect(
+      [
+        chord({ code: "Digit1" }),
+        chord({ code: "KeyE", shiftKey: true }),
+        chord({ code: "Numpad5" }),
+        chord({ code: "Backquote" }),
+        chord({ code: "MouseMiddle" }),
+        chord({ code: "Mouse4" }),
+        chord({ code: "WheelUp" }),
+        chord({ code: "WheelDown", shiftKey: true }),
+        chord({ code: "Space" }),
+        null,
+      ].map(shortLabel),
+    ).toEqual(["1", "SE", "N5", "`", "M3", "M4", "WU", "SWD", "Spc", ""]);
   });
   it("requires explicit conflict replacement and preserves the original", () => {
     const bindings = defaults([newBar("one")]);
@@ -89,7 +141,104 @@ describe("bindings", () => {
 
   it("preserves browser shortcuts", () => {
     expect(unsupported(chord({ code: "KeyR", ctrlKey: true }))).toContain("Reserved");
-    expect(unsupported(chord({ code: "Tab", shiftKey: true }))).toContain("Reserved");
+  });
+
+  it("binds Shift+Tab to the previous target by default (it is no longer reserved)", () => {
+    expect(unsupported(chord({ code: "Tab", shiftKey: true }))).toBeNull();
+    expect(defaults([newBar("one")]).previousTarget[0]).toEqual(
+      chord({ code: "Tab", shiftKey: true }),
+    );
+  });
+});
+
+describe("offering new spells (ADR 0064)", () => {
+  const abilities = (bar: { slots: { ability: string | null }[] }) =>
+    bar.slots.map((slot) => slot.ability);
+
+  it("places the effect test spells after the kit and crowd control on a bar of its own", () => {
+    const config = initial().profiles[0].config;
+    expect(config.offeredSpells).toEqual([...ABILITY_IDS]);
+    expect(abilities(config.bars[0])).toEqual(ABILITY_IDS.slice(0, 12));
+    expect(config.bars[1].id).toBe("bar-crowd-control");
+    // A bar holds 12: the fixture's crowd control past that (ADR 0111's
+    // Test Bowl) stays in the spellbook.
+    expect(abilities(config.bars[1])).toEqual(CROWD_CONTROL_TEST_ABILITIES.slice(0, 12));
+    expect(config.bars[1].rows).toBe(2);
+    expect(config.bars[1].layout.x).toBe(1);
+    // A saved profile from before the list gets them once, keys included.
+    const saved = initial().profiles[0].config;
+    saved.bars = [newBar("bar-1")];
+    Reflect.deleteProperty(saved, "offeredSpells");
+    const migrated = validateConfig(JSON.parse(JSON.stringify(saved)));
+    expect(migrated.bars.map(abilities)).toEqual(config.bars.map(abilities));
+    expect(migrated.bindings["slot:bar-crowd-control-s1"]).toEqual([null, null]);
+    expect(migrated.bindings["slot:bar-1-s1"]?.[0]?.code).toBe("Digit1");
+  });
+
+  it("places Break Free once on a profile from before it: slot 5 if empty, else the first empty slot (ADR 0104)", () => {
+    const count = (bars: { slots: { ability: string | null }[] }[]) =>
+      bars.flatMap((bar) => bar.slots).filter((slot) => slot.ability === "break_free").length;
+    const before = () => {
+      const saved = initial().profiles[0].config;
+      saved.bars = saved.bars.slice(0, 1);
+      expect(saved.bars[0].slots[4].ability).toBe("break_free");
+      saved.bars[0].slots[4].ability = null;
+      return saved;
+    };
+    // No list of offered spells: slot 5 is empty, so there.
+    const old = before();
+    Reflect.deleteProperty(old, "offeredSpells");
+    const migrated = validateConfig(JSON.parse(JSON.stringify(old)));
+    expect(migrated.bars[0].slots[4].ability).toBe("break_free");
+    expect(count(migrated.bars)).toBe(1);
+    // Slot 5 taken: the first empty slot instead, nothing overwritten. A
+    // profile whose list predates Break Free gets the same.
+    for (const listed of [false, true]) {
+      const busy = before();
+      const sixth = busy.bars[0].slots[5].ability;
+      busy.bars[0].slots[4].ability = sixth;
+      busy.bars[0].slots[5].ability = null;
+      if (listed) busy.offeredSpells = busy.offeredSpells.filter((id) => id !== "break_free");
+      else Reflect.deleteProperty(busy, "offeredSpells");
+      const moved = validateConfig(JSON.parse(JSON.stringify(busy)));
+      expect(moved.bars[0].slots[4].ability).toBe(sixth);
+      expect(moved.bars[0].slots[5].ability).toBe("break_free");
+      expect(count(moved.bars)).toBe(1);
+    }
+    // Once: taken off the bar afterwards, it stays in the spellbook.
+    migrated.bars[0].slots[4].ability = null;
+    const again = validateConfig(JSON.parse(JSON.stringify(migrated)));
+    expect(count(again.bars)).toBe(0);
+  });
+
+  it("never offers a spell twice, and leaves what finds no slot in the spellbook", () => {
+    const config = initial().profiles[0].config;
+    config.bars[0].slots[5].ability = null;
+    config.bars = config.bars.slice(0, 1);
+    const again = validateConfig(JSON.parse(JSON.stringify(config)));
+    expect(again.bars).toHaveLength(1);
+    expect(again.bars[0].slots[5].ability).toBeNull();
+    // Nor does a current profile cut down to Pulse get the kit back.
+    config.bars[0].slots = config.bars[0].slots.map((slot, index) =>
+      index === 0 ? slot : { ...slot, ability: null },
+    );
+    const cut = validateConfig(JSON.parse(JSON.stringify(config)));
+    expect(cut.bars[0].slots.filter((slot) => slot.ability !== null)).toHaveLength(1);
+    // A new bar's ids never clash with any existing slot.
+    const squatter = newBar("bar-1");
+    squatter.slots[4].id = "bar-crowd-control-s5";
+    expect(offerAbilities([squatter], ["pulse"])[1].id).toBe("bar-crowd-control-2");
+
+    const full = Array.from({ length: MAX_BARS }, (_, index) => {
+      const bar = newBar(`full-${index}`);
+      bar.slots = bar.slots.map((slot) => ({ ...slot, ability: "pulse" as const }));
+      return bar;
+    });
+    full[0].slots[11].ability = null;
+    const offered = offerAbilities(full, ["pulse"]);
+    expect(offered).toHaveLength(MAX_BARS);
+    expect(offered[0].slots[11].ability).toBe("rift_bolt");
+    expect(full[0].slots[11].ability, "the input is not changed").toBeNull();
   });
 });
 
@@ -103,29 +252,97 @@ describe("slot transactions", () => {
   });
   it("copies from catalog, moves, swaps and removes without mutation", () => {
     const bars = [newBar("one")];
-    const copied = place(bars, "one-s2", { ability: "pulse" });
-    expect(copied[0].slots[1].ability).toBe("pulse");
-    const moved = place(bars, "one-s2", { ability: "pulse", source: "one-s1" });
+    // The shared kit, then Break Free, every playable class's (ADR 0104).
+    expect(bars[0].slots.slice(0, 5).map((s) => s.ability)).toEqual([
+      "pulse",
+      "rift_bolt",
+      "quell",
+      "mend",
+      "break_free",
+    ]);
+    const copied = place(bars, "one-s6", { ability: "pulse" });
+    expect(copied[0].slots[5].ability).toBe("pulse");
+    const moved = place(bars, "one-s6", { ability: "pulse", source: "one-s1" });
     expect(moved[0].slots[0].ability).toBeNull();
-    expect(moved[0].slots[1].ability).toBe("pulse");
-    const swapped = place(copied, "one-s2", { ability: "pulse", source: "one-s1" });
+    expect(moved[0].slots[5].ability).toBe("pulse");
+    const swapped = place(copied, "one-s6", { ability: "pulse", source: "one-s1" });
     expect(swapped[0].slots[0].ability).toBe("pulse");
-    const explicitCopy = place(bars, "one-s3", { ability: "pulse", source: "one-s1", copy: true });
+    const explicitCopy = place(bars, "one-s7", { ability: "pulse", source: "one-s1", copy: true });
     expect(explicitCopy[0].slots[0].ability).toBe("pulse");
-    expect(bars[0].slots[1].ability).toBeNull();
+    expect(bars[0].slots[5].ability).toBeNull();
   });
 
   it("treats stale, invalid and self drops as no-ops", () => {
     const bars = [newBar("one")];
     expect(place(bars, "missing", { ability: "pulse" })).toBe(bars);
-    expect(place(bars, "one-s2", { ability: "pulse", source: "one-s3" })).toBe(bars);
+    expect(place(bars, "one-s5", { ability: "pulse", source: "one-s6" })).toBe(bars);
     expect(place(bars, "one-s1", { ability: "pulse", source: "one-s1" })).toBe(bars);
+  });
+
+  it("migrates legacy single-spell profiles by filling slots 2-4 and Digit2-Digit4 when free", () => {
+    // A profile from before the kit had more than Pulse, or a list of
+    // offered spells: one bar with Pulse alone.
+    const legacy = initial().profiles[0].config;
+    legacy.bars = legacy.bars.slice(0, 1);
+    legacy.bars[0].slots = legacy.bars[0].slots.map((slot, index) =>
+      index === 0 ? slot : { ...slot, ability: null },
+    );
+    Reflect.deleteProperty(legacy, "offeredSpells");
+    legacy.bindings["slot:bar-1-s2"] = [null, null];
+    legacy.bindings["slot:bar-1-s3"] = [null, null];
+    legacy.bindings["slot:bar-1-s4"] = [null, null];
+    const migrated = validateConfig(legacy);
+    expect(migrated.bars[0].slots.slice(0, 4).map((s) => s.ability)).toEqual([
+      "pulse",
+      "rift_bolt",
+      "quell",
+      "mend",
+    ]);
+    expect(migrated.bindings["slot:bar-1-s2"][0]?.code).toBe("Digit2");
+    expect(migrated.bindings["slot:bar-1-s3"][0]?.code).toBe("Digit3");
+    expect(migrated.bindings["slot:bar-1-s4"][0]?.code).toBe("Digit4");
+  });
+
+  it("never overwrites a legacy profile's slot 5, nor fails on a bar shorter than the kit", () => {
+    const legacy = initial().profiles[0].config;
+    legacy.bars = legacy.bars.slice(0, 1);
+    legacy.bars[0].slots = legacy.bars[0].slots.map((slot, index) => ({
+      ...slot,
+      ability: index === 0 || index === 4 ? ("pulse" as const) : null,
+    }));
+    Reflect.deleteProperty(legacy, "offeredSpells");
+    const migrated = validateConfig(JSON.parse(JSON.stringify(legacy)));
+    expect(migrated.bars[0].slots.slice(0, 6).map((s) => s.ability)).toEqual([
+      "pulse",
+      "rift_bolt",
+      "quell",
+      "mend",
+      "pulse",
+      "break_free",
+    ]);
+    const short = initial().profiles[0].config;
+    short.bars = short.bars.slice(0, 1);
+    short.bars[0].slots = short.bars[0].slots.slice(0, 4).map((slot, index) => ({
+      ...slot,
+      ability: index === 0 ? ("pulse" as const) : null,
+    }));
+    Reflect.deleteProperty(short, "offeredSpells");
+    const kept = validateConfig(JSON.parse(JSON.stringify(short)));
+    expect(kept.bars[0].slots.map((s) => s.ability)).toEqual([
+      "pulse",
+      "rift_bolt",
+      "quell",
+      "mend",
+    ]);
   });
 });
 
 describe("layout and identity", () => {
   it("clamps movement and oversized viewport placement", () => {
-    expect(move(layout(), -10000, 10000, 800, 600)).toMatchObject({ x: 0, y: 1 });
+    expect(move(layout(), -10000, 10000, 800, 600)).toMatchObject({
+      x: 0,
+      y: 1,
+    });
     expect(
       position(layout(1, 1), { width: 200, height: 100 }, { width: 300, height: 200 }),
     ).toEqual({ left: 0, top: 0 });
@@ -165,6 +382,114 @@ describe("preferences and profiles", () => {
     expect(migrated.assignmentsLocked).toBe(true);
   });
 
+  it("defaults the cast buffer to 400 ms and keeps saved values within 0-400", () => {
+    expect(initial().profiles[0].config.castBufferMs).toBe(400);
+    const config = initial().profiles[0].config as Record<string, unknown>;
+    for (const [saved, kept] of [
+      [undefined, 400],
+      ["fast", 400],
+      [-50, 0],
+      [9999, 400],
+      [125.4, 125],
+      [0, 0],
+    ] as const) {
+      expect(validateConfig({ ...config, castBufferMs: saved }).castBufferMs).toBe(kept);
+    }
+  });
+
+  it("gives unit frames and bars a background opacity, none by default", () => {
+    const fresh = initial().profiles[0].config;
+    expect(fresh.frames.player.background).toBe(0);
+    expect(fresh.frames.opponents.background).toBe(0);
+    expect(fresh.bars[0].layout.background).toBe(0);
+    // Frames that draw no background carry no setting.
+    expect(fresh.frames.chat.background).toBeUndefined();
+    expect(fresh.frames.castBar.background).toBeUndefined();
+    // Profiles from before the setting take the new defaults.
+    const old = JSON.parse(JSON.stringify(fresh));
+    delete old.frames.player.background;
+    delete old.bars[0].layout.background;
+    const migrated = validateConfig(old);
+    expect(migrated.frames.player.background).toBe(0);
+    expect(migrated.bars[0].layout.background).toBe(0);
+    // Saved values stay, within 0-1.
+    old.frames.target.background = 0.8;
+    old.frames.focus.background = 7;
+    old.bars[0].layout.background = 0.3;
+    old.frames.chat.background = 0.4;
+    const saved = validateConfig(old);
+    expect(saved.frames.target.background).toBe(0.8);
+    expect(saved.frames.focus.background).toBe(1);
+    expect(saved.bars[0].layout.background).toBe(0.3);
+    expect(saved.frames.chat.background).toBeUndefined();
+  });
+  it("moves a target frame still at an old default beside the wider player frame", () => {
+    const old = initial().profiles[0].config;
+    for (const x of [0.19, 0.55]) {
+      old.frames.target = { ...old.frames.target, x, y: 0.04 };
+      expect(validateConfig(old).frames.target).toEqual(initial().profiles[0].config.frames.target);
+    }
+    // One the player placed stays.
+    old.frames.target = { ...old.frames.target, x: 0.2 };
+    expect(validateConfig(old).frames.target.x).toBe(0.2);
+  });
+  it("shows unit frame portraits unless the profile hid them, per frame", () => {
+    const config = initial().profiles[0].config;
+    for (const role of ["player", "target", "focus", "team", "opponents"] as const)
+      expect(config.frames[role].portrait).toBe(true);
+    expect(config.frames.chat.portrait).toBeUndefined();
+    const old = JSON.parse(JSON.stringify(config));
+    delete old.frames.player.portrait;
+    old.frames.target.portrait = false;
+    old.frames.chat.portrait = false;
+    const loaded = validateConfig(old);
+    expect(loaded.frames.player.portrait).toBe(true);
+    expect(loaded.frames.target.portrait).toBe(false);
+    expect(loaded.frames.chat.portrait).toBeUndefined();
+  });
+  it("keeps the interface scale within 60-160%, 100% by default", () => {
+    const config = initial().profiles[0].config;
+    expect(config.uiScale).toBe(1);
+    expect(validateConfig({ ...config, uiScale: undefined }).uiScale).toBe(1);
+    expect(validateConfig({ ...config, uiScale: 1.25 }).uiScale).toBe(1.25);
+    expect(validateConfig({ ...config, uiScale: 9 }).uiScale).toBe(1.6);
+    expect(validateConfig({ ...config, uiScale: "big" }).uiScale).toBe(1);
+  });
+  it("colours auras by dispel type only when the profile turned it on (ADR 0105)", () => {
+    const config = initial().profiles[0].config;
+    expect(config.auraDispelColours).toBe(false);
+    // Profiles saved before the option keep the old edges.
+    expect(validateConfig({ ...config, auraDispelColours: undefined }).auraDispelColours).toBe(
+      false,
+    );
+    expect(validateConfig({ ...config, auraDispelColours: "yes" }).auraDispelColours).toBe(false);
+    const on = validateConfig({ ...config, auraDispelColours: true });
+    expect(on.auraDispelColours).toBe(true);
+    // It persists: saved through the store and read back, it holds.
+    const saved: string[] = [];
+    const persistence = new Persistence(
+      {
+        getItem: () => null,
+        setItem: (_, v) => {
+          saved.push(v);
+        },
+      },
+      () => {},
+    );
+    const prefs = initial();
+    persistence.schedule({
+      ...prefs,
+      profiles: [{ ...prefs.profiles[0], config: on }],
+    });
+    persistence.flush();
+    expect(parsePreferences(saved[0]).profiles[0].config.auraDispelColours).toBe(true);
+  });
+  it("shows empty action bar slots unless the profile turned them off", () => {
+    const config = initial().profiles[0].config;
+    expect(config.showEmptySlots).toBe(true);
+    expect(validateConfig({ ...config, showEmptySlots: undefined }).showEmptySlots).toBe(true);
+    expect(validateConfig({ ...config, showEmptySlots: false }).showEmptySlots).toBe(false);
+  });
   it("does not steal a custom Escape binding while adding the menu action", () => {
     const old = initial().profiles[0].config;
     delete old.bindings.menu;
@@ -214,7 +539,11 @@ describe("preferences and profiles", () => {
   });
 
   it("creates, switches, renames, duplicates, restores and deletes profiles", () => {
-    let p = profileTransition(initial(), { type: "create", id: "two", name: "Second" });
+    let p = profileTransition(initial(), {
+      type: "create",
+      id: "two",
+      name: "Second",
+    });
     expect(p.active).toBe("two");
     p = profileTransition(p, { type: "rename", name: "Practice" });
     p = profileTransition(p, { type: "duplicate", id: "three", name: "Copy" });
@@ -226,7 +555,11 @@ describe("preferences and profiles", () => {
     expect(p.active).toBe("default");
     expect(() => profileTransition(initial(), { type: "delete", id: "default" })).toThrow();
     expect(() =>
-      profileTransition(initial(), { type: "create", id: "default", name: "Other" }),
+      profileTransition(initial(), {
+        type: "create",
+        id: "default",
+        name: "Other",
+      }),
     ).toThrow();
   });
 
@@ -268,7 +601,10 @@ describe("preferences and profiles", () => {
       (m) => messages.push(m),
     );
     persistence.schedule(initial());
-    const latest = profileTransition(initial(), { type: "rename", name: "Latest" });
+    const latest = profileTransition(initial(), {
+      type: "rename",
+      name: "Latest",
+    });
     persistence.schedule(latest);
     persistence.flush();
     expect(saved).toHaveLength(1);

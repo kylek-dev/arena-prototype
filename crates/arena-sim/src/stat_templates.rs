@@ -1,7 +1,8 @@
-pub use crate::formulas::{RESILIENCE_PERCENTAGE, RESILIENCE_PROC_CHANCE, damage_after_resilience};
+pub use crate::formulas::{damage_after_resilience, resilience_percentage, resilience_proc_chance};
 use crate::specs::Specialisation;
 
-pub const SECONDARY_STAT_BUDGET: u8 = 100 - RESILIENCE_PERCENTAGE;
+/// The templates predate data-driven resilience; their secondary stats retain the original budget.
+pub const SECONDARY_STAT_BUDGET: u8 = 70;
 
 // Every player of the same spec gets the same template.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,8 +40,8 @@ impl StatTemplate {
         self.haste
     }
 
-    pub const fn resilience(self) -> u8 {
-        RESILIENCE_PERCENTAGE
+    pub fn resilience(self) -> u8 {
+        resilience_percentage()
     }
 }
 

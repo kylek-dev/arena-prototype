@@ -1,10 +1,21 @@
 // Deterministic browser intent state. No DOM, renderer, clocks, or game authority.
+import { SPELLS } from './src/generated/spells.js';
+
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Digit1', 'Tab', 'Escape', 'KeyR', 'Space', 'NumLock']);
+
+// Cast codes are spell indices from 1 (0 is no cast): the order of the spell
+// table generated from the combat data (src/generated/spells.js, ADR 0093),
+// which the engine embeds too.
+const CAST_CODES = Object.fromEntries(SPELLS.map((spell) => [spell.id, spell.index + 1]));
 
 export class InputState {
   constructor() {
     this.held = new Set();
     this.pointerWasLocked = false;
+    this.castBufferMs = 0;
+    this.groundAtCursor = false;
+    this.practiceClass = 0;
+    this.practiceStats = null;
     this.cancel();
   }
 
@@ -28,8 +39,59 @@ export class InputState {
   }
 
   keyUp(code) { this.held.delete(code); }
+  /** The attack input (ABI field 2, ADR 0125): the engine resolves it by
+   * class, engaging a weapon or casting the basic spell. */
   requestAttack() { this.attack = true; }
+  /** Casts `spell` (ABI field 19). With `targetActor`, an engine actor
+   * index, the cast goes at that unit instead of the selection, which does
+   * not change (ABI field 26, rites); -1 sends none. An invalid
+   * `targetActor` is ignored and the cast aims as usual. */
+  requestCast(spell, targetActor) {
+    const code = CAST_CODES[spell] ?? 0;
+    if (!code) return;
+    this.castSpell = code;
+    this.castTarget = Number.isInteger(targetActor) && targetActor >= 0 ? targetActor : -1;
+  }
+  /** The cast buffer setting in ms, sent every frame (ABI field 22, ADR 0058). */
+  setCastBuffer(ms) {
+    this.castBufferMs = Number.isFinite(ms) && ms >= 0 ? ms : 0;
+  }
+  /** Whether ground spells cast at the cursor at once instead of aiming
+   * (ABI field 23, ADR 0101), sent every frame. */
+  setGroundAtCursor(on) {
+    this.groundAtCursor = on === true;
+  }
+  /** The chosen class's wire index (ABI field 24, ADR 0128), sent every
+   * frame as the index plus one (0: none): practice plays it, restarting
+   * the round when it changes. */
+  setPracticeClass(index) {
+    this.practiceClass = Number.isInteger(index) && index >= 0 && index < 255 ? index + 1 : 0;
+  }
+  /** The chosen class's stat points (ABI fields 27-30, ADR 0168: cast speed,
+   * critical strikes, defense, Ruin), sent every frame (-1 each: none): practice
+   * plays them at once. */
+  setPracticeStats(build) {
+    const points = build ? [build.castSpeed, build.crit, build.defense, build.ruin] : [];
+    this.practiceStats = points.length === 4 && points.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? points : null;
+  }
+  /** Cancels the local player's own buffs of `spell` on the next tick (ABI
+   * field 25, ADR 0146): a right-click on one of its buffs. The rules end
+   * only what the player may cancel. */
+  requestCancelAura(spell) {
+    const code = CAST_CODES[spell] ?? 0;
+    if (code) this.cancelAura = code;
+  }
+  /** Cancels the local player's active cast, or ends ground aiming first,
+   * on the next tick (ABI field 21). */
+  requestStopCast() { this.stopCast = true; }
   requestReset() { this.cancel(); this.reset = true; }
+  requestSpectatorCamera(target) {
+    if (target === 'free') {
+      this.spectatorCmd = -1;
+    } else if (Number.isInteger(target) && target >= 0 && target < 6) {
+      this.spectatorCmd = target;
+    }
+  }
   wheel(deltaY) { this.zoom += deltaY; }
 
   mouseDown({ button, buttons, x, y }) {
@@ -90,6 +152,11 @@ export class InputState {
     this.focusClick = null;
     this.selectActor = -1;
     this.teamSize = 0;
+    this.castSpell = 0;
+    this.castTarget = -1;
+    this.spectatorCmd = -2;
+    this.stopCast = false;
+    this.cancelAura = 0;
   }
 
   readInput() {
@@ -100,6 +167,20 @@ export class InputState {
     input.push(Number(this.jump));
     input.push(this.focusClick?.[0] ?? -1, this.focusClick?.[1] ?? -1);
     input.push(this.selectActor, this.teamSize);
+    input.push(this.castSpell);
+    input.push(this.spectatorCmd);
+    input.push(Number(this.stopCast));
+    input.push(this.castBufferMs ?? 0);
+    input.push(Number(this.groundAtCursor === true));
+    input.push(this.practiceClass ?? 0);
+    input.push(this.cancelAura ?? 0);
+    this.cancelAura = 0;
+    input.push(this.castSpell ? (this.castTarget ?? -1) : -1);
+    input.push(...(this.practiceStats ?? [-1, -1, -1, -1]));
+    this.castTarget = -1;
+    this.stopCast = false;
+    this.spectatorCmd = -2;
+    this.castSpell = 0;
     this.selectActor = -1;
     this.teamSize = 0;
     this.focusClick = null;

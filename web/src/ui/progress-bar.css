@@ -1,0 +1,76 @@
+/* The loading bars (ProgressBar.tsx): the unit frames' bar recipe in a
+   recessed square track, as the match-ready countdown has. The fill scales
+   rather than changing width, so it moves on the compositor. */
+.progress {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.progress-track {
+  position: relative;
+  height: 14px;
+  box-sizing: border-box;
+  padding: 2px;
+  overflow: hidden;
+  background: var(--pal-obsidian-1);
+  border: 1px solid var(--pal-obsidian-7);
+  box-shadow: inset 0 1px 3px var(--pal-obsidian-1);
+}
+.progress-fill {
+  --bar-color: var(--pal-gold-3);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: left center;
+  transition: transform 300ms ease-out;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bar-color) 85%, var(--pal-night-12)) 0%,
+    var(--bar-color) 45%,
+    color-mix(in srgb, var(--bar-color) 60%, var(--pal-night-1)) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pal-night-12) 20%, transparent);
+}
+.progress-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/assets/textures/ground-sand.png") center / 128px;
+  mix-blend-mode: overlay;
+}
+.progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--pal-night-12) 22%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+  will-change: transform;
+  animation: progress-sheen 1.8s linear infinite;
+}
+@keyframes progress-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill::after {
+    animation: none;
+  }
+}
+.progress-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--pal-night-11);
+}
+.progress-percent {
+  font-variant-numeric: tabular-nums;
+  color: var(--gray-12);
+}

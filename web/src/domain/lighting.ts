@@ -64,18 +64,28 @@ const controls = [
     step: 1,
     initial: 131.7803,
   },
-  { key: "tonemapping", label: "Tone mapping", min: 0, max: 2, step: 1, initial: 0 },
+  { key: "tonemapping", label: "Tone mapping", min: 0, max: 5, step: 1, initial: 0 },
+  { key: "skyLight", label: "Sky light", min: 0, max: 5000, step: 10, initial: 1000 },
+  // The hub's own exposure while its plaza shows (pale painted stone).
+  { key: "hubExposure", label: "Hub exposure (EV100)", min: 4, max: 14, step: 0.1, initial: 10 },
 ] as const;
 // One editable preset drives Rust startup, the web controls and Reset.
 export const lightingControls = controls.map((control) => ({
   ...control,
   initial: lightingPreset[control.key],
 }));
-export const toneMappingOptions = ["Reinhard (current)", "Reinhard luminance", "ACES filmic"];
+export const toneMappingOptions = [
+  "Reinhard (current)",
+  "Reinhard luminance",
+  "ACES filmic",
+  "AgX",
+  "TonyMcMapface",
+  "Blender filmic",
+];
 // Group independently of callback order: existing positions must never move.
 export const lightingGroups = [
-  { title: "Brightness & color", controls: [6, 10, 11, 12, 13, 14, 15, 16, 17] },
-  { title: "Light strength", controls: [3, 4, 5] },
+  { title: "Brightness & color", controls: [6, 30, 10, 11, 12, 13, 14, 15, 16, 17] },
+  { title: "Light strength", controls: [3, 4, 5, 29] },
   { title: "Light colors & direction", controls: [18, 19, 20, 21, 22, 23, 24, 25, 26, 27] },
   { title: "Background", controls: [0, 1, 2] },
   { title: "Bloom", controls: [7, 8, 9] },

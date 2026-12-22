@@ -1,0 +1,455 @@
+# How each game sound is made from its generated take by
+# scripts/audio/prepare_sounds.py. The takes and the results are private
+# (ADR 0135): only these steps are in the repository.
+#
+#   take     the source file, under the folder given with --from.
+#   keep_ms  keep only this much of the take, from its start (a charge must
+#            end as its cast does); the cut gets a 10 ms fade.
+#   onset    start the sound at its attack, the first sample over a tenth of
+#            its peak, with a 5 ms lead-in: a blow must sound as it is seen.
+#   skip_ms  then drop this much of its start, so that a blow which comes
+#            later in the sound lands with the one that is seen.
+#   swell    [from, to]: a straight rise in level over the whole sound.
+#   level    then this much quieter, for the variations of one cue, which share
+#            its gain, to be equally loud.
+#   blend    instead of all these: takes laid over each other as one sound.
+#            Each is scaled to a peak of 1, then `gain`; it starts `lead_ms`
+#            before its strike (the first sample over half its peak), `at_ms`
+#            after the start of the whole.
+#
+# Every sound is scaled to a peak of 1 (before any swell or level), as in the mixes
+# the user approved; its level in the game is `gain` in assets/data/sounds.toml.
+
+# Sundering Lance: version 1 of the base takes with rotating layers, as the
+# user approved on 2026-12-17.
+[sounds."sundering-lance/charge-1"]
+take = "sundering-lance/charge-1.mp3"
+keep_ms = 2000
+
+[sounds."sundering-lance/charge-grit-1"]
+take = "sundering-lance/charge-grit-1.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/charge-grit-2"]
+take = "sundering-lance/charge-grit-2.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/charge-grit-3"]
+take = "sundering-lance/charge-grit-3.mp3"
+keep_ms = 2000
+swell = [0.25, 1.0]
+
+[sounds."sundering-lance/release-1"]
+take = "sundering-lance/release-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-1"]
+take = "sundering-lance/hit-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-1"]
+take = "sundering-lance/hit-crack-1.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-2"]
+take = "sundering-lance/hit-crack-2.mp3"
+onset = true
+
+[sounds."sundering-lance/hit-crack-3"]
+take = "sundering-lance/hit-crack-3.mp3"
+onset = true
+
+[sounds."sundering-lance/aftermath-1"]
+take = "sundering-lance/aftermath-1.mp3"
+
+# Rift Bolt: version 1, as the user picked on 2026-12-18.
+[sounds."rift-bolt/charge-1"]
+take = "rift-bolt/charge-1.mp3"
+keep_ms = 1500
+
+[sounds."rift-bolt/release-1"]
+take = "rift-bolt/release-1.mp3"
+onset = true
+
+[sounds."rift-bolt/hit-1"]
+take = "rift-bolt/hit-1.mp3"
+onset = true
+
+# Fold Shut: version 3, as the user picked on 2026-12-18.
+[sounds."fold-shut/charge-3"]
+take = "fold-shut/charge-3.mp3"
+keep_ms = 1000
+
+[sounds."fold-shut/hit-3"]
+take = "fold-shut/hit-3.mp3"
+onset = true
+
+[sounds."fold-shut/aftermath-3"]
+take = "fold-shut/aftermath-3.mp3"
+
+# seam-collapse: version 3, as the user picked.
+[sounds."seam-collapse/flare-3"]
+take = "seam-collapse/flare-3.mp3"
+onset = true
+keep_ms = 430
+swell = [0.35, 1.0]
+
+[sounds."seam-collapse/crush-3"]
+take = "seam-collapse/crush-3.mp3"
+onset = true
+
+# seamrend: version 1, as the user picked.
+[sounds."seamrend/release-1"]
+take = "seamrend/release-1.mp3"
+onset = true
+
+# score-the-air: version 1, as the user picked.
+[sounds."score-the-air/release-4"]
+take = "score-the-air/release-4.mp3"
+onset = true
+
+[sounds."score-the-air/open-4"]
+take = "score-the-air/open-4.mp3"
+onset = true
+
+[sounds."score-the-air/close-2"]
+take = "score-the-air/close-2.mp3"
+onset = true
+
+# ashfall-breach: version 2, as the user picked.
+[sounds."ashfall-breach/open-5"]
+take = "ashfall-breach/open-5.mp3"
+onset = true
+
+[sounds."ashfall-breach/hit-5"]
+take = "ashfall-breach/hit-5.mp3"
+onset = true
+
+# pocket-fold: version 3, as the user picked.
+[sounds."pocket-fold/hit-6"]
+take = "pocket-fold/hit-6.mp3"
+onset = true
+skip_ms = 50
+
+# soundless-rift: version 3, as the user picked.
+[sounds."soundless-rift/hit-3"]
+take = "soundless-rift/hit-3.mp3"
+onset = true
+
+# repulse-seam: in the Sundering Lance's style, number 2, the user's pick of
+# 2026-12-19: its blast with a quiet layer of real cracking.
+[sounds."repulse-seam/release-lance"]
+blend = [
+  { take = "repulse-seam/lance-style/middle.mp3", lead_ms = 15, gain = 1.0 },
+  { take = "repulse-seam/lance-style/grit.mp3", lead_ms = 15, gain = 0.3 },
+]
+
+# interstice: version 3, as the user picked.
+[sounds."interstice/release-3"]
+take = "interstice/release-3.mp3"
+onset = true
+
+[sounds."interstice/end-3"]
+take = "interstice/end-3.mp3"
+onset = true
+
+# warp-mantle: version 3, as the user picked.
+[sounds."warp-mantle/release-3"]
+take = "warp-mantle/release-3.mp3"
+onset = true
+
+[sounds."warp-mantle/end-3"]
+take = "warp-mantle/end-3.mp3"
+onset = true
+
+# reknit: version 3, as the user picked.
+[sounds."reknit/release-3"]
+take = "reknit/release-3.mp3"
+onset = true
+
+# stepthrough: version 1, as the user picked.
+[sounds."stepthrough/leave-1"]
+take = "stepthrough/leave-1.mp3"
+onset = true
+
+[sounds."stepthrough/arrive-1"]
+take = "stepthrough/arrive-1.mp3"
+onset = true
+
+# frictionless: version 3, as the user picked.
+[sounds."frictionless/release-3"]
+take = "frictionless/release-3.mp3"
+onset = true
+
+# bent-haven: version 3, as the user picked.
+[sounds."bent-haven/open-3"]
+take = "bent-haven/open-3.mp3"
+onset = true
+
+[sounds."bent-haven/end-3"]
+take = "bent-haven/end-3.mp3"
+onset = true
+
+# brimming: version 3, as the user picked.
+[sounds."brimming/start-3"]
+take = "brimming/start-3.mp3"
+onset = true
+
+# unthread: version 3, as the user picked.
+[sounds."unthread/release-6"]
+take = "unthread/release-6.mp3"
+onset = true
+
+[sounds."unthread/hit-6"]
+take = "unthread/hit-6.mp3"
+onset = true
+
+# elsewhere: version 2, as the user picked.
+[sounds."elsewhere/charge-5"]
+take = "elsewhere/charge-5.mp3"
+keep_ms = 1350
+swell = [0.25, 1.0]
+
+[sounds."elsewhere/hit-5"]
+take = "elsewhere/hit-5.mp3"
+onset = true
+
+# stretched-mile: version 2, as the user picked.
+[sounds."stretched-mile/release-5"]
+take = "stretched-mile/release-5.mp3"
+onset = true
+
+[sounds."stretched-mile/hit-5"]
+take = "stretched-mile/hit-5.mp3"
+onset = true
+
+# misplace: version 2, as the user picked.
+[sounds."misplace/leave-5"]
+take = "misplace/leave-5.mp3"
+onset = true
+
+[sounds."misplace/hit-5"]
+take = "misplace/hit-5.mp3"
+onset = true
+
+# pare-away: version 2, as the user picked.
+[sounds."pare-away/release-5"]
+take = "pare-away/release-5.mp3"
+onset = true
+
+[sounds."pare-away/hit-5"]
+take = "pare-away/hit-5.mp3"
+onset = true
+
+# crossing-seam: version 2, as the user picked.
+[sounds."crossing-seam/arrive-5"]
+take = "crossing-seam/arrive-5.mp3"
+onset = true
+
+# twinfang-cut: two steel slashes over two of the dagger's own hits, version D
+# (snappier and louder), the user's pick of 2026-12-19.
+[sounds."twinfang-cut/hit-steel"]
+blend = [
+  { take = "twinfang-cut/steel/slash-1.mp3", lead_ms = 8, gain = 0.8 },
+  { take = "nightblade-swing/hit-2.mp3", lead_ms = 8, gain = 0.44 },
+  { take = "twinfang-cut/steel/slash-2.mp3", lead_ms = 8, at_ms = 75, gain = 1.0 },
+  { take = "nightblade-swing/hit-3.mp3", lead_ms = 8, at_ms = 75, gain = 0.55 },
+]
+
+# quiet-severance: a hard cut through leather, number 2, the user's pick of
+# 2026-12-20.
+[sounds."quiet-severance/hit-leather"]
+blend = [
+  { take = "quiet-severance/redo/leather.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "hiltfall/redo/hilt-1.mp3", lead_ms = 8, at_ms = 4, gain = 0.35 },
+  { take = "dusk-verdict/redo/cleave.mp3", lead_ms = 8, at_ms = 60, gain = 0.4 },
+]
+
+# hollow-rend: one big slash, number 2, the user's pick of 2026-12-19.
+[sounds."hollow-rend/hit-slash"]
+blend = [{ take = "hollow-rend/blades/2.mp3", lead_ms = 50, gain = 1.0 }]
+
+# moonless-hour: a huge lid over the moon, then lifted off, number 1, the
+# user's pick of 2026-12-20.
+[sounds."moonless-hour/release-lid"]
+blend = [
+  { take = "moonless-hour/redo/lid.mp3", lead_ms = 5, gain = 1.0 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, gain = 0.7 },
+  { take = "shadow-common/redo/cloth.mp3", lead_ms = 100, at_ms = 60, gain = 0.2 },
+]
+
+[sounds."moonless-hour/aura-end-lid"]
+blend = [
+  { take = "moonless-hour/redo/end-lid.mp3", lead_ms = 35, gain = 1.0 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 30, gain = 0.25 },
+]
+
+# umbral-double: version 2, chosen by measurement, not yet heard by the user.
+[sounds."umbral-double/release-2"]
+take = "umbral-double/release-2.mp3"
+onset = true
+
+# twilight-reel: one long ripping cut, number 2, the user's pick of
+# 2026-12-20.
+[sounds."twilight-reel/release-rip"]
+blend = [
+  { take = "twilight-reel/redo/long.mp3", lead_ms = 110, gain = 1.0 },
+  { take = "twilight-reel/redo/cloak.mp3", lead_ms = 40, gain = 0.5 },
+]
+
+# dusk-verdict: a deep blow, then the dagger wrenched out, number 3 of the
+# second round, the user's pick of 2026-12-20.
+[sounds."dusk-verdict/hit-wrench"]
+blend = [
+  { take = "dusk-verdict/redo/slam-1.mp3", lead_ms = 8, gain = 0.9 },
+  { take = "quiet-severance/redo/parting-2.mp3", lead_ms = 8, gain = 0.4 },
+  { take = "dusk-verdict/redo/wrench.mp3", lead_ms = 100, at_ms = 300, gain = 0.6 },
+]
+
+# severed-word: a fine steel snip, then a dull stop, number 2 of the second
+# round, the user's pick of 2026-12-20.
+[sounds."severed-word/hit-snip"]
+blend = [
+  { take = "severed-word/redo/snip-1.mp3", lead_ms = 15, gain = 0.9 },
+  { take = "severed-word/redo/hide-2.mp3", lead_ms = 8, at_ms = 70, gain = 1.0 },
+]
+
+# hiltfall: one huge thump, then knees on stone, number 3, the user's pick of
+# 2026-12-20.
+[sounds."hiltfall/hit-hammer"]
+blend = [
+  { take = "hiltfall/redo/hammer.mp3", lead_ms = 5, gain = 1.0 },
+  { take = "hiltfall/redo/knees.mp3", lead_ms = 20, at_ms = 280, gain = 0.5 },
+]
+
+# shroud-the-eyes: version 1, chosen by measurement, not yet heard by the user.
+[sounds."shroud-the-eyes/charge-1"]
+take = "shroud-the-eyes/charge-1.mp3"
+keep_ms = 1500
+swell = [0.25, 1.0]
+
+[sounds."shroud-the-eyes/hit-1"]
+take = "shroud-the-eyes/hit-1.mp3"
+onset = true
+
+# nightburst: a crushing blow, then banners whipping outward, number 3, the
+# user's pick of 2026-12-20.
+[sounds."nightburst/release-banners"]
+blend = [
+  { take = "nightburst/redo/wave.mp3", lead_ms = 20, gain = 1.0 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 130, gain = 0.5 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 240, gain = 0.4 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 360, gain = 0.3 },
+  { take = "shadow-common/redo/whip.mp3", lead_ms = 8, at_ms = 500, gain = 0.2 },
+]
+
+# crescent-toss: a sharp throw, a knife that sinks in, number 1, the user's pick of
+# 2026-12-20.
+[sounds."crescent-toss/release-whip"]
+blend = [{ take = "crescent-toss/redo/whip.mp3", lead_ms = 15, gain = 1.0 }]
+
+[sounds."crescent-toss/hit-thunk"]
+blend = [{ take = "crescent-toss/redo/thunk.mp3", lead_ms = 10, gain = 1.0 }]
+
+# pinned-shadows: a stake into earth, then ropes jerked taut, number 2, the
+# user's pick of 2026-12-20.
+[sounds."pinned-shadows/hit-stake"]
+blend = [
+  { take = "pinned-shadows/redo/stake.mp3", lead_ms = 8, gain = 1.0 },
+  { take = "severed-word/redo/strap-1.mp3", lead_ms = 5, at_ms = 170, gain = 0.4 },
+]
+
+# become-the-dark: plunging into thick tar, then out of it, number 3, the
+# user's pick of 2026-12-20.
+[sounds."become-the-dark/release-tar"]
+blend = [{ take = "become-the-dark/redo/tar.mp3", lead_ms = 25, gain = 1.0 }]
+
+[sounds."become-the-dark/aura-end-tar"]
+blend = [{ take = "become-the-dark/redo/end-tar.mp3", lead_ms = 18, gain = 1.0 }]
+
+# crossed-blades: steel meets steel and holds, layered from licensed recordings (Sonniss GDC 2026) by
+# mix_nb.py beside the takes, number 3, the user's pick of 2026-12-20.
+[sounds."crossed-blades/release-steel"]
+take = "library-pieces/nb/crossed-blades/release-3.wav"
+
+# feast-of-fear: two deep gulps of thick black oil, number 1, the user's pick
+# of 2026-12-20.
+[sounds."feast-of-fear/release-oil"]
+blend = [
+  { take = "feast-of-fear/redo/drain-2.mp3", lead_ms = 40, gain = 1.0 },
+  { take = "hiltfall/redo/hilt-1.mp3", lead_ms = 8, at_ms = 32, gain = 0.3 },
+]
+
+# shadeslip: version 2, chosen by measurement, not yet heard by the user.
+[sounds."shadeslip/leave-2"]
+take = "shadeslip/leave-2.mp3"
+onset = true
+
+[sounds."shadeslip/arrive-2"]
+take = "shadeslip/arrive-2.mp3"
+onset = true
+
+# draw-the-veil: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."draw-the-veil/release-1"]
+take = "draw-the-veil/release-1.mp3"
+onset = true
+
+# moonrun: a rush of wind that speeds away, layered from licensed recordings (Sonniss GDC 2026) by
+# mix_nb.py beside the takes, number 1, the user's pick of 2026-12-20.
+[sounds."moonrun/release-rush"]
+take = "library-pieces/nb/moonrun/release-1.wav"
+
+# gloomscar: a heavy rending cut with a shadow's wobble after it, layered from licensed recordings (Sonniss GDC 2026) by
+# mix_nb.py beside the takes, number 3, the user's pick of 2026-12-20.
+[sounds."gloomscar/hit-rend"]
+take = "library-pieces/nb/gloomscar/hit-3.wav"
+
+# shade-pact: a heavy weight on a rope, number 3, the user's pick of
+# 2026-12-20.
+[sounds."shade-pact/release-anchor"]
+blend = [
+  { take = "shade-pact/redo/anchor.mp3", lead_ms = 45, gain = 1.0 },
+  { take = "severed-word/redo/strap-1.mp3", lead_ms = 5, at_ms = 330, gain = 0.2 },
+]
+
+# pall-of-night: version 3, chosen by measurement, not yet heard by the user.
+[sounds."pall-of-night/ground-open-3"]
+take = "pall-of-night/ground-open-3.mp3"
+
+[sounds."pall-of-night/ground-end-3"]
+take = "pall-of-night/ground-end-3.mp3"
+onset = true
+
+# nightblade-swing: six slices made from licensed recordings (Sonniss GDC 2026)
+# to the recipe measured from three reference hits the user likes, the user's
+# pick of 2026-12-20 (all six, in turn). Each take is a finished hit written
+# by mix_slice.py beside the takes; nothing is trimmed from its start.
+[sounds."nightblade-swing/slice-1"]
+take = "library-pieces/slice/hit-1.wav"
+
+[sounds."nightblade-swing/slice-2"]
+take = "library-pieces/slice/hit-2.wav"
+
+[sounds."nightblade-swing/slice-3"]
+take = "library-pieces/slice/hit-3.wav"
+
+[sounds."nightblade-swing/slice-4"]
+take = "library-pieces/slice/hit-4.wav"
+
+[sounds."nightblade-swing/slice-5"]
+take = "library-pieces/slice/hit-5.wav"
+
+[sounds."nightblade-swing/slice-6"]
+take = "library-pieces/slice/hit-6.wav"
+
+# Every interrupt, as it is cast: air pulled in hard, then shut dead, number 1
+# of three, the user's pick of 2026-12-20.
+[sounds."interrupts/release-shut"]
+blend = [
+  { take = "interrupt-common/redo/suck-3.mp3", lead_ms = 110, gain = 0.8 },
+  { take = "interrupt-common/redo/suck-1.mp3", lead_ms = 10, gain = 0.15 },
+  { take = "interrupt-common/redo/suck-4.mp3", lead_ms = 8, at_ms = 190, gain = 1.0 },
+  { take = "interrupt-common/redo/shut.mp3", lead_ms = 8, at_ms = 190, gain = 0.5 },
+]

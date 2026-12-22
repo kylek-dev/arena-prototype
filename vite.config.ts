@@ -10,6 +10,9 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     rollupOptions: {
+      // The game, and the privacy notice that Play online links to.
+      // Relative to the package root, where npm runs every script.
+      input: { main: "web/index.html", privacy: "web/privacy.html" },
       onwarn(warning, warn) {
         // This application is intentionally client-only. Radix publishes the
         // same entry points for RSC consumers; their directives are irrelevant
@@ -24,5 +27,12 @@ export default defineConfig({
       },
     },
   },
-  server: { host: "127.0.0.1", port: 8000 },
+  server: {
+    host: "127.0.0.1",
+    port: 8000,
+    // The front door (`scripts/dev-door.sh`) on the page's own origin, as a
+    // deployment's reverse proxy does: match links, the lobby and the queue.
+    // Preview uses the same proxy.
+    proxy: { "/api": { target: "http://127.0.0.1:8090", ws: true } },
+  },
 });

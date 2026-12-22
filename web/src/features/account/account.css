@@ -1,0 +1,219 @@
+/* The account on the launcher page's top bar, its menu and dialogs. */
+.account-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.account-bar-who {
+  display: grid;
+  justify-items: end;
+}
+.account-bar-notice {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--pal-gold-5);
+  background: var(--pal-night-2);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  max-width: min(360px, calc(100vw - 32px));
+}
+.account-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  color: var(--gray-12);
+  background: none;
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  font: inherit;
+  cursor: var(--cursor-game-set);
+}
+.account-menu-trigger:hover,
+.account-menu-trigger[aria-expanded="true"] {
+  background: var(--gray-3);
+}
+.account-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--pal-night-2);
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-3);
+  box-shadow: var(--shadow-5);
+}
+.account-menu-list button {
+  padding: 8px 10px;
+  color: var(--gray-12);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-2);
+  font: inherit;
+  cursor: var(--cursor-game-set);
+}
+.account-menu-list button:hover,
+.account-menu-list button:focus-visible {
+  background: var(--gray-4);
+}
+.account-menu-list button.danger {
+  color: var(--red-11);
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.account-handle {
+  font-family: var(--font-mono);
+}
+/* The display name the game world shows, beside the handle (ADR 0151). */
+.account-display-name {
+  color: var(--gray-11);
+  font-size: var(--font-size-1);
+}
+.account-confirm {
+  display: grid;
+  gap: 6px;
+}
+.account-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pal-gold-5);
+}
+.account-name {
+  display: grid;
+  gap: 8px;
+}
+.account-name-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.account-name-field input {
+  width: 17ch;
+  font-family: var(--font-mono);
+}
+
+/* Match history (ADR 0087): the record, then one row per match that opens
+   into both teams' scores. */
+.history {
+  display: grid;
+  gap: 12px;
+}
+.history-record {
+  color: var(--gray-11);
+}
+.history-list {
+  display: grid;
+  gap: 6px;
+}
+.history-match {
+  border: 1px solid var(--gray-6);
+  border-radius: var(--radius-2);
+  background: var(--pal-night-2);
+}
+.history-won {
+  border-color: color-mix(in srgb, var(--pal-leaf-4) 45%, var(--gray-6));
+}
+.history-lost {
+  border-color: color-mix(in srgb, var(--pal-ember-3) 45%, var(--gray-6));
+}
+.history-match summary {
+  display: grid;
+  grid-template-columns: 5.5em 12em minmax(0, 1fr) 3.5em 8.5em;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: var(--cursor-game-set);
+  font-size: 13px;
+}
+.history-match summary:focus-visible {
+  outline: 2px solid var(--accent-8);
+  outline-offset: 2px;
+}
+.history-standing {
+  font-weight: 600;
+}
+.history-won .history-standing {
+  color: var(--pal-leaf-5);
+}
+.history-lost .history-standing {
+  color: var(--pal-ember-5);
+}
+.history-against {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-mode,
+.history-length,
+.history-when {
+  color: var(--gray-11);
+}
+.history-length,
+.history-when {
+  text-align: right;
+}
+.history-rating {
+  color: var(--pal-gold-5);
+}
+.history-scores {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+.history-scores th,
+.history-scores td {
+  padding: 3px 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.history-scores th[scope="row"],
+.history-scores th[scope="col"]:first-child,
+.history-team th {
+  text-align: left;
+}
+.history-scores thead th {
+  color: var(--gray-10);
+  font-weight: 500;
+}
+.history-team th {
+  padding-top: 8px;
+  color: var(--gray-11);
+  font-weight: 600;
+}
+.history-me th[scope="row"] {
+  color: var(--pal-gold-5);
+}
+@media (max-width: 560px) {
+  .history-match summary {
+    grid-template-columns: 5em minmax(0, 1fr) 3.5em;
+  }
+  .history-against,
+  .history-when {
+    display: none;
+  }
+}

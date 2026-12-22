@@ -1,0 +1,1515 @@
+//! Weapon glows (ADR 0150): a cosmetic light on a held weapon's blade, an
+//! enchantment a player owns and wears, chosen per hand.
+//!
+//! Where it glows is the weapon model's own say: every weapon marks the
+//! part that glows (the whole blade, a staff's head) as mesh nodes named
+//! `Glow` or `Glow.<name>` (scripts/weapons/mark_glow.py, the user's
+//! decision of 2026-12-21). Nothing here works out where a blade is; a
+//! model with no such part shows no glow, and says so once.
+//!
+//! The weapon itself is never touched. Each mesh of its glowing part gets
+//! two twins, children drawing a copy of that mesh in a [`GlowMaterial`]
+//! (`weapon_glow.wesl`): the shell over the steel and the halo round it.
+//! The copy is made once per model; its vertices carry where on the part
+//! they are, measured along the part's own longest extent, so one material
+//! fits every weapon. While the tip moves fast enough, its trail is drawn
+//! by the effects' ribbons like a swing's wake (ADR 0144), in the glow's
+//! colours, sized by the part. Two draws a glowing mesh, one shared
+//! effects mesh, and nothing allocated in steady play.
+//!
+//! Players call them infusions (the code keeps "glow"). Beyond the shell
+//! and halo a glow may throw a light (a point light without shadows at the
+//! part, in its colour, on the hand, arm and floor), shed particles along
+//! the part's line, hold pieces on its edges (crystals), keep orbs circling
+//! it and now and then strike the ground from its tip: all of it the
+//! effects' own particles, sprites, meshes and ribbons, run from the part
+//! as measured, all of it data (`[glows.<id>]`).
+//!
+//! Which glow a fighter wears comes with its look (`appearance::Spec`); the
+//! player's own may be tried on with `?glow=<id>[,<id>]` on the page or
+//! `--glow` in the VFX lab ([`Trying`]). A unit in shadow (the Veil, a
+//! mirror) or hidden shows none. Presentation only: no combat rules.
+use std::collections::{HashMap, HashSet};
+
+use arena_sim::classes::Class;
+use bevy::{
+    asset::RenderAssetUsages,
+    camera::visibility::NoFrustumCulling,
+    light::{NotShadowCaster, NotShadowReceiver},
+    material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
+    mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::render_resource::{AsBindGroup, Face, ShaderType},
+    shader::ShaderRef,
+};
+
+use crate::{
+    Practice,
+    appearance::Desired,
+    held_weapon::{Hand, HeldWeapon},
+    spell_vfx::{
+        blades::LONGEST,
+        fx::{Ctx, Edge, Fx, LUMENS, Run, hash},
+        glows::{Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
+        registry::Registry,
+    },
+};
+
+/// Edges a trail keeps, and the least time between two (s), as a swing's.
+const EDGES: usize = 24;
+const APART: f32 = 1.0 / 90.0;
+/// The name of a weapon model's glowing part, or the start of it
+/// (`Glow.001`, `Glow.Dawn swept blade`).
+pub(crate) const GLOW: &str = "Glow";
+/// Bands up the blade the cutting edge is measured in.
+const BANDS: usize = 32;
+/// Glowing weapons drawn in one frame (every fighter's two hands); the
+/// effects' wakes hold a few trail emitters each.
+pub(crate) const TRAILS: usize = 24;
+
+/// The glows the player tries on: by hand (right, left), from the page's
+/// `?glow=` or the VFX lab's `--glow`. They win over the look's own.
+#[derive(Resource, Default, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Trying(pub [Option<String>; 2]);
+
+impl Trying {
+    /// `id` on both hands, or `right,left`.
+    pub(crate) fn parse(text: &str) -> Self {
+        let mut ids = text
+            .split(',')
+            .map(str::trim)
+            .map(|id| (!id.is_empty()).then(|| id.to_owned()));
+        let right = ids.next().flatten();
+        let left = match ids.next() {
+            Some(left) => left,
+            None => right.clone(),
+        };
+        Self([right, left])
+    }
+}
+
+/// How a [`GlowMaterial`] shines (`weapon_glow.wesl`'s `Glow`); colours
+/// linear.
+#[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
+pub(crate) struct GlowUniform {
+    core: Vec4,
+    glow: Vec4,
+    light: Vec4,
+    moves: Vec4,
+    mode: Vec4,
+    more: Vec4,
+    accent: Vec4,
+}
+
+impl GlowUniform {
+    fn of(glow: &Glow, halo: bool) -> Self {
+        let [core, light, accent] = glow.colors;
+        Self {
+            core: core.extend(glow.edge),
+            glow: light.extend(glow.body),
+            light: Vec4::new(glow.rim, glow.halo, glow.halo_width, glow.cover),
+            moves: Vec4::new(glow.pulse[0], glow.pulse[1], glow.flow, glow.torn),
+            mode: Vec4::new(
+                f32::from(u8::from(halo)),
+                glow.pattern.id(),
+                glow.pattern_scale,
+                glow.pattern_speed,
+            ),
+            more: Vec4::new(glow.dark, glow.surge, glow.drift, 0.0),
+            accent: accent.extend(0.0),
+        }
+    }
+}
+
+/// One glow's shell or halo.
+#[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
+pub(crate) struct GlowMaterial {
+    #[uniform(0)]
+    look: GlowUniform,
+}
+
+const SHADER: &str = "embedded://arena_client/weapon_glow.wesl";
+
+impl Material for GlowMaterial {
+    fn vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    /// Light that adds, covering a little of what is behind it.
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Premultiplied
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let vertex = layout.0.get_layout(&[
+            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+            Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
+            Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
+            Mesh::ATTRIBUTE_UV_1.at_shader_location(3),
+        ])?;
+        descriptor.vertex.buffers = vec![vertex];
+        // Only its near side: the far one would double it.
+        descriptor.primitive.cull_mode = Some(Face::Back);
+        Ok(())
+    }
+}
+
+pub(crate) struct WeaponGlowPlugin;
+
+impl Plugin for WeaponGlowPlugin {
+    fn build(&self, app: &mut App) {
+        bevy::asset::embedded_asset!(app, "weapon_glow.wesl");
+        app.add_plugins(MaterialPlugin::<GlowMaterial>::default())
+            .init_resource::<Trying>()
+            .init_resource::<Glows>()
+            .add_systems(Startup, ask);
+    }
+}
+
+/// The glows the page (or the environment, natively) asks to try on.
+fn ask(mut trying: ResMut<Trying>) {
+    if let Some(text) = crate::platform::glow_request() {
+        *trying = Trying::parse(&text);
+    }
+}
+
+/// The glow materials and meshes made so far: each glow's shell and halo
+/// (made again when a reloaded file changes them), each model's glowing
+/// part as measured and each of its meshes made ready to glow, and the
+/// models found without one.
+#[derive(Resource, Default)]
+pub(crate) struct Glows {
+    materials: HashMap<(u16, bool), (GlowUniform, Handle<GlowMaterial>)>,
+    parts: HashMap<String, Part>,
+    blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
+    unmarked: HashSet<String>,
+}
+
+impl Glows {
+    fn material(
+        &mut self,
+        index: u16,
+        glow: &Glow,
+        halo: bool,
+        made: &mut Assets<GlowMaterial>,
+    ) -> Handle<GlowMaterial> {
+        let look = GlowUniform::of(glow, halo);
+        match self.materials.get(&(index, halo)) {
+            Some((was, handle)) if *was == look => handle.clone(),
+            Some((_, handle)) => {
+                if let Some(mut material) = made.get_mut(handle) {
+                    material.look = look;
+                }
+                let handle = handle.clone();
+                self.materials.insert((index, halo), (look, handle.clone()));
+                handle
+            }
+            None => {
+                let handle = made.add(GlowMaterial { look });
+                self.materials.insert((index, halo), (look, handle.clone()));
+                handle
+            }
+        }
+    }
+}
+
+/// On a held weapon that wears a glow: which, its twins, and its trail.
+#[derive(Component, Debug)]
+pub(crate) struct Glowing {
+    glow: u16,
+    /// Its glowing part as measured in the weapon's space, once dressed
+    /// (none for a model that marks no part), and the seed its twins
+    /// breathe by.
+    part: Option<Part>,
+    seed: u32,
+    twins: Vec<Entity>,
+    /// Its light, if its glow throws one.
+    light: Option<Entity>,
+    dressed: bool,
+    trail: Trail,
+}
+
+/// A twin drawing a mesh of a weapon's glowing part in a [`GlowMaterial`].
+#[derive(Component)]
+pub(crate) struct GlowTwin;
+
+/// A glowing weapon's light: a point light at its part, without shadows.
+#[derive(Component)]
+pub(crate) struct GlowLamp;
+
+/// The glow `actor` wears in `side`'s hand: the one tried on (the player's
+/// own) or its look's, by index into the registry's glows.
+fn wanted(
+    registry: &Registry,
+    trying: &Trying,
+    desired: &Desired,
+    practice: &Practice,
+    actor: usize,
+    side: Hand,
+) -> Option<u16> {
+    let off = side == Hand::Left;
+    let tried = (actor == 0)
+        .then(|| trying.0[usize::from(off)].as_deref())
+        .flatten();
+    let class = practice
+        .arena
+        .fighters()
+        .get(actor)
+        .map_or(Class::DEFAULT, |fighter| fighter.class);
+    let worn = desired
+        .spec_for(actor)
+        .and_then(|spec| spec.glow(class, off));
+    registry.glow_named(tried.or(worn)?)
+}
+
+/// Gives each held weapon the glow its fighter wears: twins on the meshes
+/// of its `Glow` part once its model has spawned, none when it wears none
+/// or its model marks no part.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(crate) fn dress(
+    mut commands: Commands,
+    trying: Res<Trying>,
+    desired: Res<Desired>,
+    practice: Res<Practice>,
+    mut glows: ResMut<Glows>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut made: ResMut<Assets<GlowMaterial>>,
+    mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>)>,
+    children: Query<&Children>,
+    parts: Query<&Mesh3d, With<MeshMaterial3d<StandardMaterial>>>,
+    placed: Query<(&Transform, Option<&ChildOf>)>,
+    names: Query<&Name>,
+) {
+    let registry = Registry::embedded();
+    for (entity, weapon, glowing) in &mut weapons {
+        let wanted = wanted(
+            registry,
+            &trying,
+            &desired,
+            &practice,
+            weapon.actor(),
+            weapon.side(),
+        );
+        let mut glowing = match (glowing, wanted) {
+            (Some(glowing), Some(glow)) if glowing.glow == glow && glowing.dressed => {
+                // A reloaded file may have changed how it shines.
+                let look = &registry.glows()[usize::from(glow)];
+                glows.material(glow, look, false, &mut made);
+                glows.material(glow, look, true, &mut made);
+                continue;
+            }
+            (Some(glowing), None) => {
+                for &twin in glowing.twins.iter().chain(&glowing.light) {
+                    commands.entity(twin).try_despawn();
+                }
+                commands.entity(entity).remove::<Glowing>();
+                continue;
+            }
+            (None, None) => continue,
+            (Some(mut glowing), Some(glow)) => {
+                let lamp = glowing.light.take();
+                for twin in glowing.twins.drain(..).chain(lamp) {
+                    commands.entity(twin).try_despawn();
+                }
+                glowing.glow = glow;
+                glowing.dressed = false;
+                glowing
+            }
+            (None, Some(glow)) => {
+                let seed = hash(weapon.actor() as u32, weapon.side() as u32 + 0x61_0e);
+                commands.entity(entity).insert(Glowing {
+                    glow,
+                    part: None,
+                    seed,
+                    twins: Vec::new(),
+                    light: None,
+                    dressed: false,
+                    trail: Trail::default(),
+                });
+                // Dressed next frame, once the component is in.
+                continue;
+            }
+        };
+        let look = &registry.glows()[usize::from(glowing.glow)];
+        let found: Vec<(Entity, Handle<Mesh>)> = children
+            .iter_descendants(entity)
+            .filter_map(|part| Some((part, parts.get(part).ok()?.0.clone())))
+            .collect();
+        // Its model has not spawned yet, or its meshes not loaded.
+        if found.is_empty() || found.iter().any(|(_, mesh)| meshes.get(mesh).is_none()) {
+            continue;
+        }
+        let marked: Vec<(Entity, Handle<Mesh>, Mat4)> = found
+            .into_iter()
+            .filter(|(part, _)| is_marked(*part, entity, &names, &placed))
+            .map(|(part, mesh)| (part, mesh, from_part(part, entity, &placed)))
+            .collect();
+        let model = weapon.model();
+        if !glows.parts.contains_key(model) {
+            let measured = marked
+                .iter()
+                .filter_map(|(_, mesh, to_weapon)| Some((meshes.get(mesh)?, *to_weapon)));
+            match Part::measure(measured) {
+                Some(part) => {
+                    glows.parts.insert(model.to_owned(), part);
+                }
+                None => {
+                    if glows.unmarked.insert(model.to_owned()) {
+                        warn!(
+                            "{model} marks no `{GLOW}` part, so it shows no glow \
+                             (scripts/weapons/mark_glow.py)"
+                        );
+                    }
+                    glowing.dressed = true;
+                    continue;
+                }
+            }
+        }
+        let part = glows.parts[model];
+        glowing.part = Some(part);
+        if let Some(light) = look.light {
+            let lamp = commands
+                .spawn((
+                    Name::new("Glow light"),
+                    GlowLamp,
+                    ChildOf(entity),
+                    PointLight {
+                        color: {
+                            let c = look.colors[1] / look.colors[1].max_element().max(1e-3);
+                            Color::linear_rgb(c.x, c.y, c.z)
+                        },
+                        intensity: 0.0,
+                        range: light.range,
+                        shadow_maps_enabled: false,
+                        ..default()
+                    },
+                    Transform::from_translation(part.heel.lerp(part.tip, light.at)),
+                    Visibility::Inherited,
+                ))
+                .id();
+            glowing.light = Some(lamp);
+        }
+        let shell = glows.material(glowing.glow, look, false, &mut made);
+        let halo = glows.material(glowing.glow, look, true, &mut made);
+        for (node, source, to_weapon) in marked {
+            let key = (model.to_owned(), source.id());
+            let blade = match glows.blades.get(&key) {
+                Some(blade) => blade.clone(),
+                None => {
+                    let Some(mesh) = meshes
+                        .get(&source)
+                        .and_then(|mesh| blade_mesh(mesh, to_weapon, &part))
+                    else {
+                        continue;
+                    };
+                    let handle = meshes.add(mesh);
+                    glows.blades.insert(key, handle.clone());
+                    handle
+                }
+            };
+            for material in [&shell, &halo] {
+                let twin = commands
+                    .spawn((
+                        Name::new("Glow twin"),
+                        GlowTwin,
+                        ChildOf(node),
+                        Mesh3d(blade.clone()),
+                        MeshMaterial3d(material.clone()),
+                        MeshTag::new(glowing.seed & 1023),
+                        Transform::default(),
+                        Visibility::Inherited,
+                        NotShadowCaster,
+                        NotShadowReceiver,
+                        // The halo stands out past the mesh's bounds.
+                        NoFrustumCulling,
+                    ))
+                    .id();
+                glowing.twins.push(twin);
+            }
+        }
+        glowing.dressed = true;
+    }
+}
+
+/// The transform from `part`'s mesh to the weapon `root` it is part of,
+/// by the local transforms between them.
+fn from_part(part: Entity, root: Entity, placed: &Query<(&Transform, Option<&ChildOf>)>) -> Mat4 {
+    let mut to_root = Mat4::IDENTITY;
+    let mut at = part;
+    while at != root {
+        let Ok((transform, parent)) = placed.get(at) else {
+            break;
+        };
+        to_root = transform.to_matrix() * to_root;
+        match parent {
+            Some(parent) => at = parent.parent(),
+            None => break,
+        }
+    }
+    to_root
+}
+
+/// Whether a node named `name` is (part of) a weapon model's glowing part:
+/// `Glow`, or `Glow.` and anything (`Glow.001`, `Glow.Dawn swept blade`).
+pub(crate) fn is_glow(name: &str) -> bool {
+    name.strip_prefix(GLOW)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+/// Whether the mesh at `part` belongs to its weapon's glowing part: some
+/// node from it up to the weapon `root` is named as one.
+fn is_marked(
+    part: Entity,
+    root: Entity,
+    names: &Query<&Name>,
+    placed: &Query<(&Transform, Option<&ChildOf>)>,
+) -> bool {
+    let mut at = part;
+    while at != root {
+        if names.get(at).is_ok_and(|name| is_glow(name.as_str())) {
+            return true;
+        }
+        match placed.get(at) {
+            Ok((_, Some(parent))) => at = parent.parent(),
+            _ => break,
+        }
+    }
+    false
+}
+
+/// A weapon model's glowing part as its own geometry lays it out, in the
+/// weapon's space: along its longest extent, from the end nearer the grip
+/// (the heel, `along` 0) to the far one (the tip, 1), and across its
+/// second longest (the cutting edge, for a blade).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Part {
+    /// The axis it is longest along, and the one it is next widest across.
+    long: usize,
+    wide: usize,
+    /// Its nearest and furthest reach from the grip along `long` (m).
+    near: f32,
+    far: f32,
+    /// Which way along `long` the tip is from the grip.
+    sign: f32,
+    pub heel: Vec3,
+    pub tip: Vec3,
+    /// How wide it is across `wide` in each band from heel to tip.
+    widths: [(f32, f32); BANDS],
+}
+
+impl Part {
+    /// Measures the meshes of a glowing part, each with the transform that
+    /// takes it into the weapon's space. `None` for no meshes, or none with
+    /// positions.
+    pub(crate) fn measure<'a>(meshes: impl IntoIterator<Item = (&'a Mesh, Mat4)>) -> Option<Self> {
+        let points: Vec<Vec3> = meshes
+            .into_iter()
+            .filter_map(|(mesh, to_weapon)| {
+                let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+                Some(
+                    positions
+                        .iter()
+                        .map(move |p| to_weapon.transform_point3(Vec3::from(*p))),
+                )
+            })
+            .flatten()
+            .collect();
+        let (low, high) = points.iter().fold(
+            (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+            |(low, high), p| (low.min(*p), high.max(*p)),
+        );
+        if points.is_empty() {
+            return None;
+        }
+        let size = high - low;
+        let mut axes = [0, 1, 2];
+        axes.sort_by(|a, b| size[*b].total_cmp(&size[*a]));
+        let [long, wide, _] = axes;
+        // From the grip (the weapon's origin) out along the part: a blade
+        // above the hand, a staff's head, or each blade of a double one.
+        let reach = |p: Vec3| p[long].abs();
+        let (near, far) = points
+            .iter()
+            .fold((f32::INFINITY, 0.0_f32), |(near, far), p| {
+                (near.min(reach(*p)), far.max(reach(*p)))
+            });
+        let sign = if high[long].abs() >= low[long].abs() {
+            1.0
+        } else {
+            -1.0
+        };
+        let middle = (low + high) * 0.5;
+        let mut heel = middle;
+        heel[long] = sign * near;
+        let mut tip = middle;
+        tip[long] = sign * far;
+        let mut part = Self {
+            long,
+            wide,
+            near,
+            far,
+            sign,
+            heel,
+            tip,
+            widths: [(f32::INFINITY, f32::NEG_INFINITY); BANDS],
+        };
+        for &p in &points {
+            let (low, high) = &mut part.widths[part.band(p)];
+            *low = low.min(p[wide]);
+            *high = high.max(p[wide]);
+        }
+        Some(part)
+    }
+
+    /// Its length from heel to tip (m).
+    pub(crate) fn length(&self) -> f32 {
+        (self.far - self.near).max(1e-3)
+    }
+
+    /// How far along it `p` is, from the heel's 0 to the tip's 1.
+    fn along(&self, p: Vec3) -> f32 {
+        ((p[self.long].abs() - self.near) / self.length()).clamp(0.0, 1.0)
+    }
+
+    fn band(&self, p: Vec3) -> usize {
+        ((self.along(p) * BANDS as f32) as usize).min(BANDS - 1)
+    }
+
+    /// How near its edge `p` is across it: 0 in the middle, 1 on the edge.
+    fn edge(&self, p: Vec3) -> f32 {
+        self.side(p).abs()
+    }
+
+    /// Where `p` is across it: -1 on one edge, 0 in the middle, 1 on the
+    /// other.
+    fn side(&self, p: Vec3) -> f32 {
+        let (low, high) = self.widths[self.band(p)];
+        if high > low {
+            ((p[self.wide] - (low + high) * 0.5) / ((high - low) * 0.5)).clamp(-1.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// The point on its edge `along` it (0 the heel, 1 the tip) on `side`
+    /// (+1 or -1), and the way straight out of that edge, in the weapon's
+    /// space: as wide as the part is there.
+    pub(crate) fn edge_point(&self, along: f32, side: f32) -> (Vec3, Vec3) {
+        let along = along.clamp(0.0, 1.0);
+        let mut p = self.heel.lerp(self.tip, along);
+        if let Some((low, high)) = self.width_at(along) {
+            p[self.wide] = if side >= 0.0 { high } else { low };
+        }
+        let mut out = Vec3::ZERO;
+        out[self.wide] = side.signum();
+        (p, out)
+    }
+
+    /// Its extent across at `along`, between the nearest measured bands
+    /// below and above: a long face with no vertex in a band still has a
+    /// width there. `None` when no band holds a vertex.
+    fn width_at(&self, along: f32) -> Option<(f32, f32)> {
+        let filled = |band: usize| {
+            let (low, high) = self.widths[band];
+            (high >= low).then_some((band, low, high))
+        };
+        let centre = |band: usize| (band as f32 + 0.5) / BANDS as f32;
+        let at = ((along * BANDS as f32) as usize).min(BANDS - 1);
+        let below = (0..=at).rev().find_map(filled);
+        let above = (at..BANDS).find_map(filled);
+        match (below, above) {
+            (Some((a, al, ah)), Some((b, bl, bh))) if a != b => {
+                let t = ((along - centre(a)) / (centre(b) - centre(a))).clamp(0.0, 1.0);
+                Some((al + (bl - al) * t, ah + (bh - ah) * t))
+            }
+            (Some((_, low, high)), _) | (None, Some((_, low, high))) => Some((low, high)),
+            (None, None) => None,
+        }
+    }
+}
+
+/// `mesh`, a mesh of a weapon's glowing `part` (`to_weapon` takes it into
+/// the weapon's space), made ready to glow: every triangle kept, its
+/// normals smoothed over seams so the halo stands out whole, each vertex
+/// knowing how far along the part it is (0 to 1) and how near its edge
+/// (0 in the middle, 1 on the edge), the part's length, and which side of
+/// the middle it is (-1 to 1, for patterns that are not mirrored). `None` for a
+/// mesh with no triangles.
+pub(crate) fn blade_mesh(mesh: &Mesh, to_weapon: Mat4, part: &Part) -> Option<Mesh> {
+    let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+    let normals = mesh
+        .attribute(Mesh::ATTRIBUTE_NORMAL)
+        .and_then(|normals| normals.as_float3());
+    let indices: Vec<u32> = match mesh.indices() {
+        Some(indices) => indices.iter().map(|i| i as u32).collect(),
+        None => (0..positions.len() as u32).collect(),
+    };
+    if indices.len() < 3 {
+        return None;
+    }
+    // Normals averaged over every vertex at the same place (to 0.1 mm).
+    let place = |p: [f32; 3]| p.map(|x| (x * 10_000.0).round() as i32);
+    let mut summed: HashMap<[i32; 3], Vec3> = HashMap::new();
+    let mut face_normal = vec![Vec3::ZERO; positions.len()];
+    for triangle in indices.as_chunks::<3>().0 {
+        let [a, b, c] = [0, 1, 2].map(|k| Vec3::from(positions[triangle[k] as usize]));
+        let n = (b - a).cross(c - a);
+        for &k in triangle {
+            face_normal[k as usize] += n;
+        }
+    }
+    for (k, p) in positions.iter().enumerate() {
+        let n = normals.map_or(face_normal[k], |normals| Vec3::from(normals[k]));
+        *summed.entry(place(*p)).or_default() += n.normalize_or_zero();
+    }
+    let mut out_normals = Vec::with_capacity(positions.len());
+    let mut out_blade = Vec::with_capacity(positions.len());
+    let mut sizes = Vec::with_capacity(positions.len());
+    for p in positions {
+        out_normals.push(summed[&place(*p)].normalize_or(Vec3::Y).to_array());
+        let at = to_weapon.transform_point3(Vec3::from(*p));
+        out_blade.push([part.along(at), part.edge(at)]);
+        sizes.push([part.length(), part.side(at)]);
+    }
+    Some(
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions.to_vec())
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, out_normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, out_blade)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, sizes)
+        .with_inserted_indices(Indices::U32(indices)),
+    )
+}
+
+/// Where a glowing blade has been while it moved, the oldest first.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Trail {
+    edges: [Edge; EDGES],
+    len: usize,
+    /// The blade's guard and tip last frame.
+    last: Option<(Vec3, Vec3)>,
+}
+
+impl Trail {
+    pub(crate) fn edges(&self) -> &[Edge] {
+        &self.edges[..self.len]
+    }
+
+    /// `dt` later, the blade's guard and tip being `at` (`None`: not
+    /// shown). A new edge is kept only while the tip moves at least
+    /// `speed` m/s, so a blade held still leaves nothing.
+    pub(crate) fn step(&mut self, dt: f32, at: Option<(Vec3, Vec3)>, speed: f32) {
+        for edge in &mut self.edges[..self.len] {
+            edge.age += dt;
+        }
+        let gone = self.edges[..self.len]
+            .iter()
+            .take_while(|edge| edge.age > LONGEST)
+            .count();
+        if gone > 0 {
+            self.edges.copy_within(gone..self.len, 0);
+            self.len -= gone;
+        }
+        let Some((heel, tip)) = at else {
+            *self = Self::default();
+            return;
+        };
+        let last = self.last.replace((heel, tip));
+        let Some((last_heel, last_tip)) = last else {
+            return;
+        };
+        if dt <= 0.0 || tip.distance(last_tip) < speed * dt {
+            return;
+        }
+        // It starts moving: the trail begins where the blade was.
+        let newest = self.len.checked_sub(1).map(|n| self.edges[n]);
+        if newest.is_none_or(|edge| edge.age > dt * 1.5) {
+            self.push(Edge {
+                heel: last_heel,
+                tip: last_tip,
+                age: dt,
+            });
+        }
+        // The newest edge is the blade itself; it stays when it is far
+        // enough in time from the one before.
+        let moves = self.len >= 2 && self.edges[self.len - 2].age < APART;
+        if !moves {
+            self.push(Edge::default());
+        }
+        self.edges[self.len - 1] = Edge {
+            heel,
+            tip,
+            age: 0.0,
+        };
+    }
+
+    fn push(&mut self, edge: Edge) {
+        if self.len == EDGES {
+            self.edges.copy_within(1.., 0);
+            self.len -= 1;
+        }
+        self.edges[self.len] = edge;
+        self.len += 1;
+    }
+}
+
+/// One glowing blade this frame, in the world, for the effects to draw
+/// its trail and what it sheds, holds and strikes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GlowWake {
+    pub actor: usize,
+    pub glow: u16,
+    pub seed: u32,
+    /// The blade's length (m): the trail's emitters are sized in it.
+    pub scale: f32,
+    pub trail: Trail,
+    /// Its part's heel and tip.
+    pub heel: Vec3,
+    pub tip: Vec3,
+    /// Across it, toward one edge, and through it (unit lengths).
+    pub across: Vec3,
+    pub through: Vec3,
+    /// Points on its edges and the way out of each, for its studs.
+    pub studs: [(Vec3, Vec3); MAX_STUDS],
+    pub stud_count: usize,
+}
+
+/// A number from 0 to 1 for `n` of `seed`.
+/// The least and most what a blade holds (studs, orbs) is scaled by its
+/// length over [`REFERENCE_LENGTH`].
+const MIN_HELD: f32 = 0.55;
+const MAX_HELD: f32 = 1.25;
+
+fn unit(seed: u32, n: u32) -> f32 {
+    (hash(seed, n) & 0xffff) as f32 / 65_535.0
+}
+
+/// The studs of `glow` on `part`, in the weapon's space: along its edges
+/// from the span's start to its end, sides in turn, unevenly apart, each
+/// leaning toward the tip by the glow's `lean`.
+fn studs(glow: &Glow, part: &Part, seed: u32) -> ([(Vec3, Vec3); MAX_STUDS], usize) {
+    let mut out = [(Vec3::ZERO, Vec3::Y); MAX_STUDS];
+    let Some(studs) = &glow.studs else {
+        return (out, 0);
+    };
+    let count = studs.count.min(MAX_STUDS);
+    let [from, to] = studs.span;
+    let up = (part.tip - part.heel).normalize_or(Vec3::Y);
+    for (k, slot) in out.iter_mut().enumerate().take(count) {
+        let jitter = unit(seed, k as u32) - 0.5;
+        let along = from + (to - from) * ((k as f32 + 0.5 + 0.7 * jitter) / count as f32);
+        let side = if k % 2 == 0 { 1.0 } else { -1.0 };
+        let (at, out) = part.edge_point(along, side);
+        *slot = (at, (out + up * studs.lean).normalize_or(out));
+    }
+    (out, count)
+}
+
+/// What a glowing blade draws beside the weapon: its twins and its light.
+type Drawn = Or<(With<GlowTwin>, With<GlowLamp>)>;
+
+/// Follows each glowing blade as this frame draws it: its twins and light
+/// hidden while its fighter is in shadow or hidden, its light breathing,
+/// its trail stepped, and all of it handed to the effects.
+pub(crate) fn follow(
+    time: Res<Time>,
+    mut practice: ResMut<Practice>,
+    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform)>,
+    mut twins: Query<&mut Visibility, Drawn>,
+    mut lamps: Query<&mut PointLight, With<GlowLamp>>,
+) {
+    let registry = Registry::embedded();
+    let practice = &mut *practice;
+    let now = time.elapsed_secs_wrapped();
+    practice.vfx.glow_wakes.clear();
+    for (weapon, mut glowing, at) in &mut weapons {
+        let actor = weapon.actor();
+        let shown = practice.shows(actor) && crate::shade::look(practice, actor).is_none();
+        let wanted = if shown {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        for &twin in glowing.twins.iter().chain(&glowing.light) {
+            if let Ok(mut visibility) = twins.get_mut(twin) {
+                visibility.set_if_neq(wanted);
+            }
+        }
+        let Some(glow) = registry.glows().get(usize::from(glowing.glow)) else {
+            continue;
+        };
+        if let (Some(lamp), Some(light)) = (glowing.light, glow.light)
+            && let Ok(mut lamp) = lamps.get_mut(lamp)
+        {
+            let seed = glowing.seed as f32 * 0.013;
+            let rate = light.flicker_rate * std::f32::consts::TAU;
+            // Two waves out of step: uneven, never a steady blink.
+            let wave = (now * rate + seed).sin() * (now * rate * 0.37 + seed * 3.1).sin();
+            let flicker = 1.0 - light.flicker * (0.5 + 0.5 * wave);
+            lamp.intensity = light.brightness * LUMENS * flicker;
+        }
+        let Some(part) = glowing.part else {
+            continue;
+        };
+        let blade = shown.then(|| (at.transform_point(part.heel), at.transform_point(part.tip)));
+        let has_trail = !glow.trail.is_empty();
+        let speed = glow.trail_speed;
+        glowing
+            .trail
+            .step(time.delta_secs(), blade.filter(|_| has_trail), speed);
+        let Some((heel, tip)) = blade else {
+            continue;
+        };
+        if practice.vfx.glow_wakes.len() >= TRAILS {
+            continue;
+        }
+        let (local, count) = studs(glow, &part, glowing.seed);
+        let mut placed = [(Vec3::ZERO, Vec3::Y); MAX_STUDS];
+        for (slot, (point, out)) in placed.iter_mut().zip(local).take(count) {
+            *slot = (
+                at.transform_point(point),
+                at.affine().transform_vector3(out).normalize_or(Vec3::Y),
+            );
+        }
+        let mut across = Vec3::ZERO;
+        across[part.wide] = 1.0;
+        let across = at.affine().transform_vector3(across).normalize_or(Vec3::X);
+        let along = (tip - heel).normalize_or(Vec3::Y);
+        practice.vfx.glow_wakes.push(GlowWake {
+            actor,
+            glow: glowing.glow,
+            seed: glowing.seed,
+            scale: part.heel.distance(part.tip),
+            trail: glowing.trail,
+            heel,
+            tip,
+            across,
+            through: along.cross(across).normalize_or(Vec3::Z),
+            studs: placed,
+            stud_count: count,
+        });
+    }
+}
+
+/// Runs what a glowing blade sheds, holds and strikes for the frame from
+/// `now - dt` to `now`: its shed particles along its line (more on a longer
+/// blade), its studs on its edges, its orbs and, now and then, a strike
+/// from its tip to the ground its fighter stands on (`feet`).
+pub(crate) fn shed(
+    fx: &mut Fx,
+    registry: &Registry,
+    blade: &GlowWake,
+    (dt, now): (f32, f32),
+    feet: Vec3,
+) {
+    let Some(glow) = registry.glows().get(usize::from(blade.glow)) else {
+        return;
+    };
+    let ages = (now - dt, now);
+    let on = |origin: Vec3, seed: u32| {
+        let mut ctx = Ctx::at(origin, glow.colors, seed);
+        ctx.unit = Some(blade.actor);
+        ctx
+    };
+    let line = |t: f32| blade.heel.lerp(blade.tip, t);
+    // What it holds is sized to the blade: smaller on a dagger than on a
+    // greatsword, within reason.
+    let size = (blade.scale / REFERENCE_LENGTH).clamp(MIN_HELD, MAX_HELD);
+    for (k, (list, [from, to])) in glow.shed.iter().enumerate() {
+        let mut ctx = on(line(*from), hash(blade.seed, 0x5bed + k as u32));
+        ctx.path = (line(*from), line(*to));
+        ctx.forward = blade.across;
+        ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
+        fx.run(registry, list, &ctx, ages, Run::Lasting);
+    }
+    if let Some(studs) = &glow.studs {
+        for (k, (at, out)) in blade.studs.iter().take(blade.stud_count).enumerate() {
+            let mut ctx = on(*at, hash(blade.seed, 0x57d + k as u32));
+            ctx.path = (*at, *at + *out);
+            ctx.forward = *out;
+            ctx.scale = size;
+            fx.run(registry, &studs.emit, &ctx, ages, Run::Lasting);
+        }
+    }
+    if let Some(orbit) = &glow.orbit {
+        let [from, to] = orbit.span;
+        for k in 0..orbit.count.min(MAX_ORBS) {
+            let seed = hash(blade.seed, 0x0b + k as u32);
+            // Each its own pace and height, none evenly apart.
+            let pace = orbit.speed * (0.75 + 0.5 * unit(seed, 1));
+            let turn = (now * pace + k as f32 / orbit.count as f32 + 0.2 * unit(seed, 2))
+                * std::f32::consts::TAU;
+            let bob = 0.5
+                + 0.45
+                    * (now * (0.3 + 0.4 * unit(seed, 3)) * std::f32::consts::TAU
+                        + unit(seed, 4) * 6.0)
+                        .sin();
+            let centre = line(from + (to - from) * bob);
+            let at = centre
+                + (blade.across * turn.cos() + blade.through * turn.sin()) * orbit.radius * size;
+            let mut ctx = on(at, seed);
+            ctx.scale = size;
+            ctx.forward = blade.across;
+            fx.run(registry, &orbit.emit, &ctx, ages, Run::Lasting);
+        }
+    }
+    if let Some(strike) = &glow.strike {
+        let clock = now + unit(blade.seed, 9) * strike.every;
+        let n = (clock / strike.every).floor();
+        let age = clock - n * strike.every;
+        let seed = hash(blade.seed, n as i64 as u32);
+        if unit(seed, 0) < strike.chance && age < 1.5 {
+            let angle = unit(seed, 1) * std::f32::consts::TAU;
+            let reach = strike.reach * (0.4 + 0.6 * unit(seed, 2));
+            let ground = Vec3::new(
+                blade.tip.x + angle.cos() * reach,
+                feet.y + 0.02,
+                blade.tip.z + angle.sin() * reach,
+            );
+            let mut ctx = on(blade.tip, seed);
+            ctx.path = (blade.tip, ground);
+            fx.run(registry, &strike.emit, &ctx, (age - dt, age), Run::Once);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sword along +Y in two meshes, as a model marks it: a grip below
+    /// 0.1 m, and its `Glow`, a blade 0.1 to 0.5 m, 4 cm wide (±Z) and 1 cm
+    /// thick (±X).
+    fn boxed(low: Vec3, high: Vec3) -> Mesh {
+        // A primitive's mesh is centred on the origin.
+        Mesh::from(Cuboid::from_corners(low, high)).translated_by((low + high) * 0.5)
+    }
+
+    fn blade() -> Mesh {
+        boxed(Vec3::new(-0.005, 0.1, -0.02), Vec3::new(0.005, 0.5, 0.02))
+    }
+
+    fn blade_coordinates(mesh: &Mesh) -> &[[f32; 2]] {
+        let Some(bevy::mesh::VertexAttributeValues::Float32x2(blade)) =
+            mesh.attribute(Mesh::ATTRIBUTE_UV_0)
+        else {
+            panic!("no blade coordinates");
+        };
+        blade
+    }
+
+    #[test]
+    fn a_glowing_part_is_named_glow_or_glow_and_more() {
+        for name in ["Glow", "Glow.001", "Glow.Dawn swept blade"] {
+            assert!(is_glow(name), "{name}");
+        }
+        for name in [
+            "Glower",
+            "glow",
+            "Greatsword",
+            "Greatsword Glow.Greatsword",
+            "Glow twin",
+            "",
+        ] {
+            assert!(!is_glow(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_glowing_part_is_measured_from_itself_and_drawn_whole() {
+        let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
+        assert!(part.heel.distance(Vec3::Y * 0.1) < 1e-5, "{part:?}");
+        assert!(part.tip.distance(Vec3::Y * 0.5) < 1e-5, "{part:?}");
+        assert!((part.length() - 0.4).abs() < 1e-5);
+        let mesh = blade_mesh(&blade(), Mat4::IDENTITY, &part).unwrap();
+        // Every triangle of the part, none cut away.
+        assert_eq!(
+            mesh.indices().unwrap().len(),
+            blade().indices().unwrap().len()
+        );
+        let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
+        let positions = positions.as_float3().unwrap();
+        for (p, [along, edge]) in positions.iter().zip(blade_coordinates(&mesh)) {
+            assert!((along - (p[1] - 0.1) / 0.4).abs() < 1e-4, "{p:?}");
+            // ±2 cm is the edge, the middle is 0.
+            assert!((edge - p[2].abs() / 0.02).abs() < 1e-4, "{p:?} {edge}");
+        }
+        // Smoothed: every normal whole, and one per place.
+        let normals = mesh.attribute(Mesh::ATTRIBUTE_NORMAL).unwrap();
+        let normals = normals.as_float3().unwrap();
+        for (p, n) in positions.iter().zip(normals) {
+            assert!((Vec3::from(*n).length() - 1.0).abs() < 1e-4);
+            for (q, m) in positions.iter().zip(normals) {
+                if p == q {
+                    assert_eq!(n, m);
+                }
+            }
+        }
+        // Its length, for every vertex.
+        let Some(bevy::mesh::VertexAttributeValues::Float32x2(sizes)) =
+            mesh.attribute(Mesh::ATTRIBUTE_UV_1)
+        else {
+            panic!("no length");
+        };
+        assert!(sizes.iter().all(|size| (size[0] - 0.4).abs() < 1e-6));
+        // Measured in the weapon's space: a part hung 5 cm lower has its
+        // heel and tip 5 cm lower, and the same coordinates.
+        let lowered = Mat4::from_translation(Vec3::Y * -0.05);
+        let low = Part::measure([(&blade(), lowered)]).unwrap();
+        assert!(low.heel.distance(Vec3::Y * 0.05) < 1e-5, "{low:?}");
+        assert!(low.tip.distance(Vec3::Y * 0.45) < 1e-5, "{low:?}");
+        let mesh = blade_mesh(&blade(), lowered, &low).unwrap();
+        for (p, [along, _]) in positions.iter().zip(blade_coordinates(&mesh)) {
+            assert!((along - (p[1] - 0.1) / 0.4).abs() < 1e-4, "{p:?} {along}");
+        }
+        // Several meshes are one part; none is nothing.
+        let two = Part::measure([
+            (&blade(), Mat4::IDENTITY),
+            (&blade(), Mat4::from_translation(Vec3::Y * 0.4)),
+        ])
+        .unwrap();
+        assert!(two.tip.distance(Vec3::Y * 0.9) < 1e-5, "{two:?}");
+        assert!(Part::measure(std::iter::empty()).is_none());
+    }
+
+    #[test]
+    fn a_double_blade_glows_from_its_grip_out_to_both_tips() {
+        // Blades along ±X out from a grip at the origin.
+        let dawn = boxed(Vec3::new(0.2, -0.01, -0.05), Vec3::new(1.0, 0.01, 0.05));
+        let dusk = boxed(Vec3::new(-1.0, -0.01, -0.05), Vec3::new(-0.2, 0.01, 0.05));
+        let part = Part::measure([(&dawn, Mat4::IDENTITY), (&dusk, Mat4::IDENTITY)]).unwrap();
+        assert!((part.length() - 0.8).abs() < 1e-5);
+        for mesh in [&dawn, &dusk] {
+            let made = blade_mesh(mesh, Mat4::IDENTITY, &part).unwrap();
+            let positions = made.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
+            for (p, [along, _]) in positions
+                .as_float3()
+                .unwrap()
+                .iter()
+                .zip(blade_coordinates(&made))
+            {
+                assert!((along - (p[0].abs() - 0.2) / 0.8).abs() < 1e-4, "{p:?}");
+            }
+        }
+    }
+
+    /// The names of a GLB's mesh nodes that glow.
+    fn glow_parts(path: &std::path::Path) -> Vec<String> {
+        let data = std::fs::read(path).unwrap();
+        assert_eq!(&data[..4], b"glTF", "{}", path.display());
+        let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+        let document: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
+        document["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|node| node.get("mesh").is_some())
+            .filter_map(|node| node["name"].as_str())
+            .filter(|name| is_glow(name))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Every weapon marks the part that glows (the user's decision of
+    /// 2026-12-21): each finished weapon, and every model a class holds.
+    /// Weapons built from other exports are checked by
+    /// tests/unit/test_prepare_weapon.py.
+    #[test]
+    fn every_weapon_marks_the_part_that_glows() {
+        let weapons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/weapons");
+        let mut finished = Vec::new();
+        for folder in std::fs::read_dir(&weapons).unwrap() {
+            let folder = folder.unwrap().path();
+            let id = folder.file_name().unwrap().to_str().unwrap().to_owned();
+            let parts = glow_parts(&folder.join(format!("{id}.glb")));
+            assert!(
+                !parts.is_empty(),
+                "{id} marks no `Glow` part: run scripts/weapons/mark_glow.py"
+            );
+            finished.push(format!("weapons/{id}.glb"));
+        }
+        let registry = Registry::embedded();
+        for class in Class::ALL {
+            for model in [registry.weapon(class), registry.weapon_left(class)]
+                .into_iter()
+                .flatten()
+            {
+                assert!(finished.iter().any(|path| path == model), "{model}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_part_knows_its_sides_and_where_its_edges_are() {
+        let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
+        let mesh = blade_mesh(&blade(), Mat4::IDENTITY, &part).unwrap();
+        let Some(bevy::mesh::VertexAttributeValues::Float32x2(sizes)) =
+            mesh.attribute(Mesh::ATTRIBUTE_UV_1)
+        else {
+            panic!("no sides");
+        };
+        let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
+        for (p, [_, side]) in positions.as_float3().unwrap().iter().zip(sizes) {
+            // -2 cm is one edge, +2 cm the other: signed, unlike `edge`.
+            assert!((side - p[2] / 0.02).abs() < 1e-4, "{p:?} {side}");
+        }
+        // Halfway up, on either edge, and straight out of it.
+        let (at, out) = part.edge_point(0.5, 1.0);
+        assert!(at.distance(Vec3::new(0.0, 0.3, 0.02)) < 1e-4, "{at:?}");
+        assert_eq!(out, Vec3::Z);
+        let (at, out) = part.edge_point(0.5, -1.0);
+        assert!(at.distance(Vec3::new(0.0, 0.3, -0.02)) < 1e-4, "{at:?}");
+        assert_eq!(out, Vec3::NEG_Z);
+    }
+
+    #[test]
+    fn crystals_stand_on_both_edges_unevenly_and_lean_toward_the_tip() {
+        let registry = Registry::embedded();
+        let geode = &registry.glows()[usize::from(registry.glow_named("glow-geodeheart").unwrap())];
+        let spec = geode.studs.as_ref().unwrap();
+        let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
+        let (studs, count) = studs(geode, &part, 7);
+        assert_eq!(count, spec.count);
+        let [from, to] = spec.span;
+        let mut gaps = Vec::new();
+        for (k, (at, out)) in studs.iter().take(count).enumerate() {
+            let along = (at.y - 0.1) / 0.4;
+            assert!(along >= from - 0.1 && along <= to + 0.1, "{k}: {along}");
+            // Sides in turn, on the edge, out of it and toward the tip.
+            assert!((at.z.abs() - 0.02).abs() < 1e-4, "{k}: {at:?}");
+            assert_eq!(at.z.signum(), if k % 2 == 0 { 1.0 } else { -1.0 });
+            assert!(
+                out.z.signum() == at.z.signum() && out.y > 0.0,
+                "{k}: {out:?}"
+            );
+            assert!((out.length() - 1.0).abs() < 1e-4);
+            if k > 0 {
+                gaps.push(at.y - studs[k - 1].0.y);
+            }
+        }
+        // Up the blade, but not evenly apart.
+        assert!(gaps.iter().all(|gap| *gap > 0.0), "{gaps:?}");
+        let (low, high) = gaps
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(l, h), g| (l.min(*g), h.max(*g)));
+        assert!(high - low > 0.005, "{gaps:?}");
+        // A glow with none has none.
+        let ember =
+            &registry.glows()[usize::from(registry.glow_named("glow-ember-temper").unwrap())];
+        assert_eq!(super::studs(ember, &part, 7).1, 0);
+    }
+
+    /// One glowing blade standing still in the world, along +Y from 1 m up.
+    fn wake(registry: &Registry, id: &str) -> GlowWake {
+        let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
+        let glow = registry.glow_named(id).unwrap();
+        let (local, count) = studs(&registry.glows()[usize::from(glow)], &part, 3);
+        let lift = Vec3::Y * 1.0;
+        let mut placed = [(Vec3::ZERO, Vec3::Y); MAX_STUDS];
+        for (slot, (at, out)) in placed.iter_mut().zip(local).take(count) {
+            *slot = (at + lift, out);
+        }
+        GlowWake {
+            actor: 0,
+            glow,
+            seed: 3,
+            scale: part.length(),
+            trail: Trail::default(),
+            heel: part.heel + lift,
+            tip: part.tip + lift,
+            across: Vec3::Z,
+            through: Vec3::X,
+            studs: placed,
+            stud_count: count,
+        }
+    }
+
+    /// `seconds` of `id` on [`wake`]'s blade: the most particles alive at
+    /// once and where any were, the most sprites and meshes a frame, and
+    /// how many frames drew a strike's ribbon.
+    fn run(id: &str, seconds: f32) -> (usize, Vec<Vec3>, usize, usize, usize) {
+        let registry = Registry::embedded();
+        let blade = wake(registry, id);
+        let mut fx = Fx::new(2_400, 384, 96);
+        let (mut most, mut sprites, mut meshes, mut struck) = (0, 0, 0, 0);
+        let mut seen = Vec::new();
+        let dt = 1.0 / 60.0;
+        let strikes: Vec<u16> = registry.glows()[usize::from(blade.glow)]
+            .strike
+            .as_ref()
+            .map_or(Vec::new(), |strike| strike.emit.clone());
+        for frame in 0..(seconds / dt) as usize {
+            fx.update(dt, registry.emitters(), |_, _, _| Some(Vec3::ZERO));
+            shed(
+                &mut fx,
+                registry,
+                &blade,
+                (dt, frame as f32 * dt),
+                Vec3::ZERO,
+            );
+            most = most.max(fx.particles().count());
+            seen.extend(fx.particles().map(|p| p.position()));
+            let (s, m) = fx.draws();
+            sprites = sprites.max(s);
+            meshes = meshes.max(m);
+            if fx.particles().any(|p| strikes.contains(&p.emitter())) {
+                struck += 1;
+            }
+        }
+        (most, seen, sprites, meshes, struck)
+    }
+
+    #[test]
+    fn what_a_blade_sheds_holds_and_strikes_is_drawn_round_it() {
+        // Sparks shed from the blade: born on it, never many.
+        let (most, seen, _, _, _) = run("glow-ember-temper", 2.0);
+        assert!(most > 3 && most < 60, "{most}");
+        let first = seen.first().unwrap();
+        assert!(
+            first.x.abs() < 0.1 && first.y > 1.05 && first.y < 1.55,
+            "{first:?}"
+        );
+        // Crystals: a mesh on each edge, every frame.
+        let (_, _, _, meshes, _) = run("glow-geodeheart", 0.5);
+        assert_eq!(meshes, 7);
+        // Moons: a sprite and its haze for each, and their tails.
+        let (tails, seen, sprites, _, _) = run("glow-wandering-moons", 1.0);
+        assert_eq!(sprites, 6);
+        assert!(tails > 10);
+        assert!(
+            seen.iter().all(|p| Vec2::new(p.x, p.z).length() < 0.4),
+            "close to the blade"
+        );
+        // An arc to the ground now and then, never all the time.
+        let (_, _, _, _, struck) = run("glow-thunder-vein", 12.0);
+        assert!(struck > 0 && struck < 12 * 60 / 2, "{struck}");
+    }
+
+    #[test]
+    fn every_infusion_moves_its_own_way_and_the_rare_ones_light_the_scene() {
+        use crate::spell_vfx::glows::Pattern;
+        let registry = Registry::embedded();
+        let glows = registry.glows();
+        assert!(glows.len() >= 16, "{}", glows.len());
+        let catalogue: serde_json::Value =
+            serde_json::from_str(include_str!("../../arena-world/src/economy/catalogue.json"))
+                .unwrap();
+        let rarity = |id: &str| {
+            catalogue["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["id"] == id)
+                .and_then(|item| item["rarity"].as_str())
+                .unwrap()
+                .to_owned()
+        };
+        // How it moves: its pattern and what it sheds, holds and strikes.
+        let mut motions = HashSet::new();
+        for glow in glows {
+            let motion = (
+                glow.pattern,
+                glow.shed
+                    .iter()
+                    .flat_map(|(list, _)| list.clone())
+                    .collect::<Vec<_>>(),
+                glow.studs.is_some(),
+                glow.orbit.is_some(),
+                glow.strike.is_some(),
+            );
+            assert!(motions.insert(motion), "{} moves like another", glow.id);
+            // Every one lights the hand, arm and floor.
+            assert!(
+                glow.light.is_some_and(|light| light.brightness > 0.0),
+                "{}",
+                glow.id
+            );
+            let busy = !glow.shed.is_empty() || glow.studs.is_some() || glow.orbit.is_some();
+            if matches!(rarity(&glow.id).as_str(), "epic" | "legendary") {
+                assert!(
+                    busy,
+                    "{} is {} and sheds nothing",
+                    glow.id,
+                    rarity(&glow.id)
+                );
+                // Brighter than the common one's glint, even the dark ones'.
+                let light = glow.light.unwrap();
+                assert!(light.brightness >= 0.008, "{}", glow.id);
+            }
+        }
+        // At least ten ways to move.
+        let patterns: HashSet<Pattern> = glows.iter().map(|glow| glow.pattern).collect();
+        assert!(patterns.len() >= 10, "{patterns:?}");
+    }
+
+    fn at(x: f32) -> Option<(Vec3, Vec3)> {
+        Some((Vec3::X * x, Vec3::new(x, 0.3, 0.0)))
+    }
+
+    #[test]
+    fn a_blade_held_still_leaves_no_trail_and_a_moving_one_does_until_it_fades() {
+        let mut trail = Trail::default();
+        for _ in 0..30 {
+            trail.step(0.016, at(0.0), 2.0);
+        }
+        assert!(trail.edges().is_empty());
+        // Slower than 2 m/s: still nothing.
+        for k in 0..10 {
+            trail.step(0.016, at(k as f32 * 0.016), 2.0);
+        }
+        assert!(trail.edges().is_empty());
+        // Faster: it begins where the blade was.
+        let start = 9.0 * 0.016;
+        for k in 1..=20 {
+            trail.step(0.016, at(start + k as f32 * 0.1), 2.0);
+        }
+        let edges = trail.edges();
+        assert!(edges.len() >= 2 && edges.len() <= EDGES);
+        assert_eq!(edges.last().unwrap().age, 0.0);
+        assert!((edges.last().unwrap().tip.x - (start + 2.0)).abs() < 1e-5);
+        assert!(edges.windows(2).all(|pair| pair[0].age >= pair[1].age));
+        // It stops: the trail stays where it was and is gone once old.
+        let stopped = start + 2.0;
+        for _ in 0..10 {
+            trail.step(0.016, at(stopped), 2.0);
+        }
+        assert!(
+            trail
+                .edges()
+                .iter()
+                .all(|edge| edge.tip.x <= stopped + 1e-5)
+        );
+        trail.step(LONGEST, at(stopped), 2.0);
+        assert!(trail.edges().is_empty());
+        // Hidden, it forgets everything.
+        trail.step(0.016, at(5.0), 2.0);
+        trail.step(0.016, at(6.0), 2.0);
+        assert!(!trail.edges().is_empty());
+        trail.step(0.016, None, 2.0);
+        assert_eq!(trail, Trail::default());
+    }
+
+    #[test]
+    fn a_fighter_wears_the_glow_its_class_wears_and_trying_one_on_wins() {
+        let registry = Registry::embedded();
+        let mut practice = Practice::new(&arena_map::colosseum(), 1);
+        let layout = arena_map::colosseum().layout;
+        let blade = Class::from_id("nightblade").unwrap();
+        let sword = Class::from_id("gladiator").unwrap();
+        practice.arena = arena_sim::arena::Arena::seated(layout, &[blade, sword]).unwrap();
+        let spec = crate::appearance::Spec::parse(
+            r#"{"kit":{"id":"k","path":"characters/k.glb","sole":0.0,"top":1.8,"ancestry":"human","body":"male"},"parts":[],
+                "materials":[],"morph":null,
+                "glows":{"nightblade.main":"glow-crimson-oath","nightblade.off":"glow-rime-whisper",
+                         "gladiator.main":"glow-hollow-star"}}"#,
+        )
+        .unwrap();
+        let mut desired = Desired::default();
+        desired.set_roster([Some(spec.clone()), Some(spec)]);
+        let none = Trying::default();
+        let named = |id: &str| registry.glow_named(id);
+        // Each fighter's own class picks from the same worn list.
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 0, Hand::Right),
+            named("glow-crimson-oath")
+        );
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 0, Hand::Left),
+            named("glow-rime-whisper")
+        );
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 1, Hand::Right),
+            named("glow-hollow-star")
+        );
+        assert_eq!(
+            wanted(registry, &none, &desired, &practice, 1, Hand::Left),
+            None
+        );
+        // `?glow=` overrides the player's own, and only theirs.
+        let trying = Trying::parse("glow-ember-temper");
+        assert_eq!(
+            wanted(registry, &trying, &desired, &practice, 0, Hand::Right),
+            named("glow-ember-temper")
+        );
+        assert_eq!(
+            wanted(registry, &trying, &desired, &practice, 1, Hand::Right),
+            named("glow-hollow-star")
+        );
+    }
+
+    #[test]
+    fn a_glow_tried_on_names_both_hands_or_each() {
+        let both = Trying::parse("glow-crimson-oath");
+        assert_eq!(both.0[0].as_deref(), Some("glow-crimson-oath"));
+        assert_eq!(both.0[1].as_deref(), Some("glow-crimson-oath"));
+        let each = Trying::parse("glow-crimson-oath, glow-rime-whisper");
+        assert_eq!(each.0[1].as_deref(), Some("glow-rime-whisper"));
+        let right = Trying::parse("glow-crimson-oath,");
+        assert_eq!(right.0[1], None);
+        assert_eq!(Trying::parse(""), Trying::default());
+    }
+
+    #[test]
+    fn the_shipped_glows_are_owned_items_and_the_player_may_try_them() {
+        let registry = Registry::embedded();
+        assert!(registry.glows().len() >= 4);
+        let desired = Desired::default();
+        let practice = Practice::new(&arena_map::colosseum(), 1);
+        for (index, glow) in registry.glows().iter().enumerate() {
+            assert_eq!(registry.glow_named(&glow.id), Some(index as u16));
+            let trying = Trying::parse(&glow.id);
+            for side in [Hand::Right, Hand::Left] {
+                assert_eq!(
+                    wanted(registry, &trying, &desired, &practice, 0, side),
+                    Some(index as u16)
+                );
+                // Another fighter does not wear what the player tries on.
+                assert_eq!(
+                    wanted(registry, &trying, &desired, &practice, 1, side),
+                    None
+                );
+            }
+        }
+        assert_eq!(registry.glow_named("glow-nobody-has"), None);
+        // The economy's catalogue (ADR 0150) owns exactly the glows the
+        // registry draws, by the same ids.
+        let catalogue: serde_json::Value =
+            serde_json::from_str(include_str!("../../arena-world/src/economy/catalogue.json"))
+                .unwrap();
+        let mut owned: Vec<&str> = catalogue["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|item| item["kind"] == "weapon_glow")
+            .map(|item| item["id"].as_str().unwrap())
+            .collect();
+        owned.sort_unstable();
+        let drawn: Vec<&str> = registry
+            .glows()
+            .iter()
+            .map(|glow| glow.id.as_str())
+            .collect();
+        assert_eq!(owned, drawn);
+    }
+}

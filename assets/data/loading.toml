@@ -1,0 +1,72 @@
+# How the browser client spreads its loading out (presentation only; the
+# rules never read this file).
+#
+# The user's report of 2026-12-14: loading everything at once saturated the
+# browser and their PC's audio crackled and dropped out while the loading
+# screen was up. The hub's town models (about 150 MB of GLB with their
+# embedded textures) were all requested at startup alongside the arena's
+# own assets, and each one's parsing and texture decoding runs on the page's
+# only thread. Now they start only once the arena is ready, a few at a time.
+
+# 2026-12-17: tried false once GPU uploads and pipelines were paced. The hub
+# came in sooner, but its bar stalled near 80% on its last models and the
+# audio crackled a little there; with four at once (below) it crackled
+# more. Back to true, the last setting the user heard clean.
+# Whether the hub's models wait for the arena's loading screen to finish
+# before any starts (true), or load alongside the arena's own assets
+# (false). Downloading and decoding them is page-thread work; their GPU
+# uploads are capped separately below.
+hub_models_after_arena = true
+
+# 2026-12-17: 4 was tried (with the hub loading alongside the arena) and
+# crackled near the end of the hub's load; back to 2.
+# Hub models loading at once. Each is fetched, parsed and has its textures
+# decoded before the next one starts in its place. At least 1.
+hub_models_at_once = 2
+
+# Milliseconds a frame may spend making texture mips on the page's thread,
+# arena and model textures together; the rest wait a frame (one texture
+# always gets its mips). CPU work: textures held for their mips reach the GPU
+# once they have them, within the upload cap below. At least 1.
+mip_budget_ms = 6
+
+# The user's report of 2026-12-17: the audio still crackled in every app
+# while the game loaded, and LatencyMon blamed the GPU driver (nvlddmkm.sys
+# and dxgkrnl.sys deferred procedure calls of up to a millisecond) starving
+# the USB audio interface. Bursts of new GPU textures and buffers are what
+# make that driver work, so these spread them over frames.
+
+# Texture data sent to the GPU in one frame, in KiB. Textures past it wait
+# for the next frame. One texture always goes, however large: the biggest
+# are the sky's six 1024 x 1024 faces (25 MB) and a 2048 x 2048 colour map
+# with its mips (22 MB). The spell effects' two texture arrays (43 and
+# 112 MB) go a layer's mip level at a time instead, the largest 17 MB
+# (loading.rs, `LayerQueue`). 0 for no limit.
+texture_upload_kib_per_frame = 8192
+
+# Mesh vertex and index data shares a few large GPU buffers ("slabs"), one
+# per vertex layout, that grow as meshes arrive: each growth makes a new,
+# bigger buffer and copies the old one into it. Bevy starts them at 1 MiB
+# and grows them by half each time: the town's largest layout, about 77 MiB,
+# grew eleven times while its models arrived, each a fresh allocation and a
+# copy of everything before it. Starting at 4 MiB and doubling takes five.
+mesh_slab_start_mib = 4
+# Each growth multiplies the slab by this. More than 1.
+mesh_slab_growth = 2.0
+
+# The user's report of 2026-12-17, after the limits above: the audio still
+# crackled a little, about halfway through "Entering the hub". A Chrome trace
+# of the load showed the GPU process busy for 180–240 ms at a time (twice for
+# 387 and 483 ms) just after the page created render pipelines. Bevy creates
+# every pipeline it needs in the frame it first needs them, and a mesh needs
+# them the first frame it is drawn with a new material or vertex layout
+# ("variant"). While a loading screen is up, a mesh of a variant not yet drawn
+# waits off screen until its textures are on the GPU and its turn comes: at
+# most this many new variants appear in one frame, each bringing its colour
+# pass, shadow pass and any prepass pipelines. Meshes of a variant already
+# drawn appear at once. 0 lets every mesh appear at once, as before.
+pipeline_variants_per_frame = 1
+
+# Frames after one that showed new variants before more may appear, so the
+# GPU process gets a breather between compiles. At most 60.
+pipeline_variant_rest_frames = 2

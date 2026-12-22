@@ -1,27 +1,78 @@
+import { clearInventory, loadInventory } from "../state/inventory";
 import { adaptSnapshot, needsImmediateDelivery } from "../bridge/snapshot";
 import { loadEngine } from "../bridge/loader";
 import { readGraphics } from "../state/graphics";
 import { readWeapons } from "../state/weapons";
 import { readLighting } from "../state/lighting";
 import { loadStartupMap, onMapStatus, readMap } from "../state/map-editor";
-import { readAppearance, readPreview } from "../state/appearance";
-import { observeCastResult } from "./cast-feedback";
-import { engine, error, focus, nameplateScene } from "../state/session";
+import {
+  beforeMatch,
+  customizerVisible,
+  enterArena,
+  onAppearances,
+  readAppearance,
+  readPreview,
+  remoteAppearances,
+} from "../state/appearance";
+import { observeCastResult, observeSwingFacing } from "./cast-feedback";
+import { observeCastEnds } from "./cast-endings";
+import { clearCombatLog, observeCombatLog } from "./combat-log";
+import {
+  customLobbyVisible,
+  engine,
+  error,
+  focus,
+  interaction,
+  nameplateScene,
+} from "../state/session";
 import { reconcileFocus } from "../domain/units/selection";
+import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
 import { installUnitHover } from "./unit-hover";
-import { interactUnit } from "./commands";
+import { input, interactUnit } from "./commands";
+import { classById } from "../domain/classes";
+import { classChoice } from "../state/class-choice";
+import { buildOf, statBuilds } from "../state/stat-builds";
+import { installPerClassBars } from "./class-bars";
 import { installInput } from "./input-router";
 import { installSpellDragging } from "./spell-drag";
-import { debugEnabled, measureFrames, metrics, recordError, recordState } from "./diagnostics";
+import {
+  debugEnabled,
+  measureFrames,
+  metrics,
+  recordError,
+  recordStartup,
+  recordState,
+} from "./diagnostics";
 import { browserLink, installJoinLinks, takeJoinFragment } from "./network";
-import { networkLink } from "../state/network";
+import { browserQueue, installPartyLinks } from "./matchmaking";
+import { browserAccount } from "./account";
+import { accountService, friendsService } from "../state/account";
+import { browserFriends } from "./friends";
+import { browserSocial, followAccount } from "./social";
+import { installSystemEvents } from "./system-events";
+import { installTelemetry } from "./telemetry";
+import { installAudio } from "./audio";
+import {
+  matchQueue,
+  networkLink,
+  remoteCosmetics,
+  remoteHandles,
+  remoteTags,
+} from "../state/network";
+import { parseCosmetics, withCosmetics } from "../domain/cosmetics";
+import { parseHandles, parseTags, withHandles, withTags } from "../domain/handles";
+import { clearPostMatchScoreboard, syncPostMatchScoreboard } from "../state/scoreboard";
 export function startRuntime(canvas: HTMLCanvasElement) {
   const pointer = installPointer(canvas, () => router.cancel());
   const router = installInput(canvas, pointer.end);
   const stopSpellDrop = installSpellDragging(canvas);
   const unitHover = installUnitHover(canvas);
-  const fail = (message: string) => {
+  const sound = installAudio();
+  const telemetry = installTelemetry(canvas);
+  const fail = (message: string, cause?: unknown) => {
+    // Every failure is reported, even after the first one is shown.
+    telemetry.failure(cause, message);
     if (error.get()) return;
     recordError(message);
     error.set(
@@ -33,15 +84,89 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   window.addEventListener("unhandledrejection", (e) => fail(String(e.reason?.message ?? e.reason)));
   const link = browserLink();
   networkLink.set(link);
+  // Practice plays the chosen class (ADR 0128): the engine restarts the
+  // round when it changes.
+  const practiceClass = () => input.setPracticeClass(classById(classChoice.get())?.index ?? null);
+  practiceClass();
+  const stopPracticeClass = classChoice.subscribe(practiceClass);
+  // And its stat points (ADR 0168), live.
+  const practiceStats = () => input.setPracticeStats(buildOf(classChoice.get()));
+  practiceStats();
+  const stopPracticeStats = [classChoice, statBuilds].map((store) =>
+    store.subscribe(practiceStats),
+  );
+  // Each class keeps its own action bars (ADR 0128).
+  const stopClassBars = installPerClassBars(engine);
+  // A seat found by the queue is joined like any other, leaving the home
+  // screen if the player is still there.
+  const queue = browserQueue(
+    (ticket) => {
+      clearPostMatchScoreboard();
+      // A new match or world: the last one's log and recaps go (ADR 0123).
+      clearCombatLog();
+      customLobbyVisible.set(false);
+      interaction.set({ panel: null, quick: false, layout: false, hovered: null, capture: null });
+      if (beforeMatch.get() || customizerVisible.get()) enterArena(() => {});
+      // A hub world (ADR 0057) is joined like a match.
+      if (!ticket.world) queue.system("Joining the match.");
+      link.join(ticket);
+    },
+    // The door took the page out of its world: close that connection.
+    () => {
+      if (link.state.get().world) link.leave();
+    },
+    // A new display name, title or glow shows in the world at once.
+    (ticket) => link.restyle(ticket),
+  );
+  matchQueue.set(queue);
+  // Who is logged in, if this door offers login (ADR 0055).
+  const { account, stop: stopAccount } = browserAccount();
+  accountService.set(account);
+  const friends = browserFriends();
+  friendsService.set(friends);
+  const stopSocial = followAccount(account, queue, friends, browserSocial());
+  // The weapon glows the account wears show on its fighter (ADR 0150):
+  // read the inventory on logging in, forget it on logging out.
+  let inventoryOf: string | null = null;
+  const followInventory = () => {
+    const who = account.state.get().me?.account ?? null;
+    if (who === inventoryOf) return;
+    inventoryOf = who;
+    if (who === null) clearInventory();
+    else void loadInventory();
+  };
+  const stopInventory = account.state.subscribe(followInventory);
+  followInventory();
+  const stopSystem = installSystemEvents(queue, friends, engine, link.state);
+  void account.refresh();
+  const stopPartyLinks = installPartyLinks(queue);
   // A join link wins; otherwise a reload rejoins this tab's match.
   const joining = takeJoinFragment() ?? link.resumable();
-  if (joining) link.join(joining);
+  // The launcher page comes first, unless a join link or a reloaded match
+  // is already taking the player into one; a join that ends before it ever
+  // opens (the match is over) shows the page after all.
+  let stopJoinWatch = () => {};
+  if (joining) {
+    stopJoinWatch = link.state.subscribe(() => {
+      const phase = link.state.get().phase;
+      if (phase === "open") stopJoinWatch();
+      else if (phase === "ended") {
+        stopJoinWatch();
+        beforeMatch.set(true);
+      }
+    });
+    link.join(joining);
+  } else beforeMatch.set(true);
   const stopJoinLinks = installJoinLinks(link);
   let lastDelivery = 0;
   window.arenaShell = {
     readNetwork: link.read,
     sendNetwork: link.send,
     onNetwork: link.onStatus,
+    onAppearances,
+    onHandles: (raw) => remoteHandles.set(parseHandles(raw)),
+    onTags: (raw) => remoteTags.set(parseTags(raw)),
+    onCosmetics: (raw) => remoteCosmetics.set(parseCosmetics(raw)),
     readInput: router.sample,
     readHover: unitHover.read,
     readGraphics,
@@ -51,30 +176,46 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readAppearance,
     readPreview,
     onMapStatus,
-    onFocusUnit: (tag) => interactUnit(tag, "focus"),
+    onAudioSetup: sound.onAudioSetup,
+    onAudio: sound.onAudio,
+    // A right-click on a unit's body interacts with it (ADR 0146).
+    onInteractUnit: (tag) => interactUnit(tag, "interact"),
     onState(raw) {
       try {
-        const next = adaptSnapshot(raw),
+        // Fighters are named by their relayed handles in a network match,
+        // and shown by their display names and titles (ADR 0151).
+        const next = withCosmetics(
+            withTags(withHandles(adaptSnapshot(raw), remoteHandles.get()), remoteTags.get()),
+            remoteCosmetics.get(),
+          ),
           previous = engine.get();
         recordState(next.frames);
+        recordStartup(next.startup);
         observeCastResult(next);
+        observeSwingFacing(next);
+        observeCastEnds(next);
+        observeCombatLog(next);
         nameplateScene.set(next);
-        focus.set(
-          reconcileFocus(
-            focus.get(),
-            next.roster ?? [next.player, next.target],
-            !!previous && (next.tick < previous.tick || next.teamSize !== previous.teamSize),
-          ),
-        );
+        const currentFocus = focus.get();
+        if (currentFocus !== null) {
+          focus.set(
+            reconcileFocus(
+              currentFocus,
+              focusableUnits(next),
+              !!previous && (next.tick < previous.tick || next.teamSize !== previous.teamSize),
+            ),
+          );
+        }
         // Deliver cooldown edges immediately so starting/finishing never waits
         // for the ordinary HUD throttle. In-between snapshots animate in rAF.
-        if (performance.now() - lastDelivery < 80 && !needsImmediateDelivery(previous, next))
-          return;
-        lastDelivery = performance.now();
+        const now = performance.now();
+        if (now - lastDelivery < 80 && !needsImmediateDelivery(previous, next)) return;
+        lastDelivery = now;
         engine.set(next);
+        syncPostMatchScoreboard(next, link.state.get());
         if (!previous && document.activeElement === document.body) canvas.focus();
       } catch (e) {
-        fail(String(e));
+        fail(String(e), e);
       }
     },
   };
@@ -94,12 +235,34 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   void loadStartupMap();
   loadEngine().catch((e) => {
     console.error(e);
-    fail(String(e.message ?? e));
+    fail(String(e.message ?? e), e);
   });
   return () => {
+    stopPracticeClass();
+    for (const stop of stopPracticeStats) stop();
+    sound.dispose();
+    stopClassBars();
+    stopJoinWatch();
+    telemetry.stop();
     stopJoinLinks();
+    stopPartyLinks();
+    queue.dispose();
+    matchQueue.set(null);
+    stopSystem();
+    stopSocial();
+    stopInventory();
+    stopAccount();
+    accountService.set(null);
+    friendsService.set(null);
     link.dispose();
     networkLink.set(null);
+    remoteAppearances.set(null);
+    remoteHandles.set(null);
+    remoteTags.set(null);
+    remoteCosmetics.set(null);
+    clearPostMatchScoreboard();
+    clearCombatLog();
+    customLobbyVisible.set(false);
     stopFrameTiming();
     router.dispose();
     pointer.dispose();

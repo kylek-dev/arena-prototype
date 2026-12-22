@@ -4,6 +4,7 @@ import {
   chosen,
   chosenVariant,
   defaultAppearance,
+  eyeColors,
   featureGroups,
   groupLabels,
   hairColors,
@@ -11,6 +12,8 @@ import {
   randomAppearance,
   selectKit,
   skinTones,
+  tintsEyes,
+  tintsSkin,
   type Appearance,
   type Group,
   type Kit,
@@ -19,14 +22,12 @@ import {
 import {
   appearance,
   appearanceSaveError,
-  beforeMatch,
   characterKits,
   customizerVisible,
-  enterArena,
+  PREVIEW_PITCH_LIMIT,
   preview,
   updateAppearance,
 } from "../../state/appearance";
-import { dispatch } from "../../runtime/commands";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
 import { ancestryNames, bodyNames, describe, optionName, variantName } from "./labels";
@@ -133,12 +134,16 @@ const setGroup = (look: Appearance, group: Group, id: string): Appearance => ({
 function variantChoices(kit: Kit, material: string) {
   return (kit.materials[material]?.variants ?? []).map((v, i) => ({
     id: v.id,
-    label: variantName(material, i, v.label),
+    // The undead's complexions are named; the other kits' skins are numbered shades.
+    label: kit.ancestry === "undead" ? v.label : variantName(material, i, v.label),
   }));
 }
 
 function BodyTab({ kits, kit, look, set }: TabProps) {
-  const bodies = unique(kits.map((k) => k.body));
+  // The default look's body (the male) comes first, whatever order the kits were built in.
+  const bodies = unique(kits.map((k) => k.body)).sort(
+    (a, b) => Number(b === defaultAppearance.body) - Number(a === defaultAppearance.body),
+  );
   const ancestries = unique(kits.map((k) => k.ancestry));
   const skin = variantChoices(kit, "Skin");
   return (
@@ -152,17 +157,22 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
       {ancestries.length > 1 && (
         <Choices
           label="Ancestry"
-          options={ancestries.map((id) => ({ id, label: ancestryNames[id] ?? id }))}
+          options={ancestries.map((id) => ({
+            id,
+            label: ancestryNames[id] ?? id,
+          }))}
           value={kit.ancestry}
           onChange={(ancestry) => set({ ...look, ancestry })}
         />
       )}
-      <Swatches
-        label="Skin tone"
-        options={skinTones}
-        value={look.skinTone}
-        onChange={(skinTone) => set({ ...look, skinTone })}
-      />
+      {tintsSkin(kit) && (
+        <Swatches
+          label="Skin tone"
+          options={skinTones}
+          value={look.skinTone}
+          onChange={(skinTone) => set({ ...look, skinTone })}
+        />
+      )}
       {skin.length > 1 && (
         <Choices
           label={kit.ancestry === "human" ? "Underwear" : "Complexion"}
@@ -194,17 +204,23 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
 
 function HeadTab({ kit, look, set }: TabProps) {
   const eyes = kit.materials.Eyes?.variants ?? [];
+  const tintedEyes = tintsEyes(kit);
+  const tintedBeard = Object.values(kit.materials).some((m) => m.tint === "facialHair");
   const hooded = kit.groups.head && chosen(kit, look, "head")?.id !== "none";
   const shades = variantChoices(kit, "Hair_Fantasy");
   return (
     <Section>
       {featureGroups.map(
         (group) =>
-          kit.groups[group] && (
+          // A group with no choice to make (only "None", such as facial hair on a body without beards) is hidden.
+          (kit.groups[group]?.length ?? 0) > 1 && (
             <Choices
               key={group}
               label={groupLabels[group]}
-              options={kit.groups[group].map((o) => ({ id: o.id, label: optionName(kit, o) }))}
+              options={kit.groups[group].map((o) => ({
+                id: o.id,
+                label: optionName(kit, o),
+              }))}
               value={chosen(kit, look, group)?.id}
               onChange={(id) => set(setGroup(look, group, id))}
             />
@@ -215,8 +231,24 @@ function HeadTab({ kit, look, set }: TabProps) {
         label="Hair colour"
         options={hairColors}
         value={look.hairColor}
-        onChange={(hairColor) => set({ ...look, hairColor })}
+        onChange={(hairColor) =>
+          // The beard follows the hair until it is given its own colour.
+          set({
+            ...look,
+            hairColor,
+            facialHairColor:
+              look.facialHairColor === look.hairColor ? hairColor : look.facialHairColor,
+          })
+        }
       />
+      {tintedBeard && (
+        <Swatches
+          label="Facial hair colour"
+          options={hairColors}
+          value={look.facialHairColor}
+          onChange={(facialHairColor) => set({ ...look, facialHairColor })}
+        />
+      )}
       {shades.length > 1 && (
         <Choices
           label={materialLabels.Hair_Fantasy}
@@ -225,9 +257,17 @@ function HeadTab({ kit, look, set }: TabProps) {
           onChange={(id) => set({ ...look, variants: { ...look.variants, Hair_Fantasy: id } })}
         />
       )}
-      {eyes.length > 0 && (
+      {tintedEyes && (
+        <Swatches
+          label="Eye colour"
+          options={eyeColors}
+          value={eyeColors.some((c) => c.id === look.eyes) ? look.eyes : kit.eyes}
+          onChange={(eyes) => set({ ...look, eyes })}
+        />
+      )}
+      {!tintedEyes && eyes.length > 0 && (
         <Choices
-          label="Eyes"
+          label={kit.ancestry === "undead" ? "Eye glow" : "Eyes"}
           options={eyes}
           value={chosenVariant(kit, look, "Eyes")?.id}
           onChange={(eyes) => set({ ...look, eyes })}
@@ -285,7 +325,10 @@ function OutfitTab({ kit, look, set }: TabProps) {
         <Choices
           key={slot}
           label={groupLabels[slot]}
-          options={kit.groups[slot].map((o) => ({ id: o.id, label: optionName(kit, o) }))}
+          options={kit.groups[slot].map((o) => ({
+            id: o.id,
+            label: optionName(kit, o),
+          }))}
           value={chosen(kit, look, slot)?.id}
           onChange={(id) => set(setGroup(look, slot, id))}
         />
@@ -303,9 +346,15 @@ function OutfitTab({ kit, look, set }: TabProps) {
   );
 }
 
-/** Drag to turn the character, wheel to zoom; view controls float over it. */
+/** Drag to orbit the character as the ordinary camera does (across turns,
+ * up and down tilts), wheel to zoom; view controls float over it. */
 export function Stage() {
-  const drag = useRef<{ x: number; yaw: number } | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    yaw: number;
+    pitch: number;
+  } | null>(null);
   const view = useStore(preview, (v) => v);
   const status = useStore(engine, (s) => s?.character.status);
   return (
@@ -313,14 +362,21 @@ export function Stage() {
       className="customizer-stage"
       onPointerDown={(e: PointerEvent) => {
         if ((e.target as Element).closest("button")) return;
+        // No text selection or native drag-and-drop: either makes the browser cancel the pointer mid-turn.
+        e.preventDefault();
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        drag.current = { x: e.clientX, yaw: preview.get().yaw };
+        const { yaw, pitch } = preview.get();
+        drag.current = { x: e.clientX, y: e.clientY ?? 0, yaw, pitch };
       }}
       onPointerMove={(e: PointerEvent) => {
         if (!drag.current) return;
+        // Dragging down lifts the eye to look down, as the ordinary orbit's
+        // 0.004 rad per pixel does.
+        const pitch = drag.current.pitch + ((e.clientY ?? 0) - drag.current.y) * 0.004;
         preview.set({
           ...preview.get(),
           yaw: drag.current.yaw + (e.clientX - drag.current.x) * 0.01,
+          pitch: Math.min(PREVIEW_PITCH_LIMIT, Math.max(-PREVIEW_PITCH_LIMIT, pitch)),
         });
       }}
       onPointerUp={() => {
@@ -329,6 +385,10 @@ export function Stage() {
       onPointerCancel={() => {
         drag.current = null;
       }}
+      onLostPointerCapture={() => {
+        drag.current = null;
+      }}
+      onDragStart={(e) => e.preventDefault()}
       onWheel={(e) => {
         const current = preview.get();
         preview.set({
@@ -382,7 +442,7 @@ export function Stage() {
         </button>
       </div>
       <p className="customizer-hint" aria-hidden="true">
-        Drag to turn · scroll to zoom
+        Drag to turn and tilt · scroll to zoom
       </p>
     </div>
   );
@@ -390,7 +450,6 @@ export function Stage() {
 
 export function Customizer() {
   const visible = useStore(customizerVisible, (v) => v);
-  const prematch = useStore(beforeMatch, (v) => v);
   const kits = useStore(characterKits, (k) => k);
   const look = useStore(appearance, (a) => a);
   const saveError = useStore(appearanceSaveError, (e) => e);
@@ -407,12 +466,7 @@ export function Customizer() {
             <h2>Appearance</h2>
             <p className="customizer-summary">{describe(kit, look)}</p>
           </div>
-          <Button
-            variant="ghost"
-            color="gray"
-            aria-label={prematch ? "Back" : "Close appearance"}
-            onClick={close}
-          >
+          <Button variant="ghost" color="gray" aria-label="Close appearance" onClick={close}>
             ×
           </Button>
         </header>
@@ -446,30 +500,23 @@ export function Customizer() {
         )}
         <footer className="customizer-footer">
           <Button
-            variant="ghost"
+            className="action-button"
+            variant="surface"
             color="gray"
             onClick={() => updateAppearance(randomAppearance(kits))}
           >
             Randomize
           </Button>
           <Button
-            variant="ghost"
+            className="action-button"
+            variant="surface"
             color="gray"
             onClick={() => updateAppearance({ ...defaultAppearance })}
           >
             Reset
           </Button>
           <span className="customizer-footer-gap" />
-          {prematch ? (
-            <>
-              <Button variant="soft" onClick={close}>
-                Save
-              </Button>
-              <Button onClick={() => enterArena(() => dispatch("reset"))}>Enter the arena</Button>
-            </>
-          ) : (
-            <Button onClick={close}>Done</Button>
-          )}
+          <Button onClick={close}>Done</Button>
         </footer>
       </aside>
     </div>

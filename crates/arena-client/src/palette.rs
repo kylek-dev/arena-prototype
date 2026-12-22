@@ -50,8 +50,20 @@ mod tests {
     fn presentation_code_only_uses_palette_colours() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
         let mut offences = Vec::new();
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
+        // Every source file, in subfolders too.
+        let mut files = Vec::new();
+        let mut folders = vec![std::path::PathBuf::from(dir)];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else {
+                    files.push(path);
+                }
+            }
+        }
+        for path in files {
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
             if path.extension().is_none_or(|ext| ext != "rs")
                 || EXEMPT.contains(&name.as_str())

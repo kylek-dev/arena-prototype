@@ -42,7 +42,8 @@ export function MovableWindow({
           ×
         </Button>
       </div>
-      {children}
+      {/* Only the body scrolls, inside the window's stone frame. */}
+      <div className="window-body">{children}</div>
     </aside>
   );
 }

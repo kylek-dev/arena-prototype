@@ -1,0 +1,9 @@
+# The human female with a separately made head (Meshy multi-image bust, head_v1/PROVENANCE.txt): the third pilot run.
+# Same as human-female.yaml except head_target; the bust's shoulders and painted neckline are cut off (head_hook.keep_below_eye).
+sculpt: character-sheets/human/female/Meshy_AI_female_human_detailed.glb
+height: 1.77
+kit_body: human-female
+head_target: character-sheets/human/female/head_v1/headB_files.glb
+eyes:
+  lid_offsets: none        # the head's painted lid margin is where MediaPipe's contour lies (checked on the front view), so no male offsets
+  iris: paint              # radius and colour measured from the head's own paint

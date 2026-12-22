@@ -31,7 +31,7 @@
   },
   {
     "key": "remote-playtests",
-    "title": "Deploy the match server for remote playtests",
+    "title": "Deploy the world server for remote playtests",
     "body_file": "planning/issues/remote-playtests.md"
   },
   {
@@ -58,5 +58,45 @@
     "key": "network-ui-review",
     "title": "Review the network match experience across browsers",
     "body_file": "planning/issues/network-ui-review.md"
+  },
+  {
+    "key": "matchmaking-queues",
+    "title": "Queue for 1v1, 2v2 and 3v3 from inside the game",
+    "body_file": "planning/issues/matchmaking-queues.md"
+  },
+  {
+    "key": "custom-matches",
+    "title": "Host private custom matches with invites, teams and rematch",
+    "body_file": "planning/issues/custom-matches.md"
+  },
+  {
+    "key": "party-queues",
+    "title": "Queue premade 2v2 and 3v3 parties",
+    "body_file": "planning/issues/party-queues.md"
+  },
+  {
+    "key": "spectating",
+    "title": "Spectate matches",
+    "body_file": "planning/issues/spectating.md"
+  },
+  {
+    "key": "scoreboard",
+    "title": "Show a scoreboard with per-player stats when a match ends",
+    "body_file": "planning/issues/scoreboard.md"
+  },
+  {
+    "key": "observability-telemetry",
+    "title": "Add production-grade OpenTelemetry logging, metrics, tracing and self-hosted Grafana LGTM observability",
+    "body_file": "planning/issues/observability-telemetry.md"
+  },
+  {
+    "key": "social-identity",
+    "title": "Add accounts, Name#1234 handles, friends with invites, and an admin role",
+    "body_file": "planning/issues/social-identity.md"
+  },
+  {
+    "key": "chat",
+    "title": "Add team, match and public chat with system messages and slash commands",
+    "body_file": "planning/issues/chat.md"
   }
 ]

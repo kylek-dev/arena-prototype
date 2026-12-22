@@ -2,10 +2,12 @@ import { useEffect } from "react";
 import { castError } from "../../runtime/cast-feedback";
 import { nameplateNotice } from "../../runtime/nameplate-feedback";
 import { useStore } from "../../state/store";
+import { useQueueBarVisible } from "../queue/QueueBar";
 
 export function CombatErrors() {
   const failure = useStore(castError, (s) => s);
   const notice = useStore(nameplateNotice, (s) => s);
+  const queueVisible = useQueueBarVisible();
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => {
@@ -21,7 +23,12 @@ export function CombatErrors() {
     return () => window.clearTimeout(timer);
   }, [failure]);
   return (
-    <div className="combat-errors" role="status" aria-label="Combat errors" aria-atomic="true">
+    <div
+      className={`combat-errors${queueVisible ? " below-queue" : ""}`}
+      role="status"
+      aria-label="Combat errors"
+      aria-atomic="true"
+    >
       {failure && <div>{failure.message}</div>}
       {notice && <div className="nameplate-notice">{notice.message}</div>}
     </div>

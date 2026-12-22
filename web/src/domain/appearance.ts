@@ -11,6 +11,8 @@ export interface KitOption {
   nodes: string[];
   /** Body regions the piece hides (outfit pieces only). */
   covers?: string[];
+  /** Morph target weights the option sets on the kit's `morphNodes` (face presets). */
+  weights?: number[];
 }
 export interface MaterialVariant {
   id: string;
@@ -18,21 +20,29 @@ export interface MaterialVariant {
   texture: string | null;
 }
 export interface KitMaterial {
-  tint?: "skin" | "hair";
+  tint?: "skin" | "hair" | "facialHair" | "eyes";
   variants?: MaterialVariant[];
+  /** Another material whose chosen variant this one's follows, by id (the undead head's skin follows the body's). */
+  follows?: string;
 }
 export interface Kit {
   id: string;
   ancestry: string;
   body: string;
   path: string;
+  /** Its rest body's lowest sole and bare crown as built (m); the engine scales it to its
+   * race and sex's height (`[body.heights]` in assets/data/visuals.toml). */
   sole: number;
-  scale: number;
+  top: number;
   license: string;
   regions: string[];
   groups: Record<string, KitOption[]>;
   materials: Record<string, KitMaterial>;
   morph: string | null;
+  /** Nodes that carry the face presets' morph targets, all in the same target order. */
+  morphNodes?: string[];
+  /** The morph target that folds the ears flat under a helmet (ADR 0129): set to 1 while the head slot is worn. */
+  earFold?: { node: string; target: number };
   eyes: string;
 }
 
@@ -57,6 +67,8 @@ export function srgb(id: PaletteId): Rgb {
 // palette colour and the customizer can show the swatch itself.
 export const skinAtlas: Rgb = [0.86, 0.62, 0.48];
 export const hairAtlas: Rgb = [0.78, 0.78, 0.76];
+/** Average of the grey iris texture of kits whose eye colour is a tint. */
+export const irisAtlas: Rgb = [0.53, 0.53, 0.52];
 const tone =
   (atlas: Rgb) =>
   (id: string, label: string, color: PaletteId): Swatch => ({
@@ -67,6 +79,7 @@ const tone =
   });
 const skin = tone(skinAtlas);
 const hair = tone(hairAtlas);
+const iris = tone(irisAtlas);
 
 // The skin atlases are a light tan, so "Natural" is the untinted source;
 // lighter tones lift slightly.
@@ -102,20 +115,61 @@ export const hairColors: Swatch[] = [
   hair("emerald", "Emerald", "leaf-4"),
 ];
 
-export const outfitSlots = ["head", "shoulders", "torso", "arms", "legs", "feet"] as const;
-export const featureGroups = ["hair", "brows", "beard", "horns"] as const;
+// Eye colours for kits whose iris is tinted; the ids match the eye texture
+// variants of the other kits, so one saved choice works on every kit. Dark,
+// dull steps of each ramp: brighter swatches made the eyes glow in game.
+export const eyeColors: Swatch[] = [
+  iris("brown", "Brown", "hair-dark-brown"),
+  iris("hazel", "Hazel", "sand-3"),
+  iris("amber", "Amber", "gold-2"),
+  iris("green", "Green", "leaf-2"),
+  iris("blue", "Blue", "stone-1"),
+  iris("grey", "Grey", "stone-3"),
+  iris("violet", "Violet", "arcane-2"),
+];
+
+// Equipment slots a kit may offer. "torso", "arms", "legs" and "feet" are the
+// outfit pieces of the Quaternius kits; the rest are the armour slots of ADR 0053.
+export const outfitSlots = [
+  "head",
+  "shoulders",
+  "back",
+  "chest",
+  "torso",
+  "shirt",
+  "tabard",
+  "arms",
+  "bracers",
+  "gloves",
+  "belt",
+  "legs",
+  "pants",
+  "feet",
+  "boots",
+] as const;
+export const featureGroups = ["face", "hair", "brows", "beard", "horns"] as const;
 export type Group = (typeof outfitSlots)[number] | (typeof featureGroups)[number];
 export const groupLabels: Record<Group, string> = {
+  face: "Face",
   hair: "Hairstyle",
   brows: "Eyebrows",
   beard: "Facial hair",
   horns: "Horns",
   head: "Head",
   shoulders: "Shoulders",
+  back: "Back",
+  chest: "Chest",
   torso: "Torso",
+  shirt: "Shirt",
+  tabard: "Tabard",
   arms: "Arms & hands",
+  bracers: "Bracers",
+  gloves: "Gloves",
+  belt: "Belt",
   legs: "Legs",
+  pants: "Pants",
   feet: "Feet",
+  boots: "Boots",
 };
 
 export interface Appearance {
@@ -125,6 +179,8 @@ export interface Appearance {
   groups: Partial<Record<Group, string>>;
   skinTone: string;
   hairColor: string;
+  /** Beard and stubble colour; follows the hair colour until chosen separately. */
+  facialHairColor: string;
   eyes: string;
   /** Chosen texture variant per kit material slot. */
   variants: Record<string, string>;
@@ -132,14 +188,15 @@ export interface Appearance {
   build: number;
 }
 
-// Matches the previous default player: Ranger outfit without the hood, buns.
+// The finished human male (ADR 0053) with its swept-back hair. The outfit ids
+// are the Quaternius kits'; a kit without them shows none.
 export const defaultAppearance: Appearance = {
   version: 1,
-  body: "female",
+  body: "male",
   ancestry: "human",
   groups: {
-    hair: "Hair_Buns",
-    brows: "Eyebrows_Female",
+    hair: "Hair_SweptBack",
+    brows: "Brows_Natural",
     beard: "none",
     horns: "none",
     head: "none",
@@ -151,6 +208,7 @@ export const defaultAppearance: Appearance = {
   },
   skinTone: "natural",
   hairColor: "auburn",
+  facialHairColor: "auburn",
   eyes: "brown",
   variants: {},
   build: 0,
@@ -192,6 +250,8 @@ export function parseAppearance(value: unknown): Appearance | null {
     groups,
     skinTone: v.skinTone as string,
     hairColor: v.hairColor as string,
+    // Looks saved or sent before facial hair had its own colour use the hair colour.
+    facialHairColor: (text(v.facialHairColor) ? v.facialHairColor : v.hairColor) as string,
     eyes: v.eyes as string,
     variants,
     build: Math.min(1, Math.max(0, v.build)),
@@ -206,12 +266,24 @@ export function selectKit(kits: Kit[], appearance: Appearance): Kit | undefined 
   );
 }
 
-/** The chosen option in a group, falling back to the default, then "none". */
+/**
+ * The chosen option in a group. A look naming no option, or one this kit lacks (such as another
+ * body's hairstyle), gets the kit's default: the default look's option where the kit has it, else
+ * for hair the kit's first style (so a female look does not start bald on the male's swept-back
+ * hair), then "none", then the group's first option.
+ */
 export function chosen(kit: Kit, appearance: Appearance, group: Group): KitOption | undefined {
   const options = kit.groups[group];
   if (!options?.length) return undefined;
-  const id = appearance.groups[group] ?? defaultAppearance.groups[group];
-  return options.find((o) => o.id === id) ?? options.find((o) => o.id === "none") ?? options[0];
+  const find = (id: string | undefined) =>
+    id === undefined ? undefined : options.find((o) => o.id === id);
+  return (
+    find(appearance.groups[group]) ??
+    find(defaultAppearance.groups[group]) ??
+    (group === "hair" ? options.find((o) => o.id !== "none") : undefined) ??
+    find("none") ??
+    options[0]
+  );
 }
 
 export function chosenVariant(kit: Kit, appearance: Appearance, material: string) {
@@ -224,14 +296,16 @@ export function chosenVariant(kit: Kit, appearance: Appearance, material: string
   );
 }
 
-const swatch = (list: Swatch[], id: string) =>
-  (list.find((s) => s.id === id) ?? list.find((s) => s.id === "natural"))?.rgb ?? [1, 1, 1];
+const swatch = (list: Swatch[], id: string, fallback = "natural") =>
+  (list.find((s) => s.id === id) ?? list.find((s) => s.id === fallback))?.rgb ?? [1, 1, 1];
 
 export interface RenderSpec {
-  kit: { id: string; path: string; sole: number; scale: number };
+  kit: { id: string; path: string; sole: number; top: number; ancestry: string; body: string };
   parts: [string, boolean][];
   materials: { name: string; tint: Rgb; texture: string | null }[];
   morph: { node: string; weight: number } | null;
+  /** Morph target weights per node (face presets); empty when the kit has none. */
+  morphs: { node: string; weights: number[] }[];
 }
 
 export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
@@ -245,8 +319,9 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
     for (const node of option?.nodes ?? []) shown.add(node);
     for (const region of option?.covers ?? []) covered.add(region);
   }
-  // A hood is drawn over the head; hair would poke through it.
-  if (chosen(kit, appearance, "head")?.id !== "none" && kit.groups.head)
+  // A hood or helmet is drawn over the head; hair would poke through it, and the ears fold flat under it.
+  const headWorn = !!kit.groups.head && chosen(kit, appearance, "head")?.id !== "none";
+  if (headWorn)
     for (const option of kit.groups.hair ?? []) for (const node of option.nodes) shown.delete(node);
   for (const region of kit.regions) if (!covered.has(region)) shown.add(region);
   const materials = Object.entries(kit.materials).map(([name, material]) => ({
@@ -256,15 +331,57 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
         ? swatch(skinTones, appearance.skinTone)
         : material.tint === "hair"
           ? swatch(hairColors, appearance.hairColor)
-          : ([1, 1, 1] as Rgb),
-    texture: chosenVariant(kit, appearance, name)?.texture ?? null,
+          : material.tint === "facialHair"
+            ? swatch(hairColors, appearance.facialHairColor)
+            : material.tint === "eyes"
+              ? swatch(eyeColors, appearance.eyes, kit.eyes)
+              : ([1, 1, 1] as Rgb),
+    texture: material.follows
+      ? (material.variants?.find(
+          (v) => v.id === chosenVariant(kit, appearance, material.follows!)?.id,
+        )?.texture ?? null)
+      : (chosenVariant(kit, appearance, name)?.texture ?? null),
   }));
   return {
-    kit: { id: kit.id, path: kit.path, sole: kit.sole, scale: kit.scale },
+    kit: {
+      id: kit.id,
+      path: kit.path,
+      sole: kit.sole,
+      top: kit.top,
+      ancestry: kit.ancestry,
+      body: kit.body,
+    },
     parts: [...all].sort().map((node) => [node, shown.has(node)]),
     materials,
     morph: kit.morph ? { node: kit.morph, weight: appearance.build } : null,
+    morphs: morphWeights(kit, appearance, headWorn),
   };
+}
+
+/** A kit's tinted iris means its eye colours are the shared swatches, not textures. */
+/** A kit whose skin takes the shared skin tones (the undead's complexions are textures instead). */
+export const tintsSkin = (kit: Kit) =>
+  Object.values(kit.materials).some((material) => material.tint === "skin");
+
+export const tintsEyes = (kit: Kit) =>
+  Object.values(kit.materials).some((material) => material.tint === "eyes");
+
+/** The face preset's weights on every morph node, and the ear fold (on while a head piece is worn). */
+function morphWeights(kit: Kit, appearance: Appearance, headWorn: boolean) {
+  const weights = chosen(kit, appearance, "face")?.weights;
+  const morphs: RenderSpec["morphs"] = [];
+  if (kit.morphNodes?.length && weights?.every((w) => Number.isFinite(w))) {
+    const bounded = weights.slice(0, 16).map((w) => Math.min(1, Math.max(0, w)));
+    for (const node of kit.morphNodes) morphs.push({ node, weights: [...bounded] });
+  }
+  const fold = kit.earFold;
+  if (!fold || typeof fold.node !== "string" || !Number.isInteger(fold.target)) return morphs;
+  if (fold.target < 0 || fold.target >= 16) return morphs;
+  let entry = morphs.find((m) => m.node === fold.node);
+  if (!entry) morphs.push((entry = { node: fold.node, weights: [] }));
+  while (entry.weights.length <= fold.target) entry.weights.push(0);
+  entry.weights[fold.target] = headWorn ? 1 : 0;
+  return morphs;
 }
 
 export function parseKits(value: unknown): Kit[] {
@@ -278,7 +395,7 @@ export function parseKits(value: unknown): Kit[] {
       typeof k.ancestry === "string" &&
       typeof k.body === "string" &&
       Number.isFinite(k.sole) &&
-      Number.isFinite(k.scale) &&
+      Number.isFinite(k.top) &&
       Array.isArray(k.regions) &&
       !!k.groups &&
       typeof k.groups === "object" &&
@@ -314,9 +431,85 @@ export function randomAppearance(kits: Kit[], random = Math.random): Appearance 
     ancestry: kit.ancestry,
     groups,
     skinTone: pick(skinTones, random).id,
-    hairColor: pick(hairColors.slice(0, 11), random).id,
-    eyes: pick(kit.materials.Eyes?.variants?.map((v) => v.id) ?? [kit.eyes], random),
+    ...naturalHair(random),
+    eyes: pick(
+      tintsEyes(kit)
+        ? eyeColors.map((c) => c.id)
+        : (kit.materials.Eyes?.variants?.map((v) => v.id) ?? [kit.eyes]),
+      random,
+    ),
     variants,
     build: kit.morph ? Math.round(random() * 10) / 10 : 0,
   };
+}
+
+// A natural shade; the beard matches the hair.
+function naturalHair(random: () => number) {
+  const hairColor = pick(hairColors.slice(0, 11), random).id;
+  return { hairColor, facialHairColor: hairColor };
+}
+
+/** Deterministic PRNG (mulberry32) for stable, distinct practice opponent looks. */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Coherent, varied looks for non-player practice slots (`1..=5`). */
+export function practiceAppearances(kits: Kit[], count = 5, seed = 0x51a7_2026): Appearance[] {
+  if (!kits.length) return [];
+  const random = seededRandom(seed);
+  return Array.from({ length: count }, () => randomAppearance(kits, random));
+}
+
+/** A match's looks relay has one look per seat (2, 4 or 6); a hub world's
+ * (ADR 0057) one per engine actor, up to 64. */
+const validRosterCount = (count: number) =>
+  [2, 4, 6].includes(count) || (count >= 1 && count <= 64);
+
+/** Parses `onAppearances` relayed from Rust (`null` when not in a network match,
+ * otherwise an even-length `2 | 4 | 6` array of validated looks or `null` fallbacks). */
+export function parseNetworkAppearances(raw: unknown): (Appearance | null)[] | null {
+  if (raw === null || raw === undefined) return null;
+  if (!Array.isArray(raw) || !validRosterCount(raw.length)) return null;
+  return raw.map((entry) => parseAppearance(entry));
+}
+
+/** Resolves render specs for every fighter slot (`0..6`) against the local kit catalog.
+ * Unknown kits, parts, colors, or variants safely fall back to catalog defaults.
+ * With `ownLookLive` (a hub world, ADR 0057 amended 2026-12-17) the player's
+ * own fighter, local actor 0 of a relay, shows `localLook` as it changes
+ * rather than waiting for the server's relay; a match shows the look each
+ * seat locked on joining. */
+export function resolveRosterSpecs(
+  kits: Kit[],
+  localLook: Appearance,
+  practiceLooks: readonly Appearance[],
+  remoteLooks: readonly (Appearance | null)[] | null,
+  ownLookLive = false,
+): RenderSpec[] {
+  if (!kits.length) return [];
+  const resolveOne = (look: Appearance): RenderSpec | null => {
+    const kit = selectKit(kits, look);
+    return kit ? renderSpec(kit, look) : null;
+  };
+  if (remoteLooks !== null) {
+    return remoteLooks
+      .map((look, actor) => (ownLookLive && actor === 0 ? localLook : look))
+      .map((look) => resolveOne(look ?? defaultAppearance))
+      .filter((spec): spec is RenderSpec => spec !== null);
+  }
+  const specs: RenderSpec[] = [];
+  const own = resolveOne(localLook);
+  if (own) specs.push(own);
+  for (let i = 0; i < 5; i += 1) {
+    const spec = resolveOne(practiceLooks[i] ?? defaultAppearance);
+    if (spec) specs.push(spec);
+  }
+  return specs;
 }

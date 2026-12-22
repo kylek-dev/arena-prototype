@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { CooldownTimeline } from "../../web/src/domain/abilities/cooldown-presentation";
+import {
+  cooldownNumber,
+  CooldownTimeline,
+  DEFAULT_COOLDOWN_NUMBERS,
+} from "../../web/src/domain/abilities/cooldown-presentation";
+import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import { needsImmediateDelivery } from "../../web/src/bridge/snapshot";
 import { createCooldownAnimator } from "../../web/src/runtime/cooldown-animation";
 import { createStore } from "../../web/src/state/store";
-import { canActivate } from "../../web/src/domain/abilities/catalog";
+import { canActivate, spellRecharge } from "../../web/src/domain/abilities/catalog";
 import { snapshot } from "../ui/fixtures";
 
 describe("cooldown presentation timeline", () => {
@@ -114,4 +119,58 @@ it("shares one animation loop across slots and never mutates combat readiness", 
   expect(frames.size).toBe(1);
   stopSecond();
   expect(frames.size).toBe(0);
+});
+
+describe("cooldown numbers", () => {
+  const running = { active: true, sweep: 90, label: "1.5" };
+  it("shows the number of a running cooldown unless turned off", () => {
+    expect(cooldownNumber(running, { enabled: true })).toBe("1.5");
+    expect(cooldownNumber(running, { enabled: false })).toBe("");
+    expect(cooldownNumber({ active: false, sweep: 360, label: "" }, DEFAULT_COOLDOWN_NUMBERS)).toBe(
+      "",
+    );
+  });
+
+  it("defaults to shown and cleans saved settings, dropping an old threshold", () => {
+    expect(defaultConfig().cooldownNumbers).toEqual({ enabled: true });
+    const { cooldownNumbers: _, ...old } = defaultConfig();
+    expect(validateConfig(old).cooldownNumbers).toEqual({ enabled: true });
+    expect(
+      validateConfig({ ...old, cooldownNumbers: { enabled: false, minSeconds: 2 } })
+        .cooldownNumbers,
+    ).toEqual({ enabled: false });
+    expect(validateConfig({ ...old, cooldownNumbers: { enabled: "no" } }).cooldownNumbers).toEqual({
+      enabled: true,
+    });
+  });
+});
+
+describe("a charge coming back (the user's request of 2026-12-21)", () => {
+  const spec = {
+    cooldown: 0,
+    maxCooldown: 30,
+    lockout: 0,
+    status: "Ready",
+    cost: 0,
+    range: 0,
+    castTime: 0,
+    power: 0,
+    charges: 1,
+    maxCharges: 2,
+  };
+  const charged = (extra: object) =>
+    ({ ...snapshot(), spells: { pulse: { ...spec, ...extra } } }) as ReturnType<typeof snapshot>;
+
+  it("sweeps for the next charge while another is held, and stays usable", () => {
+    const state = charged({ recharge: 12, maxRecharge: 30 });
+    expect(spellRecharge(state, "pulse")).toEqual({ remaining: 12, duration: 30 });
+    expect(canActivate(state, "pulse")).toBe(true);
+  });
+
+  it("shows the cooldown instead once no charge is held, and nothing with all held", () => {
+    expect(
+      spellRecharge(charged({ cooldown: 5, charges: 0, recharge: 5, maxRecharge: 30 }), "pulse"),
+    ).toBeNull();
+    expect(spellRecharge(charged({}), "pulse")).toBeNull();
+  });
 });

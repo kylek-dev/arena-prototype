@@ -15,8 +15,10 @@ bone they were rigged to instead of being rejected.
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass, field
+import importlib.util
 import json
 from pathlib import Path
+import shutil
 import struct
 
 import quaternius_character as q
@@ -31,11 +33,12 @@ OUTFIT_TEXTURES = ROOT / 'outfits/Textures'
 RACES = ROOT / 'races/Exports/GLB (Godot-Unreal)'
 RACE_TEXTURES = ROOT / 'races/Textures'
 DIRECTORY = 'characters/kits'
-# character.json model id: the player is assembled from a kit at runtime.
+# character.json model id: the player is assembled from a kit at runtime. The name is historical: it now
+# means any customizable kits (arena-client's KITS_MODEL).
 IDENTIFIER = 'quaternius-kits'
-# One scale for every kit, so bodies keep their authored relative heights.
-# It matches the previous dressed-female normalization (1.9 m boot-to-buns).
-SCALE = 1.9 / (1.7791516 + 0.0039672535)
+# A kit's entry carries its measured rest `sole` and `top` (m) and its `ancestry` and `body`; the engine
+# draws it as tall as `[body.heights]` in assets/data/visuals.toml names for that race and sex
+# (ADR 0040, amended 2026-12-21), so the manifest has no scale of its own.
 
 HAIRSTYLES = (
     ('Hair_Buns', 'Buns'), ('Hair_Long', 'Long'), ('Hair_SimpleParted', 'Parted'),
@@ -81,6 +84,29 @@ PIECES = {
     'Hood': ('head', ()),
 }
 OUTFIT_SLOTS = ('head', 'shoulders', 'torso', 'arms', 'legs', 'feet')
+# Finished kits built offline (docs/ART-PRODUCTION.md, ADR 0053): one folder per kit holding
+# <id>.glb and kit.json, its manifest entry. They ship as built, after the Quaternius kits.
+PREBUILT = ROOT.parent / 'characters/kits'
+# Their casting clips (ADR 0134), one library a kit (<id>.glb, scripts/blender/cast_clips.py): added to the
+# shipped kit after its own ten clips, in this order, which is arena-client's `Clip`.
+CASTING = ROOT.parent / 'animations/casting'
+CASTING_CLIPS = tuple(f'Cast_{name}_{part}' for name in ('Throw', 'Heavy', 'Crush')
+                      for part in ('Charge', 'Release'))
+# The weapon moves (ADR 0139, scripts/blender/motion_clips.py), after those: each whole, then from the waist up.
+WEAPONS = ROOT.parent / 'animations/weapons'
+WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
+# A fight's cuts with both hands in turn (ADR 0145, the same script). A kit has these and the stances or neither
+# (the male, yet), and they come before the stances: those give every clip before them their sockets at rest.
+PAIRS = ROOT.parent / 'animations/pairs'
+PAIR_CLIPS = tuple(f'Dagger_{name}{part}' for name in ('Pair_Right', 'Pair_Left', 'Slash_Left')
+                   for part in ('', '_Upper'))
+# How a fighter with two daggers stands and the moves between (ADR 0143, scripts/blender/stance_clips.py), last.
+STANCES = ROOT.parent / 'animations/stances'
+STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
+                'Dagger_Draw_Ready', 'Dagger_Stow', 'Dagger_Draw_Upper', 'Dagger_Draw_Ready_Upper',
+                'Dagger_Stow_Upper')
+LIBRARIES = ((CASTING, CASTING_CLIPS), (WEAPONS, WEAPON_CLIPS))
+OPTIONAL_LIBRARIES = ((PAIRS, PAIR_CLIPS), (STANCES, STANCE_CLIPS))
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))
 
 
@@ -154,6 +180,9 @@ def race(name, body):
 KITS = (human('female'), human('male'),
         race('elf', 'female'), race('elf', 'male'),
         race('orc', 'female'), race('orc', 'male'))
+# The kits the game ships. Since 2026-11-25 only finished kits (ADR 0053, prebuilt under assets/) are offered;
+# the Quaternius kits above stay buildable: pass kits=KITS to prepare().
+SHIPPED = ()
 
 # Eye colours: recoloured from the CC0 brown iris, plus the races' own eyes.
 IRIS = BASE / 'T_Eye_Brown.png'
@@ -594,14 +623,143 @@ def assemble(kit, library_path=q.LIBRARY, strafe_path=q.STRAFE_LIBRARY,
     return glb, groups, regions, (low, high)
 
 
-def prepare(directory, texture_processor=kit_png, iris_processor=iris_png, kits=KITS,
-            library_path=q.LIBRARY, strafe_path=q.STRAFE_LIBRARY):
+# Finished kits' textures, one file each beside the browser's kit GLBs (`ship_glb`).
+IMAGES = 'images'
+_spec = importlib.util.spec_from_file_location(
+    'share_textures', Path(__file__).resolve().parent / 'hub/share_textures.py')
+share_textures = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(share_textures)
+
+
+def add_clips(doc, binary, library, data, clips):
+    """Append the clips (named `clips`) of the GLB `library`, `data` to the kit `doc`, `binary`, onto its joints
+    (or sockets and face controls) of the same names. Every clip there already holds such a node at rest, so that
+    one fades into the other; nothing else of the kit changes. Returns the longer binary."""
+    if tuple(a['name'] for a in library['animations']) != clips:
+        raise ValueError('clip library: unexpected clips')
+    if any(a['name'] in clips for a in doc['animations']):
+        raise ValueError('the kit already has these clips')
+    joints = set(doc['skins'][0]['joints'])
+    names = {node['name']: i for i, node in enumerate(doc['nodes'])
+             if i in joints or ('mesh' not in node and 'name' in node)}
+    before = list(doc['animations'])
+    binary = bytearray(binary)
+    binary.extend(b'\0' * (-len(binary) % 4))
+    start, views, accessors = len(binary), len(doc['bufferViews']), len(doc['accessors'])
+    binary.extend(data)
+    for view in library['bufferViews']:
+        doc['bufferViews'].append({**view, 'byteOffset': view.get('byteOffset', 0) + start})
+    for accessor in library['accessors']:
+        doc['accessors'].append({**accessor, 'bufferView': accessor['bufferView'] + views})
+    for animation in library['animations']:
+        doc['animations'].append({
+            'name': animation['name'],
+            'samplers': [{**s, 'input': s['input'] + accessors, 'output': s['output'] + accessors}
+                         for s in animation['samplers']],
+            'channels': [{'sampler': c['sampler'], 'target': {
+                'node': names[library['nodes'][c['target']['node']]['name']], 'path': c['target']['path']}}
+                for c in animation['channels']]})
+    moved = sorted({(c['target']['node'], c['target']['path']) for a in doc['animations'][len(before):]
+                    for c in a['channels'] if c['target']['node'] not in joints})
+    if moved and before:
+        rest_at(doc, binary, before, moved)
+    doc['buffers'] = [{'byteLength': len(binary)}]
+    return bytes(binary)
+
+
+def rest_at(doc, binary, animations, targets):
+    """Give each of the `animations` a constant curve at rest for the `targets` (node, path) it does not move."""
+    def single(values, shape):
+        doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': 4 * len(values)})
+        binary.extend(struct.pack(f'<{len(values)}f', *values))
+        doc['accessors'].append({'bufferView': len(doc['bufferViews']) - 1, 'componentType': 5126, 'count': 1,
+                                 'type': shape, 'min': list(values), 'max': list(values)})
+        return len(doc['accessors']) - 1
+    binary.extend(b'\0' * (-len(binary) % 4))
+    start = single((0.0,), 'SCALAR')
+    unmoved = {'translation': ((0.0, 0.0, 0.0), 'VEC3'), 'rotation': ((0.0, 0.0, 0.0, 1.0), 'VEC4')}
+    still = {(node, path): single(doc['nodes'][node].get(path, unmoved[path][0]), unmoved[path][1])
+             for node, path in targets}
+    for animation in animations:
+        has = {(c['target']['node'], c['target']['path']) for c in animation['channels']}
+        for (node, path), output in still.items():
+            if (node, path) not in has:
+                animation['samplers'].append({'input': start, 'output': output, 'interpolation': 'STEP'})
+                animation['channels'].append({'sampler': len(animation['samplers']) - 1,
+                                              'target': {'node': node, 'path': path}})
+
+
+def ship_glb(source, target, libraries=()):
+    """Write the kit GLB at `source` to `target` for the browser, the clips of its `libraries` (file, clip names)
+    added when it has every one (`add_clips`: the game finds clips by place), its embedded images moved to files
+    in `target`'s `images/` folder (named by content, so kits sharing an image share the file).
+
+    The game's engine decodes a GLB's embedded images one after another in a single task in the
+    browser, holding the page's only thread for the whole kit (about a second for the human male's
+    sixteen 1024-2048 px JPEGs); the user's audio crackled while it loaded (2026-12-17). An image
+    the GLB refers to by path is its own load, decoded in its own task. The source is unchanged.
+    Returns the image files written."""
+    data = source.read_bytes()
+    if len(data) < 20 or struct.unpack_from('<II', data) != (0x46546C67, 2):   # not a glTF 2 binary
+        target.write_bytes(data)
+        return []
+    doc, binary = share_textures.read_glb(data)
+    missing = [path for path, _ in libraries if not path.is_file()]
+    added = bool(libraries) and not missing
+    if missing and len(missing) < len(libraries):
+        raise ValueError(f'{source.stem}: {missing[0]} is missing')
+    for path, clips in libraries if added else ():
+        binary = add_clips(doc, binary, *share_textures.read_glb(path.read_bytes()), clips)
+    doc, binary, names = share_textures.externalize(doc, binary, target.parent / IMAGES, IMAGES)
+    target.write_bytes(share_textures.write_glb(doc, binary) if names or added else data)
+    return names
+
+
+def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRARIES):
+    """Copy every finished kit under `source` into `out`, with its clips from `libraries` (folder, clip names) and
+    from the `optional` ones if they have the kit; return their manifest entries."""
+    entries = []
+    shutil.rmtree(out / IMAGES, ignore_errors=True)
+    for manifest in sorted(source.glob('*/kit.json')):
+        entry = json.loads(manifest.read_text())
+        identifier = entry.get('id')
+        if identifier != manifest.parent.name or entry.get('path') != f'{DIRECTORY}/{identifier}.glb':
+            raise ValueError(f'{manifest}: id and path must match the kit folder name')
+        if not all(isinstance(entry.get(key), kind) for key, kind in (
+                ('ancestry', str), ('body', str), ('regions', list), ('groups', dict),
+                ('materials', dict), ('sole', (int, float)), ('top', (int, float)))):
+            raise ValueError(f'{manifest}: incomplete kit manifest')
+        glb = manifest.with_name(f'{identifier}.glb')
+        if not glb.is_file():
+            raise ValueError(f'{manifest}: {glb.name} is missing')
+        # A kit made from another (the undead from the human, scripts/undead) shares its skeleton and so its
+        # clip libraries: `clips` names the kit whose libraries it takes. The optional ones (weapon moves,
+        # stances, both hands) were made for one kit's own skeleton, so only that kit takes them.
+        donor = entry.pop('clips', identifier)
+        own = [library for library in optional if (library[0] / glb.name).is_file()]
+        if own and len(own) < len(optional):                 # the game finds clips by place
+            raise ValueError(f'{identifier}: it has some of the optional clip libraries')
+        with_clips = [(folder / f'{donor}.glb', clips) for folder, clips in libraries]
+        with_clips += [(folder / glb.name, clips) for folder, clips in own]
+        ship_glb(glb, out / glb.name, with_clips)
+        # Its texture variants (complexions, eye colours) ship beside the shared ones.
+        for image in sorted(manifest.parent.glob('textures/*')):
+            (out / 'textures').mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image, out / 'textures' / image.name)
+        entries.append(entry)
+    return entries
+
+
+def prepare(directory, texture_processor=kit_png, iris_processor=iris_png, kits=SHIPPED,
+            library_path=q.LIBRARY, strafe_path=q.STRAFE_LIBRARY, prebuilt_path=PREBUILT):
     """Write every installed kit and its variant textures; return the manifest."""
     out = directory / DIRECTORY
     textures = out / 'textures'
     textures.mkdir(parents=True, exist_ok=True)
-    for stale in list(out.glob('*.glb')) + list(textures.glob('*.png')):
+    for stale in list(out.glob('*.glb')) + list(textures.glob('*.png')) + list(textures.glob('*.jpg')):
         stale.unlink()
+    if not any(available(k) for k in kits):                 # finished kits only: no Quaternius sources needed
+        return prebuilt(out, prebuilt_path)
     cache = {}
 
     def processed(data, kind):
@@ -658,9 +816,9 @@ def prepare(directory, texture_processor=kit_png, iris_processor=iris_png, kits=
         manifest.append({
             'id': kit.id, 'ancestry': kit.ancestry, 'body': kit.body,
             'path': f'{DIRECTORY}/{kit.id}.glb', 'sole': round(low, 6),
-            'top': round(high, 6), 'scale': SCALE, 'license': 'QAL-1.0' if kit.optional else 'CC0-1.0',
+            'top': round(high, 6), 'license': 'QAL-1.0' if kit.optional else 'CC0-1.0',
             'regions': regions, 'groups': groups, 'materials': materials,
             'morph': 'Body_Full' if kit.morph else None,
             'eyes': 'elf' if kit.ancestry == 'elf' else 'orc' if kit.ancestry == 'orc' else 'brown',
         })
-    return manifest
+    return manifest + prebuilt(out, prebuilt_path)

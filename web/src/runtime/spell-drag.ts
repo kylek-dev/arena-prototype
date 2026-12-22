@@ -1,4 +1,10 @@
-import { place, removeAssignment, type Placement } from "../domain/action-bars/model";
+import {
+  place,
+  placeRiteInBars,
+  removeAssignment,
+  type Bar,
+  type Placement,
+} from "../domain/action-bars/model";
 import { blocksGameplay, draggingSpell, pressingSpell, spellDragPreview } from "../state/session";
 import { config, preferences, updateConfig } from "../state/config";
 
@@ -9,7 +15,32 @@ type SpellPress = {
   x: number;
   y: number;
   assignment: Placement;
+  /** A rite carried instead of the spell (`assignment.ability` is the
+   * spell it shows, for the drag preview). */
+  rite?: string;
 };
+
+/** Rite `rite` dropped on `slot`: placed there; moved from `source` unless
+ * copied (a slot holding something else swaps it into the source). */
+function dropRite(bars: Bar[], rite: string, slot: string, source?: string, copy?: boolean) {
+  if (source === slot) return bars;
+  const to = bars.flatMap((b) => b.slots).find((s) => s.id === slot);
+  if (!to) return bars;
+  let next = placeRiteInBars(bars, slot, rite);
+  if (source && !copy) {
+    next = next.map((b) => ({
+      ...b,
+      slots: b.slots.map((s) =>
+        s.id === source
+          ? to.rite
+            ? { id: s.id, ability: null, rite: to.rite }
+            : { id: s.id, ability: to.ability }
+          : s,
+      ),
+    }));
+  }
+  return next;
+}
 
 let press: SpellPress | null = null;
 let suppressClick = false;
@@ -22,7 +53,7 @@ type SpellPointerPress = Pick<
   "button" | "pointerId" | "clientX" | "clientY" | "shiftKey" | "preventDefault"
 > & { currentTarget: HTMLElement };
 
-export function beginSpellPress(event: SpellPointerPress, assignment: Placement) {
+export function beginSpellPress(event: SpellPointerPress, assignment: Placement, rite?: string) {
   if (event.button !== 0 || config().assignmentsLocked || blocksGameplay()) return;
   event.preventDefault();
   endDrag();
@@ -34,6 +65,7 @@ export function beginSpellPress(event: SpellPointerPress, assignment: Placement)
     x: event.clientX,
     y: event.clientY,
     assignment: { ...assignment, copy: event.shiftKey },
+    rite,
   };
   pressingSpell.set(true);
   event.currentTarget.setPointerCapture(event.pointerId);
@@ -80,6 +112,7 @@ export function installSpellDragging(canvas: HTMLCanvasElement) {
         x: event.clientX,
         y: event.clientY,
         target: target?.dataset.spellDropSlot ?? null,
+        ability: press.assignment.ability,
       });
     },
     options,
@@ -105,7 +138,25 @@ export function installSpellDragging(canvas: HTMLCanvasElement) {
           preferences.get().active === current.profile
         ) {
           const slot = target?.dataset.spellDropSlot;
-          if (slot) {
+          const rite = current.rite;
+          if (rite) {
+            const copy = current.assignment.copy || event.shiftKey;
+            const source = current.assignment.source;
+            updateConfig((c) => {
+              const bars = slot
+                ? dropRite(c.bars, rite, slot, source, copy)
+                : target === canvas && source
+                  ? // Dropped on the world: the rite leaves its slot.
+                    c.bars.map((b) => ({
+                      ...b,
+                      slots: b.slots.map((s) =>
+                        s.id === source && s.rite === rite ? { id: s.id, ability: null } : s,
+                      ),
+                    }))
+                  : c.bars;
+              return bars === c.bars ? c : { ...c, bars };
+            });
+          } else if (slot) {
             updateConfig((c) => {
               const bars = place(c.bars, slot, {
                 ...current.assignment,

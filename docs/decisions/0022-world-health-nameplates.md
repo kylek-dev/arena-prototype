@@ -25,3 +25,7 @@ The user verified and approved all implemented UI changes, including world healt
 ## Through-pillar correction — 2026-11-08
 
 Following that approval, the user requested nameplates remain visible through pillars. Remove only the nameplate anchor's occlusion test; retain world-model hover picking, camera collision and simulation line-of-sight checks. Nameplate buttons already submit identity-based target/focus intent independently of world picking. A Rust regression places a unit behind a pillar and verifies world-hover picking remains blocked while its overhead nameplate stays projected at the correct position. Existing offscreen/behind-camera, rendered-movement and viewport tests remain. Human rendered review of this new correction is pending; the earlier UI approval is not retroactive.
+
+## Amendment 2026-12-21: right-click interacts
+
+[ADR 0146](0146-cancel-buffs-interact-and-the-veil-toggle.md), the user's request: a plain right-click on a nameplate no longer focuses (an enemy) or opens the unit menu (a friend). It interacts: an enemy is targeted and attacked, a friend targeted. Shift+right-click opens the plate's unit menu, with Focus.

@@ -2,7 +2,7 @@
 use bevy::{camera::Exposure, post_process::bloom::Bloom, prelude::*};
 use bevy::{core_pipeline::tonemapping::Tonemapping, render::view::ColorGrading};
 
-pub const VALUE_COUNT: usize = 29;
+pub const VALUE_COUNT: usize = 31;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
@@ -27,6 +27,11 @@ pub struct Settings {
     key_angles: [f32; 2],
     fill_angles: [f32; 2],
     tonemapping: u8,
+    /// Strength of the light from the painted sky, in the skybox's units.
+    sky: f32,
+    /// Exposure while the hub's plaza shows: its pale painted stone needs
+    /// about 1.5 stops less light than the arena's darker venue.
+    hub_exposure: f32,
 }
 
 impl Default for Settings {
@@ -69,6 +74,8 @@ impl Default for Settings {
                 key_angles: [read("keyPitch"), read("keyYaw")],
                 fill_angles: [read("fillPitch"), read("fillYaw")],
                 tonemapping: read("tonemapping") as u8,
+                sky: read("skyLight"),
+                hub_exposure: read("hubExposure"),
             }
         })
     }
@@ -77,6 +84,17 @@ impl Default for Settings {
 impl Settings {
     pub(crate) fn exposure(self) -> f32 {
         self.exposure
+    }
+    /// The camera's exposure: the hub's own while its plaza shows.
+    pub(crate) fn exposure_for(self, hub: bool) -> f32 {
+        if hub {
+            self.hub_exposure
+        } else {
+            self.exposure
+        }
+    }
+    pub(crate) fn sky(self) -> f32 {
+        self.sky
     }
     pub fn from_values<const N: usize>(values: [Option<f64>; N]) -> Self {
         let defaults = Self::default();
@@ -115,8 +133,24 @@ impl Settings {
                 read(26, defaults.fill_angles[0], 5.0, 90.0),
                 read(27, defaults.fill_angles[1], -180.0, 180.0),
             ],
-            tonemapping: read(28, defaults.tonemapping as f32, 0.0, 2.0).round() as u8,
+            tonemapping: read(28, defaults.tonemapping as f32, 0.0, 5.0).round() as u8,
+            sky: read(29, defaults.sky, 0.0, 5000.0),
+            hub_exposure: read(30, defaults.hub_exposure, 4.0, 14.0),
         }
+    }
+}
+
+/// The tone-mapping curves the preset can choose, by number. 0–2 are the
+/// original choices; the filmic curves after them need Bevy's lookup tables
+/// (the `tonemapping_luts` feature, ADR 0069).
+pub(crate) fn tonemapping(code: u8) -> Tonemapping {
+    match code {
+        1 => Tonemapping::ReinhardLuminance,
+        2 => Tonemapping::AcesFitted,
+        3 => Tonemapping::AgX,
+        4 => Tonemapping::TonyMcMapface,
+        5 => Tonemapping::BlenderFilmic,
+        _ => Tonemapping::Reinhard,
     }
 }
 
@@ -130,8 +164,10 @@ pub fn read_settings() -> Settings {
     super::platform::read_lighting()
 }
 
+#[allow(clippy::type_complexity)]
 pub fn apply(
     In(settings): In<Settings>,
+    hub: Option<Res<crate::hub::Hub>>,
     mut background: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
     mut lights: Query<(&ArenaLight, &mut DirectionalLight, &mut Transform)>,
@@ -141,6 +177,7 @@ pub fn apply(
             &mut ColorGrading,
             &mut Tonemapping,
             Option<&mut Bloom>,
+            Option<&mut bevy::light::EnvironmentMapLight>,
         ),
         With<Camera3d>,
     >,
@@ -178,9 +215,15 @@ pub fn apply(
             transform.rotation = rotation;
         }
     }
-    for (mut exposure, mut grading, mut tonemapping, bloom) in &mut cameras {
-        if exposure.ev100 != settings.exposure {
-            exposure.ev100 = settings.exposure;
+    for (mut exposure, mut grading, mut tonemapping, bloom, sky) in &mut cameras {
+        if let Some(mut sky) = sky
+            && sky.intensity != settings.sky
+        {
+            sky.intensity = settings.sky;
+        }
+        let ev100 = settings.exposure_for(hub.as_deref().is_some_and(crate::hub::Hub::active));
+        if exposure.ev100 != ev100 {
+            exposure.ev100 = ev100;
         }
         let mut desired = ColorGrading::default();
         desired.global.post_saturation = settings.saturation;
@@ -200,11 +243,7 @@ pub fn apply(
         if *grading != desired {
             *grading = desired;
         }
-        let desired = match settings.tonemapping {
-            1 => Tonemapping::ReinhardLuminance,
-            2 => Tonemapping::AcesFitted,
-            _ => Tonemapping::Reinhard,
-        };
+        let desired = self::tonemapping(settings.tonemapping);
         if *tonemapping != desired {
             *tonemapping = desired;
         }
@@ -230,6 +269,23 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
 
     #[test]
+    fn the_hub_takes_its_own_exposure_and_the_arena_keeps_the_preset() {
+        let preset = Settings::default();
+        assert_eq!(preset.exposure_for(false), preset.exposure);
+        assert_eq!(preset.exposure_for(true), preset.hub_exposure);
+        // The hub's pale stone needs less light than the arena (darker EV).
+        assert!(preset.hub_exposure > preset.exposure);
+        let mut values = [None; VALUE_COUNT];
+        values[30] = Some(11.0);
+        assert_eq!(Settings::from_values(values).exposure_for(true), 11.0);
+        assert_eq!(
+            Settings::from_values([None; 30]).exposure_for(true),
+            preset.hub_exposure,
+            "a shell without the value keeps the preset's"
+        );
+    }
+
+    #[test]
     fn boundary_defaults_and_clamps_each_presentation_field() {
         for value in [None, Some(f64::NAN), Some(f64::INFINITY)] {
             assert_eq!(
@@ -247,6 +303,8 @@ mod tests {
         assert_eq!(high.key, 20000.0);
         assert_eq!(high.fill, 20000.0);
         assert_eq!(high.exposure, 14.0);
+        assert_eq!(low.hub_exposure, 4.0);
+        assert_eq!(high.hub_exposure, 14.0);
         assert_eq!(high.bloom_intensity, 1.0);
         assert_eq!(high.bloom_threshold, 5.0);
         assert_eq!(high.bloom_spread, 1.0);
@@ -262,7 +320,7 @@ mod tests {
         assert_eq!(high.fill_color, [1.0; 3]);
         assert_eq!(low.key_angles, [5.0, -180.0]);
         assert_eq!(high.fill_angles, [90.0, 180.0]);
-        assert_eq!((low.tonemapping, high.tonemapping), (0, 2));
+        assert_eq!((low.tonemapping, high.tonemapping), (0, 5));
         // Callback ordering matches the JavaScript control catalog.
         let explicit = Settings::from_values([
             Some(0.1),

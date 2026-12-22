@@ -1,17 +1,19 @@
 import type { Snapshot } from "../bridge/snapshot";
+import type { AbilityId } from "../domain/action-bars/model";
+import { engineStatus, spellCooldown } from "../domain/abilities/catalog";
 import { createStore } from "../state/store";
 
 export const castError = createStore<{ message: string } | null>(null);
-let pending: Snapshot | null = null;
+let pending: { snapshot: Snapshot; ability: AbilityId } | null = null;
 
 export function rejectCast(message: string) {
   pending = null;
   castError.set({ message });
 }
 
-export function beginCast(state: Snapshot) {
+export function beginCast(state: Snapshot, ability: AbilityId = "pulse") {
   castError.set(null);
-  pending = state;
+  pending = { snapshot: state, ability };
 }
 
 export function clearCastFeedback() {
@@ -19,28 +21,82 @@ export function clearCastFeedback() {
   castError.set(null);
 }
 
+/** A melee blow needs its enemy in front (ADR 0167). */
+export const FACING_AWAY = "You are facing the wrong way";
+
+/** How often the line repeats while the weapon still waits. */
+const FACING_REPEAT_MS = 2_500;
+let facingSaidAt: number | null = null;
+
+/** Says why the weapon does not swing while its enemy is in reach but
+ * behind the player: as it starts to wait, then every little while. */
+export function observeSwingFacing(next: Snapshot, now = performance.now()) {
+  if (!next.facingAway || next.spectating) {
+    facingSaidAt = null;
+    return;
+  }
+  if (facingSaidAt !== null && now - facingSaidAt < FACING_REPEAT_MS) return;
+  facingSaidAt = now;
+  castError.set({ message: FACING_AWAY });
+}
+
+/** The engine's feedback lines that name why a submitted cast was refused. */
+const REJECTED_FEEDBACK = [
+  "Select a target first",
+  "Out of range · move closer",
+  "Pulse is recharging",
+  "Global cooldown active",
+  "Already casting",
+  "Not enough resource",
+  "Stand still to cast",
+  "Casting locked out",
+  "Line of sight blocked by pillar",
+  FACING_AWAY,
+  "Too close · back off",
+  "You have no summons for that",
+  "You can't do that while rooted",
+  "Can't target that location",
+  "Aim at the ground",
+  "Round complete · reset to play again",
+  "You are defeated · your team fights on",
+  "Command rejected",
+];
+
 // Observe only submitted attempts, never turn passive availability into an error.
 export function observeCastResult(next: Snapshot) {
   if (!pending) return;
-  if (next.tick < pending.tick) {
+  if (next.tick < pending.snapshot.tick) {
     clearCastFeedback();
     return;
   }
-  if (next.tick === pending.tick) return;
-  const previous = pending;
+  if (next.tick === pending.snapshot.tick) return;
+  const { snapshot: previous, ability } = pending;
+  // A ground spell being aimed (ADR 0101): nothing is cast until the click,
+  // so keep watching until it is cast, refused or the aim is cancelled. A
+  // refusal while still aiming ("Aim at the ground") shows at once.
+  if (next.aiming?.spell === ability) {
+    if (next.feedback !== previous.feedback && REJECTED_FEEDBACK.includes(next.feedback)) {
+      castError.set({ message: next.feedback });
+    }
+    pending = { snapshot: next, ability };
+    return;
+  }
+  // Held by the cast buffer: keep watching until it fires or fails.
+  if (next.player.buffered === ability) {
+    pending = { snapshot: next, ability };
+    return;
+  }
   pending = null;
-  if (next.cooldown > previous.cooldown || next.target.health < previous.target.health) return;
-  const rejectedFeedback = [
-    "Select a target first",
-    "Out of range · move closer",
-    "Pulse is recharging",
-    "Line of sight blocked by pillar",
-    "Round complete · reset to play again",
-    "Command rejected",
-  ];
-  if (next.feedback !== previous.feedback && rejectedFeedback.includes(next.feedback)) {
+  if (
+    spellCooldown(next, ability) > spellCooldown(previous, ability) ||
+    next.player.cast?.spell === ability ||
+    next.target.health < previous.target.health
+  )
+    return;
+  const status = engineStatus(next, ability) ?? next.attackStatus;
+  if (next.feedback !== previous.feedback && REJECTED_FEEDBACK.includes(next.feedback)) {
     rejectCast(next.feedback);
-  } else if (next.attackStatus !== "Ready") {
-    rejectCast(next.attackStatus);
+  } else if (status !== "Ready") {
+    rejectCast(status);
   }
 }

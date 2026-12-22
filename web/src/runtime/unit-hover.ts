@@ -16,7 +16,9 @@ export function installUnitHover(canvas: HTMLCanvasElement) {
     "mousemove",
     (e) => {
       cursor = [];
-      if (e.target !== canvas || e.buttons || document.pointerLockElement) return;
+      // Only the camera's buttons (left and right) hide the cursor; a held
+      // middle or side button is a binding's, which may aim at it.
+      if (e.target !== canvas || e.buttons & 3 || document.pointerLockElement) return;
       const rect = canvas.getBoundingClientRect();
       cursor = [e.clientX - rect.left, e.clientY - rect.top];
     },
@@ -29,7 +31,13 @@ export function installUnitHover(canvas: HTMLCanvasElement) {
     },
     options,
   );
-  document.addEventListener("mousedown", clear, options);
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (e.button === 0 || e.button === 2) clear();
+    },
+    options,
+  );
   document.addEventListener("pointerlockchange", clear, options);
   document.addEventListener("visibilitychange", clear, options);
   document.addEventListener(

@@ -31,3 +31,7 @@ Add DOM/runtime regressions for focus recovery versus typing/navigation, Escape 
 ## Human review update — 2026-11-08
 
 The user verified and approved all implemented UI changes, including this decision's current revisions. Historical pending human-review statements above are superseded. See [review record](../UI-REVIEW.md).
+
+## Update — 2026-11-29
+
+[ADR 0062](0062-tab-targeting-cone.md) (proposed) makes Shift+Tab bindable and binds it by default to the previous target. Shift+Tab still leaves the canvas when it is unbound, while the menu key is unbound, and while the game loads.

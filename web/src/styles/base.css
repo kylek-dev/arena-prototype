@@ -1,12 +1,51 @@
 :root {
   color-scheme: dark;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  background: var(--pal-night-1);
-  color: var(--pal-night-12);
+  /* The game's own fonts, bundled with it (app/main.tsx), so text is the
+     same on every system and browser: Inter for all text, JetBrains Mono
+     for codes and identifiers. The generic family is only a fallback while
+     they load. */
+  --font-sans: "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+  font-family: var(--font-sans);
+}
+/* Radix Themes' windows and controls take the same fonts, not their own
+   system stacks. */
+.radix-themes {
+  --default-font-family: var(--font-sans);
+  --heading-font-family: var(--font-sans);
+  --strong-font-family: var(--font-sans);
+  --em-font-family: var(--font-sans);
+  --quote-font-family: var(--font-sans);
+  --code-font-family: var(--font-mono);
+}
+:root {
+  background: var(--pal-obsidian-1);
+  color: var(--pal-obsidian-12);
 }
 
 * {
   box-sizing: border-box;
+}
+/* The game's own cursor (cursor-art.css) wherever the system arrow or hand
+   would show, Radix Themes' controls included. Text fields keep the text
+   caret; drags, resizes and disabled controls keep their own cursors. */
+:root {
+  cursor: var(--cursor-game-set);
+}
+.radix-themes {
+  --cursor-button: var(--cursor-game-set);
+  --cursor-checkbox: var(--cursor-game-set);
+  --cursor-link: var(--cursor-game-set);
+  --cursor-menu-item: var(--cursor-game-set);
+  --cursor-radio: var(--cursor-game-set);
+  --cursor-slider-thumb: var(--cursor-game-set);
+  --cursor-switch: var(--cursor-game-set);
+}
+:where(
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]),
+  textarea
+) {
+  cursor: text;
 }
 body {
   margin: 0;
@@ -40,10 +79,26 @@ textarea {
   padding: 7px 10px;
 }
 button {
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 button:not(.rt-Button):hover:not(:disabled) {
   border-color: var(--gray-9);
+}
+/* Zero specificity: only buttons still on the default fill above darken
+   while pressed; component backgrounds (action slots, unit entries) win. */
+:where(button:not(.rt-Button):active:not(:disabled)) {
+  background: var(--gray-5);
+}
+/* Shared style for small command buttons that sit in rows (lobby slots,
+   footers, inline confirmations): a visible border or fill from the Radix
+   `surface` variant, its hover/focus/pressed states, and a minimum hit size
+   (WCAG 2.2 target size) so neighbours never overlap. Use with
+   `variant="surface"` (or `soft`), never `ghost`, whose negative margins
+   make adjacent buttons overlap. */
+.action-button {
+  min-height: 28px;
+  min-width: 28px;
+  white-space: nowrap;
 }
 button:disabled {
   opacity: 0.5;
@@ -102,14 +157,6 @@ p {
   padding: 8px 12px;
   clip-path: none;
   z-index: 14;
-}
-.menu-hint {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  color: var(--gray-11);
-  font-size: 11px;
-  text-shadow: 0 1px 3px var(--pal-night-1);
 }
 .row {
   display: flex;

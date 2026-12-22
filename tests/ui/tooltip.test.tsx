@@ -9,6 +9,10 @@ import { initial } from "../../web/src/domain/preferences/schema";
 import { preferences } from "../../web/src/state/config";
 import { engine, interaction } from "../../web/src/state/session";
 import { snapshot } from "./fixtures";
+import type { Snapshot } from "../../web/src/bridge/snapshot";
+import { spellFacts } from "../../web/src/domain/abilities/tooltip-template";
+import { spellRow } from "../../web/src/domain/casting";
+import { SPELLS as SPELL_ROWS } from "../../web/src/generated/spells.js";
 
 afterEach(cleanup);
 
@@ -56,16 +60,75 @@ it("opens on hover, stays hoverable and closes when tooltips are suppressed", as
   expect(screen.queryByRole("tooltip")).toBeNull();
 });
 
-it("uses rule-owned spell facts and does not invent values while loading", () => {
+it("shows the data's facts, live while a buff changes the spell, and no status while loading", () => {
+  const pulse = spellRow("pulse");
+  const facts = spellFacts(pulse);
   const state = snapshot();
-  state.pulse = { damage: 37, range: 9, cooldown: 2.5 };
   const { rerender } = render(<SpellDetails state={state} instruction="Drag to place." />);
-  expect(screen.getByText("37")).toBeTruthy();
-  expect(screen.getByText("9 m")).toBeTruthy();
-  expect(screen.getByText("2.5 s")).toBeTruthy();
+  for (const fact of facts) expect(screen.getAllByText(fact.value).length).toBeGreaterThan(0);
+  expect(screen.getByText("Cooldown")).toBeTruthy();
+  // A buff that changes it (ADR 0114): the engine's cost and cast time.
+  const live = {
+    cooldown: 0,
+    maxCooldown: 4.5,
+    lockout: 0,
+    status: "Ready",
+    cost: 3,
+    range: 6,
+    castTime: 0.5,
+    power: 0,
+    modified: true as const,
+  };
+  rerender(
+    <SpellDetails
+      state={snapshot({ spells: { pulse: live } as Snapshot["spells"] })}
+      instruction="Drag to place."
+    />,
+  );
+  expect(screen.getByText(`3 ${pulse.resource}`)).toBeTruthy();
+  expect(screen.getByText("0.5 s")).toBeTruthy();
+  expect(screen.getByText("4.5 s")).toBeTruthy();
+  // No buff: the cast time is still the player's own, with their stat points
+  // (ADR 0168); cost and cooldown are the data's.
+  const { modified: _, ...plain } = live;
+  rerender(
+    <SpellDetails
+      state={snapshot({ spells: { pulse: { ...plain, castTime: 1.43 } } as Snapshot["spells"] })}
+      instruction="Drag to place."
+    />,
+  );
+  expect(screen.getByText("1.43 s")).toBeTruthy();
+  expect(screen.queryByText("4.5 s")).toBeNull();
   rerender(<SpellDetails state={null} instruction="Drag to place." />);
   expect(screen.getByText("Loading arena")).toBeTruthy();
-  expect(screen.queryByText("Damage")).toBeNull();
+  // The data's facts need no engine.
+  expect(screen.getByText("Cost")).toBeTruthy();
+});
+
+it("writes the player's own cast time in the description too (ADR 0168)", () => {
+  const spell = SPELL_ROWS.find(
+    (row) => row.castMs > 0 && !row.channel && row.tooltip?.includes("It takes {cast} to cast"),
+  );
+  if (!spell) throw new Error("no ability describes its cast time");
+  const live = {
+    cooldown: 0,
+    maxCooldown: 0,
+    lockout: 0,
+    status: "Ready",
+    cost: 0,
+    range: 0,
+    castTime: 1.27,
+    power: 0,
+  };
+  const { container } = render(
+    <SpellDetails
+      ability={spell.id}
+      state={snapshot({ spells: { [spell.id]: live } as Snapshot["spells"] })}
+      instruction=""
+    />,
+  );
+  expect(container.textContent).toContain("It takes 1.27 seconds to cast");
+  expect(screen.getByText("1.27 s")).toBeTruthy();
 });
 
 it("shares spell details across slots and the spellbook, with live status and empty-slot help", async () => {
@@ -76,23 +139,23 @@ it("shares spell details across slots and the spellbook, with live status and em
   render(
     <TooltipProvider>
       <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
-      <ActionSlot slot={{ id: "bar-1-s2", ability: null }} number={2} />
+      <ActionSlot slot={{ id: "bar-1-s5", ability: null }} number={5} />
       <Spellbook />
     </TooltipProvider>,
   );
   await user.tab();
   let tooltip = await screen.findByRole("tooltip");
-  expect(within(tooltip).getByText("Damage")).toBeTruthy();
-  expect(within(tooltip).getByText("1")).toBeTruthy();
+  expect(within(tooltip).getByText("Cost")).toBeTruthy();
+  expect(within(tooltip).getByText(spellFacts(spellRow("pulse"))[0].value)).toBeTruthy();
   act(() => engine.set(snapshot({ cooldown: 0.6 })));
   expect(within(tooltip).getByText("Recharging · 0.6 s")).toBeTruthy();
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
   expect(within(tooltip).getByText("Empty slot")).toBeTruthy();
-  expect(within(tooltip).queryByText("Damage")).toBeNull();
+  expect(within(tooltip).queryByText("Cost")).toBeNull();
   expect(within(tooltip).getByText("Unbound")).toBeTruthy();
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
-  expect(within(tooltip).getByText("Damage")).toBeTruthy();
+  expect(within(tooltip).getByText("Cost")).toBeTruthy();
   expect(within(tooltip).getByText(/never casts/)).toBeTruthy();
 });

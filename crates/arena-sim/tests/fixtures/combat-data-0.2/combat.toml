@@ -1,0 +1,195 @@
+# Frozen test fixture: the combat data files as of slice 0.2 (ADR 0092).
+# Tests in crates/arena-sim/src/data_tests.rs read these copies, not
+# assets/data, so retuning the shipped files never breaks a test. Change
+# them only when the format changes.
+
+# Global combat rules (ADR 0091, ADR 0092). Every gameplay number lives in
+# data, not code: the server and the client embed this file, the rules read
+# it once, and a match records the content hash of all combat data files.
+# Times are milliseconds and, except `gcd_ms`, must be whole simulation
+# ticks (multiples of 100 ms at 30 ticks a second); distances are millimetres.
+# Format and validation: docs/ABILITIES.md.
+
+# Global cooldown before haste (every full 5% haste removes 50 ms; the
+# result rounds up to whole ticks).
+gcd_ms = 1_150
+# Melee reach: how close a melee fighter must stand to swing.
+melee_reach_mm = 2_000
+# Longest cast buffer (spell queue window): a cast pressed this close to the
+# end of the GCD or an active cast is held and fires when it ends (ADR 0058).
+cast_buffer_ms = 400
+
+# Haste shortens the global cooldown: every full `step_percent` of haste
+# removes `step_ms`.
+[haste]
+step_percent = 5
+step_ms = 50
+
+# Where summed buffs and debuffs clamp (ADR 0064). One effect's `percent`
+# must lie within these limits.
+[modifier_limits]
+# Slows never take walking below this percentage of normal speed (roots stop
+# walking altogether), and quickening never lifts it above the maximum.
+min_speed_percent = 30
+max_speed_percent = 200
+# Damage-done and damage-taken modifiers sum, then clamp to this range.
+min_damage_percent = -90
+max_damage_percent = 200
+# Healing-done modifiers sum, then clamp to this range; of the healing-taken
+# modifiers on a unit only the strongest increase and the strongest
+# reduction count (healing reductions do not stack), then clamp (ADR 0103).
+# proposed (ADR 0103), user to tune
+min_healing_percent = -90
+max_healing_percent = 200
+
+# Critical strikes (ADR 0098): off, as they have always been in matches.
+# When enabled, each direct damage effect of a spell rolls from the match
+# seed, the tick and the hit, so replays roll the same.
+[crit]
+enabled = false
+# Chance in percent that a direct damage effect strikes critically (the
+# starter stat template's 24%; proposed, user to tune).
+chance_percent = 24
+# A critical strike deals this percentage of the normal damage.
+damage_percent = 150
+
+# Resilience (ADR 0098): off, as it has always been in matches. When
+# enabled, each direct damage effect of a spell rolls as for crits.
+[resilience]
+enabled = false
+# Most damage one resilience proc prevents, in percent.
+reduction_percent = 30
+# Chance in percent that resilience reduces a hit.
+proc_chance_percent = 30
+
+# Diminishing returns on crowd control, per target and kind. The steps are
+# today's formula.
+# proposed default (ADR 0091), user to tune
+[diminishing_returns]
+# Duration of the 1st, 2nd, 3rd... application within the window, in percent
+# of the full duration; later applications use the last step.
+steps_percent = [100, 50, 0]
+# The window resets this long after the last application.
+reset_window_ms = 20_000
+
+# The DR kind each crowd control counts towards: controls given the same
+# kind share one counter. Every control is its own kind (TEMPLATE.md: "per
+# target and kind"); the Displacement kind (knockbacks, pulls, teleports,
+# slice 1.7) is never a control's.
+# proposed default (ADR 0098), user to tune
+[diminishing_returns.kinds]
+stun = "Stun"
+incapacitate = "Incapacitate"
+fear = "Fear"
+silence = "Silence"
+root = "Root"
+disarm = "Disarm"
+
+# How each crowd control category behaves unless an ability overrides it
+# (ADR 0118, the user's decision 2026-12-12: behaviour is separate from the
+# DR category). `motion`: `Still`, `Flee` (from the caster) or `Free`;
+# `breaks`: `Never`, `AnyDamage`, or `Threshold` (once the unit has taken
+# `percent` of its maximum health in blows struck after the first
+# `grace_ms`, damage over time included, absorbed or not); `immune`: what
+# the held unit is immune to (none by default). The category still decides
+# diminishing returns and what the control stops.
+[controls.stun]
+motion = "Still"
+breaks = { type = "Never" }
+
+[controls.incapacitate]
+motion = "Still"
+breaks = { type = "AnyDamage" }
+
+# The threshold numbers are Dread Visitation's (necromancer.md: 15% after
+# the first 0.5 s). proposed default (ADR 0118), user to tune
+[controls.fear]
+motion = "Flee"
+breaks = { type = "Threshold", percent = 15, grace_ms = 500 }
+
+[controls.silence]
+motion = "Free"
+breaks = { type = "Never" }
+
+# A root breaks past the fear's threshold. proposed default (ADR 0118), user
+# to tune
+[controls.root]
+motion = "Still"
+breaks = { type = "Threshold", percent = 15, grace_ms = 500 }
+
+[controls.disarm]
+motion = "Free"
+breaks = { type = "Never" }
+
+# Area target caps (TEMPLATE.md "Area effects", ADR 0100): validation
+# refuses an ability whose `area.max_targets` is above the cap for what it
+# does; the nearest units to the area's centre come first.
+[area_caps]
+# Most enemies one area damage ability hits.
+damage = 3
+# Most enemies one area crowd control ability affects.
+crowd_control = 3
+# Most allies one area heal reaches, the healer included.
+heal = 3
+# No spammable area damage: an ability that damages more than one enemy has
+# at least this cooldown. proposed (ADR 0100), user to tune
+min_damage_cooldown_ms = 15_000
+
+# Absorb shields (ADR 0103). A unit's shields together hold at most
+# `max_absorb_percent` of its maximum health: a shield landing beyond it
+# holds only the room left (and does not land without room). A blow drains
+# the shields in `consume_order` ("Oldest", "Newest", "Smallest" or
+# "SoonestToExpire"; ties go to the shield that landed first) before health.
+# proposed (ADR 0103), user to tune
+[shields]
+max_absorb_percent = 50
+consume_order = "Oldest"
+
+# Spell schools (ADR 0107, added with slice 1.8): a physical one and two
+# spell schools, enough for the loader's tests.
+# Class resources (ADR 0108), frozen.
+[resources]
+out_of_combat_ms = 6_000
+min_rate_percent = -100
+max_rate_percent = 200
+
+[summons]
+reference_health = 30_000
+max_per_team = 18
+
+# Links (ADR 0113, proposed): the most of one blow that every redirect and
+# guard on its target together move to other units, in percent.
+[links]
+max_redirect_percent = 80
+
+# The preparation phase before each round (ADR 0119, the user's decision
+# 2026-12-12): the teams wait behind their start rooms' closed gates, only
+# friendly spells (on the caster and its allies) may be cast, and as the
+# gates open every cooldown and resource resets. At most 60_000 (a minute);
+# 0 has none.
+[round]
+preparation_ms = 15_000
+# Which auras cast in the phase carry into the round (the user's decision
+# 2026-12-13): long buffs only. One whose full duration is at least this
+# long carries, as does an untimed one (a bond such as Kinbond, stealth);
+# shields, heals over time and every shorter aura end as the gates open.
+# Whole ticks, at most 600_000 (proposed: a minute).
+preparation_carry_min_ms = 60_000
+
+# Hub worlds' healing dummies (ADR 0075 amended 2026-12-15): how long one
+# stays full before it drops back to 1.
+[hub]
+healing_dummy_reset_ms = 1_000
+tank_dummy_swing_ms = 2_000
+tank_dummy_damage = 1_200
+tank_dummy_reach_mm = 5_000
+
+[[schools]]
+id = "Martial"
+physical = true
+
+[[schools]]
+id = "Alchemy"
+
+[[schools]]
+id = "Nature"

@@ -46,10 +46,22 @@ if manifest['available'] and not characters:
     characters = [f"assets/characters/{manifest.get('model')}.glb"]
 for character in characters:
     assert (DIST / character).is_file(), character
+# Kits ship their images as files beside them (character_kits.ship_glb).
+kit_images = []
+for kit in [f"assets/{kit['path']}" for kit in manifest.get('kits', [])]:
+    data = (DIST / kit).read_bytes()
+    document = json.loads(data[20:20 + int.from_bytes(data[12:16], 'little')])
+    for image in document.get('images', []):
+        assert 'uri' in image, f'{kit} embeds an image: decoded in one long task'
+        kit_images.append(str(Path(kit).parent / image['uri']))
+characters.extend(sorted(set(kit_images)))
 
 paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
+         'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm', 'pkg/sizes.json',
          'assets/licenses/universal-strafes-MIT.txt',
          'assets/character.json', 'assets/weapons/verdant-eclipse.glb',
+         'assets/weapons/gladiator-greatsword.glb',
+         'assets/weapons/moonlit-voidblade.glb',
          'assets/weapons/aetherthorn.glb', 'assets/textures/stone-floor.png',
          'assets/textures/stone-bricks.png', 'assets/textures/stone-wall.png',
          'assets/textures/stone-granite.png',
@@ -59,8 +71,22 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'assets/textures/ground-grass.png', 'assets/maps/colosseum.json',
          'assets/maps/index.json', 'assets/props/catalog.json',
          'assets/props/Barrel.gltf', 'assets/props/Barrel.bin',
-         'assets/props/T_Trim_Furniture_BaseColor.png', *parser.urls]
+         'assets/props/T_Trim_Furniture_BaseColor.png',
+         *[f'assets/hub/models/{name}.glb' for name in json.loads(
+             (ROOT / 'assets/hub/models/models.json').read_text())],
+         *[f'assets/hub/textures/{name}.jpg'
+           for name in ('flagstone', 'cobble', 'sand', 'curb', 'mosaic')],
+         # The hub models' shared textures (scripts/hub/share_textures.py).
+         *[f'assets/hub/models/textures/{texture.name}'
+           for texture in sorted((ROOT / 'assets/hub/models/textures').iterdir())],
+         *parser.urls]
 paths.extend(characters)
+# The sound index is always there; its bundle only with the private sounds
+# (ADR 0135).
+paths.append('assets/audio/index.json')
+bundle = json.loads((DIST / 'assets/audio/index.json').read_text())['bundle']
+if bundle:
+    paths.append(f'assets/audio/{bundle}')
 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT)))
 thread = Thread(target=server.serve_forever, daemon=True)
 thread.start()

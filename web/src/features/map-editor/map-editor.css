@@ -2,8 +2,6 @@
   width: min(880px, calc(100vw - 56px));
 }
 .map-editor {
-  max-height: calc(100vh - 120px);
-  overflow-y: auto;
   padding-right: 6px;
   font-size: 13px;
 }
@@ -188,7 +186,7 @@
   border: 1px solid var(--gray-6);
   background: var(--gray-3);
   color: var(--gray-12);
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .map-items button[aria-pressed="true"] {
   border-color: var(--accent-8);

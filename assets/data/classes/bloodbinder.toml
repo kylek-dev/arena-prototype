@@ -1,0 +1,743 @@
+# Bloodbinder: blood magic: heals paid in life, bonds between allies.
+# The class design is docs/classes/bloodbinder.md; this file is its kit
+# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c; its
+# looks, tooltips and guide in slice 3: steps e, f and g): every
+# ability and passive of the kit file, amounts written against the 30,000
+# reference pool (a kit's 1% is 300, ADR 0094; a health cost of 6% is
+# 1,800 health). Playable since its bots play the kit (ADR 0126:
+# assets/data/bots/bloodbinder.toml); the shared Break Free closes its
+# kit. Format: docs/ABILITIES.md.
+#
+# Decisions taken while the user slept (2026-12-14), each proposed, to
+# confirm (docs/classes/bloodbinder.md, Open questions): (1) enemy damage
+# gives 1 Blood per 2% health lost (half the kit's rate), health costs
+# still 1 per 1%; (2) Red Wellspring as written; (3) the one Blood school
+# split in two, Lifeblood (heals, wards, bonds and the cleanse) and Blood
+# (damage and control), so one interrupt locks half the kit; (4) Kinbond
+# is Magic, so a purge ends it, and recasts every 5 s; (5) Exchanged
+# Hearts and Opened Artery share one cooldown (casting either starts the
+# other's for its own length); (6) Congealing Pool roots each enemy once
+# a cast, 3 places (`FirstEnter`).
+#
+# Proposed defaults of this slice (user to tune): health 30,000, the
+# reference; area caps 3 (the kit text's "two" fixed); Heartseize stuns
+# 3 s (was 4 s); Leaden Veins a 12 s cooldown and a 6 s slow (was no
+# cooldown); Reclaim the Spilled heals 3,780 (was 18%, 5,400); Vein Hook
+# deals 2,520 (1,800, was 8%, 2,400; 40% more since the user's request of
+# 2026-12-21) and leeches 50%; Bursting Vessels as
+# written; Bloodless Swoon 6 s (was 7 s, the user's request of
+# 2026-12-21), broken by damage as every incapacitate is; Opened Artery strictly
+# below 30%; health costs are not damage, so they never break the
+# Bloodbinder's own controls and no damage bonus raises them (they bypass
+# the blow pipeline, ADR 0108).
+#
+# Lifeprice (the passive below and ADR 0113 amended): a heal of a spell
+# with a health cost never lands on its caster: not directly, not by a
+# link's echo or overheal, and its ground zone gives the caster no place,
+# unless the ability `heals_caster` (Crimson Font, the user's request of
+# 2026-12-21). Communion of Blood's own heal reaches its linked allies
+# only, though its link holds the Bloodbinder too.
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): two
+# interrupt schools, Lifeblood and Blood, both spells; Blood Tithe,
+# Coagulant Skin, Threadwalk and Quickened Pulse have none (as Break
+# Free), so no lockout stops them. Every damage effect is of the Blood
+# category. Crowd control Magic; the bleeds (Bursting Vessels, Thinned
+# Blood) Bleed; Thinned Blood's healing cut None; Clotting Ward,
+# Coagulant Skin, Quickened Pulse and Kinbond Magic; Blood Tithe and
+# Communion of Blood None.
+#
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Bloodbinder section, slice 3,
+# step e); the icons (slice 2, step d) are named below.
+
+id = "bloodbinder"
+name = "Bloodbinder"
+role = "healer"
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "ember-3"
+# Its emblem (ADR 0120): the painted icon the class picker and guide show
+# once prepared (step d).
+emblem = "bloodbinder-emblem"
+# Health (ADR 0094): the reference pool, proposed (Phase 3a), user to tune.
+health_pool = 30_000
+# The attack input (ADR 0125): a caster casts its basic spell, Vein Hook.
+attack = { spell = "vein_hook" }
+# The first sentence of the Identity section of docs/classes/bloodbinder.md.
+summary = "The Bloodbinder heals with its own life."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/bloodbinder.md (Identity, Resource, Gameplay loop, and
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in Phase 3 step f (slice 3, `checked`): every typed number is
+# the data's (`the_bloodbinder_guide_matches_its_data`).
+[guide]
+role = "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst."
+resource = "Blood 0–100, 20 at the start: +1 per 1% health paid, +1 per 2% lost to enemies, Vein Hook +8, a used-up Clotting Ward +10; −3 a second after 8 s without gain. Red Wellspring costs 40, Reclaim 30, Heartseize 25, Vessels 20."
+opener = "Kinbond the partner most likely to be focused (20% of each blow moves to you). Vein Hook and Thinned Blood the kill target from 30 m, Crimson Font under the partner as hits land; settle at 70–80% health with 30–50 Blood."
+burst = "Their push: Clotting Ward, Vital Offering, Red Wellspring at 40 Blood; Communion of Blood (8 s) splits a major burst; Opened Artery below 30% or Exchanged Hearts (one cooldown). Your push: Bloodless Swoon, Heartseize, Bursting Vessels."
+defensive = "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s, 2 charges) for a burst, Blood Tithe (6 s, costs in Blood) to heal without paying health; Quickened Pulse to cover."
+reset = "Blood decays after 8 s without gain, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up."
+strengths = [
+  "Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage",
+  "Strong throughput when it plays low (Bled Thin, up to +20% healing)",
+  "Two area peels for melee",
+  "A cleanse that also works on healing reduction",
+]
+weaknesses = [
+  "Steady pressure on it drains its health and its healing",
+  "Its cheap heals but Crimson Font cannot heal itself",
+  "Communion does nothing against spread area damage",
+  "No area damage; its offence costs Blood",
+]
+counterplay = [
+  "Pull the Kinbond pair over 40 m apart for 3 s, purge the bond, or kill the partner",
+  "Switch to it while it plays low: health is its mana",
+  "Under 25 Blood it has no stun, under 30 no instant self-heal",
+  "Interrupt Red Wellspring (locks its heals) or Bloodless Swoon (locks its damage and control)",
+]
+checked = true
+
+# Blood, 0–100, a round starts at 20 (docs/classes/bloodbinder.md). Its
+# gains from health lost are the Lifeprice passive's rules below; Vein Hook
+# and a used-up Clotting Ward give it in their effects. Decays by 3 a
+# second, but only after 8 s with no Blood gained (ADR 0108).
+[[resources]]
+id = "Blood"
+max = 100
+start = 20
+decay = { amount = 3, every_ms = 1_000, when = "NoGain", after_ms = 8_000 }
+gains = []
+
+# Lifeprice: health paid for the Bloodbinder's spells gives 1 Blood per 1%
+# of the pool; health lost to enemy blows (damage moved onto it by its
+# bonds included) 1 per 2% (decision 1, proposed, to confirm: the kit's
+# 1 per 1% made focusing it a Blood fountain); health Exchanged Hearts
+# takes 1 per 1%, at most 30 a swap. The rest of Lifeprice is the rules':
+# a health cost is checked as the cast starts and completes, is never
+# lethal and never damage (ADR 0108), and a health-cost heal never lands
+# on its caster (ADR 0113 amended).
+[[passives]]
+id = "lifeprice"
+name = "Lifeprice"
+icon_id = "lifeprice"
+effects = [
+  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["vital_offering", "crimson_font", "communion_of_blood", "clotting_ward", "opened_artery", "threadwalk", "quickened_pulse", "shoulder_the_wound"] } },
+  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnDamageTaken", amount = 1, every_percent = 2 } },
+  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["exchanged_hearts"], caps = [{ ability = "exchanged_hearts", max = 30 }] } },
+]
+
+# Bled Thin: healing done +1% for every 4% of its health missing, at most
+# +20% (at 20% health or less).
+[[passives]]
+id = "bled_thin"
+name = "Bled Thin"
+icon_id = "bled-thin"
+effects = [{ type = "HealingDone", missing_health = { every_percent = 4, percent = 1, max_percent = 20 } }]
+
+# Arterial Surge (the user's requests of 2026-12-21): every 10 s of the
+# world's clock, its next Vein Hook is instant and heals three times as
+# much. Its proc is the passive ability `arterial_surge` below.
+[[passives]]
+id = "arterial_surge_passive"
+name = "Arterial Surge"
+# A stand-in: a copy of Vein Hook's painted icon until one is painted.
+icon_id = "arterial-surge"
+effects = [{ type = "Proc", ability = "arterial_surge" }]
+
+# A caster: no weapon swings (its attack input casts Vein Hook).
+[auto_attack]
+weapon = "none"
+
+# ---- Healing & Throughput ------------------------------------------------
+
+# Efficient Heal / Builder: a 1.5 s cast for 6% health (1,800), healing an
+# ally (never itself) 16% (4,800).
+[[abilities]]
+id = "vital_offering"
+name = "Vital Offering"
+icon_id = "vital-offering"
+vfx_id = "vital-offering"
+tooltip = "Trade your own health for an ally's: heal an ally within {range} (never yourself) for {heal}. Costs {health_cost}, which becomes Blood."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+health_cost = 1_800
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Lifeblood"
+effects = [{ type = "Heal", amount = 4_800 }]
+
+# Efficient Heal / Builder (secondary: area heal): an instant pool for 5%
+# health (1,500): up to 3 allies standing in it, nearest the centre
+# first, heal 2.5% (750) a second for 6 s (15% in all). The Bloodbinder
+# is healed by it and takes a place like anyone (`heals_caster`, an
+# exception to Lifeprice: the user's request of 2026-12-21).
+[[abilities]]
+id = "crimson_font"
+name = "Crimson Font"
+icon_id = "crimson-font"
+vfx_id = "crimson-font"
+tooltip = "Open a pool of your blood at a point within {range} for {zone}: {area} are healed {zone_heal} {zone_each}, you included. Costs {health_cost}."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+health_cost = 1_500
+heals_caster = true
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Lifeblood"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+interval_ms = 1_000
+
+[[abilities.area.zone.rules]]
+when = "Tick"
+effects = [{ type = "Heal", amount = 750 }]
+
+# Big Heal: a 2.5 s cast for 40 Blood, 32% (9,600); it costs Blood, so it
+# may heal the Bloodbinder (decision 2: as written).
+[[abilities]]
+id = "red_wellspring"
+name = "Red Wellspring"
+icon_id = "red-wellspring"
+vfx_id = "red-wellspring"
+tooltip = "Call up a fountain of blood: heal a friend within {range}, yourself included, for {heal}. Costs {cost}."
+target_type = "Friendly"
+resource = "Blood"
+resource_cost = 40
+cast_time_ms = 2_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Lifeblood"
+effects = [{ type = "Heal", amount = 9_600 }]
+
+# Major Healing Cooldown (secondary: area heal, team utility): 10% health
+# (3,000). The Bloodbinder and up to 2 allies within 30 m in sight,
+# nearest first (3 in all, the Bloodbinder first): the allies heal 15%
+# (4,500; never the Bloodbinder, Lifeprice), and for 8 s every blow on a
+# linked unit is split evenly among the linked units within 40 m of it,
+# and the Bloodbinder's heals on one echo 40% to the others. None.
+[[abilities]]
+id = "communion_of_blood"
+name = "Communion of Blood"
+icon_id = "communion-of-blood"
+vfx_id = "communion-of-blood"
+tooltip = "Bind {area}, yourself included: your allies among them heal {heal}, and for {duration} ({dispel}) every blow on one of you is split evenly among those of you within {reach} of it, and your heals on one echo {echo} to the others (never a heal paid in health to you). Costs {health_cost}."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+health_cost = 3_000
+cast_time_ms = 0
+cooldown_ms = 150_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Lifeblood"
+dispel = "None"
+effects = [
+  { type = "Heal", amount = 4_500 },
+  { type = "Link", duration_ms = 8_000, share = true, echo_percent = 40, reach_mm = 40_000 },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 30_000 }
+affects = "Allies"
+max_targets = 3
+
+# Mini Healing Cooldown: 8% health (2,400): a shield of 20% (6,000) on a
+# friend, the Bloodbinder included (the user's request of 2026-12-21), for
+# 8 s; used up, it gives back 10 Blood. Magic.
+[[abilities]]
+id = "clotting_ward"
+name = "Clotting Ward"
+icon_id = "clotting-ward"
+vfx_id = "clotting-ward"
+tooltip = "Harden blood over a friend within {range}, yourself included: it absorbs {absorb} damage for {duration} ({dispel}). Used up completely, it gives you {depleted_gain} back. Costs {health_cost}."
+target_type = "Friendly"
+resource = "None"
+resource_cost = 0
+health_cost = 2_400
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Lifeblood"
+dispel = "Magic"
+
+[[abilities.effects]]
+type = "Shield"
+amount = 6_000
+duration_ms = 8_000
+on_depleted = { to = "Caster", effects = [{ type = "GainResource", resource = "Blood", amount = 10 }] }
+
+# Emergency Save: off the global cooldown, 18% health (5,400: 10% less
+# than 6,000), on an ally strictly below 30%: heals 52.5% (15,750: 50%
+# more than 10,500; both the user's request of 2026-12-21). It shares one cooldown with
+# Exchanged Hearts (decision 5, proposed, to confirm).
+[[abilities]]
+id = "opened_artery"
+name = "Opened Artery"
+icon_id = "opened-artery"
+vfx_id = "opened-artery"
+tooltip = "Open your own vein into an ally below {below} health within {range} (never yourself): heal them {heal} at once. Off the global cooldown. Costs {health_cost}."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+health_cost = 5_400
+cast_time_ms = 0
+cooldown_ms = 90_000
+gcd = "Off"
+range_mm = 30_000
+cast_while_moving = true
+school = "Lifeblood"
+shared_cooldown = { abilities = ["exchanged_hearts"], ms = 90_000 }
+conditions = [{ type = "TargetHealthBelow", percent = 30 }]
+effects = [{ type = "Heal", amount = 15_750 }]
+
+# Damage (Filler) and the basic spell: a 1.5 s cast, 2,520 Blood damage
+# (8.4%: 40% more than 1,800, the user's request of 2026-12-21), healing
+# the Bloodbinder for half of what it deals, or one and a half times it
+# while Arterial Surge empowers it (three times the heal); 8 Blood.
+[[abilities]]
+id = "vein_hook"
+name = "Vein Hook"
+icon_id = "vein-hook"
+vfx_id = "vein-hook"
+tooltip = "Sink a barbed hook of blood into an enemy within {range} for {else} Blood damage, healing you for half of what it deals (three times as much, and instant, with Arterial Surge). Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Blood"
+effects = [
+  { type = "Conditional", condition = { type = "Empowered" }, then = [{ type = "Damage", amount = 2_520, categories = ["Blood"], leech_percent = 150 }], else = [{ type = "Damage", amount = 2_520, categories = ["Blood"], leech_percent = 50 }] },
+  { type = "GainResource", resource = "Blood", amount = 8 },
+]
+
+# Arterial Surge's proc (the passive `arterial_surge_passive` above, the
+# user's requests of 2026-12-21): every 10 s of the world's clock (an
+# `OnBeat`, whatever the Bloodbinder is doing, not a cooldown from its last
+# use) it gets a buff for 15 s that its next Vein Hook spends: that Vein
+# Hook is instant and heals three times as much (its `Empowered` branch).
+# Spent just before a beat, the next comes moments later; held, the beat
+# refreshes it. proposed, user to tune
+[[abilities]]
+id = "arterial_surge"
+name = "Arterial Surge"
+vfx_id = "arterial-surge"
+tooltip = "Every 10 seconds of the world's clock, your next Vein Hook within 15 seconds becomes instant, and it heals you three times as much."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Blood"
+passive = true
+dispel = "None"
+effects = [
+  { type = "Proc", on = "OnBeat", cooldown_ms = 10_000, effects = [{ type = "ModifyAbilities", duration_ms = 15_000, abilities = ["vein_hook"], instant = true, consume = true, dispel = "None" }] },
+]
+
+# Damage (Mini-Burst): 20 Blood, 12% (3,600) Blood damage, then a bleed of
+# 1% (300) a second for 6 s. Bleed.
+[[abilities]]
+id = "bursting_vessels"
+name = "Bursting Vessels"
+icon_id = "bursting-vessels"
+vfx_id = "bursting-vessels"
+tooltip = "Burst the veins of an enemy within {range}: {damage} {category} damage, then it bleeds {per_tick} {each} for {duration} ({total} in all; {dispel})."
+target_type = "Enemy"
+resource = "Blood"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Blood"
+dispel = "Bleed"
+effects = [
+  { type = "Damage", amount = 3_600, categories = ["Blood"] },
+  { type = "DamageOverTime", amount = 300, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Blood"] },
+]
+
+# ---- Crowd Control & Disruption -------------------------------------------
+
+# Interrupt: off the global cooldown and free (was 4% health, 1,200: every
+# interrupt costs nothing, the user's request of 2026-12-21), 25 m: the
+# stopped spell's school locked for 4 s.
+[[abilities]]
+id = "curdle"
+name = "Curdle"
+icon_id = "curdle"
+vfx_id = "curdle"
+tooltip = "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 24_000
+gcd = "Off"
+range_mm = 25_000
+cast_while_moving = true
+school = "Blood"
+effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
+
+# Hard Stun: 25 Blood, 20 m, 3 s (proposed, to confirm: was 4 s). Magic.
+[[abilities]]
+id = "heartseize"
+name = "Heartseize"
+icon_id = "heartseize"
+vfx_id = "heartseize"
+tooltip = "Grip the heart of an enemy within {range}: a {control} for {duration} ({dispel}). Costs {cost}."
+target_type = "Enemy"
+resource = "Blood"
+resource_cost = 25
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Blood"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
+
+# Long-Duration CC: a 1.7 s cast for 15 Blood, Incapacitate 6 s (was 7 s,
+# the user's request of 2026-12-21), broken as every incapacitate is
+# (direct damage at once, damage over time past its threshold); one
+# target at a time. Magic.
+[[abilities]]
+id = "bloodless_swoon"
+name = "Bloodless Swoon"
+icon_id = "bloodless-swoon"
+vfx_id = "bloodless-swoon"
+tooltip = "Drain the colour from an enemy's face within {range}: an {control} for {duration}; {breaks} ({dispel}). One target at a time."
+target_type = "Enemy"
+resource = "Blood"
+resource_cost = 15
+cast_time_ms = 1_700
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Blood"
+dispel = "Magic"
+one_target = true
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# Micro-CC (secondary: area crowd control): 10 Blood (was 10% health,
+# 3,000: crowd control costs Blood only, the user's request of
+# 2026-12-21, at Blood Tithe's rate of 1 Blood per 1%), up to 3
+# enemies within 7 m, nearest first, Incapacitate 3 s, a direct hit breaks
+# it (damage over time past 5% of health); each under its own diminishing returns, shared with Bloodless
+# Swoon. Magic.
+[[abilities]]
+id = "vertigo_bloom"
+name = "Vertigo Bloom"
+icon_id = "vertigo-bloom"
+vfx_id = "vertigo-bloom"
+tooltip = "Drop the blood pressure of {area}: an {control} for {duration}; {breaks} ({dispel}). Costs {cost}."
+target_type = "Self"
+resource = "Blood"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Blood"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 3_000 }]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 7_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Snare: 4 Blood (was 4% health, 1,200: crowd control costs Blood only,
+# the user's request of 2026-12-21), a 12 s cooldown (proposed, to
+# confirm: was none), 50% slower for 6 s. Magic.
+[[abilities]]
+id = "leaden_veins"
+name = "Leaden Veins"
+icon_id = "leaden-veins"
+vfx_id = "leaden-veins"
+tooltip = "Thicken the blood of an enemy within {range}: {percent} slower for {duration} ({dispel}). Costs {cost}."
+target_type = "Enemy"
+resource = "Blood"
+resource_cost = 4
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Blood"
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
+
+# Root (secondary: area crowd control): 15 Blood, a puddle at a point that
+# spreads for 1 s, then for 4 s roots each enemy who holds one of its 3
+# places for 3 s, once a cast (decision 6, `FirstEnter`). Magic.
+[[abilities]]
+id = "congealing_pool"
+name = "Congealing Pool"
+icon_id = "congealing-pool"
+vfx_id = "congealing-pool"
+tooltip = "Spill a puddle at a point within {range}. After {delay} it sets for {zone}: {area} are rooted as they first stand in it, each once a cast."
+target_type = "Ground"
+resource = "Blood"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Blood"
+dispel = "Magic"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 1_000
+warn_ms = 1_000
+
+[abilities.area.zone]
+duration_ms = 4_000
+
+[[abilities.area.zone.rules]]
+when = "FirstEnter"
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 3_000 }]
+
+# ---- Defensives & Anti-CC --------------------------------------------------
+
+# Blood Tithe (was Ichor Carapace; its 60% damage reduction removed and
+# renamed, the user's request of 2026-12-21): off the global cooldown, no
+# school, its own 180 s cooldown, 6 s: health costs paid in Blood, 1 Blood
+# per 1% (300 health). None.
+[[abilities]]
+id = "ichor_carapace"
+name = "Blood Tithe"
+icon_id = "ichor-carapace"
+vfx_id = "ichor-carapace"
+tooltip = "Tithe your blood for {duration} ({dispel}): pay your spells' health costs in Blood instead, {pay_rate}. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 180_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+dispel = "None"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 6_000, pay_health_in = { resource = "Blood", per_percent = 1 } },
+]
+
+# Minor Defensive: off the global cooldown, no school, 30% less damage
+# taken for 8 s, two charges (the user's request of 2026-12-21). Magic.
+[[abilities]]
+id = "coagulant_skin"
+name = "Coagulant Skin"
+icon_id = "coagulant-skin"
+vfx_id = "coagulant-skin"
+tooltip = "Thicken your skin into plates: take {percent} less damage for {duration} ({dispel}). Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+charges = 2
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+dispel = "Magic"
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
+
+# Self-Sustain: 30 Blood, instant, heals the Bloodbinder 3,780 (proposed,
+# to confirm: was 18%, 5,400).
+[[abilities]]
+id = "reclaim_the_spilled"
+name = "Reclaim the Spilled"
+icon_id = "reclaim-the-spilled"
+vfx_id = "reclaim-the-spilled"
+tooltip = "Draw spilled blood back into your body: heal yourself for {heal}. Costs {cost}."
+target_type = "Self"
+resource = "Blood"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Lifeblood"
+effects = [{ type = "Heal", amount = 3_780 }]
+
+# ---- Mobility & Positioning ------------------------------------------------
+
+# Gap Closer / Escape: off the global cooldown, no school, 5% health
+# (1,500): beside the Kinbond partner within 35 m in sight; refused
+# without a bond.
+[[abilities]]
+id = "threadwalk"
+name = "Threadwalk"
+icon_id = "threadwalk"
+vfx_id = "threadwalk"
+tooltip = "Travel along your Kinbond to appear {offset} beside your bonded ally within {range}. Needs a Kinbond. Off the global cooldown. Costs {health_cost}."
+target_type = "BondPartner"
+resource = "None"
+resource_cost = 0
+health_cost = 1_500
+cast_time_ms = 0
+cooldown_ms = 25_000
+gcd = "Off"
+range_mm = 35_000
+cast_while_moving = true
+school = "None"
+effects = [{ type = "Teleport", to = "BesideTarget", offset_mm = 1_500 }]
+
+# Sprint / Snare Immunity: off the global cooldown, no school, 6% health
+# (1,800): roots and slows removed, then for 4 s immune to them and 50%
+# faster. Magic.
+[[abilities]]
+id = "quickened_pulse"
+name = "Quickened Pulse"
+icon_id = "quickened-pulse"
+vfx_id = "quickened-pulse"
+tooltip = "Break your roots and slows and ignore new ones for {duration}, moving {percent} faster ({dispel}). Off the global cooldown. Costs {health_cost}."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+health_cost = 1_800
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "None"
+dispel = "Magic"
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 50, duration_ms = 4_000 },
+]
+
+# ---- Buffs, Debuffs & Team Utility -----------------------------------------
+
+# Healing Reduction (secondary: damage over time): 10 Blood, 12 s: a
+# bleed of 1% (300) a second (Bleed) and 30% less healing taken (None).
+[[abilities]]
+id = "thinned_blood"
+name = "Thinned Blood"
+icon_id = "thinned-blood"
+vfx_id = "thinned-blood"
+tooltip = "Thin the blood of an enemy within {range} for {duration}: it bleeds {per_tick} {category} damage {each} ({dispel.1}) and takes {percent} less healing ({dispel.2})."
+target_type = "Enemy"
+resource = "Blood"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Blood"
+dispel = "Bleed"
+effects = [
+  { type = "DamageOverTime", amount = 300, duration_ms = 12_000, tick_interval_ms = 1_000, categories = ["Blood"] },
+  { type = "HealingTaken", percent = -30, duration_ms = 12_000, dispel = "None" },
+]
+
+# Defensive Cleanse: 3% health (900), 8 s: up to 2 harmful non-control
+# effects (healing reductions included) move from the ally onto the
+# Bloodbinder at half their time left.
+[[abilities]]
+id = "shoulder_the_wound"
+name = "Shoulder the Wound"
+icon_id = "shoulder-the-wound"
+vfx_id = "shoulder-the-wound"
+tooltip = "Pull up to {cleanse_max} harmful effects that are not crowd control, healing reductions included, off an ally within {range} (never yourself) onto yourself, at {transfer} of their time left. Costs {health_cost}."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+health_cost = 900
+cast_time_ms = 0
+cooldown_ms = 8_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Lifeblood"
+effects = [{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_control = false, max = 2, transfer_percent = 50, include_healing_reduction = true }]
+
+# Teammate Peel (signature): free, 5 s, 30 m: a bond until it is cast on
+# another ally, either falls, the two stand over 40 m apart for 3 s, or a
+# purge takes it (decision 4: Magic, proposed, to confirm). 20% of every
+# blow on the ally moves to the Bloodbinder before the ally's reductions,
+# and overhealing flows both ways (never a health-cost heal back to the
+# Bloodbinder). Untimed, so it carries from the preparation phase.
+[[abilities]]
+id = "kinbond"
+name = "Kinbond"
+icon_id = "kinbond"
+vfx_id = "kinbond"
+tooltip = "Bind an ally within {range} with a blood bond (never yourself) until it breaks ({dispel}): {redirect} of every blow on them moves to you, and overhealing on either of you flows to the other (never a heal paid in health back to you). It breaks after {leash_time} more than {leash} apart, or when cast on another ally."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 5_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Lifeblood"
+dispel = "Magic"
+effects = [
+  { type = "Link", leash = { range_mm = 40_000, break_ms = 3_000 }, one_per_caster = true, redirect = { percent = 20, stage = "BeforeReductions", to = "Caster" }, overheal = true },
+]
+
+# Teammate Peel: off the global cooldown, free, 20 m in sight: the
+# Bloodbinder and the ally swap current health; Blood for what the
+# Bloodbinder loses, at most 30 (Lifeprice). Shares one cooldown with
+# Opened Artery (decision 5, proposed, to confirm).
+[[abilities]]
+id = "exchanged_hearts"
+name = "Exchanged Hearts"
+icon_id = "exchanged-hearts"
+vfx_id = "exchanged-hearts"
+tooltip = "Trade hearts with an ally within {range} (never yourself): you swap current health. Health you lose becomes Blood. Off the global cooldown."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 20_000
+cast_while_moving = true
+school = "Lifeblood"
+shared_cooldown = { abilities = ["opened_artery"], ms = 120_000 }
+effects = [{ type = "SwapHealth", mode = "Values" }]

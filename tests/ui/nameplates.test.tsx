@@ -13,6 +13,7 @@ import {
   nameplateScene,
 } from "../../web/src/state/session";
 import { input } from "../../web/src/runtime/commands";
+import { clearCastEndings, observeCastEnds } from "../../web/src/runtime/cast-endings";
 import { snapshot, teamSnapshot } from "./fixtures";
 
 beforeEach(() => {
@@ -49,7 +50,7 @@ it("marks the targeted plate at render rate, independently of focus and HUD deli
   expect(screen.queryByRole("button", { pressed: true })).toBeNull();
 });
 
-it("shows a small unit name with the health bar and targets/focuses without attacking or mouse look", () => {
+it("shows a small unit name with the health bar, targets on click and targets and attacks on right-click, never focusing or mouse look", () => {
   const { container } = render(<Nameplates />);
   const bar = screen.getByRole("button", { name: /Enemy Bot health 75\/100/ });
   expect(bar.textContent).toBe("Enemy Bot");
@@ -58,11 +59,11 @@ it("shows a small unit name with the health bar and targets/focuses without atta
   expect(container.querySelector(".nameplate-fill")).toBeTruthy();
   fireEvent.click(bar);
   expect(input.readInput()[3]).toBe(1);
+  // A right-click interacts (ADR 0146): an enemy is targeted and attacked.
   expect(fireEvent.contextMenu(bar)).toBe(false);
-  expect(focus.get()).toBe(snapshot().target.id);
-  expect(input.select).toBe(false);
+  expect(focus.get()).toBeNull();
   expect(input.looking).toBe(false);
-  expect(input.readInput()[2]).toBe(0);
+  expect(input.readInput().slice(2, 4)).toEqual([1, 1]);
 });
 
 it("labels friendly and enemy plates with their roster names, never the player", () => {
@@ -112,8 +113,6 @@ it("suppresses drag clicks and exclusive-mode interaction", () => {
   for (const patch of [
     { layout: true },
     { quick: true },
-    { panel: "menu" as const },
-    { panel: "settings" as const },
     { capture: { action: "menu", entry: 0 as const } },
   ]) {
     act(() =>
@@ -148,4 +147,203 @@ it("settings independently toggle each category using the saved profile configur
   fireEvent.click(screen.getByRole("checkbox", { name: "Enemy nameplates" }));
   expect(config().nameplates).toEqual({ friendly: false, enemy: false });
   expect(screen.queryByRole("button", { name: /Enemy Bot/ })).toBeNull();
+});
+
+it("renders an overhead cast bar while casting and a locked indicator when silenced", () => {
+  nameplateScene.set(
+    snapshot({
+      target: {
+        ...snapshot().target,
+        cast: { spell: "rift_bolt", remainingTicks: 22, totalTicks: 45 },
+      },
+      nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3 }],
+    }),
+  );
+  render(<Nameplates />);
+  const bar = screen.getByRole("button", { name: /Enemy Bot health 75\/100, casting Rift Bolt/ });
+  expect(bar.querySelector(".nameplate-cast-label")?.textContent).toBe("Rift Bolt");
+  expect(bar.querySelector(".nameplate-lockout")).toBeNull();
+  act(() =>
+    nameplateScene.set(
+      snapshot({
+        target: {
+          ...snapshot().target,
+          cast: null,
+          lockoutRemaining: 45,
+        },
+        nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3 }],
+      }),
+    ),
+  );
+  const lockedBar = screen.getByRole("button", { name: /Enemy Bot health 75\/100\./ });
+  expect(lockedBar.querySelector(".nameplate-cast")).toBeNull();
+  expect(lockedBar.querySelector(".nameplate-lockout")?.textContent).toBe("Locked");
+  // With the school of the longest lock (ADR 0107), it names it.
+  act(() =>
+    nameplateScene.set(
+      snapshot({
+        target: {
+          ...snapshot().target,
+          cast: null,
+          lockoutRemaining: 45,
+          lockoutSchool: "Alchemy",
+        },
+        nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3 }],
+      }),
+    ),
+  );
+  expect(
+    screen
+      .getByRole("button", { name: /Enemy Bot health 75\/100\./ })
+      .querySelector(".nameplate-lockout")?.textContent,
+  ).toBe("Alchemy locked");
+});
+
+it("shares the frames' health and cast reactions: hit trail, heal wave, low pulse, cast endings", () => {
+  clearCastEndings();
+  const plate = { tag: "Opponent1" as const, x: 0.4, y: 0.3 };
+  const scene = (target: Partial<ReturnType<typeof snapshot>["target"]>) =>
+    snapshot({ nameplates: [plate], target: { ...snapshot().target, ...target } });
+  act(() =>
+    nameplateScene.set(
+      scene({ health: 80, cast: { spell: "rift_bolt", remainingTicks: 9, totalTicks: 45 } }),
+    ),
+  );
+  const { container } = render(<Nameplates />);
+  const bar = () => container.querySelector<HTMLElement>("button.nameplate")!;
+  expect(bar().querySelector(".nameplate-fill .bar-spark")).toBeTruthy();
+  expect(bar().querySelector(".nameplate-cast .bar-spark")).toBeTruthy();
+
+  act(() => nameplateScene.set(scene({ health: 60, cast: null, lockoutRemaining: 30 })));
+  const trail = bar().querySelector<HTMLElement>(".health-trail")!;
+  expect([trail.style.left, trail.style.width]).toEqual(["60%", "20%"]);
+  act(() =>
+    observeCastEnds(
+      snapshot({
+        castEnds: [
+          { id: 1, unit: "practice-opponent", spell: "rift_bolt", outcome: "interrupted" },
+        ],
+      }),
+    ),
+  );
+  // The interrupt plays before the lockout label.
+  expect(bar().querySelector(".nameplate-cast.cast-ending.interrupted")?.textContent).toBe(
+    "Interrupted",
+  );
+  expect(bar().querySelector(".nameplate-lockout")).toBeNull();
+  act(() => clearCastEndings());
+  expect(bar().querySelector(".nameplate-lockout")).toBeTruthy();
+
+  act(() => nameplateScene.set(scene({ health: 20 })));
+  expect(bar().classList).toContain("low-health");
+  act(() => nameplateScene.set(scene({ health: 50 })));
+  expect(bar().classList).toContain("healing");
+  expect(bar().classList).not.toContain("low-health");
+  expect(bar().querySelector(".health-heal-wave")).toBeTruthy();
+});
+
+it("applies the nameplate settings: scale, colours, stacking and the target's marks", () => {
+  const plates = [
+    { tag: "Opponent1" as const, x: 0.5, y: 0.5 },
+    { tag: "Opponent2" as const, x: 0.502, y: 0.499 },
+    { tag: "Team1" as const, x: 0.1, y: 0.5 },
+  ];
+  engine.set(teamSnapshot(3, 1));
+  nameplateScene.set({ ...teamSnapshot(3, 1), nameplates: plates });
+  render(
+    <>
+      <NameplateSettings />
+      <Nameplates />
+    </>,
+  );
+  const layer = document.querySelector<HTMLElement>(".nameplates")!;
+  const plate = (name: RegExp) => screen.getByRole("button", { name });
+  // Defaults: overlapping plates overlap, the orbiting light marks the target.
+  expect(plate(/Enemy Bot 2 health/).style.top).toBe("49.9%");
+  expect(layer.dataset.highlight).toBe("orbit");
+  fireEvent.change(screen.getByLabelText("Nameplate scale"), { target: { value: "1.3" } });
+  expect(layer.style.getPropertyValue("--plate-scale")).toBe("1.3");
+  fireEvent.change(screen.getByLabelText("Enemy bars"), { target: { value: "purple" } });
+  expect(layer.style.getPropertyValue("--plate-enemy")).toBe("var(--pal-arcane-4)");
+  fireEvent.change(screen.getByLabelText("Friendly bars"), { target: { value: "blue" } });
+  expect(layer.style.getPropertyValue("--plate-friendly")).toBe("var(--pal-sky-4)");
+  fireEvent.change(screen.getByLabelText("When nameplates overlap"), {
+    target: { value: "stack" },
+  });
+  expect(config().nameplateStyle.stacking).toBe("stack");
+  // The plate higher on screen moves up out of the lower one's way; the
+  // friendly plate far to the side stays.
+  expect(plate(/Enemy Bot health/).style.top).toBe("50%");
+  expect(plate(/Enemy Bot 2 health/).style.top).toMatch(/^calc\(49\.9% - \d+(\.\d+)?px\)$/);
+  expect(plate(/Teammate 1 health/).style.top).toBe("50%");
+  fireEvent.change(screen.getByLabelText("Target highlight"), { target: { value: "glow" } });
+  expect(layer.dataset.highlight).toBe("glow");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Enlarge the target's nameplate" }));
+  expect(layer.classList.contains("enlarge-target")).toBe(true);
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: "Fade other nameplates while you have a target" }),
+  );
+  expect(layer.classList.contains("fade-others")).toBe(true);
+  // Without a target, nothing fades.
+  act(() => nameplateScene.set({ ...teamSnapshot(3, null), nameplates: plates }));
+  expect(layer.classList.contains("fade-others")).toBe(false);
+});
+
+it("puts names with titles over heads: on plates, alone without one, and the player's own when chosen (ADR 0151)", () => {
+  const state = teamSnapshot(3);
+  const titled = {
+    ...state,
+    roster: state.roster?.map((unit) =>
+      unit.tag === "Team1"
+        ? { ...unit, name: "Wren", title: { name: "the Steady", position: "suffix" as const } }
+        : unit.tag === "Opponent2"
+          ? { ...unit, name: "Ash", title: { name: "Arena Veteran", position: "prefix" as const } }
+          : unit,
+    ),
+  };
+  nameplateScene.set({
+    ...titled,
+    nameplates: [
+      { tag: "Team1", x: 0.3, y: 0.4 },
+      { tag: "Opponent2", x: 0.5, y: 0.4 },
+    ],
+    ownPlate: { x: 0.45, y: 0.6 },
+  });
+  const { container } = render(
+    <>
+      <Nameplates />
+      <NameplateSettings />
+    </>,
+  );
+  // On each plate, centred in its side's colour, with the title in place.
+  expect(container.querySelector(".nameplate.friendly .head-name")?.textContent).toBe(
+    "Wren the Steady",
+  );
+  expect(container.querySelector(".nameplate.enemy .head-name")?.textContent).toBe(
+    "Arena Veteran Ash",
+  );
+  // The player's own is off by default.
+  expect(container.querySelector(".nameplates > .head-name")).toBeNull();
+  act(() => {
+    fireEvent.click(screen.getByRole("checkbox", { name: /show my own name/i }));
+  });
+  expect(config().unitNames.own).toBe(true);
+  // A player's own name is a friendly player's: light blue (2026-12-22).
+  const own = container.querySelector(".nameplates > .head-name.player") as HTMLElement;
+  expect(own.textContent).toBe(titled.player.name);
+  expect(own.style.left).toBe("45%");
+  // Without enemy plates, the enemy's name stands alone where its plate
+  // would be; others' names can be turned off.
+  act(() => {
+    fireEvent.click(screen.getByRole("checkbox", { name: "Enemy nameplates" }));
+  });
+  expect(container.querySelector(".nameplates > .head-name.enemy")?.textContent).toBe(
+    "Arena Veteran Ash",
+  );
+  act(() => {
+    fireEvent.click(screen.getByRole("checkbox", { name: /other characters' names/i }));
+  });
+  expect(container.querySelector(".nameplates > .head-name.enemy")).toBeNull();
+  // The friendly plate keeps its own plain name.
+  expect(container.querySelector(".nameplate.friendly .nameplate-name")?.textContent).toBe("Wren");
 });

@@ -1,0 +1,257 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Necromancer's tooltips > fill every ability of its kit from the data 1`] = `
+{
+  "Ashen Flight": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 25 s",
+      "Range: Self",
+      "School: Necromancy",
+    ],
+    "text": "Become a cloud of grave ash and drift 14 m the way you are moving over 0.5 seconds, untargetable on the way. Usable while rooted, and frees you of roots.",
+  },
+  "Break Free": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: None",
+    ],
+    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+  },
+  "Carrion Bloom": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 30 s",
+      "Range: 40 m",
+      "School: Necromancy",
+      "Area: Up to 3 enemies within 5 m of your Ghoul",
+    ],
+    "text": "Your Ghoul nearest an enemy within 40 m swells and, after 0.5 seconds, bursts for 3,000 Shadow damage to up to 3 enemies within 5 m of your Ghoul. The Ghoul is spent; one killed while it swells does not burst. Builds 10 Suffering for each enemy hit.",
+  },
+  "Choir of the Unburied": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Shadow",
+      "Area: Up to 3 enemies within 8 m of you",
+      "Dispel: Magic",
+      "Diminishing returns: Fear",
+    ],
+    "text": "Raise a wail of the unburied: up to 3 enemies within 8 m of you are feared for 3 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 5%) (Magic).",
+  },
+  "Clutching Dead": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: 30 m",
+      "School: Necromancy",
+      "Dispel: Magic",
+      "Diminishing returns: Stun",
+    ],
+    "text": "Hands erupt beneath an enemy within 30 m and stun it for 2.5 seconds, or 3 seconds if one of your Ghouls stands within 5 m of it; that Ghoul grapples instead of clawing. Damage never breaks it.",
+  },
+  "Dread Visitation": {
+    "facts": [
+      "Cost: 15 Suffering",
+      "Cast: 1.8 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Shadow",
+      "Dispel: Magic",
+      "Diminishing returns: Fear",
+    ],
+    "text": "Send a faceless visitor to an enemy within 30 m: it is feared for 6 seconds and runs from you; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 5%). Your Ghouls leave it alone (Magic).",
+  },
+  "Funeral March": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 45 s",
+      "Range: Self",
+      "School: Necromancy",
+      "Dispel: Magic",
+    ],
+    "text": "Lead a quick procession: frees you of roots and slows, then for 4 seconds you move 40% faster and are immune to roots and slows. Your Ghouls march with you. Off the global cooldown (Magic).",
+  },
+  "Grave Wardens": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: 40 m",
+      "School: Necromancy",
+      "Dispel: Magic",
+    ],
+    "text": "Send up to 2 of your Ghouls to guard an ally within 40 m for 8 seconds: they take 40% of every blow on it between them and still claw enemies in reach (Magic). With no Ghoul, one rises beside the ally first. Off the global cooldown.",
+  },
+  "Gravemire": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: 35 m",
+      "School: Shadow",
+      "Area: Up to 3 enemies within 7 m of the point",
+      "Dispel: Magic",
+      "Diminishing returns: Root",
+    ],
+    "text": "Ground target, radius 7 m. Grasping hands rise around a point within 35 m. After 1 second, up to 3 enemies within 7 m of the point are rooted for 2 seconds; then the ground stays a mire for 4 seconds, slowing up to 3 enemies in it by 50% (Magic).",
+  },
+  "Gravetide": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 2 min",
+      "Range: Self",
+      "School: Necromancy",
+      "Dispel: Magic",
+    ],
+    "text": "Raise 2 Ghouls at your side at no Soul cost. For 15 seconds, your Shadow damage is raised by 20%, you may hold 2 more Ghouls, and every Soulwither pulse tears out a Soul. An ash crown marks it (Magic). Off the global cooldown.",
+  },
+  "Hollow Brand": {
+    "facts": [
+      "Cost: 15 Suffering",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Shadow",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Burn a hollow brand into an enemy within 30 m: it receives 30% less healing for 10 seconds. Each of your Ghouls' claws on it starts the brand over (undispellable).",
+  },
+  "Hush of the Grave": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 24 s",
+      "Range: 30 m",
+      "School: Shadow",
+    ],
+    "text": "Press a grave's silence on an enemy within 30 m: interrupts its cast and locks out that spell's school for 4 seconds. Off the global cooldown.",
+  },
+  "Ossuary Mantle": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 1 min",
+      "Range: Self",
+      "School: Necromancy",
+      "Dispel: Magic",
+    ],
+    "text": "Dissolve up to 3 of your nearest Ghouls into bone plates: an absorb shield of 3,000 plus 2,400 per summon consumed, up to 7,200 more, for 12 seconds (Magic).",
+  },
+  "Pallid Bolt": {
+    "facts": [
+      "Cost: None",
+      "Cast: 1.5 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Shadow",
+    ],
+    "text": "Loose a bone-white shard at an enemy within 30 m for 2,100 Shadow damage. Builds 15 Suffering.",
+  },
+  "Reaper's Crescent": {
+    "facts": [
+      "Cost: 30 Suffering",
+      "Cast: Instant",
+      "Cooldown: 15 s",
+      "Range: Self",
+      "School: Necromancy",
+      "Area: Up to 3 enemies in a 90° cone 10 m long in front of you",
+    ],
+    "text": "Sweep a spectral scythe through up to 3 enemies in a 90° cone 10 m long in front of you for 2,400 Shadow damage each, then raise a Ghoul beside each enemy hit, at least 2 if any is hit, each for 1 Soul; one you cannot pay for does not rise. A Ghoul lasts 20 seconds.",
+  },
+  "Rend the Ward": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 12 s",
+      "Range: 30 m",
+      "School: Shadow",
+    ],
+    "text": "Tear at an enemy's wards within 30 m: removes 1 Magic shield, heal over time or buff, in that order, at random. Tears out a Soul if it removes something.",
+  },
+  "Requiem Spike": {
+    "facts": [
+      "Cost: 40 Suffering",
+      "Cast: 2 s",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Shadow",
+    ],
+    "text": "Drive a black-iron spike into an enemy for 4,800 Shadow damage, or 6,000 if it bears your Soulwither.",
+  },
+  "Sealed Phylactery": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 3 min",
+      "Range: Self",
+      "School: Necromancy",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Retreat into your phylactery for up to 5 seconds: immune to damage and new harmful effects, but you cannot move, cast or attack. Your Ghouls keep fighting. Usable while stunned; press it again to end it. Off the global cooldown (undispellable).",
+  },
+  "Soulwither": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Shadow",
+      "Dispel: Curse",
+    ],
+    "text": "Rot an enemy's soul: 750 Shadow damage every 2 seconds for 12 seconds (4,500 in all; Curse). Every second pulse tears out a Soul, every pulse during Gravetide. Builds 10 Suffering.",
+  },
+  "Stitch the Vessel": {
+    "facts": [
+      "Cost: 2 Souls",
+      "Cast: 1.5 s",
+      "Cooldown: 20 s",
+      "Range: Self",
+      "School: Necromancy",
+    ],
+    "text": "Sew your wounds shut with soul-thread: heals you for 4,800. Costs 2 Souls.",
+  },
+  "The Hollow Host": {
+    "facts": [
+      "Cost: None",
+      "Cast: Passive",
+      "Cooldown: None",
+      "Range: Self",
+      "School: Necromancy",
+    ],
+    "text": "Each claw of your Ghouls on an enemy bearing your Hollow Brand starts the brand over.",
+  },
+  "Unleash the Starved": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 40 s",
+      "Range: 40 m",
+      "School: Necromancy",
+      "Dispel: Curse",
+    ],
+    "text": "Every Ghoul you control turns on an enemy within 40 m for 6 seconds, clawing 50% faster, and the enemy takes 15% more Pet damage meanwhile (Curse). Needs a Ghoul. Off the global cooldown.",
+  },
+  "Weight of Years": {
+    "facts": [
+      "Cost: 5 Suffering",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 30 m",
+      "School: Shadow",
+      "Dispel: Curse",
+    ],
+    "text": "Chain the years to an enemy within 30 m: its movement speed is lowered by 50% for 8 seconds (Curse).",
+  },
+}
+`;

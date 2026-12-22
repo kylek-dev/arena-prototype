@@ -1,0 +1,130 @@
+/* Watch-only spectator HUD: side team columns and bottom camera bar (closed palette tokens only). */
+.spectator-hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.spectator-team {
+  position: fixed;
+  top: 72px;
+  display: grid;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.spectator-team.team-a {
+  left: 16px;
+}
+
+.spectator-team.team-b {
+  right: 16px;
+}
+
+.spectator-team-head {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: var(--radius-2);
+  background: color-mix(in srgb, var(--pal-night-2) 88%, transparent);
+  border: 1px solid var(--gray-7);
+}
+
+.spectator-team.team-a .spectator-team-head {
+  color: var(--pal-sky-6);
+}
+
+.spectator-team.team-b .spectator-team-head {
+  color: var(--pal-ember-5);
+  text-align: right;
+}
+
+.spectator-team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Room below each frame for its hanging cast bar, and a second resource's
+   trough, as in the opponent list. */
+.spectator-team-list .unit-frame {
+  margin-bottom: calc(33px + var(--second-room));
+}
+
+.spectator-unit-entry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: var(--cursor-game-set);
+  border-radius: var(--radius-3);
+}
+
+/* Like the player's own lists: the frame art's outline lights up. */
+.spectator-unit-entry:hover .unit-frame::after,
+.spectator-unit-entry:focus-visible .unit-frame::after {
+  filter: var(--frame-shadow) drop-shadow(0 0 3px var(--accent-9));
+}
+
+.spectator-unit-entry.following .unit-frame::after,
+.spectator-unit-entry[aria-pressed="true"] .unit-frame::after {
+  filter: var(--frame-shadow) drop-shadow(0 0 2px var(--pal-gold-4))
+    drop-shadow(0 0 6px color-mix(in srgb, var(--pal-gold-4) 60%, transparent));
+}
+
+.spectator-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--pal-night-2) 92%, transparent);
+  border: 1px solid var(--gray-7);
+  border-radius: var(--radius-4);
+  box-shadow: var(--shadow-5);
+}
+
+.spectator-bar-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.spectator-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-2);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--pal-sky-1);
+  color: var(--pal-sky-6);
+  border: 1px solid var(--pal-sky-3);
+}
+
+.spectator-view-label {
+  font-size: 13px;
+  color: var(--pal-night-12);
+}
+
+.spectator-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.spectator-bar-hint {
+  font-size: 11px;
+  color: var(--gray-11);
+  text-align: center;
+}

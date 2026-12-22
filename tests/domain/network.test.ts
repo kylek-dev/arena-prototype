@@ -1,10 +1,17 @@
+import protocolSource from "../../crates/arena-protocol/src/lib.rs?raw";
 import { describe, expect, it } from "vitest";
 import {
   backoffMs,
   encodeHello,
+  encodeRestyle,
+  encodeSetClass,
+  encodeSetLook,
+  encodeSetStats,
   ERROR_CODES,
+  isCosmetics,
   isFinalError,
   isWelcome,
+  matchMessage,
   PROTOCOL_VERSION,
   serverError,
   parseJoinFragment,
@@ -15,9 +22,11 @@ import {
 import {
   createLink,
   installJoinLinks,
+  ownsLiveLook,
   takeJoinFragment,
   type LinkDeps,
 } from "../../web/src/runtime/network";
+import { STAT_RULES } from "../../web/src/generated/spells.js";
 
 const NOW = 1_800_000_000_000;
 const ticket: MatchTicket = {
@@ -137,6 +146,8 @@ describe("network match identity", () => {
   it("accepts only websocket servers, hex tickets and real expiry times", () => {
     expect(parseTicket(ticket)).toEqual(ticket);
     expect(parseTicket({ ...ticket, ticket: "AB01" })?.ticket).toBe("ab01");
+    // The widest ticket, with a display name, title and every glow worn.
+    expect(parseTicket({ ...ticket, ticket: "ab".repeat(1280) })).not.toBeNull();
     for (const bad of [
       null,
       { ...ticket, server: "http://example.test/play" },
@@ -144,7 +155,8 @@ describe("network match identity", () => {
       { ...ticket, ticket: "abc" },
       { ...ticket, ticket: "zz" },
       { ...ticket, ticket: "" },
-      { ...ticket, ticket: "ab".repeat(513) },
+      // Past arena-protocol's MAX_TICKET (1280 bytes, protocol 51).
+      { ...ticket, ticket: "ab".repeat(1281) },
       { ...ticket, expires: 1.5 },
       { ...ticket, expires: "soon" },
     ])
@@ -172,10 +184,16 @@ describe("network match identity", () => {
     expect(
       parseStatus(status({ phase: "closed", error: "MatchOver", rttMs: null })),
     ).not.toBeNull();
+    // A hub world's player sits past its eight practice posts: its status,
+    // and with it the latency, is read (the user's report of 2026-12-16).
+    expect(parseStatus(status({ seat: 8, rttMs: 12.5 }))?.rttMs).toBe(12.5);
+    expect(parseStatus(status({ seat: 63 }))).not.toBeNull();
     for (const bad of [
       null,
       status({ phase: "lost" }),
-      status({ seat: 6 }),
+      status({ seat: 64 }),
+      status({ seat: -1 }),
+      status({ seat: 1.5 }),
       status({ rttMs: Number.NaN }),
       status({ underruns: -1 }),
       status({ mapDiffers: "no" }),
@@ -188,17 +206,196 @@ describe("network match identity", () => {
     ])
       expect(parseStatus(bad)).toBeNull();
   });
+
+  it("includes the last match outcome on MatchOver banners without affecting other endings", () => {
+    const ended = { phase: "ended" as const, attempt: 0, ended: "MatchOver", status: null };
+    expect(matchMessage(ended, false, null, null)).toEqual({
+      text: "The match is over.",
+      tone: "info",
+      action: { kind: "dismiss", label: "Dismiss" },
+    });
+    expect(matchMessage(ended, false, null, "time_limit_draw")).toEqual({
+      text: "Time's up · draw · The match is over.",
+      tone: "warning",
+      action: { kind: "dismiss", label: "Dismiss" },
+    });
+    expect(matchMessage(ended, false, null, "won")).toEqual({
+      text: "Victory · The match is over.",
+      tone: "info",
+      action: { kind: "dismiss", label: "Dismiss" },
+    });
+    expect(matchMessage({ ...ended, ended: "Replaced" }, true, null, "time_limit_draw")).toEqual({
+      text: "This seat is now playing in another tab or window.",
+      tone: "info",
+      action: { kind: "rejoin", label: "Play here" },
+    });
+    expect(
+      matchMessage({ ...ended, ended: "Replaced", spectator: true }, true, null, null),
+    ).toEqual({
+      text: "This spectator view is now open in another tab or window.",
+      tone: "info",
+      action: { kind: "rejoin", label: "Watch here" },
+    });
+    expect(
+      matchMessage({ ...ended, ended: "MatchFull", spectator: true }, false, null, null),
+    ).toEqual({
+      text: "Spectator slots are full.",
+      tone: "info",
+      action: { kind: "dismiss", label: "Dismiss" },
+    });
+  });
 });
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 1, ticket: [0xab, 0xcd] } == [0, 1, 2, 0xab, 0xcd]
-    expect([...encodeHello("abcd")]).toEqual([0, 1, 2, 0xab, 0xcd]);
-    expect(PROTOCOL_VERSION).toBe(1);
+    // arena-protocol: Hello { protocol: 57, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 57, 2, 0xab, 0xcd, 0, 0, 0]);
+    // Hello.class (ADR 0128): Some, then the class's wire index.
+    expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([
+      0, 57, 2, 0xab, 0xcd, 0, 1, 1, 0,
+    ]);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 57, 2, 0xab, 0xcd, 0, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(57);
+    // The Rust constant and this one move together: a bump on one side
+    // alone sent every page to offline practice (2026-12-21).
+    expect(protocolSource).toContain(`pub const PROTOCOL_VERSION: u16 = ${PROTOCOL_VERSION};`);
     // Lengths and versions past 127 use more varint bytes.
     const long = encodeHello("00".repeat(300), 300);
     expect([...long.slice(0, 5)]).toEqual([0, 0xac, 0x02, 0xac, 0x02]);
-    expect(long.length).toBe(5 + 300);
+    expect(long.length).toBe(5 + 300 + 3);
+    expect(long[long.length - 1]).toBe(0);
+
+    // Golden frame with WireAppearance matching arena-protocol::tests::the_wire_layout_is_pinned.
+    const withLook = encodeHello("abcd", {
+      version: 1,
+      ancestry: "elf",
+      body: "male",
+      skinTone: "fair",
+      hairColor: "black",
+      facialHairColor: "grey",
+      eyes: "blue",
+      build: 0.5,
+      groups: { hair: "Hair_Long" },
+      variants: { Ranger: "green" },
+    });
+    const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
+    expect([...withLook]).toEqual([
+      0,
+      57,
+      2,
+      0xab,
+      0xcd,
+      1,
+      3,
+      ...ascii("elf"),
+      4,
+      ...ascii("male"),
+      4,
+      ...ascii("fair"),
+      5,
+      ...ascii("black"),
+      4,
+      ...ascii("grey"),
+      4,
+      ...ascii("blue"),
+      50,
+      1,
+      4,
+      ...ascii("hair"),
+      9,
+      ...ascii("Hair_Long"),
+      1,
+      6,
+      ...ascii("Ranger"),
+      5,
+      ...ascii("green"),
+      0,
+      0,
+    ]);
+
+    // Malformed identifiers in appearance safely omit appearance rather than sending invalid wire frames.
+    expect([
+      ...encodeHello("abcd", {
+        version: 1,
+        ancestry: "../secret",
+        body: "male",
+        skinTone: "fair",
+        hairColor: "black",
+        facialHairColor: "black",
+        eyes: "blue",
+        build: 0,
+        groups: {},
+        variants: {},
+      }),
+    ]).toEqual([0, 57, 2, 0xab, 0xcd, 0, 0, 0]);
+  });
+
+  it("encodes stat points in Hello and as SetStats (protocol 56, ADR 0165)", () => {
+    const build = { castSpeed: 5, crit: 20, defense: 1, ruin: 3 };
+    // After the class: an option, then cast speed, crit, defense and Ruin.
+    expect([...encodeHello("abcd", null, undefined, 1, build)]).toEqual([
+      0, 57, 2, 0xab, 0xcd, 0, 1, 1, 1, 5, 20, 1, 3,
+    ]);
+    expect([...encodeHello("abcd", null, undefined, null, build)].slice(-6)).toEqual([
+      0, 1, 5, 20, 1, 3,
+    ]);
+    expect([...(encodeSetStats(build) ?? [])]).toEqual([6, 5, 20, 1, 3]);
+    // The server refuses a build over the budget as a malformed frame, so
+    // none is ever written.
+    for (const bad of [
+      { ...build, crit: STAT_RULES.points },
+      { ...build, crit: -1 },
+      { ...build, crit: 1.5 },
+    ]) {
+      expect(encodeSetStats(bad)).toBeNull();
+      expect([...encodeHello("abcd", null, undefined, null, bad)].at(-1)).toBe(0);
+    }
+  });
+
+  it("encodes Restyle as arena-protocol's golden frame (protocol 51)", () => {
+    // ClientMessage::Restyle { ticket }: variant 5, then the ticket's bytes.
+    expect([...(encodeRestyle("abcd") ?? [])]).toEqual([5, 2, 0xab, 0xcd]);
+    const widest = encodeRestyle("00".repeat(1280));
+    expect([...(widest ?? []).slice(0, 3)]).toEqual([5, 0x80, 0x0a]);
+    for (const bad of ["", "abc", "zz", "00".repeat(1281)]) expect(encodeRestyle(bad)).toBeNull();
+    // The limits move with arena-protocol's.
+    expect(protocolSource).toContain("pub const MAX_TICKET: usize = 1280;");
+    expect(protocolSource).toContain("pub const MAX_CLIENT_FRAME: usize = 2048;");
+  });
+
+  it("keeps the newest Cosmetics relay like the other per-seat relays", () => {
+    // ServerMessage::Cosmetics is variant 12 (protocol 51).
+    expect(isCosmetics(new Uint8Array([12, 2]))).toBe(true);
+    expect(isCosmetics(new Uint8Array([6, 2]))).toBe(false);
+    expect(isCosmetics(new Uint8Array([]))).toBe(false);
+  });
+
+  it("encodes SetClass as arena-protocol's golden frame (ADR 0128)", () => {
+    // ClientMessage::SetClass { class }: variant 3, the class's wire index.
+    expect([...(encodeSetClass(1) ?? [])]).toEqual([3, 1]);
+    expect([...(encodeSetClass(0) ?? [])]).toEqual([3, 0]);
+    for (const bad of [-1, 1.5, 256, Number.NaN]) expect(encodeSetClass(bad)).toBeNull();
+  });
+
+  it("encodes SetLook as arena-protocol's golden frame (protocol 46)", () => {
+    // ClientMessage::SetLook { appearance }: variant 4, then the look's
+    // bytes exactly as in Hello (after its Some, before its class).
+    const look = {
+      version: 1 as const,
+      ancestry: "elf",
+      body: "male",
+      skinTone: "fair",
+      hairColor: "black",
+      facialHairColor: "grey",
+      eyes: "blue",
+      build: 0.5,
+      groups: { hair: "Hair_Long" },
+      variants: { Ranger: "green" },
+    };
+    const hello = encodeHello("abcd", look);
+    expect([...(encodeSetLook(look) ?? [])]).toEqual([4, ...hello.slice(6, -2)]);
+    // A look that does not encode is never sent.
+    expect(encodeSetLook({ ...look, body: "../secret" })).toBeNull();
   });
 
   it("reads Error frames with arena-protocol's code order and nothing else", () => {
@@ -212,6 +409,7 @@ describe("protocol corners the runtime speaks itself", () => {
       "HelloTimeout",
       "ServerShutdown",
       "Replaced",
+      "ClassNotOffered",
     ]);
     expect(serverError(new Uint8Array([3, 99]))).toBeNull();
     expect(serverError(new Uint8Array([1, 3]))).toBeNull();
@@ -222,6 +420,188 @@ describe("protocol corners the runtime speaks itself", () => {
 });
 
 describe("network link", () => {
+  it("tells a hub world the chosen class in Hello and on each change, never a match", () => {
+    const sockets: FakeSocket[] = [];
+    let chosen: number | null = 1;
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: () => 0,
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      playClass: () => chosen,
+    });
+    link.join({ ...ticket, world: true });
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", null, undefined, 1)]);
+    chosen = 0;
+    link.classChanged();
+    expect(sockets[0].sent.at(-1)).toEqual(new Uint8Array([3, 0]));
+    // No class known: nothing is sent.
+    chosen = null;
+    link.classChanged();
+    expect(sockets[0].sent).toHaveLength(2);
+
+    // A match plays the class its ticket names: it is never told.
+    chosen = 1;
+    link.join(ticket);
+    sockets[1].open();
+    link.classChanged();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
+  });
+
+  it("tells a hub world the stat points in Hello, after each class and on each change, never a match", () => {
+    const sockets: FakeSocket[] = [];
+    let chosen = 1;
+    let build = { castSpeed: 30, crit: 0, defense: 0, ruin: 0 };
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: () => 0,
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      playClass: () => chosen,
+      stats: () => build,
+    });
+    link.join({ ...ticket, world: true });
+    // Nothing goes out before the socket opens.
+    link.statsChanged();
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", null, undefined, 1, build)]);
+    build = { castSpeed: 0, crit: 10, defense: 15, ruin: 5 };
+    link.statsChanged();
+    expect(sockets[0].sent.slice(1)).toEqual([new Uint8Array([6, 0, 10, 15, 5])]);
+    // The class first, then the points it plays with.
+    chosen = 0;
+    build = { castSpeed: 1, crit: 2, defense: 3, ruin: 4 };
+    link.classChanged();
+    expect(sockets[0].sent.slice(2)).toEqual([
+      new Uint8Array([3, 0]),
+      new Uint8Array([6, 1, 2, 3, 4]),
+    ]);
+
+    // A match plays what its ticket names: it is never told.
+    link.join(ticket);
+    sockets[1].open();
+    link.classChanged();
+    link.statsChanged();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01")]);
+  });
+
+  it("hands a hub world the door's restyle ticket at once and greets it with that ticket after (ADR 0151)", () => {
+    const sockets: FakeSocket[] = [];
+    const timers: (() => void)[] = [];
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: (run) => timers.push(run),
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+    });
+    link.join({ ...ticket, world: true });
+    sockets[0].open();
+    link.restyle("cd02");
+    expect(sockets[0].sent.at(-1)).toEqual(encodeRestyle("cd02"));
+    // Nonsense is never sent.
+    link.restyle("zz");
+    expect(sockets[0].sent).toHaveLength(2);
+    // A reconnect presents the newest ticket.
+    sockets[0].drop();
+    timers.shift()?.();
+    sockets[1].open();
+    expect(sockets[1].sent).toEqual([encodeHello("cd02")]);
+    // A match keeps what it locked at join.
+    link.join(ticket);
+    sockets[2].open();
+    link.restyle("ef03");
+    expect(sockets[2].sent).toEqual([encodeHello("ab01")]);
+  });
+
+  it("tells a hub world each look change and greets it with the current look, never a match", () => {
+    const sockets: FakeSocket[] = [];
+    const timers: (() => void)[] = [];
+    const base = {
+      version: 1 as const,
+      ancestry: "human",
+      body: "male",
+      skinTone: "fair",
+      hairColor: "black",
+      facialHairColor: "black",
+      eyes: "brown",
+      build: 0.5,
+      groups: { hair: "Short" },
+      variants: {},
+    };
+    let look = base;
+    const link = createLink({
+      createSocket: (url) => {
+        const socket = new FakeSocket(url);
+        sockets.push(socket);
+        return socket;
+      },
+      now: () => NOW,
+      setTimer: (run) => timers.push(run),
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      appearance: () => look,
+    });
+    link.join({ ...ticket, world: true });
+    expect(ownsLiveLook(link.state.get())).toBe(true);
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", base)]);
+    // The same look again is not sent; a new one is, as SetLook.
+    link.lookChanged();
+    expect(sockets[0].sent).toHaveLength(1);
+    const female = { ...base, body: "female" };
+    look = female;
+    link.lookChanged();
+    expect(sockets[0].sent.at(-1)).toEqual(encodeSetLook(female));
+    link.lookChanged();
+    expect(sockets[0].sent).toHaveLength(2);
+    // A reconnect greets the world with the look as it is now.
+    const red = { ...female, hairColor: "red", facialHairColor: "red" };
+    look = red;
+    sockets[0].drop();
+    timers.shift()?.();
+    sockets[1].open();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01", red)]);
+    link.lookChanged();
+    expect(sockets[1].sent).toHaveLength(1);
+
+    // A match keeps the look locked at join: never told of a change.
+    link.join(ticket);
+    expect(ownsLiveLook(link.state.get())).toBe(false);
+    sockets[2].open();
+    look = base;
+    link.lookChanged();
+    expect(sockets[2].sent).toEqual([encodeHello("ab01", red)]);
+    // Nor is a watcher of a world.
+    link.join({ ...ticket, world: true, spectator: true });
+    expect(ownsLiveLook(link.state.get())).toBe(false);
+    sockets[3].open();
+    look = female;
+    link.lookChanged();
+    expect(sockets[3].sent).toEqual([encodeHello("ab01")]);
+    link.leave();
+    expect(ownsLiveLook(link.state.get())).toBe(false);
+  });
+
   it("greets each socket itself and hands the engine its frames by generation", () => {
     const { link, latest } = harness();
     expect(link.read()).toEqual([]);
@@ -240,6 +620,65 @@ describe("network link", () => {
     link.send(new Uint8Array([9]));
     expect(latest().sent.at(-1)).toEqual(new Uint8Array([9]));
     expect(link.state.get().phase).toBe("open");
+  });
+
+  it("locks the saved character appearance on join and sends it in Hello across reconnects", () => {
+    const looks: {
+      current: {
+        version: 1;
+        ancestry: string;
+        body: string;
+        skinTone: string;
+        hairColor: string;
+        facialHairColor: string;
+        eyes: string;
+        build: number;
+        groups: Record<string, string>;
+        variants: Record<string, string>;
+      };
+    } = {
+      current: {
+        version: 1,
+        ancestry: "elf",
+        body: "male",
+        skinTone: "fair",
+        hairColor: "black",
+        facialHairColor: "black",
+        eyes: "blue",
+        build: 0.5,
+        groups: { hair: "Hair_Long" },
+        variants: { Ranger: "green" },
+      },
+    };
+    const sockets: FakeSocket[] = [];
+    const timers: { run: () => void; ms: number; id: number }[] = [];
+    const link = createLink({
+      createSocket: (url) => {
+        const s = new FakeSocket(url);
+        sockets.push(s);
+        return s;
+      },
+      now: () => NOW,
+      setTimer: (run, ms) => {
+        const id = timers.length + 1;
+        timers.push({ run, ms, id });
+        return id;
+      },
+      clearTimer: () => {},
+      tab: memory(),
+      device: memory(),
+      appearance: () => looks.current,
+    });
+    const initialLook = looks.current;
+    link.join(ticket);
+    sockets[0].open();
+    expect(sockets[0].sent).toEqual([encodeHello("ab01", initialLook)]);
+    // Changing the local appearance mid-match does not alter the locked look sent on reconnect.
+    looks.current = { ...initialLook, body: "female", hairColor: "auburn" };
+    sockets[0].drop();
+    timers.shift()?.run();
+    sockets[1].open();
+    expect(sockets[1].sent).toEqual([encodeHello("ab01", initialLook)]);
   });
 
   it("reconnects with backoff until a socket opens, then joins as a new generation", () => {
@@ -314,13 +753,28 @@ describe("network link", () => {
     link.join(ticket);
     latest().open();
     latest().receive([0, 1, 1]);
+    latest().receive([4, 2, 0, 0]);
+    latest().receive([4, 2, 1, 1]); // Replaces older queued Appearances.
     for (let index = 0; index < 600; index += 1) latest().receive([1, index & 0xff]);
     const [generation, ...frames] = link.read() as [number, ...Uint8Array[]];
     expect(generation).toBe(1);
     expect(frames).toHaveLength(512);
     expect([...frames[0]]).toEqual([0, 1, 1]);
-    expect([...frames[1]]).toEqual([1, 89]);
+    expect([...frames[1]]).toEqual([4, 2, 1, 1]);
+    expect([...frames[2]]).toEqual([1, 90]);
     expect([...frames[511]]).toEqual([1, 599 & 0xff]);
+  });
+
+  it("keeps the spent free casts a rejoin is told of once when the backlog overflows", () => {
+    const { link, latest } = harness();
+    link.join(ticket);
+    latest().open();
+    latest().receive([0, 1, 1]);
+    latest().receive([11, 1, 5, 2, 30]);
+    for (let index = 0; index < 600; index += 1) latest().receive([1, index & 0xff]);
+    const [, ...frames] = link.read() as [number, ...Uint8Array[]];
+    expect(frames).toHaveLength(512);
+    expect([...frames[1]]).toEqual([11, 1, 5, 2, 30]);
   });
 
   it("stops retrying when the ticket expires", () => {

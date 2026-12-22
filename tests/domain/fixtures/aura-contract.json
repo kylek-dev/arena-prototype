@@ -1,0 +1,58 @@
+[
+  {
+    "spell": "hollow_rend",
+    "kind": "damageOverTime",
+    "control": null,
+    "debuff": true,
+    "remainingTicks": 300,
+    "durationTicks": 360,
+    "amount": 0,
+    "caster": "Player",
+    "dispel": "Magic"
+  },
+  {
+    "spell": "test_kinbond",
+    "kind": "link",
+    "control": null,
+    "debuff": false,
+    "remainingTicks": 90,
+    "durationTicks": 37800,
+    "amount": 0,
+    "caster": "Opponent1",
+    "dispel": "None",
+    "untimed": true
+  },
+  {
+    "spell": "test_haul",
+    "kind": "control",
+    "control": "root",
+    "debuff": true,
+    "remainingTicks": 40,
+    "durationTicks": 40,
+    "amount": 0,
+    "caster": "Player",
+    "dispel": "None"
+  },
+  {
+    "spell": "hiltfall",
+    "kind": "control",
+    "control": "stun",
+    "debuff": true,
+    "remainingTicks": 150,
+    "durationTicks": 150,
+    "amount": 0,
+    "caster": "Player",
+    "dispel": "None"
+  },
+  {
+    "spell": "test_ward",
+    "kind": "shield",
+    "control": null,
+    "debuff": false,
+    "remainingTicks": 200,
+    "durationTicks": 240,
+    "amount": 4500,
+    "caster": "Opponent1",
+    "dispel": "Magic"
+  }
+]

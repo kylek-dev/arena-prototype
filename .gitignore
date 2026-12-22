@@ -21,6 +21,22 @@
 # Raw third-party texture downloads; prepared outputs in assets/textures are tracked.
 /assets/textures/source/
 
+# Generated icon masters (multi-MB JPEGs); prepared WebPs in assets/icons/spells are tracked.
+/assets/icons/source/
+# Generated UI art masters; the prepared WebP in assets/ui is tracked.
+/assets/ui/source/
+/assets/hub/source/
+/assets/vfx/source/
+
+# Game sounds never enter this public repository (ADR 0135): their terms
+# forbid publishing them as files. They live in ../pitborn-assets.
+*.ogg
+*.opus
+*.mp3
+*.wav
+*.flac
+*.m4a
+
 # Quaternius packs: track only the CC0 sources scripts/quaternius_character.py
 # reads, plus provenance and licenses. Other downloaded files stay local until
 # the game uses them; add an exception here when integrating a new source.
@@ -75,3 +91,13 @@
 !/assets/quaternius/props/Exports/glTF/*.png
 # QAL permits game use, not standalone redistribution of the raw race pack.
 /assets/quaternius/races/
+
+# Procedural lab textures and sky (CC0, fetched by scripts/proclab/fetch_textures.py).
+/assets/proclab/
+
+# Python bytecode from the asset scripts.
+__pycache__/
+
+# codebase-memory-mcp: its graph index lives in ~/.cache/codebase-memory-mcp; this is
+# only its opt-in shared snapshot (index_repository persistence: true).
+/.codebase-memory/

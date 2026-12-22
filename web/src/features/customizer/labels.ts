@@ -15,9 +15,20 @@ const optionNames: Record<string, string> = {
   Ranger: "Ranger",
   Peasant: "Peasant",
 };
-const raceHair: Record<string, string> = { elf: "Elven locks", orc: "Warrior mane" };
-export const ancestryNames: Record<string, string> = { human: "Human", elf: "Elf", orc: "Orc" };
-export const bodyNames: Record<string, string> = { female: "Female", male: "Male" };
+const raceHair: Record<string, string> = {
+  elf: "Elven locks",
+  orc: "Warrior mane",
+};
+export const ancestryNames: Record<string, string> = {
+  human: "Human",
+  elf: "Elf",
+  orc: "Orc",
+  undead: "Undead",
+};
+export const bodyNames: Record<string, string> = {
+  female: "Female",
+  male: "Male",
+};
 
 export function optionName(kit: Kit, option: { id: string; label: string }) {
   if (option.id === "Race_Hair") return raceHair[kit.ancestry] ?? "Natural";

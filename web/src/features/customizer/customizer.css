@@ -11,6 +11,8 @@
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .customizer-stage:active {
   cursor: grabbing;
@@ -27,7 +29,7 @@
   border: 1px solid var(--gray-6);
   border-radius: 999px;
   box-shadow: var(--shadow-4);
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .customizer-view-button {
   min-width: 36px;
@@ -38,7 +40,7 @@
   border-radius: 999px;
   font: inherit;
   font-size: 13px;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-view-button:hover {
   color: var(--gray-12);
@@ -72,37 +74,6 @@
   border-radius: 999px;
   font-size: 13px;
   pointer-events: none;
-}
-.start-panel {
-  pointer-events: auto;
-  align-self: center;
-  margin-right: 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 28px;
-  color: var(--gray-12);
-  background: color-mix(in srgb, var(--color-panel-solid) 92%, transparent);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-5);
-  box-shadow: var(--shadow-6);
-}
-.start-panel h2 {
-  margin: 0;
-  font-size: 28px;
-  letter-spacing: -0.02em;
-}
-.start-eyebrow {
-  color: var(--accent-11);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.start-actions {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
 }
 .customizer-panel {
   pointer-events: auto;
@@ -163,7 +134,10 @@
   border: 0;
   border-bottom: 2px solid transparent;
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
+}
+.customizer-tab:hover {
+  color: var(--gray-12);
 }
 .customizer-tab[aria-selected="true"] {
   color: var(--gray-12);
@@ -207,7 +181,7 @@
   border: 1px solid var(--gray-6);
   border-radius: var(--radius-2);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-choice:hover {
   background: var(--gray-4);
@@ -225,7 +199,7 @@
   aspect-ratio: 1;
   border: 2px solid var(--gray-7);
   border-radius: 50%;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .customizer-swatch[aria-checked="true"] {
   border-color: var(--gray-12);
@@ -249,10 +223,6 @@
   .customizer {
     grid-template-columns: 1fr;
     grid-template-rows: 40vh 1fr;
-  }
-  .start-panel {
-    margin: 0 16px 16px;
-    align-self: end;
   }
   .customizer-panel {
     border-left: 0;

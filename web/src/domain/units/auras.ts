@@ -1,0 +1,331 @@
+// Buffs and debuffs on a unit (ADR 0064): the engine's auras as the page
+// sees them, and the pure rules for showing them. No DOM, React or engine.
+import {
+  type DispelType,
+  MAX_AMOUNT,
+  SPELLS as SPELL_ROWS,
+  type SpellEffectData,
+} from "../../generated/spells.js";
+import { isValidSpellKey, type SpellKey } from "../casting";
+
+/** What an aura's effect is. A shield absorbs damage before health
+ * (ADR 0103); an immunity or a parry stance keeps blows off (ADR 0104); a
+ * stealth hides its bearer (ADR 0112); a link ties its bearer to its
+ * caster (ADR 0113). */
+export type AuraKind =
+  | "damageOverTime"
+  | "healOverTime"
+  | "control"
+  | "movement"
+  | "modifier"
+  | "shield"
+  | "immunity"
+  | "parry"
+  /** Hidden from enemies beyond its detection radius (ADR 0112). */
+  | "stealth"
+  /** Linked to its caster: blows or heals move between them (ADR 0113). */
+  | "link";
+/** Crowd control. */
+export type Control = "stun" | "incapacitate" | "fear" | "silence" | "root" | "disarm";
+
+export type Aura = {
+  spell: SpellKey;
+  kind: AuraKind;
+  /** The crowd control a `control` aura imposes (`null` for other kinds). */
+  control: Control | null;
+  /** A debuff harms its bearer; a buff helps. */
+  debuff: boolean;
+  /** Ticks the aura still acts after the current one (`0..=durationTicks`). */
+  remainingTicks: number;
+  durationTicks: number;
+  /** What a shield still absorbs (`1..=MAX_AMOUNT`); 0 or absent for any
+   * other aura. */
+  amount?: number;
+  /** The caster's unit tag, `null` when nobody holds that slot now. */
+  caster: string | null;
+  /** Its dispel type from the data (ADR 0105); `null` or absent when the
+   * data names none (older engines). */
+  dispel?: DispelType | null;
+  /** It lasts until broken (a bond, ADR 0113): no clock is shown. */
+  untimed?: true;
+};
+
+/** Most auras one unit carries (the rules' `MAX_AURAS`). */
+export const MAX_AURAS = 16;
+
+const KINDS = new Set<AuraKind>([
+  "damageOverTime",
+  "healOverTime",
+  "control",
+  "movement",
+  "modifier",
+  "shield",
+  "immunity",
+  "parry",
+  "stealth",
+  "link",
+]);
+
+/** Crowd control, most severe first: the order portraits and the alert
+ * choose by. Losing control outranks losing spells, which outranks being
+ * held in place. */
+export const CONTROL_PRIORITY: readonly Control[] = [
+  "stun",
+  "incapacitate",
+  "fear",
+  "silence",
+  "disarm",
+  "root",
+];
+
+const CONTROL_LABELS: Record<Control, string> = {
+  stun: "Stunned",
+  incapacitate: "Incapacitated",
+  fear: "Feared",
+  silence: "Silenced",
+  root: "Rooted",
+  disarm: "Disarmed",
+};
+
+export function controlLabel(control: Control): string {
+  return CONTROL_LABELS[control];
+}
+
+const DISPEL_TYPES = new Set<DispelType>(["Magic", "Poison", "Curse", "Bleed", "None"]);
+
+/** An aura's dispel type as its tooltip names it (ADR 0105): the type, or
+ * that nothing dispels it ("None" in the data). */
+export function dispelLabel(type: DispelType): string {
+  return type === "None" ? "Cannot be dispelled" : type;
+}
+
+/** Every effect of a spell's data, its conditional branches included. */
+export function leaves(effects: readonly SpellEffectData[]): SpellEffectData[] {
+  return effects.flatMap((effect) =>
+    effect.type === "Conditional" ? [...leaves(effect.then), ...leaves(effect.else)] : [effect],
+  );
+}
+
+/** The buff types the spells of `kit` can purge (ADR 0105), from the
+ * generated tables: empty for a kit without a purge. */
+export function purgeTypes(kit: Iterable<string>): ReadonlySet<DispelType> {
+  const wanted = new Set(kit);
+  const types = new Set<DispelType>();
+  for (const row of SPELL_ROWS) {
+    if (!wanted.has(row.id)) continue;
+    for (const effect of leaves(row.effects)) {
+      if (effect.type === "Purge") for (const kind of effect.types) types.add(kind);
+    }
+  }
+  return types;
+}
+
+/** How a buff or debuff shows its dispel type (ADR 0105). */
+export type DispelView = {
+  /** The tooltip's words, if it names the type. */
+  label?: string;
+  /** The edge colour's type (`data-dispel`), lower case, if coloured. */
+  edge?: Lowercase<DispelType>;
+  /** The type whose colour the tooltip's words take. */
+  type?: DispelType;
+};
+
+/**
+ * What an aura shows of its dispel type: a debuff always names it, and
+ * with `colours` (the option) its edge takes the type's colour. An enemy's
+ * buff names it as what the player can do ("Magic: you can purge this",
+ * "Magic", "Cannot be purged") and, with `colours`, takes the colour only
+ * when the player's kit purges that type (`purges`). The player's and
+ * allies' buffs show nothing.
+ */
+export function dispelView(
+  aura: Pick<Aura, "debuff" | "dispel">,
+  {
+    colours,
+    hostile,
+    purges,
+  }: { colours: boolean; hostile: boolean; purges: ReadonlySet<DispelType> },
+): DispelView {
+  const type = aura.dispel;
+  if (!type) return {};
+  const edge = type.toLowerCase() as Lowercase<DispelType>;
+  if (aura.debuff) return { label: dispelLabel(type), type, ...(colours ? { edge } : {}) };
+  if (!hostile) return {};
+  if (type === "None") return { label: "Cannot be purged", type };
+  const purgeable = purges.has(type);
+  return {
+    label: purgeable ? `${type}: you can purge this` : type,
+    type,
+    ...(colours && purgeable ? { edge } : {}),
+  };
+}
+
+/** Whether `control` takes the unit out of its player's hands. */
+export function losesControl(control: Control): boolean {
+  return control === "stun" || control === "incapacitate" || control === "fear";
+}
+
+function isControl(value: unknown): value is Control {
+  return typeof value === "string" && (CONTROL_PRIORITY as readonly string[]).includes(value);
+}
+
+export function isValidAura(value: unknown): value is Aura {
+  if (!value || typeof value !== "object") return false;
+  const a = value as Aura;
+  return (
+    isValidSpellKey(a.spell) &&
+    KINDS.has(a.kind) &&
+    (a.kind === "control" ? isControl(a.control) : a.control === null) &&
+    typeof a.debuff === "boolean" &&
+    Number.isSafeInteger(a.durationTicks) &&
+    a.durationTicks >= 1 &&
+    Number.isSafeInteger(a.remainingTicks) &&
+    a.remainingTicks >= 0 &&
+    a.remainingTicks <= a.durationTicks &&
+    (a.kind === "shield"
+      ? Number.isSafeInteger(a.amount) &&
+        (a.amount as number) >= 1 &&
+        (a.amount as number) <= MAX_AMOUNT
+      : a.amount === undefined || a.amount === 0) &&
+    (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32)) &&
+    (a.dispel === undefined || a.dispel === null || DISPEL_TYPES.has(a.dispel)) &&
+    (a.untimed === undefined || (a.untimed === true && a.kind === "link")) &&
+    // A buff is Magic or None (ADR 0105).
+    (a.debuff || !a.dispel || a.dispel === "Magic" || a.dispel === "None")
+  );
+}
+
+/** A unit's auras from the engine, or a thrown error naming what is wrong. */
+export function validateAuras(value: unknown): Aura[] {
+  if (!Array.isArray(value) || value.length > MAX_AURAS || !value.every(isValidAura)) {
+    throw new Error("Invalid unit auras");
+  }
+  return value.map((aura) => ({ ...aura }));
+}
+
+/** What a unit's shields absorb together (ADR 0103). */
+export function absorbTotal(auras: readonly Aura[] | undefined): number {
+  return (auras ?? []).reduce(
+    (sum, aura) => sum + (aura.kind === "shield" ? (aura.amount ?? 0) : 0),
+    0,
+  );
+}
+
+/** Where a health bar draws its absorb, in percent of the bar: just past
+ * the health it covers, or, when health and shields together exceed the
+ * pool, against the bar's end over the health (never past the bar). Null
+ * with nothing to draw. */
+export function absorbSegment(
+  health: number,
+  maxHealth: number,
+  absorb: number,
+): { left: number; width: number } | null {
+  if (!(maxHealth > 0) || !(absorb > 0)) return null;
+  const fill = Math.min(100, Math.max(0, (health / maxHealth) * 100));
+  const width = Math.min(100, (absorb / maxHealth) * 100);
+  const left = Math.min(fill, 100 - width);
+  return { left, width };
+}
+
+function severity(aura: Aura): number {
+  return aura.control ? CONTROL_PRIORITY.indexOf(aura.control) : CONTROL_PRIORITY.length;
+}
+
+/** A unit's auras split into buffs (in the order they landed) and debuffs
+ * (crowd control first, most severe first, then the rest as they landed). */
+export function buffsAndDebuffs(auras: readonly Aura[] | undefined): {
+  buffs: Aura[];
+  debuffs: Aura[];
+} {
+  const list = auras ?? [];
+  const debuffs = list
+    .map((aura, index) => ({ aura, index }))
+    .filter(({ aura }) => aura.debuff)
+    .sort((a, b) => severity(a.aura) - severity(b.aura) || a.index - b.index)
+    .map(({ aura }) => aura);
+  return { buffs: list.filter((aura) => !aura.debuff), debuffs };
+}
+
+/** The crowd control to highlight on a unit's portrait and in the alert:
+ * the most severe, and of those the one with the longest left. */
+export function priorityControl(auras: readonly Aura[] | undefined): Aura | null {
+  let best: Aura | null = null;
+  for (const aura of auras ?? []) {
+    if (!aura.control) continue;
+    if (
+      !best ||
+      severity(aura) < severity(best) ||
+      (severity(aura) === severity(best) && aura.remainingTicks > best.remainingTicks)
+    ) {
+      best = aura;
+    }
+  }
+  return best;
+}
+
+/** Seconds an aura still lasts: the current tick and the ticks after it. */
+export function auraSeconds(aura: Pick<Aura, "remainingTicks">, tickRate = 30): number {
+  return (aura.remainingTicks + 1) / (tickRate > 0 ? tickRate : 30);
+}
+
+/** Time left as an aura icon writes it: minutes from a minute up, whole
+ * seconds (rounded up) from 3 s, tenths below. */
+export function formatAuraTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0";
+  if (seconds >= 60) return `${Math.ceil(seconds / 60)}m`;
+  if (seconds >= 3) return `${Math.ceil(seconds)}`;
+  return (Math.ceil(seconds * 10) / 10).toFixed(1);
+}
+
+/** How much of an aura is left, `1` just landed to `0` expiring, for a sweep. */
+export function auraFraction(aura: Pick<Aura, "remainingTicks" | "durationTicks">): number {
+  if (aura.durationTicks <= 0) return 0;
+  return Math.min(1, Math.max(0, (aura.remainingTicks + 1) / (aura.durationTicks + 1)));
+}
+
+/** A stable key for an aura in a list (one caster's spell is one aura). */
+export function auraKey(aura: Pick<Aura, "spell" | "caster" | "kind">): string {
+  return `${aura.spell}:${aura.caster ?? "-"}:${aura.kind}`;
+}
+
+/** Whether `b` holds other auras than `a`, one was refreshed (its time
+ * went up) or a shield holds another amount (ADR 0103); time running down
+ * alone is no difference. */
+export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] | undefined) {
+  const left = a ?? [];
+  const right = b ?? [];
+  return (
+    left.length !== right.length ||
+    left.some(
+      (aura, index) =>
+        auraKey(aura) !== auraKey(right[index]) ||
+        right[index].remainingTicks > aura.remainingTicks ||
+        (right[index].amount ?? 0) !== (aura.amount ?? 0),
+    )
+  );
+}
+
+/** The crowd control alert on the player's HUD (Settings → Interface →
+ * General → Alerts): on or off, and whether every crowd control raises it
+ * or only losing control (stun, incapacitate, fear). */
+export type ControlAlertPreferences = { enabled: boolean; scope: "all" | "lossOfControl" };
+export const DEFAULT_CONTROL_ALERT: ControlAlertPreferences = { enabled: true, scope: "all" };
+
+/** The crowd control the player's alert shows now, if any. */
+export function alertControl(
+  auras: readonly Aura[] | undefined,
+  prefs: ControlAlertPreferences = DEFAULT_CONTROL_ALERT,
+): Aura | null {
+  if (!prefs.enabled) return null;
+  return priorityControl(
+    (auras ?? []).filter(
+      (aura) => prefs.scope === "all" || (aura.control !== null && losesControl(aura.control)),
+    ),
+  );
+}
+
+/** Whether `auras` hold a stealth (ADR 0112): its bearer is hidden from
+ * enemies beyond its detection radius. */
+export function isStealthed(auras: readonly Aura[] | undefined): boolean {
+  return !!auras?.some((aura) => aura.kind === "stealth");
+}

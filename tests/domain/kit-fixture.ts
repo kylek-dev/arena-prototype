@@ -15,7 +15,7 @@ export function humanKit(body = "female"): Kit {
     body,
     path: `characters/kits/human-${body}.glb`,
     sole: -0.008,
-    scale: 1.0656,
+    top: 1.78,
     license: "CC0-1.0",
     regions: ["Body_Head", "Body_Torso", "Body_Hips", "Body_Thighs", "Body_Calves", "Body_Feet"],
     groups: {
@@ -49,6 +49,57 @@ export function humanKit(body = "female"): Kit {
       Ranger: { variants: [{ id: "1", label: "Forest", texture: null }] },
     },
     morph: null,
+    eyes: "brown",
+  };
+}
+
+/** A finished kit (ADR 0053): tinted eyes and facial hair, face presets, armour slots. */
+export function finishedKit(): Kit {
+  return {
+    id: "meshy-human-male",
+    ancestry: "human",
+    body: "male",
+    path: "characters/kits/meshy-human-male.glb",
+    sole: 0,
+    top: 1.8098,
+    license: "LicenseRef-Meshy-Pro-private",
+    regions: ["Body_Head", "Body_Chest", "Body_Forearms", "Body_Hands", "Trunks", "Body_Feet"],
+    groups: {
+      face: [
+        { id: "chiseled", label: "Chiseled", nodes: [], weights: [0, 0] },
+        { id: "broad", label: "Broad", nodes: [], weights: [1, 0] },
+        { id: "lean", label: "Lean", nodes: [], weights: [0, 7] },
+      ],
+      brows: [
+        { id: "Brows_Natural", label: "Natural", nodes: ["Brows_Natural"] },
+        { id: "Brows_None", label: "None", nodes: [] },
+      ],
+      hair: [none, { id: "Hair_SweptBack", label: "Swept back", nodes: ["Hair_SweptBack"] }],
+      beard: [none, { id: "Beard_Full", label: "Full", nodes: ["Beard_Full"] }],
+      gloves: [
+        none,
+        {
+          id: "Gladiator",
+          label: "Gladiator",
+          nodes: ["Gladiator_Gloves"],
+          covers: ["Body_Hands"],
+        },
+      ],
+      pants: [
+        none,
+        { id: "Gladiator", label: "Gladiator", nodes: ["Gladiator_Pants"], covers: ["Trunks"] },
+      ],
+    },
+    materials: {
+      Skin: { tint: "skin" },
+      Skin_Head: { tint: "skin" },
+      Eye_Iris: { tint: "eyes" },
+      Brows_Natural: { tint: "hair" },
+      Hair_SweptBack: { tint: "hair" },
+      Beard_Full: { tint: "facialHair" },
+    },
+    morph: null,
+    morphNodes: ["Body_Head", "Brows_Natural", "Hair_SweptBack"],
     eyes: "brown",
   };
 }

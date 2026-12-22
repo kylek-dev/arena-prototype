@@ -1,0 +1,711 @@
+# Nightblade: shadow skirmisher with paired blades.
+# The class design is docs/classes/nightblade.md; this file is its kit
+# (Phase 3 step a of planning/CLASS-KITS-PLAN.md): every ability and
+# passive of the kit file, amounts written against the 30,000 reference
+# pool (a kit's 1% is 300, ADR 0094). Playable since its bots play the
+# kit (step c, ADR 0126: assets/data/bots/nightblade.toml); the shared
+# Break Free closes its kit. Format: docs/ABILITIES.md.
+#
+# The user's decisions for the Nightblade (2026-12-13, planning/BACKLOG.md):
+# (1) the ambush is whichever ability breaks the Veil: every one deals 50%
+# more (`AmbushDamage`), but the 40 Dread goes only to the builders and
+# Dusk Verdict (From the Dark's `OnAmbush` rule names them); (2) Moonless
+# Hour doubles only the builders' own Dread, each builder's gain a
+# `Conditional` on its aura, never ambush, rear or per-enemy Dread; (3)
+# Hollow Rend puts on the real Gloomscar (`ApplyAura`), so the two never
+# stack; (4) Umbral Double repeats only direct hits (Twinfang Cut, Crescent
+# Toss, Twilight Reel's main target, Quiet Severance); (5) Shroud the Eyes
+# holds one target at a time (`one_target`); (6) no Nightblade buff can be
+# purged; (7) every Blade ability is a weapon blow (`weapon = true`), so a
+# disarm stops all of them and a silence none.
+#
+# Builders are Twinfang Cut and Crescent Toss (the kit's "builders"; Twilight
+# Reel and Nightburst are its "area hits"); finishers spend all Dread
+# (`spend_all`): Quiet Severance, Hollow Rend, Hiltfall and Feast of Fear.
+# Each gives back 1 Energy per 4 Dread it spends, rounded down (40 → 10,
+# 100 → 25), up to full, as it pays (`spend_all.refund`, the user's
+# decision 2026-12-14: "Nightblade finishers should restore energy
+# depending on how much dread was used").
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): Blade
+# abilities are weapon blows, physical, so what they leave is never
+# dispelled (None); Umbral ones are magic, so their harmful effects are
+# Magic (Hollow Rend's wound, Shroud the Eyes, Nightburst's fear, Pinned
+# Shadows' root), Gloomscar's healing reduction is None by rule, and every
+# buff is None (decision 6).
+#
+# Visuals (ADR 0122, ADR 0127): each `vfx_id` names the ability's own look
+# in assets/data/visuals.toml (the Nightblade section, step e): its parts,
+# palette tint and character clip. Presentation only; the rules never read
+# it.
+
+id = "nightblade"
+name = "Nightblade"
+role = "melee"
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "arcane-5"
+# Its emblem (ADR 0120): the painted icon the class picker and guide show
+# once prepared (step d).
+emblem = "nightblade-emblem"
+# Health (ADR 0094): the 30,000 reference, the user's decision after the
+# Nightblade measurement (2026-12-13); step a had proposed 27,000 (10%
+# below, for the kit file's "little armour").
+health_pool = 30_000
+# The attack input (ADR 0125): it has a weapon, so the input engages the
+# target and the paired blades swing at it (ADR 0099); its action-bar icon
+# is the Paired Blades one (ADR 0120, step d).
+attack = { weapon = true, icon_id = "paired-blades" }
+# The first sentence of the Identity section of docs/classes/nightblade.md.
+summary = "The Nightblade is a shadow skirmisher who fights with a pair of short curved blades and the dark itself."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/nightblade.md (Identity, Resource, Gameplay loop, and Strengths,
+# weaknesses and counterplay). Checked against this file's abilities in
+# step f (2026-12-13): its numbers are typed, so
+# `the_nightblade_guide_matches_its_data` (crates/arena-sim/src/data_tests.rs)
+# fails when a retune leaves one stale; edit the guide with the data.
+[guide]
+role = "Melee shadow skirmisher with paired blades: chooses when fights begin from the Veil, opens with a long stun scaled by Dread and can reset a fight that goes badly."
+resource = "Energy +17 a second, +4 a swing, +1 per 4 Dread spent. Dread: Twinfang Cut +20, Crescent Toss +10 (Moonless x2), area hits +10 each, builder ambush +40, from behind +10. Finishers spend all (40+). Decays 10 a second after 6 s not hitting."
+opener = "Draw the Veil before the gates. Shroud the Eyes the healer, Shadeslip behind the damage dealer and ambush with Twinfang Cut for 70 Dread, then Hiltfall stuns for 4 s."
+burst = "Inside the stun: Moonless Hour, Umbral Double, Gloomscar, Twinfang Cut, then Quiet Severance. A second finisher as the stun ends; Dusk Verdict below 30%. Severed Word stops the healer's first heal."
+defensive = "Crossed Blades against a mini-burst, Become the Dark against a major burst. Shade Pact covers a teammate and Pall of Night protects both; Feast of Fear turns spare Dread into health."
+reset = "Nightburst scatters up to 3 nearby enemies. Break line of sight, draw the Veil in combat, heal with Feast of Fear and wait for Energy and Moonrun or Shadeslip before opening again."
+strengths = [
+  "Chooses when fights begin, with a strong single-target opener",
+  "A long stun scaled by Dread",
+  "Peel from a short area fear and a ranged root",
+  "Can reset a fight that is going badly",
+]
+weaknesses = [
+  "Short reach and only one ranged attack",
+  "Little to do once Veil, Shadeslip and defensives are spent",
+  "Energy starves when kept out of melee",
+  "Almost no area damage",
+]
+counterplay = [
+  "Damage over time keeps it out of the Veil; guard the healer closely to catch the opener",
+  "At 70+ Dread expect Hiltfall or Quiet Severance",
+  "A dark halo or a shade beside its target: defensive now",
+  "Silence stops its Umbral half, Disarm its Blade half",
+]
+checked = true
+
+# Energy, 0–100 (docs/classes/nightblade.md): regenerates 17 a second at all
+# times (the user's decision after the Nightblade measurement, 2026-12-13;
+# was 10, under which its bots starved) and never decays; +4 a swing (passive Paired Blades, the weapon
+# below). The kit gives no starting value; full is proposed (it pools
+# Energy for an opener), user to tune. Moonless Hour raises its
+# regeneration. Every finisher gives back 1 Energy per 4 Dread spent (the
+# user's decision 2026-12-14; see the top).
+[[resources]]
+id = "Energy"
+max = 100
+start = 100
+regen = { amount = 17, every_ms = 1_000 }
+gains = [{ trigger = "OnSwing", amount = 4 }]
+
+# Dread, 0–100, starts at 0. Generated by the builders and the area hits
+# (`GainResource` in their effects) and by From the Dark (below); the
+# finishers spend all of it (ADR 0108). Decays by 10 a second after 6 s
+# without dealing damage.
+[[resources]]
+id = "Dread"
+max = 100
+start = 0
+decay = { amount = 10, every_ms = 1_000, when = "NoDamageDealt", after_ms = 6_000 }
+gains = []
+
+# Paired Blades (passive): one-handed blades, a swing every 1 s for 1% of
+# the reference pool, alternating hands (TEMPLATE.md "Auto attacks"), one
+# target, no cleave; its 4 Energy a swing is the `OnSwing` gain above.
+[auto_attack]
+weapon = "one_handed"
+swing_ms = 1_000
+damage = 300
+
+# From the Dark (signature): the first ability used from the Veil is an
+# ambush (the instant hostile ability whose use breaks it, ADR 0112): every
+# ambush deals 50% more damage, and an ambush by a builder or Dusk Verdict
+# grants 40 Dread (the user's decision 1, 2026-12-13: not finishers).
+# Builders, finishers and Dusk Verdict used from the target's rear 180°
+# grant 10 Dread (after a finisher's spend, so it refunds). No parry takes
+# an ambush's weapon blows (`AmbushUnparried`, the user's decision
+# 2026-12-14).
+[[passives]]
+id = "from_the_dark"
+name = "From the Dark"
+icon_id = "from-the-dark"
+effects = [
+  { type = "AmbushDamage", percent = 50 },
+  { type = "AmbushUnparried" },
+  { type = "ResourceGain", resource = "Dread", gain = { trigger = "OnAmbush", amount = 40, abilities = ["twinfang_cut", "crescent_toss", "dusk_verdict"] } },
+  { type = "ResourceGain", resource = "Dread", gain = { trigger = "OnSpellFromBehind", amount = 10, abilities = ["twinfang_cut", "crescent_toss", "quiet_severance", "hollow_rend", "hiltfall", "dusk_verdict"] } },
+]
+
+# Umbral Double's shade (ADR 0111): rises at the target, cannot be targeted
+# or damaged, lasts 8 s and fades once the target is more than 25 m from
+# the Nightblade. It repeats the Nightblade's direct hits of its builders,
+# Twilight Reel (its main target) and Quiet Severance on that target at 40%
+# as Shadow damage (the user's decision 4: not Hollow Rend's damage over
+# time). It never swings (its attack is the registry's required shape).
+[[units]]
+id = "umbral_shade"
+name = "Umbral Shade"
+health_percent = 10
+speed_percent = 100
+lifetime_ms = 8_000
+cap = 1
+leash_mm = 25_000
+follow_mm = 0
+model = "shade"
+school = "Umbral"
+untargetable = true
+attack = { reach_mm = "melee", swing_ms = 1_000, damage = 1, categories = ["Shadow"] }
+mirror = { percent = 40, abilities = ["twinfang_cut", "crescent_toss", "twilight_reel", "quiet_severance"], categories = ["Shadow"] }
+
+# ---- Damage & Burst ----------------------------------------------------
+
+# Filler / Builder: 5.5% in two quick cuts (5% before the user's decision
+# 2026-12-14: every Nightblade ability's damage +10%), 20 Dread (40 during Moonless
+# Hour, the user's decision 2), and starts the Nightblade's Gloomscar on
+# the target over if it is there.
+[[abilities]]
+id = "twinfang_cut"
+name = "Twinfang Cut"
+icon_id = "twinfang-cut"
+vfx_id = "twinfang-cut"
+tooltip = "Two quick cuts at your target for {damage} {category} damage in all, starting your Gloomscar on it over. Builds {else}, or {then} during Moonless Hour."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+effects = [
+  { type = "Damage", amount = 1_650, categories = ["Physical"] },
+  { type = "Conditional", condition = { type = "CasterHasAura", ability = "moonless_hour" }, then = [{ type = "GainResource", resource = "Dread", amount = 40 }], else = [{ type = "GainResource", resource = "Dread", amount = 20 }] },
+  { type = "RefreshAura", ability = "gloomscar" },
+]
+
+# Core Spender: all Dread (at least 40) for 0.22% a point (66): 8.8% at 40,
+# 22% at 100 (the user's decision 2026-12-14: every Nightblade ability's damage +10%).
+[[abilities]]
+id = "quiet_severance"
+name = "Quiet Severance"
+icon_id = "quiet-severance"
+vfx_id = "quiet-severance"
+tooltip = "A single deep cut at your target, spending all your Dread: {category} damage of {per_spent}. Gives back {refund}."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 25
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+effects = [{ type = "Damage", amount = 0, per_spent = 66, categories = ["Physical"] }]
+
+# Core Spender (secondary: Gloomscar): all Dread (at least 40) for a
+# shadow wound of 0.26% a point over 12 s, a pulse every 2 s (13 a point
+# each of 6 pulses: 10.4% at 40, 26% at 100; 12 before the user's decision
+# 2026-12-14, +10% rounded to a whole 13, +8.3%), and the real Gloomscar put on
+# or started over (the user's decision 3: `ApplyAura`, never a second
+# healing reduction).
+[[abilities]]
+id = "hollow_rend"
+name = "Hollow Rend"
+icon_id = "hollow-rend"
+vfx_id = "hollow-rend"
+tooltip = "Tear a wound in your target that fills with shadow, spending all your Dread: {category} damage over {duration}, {per_spent} in all, dealt {each}. Puts your Gloomscar on it or starts it over. Gives back {refund}."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 25
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "DamageOverTime", amount = 0, per_spent = 13, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Shadow"] },
+  { type = "ApplyAura", ability = "gloomscar", effect = 0 },
+]
+
+# Major Burst Cooldown: 15 s of +20% damage done and Energy regenerating
+# 50% faster; the builders' doubled Dread is each builder's own
+# `Conditional` on this aura (the user's decision 2).
+[[abilities]]
+id = "moonless_hour"
+name = "Moonless Hour"
+icon_id = "moonless-hour"
+vfx_id = "moonless-hour"
+tooltip = "Hide the moon for {duration}: damage dealt raised by {percent}, Twinfang Cut and Crescent Toss build more Dread, and Energy regenerates {regen} faster. A dark halo marks it. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "DamageDone", percent = 20, duration_ms = 15_000 },
+  { type = "ResourceRates", resource = "Energy", duration_ms = 15_000, regen_percent = 50 },
+]
+
+# Mini-Burst / Setup: raises the Umbral Shade (above) at the target
+# (beside it: a summon has no place behind a unit yet; proposed default).
+[[abilities]]
+id = "umbral_double"
+name = "Umbral Double"
+icon_id = "umbral-double"
+vfx_id = "umbral-double"
+tooltip = "Summon a shade of yourself beside your target for {lifetime}; it cannot be targeted or harmed. While it stands, it repeats {mirror} of the damage of your Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance on that target as Shadow damage. It fades early once the target is more than {leash} from you."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Summon", unit = "umbral_shade", at = "Target" }]
+
+# Mini-Burst / Setup (secondary: area damage): around the main target
+# 3 m, at most 3 enemies, the target first, then the nearest to it: 8% to
+# the main target (`IsCastTarget`), 4% to each other enemy (8.8% and 4.4%
+# (the user's decision 2026-12-14: every Nightblade ability's damage +10%)), and 10 Dread
+# for each enemy hit (at most 30).
+[[abilities]]
+id = "twilight_reel"
+name = "Twilight Reel"
+icon_id = "twilight-reel"
+vfx_id = "twilight-reel"
+tooltip = "Spin through your target's space, both blades trailing shadow, striking {area}: {then} {category} damage to your target and {else} to each other enemy. Builds {gain} for each enemy struck. It breaks incapacitates, your own Shroud the Eyes too."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Conditional", condition = { type = "IsCastTarget" }, then = [{ type = "Damage", amount = 2_640, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_320, categories = ["Shadow"] }] },
+  { type = "GainResource", resource = "Dread", amount = 10 },
+]
+
+[abilities.area]
+shape = { type = "AroundTarget", radius_mm = 3_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Execute / Finisher: only below 30% health; 13.2%, or 17.6% from behind
+# the target or from the Veil (ADR 0112; the user's decision 2026-12-14:
+# every Nightblade ability's damage +10%). Needs and spends no Dread.
+[[abilities]]
+id = "dusk_verdict"
+name = "Dusk Verdict"
+icon_id = "dusk-verdict"
+vfx_id = "dusk-verdict"
+tooltip = "Only against a target below {below} health: a falling blow for {else} {category} damage, or {then} from behind it or from the Veil. Needs no Dread."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+conditions = [{ type = "TargetHealthBelow", percent = 30 }]
+effects = [
+  { type = "Conditional", condition = { type = "Any", conditions = [{ type = "CasterBehind" }, { type = "CasterStealthed" }] }, then = [{ type = "Damage", amount = 5_280, categories = ["Physical"] }], else = [{ type = "Damage", amount = 3_960, categories = ["Physical"] }] },
+]
+
+# ---- Crowd Control & Disruption ----------------------------------------
+
+# Interrupt: free (was 15 Energy: every interrupt costs nothing, the user's
+# request of 2026-12-21), off the global cooldown; interrupts and locks out
+# the stopped spell's school for 4 s.
+[[abilities]]
+id = "severed_word"
+name = "Severed Word"
+icon_id = "severed-word"
+vfx_id = "severed-word"
+tooltip = "A pommel jab to your target's throat: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Off"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
+
+# Hard Stun: all Dread (at least 40): 3 s at 40–69, 4 s at 70–99, 5 s at
+# 100 (never broken by damage, the stun default).
+[[abilities]]
+id = "hiltfall"
+name = "Hiltfall"
+icon_id = "hiltfall"
+vfx_id = "hiltfall"
+tooltip = "Bring both hilts down on your target, spending all your Dread: a {control} for {duration}, rising to {steps}; {breaks}. {dr} diminishing returns apply. Gives back {refund}."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 25
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Blade"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "ApplyCC", category = "Stun", duration_ms = 3_000, per_spent_steps = [{ at_least = 70, add_ms = 1_000 }, { at_least = 100, add_ms = 2_000 }] },
+]
+
+# Spammable / Long CC: a 1.5 s cast of a 6 s incapacitate (any damage
+# breaks it, the default), instant from the Veil and keeping it, on one
+# target at a time (the user's decision 5).
+[[abilities]]
+id = "shroud_the_eyes"
+name = "Shroud the Eyes"
+icon_id = "shroud-the-eyes"
+vfx_id = "shroud-the-eyes"
+tooltip = "Wrap your target's head in living shadow: an {control} for {duration}; {breaks}. It takes {cast} to cast, but is instant from the Veil and keeps you Veiled. It holds one target at a time."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 30
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = false
+school = "Umbral"
+dispel = "Magic"
+keeps_stealth = true
+instant_in_stealth = true
+one_target = true
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 6_000 }]
+
+# Instant / Micro-CC (secondary: area crowd control): around the caster
+# 5 m, at most 3 enemies, nearest first, each feared 2 s (its own
+# diminishing returns), 10 Dread for each enemy hit (at most 30).
+[[abilities]]
+id = "nightburst"
+name = "Nightburst"
+icon_id = "nightburst"
+vfx_id = "nightburst"
+tooltip = "A pulse of absolute dark around you: {area} each run in {control} for {duration}; {breaks}. Builds {gain} for each enemy caught."
+target_type = "Self"
+resource = "Energy"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "ApplyCC", category = "Fear", duration_ms = 2_000 },
+  { type = "GainResource", resource = "Dread", amount = 10 },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Snare / Slow (secondary: the ranged builder): 3.3% (the user's decision 2026-12-14: every Nightblade ability's damage +10%)
+# and a 50% slow for 6 s,
+# 10 Dread (20 during Moonless Hour).
+[[abilities]]
+id = "crescent_toss"
+name = "Crescent Toss"
+icon_id = "crescent-toss"
+vfx_id = "crescent-toss"
+tooltip = "Throw a spinning blade that returns to your hand: {damage} {category} damage and a {percent} slow for {duration}. Builds {else}, or {then} during Moonless Hour."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Blade"
+weapon = true
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 990, categories = ["Physical"] },
+  { type = "MovementSpeed", percent = -50, duration_ms = 6_000 },
+  { type = "Conditional", condition = { type = "CasterHasAura", ability = "moonless_hour" }, then = [{ type = "GainResource", resource = "Dread", amount = 20 }], else = [{ type = "GainResource", resource = "Dread", amount = 10 }] },
+]
+
+# Root: 3 s that damage never breaks.
+[[abilities]]
+id = "pinned_shadows"
+name = "Pinned Shadows"
+icon_id = "pinned-shadows"
+vfx_id = "pinned-shadows"
+tooltip = "A thrown blade stakes your target's shadow to the ground: a {control} for {duration}; {breaks}."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 25
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Root", duration_ms = 3_000, breaks = { type = "Never" } }]
+
+# ---- Defensives & Anti-CC (Break Free is shared, combat.toml) ----------
+
+# Major Defensive: 4 s immune to damage and new harmful effects, 30%
+# faster; a hostile ability ends it.
+[[abilities]]
+id = "become_the_dark"
+name = "Become the Dark"
+icon_id = "become-the-dark"
+vfx_id = "become-the-dark"
+tooltip = "Turn to living shadow for {duration}: immune to all damage and to new harmful effects, moving {percent} faster. Attacking or using a hostile ability ends it; effects already on you keep running. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 180_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Harmful"], ends_on_hostile = true },
+  { type = "MovementSpeed", percent = 30, duration_ms = 4_000 },
+]
+
+# Minor Defensive: 30% less damage taken for 6 s; a Blade stance, so a
+# disarm stops it (the user's decision 7). Cooldown 15 s (was 60 s; the
+# user's decision 2026-12-14).
+[[abilities]]
+id = "crossed_blades"
+name = "Crossed Blades"
+icon_id = "crossed-blades"
+vfx_id = "crossed-blades"
+tooltip = "Fight with your blades crossed in guard for {duration}: damage taken lowered by {percent}. Usable while attacking. Off the global cooldown."
+target_type = "Self"
+resource = "Energy"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Blade"
+weapon = true
+dispel = "None"
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 6_000 }]
+
+# Self-Sustain: all Dread (at least 40) for 0.12% a point healed (36):
+# 4.8% at 40, 12% at 100.
+[[abilities]]
+id = "feast_of_fear"
+name = "Feast of Fear"
+icon_id = "feast-of-fear"
+vfx_id = "feast-of-fear"
+tooltip = "Drink the dread you have sown, spending all your Dread: heal yourself for {per_spent}. Gives back {refund}."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+spend_all = { resource = "Dread", min = 40, refund = { resource = "Energy", amount = 1, per = 4 } }
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Heal", amount = 0, per_spent = 36 }]
+
+# ---- Mobility & Positioning --------------------------------------------
+
+# Gap Closer / Escape: 1.5 m behind an enemy or an ally within 25 m, facing
+# it, on the ground even when cast mid-jump (the user's request,
+# 2026-12-15); keeps the Veil; one slip to the ally under the Nightblade's Shade
+# Pact ignores the cooldown (ADR 0114 `free_at_aura`).
+[[abilities]]
+id = "shadeslip"
+name = "Shadeslip"
+icon_id = "shadeslip"
+vfx_id = "shadeslip"
+tooltip = "Step through the dark and reappear {offset} behind an enemy or an ally within {range}, facing it, on your feet even mid-jump. It keeps you Veiled. Off the global cooldown."
+target_type = "EnemyOrFriendlyNotSelf"
+resource = "Energy"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Off"
+range_mm = 25_000
+cast_while_moving = true
+school = "Umbral"
+keeps_stealth = true
+free_at_aura = "shade_pact"
+effects = [{ type = "Teleport", to = "BehindTarget", offset_mm = 1_500 }]
+
+# Gap Closer / Escape (secondary: opener): the Veil (ADR 0112). Enemies
+# beyond 2.5 m cannot see or target the Nightblade; 15% slower; until
+# broken out of combat, 6 s in combat; no cooldown out of combat, 120 s
+# in; it breaks on a hostile ability (but Shroud the Eyes and Shadeslip),
+# on damage dealt (not over time) and on damage taken after 1 s.
+[[abilities]]
+id = "draw_the_veil"
+name = "Draw the Veil"
+icon_id = "draw-the-veil"
+vfx_id = "draw-the-veil"
+tooltip = "Enter the Veil: enemies beyond {detection} cannot see or target you, every enemy's aim at you drops, and you move {percent} slower. Out of combat it lasts until broken; drawn in combat it lasts {combat_duration}. However it ends, it then has a cooldown of {toggle_cooldown}. Dealing damage, a hostile ability, or damage taken once it has lasted {grace}, breaks it. Press it again in the Veil to leave it. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+combat_cooldown_ms = 120_000
+# Pressed again once the Veil has lasted 1 s, it leaves the Veil. However
+# the Veil ends (pressed, right-clicked off, broken, run out), it then
+# waits 2 s instead of its cooldown (ADR 0146 and its amendment, the user's
+# requests of 2026-12-21; 2 s is a trial value). Its slot shows its own
+# icon marked active while veiled.
+toggle = { after_ms = 1_000, cooldown_ms = 2_000 }
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Stealth", combat_duration_ms = 6_000, detection_mm = 2_500, grace_ms = 1_000, speed_percent = -15 }]
+
+# Sprint / Snare Immunity: removes roots and slows, 4 s immune to them and
+# 60% faster; keeps the Veil; a Blade technique, so a disarm stops it (the
+# user's decision 7).
+[[abilities]]
+id = "moonrun"
+name = "Moonrun"
+icon_id = "moonrun"
+vfx_id = "moonrun"
+tooltip = "Break your roots and slows and ignore new ones for {duration}, moving {percent} faster. It keeps you Veiled. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Blade"
+weapon = true
+dispel = "None"
+keeps_stealth = true
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 4_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 60, duration_ms = 4_000 },
+]
+
+# ---- Buffs, Debuffs & Team Utility -------------------------------------
+
+# Healing Reduction: healing received 30% lower for 12 s; no cooldown;
+# never dispelled (a healing reduction). Twinfang Cut starts it over and
+# Hollow Rend puts it on.
+[[abilities]]
+id = "gloomscar"
+name = "Gloomscar"
+icon_id = "gloomscar"
+vfx_id = "gloomscar"
+tooltip = "Mark your target with a shadow scar for {duration}: the healing it receives is lowered by {percent}. Twinfang Cut starts it over and Hollow Rend puts it on."
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "HealingTaken", percent = -30, duration_ms = 12_000 }]
+
+# Teammate Peel: for 6 s, 30% of the damage the ally takes (after its own
+# reductions, proposed) moves to the Nightblade (ADR 0113); Shadeslip's
+# `free_at_aura` names it.
+[[abilities]]
+id = "shade_pact"
+name = "Shade Pact"
+icon_id = "shade-pact"
+vfx_id = "shade-pact"
+tooltip = "Bind your shadow to an ally for {duration}: {redirect} of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown: it neither waits for nor starts it."
+target_type = "FriendlyNotSelf"
+resource = "Energy"
+resource_cost = 20
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Link", duration_ms = 6_000, redirect = { percent = 30, stage = "AfterReductions", to = "Caster" } },
+]
+
+# Teammate Peel (secondary: the team zone): a 6 m circle at a point within
+# 25 m for 6 s; allies inside (at most 3, the Nightblade included) take
+# 25% less damage; nothing for enemies (ADR 0102).
+[[abilities]]
+id = "pall_of_night"
+name = "Pall of Night"
+icon_id = "pall-of-night"
+vfx_id = "pall-of-night"
+tooltip = "A pall of night settles on the ground for {zone}: {area} take {zone_percent} less damage while inside. It does nothing to enemies."
+target_type = "Ground"
+resource = "Energy"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 90_000
+gcd = "Normal"
+range_mm = 25_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 6_000 }
+affects = "Allies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+effects = [{ type = "DamageTaken", percent = -25, duration_ms = 1_000 }]

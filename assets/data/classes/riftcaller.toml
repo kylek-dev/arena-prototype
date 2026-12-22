@@ -1,0 +1,725 @@
+# Riftcaller: spatial rifts, displacement and arcane fire.
+# The class design is docs/classes/riftcaller.md; this file is its kit
+# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c): every
+# ability and passive of the kit file, amounts written against the 30,000
+# reference pool (a kit's 1% is 300, ADR 0094). Playable since its bots
+# play the kit (ADR 0126: assets/data/bots/riftcaller.toml); the shared
+# Break Free closes its kit. Format: docs/ABILITIES.md.
+#
+# Decisions taken as recommended while the user slept (2026-12-14), each
+# proposed, to confirm (docs/classes/riftcaller.md, Open questions): Rift
+# Bolt 7% (2,100, was 10%, 3,000), the basic spell of the attack input;
+# Stretched Mile a 12 s cooldown and a 6 s slow; Elsewhere a 4 s
+# incapacitate with no cooldown; every Rift and Arcane effect is Magic
+# (Seamrend included), Unravelled None (a healing reduction); enemies
+# cannot close Tears; Seamrend's and Brimming's bonuses both apply, but
+# neither raises Fold Shut; Pocket Fold stuns 3 s; Reknit cut 30% (2,520
+# at once, then 420 a second for 4 s); Fold Shut 5,000; most spells reach
+# 30 m; Interstice moves at 50% speed; Bent Haven holds 3 allies and 3
+# enemies at a time (`per_side`); Pare Away takes a shield first, else one
+# buff at random, Magic only; Restless Space gives at most 24 Flux a use;
+# Misplace counts toward the Displacement diminishing returns; Ashfall
+# Breach stays an area spell.
+#
+# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): two
+# interrupt schools, Arcane (Rift Bolt, Sundering Lance, Ashfall Breach,
+# Fold Shut and Pare Away) and Rift (Tears, displacement, teleports, crowd
+# control and defensives), both spells: a silence stops every ability of
+# the kit but Break Free. Nothing is a weapon blow, so a disarm stops none.
+# Every damage effect is of the Arcane category.
+#
+# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
+# look in assets/data/visuals.toml (the Riftcaller section, step e): its
+# parts, palette tint and character clip; Brimming's hidden ability names
+# its crackle, and the Tear's look is its anchor's (`[anchors.tear]`).
+# Presentation only; the rules never read it. The icons (slice 2, step d)
+# are named below.
+
+id = "riftcaller"
+name = "Riftcaller"
+role = "caster"
+# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
+colour = "sky-5"
+# Its emblem (ADR 0120): the painted icon the class picker and guide show
+# once prepared (step d).
+emblem = "riftcaller-emblem"
+# Health (ADR 0094): the reference pool, proposed (Phase 3a), user to tune.
+health_pool = 30_000
+# The attack input (ADR 0125): a caster casts its basic spell, Rift Bolt.
+attack = { spell = "riftcaller_rift_bolt" }
+# The first sentence of the Identity section of docs/classes/riftcaller.md.
+summary = "The Riftcaller cuts the air open."
+# The in-game class guide (ADR 0124), shortened for the screen from
+# docs/classes/riftcaller.md (Identity, Resource, Gameplay loop, and
+# Strengths, weaknesses and counterplay). Checked against this file's
+# abilities in step f (`checked`); `the_riftcaller_guide_matches_its_data`
+# fails when a retune leaves one of its typed numbers stale.
+[guide]
+role = "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire."
+resource = "Flux 0–100: Rift Bolt +15, Score the Air +10, +8 an enemy Repulse Seam, Seam Collapse or Misplace moves; −5 a second after 6 s without gain. Sundering Lance and Reknit cost 40, Seam Collapse and Fold Shut 30, Pare Away 15."
+opener = "Before contact, Score the Air twice (a Tear hangs 15 s, 2 at a time): one behind a pillar to escape to, one where the enemy healer will stand. Rift Bolt from 30 m to build Flux; Stretched Mile the incoming melee."
+burst = "Every 2 minutes, with 2 Tears out: Misplace the healer onto a Tear within 20 m, Elsewhere it, Pocket Fold the kill target, Seamrend (12 s, 3 Tears, half-cost Flux), Sundering Lance, Seam Collapse, Ashfall Breach; Fold Shut below 30%."
+defensive = "Repulse Seam when melee commit (3 within 6 m, thrown 6 m), Stepthrough to the escape Tear (within 30 m, else 10 m on), Frictionless if chased. Warp Mantle for a mini-burst, Interstice (4 s) for a major one; Crossing Seam swaps an ally out."
+reset = "Tears and escapes are spent: play behind cover, rebuild Flux with Rift Bolt and place new Tears before the next Ashfall Breach (every 40 s)."
+strengths = [
+  "Teams that hold position: pillar play, healers in cover, melee locked on one target",
+  "Casters without a gap closer cannot escape its range",
+  "One interrupt locks only half its kit (Arcane or Rift)",
+]
+weaknesses = [
+  "Sustained melee once Stepthrough and Frictionless are down",
+  "Long casts: interrupts and line of sight hurt it",
+  "Spread-out teams take almost no area damage",
+  "Chained moves run into Displacement DR",
+]
+counterplay = [
+  "Tears are seen by both teams, edged in their side's colour: stand away from them",
+  "Seam Collapse flares for 0.4 s: step out of 5 m",
+  "Brimming crackles at 80+ Flux: interrupt Arcane or defend",
+  "After one move, the next within 20 s is half as far: stand your ground",
+]
+checked = true
+
+# Flux, 0–100, starts at 0 (docs/classes/riftcaller.md). Gained by Rift
+# Bolt (+15, its `GainResource`), Score the Air (+10 as it is cast: the
+# rule below, since a ground spell's gain effect would count the units at
+# its point) and Restless Space (+8 an enemy moved, below). Drains 5 a
+# second, but only after 6 s without gaining Flux (ADR 0108).
+[[resources]]
+id = "Flux"
+max = 100
+start = 0
+decay = { amount = 5, every_ms = 1_000, when = "NoGain", after_ms = 6_000 }
+gains = [{ trigger = "OnSpellCompleted", amount = 10, abilities = ["score_the_air"] }]
+
+# Restless Space: 8 Flux for each enemy Repulse Seam, Seam Collapse or
+# Misplace actually moves (a half move under the Displacement diminishing
+# returns counts, a resisted one does not), at most 24 a use (the area
+# crowd control cap is 3).
+[[passives]]
+id = "restless_space"
+name = "Restless Space"
+icon_id = "restless-space"
+effects = [
+  { type = "ResourceGain", resource = "Flux", gain = { trigger = "OnUnitMoved", amount = 8, abilities = ["repulse_seam", "seam_collapse", "misplace"], max_per_cast = 24 } },
+]
+
+# Brimming: while Flux is 80 or more, the passive ability `brimming`
+# below (its spenders' bonus and its self-damage).
+[[passives]]
+id = "brimming_passive"
+name = "Brimming"
+icon_id = "brimming"
+effects = [{ type = "Threshold", resource = "Flux", at_least = 80, ability = "brimming" }]
+
+# A caster: no weapon swings (its attack input casts Rift Bolt).
+[auto_attack]
+weapon = "none"
+
+# Tears (ADR 0117): 15 s each, at most 2 a Riftcaller, 3 while it bears
+# Seamrend; one more closes the oldest. Seen by both teams; enemies cannot
+# close them (proposed, to confirm).
+[[anchors]]
+id = "tear"
+name = "Tear"
+lifetime_ms = 15_000
+cap = 2
+cap_raised_by = [{ ability = "seamrend", add = 1 }]
+model = "tear"
+
+# ---- Damage & Burst ----------------------------------------------------
+
+# Filler / Builder and the basic spell: a 1.5 s cast from 30 m for 7%
+# Arcane (proposed, to confirm: 2,100, was 10%), 15 Flux. Its id keeps
+# the test kit's `rift_bolt` free.
+[[abilities]]
+id = "riftcaller_rift_bolt"
+name = "Rift Bolt"
+icon_id = "riftcaller-rift-bolt"
+vfx_id = "rift-bolt"
+tooltip = "Loose an ember bolt through a slit in the air at an enemy within {range} for {damage} {category} damage. Builds {gain}."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_500
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Arcane"
+effects = [
+  { type = "Damage", amount = 2_100, categories = ["Arcane"] },
+  { type = "GainResource", resource = "Flux", amount = 15 },
+]
+
+# Filler / Builder (Tears): instant, castable on the move, opens a Tear at
+# a point in sight within 30 m; no damage. Its 10 Flux is the resource's
+# gain rule. The circle only names the point (as Test Score's does).
+[[abilities]]
+id = "score_the_air"
+name = "Score the Air"
+icon_id = "score-the-air"
+vfx_id = "score-the-air"
+tooltip = "Scratch a Tear open at a point within {range}. It hangs there for {anchor_life}, seen by both teams; you hold {anchor_cap} at a time (more during Seamrend), and another closes the oldest. Builds {cast_gain}."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 8_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+effects = [{ type = "OpenAnchor", anchor = "tear", at = "Point" }]
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 1_000 }
+affects = "Allies"
+max_targets = 1
+
+# Core Spender (secondary: healing reduction): a 2 s cast for 40 Flux,
+# 24% Arcane, and Unravelled: 25% less healing received for 8 s
+# (undispellable: a healing reduction). Brimming raises its damage.
+[[abilities]]
+id = "sundering_lance"
+name = "Sundering Lance"
+icon_id = "sundering-lance"
+vfx_id = "sundering-lance"
+tooltip = "Drive a lance of folded space through an enemy within {range} for {damage} {category} damage. It is Unravelled: it receives {percent} less healing for {duration} ({dispel})."
+target_type = "Enemy"
+resource = "Flux"
+resource_cost = 40
+cast_time_ms = 2_000
+cooldown_ms = 6_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Arcane"
+dispel = "None"
+effects = [
+  { type = "Damage", amount = 7_200, categories = ["Arcane"] },
+  { type = "HealingTaken", percent = -25, duration_ms = 8_000 },
+]
+
+# Core Spender (secondary: pull, area damage): 30 Flux; every idle Tear
+# flares for 0.4 s, then up to 3 enemies within 5 m of one (each by its
+# nearest Tear, nearest first) take 14% Arcane and are pulled to its
+# centre (Displacement diminishing returns), and every Tear closes. Needs
+# a Tear. Brimming raises its damage.
+[[abilities]]
+id = "seam_collapse"
+name = "Seam Collapse"
+icon_id = "seam-collapse"
+vfx_id = "seam-collapse"
+tooltip = "Every Tear you hold flares for {delay}, then collapses: up to {cap} enemies within {radius} of one take {damage} {category} damage and are pulled up to {distance} to its centre. All your Tears close. Needs a Tear."
+target_type = "Self"
+resource = "Flux"
+resource_cost = 30
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+effects = [
+  { type = "Damage", amount = 4_200, categories = ["Arcane"] },
+  { type = "Pull", to = "Centre", distance_mm = 5_000, duration_ms = 300 },
+]
+
+[abilities.anchor]
+kind = "tear"
+pick = "All"
+consume = true
+
+[abilities.area]
+shape = { type = "AroundAnchors", radius_mm = 5_000 }
+affects = "Enemies"
+max_targets = 3
+delay_ms = 400
+warn_ms = 400
+
+# Major Burst Cooldown: off the global cooldown; for 12 s Arcane damage
+# done +20% (never Fold Shut's, proposed, to confirm), Flux costs halved,
+# 3 Tears (the anchor's `cap_raised_by`) and Score the Air's cooldown 4 s.
+# A Magic buff (proposed, to confirm).
+[[abilities]]
+id = "seamrend"
+name = "Seamrend"
+icon_id = "seamrend"
+vfx_id = "seamrend"
+tooltip = "Split yourself open along bright seams. For {duration.1} your Arcane damage is raised by {percent.1} (not Fold Shut's), your Flux costs are {cost_change.2} lower, you hold {anchor_cap} Tears and Score the Air cools down in {cooldown_to.3} ({dispel}). Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "DamageDone", percent = 20, duration_ms = 12_000, category = "Arcane", except_ability = "fold_shut" },
+  { type = "ModifyAbilities", duration_ms = 12_000, resource = "Flux", cost_percent = -50 },
+  { type = "ModifyAbilities", duration_ms = 12_000, abilities = ["score_the_air"], cooldown_ms = 4_000 },
+]
+
+# Mini-Burst / Setup (area damage): a 4 m rift over a point within 30 m
+# for 4 s, the ring seen from the start; every 1 s, from 1 s on, the 3
+# enemies nearest its centre inside take 4% Arcane (16% in all). No crowd
+# control. An area spell (proposed, to confirm).
+[[abilities]]
+id = "ashfall_breach"
+name = "Ashfall Breach"
+icon_id = "ashfall-breach"
+vfx_id = "ashfall-breach"
+tooltip = "Tear a rift open over a point within {range} that rains arcane fire for {zone}: {zone_each} up to {cap} enemies within {radius} of its centre take {zone_damage} Arcane damage. Enemies who see the ring can walk out."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Arcane"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 4_000
+interval_ms = 1_000
+
+[[abilities.area.zone.rules]]
+when = "Tick"
+effects = [{ type = "Damage", amount = 1_200, categories = ["Arcane"] }]
+
+# Execute / Finisher: a 1 s cast for 30 Flux at an enemy below 30%, 5,000
+# Arcane (proposed, to confirm; was 20%), the Flux back if it dies within
+# 1 s. Neither Seamrend nor Brimming raises it (proposed, to confirm).
+[[abilities]]
+id = "fold_shut"
+name = "Fold Shut"
+icon_id = "fold-shut"
+vfx_id = "fold-shut"
+tooltip = "Snap space shut around an enemy below {below} health within {range} for {damage} {category} damage. Seamrend and Brimming do not raise it."
+target_type = "Enemy"
+resource = "Flux"
+resource_cost = 30
+cast_time_ms = 1_000
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Arcane"
+refund_on_kill = { within_ms = 1_000 }
+conditions = [{ type = "TargetHealthBelow", percent = 30 }]
+effects = [{ type = "Damage", amount = 5_000, categories = ["Arcane"] }]
+
+# ---- Crowd Control & Disruption ----------------------------------------
+
+# Interrupt: from 30 m, off the global cooldown, interrupts and locks out
+# the stopped spell's school for 4 s.
+[[abilities]]
+id = "unthread"
+name = "Unthread"
+icon_id = "unthread"
+vfx_id = "unthread"
+tooltip = "Pull the thread out of an enemy's spell within {range}: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 24_000
+gcd = "Off"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
+
+# Hard Stun: from 20 m, a 3 s stun (proposed, to confirm; was 4 s). Magic
+# crowd control.
+[[abilities]]
+id = "pocket_fold"
+name = "Pocket Fold"
+icon_id = "pocket-fold"
+vfx_id = "pocket-fold"
+tooltip = "Fold an enemy within {range} into a pocket of space: a {control} for {duration}. It can still take damage; {breaks} ({dispel})."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }]
+
+# Spammable / Long CC: a 1.7 s cast, no cooldown, a 4 s incapacitate
+# (proposed, to confirm; was 6 s) that any damage breaks. Magic.
+[[abilities]]
+id = "elsewhere"
+name = "Elsewhere"
+icon_id = "elsewhere"
+vfx_id = "elsewhere"
+tooltip = "Shunt an enemy within {range} half out of the world: it is incapacitated for {duration}; {breaks} ({dispel})."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 1_700
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = false
+school = "Rift"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Incapacitate", duration_ms = 4_000 }]
+
+# Instant / Micro-CC: a 3 s silence. Magic.
+[[abilities]]
+id = "soundless_rift"
+name = "Soundless Rift"
+icon_id = "soundless-rift"
+vfx_id = "soundless-rift"
+tooltip = "Open a rift that swallows the sound around an enemy within {range}: it is silenced for {duration} ({dispel})."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Silence", duration_ms = 3_000 }]
+
+# Snare / Slow: movement speed −50% for 6 s on a 12 s cooldown (proposed,
+# to confirm; was 8 s and none). Magic.
+[[abilities]]
+id = "stretched_mile"
+name = "Stretched Mile"
+icon_id = "stretched-mile"
+vfx_id = "stretched-mile"
+tooltip = "Stretch the space around an enemy within {range}: its movement speed is lowered by {percent} for {duration} ({dispel})."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 12_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 6_000 }]
+
+# Knockback (secondary: snare, area crowd control): the 3 enemies nearest
+# the Riftcaller within 6 m are knocked 6 m away (Displacement
+# diminishing returns) and slowed 50% for 3 s; Restless Space gives Flux
+# for each moved. Not telegraphed. Magic.
+[[abilities]]
+id = "repulse_seam"
+name = "Repulse Seam"
+icon_id = "repulse-seam"
+vfx_id = "repulse-seam"
+tooltip = "Space bursts out from you: {area} are knocked {distance} away and slowed by {percent} for {duration} ({dispel}). Restless Space gives Flux for each enemy moved."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 40_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "Knockback", from = "Caster", distance_mm = 6_000, duration_ms = 300 },
+  { type = "MovementSpeed", percent = -50, duration_ms = 3_000 },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 6_000 }
+affects = "Enemies"
+max_targets = 3
+
+# Root (the signature): an enemy within 30 m with one of the Riftcaller's
+# Tears within 20 m of it is teleported onto the newest such Tear, which
+# closes, then rooted 2 s. The teleport counts toward the Displacement
+# diminishing returns (proposed, to confirm): halfway at the second, not at
+# all at the third (the Tear stays); the root lands under its own. Magic.
+[[abilities]]
+id = "misplace"
+name = "Misplace"
+icon_id = "misplace"
+vfx_id = "misplace"
+tooltip = "Throw an enemy within {range} through space onto your newest Tear within {anchor_within} of it, which closes, and root it there for {duration}; {breaks} ({dispel}). Needs such a Tear."
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "TeleportTarget", to = "Anchor" },
+  { type = "ApplyCC", category = "Root", duration_ms = 2_000 },
+]
+
+[abilities.anchor]
+kind = "tear"
+within_mm = 20_000
+from = "Target"
+consume = true
+
+# ---- Defensives & Anti-CC (Break Free is shared, combat.toml) ----------
+
+# Major Defensive / Immunity: for 4 s immune to damage and crowd control,
+# untargetable by enemies, its damage over time paused; it cannot cast or
+# attack and moves at 50% (proposed, to confirm); pressing it again ends
+# it. Off the global cooldown. Magic (proposed, to confirm); the slow is
+# its own and undispellable.
+[[abilities]]
+id = "interstice"
+name = "Interstice"
+icon_id = "interstice"
+vfx_id = "interstice"
+tooltip = "Step into the gap between places for {duration.1} ({dispel.1}): immune to damage and crowd control, enemies cannot target you and damage over time on you waits. You cannot cast or attack and move {percent} slower ({dispel.2}). Press it again to end it. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 240_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "Immunity", duration_ms = 4_000, to = ["Damage", "Control"], untargetable = true, cannot_cast = true, pause_periodic = true, cancel_on_recast = true },
+  { type = "MovementSpeed", percent = -50, duration_ms = 4_000, dispel = "None" },
+]
+
+# Minor Defensive: 30% less damage taken for 8 s, off the global cooldown.
+# Magic.
+[[abilities]]
+id = "warp_mantle"
+name = "Warp Mantle"
+icon_id = "warp-mantle"
+vfx_id = "warp-mantle"
+tooltip = "Bend space around you: you take {percent} less damage for {duration} ({dispel}). Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 75_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [{ type = "DamageTaken", percent = -30, duration_ms = 8_000 }]
+
+# Self-Sustain: 40 Flux, heals 8.4% at once and 1.4% a second for 4 s
+# (the kit's 12% and 2% cut by 30%, proposed, to confirm). The heal over
+# time is Magic.
+[[abilities]]
+id = "reknit"
+name = "Reknit"
+icon_id = "reknit"
+vfx_id = "reknit"
+tooltip = "Stitch your torn seams shut: heals you for {heal}, then {per_tick} {each} for {duration} ({total} more; {dispel}). Costs {cost}."
+target_type = "Self"
+resource = "Flux"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 30_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "Heal", amount = 2_520 },
+  { type = "HealOverTime", amount = 420, duration_ms = 4_000, tick_interval_ms = 1_000 },
+]
+
+# ---- Mobility & Positioning --------------------------------------------
+
+# Gap Closer / Escape: off the global cooldown, to the newest Tear within
+# 30 m, which closes; with none in reach 10 m forward, stopped by walls.
+# Usable while rooted, and frees roots.
+[[abilities]]
+id = "stepthrough"
+name = "Stepthrough"
+icon_id = "stepthrough"
+vfx_id = "stepthrough"
+tooltip = "Step through your newest Tear within {anchor_within} and out of it, which closes it; with none in reach, step {distance} forward. Usable while rooted, and frees you of roots. Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 20_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+effects = [
+  { type = "Teleport", to = "Anchor", distance_mm = 10_000 },
+  { type = "RemoveControls", controls = ["Root"] },
+]
+
+[abilities.anchor]
+kind = "tear"
+within_mm = 30_000
+consume = true
+required = false
+
+# Sprint / Snare Immunity: off the global cooldown, roots and slows
+# removed, then for 5 s +50% movement speed and immune to roots and slows.
+# Magic.
+[[abilities]]
+id = "frictionless"
+name = "Frictionless"
+icon_id = "frictionless"
+vfx_id = "frictionless"
+tooltip = "Slip free of friction: frees you of roots and slows, then for {duration.2} you move {percent} faster and are immune to roots and slows ({dispel}). Off the global cooldown."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "RemoveControls", controls = ["Root"], slows = true },
+  { type = "Immunity", duration_ms = 5_000, to = ["RootsAndSlows"] },
+  { type = "MovementSpeed", percent = 50, duration_ms = 5_000 },
+]
+
+# ---- Buffs, Debuffs & Utility ------------------------------------------
+
+# Offensive Purge: 15 Flux; takes one Magic buff, an absorb shield first,
+# else any other at random (proposed, to confirm).
+[[abilities]]
+id = "pare_away"
+name = "Pare Away"
+icon_id = "pare-away"
+vfx_id = "pare-away"
+tooltip = "Peel a layer of space off an enemy within {range}: takes a Magic shield first; otherwise one random Magic buff. Costs {cost}."
+target_type = "Enemy"
+resource = "Flux"
+resource_cost = 15
+cast_time_ms = 0
+cooldown_ms = 10_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Arcane"
+effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "Buffs"], max = 1 }]
+
+# Teammate Peel: the Riftcaller and an ally in sight within 30 m swap
+# places; the ally takes 25% less damage for 4 s. Magic.
+[[abilities]]
+id = "crossing_seam"
+name = "Crossing Seam"
+icon_id = "crossing-seam"
+vfx_id = "crossing-seam"
+tooltip = "Cross through one seam with an ally within {range}: you swap places, and the ally takes {percent} less damage for {duration} ({dispel})."
+target_type = "FriendlyNotSelf"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 60_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = [
+  { type = "Swap" },
+  { type = "DamageTaken", percent = -25, duration_ms = 4_000 },
+]
+
+# Teammate Peel (team zone, area crowd control): a 5 m dome at a point
+# within 30 m for 6 s. Allies inside take 20% less damage; enemies inside
+# move 40% slower. At most 3 allies and 3 enemies at a time, nearest the
+# centre first (`per_side`, proposed, to confirm); neither lasts once a
+# unit leaves. Magic.
+[[abilities]]
+id = "bent_haven"
+name = "Bent Haven"
+icon_id = "bent-haven"
+vfx_id = "bent-haven"
+tooltip = "Bend a dome of space over a point within {range} for {zone}: up to {cap} allies inside take {zone_percent} less damage, and up to {cap} enemies inside move {zone_slow} slower (Magic). Neither lasts once a unit leaves."
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 120_000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Rift"
+dispel = "Magic"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 5_000 }
+affects = "Both"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+per_side = true
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+affects = "Allies"
+effects = [{ type = "DamageTaken", percent = -20, duration_ms = 1_000 }]
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+affects = "Enemies"
+effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 1_000 }]
+
+# ---- Passive abilities -------------------------------------------------
+
+# Brimming's auras (the passive `brimming_passive` above, ADR 0108): while
+# Flux is 80 or more, Sundering Lance and Seam Collapse deal 15% more (not
+# Fold Shut, proposed, to confirm) and the Riftcaller takes 1% Arcane a
+# second, which never takes its last health point. A passive state, so it
+# cannot be purged.
+[[abilities]]
+id = "brimming"
+name = "Brimming"
+vfx_id = "brimming"
+tooltip = "While you hold {threshold} or more you crackle: Sundering Lance and Seam Collapse deal {bonus} more damage, and you take {per_tick} {category} damage {each}, which never takes your last health point."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Arcane"
+passive = true
+dispel = "None"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 1_000, abilities = ["sundering_lance", "seam_collapse"], amount_percent = 15 },
+  { type = "DamageOverTime", amount = 300, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Arcane"], non_lethal = true },
+]

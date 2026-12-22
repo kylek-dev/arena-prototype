@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { Modal } from "../../web/src/ui/Dialog";
 import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
+import { ActionBars } from "../../web/src/features/action-bars/ActionBars";
 import { Spellbook } from "../../web/src/features/spellbook/Spellbook";
 import { BindingsEditor, BindingConflict } from "../../web/src/features/keybindings/BindingsEditor";
 import { ProfileSettings } from "../../web/src/features/settings/ProfileSettings";
@@ -84,22 +85,25 @@ it("has an icon-only draggable spellbook with no assignment forms", () => {
   render(
     <Tooltip.Provider>
       <Spellbook />
-      <ActionSlot slot={{ id: "bar-1-s2", ability: null }} number={2} />
+      <ActionSlot slot={{ id: "bar-1-s5", ability: null }} number={5} />
     </Tooltip.Provider>,
   );
   const spell = screen.getByRole("button", { name: "Pulse spell" });
+  expect(screen.getByRole("button", { name: "Rift Bolt spell" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Quell spell" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Mend spell" })).toBeTruthy();
   expect(spell.getAttribute("data-spell-draggable")).toBe("true");
   expect(spell.classList.contains("action-slot")).toBe(true);
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.queryByRole("button", { name: "Place Pulse" })).toBeNull();
   const canvas = document.createElement("canvas");
   const stop = installSpellDragging(canvas);
-  hitTarget(screen.getByRole("button", { name: "Slot 2 empty" }));
+  hitTarget(screen.getByRole("button", { name: "Slot 5 empty" }));
   fireEvent.pointerDown(spell, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
   moveSpell();
   dropSpell();
   stop();
-  expect(preferences.get().profiles[0].config.bars[0].slots[1].ability).toBe("pulse");
+  expect(preferences.get().profiles[0].config.bars[0].slots[4].ability).toBe("pulse");
   expect(preferences.get().profiles[0].config.bars[0].slots[0].ability).toBe("pulse");
 });
 
@@ -107,12 +111,16 @@ it("shows keybindings without spell names or slot-number labels", () => {
   render(
     <Tooltip.Provider>
       <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
-      <ActionSlot slot={{ id: "bar-1-s2", ability: null }} number={2} />
+      <ActionSlot slot={{ id: "bar-1-s5", ability: null }} number={5} />
     </Tooltip.Provider>,
   );
   const assigned = screen.getByRole("button", { name: "Slot 1 Pulse" });
-  const empty = screen.getByRole("button", { name: "Slot 2 empty" });
-  expect(assigned.textContent).toBe("1ϟ");
+  const empty = screen.getByRole("button", { name: "Slot 5 empty" });
+  expect(assigned.textContent).toBe("1");
+  const icon = assigned.querySelector("img.spell-icon");
+  expect(icon?.getAttribute("alt")).toBe("");
+  expect(icon?.getAttribute("src")).toContain("pulse-128");
+  expect(icon?.getAttribute("srcset")).toContain("pulse-256");
   expect(assigned.querySelector("kbd")?.textContent).toBe("1");
   expect(assigned.querySelector("small")).toBeNull();
   expect(empty.textContent).toBe("·");
@@ -184,8 +192,8 @@ it("searches bindings, opens capture, clears alternate entries and cancels confl
     </>,
   );
   await user.type(screen.getByLabelText("Search actions"), "forward");
-  expect(screen.queryByRole("button", { name: "Bind back primary" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Bind forward secondary" }));
+  expect(screen.queryByRole("button", { name: "Bind Move backward primary" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Bind Move forward secondary" }));
   expect(interaction.get().capture).toEqual({ action: "forward", entry: 1 });
   await user.click(screen.getByRole("button", { name: "Cancel capture" }));
   act(() => acceptBinding("back", 1, chord({ code: "KeyW" })));
@@ -216,7 +224,7 @@ it("adds and removes bounded bars and cleans stale bindings", async () => {
     null,
     null,
   ]);
-  await user.click(screen.getAllByRole("button", { name: "Remove bar" })[1]);
+  await user.click(screen.getByRole("button", { name: "Remove bar 2" }));
   expect(preferences.get().profiles[0].config.bindings[`slot:${bar.slots[0].id}`]).toBeUndefined();
 });
 
@@ -240,11 +248,18 @@ it("keeps the loading screen over the arena until render warmup settles", () => 
     engine.set(snapshot({ frames: 500, startup: { ...warming, phase: "assets" } }));
   });
   const { rerender } = render(<Loading />);
-  expect(screen.getByRole("status").textContent).toContain("Loading character");
-  act(() => engine.set(snapshot({ frames: 520, startup: warming })));
+  const bar = () => screen.getByRole("progressbar", { name: "Loading the arena" });
+  expect(bar().getAttribute("aria-valuetext")).toBe("Loading characters and textures, 40%");
+  act(() => engine.set(snapshot({ frames: 520, startup: { ...warming, warm: 0.5 } })));
   rerender(<Loading />);
   expect(screen.getByRole("region", { name: "Arena startup" })).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("Preparing the arena");
+  expect(bar().getAttribute("aria-valuetext")).toBe("Preparing the graphics, 90%");
+  // A sweep that starts over never moves the bar back.
+  act(() => engine.set(snapshot({ frames: 540, startup: { ...warming, warm: 0.1 } })));
+  rerender(<Loading />);
+  expect(bar().getAttribute("aria-valuenow")).toBe("90");
+  // Nothing says it is a single-opponent, offline experiment any more.
+  expect(screen.queryByText(/One opponent|No multiplayer|experiment/)).toBeNull();
   act(() =>
     engine.set(snapshot({ frames: 560, startup: { ...warming, phase: "ready", ready: true } })),
   );
@@ -296,7 +311,11 @@ it("guards opponent interactions while editing, blocked, unavailable or stale", 
 
 it("adds opponent placement to older profiles without moving saved frames", () => {
   const defaults = defaultConfig();
-  expect(defaults.frames.player.y).toBe(defaults.frames.target.y);
+  // The target sits right of the player frame, a little lower (below the
+  // queue bar; tests/unit/default-layout.test.mjs checks the overlaps), and
+  // above the team list.
+  expect(defaults.frames.target.y).toBeGreaterThan(defaults.frames.player.y);
+  expect(defaults.frames.target.y).toBeLessThan(defaults.frames.team.y);
   expect(defaults.frames.player.x).toBeLessThan(defaults.frames.target.x);
   expect(defaults.frames.focus.x).toBeGreaterThan(defaults.frames.target.x);
   expect(defaults.frames.focus.x).toBeLessThan(defaults.frames.opponents.x);
@@ -334,11 +353,83 @@ it("edits visibility and scale, previews hidden frames and resets selected layou
   expect(interaction.get().layout).toBe(false);
 });
 
+it("sizes every HUD frame by the interface scale without changing their own", async () => {
+  const user = userEvent.setup();
+  render(
+    <Tooltip.Provider>
+      <LayoutSettings />
+      <Frames />
+      <ActionBars />
+    </Tooltip.Provider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  const player = screen.getByRole("button", { name: "Edit player" });
+  const bar = screen.getByRole("button", { name: "Edit bar-1" });
+  expect(player.style.transform).toBe("scale(1)");
+  fireEvent.change(screen.getByLabelText(/Interface scale/), { target: { value: "1.25" } });
+  expect(preferences.get().profiles[0].config.uiScale).toBe(1.25);
+  expect(player.style.transform).toBe("scale(1.25)");
+  expect(bar.style.transform).toBe("scale(1.25)");
+  // A frame's own scale multiplies with it, and is saved as its own.
+  await user.click(player);
+  fireEvent.change(screen.getByLabelText(/^Scale/), { target: { value: "1.2" } });
+  expect(preferences.get().profiles[0].config.frames.player.scale).toBe(1.2);
+  expect(player.style.transform).toBe("scale(1.5)");
+});
+
+it("hides and shows each unit frame's portrait from the layout editor", async () => {
+  const user = userEvent.setup();
+  render(
+    <>
+      <LayoutSettings />
+      <Frames />
+    </>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  const target = screen.getByRole("button", { name: "Edit target" });
+  await user.click(target);
+  const toggle = screen.getByLabelText("Show portrait") as HTMLInputElement;
+  expect(toggle.checked).toBe(true);
+  await user.click(toggle);
+  expect(preferences.get().profiles[0].config.frames.target.portrait).toBe(false);
+  expect(preferences.get().profiles[0].config.frames.player.portrait).toBe(true);
+  expect(target.querySelector(".unit-frame")?.classList).toContain("bare");
+  await user.click(screen.getByRole("button", { name: "Reset selected" }));
+  expect(preferences.get().profiles[0].config.frames.target.portrait).toBe(true);
+});
+
+it("fades action bar backgrounds in the layout editor; unit frames wear their art", async () => {
+  const user = userEvent.setup();
+  render(
+    <Tooltip.Provider>
+      <LayoutSettings />
+      <Frames />
+      <ActionBars />
+    </Tooltip.Provider>,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  await user.click(screen.getByRole("button", { name: "Edit player" }));
+  expect(screen.queryByLabelText(/Background opacity/)).toBeNull();
+  const bar = screen.getByRole("button", { name: "Edit bar-1" });
+  expect(bar.style.getPropertyValue("--hud-background")).toBe("0%");
+  expect(bar.dataset.background).toBe("none");
+  await user.click(bar);
+  fireEvent.change(screen.getByLabelText(/Background opacity/), { target: { value: "0.2" } });
+  expect(preferences.get().profiles[0].config.bars[0].layout.background).toBe(0.2);
+  expect(bar.style.getPropertyValue("--hud-background")).toBe("20%");
+  expect(bar.dataset.background).toBeUndefined();
+  await user.click(screen.getByRole("button", { name: "Reset selected" }));
+  expect(preferences.get().profiles[0].config.bars[0].layout.background).toBe(0);
+  expect(bar.dataset.background).toBe("none");
+});
+
 it("shows sample frames without selection/focus and drags the whole selected frame", () => {
   engine.set(snapshot({ selected: false }));
   interaction.set({ ...interaction.get(), layout: true });
   render(<Frames />);
-  expect(screen.getAllByRole("meter")).toHaveLength(16);
+  // Health, resource and the arena class's second resource on all eight.
+  expect(screen.getAllByRole("meter")).toHaveLength(24);
+  expect(document.querySelectorAll(".unit-frame .second-resource")).toHaveLength(8);
   expect(screen.getByRole("button", { name: "Edit opponents" })).toBeTruthy();
   const frame = screen.getByRole("button", { name: "Edit target" });
   const before = preferences.get().profiles[0].config.frames.target;

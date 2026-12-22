@@ -41,3 +41,7 @@ Human browser/device review and hosted CI execution remain pending. Builds do no
 ## Human review update — 2026-11-08
 
 The user verified and approved all implemented UI changes, including this decision's current revisions. This supersedes historical pending human-review statements above, not hosted CI status or automated-check history. See [review record](../UI-REVIEW.md).
+
+## Update — 2026-11-29
+
+Shift+Tab is no longer reserved: [ADR 0062](0062-tab-targeting-cone.md) (proposed) makes it bindable, by default to the previous target, and keeps it as the way out of the canvas when it is unbound, while the menu key is unbound, and while the game loads.

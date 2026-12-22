@@ -5,6 +5,15 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# Browser renderer. Bevy 0.20 builds one or the other: with `webgpu` on, the
+# binary is WebGPU-only and cannot fall back to WebGL2 (bevy_render's limits,
+# bindings and shader defs are compile-time). The web build ships both and the
+# page picks one (web/src/bridge/loader.ts). Neither affects native builds.
+default = ["webgl2"]
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -13,14 +22,28 @@ arena-sim = { path = "../arena-sim" }
 arena-map = { path = "../arena-map" }
 arena-protocol = { path = "../arena-protocol" }
 arena-palette = { path = "../arena-palette" }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
+# The spell visuals registry, assets/data/visuals.toml (ADR 0122); the same
+# pins as arena-sim's combat data.
+serde = { version = "=1.0.230", features = ["derive"] }
+toml = { version = "=1.2.2", default-features = false, features = ["std", "parse", "serde"] }
+# `bevy_anti_alias` and `smaa_luts` give the FXAA, SMAA and TAA graphics
+# options; `tonemapping_luts` the AgX, TonyMcMapface and Blender filmic curves.
+# Both lookup-table sets ship as zstd-compressed KTX2, decoded in pure Rust
+# (`zstd_rust`) so the browser builds need no C code (ADR 0069).
 bevy = { version = "=0.20.1", default-features = false, features = [
-  "default_app", "bevy_pbr", "bevy_gltf", "gltf_animation", "bevy_post_process", "png", "std", "bevy_winit", "webgl2", "x11", "multi_threaded"
+  "default_app", "bevy_pbr", "bevy_gltf", "gltf_animation", "bevy_post_process", "png", "jpeg", "std", "bevy_winit", "x11", "multi_threaded",
+  "bevy_anti_alias", "smaa_luts", "tonemapping_luts", "zstd_rust"
 ] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.122"
 js-sys = "=0.3.99"
+
+# Bevy's own version, for the native lab's timestamp queries
+# (`vfx_lab/bench.rs`), which Bevy does not re-export. Never in a web build.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "=30.0.0", default-features = false }
 
 [lints]
 workspace = true

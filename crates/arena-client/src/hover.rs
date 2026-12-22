@@ -49,18 +49,21 @@ fn blocker_distance(ray: Ray3d, blockers: &[Prism]) -> f32 {
         .fold(f32::INFINITY, f32::min)
 }
 
+/// The unit under `ray`: each unit's box (its feet, and its height over
+/// the visuals file's `stature`, `Statures::factor`) up to a little over its
+/// head, in front of every blocker.
 pub(super) fn pick(
     ray: Ray3d,
-    units: impl Iterator<Item = (usize, Vec3)>,
+    units: impl Iterator<Item = (usize, Vec3, f32)>,
     blockers: &[Prism],
 ) -> Option<usize> {
     let blocker = blocker_distance(ray, blockers);
     units
-        .filter_map(|(id, p)| {
+        .filter_map(|(id, p, stature)| {
             box_hit(
                 ray,
                 p + Vec3::new(-0.45, 0.05, -0.45),
-                p + Vec3::new(0.45, 1.95, 0.45),
+                p + Vec3::new(0.45, 1.95 * stature, 0.45),
             )
             .filter(|distance| *distance < blocker)
             .map(|distance| (id, distance))
@@ -78,19 +81,28 @@ mod tests {
         assert_eq!(
             pick(
                 ray,
-                [(1, Vec3::ZERO), (0, Vec3::new(0.0, 0.0, 4.0))].into_iter(),
+                [(1, Vec3::ZERO, 1.0), (0, Vec3::new(0.0, 0.0, 4.0), 1.0)].into_iter(),
                 &[]
             ),
             Some(0)
         );
         assert_eq!(
-            pick(ray, [(1, Vec3::new(4.0, 0.0, 0.0))].into_iter(), &[]),
+            pick(ray, [(1, Vec3::new(4.0, 0.0, 0.0), 1.0)].into_iter(), &[]),
             None
         );
         assert_eq!(
-            pick(ray, [(1, Vec3::new(0.0, 0.0, 10.0))].into_iter(), &[]),
+            pick(ray, [(1, Vec3::new(0.0, 0.0, 10.0), 1.0)].into_iter(), &[]),
             None
         );
+    }
+    #[test]
+    fn the_box_is_as_tall_as_the_unit() {
+        // Aimed just over a short unit's head, under a tall one's.
+        let ray = Ray3d::new(Vec3::new(0.0, 1.8, 8.0), Dir3::NEG_Z);
+        let tall = 1.9 / 1.9;
+        let short = 1.73 / 1.9;
+        assert_eq!(pick(ray, [(1, Vec3::ZERO, tall)].into_iter(), &[]), Some(1));
+        assert_eq!(pick(ray, [(1, Vec3::ZERO, short)].into_iter(), &[]), None);
     }
     #[test]
     fn pillars_occlude_units() {
@@ -103,7 +115,7 @@ mod tests {
         assert_eq!(
             pick(
                 ray,
-                [(1, p - Vec3::Z * (face + 1.0))].into_iter(),
+                [(1, p - Vec3::Z * (face + 1.0), 1.0)].into_iter(),
                 &blockers
             ),
             None
@@ -111,7 +123,7 @@ mod tests {
         assert_eq!(
             pick(
                 ray,
-                [(0, p + Vec3::Z * (face + 1.0))].into_iter(),
+                [(0, p + Vec3::Z * (face + 1.0), 1.0)].into_iter(),
                 &blockers
             ),
             Some(0)

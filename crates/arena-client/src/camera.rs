@@ -23,6 +23,10 @@ pub(super) struct Obstacle {
     /// Only free-standing boxes such as pillars may sit between the player
     /// and a distant camera (ADR 0014).
     encloses: bool,
+    /// Retracts the boom when it stands within [`NEAR_RETRACT`] of the focus.
+    /// Not a slim column a player stands beside (the hub's fountain): the
+    /// view past it matters more than the moment it hides the player.
+    crowds: bool,
 }
 
 /// The static map uses unrotated unit cubes scaled to their visible dimensions.
@@ -31,6 +35,7 @@ pub(super) fn solid_box(transform: Transform) -> (Transform, Obstacle) {
     let obstacle = Obstacle {
         shape: Prism::cuboid(transform.translation - half, transform.translation + half),
         encloses: false,
+        crowds: true,
     };
     (transform, obstacle)
 }
@@ -43,7 +48,16 @@ pub(super) fn solid_pillar(transform: Transform) -> (Transform, Obstacle) {
     let obstacle = Obstacle {
         shape: Prism::hexagon(center, half.x, half.z, center.y - half.y, center.y + half.y),
         encloses: false,
+        crowds: true,
     };
+    (transform, obstacle)
+}
+
+/// A slim free-standing column: the eye never rests inside it and moves
+/// round it, but it never pulls the boom in for standing beside the player.
+pub(super) fn slim_pillar(transform: Transform) -> (Transform, Obstacle) {
+    let (transform, mut obstacle) = solid_pillar(transform);
+    obstacle.crowds = false;
     (transform, obstacle)
 }
 
@@ -80,6 +94,7 @@ impl Obstacle {
     }
 }
 
+#[cfg(test)]
 pub(super) fn resolve_distance(
     focus: Vec3,
     direction: Vec3,
@@ -89,13 +104,26 @@ pub(super) fn resolve_distance(
     obstacles: impl IntoIterator<Item = Obstacle>,
 ) -> f32 {
     let obstacles: Vec<_> = obstacles.into_iter().collect();
+    resolve_distance_slice(
+        focus, direction, requested, previous, delta_secs, &obstacles,
+    )
+}
+
+fn resolve_distance_slice(
+    focus: Vec3,
+    direction: Vec3,
+    requested: f32,
+    previous: f32,
+    delta_secs: f32,
+    obstacles: &[Obstacle],
+) -> f32 {
     let mut safe = requested;
     // Contact at the requested eye, or an obstacle right beside the player,
     // retracts. A pillar farther along the boom may obscure the player.
     // Repeat because retracting out of one overlapping box can enter another.
     for _ in 0..=obstacles.len() {
         let before = safe;
-        for obstacle in &obstacles {
+        for obstacle in obstacles {
             let Some(hit) = obstacle.entry(focus, direction, safe) else {
                 continue;
             };
@@ -103,7 +131,7 @@ pub(super) fn resolve_distance(
             // boom: the eye stays on the boom instead of being dragged along
             // the face next to the player's head, which swung the view.
             if obstacle.encloses
-                || hit.distance < NEAR_RETRACT
+                || (obstacle.crowds && hit.distance < NEAR_RETRACT)
                 || obstacle.contains(focus + direction * safe)
             {
                 safe = safe.min(hit.distance);
@@ -158,13 +186,13 @@ pub(super) fn resolve_eye(
     delta_secs: f32,
     obstacles: &[Obstacle],
 ) -> Vec3 {
-    let distance = resolve_distance(
+    let distance = resolve_distance_slice(
         focus,
         direction,
         requested,
         previous.map_or(requested, |eye| eye.distance(focus)),
         delta_secs,
-        obstacles.iter().copied(),
+        obstacles,
     );
     let target = focus + direction * distance;
     previous.map_or(target, |eye| {
@@ -192,10 +220,11 @@ pub(super) const PITCH_LIMIT: f32 = 1.55;
 /// (distance 0); zooming out of first person starts here.
 pub(super) const NEAREST_BOOM: f32 = 1.5;
 pub(super) const FARTHEST_BOOM: f32 = 22.0;
-/// Pivot height above the feet: chest height for ordinary views, rising to
+/// Pivot height above the feet, as a share of the followed body's drawn
+/// height (`stature::Statures`): chest height for ordinary views, rising to
 /// eye level as the boom shortens below `PIVOT_RISE_WITHIN`.
-const CHEST: f32 = 1.0;
-const EYES: f32 = crate::character::HEIGHT * 0.92;
+const CHEST: f32 = 1.0 / 1.9;
+const EYES: f32 = 0.92;
 const PIVOT_RISE_WITHIN: f32 = 6.0;
 
 pub(super) fn pitch(current: f32, delta: f32) -> f32 {
@@ -213,13 +242,33 @@ pub(super) fn zoom(distance: f32, delta: f32) -> f32 {
     }
 }
 
+/// How fast the shown boom follows the requested one (per second): a wheel notch
+/// glides over about a quarter of a second instead of jumping in one frame.
+const ZOOM_EASE: f32 = 12.0;
+
+/// The boom length to show this frame, easing towards the requested one.
+/// Entering or leaving first person snaps, so the eye never travels through
+/// the head.
+pub(super) fn ease_zoom(shown: f32, requested: f32, dt: f32) -> f32 {
+    if first_person(requested) || first_person(shown) || !shown.is_finite() {
+        return requested;
+    }
+    let next = shown + (requested - shown) * (1.0 - (-ZOOM_EASE * dt.max(0.0)).exp());
+    if (next - requested).abs() < 1e-3 {
+        requested
+    } else {
+        next
+    }
+}
+
 pub(super) fn first_person(distance: f32) -> bool {
     distance < NEAREST_BOOM
 }
 
-pub(super) fn focus_height(distance: f32) -> f32 {
+/// The pivot's height above the feet of a body `height` metres tall.
+pub(super) fn focus_height(distance: f32, height: f32) -> f32 {
     let t = (distance / PIVOT_RISE_WITHIN).clamp(0.0, 1.0);
-    EYES + (CHEST - EYES) * t
+    (EYES + (CHEST - EYES) * t) * height
 }
 
 /// Below this distance from the focus the eye is inside the player's own
@@ -493,6 +542,21 @@ mod tests {
     }
 
     #[test]
+    fn zoom_eases_between_booms_and_snaps_into_and_out_of_first_person() {
+        let step = ease_zoom(13.0, 16.0, 1.0 / 60.0);
+        assert!(step > 13.0 && step < 14.0, "{step}");
+        let mut shown = 13.0;
+        for _ in 0..60 {
+            shown = ease_zoom(shown, 16.0, 1.0 / 60.0);
+        }
+        assert_eq!(shown, 16.0);
+        assert_eq!(ease_zoom(13.0, 13.0, 0.0), 13.0);
+        assert_eq!(ease_zoom(4.0, 0.0, 1.0 / 60.0), 0.0);
+        assert_eq!(ease_zoom(0.0, NEAREST_BOOM, 1.0 / 60.0), NEAREST_BOOM);
+        assert_eq!(ease_zoom(f32::NAN, 6.0, 1.0 / 60.0), 6.0);
+    }
+
+    #[test]
     fn zoom_snaps_between_first_person_and_the_nearest_boom() {
         assert_eq!(zoom(13.0, 1.0), 14.0);
         assert_eq!(zoom(21.5, 3.0), FARTHEST_BOOM);
@@ -522,10 +586,21 @@ mod tests {
 
     #[test]
     fn pivot_rises_to_eye_level_only_for_close_booms() {
-        assert_eq!(focus_height(13.0), CHEST);
-        assert_eq!(focus_height(6.0), CHEST);
-        assert_eq!(focus_height(0.0), EYES);
-        assert!(focus_height(3.0) > CHEST && focus_height(3.0) < EYES);
-        const { assert!(EYES < crate::character::HEIGHT) };
+        let (chest, eyes) = (CHEST * 1.83, EYES * 1.83);
+        assert_eq!(focus_height(13.0, 1.83), chest);
+        assert_eq!(focus_height(6.0, 1.83), chest);
+        assert_eq!(focus_height(0.0, 1.83), eyes);
+        assert!(focus_height(3.0, 1.83) > chest && focus_height(3.0, 1.83) < eyes);
+        const { assert!(EYES < 1.0 && CHEST < EYES) };
+    }
+
+    #[test]
+    fn the_eyes_follow_the_bodys_height() {
+        // A 6 ft man's eyes, a 5 ft 8 in woman's: each 92% of the body.
+        assert!((focus_height(0.0, 1.83) - 1.6836).abs() < 1e-4);
+        assert!((focus_height(0.0, 1.73) - 1.5916).abs() < 1e-4);
+        // The ordinary chest pivot too, by the same share.
+        let ratio = focus_height(13.0, 1.73) / focus_height(13.0, 1.83);
+        assert!((ratio - 1.73 / 1.83).abs() < 1e-5);
     }
 }

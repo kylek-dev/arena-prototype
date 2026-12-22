@@ -2,7 +2,10 @@
 //!
 //! A layout is a rectangular floor, hexagonal pillars and starting rooms.
 //! Each room is one straight rectangle running back from a floor edge, exactly
-//! as wide as its opening, so it has no corners to hide in. Layouts are plain
+//! as wide as its opening, so it has no corners to hide in. A town (the hub,
+//! [ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)) adds
+//! walkable areas beyond the floor (streets, squares, doorways and the
+//! insides of buildings) and rectangular blocks standing in them. Layouts are plain
 //! data; parsing and presentation settings live in the `arena-map` crate.
 //! No floating point, I/O or rendering.
 
@@ -14,6 +17,10 @@ pub const MAX_TEAM: usize = 3;
 /// tick of movement, so bodies cross between floor and room without ever
 /// leaving both.
 const ROOM_OVERLAP: i32 = 1_000;
+/// How near a body's centre must be to a block to stand on it: half its
+/// radius, so a body never hangs in the air beside what it stands on
+/// (ADR 0141). Nearer than its radius, a block is still in its way.
+pub const FOOTING: i32 = BODY_RADIUS / 2;
 /// Grid step for validation sampling (reachability and visibility).
 const SAMPLE: i32 = 500;
 
@@ -100,6 +107,14 @@ impl Pillar {
 
     /// Whether `point` is within `padding` of the hexagon (or inside it).
     pub fn contains(self, point: Position, padding: i32) -> bool {
+        if self.half_x >= 0 && self.half_z >= 0 {
+            let pad = i64::from(padding).abs();
+            let dx = (i64::from(point.x) - i64::from(self.center.x)).abs();
+            let dz = (i64::from(point.z) - i64::from(self.center.z)).abs();
+            if dx > i64::from(self.half_x) + pad || dz > i64::from(self.half_z) + pad {
+                return false;
+            }
+        }
         if self.inside(point) {
             return true;
         }
@@ -181,12 +196,116 @@ pub struct Room {
     pub spawns: Vec<Spawn>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Layout {
     pub half_x: i32,
     pub half_z: i32,
     pub pillars: Vec<Pillar>,
     pub rooms: Vec<Room>,
+    /// Walkable rectangles beyond the floor, as the floor is: a body's centre
+    /// keeps `BODY_RADIUS` from their edges. Two areas (or an area and the
+    /// floor) join where they overlap by more than a step, as a doorway
+    /// reaching into the street and into the room. Arena maps have none.
+    pub areas: Vec<Rect>,
+    /// Rectangular obstacles standing in the walkable space (counters,
+    /// stalls, a well): bodies slide along their faces and round their
+    /// corners, as round pillars. They don't block sight. A body whose feet
+    /// are at or above a block's top passes over it and can stand on it
+    /// ([ADR 0141](../../../docs/decisions/0141-standing-on-low-obstacles.md)).
+    pub blocks: Vec<Block>,
+    /// Low round obstacles (a fountain's basin, a planter): as blocks, but
+    /// round, so bodies slide smoothly along their curve. Arena maps have
+    /// none.
+    pub rounds: Vec<Round>,
+}
+
+/// A round obstacle and how high it stands: a disc, or a ring around a hole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Round {
+    pub center: Position,
+    pub radius: i32,
+    /// The hole's radius; 0 for a whole disc. A hole must be wider than a
+    /// body, or nothing can stand in it.
+    pub inner: i32,
+    /// As [`Block::top`].
+    pub top: i32,
+}
+impl Round {
+    /// How far `p` is outside its stone, negative within it (millimetres,
+    /// rounded down).
+    fn clearance(self, p: Position) -> i64 {
+        let from_center = self.center.distance_squared(p).isqrt();
+        let outside = from_center - i64::from(self.radius);
+        if self.inner > 0 {
+            outside.max(i64::from(self.inner) - from_center)
+        } else {
+            outside
+        }
+    }
+
+    /// Whether `p` is within `padding` of it, or on it.
+    pub fn near(self, p: Position, padding: i32) -> bool {
+        let d = self.center.distance_squared(p);
+        let hole = i64::from(self.inner) - i64::from(padding);
+        d <= (i64::from(self.radius) + i64::from(padding)).pow(2)
+            && (self.inner == 0 || hole <= 0 || d >= hole.pow(2))
+    }
+
+    /// Whether it stops a body whose feet are at `feet` near `p`.
+    fn stops(self, p: Position, feet: i32) -> bool {
+        self.top > feet && self.near(p, BODY_RADIUS)
+    }
+
+    /// Moves `p` straight out to just beyond `padding` from it, along the
+    /// line from its centre: outwards, or into the hole if that is nearer.
+    fn push_out(self, p: Position, padding: i32) -> Position {
+        let (dx, dz) = (
+            i64::from(p.x - self.center.x),
+            i64::from(p.z - self.center.z),
+        );
+        let length = (dx * dx + dz * dz).isqrt();
+        // A few extra millimetres absorb rounding, as for pillars.
+        let margin = i64::from(padding) + 4;
+        let inward = i64::from(self.inner) - margin;
+        let reach = if inward > 0 && 2 * length < i64::from(self.inner) + i64::from(self.radius) {
+            inward
+        } else {
+            i64::from(self.radius) + margin
+        };
+        // Dead centre has no direction: step out to the south.
+        let (dx, dz, length) = if length == 0 {
+            (0, 1, 1)
+        } else {
+            (dx, dz, length)
+        };
+        Position {
+            x: self.center.x + (dx * reach / length) as i32,
+            z: self.center.z + (dz * reach / length) as i32,
+        }
+    }
+}
+
+/// A rectangular obstacle and how high it stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Block {
+    pub rect: Rect,
+    /// Millimetres above the floor: feet at or above it pass over the block
+    /// and stand on it; lower feet are stopped by it.
+    pub top: i32,
+}
+impl Block {
+    /// A block nothing can jump onto (taller than any jump).
+    pub const fn tall(rect: Rect) -> Self {
+        Self {
+            rect,
+            top: i32::MAX,
+        }
+    }
+
+    /// Whether it stops a body whose feet are at `feet` near `p`.
+    fn stops(self, p: Position, feet: i32) -> bool {
+        self.top > feet && self.rect.near(p, BODY_RADIUS)
+    }
 }
 
 /// Axis-aligned rectangle by corners.
@@ -199,9 +318,96 @@ impl Rect {
     pub fn contains(self, p: Position) -> bool {
         (self.min.x..=self.max.x).contains(&p.x) && (self.min.z..=self.max.z).contains(&p.z)
     }
+
+    /// The rectangle with each edge moved in by `by` (out, if negative).
+    pub fn shrunk(self, by: i32) -> Rect {
+        Rect {
+            min: Position {
+                x: self.min.x + by,
+                z: self.min.z + by,
+            },
+            max: Position {
+                x: self.max.x - by,
+                z: self.max.z - by,
+            },
+        }
+    }
+
+    /// The point of the rectangle (or its inside) nearest `p`.
+    pub fn nearest(self, p: Position) -> Position {
+        Position {
+            x: p.x.clamp(self.min.x, self.max.x),
+            z: p.z.clamp(self.min.z, self.max.z),
+        }
+    }
+
+    /// Whether `p` is within `padding` of the rectangle, or inside it: an
+    /// obstacle's footprint grown by a body's radius, rounded at the corners.
+    pub fn near(self, p: Position, padding: i32) -> bool {
+        p.distance_squared(self.nearest(p)) <= i64::from(padding).pow(2)
+    }
+
+    /// Moves `p` straight out to just beyond `padding` from the rectangle:
+    /// off a face along its normal, round a corner radially, so a body pressed
+    /// against a block keeps the part of its step that runs along it.
+    fn push_out(self, p: Position, padding: i32) -> Position {
+        // A few extra millimetres absorb rounding, as for pillars.
+        let reach = padding + 4;
+        if self.contains(p) {
+            // From inside, leave through the nearest face.
+            let exits = [
+                (
+                    p.x - self.min.x,
+                    Position {
+                        x: self.min.x - reach,
+                        z: p.z,
+                    },
+                ),
+                (
+                    self.max.x - p.x,
+                    Position {
+                        x: self.max.x + reach,
+                        z: p.z,
+                    },
+                ),
+                (
+                    p.z - self.min.z,
+                    Position {
+                        x: p.x,
+                        z: self.min.z - reach,
+                    },
+                ),
+                (
+                    self.max.z - p.z,
+                    Position {
+                        x: p.x,
+                        z: self.max.z + reach,
+                    },
+                ),
+            ];
+            return exits
+                .into_iter()
+                .min_by_key(|(d, _)| *d)
+                .map_or(p, |(_, at)| at);
+        }
+        let nearest = self.nearest(p);
+        let (dx, dz) = (i64::from(p.x - nearest.x), i64::from(p.z - nearest.z));
+        let length = (dx * dx + dz * dz).isqrt().max(1);
+        Position {
+            x: nearest.x + (dx * i64::from(reach) / length) as i32,
+            z: nearest.z + (dz * i64::from(reach) / length) as i32,
+        }
+    }
 }
 
 impl Layout {
+    /// The middle of the floor: the floor spans `-half_x..=half_x` and
+    /// `-half_z..=half_z`, so its centre is the origin (the start rooms and
+    /// walkable areas beyond it aside).
+    pub const fn centre(&self) -> Position {
+        Position { x: 0, z: 0 }
+    }
+
     /// Half length of an edge.
     fn edge_half(&self, edge: Edge) -> i32 {
         match edge {
@@ -286,11 +492,9 @@ impl Layout {
         self.edge_point(room.edge, room.offset, -ROOM_OVERLAP)
     }
 
-    /// Walkable rectangles for a body centre, already shrunk by the body
-    /// radius: the floor and each room, which reaches into the floor.
-    pub fn regions(&self) -> Vec<Rect> {
+    fn floor_region(&self) -> Rect {
         let r = BODY_RADIUS;
-        let mut regions = vec![Rect {
+        Rect {
             min: Position {
                 x: -self.half_x + r,
                 z: -self.half_z + r,
@@ -299,42 +503,134 @@ impl Layout {
                 x: self.half_x - r,
                 z: self.half_z - r,
             },
-        }];
-        for room in &self.rooms {
-            let half = room.width / 2;
-            regions.push(self.edge_rect(
-                room.edge,
-                (room.offset - half + r, room.offset + half - r),
-                (-ROOM_OVERLAP, room.depth - r),
-            ));
         }
-        regions
     }
 
-    /// Whether a body centred at `p` fits in the walkable space, clear of pillars.
+    fn room_region(&self, room: &Room) -> Rect {
+        let r = BODY_RADIUS;
+        let half = room.width / 2;
+        self.edge_rect(
+            room.edge,
+            (room.offset - half + r, room.offset + half - r),
+            (-ROOM_OVERLAP, room.depth - r),
+        )
+    }
+
+    /// Where a body's centre may stand in `room` while its gate is closed
+    /// (ADR 0119, a round's preparation phase): the room's walkable region
+    /// cut at the floor edge, so the body keeps `BODY_RADIUS` from the gate
+    /// as from the room's walls.
+    pub fn gated_region(&self, room: &Room) -> Rect {
+        let r = BODY_RADIUS;
+        let half = room.width / 2;
+        self.edge_rect(
+            room.edge,
+            (room.offset - half + r, room.offset + half - r),
+            (r, room.depth - r),
+        )
+    }
+
+    /// The room whose walkable region (reaching a step into the floor)
+    /// holds a body centred at `p`, if any; rooms never overlap.
+    pub fn room_holding(&self, p: Position) -> Option<&Room> {
+        self.rooms
+            .iter()
+            .find(|room| self.room_region(room).contains(p))
+    }
+
+    fn regions_iter(&self) -> impl Iterator<Item = Rect> + '_ {
+        std::iter::once(self.floor_region())
+            .chain(self.rooms.iter().map(|room| self.room_region(room)))
+            .chain(self.areas.iter().map(|area| area.shrunk(BODY_RADIUS)))
+    }
+
+    /// Walkable rectangles for a body centre, already shrunk by the body
+    /// radius: the floor and each room, which reaches into the floor.
+    pub fn regions(&self) -> Vec<Rect> {
+        self.regions_iter().collect()
+    }
+
+    /// Whether a body centred at `p` fits in the walkable space, clear of
+    /// pillars and of every block: standing on the floor there.
     pub fn walkable(&self, p: Position) -> bool {
-        self.regions().iter().any(|region| region.contains(p)) && !self.blocked(p)
+        self.walkable_at(p, 0)
     }
 
-    fn blocked(&self, p: Position) -> bool {
+    /// [`Self::walkable`] for a body whose feet are `feet` above the floor:
+    /// blocks it is above do not stop it.
+    pub fn walkable_at(&self, p: Position, feet: i32) -> bool {
+        self.regions_iter().any(|region| region.contains(p)) && !self.blocked(p, feet)
+    }
+
+    fn blocked(&self, p: Position, feet: i32) -> bool {
         self.pillars
             .iter()
             .any(|pillar| pillar.contains(p, BODY_RADIUS))
+            || self.blocks.iter().any(|block| block.stops(p, feet))
+            || self.rounds.iter().any(|round| round.stops(p, feet))
+    }
+
+    /// Whether a step from `p` to `to` leads a body out of the low obstacles
+    /// it already overlaps: one that dropped past an edge hangs over it by up
+    /// to [`BODY_RADIUS`] − [`FOOTING`], more than a slow step covers. It may
+    /// go no nearer to any of them, and into nothing else.
+    fn leads_out(&self, p: Position, to: Position, feet: i32) -> bool {
+        self.regions_iter().any(|region| region.contains(to))
+            && !self
+                .pillars
+                .iter()
+                .any(|pillar| pillar.contains(to, BODY_RADIUS))
+            && self.blocks.iter().all(|block| {
+                let gap = |at: Position| at.distance_squared(block.rect.nearest(at));
+                !block.stops(to, feet) || (block.stops(p, feet) && gap(to) >= gap(p))
+            })
+            && self.rounds.iter().all(|round| {
+                !round.stops(to, feet)
+                    || (round.stops(p, feet) && round.clearance(to) >= round.clearance(p))
+            })
+    }
+
+    /// The surface a body centred at `p` with its feet `feet` above the
+    /// floor stands on, or would land on: the highest top at or below its
+    /// feet among the blocks and rounds within [`FOOTING`] of its centre, or
+    /// the floor (0).
+    pub fn ground(&self, p: Position, feet: i32) -> i32 {
+        self.blocks
+            .iter()
+            .filter(|block| block.top <= feet && block.rect.near(p, FOOTING))
+            .map(|block| block.top)
+            .chain(
+                self.rounds
+                    .iter()
+                    .filter(|round| round.top <= feet && round.near(p, FOOTING))
+                    .map(|round| round.top),
+            )
+            .fold(0, i32::max)
+    }
+
+    /// The highest surface at `p`: where a body put down there (a teleport,
+    /// a swap) stands.
+    pub fn top_at(&self, p: Position) -> i32 {
+        self.ground(p, i32::MAX - 1)
     }
 
     /// Moves one axis at a time; each axis goes as far toward its target as
     /// any region containing the body allows. A pillar the step runs into
     /// pushes the body back out to its surface, so it slides along faces and
     /// around corners. If that leaves the body wedged (against a wall or a
-    /// second pillar), pillars veto each axis instead. The same footprint
-    /// applies in the air: jumping cannot bypass cover.
-    pub fn slide(&self, mut p: Position, delta: Position) -> Position {
-        let regions = self.regions();
+    /// second pillar), pillars veto each axis instead. Walls and pillars stop
+    /// it at every height: jumping cannot bypass cover. A body on the floor.
+    pub fn slide(&self, p: Position, delta: Position) -> Position {
+        self.slide_at(p, delta, 0)
+    }
+
+    /// [`Self::slide`] for a body whose feet are `feet` above the floor: it
+    /// passes over the blocks whose tops are at or below its feet (ADR 0141).
+    pub fn slide_at(&self, mut p: Position, delta: Position, feet: i32) -> Position {
         let reach = |p: Position, target: i32, along_x: bool| {
             let coord = |q: Position| if along_x { q.x } else { q.z };
             let start = coord(p);
-            regions
-                .iter()
+            self.regions_iter()
                 .filter(|region| region.contains(p))
                 .map(|region| target.clamp(coord(region.min), coord(region.max)))
                 .fold(start, |best, limit| {
@@ -355,6 +651,16 @@ impl Layout {
                 target = pillar.push_out(target, BODY_RADIUS);
             }
         }
+        for block in &self.blocks {
+            if block.stops(target, feet) {
+                target = block.rect.push_out(target, BODY_RADIUS);
+            }
+        }
+        for round in &self.rounds {
+            if round.stops(target, feet) {
+                target = round.push_out(target, BODY_RADIUS);
+            }
+        }
         // Sliding never outruns the requested step: trim millimetre rounding.
         let step = |q: Position| i64::from(q.x - p.x).pow(2) + i64::from(q.z - p.z).pow(2);
         let allowed = i64::from(delta.x).pow(2) + i64::from(delta.z).pow(2);
@@ -365,21 +671,21 @@ impl Layout {
                 z: p.z + (i64::from(target.z - p.z) * want / have) as i32,
             };
         }
-        if self.walkable(target) {
+        if self.walkable_at(target, feet) || self.leads_out(p, target, feet) {
             return target;
         }
         let next = Position {
             x: reach(p, p.x + delta.x, true),
             z: p.z,
         };
-        if !self.blocked(next) {
+        if !self.blocked(next, feet) {
             p = next;
         }
         let next = Position {
             x: p.x,
             z: reach(p, p.z + delta.z, false),
         };
-        if !self.blocked(next) {
+        if !self.blocked(next, feet) {
             p = next;
         }
         p
@@ -389,7 +695,13 @@ impl Layout {
     /// room's two sides and back.
     pub fn walls(&self) -> Vec<(Position, Position)> {
         let mut walls = Vec::new();
-        for edge in Edge::ALL {
+        // A town's floor opens onto its areas: its edge is no wall.
+        let edges: &[Edge] = if self.areas.is_empty() {
+            &Edge::ALL
+        } else {
+            &[]
+        };
+        for &edge in edges {
             let half = self.edge_half(edge);
             let mut openings: Vec<(i32, i32)> = self
                 .rooms
@@ -416,16 +728,141 @@ impl Layout {
         walls
     }
 
+    /// Tests whether the segment `start`–`end` intersects any wall in `self.walls()`
+    /// without allocating in the common cases (0 or 1 room per touched edge).
+    fn hits_wall(
+        &self,
+        start: Position,
+        end: Position,
+        seg_min_x: i32,
+        seg_max_x: i32,
+        seg_min_z: i32,
+        seg_max_z: i32,
+    ) -> bool {
+        // A town's floor opens onto its areas (and a town has no rooms): no
+        // wall stands at its edge.
+        if !self.areas.is_empty() {
+            return false;
+        }
+        for edge in Edge::ALL {
+            let crosses_edge = match edge {
+                Edge::North => seg_min_z <= -self.half_z && -self.half_z <= seg_max_z,
+                Edge::South => seg_min_z <= self.half_z && self.half_z <= seg_max_z,
+                Edge::West => seg_min_x <= -self.half_x && -self.half_x <= seg_max_x,
+                Edge::East => seg_min_x <= self.half_x && self.half_x <= seg_max_x,
+            };
+            if !crosses_edge {
+                continue;
+            }
+            let half = self.edge_half(edge);
+            let mut count = 0usize;
+            let mut single = (0i32, 0i32);
+            for room in &self.rooms {
+                if room.edge == edge {
+                    count += 1;
+                    single = (room.offset - room.width / 2, room.offset + room.width / 2);
+                }
+            }
+            match count {
+                0 => {
+                    if half > -half
+                        && segments_intersect(
+                            start,
+                            end,
+                            self.edge_point(edge, -half, 0),
+                            self.edge_point(edge, half, 0),
+                        )
+                    {
+                        return true;
+                    }
+                }
+                1 => {
+                    let (a, b) = single;
+                    let mut seg_start = -half;
+                    if a > seg_start
+                        && segments_intersect(
+                            start,
+                            end,
+                            self.edge_point(edge, seg_start, 0),
+                            self.edge_point(edge, a, 0),
+                        )
+                    {
+                        return true;
+                    }
+                    seg_start = seg_start.max(b);
+                    if half > seg_start
+                        && segments_intersect(
+                            start,
+                            end,
+                            self.edge_point(edge, seg_start, 0),
+                            self.edge_point(edge, half, 0),
+                        )
+                    {
+                        return true;
+                    }
+                }
+                _ => {
+                    let mut openings: Vec<(i32, i32)> = self
+                        .rooms
+                        .iter()
+                        .filter(|room| room.edge == edge)
+                        .map(|room| (room.offset - room.width / 2, room.offset + room.width / 2))
+                        .collect();
+                    openings.sort();
+                    let mut seg_start = -half;
+                    for (a, b) in openings.into_iter().chain([(half, half)]) {
+                        if a > seg_start
+                            && segments_intersect(
+                                start,
+                                end,
+                                self.edge_point(edge, seg_start, 0),
+                                self.edge_point(edge, a, 0),
+                            )
+                        {
+                            return true;
+                        }
+                        seg_start = seg_start.max(b);
+                    }
+                }
+            }
+        }
+        let strictly_inside_floor = seg_min_x > -self.half_x
+            && seg_max_x < self.half_x
+            && seg_min_z > -self.half_z
+            && seg_max_z < self.half_z;
+        for room in &self.rooms {
+            if strictly_inside_floor && room.depth >= 0 {
+                continue;
+            }
+            let (a, b) = (room.offset - room.width / 2, room.offset + room.width / 2);
+            let corner = |along, out| self.edge_point(room.edge, along, out);
+            if segments_intersect(start, end, corner(a, 0), corner(a, room.depth))
+                || segments_intersect(start, end, corner(b, 0), corner(b, room.depth))
+                || segments_intersect(start, end, corner(a, room.depth), corner(b, room.depth))
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     /// Pillars and walls block sight; segments touching an edge are blocked too.
     pub fn line_of_sight(&self, start: Position, end: Position) -> bool {
-        if self
-            .walls()
-            .iter()
-            .any(|&(a, b)| segments_intersect(start, end, a, b))
-        {
+        let (seg_min_x, seg_max_x) = (start.x.min(end.x), start.x.max(end.x));
+        let (seg_min_z, seg_max_z) = (start.z.min(end.z), start.z.max(end.z));
+        if self.hits_wall(start, end, seg_min_x, seg_max_x, seg_min_z, seg_max_z) {
             return false;
         }
         !self.pillars.iter().any(|pillar| {
+            if pillar.half_x >= 0
+                && pillar.half_z >= 0
+                && (i64::from(seg_max_x) < i64::from(pillar.center.x) - i64::from(pillar.half_x)
+                    || i64::from(seg_min_x) > i64::from(pillar.center.x) + i64::from(pillar.half_x)
+                    || i64::from(seg_max_z) < i64::from(pillar.center.z) - i64::from(pillar.half_z)
+                    || i64::from(seg_min_z) > i64::from(pillar.center.z) + i64::from(pillar.half_z))
+            {
+                return false;
+            }
             if pillar.contains(start, 0) || pillar.contains(end, 0) {
                 return true;
             }
@@ -499,7 +936,7 @@ impl Layout {
                 }
             }
             let lookout = self.lookout(room);
-            if self.blocked(lookout) {
+            if self.blocked(lookout, 0) {
                 errors.push(format!("A pillar blocks room {n}'s opening."));
             }
         }
@@ -549,6 +986,14 @@ impl Layout {
         }
     }
 
+    /// Whether every point of `points` can walk to `from` (to the half
+    /// metre the check samples at): every room of a town reachable from its
+    /// arrivals, say.
+    pub fn all_reachable(&self, from: Position, points: &[Position]) -> bool {
+        let reachable = self.reachable_from(from);
+        points.iter().all(|p| reachable(*p))
+    }
+
     fn samples(&self, rect: Rect) -> Vec<Position> {
         let mut points = Vec::new();
         let mut x = rect.min.x;
@@ -566,10 +1011,18 @@ impl Layout {
     /// Flood fill over a grid of walkable sample points; returns a membership
     /// test that snaps a position to its nearest grid point.
     fn reachable_from(&self, start: Position) -> impl Fn(Position) -> bool {
-        let reach = self
+        let reach = (self
             .edge_distance(Edge::North)
             .max(self.edge_distance(Edge::West))
-            + self.rooms.iter().map(|room| room.depth).max().unwrap_or(0);
+            + self.rooms.iter().map(|room| room.depth).max().unwrap_or(0))
+        .max(
+            self.areas
+                .iter()
+                .flat_map(|area| [area.min.x, area.min.z, area.max.x, area.max.z])
+                .map(i32::abs)
+                .max()
+                .unwrap_or(0),
+        );
         let cells = reach / SAMPLE + 1;
         let size = (2 * cells + 1) as usize;
         let index = move |p: Position| {
@@ -689,12 +1142,43 @@ pub(crate) fn fixture() -> Layout {
             pillar(21_000, 15_000),
         ],
         rooms: vec![room(0, Edge::South), room(1, Edge::North)],
+        areas: Vec::new(),
+        blocks: Vec::new(),
+        rounds: Vec::new(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A closed gate (ADR 0119) keeps a body a radius inside its room's
+    /// opening: every spawn stands in its room's gated region, the region
+    /// lies within the room, and a point just out on the floor is held by
+    /// the room's walkable region but not its gated one.
+    #[test]
+    fn gated_regions_hold_the_spawns_behind_the_opening() {
+        let layout = fixture();
+        for room in &layout.rooms {
+            let gated = layout.gated_region(room);
+            let inside = layout.room_rect(room);
+            assert!(inside.contains(gated.min) && inside.contains(gated.max));
+            for spawn in &room.spawns {
+                let at = layout.spawn_position(room, *spawn);
+                assert!(gated.contains(at), "{at:?}");
+                assert_eq!(layout.room_holding(at), Some(room));
+            }
+            let doorway = layout.edge_point(room.edge, room.offset, BODY_RADIUS - 1);
+            assert!(!gated.contains(doorway));
+            assert_eq!(
+                gated.nearest(doorway),
+                layout.edge_point(room.edge, room.offset, BODY_RADIUS)
+            );
+            let floor = layout.edge_point(room.edge, room.offset, -ROOM_OVERLAP / 2);
+            assert_eq!(layout.room_holding(floor), Some(room));
+        }
+        assert_eq!(layout.room_holding(Position { x: 0, z: 0 }), None);
+    }
 
     #[test]
     fn fixture_is_valid_and_rooms_have_no_corners() {
@@ -779,5 +1263,315 @@ mod tests {
         assert_eq!(east.validate(), Ok(()));
         let spawn = east.spawns(0)[0];
         assert!(spawn.x > east.half_x && east.walkable(spawn));
+    }
+
+    #[test]
+    fn fast_line_of_sight_matches_explicit_walls_and_pillars_across_room_counts() {
+        let reference_los = |layout: &Layout, start: Position, end: Position| {
+            if layout
+                .walls()
+                .iter()
+                .any(|&(a, b)| segments_intersect(start, end, a, b))
+            {
+                return false;
+            }
+            !layout.pillars.iter().any(|pillar| {
+                if pillar.inside(start) || pillar.inside(end) {
+                    return true;
+                }
+                pillar
+                    .edges()
+                    .any(|(a, b)| segments_intersect(start, end, a, b))
+            })
+        };
+        let mut two_on_south = fixture();
+        two_on_south.rooms[0].offset = -12_000;
+        let mut second_south = two_on_south.rooms[0].clone();
+        second_south.offset = 12_000;
+        two_on_south.rooms.push(second_south);
+        assert_eq!(two_on_south.validate(), Ok(()));
+
+        for layout in [fixture(), two_on_south] {
+            let points = [
+                Position { x: 0, z: 0 },
+                Position {
+                    x: -21_000,
+                    z: -15_000,
+                },
+                Position {
+                    x: -25_500,
+                    z: -15_000,
+                },
+                Position {
+                    x: -25_501,
+                    z: -15_000,
+                },
+                Position {
+                    x: -16_000,
+                    z: -15_000,
+                },
+                Position {
+                    x: 21_000,
+                    z: 20_000,
+                },
+                Position { x: 0, z: 42_000 },
+                Position { x: 0, z: 47_000 },
+                Position {
+                    x: -12_000,
+                    z: 47_000,
+                },
+                Position {
+                    x: 12_000,
+                    z: 47_000,
+                },
+                Position {
+                    x: 8_000,
+                    z: 39_000,
+                },
+                Position {
+                    x: 2_000,
+                    z: 46_000,
+                },
+                Position { x: 0, z: -47_000 },
+                Position {
+                    x: 53_500,
+                    z: 10_000,
+                },
+                Position { x: -54_000, z: 0 },
+            ];
+            for &a in &points {
+                for &b in &points {
+                    assert_eq!(
+                        layout.line_of_sight(a, b),
+                        reference_los(&layout, a, b),
+                        "mismatch between {a:?} and {b:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A small town: a 20 m floor, a street east of it, and a room north
+    /// of the street entered through a 3 m doorway in its 0.5 m wall, with a
+    /// counter in the room.
+    fn town() -> Layout {
+        let rect = |min_x, min_z, max_x, max_z| Rect {
+            min: Position { x: min_x, z: min_z },
+            max: Position { x: max_x, z: max_z },
+        };
+        Layout {
+            half_x: 10_000,
+            half_z: 10_000,
+            areas: vec![
+                // The street, reaching 1 m onto the floor.
+                rect(9_000, -3_000, 40_000, 3_000),
+                // The doorway, through the wall (z −3.5 to −3) and 1.2 m
+                // into the street and the room.
+                rect(20_000, -4_700, 23_000, -1_800),
+                // The room.
+                rect(15_000, -12_000, 28_000, -3_500),
+            ],
+            blocks: vec![Block::tall(rect(17_000, -10_000, 26_000, -9_200))],
+            ..Layout::default()
+        }
+    }
+
+    fn walk(layout: &Layout, at: Position, step: Position, ticks: u32) -> Position {
+        walk_at(layout, at, step, ticks, 0)
+    }
+
+    fn walk_at(
+        layout: &Layout,
+        mut at: Position,
+        step: Position,
+        ticks: u32,
+        feet: i32,
+    ) -> Position {
+        for _ in 0..ticks {
+            at = layout.slide_at(at, step, feet);
+        }
+        at
+    }
+
+    #[test]
+    fn areas_extend_the_floor_and_join_where_they_overlap() {
+        let town = town();
+        assert!(town.walkable(Position { x: 30_000, z: 0 }), "the street");
+        assert!(
+            !town.walkable(Position {
+                x: 30_000,
+                z: 2_800
+            }),
+            "a radius from its edge"
+        );
+        // From the floor along the street: joined by the 1 m overlap.
+        let east = walk(
+            &town,
+            Position { x: 0, z: 0 },
+            Position { x: 240, z: 0 },
+            150,
+        );
+        assert!(east.x > 35_000, "{east:?}");
+        // Up the street's side wall: stopped a radius short of it.
+        let side = walk(
+            &town,
+            Position { x: 30_000, z: 0 },
+            Position { x: 0, z: -240 },
+            40,
+        );
+        assert_eq!(side.z, -3_000 + BODY_RADIUS, "{side:?}");
+        // Through the doorway into the room, and up to the counter.
+        let inside = walk(
+            &town,
+            Position { x: 21_500, z: 0 },
+            Position { x: 0, z: -240 },
+            60,
+        );
+        assert!(
+            inside.z < -6_000 && inside.z > -9_200 + BODY_RADIUS - 1,
+            "{inside:?}"
+        );
+        assert!(town.walkable(inside));
+        // Beside the doorway the wall holds.
+        let wall = walk(
+            &town,
+            Position { x: 17_000, z: 0 },
+            Position { x: 0, z: -240 },
+            60,
+        );
+        assert_eq!(wall.z, -3_000 + BODY_RADIUS, "{wall:?}");
+        // Every corner of the room can be reached from the floor.
+        let corners = [
+            Position {
+                x: 15_600,
+                z: -11_400,
+            },
+            Position {
+                x: 27_400,
+                z: -11_400,
+            },
+            Position {
+                x: 27_400,
+                z: -4_000,
+            },
+        ];
+        assert!(town.all_reachable(Position { x: 0, z: 0 }, &corners));
+        assert!(!town.all_reachable(
+            Position { x: 0, z: 0 },
+            &[Position {
+                x: 21_000,
+                z: -9_600
+            }]
+        ));
+    }
+
+    #[test]
+    fn bodies_slide_along_blocks_and_round_their_corners() {
+        let town = town();
+        let block = town.blocks[0].rect;
+        // Walking into the counter's face at a slant keeps the sideways part.
+        let start = Position {
+            x: 20_000,
+            z: -7_000,
+        };
+        let end = walk(&town, start, Position { x: 170, z: -170 }, 60);
+        assert!(!block.near(end, BODY_RADIUS - 1), "{end:?}");
+        assert!(end.x > start.x + 5_000, "slid along the counter: {end:?}");
+        // Never inside it, however it is approached.
+        for x in (15_500..27_500).step_by(500) {
+            let at = walk(
+                &town,
+                Position { x, z: -5_000 },
+                Position { x: 0, z: -240 },
+                40,
+            );
+            assert!(!block.near(at, BODY_RADIUS - 5), "{at:?}");
+        }
+        // A step into it is pushed out to its face.
+        let pressed = town.slide(
+            Position {
+                x: 21_000,
+                z: -8_700,
+            },
+            Position { x: 0, z: -240 },
+        );
+        assert!(!block.near(pressed, BODY_RADIUS - 1), "{pressed:?}");
+        assert!(pressed.z > -9_200, "back on the street side: {pressed:?}");
+    }
+
+    #[test]
+    fn feet_above_a_blocks_top_pass_over_it_and_stand_on_it() {
+        let mut town = town();
+        // A crate 900 mm tall inside the doorway's room, in front of the
+        // counter; the counter stays tall.
+        let low = Rect {
+            min: Position {
+                x: 21_000,
+                z: -6_000,
+            },
+            max: Position {
+                x: 22_000,
+                z: -5_000,
+            },
+        };
+        town.blocks.push(Block {
+            rect: low,
+            top: 900,
+        });
+        let before = Position {
+            x: 21_500,
+            z: -3_000,
+        };
+        let step = Position { x: 0, z: -240 };
+        // On the floor, and still below its top, it stops a body.
+        for feet in [0, 899] {
+            let at = walk_at(&town, before, step, 20, feet);
+            assert!(!low.near(at, BODY_RADIUS - 1), "feet {feet}: {at:?}");
+        }
+        // At or above its top the body walks over it.
+        let over = walk_at(&town, before, step, 20, 900);
+        assert!(over.z < -6_000 + BODY_RADIUS, "{over:?}");
+        // Standing on it: its top is the ground there, for feet at or above
+        // it; lower feet (beside it) have the floor.
+        let on = Position {
+            x: 21_500,
+            z: -5_500,
+        };
+        assert_eq!(town.ground(on, 900), 900);
+        assert_eq!(town.ground(on, 1_300), 900);
+        assert_eq!(town.ground(on, 899), 0);
+        assert_eq!(town.top_at(on), 900);
+        // A centre a little past its edge still stands on it; farther out
+        // (though the body still overlaps it) is over the floor.
+        let edge = Position {
+            x: 21_500,
+            z: -5_000 + FOOTING,
+        };
+        assert_eq!(town.ground(edge, 900), 900);
+        let clear = Position {
+            x: 21_500,
+            z: -5_000 + FOOTING + 1,
+        };
+        assert_eq!(town.ground(clear, 900), 0);
+        // On the floor nothing stands it there, and a tall block is never
+        // a surface.
+        assert!(!town.walkable(on));
+        assert!(town.walkable_at(on, 900));
+        let counter = Position {
+            x: 21_000,
+            z: -9_600,
+        };
+        assert_eq!(town.top_at(counter), 0);
+        assert!(!town.walkable_at(counter, i32::MAX - 1));
+    }
+
+    #[test]
+    fn a_towns_floor_edge_is_open_to_sight() {
+        let town = town();
+        // From the floor down the street: across the floor's edge.
+        assert!(town.line_of_sight(Position { x: 0, z: 0 }, Position { x: 35_000, z: 0 }));
+        assert!(town.walls().is_empty());
+        // An arena floor's edge still blocks it.
+        assert!(!fixture().walls().is_empty());
     }
 }

@@ -346,6 +346,7 @@ impl Humanoid {
     pub fn spawn(&self, parent: &mut ChildSpawnerCommands, meshes: &CharacterMeshes, actor: usize) {
         let mut root = parent.spawn((
             Name::new("Procedural humanoid"),
+            crate::character::FallbackActor(actor),
             Transform::from_scale(Vec3::new(
                 self.appearance.build,
                 self.appearance.height,
@@ -562,6 +563,8 @@ mod tests {
             .init_resource::<Time>()
             .init_resource::<crate::Practice>()
             .init_resource::<crate::animation::Settings>()
+            .insert_resource(crate::graphics::shadow_map())
+            .init_resource::<crate::occlusion::Baked>()
             .add_systems(
                 Startup,
                 |mut commands: Commands,

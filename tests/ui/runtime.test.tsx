@@ -5,13 +5,23 @@ import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
 import { bind, chord } from "../../web/src/domain/bindings/model";
 import { initial } from "../../web/src/domain/preferences/schema";
 import { preferences, updateConfig, persistence, config } from "../../web/src/state/config";
-import { engine, error, focus, heldSlots, interaction } from "../../web/src/state/session";
+import {
+  customLobbyVisible,
+  engine,
+  error,
+  focus,
+  heldSlots,
+  interaction,
+  scoreboardVisible,
+} from "../../web/src/state/session";
 import { pendingBinding } from "../../web/src/state/binding-capture";
 import { installInput } from "../../web/src/runtime/input-router";
 import { activateSlot, dispatch, input } from "../../web/src/runtime/commands";
 import { snapshot } from "./fixtures";
-import { LightingTweaks } from "../../web/src/features/lighting-tweaks/LightingTweaks";
-import { lightingVisible } from "../../web/src/state/lighting";
+import { SPELLS } from "../../web/src/generated/spells.js";
+
+/** Pulse's cast code: its spell index + 1 (ADR 0093). */
+const PULSE = SPELLS.find((spell) => spell.id === "pulse")!.index + 1;
 
 let router: ReturnType<typeof installInput>;
 let canvas: HTMLCanvasElement;
@@ -46,7 +56,17 @@ afterEach(() => {
 });
 
 describe("production input routing", () => {
-  it("toggles nameplates once, supports remapping, and respects typing/menu ownership", () => {
+  it("never selects the whole page with Ctrl+A, but leaves it to text fields", () => {
+    // While loading too: the highlight stayed over the game (2026-12-12).
+    engine.set(null);
+    expect(key("KeyA", { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(key("KeyA", { metaKey: true }).defaultPrevented).toBe(true);
+    const field = document.querySelector("input")!;
+    field.focus();
+    expect(key("KeyA", { ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it("toggles nameplates once, supports remapping, and respects typing but not an open menu", () => {
     key("KeyW");
     key("KeyV");
     expect(config().nameplates).toEqual({ enemy: false, friendly: true });
@@ -72,14 +92,17 @@ describe("production input routing", () => {
     canvas.focus();
     interaction.set({ ...interaction.get(), panel: "menu" });
     key("KeyN");
-    expect(config().nameplates.enemy).toBe(true);
+    expect(config().nameplates.enemy).toBe(false);
   });
-  it("lets lighting sliders own input without blocking gameplay after canvas refocus", () => {
-    lightingVisible.set(true);
-    render(<LightingTweaks />);
+  it("lets window sliders own input without blocking gameplay after canvas refocus", () => {
+    render(
+      <aside data-keyboard-owner="true">
+        <input type="range" aria-label="A window slider" />
+      </aside>,
+    );
     key("KeyW");
     expect(router.sample()[1]).toBe(-1);
-    act(() => screen.getByRole("slider", { name: "Exposure (EV100)" }).focus());
+    act(() => screen.getByRole("slider", { name: "A window slider" }).focus());
     expect(router.sample()[1]).toBe(0);
     key("Digit1");
     key("KeyW");
@@ -91,9 +114,8 @@ describe("production input routing", () => {
     canvas.focus();
     key("KeyW");
     expect(router.sample()[1]).toBe(-1);
-    act(() => lightingVisible.set(false));
   });
-  it("routes a remappable one-shot jump and suppresses it during typing and menus", () => {
+  it("routes a remappable one-shot jump and suppresses it during typing, not menus", () => {
     expect(key("Space").defaultPrevented).toBe(true);
     expect(router.sample()[14]).toBe(1);
     expect(router.sample()[14]).toBe(0);
@@ -113,9 +135,10 @@ describe("production input routing", () => {
     key("KeyJ");
     expect(router.sample()[14]).toBe(0);
     canvas.focus();
+    release("KeyJ");
     interaction.set({ ...interaction.get(), panel: "menu" });
     key("KeyJ");
-    expect(router.sample()[14]).toBe(0);
+    expect(router.sample()[14]).toBe(1);
   });
   it("toggles remappable autorun, cancels it with forward/back, and clears it on blur", () => {
     expect(key("NumLock").defaultPrevented).toBe(true);
@@ -153,7 +176,10 @@ describe("production input routing", () => {
     key("KeyQ");
     expect(router.sample()[1]).toBe(-1);
     release("KeyQ");
+    // A menu leaves it running; the layout editor stops it.
     interaction.set({ ...interaction.get(), panel: "menu" });
+    expect(router.sample()[1]).toBe(-1);
+    interaction.set({ ...interaction.get(), panel: null, layout: true });
     expect(router.sample()[1]).toBe(0);
     key("KeyQ");
     expect(router.sample()[1]).toBe(0);
@@ -162,11 +188,11 @@ describe("production input routing", () => {
     render(
       <Tooltip.Provider>
         <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
-        <ActionSlot slot={{ id: "bar-1-s2", ability: null }} number={2} />
+        <ActionSlot slot={{ id: "bar-1-s5", ability: null }} number={5} />
       </Tooltip.Provider>,
     );
     const slot = screen.getByRole("button", { name: "Slot 1 Pulse" });
-    const empty = screen.getByRole("button", { name: "Slot 2 empty" });
+    const empty = screen.getByRole("button", { name: "Slot 5 empty" });
     for (const state of [snapshot(), snapshot({ cooldown: 0.5 }), snapshot({ selected: false })]) {
       act(() => {
         engine.set(state);
@@ -185,12 +211,12 @@ describe("production input routing", () => {
     act(() => {
       updateConfig((c) => ({
         ...c,
-        bindings: bind(c.bindings, "slot:bar-1-s2", 0, chord({ code: "Digit2" })),
+        bindings: bind(c.bindings, "slot:bar-1-s5", 0, chord({ code: "Digit5" })),
       }));
-      key("Digit2");
+      key("Digit5");
     });
     expect(empty.classList.contains("key-held")).toBe(true);
-    act(() => release("Digit2"));
+    act(() => release("Digit5"));
     expect(empty.classList.contains("key-held")).toBe(false);
   });
 
@@ -209,7 +235,7 @@ describe("production input routing", () => {
     window.dispatchEvent(new Event("blur"));
     expect(heldSlots.get().size).toBe(0);
     key("Digit1");
-    updateConfig((c) => ({ ...c }));
+    updateConfig((c) => ({ ...c, bars: [...c.bars] }));
     expect(heldSlots.get().size).toBe(0);
     key("Digit1");
     document.querySelector("input")!.focus();
@@ -238,9 +264,9 @@ describe("production input routing", () => {
 
   it("drains one-shot intent, ignores repeats and consumes repeated Tab", () => {
     key("Digit1");
-    expect(router.sample()[2]).toBe(1);
+    expect(router.sample()[19]).toBe(PULSE);
     key("Digit1", { repeat: true });
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     expect(key("Tab", { repeat: true }).defaultPrevented).toBe(true);
   });
 
@@ -255,6 +281,125 @@ describe("production input routing", () => {
     key("Digit1");
     key("Tab");
     expect(router.sample().slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("casts from bound mouse buttons and wheel turns; unbound, the wheel still zooms", () => {
+    vi.useFakeTimers();
+    render(
+      <Tooltip.Provider>
+        <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+      </Tooltip.Provider>,
+    );
+    const slot = screen.getByRole("button", { name: "Slot 1 Pulse" });
+    const button = (type: string, which: number, target: EventTarget = canvas) => {
+      const event = new MouseEvent(type, { button: which, bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+    const turn = (deltaY: number, options: WheelEventInit = {}) => {
+      const event = new WheelEvent("wheel", {
+        deltaY,
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      canvas.dispatchEvent(event);
+      return event;
+    };
+    // The camera's zoom (pointer.ts) listens on the canvas.
+    const zoom = vi.fn();
+    canvas.addEventListener("wheel", zoom);
+    // Unbound: the middle button does nothing, the wheel zooms.
+    expect(button("mousedown", 1).defaultPrevented).toBe(false);
+    turn(-100);
+    expect(zoom).toHaveBeenCalledTimes(1);
+    act(() => {
+      updateConfig((c) => ({
+        ...c,
+        bindings: bind(
+          bind(c.bindings, "slot:bar-1-s1", 1, chord({ code: "MouseMiddle" })),
+          "jump",
+          1,
+          chord({ code: "WheelUp" }),
+        ),
+      }));
+    });
+    // The middle button holds the slot as a key does.
+    act(() => {
+      expect(button("mousedown", 1).defaultPrevented).toBe(true);
+    });
+    expect(slot.classList.contains("key-held")).toBe(true);
+    expect(router.sample()[19]).toBe(PULSE);
+    act(() => {
+      button("mouseup", 1);
+    });
+    expect(slot.classList.contains("key-held")).toBe(false);
+    // Bound, the wheel presses its binding once, not the zoom.
+    const jumped = () => router.sample()[14];
+    act(() => {
+      expect(turn(-100).defaultPrevented).toBe(true);
+    });
+    expect(zoom).toHaveBeenCalledTimes(1);
+    expect(jumped()).toBe(1);
+    // A second turn of the same gesture, even after held input is cancelled
+    // (a panel opening), waits its time.
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+      expect(turn(-100).defaultPrevented).toBe(true);
+    });
+    expect(jumped()).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(150);
+      turn(-100);
+    });
+    expect(jumped()).toBe(1);
+    // Down is not bound: it zooms.
+    turn(100);
+    expect(zoom).toHaveBeenCalledTimes(2);
+    // Over a window, a bound button is the window's.
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.append(dialog);
+    act(() => {
+      expect(button("mousedown", 1, dialog).defaultPrevented).toBe(false);
+    });
+    expect(slot.classList.contains("key-held")).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    canvas.removeEventListener("wheel", zoom);
+    vi.useRealTimers();
+  });
+
+  it("the menu's own mouse button closes it", () => {
+    updateConfig((c) => ({
+      ...c,
+      bindings: bind(c.bindings, "menu", 1, chord({ code: "Mouse4" })),
+    }));
+    canvas.dispatchEvent(
+      new MouseEvent("mousedown", { button: 3, bubbles: true, cancelable: true }),
+    );
+    expect(interaction.get().panel).toBe("menu");
+    canvas.dispatchEvent(new MouseEvent("mouseup", { button: 3, bubbles: true, cancelable: true }));
+    canvas.dispatchEvent(
+      new MouseEvent("mousedown", { button: 3, bubbles: true, cancelable: true }),
+    );
+    expect(interaction.get().panel).toBeNull();
+  });
+
+  it("capture takes a mouse button or a wheel turn; left and right stay clicks", () => {
+    interaction.set({ ...interaction.get(), capture: { action: "clearFocus", entry: 0 } });
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true }));
+    expect(interaction.get().capture).not.toBeNull();
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 3, bubbles: true }));
+    expect(config().bindings.clearFocus[0]).toEqual(chord({ code: "Mouse4" }));
+    interaction.set({ ...interaction.get(), quick: true, hovered: "bar-1-s1" });
+    canvas.dispatchEvent(
+      new WheelEvent("wheel", { deltaY: 100, shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(config().bindings["slot:bar-1-s1"][0]).toEqual(
+      chord({ code: "WheelDown", shiftKey: true }),
+    );
   });
 
   it("capture consumes keys before movement, casting, targeting and reset", () => {
@@ -287,15 +432,15 @@ describe("production input routing", () => {
     expect(interaction.get().quick).toBe(false);
   });
 
-  it("typing, modal and layout modes isolate gameplay", () => {
+  it("typing, a key capture and the layout editor isolate gameplay", () => {
     document.querySelector("input")!.focus();
     key("KeyR");
     key("Digit1");
     expect(router.sample().slice(0, 6)).toEqual([0, 0, 0, 0, 0, 0]);
     canvas.focus();
     for (const mode of [
-      { panel: "settings" as const, layout: false },
-      { panel: null, layout: true },
+      { capture: { action: "jump", entry: 0 as const }, layout: false },
+      { capture: null, layout: true },
     ]) {
       interaction.set({ ...interaction.get(), ...mode });
       key("KeyW");
@@ -304,12 +449,90 @@ describe("production input routing", () => {
     }
   });
 
+  it("keeps walking, looking and casting with the game menu, Settings or a window open", () => {
+    key("KeyW");
+    for (const panel of ["menu", "settings", "spellbook"] as const) {
+      interaction.set({ ...interaction.get(), panel });
+      expect(router.sample()[1]).toBe(-1);
+      key("KeyD");
+      expect(router.sample()[0]).toBe(1);
+      release("KeyD");
+      key("Digit1");
+      expect(router.sample()[19]).toBe(PULSE);
+      release("Digit1");
+    }
+    scoreboardVisible.set(true);
+    customLobbyVisible.set(true);
+    expect(router.sample()[1]).toBe(-1);
+    scoreboardVisible.set(false);
+    customLobbyVisible.set(false);
+    expect(router.sample()[1]).toBe(-1);
+  });
+
+  it("a clicked slider or checkbox hands the keys back to the game", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    render(
+      <>
+        <input type="range" aria-label="Scale" />
+        <input type="checkbox" aria-label="Option" />
+      </>,
+    );
+    key("KeyW");
+    for (const control of [screen.getByLabelText("Scale"), screen.getByLabelText("Option")]) {
+      control.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      control.focus();
+      await Promise.resolve();
+      // Held: a drag keeps its slider, and the player keeps walking.
+      expect(document.activeElement).toBe(control);
+      expect(router.sample()[1]).toBe(-1);
+      control.dispatchEvent(new Event("pointerup", { bubbles: true }));
+      control.click();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(canvas);
+    }
+  });
+
+  it("a dropdown hands the keys back once its choice is made", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    render(
+      <select aria-label="Quality">
+        <option>Low</option>
+        <option>High</option>
+      </select>,
+    );
+    const select = screen.getByLabelText("Quality");
+    // Its list is open: keys pick in it.
+    let open = true;
+    const matches = select.matches.bind(select);
+    vi.spyOn(select, "matches").mockImplementation((query: string) =>
+      query === ":open" ? open : matches(query),
+    );
+    select.focus();
+    key("KeyW");
+    expect(router.sample()[1]).toBe(0);
+    release("KeyW");
+    // Closed without a choice, the next key is the game's.
+    open = false;
+    key("KeyD");
+    expect(router.sample()[0]).toBe(1);
+    release("KeyD");
+    select.focus();
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await Promise.resolve();
+    expect(document.activeElement).toBe(canvas);
+    key("KeyW");
+    expect(router.sample()[1]).toBe(-1);
+  });
+
   it("clears held input on blur, binding changes and modifier release", () => {
     key("KeyW");
     window.dispatchEvent(new Event("blur"));
     expect(router.sample()[1]).toBe(0);
     key("KeyW");
-    updateConfig((c) => ({ ...c }));
+    // A setting that is no key or bar changes nothing held.
+    updateConfig((c) => ({ ...c, uiScale: 1.1 }));
+    expect(router.sample()[1]).toBe(-1);
+    updateConfig((c) => ({ ...c, bindings: { ...c.bindings } }));
     expect(router.sample()[1]).toBe(0);
     updateConfig((c) => ({
       ...c,
@@ -321,7 +544,8 @@ describe("production input routing", () => {
     expect(router.sample()[1]).toBe(0);
   });
 
-  it("Shift+Tab leaves the canvas and browser shortcuts remain untouched", () => {
+  it("an unbound Shift+Tab leaves the canvas and browser shortcuts remain untouched", () => {
+    updateConfig((c) => ({ ...c, bindings: bind(c.bindings, "previousTarget", 0, null) }));
     expect(key("Tab", { shiftKey: true }).defaultPrevented).toBe(true);
     expect(document.activeElement?.id).toBe("menu-access");
     canvas.focus();
@@ -373,11 +597,11 @@ describe("production input routing", () => {
   });
 
   it("can remap the menu and assign Escape back from the binding editor", () => {
-    updateConfig((c) => ({ ...c, bindings: bind(c.bindings, "menu", 0, chord({ code: "KeyM" })) }));
-    key("KeyM");
+    updateConfig((c) => ({ ...c, bindings: bind(c.bindings, "menu", 0, chord({ code: "KeyH" })) }));
+    key("KeyH");
     expect(interaction.get().panel).toBe("menu");
-    release("KeyM");
-    key("KeyM");
+    release("KeyH");
+    key("KeyH");
     expect(interaction.get().panel).toBeNull();
     interaction.set({ ...interaction.get(), capture: { action: "menu", entry: 0 } });
     key("Escape");
@@ -389,7 +613,9 @@ describe("production input routing", () => {
     interaction.set({ ...interaction.get(), panel: "spellbook" });
     key("KeyW");
     key("Digit1");
-    expect(router.sample().slice(0, 3)).toEqual([0, -1, 1]);
+    const frame = router.sample();
+    expect(frame.slice(0, 2)).toEqual([0, -1]);
+    expect(frame[19]).toBe(PULSE);
   });
 
   it("focus remains independent of target and uses current entity state", () => {
@@ -406,18 +632,58 @@ describe("production input routing", () => {
   });
 
   it("slot click and keyboard use the same assignment and authoritative availability", () => {
+    // A caster's attack slot casts its basic spell (ADR 0125).
     activateSlot("bar-1-s1");
-    expect(router.sample()[2]).toBe(1);
-    engine.set(snapshot({ cooldown: 0.5 }));
+    let frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([0, PULSE]);
+    // A recharge beyond the cast buffer's reach blocks the press locally.
+    engine.set(snapshot({ cooldown: 2 }));
     activateSlot("bar-1-s1");
     key("Digit1");
-    expect(router.sample()[2]).toBe(0);
+    expect(router.sample()[19]).toBe(0);
     release("Digit1");
+    // No target: the press targets the enemy as Tab does, and casts at it.
     engine.set(snapshot({ selected: false }));
     key("Digit1");
-    expect(router.sample()[2]).toBe(0);
+    frame = router.sample();
+    expect([frame[3], frame[19]]).toEqual([1, PULSE]);
+    release("Digit1");
+    // With no living enemy to pick, it is blocked as before.
+    engine.set(snapshot({ selected: false, target: { ...snapshot().target, health: 0 } }));
+    key("Digit1");
+    frame = router.sample();
+    expect([frame[3], frame[19]]).toEqual([0, 0]);
     engine.set(snapshot());
+    // Another spell's slot is never the attack input.
     activateSlot("bar-1-s2");
-    expect(router.sample()[2]).toBe(0);
+    frame = router.sample();
+    expect(frame[2]).toBe(0);
+    expect(frame[19]).not.toBe(PULSE);
+  });
+
+  it("a weapon class's attack slot shows the weapon attack, symbol until its icon is prepared", () => {
+    engine.set(snapshot({ playerClass: "test_melee" }));
+    render(
+      <Tooltip.Provider>
+        <ActionSlot slot={{ id: "bar-1-s1", ability: "pulse" }} number={1} />
+      </Tooltip.Provider>,
+    );
+    const slot = screen.getByRole("button", { name: "Slot 1 Attack" });
+    // The fixture names no painted icon: the crossed-swords symbol.
+    expect(slot.querySelector(".weapon-attack")?.textContent).toBe("\u2694\uFE0E");
+    expect(slot.querySelector("img")).toBeNull();
+    expect(slot.getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("a weapon class's attack slot sends the attack input, not the basic spell (ADR 0125)", () => {
+    engine.set(snapshot({ playerClass: "test_melee" }));
+    activateSlot("bar-1-s1");
+    let frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([1, 0]);
+    // The engine's status refuses it: nothing is sent.
+    engine.set(snapshot({ playerClass: "test_melee", attackStatus: "Weapons rest here" }));
+    activateSlot("bar-1-s1");
+    frame = router.sample();
+    expect([frame[2], frame[19]]).toEqual([0, 0]);
   });
 });

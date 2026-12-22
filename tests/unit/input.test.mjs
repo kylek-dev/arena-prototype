@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InputState } from '../../web/input.js';
+import { SPELLS } from '../../web/src/generated/spells.js';
 
 const sample = (input) => {
   const [x, z, attack, select, clear, reset, orbitX, orbitY, zoom, clickX, clickY, steer, freeLook] = input.readInput();
@@ -327,8 +328,55 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   input.wheel(-30);
   down(input, 2, 2);
   move(input, 2, 10, 5);
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0]);
-  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0]);
+  // The attack input is field 2 alone: the engine resolves it by class
+  // (ADR 0125), so no cast code rides with it.
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]);
+});
+
+test('requestCancelAura sends the buff\'s cast code in field 25 once, and cancel clears it (ADR 0146)', () => {
+  const input = new InputState();
+  const renew = SPELLS.find((spell) => spell.id === 'test_renew');
+  assert.equal(input.readInput()[25], 0);
+  input.requestCancelAura('test_renew');
+  assert.equal(input.readInput()[25], renew.index + 1);
+  assert.equal(input.readInput()[25], 0);
+  input.requestCancelAura('no_such_spell');
+  assert.equal(input.readInput()[25], 0);
+  input.requestCancelAura('test_renew');
+  input.cancel();
+  assert.equal(input.readInput()[25], 0);
+});
+
+test('requestSpectatorCamera encodes free and follow actor commands at index 20 and drains once', () => {
+  const input = new InputState();
+  assert.equal(input.readInput()[20], -2);
+  input.requestSpectatorCamera(3);
+  assert.equal(input.readInput()[20], 3);
+  assert.equal(input.readInput()[20], -2);
+  input.requestSpectatorCamera('free');
+  assert.equal(input.readInput()[20], -1);
+  assert.equal(input.readInput()[20], -2);
+  input.requestSpectatorCamera(99);
+  assert.equal(input.readInput()[20], -2);
+  input.requestSpectatorCamera(1);
+  input.cancel();
+  assert.equal(input.readInput()[20], -2);
+});
+
+test('requestCast encodes each spell of the table in the appended bridge field and drains once', () => {
+  const input = new InputState();
+  assert.ok(SPELLS.length > 0);
+  for (const spell of SPELLS) {
+    input.requestCast(spell.id);
+    const frame = input.readInput();
+    assert.equal(frame[19], spell.index + 1, spell.id);
+    // A cast is never the attack input, Pulse included (ADR 0125).
+    assert.equal(frame[2], 0);
+    assert.equal(input.readInput()[19], 0);
+  }
+  input.requestCast('no_such_spell');
+  assert.equal(input.readInput()[19], 0);
 });
 
 test('self selection uses the appended bridge field and drains or cancels once', () => {
@@ -339,4 +387,71 @@ test('self selection uses the appended bridge field and drains or cancels once',
   input.selectPlayer = true;
   input.cancel();
   assert.equal(input.readInput()[13], 0);
+});
+
+test('sends the cast buffer setting in field 22 on every frame', () => {
+  const input = new InputState();
+  assert.equal(input.readInput()[22], 0);
+  input.setCastBuffer(400);
+  assert.equal(input.readInput()[22], 400);
+  assert.equal(input.readInput()[22], 400, 'a setting, not a one-shot press');
+  input.setCastBuffer(Number.NaN);
+  assert.equal(input.readInput()[22], 0);
+});
+
+test('sends the ground at cursor setting in field 23 on every frame (ADR 0101)', () => {
+  const input = new InputState();
+  assert.equal(input.readInput()[23], 0);
+  input.setGroundAtCursor(true);
+  assert.equal(input.readInput()[23], 1);
+  assert.equal(input.readInput()[23], 1, 'a setting, not a one-shot press');
+  input.setGroundAtCursor('yes');
+  assert.equal(input.readInput()[23], 0);
+});
+
+test('sends the chosen class for practice in field 24 on every frame (ADR 0128)', () => {
+  const input = new InputState();
+  assert.equal(input.readInput()[24], 0, 'none until chosen');
+  input.setPracticeClass(1);
+  assert.equal(input.readInput()[24], 2, 'the wire index plus one');
+  assert.equal(input.readInput()[24], 2, 'a setting, not a one-shot press');
+  input.requestReset();
+  assert.equal(input.readInput()[24], 2, 'kept across a reset');
+  input.setPracticeClass(0);
+  assert.equal(input.readInput()[24], 1);
+  for (const bad of [null, -1, 1.5, 255, '1']) {
+    input.setPracticeClass(bad);
+    assert.equal(input.readInput()[24], 0, String(bad));
+  }
+});
+
+test('sends the stat points for practice in fields 27 to 30 on every frame (ADR 0168)', () => {
+  const input = new InputState();
+  const sent = () => input.readInput().slice(27);
+  assert.deepEqual(sent(), [-1, -1, -1, -1], 'none until chosen');
+  input.setPracticeStats({ castSpeed: 0, crit: 12, defense: 13, ruin: 5 });
+  assert.deepEqual(sent(), [0, 12, 13, 5]);
+  input.requestReset();
+  assert.deepEqual(sent(), [0, 12, 13, 5], 'a setting, kept across a reset');
+  for (const bad of [null, {}, { castSpeed: 1, crit: -1, defense: 0, ruin: 0 }, { castSpeed: 1.5, crit: 0, defense: 0, ruin: 0 }, { castSpeed: 1, crit: 1, defense: 1 }]) {
+    input.setPracticeStats(bad);
+    assert.deepEqual(sent(), [-1, -1, -1, -1]);
+  }
+});
+
+test('cast codes are spell indices from the generated table, as the engine reads them (ADR 0093)', async () => {
+  // The engine reads code n as `SpellId::from_index(n - 1)`; the Rust test
+  // crates/arena-sim/tests/spell_tables.rs fails when this table is stale.
+  SPELLS.forEach((spell, index) => assert.equal(spell.index, index, spell.id));
+  assert.equal(new Set(SPELLS.map((spell) => spell.id)).size, SPELLS.length);
+  const { readFile } = await import('node:fs/promises');
+  const types = await readFile(new URL('../../web/src/generated/spells.d.ts', import.meta.url), 'utf8');
+  const union = types.slice(types.indexOf('export type SpellKey ='), types.indexOf(';', types.indexOf('export type SpellKey =')));
+  const keys = [...union.matchAll(/"(\w+)"/g)].map((match) => match[1]);
+  assert.deepEqual(keys, SPELLS.map((spell) => spell.id));
+  const input = new InputState();
+  for (const [index, spell] of SPELLS.entries()) {
+    input.requestCast(spell.id);
+    assert.equal(input.readInput()[19], index + 1, spell.id);
+  }
 });

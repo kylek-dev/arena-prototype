@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Writes a group of new-form spell looks into visuals.toml from a compact
+Python source, and checks nothing is left over.
+
+    python3 scripts/vfx/write_looks.py SOURCE.py [--visuals FILE] [--dry-run]
+
+A look has some fifteen emitters of ten fields each, and several passes are
+normal, so they are tuned in Python and written out. SOURCE is run with the
+helpers P, S, M, R and I (particles, sprite, mesh, ribbon, light) and sets
+
+    GROUP = 'Nightblade blades'       # the block's name in visuals.toml
+    LOOKS['twinfang-cut'] = look(
+        'Twinfang Cut: what it shows and why, in a line or two.',
+        role='damage', tint=('night-12', 'arcane-2', 'arcane-5'), clip='attack',
+        moments={'impact': {'duration_ms': 500, 'shake': 0.1}},
+        parts=[('impact', 'The first cut, thin and white.', {
+            'tc-cut': S('rift-cut', life=[0.2, 0.2], size=[1.0, 2.0], ...),
+        })])
+
+A part's first value is the moment its emitters play in (`cast.flash` for an
+instant cast's); `moments` gives a moment's other fields. The whole block
+`# >>> GROUP` ... `# <<< GROUP` is written again each time, and an old look
+of the same id, in either form, is taken out. The TOML is what ships: keep
+the source in your working folder, or go on editing the TOML by hand once
+the look is right.
+"""
+import argparse
+import json
+import re
+import textwrap
+import tomllib
+from pathlib import Path
+
+VISUALS = Path(__file__).resolve().parents[2] / 'assets/data/visuals.toml'
+
+
+def helper(kind):
+    # Positional only: a particle emitter has a `shape` field of its own.
+    def make(shape=None, /, *rest, **fields):
+        first = {'kind': kind}
+        if kind == 'mesh':
+            first |= {'mesh': shape, 'sprite': rest[0]}
+        elif shape is not None:
+            first['sprite'] = shape
+        return first | fields
+    return make
+
+
+def look(comment, role, tint, parts, clip=None, moments=None):
+    return {'comment': comment, 'role': role, 'tint': tint, 'clip': clip,
+            'moments': moments or {}, 'parts': parts}
+
+
+def value(x):
+    if isinstance(x, bool):
+        return 'true' if x else 'false'
+    if isinstance(x, (list, tuple)):
+        return '[' + ', '.join(map(value, x)) + ']'
+    if isinstance(x, dict):
+        return '{ ' + ', '.join(f'{k} = {value(v)}' for k, v in x.items()) + ' }'
+    return json.dumps(x, ensure_ascii=False)
+
+
+def comment(text):
+    return textwrap.fill(' '.join(text.split()), 76, initial_indent='# ', subsequent_indent='# ') + '\n'
+
+
+def write_look(name, made):
+    core, glow, *accent = made['tint']
+    tint = {'core': core, 'glow': glow} | ({'accent': accent[0]} if accent else {})
+    moments = {}
+    for moment, _, emitters in made['parts']:
+        at, _, key = moment.partition('.')
+        moments.setdefault(at, {}).setdefault(key or 'emit', []).extend(emitters)
+    for at, fields in made['moments'].items():
+        if at not in moments:
+            raise SystemExit(f'{name}: `{at}` has fields but no part')
+        moments[at] |= fields
+    text = comment(made['comment']) + f'[fx.{name}]\nrole = {value(made["role"])}\ntint = {value(tint)}\n'
+    if made['clip']:
+        text += f'clip = {value(made["clip"])}\n'
+    text += ''.join(f'{at} = {value(fields)}\n' for at, fields in moments.items())
+    for _, said, emitters in made['parts']:
+        text += '\n' + (comment(said) if said else '')
+        text += '\n'.join(f'[emitters.{e}]\n' + ''.join(f'{k} = {value(v)}\n' for k, v in fields.items())
+                          for e, fields in emitters.items())
+    return text
+
+
+def without(text, table):
+    """The file without one table and the comment right above it."""
+    return re.sub(rf'(?m)(?:^#[^\n]*\n)*^\[{re.escape(table)}\]\n(?:[^\n]+\n)*\n?', '', text)
+
+
+def merge(text, group, looks):
+    start, end = f'# >>> {group}\n', f'# <<< {group}\n'
+    text = re.sub(re.escape(start) + '.*?' + re.escape(end) + r'\n?', '', text, flags=re.S)
+    for name in looks:
+        for form in ('vfx', 'fx'):
+            text = without(text, f'{form}.{name}')
+    block = start + '\n' + '\n'.join(write_look(n, made) for n, made in looks.items()) + '\n' + end
+    return text.rstrip('\n') + '\n\n' + block
+
+
+def users(data):
+    """Every emitter a look or an anchor names."""
+    names, found = set(data['emitters']), set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str) and x in names:
+            found.add(x)
+    walk({k: v for k, v in data.items() if k != 'emitters'})
+    return found
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--visuals', type=Path, default=VISUALS)
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args()
+    space = {'P': helper('particles'), 'S': helper('sprite'), 'M': helper('mesh'),
+             'R': helper('ribbon'), 'I': helper('light'), 'look': look, 'LOOKS': {}}
+    exec(compile(args.source.read_text(), str(args.source), 'exec'), space)
+    looks, group = space['LOOKS'], space.get('GROUP')
+    if not looks or not group:
+        raise SystemExit(f'{args.source} sets no GROUP or no LOOKS')
+    text = merge(args.visuals.read_text(), group, looks)
+    data = tomllib.loads(text)  # a name used twice fails here
+    unused = sorted(set(data['emitters']) - users(data))
+    if unused:
+        raise SystemExit(f'emitters no look names any more (the client refuses them): {", ".join(unused)}')
+    if not args.dry_run:
+        args.visuals.write_text(text)
+    print(f'{group}: {len(looks)} looks, {sum(len(p[2]) for made in looks.values() for p in made["parts"])} emitters')
+
+
+if __name__ == '__main__':
+    main()

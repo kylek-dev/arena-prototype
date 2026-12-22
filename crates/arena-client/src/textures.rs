@@ -48,31 +48,33 @@ fn sampler(address_v: ImageAddressMode) -> ImageSampler {
 /// The transform keeps its scale because camera collision reads it.
 pub fn tiled_cube(transform: &Transform, tile: f32) -> Mesh {
     let mut mesh = Cuboid::from_size(Vec3::ONE).mesh().build();
-    let positions = match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
-        Some(VertexAttributeValues::Float32x3(values)) => values.clone(),
-        _ => unreachable!("cuboid meshes have float positions"),
+    let uvs: Vec<[f32; 2]> = {
+        let positions = match mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
+            Some(VertexAttributeValues::Float32x3(values)) => values,
+            _ => unreachable!("cuboid meshes have float positions"),
+        };
+        let normals = match mesh.attribute(Mesh::ATTRIBUTE_NORMAL) {
+            Some(VertexAttributeValues::Float32x3(values)) => values,
+            _ => unreachable!("cuboid meshes have float normals"),
+        };
+        positions
+            .iter()
+            .zip(normals)
+            .map(|(p, n)| {
+                let world = transform.translation + Vec3::from(*p) * transform.scale;
+                let n = Vec3::from(*n);
+                let uv = if n.y.abs() > 0.5 {
+                    Vec2::new(world.x, world.z)
+                } else if n.x.abs() > 0.5 {
+                    // Walls keep courses horizontal: v runs down the face.
+                    Vec2::new(world.z * n.x.signum(), -world.y)
+                } else {
+                    Vec2::new(-world.x * n.z.signum(), -world.y)
+                };
+                (uv / tile).to_array()
+            })
+            .collect()
     };
-    let normals = match mesh.attribute(Mesh::ATTRIBUTE_NORMAL) {
-        Some(VertexAttributeValues::Float32x3(values)) => values.clone(),
-        _ => unreachable!("cuboid meshes have float normals"),
-    };
-    let uvs: Vec<[f32; 2]> = positions
-        .iter()
-        .zip(&normals)
-        .map(|(p, n)| {
-            let world = transform.translation + Vec3::from(*p) * transform.scale;
-            let n = Vec3::from(*n);
-            let uv = if n.y.abs() > 0.5 {
-                Vec2::new(world.x, world.z)
-            } else if n.x.abs() > 0.5 {
-                // Walls keep courses horizontal: v runs down the face.
-                Vec2::new(world.z * n.x.signum(), -world.y)
-            } else {
-                Vec2::new(-world.x * n.z.signum(), -world.y)
-            };
-            (uv / tile).to_array()
-        })
-        .collect();
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh
 }
@@ -152,72 +154,347 @@ fn to_srgb(linear: f32) -> u8 {
     (s * 255.0).round() as u8
 }
 
+/// Whether an asset path belongs to a character model: the kits and the
+/// weapons classes hold (ADR 0127), not the unequipped ones.
+fn is_character_asset(path: &bevy::asset::AssetPath) -> bool {
+    path.path().starts_with("characters")
+        || path
+            .path()
+            .to_str()
+            .is_some_and(|path| crate::spell_vfx::registry::Registry::embedded().holds(path))
+}
+
+/// Whether an asset path belongs to a hub model (`hub/models/*.glb`).
+fn is_hub_model(path: &bevy::asset::AssetPath) -> bool {
+    path.path().starts_with("hub/models")
+}
+
+/// Give textures of character and hub glTFs the same mip chain as arena
+/// textures. glTF images load without mips, so distant models shimmer and
+/// sample neighbouring UV islands as specks. Character colour textures get
+/// mips; hub models get them for their normal maps too, which are seen from
+/// much farther away. Runs a few milliseconds' worth a frame: the town's
+/// textures arrive in bursts, and doing them all at once held the page's
+/// only thread for seconds. [`hold_until_prepared`] queues them.
+pub fn mip_model_textures(mut images: ResMut<Assets<Image>>, mut mips: ResMut<MipQueue>) {
+    // What `attach_arena_textures` left of the frame's budget.
+    let Some(budget) = models_share(std::mem::take(&mut mips.spent)) else {
+        return;
+    };
+    let start = bevy::platform::time::Instant::now();
+    let over = || start.elapsed() > budget;
+    let MipQueue { waiting, held, .. } = &mut *mips;
+    budgeted(
+        std::iter::from_fn(|| waiting.pop_front()),
+        over,
+        |(id, linear_too)| {
+            if let Some(mut image) = images.get_mut(id) {
+                if mip_chain(&mut image, linear_too) {
+                    anisotropic(&mut image.sampler);
+                }
+                release(&mut image, held, id);
+            }
+        },
+    );
+}
+
+/// Keeps images out of the render world while this client still has to
+/// change them: model and arena textures until they have their mips, the
+/// sky until it is viewed as a cube. Bevy sends an image to the GPU in the
+/// frame it is added, and again whole after each change, so every such
+/// texture was uploaded twice: the town's about 1.1 GB more than it needed
+/// on the user's GPU while they loaded (their report of 2026-12-17: driver
+/// work starved their audio). Runs right after the frame's asset events,
+/// before the render world sees them; [`release`] lets each one go.
+pub fn hold_until_prepared(
+    mut events: MessageReader<AssetEvent<Image>>,
+    server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+    mut mips: ResMut<MipQueue>,
+    arena: Option<Res<ArenaTextures>>,
+    sky: Option<Res<crate::sky::Sky>>,
+) {
+    for event in events.read() {
+        let AssetEvent::Added { id } = event else {
+            continue;
+        };
+        let id = *id;
+        let model = server.get_path(id).and_then(|path| model_mips(&path));
+        let arena_normal = arena.as_ref().and_then(|arena| arena.waiting(id));
+        let Some(image) = images.get(id) else {
+            continue;
+        };
+        let model = model.filter(|&linear_too| wants_mips(image, linear_too));
+        let changes = model.is_some()
+            || arena_normal.is_some_and(|normal| wants_mips(image, normal))
+            || sky.as_ref().is_some_and(|sky| sky.waiting(id));
+        if let Some(linear_too) = model {
+            mips.waiting.push_back((id, linear_too));
+        }
+        if changes && let Some(mut image) = images.get_mut(id) {
+            hold(&mut image, &mut mips.held, id);
+        }
+    }
+}
+
+/// Takes an image out of the render world, remembering its usage.
+fn hold(image: &mut Image, held: &mut HeldImages, id: AssetId<Image>) {
+    if image.asset_usage.contains(RenderAssetUsages::RENDER_WORLD) {
+        held.insert(id, image.asset_usage);
+        image.asset_usage.remove(RenderAssetUsages::RENDER_WORLD);
+    }
+}
+
+/// Gives a held image back to the render world, which sends it to the GPU
+/// once, as it now is.
+pub(crate) fn release(image: &mut Image, held: &mut HeldImages, id: AssetId<Image>) {
+    if let Some(usage) = held.remove(&id) {
+        image.asset_usage = usage;
+    }
+}
+
+/// Images held from the render world and the usage each gets back.
+pub(crate) type HeldImages = std::collections::HashMap<AssetId<Image>, RenderAssetUsages>;
+
+/// Whether a model's texture gets mips, and for linear data too: `None`
+/// for images that are not a character's or the hub's.
+fn model_mips(path: &bevy::asset::AssetPath) -> Option<bool> {
+    if is_hub_model(path) {
+        Some(true)
+    } else if is_character_asset(path) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// What is left of the frame's mip budget after arena textures `spent`
+/// some, or `None` when they used it all (model mips then wait a frame).
+fn models_share(spent: std::time::Duration) -> Option<std::time::Duration> {
+    mip_budget()
+        .checked_sub(spent)
+        .filter(|left| !left.is_zero())
+}
+
+/// Does `work` on items from `items` until `over` says the frame's budget
+/// is spent, always at least one item; the rest wait for the next frame.
+/// The iterator is only advanced for items that are worked.
+pub(crate) fn budgeted<T>(
+    items: impl IntoIterator<Item = T>,
+    over: impl Fn() -> bool,
+    mut work: impl FnMut(T),
+) -> usize {
+    let mut done = 0;
+    for item in items {
+        work(item);
+        done += 1;
+        if over() {
+            break;
+        }
+    }
+    done
+}
+
+/// Model textures still waiting for their mips (and whether linear data
+/// gets them too); the hub cover waits for it to empty.
+#[derive(Resource, Default)]
+pub struct MipQueue {
+    waiting: std::collections::VecDeque<(AssetId<Image>, bool)>,
+    /// What arena textures spent of this frame's budget, before the
+    /// models' share (`attach_arena_textures` runs first).
+    spent: std::time::Duration,
+    /// Images kept from the GPU until they are ready ([`hold_until_prepared`]),
+    /// with the usage they get back.
+    held: HeldImages,
+}
+
+impl MipQueue {
+    pub fn is_empty(&self) -> bool {
+        self.waiting.is_empty()
+    }
+
+    /// Gives a held image back to the render world.
+    pub(crate) fn release(&mut self, image: &mut Image, id: AssetId<Image>) {
+        release(image, &mut self.held, id);
+    }
+}
+
+/// Time a frame may spend on texture mips, arena and model textures
+/// together, before the rest wait a frame (`mip_budget_ms` in
+/// `assets/data/loading.toml`). GPU uploads have their own cap
+/// (`crate::loading`).
+fn mip_budget() -> std::time::Duration {
+    crate::loading::Settings::get().mip_budget()
+}
+
+/// Trilinear and 8× anisotropic filtering, as the arena's own textures have.
+/// glTF samplers ask for neither, so roof tiles, cobbles and timber seen at a
+/// glancing angle blur into smears. Only for images that now have mips: the
+/// filter needs them.
+fn anisotropic(sampler: &mut ImageSampler) {
+    let mut descriptor = match sampler {
+        ImageSampler::Descriptor(descriptor) => descriptor.clone(),
+        ImageSampler::Default => ImageSamplerDescriptor::default(),
+    };
+    descriptor.mag_filter = ImageFilterMode::Linear;
+    descriptor.min_filter = ImageFilterMode::Linear;
+    descriptor.mipmap_filter = ImageFilterMode::Linear;
+    // wgpu clamps this to 1 where anisotropic filtering is unavailable.
+    descriptor.anisotropy_clamp = 8;
+    *sampler = ImageSampler::Descriptor(descriptor);
+}
+
 /// Append a gamma-correct box-filtered mip chain to an sRGB RGBA8 image.
 /// Bevy 0.20 does not generate mips for PNGs; without them the painted
 /// detail shimmers at camera distance. Returns false if left unchanged.
 pub fn add_mips(image: &mut Image) -> bool {
-    if image.texture_descriptor.format != TextureFormat::Rgba8UnormSrgb
-        || image.texture_descriptor.mip_level_count != 1
-        || image.texture_descriptor.size.depth_or_array_layers != 1
-    {
+    mip_chain(image, false)
+}
+
+/// `add_mips`, and with `linear_too` also for linear RGBA8 data such as
+/// normal maps, averaged as stored rather than through the sRGB curve.
+///
+/// In 16-bit integers through lookup tables, not floats: the hub's 215
+/// textures took 2.9 s natively in floats (several times that in the
+/// browser, on its one thread), about four times their JPEG decoding.
+fn mip_chain(image: &mut Image, linear_too: bool) -> bool {
+    if !wants_mips(image, linear_too) {
         return false;
     }
+    let srgb = image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb;
     let Some(base) = image.data.as_ref() else {
         return false;
     };
-    let lut: Vec<f32> = (0..=255).map(to_linear).collect();
+    let tables = srgb_tables();
+    // Colour channels in 16-bit linear light (or as stored), alpha as stored.
+    let decode = |value: u8| {
+        if srgb {
+            tables.to_linear[value as usize]
+        } else {
+            u16::from(value) * 257
+        }
+    };
+    let as_stored = |value: u16| ((u32::from(value) * 255 + 32_767) / 65_535) as u8;
+    let encode = |value: u16| {
+        if srgb {
+            tables.to_srgb[value as usize]
+        } else {
+            as_stored(value)
+        }
+    };
     let (mut width, mut height) = (image.width(), image.height());
-    let mut data = base.clone();
-    let mut level: Vec<f32> = base
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|p| {
-            [
-                lut[p[0] as usize],
-                lut[p[1] as usize],
-                lut[p[2] as usize],
-                f32::from(p[3]) / 255.0,
-            ]
-        })
-        .collect();
+    // The base level as 16-bit values, read straight from the bytes; each
+    // level below is averaged from the one above.
+    let mut level: Vec<u16> = Vec::new();
+    let mut next: Vec<u16> = Vec::new();
+    let mut out: Vec<u8> = Vec::with_capacity(base.len() / 3 + 16);
     let mut levels = 1;
     while width > 1 || height > 1 {
         let (next_w, next_h) = ((width / 2).max(1), (height / 2).max(1));
-        let mut next = vec![0.0; (next_w * next_h * 4) as usize];
-        for y in 0..next_h {
-            for x in 0..next_w {
-                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    let sx = (x * 2 + dx).min(width - 1);
-                    let sy = (y * 2 + dy).min(height - 1);
-                    let from = ((sy * width + sx) * 4) as usize;
+        next.clear();
+        next.resize((next_w * next_h * 4) as usize, 0);
+        let first = levels == 1;
+        let at = |i: usize, c: usize| -> u32 {
+            if first {
+                let v = base[i];
+                u32::from(if c == 3 {
+                    u16::from(v) * 257
+                } else {
+                    decode(v)
+                })
+            } else {
+                u32::from(level[i])
+            }
+        };
+        if width >= 2 && height >= 2 {
+            let row_stride = (width * 4) as usize;
+            for y in 0..next_h {
+                let row0 = (y * 2) as usize * row_stride;
+                let row1 = row0 + row_stride;
+                let dst_row = (y * next_w * 4) as usize;
+                for x in 0..next_w {
+                    let c0 = (x * 8) as usize;
+                    let dst = dst_row + (x * 4) as usize;
+                    for c in 0..4 {
+                        let sum = at(row0 + c0 + c, c)
+                            + at(row0 + c0 + 4 + c, c)
+                            + at(row1 + c0 + c, c)
+                            + at(row1 + c0 + 4 + c, c);
+                        next[dst + c] = ((sum + 2) >> 2) as u16;
+                    }
+                }
+            }
+        } else {
+            // A one-texel-wide or -tall level: its edge texel counts twice.
+            let texel = |x: u32, y: u32, c: usize| {
+                at(
+                    ((y.min(height - 1) * width + x.min(width - 1)) * 4) as usize + c,
+                    c,
+                )
+            };
+            for y in 0..next_h {
+                for x in 0..next_w {
                     let to = ((y * next_w + x) * 4) as usize;
                     for c in 0..4 {
-                        next[to + c] += level[from + c] / 4.0;
+                        let sum = texel(x * 2, y * 2, c)
+                            + texel(x * 2 + 1, y * 2, c)
+                            + texel(x * 2, y * 2 + 1, c)
+                            + texel(x * 2 + 1, y * 2 + 1, c);
+                        next[to + c] = ((sum + 2) >> 2) as u16;
                     }
                 }
             }
         }
-        data.extend(next.as_chunks::<4>().0.iter().flat_map(|p| {
-            [
-                to_srgb(p[0]),
-                to_srgb(p[1]),
-                to_srgb(p[2]),
-                (p[3] * 255.0).round() as u8,
-            ]
-        }));
-        (width, height, level) = (next_w, next_h, next);
+        for p in next.as_chunks::<4>().0 {
+            out.extend_from_slice(&[encode(p[0]), encode(p[1]), encode(p[2]), as_stored(p[3])]);
+        }
+        std::mem::swap(&mut level, &mut next);
+        (width, height) = (next_w, next_h);
         levels += 1;
     }
+    let mut data = image.data.take().unwrap_or_default();
+    data.extend_from_slice(&out);
     image.data = Some(data);
     image.texture_descriptor.mip_level_count = levels;
     true
+}
+
+/// Whether [`mip_chain`] would give this image mips: a single-layer RGBA8
+/// image with data and none yet (linear data only with `linear_too`).
+fn wants_mips(image: &Image, linear_too: bool) -> bool {
+    let format = match image.texture_descriptor.format {
+        TextureFormat::Rgba8UnormSrgb => true,
+        TextureFormat::Rgba8Unorm => linear_too,
+        _ => false,
+    };
+    format
+        && image.texture_descriptor.mip_level_count == 1
+        && image.texture_descriptor.size.depth_or_array_layers == 1
+        && image.data.is_some()
+}
+
+/// sRGB bytes to 16-bit linear light and back, built once.
+struct SrgbTables {
+    to_linear: [u16; 256],
+    to_srgb: Box<[u8]>,
+}
+
+fn srgb_tables() -> &'static SrgbTables {
+    static TABLES: std::sync::OnceLock<SrgbTables> = std::sync::OnceLock::new();
+    TABLES.get_or_init(|| SrgbTables {
+        to_linear: std::array::from_fn(|i| (to_linear(i as u8) * 65_535.0).round() as u16),
+        to_srgb: (0..=u16::MAX)
+            .map(|v| to_srgb(f32::from(v) / 65_535.0))
+            .collect(),
+    })
 }
 
 struct Pending {
     image: Handle<Image>,
     materials: Vec<Handle<StandardMaterial>>,
     done: bool,
+    /// A normal map, for the material's normal slot.
+    normal: bool,
 }
 
 /// Arena textures waiting to be attached once loaded (and mipmapped).
@@ -230,24 +507,47 @@ impl ArenaTextures {
     pub(crate) fn ready(&self) -> bool {
         self.pending.iter().all(|p| p.done)
     }
+    /// Whether `id` is a texture still to be attached, and a normal map.
+    fn waiting(&self, id: AssetId<Image>) -> Option<bool> {
+        self.pending
+            .iter()
+            .find(|p| !p.done && p.image.id() == id)
+            .map(|p| p.normal)
+    }
+    /// How many of the textures are attached, of how many.
+    pub(crate) fn progress(&self) -> (usize, usize) {
+        (
+            self.pending.iter().filter(|p| p.done).count(),
+            self.pending.len(),
+        )
+    }
     /// Loads each tiling texture and remembers which materials it belongs to.
+    /// `normals` are normal maps: loaded as data, not colour, and attached
+    /// to the material's normal slot.
     pub fn load(
         server: &AssetServer,
         sets: impl IntoIterator<Item = (&'static str, Vec<Handle<StandardMaterial>>)>,
+        normals: impl IntoIterator<Item = (&'static str, Vec<Handle<StandardMaterial>>)>,
     ) -> Self {
+        let pending = |normal: bool| {
+            move |(path, materials): (&'static str, Vec<Handle<StandardMaterial>>)| Pending {
+                image: server
+                    .load_builder()
+                    .with_settings(move |settings: &mut ImageLoaderSettings| {
+                        settings.is_srgb = !normal;
+                        settings.sampler = sampler(ImageAddressMode::Repeat);
+                    })
+                    .load(path),
+                materials,
+                done: false,
+                normal,
+            }
+        };
         Self {
             pending: sets
                 .into_iter()
-                .map(|(path, materials)| Pending {
-                    image: server
-                        .load_builder()
-                        .with_settings(|settings: &mut ImageLoaderSettings| {
-                            settings.sampler = sampler(ImageAddressMode::Repeat);
-                        })
-                        .load(path),
-                    materials,
-                    done: false,
-                })
+                .map(pending(false))
+                .chain(normals.into_iter().map(pending(true)))
                 .collect(),
         }
     }
@@ -258,6 +558,7 @@ pub fn attach_arena_textures(
     mut textures: ResMut<ArenaTextures>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut mips: ResMut<MipQueue>,
 ) {
     for pending in textures.pending.iter_mut().filter(|p| !p.done) {
         if server
@@ -266,19 +567,35 @@ pub fn attach_arena_textures(
         {
             warn!("Arena texture failed to load; keeping flat colours");
             pending.done = true;
-            continue;
         }
+    }
+    // Mips for loaded textures within the frame's budget, shared with the
+    // models' (all at once held the page's only thread while the loading
+    // screen was up: the user's report of 2026-12-14).
+    let start = bevy::platform::time::Instant::now();
+    let over = || start.elapsed() > mip_budget();
+    let loaded: Vec<usize> = (0..textures.pending.len())
+        .filter(|&i| !textures.pending[i].done && images.contains(textures.pending[i].image.id()))
+        .collect();
+    budgeted(loaded, over, |i| {
+        let pending = &mut textures.pending[i];
         let Some(mut image) = images.get_mut(pending.image.id()) else {
-            continue;
+            return;
         };
-        add_mips(&mut image);
+        mip_chain(&mut image, pending.normal);
+        release(&mut image, &mut mips.held, pending.image.id());
         for handle in &pending.materials {
             if let Some(mut material) = materials.get_mut(handle.id()) {
-                material.base_color_texture = Some(pending.image.clone());
+                if pending.normal {
+                    material.normal_map_texture = Some(pending.image.clone());
+                } else {
+                    material.base_color_texture = Some(pending.image.clone());
+                }
             }
         }
         pending.done = true;
-    }
+    });
+    mips.spent = start.elapsed();
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -408,6 +725,111 @@ mod tests {
     use super::*;
 
     #[test]
+    fn budgeted_work_stops_when_the_frame_is_spent_but_always_does_one() {
+        use std::cell::Cell;
+        // A clock that spends 4 ms per item against a 6 ms budget: two items
+        // fit, the rest stay queued for the next frame.
+        let spent = Cell::new(0);
+        let mut queue: std::collections::VecDeque<u32> = (1..=5).collect();
+        let mut worked = Vec::new();
+        let done = budgeted(
+            std::iter::from_fn(|| queue.pop_front()),
+            || spent.get() > 6,
+            |item| {
+                spent.set(spent.get() + 4);
+                worked.push(item);
+            },
+        );
+        assert_eq!((done, worked.clone()), (2, vec![1, 2]));
+        assert_eq!(queue, [3, 4, 5]);
+        // Already over budget: still one item, so work always advances.
+        let mut worked = Vec::new();
+        assert_eq!(budgeted([7, 8], || true, |item| worked.push(item)), 1);
+        assert_eq!(worked, vec![7]);
+        assert_eq!(budgeted(Vec::<u32>::new(), || false, |_| {}), 0);
+    }
+
+    #[test]
+    fn arena_and_model_mips_share_one_budget_a_frame() {
+        use std::time::Duration;
+        let budget = mip_budget();
+        assert!(budget >= Duration::from_millis(5), "the test spends 4 ms");
+        assert_eq!(models_share(Duration::ZERO), Some(budget));
+        assert_eq!(
+            models_share(Duration::from_millis(4)),
+            Some(budget - Duration::from_millis(4))
+        );
+        // Arena textures spent it all (or more, doing their one): models wait.
+        assert_eq!(models_share(budget), None);
+        assert_eq!(models_share(budget * 3), None);
+    }
+
+    #[test]
+    fn textures_still_to_change_stay_off_the_gpu_until_they_have_their_mips() {
+        use bevy::asset::{AssetEventSystems, AssetPlugin};
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<StandardMaterial>()
+            .init_resource::<MipQueue>()
+            .add_systems(PostUpdate, hold_until_prepared.after(AssetEventSystems));
+        let image = |mips: u32| {
+            let mut image = Image::new_fill(
+                Extent3d {
+                    width: 8,
+                    height: 8,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                &[200, 100, 50, 255],
+                TextureFormat::Rgba8UnormSrgb,
+                RenderAssetUsages::default(),
+            );
+            image.texture_descriptor.mip_level_count = mips;
+            image
+        };
+        let (arena, other, mipped) = {
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            (
+                images.add(image(1)),
+                images.add(image(1)),
+                images.add(image(4)),
+            )
+        };
+        let pending = |image: &Handle<Image>| Pending {
+            image: image.clone(),
+            materials: Vec::new(),
+            done: false,
+            normal: false,
+        };
+        app.insert_resource(ArenaTextures {
+            pending: vec![pending(&arena), pending(&mipped)],
+        });
+        app.update();
+        let usage = |app: &App, handle: &Handle<Image>| {
+            app.world()
+                .resource::<Assets<Image>>()
+                .get(handle)
+                .unwrap()
+                .asset_usage
+        };
+        // Added this frame: the arena texture is held from the render world
+        // until it has mips; an image nothing changes, or one that already
+        // has mips, goes to the GPU at once.
+        assert_eq!(usage(&app, &arena), RenderAssetUsages::MAIN_WORLD);
+        assert_eq!(usage(&app, &other), RenderAssetUsages::default());
+        assert_eq!(usage(&app, &mipped), RenderAssetUsages::default());
+        // Its mips made and attached, it goes, once, with them.
+        app.add_systems(Update, attach_arena_textures);
+        app.update();
+        let images = app.world().resource::<Assets<Image>>();
+        let attached = images.get(&arena).unwrap();
+        assert_eq!(attached.texture_descriptor.mip_level_count, 4);
+        assert_eq!(attached.asset_usage, RenderAssetUsages::default());
+        assert!(app.world().resource::<MipQueue>().held.is_empty());
+    }
+
+    #[test]
     fn hexagon_prism_faces_outward_and_fits_its_box() {
         let transform = Transform::from_xyz(2.0, 5.0, -3.0).with_scale(Vec3::new(9.0, 10.0, 9.0));
         let mesh = tiled_hexagon(&transform, 2.0);
@@ -488,6 +910,26 @@ mod tests {
     }
 
     #[test]
+    fn only_character_assets_get_glb_mips() {
+        use bevy::asset::AssetPath;
+        assert!(is_character_asset(&AssetPath::parse(
+            "characters/kits/human-male.glb#Texture0"
+        )));
+        assert!(!is_character_asset(&AssetPath::parse(
+            "textures/stone-floor.png"
+        )));
+        assert!(!is_character_asset(&AssetPath::parse(
+            "weapons/glaive.glb#Texture0"
+        )));
+        // The weapons the classes hold get them too.
+        for held in ["gladiator-greatsword", "moonlit-voidblade"] {
+            assert!(is_character_asset(&AssetPath::parse(&format!(
+                "weapons/{held}.glb#Texture0"
+            ))));
+        }
+    }
+
+    #[test]
     fn mips_halve_to_one_pixel_and_preserve_average_brightness() {
         let mut image = Image::new(
             Extent3d {
@@ -516,6 +958,65 @@ mod tests {
         assert_eq!(&data[data.len() - 4..], &[188, 188, 188, 255]);
         // Already-mipped or non-sRGB images are left alone.
         assert!(!add_mips(&mut image));
+    }
+
+    #[test]
+    fn hub_normal_maps_get_linear_mips() {
+        use bevy::asset::AssetPath;
+        assert!(is_hub_model(&AssetPath::parse(
+            "hub/models/fountain.glb#Texture1"
+        )));
+        assert!(!is_hub_model(&AssetPath::parse(
+            "hub/textures/flagstone.jpg"
+        )));
+        let mut image = Image::new(
+            Extent3d {
+                width: 2,
+                height: 2,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            [
+                [255, 128, 0, 255],
+                [0, 128, 255, 255],
+                [255, 128, 0, 255],
+                [0, 128, 255, 255],
+            ]
+            .concat(),
+            TextureFormat::Rgba8Unorm,
+            RenderAssetUsages::default(),
+        );
+        assert!(!add_mips(&mut image), "colour-only path skips linear data");
+        assert!(mip_chain(&mut image, true));
+        let data = image.data.as_ref().unwrap();
+        // Averaged as stored: 255 and 0 give 128, not the sRGB-weighted 188.
+        assert_eq!(&data[16..], &[128, 128, 128, 255]);
+    }
+
+    #[test]
+    fn model_textures_filter_like_arena_textures_and_keep_their_wrapping() {
+        let mut sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+            address_mode_u: ImageAddressMode::Repeat,
+            mag_filter: ImageFilterMode::Nearest,
+            ..default()
+        });
+        anisotropic(&mut sampler);
+        let ImageSampler::Descriptor(descriptor) = &sampler else {
+            panic!("a descriptor");
+        };
+        assert_eq!(descriptor.anisotropy_clamp, 8);
+        assert_eq!(descriptor.address_mode_u, ImageAddressMode::Repeat);
+        // wgpu rejects anisotropy unless every filter is linear.
+        for filter in [
+            descriptor.mag_filter,
+            descriptor.min_filter,
+            descriptor.mipmap_filter,
+        ] {
+            assert_eq!(filter, ImageFilterMode::Linear);
+        }
+        let mut default = ImageSampler::Default;
+        anisotropic(&mut default);
+        assert!(matches!(default, ImageSampler::Descriptor(d) if d.anisotropy_clamp == 8));
     }
 
     #[test]

@@ -1,6 +1,8 @@
 import { parseKits } from "../domain/appearance";
+import { ENGINE_MODULE, ENGINE_WASM, type GpuProbe, chooseRenderer } from "../domain/renderer";
 import { characterKits } from "../state/appearance";
-import { prematch } from "../state/session";
+import { engineDownload } from "../state/session";
+import { recordPhase } from "../runtime/diagnostics";
 export async function loadEngine() {
   if (!("WebAssembly" in window)) throw new Error("WebAssembly is unavailable.");
   const assetResponse = await fetch(new URL("assets/character.json", document.baseURI));
@@ -18,10 +20,64 @@ export async function loadEngine() {
   // model it loads already wears the saved look.
   const kits = parseKits(assetConfig.kits);
   characterKits.set(kits);
-  // A start screen shows the character before the first round; it is
-  // already framed behind the loading screen so the close-up warms up.
-  if (kits.length) prematch.set(true);
-  const url = new URL("pkg/arena_client.js", document.baseURI).href;
+  const gpu = (navigator as Navigator & { gpu?: GpuProbe }).gpu;
+  const renderer = await chooseRenderer(location.search, gpu);
+  window.arenaShell.renderer = renderer;
+  console.info(`Pitborn renderer: ${renderer}`);
+  const url = new URL(ENGINE_MODULE[renderer], document.baseURI).href;
   const { default: init } = await import(/* @vite-ignore */ url);
-  await init();
+  const wasm = new URL(ENGINE_WASM[renderer], document.baseURI);
+  const [response, total] = await Promise.all([fetch(wasm), engineSize(wasm)]);
+  if (!response.ok) throw new Error(`The game could not be downloaded (${response.status}).`);
+  // Streamed: the browser compiles the engine while it downloads, and
+  // `init` returns once it is compiled and its start function has run.
+  await init({ module_or_path: counted(response, total) });
+  recordPhase("engine");
+}
+
+/** The engine's size in bytes as served before compression, from the
+ * build's `pkg/sizes.json` (a compressed response has no usable length). */
+async function engineSize(wasm: URL): Promise<number> {
+  try {
+    const sizes = await (await fetch(new URL("sizes.json", wasm))).json();
+    const size = sizes?.[wasm.pathname.split("/").pop() ?? ""];
+    return Number.isInteger(size) && size > 0 ? size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The response, its bytes counted into `engineDownload` as they arrive. */
+function counted(response: Response, total: number): Response {
+  if (!response.body || total <= 0) return response;
+  let loaded = 0;
+  let shown = 0;
+  engineDownload.set({ loaded, total });
+  const reader = response.body.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        recordPhase("download");
+        engineDownload.set({ loaded: total, total });
+        controller.close();
+        return;
+      }
+      loaded += value.byteLength;
+      // A tenth of a percent at a time is plenty for the bar.
+      if (loaded - shown > total / 1000) {
+        shown = loaded;
+        engineDownload.set({ loaded: Math.min(loaded, total), total });
+      }
+      controller.enqueue(value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
 }
