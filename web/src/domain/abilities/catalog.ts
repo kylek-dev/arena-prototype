@@ -236,7 +236,13 @@ export function actionTint(
       ((state.roster?.find((unit) => unit.actor === state.selectedActor) ?? state.target).health ===
         0 ||
         state.distance > (spec?.range ?? state.range))) ||
-    ["Invalid target", "Out of range", "Too close", "Line of sight blocked"].includes(status)
+    [
+      "Invalid target",
+      "Out of range",
+      "Too close",
+      "Line of sight blocked",
+      "You are facing the wrong way",
+    ].includes(status)
   )
     return "target";
   return canActivate(state, ability) ? undefined : "unavailable";

@@ -9,9 +9,14 @@
 # result rounds up to whole ticks).
 gcd_ms = 1_150
 # Melee reach: how close a melee fighter must stand to swing, and the range
-# of every ability whose `range_mm` is "melee" (4 m: the user's decision
-# 2026-12-21; was 5 m since 2026-12-14, 2 m before).
-melee_reach_mm = 4_000
+# of every ability whose `range_mm` is "melee" (3 m: the user's decision
+# 2026-12-21; was 4 m that day, 5 m since 2026-12-14, 2 m before).
+melee_reach_mm = 3_000
+# How wide the arc in front of a fighter is that a melee blow lands in
+# (ADR 0167, the user's decision 2026-12-21): swings, abilities whose
+# `range_mm` is "melee" and those that say `must_face`. 180 is the front
+# half (proposed).
+melee_arc_degrees = 180
 # Longest cast buffer (spell queue window): a cast pressed this close to the
 # end of the GCD or an active cast is held and fires when it ends (ADR 0058).
 cast_buffer_ms = 400

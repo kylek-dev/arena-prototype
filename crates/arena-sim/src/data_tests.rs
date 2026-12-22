@@ -1065,6 +1065,11 @@ fn every_rule_rejects_its_bad_value() {
             &["`melee_reach_mm` is 0"],
         ),
         (
+            "melee_reach_mm = 2_000",
+            "melee_reach_mm = 2_000\nmelee_arc_degrees = 181",
+            &["`melee_arc_degrees` is 181"],
+        ),
+        (
             "step_percent = 5",
             "step_percent = 0",
             &["`haste.step_percent` is 0"],
@@ -9799,6 +9804,33 @@ fn a_melee_range_reads_as_the_rules_melee_reach() {
         let errors = load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &bad]).unwrap_err();
         assert_error(&errors, &["whole number of millimetres", "\"melee\"", says]);
     }
+}
+
+/// `must_face` (ADR 0167) follows a melee range at an enemy, may be set on
+/// another enemy ability and is refused on any other target.
+#[test]
+fn must_face_follows_melee_and_needs_an_enemy() {
+    let faced = |target: &str, extra: &str, range: &str| {
+        let probe = edit(
+            &area_ability(target, 0, AREA_DAMAGE, ""),
+            "range_mm = 20000",
+            &format!("range_mm = {range}{extra}"),
+        );
+        let test = format!("{}{probe}", FIXTURE_CLASSES[TEST]);
+        load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &test]).map(|data| {
+            data.classes()
+                .iter()
+                .flat_map(|class| &class.abilities)
+                .find(|ability| ability.id == "area_probe")
+                .unwrap()
+                .must_face
+        })
+    };
+    assert_eq!(faced("Enemy", "", "20000"), Ok(false));
+    assert_eq!(faced("Enemy", "", "\"melee\""), Ok(true));
+    assert_eq!(faced("Enemy", "\nmust_face = true", "20000"), Ok(true));
+    let errors = faced("Ground", "\nmust_face = true", "20000").unwrap_err();
+    assert_error(&errors, &["`must_face` needs an `Enemy` target"]);
 }
 
 /// Summons fight at melee reach too (the user's decision 2026-12-14): the

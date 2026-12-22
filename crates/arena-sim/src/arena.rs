@@ -1185,6 +1185,8 @@ pub enum Rejection {
     Disarmed,
     OutOfRange,
     LineOfSight,
+    /// A melee blow at an enemy the fighter does not face (ADR 0167).
+    NotFacing,
     /// The spell is not in the caster's class kit (ADR 0095).
     NotInKit,
     /// A ground cast's point is off the map or not open floor (ADR 0101).
@@ -1249,6 +1251,8 @@ pub enum InterruptReason {
     Disarmed,
     /// The target became an enemy that may not be targeted (ADR 0104).
     Untargetable,
+    /// The caster turned its back on a melee cast's target (ADR 0167).
+    NotFacing,
 }
 /// Why a summon is gone without being killed (ADR 0110).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3503,6 +3507,53 @@ impl Arena {
         None
     }
 
+    /// Whether `actor`'s weapon is ready to swing at the enemy it is
+    /// engaged with, in reach and sight, and waits only because it faces
+    /// away (ADR 0167). For the player's error line.
+    pub fn swing_faces_away(&self, actor: usize) -> bool {
+        let Some(fighter) = self.fighters.get(actor) else {
+            return false;
+        };
+        let Some(engaged) = fighter.engaged else {
+            return false;
+        };
+        if self.result.is_some()
+            || self.preparing()
+            || fighter.health == 0
+            || fighter.unit.is_some()
+            || class_kit(fighter.class).auto_attack.is_none()
+            || fighter.swing_remaining > 0
+            || fighter.active_cast.is_some()
+            || fighter.auras.controls().blocks_swings()
+            || fighter.auras.immunity().stops_swings()
+            || crate::stealth::is_stealthed(&fighter.auras)
+        {
+            return false;
+        }
+        let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
+        target_context(
+            &self.fighters,
+            &self.slots,
+            &self.layout,
+            actor,
+            engaged.actor,
+        )
+        .is_some_and(|seen| {
+            !seen.faced
+                && swing_reaches(
+                    Candidate {
+                        friendly: seen.is_friendly,
+                        alive: seen.health > 0,
+                        distance_squared: seen.distance_squared,
+                        in_sight: seen.has_line_of_sight,
+                        breakable: seen.auras.under_breakable_control(),
+                        untargetable: seen.untargetable,
+                    },
+                    reach,
+                )
+        })
+    }
+
     /// Bins a scripted command list into per-actor slots, then advances one
     /// tick. Commands naming a missing actor and second commands of a kind
     /// for the same actor are rejected first, in list order; everything else
@@ -4491,7 +4542,7 @@ impl Arena {
                         &self.layout,
                         actor,
                         t,
-                        def.range,
+                        (def.range, def.must_face),
                         rewind_ticks,
                     )
                 }
@@ -4942,7 +4993,10 @@ impl Arena {
                 let aim = self.fighters[actor].engaged.map(|engaged| engaged.actor);
                 let in_reach = |target: usize| {
                     let seen = target_context(pre_combat, &self.slots, &self.layout, actor, target)
-                        .filter(|_| target != actor)?;
+                        .filter(|_| target != actor)
+                        // A player's swing waits until it faces its enemy
+                        // (ADR 0167); a summon turns to its own.
+                        .filter(|seen| seen.faced || before.unit.is_some())?;
                     let aimed = Candidate {
                         friendly: seen.is_friendly,
                         alive: seen.health > 0,
@@ -7417,6 +7471,35 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
     (combat, CastingState::from_pending(pending))
 }
 
+/// Whether `fighter` faces `point`, within the rules' melee arc (ADR
+/// 0167): what a melee blow needs. For bots too.
+pub fn faces(fighter: &Combatant, point: Position) -> bool {
+    let arc = crate::data::CombatData::embedded()
+        .rules()
+        .melee_arc_degrees;
+    crate::area::in_arc(
+        fighter.position,
+        fighter.facing,
+        point,
+        crate::area::half_angle_from_degrees(arc),
+    )
+}
+
+/// Turns `actor` to face `target`, as a player does before a melee blow
+/// (ADR 0167).
+#[cfg(test)]
+fn turn_to(arena: &mut Arena, actor: usize, target: usize) {
+    let (from, to) = (
+        arena.fighters[actor].position,
+        arena.fighters[target].position,
+    );
+    if from != to {
+        let yaw = f64::from(from.x - to.x).atan2(f64::from(from.z - to.z));
+        arena.fighters[actor].facing =
+            ((yaw / std::f64::consts::TAU).rem_euclid(1.0) * 65_536.0).round() as u32 as u16;
+    }
+}
+
 /// What `actor` sees of `target`. `slots` are a hub world's (empty for a
 /// match, whose teams are actor parity); a vacant slot cannot be targeted.
 fn target_context<'a>(
@@ -7437,6 +7520,7 @@ fn target_context<'a>(
         distance_squared: attacker.position.distance_squared(defender.position) as u64,
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
+        faced: actor == target || faces(attacker, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
         // An enemy's untargetable immunity refuses the cast (ADR 0104);
         // an untargetable unit refuses its allies' too (ADR 0111); a
@@ -7570,6 +7654,7 @@ fn summon_area_context<'a>(
     Some(TargetContext {
         distance_squared: 0,
         has_line_of_sight: true,
+        faced: true,
         ..present
     })
 }
@@ -8076,7 +8161,7 @@ fn target_context_with_lag_comp<'a>(
     layout: &Layout,
     actor: usize,
     target: usize,
-    spell_range: u16,
+    (spell_range, must_face): (u16, bool),
     rewind_ticks: u8,
 ) -> Option<TargetContext<'a>> {
     let present = target_context(fighters, slots, layout, actor, target)?;
@@ -8084,7 +8169,10 @@ fn target_context_with_lag_comp<'a>(
         return Some(present);
     }
     let range_sq = u64::from(spell_range).pow(2);
-    if present.distance_squared <= range_sq && present.has_line_of_sight {
+    if present.distance_squared <= range_sq
+        && present.has_line_of_sight
+        && (present.faced || !must_face)
+    {
         return Some(present);
     }
     let attacker = fighters[actor].position;
@@ -8099,10 +8187,13 @@ fn target_context_with_lag_comp<'a>(
             continue;
         };
         let dist_sq = attacker.distance_squared(hist_pos) as u64;
-        if dist_sq <= range_sq && layout.line_of_sight(attacker, hist_pos) {
+        let faced = faces(&fighters[actor], hist_pos);
+        if dist_sq <= range_sq && layout.line_of_sight(attacker, hist_pos) && (faced || !must_face)
+        {
             return Some(TargetContext {
                 distance_squared: dist_sq,
                 has_line_of_sight: true,
+                faced,
                 ..present
             });
         }
@@ -10434,6 +10525,7 @@ fn rejection_from(error: CastError) -> Rejection {
         CastError::OutOfRange => Rejection::OutOfRange,
         CastError::TooClose => Rejection::TooClose,
         CastError::NoLineOfSight => Rejection::LineOfSight,
+        CastError::NotFacing => Rejection::NotFacing,
         CastError::InvalidPoint => Rejection::InvalidPoint,
         CastError::NotEnoughResource(_)
         | CastError::InvalidResourceCost
@@ -10450,6 +10542,7 @@ fn interrupt_reason_from(error: CastError) -> InterruptReason {
         CastError::Disarmed => InterruptReason::Disarmed,
         CastError::OutOfRange => InterruptReason::OutOfRange,
         CastError::NoLineOfSight => InterruptReason::LineOfSight,
+        CastError::NotFacing => InterruptReason::NotFacing,
         CastError::TargetDead | CastError::InvalidTarget => InterruptReason::TargetDead,
         CastError::Untargetable => InterruptReason::Untargetable,
         CastError::CasterDead | CastError::InvalidHealth => InterruptReason::CasterDead,

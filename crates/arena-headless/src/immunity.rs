@@ -103,11 +103,24 @@ pub fn run(layout: &Layout) -> Result<ImmunityReport, String> {
                 let caster = &arena.fighters()[actor];
                 if caster.gcd_remaining == 0 && caster.active_cast.is_none() {
                     report.casts.push(tick);
-                    vec![ArenaCommand::Cast {
+                    let spell = SpellId::named(spell);
+                    let mut commands = Vec::new();
+                    // A melee blow needs its enemy in front (ADR 0167).
+                    if spell.spell().must_face {
+                        commands.push(ArenaCommand::Face {
+                            actor,
+                            facing: crate::policy::heading(
+                                caster.position,
+                                arena.fighters()[target].position,
+                            ),
+                        });
+                    }
+                    commands.push(ArenaCommand::Cast {
                         actor,
-                        spell: SpellId::named(spell),
+                        spell,
                         target: Some(target),
-                    }]
+                    });
+                    commands
                 } else {
                     Vec::new()
                 }

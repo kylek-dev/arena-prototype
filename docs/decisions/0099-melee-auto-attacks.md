@@ -92,6 +92,8 @@ The same day the user decided that summons fight at melee reach too: a unit's `a
 
 "lets adjust the melee range across the game, and set it to 4m instead of 5m." `melee_reach_mm` is 4,000, and everything that says `"melee"` follows: swings, melee abilities, summons and the bots' rules. Abilities with their own distance keep it (Millwheel and Broadside 6 m; Fistful of Sand, Chainsweep and Nightburst 5 m), so Chainsweep now reaches a step past the hammer. `RULES_VERSION` 63.
 
+Later the same day: "lets swap melee to 3m, its still too large". `melee_reach_mm` is 3,000, and a swing also waits until the fighter faces its enemy ([ADR 0167](0167-melee-needs-facing.md)). `RULES_VERSION` 64.
+
 ## Amended 2026-12-18: weapons swing in the hub, at a chosen enemy (proposed)
 
 The user: "Autoattacks don't work in the hub?" They did not, for any class with a weapon (the Gladiator, Nightblade and Sunwarden): the attack input was refused (`NoSwings`, "Weapons rest here"), a cast at a training dummy engaged nobody, and the swing step passed every player by. A caster's attack is its basic spell (ADR 0125) and always worked there. So a melee player could not try a rotation on the dummies, nor build the resource each swing grants.

@@ -141,6 +141,10 @@ pub struct CombatRules {
     pub gcd_ms: u32,
     /// How close a melee fighter must stand to swing.
     pub melee_reach_mm: u32,
+    /// The arc in front of a fighter its melee blows land in (ADR 0167),
+    /// 1 to 180. Default 180, its front half.
+    #[serde(default = "front_half")]
+    pub melee_arc_degrees: u32,
     /// Longest cast buffer (ADR 0058).
     pub cast_buffer_ms: u32,
     pub haste: HasteRules,
@@ -1679,6 +1683,11 @@ pub struct AbilityData {
     /// `range_mm`, never on a `Self` ability.
     #[serde(default)]
     pub min_range_mm: u32,
+    /// Whether the caster must face its target (ADR 0167), within the
+    /// rules' `melee_arc_degrees`. Always so with `range_mm = "melee"` on
+    /// an enemy; default `false` otherwise. Only on `Enemy` abilities.
+    #[serde(default)]
+    pub must_face: bool,
     pub cast_while_moving: bool,
     /// Its spell school (ADR 0107): one of `combat.toml`'s `[[schools]]`,
     /// or `"None"` for an ability no interrupt locks out (Break Free, and
@@ -3196,6 +3205,11 @@ impl DamageCategories {
     }
 }
 
+/// The default `melee_arc_degrees`: the front half.
+fn front_half() -> u32 {
+    180
+}
+
 /// What `range_mm = "melee"` reads as until the loader puts the rules'
 /// `melee_reach_mm` in its place ([`resolve_melee`]).
 pub const MELEE_RANGE: u32 = u32::MAX;
@@ -3240,7 +3254,13 @@ fn range_or_melee<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u
 
 /// Puts the rules' melee reach in place of every `"melee"` range: the
 /// class's abilities' and its units' attacks'.
+/// A melee ability at an enemy must face it (ADR 0167).
 fn resolve_melee(abilities: &mut [AbilityData], units: &mut [UnitData], melee_reach_mm: u32) {
+    for ability in abilities.iter_mut() {
+        if ability.range_mm == MELEE_RANGE && ability.target_type == TargetType::Enemy {
+            ability.must_face = true;
+        }
+    }
     let ranges = abilities
         .iter_mut()
         .map(|ability| &mut ability.range_mm)
@@ -3679,6 +3699,14 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         i32::MAX as u32,
         path,
         "melee_reach_mm",
+        errors,
+    );
+    check_range(
+        rules.melee_arc_degrees,
+        1,
+        180,
+        path,
+        "melee_arc_degrees",
         errors,
     );
     check_time(rules.cast_buffer_ms, false, path, "cast_buffer_ms", errors);
@@ -4994,6 +5022,9 @@ fn validate_ability(
         }
     } else {
         check_range(ability.range_mm, 1, MAX_RANGE_MM, &at, "range_mm", errors);
+    }
+    if ability.must_face && ability.target_type != TargetType::Enemy {
+        errors.push(format!("{at}: `must_face` needs an `Enemy` target"));
     }
     if ability.min_range_mm != 0 {
         if ability.target_type == TargetType::SelfTarget {

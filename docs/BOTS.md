@@ -472,7 +472,7 @@ applies in 1v1 and 2v2 with no scripted exemption.
 `assets/data/bots/tidesinger.toml`, from its gameplay loop and guide; its
 proof opponent is the Necromancer (casts to drown, Ghouls to push off,
 curses, slows and damage over time to rinse, and pressure on the partner
-for the heals and Drawn Ashore). Sink Beneath below 25% in combat, then a
+for the heals and Drawn Ashore). Sink Beneath below 30% in combat, then a
 hold while beneath (it cannot cast); Break Free; Drowned Note any cast past
 467 ms, Saltmouth one while it cools. Its own defence: Nacre Mantle below
 60% in combat, Freshet below 50%, Flowing Stride when snared, Spindrift

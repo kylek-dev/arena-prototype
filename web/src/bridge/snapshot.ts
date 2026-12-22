@@ -105,6 +105,9 @@ export type Snapshot = {
   range: number;
   cooldown: number;
   attackStatus: string;
+  /** The weapon is ready and its enemy in reach, but behind the player
+   * (ADR 0167). */
+  facingAway?: boolean;
   feedback: string;
   won: boolean;
   /** Authoritative outcome from this player's side; absent from older clients. */
@@ -802,6 +805,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         r.tickRate > MAX_TICK_RATE)) ||
     typeof r.feedback !== "string" ||
     typeof r.attackStatus !== "string" ||
+    (r.facingAway !== undefined && typeof r.facingAway !== "boolean") ||
     (r.aiming !== undefined && r.aiming !== null && !validAiming(r.aiming))
   )
     throw new Error("Invalid engine snapshot flags");

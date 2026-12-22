@@ -465,6 +465,11 @@ pub fn run(layout: &Layout) -> Result<SunwardenReport, String> {
             let (x, z) = toward(me.position, opponent.position);
             commands.push(ArenaCommand::Move { actor: FOE, x, z });
         }
+        // It faces the opponent, as its melee blows need (ADR 0167).
+        commands.push(ArenaCommand::Face {
+            actor: ME,
+            facing: crate::policy::heading(me.position, opponent.position),
+        });
         // After the opener it closes on the opponent when out of reach
         // (not while casting, nor while it waits to haul).
         if step >= 1

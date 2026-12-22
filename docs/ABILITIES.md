@@ -45,7 +45,8 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | Key | Type | Meaning |
 |---|---|---|
 | `gcd_ms` | integer, 1–10,000 | Global cooldown before haste (every full 5% haste removes 50 ms) |
-| `melee_reach_mm` | integer > 0 | How close a melee fighter must stand to swing, and the range of every ability whose `range_mm` is `"melee"` (5,000 since the user's decision 2026-12-14; was 2,000) |
+| `melee_reach_mm` | integer > 0 | How close a melee fighter must stand to swing, and the range of every ability whose `range_mm` is `"melee"` (3,000 since the user's decision 2026-12-21; was 5,000) |
+| `melee_arc_degrees` | integer 1–180, default 180 | The arc in front of a fighter its melee blows need their enemy in ([ADR 0167](decisions/0167-melee-needs-facing.md)): swings and every `must_face` ability. 180 is its front half, the side line included |
 | `cast_buffer_ms` | integer, whole ticks, at most 255 ticks | Longest cast buffer (spell queue window, ADR 0058) |
 | `haste.step_percent`, `haste.step_ms` | integers, 1–100 and 0–`gcd_ms` | Every full `step_percent` of haste removes `step_ms` from the GCD |
 | `modifier_limits.min_speed_percent`, `.max_speed_percent` | 0–100 and 100–1000 | Summed slows and quickening clamp walking speed to this range, in percent of normal |
@@ -238,6 +239,7 @@ Implemented (every field required unless marked optional):
 | `range_mm` | integer or `"melee"` | Maximum range; 0 for `Self` (except a `Self` ability with an `Always` relay: how far its companion may be), 1–65,535 otherwise. `"melee"` is `melee_reach_mm`, put in its place as the data loads, so one number tunes every melee ability's reach (the user's decision 2026-12-14) |
 | `relay` | `{ unit, mode = "Always" \| "Fallback", range_mm = 0 }`, optional | Resolved through the caster's companion ([ADR 0111](decisions/0111-companion-relays-and-mirror.md), §4.4): `Always` from the companion's place and sight (refused `NoCompanion` without one in control), `Fallback` from it only when the caster does not reach or see the target, within `range_mm` of the companion |
 | `min_range_mm` | integer, default 0 | Minimum range ([ADR 0106](decisions/0106-movement.md)): a target or ground point nearer than this is refused `TooClose`, at the start of the cast and again when a cast time ends (Headlong 8 m, Vaulting Strike 6 m). Below `range_mm`; not on a `Self` ability |
+| `must_face` | boolean, default `false` | The caster must have its target within `melee_arc_degrees` ([ADR 0167](decisions/0167-melee-needs-facing.md)), or the cast is refused `NotFacing`, at its start and again when a cast time ends. Always so with `range_mm = "melee"` on an `Enemy` ability; set it for a melee blow with its own distance (Chainsweep). Only on `Enemy` abilities |
 | `one_target` | boolean, default `false` | Its auras are on one unit at a time per caster (§8.2, M63: Bloodless Swoon): when one lands, the caster's auras of the ability on any other unit end (`AuraRemoved` reason `Cancelled`) |
 | `keeps_stealth` | boolean, default `false` | Using it never breaks its caster's stealth, nor does its damage, and it is never an ambush (§4.9; Shroud the Eyes, Shadeslip) |
 | `instant_in_stealth` | boolean, default `false` | Instant while its caster is stealthed (§4.9; Shroud the Eyes). Only on a timed ability |

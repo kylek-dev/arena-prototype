@@ -907,7 +907,7 @@ fn clutching_dead_stuns_longer_with_a_ghoul_beside_the_target_which_grapples() {
     let events = cast(&mut arena, 0, "unleash_the_starved", 1);
     assert!(!events.is_empty());
     idle(&mut arena, SETTLE * 4);
-    assert!(risen.iter().all(|&unit| gap(&arena, unit, 1) > 3_000));
+    assert!(risen.iter().all(|&unit| gap(&arena, unit, 1) > 2_000));
     assert!(risen.iter().any(|&unit| gap(&arena, unit, 1) <= within));
     arena.fighters[0]
         .cooldowns

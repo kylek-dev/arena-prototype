@@ -11,7 +11,7 @@ Reaper's Crescent and the curses. It starts each round at 0 and drains
 and Rend the Ward and are spent to raise Ghouls and to heal. A round starts
 with 2 Souls; out of combat one Soul fades every 6 s. Neither resource
 regenerates passively.
-**Range:** long, 30 m for spells; the Ghouls fight at melee reach (4 m,
+**Range:** long, 30 m for spells; the Ghouls fight at melee reach (3 m,
 combat.toml's `melee_reach_mm`, the user's decision 2026-12-21) at the
 target. Reaper's Crescent (10 m cone) pulls the Necromancer forward for its
 summons.
@@ -541,7 +541,7 @@ data is what plays.
 
 - **Category:** passive (Ghoul rules; Pet category)
 - **Effects:** a Ghoul has 20% of the reference health pool as max health (its own bar), runs at 7.2 m/s,
-  reaches melee reach (4 m, `reach_mm = "melee"`) and claws for 2% Pet damage every 1.5 s; each claw that lands
+  reaches melee reach (3 m, `reach_mm = "melee"`) and claws for 2% Pet damage every 1.5 s; each claw that lands
   gives the Necromancer 2 Suffering. A Ghoul lasts 20 s. At most 4 Ghouls
   (6 in Gravetide); raising one over the cap dissolves the oldest. When
   enemies kill a Ghoul the Necromancer gains 10 Suffering. All Ghouls die

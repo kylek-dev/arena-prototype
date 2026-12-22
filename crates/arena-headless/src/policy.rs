@@ -282,6 +282,16 @@ pub fn decide(
             }
             CastAction::Cancel | CastAction::Attack { .. } => false,
         };
+        // A melee blow at another enemy needs that one in front (ADR 0167).
+        let facing = match action {
+            CastAction::Cast {
+                spell,
+                target: Some(other),
+            } if other != index && me.spell(spell).must_face => {
+                heading(me.position, fighters[other].position)
+            }
+            _ => facing,
+        };
         return ActorInput {
             movement: if stands { still } else { Some(movement) },
             facing: Some(facing),
@@ -336,6 +346,13 @@ pub fn decide(
         action,
         ..aimed
     }
+}
+
+/// The facing from `from` toward `to`: 0 faces −Z, counter-clockwise from
+/// above.
+pub fn heading(from: arena_sim::arena::Position, to: arena_sim::arena::Position) -> u16 {
+    let yaw = f64::from(from.x - to.x).atan2(f64::from(from.z - to.z));
+    ((yaw / std::f64::consts::TAU).rem_euclid(1.0) * 65536.0).round() as u32 as u16
 }
 
 /// Where a bot walks toward its target `distance` away (`dx`, `dz`): a

@@ -351,6 +351,11 @@ pub fn run(layout: &Layout) -> Result<GladiatorReport, String> {
                 z: -1_000,
             });
         }
+        // It faces the opponent, as its melee blows need (ADR 0167).
+        commands.push(ArenaCommand::Face {
+            actor: 0,
+            facing: crate::policy::heading(me.position, opponent.position),
+        });
         // After the opening it closes on the opponent when out of reach
         // (not while it casts, nor while it waits to vault).
         let reach = i64::from(

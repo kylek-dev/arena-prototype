@@ -255,7 +255,9 @@ use serde::{Deserialize, Serialize};
 ///     heal struck critically (ADR 0164), for the combat log.
 /// 54: Ruin (ADR 0165): a fourth byte, last, in every `WireStats`
 ///     (`Hello.stats`, `SetStats`, `FighterState.stats`) and signed build.
-pub const PROTOCOL_VERSION: u16 = 54;
+/// 55: `WireRejection::NotFacing` and `WireInterruptReason::NotFacing`,
+///     each last (ADR 0167).
+pub const PROTOCOL_VERSION: u16 = 55;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -598,7 +600,9 @@ pub const PROTOCOL_VERSION: u16 = 54;
 /// 61: direct heals strike critically too (ADR 0164).
 /// 62: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
 /// 63: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
-pub const RULES_VERSION: u32 = 63;
+/// 64: melee reach is 3 m, and swings and melee abilities need their enemy
+///     in front of the fighter (ADR 0167).
+pub const RULES_VERSION: u32 = 64;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -2780,6 +2784,9 @@ pub enum WireInterruptReason {
     Disarmed,
     /// The target became an untargetable enemy (ADR 0104).
     Untargetable,
+    /// The caster turned its back on a melee cast's target (ADR 0167,
+    /// protocol 55).
+    NotFacing,
 }
 impl From<WireInterruptReason> for InterruptReason {
     fn from(reason: WireInterruptReason) -> Self {
@@ -2795,6 +2802,7 @@ impl From<WireInterruptReason> for InterruptReason {
             WireInterruptReason::Stunned => Self::Stunned,
             WireInterruptReason::Disarmed => Self::Disarmed,
             WireInterruptReason::Untargetable => Self::Untargetable,
+            WireInterruptReason::NotFacing => Self::NotFacing,
         }
     }
 }
@@ -2812,6 +2820,7 @@ impl From<InterruptReason> for WireInterruptReason {
             InterruptReason::Stunned => Self::Stunned,
             InterruptReason::Disarmed => Self::Disarmed,
             InterruptReason::Untargetable => Self::Untargetable,
+            InterruptReason::NotFacing => Self::NotFacing,
         }
     }
 }
@@ -4466,6 +4475,9 @@ pub enum WireRejection {
     /// A weapon's attack input where weapons do not swing (ADR 0125,
     /// protocol 42).
     NoSwings,
+    /// A melee blow at an enemy the fighter does not face (ADR 0167,
+    /// protocol 55).
+    NotFacing,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -4499,6 +4511,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::NoAnchor => Self::NoAnchor,
             WireRejection::Preparation => Self::Preparation,
             WireRejection::NoSwings => Self::NoSwings,
+            WireRejection::NotFacing => Self::NotFacing,
         }
     }
 }
@@ -4534,6 +4547,7 @@ impl From<Rejection> for WireRejection {
             Rejection::NoAnchor => Self::NoAnchor,
             Rejection::Preparation => Self::Preparation,
             Rejection::NoSwings => Self::NoSwings,
+            Rejection::NotFacing => Self::NotFacing,
         }
     }
 }

@@ -21,6 +21,25 @@ export function clearCastFeedback() {
   castError.set(null);
 }
 
+/** A melee blow needs its enemy in front (ADR 0167). */
+export const FACING_AWAY = "You are facing the wrong way";
+
+/** How often the line repeats while the weapon still waits. */
+const FACING_REPEAT_MS = 2_500;
+let facingSaidAt: number | null = null;
+
+/** Says why the weapon does not swing while its enemy is in reach but
+ * behind the player: as it starts to wait, then every little while. */
+export function observeSwingFacing(next: Snapshot, now = performance.now()) {
+  if (!next.facingAway || next.spectating) {
+    facingSaidAt = null;
+    return;
+  }
+  if (facingSaidAt !== null && now - facingSaidAt < FACING_REPEAT_MS) return;
+  facingSaidAt = now;
+  castError.set({ message: FACING_AWAY });
+}
+
 /** The engine's feedback lines that name why a submitted cast was refused. */
 const REJECTED_FEEDBACK = [
   "Select a target first",
@@ -32,6 +51,7 @@ const REJECTED_FEEDBACK = [
   "Stand still to cast",
   "Casting locked out",
   "Line of sight blocked by pillar",
+  FACING_AWAY,
   "Too close · back off",
   "You have no summons for that",
   "You can't do that while rooted",

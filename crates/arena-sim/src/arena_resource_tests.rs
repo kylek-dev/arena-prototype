@@ -26,6 +26,7 @@ fn fixture_match(team_size: usize) -> Arena {
 
 fn try_cast(arena: &mut Arena, actor: usize, spell: &str, target: usize) -> Vec<ArenaEvent> {
     let spell = SpellId::named(spell);
+    turn_to(arena, actor, target);
     let fighter = &mut arena.fighters[actor];
     fighter.gcd_remaining = 0;
     fighter.cooldowns[spell.index()] = 0;
@@ -598,6 +599,7 @@ fn enemy_swings_that_strike_grant_by_their_rule() {
     arena.set_auto_attacks(true);
     for actor in [0, 1] {
         arena.fighters[actor].engaged = crate::auto_attacks::on(1 - actor);
+        turn_to(&mut arena, actor, 1 - actor);
     }
     let events = idle(&mut arena, 40);
     let (by_0, by_1) = (swings(&events, 0), swings(&events, 1));
@@ -610,6 +612,7 @@ fn enemy_swings_that_strike_grant_by_their_rule() {
     cast(&mut arena, 1, "test_guard", 1);
     arena.set_auto_attacks(true);
     arena.fighters[0].engaged = crate::auto_attacks::on(1);
+    turn_to(&mut arena, 0, 1);
     let events = idle(&mut arena, 10);
     assert!(events.iter().any(|event| matches!(
         event,

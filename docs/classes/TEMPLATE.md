@@ -207,7 +207,7 @@ Only melee classes auto attack. Casters and healers do not: their damage
 comes from spells.
 
 - A melee fighter swings at its selected enemy while it is within melee
-  reach (4 m, combat.toml's `melee_reach_mm`) and in line of sight, and is not casting or channelling.
+  reach (3 m, combat.toml's `melee_reach_mm`) in line of sight and in front of it ([ADR 0167](../decisions/0167-melee-needs-facing.md)), and is not casting or channelling.
 - **Weapon sets the speed:** two-handed weapons swing slower and harder,
   one-handed weapons faster and lighter, at the same damage per second
   (1% of the reference health a second, 300 at 30,000; the current code's
@@ -286,7 +286,7 @@ Kits use these so they can be built from data later. Source:
   fear stop them, Silence does not. Abilities are weapon blows by their
   data `weapon` tag. No roster melee class has a kit yet; the
   `test_melee` test fixture plays them.
-- **Distances:** millimetres in code; write metres. Melee reach 4 m (the
+- **Distances:** millimetres in code; write metres. Melee reach 3 m (the
   user's decision 2026-12-21, was 5 m): a melee ability writes
   `range_mm = "melee"`, never the number. Run
   speed about 7.2 m/s. Test spells reach 6 m (instant) and 12 m (cast).
@@ -400,7 +400,7 @@ Each class file follows this outline, in this order.
 
 **Role:** Melee | Caster | Healer · **Status:** Proposal, <date>
 **Resource:** <name(s)>: how it is gained, spent and whether it decays.
-**Range:** where the class fights (melee 4 m, mid 20 m, long 30 m...).
+**Range:** where the class fights (melee 3 m, mid 20 m, long 30 m...).
 **Auto attacks:** melee only: weapon (one- or two-handed), swing time,
 damage, resource per swing. Casters and healers omit this line.
 **Damage categories / schools:** ...

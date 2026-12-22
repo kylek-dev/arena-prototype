@@ -1465,6 +1465,8 @@ mod swing_tests {
             movement: Some(Axes { x: 0, z: -1000 }),
             ..ActorInput::default()
         };
+        // It faces its enemy, east of it (ADR 0167).
+        fighters[0].facing = 0xC000;
         // The server's own arena swings and wins on the first tick.
         let mut server = Arena::restore(layout.clone(), 0, fighters.clone(), None).unwrap();
         step(&mut server, 0, walk);

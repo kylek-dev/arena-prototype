@@ -902,6 +902,150 @@ fn a_weapons_attack_input_engages_and_its_swings_wait_for_reach() {
     );
 }
 
+/// Facing 0 looks along −Z and half a turn along +Z.
+const HALF_TURN: u16 = 1 << 15;
+
+/// Melee blows need their enemy in front (ADR 0167): a ready swing waits,
+/// still engaged, while the fighter's back is turned, says so, and lands
+/// the tick it turns round. Straight to the side still counts as in front.
+#[test]
+fn a_swing_waits_until_the_fighter_faces_its_enemy() {
+    let mut arena = duel(Class::TestMelee, 0);
+    arena.fighters[1].position = Position { x: 0, z: 1_500 };
+    assert_eq!(arena.fighters[0].facing, 0);
+    let (at, _) = swing_ticks(&mut arena, 60);
+    assert!(at.is_empty(), "its back is turned");
+    assert_eq!(arena.fighters[0].engaged, on(1));
+    assert!(arena.swing_faces_away(0));
+    let events = arena.step(&[ArenaCommand::Face {
+        actor: 0,
+        facing: HALF_TURN,
+    }]);
+    assert_eq!(swings(&events).len(), 1);
+    assert!(!arena.swing_faces_away(0));
+    // Beyond reach it is the distance that holds the swing.
+    arena.fighters[0].swing_remaining = 0;
+    arena.fighters[0].facing = 0;
+    arena.fighters[1].position.z = reach() + 1;
+    assert!(!arena.swing_faces_away(0));
+    // The side line is in front.
+    arena.fighters[1].position = Position { x: 1_500, z: 0 };
+    assert_eq!(swings(&arena.step(&[])).len(), 1);
+}
+
+/// A melee ability at an enemy behind the caster is refused `NotFacing`,
+/// costs nothing and works once it turns; a ranged spell needs no facing.
+#[test]
+fn a_melee_ability_needs_its_enemy_in_front() {
+    let mut arena = duel(Class::TestMelee, 0);
+    arena.set_auto_attacks(false);
+    arena.fighters[1].position = Position { x: 0, z: 1_500 };
+    let cleave = SpellId::named("test_cleave");
+    assert!(cleave.spell().must_face);
+    assert_eq!(
+        arena.can_cast(0, cleave, Some(1)),
+        Err(Rejection::NotFacing)
+    );
+    let press = |spell| ArenaCommand::Cast {
+        actor: 0,
+        spell,
+        target: Some(1),
+    };
+    let events = arena.step(&[press(cleave)]);
+    assert_eq!(refusal(&events, 0), Some(Rejection::NotFacing));
+    assert_eq!(arena.fighters[0].gcd_remaining, 0);
+    // Turning in the same tick is enough.
+    let events = arena.step(&[
+        ArenaCommand::Face {
+            actor: 0,
+            facing: HALF_TURN,
+        },
+        press(cleave),
+    ]);
+    assert_eq!(refusal(&events, 0), None);
+    arena.fighters[0].facing = 0;
+    arena.fighters[0].gcd_remaining = 0;
+    let pulse = SpellId::named("pulse");
+    assert!(!pulse.spell().must_face);
+    assert_eq!(arena.can_cast(0, pulse, Some(1)), Ok(()));
+}
+
+/// An enemy that just ran past is still struck as the player saw it, in
+/// front, within the bounded look back; without one it is refused.
+#[test]
+fn facing_is_judged_with_the_same_look_back_as_range() {
+    let mut arena = duel(Class::TestMelee, 0);
+    arena.set_auto_attacks(false);
+    arena.fighters[1].position = Position { x: 0, z: -1_000 };
+    arena.step(&[]);
+    arena.step(&[]);
+    arena.fighters[1].position = Position { x: 0, z: 1_000 };
+    let strike = |rewind_ticks| {
+        let mut arena = arena.clone();
+        let mut inputs = [ActorInput::default(); 2];
+        inputs[0] = ActorInput {
+            action: Some(CastAction::Cast {
+                spell: SpellId::named("test_cleave"),
+                target: Some(1),
+            }),
+            rewind_ticks,
+            ..ActorInput::default()
+        };
+        refusal(&arena.advance(&inputs), 0)
+    };
+    assert_eq!(strike(0), Some(Rejection::NotFacing));
+    assert_eq!(strike(2), None);
+}
+
+/// A timed melee cast is stopped if the caster's back is turned as it ends.
+#[test]
+fn a_timed_melee_cast_ends_if_the_caster_turns_away() {
+    let mut arena = duel(Class::TestMelee, 0);
+    arena.set_auto_attacks(false);
+    arena.fighters[1].position = Position { x: 0, z: -1_500 };
+    let shroud = SpellId::named("test_shroud");
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: shroud,
+        target: Some(1),
+    }]);
+    assert_eq!(refusal(&events, 0), None);
+    arena.step(&[ArenaCommand::Face {
+        actor: 0,
+        facing: HALF_TURN,
+    }]);
+    let ended = (0..shroud.spell().cast_ticks).find_map(|_| {
+        arena.step(&[]).into_iter().find_map(|event| match event {
+            ArenaEvent::CastInterrupted {
+                actor: 0, reason, ..
+            } => Some(reason),
+            _ => None,
+        })
+    });
+    assert_eq!(ended, Some(InterruptReason::NotFacing));
+}
+
+/// Every roster ability in melee reach of an enemy must face it, and
+/// Chainsweep, whose lash is a melee blow with its own distance.
+#[test]
+fn the_roster_s_melee_abilities_must_face() {
+    let data = CombatData::embedded();
+    let rules = data.rules();
+    assert_eq!(rules.melee_arc_degrees, 180);
+    let mut facing = 0;
+    for ability in data.classes().iter().flat_map(|class| &class.abilities) {
+        if ability.target_type == crate::data::TargetType::Enemy
+            && ability.range_mm == rules.melee_reach_mm
+        {
+            assert!(ability.must_face, "{}", ability.id);
+            facing += 1;
+        }
+    }
+    assert!(facing > 20, "{facing}");
+    assert!(SpellId::named("chainsweep").spell().must_face);
+    assert!(!SpellId::named("crescent_toss").spell().must_face);
+}
+
 /// What a weapon's attack input refuses, in the rules and the read-only
 /// check alike: itself, a friend, the fallen, a unit outside the roster, a
 /// fallen attacker, a match without swings, and the preparation phase.

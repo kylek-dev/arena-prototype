@@ -343,7 +343,7 @@ ability = "searbrand"
 when = [{ type = "ResourceAtLeast", resource = "Zeal", amount = 95 }]
 
 # Scour as a spare-Zeal Radiant hit (it tithes) before Zeal caps. (From 55
-# Zeal, was 85: with melee reach at 4 m, the user's decision 2026-12-21, a
+# Zeal, was 85: with melee reach at 3 m, the user's decision 2026-12-21, a
 # 1v1 seldom banked more, and it never went off.)
 [[rules]]
 ability = "scour"

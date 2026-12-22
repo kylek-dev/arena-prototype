@@ -32,6 +32,7 @@ const HALF_TURN: u16 = 32_768;
 
 fn try_cast(arena: &mut Arena, actor: usize, spell: &str, target: usize) -> Vec<ArenaEvent> {
     let spell = SpellId::named(spell);
+    turn_to(arena, actor, target);
     let fighter = &mut arena.fighters[actor];
     fighter.gcd_remaining = 0;
     fighter.cooldowns[spell.index()] = 0;

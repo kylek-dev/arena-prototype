@@ -1251,7 +1251,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 54);
+    assert_eq!(PROTOCOL_VERSION, 55);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1448,10 +1448,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 63, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 64, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 63, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 64, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -5853,7 +5853,28 @@ fn moves_round_trip_and_are_checked() {
         WireRejection::from(Rejection::Preparation),
         WireRejection::Preparation
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[29]).is_err());
+    // 55: `NotFacing` (ADR 0167) the last, as of the interrupts.
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NotFacing).unwrap(),
+        [29]
+    );
+    assert_eq!(
+        Rejection::from(WireRejection::NotFacing),
+        Rejection::NotFacing
+    );
+    assert_eq!(
+        WireRejection::from(Rejection::NotFacing),
+        WireRejection::NotFacing
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireInterruptReason::NotFacing).unwrap(),
+        [11]
+    );
+    assert_eq!(
+        WireInterruptReason::from(InterruptReason::from(WireInterruptReason::NotFacing)),
+        WireInterruptReason::NotFacing
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[30]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing

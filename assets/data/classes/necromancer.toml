@@ -16,7 +16,7 @@
 # beside the target (was 4 s; "beside" is within 5 m, proposed);
 # Unleash the Starved makes the Ghouls swing 50% faster (was twice as
 # fast); Weight of Years as written (50% for 8 s), measured after. Melee reach is combat.toml's `melee_reach_mm`
-# (4 m, the user's decision 2026-12-21): the Ghouls claw from it
+# (3 m, the user's decision 2026-12-21): the Ghouls claw from it
 # (`reach_mm = "melee"`).
 #
 # Proposed defaults of this slice (user to tune): health 30,000, the

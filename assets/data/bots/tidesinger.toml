@@ -25,7 +25,7 @@ search_arrive_mm = 500
 [[rules]]
 ability = "sink_beneath"
 when = [
-  { type = "HealthBelow", percent = 25 },
+  { type = "HealthBelow", percent = 30 },
   { type = "InCombat" },
 ]
 

@@ -1690,6 +1690,7 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
+        Err(arena_sim::arena::Rejection::NotFacing) => FACING_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
         Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
@@ -1736,6 +1737,9 @@ fn attack_status(arena: &Arena, target: usize) -> &'static str {
 
 /// Feedback when a defeated player tries to act while the round goes on.
 const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
+
+/// Feedback when a melee blow needs its enemy in front (ADR 0167).
+const FACING_FEEDBACK: &str = "You are facing the wrong way";
 
 /// Feedback when the server refuses a ground cast's point (ADR 0101).
 const INVALID_POINT_FEEDBACK: &str = "Can't target that location";
@@ -1808,6 +1812,7 @@ fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str
         arena_sim::arena::InterruptReason::Moved => "Cast cancelled by movement",
         arena_sim::arena::InterruptReason::OutOfRange => "Out of range · move closer",
         arena_sim::arena::InterruptReason::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::InterruptReason::NotFacing => FACING_FEEDBACK,
         _ => "Cast cancelled",
     }
 }
@@ -1825,6 +1830,7 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::Rejection::NotFacing => FACING_FEEDBACK,
         // A ground cast's point off the open floor (ADR 0101).
         arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
         // An immunity (ADR 0104): the target's, or the player's own.
@@ -2660,7 +2666,8 @@ fn publish(
     }
     let _ = write!(
         json,
-        r#","distance":{:.2},"range":{},"cooldown":{:.3},"attackStatus":"{}","feedback":"{}","won":{},"roundResult":{},"scoreboard":"#,
+        r#","facingAway":{},"distance":{:.2},"range":{},"cooldown":{:.3},"attackStatus":"{}","feedback":"{}","won":{},"roundResult":{},"scoreboard":"#,
+        practice.arena.swing_faces_away(0),
         distance,
         attack_range() / 1000,
         cooldown,

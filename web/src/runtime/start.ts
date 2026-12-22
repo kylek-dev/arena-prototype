@@ -14,7 +14,7 @@ import {
   readPreview,
   remoteAppearances,
 } from "../state/appearance";
-import { observeCastResult } from "./cast-feedback";
+import { observeCastResult, observeSwingFacing } from "./cast-feedback";
 import { observeCastEnds } from "./cast-endings";
 import { clearCombatLog, observeCombatLog } from "./combat-log";
 import {
@@ -192,6 +192,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
         recordState(next.frames);
         recordStartup(next.startup);
         observeCastResult(next);
+        observeSwingFacing(next);
         observeCastEnds(next);
         observeCombatLog(next);
         nameplateScene.set(next);

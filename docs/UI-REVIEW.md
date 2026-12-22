@@ -1072,3 +1072,9 @@ Automated tests only: no browser was run, so nothing here has been seen rendered
 - in Settings: a slider, a checkbox and a dropdown each give the keys back once used; a text field keeps them;
 - Escape closes Settings or the menu, once.
 Automated tests only: no browser was run.
+
+2026-12-21: **built, pending the user's look.** Melee at 3 m and facing ([ADR 0167](decisions/0167-melee-needs-facing.md)). To look at:
+- a melee ability with the enemy behind you: refused, "You are facing the wrong way" in the error line, its slot tinted;
+- auto attacking with your back turned: the swings wait and the line shows, again every 2.5 seconds; turning round swings at once;
+- whether the line is too much in a fight where enemies run through you.
+Automated tests only: no browser was run.

@@ -9,8 +9,8 @@ Radiant strikes, the off-heal and the purge. Decays: after 5 s with no Zeal
 gained, it falls by 10 per second to 0.
 **Auto attacks:** one-handed forge hammer (the chain is used only by
 abilities): every 1 s for 1% Physical damage, +3 Zeal per swing.
-**Range:** each ability's own: melee reach with the hammer, 4 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 4 m since the user's decision 2026-12-21, was 5 m); the chain
-reaches 5 m (Chainsweep, a step past melee reach), 8 m (Chainbite, Shackle Wrap), 10 m (Hobbling
+**Range:** each ability's own: melee reach with the hammer, 3 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 3 m since the user's decision 2026-12-21, was 5 m); the chain
+reaches 5 m (Chainsweep, past melee reach; it too needs the enemy in front), 8 m (Chainbite, Shackle Wrap), 10 m (Hobbling
 Chain) and 20 m (Chain Haul, Chainvault, Rescue Chain).
 **Damage categories / schools:** Radiant (new category) and Physical.
 Schools for lockout: **Radiant** (spells: brands, flash, mend, ring) and
@@ -155,7 +155,7 @@ plays.
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** generates 20 Zeal
-- **Range / target:** melee reach (4 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 5% Physical damage. School: Weapon (a weapon blow; Disarm
   blocks it).
@@ -184,7 +184,7 @@ plays.
 - **Category:** Core Spender / Hard-Hitter
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 35 Zeal
-- **Range / target:** melee reach (4 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target; only during Molten Vigil, a splash around the
   target 3 m (at most 2 extra enemies, see Molten Vigil)
 - **Effects:** 9.75% Radiant damage (the user's decision 2026-12-14: 25%
@@ -219,7 +219,7 @@ plays.
 - **Category:** Mini-Burst / Setup Cooldown
 - **Cast:** instant · **Cooldown:** 40 s · **GCD:** normal
 - **Cost:** generates 30 Zeal
-- **Range / target:** melee reach (4 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 8% Physical damage, then 8% Radiant damage. The target takes
   10% more damage from all sources for 6 s (debuff). Two effects with
@@ -235,7 +235,7 @@ plays.
 - **Category:** Execute / Finisher
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
 - **Cost:** 30 Zeal
-- **Range / target:** melee reach (4 m), Enemy; only usable when the target is below 30%
+- **Range / target:** melee reach (3 m), Enemy; only usable when the target is below 30%
   health (Conditional, target health below)
 - **Area:** single target
 - **Effects:** 18% Radiant damage. School: Radiant.
@@ -263,7 +263,7 @@ plays.
 - **Category:** Hard Stun
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** none
-- **Range / target:** melee reach (4 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** an overhead hammer blow: 3% Physical damage and a 3 s Stun
   (the user's decision 2026-12-14, down from 4 s). School: Weapon.
@@ -431,7 +431,7 @@ plays.
 - **Category:** Healing Reduction Debuff
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 15 Zeal
-- **Range / target:** melee reach (4 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** Radiant damage over time, 1% every 2 s for 12 s (6% total);
   healing received reduced 30% for 12 s (debuff). Ticks feed Sun Tithe.
