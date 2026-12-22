@@ -20,6 +20,7 @@ mod face;
 mod field_of_view;
 mod fire;
 mod gpu_culling;
+mod gpu_textures;
 mod graphics;
 mod ground_areas;
 mod ground_reticle;
@@ -460,6 +461,7 @@ pub fn run() {
     }
     build(
         &mut app,
+        "assets",
         DefaultPlugins
             .set(AssetPlugin {
                 // These static GLBs use default loader settings, with no .meta sidecars.
@@ -481,9 +483,10 @@ pub fn run() {
 }
 
 /// The whole client but its window: resources, plugins and systems.
-/// `plugins` is Bevy's default group, set up for a browser canvas by `run`
+/// `assets` is the folder they are read from; `plugins` is Bevy's default group, set up for a browser canvas by `run`
 /// or for an offscreen still by `still::run`.
-fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
+fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
+    gpu_textures::read_from(app, assets);
     app.insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
         .insert_resource(ClearColor(palette::color(palette::NIGHT_6)))
         .init_resource::<textures::MipQueue>()
@@ -511,6 +514,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<hub::HealingShades>()
         .init_resource::<hub::TankShades>()
         .add_plugins(plugins)
+        .add_plugins(gpu_textures::GpuTexturesPlugin)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)

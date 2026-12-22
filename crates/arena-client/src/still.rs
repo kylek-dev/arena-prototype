@@ -47,6 +47,7 @@ pub fn run(shot: Shot) {
     let mut app = App::new();
     crate::build(
         &mut app,
+        &shot.assets,
         DefaultPlugins
             .set(AssetPlugin {
                 file_path: shot.assets.clone(),

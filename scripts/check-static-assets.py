@@ -55,6 +55,10 @@ for kit in [f"assets/{kit['path']}" for kit in manifest.get('kits', [])]:
         assert 'uri' in image, f'{kit} embeds an image: decoded in one long task'
         kit_images.append(str(Path(kit).parent / image['uri']))
 characters.extend(sorted(set(kit_images)))
+# Each has its compressed copy, plain and packed (ADR 0176).
+for image in kit_images:
+    for end in ('.ktx2', '.ktx2.zst'):
+        assert (DIST / f'{image}{end}').is_file(), f'{image}{end} is missing: run scripts/build-web.sh'
 
 paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm', 'pkg/sizes.json',

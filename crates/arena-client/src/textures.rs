@@ -331,7 +331,7 @@ fn mip_budget() -> std::time::Duration {
 /// glTF samplers ask for neither, so roof tiles, cobbles and timber seen at a
 /// glancing angle blur into smears. Only for images that now have mips: the
 /// filter needs them.
-fn anisotropic(sampler: &mut ImageSampler) {
+pub(crate) fn anisotropic(sampler: &mut ImageSampler) {
     let mut descriptor = match sampler {
         ImageSampler::Descriptor(descriptor) => descriptor.clone(),
         ImageSampler::Default => ImageSamplerDescriptor::default(),

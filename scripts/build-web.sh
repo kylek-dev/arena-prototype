@@ -64,6 +64,10 @@ python3 scripts/prepare_props.py
 # The game sounds, from the private folder beside the repository (ADR 0135);
 # without it the game is silent.
 python3 scripts/audio/pack_sounds.py
+# A block-compressed copy beside every texture, for graphics cards that read
+# one (ADR 0176), last: it needs the finished models to know what each holds.
+cargo run --quiet --locked --release -p arena-textures --bin gpu-textures -- \
+  web/public/assets "${ARENA_TEXTURE_CACHE:-$HOME/.cache/pitborn/gpu-textures}"
 if [[ "$assets_only" == 1 ]]; then
   echo "Prepared web/public/assets only"
   exit 0

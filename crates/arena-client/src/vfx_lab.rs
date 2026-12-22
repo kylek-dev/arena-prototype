@@ -1029,6 +1029,7 @@ pub mod native {
         if run.out.is_none() && run.film.is_none() {
             crate::build(
                 &mut app,
+                &run.assets,
                 DefaultPlugins.set(assets).set(WindowPlugin {
                     primary_window: Some(Window {
                         title: format!("Pitborn VFX lab: {}", run.what),
@@ -1042,6 +1043,7 @@ pub mod native {
         }
         crate::build(
             &mut app,
+            &run.assets,
             DefaultPlugins
                 .set(assets)
                 .set(WindowPlugin {
