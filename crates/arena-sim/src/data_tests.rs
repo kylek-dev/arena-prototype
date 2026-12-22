@@ -415,16 +415,20 @@ fn fixture_spells_keep_their_old_values() {
             normal,
             damage(40, DamageCategory::Shadow),
         ),
-        spell(
-            id("quell"),
-            "Quell",
-            Enemy,
-            (15, 0, 6 * S, 8_000),
-            GcdType::OffGcd,
-            SpellEffect::Interrupt {
-                lockout_ticks: 2 * S,
-            },
-        ),
+        // Free since every interrupt is (2026-12-21).
+        Spell {
+            resource_costs: vec![],
+            ..spell(
+                id("quell"),
+                "Quell",
+                Enemy,
+                (0, 0, 6 * S, 8_000),
+                GcdType::OffGcd,
+                SpellEffect::Interrupt {
+                    lockout_ticks: 2 * S,
+                },
+            )
+        },
         spell(
             id("mend"),
             "Mend",
@@ -2344,13 +2348,25 @@ fn crit_resilience_and_dr_kinds_are_checked() {
 /// `effects` and `area` as TOML values; `area` may be empty), ADR 0100.
 fn area_ability(target: &str, cooldown_ms: u32, effects: &str, area: &str) -> String {
     let range = if target == "Self" { 0 } else { 20_000 };
+    // An interrupt is always off the global cooldown.
+    let gcd = if effects.contains("Interrupt") {
+        "Off"
+    } else {
+        "Normal"
+    };
+    // Off the global cooldown an instant needs a cooldown of its own.
+    let cooldown_ms = if gcd == "Off" && cooldown_ms == 0 {
+        6_000
+    } else {
+        cooldown_ms
+    };
     let area = if area.is_empty() {
         String::new()
     } else {
         format!("area = {area}\n")
     };
     format!(
-        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = {effects}\n{area}"
+        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"{gcd}\"\nrange_mm = {range}\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = {effects}\n{area}"
     )
 }
 
@@ -11136,4 +11152,29 @@ fn a_passive_is_empty_only_as_a_kit_rule() {
             "a `kit_rule` passive lists no `effects`",
         ],
     );
+}
+
+/// Every interrupt costs nothing and is off the global cooldown (the user's
+/// request of 2026-12-21): the data refuses one with a cost or on the GCD.
+#[test]
+fn an_interrupt_is_free_and_off_the_global_cooldown() {
+    let interrupt = r#"[{ type = "Interrupt", lockout_ms = 2_000 }]"#;
+    with_ability(&area_ability("Enemy", 0, interrupt, "")).unwrap();
+    for (from, to) in [
+        (
+            "resource = \"None\"\nresource_cost = 0",
+            "resource = \"Mana\"\nresource_cost = 5",
+        ),
+        ("gcd = \"Off\"", "gcd = \"Normal\""),
+        ("cast_time_ms = 0", "cast_time_ms = 0\nhealth_cost = 1"),
+    ] {
+        let ability = area_ability("Enemy", 0, interrupt, "").replace(from, to);
+        let errors = with_ability(&ability).expect_err(to);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("an interrupt costs nothing")),
+            "{to}: {errors:?}"
+        );
+    }
 }

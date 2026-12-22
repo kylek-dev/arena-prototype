@@ -432,10 +432,10 @@ fn blood_starts_at_twenty_and_fades_eight_seconds_after_the_last_gain() {
 fn lifeprice_gives_blood_for_health_paid_and_half_as_much_for_enemy_blows() {
     let mut arena = duel(1);
     set_blood(&mut arena, 0);
-    let cost = spell("curdle").spell().health_cost;
+    let cost = spell("quickened_pulse").spell().health_cost;
     assert!(cost > 0);
     let from = arena.fighters[0].health;
-    cast(&mut arena, 0, "curdle", 1);
+    cast(&mut arena, 0, "quickened_pulse", 0);
     assert_eq!(arena.fighters[0].health, from - cost);
     assert_eq!(blood(&arena), blood_for(&arena, from, cost, 1));
     set_blood(&mut arena, 0);
@@ -1398,4 +1398,18 @@ fn an_interrupt_locks_only_half_the_kit() {
         let target = if key == "coagulant_skin" { 0 } else { 1 };
         assert_eq!(arena.can_cast(0, spell(key), Some(target)), Ok(()), "{key}");
     }
+}
+
+/// Curdle, the interrupt, costs nothing: no health, no Blood, off the
+/// global cooldown (every interrupt, the user's request of 2026-12-21).
+#[test]
+fn curdle_costs_nothing() {
+    let curdle = spell("curdle").spell();
+    assert_eq!(curdle.health_cost, 0);
+    assert!(curdle.resource_costs.is_empty());
+    let mut arena = duel(1);
+    let (health, blood_before) = (arena.fighters[0].health, blood(&arena));
+    cast(&mut arena, 0, "curdle", 1);
+    assert_eq!(arena.fighters[0].health, health);
+    assert!(blood(&arena) <= blood_before);
 }

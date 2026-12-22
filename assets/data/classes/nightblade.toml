@@ -339,7 +339,9 @@ effects = [
 
 # ---- Crowd Control & Disruption ----------------------------------------
 
-# Interrupt: interrupts and locks out the stopped spell's school for 4 s.
+# Interrupt: free (was 15 Energy: every interrupt costs nothing, the user's
+# request of 2026-12-21), off the global cooldown; interrupts and locks out
+# the stopped spell's school for 4 s.
 [[abilities]]
 id = "severed_word"
 name = "Severed Word"
@@ -347,8 +349,8 @@ icon_id = "severed-word"
 vfx_id = "severed-word"
 tooltip = "A pommel jab to your target's throat: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
-resource = "Energy"
-resource_cost = 15
+resource = "None"
+resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 15_000
 gcd = "Off"

@@ -129,3 +129,12 @@ it("sizes the diminishing-returns icons from the unit frame settings", () => {
   expect(row().style.getPropertyValue("--dr-size")).toBe("40px");
   updateConfig((c) => ({ ...c, arenaDrSize: 28 }));
 });
+
+it("shows no opponent frames for the hub's training dummies; a match keeps them", () => {
+  render(<Frames />);
+  act(() => engine.set({ ...arena({}), hub: true }));
+  expect(screen.queryAllByRole("region", { name: "opponent status" })).toHaveLength(0);
+  expect(screen.queryByRole("group", { name: "Opponents" })).toBeNull();
+  act(() => engine.set(arena({})));
+  expect(screen.getAllByRole("region", { name: "opponent status" }).length).toBeGreaterThan(0);
+});

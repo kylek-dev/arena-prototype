@@ -185,7 +185,7 @@ export function Frames() {
   const selectedId = state ? unitRoster(state, focused).target?.id : null;
   const partyAway = usePartyAway(state);
   // In a hub world (ADR 0057) everyone is friendly: team frames show only
-  // the party, and the training enemies take the opponent frames.
+  // the party, and the training dummies take no frames of their own.
   const queue = useStore(matchQueue, (q) => q);
   const mates = useStore(queue?.state ?? NO_QUEUE, (s) => s.party?.mates ?? NONE);
   const inParty = (handle: string | undefined) =>
@@ -254,7 +254,11 @@ export function Frames() {
             ? unitRoster(state, focused)[side].filter(
                 (unit) =>
                   unit.id !== state.player.id &&
-                  (!state.hub || side !== "team" || inParty(unit.handle)),
+                  // In the hub the opponent frames would only list the
+                  // training, tank and healing dummies: they are not shown
+                  // (the user's request of 2026-12-21); a dummy targeted or
+                  // focused keeps its target or focus frame.
+                  (!state.hub || (side === "team" && inParty(unit.handle) && !unit.healingDummy)),
               )
             : [];
         const away = side === "team" && !editing ? partyAway : NONE;

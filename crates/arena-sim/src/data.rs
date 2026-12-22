@@ -5307,6 +5307,22 @@ fn validate_resource_rules(
     at: &str,
     errors: &mut Vec<String>,
 ) {
+    // Every interrupt is free and off the global cooldown, in every class
+    // (the user's request of 2026-12-21).
+    if ability
+        .leaves()
+        .iter()
+        .any(|effect| matches!(effect, EffectData::Interrupt { .. }))
+        && (ability.resource_cost > 0
+            || ability.health_cost > 0
+            || ability.spend_all.is_some()
+            || ability.gcd != Gcd::Off)
+    {
+        errors.push(format!(
+            "{at}: an interrupt costs nothing (no `resource_cost`, `health_cost` or \
+             `spend_all`) and is off the global cooldown (`gcd = \"Off\"`)"
+        ));
+    }
     if ability.heals_caster && ability.health_cost == 0 {
         errors.push(format!(
             "{at}: `heals_caster` is for an ability with a `health_cost`"

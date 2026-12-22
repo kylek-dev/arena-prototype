@@ -610,7 +610,11 @@ pub const PROTOCOL_VERSION: u16 = 53;
 /// 62: a `consume` modifier landing while a timed cast of its ability is
 ///    under way neither empowers that cast nor is spent by it (the user's
 ///    report of 2026-12-21: an Arterial Surge mid-Vein Hook).
-pub const RULES_VERSION: u32 = 62;
+/// 63: every interrupt costs nothing and is off the global cooldown (the
+///    user's request of 2026-12-21): Curdle no longer costs health, Severed
+///    Word no Energy, Throat Needle and Quell no Mana; the data refuses an
+///    interrupt with a cost or on the global cooldown.
+pub const RULES_VERSION: u32 = 63;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

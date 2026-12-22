@@ -355,7 +355,7 @@ is what plays.
 ### Severed Word
 - **Category:** Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** off
-- **Cost:** 15 Energy
+- **Cost:** none (every interrupt is free, the user's request of 2026-12-21)
 - **Range / target:** melee reach (5 m), Enemy
 - **Area:** single target
 - **Effects:** a pommel jab to the throat; interrupts the target's cast and

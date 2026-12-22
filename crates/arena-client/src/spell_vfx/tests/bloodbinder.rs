@@ -223,8 +223,8 @@ fn a_health_cost_bleeds_on_its_caster_as_the_cast_completes() {
     apply(
         &mut practice,
         vec![
-            completed(0, "curdle"),
-            completed(0, "curdle"),
+            completed(0, "quickened_pulse"),
+            completed(0, "quickened_pulse"),
             completed(1, "vital_offering"),
         ],
     );

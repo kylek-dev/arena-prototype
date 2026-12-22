@@ -201,7 +201,7 @@ exports[`the PlagueDoctor's tooltips > fill every ability of its kit from the da
   },
   "Throat Needle": {
     "facts": [
-      "Cost: 5 Mana",
+      "Cost: None",
       "Cast: Instant",
       "Cooldown: 20 s",
       "Range: 25 m",
