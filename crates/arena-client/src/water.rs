@@ -9,7 +9,7 @@ use std::f32::consts::TAU;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
-    light::{NotShadowCaster, NotShadowReceiver},
+    light::NotShadowCaster,
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -184,7 +184,6 @@ pub(crate) fn fountain(
         MeshMaterial3d(materials.add(WaterMaterial::default())),
         Transform::default(),
         NotShadowCaster,
-        NotShadowReceiver,
         NoFrustumCulling,
     )
 }
