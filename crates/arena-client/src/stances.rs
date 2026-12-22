@@ -139,23 +139,35 @@ impl Crossing {
     }
 }
 
+/// The clip of a body with nothing in its hands for a shared one, whatever
+/// its class (ADR 0175).
+pub(crate) fn at_rest(clip: Clip) -> Clip {
+    match clip {
+        Clip::Idle => Clip::DaggerAway,
+        Clip::JumpStart => Clip::RestJumpStart,
+        Clip::JumpLand => Clip::RestJumpLand,
+        _ => clip,
+    }
+}
+
 impl Stance {
-    /// The stance's own clip for a shared one in that posture. Only
-    /// standing is its own so far: gaits, flights and gestures are
-    /// everybody's.
+    /// The stance's own clip for a shared one in that posture: standing,
+    /// running and jumping. Gestures are everybody's.
     pub fn clip(self, clip: Clip, posture: Posture) -> Clip {
         use Posture::{Away, Out, Ready};
         match self {
             Self::Daggers => match (clip, posture) {
                 (Clip::Idle, Ready) => Clip::DaggerReady,
                 (Clip::Idle, Out) => Clip::DaggerOut,
-                (Clip::Idle, Away) => Clip::DaggerAway,
+                (_, Away) => at_rest(clip),
                 // Blades in the hands stay steady while the legs run (ADRs
                 // 0172 and 0173).
                 (Clip::Forward, Out | Ready) => Clip::DaggerRunForward,
                 (Clip::Backward, Out | Ready) => Clip::DaggerRunBackward,
                 (Clip::Left, Out | Ready) => Clip::DaggerRunLeft,
                 (Clip::Right, Out | Ready) => Clip::DaggerRunRight,
+                (Clip::JumpStart, Out | Ready) => Clip::DaggerJumpStart,
+                (Clip::JumpLand, Out | Ready) => Clip::DaggerJumpLand,
                 _ => clip,
             },
         }
@@ -689,7 +701,8 @@ mod tests {
                 let replaced = Stance::Daggers.clip(clip, posture) != clip;
                 let runs =
                     clip != Clip::Idle && crate::character_animation::gait(clip) && posture != Away;
-                assert_eq!(replaced, clip == Clip::Idle || runs, "{clip:?} {posture:?}");
+                let own = matches!(clip, Clip::Idle | Clip::JumpStart | Clip::JumpLand);
+                assert_eq!(replaced, own || runs, "{clip:?} {posture:?}");
             }
         }
     }

@@ -1,4 +1,5 @@
-"""The runs with a dagger in each hand, forward, backward and to the sides, as clips for the game (ADRs 0172 to 0174).
+"""The runs with a dagger in each hand, forward, backward and to the sides, as clips for the game (ADRs 0172 to 0174); and
+her jumps from the stances with daggers and with empty hands (jump.py, ADR 0175).
 
     python dagger_run.py [--check]
 
@@ -10,7 +11,8 @@ Backwards the arms hang instead (backpedal.py).
 
 The user accepted the forward run in Blender on 2026-12-22. Writes assets/animations/runs/<kit id>.glb, which the web
 build adds to the kit (scripts/character_kits.py). The clips leave out the turn the game gives a hand round its weapon
-(assets/data/weapon_holds.toml, `weapon_hold.rs`): run this again after weapon_hold.py, side_run.py and backpedal.py."""
+(assets/data/weapon_holds.toml, `weapon_hold.rs`): run this again after weapon_hold.py, side_run.py, backpedal.py
+and jump.py."""
 import os
 import sys
 import tomllib
@@ -156,7 +158,8 @@ def swing(kit, world, holds, side):
 
 
 def main(check):
-    from backpedal import with_daggers
+    import jump
+    from backpedal import standing, with_daggers
     kit = cast.Kit('female')
     with open(os.path.join(cast.ROOT, 'assets/data/weapon_holds.toml'), 'rb') as f:
         holds = tomllib.load(f)[WEAPON][kit.id]
@@ -178,6 +181,10 @@ def main(check):
         print(f'{name}: {len(loop)} frames;', '; '.join(
             f'{s} blade {swing(kit, world, holds, s):.0f} -> {swing(kit, loop, holds, s):.0f} degrees off its mean, '
             f'wrist bends {most[s]:.0f}' for s in 'rl'))
+    stances = os.path.join(cast.ROOT, 'assets/animations/stances', f'{kit.id}.glb')
+    for name, stance, held in (('Dagger', 'Dagger_Out', holds), ('Rest', 'Dagger_Away', None)):
+        for part, made in zip(('Start', 'Land'), jump.clips(kit, standing(kit, stances, stance), held)):
+            clips[f'{name}_Jump_{part}'] = np.arange(len(made)) / FPS, made
     if not check:
         out = os.path.join(cast.ROOT, 'assets/animations/runs', f'{kit.id}.glb')
         os.makedirs(os.path.dirname(out), exist_ok=True)

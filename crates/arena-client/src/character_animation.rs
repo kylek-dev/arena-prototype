@@ -8,7 +8,7 @@ use crate::{
     held_weapon,
     spell_clips::{self, Performance},
     spell_vfx::registry::{ClipName, Registry},
-    stances::{Body, Stance, Standing},
+    stances::{self, Body, Posture, Stance, Standing},
     swing_clip::{self, SwingClip, Swinging},
     waist::Bearing,
 };
@@ -51,6 +51,11 @@ pub(crate) enum Clip {
     DaggerRunBackward,
     DaggerRunLeft,
     DaggerRunRight,
+    // The jump with a dagger in each hand and with empty ones (ADR 0175).
+    DaggerJumpStart,
+    DaggerJumpLand,
+    RestJumpStart,
+    RestJumpLand,
     // How a fighter with a dagger in each hand stands and the moves between
     // (`stances`), those that go over a gait again from the waist up.
     DaggerAway,
@@ -76,7 +81,7 @@ impl Clip {
     pub const PERFORM_COUNT: usize = 18;
     /// Where the stances begin.
     pub const STANCES: usize = Self::DaggerAway as usize;
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 43] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -105,6 +110,10 @@ impl Clip {
         Self::DaggerRunBackward,
         Self::DaggerRunLeft,
         Self::DaggerRunRight,
+        Self::DaggerJumpStart,
+        Self::DaggerJumpLand,
+        Self::RestJumpStart,
+        Self::RestJumpLand,
         Self::DaggerAway,
         Self::DaggerOut,
         Self::DaggerReady,
@@ -192,6 +201,10 @@ const GESTURE_TAIL: f32 = 0.25;
 /// over to the airborne loop exactly on that loop's first pose.
 const TAKEOFF_SHARE: f32 = 0.70;
 const LANDING_SECONDS: f32 = 0.80;
+/// The same for a kit whose jump is one movement (ADR 0175): its takeoff
+/// clip is the whole flight, and it is up again sooner (`LANDING` of
+/// `scripts/finished_kit/jump.py`).
+const QUICK_LANDING: f32 = 0.5;
 /// Any clear sideways component plays the strafe: forward/back + strafe keys
 /// (45 degrees) always strafe, with the feet stepping across. The two bounds
 /// (about 24 and 19 degrees off straight) leave a band where the current clip
@@ -521,6 +534,15 @@ impl Controller {
         self.nodes.len() == Clip::ALL.len()
     }
 
+    /// How long its landing takes (s).
+    fn landing(&self) -> f32 {
+        if self.stands() {
+            QUICK_LANDING
+        } else {
+            LANDING_SECONDS
+        }
+    }
+
     /// Whether its right and left weapon are in their hands, if its body
     /// has a stance to carry them in.
     pub(crate) fn hands(&self) -> Option<[bool; 2]> {
@@ -618,7 +640,7 @@ impl Controller {
             // Coming down on something (a bench, a counter) it stands at
             // once, without the crouched recovery (ADR 0141, the user's
             // request of 2026-12-19).
-            LANDING_SECONDS
+            self.landing()
         } else {
             (self.land_remaining - played).max(0.0)
         };
@@ -668,10 +690,12 @@ impl Controller {
         // Start follows the first part of actual rule flight: never delay takeoff
         // or play anticipation while the rules say the player is still grounded.
         let phase = flight_phase(&sample.fighter, sample.ground, sample.overstep);
+        let share = if self.stands() { 1.0 } else { TAKEOFF_SHARE };
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
         let clip = if airborne {
-            if self.timing.jump_edges.is_some() && self.takeoff && phase < TAKEOFF_SHARE {
+            if self.timing.jump_edges.is_some() && self.takeoff && (self.stands() || phase < share)
+            {
                 Clip::JumpStart
             } else {
                 Clip::Jump
@@ -714,7 +738,7 @@ impl Controller {
                 // After a complete takeoff the loop continues from its first
                 // pose in real flight time; without edges it spans the flight.
                 Clip::Jump if self.takeoff && self.timing.jump_edges.is_some() => Some(
-                    (self.timing.jump.0 + (phase - TAKEOFF_SHARE).max(0.0) * flight_seconds)
+                    (self.timing.jump.0 + (phase - share).max(0.0) * flight_seconds)
                         .min(self.timing.jump.1),
                 ),
                 Clip::Jump => Some(jump_seek(
@@ -725,12 +749,12 @@ impl Controller {
                 )),
                 Clip::JumpStart => self.timing.jump_edges.map(|edges| {
                     edges.start.0
-                        + (edges.start.1 - edges.start.0) * (phase / TAKEOFF_SHARE).clamp(0.0, 1.0)
+                        + (edges.start.1 - edges.start.0) * (phase / share).clamp(0.0, 1.0)
                 }),
                 Clip::JumpLand => self.timing.jump_edges.map(|edges| {
                     edges.land.0
                         + (edges.land.1 - edges.land.0)
-                            * (1.0 - self.land_remaining / LANDING_SECONDS).clamp(0.0, 1.0)
+                            * (1.0 - self.land_remaining / self.landing()).clamp(0.0, 1.0)
                 }),
                 Clip::Cast => Some(self.timing.cast.0),
                 Clip::Attack => Some(self.timing.attack.0),
@@ -843,9 +867,10 @@ pub(crate) fn animate(
         let controller = &mut *controller;
         let held = practice.vfx.holds(actor);
         // Its class's stance; a mirror stands in its owner's.
+        let person = fighter.unit.is_none() || crate::shade::caster_of(&fighter).is_some();
         let stance = Registry::embedded()
             .stance(fighter.class)
-            .filter(|_| fighter.unit.is_none() || crate::shade::caster_of(&fighter).is_some())
+            .filter(|_| person)
             .filter(|_| controller.stands());
         let sheathed = sheathed.as_deref().is_some_and(|sheathed| sheathed.0);
         let wanted = held_weapon::wanted_posture(roster, actor, sheathed);
@@ -890,6 +915,9 @@ pub(crate) fn animate(
             passing = standing.whole();
             over = over.or(standing.layer());
             shown = passing.map_or(stance.clip(shown, standing.posture()), |(clip, _)| clip);
+        } else if person && controller.stands() && wanted == Posture::Away {
+            // Its weapon on the back, whatever it is (ADR 0175).
+            shown = stances::at_rest(shown);
         }
         let turns_aside = controller.stands();
         let Some(&index) = nodes.get(shown as usize) else {
@@ -931,6 +959,13 @@ pub(crate) fn animate(
                     turn_ms(controller.current, playback.clip).filter(|_| turns_aside)
                 {
                     Duration::from_millis(turn)
+                } else if turns_aside
+                    && playback.clip == Clip::JumpStart
+                    && controller.current == Some(Clip::Idle)
+                {
+                    // It begins in the stance, and holds the body to the
+                    // ground while it pushes off: half of it would float.
+                    Duration::ZERO
                 } else if matches!(playback.clip, Clip::JumpStart | Clip::Jump | Clip::JumpLand) {
                     Duration::from_millis(45)
                 } else {
@@ -1145,7 +1180,7 @@ mod tests {
             arena.step(&[ArenaCommand::Jump { actor: 0 }]);
             let mut previous_seek = 0.0;
             let mut seeks = Vec::new();
-            for _ in 0..23 {
+            for _ in 0..25 {
                 let fighter = arena.fighters()[0].clone();
                 if fighter.height > 0 {
                     let mut airborne =
@@ -1247,6 +1282,37 @@ mod tests {
         assert!(last_start_seek > edges.start.1 - 0.1 * span);
         let first_loop_seek = first_loop_seek.unwrap();
         assert!(first_loop_seek - timing.jump.0 < 0.1);
+    }
+
+    /// ADR 0175: a kit with every clip rises, floats and comes down in one
+    /// clip, and is up again half a second after it lands.
+    #[test]
+    fn a_kit_with_every_clip_jumps_in_one_movement() {
+        let mut body = kit(Clip::ALL.len());
+        let timing = crate::character::QUATERNIUS_FEMALE.timing;
+        let edges = timing.jump_edges.unwrap();
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let (mut flight, mut landing) = (Vec::new(), Vec::new());
+        for tick in 0..60 {
+            let fighter = arena.fighters()[0].clone();
+            let height = fighter.height;
+            let mut value = sample(Vec3::Y * height as f32 / 1000.0, arena.tick());
+            value.fighter = fighter;
+            value.dt = 1.0 / arena_sim::TICKS_PER_SECOND as f32;
+            let playback = body.step(value);
+            match playback.clip {
+                Clip::JumpStart => flight.push(playback.seek.unwrap()),
+                Clip::JumpLand => landing.push(playback.seek.unwrap()),
+                clip => assert_eq!((clip, height), (Clip::Idle, 0)),
+            }
+            let jump = [ArenaCommand::Jump { actor: 0 }];
+            arena.step(if tick == 0 { &jump } else { &[] });
+        }
+        assert_eq!(flight.len(), 24, "every tick off the ground");
+        assert!(flight.is_sorted() && landing.is_sorted());
+        assert!(*flight.last().unwrap() > 0.9 * edges.start.1);
+        let seconds = landing.len() as f32 / arena_sim::TICKS_PER_SECOND as f32;
+        assert!((seconds - QUICK_LANDING).abs() < 0.07, "{seconds}");
     }
 
     #[test]
@@ -1818,6 +1884,21 @@ mod tests {
                 Clip::Idle,
                 Clip::Forward,
             ),
+            // With its weapon on its back every class stands alike (ADR 0175).
+            (
+                Class::Riftcaller,
+                true,
+                Clip::ALL.len(),
+                Clip::DaggerAway,
+                Clip::Forward,
+            ),
+            (
+                Class::Riftcaller,
+                true,
+                Clip::PERFORM_COUNT,
+                Clip::Idle,
+                Clip::Forward,
+            ),
         ] {
             let mut app = App::new();
             let nodes: Vec<_> = (0..clips).map(AnimationNodeIndex::new).collect();
@@ -1857,7 +1938,7 @@ mod tests {
             };
             plays(&mut app, 0.0, &[stands]);
             plays(&mut app, 0.05, &[runs]);
-            if stands != Clip::DaggerAway {
+            if stands != Clip::DaggerAway || class != nightblade {
                 continue;
             }
             // Drawn on the run: the arms see to it, the legs run on, and the

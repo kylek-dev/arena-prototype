@@ -39,6 +39,8 @@ One caster's aura from one spell refreshes rather than stacks; death clears aura
 
 Backing away is half as fast as running, straight or at a slant; a strafe is not slowed ([ADR 0174](decisions/0174-walking-backwards-is-slow.md), the user's decision of 2026-12-22). To get away, turn and run.
 
+A jump rises 1.56 m and lasts 25 ticks, 0.83 s ([ADR 0175](decisions/0175-one-jump.md)); whatever is no higher can be jumped onto.
+
 ## Stat points
 
 Every player spreads the same 30 points over **cast speed**, **critical strikes**, **defense** and **Ruin**, more damage dealt ([ADR 0165](decisions/0165-ruin.md)) ([ADR 0168](decisions/0168-stat-points.md), the user's request of 2026-12-21). A build is a sidegrade: nothing earns or buys more points. Each class keeps its own build, set in the Character window (U); it applies at once in the hub and in practice, and a match plays the one it started with. The numbers are `[stats]` in `combat.toml`.

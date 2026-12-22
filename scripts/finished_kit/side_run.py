@@ -67,11 +67,12 @@ def sideways(kit, run, sign):
     return out
 
 
-def replace(kit, clips):
-    """Writes the loops `clips` over the kit's own clips of those names, key for key."""
+def replace(kit, clips, closed=True):
+    """Writes the loops `clips` (or, not `closed`, moves with an end) over the kit's own clips of those names, key for
+    key."""
     views = {}
     for name, loop in clips.items():
-        loop = [*loop, loop[0]]
+        loop = [*loop, loop[0]] if closed else loop
         clip = next(a for a in kit.doc['animations'] if a['name'] == name)
         for channel in clip['channels']:
             node, path = channel['target']['node'], channel['target']['path']

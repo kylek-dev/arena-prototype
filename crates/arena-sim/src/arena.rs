@@ -61,8 +61,9 @@ use crate::zones::GroundArea;
 
 /// 7.2 m/s at 30 Hz.
 pub const MOVE_PER_TICK: i32 = 240;
-/// Millimetres/tick and millimetres/tick² (30 Hz): ~0.77 s airtime, 1.32 m apex.
-pub const JUMP_SPEED: i32 = 220;
+/// Millimetres/tick and millimetres/tick² (30 Hz): 0.83 s airtime, 1.56 m apex
+/// (ADR 0175).
+pub const JUMP_SPEED: i32 = 240;
 pub const GRAVITY: i32 = 20;
 pub const BODY_RADIUS: i32 = 450;
 /// Pulse's range (the original attack), from combat data.
@@ -11045,9 +11046,9 @@ mod tests {
             apex = apex.max(arena.fighters[0].height);
             assert!(ticks < 30);
         }
-        assert_eq!(ticks, 23);
-        assert_eq!(apex, 1320);
-        assert_eq!(arena.fighters[0].position.z, takeoff.z - 22 * MOVE_PER_TICK);
+        assert_eq!(ticks, 25);
+        assert_eq!(apex, 1560);
+        assert_eq!(arena.fighters[0].position.z, takeoff.z - 24 * MOVE_PER_TICK);
         assert_eq!(arena.fighters[0].vertical_velocity, 0);
         let landed = arena.fighters[0].position;
         arena.step(&[]);
