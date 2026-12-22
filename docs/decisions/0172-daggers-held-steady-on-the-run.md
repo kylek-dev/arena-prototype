@@ -24,5 +24,5 @@ The male and the undead, who have no stances. Jumps.
 ## Checked by
 
 - The shipped forward run against the accepted one: 0.2 mm, 0.02 degrees.
-- Blades 10 cm or more clear of her body over the forward run (5 cm before).
+- Blades 10 cm or more clear of her body over the forward run (5 cm before). The left pommel passes her thigh at 1.2 cm (0.3 cm before), measured between vertices.
 - Tests: the legs and the step are the gait's, the loop closes; a Nightblade with drawn daggers runs with them, with stowed ones as everybody, and changes over once when she draws on the run.

@@ -76,8 +76,9 @@ def poses(kit, name):
     return out
 
 
-def carried(kit, world, holds):
-    """The poses `world` of one loop with both blades kept steady; the most each wrist bends (degrees)."""
+def carried(kit, world, holds, away=(0, 0, 0)):
+    """The poses `world` of one loop with both blades kept steady, the hands `away` (outward, up, forward; metres) from
+    where the gait has them; the most each wrist bends (degrees)."""
     new, most = [dict(w) for w in world], {}
     turn = lambda w, joint: Rotation.from_matrix(w[kit.index[joint]][:3, :3])  # noqa: E731
     chest = [(kit.at(w, 'spine_03'), turn(w, 'spine_03')) for w in world]
@@ -92,7 +93,7 @@ def carried(kit, world, holds):
         for w, (at, q), wrist, elbow in zip(world, chest, damped(hand), damped(lower)):
             S, E, H = (kit.at(w, j) for j in (upper, lower, hand))
             a, b = np.linalg.norm(E - S), np.linalg.norm(H - E)
-            reach = at + q.apply(wrist) - S
+            reach = at + q.apply(wrist) + np.array([sign * away[0], *away[1:]]) - S
             n = min(np.linalg.norm(reach), (a + b) * .985)
             reach = unit(reach)
             along = (a * a - b * b + n * n) / (2 * n)
