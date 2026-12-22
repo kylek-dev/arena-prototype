@@ -41,7 +41,16 @@ export const ABILITY_IDS: readonly AbilityId[] = [
 export function isAbilityId(value: unknown): value is AbilityId {
   return typeof value === "string" && (ABILITY_IDS as readonly string[]).includes(value);
 }
-export type Slot = { id: string; ability: AbilityId | null };
+/** An action bar slot: it holds an ability, a rite (the id of one of the
+ * profile's saved rites, `SavedRite`), or nothing; never both. */
+export type Slot = { id: string; ability: AbilityId | null; rite?: string };
+/** Whether a slot holds nothing (no ability, no rite). */
+export const slotEmpty = (slot: Slot) => slot.ability === null && !slot.rite;
+/** `slot` holding only `ability` (any rite it held is gone). */
+function withAbility(slot: Slot, ability: AbilityId | null): Slot {
+  const { rite: _rite, ...rest } = slot;
+  return { ...rest, ability };
+}
 export type Bar = { id: string; slots: Slot[]; rows: number; vertical: boolean; layout: Layout };
 export const MAX_BARS = 4;
 export const MAX_SLOTS = 12;
@@ -69,7 +78,7 @@ export function offerAbilities(bars: Bar[], offered: readonly AbilityId[]): Bar[
     group.filter((ability) => !offered.includes(ability) && !placed.has(ability));
   const out = bars.map((bar) => ({ ...bar, slots: bar.slots.map((slot) => ({ ...slot })) }));
   const fill = (abilities: AbilityId[]) => {
-    const empty = out.flatMap((bar) => bar.slots.filter((slot) => slot.ability === null));
+    const empty = out.flatMap((bar) => bar.slots.filter(slotEmpty));
     for (const [index, ability] of abilities.entries()) {
       if (empty[index]) empty[index].ability = ability;
     }
@@ -119,10 +128,31 @@ export function place(bars: Bar[], destination: string, payload: Placement): Bar
     ...b,
     slots: b.slots.map((s) =>
       s.id === destination
-        ? { ...s, ability: payload.ability }
+        ? withAbility(s, payload.ability)
         : s.id === from?.id && !payload.copy
-          ? { ...s, ability: to.ability }
+          ? // A swap: the source takes what the destination held, a rite too.
+            to.rite
+            ? { ...withAbility(s, null), rite: to.rite }
+            : withAbility(s, to.ability)
           : s,
     ),
+  }));
+}
+/** Puts rite `riteId` in slot `slotId`, as dropping a spell there does
+ * (whatever the slot held goes). Unchanged when there is no such slot. */
+export function placeRiteInBars(bars: Bar[], slotId: string, riteId: string): Bar[] {
+  if (!bars.some((b) => b.slots.some((s) => s.id === slotId))) return bars;
+  return bars.map((b) => ({
+    ...b,
+    slots: b.slots.map((s) => (s.id === slotId ? { ...withAbility(s, null), rite: riteId } : s)),
+  }));
+}
+/** Empties every slot of `bars` holding a rite `keep` rejects (a deleted
+ * or unknown one). The same array when none does. */
+export function removeRitesFromBars(bars: Bar[], keep: (riteId: string) => boolean): Bar[] {
+  if (!bars.some((b) => b.slots.some((s) => s.rite && !keep(s.rite)))) return bars;
+  return bars.map((b) => ({
+    ...b,
+    slots: b.slots.map((s) => (s.rite && !keep(s.rite) ? withAbility(s, null) : s)),
   }));
 }

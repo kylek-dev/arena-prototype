@@ -10,8 +10,8 @@ Date: 2026-12-21. **Status: requested by the user** ("melee attacks all should r
 - **A swing waits**, still engaged, and lands as soon as the fighter turns, as it does for reach.
 - **The error:** "You are facing the wrong way", in the red combat error line: when a pressed ability is refused, and when a ready weapon has its enemy in reach but behind the player, at once and every 2.5 seconds while that lasts. The ability's slot is tinted as it is out of range.
 - **Lag:** the server's bounded look back for range and sight covers facing too, so an enemy the player saw in front is not refused for running past.
-- **Summons** turn to what they attack by themselves. **Bots** turn to the enemy they strike.
-- Protocol 55 (the rejection and the interrupt reason `NotFacing`), rules 64.
+- **Summons** turn to what they attack by themselves. The hub's **tank dummy**, which never turns, strikes all round. **Bots** turn to the enemy they strike.
+- Protocol 57 (the rejection and the interrupt reason `NotFacing`), rules 68.
 
 ## Left open
 

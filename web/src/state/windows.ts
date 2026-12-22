@@ -23,6 +23,9 @@ export function openPlay(tab: PlayTab = playTab.get()) {
   playTab.set(tab);
   playWindowVisible.set(true);
 }
+/** Rites (the user's request of 2026-12-21): the player's own casting
+ * orders, written and put on the action bars. */
+export const ritesWindowVisible = createStore(false);
 /** The class guide (ADR 0124): the data id of the class it shows; null
  * while closed. */
 export const classGuide = createStore<string | null>(null);
@@ -42,6 +45,7 @@ export function closeLauncherWindows() {
     hubWindowVisible.get() ||
     inventoryWindowVisible.get() ||
     characterWindowVisible.get() ||
+    ritesWindowVisible.get() ||
     classGuide.get() !== null;
   classGuide.set(null);
   playWindowVisible.set(false);
@@ -49,5 +53,6 @@ export function closeLauncherWindows() {
   characterWindowVisible.set(false);
   friendsWindowVisible.set(false);
   hubWindowVisible.set(false);
+  ritesWindowVisible.set(false);
   return open;
 }

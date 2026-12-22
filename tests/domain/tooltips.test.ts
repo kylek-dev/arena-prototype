@@ -339,6 +339,21 @@ describe("the template filler", () => {
       effects: [{ ...stun, breaks: { type: "AnyDamage" } }],
     });
     expect(fillTooltip("{breaks}", any)).toBe("any damage breaks it");
+    // Damage over time's own share (the user's decision 2026-12-21).
+    const slow = spell({
+      effects: [{ ...stun, breaks: { type: "AnyDamage", periodicPercent: 5 } }],
+    });
+    expect(fillTooltip("{breaks}", slow)).toBe(
+      "a direct hit breaks it, damage over time once it reaches 5% of their maximum health",
+    );
+    const rooted = spell({
+      effects: [
+        { ...stun, breaks: { type: "Threshold", percent: 15, graceMs: 0, periodicPercent: 8 } },
+      ],
+    });
+    expect(fillTooltip("{breaks}", rooted)).toBe(
+      "it breaks once damage reaches 15% of their maximum health (damage over time alone: 8%)",
+    );
     const sharp = spell({
       effects: [{ ...stun, breaks: { type: "Threshold", percent: 20, graceMs: 0 } }],
     });

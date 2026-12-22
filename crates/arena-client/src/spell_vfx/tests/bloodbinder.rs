@@ -61,14 +61,19 @@ fn every_bloodbinder_ability_has_its_own_look_in_blood_colours_without_brown() {
             tint.glow
         );
         // A caster: every spell gestures; the walk along the bond and the
-        // sprint play none (the run plays from the movement).
+        // sprint play none (the run plays from the movement), nor the
+        // passive Arterial Surge (never cast).
         let clip = look.parts.clip;
         match id {
-            "threadwalk" | "quickened_pulse" => assert_eq!(clip, None, "{id}"),
+            "threadwalk" | "quickened_pulse" | "arterial_surge" => assert_eq!(clip, None, "{id}"),
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }
-    assert_eq!(seen.len(), 23, "23 abilities");
+    assert_eq!(
+        seen.len(),
+        24,
+        "23 abilities and the passive Arterial Surge"
+    );
     // Empty-handed and swingless: a caster with no weapon of its own.
     assert!(registry().swing(BLOODBINDER).is_none());
     assert!(registry().weapon(BLOODBINDER).is_none());
@@ -171,7 +176,7 @@ fn the_bloodbinders_signature_looks_have_the_parts_its_kit_file_describes() {
     assert!(dizzy.height > 1.6 && dizzy.spin > 1.0);
     let ring = look("vertigo_bloom").parts.swing.unwrap();
     assert!(ring.arc >= 360.0 && ring.radius >= 3.0);
-    // The defences: Ichor Carapace's dense bright shell against Coagulant
+    // The defences: Blood Tithe's dense bright shell against Coagulant
     // Skin's three large plates; Clotting Ward's plates on the ally.
     let (shell, plates, ward) = (
         look("ichor_carapace").parts.aura.unwrap(),
@@ -210,7 +215,7 @@ fn cost_bursts(practice: &Practice) -> Vec<usize> {
 }
 
 /// A cast paid in health bursts the Lifeprice bleed on its caster as it
-/// completes, once a tick; a cast paid in Blood, or one Ichor Carapace pays
+/// completes, once a tick; a cast paid in Blood, or one Blood Tithe pays
 /// in Blood, draws none; nor does a caster hidden from the viewer.
 #[test]
 fn a_health_cost_bleeds_on_its_caster_as_the_cast_completes() {
@@ -218,8 +223,8 @@ fn a_health_cost_bleeds_on_its_caster_as_the_cast_completes() {
     apply(
         &mut practice,
         vec![
-            completed(0, "curdle"),
-            completed(0, "curdle"),
+            completed(0, "quickened_pulse"),
+            completed(0, "quickened_pulse"),
             completed(1, "vital_offering"),
         ],
     );
@@ -247,7 +252,7 @@ fn a_health_cost_bleeds_on_its_caster_as_the_cast_completes() {
     practice.hidden = vec![false, true];
     apply(&mut practice, vec![completed(1, "curdle")]);
     assert!(cost_bursts(&practice).is_empty());
-    // Under Ichor Carapace the cost is paid in Blood: none.
+    // Under Blood Tithe the cost is paid in Blood: none.
     let mut practice = bloodbinders();
     let events = practice.arena.step(&[ArenaCommand::Cast {
         actor: 0,

@@ -2,6 +2,28 @@
 
 exports[`the Bloodbinder's tooltips > fill every ability of its kit from the data 1`] = `
 {
+  "Arterial Surge": {
+    "facts": [
+      "Cost: None",
+      "Cast: Passive",
+      "Cooldown: None",
+      "Range: Self",
+      "School: Blood",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Every 10 seconds of the world's clock, your next Vein Hook within 15 seconds becomes instant, and it heals you three times as much.",
+  },
+  "Blood Tithe": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 3 min",
+      "Range: Self",
+      "School: None",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Tithe your blood for 6 seconds (undispellable): pay your spells' health costs in Blood instead, 1 Blood per 1% of health. Off the global cooldown.",
+  },
   "Bloodless Swoon": {
     "facts": [
       "Cost: 15 Blood",
@@ -12,7 +34,7 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Drain the colour from an enemy's face within 30 m: an incapacitate for 7 seconds; any damage breaks it, your own bleeds too (Magic). One target at a time.",
+    "text": "Drain the colour from an enemy's face within 30 m: an incapacitate for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic). One target at a time.",
   },
   "Break Free": {
     "facts": [
@@ -33,7 +55,7 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "School: Blood",
       "Dispel: Bleed",
     ],
-    "text": "Burst the veins of an enemy within 30 m: 3,600 Blood damage, then it bleeds 300 each second for 6 seconds (1,800 in all; Bleed). The bleed breaks your Bloodless Swoon.",
+    "text": "Burst the veins of an enemy within 30 m: 3,600 Blood damage, then it bleeds 300 each second for 6 seconds (1,800 in all; Bleed).",
   },
   "Clotting Ward": {
     "facts": [
@@ -44,18 +66,18 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "School: Lifeblood",
       "Dispel: Magic",
     ],
-    "text": "Harden blood over an ally within 30 m (never yourself): it absorbs 6,000 damage for 8 seconds (Magic). Used up completely, it gives you 10 Blood back. Costs 2,400 health.",
+    "text": "Harden blood over a friend within 30 m, yourself included: it absorbs 6,000 damage for 8 seconds (Magic). Used up completely, it gives you 10 Blood back. Costs 2,400 health.",
   },
   "Coagulant Skin": {
     "facts": [
       "Cost: None",
       "Cast: Instant",
-      "Cooldown: 1 min",
+      "Cooldown: 1 min · 2 charges",
       "Range: Self",
       "School: None",
       "Dispel: Magic",
     ],
-    "text": "Thicken your skin into plates: take 30% less damage for 8 seconds (Magic). Off the global cooldown.",
+    "text": "Thicken your skin into plates: take 30% less damage for 8 seconds (Magic). Off the global cooldown. 2 charges.",
   },
   "Communion of Blood": {
     "facts": [
@@ -89,17 +111,17 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "School: Lifeblood",
       "Area: Up to 3 allies within 5 m of the point",
     ],
-    "text": "Ground target, radius 5 m. Open a pool of your blood at a point within 30 m for 6 seconds: up to 3 allies within 5 m of the point are healed 750 each second. You are never healed by it and take none of its places. Costs 1,500 health.",
+    "text": "Ground target, radius 5 m. Open a pool of your blood at a point within 30 m for 6 seconds: up to 3 allies within 5 m of the point are healed 750 each second, you included. Costs 1,500 health.",
   },
   "Curdle": {
     "facts": [
-      "Cost: 1,200 health",
+      "Cost: None",
       "Cast: Instant",
       "Cooldown: 24 s",
       "Range: 25 m",
       "School: Blood",
     ],
-    "text": "Curdle the blood in an enemy's throat within 25 m: interrupt its cast and lock out that spell's school for 4 seconds. Off the global cooldown. Costs 1,200 health.",
+    "text": "Curdle the blood in an enemy's throat within 25 m: interrupt its cast and lock out that spell's school for 4 seconds. Off the global cooldown.",
   },
   "Exchanged Hearts": {
     "facts": [
@@ -123,17 +145,6 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
     ],
     "text": "Grip the heart of an enemy within 20 m: a stun for 3 seconds (Magic). Costs 25 Blood.",
   },
-  "Ichor Carapace": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: 3 min",
-      "Range: Self",
-      "School: None",
-      "Dispel: Cannot be dispelled",
-    ],
-    "text": "Harden your blood into a shell for 6 seconds (undispellable): take 60% less damage, and pay your spells' health costs in Blood instead, 1 Blood per 1% of health. Off the global cooldown.",
-  },
   "Kinbond": {
     "facts": [
       "Cost: None",
@@ -147,24 +158,24 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
   },
   "Leaden Veins": {
     "facts": [
-      "Cost: 1,200 health",
+      "Cost: 4 Blood",
       "Cast: Instant",
       "Cooldown: 12 s",
       "Range: 30 m",
       "School: Blood",
       "Dispel: Magic",
     ],
-    "text": "Thicken the blood of an enemy within 30 m: 50% slower for 6 seconds (Magic). Costs 1,200 health.",
+    "text": "Thicken the blood of an enemy within 30 m: 50% slower for 6 seconds (Magic). Costs 4 Blood.",
   },
   "Opened Artery": {
     "facts": [
-      "Cost: 6,000 health",
+      "Cost: 5,400 health",
       "Cast: Instant",
       "Cooldown: 90 s",
       "Range: 30 m",
       "School: Lifeblood",
     ],
-    "text": "Open your own vein into an ally below 30% health within 30 m (never yourself): heal them 10,500 at once. Off the global cooldown. Costs 6,000 health. Leaves Exchanged Hearts on cooldown for at least 90 s.",
+    "text": "Open your own vein into an ally below 30% health within 30 m (never yourself): heal them 15,750 at once. Off the global cooldown. Costs 5,400 health. Leaves Exchanged Hearts on cooldown for at least 90 s.",
   },
   "Quickened Pulse": {
     "facts": [
@@ -216,7 +227,7 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "School: Blood",
       "Dispel: Bleed (damage over time), Cannot be dispelled (healing reduction)",
     ],
-    "text": "Thin the blood of an enemy within 30 m for 12 seconds: it bleeds 300 Blood damage each second (Bleed) and takes 30% less healing (undispellable). The bleed breaks your Bloodless Swoon.",
+    "text": "Thin the blood of an enemy within 30 m for 12 seconds: it bleeds 300 Blood damage each second (Bleed) and takes 30% less healing (undispellable).",
   },
   "Threadwalk": {
     "facts": [
@@ -236,11 +247,11 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "Range: 30 m",
       "School: Blood",
     ],
-    "text": "Sink a barbed hook of blood into an enemy within 30 m for 1,800 Blood damage, healing you for 50% of what it deals. Builds 8 Blood.",
+    "text": "Sink a barbed hook of blood into an enemy within 30 m for 2,520 Blood damage, healing you for half of what it deals (three times as much, and instant, with Arterial Surge). Builds 8 Blood.",
   },
   "Vertigo Bloom": {
     "facts": [
-      "Cost: 3,000 health",
+      "Cost: 10 Blood",
       "Cast: Instant",
       "Cooldown: 40 s",
       "Range: Self",
@@ -249,7 +260,7 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Drop the blood pressure of up to 3 enemies within 7 m of you: an incapacitate for 3 seconds; any damage breaks it (Magic). Costs 3,000 health.",
+    "text": "Drop the blood pressure of up to 3 enemies within 7 m of you: an incapacitate for 3 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic). Costs 10 Blood.",
   },
   "Vital Offering": {
     "facts": [

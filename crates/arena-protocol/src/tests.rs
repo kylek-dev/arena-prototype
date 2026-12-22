@@ -1147,7 +1147,7 @@ fn ordinary_traffic_is_small() {
     // without events costs each player under 8 KB/s (only the spells cooling
     // down are sent since ADR 0093, so kits of any size cost the same while
     // idle), and input under 0.6 KB/s. 266 bytes are 8 KB/s; a build's
-    // fourth stat (protocol 54) brought it from 253 to 259.
+    // fourth stat (protocol 56) brought it from 253 to 259.
     assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 22);
     let quiet = ServerMessage::Snapshot(Snapshot::capture(
         &colosseum(3),
@@ -1251,7 +1251,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 55);
+    assert_eq!(PROTOCOL_VERSION, 57);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1312,8 +1312,8 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index(), 0]
     );
-    // Hello.stats (protocol 52, ADR 0168): an Option after the class, then
-    // cast speed, critical strikes, defense and (54) Ruin, a byte each.
+    // Hello.stats (protocol 54, ADR 0168): an Option after the class, then
+    // cast speed, critical strikes, defense and (56) Ruin, a byte each.
     let stats = WireStats(StatPoints {
         cast_speed: 1,
         crit: 2,
@@ -1407,7 +1407,7 @@ fn the_wire_layout_is_pinned() {
             1, 6, b'R', b'a', b'n', b'g', b'e', b'r', 5, b'g', b'r', b'e', b'e',
             b'n', // variants
             0,    // class: None
-            0,    // stats: None (protocol 52)
+            0,    // stats: None (protocol 54)
         ]
     );
     // SetLook (protocol 46): variant 4, then the look's bytes exactly as
@@ -1448,10 +1448,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 64, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 68, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 64, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 68, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1486,8 +1486,8 @@ fn the_wire_layout_is_pinned() {
     // 32: a summon's own state (`None` 0) before `connected` (ADR 0110);
     // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
     // 0) after `connected` (ADR 0112); 38: the anchors (an empty list 0)
-    // after the summon's state (ADR 0117); 52: then the stat points (cast
-    // speed, critical strikes, defense; 54: Ruin), a byte each (ADR 0168).
+    // after the summon's state (ADR 0117); 54: then the stat points (cast
+    // speed, critical strikes, defense; 56: Ruin), a byte each (ADR 0168).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
@@ -1717,7 +1717,7 @@ fn the_wire_layout_is_pinned() {
     // u32::MAX (five bytes) in a Hit event (variant 4).
     // 19: then the source: variant 0 `Spell` or 1 `Periodic` and the spell
     // index (one byte below 128), or 2 `AutoAttack`, 3 `Environment`.
-    // 53: then whether it struck critically.
+    // 55: then whether it struck critically.
     let pulse = spell_bytes("pulse");
     let mend = spell_bytes("mend");
     let blight = spell_bytes("blight");
@@ -1873,7 +1873,7 @@ fn the_wire_layout_is_pinned() {
     // 21: the swing timer and the engagement (0 and none here), and 24: the
     // areas (none), 28: the timed move (none), and 30: the resource
     // timing (no holds, no beat, 35: out of combat), and 32: a summon's
-    // state (none), and 38: the anchors (none), and 52: the stat points
+    // state (none), and 38: the anchors (none), and 54: the stat points
     // (none), sit between the DR and `connected`; 35: `hidden` last.
     let tail = [
         &auras[..],
@@ -5853,7 +5853,7 @@ fn moves_round_trip_and_are_checked() {
         WireRejection::from(Rejection::Preparation),
         WireRejection::Preparation
     );
-    // 55: `NotFacing` (ADR 0167) the last, as of the interrupts.
+    // 57: `NotFacing` (ADR 0167) the last, as of the interrupts.
     assert_eq!(
         postcard::to_allocvec(&WireRejection::NotFacing).unwrap(),
         [29]

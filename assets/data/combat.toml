@@ -112,6 +112,14 @@ disarm = "Disarm"
 # `grace_ms`, damage over time included, absorbed or not); `immune`: what
 # the held unit is immune to (none by default). The category still decides
 # diminishing returns and what the control stops.
+# `periodic_percent` (the user's decision 2026-12-21: damage over time
+# breaks incapacitates, fears and roots past a small threshold, not at
+# once; stuns, silences and disarms never):
+# damage over time breaks the control once it has struck this share of the
+# unit's maximum health (incapacitates and fears a small one, roots a
+# little more); a direct blow still breaks an incapacitate at once, and
+# counts toward a fear's or root's own threshold as before. proposed, user
+# to tune
 [controls.stun]
 motion = "Still"
 breaks = { type = "Never" }
@@ -119,12 +127,14 @@ breaks = { type = "Never" }
 [controls.incapacitate]
 motion = "Still"
 breaks = { type = "AnyDamage" }
+periodic_percent = 5
 
 # The threshold numbers are Dread Visitation's (necromancer.md: 15% after
 # the first 0.5 s). proposed default (ADR 0118), user to tune
 [controls.fear]
 motion = "Flee"
 breaks = { type = "Threshold", percent = 15, grace_ms = 500 }
+periodic_percent = 5
 
 [controls.silence]
 motion = "Free"
@@ -135,6 +145,7 @@ breaks = { type = "Never" }
 [controls.root]
 motion = "Still"
 breaks = { type = "Threshold", percent = 15, grace_ms = 500 }
+periodic_percent = 8
 
 [controls.disarm]
 motion = "Free"
@@ -214,6 +225,16 @@ preparation_carry_min_ms = 60_000
 # Whole ticks, at most 60_000. proposed, user to tune
 [hub]
 healing_dummy_reset_ms = 1_000
+# The tank dummy (the user's request of 2026-12-21): a training enemy in
+# the middle of the yard that swings at the nearest enemy of it (a player
+# or a pet) within `tank_dummy_reach_mm`, every `tank_dummy_swing_ms`, for
+# `tank_dummy_damage` Physical damage before modifiers, so a tank can
+# practise taking hits and a healer keeping someone up. The swing time is
+# whole ticks, at most 60_000; damage 1 to 100_000; reach 1 to 40_000 mm.
+# proposed, user to tune
+tank_dummy_swing_ms = 2_000
+tank_dummy_damage = 1_200
+tank_dummy_reach_mm = 5_000
 
 # Spell schools (ADR 0107): every ability names one, or "None". An
 # interrupt locks the school of the cast it stops, for the interrupting

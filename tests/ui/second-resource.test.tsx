@@ -367,8 +367,8 @@ it("the Bloodbinder's Blood bar is its own (garnet) and marks where its Blood sp
   const [blood] = bloodbinder.resources;
   expect(bloodbinder.resources.map((r) => r.id)).toEqual(["Blood"]);
   // No finisher and no threshold passive: the least any ability of its
-  // kit costs in Blood (Thinned Blood's 10), since it pays its other
-  // spells in health.
+  // kit costs in Blood (Leaden Veins' 4 since 2026-12-21, crowd control
+  // paid in Blood), since it pays its other spells in health.
   expect(thresholdMark("bloodbinder", "Blood", blood.max)).toBeNull();
   const kit = new Set(bloodbinder.kit);
   const least = Math.min(
@@ -376,7 +376,7 @@ it("the Bloodbinder's Blood bar is its own (garnet) and marks where its Blood sp
       (s) => s.cost,
     ),
   );
-  expect(least).toBe(10);
+  expect(least).toBe(4);
   expect(costMark("bloodbinder", "Blood", blood.max)).toEqual({ min: least, percent: least });
   const unit = (value: number) => ({
     id: "bb",
@@ -388,7 +388,7 @@ it("the Bloodbinder's Blood bar is its own (garnet) and marks where its Blood sp
     resources: [{ id: blood.id, value, max: blood.max }],
     classId: "bloodbinder",
   });
-  const { container } = render(<UnitFrame role="target" unit={unit(5)} />);
+  const { container } = render(<UnitFrame role="target" unit={unit(least - 1)} />);
   expect(container.querySelector(".second-resource")).toBeNull();
   const primary = screen.getByRole("meter", { name: "target resource" });
   expect(primary.getAttribute("data-resource")).toBe("Blood");

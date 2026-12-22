@@ -260,11 +260,33 @@ pub struct HubRules {
     /// How long a healing dummy stays at full health before it drops back
     /// to 1 (whole ticks, at most [`MAX_RESOURCE_WAIT_MS`]).
     pub healing_dummy_reset_ms: u32,
+    /// Time from one of the tank dummy's swings to the next (whole ticks,
+    /// positive, at most [`MAX_RESOURCE_WAIT_MS`]; the user's request of
+    /// 2026-12-21).
+    pub tank_dummy_swing_ms: u32,
+    /// Physical damage of one of its swings before modifiers (1 to
+    /// [`MAX_TANK_DUMMY_DAMAGE`]).
+    pub tank_dummy_damage: u32,
+    /// How near an enemy must stand for it to swing, in mm (1 to
+    /// [`MAX_TANK_DUMMY_REACH_MM`]).
+    pub tank_dummy_reach_mm: u32,
 }
+/// Most of a blow's damage a leeching `Damage` may heal its caster, in
+/// percent.
+pub const MAX_LEECH_PERCENT: u32 = 300;
+/// Most damage one of the tank dummy's swings may deal.
+pub const MAX_TANK_DUMMY_DAMAGE: u32 = 100_000;
+/// Farthest the tank dummy may reach, in mm.
+pub const MAX_TANK_DUMMY_REACH_MM: u32 = 40_000;
 impl HubRules {
     /// [`Self::healing_dummy_reset_ms`] in ticks.
     pub fn healing_dummy_reset_ticks(&self) -> u64 {
         u64::from(ticks(self.healing_dummy_reset_ms))
+    }
+
+    /// [`Self::tank_dummy_swing_ms`] in ticks (at least 1).
+    pub fn tank_dummy_swing_ticks(&self) -> u32 {
+        ticks(self.tank_dummy_swing_ms).max(1)
     }
 }
 
@@ -576,6 +598,15 @@ pub struct ControlBehaviourData {
     /// `Still`, `Flee` (from the caster) or `Free`.
     pub motion: crate::spells::Motion,
     pub breaks: BreaksData,
+    /// Damage over time (a `Periodic` pulse) breaks it only once it has
+    /// struck this share of its bearer's maximum health, not as a blow
+    /// (the user's decision 2026-12-21): with `AnyDamage` a direct blow
+    /// still breaks it at once; with a `Threshold` a pulse counts toward
+    /// that threshold `percent / periodic_percent` times over, so pulses
+    /// alone break it at this share. 0 (the default): a pulse counts as a
+    /// blow. Ignored when it `Never` breaks.
+    #[serde(default)]
+    pub periodic_percent: u32,
     /// What the held unit is immune to while held. Default nothing.
     #[serde(default)]
     pub immune: Option<HeldImmunityData>,
@@ -592,6 +623,7 @@ impl ControlBehaviourData {
             motion: motion.unwrap_or(self.motion),
             flee_from: crate::spells::FleeFrom::Caster,
             breaks: breaks.unwrap_or(self.breaks).rules(),
+            periodic_percent: self.periodic_percent.min(100) as u8,
             immunity: immune
                 .or(self.immune.as_ref())
                 .map_or_else(crate::auras::Immunity::default, HeldImmunityData::immunity),
@@ -1656,6 +1688,12 @@ pub struct AbilityData {
     /// are. Default 0.
     #[serde(default)]
     pub health_cost: u32,
+    /// With a `health_cost`: its heals still reach its caster, and its
+    /// zone gives the caster a place (an exception to Lifeprice, which
+    /// keeps a heal paid in health off its caster: Crimson Font, the
+    /// user's request of 2026-12-21). Default false.
+    #[serde(default)]
+    pub heals_caster: bool,
     /// A finisher (ADR 0108): needs at least `min` of `resource` (of the
     /// class) and spends all of it, on top of any `resource_cost`; its
     /// effects' `per_spent` grow with the amount spent. Default none.
@@ -2775,9 +2813,15 @@ pub enum EffectData {
     /// `max_targets` enemies within `radius_mm` of the target at
     /// `percent`; `pay_health_in` pays their health costs in a resource
     /// instead (`per_percent` of it per 1% of the reference pool). Its
-    /// abilities' `Empowered` conditions hold.
+    /// abilities' `Empowered` conditions hold. With `consume` the first
+    /// of its abilities its bearer completes spends it (the user's request
+    /// of 2026-12-21: Vein Hook's proc), that cast still changed by it.
     ModifyAbilities {
         duration_ms: u32,
+        /// Spent by the next cast of one of its abilities. Needs named
+        /// `abilities` or `tags`. Default false.
+        #[serde(default)]
+        consume: bool,
         #[serde(default)]
         abilities: Vec<String>,
         #[serde(default)]
@@ -2853,6 +2897,11 @@ pub enum ProcTrigger {
     /// Its own aura running out of time (not dispelled, broken or
     /// cancelled); the other unit is the bearer.
     OnExpire,
+    /// The world's clock (the user's request of 2026-12-21: Arterial
+    /// Surge): a passive's proc fires on its bearer every `cooldown_ms` of
+    /// the match's or hub world's ticks, whatever the bearer did; the
+    /// other unit is the bearer.
+    OnBeat,
 }
 
 /// Who a `Proc`'s effects reach (ADR 0114).
@@ -3869,6 +3918,13 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             ));
         }
         let defaults = rules.controls.of(control);
+        if defaults.periodic_percent > 100 {
+            errors.push(format!(
+                "{path}: `controls.{}.periodic_percent` {} is above 100",
+                format!("{control:?}").to_lowercase(),
+                defaults.periodic_percent
+            ));
+        }
         check_control_behaviour(
             control,
             ControlOverrides {
@@ -3957,6 +4013,28 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         rules.hub.healing_dummy_reset_ms,
         path,
         "hub.healing_dummy_reset_ms",
+        errors,
+    );
+    check_wait(
+        rules.hub.tank_dummy_swing_ms,
+        path,
+        "hub.tank_dummy_swing_ms",
+        errors,
+    );
+    check_range(
+        rules.hub.tank_dummy_damage,
+        1,
+        MAX_TANK_DUMMY_DAMAGE,
+        path,
+        "hub.tank_dummy_damage",
+        errors,
+    );
+    check_range(
+        rules.hub.tank_dummy_reach_mm,
+        1,
+        MAX_TANK_DUMMY_REACH_MM,
+        path,
+        "hub.tank_dummy_reach_mm",
         errors,
     );
     validate_schools(&rules.schools, path, errors);
@@ -5310,6 +5388,27 @@ fn validate_resource_rules(
     at: &str,
     errors: &mut Vec<String>,
 ) {
+    // Every interrupt is free and off the global cooldown, in every class
+    // (the user's request of 2026-12-21).
+    if ability
+        .leaves()
+        .iter()
+        .any(|effect| matches!(effect, EffectData::Interrupt { .. }))
+        && (ability.resource_cost > 0
+            || ability.health_cost > 0
+            || ability.spend_all.is_some()
+            || ability.gcd != Gcd::Off)
+    {
+        errors.push(format!(
+            "{at}: an interrupt costs nothing (no `resource_cost`, `health_cost` or \
+             `spend_all`) and is off the global cooldown (`gcd = \"Off\"`)"
+        ));
+    }
+    if ability.heals_caster && ability.health_cost == 0 {
+        errors.push(format!(
+            "{at}: `heals_caster` is for an ability with a `health_cost`"
+        ));
+    }
     if ability.health_cost > 0 {
         match class {
             Some(class) => check_range(
@@ -7320,7 +7419,16 @@ fn validate_effect(
         } => {
             harmful(errors, "Damage");
             // Leech (ADR 0113): a share of the blow heals the caster.
-            check_range(leech_percent, 0, 100, at, "leech_percent", errors);
+            // Up to 300: Vein Hook's Arterial Surge heals 150% of what
+            // it deals (the user's request of 2026-12-21).
+            check_range(
+                leech_percent,
+                0,
+                MAX_LEECH_PERCENT,
+                at,
+                "leech_percent",
+                errors,
+            );
             check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         }
         EffectData::Heal { amount, .. } => {
@@ -7665,9 +7773,17 @@ fn validate_effect(
             splash,
             ref pay_health_in,
             spread,
+            consume,
             ..
         } => {
             helpful(errors, "ModifyAbilities");
+            // A buff spent by any cast at all would vanish with the next
+            // ability its bearer used.
+            if consume && abilities.is_empty() && tags.is_empty() {
+                errors.push(format!(
+                    "{at}: a `consume` modifier names its `abilities` or `tags`"
+                ));
+            }
             // ADR 0116: a faster or wider spread.
             if let Some(spread) = spread {
                 if spread.every_ms.is_none() && spread.radius_mm.is_none() {
@@ -8789,6 +8905,7 @@ fn validate_proc(
         direct,
         ref while_aura,
         ref unless_aura,
+        cooldown_ms: proc_cooldown,
         once_per_unit,
         ref effects,
         ..
@@ -8837,6 +8954,16 @@ fn validate_proc(
             errors.push(format!("{at}: `OnExpire` fires once, on its `Bearer`"));
         }
     }
+    if on == T::OnBeat
+        && (duration_ms.is_some()
+            || to != ProcRecipient::Bearer
+            || once_per_unit
+            || !matches!(proc_cooldown, Some(ms) if ms > 0))
+    {
+        errors.push(format!(
+            "{at}: `OnBeat` is a passive's, fires on its `Bearer`, and needs `cooldown_ms` (its beat)"
+        ));
+    }
     if once_per_unit && duration_ms.is_none() {
         errors.push(format!(
             "{at}: `once_per_unit` counts per aura: it needs `duration_ms`"
@@ -8851,7 +8978,7 @@ fn validate_proc(
             "{at}: `category` and `direct` are for `OnHitTaken`, `OnDamageDealt` and `OnPetHit`"
         ));
     }
-    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire) {
+    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire | T::OnBeat) {
         errors.push(format!("{at}: `abilities` does not filter `{on:?}`"));
     }
     if while_aura.is_some() && while_aura == unless_aura {
@@ -8893,6 +9020,16 @@ fn validate_proc(
             EffectData::Teleport { to, .. } => {
                 on == T::OnExpire && *to == crate::forced::TeleportTo::Companion
             }
+            // A modifier spent by the next cast (the user's request of
+            // 2026-12-21: Arterial Surge's Vein Hook): it changes casts
+            // from the next tick on and fires nothing, so the one-level
+            // guard holds. Not one that cuts running cooldowns as it
+            // lands.
+            EffectData::ModifyAbilities {
+                consume: true,
+                cooldown_ms: None,
+                ..
+            } if on != T::OnExpire && to == ProcRecipient::Bearer => true,
             EffectData::Proc { .. }
             | EffectData::ModifyAbilities { .. }
             | EffectData::Link { .. }

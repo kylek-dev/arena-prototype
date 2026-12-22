@@ -158,14 +158,6 @@ p {
   clip-path: none;
   z-index: 14;
 }
-.menu-hint {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  color: var(--gray-11);
-  font-size: 11px;
-  text-shadow: 0 1px 3px var(--pal-night-1);
-}
 .row {
   display: flex;
   flex-wrap: wrap;

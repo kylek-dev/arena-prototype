@@ -1,0 +1,163 @@
+/* The arena (enemy) frames' own rows (the user's request of 2026-12-21).
+   Both hang off the frame, outside its box, so the frame's measured size
+   (which places it) never changes and moving the frame moves them. */
+
+/* The cast bar row: left of the frame, level with its lower half (the
+   frame's buffs and debuffs sit left of its upper half). */
+.unit-frame > .arena-cast {
+  position: absolute;
+  z-index: 6;
+  right: calc(100% + 6px);
+  bottom: 2px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  width: 196px;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.arena-cast-icon {
+  flex: none;
+  width: 29px;
+  height: 29px;
+  border: 1px solid var(--pal-night-1);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--pal-night-2);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+}
+.arena-cast-icon :is(.spell-icon, .spell-symbol) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.arena-cast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 163px;
+  min-width: 0;
+}
+.arena-cast-body > :is(.cast-track, .cast-ending) {
+  position: relative;
+  width: 100%;
+  margin: 0;
+}
+/* Who the cast is aimed at, under the bar; the player in ember. */
+.arena-cast-target {
+  overflow: hidden;
+  padding: 0 4px;
+  color: var(--pal-sand-7);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px var(--pal-night-1);
+  white-space: nowrap;
+}
+.arena-cast-target.you {
+  color: var(--pal-ember-5);
+}
+.arena-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The diminishing-returns row: under the frame, in the room the opponent
+   list keeps below each frame. A badge per kind: its name, what the next
+   control of it does (half, a quarter, immune) tinting its edge, and the
+   seconds until it resets over a sweep that empties with them. */
+.unit-frame > .dr-row {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 3px);
+  right: var(--socket-x);
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+/* A badge is its kind's icon at the player's size (`--dr-size`), edged
+   in the step's tint; the step sits at its top and the seconds at its
+   bottom, over the sweep. */
+.dr-badge {
+  --dr-edge: var(--pal-gold-4);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+  width: var(--dr-size, 28px);
+  height: var(--dr-size, 28px);
+  padding: 1px;
+  overflow: hidden;
+  border: 1px solid var(--dr-edge);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--pal-night-1) 85%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.dr-icon {
+  position: absolute;
+  inset: 1px;
+  z-index: 0;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  object-fit: contain;
+}
+.dr-badge.quarter {
+  --dr-edge: var(--pal-ember-5);
+}
+.dr-badge.immune {
+  --dr-edge: var(--pal-arcane-4);
+}
+/* The sweep: the share of the window still to run, filled clockwise from
+   the top in the step's tint, behind the words. */
+.dr-sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: conic-gradient(
+    color-mix(in srgb, var(--dr-edge) 32%, transparent) calc(var(--dr-left) * 360deg),
+    transparent 0
+  );
+}
+.dr-name,
+.dr-step,
+.dr-time {
+  position: relative;
+  z-index: 2;
+  text-shadow:
+    0 0 2px var(--pal-night-1),
+    0 1px 2px var(--pal-night-1);
+}
+.dr-name {
+  color: var(--pal-night-12);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.dr-step {
+  align-self: flex-start;
+  color: var(--dr-edge);
+  font-size: calc(var(--dr-size, 28px) * 0.36);
+  font-weight: 700;
+}
+.dr-time {
+  align-self: flex-end;
+  color: var(--pal-night-12);
+  font-size: calc(var(--dr-size, 28px) * 0.4);
+  font-weight: 600;
+}

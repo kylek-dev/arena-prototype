@@ -12,12 +12,17 @@ import { isWeaponAttackSlot, ownKit } from "../domain/classes";
 import { beginCast, clearCastFeedback, rejectCast } from "./cast-feedback";
 import { nameplateNotice, setNameplates } from "./nameplate-feedback";
 import { toggleMute } from "./sound-feedback";
+import { pressRite, resetRiteProgress } from "./rites";
 import { resolveUnit, type UnitTag, type UnitRoster } from "../domain/units/tags";
 import { type Reaction, reactionTo } from "../domain/units/reaction";
 import type { Aura } from "../domain/units/auras";
 import type { Snapshot } from "../bridge/snapshot";
 import { config } from "../state/config";
-import { characterWindowVisible, inventoryWindowVisible } from "../state/windows";
+import {
+  characterWindowVisible,
+  inventoryWindowVisible,
+  ritesWindowVisible,
+} from "../state/windows";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget, targetEnemyFor } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
@@ -157,6 +162,11 @@ export function activateSlot(id: string) {
     .bars.flatMap((b) => b.slots)
     .find((s) => s.id === id);
   const state = engine.get();
+  // A slot holding a rite presses it (the game's macros, runtime/rites.ts).
+  if (slot?.rite) {
+    if (isEngineReady(state) && !state.spectating) pressRite(slot.rite);
+    return;
+  }
   if (!slot?.ability || !isAbilityId(slot.ability) || !isEngineReady(state) || state?.spectating)
     return;
   // The attack slot of a class with a weapon (ADR 0125): its attack
@@ -230,6 +240,7 @@ export function dispatch(action: string) {
     "menu",
     "settings",
     "spellbook",
+    "rites",
     "inventory",
     "character",
     "combatLog",
@@ -338,6 +349,7 @@ export function dispatch(action: string) {
       clearCombatLog();
       nameplateNotice.set(null);
       clearCastFeedback();
+      resetRiteProgress();
       focus.set(null);
       input.requestReset();
       break;
@@ -346,6 +358,9 @@ export function dispatch(action: string) {
       break;
     case "spellbook":
       setPanel(interaction.get().panel === "spellbook" ? null : "spellbook");
+      break;
+    case "rites":
+      if (!s?.spectating) ritesWindowVisible.set(!ritesWindowVisible.get());
       break;
     case "inventory":
       inventoryWindowVisible.set(!inventoryWindowVisible.get());

@@ -90,9 +90,9 @@ The same day the user decided that summons fight at melee reach too: a unit's `a
 
 ## Changed by the user, 2026-12-21 (melee reach)
 
-"lets adjust the melee range across the game, and set it to 4m instead of 5m." `melee_reach_mm` is 4,000, and everything that says `"melee"` follows: swings, melee abilities, summons and the bots' rules. Abilities with their own distance keep it (Millwheel and Broadside 6 m; Fistful of Sand, Chainsweep and Nightburst 5 m), so Chainsweep now reaches a step past the hammer. `RULES_VERSION` 63.
+"lets adjust the melee range across the game, and set it to 4m instead of 5m." `melee_reach_mm` is 4,000, and everything that says `"melee"` follows: swings, melee abilities, summons and the bots' rules. Abilities with their own distance keep it (Millwheel and Broadside 6 m; Fistful of Sand, Chainsweep and Nightburst 5 m), so Chainsweep now reaches a step past the hammer. `RULES_VERSION` 67.
 
-Later the same day: "lets swap melee to 3m, its still too large". `melee_reach_mm` is 3,000, and a swing also waits until the fighter faces its enemy ([ADR 0167](0167-melee-needs-facing.md)). `RULES_VERSION` 64.
+Later the same day: "lets swap melee to 3m, its still too large". `melee_reach_mm` is 3,000, and a swing also waits until the fighter faces its enemy ([ADR 0167](0167-melee-needs-facing.md)). `RULES_VERSION` 68.
 
 ## Amended 2026-12-18: weapons swing in the hub, at a chosen enemy (proposed)
 

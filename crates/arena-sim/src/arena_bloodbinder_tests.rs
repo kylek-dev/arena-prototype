@@ -218,12 +218,19 @@ fn effects(key: &str) -> Vec<SpellEffect> {
     spell(key).spell().effects.clone()
 }
 
-/// The amount of `key`'s first direct damage effect.
+/// The amount of `key`'s first direct damage effect (a `Conditional`'s
+/// plain branch for one that holds it: Vein Hook's).
 fn damage(key: &str) -> u32 {
     effects(key)
         .iter()
         .find_map(|effect| match effect {
             SpellEffect::Damage { amount, .. } => Some(*amount),
+            SpellEffect::Conditional { otherwise, .. } => {
+                otherwise.iter().find_map(|effect| match effect {
+                    SpellEffect::Damage { amount, .. } => Some(*amount),
+                    _ => None,
+                })
+            }
             _ => None,
         })
         .unwrap_or_else(|| panic!("{key} deals damage"))
@@ -426,10 +433,10 @@ fn blood_starts_at_twenty_and_fades_eight_seconds_after_the_last_gain() {
 fn lifeprice_gives_blood_for_health_paid_and_half_as_much_for_enemy_blows() {
     let mut arena = duel(1);
     set_blood(&mut arena, 0);
-    let cost = spell("leaden_veins").spell().health_cost;
+    let cost = spell("quickened_pulse").spell().health_cost;
     assert!(cost > 0);
     let from = arena.fighters[0].health;
-    cast(&mut arena, 0, "leaden_veins", 1);
+    cast(&mut arena, 0, "quickened_pulse", 0);
     assert_eq!(arena.fighters[0].health, from - cost);
     assert_eq!(blood(&arena), blood_for(&arena, from, cost, 1));
     set_blood(&mut arena, 0);
@@ -451,20 +458,22 @@ fn health_costs_are_not_damage() {
     let mut arena = duel(2);
     cast(&mut arena, 1, "test_brand", 0);
     cast(&mut arena, 0, "coagulant_skin", 0);
-    let cost = spell("leaden_veins").spell().health_cost;
+    let cost = spell("clotting_ward").spell().health_cost;
+    assert!(cost > 0);
     let from = arena.fighters[0].health;
-    let events = cast(&mut arena, 0, "leaden_veins", 1);
+    let events = cast(&mut arena, 0, "clotting_ward", 2);
     assert_eq!(arena.fighters[0].health, from - cost);
     assert!(!events.iter().any(|event| matches!(
         event,
         ArenaEvent::Hit { target: 0, .. } | ArenaEvent::Absorbed { target: 0, .. }
     )));
-    // A root on it, then Opened Artery's 20% cost: the root holds.
+    // A root on it, then Opened Artery's 18% cost (past a root's 15%): the
+    // root holds.
     cast(&mut arena, 1, "test_pin", 0);
     assert!(arena.fighters[0].auras.controls().has(Control::Root));
     arena.fighters[2].health = max(&arena, 2) / 5;
     let cost = spell("opened_artery").spell().health_cost;
-    assert!(u64::from(cost) * 100 >= u64::from(max(&arena, 0)) * 20);
+    assert!(u64::from(cost) * 100 >= u64::from(max(&arena, 0)) * 15);
     let events = cast(&mut arena, 0, "opened_artery", 2);
     assert!(
         !events
@@ -496,7 +505,8 @@ fn bled_thin_raises_healing_with_missing_health_up_to_its_cap() {
 }
 
 /// Lifeprice: a heal of a spell with a health cost never lands on its
-/// caster, and its ground zone gives the caster no place.
+/// caster, unless the ability `heals_caster`: Crimson Font gives its
+/// caster a place and heals it (the user's request of 2026-12-21).
 #[test]
 fn lifeprice_health_cost_heals_never_land_on_their_caster() {
     let mut arena = duel(3);
@@ -510,8 +520,8 @@ fn lifeprice_health_cost_heals_never_land_on_their_caster() {
         .collect();
     healed.sort();
     assert_eq!(healed, [2, 4]);
-    // Crimson Font under all three: the allies hold places and heal, the
-    // Bloodbinder neither.
+    // Crimson Font under all three: each holds a place and heals, the
+    // Bloodbinder too.
     let mut arena = duel(3);
     for unit in [0, 2, 4] {
         arena.fighters[unit].health = max(&arena, unit) / 2;
@@ -520,12 +530,12 @@ fn lifeprice_health_cost_heals_never_land_on_their_caster() {
     cast_at(&mut arena, 0, "crimson_font", point);
     let events = idle(&mut arena, ticks(3_000));
     let area = arena.fighters[0].areas[0];
-    assert!(!area.holds(0), "no place for the caster");
+    assert!(area.holds(0), "a place for the caster");
     assert!(area.holds(2) && area.holds(4));
     assert!(
         heals(&events, "crimson_font")
             .iter()
-            .all(|&(unit, _)| unit != 0)
+            .any(|&(unit, _)| unit == 0)
     );
     assert!(
         heals(&events, "crimson_font")
@@ -668,6 +678,30 @@ fn communion_of_blood_splits_blows_and_echoes_heals() {
     assert_eq!(echo(&events), [4]);
 }
 
+/// Clotting Ward on the Bloodbinder itself (the user's request of
+/// 2026-12-21): it shields its caster as it does an ally.
+#[test]
+fn clotting_ward_shields_its_caster_too() {
+    let mut arena = duel(2);
+    assert!(arena.can_cast(0, spell("clotting_ward"), Some(0)).is_ok());
+    cast(&mut arena, 0, "clotting_ward", 0);
+    let held: u32 = arena.fighters[0]
+        .auras
+        .iter()
+        .filter(|aura| aura.spell == spell("clotting_ward") && aura.is_shield())
+        .map(|aura| aura.amount)
+        .sum();
+    assert_eq!(held, max(&arena, 0) / 5);
+}
+
+/// Opened Artery (the user's request of 2026-12-21): heals 50% more
+/// (15,750, was 10,500) and costs 10% less health (5,400, was 6,000).
+#[test]
+fn opened_artery_heals_half_again_for_a_tenth_less_health() {
+    assert_eq!(heal("opened_artery"), 10_500 * 3 / 2);
+    assert_eq!(spell("opened_artery").spell().health_cost, 6_000 * 9 / 10);
+}
+
 /// Clotting Ward: a shield on an ally that gives Blood back when used up.
 #[test]
 fn clotting_ward_shields_an_ally_and_refunds_blood_when_used_up() {
@@ -750,6 +784,137 @@ fn vein_hook_is_the_attack_and_leeches_half_its_damage() {
     assert_eq!(blood(&arena), blood_of("vein_hook"));
 }
 
+/// Vein Hook hits 40% harder than its 1,800 (the user's request of
+/// 2026-12-21).
+#[test]
+fn vein_hook_hits_forty_percent_harder() {
+    assert_eq!(damage("vein_hook"), 1_800 * 140 / 100);
+}
+
+/// Arterial Surge (the user's requests of 2026-12-21): every 10 s of the
+/// world's clock, not a cooldown from its use, the next Vein Hook is
+/// instant and heals three times as much; that cast spends it. Spent late
+/// in a beat, the next comes moments later.
+#[test]
+fn arterial_surge_makes_the_next_vein_hook_instant_and_heal_thrice() {
+    let surge = spell("arterial_surge");
+    let hook = spell("vein_hook");
+    let beat = u64::from(10 * crate::TICKS_PER_SECOND as u32);
+    let surged = |arena: &Arena| arena.fighters[0].auras.iter().any(|a| a.spell == surge);
+    let mut arena = duel(1);
+    arena.fighters[0].health = max(&arena, 0) / 2;
+    // The clock readies it, whatever the Bloodbinder does: step until it
+    // lands (within one beat).
+    let until_surged = |arena: &mut Arena| -> u64 {
+        for _ in 0..=beat + 1 {
+            if surged(arena) {
+                return arena.tick();
+            }
+            assert!(
+                arena.fighters[0].spell(hook).cast_ticks > 0,
+                "timed until then"
+            );
+            idle(arena, 1);
+        }
+        panic!("no surge within a beat");
+    };
+    let first = until_surged(&mut arena);
+    assert_eq!(arena.fighters[0].spell(hook).cast_ticks, 0, "instant");
+    // Spent 8 s into the beat: the surged hook, at once, three times the
+    // heal.
+    idle(&mut arena, 8 * crate::TICKS_PER_SECOND as u32);
+    assert!(surged(&arena), "held until used");
+    let health = arena.fighters[0].health;
+    let events = cast(&mut arena, 0, "vein_hook", 1);
+    assert_eq!(hits(&events, "vein_hook"), [(0, 1, damage("vein_hook"))]);
+    let [(0, healed)] = heals(&events, "vein_hook")[..] else {
+        panic!("{events:?}");
+    };
+    assert_eq!(
+        healed,
+        scaled(damage("vein_hook") * 3 / 2, bled_thin(health)),
+        "three times half"
+    );
+    assert!(events.iter().any(|e| matches!(
+        e,
+        ArenaEvent::AuraRemoved { spell, reason: AuraRemoval::Consumed, .. } if *spell == surge
+    )));
+    assert!(!surged(&arena), "spent");
+    let spent = arena.tick();
+    // The next beat readies it again about 2 s later: on the clock, not
+    // 10 s after it was used.
+    let second = until_surged(&mut arena);
+    assert_eq!(second - first, beat, "on the world's beat");
+    assert!(second - spent < 3 * u64::from(crate::TICKS_PER_SECOND as u32));
+}
+
+/// A beat landing on the very tick a surged Vein Hook is cast gives a new
+/// surge, which that cast does not spend (the cast spends only the one it
+/// held as the tick began).
+#[test]
+fn a_beat_on_the_casts_own_tick_keeps_its_new_surge() {
+    let surge = spell("arterial_surge");
+    let beat = u64::from(10 * crate::TICKS_PER_SECOND as u32);
+    let surged = |arena: &Arena| arena.fighters[0].auras.iter().any(|a| a.spell == surge);
+    let mut arena = duel(1);
+    while !surged(&arena) {
+        idle(&mut arena, 1);
+    }
+    // A cast on each tick around the next beat, the beat's own included.
+    let next = (arena.tick() / beat + 1) * beat;
+    let wait = (next - arena.tick() - 3) as u32;
+    idle(&mut arena, wait);
+    for offset in 0..6 {
+        let mut tried = arena.clone();
+        idle(&mut tried, offset);
+        assert!(surged(&tried), "offset {offset}: held before the cast");
+        let at = tried.tick();
+        cast(&mut tried, 0, "vein_hook", 1);
+        idle(&mut tried, 6);
+        // A cast up to the beat's own tick leaves the beat's surge held; one
+        // after it spends that surge.
+        assert_eq!(surged(&tried), at <= next, "offset {offset} at tick {at}");
+    }
+}
+
+/// A surge landing while a timed Vein Hook is under way (the user's report
+/// of 2026-12-21) is not spent by it, nor does it empower it: that hook
+/// heals its usual half, and the surge waits for the next one.
+#[test]
+fn a_surge_landing_mid_cast_is_kept_for_the_next_hook() {
+    let surge = spell("arterial_surge");
+    let beat = u64::from(10 * crate::TICKS_PER_SECOND as u32);
+    let took = spell("vein_hook").spell().cast_ticks;
+    assert!(took > 1, "Vein Hook is timed");
+    let surged = |arena: &Arena| arena.fighters[0].auras.iter().any(|a| a.spell == surge);
+    let mut arena = duel(1);
+    arena.fighters[0].health = max(&arena, 0) / 2;
+    // Starts from just before the cast would end at the beat to the
+    // beat's own tick: the beat lands before, during or as it starts.
+    let first = beat - u64::from(took) - 2;
+    let wait = (first - arena.tick()) as u32;
+    idle(&mut arena, wait);
+    for start in first..=beat {
+        let mut tried = arena.clone();
+        idle(&mut tried, (start - first) as u32);
+        assert!(!surged(&tried), "start {start}: no surge yet");
+        let health = tried.fighters[0].health;
+        let events = cast_through(&mut tried, 0, "vein_hook", 1);
+        let [(0, healed)] = heals(&events, "vein_hook")[..] else {
+            panic!("start {start}: {events:?}");
+        };
+        assert_eq!(
+            healed,
+            scaled(damage("vein_hook") / 2, bled_thin(health)),
+            "start {start}: its usual half"
+        );
+        // Past the beat, whenever the cast ended.
+        let past = (beat + 2).saturating_sub(tried.tick()) as u32;
+        idle(&mut tried, past);
+        assert!(surged(&tried), "start {start}: the surge is kept");
+    }
+}
+
 /// Bursting Vessels: an instant hit and a bleed (Bleed).
 #[test]
 fn bursting_vessels_hits_then_bleeds() {
@@ -815,12 +980,14 @@ fn heartseize_stuns_for_blood() {
     assert_eq!(blood(&arena), 0);
 }
 
-/// Bloodless Swoon: a timed incapacitate on one target at a time that
-/// its own bleed still breaks.
+/// Bloodless Swoon: a 6 s incapacitate (the user's request of
+/// 2026-12-21) on one target at a time. A bleed's first pulse does not
+/// wake it (damage over time breaks it only past the incapacitate's
+/// `periodic_percent`), its own bleeds' pulses do in time.
 #[test]
-fn bloodless_swoon_holds_one_target_and_its_own_bleed_breaks_it() {
+fn bloodless_swoon_holds_one_target_and_bleeds_break_it_past_their_share() {
     let (control, duration) = control_of("bloodless_swoon");
-    assert_eq!(control, Control::Incapacitate);
+    assert_eq!((control, duration), (Control::Incapacitate, ticks(6_000)));
     let mut arena = duel(2);
     let events = cast_through(&mut arena, 0, "bloodless_swoon", 1);
     assert_eq!(
@@ -830,10 +997,19 @@ fn bloodless_swoon_holds_one_target_and_its_own_bleed_breaks_it() {
     cast_through(&mut arena, 0, "bloodless_swoon", 3);
     assert!(!holds(&arena, 1, "bloodless_swoon"), "one at a time");
     assert!(holds(&arena, 3, "bloodless_swoon"));
-    // Its own Thinned Blood bleeds the swooning enemy awake.
+    // Its own Thinned Blood: the first pulse leaves it asleep; pulses
+    // reaching 5% of its health (the default share) wake it.
     cast(&mut arena, 0, "thinned_blood", 3);
-    let (_, interval, _) = dot("thinned_blood");
+    let (per_tick, interval, _) = dot("thinned_blood");
     idle(&mut arena, interval + 1);
+    assert!(
+        holds(&arena, 3, "bloodless_swoon"),
+        "one pulse does not wake it"
+    );
+    let share = max(&arena, 3) * 5 / 100;
+    let pulses = share.div_ceil(per_tick);
+    assert!(u64::from(pulses) * u64::from(interval) < u64::from(duration));
+    idle(&mut arena, interval * (pulses - 1) + 1);
     assert!(!holds(&arena, 3, "bloodless_swoon"));
 }
 
@@ -927,23 +1103,31 @@ fn congealing_pool_roots_each_enemy_once_a_cast() {
 
 // ---- Defensives & Anti-CC --------------------------------------------------
 
-/// Ichor Carapace: off the global cooldown, much less damage taken, moved
-/// damage included, and health costs paid in Blood (1 per 1%).
+/// Blood Tithe (`ichor_carapace`, was Ichor Carapace): off the global
+/// cooldown, on a cooldown of its own, health costs paid in Blood (1 per
+/// 1%), and no damage reduction (the user's request of 2026-12-21).
 #[test]
-fn ichor_carapace_cuts_damage_and_pays_health_costs_in_blood() {
-    let reduction = percent_of_kind("ichor_carapace", damage_taken);
-    assert!(reduction < 0);
+fn blood_tithe_pays_health_costs_in_blood_and_cuts_no_damage() {
+    assert_eq!(spell("ichor_carapace").spell().name, "Blood Tithe");
+    assert!(
+        effects("ichor_carapace")
+            .iter()
+            .all(|e| damage_taken(e).is_none())
+    );
+    assert!(spell("ichor_carapace").spell().cooldown_ticks > 0);
+    assert!(spell("ichor_carapace").spell().shared_cooldown.0.is_empty());
     let mut arena = duel(1);
     cast(&mut arena, 0, "ichor_carapace", 0);
     assert_eq!(arena.fighters[0].gcd_remaining, 0, "off the GCD");
     let events = cast(&mut arena, 1, "test_strike", 0);
     assert_eq!(
         hits(&events, "test_strike"),
-        [(1, 0, scaled(damage("test_strike"), reduction))]
+        [(1, 0, damage("test_strike"))],
+        "no reduction"
     );
     set_blood(&mut arena, 50);
     let health = arena.fighters[0].health;
-    let cost = spell("leaden_veins").spell().health_cost;
+    let cost = spell("curdle").spell().health_cost;
     let reference = crate::data::CombatData::embedded()
         .rules()
         .summons
@@ -951,10 +1135,10 @@ fn ichor_carapace_cuts_damage_and_pays_health_costs_in_blood() {
     let in_blood = (u64::from(cost) * 100).div_ceil(u64::from(reference)) as u32;
     let fighter = &mut arena.fighters[0];
     fighter.gcd_remaining = 0;
-    fighter.cooldowns[spell("leaden_veins").index()] = 0;
+    fighter.cooldowns[spell("curdle").index()] = 0;
     let events = arena.step(&[ArenaCommand::Cast {
         actor: 0,
-        spell: spell("leaden_veins"),
+        spell: spell("curdle"),
         target: Some(1),
     }]);
     assert_eq!(rejected(&events), None);
@@ -974,6 +1158,48 @@ fn coagulant_skin_cuts_damage_taken() {
         hits(&events, "test_strike"),
         [(1, 0, scaled(damage("test_strike"), reduction))]
     );
+}
+
+/// Coagulant Skin holds two charges (the user's request of 2026-12-21):
+/// two casts back to back, then it waits.
+#[test]
+fn coagulant_skin_has_two_charges() {
+    let skin = spell("coagulant_skin");
+    assert_eq!(skin.spell().charges, 2);
+    let mut arena = duel(1);
+    for _ in 0..2 {
+        assert_eq!(arena.can_cast(0, skin, Some(0)), Ok(()));
+        let events = arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: skin,
+            target: Some(0),
+        }]);
+        assert_eq!(rejected(&events), None, "{events:?}");
+    }
+    assert!(arena.can_cast(0, skin, Some(0)).is_err(), "both spent");
+}
+
+/// Crowd control costs Blood only, never health (the user's request of
+/// 2026-12-21): every ability that lays a control or a slow.
+#[test]
+fn crowd_control_costs_blood_and_no_health() {
+    for key in [
+        "heartseize",
+        "bloodless_swoon",
+        "vertigo_bloom",
+        "leaden_veins",
+        "congealing_pool",
+    ] {
+        let def = spell(key).spell();
+        assert_eq!(def.health_cost, 0, "{key}");
+        assert!(blood_cost(key) > 0, "{key}");
+    }
+    let mut arena = duel(1);
+    set_blood(&mut arena, 50);
+    let health = arena.fighters[0].health;
+    cast(&mut arena, 0, "leaden_veins", 1);
+    assert_eq!(arena.fighters[0].health, health, "no health paid");
+    assert_eq!(blood(&arena), 50 - blood_cost("leaden_veins"));
 }
 
 /// Reclaim the Spilled: an instant self-heal for Blood.
@@ -1143,7 +1369,9 @@ fn exchanged_hearts_swaps_health_for_capped_blood_and_shares_a_cooldown() {
 fn break_free_closes_the_kit() {
     let kit = class_kit(BLOODBINDER);
     assert_eq!(kit.spells.last(), Some(&spell("break_free")));
-    assert_eq!(kit.spells.len(), 24);
+    // 23 abilities, Arterial Surge's hidden proc (2026-12-21) and Break
+    // Free.
+    assert_eq!(kit.spells.len(), 25);
 }
 
 /// The kit's two schools (decision 3, proposed): an interrupt on Red
@@ -1171,4 +1399,18 @@ fn an_interrupt_locks_only_half_the_kit() {
         let target = if key == "coagulant_skin" { 0 } else { 1 };
         assert_eq!(arena.can_cast(0, spell(key), Some(target)), Ok(()), "{key}");
     }
+}
+
+/// Curdle, the interrupt, costs nothing: no health, no Blood, off the
+/// global cooldown (every interrupt, the user's request of 2026-12-21).
+#[test]
+fn curdle_costs_nothing() {
+    let curdle = spell("curdle").spell();
+    assert_eq!(curdle.health_cost, 0);
+    assert!(curdle.resource_costs.is_empty());
+    let mut arena = duel(1);
+    let (health, blood_before) = (arena.fighters[0].health, blood(&arena));
+    cast(&mut arena, 0, "curdle", 1);
+    assert_eq!(arena.fighters[0].health, health);
+    assert!(blood(&arena) <= blood_before);
 }

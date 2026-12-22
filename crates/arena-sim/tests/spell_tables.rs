@@ -252,17 +252,23 @@ fn standing_field(standing: arena_sim::forced::Standing) -> &'static str {
     }
 }
 
-/// When damage breaks a control (ADR 0118), as the tooltip reads it.
-fn breaks(breaks: arena_sim::spells::Breaks) -> String {
+/// When damage breaks a control (ADR 0118), as the tooltip reads it, with
+/// the share damage over time must reach (`periodicPercent`, the user's
+/// decision 2026-12-21) when it has one.
+fn breaks(rules: arena_sim::spells::ControlRules) -> String {
     use arena_sim::spells::Breaks;
-    match breaks {
+    let periodic = match (rules.breaks, rules.periodic_percent) {
+        (Breaks::Never, _) | (_, 0) => String::new(),
+        (_, share) => format!(", periodicPercent: {share}"),
+    };
+    match rules.breaks {
         Breaks::Never => "{ type: \"Never\" }".to_owned(),
-        Breaks::AnyDamage => "{ type: \"AnyDamage\" }".to_owned(),
+        Breaks::AnyDamage => format!("{{ type: \"AnyDamage\"{periodic} }}"),
         Breaks::Threshold {
             percent,
             grace_ticks,
         } => format!(
-            "{{ type: \"Threshold\", percent: {percent}, graceMs: {} }}",
+            "{{ type: \"Threshold\", percent: {percent}, graceMs: {}{periodic} }}",
             u64::from(grace_ticks) * 1_000 / arena_sim::TICKS_PER_SECOND
         ),
     }
@@ -320,13 +326,7 @@ fn effect_fields(effect: &EffectData) -> String {
         } => format!(
             "{{ type: \"ApplyCC\", category: \"{category:?}\", durationMs: {duration_ms}{}, breaks: {}, dr: \"{:?}\" }}",
             if after_move { ", afterMove: true" } else { "" },
-            breaks(
-                CombatData::embedded()
-                    .rules()
-                    .controls
-                    .resolve(effect)
-                    .breaks
-            ),
+            breaks(CombatData::embedded().rules().controls.resolve(effect)),
             // Its diminishing returns kind, from the rules (ADR 0098).
             CombatData::embedded()
                 .rules()
@@ -1696,11 +1696,18 @@ export type DamageCategory =
   | \"Arcane\"
   | \"Water\";
 /** When damage breaks a control (ADR 0118): never, on any blow, or once the
- * unit has taken `percent` of its health after the first `graceMs`. */
+ * unit has taken `percent` of its health after the first `graceMs`. With
+ * `periodicPercent`, damage over time breaks it only once it has struck that
+ * share of the unit's health (the user's decision 2026-12-21). */
 export type ControlBreaks =
   | {{ readonly type: \"Never\" }}
-  | {{ readonly type: \"AnyDamage\" }}
-  | {{ readonly type: \"Threshold\"; readonly percent: number; readonly graceMs: number }};
+  | {{ readonly type: \"AnyDamage\"; readonly periodicPercent?: number }}
+  | {{
+      readonly type: \"Threshold\";
+      readonly percent: number;
+      readonly graceMs: number;
+      readonly periodicPercent?: number;
+    }};
 export type ControlKind = \"Stun\" | \"Incapacitate\" | \"Fear\" | \"Silence\" | \"Root\" | \"Disarm\";
 /** A diminishing returns kind (ADR 0098): controls of one kind share a
  * counter; \"Displacement\" is knockbacks, pulls and enemy teleports. */
@@ -1901,7 +1908,8 @@ export type SpellEffectData = (
         | \"OnControlLanded\"
         | \"OnInterrupt\"
         | \"OnPetHit\"
-        | \"OnExpire\";
+        | \"OnExpire\"
+        | \"OnBeat\";
       readonly durationMs?: number;
       /** Who its effects reach (absent: its bearer). */
       readonly to?: \"Other\" | \"LowestHealthAlly\" | \"LowestHealthAllyNotSelf\";

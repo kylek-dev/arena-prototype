@@ -247,7 +247,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 55;
+export const PROTOCOL_VERSION = 57;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -374,7 +374,7 @@ export function encodeRestyle(ticketHex: string): Uint8Array | null {
   return new Uint8Array([5, ...varint(ticket.length), ...ticket]);
 }
 
-/** `ClientMessage::SetStats { stats }` (variant 6, protocol 52, ADR 0168):
+/** `ClientMessage::SetStats { stats }` (variant 6, protocol 54, ADR 0168):
  * the build's three bytes. A hub world plays it at once; a match ignores
  * it. `null` for a build the rules do not allow. */
 export function encodeSetStats(build: StatBuild): Uint8Array | null {

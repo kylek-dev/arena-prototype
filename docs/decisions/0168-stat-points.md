@@ -29,7 +29,7 @@ Date: 2026-12-21. **Status: requested by the user** ("configurable stats where I
 | Page, `web/src/generated/spells.js` | `STAT_RULES` |
 
 - **Matches and hub worlds roll from a secret random seed.** The server had never set one, so every match rolled from 0 and a modified client could have foretold each critical strike. Random dispel picks use the same seed, so they vary between matches now too.
-- **Deploying.** The protocol (53) and the signed tickets changed, so the page, the front door and the world server go out together.
+- **Deploying.** The protocol (55) and the signed tickets changed, so the page, the front door and the world server go out together.
 
 ## First balance reading
 

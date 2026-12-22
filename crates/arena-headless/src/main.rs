@@ -1033,7 +1033,7 @@ fn run_bloodbinder() -> Result<(), String> {
     }
     bloodbinder::check(&report)?;
     println!(
-        "Vein Hook {}; Kinbond part {}; Thinned Blood {}; Leaden Veins {}; Clotting Ward {}; Vital Offering {:?}; Crimson Font {:?}; shouldered {}; Communion shared {}; Red Wellspring {}; Exchanged Hearts {:?}; curdled {}; Heartseize {} ticks; swooned {}; Vertigo Bloom {}; Congealing Pool {}; Bursting Vessels {}; Coagulant Skin {}; Ichor Carapace {}; Reclaim {}; Quickened Pulse {}; Threadwalk {} mm; Opened Artery {}; Blood from health {}; died {:?}; hash {:016x}",
+        "Vein Hook {}; Kinbond part {}; Thinned Blood {}; Leaden Veins {}; Clotting Ward {}; Vital Offering {:?}; Crimson Font {:?}; shouldered {}; Communion shared {}; Red Wellspring {}; Exchanged Hearts {:?}; curdled {}; Heartseize {} ticks; swooned {}; Vertigo Bloom {}; Congealing Pool {}; Bursting Vessels {}; Coagulant Skin {}; Blood Tithe {}; Reclaim {}; Quickened Pulse {}; Threadwalk {} mm; Opened Artery {}; Blood from health {}; died {:?}; hash {:016x}",
         report.hook,
         report.bonded,
         report.thinned,

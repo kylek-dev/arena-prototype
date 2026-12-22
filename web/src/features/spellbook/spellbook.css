@@ -1,0 +1,13 @@
+/* A spell no action bar slot holds, directly or in a rite: a soft accent
+ * ring and glow so the player sees what is left to place. */
+.spellbook-icon[data-unplaced="true"] {
+  border-color: var(--accent-9);
+  box-shadow:
+    0 0 0 1px var(--accent-9),
+    0 0 10px 1px var(--accent-a8);
+}
+.spellbook-icon[data-unplaced="true"]:hover {
+  box-shadow:
+    0 0 0 1px var(--accent-10),
+    0 0 14px 2px var(--accent-a9);
+}

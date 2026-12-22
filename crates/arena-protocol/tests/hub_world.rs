@@ -105,7 +105,8 @@ fn world_snapshots_stay_small() {
 
 #[test]
 fn inconsistent_world_snapshots_are_refused() {
-    let (mut arena, players) = world(3);
+    // Four players beside the nine posts: an odd roster.
+    let (mut arena, players) = world(4);
     arena.leave(players[2]).unwrap();
     let good = snapshot(&arena);
     assert!(decode(good.clone()).is_ok());

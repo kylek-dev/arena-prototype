@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   MAX_CHAT_CHARS,
   chatErrorText,
@@ -20,8 +20,8 @@ import { handleName } from "../../domain/handles";
 import type { Queue } from "../../runtime/matchmaking";
 import { chatFocusRequest, chatShown, requestChat } from "../../state/chat";
 import { updateConfig, useConfigSelector } from "../../state/config";
-import { anchorAt, besideLauncher } from "../../domain/layout/model";
-import { CHAT_SIZE, clampChatSize, type ChatSize } from "../../domain/preferences/schema";
+import { anchorAt } from "../../domain/layout/model";
+import { clampChatSize, type ChatSize } from "../../domain/preferences/schema";
 import { matchQueue } from "../../state/network";
 import { engine, interaction } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
@@ -514,121 +514,16 @@ function Box({
   );
 }
 
-/** The launcher's place and the action bar's left edge, measured on screen
- * (frames are positioned by fractions, so only the DOM knows where the
- * launcher really is); `null` when not attached, nothing is measurable or
- * there is no room beside the launcher. Watches the launcher and the bars
- * themselves (size and style), so the chat follows them as they move. */
-function useBesideLauncher(
-  attached: boolean,
-  /** The player's height, or `null` to match the launcher's. */
-  chosenHeight: number | null,
-  scale: number,
-  watch: readonly unknown[],
-) {
-  const [at, setAt] = useState<(ReturnType<typeof besideLauncher> & { height: number }) | null>(
-    null,
-  );
-  useLayoutEffect(() => {
-    if (!attached) {
-      setAt(null);
-      return;
-    }
-    let frame = 0;
-    const measure = () => {
-      const placed = document.querySelector(".launcher")?.closest(".placed");
-      const rect = placed?.getBoundingClientRect();
-      if (!rect || !rect.width) {
-        setAt(null);
-        return;
-      }
-      // As tall as the launcher (the micro menu) unless the player chose.
-      const height = clampChatSize({
-        width: CHAT_SIZE.min.width,
-        height: chosenHeight ?? rect.height / scale,
-      }).height;
-      // Only bars level with the chat (whose bottom meets the launcher's).
-      const top = rect.bottom - height * scale;
-      const lefts = [...document.querySelectorAll(".action-bar")]
-        .map((bar) => (bar.closest(".placed") ?? bar).getBoundingClientRect())
-        .filter(
-          (bar) => bar.width && bar.left > rect.right && bar.top < rect.bottom && bar.bottom > top,
-        )
-        .map((bar) => bar.left);
-      const spot = besideLauncher(
-        rect,
-        lefts.length ? Math.min(...lefts) : null,
-        height,
-        scale,
-        innerWidth,
-        CHAT_SIZE.min.width,
-      );
-      const next = spot && { ...spot, height };
-      setAt((before) =>
-        before === next ||
-        (before &&
-          next &&
-          before.left === next.left &&
-          before.top === next.top &&
-          before.width === next.width &&
-          before.height === next.height)
-          ? before
-          : next,
-      );
-    };
-    const soon = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    };
-    const targets = () =>
-      [document.querySelector(".launcher"), ...document.querySelectorAll(".action-bar")].flatMap(
-        (element) => {
-          const placed = element?.closest(".placed") ?? element;
-          return placed ? [placed] : [];
-        },
-      );
-    const sizes = new ResizeObserver(soon);
-    const moves = new MutationObserver(soon);
-    for (const target of targets()) {
-      sizes.observe(target);
-      moves.observe(target, { attributes: true, attributeFilter: ["style"] });
-    }
-    measure();
-    soon();
-    addEventListener("resize", soon);
-    return () => {
-      cancelAnimationFrame(frame);
-      sizes.disconnect();
-      moves.disconnect();
-      removeEventListener("resize", soon);
-    };
-  }, [attached, chosenHeight, scale, ...watch]);
-  return at;
-}
-
 /** The movable chat box (planning/issues/chat.md): channel tabs with unread
  * markers, the door's messages and refusals, whispers, and ignoring from a
- * name. Enter opens it; while typing, keys go to it, not to combat. Placed
- * with the layout editor, beside the launcher by default. */
+ * name. Enter opens it; while typing, keys go to it, not to combat. Its own
+ * frame, placed with the layout editor (bottom left by default), independent
+ * of the launcher. */
 export function ChatBox() {
   const queue = useStore(matchQueue, (q) => q);
   const editing = useStore(interaction, (s) => s.layout);
   const saved = useConfigSelector((c) => c.frames.chat);
   const savedSize = useConfigSelector((c) => c.chatSize);
-  const attached = useConfigSelector((c) => c.chatAttached);
-  const custom = useConfigSelector((c) => c.chatSizeCustom);
-  const heightCustom = useConfigSelector((c) => c.chatHeightCustom);
-  const launcher = useConfigSelector((c) => c.frames.launcher);
-  // The box is drawn at its own scale times the interface scale.
-  const zoom = useConfigSelector((c) => c.uiScale);
-  const drawn = { ...saved, scale: saved.scale * zoom };
-  const bars = useConfigSelector((c) => c.bars);
-  // Attached: measured beside the launcher (bottoms aligned), as wide as
-  // the space up to the action bar unless the player sized it.
-  const beside = useBesideLauncher(attached, heightCustom ? savedSize.height : null, drawn.scale, [
-    launcher,
-    bars,
-  ]);
   // While the grip is dragged: the size, and the layout keeping the box's
   // top-left corner where it was; saved once, on release.
   const [draft, setDraft] = useState<ChatDraft | null>(null);
@@ -636,14 +531,7 @@ export function ChatBox() {
   useEffect(() => {
     if (editing) setDraft(null);
   }, [editing]);
-  const size =
-    draft?.size ??
-    (beside
-      ? clampChatSize({
-          width: !custom && beside.width !== null ? beside.width : savedSize.width,
-          height: beside.height,
-        })
-      : savedSize);
+  const size = draft?.size ?? savedSize;
   const keep = (next: ChatDraft) =>
     anchorAt(
       { ...saved, scale: next.scale },
@@ -652,20 +540,7 @@ export function ChatBox() {
       { width: innerWidth - 24, height: innerHeight - 24 },
       next.size,
     );
-  const value = draft
-    ? { ...keep(draft), scale: saved.scale }
-    : beside
-      ? {
-          ...anchorAt(
-            drawn,
-            beside.left,
-            beside.top,
-            { width: innerWidth - 24, height: innerHeight - 24 },
-            size,
-          ),
-          scale: saved.scale,
-        }
-      : saved;
+  const value = draft ? { ...keep(draft), scale: saved.scale } : saved;
   const shown = !!queue && (saved.visible || editing);
   useEffect(() => {
     chatShown.set(shown && saved.visible);
@@ -677,16 +552,7 @@ export function ChatBox() {
     <Placed
       id="chat"
       value={value}
-      // Moving the box detaches it from the launcher, keeping the width
-      // it showed.
-      onChange={(next) =>
-        updateConfig((c) => ({
-          ...c,
-          chatAttached: false,
-          chatSize: size,
-          frames: { ...c.frames, chat: next },
-        }))
-      }
+      onChange={(next) => updateConfig((c) => ({ ...c, frames: { ...c.frames, chat: next } }))}
     >
       <Box
         queue={queue}
@@ -696,19 +562,14 @@ export function ChatBox() {
           draft: setDraft,
           commit: (next) => {
             setDraft(null);
-            // A resize keeps the player's size; an attached box stays
-            // attached (its bottom-left corner follows the launcher).
+            // A resize keeps the player's size, the box's top-left corner
+            // where it was.
             updateConfig((c) => ({
               ...c,
               chatSize: next.size,
-              // A changed width or height is the player's own; until then
-              // the box fills the space and matches the launcher's height.
               chatSizeCustom: c.chatSizeCustom || next.size.width !== size.width,
-              // (a few pixels of drift on a sideways drag are not a height)
               chatHeightCustom: c.chatHeightCustom || Math.abs(next.size.height - size.height) >= 4,
-              frames: c.chatAttached
-                ? c.frames
-                : { ...c.frames, chat: { ...keep(next), scale: c.frames.chat.scale } },
+              frames: { ...c.frames, chat: { ...keep(next), scale: c.frames.chat.scale } },
             }));
           },
         }}

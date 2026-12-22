@@ -247,17 +247,24 @@ use serde::{Deserialize, Serialize};
 ///     matches), `ClientMessage::Restyle` (variant 5, a fresh hub ticket
 ///     whose cosmetics a hub world relays at once), and larger limits:
 ///     `MAX_TICKET` 1,280 bytes and `MAX_CLIENT_FRAME` 2 KiB.
-/// 52: stat points (ADR 0168): `Hello.stats` (an `Option<WireStats>`,
+/// 52: a tank dummy in hub worlds (the user's request of 2026-12-21):
+///     `WireOccupant::TankDummy` after `HealingDummy`, a training enemy
+///     that swings at the nearest enemy in its reach.
+/// 53: `AuraRemoved` may be `Consumed` for an ability modifier a cast
+///     spends (`consume`, the user's request of 2026-12-21: Arterial
+///     Surge's Vein Hook); the layout is the same, but an older decoder
+///     refuses it.
+/// 54: stat points (ADR 0168): `Hello.stats` (an `Option<WireStats>`,
 ///     last), `ClientMessage::SetStats` (variant 6), which a hub world
 ///     applies and a match ignores, and `FighterState.stats` (after
 ///     `anchors`; delta mask bit 25).
-/// 53: `Hit.critical` and `Healed.critical` (a `bool`, last): the blow or
+/// 55: `Hit.critical` and `Healed.critical` (a `bool`, last): the blow or
 ///     heal struck critically (ADR 0168), for the combat log.
-/// 54: Ruin (ADR 0165): a fourth byte, last, in every `WireStats`
+/// 56: Ruin (ADR 0165): a fourth byte, last, in every `WireStats`
 ///     (`Hello.stats`, `SetStats`, `FighterState.stats`) and signed build.
-/// 55: `WireRejection::NotFacing` and `WireInterruptReason::NotFacing`,
+/// 57: `WireRejection::NotFacing` and `WireInterruptReason::NotFacing`,
 ///     each last (ADR 0167).
-pub const PROTOCOL_VERSION: u16 = 55;
+pub const PROTOCOL_VERSION: u16 = 57;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -594,15 +601,39 @@ pub const PROTOCOL_VERSION: u16 = 55;
 ///    in its own stealth ends it once it has lasted the toggle's
 ///    `after_ms` (refused `Cooldown` sooner), then waits the toggle's
 ///    cooldown instead of its own.
-/// 60: stat points (ADR 0168) quicken casts and the global cooldown, strike
+/// 60: a hub world has a tank dummy (the user's request of 2026-12-21): a
+///    training enemy in the middle of the training yard that, every
+///    `hub.tank_dummy_swing_ms` of the world's clock, strikes the nearest
+///    enemy within `hub.tank_dummy_reach_mm` for `hub.tank_dummy_damage`
+///    Physical damage.
+/// 61: the Bloodbinder retuned (the user's requests of 2026-12-21): Ichor
+///    Carapace is Blood Tithe, with no damage reduction; Coagulant Skin has
+///    two charges; Vertigo Bloom and Leaden Veins cost Blood, not health;
+///    Vein Hook deals 40% more and Arterial Surge (an `OnBeat` proc, every
+///    10 s of the world's clock) readies one instant Vein Hook healing three times
+///    as much, spent by that cast (a `consume` modifier, which a proc may
+///    now fire; leech up to 300%); and a healing dummy's reset keeps the
+///    bonds on it. Then Crimson Font heals its caster (`heals_caster`),
+///    Clotting Ward may shield it, Opened Artery heals 15,750 for 5,400
+///    health, Bloodless Swoon lasts 6 s; and damage over time breaks an
+///    incapacitate, fear or root only past the category's
+///    `periodic_percent` of health (5%, 5%, 8%; ADR 0118 amended).
+/// 62: a `consume` modifier landing while a timed cast of its ability is
+///    under way neither empowers that cast nor is spent by it (the user's
+///    report of 2026-12-21: an Arterial Surge mid-Vein Hook).
+/// 63: every interrupt costs nothing and is off the global cooldown (the
+///    user's request of 2026-12-21): Curdle no longer costs health, Severed
+///    Word no Energy, Throat Needle and Quell no Mana; the data refuses an
+///    interrupt with a cost or on the global cooldown.
+/// 64: stat points (ADR 0168) quicken casts and the global cooldown, strike
 ///     critically and lessen damage taken; a fighter without points plays
 ///     as before.
-/// 61: direct heals strike critically too (ADR 0168).
-/// 62: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
-/// 63: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
-/// 64: melee reach is 3 m, and swings and melee abilities need their enemy
+/// 65: direct heals strike critically too (ADR 0168).
+/// 66: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
+/// 67: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
+/// 68: melee reach is 3 m, and swings and melee abilities need their enemy
 ///     in front of the fighter (ADR 0167).
-pub const RULES_VERSION: u32 = 64;
+pub const RULES_VERSION: u32 = 68;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -762,7 +793,7 @@ pub enum ClientMessage {
     Restyle {
         ticket: Vec<u8>,
     },
-    /// The build this player changed to (protocol 52, ADR 0168): a hub
+    /// The build this player changed to (protocol 54, ADR 0168): a hub
     /// world applies it; a match ignores it.
     SetStats {
         stats: WireStats,
@@ -1410,7 +1441,7 @@ pub struct Snapshot {
 }
 
 /// Who holds a hub world slot. `Summon` and `HealingDummy` since protocol
-/// 45 (ADR 0110 and ADR 0075 amended, 2026-12-15).
+/// 45 (ADR 0110 and ADR 0075 amended, 2026-12-15); `TankDummy` since 52.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireOccupant {
     Vacant,
@@ -1418,6 +1449,7 @@ pub enum WireOccupant {
     TrainingEnemy,
     Summon,
     HealingDummy,
+    TankDummy,
 }
 impl From<Occupant> for WireOccupant {
     fn from(occupant: Occupant) -> Self {
@@ -1427,6 +1459,7 @@ impl From<Occupant> for WireOccupant {
             Occupant::TrainingEnemy => Self::TrainingEnemy,
             Occupant::Summon => Self::Summon,
             Occupant::HealingDummy => Self::HealingDummy,
+            Occupant::TankDummy => Self::TankDummy,
         }
     }
 }
@@ -1438,6 +1471,7 @@ impl From<WireOccupant> for Occupant {
             WireOccupant::TrainingEnemy => Self::TrainingEnemy,
             WireOccupant::Summon => Self::Summon,
             WireOccupant::HealingDummy => Self::HealingDummy,
+            WireOccupant::TankDummy => Self::TankDummy,
         }
     }
 }
@@ -1732,7 +1766,7 @@ impl<'de> Deserialize<'de> for WireClass {
 }
 
 /// A build on the wire (ADR 0168): cast speed, critical strike, defense
-/// and Ruin (protocol 54) points, one byte each. Decoding refuses one over the budget.
+/// and Ruin (protocol 56) points, one byte each. Decoding refuses one over the budget.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WireStats(pub StatPoints);
 
@@ -2468,7 +2502,7 @@ pub struct FighterState {
     /// The fighter's ground anchors (ADR 0117, protocol 38), sent to
     /// everyone, its hidden form included.
     pub anchors: WireAnchors,
-    /// The player's stat points (ADR 0168, protocol 52), sent to everyone.
+    /// The player's stat points (ADR 0168, protocol 54), sent to everyone.
     pub stats: WireStats,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
@@ -2785,7 +2819,7 @@ pub enum WireInterruptReason {
     /// The target became an untargetable enemy (ADR 0104).
     Untargetable,
     /// The caster turned its back on a melee cast's target (ADR 0167,
-    /// protocol 55).
+    /// protocol 57).
     NotFacing,
 }
 impl From<WireInterruptReason> for InterruptReason {
@@ -3999,12 +4033,20 @@ impl WireEvent {
                         }
                         // ... or a consume takes it (ADR 0116), in a
                         // branch or a channel's completion too.
-                        WireAuraRemoval::Consumed => SpellId::all().iter().any(|other| {
-                            other.spell().leaves().into_iter().any(|effect| {
-                                matches!(effect, SpellEffect::ConsumeAura { spell: of, .. }
-                                    if WireSpell::from(*of) == spell)
+                        WireAuraRemoval::Consumed => {
+                            SpellId::all().iter().any(|other| {
+                                other.spell().leaves().into_iter().any(|effect| {
+                                    matches!(effect, SpellEffect::ConsumeAura { spell: of, .. }
+                                        if WireSpell::from(*of) == spell)
+                                })
                             })
-                        }),
+                            // ... or a cast spends a `consume` modifier
+                            // (protocol 53).
+                            || matches!(
+                                SpellId::from(spell).spell().leaves().get(usize::from(effect)),
+                                Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.consume
+                            )
+                        }
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }
             }
@@ -4476,7 +4518,7 @@ pub enum WireRejection {
     /// protocol 42).
     NoSwings,
     /// A melee blow at an enemy the fighter does not face (ADR 0167,
-    /// protocol 55).
+    /// protocol 57).
     NotFacing,
 }
 impl From<WireRejection> for Rejection {

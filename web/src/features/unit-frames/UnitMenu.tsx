@@ -212,9 +212,13 @@ export function UnitMenu() {
           { label: "Challenge to a 1v1", ...challenge() },
         ]),
     ...(guideClass ? [{ label: "Class guide", run: () => openClassGuide(guideClass) }] : []),
-    slot
-      ? { label: "Focus", run: () => interactUnit(slot.tag, "focus") }
-      : { label: "Focus", why: "This party member is not in this match." },
+    // A unit already focused offers to clear it (the user's request of
+    // 2026-12-21).
+    slot && unit && unit.id === focused
+      ? { label: "Clear focus", run: () => focus.set(null) }
+      : slot
+        ? { label: "Focus", run: () => interactUnit(slot.tag, "focus") }
+        : { label: "Focus", why: "This party member is not in this match." },
     // Leaving, from one's own frame.
     ...(queue && inParty && self
       ? [

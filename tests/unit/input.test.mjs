@@ -330,8 +330,8 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   move(input, 2, 10, 5);
   // The attack input is field 2 alone: the engine resolves it by class
   // (ADR 0125), so no cast code rides with it.
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1]);
-  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]);
 });
 
 test('requestCancelAura sends the buff\'s cast code in field 25 once, and cancel clears it (ADR 0146)', () => {
@@ -425,9 +425,9 @@ test('sends the chosen class for practice in field 24 on every frame (ADR 0128)'
   }
 });
 
-test('sends the stat points for practice in fields 26 to 29 on every frame (ADR 0168)', () => {
+test('sends the stat points for practice in fields 27 to 30 on every frame (ADR 0168)', () => {
   const input = new InputState();
-  const sent = () => input.readInput().slice(26);
+  const sent = () => input.readInput().slice(27);
   assert.deepEqual(sent(), [-1, -1, -1, -1], 'none until chosen');
   input.setPracticeStats({ castSpeed: 0, crit: 12, defense: 13, ruin: 5 });
   assert.deepEqual(sent(), [0, 12, 13, 5]);

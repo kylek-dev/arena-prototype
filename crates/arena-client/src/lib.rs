@@ -157,6 +157,9 @@ struct Practice {
     /// once (see [`Practice::drop_fallen_target`]).
     target_seen: Option<(usize, bool)>,
     cast: Option<SpellId>,
+    /// The unit `cast` goes at instead of the selection (input field 26,
+    /// rites): a rite names it, and the selection stays as it is.
+    cast_target: Option<usize>,
     /// The attack input of a class with a weapon (ADR 0125): engage the
     /// selected enemy on the next tick (a caster's attack input is a
     /// `cast` of its basic spell).
@@ -270,6 +273,7 @@ impl Practice {
             selected: None,
             target_seen: None,
             cast: None,
+            cast_target: None,
             attack: false,
             cast_at: None,
             aim: aiming::Aim::default(),
@@ -504,6 +508,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .init_resource::<hub::HealingShades>()
+        .init_resource::<hub::TankShades>()
         .add_plugins(plugins)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
@@ -1016,6 +1021,7 @@ fn read_controls(
         }
         practice.selected = None;
         practice.cast = None;
+        practice.cast_target = None;
         practice.attack = false;
         practice.cast_at = None;
         practice.aim.end();
@@ -1168,7 +1174,12 @@ fn update_aim(
     };
     if let Some(spell) = input.cast.or(basic) {
         match practice.aim.press(spell, input.ground_at_cursor) {
-            aiming::Press::Cast(spell) => practice.cast = Some(spell),
+            aiming::Press::Cast(spell) => {
+                practice.cast = Some(spell);
+                // Only the page's own cast names a unit (rites); the
+                // attack input's basic spell aims as usual.
+                practice.cast_target = input.cast_target.filter(|_| input.cast == Some(spell));
+            }
             aiming::Press::AtCursor(spell) => {
                 let point = hover.and_then(&floor_at);
                 cast_at_point(practice, spell, point);
@@ -1189,6 +1200,7 @@ fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position
         Some(point) => {
             practice.aim_confirmed = practice.aim.end();
             practice.cast = None;
+            practice.cast_target = None;
             practice.cast_at = Some((spell, point));
         }
         None => practice.feedback = NO_POINT_FEEDBACK,
@@ -1264,6 +1276,29 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
     practice.movement = Vec2::new(movement.x, movement.z);
 }
 
+/// The snapshot's tick and frame count, and the player's object up to its
+/// `"resources"` key: the local player (actor 0), with `inCombat` from
+/// the rules' combat timer (ADR 0112) for the page's rites.
+fn write_player_head_json(json: &mut String, arena: &Arena, frames: u32) {
+    use std::fmt::Write;
+    let player = &arena.fighters()[0];
+    let _ = write!(
+        json,
+        r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"inCombat":{},"resources":"#,
+        arena.tick(),
+        frames,
+        player.class.index(),
+        player.position.x,
+        player.position.z,
+        player.health,
+        primary_resource(player),
+        player.gcd_remaining,
+        player.lockouts.longest(),
+        lockout_school_json(player),
+        player.tempo.in_combat(),
+    );
+}
+
 fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -> Option<usize> {
     // A spell at the bond partner (ADR 0113) goes where the rules aim it,
     // whoever is selected.
@@ -1305,6 +1340,34 @@ fn resolve_cast_target(arena: &Arena, spell: SpellId, selected: Option<usize>) -
     }
 }
 
+/// Where a cast that names `actor` goes (input field 26, rites), the
+/// selection left alone: a spell at the bond partner, a self-only spell
+/// and a ground spell are aimed as [`resolve_cast_target`] aims them (the
+/// rules aim the first two; a ground spell is cast at a point), every
+/// other spell at exactly `actor`, whatever its side: the rules refuse a
+/// wrong one and the refusal is reported.
+fn resolve_explicit_target(arena: &Arena, spell: SpellId, actor: usize) -> Option<usize> {
+    let definition = spell.definition();
+    if definition.bond_partner
+        || matches!(
+            definition.target,
+            SpellTarget::SelfTarget | SpellTarget::NoTarget | SpellTarget::Ground
+        )
+    {
+        return resolve_cast_target(arena, spell, None);
+    }
+    Some(actor)
+}
+
+/// The unit this tick's cast press goes at: the one it names (rites), or
+/// as the selection aims it.
+fn cast_press_target(practice: &Practice, spell: SpellId, named: Option<usize>) -> Option<usize> {
+    match named {
+        Some(actor) => resolve_explicit_target(&practice.arena, spell, actor),
+        None => resolve_cast_target(&practice.arena, spell, practice.selected),
+    }
+}
+
 fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
     let now = net.now;
     if let Some(session) = net.session.as_mut() {
@@ -1315,8 +1378,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
         if let Some(attack) = take_attack(&mut practice) {
             action = Some(attack);
         }
+        let named = practice.cast_target.take();
         if let Some(spell) = std::mem::take(&mut practice.cast) {
-            if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
+            if let Some(target) = cast_press_target(&practice, spell, named) {
                 action = Some(CastAction::Cast {
                     spell,
                     target: Some(target),
@@ -1368,8 +1432,9 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
     if let Some(attack) = take_attack(&mut practice) {
         input.action = Some(attack);
     }
+    let named = practice.cast_target.take();
     if let Some(spell) = std::mem::take(&mut practice.cast) {
-        if let Some(target) = resolve_cast_target(&practice.arena, spell, practice.selected) {
+        if let Some(target) = cast_press_target(&practice, spell, named) {
             input.action = Some(CastAction::Cast {
                 spell,
                 target: Some(target),
@@ -2579,6 +2644,9 @@ fn publish(
         write_resources_json(&mut json, fighter);
         json.push_str(r#","cast":"#);
         write_active_cast_json(&mut json, fighter.active_cast);
+        write_cast_target_json(&mut json, fighter.active_cast);
+        json.push_str(r#","dr":"#);
+        write_dr_json(&mut json, &fighter.diminishing, rate);
         json.push_str(r#","auras":"#);
         write_auras_json(&mut json, &fighter.auras, &tags);
         // Network matches say whether each player is attached.
@@ -2599,6 +2667,16 @@ fn publish(
         {
             json.push_str(r#","healingDummy":true"#);
         }
+        // A hub world's tank dummy (the user's request of 2026-12-21): a
+        // training enemy that hits back, named apart from the others.
+        if practice
+            .arena
+            .slots()
+            .get(actor)
+            .is_some_and(|slot| slot.occupant == arena_sim::arena::Occupant::TankDummy)
+        {
+            json.push_str(r#","tankDummy":true"#);
+        }
         // Stealth (ADR 0112): a unit hidden from this player (no plate, no
         // place: its frame shows it unseen), and a stealthed one it sees.
         if practice.hidden(actor) {
@@ -2611,20 +2689,7 @@ fn publish(
     json.push(']');
     // A hub world's pets too (ADR 0110 amended, 2026-12-15).
     write_summons_json(&mut json, &practice.arena, &tags);
-    let _ = write!(
-        json,
-        r#","tick":{},"frames":{},"player":{{"class":{},"x":{},"z":{},"health":{},"resource":{},"gcdRemaining":{},"lockoutRemaining":{},"lockoutSchool":{},"resources":"#,
-        practice.arena.tick(),
-        practice.frames,
-        player.class.index(),
-        player.position.x,
-        player.position.z,
-        player.health,
-        primary_resource(player),
-        player.gcd_remaining,
-        player.lockouts.longest(),
-        lockout_school_json(player),
-    );
+    write_player_head_json(&mut json, &practice.arena, practice.frames);
     write_resources_json(&mut json, player);
     json.push_str(r#","cast":"#);
     write_active_cast_json(&mut json, player.active_cast);
@@ -2931,6 +2996,19 @@ fn effective_cooldown(
     }
 }
 
+/// The ticks until the next charge of `spell` comes back and one charge's
+/// cooldown (ADR 0114), while any is still coming back; `None` for a spell
+/// without charges or with all of them held.
+fn recharge_ticks(player: &Combatant, spell: SpellId) -> Option<(u32, u32)> {
+    let def = player.spell(spell);
+    let per = spell.spell().cooldown_ticks.max(1);
+    let debt = player.cooldowns_owed(spell);
+    (def.charges > 0 && debt > 0).then(|| match debt % per {
+        0 => (per, per),
+        next => (next, per),
+    })
+}
+
 /// Server ticks per second on this client's clock, to a tenth, for every
 /// timer the page shows (cooldowns, auras, casts, the round clock): the
 /// measured rate in a network session, otherwise the rules rate. A server
@@ -3013,6 +3091,11 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         let modified = arena_sim::procs::modifiers_of(&player.auras, spell)
             .next()
             .is_some();
+        // A proc ready to spend (the user's request of 2026-12-21): a
+        // modifier its next cast uses up (`consume`, the only kind a proc
+        // may give, ADR 0114 amended), so the slot glows.
+        let proc_ready =
+            arena_sim::procs::modifiers_of(&player.auras, spell).any(|modify| modify.consume);
         let cost: u32 = def.resource_costs.iter().map(|cost| cost.amount).sum();
         // Free at the target it would go to (ADR 0114), as the rules say.
         let free = !spell.targets_ground()
@@ -3062,15 +3145,27 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
         // Charges held (ADR 0114), and a modifier at work, only when so.
         json.pop();
         if def.charges > 0 {
-            let _ = write!(
-                json,
-                r#","charges":{},"maxCharges":{}"#,
-                player.charges(spell),
-                def.charges
-            );
+            let held = player.charges(spell);
+            let _ = write!(json, r#","charges":{},"maxCharges":{}"#, held, def.charges);
+            // A charge coming back while one is still held (the user's
+            // request of 2026-12-21): the time to the next, against one
+            // charge's cooldown, so the slot sweeps while still usable.
+            if let Some((next, per)) = recharge_ticks(player, spell)
+                && held > 0
+            {
+                let _ = write!(
+                    json,
+                    r#","recharge":{:.3},"maxRecharge":{:.3}"#,
+                    next as f64 / rate,
+                    per as f64 / rate
+                );
+            }
         }
         if modified {
             json.push_str(r#","modified":true"#);
+        }
+        if proc_ready {
+            json.push_str(r#","proc":true"#);
         }
         json.push('}');
     }
@@ -3151,6 +3246,75 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
             );
         }
     }
+}
+
+/// Who a unit's cast is aimed at, for the arena frames' cast bar (the
+/// user's request of 2026-12-21): `,"castTarget":<actor>`, -1 with no cast
+/// or a cast with no unit target (a ground spell, a self cast with none).
+fn write_cast_target_json(json: &mut String, cast: Option<ActiveCastState>) {
+    use std::fmt::Write;
+    match cast.and_then(|cast| cast.target) {
+        Some(actor) => {
+            let _ = write!(json, r#","castTarget":{actor}"#);
+        }
+        None => json.push_str(r#","castTarget":-1"#),
+    }
+}
+
+/// The page's name for a diminishing-returns kind (ADR 0098).
+fn dr_kind_json(kind: arena_sim::diminishing::DrKind) -> &'static str {
+    use arena_sim::diminishing::DrKind;
+    match kind {
+        DrKind::Stun => "stun",
+        DrKind::Incapacitate => "incapacitate",
+        DrKind::Fear => "fear",
+        DrKind::Silence => "silence",
+        DrKind::Root => "root",
+        DrKind::Disarm => "disarm",
+        DrKind::Displacement => "displacement",
+    }
+}
+
+/// A unit's diminished kinds for its arena frame (ADR 0098; the user's
+/// request of 2026-12-21), in kind order, only kinds with a running window:
+/// `[{"category":"stun","next":50,"ms":12345,"windowMs":20000}]`. `next` is
+/// the percentage of its full duration the next one would last (0: immune),
+/// `ms` the real time until the window resets at `rate` ticks a second, and
+/// `windowMs` the whole window's.
+fn write_dr_json(json: &mut String, dr: &arena_sim::diminishing::Diminishing, rate: f64) {
+    use arena_sim::diminishing::DrOutcome;
+    use std::fmt::Write;
+    let rules = &arena_sim::data::CombatData::embedded()
+        .rules()
+        .diminishing_returns;
+    json.push('[');
+    for (index, (kind, entry)) in dr.active().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let next = match dr.outcome(kind, rules) {
+            DrOutcome::Lands(percent) => percent,
+            DrOutcome::Immune => 0,
+        };
+        let ms = if rate > 0.0 {
+            (f64::from(entry.ticks_left) * 1000.0 / rate).round() as u64
+        } else {
+            0
+        };
+        // The whole window, for the frame's sweep: every landing restarts it.
+        let window = if rate > 0.0 {
+            (f64::from(arena_sim::data::ticks(rules.reset_window_ms)) * 1000.0 / rate).round()
+                as u64
+        } else {
+            0
+        };
+        let _ = write!(
+            json,
+            r#"{{"category":"{}","next":{next},"ms":{ms},"windowMs":{window}}}"#,
+            dr_kind_json(kind),
+        );
+    }
+    json.push(']');
 }
 
 /// A unit's buffs and debuffs for the page (ADR 0064), in the order they
@@ -3427,12 +3591,15 @@ struct Input {
     /// The class the player chose (field 24, ADR 0128), for practice;
     /// `None` from shells without the field.
     practice_class: Option<Class>,
-    /// The chosen class's stat points (fields 26 to 29, ADR 0168), for
+    /// The chosen class's stat points (fields 27 to 30, ADR 0168), for
     /// practice; `None` from shells without the fields.
     practice_stats: Option<StatPoints>,
     /// A buff the player right-clicked off (field 25, ADR 0146): its
     /// spell; `None` from shells without the field.
     cancel_aura: Option<SpellId>,
+    /// The unit `cast` goes at instead of the selection (field 26, rites):
+    /// an actor index; `None` from shells without the field.
+    cast_target: Option<usize>,
 }
 #[cfg(target_arch = "wasm32")]
 mod platform {
@@ -3661,9 +3828,12 @@ mod platform {
                 .as_f64()
                 .filter(|n| n.fract() == 0.0 && *n >= 1.0)
                 .and_then(|n| arena_sim::spells::SpellId::from_index(n as usize - 1)),
-            // Fields 26 to 29: the chosen class's stat points (ADR 0168).
+            // Field 26: the unit a cast goes at (rites); -1 or missing:
+            // the selection.
+            cast_target: super::cast_target_field(a.get(26).as_f64()),
+            // Fields 27 to 30: the chosen class's stat points (ADR 0168).
             practice_stats: super::practice_stats_fields(
-                [26, 27, 28, 29].map(|field| a.get(field).as_f64()),
+                [27, 28, 29, 30].map(|field| a.get(field).as_f64()),
             ),
         }
     }
@@ -3686,7 +3856,16 @@ fn practice_class_field(value: Option<f64>) -> Option<Class> {
         .and_then(|n| Class::from_index(n as u8 - 1))
 }
 
-/// Input fields 26 to 29 (ADR 0168): the points in cast speed, critical
+/// Input field 26 (rites): the actor a cast goes at; anything else
+/// (-1, missing, fractional, past the last actor) is none.
+#[cfg(any(target_arch = "wasm32", test))]
+fn cast_target_field(value: Option<f64>) -> Option<usize> {
+    value
+        .filter(|n| n.is_finite() && n.fract() == 0.0 && *n >= 0.0 && *n < MAX_ACTORS as f64)
+        .map(|n| n as usize)
+}
+
+/// Input fields 27 to 30 (ADR 0168): the points in cast speed, critical
 /// strikes, defense and Ruin. Anything but four whole numbers within the budget
 /// (missing, -1, over it) is no choice.
 #[cfg(any(target_arch = "wasm32", test))]
@@ -3742,6 +3921,95 @@ mod tests {
         assert!(json.contains(&quicken), "{json}");
     }
 
+    /// The arena frames' diminishing-returns row (the user's request of
+    /// 2026-12-21): a stun that lands puts stun at half with its reset time
+    /// running; stuns until immune publish 0; the reset clears it.
+    #[test]
+    fn diminished_kinds_are_published_until_they_reset() {
+        use arena_sim::diminishing::{Diminishing, DrKind};
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let steps = &rules.diminishing_returns.steps_percent;
+        let mut dr = Diminishing::EMPTY;
+        let mut json = String::new();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert_eq!(json, "[]");
+        assert!(
+            dr.apply(DrKind::Stun, 60, rules).is_some(),
+            "the stun lands"
+        );
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        let window = dr.entry(DrKind::Stun).ticks_left;
+        assert!(window > 0);
+        let ms = (f64::from(window) * 1000.0 / TICKS_PER_SECOND as f64).round() as u64;
+        assert!(ms > 0);
+        assert_eq!(steps[1], 50, "the second stun lasts half");
+        assert_eq!(
+            json,
+            format!(r#"[{{"category":"stun","next":50,"ms":{ms},"windowMs":{ms}}}]"#)
+        );
+        // A root alongside, published in kind order after the stun.
+        assert!(dr.apply(DrKind::Root, 60, rules).is_some());
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert!(json.starts_with(r#"[{"category":"stun""#), "{json}");
+        assert!(json.contains(r#"{"category":"root","next":50,"#), "{json}");
+        // Stun until immune: the last step publishes 0.
+        while dr.apply(DrKind::Stun, 60, rules).is_some() {}
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert!(json.contains(r#"{"category":"stun","next":0,"#), "{json}");
+        // The windows run out: nothing left to show.
+        for _ in 0..=window {
+            dr.decay();
+        }
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert_eq!(json, "[]");
+    }
+
+    /// The reset time follows the measured server rate, as cooldowns do.
+    #[test]
+    fn diminishing_reset_time_follows_the_page_rate() {
+        use arena_sim::diminishing::{Diminishing, DrKind};
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let mut dr = Diminishing::EMPTY;
+        dr.apply(DrKind::Fear, 60, rules).unwrap();
+        let window = dr.entry(DrKind::Fear).ticks_left;
+        let mut json = String::new();
+        write_dr_json(&mut json, &dr, 15.0);
+        let ms = (f64::from(window) * 1000.0 / 15.0).round() as u64;
+        assert!(
+            json.contains(&format!(r#""ms":{ms},"windowMs":{ms}}}"#)),
+            "{json}"
+        );
+    }
+
+    /// The cast bar names who a cast is aimed at: the aimed actor, -1 for
+    /// no cast or one with no unit target.
+    #[test]
+    fn a_cast_publishes_its_target() {
+        let cast = |target| ActiveCastState {
+            spell: SpellId::named("rift_bolt"),
+            target,
+            point: None,
+            remaining_ticks: 10,
+            total_ticks: 30,
+        };
+        let mut json = String::new();
+        write_cast_target_json(&mut json, Some(cast(Some(0))));
+        assert_eq!(json, r#","castTarget":0"#);
+        json.clear();
+        write_cast_target_json(&mut json, Some(cast(Some(4))));
+        assert_eq!(json, r#","castTarget":4"#);
+        json.clear();
+        write_cast_target_json(&mut json, Some(cast(None)));
+        assert_eq!(json, r#","castTarget":-1"#);
+        json.clear();
+        write_cast_target_json(&mut json, None);
+        assert_eq!(json, r#","castTarget":-1"#);
+    }
+
     /// A lockout of a school greys that school's spells with its timer
     /// (ADR 0107); other schools' spells show none.
     #[test]
@@ -3768,6 +4036,64 @@ mod tests {
         // Unit frames name the longest lock's school.
         assert_eq!(lockout_school_json(&arena.fighters()[0]), r#""Alchemy""#);
         assert_eq!(lockout_school_json(&arena.fighters()[1]), "null");
+    }
+
+    /// A proc ready to spend (the user's request of 2026-12-21): Arterial
+    /// Surge's beat marks Vein Hook `proc` (its slot glows) until a cast
+    /// spends it; no other spell is marked.
+    #[test]
+    fn a_ready_proc_marks_its_spell() {
+        let classes = [arena_sim::classes::Class::Bloodbinder, Class::Test];
+        let mut arena = Arena::seated(arena_map::colosseum().layout, &classes).unwrap();
+        let hook = SpellId::named("vein_hook");
+        let marked = |arena: &Arena| {
+            let mut json = String::new();
+            write_spells_json(&mut json, arena, Some(1), TICKS_PER_SECOND as f64);
+            let parsed: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+            parsed
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(_, spell)| spell.get("proc") == Some(&serde_json::Value::Bool(true)))
+                .map(|(key, _)| key.clone())
+                .collect::<Vec<_>>()
+        };
+        assert!(marked(&arena).is_empty());
+        // Within one beat (10 s and a tick) the clock readies it.
+        for _ in 0..=10 * TICKS_PER_SECOND + 1 {
+            arena.step(&[]);
+        }
+        assert_eq!(marked(&arena), [hook.key().to_owned()]);
+    }
+
+    /// A charge spent with another held (the user's request of
+    /// 2026-12-21): the spell is still ready (no cooldown) and publishes
+    /// the time to the next charge against one charge's cooldown.
+    #[test]
+    fn a_charge_coming_back_publishes_its_recharge() {
+        let classes = [arena_sim::classes::Class::Bloodbinder, Class::Test];
+        let mut arena = Arena::seated(arena_map::colosseum().layout, &classes).unwrap();
+        let skin = SpellId::named("coagulant_skin");
+        let entry = |arena: &Arena| {
+            let mut json = String::new();
+            write_spells_json(&mut json, arena, Some(1), TICKS_PER_SECOND as f64);
+            let parsed: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).unwrap();
+            parsed[skin.key()].clone()
+        };
+        assert!(entry(&arena).get("recharge").is_none(), "all charges held");
+        arena.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: skin,
+            target: Some(0),
+        }]);
+        arena.step(&[]);
+        let spent = entry(&arena);
+        assert_eq!(spent["charges"], 1);
+        assert_eq!(spent["cooldown"], 0.0, "{spent}");
+        let per = f64::from(skin.spell().cooldown_ticks) / TICKS_PER_SECOND as f64;
+        let recharge = spent["recharge"].as_f64().unwrap();
+        assert!(recharge > 0.0 && recharge < per, "{spent}");
+        assert!((spent["maxRecharge"].as_f64().unwrap() - per).abs() < 1e-3);
     }
 
     #[test]
@@ -4559,17 +4885,17 @@ mod tests {
         // Practice (a 1v1) builds nothing more.
         app.update();
         assert_eq!(count(&mut app), STARTING_VISUALS);
-        // A world of four training enemies, four healing dummies and six
-        // players needs fourteen.
+        // A world of four training enemies, four healing dummies, the tank
+        // dummy and six players needs fifteen.
         let mut world = Arena::hub();
         for _ in 0..6 {
             world.join().unwrap();
         }
         app.world_mut().resource_mut::<Practice>().arena = world;
         app.update();
-        assert_eq!(count(&mut app), 14);
+        assert_eq!(count(&mut app), 15);
         app.update();
-        assert_eq!(count(&mut app), 14, "built once");
+        assert_eq!(count(&mut app), 15, "built once");
     }
 
     #[test]
@@ -4625,6 +4951,8 @@ mod tests {
         // training enemy at an even one is not.
         let mut world = Arena::hub();
         let me = world.join().unwrap();
+        // A player between, so the other lands at an odd local index.
+        world.join().unwrap();
         let other = world.join().unwrap();
         let order = network::world_order(me, world.fighters().len());
         let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
@@ -6460,6 +6788,144 @@ mod tests {
         assert!(cam.position.x.abs() <= limit_x + 1e-4);
         assert!(cam.position.z.abs() <= limit_z + 1e-4);
         assert!(cam.position.y >= 1.0 && cam.position.y <= max_y + 1e-4);
+    }
+
+    /// A 2v2 practice (actors 0 and 2 the player's side) with enemy 3
+    /// moved close (in range) in front of the player and enemy 1 left far away.
+    fn rites_practice() -> Practice {
+        let mut practice = Practice::new(&arena_map::colosseum(), 2);
+        let mut fighters = practice.arena.fighters().to_vec();
+        let (player, far) = (fighters[0].position, fighters[1].position);
+        fighters[3].position = Position {
+            x: player.x + (far.x - player.x) / 20,
+            z: player.z + (far.z - player.z) / 20,
+        };
+        practice.arena =
+            Arena::restore(practice.arena.layout().clone(), 1, fighters, None).unwrap();
+        practice.selected = Some(1);
+        practice
+    }
+
+    fn cast_once(practice: Practice, spell: &str, named: Option<usize>) -> App {
+        let mut app = App::new();
+        app.insert_resource(practice)
+            .init_resource::<Net>()
+            .add_systems(FixedUpdate, simulate);
+        let mut input = Input {
+            cast: Some(SpellId::named(spell)),
+            cast_target: named,
+            ..default()
+        };
+        update_aim(
+            &mut app.world_mut().resource_mut::<Practice>(),
+            &mut input,
+            |_| None,
+            None,
+        );
+        app.world_mut().run_schedule(FixedUpdate);
+        app
+    }
+
+    #[test]
+    fn input_field_26_names_an_actor_or_nothing() {
+        assert_eq!(cast_target_field(Some(3.0)), Some(3));
+        assert_eq!(cast_target_field(Some(0.0)), Some(0));
+        // Older shells, none, and nonsense: the selection.
+        assert_eq!(cast_target_field(None), None);
+        assert_eq!(cast_target_field(Some(-1.0)), None);
+        assert_eq!(cast_target_field(Some(1.5)), None);
+        assert_eq!(cast_target_field(Some(f64::NAN)), None);
+        assert_eq!(cast_target_field(Some(MAX_ACTORS as f64)), None);
+    }
+
+    #[test]
+    fn a_named_cast_goes_at_its_unit_but_self_bond_and_ground_spells_aim_as_usual() {
+        let practice = rites_practice();
+        let arena = &practice.arena;
+        let named =
+            |spell: &str, actor| resolve_explicit_target(arena, SpellId::named(spell), actor);
+        assert_eq!(named(PULSE, 3), Some(3));
+        assert_eq!(named("mend", 2), Some(2));
+        // A friendly spell at an enemy is sent as named: the rules refuse it.
+        assert_eq!(named("mend", 1), Some(1));
+        assert_eq!(named("quicken", 1), Some(0));
+        assert_eq!(named("test_ground_blast", 1), None);
+    }
+
+    #[test]
+    fn a_named_enemy_spell_overrides_the_selection_and_keeps_it() {
+        let app = cast_once(rites_practice(), "rift_bolt", Some(3));
+        let practice = app.world().resource::<Practice>();
+        let cast = practice.arena.fighters()[0].active_cast.expect("casting");
+        assert_eq!(cast.target, Some(3));
+        assert_eq!(practice.selected, Some(1));
+        assert_eq!(practice.cast_target, None, "drained with the cast");
+        // A unit that is not there: the rules refuse the cast, nothing breaks.
+        let app = cast_once(rites_practice(), PULSE, Some(MAX_ACTORS - 1));
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(practice.arena.fighters()[0].active_cast, None);
+        assert_eq!(practice.selected, Some(1));
+    }
+
+    #[test]
+    fn a_named_friendly_spell_overrides_the_selection_and_a_plain_one_aims_as_before() {
+        let app = cast_once(rites_practice(), "mend", Some(2));
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(
+            practice.arena.fighters()[0]
+                .active_cast
+                .map(|cast| cast.target),
+            Some(Some(2))
+        );
+        assert_eq!(practice.selected, Some(1));
+        // No field 26 (an older shell): an enemy selected, mend goes to
+        // the player as it always has.
+        let app = cast_once(rites_practice(), "mend", None);
+        let practice = app.world().resource::<Practice>();
+        assert_eq!(
+            practice.arena.fighters()[0]
+                .active_cast
+                .map(|cast| cast.target),
+            Some(Some(0))
+        );
+        assert_eq!(practice.selected, Some(1));
+    }
+
+    #[test]
+    fn the_attack_input_and_a_ground_spell_never_take_the_named_unit() {
+        let mut practice = rites_practice();
+        let mut input = Input {
+            attack: true,
+            cast_target: Some(3),
+            ..default()
+        };
+        update_aim(&mut practice, &mut input, |_| None, None);
+        assert_eq!(practice.cast_target, None);
+        let mut practice = ground_practice();
+        let blast = SpellId::named("test_ground_blast");
+        let mut input = Input {
+            cast: Some(blast),
+            cast_target: Some(1),
+            ..default()
+        };
+        update_aim(&mut practice, &mut input, |_| None, None);
+        assert_eq!(practice.aim.spell(), Some(blast));
+        assert_eq!((practice.cast, practice.cast_target), (None, None));
+    }
+
+    #[test]
+    fn the_snapshot_says_whether_the_player_is_in_combat() {
+        let head = |practice: &Practice| {
+            let mut json = String::new();
+            write_player_head_json(&mut json, &practice.arena, practice.frames);
+            json
+        };
+        let practice = rites_practice();
+        assert!(head(&practice).contains(r#""inCombat":false,"#));
+        let app = cast_once(practice, PULSE, Some(3));
+        let practice = app.world().resource::<Practice>();
+        assert!(practice.arena.fighters()[3].health < practice.arena.fighters()[3].max_health());
+        assert!(head(practice).contains(r#""inCombat":true,"#));
     }
 }
 #[cfg(not(target_arch = "wasm32"))]

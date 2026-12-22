@@ -20,6 +20,21 @@ describe("engine snapshot boundary", () => {
       expect(() => adaptSnapshot(invalid)).toThrow();
   });
 
+  it("carries whether the player is in combat, a boolean or absent (rites)", () => {
+    const base = { ...teamSnapshot(1), maxHealth: 100 };
+    const shown = (inCombat: unknown) =>
+      adaptSnapshot({ ...base, player: { ...base.player, inCombat } });
+    expect(shown(true).player.inCombat).toBe(true);
+    expect(shown(false).player.inCombat).toBe(false);
+    // Older engines send nothing.
+    expect(shown(undefined).player.inCombat).toBeUndefined();
+    for (const bad of [1, 0, "true", null, {}])
+      expect(() => shown(bad)).toThrow("Invalid player combat state");
+    // Entering or leaving combat reaches the page at once.
+    expect(needsImmediateDelivery(shown(false), shown(true))).toBe(true);
+    expect(needsImmediateDelivery(shown(true), shown(true))).toBe(false);
+  });
+
   it("carries the combat log's feed, checked, and refuses a corrupt one (ADR 0123)", () => {
     const valid = { ...teamSnapshot(1), maxHealth: 100 };
     const hit = {

@@ -180,6 +180,9 @@ preparation_carry_min_ms = 60_000
 # stays full before it drops back to 1.
 [hub]
 healing_dummy_reset_ms = 1_000
+tank_dummy_swing_ms = 2_000
+tank_dummy_damage = 1_200
+tank_dummy_reach_mm = 5_000
 
 [[schools]]
 id = "Martial"

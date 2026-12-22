@@ -1,4 +1,4 @@
-import { UI_SCALE } from "../../domain/preferences/schema";
+import { DR_ICON_SIZE, UI_SCALE } from "../../domain/preferences/schema";
 import { updateConfig, useConfigSelector } from "../../state/config";
 import { Fragment } from "react";
 import type { BarTextStyle } from "../../domain/units/bar-text";
@@ -13,6 +13,8 @@ import type { ControlAlertPreferences } from "../../domain/units/auras";
 export function InterfaceSettings() {
   const uiScale = useConfigSelector((c) => c.uiScale);
   const text = useConfigSelector((c) => c.barText);
+  const arenaCastTarget = useConfigSelector((c) => c.arenaCastTarget);
+  const drSize = useConfigSelector((c) => c.arenaDrSize);
   const alerts = useConfigSelector((c) => c.alerts);
   const control = useConfigSelector((c) => c.controlAlert);
   const numbers = useConfigSelector((c) => c.cooldownNumbers);
@@ -72,6 +74,23 @@ export function InterfaceSettings() {
             }))
           }
         />
+        <Check
+          label="Show who arena enemies are casting at"
+          hint="An arena frame's cast bar, beside the frame, names the cast's target: you, a teammate or another enemy."
+          checked={arenaCastTarget}
+          onChange={(on) => updateConfig((c) => ({ ...c, arenaCastTarget: on }))}
+        />
+        <Row label="Diminishing returns icon size" value={`${drSize} px`}>
+          <input
+            type="range"
+            aria-label="Diminishing returns icon size"
+            min={DR_ICON_SIZE.min}
+            max={DR_ICON_SIZE.max}
+            step={1}
+            value={drSize}
+            onChange={(e) => updateConfig((c) => ({ ...c, arenaDrSize: +e.target.value }))}
+          />
+        </Row>
       </Group>
       <Group
         title="Alerts"

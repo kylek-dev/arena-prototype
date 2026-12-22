@@ -820,8 +820,9 @@ fn anvilfall_strikes_and_stuns() {
 }
 
 /// Kiln Flash: a short cast incapacitating the nearest enemies around the
-/// Sunwarden, up to its cap; any damage breaks it, its own Slagburn's
-/// pulses too (the user's decision).
+/// Sunwarden, up to its cap; damage breaks it, its own Slagburn's pulses
+/// too (the user's decision), once they reach the incapacitate's
+/// `periodic_percent` (not on the first, the user's decision 2026-12-21).
 #[test]
 fn kiln_flash_incapacitates_up_to_its_cap_and_any_damage_breaks_it_slagburn_too() {
     let (control, ticks) = control_of("kiln_flash");
@@ -851,21 +852,28 @@ fn kiln_flash_incapacitates_up_to_its_cap_and_any_damage_breaks_it_slagburn_too(
         other => panic!("Slagburn burns: {other:?}"),
     };
     assert!(per_pulse > 0 && interval < ticks);
-    let events = idle(&mut arena, interval);
-    assert!(!pulses(&events, "slagburn").is_empty());
-    assert!(
-        events.iter().any(|event| matches!(
+    let breaks =
+        |events: &[ArenaEvent]| {
+            events.iter().any(|event| matches!(
             *event,
             ArenaEvent::ControlBroken { target: 1, spell: s, .. } if s == spell("kiln_flash")
-        )),
-        "its own Slagburn's pulse breaks it: {events:?}"
-    );
+        ))
+        };
+    let events = idle(&mut arena, interval);
+    assert!(!pulses(&events, "slagburn").is_empty());
+    assert!(!breaks(&events), "one pulse does not break it");
     // The others stay held.
     let still = (1..arena.fighters.len())
         .filter(|unit| unit % 2 == 1)
         .filter(|&unit| holds(&arena, unit, "kiln_flash"))
         .count();
-    assert_eq!(still, 2);
+    assert_eq!(still, 3);
+    // The pulses it takes to reach the share: they break it if they come
+    // within the flash's time (Slagburn's alone do not, at 5%).
+    let share = arena.fighters[1].max_health() * 5 / 100;
+    let needed = share.div_ceil(per_pulse);
+    let events = idle(&mut arena, ticks - interval - 1);
+    assert_eq!(breaks(&events), needed * interval < ticks);
     // Beyond its radius, none.
     let mut arena = duel(1);
     arena.fighters[1].position = near(0, -(radius(&area.shape) as i32 + 500));

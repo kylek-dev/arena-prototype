@@ -4865,7 +4865,7 @@ quarantine_shroud = "contaminated"
 # the unit healed to the one that gains it, the swap from the unit that
 # lost health to the one that gained it. Every spell it pays in health bursts a small
 # crimson bleed at its chest as the cast completes (`costs.health`
-# below, for every class; none while Ichor Carapace pays in Blood).
+# below, for every class; none while Blood Tithe pays in Blood).
 # Every spell plays the cast gesture; Threadwalk and Quickened Pulse play
 # none (no step or sprint clip; the run plays from the movement). It holds
 # nothing: a caster with no weapon of its own (ADR 0127), and no swings.
@@ -4947,6 +4947,13 @@ cast = { size = 0.18, pulse_hz = 2.0, flash_ms = 220, brightness = 1.9 }
 projectile = { shape = "shard", size = 0.16, speed = 32.0, max_flight_ms = 380, arc = 0.15, tail = 1.4, brightness = 2.2, returns = true }
 impact = { shards = 6, size = 0.42, duration_ms = 260, brightness = 2.0 }
 
+# Arterial Surge (passive, 2026-12-21): while its instant Vein Hook is
+# ready, two bright crimson motes beat fast about the hand (opponents' tell
+# that the next hook heals thrice). No flash and no clip.
+[vfx.arterial-surge]
+tint = { core = "ember-1", glow = "ember-2" }
+aura = { motes = 2, radius = 0.25, height = 1.3, size = 0.08, spin = 1.4, bob = 0.05, brightness = 2.2 }
+
 # Bursting Vessels: no flight, the veins burst from within: a wide dark
 # burst on the enemy, then six drops falling slowly at the chest while it
 # bleeds, a small burst each second.
@@ -5019,7 +5026,7 @@ impact = { shards = 8, size = 0.5, duration_ms = 320, brightness = 2.2 }
 aura = { motes = 8, radius = 0.38, height = 0.05, size = 0.08, spin = 0.0, bob = 0.03, brightness = 1.6 }
 ground = { points = 5, size = 0.85, width = 0.12, spin = 0.0, phases = [0.8, 1.5, 1.1], brightness = 1.6 }
 
-# Ichor Carapace: the major defence, a bright crimson flash and a dense
+# Blood Tithe: the major defence, a bright crimson flash and a dense
 # shell of ten motes about the whole body for its 6 s.
 [vfx.ichor-carapace]
 tint = { core = "ember-3", glow = "ember-1" }

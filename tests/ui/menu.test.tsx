@@ -116,11 +116,21 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
   expect(within(menu).queryByRole("group", { name: "Account" })).toBeNull();
   await user.click(within(menu).getByRole("button", { name: "Resume" }));
   const launcher = screen.getByRole("navigation", { name: "Windows" });
-  expect(
-    within(launcher)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual(["P", "F", "H", "U", "I", "S", "C"]);
+  // One row of icon buttons, only icons (no keys on them), the game menu last.
+  const buttons = within(launcher).getAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual(Array(9).fill(""));
+  expect(buttons.every((b) => b.querySelector("img.launcher-icon"))).toBe(true);
+  expect(buttons.map((b) => b.dataset.menu)).toEqual([
+    "play",
+    "friends",
+    "hub",
+    "character",
+    "inventory",
+    "spells",
+    "rites",
+    "customize",
+    "menu",
+  ]);
   await user.click(within(launcher).getByRole("button", { name: "Spells" }));
   await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
   expect(screen.getByRole("dialog", { name: "Spells" })).toBeTruthy();

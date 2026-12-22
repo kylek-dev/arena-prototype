@@ -187,7 +187,7 @@ exports[`the PlagueDoctor's tooltips > fill every ability of its kit from the da
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Put an enemy to sleep: an incapacitate for 7 seconds; any damage breaks it. Landing cures your own strains on it so they do not wake it (Magic).",
+    "text": "Put an enemy to sleep: an incapacitate for 7 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health. Landing cures your own strains on it so they do not wake it (Magic).",
   },
   "Theriac": {
     "facts": [
@@ -201,7 +201,7 @@ exports[`the PlagueDoctor's tooltips > fill every ability of its kit from the da
   },
   "Throat Needle": {
     "facts": [
-      "Cost: 5 Mana",
+      "Cost: None",
       "Cast: Instant",
       "Cooldown: 20 s",
       "Range: 25 m",

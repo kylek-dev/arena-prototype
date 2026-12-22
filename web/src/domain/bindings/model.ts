@@ -18,6 +18,7 @@ export const actions = [
   "reset",
   "settings",
   "spellbook",
+  "rites",
   "inventory",
   "character",
   "combatLog",
@@ -155,6 +156,8 @@ export function defaults(bars: Bar[]): Bindings {
   result.clearTarget = [chord({ code: "Escape", shiftKey: true }), null];
   result.previousTarget = [chord({ code: "Tab", shiftKey: true }), null];
   result.toggleFriendlyNameplates = [chord({ code: "KeyV", shiftKey: true }), null];
+  result.rites = [chord({ code: "KeyP", shiftKey: true }), null];
+  result.clearFocus = [chord({ code: "KeyF", shiftKey: true }), null];
   for (const [index, code] of (["Digit1", "Digit2", "Digit3", "Digit4"] as const).entries()) {
     const slot = bars[0]?.slots[index];
     if (slot) result[`slot:${slot.id}`] = [chord({ code }), null];

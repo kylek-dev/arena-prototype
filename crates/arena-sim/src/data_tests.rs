@@ -415,16 +415,20 @@ fn fixture_spells_keep_their_old_values() {
             normal,
             damage(40, DamageCategory::Shadow),
         ),
-        spell(
-            id("quell"),
-            "Quell",
-            Enemy,
-            (15, 0, 6 * S, 8_000),
-            GcdType::OffGcd,
-            SpellEffect::Interrupt {
-                lockout_ticks: 2 * S,
-            },
-        ),
+        // Free since every interrupt is (2026-12-21).
+        Spell {
+            resource_costs: vec![],
+            ..spell(
+                id("quell"),
+                "Quell",
+                Enemy,
+                (0, 0, 6 * S, 8_000),
+                GcdType::OffGcd,
+                SpellEffect::Interrupt {
+                    lockout_ticks: 2 * S,
+                },
+            )
+        },
         spell(
             id("mend"),
             "Mend",
@@ -2431,13 +2435,25 @@ default_build = { cast_speed = 9, crit = 10, defense = 10, ruin = 1 }
 /// `effects` and `area` as TOML values; `area` may be empty), ADR 0100.
 fn area_ability(target: &str, cooldown_ms: u32, effects: &str, area: &str) -> String {
     let range = if target == "Self" { 0 } else { 20_000 };
+    // An interrupt is always off the global cooldown.
+    let gcd = if effects.contains("Interrupt") {
+        "Off"
+    } else {
+        "Normal"
+    };
+    // Off the global cooldown an instant needs a cooldown of its own.
+    let cooldown_ms = if gcd == "Off" && cooldown_ms == 0 {
+        6_000
+    } else {
+        cooldown_ms
+    };
     let area = if area.is_empty() {
         String::new()
     } else {
         format!("area = {area}\n")
     };
     format!(
-        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"Normal\"\nrange_mm = {range}\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = {effects}\n{area}"
+        "\n[[abilities]]\nid = \"area_probe\"\nname = \"Area Probe\"\ntarget_type = \"{target}\"\nresource = \"None\"\nresource_cost = 0\ncast_time_ms = 0\ncooldown_ms = {cooldown_ms}\ngcd = \"{gcd}\"\nrange_mm = {range}\ncast_while_moving = true\nschool = \"Alchemy\"\ndispel = \"Magic\"\neffects = {effects}\n{area}"
     )
 }
 
@@ -5665,7 +5681,7 @@ fn link_swap_and_leech_effects_and_their_rules_are_checked() {
         ),
         (
             enemy(
-                r#"[{ type = "Damage", amount = 10, categories = ["Shadow"], leech_percent = 101 }]"#,
+                r#"[{ type = "Damage", amount = 10, categories = ["Shadow"], leech_percent = 301 }]"#,
             ),
             "leech_percent",
         ),
@@ -7374,11 +7390,10 @@ fn tooltip_templates_read_health_costs_links_refunds_and_transfers() {
     for (id, template) in [
         ("vital_offering", "{health_cost}"),
         ("crimson_font", "{health_cost} {zone_heal} {zone_each}"),
-        ("vein_hook", "{leech} {leech.1}"),
         ("communion_of_blood", "{echo} {reach} {echo.2} {reach.2}"),
         ("kinbond", "{leash} {leash_time} {redirect}"),
         ("clotting_ward", "{depleted_gain} {depleted_gain.1}"),
-        ("ichor_carapace", "{pay_rate} {pay_rate.2}"),
+        ("ichor_carapace", "{pay_rate} {pay_rate.1}"),
         ("shoulder_the_wound", "{cleanse_max} {transfer}"),
     ] {
         let errors = crate::tooltip::check(template, ability(id), Some(class));
@@ -9241,14 +9256,21 @@ fn the_bloodbinder_data_holds_its_kit_file() {
     let (abilities, passives) = kit_file_names(BLOODBINDER_KIT);
     assert_eq!(abilities.len(), 24, "{abilities:?}");
     assert!(abilities.contains(&"Break Free (shared)"));
-    let own: Vec<&str> = file.abilities.iter().map(|a| a.name.as_str()).collect();
+    // Its own abilities, not the hidden one of a passive (Arterial
+    // Surge's proc, 2026-12-21).
+    let own: Vec<&str> = file
+        .abilities
+        .iter()
+        .filter(|a| !a.passive)
+        .map(|a| a.name.as_str())
+        .collect();
     let expected: Vec<&str> = abilities
         .iter()
         .copied()
         .filter(|name| *name != "Break Free (shared)")
         .collect();
     assert_eq!(own, expected);
-    assert_eq!(passives, ["Lifeprice", "Bled Thin"]);
+    assert_eq!(passives, ["Lifeprice", "Bled Thin", "Arterial Surge"]);
     let names: Vec<&str> = file.passives.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, passives);
     assert_eq!(file.auto_attack.weapon, Weapon::None);
@@ -9284,9 +9306,15 @@ fn the_bloodbinder_data_holds_its_kit_file() {
         "leaden_veins",
         "congealing_pool",
         "thinned_blood",
+        "arterial_surge",
     ];
     for ability in &file.abilities {
-        assert!(ability.icon_id.is_some(), "{}", ability.id);
+        // A passive's hidden ability shows its passive's icon.
+        assert!(
+            ability.passive || ability.icon_id.is_some(),
+            "{}",
+            ability.id
+        );
         assert!(ability.tooltip.is_some(), "{}", ability.id);
         assert!(!ability.weapon, "{}", ability.id);
         let school = if schoolless.contains(&ability.id.as_str()) {
@@ -9314,7 +9342,9 @@ fn the_bloodbinder_data_holds_its_kit_file() {
             let wanted = match leaf {
                 EffectData::HealingTaken { .. } => DispelType::Undispellable,
                 EffectData::DamageOverTime { .. } => DispelType::Bleed,
-                _ if ["ichor_carapace", "communion_of_blood"].contains(&ability.id.as_str()) => {
+                _ if ["ichor_carapace", "communion_of_blood", "arterial_surge"]
+                    .contains(&ability.id.as_str()) =>
+                {
                     DispelType::Undispellable
                 }
                 _ => DispelType::Magic,
@@ -10822,17 +10852,34 @@ fn the_bloodbinder_guide_matches_its_data() {
             .unwrap()
     };
     let (skin, skin_ms) = reduction("coagulant_skin");
-    let (carapace, carapace_ms) = reduction("ichor_carapace");
-    assert!(ability("ichor_carapace").effects.iter().any(|e| matches!(
-        e,
-        EffectData::ModifyAbilities { pay_health_in: Some(pay), .. } if pay.resource == "Blood"
-    )));
+    // Blood Tithe (was Ichor Carapace) cuts no damage since 2026-12-21:
+    // it pays costs in Blood.
+    assert_eq!(ability("ichor_carapace").name, "Blood Tithe");
+    let tithe_ms = ability("ichor_carapace")
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            EffectData::ModifyAbilities {
+                pay_health_in: Some(pay),
+                duration_ms,
+                ..
+            } if pay.resource == "Blood" => Some(*duration_ms),
+            _ => None,
+        })
+        .unwrap();
+    assert!(
+        !ability("ichor_carapace")
+            .effects
+            .iter()
+            .any(|e| matches!(e, EffectData::DamageTaken { .. }))
+    );
     for phrase in [
-        format!("Coagulant Skin ({skin}%, {} s)", seconds(skin_ms)),
         format!(
-            "Ichor Carapace ({carapace}%, {} s, costs in Blood)",
-            seconds(carapace_ms)
+            "Coagulant Skin ({skin}%, {} s, {} charges)",
+            seconds(skin_ms),
+            ability("coagulant_skin").charges.unwrap()
         ),
+        format!("Blood Tithe ({} s, costs in Blood)", seconds(tithe_ms)),
     ] {
         contains(&guide.defensive, &phrase);
     }
@@ -11219,4 +11266,29 @@ fn a_passive_is_empty_only_as_a_kit_rule() {
             "a `kit_rule` passive lists no `effects`",
         ],
     );
+}
+
+/// Every interrupt costs nothing and is off the global cooldown (the user's
+/// request of 2026-12-21): the data refuses one with a cost or on the GCD.
+#[test]
+fn an_interrupt_is_free_and_off_the_global_cooldown() {
+    let interrupt = r#"[{ type = "Interrupt", lockout_ms = 2_000 }]"#;
+    with_ability(&area_ability("Enemy", 0, interrupt, "")).unwrap();
+    for (from, to) in [
+        (
+            "resource = \"None\"\nresource_cost = 0",
+            "resource = \"Mana\"\nresource_cost = 5",
+        ),
+        ("gcd = \"Off\"", "gcd = \"Normal\""),
+        ("cast_time_ms = 0", "cast_time_ms = 0\nhealth_cost = 1"),
+    ] {
+        let ability = area_ability("Enemy", 0, interrupt, "").replace(from, to);
+        let errors = with_ability(&ability).expect_err(to);
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("an interrupt costs nothing")),
+            "{to}: {errors:?}"
+        );
+    }
 }

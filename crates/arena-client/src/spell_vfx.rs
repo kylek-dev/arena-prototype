@@ -934,7 +934,7 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
 /// tick, so the summons it eats draw as its own. A cast paid in health
 /// also bursts the registry's `costs.health` look on its caster (ADR
 /// 0108: a small bleed as the Bloodbinder pays), once a tick per spell;
-/// none when an aura moved the cost to a resource (Ichor Carapace).
+/// none when an aura moved the cost to a resource (Blood Tithe).
 ///
 /// A purge of an enemy flies at `target` whether or not it finds anything
 /// to take; and a teleport or swap of a hub's practice post, which nothing
@@ -1047,7 +1047,7 @@ fn release(practice: &mut Practice, actor: usize, spell: SpellId) {
 /// when it paid one (its definition as it casts it: an aura paying the
 /// cost in a resource leaves none) and the viewer sees it. The waiver is
 /// read from the caster's auras as the event arrives (no event carries
-/// what a cast paid): a cast completing on the tick Ichor Carapace lands
+/// what a cast paid): a cast completing on the tick Blood Tithe lands
 /// or fades, or a snapshot a tick off its event online, may show or miss
 /// the bleed (a known cosmetic edge, UI-REVIEW.md).
 fn paid_in_health(practice: &mut Practice, actor: usize, spell: SpellId) {

@@ -205,9 +205,17 @@ pub const HEALING_POSTS: [(Position, u16); 4] = [
     ),
 ];
 
+/// Where a hub world's tank dummy stands, and its facing (the user's
+/// request of 2026-12-21): in the middle of the training yard, between the
+/// two rows of posts and facing south toward the arrivals' avenue, far
+/// enough from every other post that someone practising on one stands
+/// out of its reach.
+pub const TANK_POSTS: [(Position, u16); 1] = [(Position { x: 0, z: -24_500 }, HALF_TURN)];
+
 /// Every practice post of a hub world (training enemies, then healing
-/// dummies): the slots a fresh world fills first, in this order.
-pub const POSTS: usize = TRAINING_POSTS.len() + HEALING_POSTS.len();
+/// dummies, then tank dummies): the slots a fresh world fills first, in
+/// this order.
+pub const POSTS: usize = TRAINING_POSTS.len() + HEALING_POSTS.len() + TANK_POSTS.len();
 
 /// Where arrivals appear: rows south of the fountain, one place per player
 /// of a full instance, so a crowd arriving together does not stand in one
@@ -375,6 +383,30 @@ mod tests {
                 .windows(2)
                 .all(|pair| pair[0].0.x < pair[1].0.x)
         );
+    }
+
+    /// The user's request of 2026-12-21: the tank dummy stands on open
+    /// sand between the rows, and nobody standing at another post's side
+    /// (a body's width from it) is within its reach.
+    #[test]
+    fn the_tank_post_stands_clear_of_the_other_posts() {
+        let town = plaza();
+        let reach = crate::data::CombatData::embedded()
+            .rules()
+            .hub
+            .tank_dummy_reach_mm;
+        let arrivals: Vec<_> = (0..MAX_HUB_PLAYERS as u32).map(spawn_point).collect();
+        for (post, _) in TANK_POSTS {
+            assert!(town.walkable(post), "{post:?}");
+            assert!(!inside_a_column(post));
+            for (other, _) in TRAINING_POSTS.iter().chain(&HEALING_POSTS) {
+                let clear = i64::from(reach) + i64::from(2 * BODY_RADIUS);
+                assert!(post.distance_squared(*other) > clear.pow(2), "{other:?}");
+            }
+            for arrival in &arrivals {
+                assert!(post.distance_squared(*arrival) >= 10_000_i64.pow(2));
+            }
+        }
     }
 
     #[test]

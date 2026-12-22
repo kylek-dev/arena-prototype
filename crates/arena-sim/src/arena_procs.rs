@@ -29,6 +29,8 @@ struct Happening {
     /// A blow's own damage categories as bits (its leaf's), when the tick
     /// recorded them.
     categories: Option<u16>,
+    /// The world's tick (an `OnBeat` answers when its beat divides it).
+    tick: u64,
 }
 
 /// The proc rule at `spell`'s leaf `leaf`.
@@ -70,6 +72,7 @@ fn happenings(
     applications: &[(usize, Aura)],
     fighters: &[Combatant],
     before: Before,
+    tick: u64,
 ) -> Vec<Happening> {
     let moved = crate::resources::moved_hits(events);
     // Each `Hit`'s own categories, in event order, when every hit's were
@@ -108,6 +111,7 @@ fn happenings(
                     dealer: actor,
                     amount,
                     categories,
+                    tick,
                 };
                 out.push(blow(ProcTrigger::OnHitTaken, target, actor));
                 out.push(blow(ProcTrigger::OnDamageDealt, actor, target));
@@ -126,6 +130,7 @@ fn happenings(
                 dealer: actor,
                 amount: 0,
                 categories: None,
+                tick,
             }),
             ArenaEvent::CastInterrupted {
                 actor,
@@ -140,6 +145,7 @@ fn happenings(
                 dealer: by.actor,
                 amount: 0,
                 categories: None,
+                tick,
             }),
             _ => {}
         }
@@ -178,6 +184,27 @@ fn happenings(
                 dealer: aura.caster,
                 amount: 0,
                 categories: None,
+                tick,
+            });
+        }
+    }
+    // The world's beat: each living unit with an `OnBeat` passive answers
+    // it every tick its beat divides (checked per rule in `answers`).
+    for (unit, fighter) in before.pre_combat.iter().enumerate() {
+        let beats = fighter.class_kit().procs.iter().any(|&(spell, leaf)| {
+            rule_at(spell, usize::from(leaf)).is_some_and(|rule| rule.on == ProcTrigger::OnBeat)
+        });
+        if beats && fighter.health > 0 {
+            out.push(Happening {
+                on: ProcTrigger::OnBeat,
+                bearer: unit,
+                other: unit,
+                spell: None,
+                source: None,
+                dealer: unit,
+                amount: 0,
+                categories: None,
+                tick,
             });
         }
     }
@@ -187,6 +214,13 @@ fn happenings(
 /// Whether `rule` answers `what` for a bearer as the tick began.
 fn answers(rule: &ProcRule, what: &Happening, before: Before) -> bool {
     if rule.on != what.on {
+        return false;
+    }
+    if rule.on == ProcTrigger::OnBeat
+        && (rule.cooldown_ticks == 0
+            || what.tick == 0
+            || !what.tick.is_multiple_of(u64::from(rule.cooldown_ticks)))
+    {
         return false;
     }
     let pre = before.pre_combat;
@@ -278,7 +312,7 @@ fn recipient(rule: &ProcRule, what: &Happening, before: Before, incoming: &[u32]
 /// cooldowns and units fired on go in the bearer's ledger.
 pub(super) fn fire_procs(
     fighters: &mut [Combatant],
-    before: Before,
+    (before, tick): (Before, u64),
     applications: usize,
     incoming: &[u32],
     out: &mut Outcome,
@@ -299,6 +333,7 @@ pub(super) fn fire_procs(
         &out.applications[..applications],
         fighters,
         before,
+        tick,
     );
     for what in &seen {
         let bearer = what.bearer;
@@ -354,7 +389,9 @@ pub(super) fn fire_procs(
                     && usize::from(entry.leaf) == leaf
                     && entry.caster == caster
             };
-            if rule.cooldown_ticks > 0 && ledger.holds(|entry| same(entry, Mark::Cooldown)) {
+            // An `OnBeat`'s `cooldown_ticks` is its beat, kept by the clock.
+            let internal = rule.cooldown_ticks > 0 && rule.on != ProcTrigger::OnBeat;
+            if internal && ledger.holds(|entry| same(entry, Mark::Cooldown)) {
                 continue;
             }
             if rule.once_per_unit
@@ -372,7 +409,7 @@ pub(super) fn fire_procs(
             // The marks first: a proc that cannot remember them does not
             // fire.
             let mut marks = Vec::new();
-            if rule.cooldown_ticks > 0 {
+            if internal {
                 marks.push((Mark::Cooldown, caster, rule.cooldown_ticks));
             }
             if rule.once_per_unit {

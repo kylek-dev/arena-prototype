@@ -24,7 +24,39 @@ import {
 } from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
-export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
+export type RosterEntry = Entity & {
+  actor: number;
+  tag: UnitTag;
+  x?: number;
+  z?: number;
+  /** Its diminished crowd control kinds (ADR 0098), for the arena frames;
+   * absent from older engines. */
+  dr?: DiminishingEntry[];
+  /** The actor its cast is aimed at, absent with no cast, no unit target
+   * or an older engine. */
+  castTarget?: number;
+};
+/** The diminishing-returns kinds the engine names (ADR 0098). */
+export const DR_CATEGORIES = [
+  "stun",
+  "incapacitate",
+  "fear",
+  "silence",
+  "root",
+  "disarm",
+  "displacement",
+] as const;
+export type DrCategory = (typeof DR_CATEGORIES)[number];
+/** One diminished kind on a unit: `next`, the percentage of its full
+ * duration the next one would last (0: immune); `ms`, the time until the
+ * kind resets. */
+export type DiminishingEntry = {
+  category: DrCategory;
+  next: number;
+  ms: number;
+  /** The whole window (ms), for the sweep; absent from older engines. */
+  windowMs?: number;
+};
 import type { NameplateProjection } from "../domain/units/nameplates";
 import { validCombatText, type CombatTextProjection } from "../domain/units/combat-text";
 import { type LogEvent, validateCombatLog } from "../domain/combat-log";
@@ -48,16 +80,26 @@ export type SpellSnapshot = {
   /** Uses held now and at most (ADR 0114), for a spell with charges. */
   charges?: number;
   maxCharges?: number;
+  /** Seconds until its next charge is back and one charge's cooldown,
+   * while one is coming back and another is held (the user's request of
+   * 2026-12-21): the slot sweeps while it is still usable. */
+  recharge?: number;
+  maxRecharge?: number;
   /** A buff of the player's changes it now (ADR 0114): its cost, cast
    * time or cooldown above already count it. */
   modified?: true;
+  /** A proc is ready on it: a buff its next cast spends (the user's
+   * request of 2026-12-21), so its slot glows. */
+  proc?: true;
 };
 export type Snapshot = {
   tick: number;
   frames: number;
   /** `buffered`: the spell the cast buffer holds until the GCD or the
-   * current cast ends (ADR 0058); `null` when none. */
-  player: Entity & { x: number; z: number; buffered?: SpellKey | null };
+   * current cast ends (ADR 0058); `null` when none. `inCombat`: whether
+   * the rules hold the player in combat (ADR 0112), for rites' `combat`
+   * conditions; absent from older engines. */
+  player: Entity & { x: number; z: number; buffered?: SpellKey | null; inCombat?: boolean };
   target: Entity & { x: number; z: number };
   selected: boolean;
   selectedPlayer?: boolean;
@@ -414,6 +456,56 @@ function validStartup(value: unknown): value is StartupState {
   );
 }
 
+/** A roster unit's diminished kinds and its cast's target (the arena
+ * frames, the user's request of 2026-12-21), both optional. A kind the
+ * page does not know is left out; `castTarget` -1 (no unit target) is
+ * dropped. */
+function validateArenaFields(unit: { dr?: unknown; castTarget?: unknown }): {
+  dr?: DiminishingEntry[];
+  castTarget?: number;
+} {
+  const out: { dr?: DiminishingEntry[]; castTarget?: number } = {};
+  if (unit.dr !== undefined) {
+    if (!Array.isArray(unit.dr) || unit.dr.length > 16)
+      throw new Error("Invalid diminishing returns");
+    const seen = new Set<string>();
+    out.dr = [];
+    for (const entry of unit.dr as {
+      category?: unknown;
+      next?: unknown;
+      ms?: unknown;
+      windowMs?: unknown;
+    }[]) {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        typeof entry.category !== "string" ||
+        seen.has(entry.category) ||
+        !Number.isSafeInteger(entry.next) ||
+        (entry.next as number) < 0 ||
+        (entry.next as number) > 100 ||
+        !isNonNegativeSafeInt(entry.ms) ||
+        (entry.windowMs !== undefined && !isNonNegativeSafeInt(entry.windowMs))
+      )
+        throw new Error("Invalid diminishing returns");
+      seen.add(entry.category);
+      if (!(DR_CATEGORIES as readonly string[]).includes(entry.category)) continue;
+      out.dr.push({
+        category: entry.category as DrCategory,
+        next: entry.next as number,
+        ms: entry.ms as number,
+        ...(entry.windowMs ? { windowMs: entry.windowMs as number } : {}),
+      });
+    }
+  }
+  if (unit.castTarget !== undefined) {
+    if (!Number.isSafeInteger(unit.castTarget) || (unit.castTarget as number) < -1)
+      throw new Error("Invalid cast target");
+    if ((unit.castTarget as number) >= 0) out.castTarget = unit.castTarget as number;
+  }
+  return out;
+}
+
 /** A roster unit's optional ground position: both integers or neither. */
 function validatePosition(unit: { x?: unknown; z?: unknown }): { x?: number; z?: number } {
   if (unit.x === undefined && unit.z === undefined) return {};
@@ -526,7 +618,13 @@ function validateSpells(value: unknown): SpellSnapshots {
           !isNonNegativeSafeInt(entry.charges) ||
           (entry.charges ?? 0) > entry.maxCharges)) ||
       (entry.maxCharges === undefined && entry.charges !== undefined) ||
-      (entry.modified !== undefined && entry.modified !== true)
+      (entry.recharge !== undefined &&
+        (entry.maxCharges === undefined ||
+          !isNonNegativeFinite(entry.recharge) ||
+          !isNonNegativeFinite(entry.maxRecharge))) ||
+      (entry.recharge === undefined && entry.maxRecharge !== undefined) ||
+      (entry.modified !== undefined && entry.modified !== true) ||
+      (entry.proc !== undefined && entry.proc !== true)
     ) {
       throw new Error("Invalid spell metadata");
     }
@@ -542,7 +640,11 @@ function validateSpells(value: unknown): SpellSnapshots {
       ...(entry.maxCharges !== undefined
         ? { charges: entry.charges, maxCharges: entry.maxCharges }
         : {}),
+      ...(entry.recharge !== undefined
+        ? { recharge: entry.recharge, maxRecharge: entry.maxRecharge }
+        : {}),
       ...(entry.modified ? { modified: true as const } : {}),
+      ...(entry.proc ? { proc: true as const } : {}),
     };
   }
   return out;
@@ -563,7 +665,9 @@ function spellCooldownEdgesDiffer(
     // A school locked, locked longer or freed shows at once (ADR 0107).
     if (b.lockout > a.lockout || (b.lockout === 0) !== (a.lockout === 0)) return true;
     // So do a charge spent or back and a modifier on or off (ADR 0114).
-    if (a.charges !== b.charges || a.modified !== b.modified) return true;
+    if (a.charges !== b.charges || a.modified !== b.modified || a.proc !== b.proc) return true;
+    // And a recharge starting or ending.
+    if ((a.recharge === undefined) !== (b.recharge === undefined)) return true;
   }
   // So does one leaving it.
   for (const key in previous) if (!(key in next)) return true;
@@ -630,6 +734,8 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
     spellCooldownEdgesDiffer(previous.spells, next.spells) ||
     combatEdgesDiffer(previous.player, next.player) ||
+    // Entering or leaving combat changes which rite line a press takes.
+    next.player.inCombat !== previous.player.inCombat ||
     combatEdgesDiffer(previous.target, next.target)
   ) {
     return true;
@@ -670,7 +776,9 @@ function worldRoster(
       tags.has(tag) ||
       !isHealth(unit.health, maxHealth) ||
       (unit.connected !== undefined && typeof unit.connected !== "boolean") ||
-      (unit.healingDummy !== undefined && (unit.healingDummy !== true || !tag.startsWith("Team")))
+      (unit.healingDummy !== undefined &&
+        (unit.healingDummy !== true || !tag.startsWith("Team"))) ||
+      (unit.tankDummy !== undefined && (unit.tankDummy !== true || !tag.startsWith("Opponent")))
     )
       throw new Error("Invalid world unit");
     if (roster.length === 0 && actor !== 0) throw new Error("Invalid world roster");
@@ -683,6 +791,7 @@ function worldRoster(
       health: unit.health as number,
       maxHealth,
       ...validateCombatFields(unit, maxResource, kinds),
+      ...validateArenaFields(unit),
       ...validatePosition(unit),
       ...(classId ? { classId } : {}),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
@@ -692,11 +801,13 @@ function worldRoster(
       name:
         actor === 0
           ? "Player"
-          : tag.startsWith("Opponent")
-            ? "Training Dummy"
-            : unit.healingDummy === true
-              ? "Healing Dummy"
-              : `Player ${number}`,
+          : unit.tankDummy === true
+            ? "Tank Dummy"
+            : tag.startsWith("Opponent")
+              ? "Training Dummy"
+              : unit.healingDummy === true
+                ? "Healing Dummy"
+                : `Player ${number}`,
       ...(unit.healingDummy === true ? { healingDummy: true } : {}),
       // Only a player is ever disconnected: a healing dummy is a post with
       // no socket (the user's report of 2026-12-16), as are the training
@@ -951,6 +1062,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         health: unit.health,
         maxHealth: limits.maxHealth,
         ...combat,
+        ...validateArenaFields(unit as { dr?: unknown; castTarget?: unknown }),
         ...validatePosition(unit as { x?: unknown; z?: unknown }),
         ...(limits.classId ? { classId: limits.classId } : {}),
         id:
@@ -1037,6 +1149,9 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
+  const inCombat: unknown = (r.player as { inCombat?: unknown }).inCombat;
+  if (inCombat !== undefined && typeof inCombat !== "boolean")
+    throw new Error("Invalid player combat state");
   const targetCombat = validateCombatFields(r.target, targetLimits.maxResource, targetLimits.kinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
