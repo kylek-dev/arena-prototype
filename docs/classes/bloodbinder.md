@@ -310,7 +310,7 @@ plays.
 ### Curdle
 - **Category:** Crowd Control & Disruption: Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 24 s · **GCD:** off
-- **Cost:** 4% health (generates 4 Blood)
+- **Cost:** none (every interrupt is free, the user's request of 2026-12-21)
 - **Range / target:** 25 m, Enemy
 - **Area:** single target
 - **Effects:** cancels the target's current cast and locks out the school of

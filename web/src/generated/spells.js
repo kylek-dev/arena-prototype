@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "01840d2964178367";
+export const DATA_VERSION = "9cfb28035d842dd5";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -1165,8 +1165,8 @@ export const SPELLS = [
     icon: "severed-word",
     class: "nightblade",
     target: "Enemy",
-    resource: "Energy",
-    cost: 15,
+    resource: "None",
+    cost: 0,
     tooltip: "A pommel jab to your target's throat: interrupts its cast and locks out that spell's school for {lockout}. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 15000,
@@ -3040,8 +3040,8 @@ export const SPELLS = [
     icon: "throat-needle",
     class: "plaguedoctor",
     target: "Enemy",
-    resource: "Mana",
-    cost: 5,
+    resource: "None",
+    cost: 0,
     tooltip: "Interrupt an enemy's cast within {range} and lock out that spell's school for {lockout}. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 20000,
@@ -4982,8 +4982,7 @@ export const SPELLS = [
     target: "Enemy",
     resource: "None",
     cost: 0,
-    healthCost: 1200,
-    tooltip: "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown. Costs {health_cost}.",
+    tooltip: "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown.",
     castMs: 0,
     cooldownMs: 24000,
     gcd: "Off",
@@ -6063,8 +6062,8 @@ export const SPELLS = [
     icon: "quell",
     class: "test",
     target: "Enemy",
-    resource: "Mana",
-    cost: 15,
+    resource: "None",
+    cost: 0,
     tags: ["shared_kit"],
     tooltip: "Interrupt an opponent's cast and lock out that spell's school for {lockout}. Off the global cooldown.",
     castMs: 0,

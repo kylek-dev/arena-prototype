@@ -281,7 +281,7 @@ data is what plays.
 #### Throat Needle
 - **Category:** Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 20 s · **GCD:** off
-- **Cost:** 5 Mana
+- **Cost:** none (every interrupt is free, the user's request of 2026-12-21)
 - **Range / target:** 25 m, Enemy
 - **Area:** single target
 - **Effects:** interrupts the target's cast and locks out that spell's

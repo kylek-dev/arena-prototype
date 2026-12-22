@@ -121,7 +121,7 @@ id = "lifeprice"
 name = "Lifeprice"
 icon_id = "lifeprice"
 effects = [
-  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["vital_offering", "crimson_font", "communion_of_blood", "clotting_ward", "opened_artery", "curdle", "threadwalk", "quickened_pulse", "shoulder_the_wound"] } },
+  { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["vital_offering", "crimson_font", "communion_of_blood", "clotting_ward", "opened_artery", "threadwalk", "quickened_pulse", "shoulder_the_wound"] } },
   { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnDamageTaken", amount = 1, every_percent = 2 } },
   { type = "ResourceGain", resource = "Blood", gain = { trigger = "OnHealthLost", amount = 1, every_percent = 1, abilities = ["exchanged_hearts"], caps = [{ ability = "exchanged_hearts", max = 30 }] } },
 ]
@@ -386,18 +386,18 @@ effects = [
 
 # ---- Crowd Control & Disruption -------------------------------------------
 
-# Interrupt: off the global cooldown, 4% health (1,200), 25 m: the stopped
-# spell's school locked for 4 s.
+# Interrupt: off the global cooldown and free (was 4% health, 1,200: every
+# interrupt costs nothing, the user's request of 2026-12-21), 25 m: the
+# stopped spell's school locked for 4 s.
 [[abilities]]
 id = "curdle"
 name = "Curdle"
 icon_id = "curdle"
 vfx_id = "curdle"
-tooltip = "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown. Costs {health_cost}."
+tooltip = "Curdle the blood in an enemy's throat within {range}: interrupt its cast and lock out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
-health_cost = 1_200
 cast_time_ms = 0
 cooldown_ms = 24_000
 gcd = "Off"

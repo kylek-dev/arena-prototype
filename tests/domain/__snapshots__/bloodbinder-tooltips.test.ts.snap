@@ -115,13 +115,13 @@ exports[`the Bloodbinder's tooltips > fill every ability of its kit from the dat
   },
   "Curdle": {
     "facts": [
-      "Cost: 1,200 health",
+      "Cost: None",
       "Cast: Instant",
       "Cooldown: 24 s",
       "Range: 25 m",
       "School: Blood",
     ],
-    "text": "Curdle the blood in an enemy's throat within 25 m: interrupt its cast and lock out that spell's school for 4 seconds. Off the global cooldown. Costs 1,200 health.",
+    "text": "Curdle the blood in an enemy's throat within 25 m: interrupt its cast and lock out that spell's school for 4 seconds. Off the global cooldown.",
   },
   "Exchanged Hearts": {
     "facts": [

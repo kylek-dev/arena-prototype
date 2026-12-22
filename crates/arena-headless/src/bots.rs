@@ -3294,7 +3294,7 @@ mod tests {
     /// (Lifeprice's spells, ADR 0108).
     #[test]
     fn a_health_cost_it_cannot_pay_and_live_is_not_usable() {
-        let offering = SpellId::named("curdle");
+        let offering = SpellId::named("quickened_pulse");
         let cost = offering.spell().health_cost;
         assert!(cost > 0);
         let mut me = Combatant::of_class(Class::Bloodbinder, Position { x: 0, z: 0 }, 0);

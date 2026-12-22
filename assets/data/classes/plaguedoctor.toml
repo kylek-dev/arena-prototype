@@ -306,7 +306,9 @@ effects = [
 
 # ---- Crowd Control & Disruption ----------------------------------------
 
-# Interrupt: off the global cooldown, 25 m; locks the school for 4 s.
+# Interrupt: free (was 5 Mana: every interrupt costs nothing, the user's
+# request of 2026-12-21), off the global cooldown, 25 m; locks the school
+# for 4 s.
 [[abilities]]
 id = "throat_needle"
 name = "Throat Needle"
@@ -314,8 +316,8 @@ icon_id = "throat-needle"
 vfx_id = "throat-needle"
 tooltip = "Interrupt an enemy's cast within {range} and lock out that spell's school for {lockout}. Off the global cooldown."
 target_type = "Enemy"
-resource = "Mana"
-resource_cost = 5
+resource = "None"
+resource_cost = 0
 cast_time_ms = 0
 cooldown_ms = 20_000
 gcd = "Off"

@@ -180,7 +180,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
   },
   "Severed Word": {
     "facts": [
-      "Cost: 15 Energy",
+      "Cost: None",
       "Cast: Instant",
       "Cooldown: 15 s",
       "Range: 5 m",
