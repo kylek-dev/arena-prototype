@@ -8,17 +8,19 @@ import {
   type ChatSize,
   type FrameRole,
 } from "../../domain/preferences/schema";
+import { MAX_BARS } from "../../domain/action-bars/model";
 import { useConfigSelector, updateConfig } from "../../state/config";
+import { backToSettings, layoutReturn } from "../../state/layout-return";
 import { interaction, selectedLayout, setMode } from "../../state/session";
 import { useStore } from "../../state/store";
 import { MovableWindow } from "../../ui/MovableWindow";
+import { addBar, removeBar } from "../settings/bar-actions";
 import { Check, Group, Row } from "../settings/controls";
 
 export function LayoutSettings() {
   const frames = useConfigSelector((c) => c.frames);
   const castBarAttached = useConfigSelector((c) => c.castBarAttached);
   const chatSize = useConfigSelector((c) => c.chatSize);
-  const chatAttached = useConfigSelector((c) => c.chatAttached);
   const uiScale = useConfigSelector((c) => c.uiScale);
   const grid = useConfigSelector((c) => c.layoutGrid);
   const setGrid = (next: Partial<LayoutGrid>) =>
@@ -34,6 +36,9 @@ export function LayoutSettings() {
   const bars = useConfigSelector((c) => c.bars);
   const selected = useStore(selectedLayout, (s) => s);
   const editing = useStore(interaction, (s) => s.layout);
+  // The bar "Remove bar" takes: the selected one, or else the last.
+  const selectedBar = bars.findIndex((b) => b.id === selected);
+  const removable = selectedBar >= 0 ? selectedBar : bars.length - 1;
   const isFrame = selected !== null && Object.hasOwn(frames, selected);
   const value = isFrame
     ? frames[selected as FrameRole]
@@ -98,11 +103,6 @@ export function LayoutSettings() {
           )}
           {selected === "chat" && (
             <>
-              <Check
-                label="Attach chat to the launcher"
-                checked={chatAttached}
-                onChange={(attached) => updateConfig((c) => ({ ...c, chatAttached: attached }))}
-              />
               <Row label="Width" value={`${chatSize.width} px`}>
                 <input
                   type="range"
@@ -133,7 +133,6 @@ export function LayoutSettings() {
                 if (selected === "chat")
                   updateConfig((c) => ({
                     ...c,
-                    chatAttached: true,
                     chatSizeCustom: false,
                     chatHeightCustom: false,
                     chatSize: { ...CHAT_SIZE.initial },
@@ -146,6 +145,29 @@ export function LayoutSettings() {
         </Group>
       ) : (
         editing && <p className="setting-hint">No frame selected.</p>
+      )}
+      {editing && (
+        <Group
+          title="Action bars"
+          description={`${bars.length} of ${MAX_BARS}. Removing a bar also removes its keys.`}
+        >
+          <div className="settings-actions">
+            <Button variant="soft" disabled={bars.length >= MAX_BARS} onClick={addBar}>
+              Add bar
+            </Button>
+            <Button
+              variant="soft"
+              color="gray"
+              disabled={bars.length <= 1}
+              onClick={() => {
+                if (selectedLayout.get() === bars[removable].id) selectedLayout.set(null);
+                removeBar(bars[removable].id);
+              }}
+            >
+              Remove bar {removable + 1}
+            </Button>
+          </div>
+        </Group>
       )}
       <Group title="Grid">
         <Check
@@ -234,9 +256,19 @@ function frameName(id: string, bars: readonly { id: string }[]) {
 
 export function LayoutToolbar() {
   const editing = useStore(interaction, (s) => s.layout);
+  const returnTo = useStore(layoutReturn, (s) => s);
   return (
     editing && (
-      <MovableWindow title="Layout editor" close={() => setMode("layout")}>
+      <MovableWindow
+        title="Layout editor"
+        className="layout-editor-window"
+        close={() => setMode("layout")}
+      >
+        {returnTo !== null && (
+          <div className="settings-actions layout-editor-return">
+            <Button onClick={backToSettings}>Back to settings</Button>
+          </div>
+        )}
         <LayoutSettings />
       </MovableWindow>
     )

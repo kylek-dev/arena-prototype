@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { MAX_BARS, MAX_SLOTS, newBar } from "../../domain/action-bars/model";
+import { MAX_BARS, MAX_SLOTS } from "../../domain/action-bars/model";
 import { actionList } from "../../domain/bindings/model";
 import { CAST_BUFFER_MS } from "../../domain/preferences/schema";
 import { useConfigSelector, updateConfig } from "../../state/config";
+import { editLayoutFrom } from "../../state/layout-return";
+import { addBar, removeBar } from "./bar-actions";
 import { Check, Group, Row } from "./controls";
 export function BarSettings() {
   const bars = useConfigSelector((c) => c.bars),
@@ -130,17 +132,7 @@ export function BarSettings() {
               type="button"
               disabled={bars.length <= 1}
               onClick={() => {
-                updateConfig((c) => {
-                  const updated = c.bars.filter((b) => b.id !== bar.id);
-                  const list = actionList(updated);
-                  return {
-                    ...c,
-                    bars: updated,
-                    bindings: Object.fromEntries(
-                      Object.entries(c.bindings).filter(([a]) => list.includes(a)),
-                    ),
-                  };
-                });
+                removeBar(bar.id);
                 setMessage(`Removed bar ${i + 1} and its slot bindings.`);
               }}
             >
@@ -150,26 +142,15 @@ export function BarSettings() {
         </Group>
       ))}
       <div className="settings-actions">
+        <button type="button" disabled={bars.length >= MAX_BARS} onClick={addBar}>
+          Add action bar
+        </button>
         <button
           type="button"
-          disabled={bars.length >= MAX_BARS}
-          onClick={() =>
-            updateConfig((c) => {
-              const bar = newBar(`bar-${crypto.randomUUID()}`);
-              return {
-                ...c,
-                bars: [...c.bars, bar],
-                bindings: {
-                  ...c.bindings,
-                  ...Object.fromEntries(
-                    bar.slots.map((s) => [`slot:${s.id}`, [null, null] as [null, null]]),
-                  ),
-                },
-              };
-            })
-          }
+          title="Closes Settings and shows the bars on screen to move, add or remove them."
+          onClick={() => editLayoutFrom("bars")}
         >
-          Add action bar
+          Edit layout
         </button>
       </div>
       <p role="status">{message}</p>

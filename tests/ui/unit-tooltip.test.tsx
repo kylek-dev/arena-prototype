@@ -139,9 +139,10 @@ it("adds bottom-right placement to old profiles and round trips custom layout", 
   };
   const migrated = validateConfig(old);
   expect(migrated.frames.player.x).toBe(0.4);
+  // Bottom right, above the launcher's row in the corner.
   expect(migrated.frames.unitTooltip).toEqual({
     x: 1,
-    y: 1,
+    y: 0.86,
     scale: 1,
     visible: true,
     locked: false,

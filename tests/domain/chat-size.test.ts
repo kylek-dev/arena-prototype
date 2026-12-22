@@ -62,7 +62,7 @@ it("places an attached chat beside the launcher, as wide as the space to the act
   expect(besideLauncher({ right: 1820, bottom: 960 }, null, 210, 1, 1835, 260)).toBeNull();
 });
 
-it("moves frames still at old defaults, and attaches only a chat nobody moved", () => {
+it("moves frames still at old defaults, and keeps the chat apart from the launcher", () => {
   const { chatAttached: _a, chatSizeCustom: _c, ...base } = defaultConfig();
   const profile = (launcher: ReturnType<typeof layout>, chat: ReturnType<typeof layout>) => ({
     ...base,
@@ -71,21 +71,27 @@ it("moves frames still at old defaults, and attaches only a chat nobody moved", 
   for (const [launcher, chat] of [
     [layout(0.99, 0.74), layout(0.01, 0.7)],
     [layout(1, 0.66), layout(0.01, 0.97)],
+    // The attached chat's defaults: the launcher in the bottom-left corner.
+    [layout(0, 1), layout(0.04, 1)],
   ]) {
-    const migrated = validateConfig(profile(launcher, chat));
-    expect(migrated.frames.launcher).toEqual(layout(0, 1));
-    expect(migrated.chatAttached).toBe(true);
-    expect(migrated.frames.chat).toEqual(defaultConfig().frames.chat);
+    const migrated = validateConfig({ ...profile(launcher, chat), chatAttached: true });
+    // The launcher's row goes to the bottom-right corner, the chat to the
+    // bottom-left one, each its own frame.
+    expect(migrated.frames.launcher).toEqual(layout(1, 1));
+    expect(migrated.frames.chat).toEqual(layout(0, 1));
+    expect(migrated.chatAttached).toBe(false);
     expect(migrated.chatSizeCustom).toBe(false);
   }
-  // A launcher the player moved: the chat stays where it is, detached.
-  const moved = validateConfig(profile(layout(0.5, 0.5), layout(0.01, 0.7)));
+  // Frames the player placed stay.
+  const moved = validateConfig(profile(layout(0.5, 0.5), layout(0.3, 0.4)));
   expect(moved.frames.launcher).toEqual(layout(0.5, 0.5));
-  expect(moved.chatAttached).toBe(false);
-  expect(moved.frames.chat).toEqual(layout(0.01, 0.7));
-  // A chat the player moved stays detached too.
-  expect(validateConfig(profile(layout(0.99, 0.74), layout(0.3, 0.4))).chatAttached).toBe(false);
-  expect(defaultConfig().chatAttached).toBe(true);
+  expect(moved.frames.chat).toEqual(layout(0.3, 0.4));
+  expect(defaultConfig().chatAttached).toBe(false);
+  // The unit tooltip leaves the corner the launcher now takes.
+  expect(
+    validateConfig({ ...base, frames: { ...base.frames, unitTooltip: layout(1, 1) } }).frames
+      .unitTooltip,
+  ).toEqual(defaultConfig().frames.unitTooltip);
 });
 
 it("gives profiles still at the first default width the wider default, and keeps chosen sizes", () => {
@@ -95,7 +101,6 @@ it("gives profiles still at the first default width the wider default, and keeps
   // A player who chose 360 keeps it.
   expect(saved({ width: 360, height: 210 }, true).chatSize).toEqual({ width: 360, height: 210 });
   expect(saved({ width: 500, height: 300 }, false).chatSize).toEqual({ width: 500, height: 300 });
-  // The height follows the launcher until the player sets one.
   expect(defaultConfig().chatHeightCustom).toBe(false);
   // An older profile (no flag) with a height of its own keeps it.
   const { chatHeightCustom: _, ...old } = defaultConfig();

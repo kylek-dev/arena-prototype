@@ -13,6 +13,7 @@ import { matchQueue } from "../../web/src/state/network";
 import { engine, error, focus, interaction, selectedLayout } from "../../web/src/state/session";
 import { friendsWindowVisible, playTab, playWindowVisible } from "../../web/src/state/windows";
 import { humanKit } from "../domain/kit-fixture";
+import { MENU_IDS, menuIcons } from "../../web/src/features/launcher/menu-icons";
 import { fakeQueue } from "./fake-queue";
 import { snapshot } from "./fixtures";
 import { classChoice } from "../../web/src/state/class-choice";
@@ -175,6 +176,48 @@ it("disables Spells while spectating, and moves with the layout editor", async (
   });
   act(() => screen.getByRole("button", { name: "Edit launcher" }).focus());
   expect(selectedLayout.get()).toBe("launcher");
+});
+
+it("is a row of icon buttons in the bottom-right corner, ending with the game menu", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  expect(preferences.get().profiles[0].config.frames.launcher).toMatchObject({ x: 1, y: 1 });
+  const buttons = launcher().getAllByRole("button");
+  expect(buttons).toHaveLength(9);
+  // Each button shows only its painted icon: no key on it.
+  for (const button of buttons) {
+    expect(button.querySelector("img.launcher-icon")).toBeTruthy();
+    expect(button.textContent).toBe("");
+  }
+  const menu = launcher().getByRole("button", { name: "Game menu" });
+  await user.click(menu);
+  expect(screen.getByRole("dialog", { name: "Game menu" })).toBeTruthy();
+  expect(menu.getAttribute("aria-pressed")).toBe("true");
+  // The menu is modal: its own Escape closes it.
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Game menu" })).toBeNull();
+  expect(menu.getAttribute("aria-pressed")).toBe("false");
+});
+
+it("finds each button's icon among the prepared files, by id", () => {
+  expect(
+    menuIcons({
+      "../../../../assets/ui/menu/play.webp": "/play.webp",
+      "../../../../assets/ui/menu/menu.webp": "/menu.webp",
+      "../../../../assets/ui/menu/unknown.webp": "/unknown.webp",
+    }),
+  ).toEqual({ play: "/play.webp", menu: "/menu.webp" });
+  expect(MENU_IDS).toEqual([
+    "play",
+    "friends",
+    "hub",
+    "character",
+    "inventory",
+    "spells",
+    "rites",
+    "customize",
+    "menu",
+  ]);
 });
 
 it("goes back to the launcher page from the menu, outside a match", async () => {

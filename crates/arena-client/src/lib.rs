@@ -2587,6 +2587,9 @@ fn publish(
         write_resources_json(&mut json, fighter);
         json.push_str(r#","cast":"#);
         write_active_cast_json(&mut json, fighter.active_cast);
+        write_cast_target_json(&mut json, fighter.active_cast);
+        json.push_str(r#","dr":"#);
+        write_dr_json(&mut json, &fighter.diminishing, rate);
         json.push_str(r#","auras":"#);
         write_auras_json(&mut json, &fighter.auras, &tags);
         // Network matches say whether each player is attached.
@@ -3184,6 +3187,75 @@ fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
     }
 }
 
+/// Who a unit's cast is aimed at, for the arena frames' cast bar (the
+/// user's request of 2026-12-21): `,"castTarget":<actor>`, -1 with no cast
+/// or a cast with no unit target (a ground spell, a self cast with none).
+fn write_cast_target_json(json: &mut String, cast: Option<ActiveCastState>) {
+    use std::fmt::Write;
+    match cast.and_then(|cast| cast.target) {
+        Some(actor) => {
+            let _ = write!(json, r#","castTarget":{actor}"#);
+        }
+        None => json.push_str(r#","castTarget":-1"#),
+    }
+}
+
+/// The page's name for a diminishing-returns kind (ADR 0098).
+fn dr_kind_json(kind: arena_sim::diminishing::DrKind) -> &'static str {
+    use arena_sim::diminishing::DrKind;
+    match kind {
+        DrKind::Stun => "stun",
+        DrKind::Incapacitate => "incapacitate",
+        DrKind::Fear => "fear",
+        DrKind::Silence => "silence",
+        DrKind::Root => "root",
+        DrKind::Disarm => "disarm",
+        DrKind::Displacement => "displacement",
+    }
+}
+
+/// A unit's diminished kinds for its arena frame (ADR 0098; the user's
+/// request of 2026-12-21), in kind order, only kinds with a running window:
+/// `[{"category":"stun","next":50,"ms":12345,"windowMs":20000}]`. `next` is
+/// the percentage of its full duration the next one would last (0: immune),
+/// `ms` the real time until the window resets at `rate` ticks a second, and
+/// `windowMs` the whole window's.
+fn write_dr_json(json: &mut String, dr: &arena_sim::diminishing::Diminishing, rate: f64) {
+    use arena_sim::diminishing::DrOutcome;
+    use std::fmt::Write;
+    let rules = &arena_sim::data::CombatData::embedded()
+        .rules()
+        .diminishing_returns;
+    json.push('[');
+    for (index, (kind, entry)) in dr.active().enumerate() {
+        if index > 0 {
+            json.push(',');
+        }
+        let next = match dr.outcome(kind, rules) {
+            DrOutcome::Lands(percent) => percent,
+            DrOutcome::Immune => 0,
+        };
+        let ms = if rate > 0.0 {
+            (f64::from(entry.ticks_left) * 1000.0 / rate).round() as u64
+        } else {
+            0
+        };
+        // The whole window, for the frame's sweep: every landing restarts it.
+        let window = if rate > 0.0 {
+            (f64::from(arena_sim::data::ticks(rules.reset_window_ms)) * 1000.0 / rate).round()
+                as u64
+        } else {
+            0
+        };
+        let _ = write!(
+            json,
+            r#"{{"category":"{}","next":{next},"ms":{ms},"windowMs":{window}}}"#,
+            dr_kind_json(kind),
+        );
+    }
+    json.push(']');
+}
+
 /// A unit's buffs and debuffs for the page (ADR 0064), in the order they
 /// landed: the spell, what kind of effect it is (and which crowd control),
 /// whether it is a debuff, the ticks it has left (it acts this many ticks
@@ -3760,6 +3832,95 @@ mod tests {
             SpellId::named("quicken").definition().cooldown_ticks as f64 / 27.0,
         );
         assert!(json.contains(&quicken), "{json}");
+    }
+
+    /// The arena frames' diminishing-returns row (the user's request of
+    /// 2026-12-21): a stun that lands puts stun at half with its reset time
+    /// running; stuns until immune publish 0; the reset clears it.
+    #[test]
+    fn diminished_kinds_are_published_until_they_reset() {
+        use arena_sim::diminishing::{Diminishing, DrKind};
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let steps = &rules.diminishing_returns.steps_percent;
+        let mut dr = Diminishing::EMPTY;
+        let mut json = String::new();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert_eq!(json, "[]");
+        assert!(
+            dr.apply(DrKind::Stun, 60, rules).is_some(),
+            "the stun lands"
+        );
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        let window = dr.entry(DrKind::Stun).ticks_left;
+        assert!(window > 0);
+        let ms = (f64::from(window) * 1000.0 / TICKS_PER_SECOND as f64).round() as u64;
+        assert!(ms > 0);
+        assert_eq!(steps[1], 50, "the second stun lasts half");
+        assert_eq!(
+            json,
+            format!(r#"[{{"category":"stun","next":50,"ms":{ms},"windowMs":{ms}}}]"#)
+        );
+        // A root alongside, published in kind order after the stun.
+        assert!(dr.apply(DrKind::Root, 60, rules).is_some());
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert!(json.starts_with(r#"[{"category":"stun""#), "{json}");
+        assert!(json.contains(r#"{"category":"root","next":50,"#), "{json}");
+        // Stun until immune: the last step publishes 0.
+        while dr.apply(DrKind::Stun, 60, rules).is_some() {}
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert!(json.contains(r#"{"category":"stun","next":0,"#), "{json}");
+        // The windows run out: nothing left to show.
+        for _ in 0..=window {
+            dr.decay();
+        }
+        json.clear();
+        write_dr_json(&mut json, &dr, TICKS_PER_SECOND as f64);
+        assert_eq!(json, "[]");
+    }
+
+    /// The reset time follows the measured server rate, as cooldowns do.
+    #[test]
+    fn diminishing_reset_time_follows_the_page_rate() {
+        use arena_sim::diminishing::{Diminishing, DrKind};
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let mut dr = Diminishing::EMPTY;
+        dr.apply(DrKind::Fear, 60, rules).unwrap();
+        let window = dr.entry(DrKind::Fear).ticks_left;
+        let mut json = String::new();
+        write_dr_json(&mut json, &dr, 15.0);
+        let ms = (f64::from(window) * 1000.0 / 15.0).round() as u64;
+        assert!(
+            json.contains(&format!(r#""ms":{ms},"windowMs":{ms}}}"#)),
+            "{json}"
+        );
+    }
+
+    /// The cast bar names who a cast is aimed at: the aimed actor, -1 for
+    /// no cast or one with no unit target.
+    #[test]
+    fn a_cast_publishes_its_target() {
+        let cast = |target| ActiveCastState {
+            spell: SpellId::named("rift_bolt"),
+            target,
+            point: None,
+            remaining_ticks: 10,
+            total_ticks: 30,
+        };
+        let mut json = String::new();
+        write_cast_target_json(&mut json, Some(cast(Some(0))));
+        assert_eq!(json, r#","castTarget":0"#);
+        json.clear();
+        write_cast_target_json(&mut json, Some(cast(Some(4))));
+        assert_eq!(json, r#","castTarget":4"#);
+        json.clear();
+        write_cast_target_json(&mut json, Some(cast(None)));
+        assert_eq!(json, r#","castTarget":-1"#);
+        json.clear();
+        write_cast_target_json(&mut json, None);
+        assert_eq!(json, r#","castTarget":-1"#);
     }
 
     /// A lockout of a school greys that school's spells with its timer

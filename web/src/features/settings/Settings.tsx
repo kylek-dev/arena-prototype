@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { settingsReturn } from "../../state/layout-return";
 import { BindingsEditor } from "../keybindings/BindingsEditor";
 import { LayoutSettings } from "../layout-editor/LayoutSettings";
 import { BarSettings } from "./BarSettings";
@@ -104,7 +105,15 @@ let lastSection = "interface";
  * the window's frame.
  */
 export function Settings() {
-  const [id, setId] = useState(lastSection);
+  const [id, setId] = useState(() => {
+    // Back from the layout editor: the section it was opened from.
+    const back = settingsReturn.get();
+    if (back !== null) {
+      settingsReturn.set(null);
+      lastSection = back;
+    }
+    return lastSection;
+  });
   const section = SECTIONS.find((s) => s.id === id) ?? SECTIONS[0];
   const choose = (next: string) => {
     lastSection = next;
