@@ -1952,6 +1952,70 @@ fn hub_tick(world: &mut Arena, session: &mut Session, me: usize, cast: Option<(S
     );
 }
 
+/// The tank dummy's blows carry no weapon, and a snapshot with one was
+/// refused whole: every later delta built on it, so a hub world stood
+/// still for up to a keyframe on each beat (the user's report of
+/// 2026-12-21: the cast bar froze beside it). Every tick arrives, and the
+/// cast runs down through the blows.
+#[test]
+fn casting_beside_the_tank_dummy_loses_no_snapshot() {
+    use arena_sim::classes::Class;
+    let bolt = SpellId::named("rift_bolt");
+    let tank = arena_sim::hub::POSTS - 1;
+    let (post, _) = arena_sim::hub::TANK_POSTS[0];
+    let mut world = Arena::hub();
+    let me = world.join().unwrap();
+    if world.fighters()[me].class != Class::Test {
+        world.change_class(me, Class::Test).unwrap();
+    }
+    let mut fighters = world.fighters().to_vec();
+    fighters[me].position = arena_sim::arena::Position {
+        x: post.x,
+        z: post.z + 2_000,
+    };
+    let mut world = Arena::restore_hub(
+        world.tick(),
+        world.slots().to_vec(),
+        fighters,
+        world.next_id(),
+    )
+    .unwrap();
+    let mut session = Session::default();
+    session.receive(
+        &feed(1, vec![hub_welcome(me as u8), world_snapshot(&world, 0)]),
+        0.0,
+        &layout(),
+    );
+    let hub = &arena_sim::data::CombatData::embedded().rules().hub;
+    let full = world.fighters()[me].health;
+    let before = session.stats.snapshots;
+    let ticks = u64::from(hub.tank_dummy_swing_ticks()) * 3;
+    let mut casting = 0;
+    for _ in 0..ticks {
+        let idle = world.fighters()[me].active_cast.is_none();
+        hub_tick(&mut world, &mut session, me, idle.then_some((bolt, tank)));
+        let shown = session.snapshots.back().unwrap();
+        assert_eq!(shown.tick, world.tick(), "the newest tick arrived");
+        assert_eq!(
+            shown.fighters[0]
+                .active_cast
+                .map(|cast| cast.remaining_ticks),
+            world.fighters()[me]
+                .active_cast
+                .map(|cast| cast.remaining_ticks)
+        );
+        casting += u64::from(shown.fighters[0].active_cast.is_some());
+    }
+    // Two casts, until its mana is gone: past the second blow.
+    assert!(
+        casting > u64::from(hub.tank_dummy_swing_ticks()),
+        "it cast through a blow: {casting}"
+    );
+    assert!(world.fighters()[me].health < full, "and was struck");
+    assert_eq!(session.stats.snapshots, before + ticks);
+    assert_eq!(session.stats.hash_mismatches, 0);
+}
+
 /// Whether the client, with its record of spent free casts on its rebuilt
 /// fighter, takes `spell` at the dummy as free now.
 fn free_for_client(
