@@ -221,6 +221,30 @@ pub fn empowered(auras: &crate::auras::Auras, spell: SpellId) -> bool {
     modifiers_of(auras, spell).next().is_some()
 }
 
+/// Whether a modifier names `spell` that its bearer held through a timed
+/// cast of `cast_ticks` (0: an instant cast, any modifier held): a
+/// `consume` one landing mid-cast does not empower it (the user's report
+/// of 2026-12-21).
+pub fn empowered_through(auras: &crate::auras::Auras, spell: SpellId, cast_ticks: u32) -> bool {
+    auras.iter().any(|aura| {
+        matches!(
+            aura.spell.spell().leaves().get(usize::from(aura.effect)).copied(),
+            Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.covers(spell)
+        ) && (!spent_by(aura, spell) || held_through(aura, cast_ticks))
+    })
+}
+
+/// Whether `aura` was held before a timed cast of `ticks` began (since it
+/// landed or was last refreshed): its age, its longest time less what it
+/// has left, is more than the cast took (one landing on the cast's own
+/// first tick came after the cast started).
+pub fn held_through(aura: &crate::auras::Aura, ticks: u32) -> bool {
+    ticks == 0
+        || aura
+            .spec()
+            .is_some_and(|spec| spec.longest_ticks.saturating_sub(aura.remaining_ticks) > ticks)
+}
+
 /// `amount` changed by `percent` (rounded down, at least 0).
 pub fn scaled(amount: u32, percent: i32) -> u32 {
     if percent == 0 {

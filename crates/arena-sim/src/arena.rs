@@ -3869,12 +3869,13 @@ impl Arena {
         // spell completed this tick (the beat, `NoSpellCompleted` decay and
         // `OnSpellCompleted`), in order.
         let mut paid: Vec<(usize, SpellId, u32)> = Vec::new();
-        let mut completed: Vec<(usize, SpellId)> = Vec::new();
+        // (actor, spell, ticks the cast took: 0 for an instant one).
+        let mut completed: Vec<(usize, SpellId, u32)> = Vec::new();
 
         // 4a. Explicit cancellations and in-progress timed casts.
         // Collect completed casts first so `still_casting_after_4a` is finalized
         // across every actor before any completion effects are queued.
-        let mut completed_casts: Vec<(usize, PreparedCast)> = Vec::new();
+        let mut completed_casts: Vec<(usize, PreparedCast, u32)> = Vec::new();
         // Channels acting this tick (ADR 0115): `(actor, cast, pulse,
         // complete)`, queued after the completed casts.
         let mut channel_acts: Vec<(usize, PreparedCast, bool, bool)> = Vec::new();
@@ -3960,7 +3961,7 @@ impl Arena {
                 if remaining == 0 {
                     // Run its full length: it completes (the beat, gains
                     // on completed spells) and its `on_complete` acts.
-                    completed.push((actor, active.spell));
+                    completed.push((actor, active.spell, active.total_ticks));
                     self.fighters[actor].active_cast = None;
                     events.push(ArenaEvent::CastCompleted {
                         actor,
@@ -4050,7 +4051,7 @@ impl Arena {
                     if cost > 0 {
                         paid.push((actor, active.spell, cost));
                     }
-                    completed.push((actor, active.spell));
+                    completed.push((actor, active.spell, active.total_ticks));
                     self.fighters[actor].health = health;
                     self.fighters[actor].store_resource_map(&resources);
                     self.fighters[actor].active_cast = None;
@@ -4069,7 +4070,7 @@ impl Arena {
                         spell: active.spell,
                         target: prepared.target_id,
                     });
-                    completed_casts.push((actor, prepared));
+                    completed_casts.push((actor, prepared, active.total_ticks));
                 }
                 Ok(None) => {
                     if let Some(updated) = combat.active_cast() {
@@ -4106,15 +4107,15 @@ impl Arena {
         let mut placed: Vec<(usize, GroundArea)> = Vec::new();
         let from_behind_4a: Vec<(usize, SpellId)> = completed_casts
             .iter()
-            .filter(|(actor, prepared)| {
+            .filter(|(actor, prepared, _)| {
                 prepared.target_id.is_some_and(|target| {
                     friendly(&self.slots, *actor, target) == Some(false)
                         && behind_target(pre_combat, *actor, target)
                 })
             })
-            .map(|(actor, prepared)| (*actor, prepared.spell.id))
+            .map(|(actor, prepared, _)| (*actor, prepared.spell.id))
             .collect();
-        for (actor, prepared) in &completed_casts {
+        for (actor, prepared, took) in &completed_casts {
             let before = Before {
                 pre_combat,
                 slots: &self.slots,
@@ -4129,6 +4130,7 @@ impl Arena {
                 trigger: 0,
                 fired: false,
                 cast_target: None,
+                cast_ticks: *took,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -4154,6 +4156,7 @@ impl Arena {
                 trigger: 0,
                 fired: false,
                 cast_target: None,
+                cast_ticks: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -4630,7 +4633,7 @@ impl Arena {
                     if cost > 0 {
                         paid.push((actor, spell, cost));
                     }
-                    completed.push((actor, spell));
+                    completed.push((actor, spell, 0));
                     fighter.health = health;
                     fighter.store_resource_map(&resources);
                     fighter.gcd_remaining = combat.gcd_remaining();
@@ -4660,6 +4663,7 @@ impl Arena {
                         trigger: 0,
                         fired: false,
                         cast_target: None,
+                        cast_ticks: 0,
                     };
                     let mut out = Outcome {
                         queued: &mut queued,
@@ -4792,6 +4796,7 @@ impl Arena {
                 trigger: 0,
                 fired: false,
                 cast_target: None,
+                cast_ticks: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -4834,6 +4839,7 @@ impl Arena {
                 trigger: 0,
                 fired: false,
                 cast_target: None,
+                cast_ticks: 0,
             };
             let hub_rules = &crate::data::CombatData::embedded().rules().hub;
             for (actor, before) in pre_combat.iter().enumerate() {
@@ -5234,6 +5240,7 @@ impl Arena {
                 trigger: 0,
                 fired: false,
                 cast_target: None,
+                cast_ticks: 0,
             };
             let mut out = Outcome {
                 queued: &mut queued,
@@ -5277,6 +5284,7 @@ impl Arena {
                     trigger: 0,
                     fired: false,
                     cast_target: None,
+                    cast_ticks: 0,
                 };
                 let mut out = Outcome {
                     queued: &mut queued,
@@ -5313,6 +5321,7 @@ impl Arena {
                 trigger: 0,
                 fired: false,
                 cast_target: None,
+                cast_ticks: 0,
             };
             let landing = applications.len();
             let mut out = Outcome {
@@ -5470,6 +5479,7 @@ impl Arena {
             trigger: 0,
             fired: false,
             cast_target: None,
+            cast_ticks: 0,
         };
         let mut entered: Vec<usize> = Vec::new();
         for &(target, mut aura) in &applications {
@@ -5892,11 +5902,15 @@ impl Arena {
             })
             .collect();
         self.spend_modifiers(pre_combat, &completed, &mut events);
+        let completed_spells: Vec<(usize, SpellId)> = completed
+            .iter()
+            .map(|&(actor, spell, _)| (actor, spell))
+            .collect();
         self.resource_step(
             pre_combat,
             &events,
             &queued.gains,
-            (&paid, &completed, &queued.blows, &pet_deaths),
+            (&paid, &completed_spells, &queued.blows, &pet_deaths),
             (&ambushes, &from_behind, &swapped),
         );
         // Kill refunds (ADR 0114) for those who die this tick.
@@ -6416,10 +6430,10 @@ impl Arena {
     fn spend_modifiers(
         &mut self,
         pre_combat: &[Combatant],
-        completed: &[(usize, SpellId)],
+        completed: &[(usize, SpellId, u32)],
         events: &mut Vec<ArenaEvent>,
     ) {
-        for &(actor, spell) in completed {
+        for &(actor, spell, took) in completed {
             let Some(before) = pre_combat.get(actor) else {
                 continue;
             };
@@ -6434,6 +6448,8 @@ impl Arena {
                             && old.caster == aura.caster
                             && aura.remaining_ticks <= old.remaining_ticks
                     })
+                    // Held before the cast began (not one landing mid-cast).
+                    && crate::procs::held_through(aura, took)
             };
             let spent: Vec<_> = self.fighters[actor]
                 .auras
@@ -8224,6 +8240,11 @@ struct Before<'a> {
     /// `Conditional`'s `IsCastTarget` tests); `None` for effects no cast
     /// at a unit resolves (zones, telegraphs, channels, procs).
     cast_target: Option<usize>,
+    /// How long the timed cast being resolved took, ticks (0 for an
+    /// instant one): a `consume` modifier younger than it landed mid-cast,
+    /// so it neither empowers the cast nor is spent by it (the user's
+    /// report of 2026-12-21: Arterial Surge and a Vein Hook under way).
+    cast_ticks: u32,
 }
 
 /// What one tick's combat queues to apply together in 4c, and its events.
@@ -8783,7 +8804,7 @@ fn queue_effects_on(
                 // `Empowered` reads the spell being resolved (ADR 0114),
                 // `IsCastTarget` the unit its cast names (ADR 0115, amended).
                 let holds = if matches!(condition, crate::spells::SpellCondition::Empowered) {
-                    crate::procs::empowered(&caster.auras, spell)
+                    crate::procs::empowered_through(&caster.auras, spell, before.cast_ticks)
                 } else if matches!(condition, crate::spells::SpellCondition::IsCastTarget) {
                     before.cast_target == Some(target)
                 } else {
