@@ -2,6 +2,7 @@ import { type CSSProperties, useRef } from "react";
 import { resourcePercent } from "../../domain/casting";
 import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
+import { ArenaRows } from "./ArenaRows";
 import { HealthTrails, Spark, useHealthChanges } from "./health-effects";
 import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
@@ -271,7 +272,11 @@ export function UnitFrame({
           </div>
         </div>
       )}
-      {showCast && (
+      {/* Arena (enemy) frames: the cast bar on its own row left of the
+          frame, and the diminishing returns row under it (the user's
+          request of 2026-12-21). */}
+      {role === "opponent" && showCast && <ArenaRows unit={unit} />}
+      {showCast && role !== "opponent" && (
         <UnitCast
           unitId={unit && !unit.id.startsWith("sample-") ? unit.id : null}
           cast={unit?.cast ?? null}

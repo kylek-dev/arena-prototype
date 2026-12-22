@@ -64,6 +64,8 @@ export type FrameRole =
   | "launcher";
 /** A class's own action bars and the keys bound to their slots (ADR 0128). */
 export type ClassBars = { bars: Bar[]; slots: Bindings };
+/** The arena frames' diminishing-returns icon size (px). */
+export const DR_ICON_SIZE = { min: 18, max: 48, initial: 28 } as const;
 export type Config = {
   /** The action bars of the class in `barsClass` (ADR 0128). */
   bars: Bar[];
@@ -78,16 +80,19 @@ export type Config = {
   frames: Record<FrameRole, Layout>;
   /** Show the player's cast bar inside the player frame instead of its own frame. */
   castBarAttached: boolean;
+  /** Arena (enemy) frames' cast bars name who the cast is aimed at (the
+   * user's request of 2026-12-21). */
+  arenaCastTarget: boolean;
+  /** The size (px) of an arena frame's diminishing-returns icons. */
+  arenaDrSize: number;
   /** The chat box's own width and height (px, before its layout scale). */
   chatSize: ChatSize;
-  /** The chat box sits beside the launcher (its own `frames.chat` unused
-   * until it is moved), filling the width up to the action bar. */
+  /** No longer used: the chat box once sat beside the launcher. It is its
+   * own frame now, and this is always false. */
   chatAttached: boolean;
-  /** The player set the chat width themselves (grip or slider): an
-   * attached chat keeps it instead of filling the space. */
+  /** The player set the chat width themselves (grip or slider). */
   chatSizeCustom: boolean;
-  /** The player set the chat height themselves: an attached chat keeps it
-   * instead of matching the launcher's height. */
+  /** The player set the chat height themselves. */
   chatHeightCustom: boolean;
   assignmentsLocked: boolean;
   /** Show empty action bar slots; when false they appear only while a spell
@@ -156,8 +161,7 @@ export type ChatSize = { width: number; height: number };
 export const CHAT_SIZE = {
   min: { width: 260, height: 150 },
   max: { width: 960, height: 720 },
-  // 20% wider than the first default (360); the height follows the
-  // launcher's beside it until the player sets one.
+  // 20% wider than the first default (360).
   initial: { width: 432, height: 210 },
 } as const;
 export function clampChatSize(size: ChatSize): ChatSize {
@@ -188,14 +192,15 @@ export function defaultConfig(): Config {
       // Under the player frame (and the room for its second resource's
       // trough), clear of it down to 1280×720 (tests/unit/default-layout.test.mjs).
       team: unitFrameLayout(0.03, 0.4),
-      unitTooltip: layout(1, 1),
+      // Bottom right, above the launcher's row in the corner.
+      unitTooltip: layout(1, 0.86),
       // Centred, just above the default action bar (y 0.92), down to 800×600.
       castBar: layout(0.5, 0.78),
-      // Bottom left, beside the launcher's default place: used once the chat
-      // is detached from the launcher.
-      chat: layout(0.04, 1),
-      // Bottom-left corner; the chat sits beside it by default.
-      launcher: layout(0, 1),
+      // Bottom-left corner, its own frame.
+      chat: layout(0, 1),
+      // A row of window buttons in the bottom-right corner, below the
+      // action bar's line (y 0.92) and the unit tooltip.
+      launcher: layout(1, 1),
       // The player's buffs above their debuffs in the top-right corner,
       // growing from the right (ADR 0064). Debuffs start low enough to clear
       // two rows of buffs (53 px each with the time under the icon) at 800×600.
@@ -209,8 +214,10 @@ export function defaultConfig(): Config {
       performance: { ...layout(0.78, 0.005), visible: false },
     },
     castBarAttached: false,
+    arenaCastTarget: true,
+    arenaDrSize: DR_ICON_SIZE.initial,
     chatSize: { ...CHAT_SIZE.initial },
-    chatAttached: true,
+    chatAttached: false,
     chatSizeCustom: false,
     chatHeightCustom: false,
     assignmentsLocked: false,
@@ -582,12 +589,13 @@ export function validateConfig(value: unknown): Config {
       focus: cleanLayout(frames.focus, d.frames.focus),
       opponents: cleanLayout(frames.opponents, d.frames.opponents),
       team: cleanLayout(frames.team, d.frames.team),
-      unitTooltip: cleanLayout(frames.unitTooltip, d.frames.unitTooltip),
+      unitTooltip: movedDefault(
+        cleanLayout(frames.unitTooltip, d.frames.unitTooltip),
+        OLD_UNIT_TOOLTIP,
+        d.frames.unitTooltip,
+      ),
       castBar: cleanLayout(frames.castBar, d.frames.castBar),
-      chat:
-        typeof r.chatAttached !== "boolean" && untouched(r, frames, d)
-          ? d.frames.chat
-          : cleanLayout(frames.chat, d.frames.chat),
+      chat: movedDefault(cleanLayout(frames.chat, d.frames.chat), OLD_CHAT, d.frames.chat),
       launcher: movedDefault(
         cleanLayout(frames.launcher, d.frames.launcher),
         OLD_LAUNCHER,
@@ -599,10 +607,13 @@ export function validateConfig(value: unknown): Config {
       performance: cleanLayout(frames.performance, d.frames.performance),
     },
     castBarAttached: bool(r.castBarAttached, false),
+    arenaCastTarget: bool(r.arenaCastTarget, true),
+    arenaDrSize: Math.round(
+      num(r.arenaDrSize, DR_ICON_SIZE.initial, DR_ICON_SIZE.min, DR_ICON_SIZE.max),
+    ),
     chatSize: newDefaultChatSize(cleanChatSize(r.chatSize), bool(r.chatSizeCustom, false)),
-    // Profiles from before attaching: attached when the chat still sat at
-    // an old default (the player never moved it), detached otherwise.
-    chatAttached: typeof r.chatAttached === "boolean" ? r.chatAttached : untouched(r, frames, d),
+    // The chat no longer attaches to the launcher.
+    chatAttached: false,
     chatSizeCustom: bool(r.chatSizeCustom, false),
     // Profiles from before the flag: a height other than the old default
     // was the player's own (height-only resizes set no flag then).
@@ -715,11 +726,13 @@ function cleanChatSize(raw: unknown): ChatSize {
 }
 
 /** Defaults earlier versions saved into every profile. */
-const OLD_LAUNCHER = [layout(0.99, 0.74), layout(1, 0.66)];
+const OLD_LAUNCHER = [layout(0.99, 0.74), layout(1, 0.66), layout(0, 1)];
 /** Earlier target defaults: beside the 236 px player frame, (briefly) far
  * to its right, then beside the 336 px frame. */
 const OLD_TARGET = [layout(0.19, 0.04), layout(0.55, 0.04), layout(0.26, 0.04)];
-const OLD_CHAT = [layout(0.01, 0.7), layout(0.01, 0.97)];
+const OLD_CHAT = [layout(0.01, 0.7), layout(0.01, 0.97), layout(0.04, 1)];
+/** The unit tooltip's corner, which the launcher's row now takes. */
+const OLD_UNIT_TOOLTIP = [layout(1, 1)];
 function sameLayout(a: Layout, b: Layout) {
   return (
     a.x === b.x &&
@@ -734,18 +747,6 @@ function sameLayout(a: Layout, b: Layout) {
 function movedDefault(value: Layout, olds: Layout[], next: Layout) {
   return olds.some((old) => sameLayout(value, old)) ? next : value;
 }
-/** For profiles from before the attached chat: both the launcher and the
- * chat still sit at earlier defaults (the player moved neither), so the
- * chat can attach to the launcher's new place. */
-function untouched(_r: Record<string, unknown>, frames: Record<string, unknown>, d: Config) {
-  const launcher = cleanLayout(frames.launcher, d.frames.launcher);
-  const chat = cleanLayout(frames.chat, d.frames.chat);
-  return (
-    OLD_LAUNCHER.some((old) => sameLayout(launcher, old)) &&
-    OLD_CHAT.some((old) => sameLayout(chat, old))
-  );
-}
-
 /** A class's first bars (ADR 0128): the current bars' places, sizes and
  * slots with the class's kit in data order across them, and more bars
  * (up to `MAX_BARS`, stacked above the first) while the kit needs them. */

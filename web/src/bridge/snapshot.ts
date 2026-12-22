@@ -24,7 +24,39 @@ import {
 } from "../generated/spells.js";
 /** `x`/`z`: the unit's ground position in millimetres (the engine's rule
  * units), for tab targeting; absent from older clients. */
-export type RosterEntry = Entity & { actor: number; tag: UnitTag; x?: number; z?: number };
+export type RosterEntry = Entity & {
+  actor: number;
+  tag: UnitTag;
+  x?: number;
+  z?: number;
+  /** Its diminished crowd control kinds (ADR 0098), for the arena frames;
+   * absent from older engines. */
+  dr?: DiminishingEntry[];
+  /** The actor its cast is aimed at, absent with no cast, no unit target
+   * or an older engine. */
+  castTarget?: number;
+};
+/** The diminishing-returns kinds the engine names (ADR 0098). */
+export const DR_CATEGORIES = [
+  "stun",
+  "incapacitate",
+  "fear",
+  "silence",
+  "root",
+  "disarm",
+  "displacement",
+] as const;
+export type DrCategory = (typeof DR_CATEGORIES)[number];
+/** One diminished kind on a unit: `next`, the percentage of its full
+ * duration the next one would last (0: immune); `ms`, the time until the
+ * kind resets. */
+export type DiminishingEntry = {
+  category: DrCategory;
+  next: number;
+  ms: number;
+  /** The whole window (ms), for the sweep; absent from older engines. */
+  windowMs?: number;
+};
 import type { NameplateProjection } from "../domain/units/nameplates";
 import { validCombatText, type CombatTextProjection } from "../domain/units/combat-text";
 import { type LogEvent, validateCombatLog } from "../domain/combat-log";
@@ -421,6 +453,56 @@ function validStartup(value: unknown): value is StartupState {
   );
 }
 
+/** A roster unit's diminished kinds and its cast's target (the arena
+ * frames, the user's request of 2026-12-21), both optional. A kind the
+ * page does not know is left out; `castTarget` -1 (no unit target) is
+ * dropped. */
+function validateArenaFields(unit: { dr?: unknown; castTarget?: unknown }): {
+  dr?: DiminishingEntry[];
+  castTarget?: number;
+} {
+  const out: { dr?: DiminishingEntry[]; castTarget?: number } = {};
+  if (unit.dr !== undefined) {
+    if (!Array.isArray(unit.dr) || unit.dr.length > 16)
+      throw new Error("Invalid diminishing returns");
+    const seen = new Set<string>();
+    out.dr = [];
+    for (const entry of unit.dr as {
+      category?: unknown;
+      next?: unknown;
+      ms?: unknown;
+      windowMs?: unknown;
+    }[]) {
+      if (
+        !entry ||
+        typeof entry !== "object" ||
+        typeof entry.category !== "string" ||
+        seen.has(entry.category) ||
+        !Number.isSafeInteger(entry.next) ||
+        (entry.next as number) < 0 ||
+        (entry.next as number) > 100 ||
+        !isNonNegativeSafeInt(entry.ms) ||
+        (entry.windowMs !== undefined && !isNonNegativeSafeInt(entry.windowMs))
+      )
+        throw new Error("Invalid diminishing returns");
+      seen.add(entry.category);
+      if (!(DR_CATEGORIES as readonly string[]).includes(entry.category)) continue;
+      out.dr.push({
+        category: entry.category as DrCategory,
+        next: entry.next as number,
+        ms: entry.ms as number,
+        ...(entry.windowMs ? { windowMs: entry.windowMs as number } : {}),
+      });
+    }
+  }
+  if (unit.castTarget !== undefined) {
+    if (!Number.isSafeInteger(unit.castTarget) || (unit.castTarget as number) < -1)
+      throw new Error("Invalid cast target");
+    if ((unit.castTarget as number) >= 0) out.castTarget = unit.castTarget as number;
+  }
+  return out;
+}
+
 /** A roster unit's optional ground position: both integers or neither. */
 function validatePosition(unit: { x?: unknown; z?: unknown }): { x?: number; z?: number } {
   if (unit.x === undefined && unit.z === undefined) return {};
@@ -706,6 +788,7 @@ function worldRoster(
       health: unit.health as number,
       maxHealth,
       ...validateCombatFields(unit, maxResource, kinds),
+      ...validateArenaFields(unit),
       ...validatePosition(unit),
       ...(classId ? { classId } : {}),
       id: actor === 0 ? "practice-player" : `world-actor-${actor}`,
@@ -975,6 +1058,7 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         health: unit.health,
         maxHealth: limits.maxHealth,
         ...combat,
+        ...validateArenaFields(unit as { dr?: unknown; castTarget?: unknown }),
         ...validatePosition(unit as { x?: unknown; z?: unknown }),
         ...(limits.classId ? { classId: limits.classId } : {}),
         id:

@@ -57,7 +57,6 @@ import { closeLauncherWindows } from "../state/windows";
 import { saveMessage, useConfigSelector } from "../state/config";
 import { useStore } from "../state/store";
 import { pendingBinding } from "../state/binding-capture";
-import { label } from "../domain/bindings/model";
 
 export function App() {
   const mode = useStore(interaction, (s) => s);
@@ -89,9 +88,7 @@ export function App() {
       });
     }
   }, [spectating]);
-  const menuBindings = useConfigSelector((c) => c.bindings.menu);
   const uiScale = useConfigSelector((c) => c.uiScale);
-  const menuKey = menuBindings?.find(Boolean);
   const title = mode.panel === "menu" ? "Game menu" : "Settings";
 
   return (
@@ -120,8 +117,6 @@ export function App() {
             <button id="menu-access" className="menu-access" onClick={() => setPanel("menu")}>
               Open game menu
             </button>
-            {/* Without a menu key, Shift+Tab always leaves for the menu button. */}
-            <span className="menu-hint">{menuKey ? label(menuKey) : "Shift+Tab"} · Menu</span>
             <StealthTint />
             <Nameplates />
             <CombatText />
@@ -156,7 +151,7 @@ export function App() {
                 <MatchStatus />
               </>
             )}
-            {/* The launcher first: the chat measures it to sit beside it. */}
+            {/* The launcher is its own row; the chat keeps its own place. */}
             <Launcher />
             <ChatBox />
           </>

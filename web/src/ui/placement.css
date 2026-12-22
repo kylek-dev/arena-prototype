@@ -67,3 +67,23 @@
 .layout-grid:not(.snapping) {
   opacity: 0.6;
 }
+
+/* The layout editor's window (LayoutToolbar): wider than other movable
+   windows so its rows read on one line, and nothing in it or on the frames
+   being moved selects as text while dragging; its fields still take typing. */
+.movable-window.layout-editor-window {
+  width: min(364px, calc(100vw - 24px));
+}
+.layout-editor-window,
+.placed.editing,
+.layout-grid {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.layout-editor-window :is(input, textarea, select) {
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+.layout-editor-return {
+  margin-bottom: 12px;
+}
