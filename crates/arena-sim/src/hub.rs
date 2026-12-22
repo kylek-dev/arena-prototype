@@ -5,7 +5,7 @@
 
 use crate::arena::{BODY_RADIUS, HALF_TURN, Position};
 use crate::hub_plan::{AREAS, BLOCKS};
-use crate::map::{Block, Layout, Pillar, Rect};
+use crate::map::{Block, Layout, Pillar, Rect, Round};
 
 /// The plaza is a square floor `2 × PLAZA_HALF` on a side (80 m).
 pub const PLAZA_HALF: i32 = 40_000;
@@ -15,14 +15,15 @@ pub const PLAZA_HALF: i32 = 40_000;
 /// turn by fighter id.
 pub const MAX_HUB_PLAYERS: usize = 40;
 
-/// A solid round column standing on the plaza.
+/// A round place on the plaza kept clear for what stands there: arrivals
+/// are never put inside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Column {
     pub center: Position,
     pub radius: i32,
 }
 
-/// The graybox plaza: a fountain in the middle and four columns around it.
+/// The plaza: a fountain in the middle and four planters around it.
 pub const COLUMNS: [Column; 5] = [
     Column {
         center: Position { x: 0, z: 0 },
@@ -58,6 +59,71 @@ pub const COLUMNS: [Column; 5] = [
     },
 ];
 
+// The fountain as it looks (ADR 0169), measured from
+// `assets/hub/models/fountain.glb`; `tests/unit/test_hub_fountain.py` checks
+// these numbers against the model.
+/// The basin's rim: a ring of stone a jump reaches.
+pub const RIM_OUTER: i32 = 3_200;
+pub const RIM_INNER: i32 = 2_650;
+pub const RIM_TOP: i32 = 1_160;
+/// The water inside it.
+pub const WATER_TOP: i32 = 460;
+/// The column in the middle and the bowl it carries: solid to any height.
+pub const SHAFT_RADIUS: i32 = 1_250;
+/// A pedestal on the rim and the scroll foot in front of it, on each of the
+/// four sides: how far out it starts and ends, half its width, its top.
+pub const PEDESTALS: [[i32; 4]; 3] = [
+    [2_650, 3_350, 400, 1_300],
+    [3_350, 3_600, 400, 900],
+    [3_600, 3_700, 500, 420],
+];
+/// A planter's kerb and soil, and the trunk of the tree in it.
+pub const PLANTER_TOP: i32 = 550;
+pub const TRUNK_RADIUS: i32 = 500;
+
+/// The fountain's pedestals and scroll feet on its four sides.
+fn pedestals() -> impl Iterator<Item = Block> {
+    PEDESTALS.into_iter().flat_map(|[from, to, half, top]| {
+        [
+            [from, -half, to, half],
+            [-to, -half, -from, half],
+            [-half, from, half, to],
+            [-half, -to, half, -from],
+        ]
+        .map(|sides| Block {
+            rect: rect(sides),
+            top,
+        })
+    })
+}
+
+/// The low round stone of the plaza: the fountain's rim and water, and the
+/// planters.
+fn rounds() -> Vec<Round> {
+    let [fountain, planters @ ..] = COLUMNS;
+    let mut rounds = vec![
+        Round {
+            center: fountain.center,
+            radius: RIM_OUTER,
+            inner: RIM_INNER,
+            top: RIM_TOP,
+        },
+        Round {
+            center: fountain.center,
+            radius: RIM_INNER,
+            inner: 0,
+            top: WATER_TOP,
+        },
+    ];
+    rounds.extend(planters.map(|planter| Round {
+        center: planter.center,
+        radius: planter.radius,
+        inner: 0,
+        top: PLANTER_TOP,
+    }));
+    rounds
+}
+
 fn rect([min_x, min_z, max_x, max_z]: [i32; 4]) -> Rect {
     Rect {
         min: Position { x: min_x, z: min_z },
@@ -66,22 +132,26 @@ fn rect([min_x, min_z, max_x, max_z]: [i32; 4]) -> Rect {
 }
 
 /// The town as an arena map, for hub worlds on the world server (ADR 0057):
-/// the plaza's square floor, each column a regular hexagonal pillar
-/// inscribed in the round column (corners on its circle, so it stands
-/// inside the column and nobody is pushed out of a place the door's hub
-/// allowed), no rooms, and the town plan's streets, squares, doorways,
-/// interiors and blocks beyond it ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)).
+/// the plaza's square floor; the fountain and planters as low stone to jump
+/// onto, with only the fountain's column and the trees' trunks as pillars
+/// ([ADR 0169](../../../docs/decisions/0169-hub-fountain-and-planting-as-they-look.md));
+/// no rooms; and the town plan's streets, squares, doorways, interiors and
+/// blocks beyond it ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md)).
 pub fn plaza() -> Layout {
     Layout {
         half_x: PLAZA_HALF,
         half_z: PLAZA_HALF,
         pillars: COLUMNS
             .iter()
-            .map(|column| Pillar {
-                center: column.center,
-                half_x: column.radius,
-                // A regular hexagon's flat faces: radius × √3 / 2.
-                half_z: column.radius * 866 / 1000,
+            .enumerate()
+            .map(|(i, column)| {
+                let radius = if i == 0 { SHAFT_RADIUS } else { TRUNK_RADIUS };
+                Pillar {
+                    center: column.center,
+                    half_x: radius,
+                    // A regular hexagon's flat faces: radius × √3 / 2.
+                    half_z: radius * 866 / 1000,
+                }
             })
             .collect(),
         rooms: Vec::new(),
@@ -92,13 +162,14 @@ pub fn plaza() -> Layout {
                 rect: rect([min_x, min_z, max_x, max_z]),
                 top,
             })
+            .chain(pedestals())
             .collect(),
+        rounds: rounds(),
     }
 }
 
-/// A digest of the town's layout (its floor, pillars, areas and blocks with
-/// their tops),
-/// FNV-1a over their little-endian numbers: `Welcome.map` for hub worlds,
+/// A digest of the town's layout (its floor, pillars, areas, blocks and
+/// rounds with their tops), FNV-1a over their little-endian numbers: `Welcome.map` for hub worlds,
 /// so a client with another town notices.
 pub fn plaza_digest() -> u64 {
     let layout = plaza();
@@ -128,6 +199,17 @@ pub fn plaza_digest() -> u64 {
     }
     for Block { rect, top } in &layout.blocks {
         for value in [rect.min.x, rect.min.z, rect.max.x, rect.max.z, *top] {
+            write(value);
+        }
+    }
+    for round in &layout.rounds {
+        for value in [
+            round.center.x,
+            round.center.z,
+            round.radius,
+            round.inner,
+            round.top,
+        ] {
             write(value);
         }
     }
@@ -425,6 +507,39 @@ mod tests {
         let distinct: std::collections::HashSet<_> = points.iter().map(|p| (p.x, p.z)).collect();
         assert_eq!(distinct.len(), MAX_HUB_PLAYERS);
         assert_eq!(spawn_point(0), spawn_point(MAX_HUB_PLAYERS as u32));
+    }
+
+    /// The user's report of 2026-12-21: the fountain, flower pots and
+    /// bushes were taller than they look.
+    #[test]
+    fn the_fountain_and_planters_stand_as_high_as_they_look() {
+        let town = plaza();
+        let at = |x, z| Position { x, z };
+        let ground = |p| town.ground(p, 1_320);
+        assert_eq!(ground(at(2_070, 2_070)), RIM_TOP);
+        assert_eq!(ground(at(1_400, 1_400)), WATER_TOP);
+        assert_eq!(ground(at(3_000, 0)), 1_300);
+        assert_eq!(ground(at(0, -3_000)), 1_300);
+        assert_eq!(ground(at(17_200, 16_000)), PLANTER_TOP);
+        // The rim is one ring: a body on it is held up all the way round,
+        // and free to walk between the pedestals.
+        for (x, z) in [
+            (2_070, 2_070),
+            (-2_070, 2_070),
+            (2_070, -2_070),
+            (1_500, 2_500),
+        ] {
+            assert!(town.walkable_at(at(x, z), RIM_TOP), "{x} {z}");
+            assert!(!town.walkable(at(x, z)));
+        }
+        // Beside its stone the floor is open: nothing invisible stops a body.
+        assert!(town.walkable(at(2_600, 2_600)));
+        // The column and the trunks stop a body at any height.
+        assert!(!town.walkable_at(at(0, 0), 100_000));
+        assert!(!town.walkable_at(at(16_000, 16_000), 100_000));
+        // One can see across the basin, but not through the column.
+        assert!(town.line_of_sight(at(-5_000, 2_500), at(5_000, 2_500)));
+        assert!(!town.line_of_sight(at(-5_000, 0), at(5_000, 0)));
     }
 
     #[test]

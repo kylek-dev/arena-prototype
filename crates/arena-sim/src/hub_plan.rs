@@ -93,7 +93,7 @@ pub const AREAS: [[i32; 4]; 39] = [
 /// Rectangular obstacles in the walkable space: furniture, stalls, wells,
 /// each `[min x, min z, max x, max z, top]`: the top is its height above the
 /// floor, measured from its model, or [`TALL`].
-pub static BLOCKS: [[i32; 5]; 1683] = [
+pub static BLOCKS: [[i32; 5]; 1713] = [
     // black-stone-hall footprint
     [-38400, -59530, -14600, -42870, TALL],
     // fieldstone-cottage footprint
@@ -1520,16 +1520,16 @@ pub static BLOCKS: [[i32; 5]; 1683] = [
     [3100, 89700, 3700, 90300, 3401],
     // lamppost block 1
     [-3700, 98700, -3100, 99300, 3401],
-    // flower-box footprint
-    [3117, 51750, 3683, 53250, TALL],
-    // flower-box footprint
-    [-3683, 63250, -3117, 64750, TALL],
-    // flower-box footprint
-    [3117, 77850, 3683, 79350, TALL],
-    // flower-box footprint
-    [-3683, 86750, -3117, 88250, TALL],
-    // flower-box footprint
-    [3117, 101750, 3683, 103250, TALL],
+    // flower-box part 1
+    [3117, 51750, 3683, 53250, 500],
+    // flower-box part 1
+    [-3683, 63250, -3117, 64750, 500],
+    // flower-box part 1
+    [3117, 77850, 3683, 79350, 500],
+    // flower-box part 1
+    [-3683, 86750, -3117, 88250, 500],
+    // flower-box part 1
+    [3117, 101750, 3683, 103250, 500],
     // banner-pole-red block 1
     [-3750, 41250, -3050, 41950, 7201],
     // banner-pole-red block 1
@@ -2894,18 +2894,58 @@ pub static BLOCKS: [[i32; 5]; 1683] = [
     [89100, 58670, 89300, 58860, 650],
     // goods-pile block 1.31
     [89100, 58860, 89300, 59050, 450],
-    // hay-bales footprint
-    [60710, 96650, 62090, 98150, TALL],
-    // hay-bale footprint
-    [60840, 99050, 61561, 100150, TALL],
-    // hay-bale footprint
-    [45650, 100739, 46750, 101460, TALL],
-    // hay-bale footprint
-    [55450, 76140, 56550, 76860, TALL],
-    // hay-bale footprint
-    [56939, 76850, 57660, 77950, TALL],
-    // hay-bales footprint
-    [54450, 77510, 55950, 78890, TALL],
+    // hay-bales part 1
+    [60710, 96650, 60907, 98150, 700],
+    // hay-bales part 2
+    [60907, 97962, 61499, 98150, 700],
+    // hay-bales part 3
+    [60907, 96838, 61301, 97962, 1300],
+    // hay-bales part 4
+    [60907, 96650, 61301, 96838, 700],
+    // hay-bales part 5
+    [61301, 96650, 61499, 97962, 1300],
+    // hay-bales part 6
+    [61499, 96838, 61696, 97962, 1300],
+    // hay-bales part 7
+    [61499, 96650, 61696, 96838, 700],
+    // hay-bales part 8
+    [61696, 97775, 61893, 97962, 700],
+    // hay-bales part 9
+    [61696, 97025, 61893, 97775, 1300],
+    // hay-bales part 10
+    [61696, 96650, 61893, 97025, 700],
+    // hay-bales part 11
+    [61893, 96650, 62090, 97962, 700],
+    // hay-bale part 1
+    [60840, 99050, 61561, 100150, 700],
+    // hay-bale part 1
+    [45650, 100739, 46750, 101460, 700],
+    // hay-bale part 1
+    [55450, 76140, 56550, 76860, 700],
+    // hay-bale part 1
+    [56939, 76850, 57660, 77950, 700],
+    // hay-bales part 1
+    [54450, 78693, 55950, 78890, 700],
+    // hay-bales part 2
+    [55762, 78101, 55950, 78693, 700],
+    // hay-bales part 3
+    [54638, 78299, 55762, 78693, 1300],
+    // hay-bales part 4
+    [54450, 78299, 54638, 78693, 700],
+    // hay-bales part 5
+    [54450, 78101, 55762, 78299, 1300],
+    // hay-bales part 6
+    [54638, 77904, 55762, 78101, 1300],
+    // hay-bales part 7
+    [54450, 77904, 54638, 78101, 700],
+    // hay-bales part 8
+    [55575, 77707, 55762, 77904, 700],
+    // hay-bales part 9
+    [54825, 77707, 55575, 77904, 1300],
+    // hay-bales part 10
+    [54450, 77707, 54825, 77904, 700],
+    // hay-bales part 11
+    [54450, 77510, 55762, 77707, 700],
     // watch-barracks solid 1
     [-35000, 90400, -17000, 99200, 4200],
     // row-house-e solid 1
@@ -2946,18 +2986,18 @@ pub static BLOCKS: [[i32; 5]; 1683] = [
     [-47200, 57600, -39400, 66400, 3400],
     // row-house-c solid 1
     [-47200, 71000, -39600, 81000, 4400],
-    // topiary footprint
-    [-72831, 52216, -71969, 52984, TALL],
-    // topiary footprint
-    [-68031, 52216, -67169, 52984, TALL],
-    // hedge footprint
-    [-85500, 52784, -83500, 53616, TALL],
-    // hedge footprint
-    [-83300, 52784, -81300, 53616, TALL],
-    // hedge footprint
-    [-59000, 52784, -57000, 53616, TALL],
-    // hedge footprint
-    [-56800, 52784, -54800, 53616, TALL],
+    // topiary part 1
+    [-72831, 52216, -71969, 52984, 1900],
+    // topiary part 1
+    [-68031, 52216, -67169, 52984, 1900],
+    // hedge part 1
+    [-85500, 52784, -83500, 53616, 950],
+    // hedge part 1
+    [-83300, 52784, -81300, 53616, 950],
+    // hedge part 1
+    [-59000, 52784, -57000, 53616, 950],
+    // hedge part 1
+    [-56800, 52784, -54800, 53616, 950],
     // town-bench block 1.1
     [-71000, 66160, -69000, 66320, 1050],
     // town-bench block 1.2
@@ -2988,18 +3028,18 @@ pub static BLOCKS: [[i32; 5]; 1683] = [
     [89400, -65200, 98600, -57200, 3700],
     // town-well block 1
     [82900, -80840, 85100, -79160, 2544],
-    // topiary footprint
-    [80169, -99584, 81031, -98816, TALL],
-    // topiary footprint
-    [86969, -99584, 87831, -98816, TALL],
-    // hedge footprint
-    [75000, -99316, 77000, -98484, TALL],
-    // hedge footprint
-    [77100, -99316, 79100, -98484, TALL],
-    // hedge footprint
-    [88900, -99316, 90900, -98484, TALL],
-    // hedge footprint
-    [91000, -99316, 93000, -98484, TALL],
+    // topiary part 1
+    [80169, -99584, 81031, -98816, 1900],
+    // topiary part 1
+    [86969, -99584, 87831, -98816, 1900],
+    // hedge part 1
+    [75000, -99316, 77000, -98484, 950],
+    // hedge part 1
+    [77100, -99316, 79100, -98484, 950],
+    // hedge part 1
+    [88900, -99316, 90900, -98484, 950],
+    // hedge part 1
+    [91000, -99316, 93000, -98484, 950],
     // town-bench block 1.1
     [76680, -83000, 76840, -81000, 1050],
     // town-bench block 1.2
@@ -3080,32 +3120,52 @@ pub static BLOCKS: [[i32; 5]; 1683] = [
     [-93500, -97550, -93300, -97350, 1950],
     // hand-cart block 1.26
     [-93500, -97750, -93300, -97550, 1100],
-    // hay-bales footprint
-    [-75750, -99290, -74250, -97910, TALL],
-    // hay-bale footprint
-    [-74050, -97761, -72950, -97040, TALL],
-    // flower-box footprint
-    [-90750, -79283, -89250, -78717, TALL],
-    // flower-box footprint
-    [-78750, -79283, -77250, -78717, TALL],
-    // flower-box footprint
-    [-90750, -85283, -89250, -84717, TALL],
-    // flower-box footprint
-    [-78750, -85283, -77250, -84717, TALL],
-    // flower-box footprint
-    [-92733, 65850, -92167, 67350, TALL],
-    // flower-box footprint
-    [-92733, 77850, -92167, 79350, TALL],
-    // flower-box footprint
-    [63267, -86150, 63833, -84650, TALL],
-    // flower-box footprint
-    [104167, -74150, 104733, -72650, TALL],
-    // flower-box footprint
-    [-47833, 63850, -47267, 65350, TALL],
-    // flower-box footprint
-    [-104733, -74150, -104167, -72650, TALL],
-    // flower-box footprint
-    [-63833, -86150, -63267, -84650, TALL],
+    // hay-bales part 1
+    [-75750, -98107, -74250, -97910, 700],
+    // hay-bales part 2
+    [-74438, -98699, -74250, -98107, 700],
+    // hay-bales part 3
+    [-75562, -98501, -74438, -98107, 1300],
+    // hay-bales part 4
+    [-75750, -98501, -75562, -98107, 700],
+    // hay-bales part 5
+    [-75750, -98699, -74438, -98501, 1300],
+    // hay-bales part 6
+    [-75562, -98896, -74438, -98699, 1300],
+    // hay-bales part 7
+    [-75750, -98896, -75562, -98699, 700],
+    // hay-bales part 8
+    [-74625, -99093, -74438, -98896, 700],
+    // hay-bales part 9
+    [-75375, -99093, -74625, -98896, 1300],
+    // hay-bales part 10
+    [-75750, -99093, -75375, -98896, 700],
+    // hay-bales part 11
+    [-75750, -99290, -74438, -99093, 700],
+    // hay-bale part 1
+    [-74050, -97761, -72950, -97040, 700],
+    // flower-box part 1
+    [-90750, -79283, -89250, -78717, 500],
+    // flower-box part 1
+    [-78750, -79283, -77250, -78717, 500],
+    // flower-box part 1
+    [-90750, -85283, -89250, -84717, 500],
+    // flower-box part 1
+    [-78750, -85283, -77250, -84717, 500],
+    // flower-box part 1
+    [-92733, 65850, -92167, 67350, 500],
+    // flower-box part 1
+    [-92733, 77850, -92167, 79350, 500],
+    // flower-box part 1
+    [63267, -86150, 63833, -84650, 500],
+    // flower-box part 1
+    [104167, -74150, 104733, -72650, 500],
+    // flower-box part 1
+    [-47833, 63850, -47267, 65350, 500],
+    // flower-box part 1
+    [-104733, -74150, -104167, -72650, 500],
+    // flower-box part 1
+    [-63833, -86150, -63267, -84650, 500],
     // emberfall-forge solid 1
     [-114800, -8200, -114100, 8200, 5800],
     // emberfall-forge solid 2

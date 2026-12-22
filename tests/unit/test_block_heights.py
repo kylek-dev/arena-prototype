@@ -68,6 +68,24 @@ class TopTests(unittest.TestCase):
         pieces = block_heights.surfaces(tris, [-1.0, -0.32, 1.0, 0.32])
         self.assertEqual(sorted(round(top, 2) for _, top in pieces), [0.5, 1.05])
 
+    def test_uneven_leaves_level_into_one_surface(self):
+        # Flowers 0.05 m above their box, and a step 0.4 m below it.
+        tris = quad(0, 0, 0.4, 0.4, 0.45) + quad(0.4, 0, 0.8, 0.4, 0.5) + quad(0.8, 0, 1.2, 0.4, 0.1)
+        pieces = block_heights.prop_surfaces(tris, [0, 0, 1.2, 0.4])
+        self.assertEqual([(round(r[0], 2), round(r[2], 2), h) for r, h in pieces],
+                         [(0, 0.8, 0.5), (0.8, 1.2, 0.1)])
+
+    def test_planting_stands_as_high_as_it_looks_and_a_topiary_above_a_jump(self):
+        root = Path(__file__).resolve().parents[2] / "assets/hub/models"
+        for name, size, want in (("flower-box", (1.5, 0.566), [0.5]), ("hedge", (2.0, 0.833), [0.95])):
+            tris = block_heights.triangles(root / f"{name}.glb")
+            x, z = size[0] / 2, size[1] / 2
+            pieces = block_heights.prop_surfaces(tris, [-x, -z, x, z])
+            self.assertEqual([h for _, h in pieces], want, name)
+        tris = block_heights.triangles(root / "topiary.glb")
+        [(_, height)] = block_heights.prop_surfaces(tris, [-0.431, -0.384, 0.431, 0.384])
+        self.assertAlmostEqual(height, 1.9, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()

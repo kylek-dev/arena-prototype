@@ -120,7 +120,7 @@ const OUTSIDE: f32 = 250.0;
 const OUTSIDE_Y: f32 = -0.02;
 const GRASS_TILE: f32 = 6.0;
 /// The planters on the rules' four columns, each holding a tree.
-const PLANTER_HEIGHT: f32 = 0.55;
+const PLANTER_HEIGHT: f32 = rules::PLANTER_TOP as f32 / 1000.0;
 /// The tree in each planter: the user's Realistic Cherry Maple.
 const TREE: &str = "maple-tree";
 /// What a hub world's training enemies look like: the user's Wooden
@@ -236,6 +236,12 @@ impl Model {
     #[cfg(test)]
     fn planned(self) -> bool {
         manifest().solids[self.0].is_some()
+    }
+
+    /// Planting and farm goods (a flower box, a hedge, hay, a topiary): no
+    /// collision plan, and lower than anything a roof stands on.
+    fn is_low_prop(self) -> bool {
+        manifest().solids[self.0].is_none() && self.size().y < 2.0
     }
 
     /// The boxes the camera meets, placed by `transform`: a planned
@@ -1244,10 +1250,12 @@ fn town_wall() -> Mesh {
 
 /// The enclosing boxes the camera meets besides the floor and columns:
 /// each building's solids and the town wall (to 30 m up, so the boom never
-/// looks in from beyond it).
+/// looks in from beyond it). Planting and hay are no walls: standing on or
+/// beside a hedge leaves the camera alone (ADR 0169).
 fn camera_walls() -> Vec<[Vec3; 2]> {
     let mut boxes: Vec<[Vec3; 2]> = buildings()
         .iter()
+        .filter(|(model, _)| !model.is_low_prop())
         .flat_map(|(model, transform)| model.solids(transform))
         .collect();
     boxes.extend(
@@ -1256,6 +1264,18 @@ fn camera_walls() -> Vec<[Vec3; 2]> {
             .map(|(min, max, _)| [Vec3::new(min.x, 0.0, min.y), Vec3::new(max.x, 30.0, max.y)]),
     );
     boxes
+}
+
+/// The fountain's camera obstacle: its column and bowl only. The air over
+/// the basin is open and the rim, like other low stone, is no obstacle, so
+/// the camera stays put for a player beside, on or in the fountain (ADR
+/// 0169).
+fn fountain_shaft() -> (Transform, crate::camera::Obstacle) {
+    let across = 2.0 * rules::SHAFT_RADIUS as f32 / 1000.0;
+    let height = Model::named("fountain").size().y;
+    crate::camera::slim_pillar(
+        Transform::from_xyz(0.0, height / 2.0, 0.0).with_scale(Vec3::new(across, height, across)),
+    )
 }
 
 fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubAssets) {
@@ -1405,10 +1425,7 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
             2.0 * OUTSIDE,
         )));
     commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
-    let fountain = Model::named("fountain").size();
-    let (transform, obstacle) = crate::camera::solid_pillar(
-        Transform::from_xyz(0.0, fountain.y / 2.0, 0.0).with_scale(fountain),
-    );
+    let (transform, obstacle) = fountain_shaft();
     commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
     for [lo, hi] in camera_walls() {
         let (transform, obstacle) = crate::camera::solid_wall(
@@ -1967,16 +1984,84 @@ mod tests {
     }
 
     #[test]
-    fn the_fountain_fits_its_column() {
-        // Bodies stop at the hexagon inscribed in the column: its flat faces
-        // are √3/2 of the radius out, plus the body's radius. The basin may
-        // reach a little past the faces but not past where a body stands.
+    fn the_fountain_fits_its_column_and_its_feet_end_where_the_rules_say() {
         let fountain = Model::named("fountain").size();
         let column = rules::COLUMNS[0];
         assert_eq!(column.center, arena_sim::arena::Position { x: 0, z: 0 });
-        let closest =
-            (column.radius as f32 * 0.866 + arena_sim::arena::BODY_RADIUS as f32) / 1000.0;
-        assert!(fountain.x.max(fountain.z) / 2.0 < closest, "{fountain}");
+        let reach = fountain.x.max(fountain.z) / 2.0;
+        assert!(reach < column.radius as f32 / 1000.0, "{fountain}");
+        // Its scroll feet reach farthest; the rules' end within 10 cm of
+        // them (`tests/unit/test_hub_fountain.py` checks the rest).
+        let feet = rules::PEDESTALS[2][1] as f32 / 1000.0;
+        assert!((feet - reach).abs() < 0.1, "{feet} {reach}");
+    }
+
+    /// The user's report of 2026-12-21: "it glitches the camera". Standing
+    /// beside, on and in the fountain, looking all the way round.
+    #[test]
+    fn the_fountain_leaves_the_camera_alone_wherever_a_player_stands() {
+        let shaft = fountain_shaft().1;
+        let dt = 1.0 / 60.0;
+        let stone = |eye: Vec3| {
+            Vec2::new(eye.x, eye.z).length() < 1.0 && eye.y < Model::named("fountain").size().y
+        };
+        // Within the obstacle's reach of the column, and a little more.
+        let by_column = |eye: Vec3| Vec2::new(eye.x, eye.z).length() < 1.7 && eye.y < 6.0;
+        let mut clear_orbits = 0;
+        // Chest height of a body on the floor, on the rim and in the water.
+        for (radius, feet) in [(3.66, 0.0), (2.93, 1.16), (2.2, 0.46)] {
+            let focus = Vec3::new(0.0, feet + 0.96, radius);
+            for boom in [6.0_f32, 8.0, 13.0, 22.0] {
+                for pitch in [0.1_f32, 0.35, 0.8] {
+                    let wanted: Vec<Vec3> = (0..=450)
+                        .map(|frame| {
+                            let yaw = frame as f32 / 450.0 * std::f32::consts::TAU;
+                            Quat::from_rotation_y(yaw) * Vec3::new(0.0, pitch.sin(), pitch.cos())
+                        })
+                        .collect();
+                    // Only an orbit that would take the eye through the
+                    // column itself may be moved off its course.
+                    let clear = !wanted.iter().any(|way| by_column(focus + way * boom));
+                    clear_orbits += usize::from(clear);
+                    let mut eye = None;
+                    for way in wanted {
+                        let next = crate::camera::resolve_eye(focus, way, boom, eye, dt, &[shaft]);
+                        assert!(!stone(next), "in the stone at {next}");
+                        assert!(
+                            !clear || next.distance(focus + way * boom) < 1e-3,
+                            "moved to {next}: {feet} m up, boom {boom}, pitch {pitch}"
+                        );
+                        eye = Some(next);
+                    }
+                }
+            }
+        }
+        assert!(clear_orbits >= 30, "{clear_orbits} of 36");
+        // From a distance the eye still never rests inside the stone.
+        let focus = Vec3::new(0.0, 0.96, 8.0);
+        let eye = crate::camera::resolve_eye(focus, Vec3::NEG_Z, 8.0, None, dt, &[shaft]);
+        assert!(eye.z > rules::SHAFT_RADIUS as f32 / 1000.0, "{eye}");
+    }
+
+    #[test]
+    fn planting_and_hay_are_no_camera_walls() {
+        let walls = camera_walls();
+        let mut low = 0;
+        for (model, transform) in buildings() {
+            if ["flower-box", "hedge", "hay-bale", "hay-bales", "topiary"].contains(&model.id()) {
+                low += 1;
+                let middle = transform.translation + Vec3::Y * 0.2;
+                assert!(
+                    !walls
+                        .iter()
+                        .any(|[lo, hi]| lo.cmplt(middle).all() && middle.cmplt(*hi).all()),
+                    "{model:?}"
+                );
+            } else {
+                assert!(!model.is_low_prop(), "{model:?}");
+            }
+        }
+        assert_eq!(low, 36);
     }
 
     #[test]
