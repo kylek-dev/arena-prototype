@@ -70,7 +70,7 @@ The user: "add a tank damage dummy as well to do damage to you when youre near i
 - **Post.** One, `arena_sim::hub::TANK_POSTS`: the middle of the sand yard (x 0, z −24.5 m), between the two rows and facing south toward the avenue. It stands 7.5 m from the nearest other post, so someone practising at another post is out of its reach (tested).
 - **Roster.** The posts are now 4 training enemies, 4 healing dummies and the tank dummy, last. A world holds 20 players and 35 places for pets (was 36).
 - **Look.** The same wooden dummy, shaded toward the palette's `ember-3` red as the healing dummy's is toward green. The HUD names it "Tank Dummy".
-- **Wire.** `WireOccupant::TankDummy` (5), protocol 52. Rules version 60.
+- **Wire.** `WireOccupant::TankDummy` (5), protocol 52. Rules version 60. The snapshot check accepts its swings without a weapon (fixed 2026-12-21: each blow had the client refuse the whole update, and a hub world stood still until the next full one).
 
 ## Changed by the user, 2026-12-21: a healing dummy keeps its bonds
 

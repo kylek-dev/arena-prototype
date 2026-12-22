@@ -5173,6 +5173,10 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
         assert_eq!(event.is_valid(&classes), valid, "{event:?}");
         assert_eq!(decodes(event), valid, "{event:?}");
     }
+    // A hub world's tank dummy swings without a weapon (ADR 0075); only it.
+    assert!(hit(1, 0).is_valid_with(&classes, &[], &[false, true]));
+    assert!(died(0, 1).is_valid_with(&classes, &[], &[false, true]));
+    assert!(!hit(1, 0).is_valid_with(&classes, &[], &[true, false]));
     // A class past the roster arms nobody; the environment needs no weapon.
     assert!(!hit(0, 1).is_valid(&[Class::Test, Class::Test]));
     assert!(

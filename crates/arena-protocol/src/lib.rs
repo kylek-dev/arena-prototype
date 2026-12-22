@@ -3813,17 +3813,21 @@ impl WireEvent {
     /// source or neither. A `Finished` event's team is checked with the
     /// result.
     pub fn is_valid(&self, classes: &[Class]) -> bool {
-        self.is_valid_with(classes, &[])
+        self.is_valid_with(classes, &[], &[])
     }
 
     /// [`Self::is_valid`] on a roster whose summons (ADR 0110) are the
     /// actors `units` marks: a summon swings, and only a summon despawns.
-    pub fn is_valid_with(&self, classes: &[Class], units: &[bool]) -> bool {
+    /// `tanks` marks a hub world's tank dummies, which swing without a
+    /// weapon (ADR 0075).
+    pub fn is_valid_with(&self, classes: &[Class], units: &[bool], tanks: &[bool]) -> bool {
         let count = classes.len();
         let valid_actor = |a: u8| usize::from(a) < count;
-        let is_unit = |a: u8| units.get(usize::from(a)).copied().unwrap_or(false);
+        let marked = |marks: &[bool], a: u8| marks.get(usize::from(a)).copied().unwrap_or(false);
+        let is_unit = |a: u8| marked(units, a);
         let armed = |a: u8| {
             is_unit(a)
+                || marked(tanks, a)
                 || classes
                     .get(usize::from(a))
                     .is_some_and(|&class| arena_sim::spells::class_kit(class).auto_attack.is_some())
@@ -4758,10 +4762,17 @@ fn valid_snapshot(snapshot: &Snapshot) -> bool {
         .iter()
         .map(|fighter| fighter.unit.is_some())
         .collect();
+    let tanks: Vec<bool> = snapshot.roster.as_ref().map_or_else(Vec::new, |roster| {
+        roster
+            .slots
+            .iter()
+            .map(|slot| slot.occupant == WireOccupant::TankDummy)
+            .collect()
+    });
     snapshot
         .events
         .iter()
-        .all(|item| item.event.is_valid_with(&classes, &units))
+        .all(|item| item.event.is_valid_with(&classes, &units, &tanks))
 }
 
 fn valid_appearances(appearances: &[Option<WireAppearance>]) -> bool {
