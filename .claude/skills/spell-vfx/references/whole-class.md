@@ -26,21 +26,21 @@ Effects and sounds are timed to the body, so a class that needs animations of it
 5. **Finish** as in step 8 of the skill.
 6. **Sounds**: the spell-sounds skill, last, because it times each sound to its film.
 7. **Put it where the user plays**: build the page the 8443 server serves, rebuild and restart the server if the rules changed, put films and one sound reel in the Review tab (`~/dev/pitborn-gen/command-center/review.json`).
-8. **One report**: what to look at first, what you are least sure of (spells that needed a third pass, sounds near the floor), credits spent, checks run and not run.
+8. **One report**: what to look at first, what you are least sure of (spells still *again* after two rounds, sounds near the floor), credits spent, checks run and not run.
 
 ## Stop and ask when
 
 - a look needs a change to a rule, number, timing or the protocol;
 - the credit cap would be passed;
 - something needs a new model, an animation not on the agreed list, or a paid tool;
-- two of the three hero spells fail three passes: the language is wrong, and the user should see it before 22 spells follow it.
+- two of the three hero spells are still *again* after two rounds: the language is wrong, and the user should see it before 22 spells follow it.
 
 ## The Nightblade
 
 Nothing here is approved yet except where it repeats the class's own doc.
 
 - **Now:** built (2026-12-18), pending the user's look; its page is "How it looks" in docs/classes/nightblade.md. It holds a pair of curved daggers (the Moonlit Voidblade, dark steel with a violet line, since 2026-12-18), small at game distance: the cut itself must still be the picture, and should follow the blade. Every ability is instant except Shroud the Eyes (1.5 s, instant from the Veil), so there is almost no gather: the weight goes into the strike and what it leaves.
-- **Its animations are on hold** (the user, 2026-12-18): clips keyed by script were built and rejected as bent and unnatural, so it plays the shared strike and cast gesture. The effects were timed to those clips. Do not key new ones by script; wait for the user, and start from recorded human motion.
+- **Its animations are being made one captured move at a time** (combat-animation skill): clips keyed by script were built and rejected as bent and unnatural, so it plays the shared strike and cast gesture. The effects were timed to those clips. Do not key new ones by script; start from recorded human motion.
 - **Seen on film (2026-12-18):** a thin white arc beside the caster, not on the target (Twinfang Cut, Quiet Severance); dots over a stunned head (Hiltfall); a clean violet hoop (Nightburst); a clean five-pointed star (Pall of Night); Become the Dark barely shows. In the lab Umbral Double's shade is a placeholder villager in a teal shirt: judge the effect round it, and tell the user it needs a body.
 - **The floor is dark in shade and pale in sun.** Black smoke vanishes on the first and a faint glow on the second, so a dark shape needs a lit violet or steel edge. Film with `--back 12` too, by the lab directly, to see a target in the sun.
 - **Two schools, two matters.** *Blade*: cold steel, `night-*`, thin and fast, strand ribbons sweeping round the body, white where they meet (`slash.jpg`). *Umbral*: dark ink-like smoke torn upward, violet only at its edges (`v2-shadow.jpg`). The old looks could not draw dark smoke because they were additive; `blend = "alpha"` can.

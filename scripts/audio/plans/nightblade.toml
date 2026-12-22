@@ -2,6 +2,9 @@
 # held breath and soft heavy cloth in a dark room: a spell's blades are air
 # closing, never steel, and shadow is low, close and smothered. Only the
 # weapon itself sounds real.
+# These are the first round's prompts (2026-12-18). The user has since picked
+# other sounds by ear for many of these spells (ADR 0135): write new prompts
+# before `generate`, and do not `apply` this plan over those picks.
 budget = 3000  # the user's cap for the class, 2026-12-18
 
 # The daggers connecting (the auto attack, every second): a realistic stab, the

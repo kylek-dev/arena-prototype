@@ -34,8 +34,8 @@ All project rules in [AGENTS.md](../../../AGENTS.md) remain binding.
 ## Iteration Modes
 
 - **Build iteration (default):** Pick 1 bounded task, implement on an isolated
-  `auto/<slug>` branch, verify all applicable gates, run a two-stage fresh-eyes
-  review, commit, push, open a PR (targeting `main` or a stacked parent `auto/*`
+  `auto/<slug>` branch, run a two-stage fresh-eyes review, verify all
+  applicable gates once, commit, push, open a PR (targeting `main` or a stacked parent `auto/*`
   branch), and log.
 - **Critic audit mode:** When asked to audit or when no clear task is queued, run
   [run-critics.sh](./scripts/run-critics.sh), inspect codebase/roadmap gaps, and add
@@ -119,12 +119,26 @@ Before editing code:
 - **Multi-signal circuit breaker:**
   - Cap targeted root-cause fixes per failing verification gate at **3 attempts**.
   - Stop early after **2 identical repeated errors** with no measurable diff progress.
-  - Cap review-fix cycles after Step 7 at **2 rounds**.
+  - Cap review-fix cycles in Step 6 at **2 rounds**.
   - On trip: revert or stash only the broken uncommitted edits cleanly (never run
     destructive resets over unrelated work), confirm a clean tree, record the exact
     error, hypotheses tried, and blocker in `planning/ITERATION-LOG.md`, and halt.
 
-### 6. Run Hard Verification Gates (Sequential Backpressure)
+### 6. Two-Stage Fresh-Eyes Adversarial Review
+Once the focused tests for the change pass, and before the full gates, invoke a read-only `research` subagent (fresh context) using the
+prompt and checklist in [references/review-rubric.md](./references/review-rubric.md):
+- **Stage 1 — Spec Compliance & Pitborn Invariants:** Verify every acceptance criterion
+  is met with no silent shortcuts or scope creep, and all `AGENTS.md` invariants hold.
+- **Stage 2 — Code Quality, Exploit Boundaries & Regression Tests:** Check edge cases,
+  integer overflow/DoS/malformed-wire vectors, replay determinism, and negative tests.
+
+Check each finding against the code, address all valid Critical and Important ones,
+and run the focused tests for those fixes. The full gates come next, once (Step 7).
+
+### 7. Run Hard Verification Gates (Sequential Backpressure)
+Run the full gates **once, after the last edit and the review fixes**. If a gate fails,
+fix the cause, then re-run that gate and any other the fix can affect, not the whole suite.
+
 Run heavy build/test gates **sequentially from one executor** (parallel read-only
 searches are fine; parallel Cargo builds cause lock and port contention).
 
@@ -152,17 +166,6 @@ Exact gate matrix (matches `.github/workflows/ci.yml` & `client-build.yml`):
 4. **Confirm** zero failures/regressions (and check the Red Flags table in
    [review-rubric.md](./references/review-rubric.md)).
 5. **Only then** state the claim with exact observed counts.
-
-### 7. Two-Stage Fresh-Eyes Adversarial Review
-Before committing, invoke a read-only `research` subagent (fresh context) using the
-prompt and checklist in [references/review-rubric.md](./references/review-rubric.md):
-- **Stage 1 — Spec Compliance & Pitborn Invariants:** Verify every acceptance criterion
-  is met with no silent shortcuts or scope creep, and all `AGENTS.md` invariants hold.
-- **Stage 2 — Code Quality, Exploit Boundaries & Regression Tests:** Check edge cases,
-  integer overflow/DoS/malformed-wire vectors, replay determinism, and negative tests.
-
-Address all valid Critical and Important findings, then **re-run all affected
-verification gates fresh** (Iron Law 1).
 
 ### 8. Checkpoint, Open PR & Log (Clean State Handoff)
 Use the templates in [references/pr-and-log-templates.md](./references/pr-and-log-templates.md):

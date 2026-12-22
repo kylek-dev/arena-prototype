@@ -60,7 +60,11 @@ Answer each with a frame number, not a feeling. One "no" is another pass.
 
 ### 6. A second pair of eyes
 
-You made it, so you see what you meant. Give a fresh agent **only** the sheets, the approved sheets, the spell's one line from step 1, `references/taste.md` and the list above; ask for the three worst things, each with a frame number, and a verdict of *ship* or *again*. Do not tell it what you were going for. Fix what it names and film again. Two passes are normal; after a third *again*, rethink the idea instead of tuning it, and tell the user about it in the final report if it still falls short.
+You made it, so you see what you meant. Give a fresh agent **only** the sheets, the approved sheets, the spell's one line from step 1, `references/taste.md` and the list above; ask for the three worst things, each with a frame number, and a verdict of *ship* or *again*. Do not tell it what you were going for. Fix the worst of what it names and film again.
+
+Then compare blind: give another fresh agent the old and new sheets as A and B, in random order and without saying which is new, with the spell's one line, `references/taste.md` and the list. Keep the new version only if it wins; otherwise go back to the old one. This applies to looks only: how a body moves is judged by the user.
+
+Two rounds at most. If the second still ends in *again*, stop, keep the better version and say in the final report what falls short.
 
 ### 7. Openings and endings
 
@@ -69,7 +73,7 @@ Anything that lasts needs `aura_end` or `ground_end` (broken pieces, ≤1.2 s) a
 ### 8. Finish
 
 - Tests beside the old ones in `crates/arena-client/src/spell_vfx/tests.rs`. Tests that name parts of the old `[vfx.*]` looks must be rewritten to check the same promise on the new look, never deleted.
-- `cargo test -p arena-client --lib --locked`, then `./scripts/check.sh`, then the WASM Clippy for WebGL2 and WebGPU and `./scripts/build-web.sh`, `npm run build`, each under `scripts/with-lock.sh`.
+- Once, after the last edit: `./scripts/check.sh` (it includes the client tests; while working, run only the `spell_vfx` ones), then the WASM Clippy for WebGL2 and WebGPU and `./scripts/build-web.sh`, `npm run build`, each under `scripts/with-lock.sh`.
 - Update the class's doc, `docs/UI-REVIEW.md` and the browser scenario in `docs/BROWSER.md`.
 - Cost, for a spell with many parts: `arena-proclab --bench`.
 - Copy the finished films' sheets to `~/dev/pitborn-gen/vfx-approved/` only **after the user approves**. That folder is the standard; a draft in it lowers the bar for every later class.

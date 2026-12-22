@@ -267,14 +267,14 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 - **Rebuilding the town.** Run the script with no ID: it skips every model whose inputs match `assets/hub/models/build-inputs.json` and prints why it builds the rest. Commit `build-inputs.json` with the models. An edit to the script itself rebuilds everything; if the edit leaves the models alone, run `-- --adopt` instead. Keep designs repeatable: draw random values in a fixed order (by block number, by sorted position), never in a set's or the mesh's face order, or the build record never matches.
 - **Don't edit the design files while a queue runs:** each queued build reads them all when it starts, so an error in any district file breaks every queued build. Run `python3 -m py_compile` on a file before saving it beside a running queue.
 - **Shared textures.** Each export moves its images into `assets/hub/models/textures/` (ADR 0082). Copying a GLB elsewhere needs that folder too.
-- **Memory.** WSL has 30 GB. A software-rendered still can balloon: once four ran in parallel beside a bake, and once a single still grew to 30 GB. Each time the VM crashed, which also wipes `/tmp`. Take every still through `scripts/hub/proclab-still.sh` (an 8 GB cap and a 5-minute timeout), one at a time, never beside a full build. Keep work in progress in the repo, not the scratchpad.
+- **Memory.** WSL is capped at 20 GB (`.wslconfig`). A software-rendered still can balloon: once four ran in parallel beside a bake, and once a single still grew to 30 GB. Each time the VM crashed, which also wipes `/tmp`. Take every still through `scripts/hub/proclab-still.sh` (an 8 GB cap and a 5-minute timeout), one at a time, never beside a full build. Keep work in progress in the repo, not the scratchpad.
 - **Stills without a web build.** Copy the GLBs into `web/public/assets/hub/models/` and rebuild `arena-proclab` (it compiles the client's hub code), then take stills. The review renders `door` and `inside` show the sightline in and the room.
 
 ## Verify
 
 1. Look at the review renders: shapes, proportions, nothing floating or clipping.
 2. Run `./scripts/build-web.sh`. Then build `cargo build --release -p arena-proclab` and take stills:
-   `./target/release/arena-proclab --client hub --eye ex,ey,ez,tx,ty,tz --size 1280x720 --out f.png`
+   `scripts/hub/proclab-still.sh ex,ey,ez,tx,ty,tz f.png`
    Take a far view from the fountain, a three-quarter view, a close-up of the entrance, and one beside a Meshy building for scale. The software renderer takes about 15 s a still.
 3. Run `cargo test -p arena-client hub` and `./scripts/check.sh`.
 4. The user's browser runs the Docker stack on https://localhost:8443. Caddy serves `dist/` directly, so a hard refresh shows the new building. The world server needs a rebuild only if `arena-sim` rules changed.
