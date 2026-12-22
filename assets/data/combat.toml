@@ -17,6 +17,12 @@ melee_reach_mm = 3_000
 # `range_mm` is "melee" and those that say `must_face`. 180 is the front
 # half (proposed).
 melee_arc_degrees = 180
+# Walking backwards (ADR 0174, the user's decision 2026-12-22): a step the
+# fighter chooses within `backward_arc_degrees` behind it goes at
+# `backward_percent` of the speed it would have. 126 takes in back and to a
+# side at once, and leaves a strafe whole.
+backward_percent = 50
+backward_arc_degrees = 126
 # Longest cast buffer (spell queue window): a cast pressed this close to the
 # end of the GCD or an active cast is held and fires when it ends (ADR 0058).
 cast_buffer_ms = 400

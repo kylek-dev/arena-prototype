@@ -17,6 +17,7 @@ fn arena_with_block(top: i32) -> Arena {
     let mut arena = Arena::seated(fixture(), &classes).unwrap();
     arena.set_auto_attacks(false);
     arena.fighters[0].position = Position { x: 0, z: 0 };
+    arena.fighters[0].facing = 1 << 15;
     arena.fighters[1].position = Position { x: 0, z: -20_000 };
     arena.layout.blocks.push(Block {
         rect: Rect {

@@ -19,7 +19,7 @@ def write_glb(path, g, buf):
     out += struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf)
     open(path, 'wb').write(out)
 
-CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
+CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8, 5122: '<i2'}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
 def accessor(g, buf, i):

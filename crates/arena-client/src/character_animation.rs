@@ -164,7 +164,7 @@ pub struct Timing {
     /// Older local characters have one combined jump clip, not separate edges.
     pub jump_edges: Option<JumpEdges>,
     /// Shared length of locomotion loops whose footfalls are frame-aligned
-    /// (Backward is the reversed Forward). Switching between them keeps the
+    /// (Backward's in reverse). Switching between them keeps the
     /// step phase instead of restarting the new loop from its first frame.
     pub locomotion_cycle: Option<f32>,
 }
@@ -203,6 +203,9 @@ const STRAFE_EXIT: f32 = 0.35;
 /// about 27 degrees of it (34 to leave).
 const STRAFE_BACK_ENTER: f32 = 2.0;
 const STRAFE_BACK_EXIT: f32 = 1.5;
+/// How fast the backpedal's feet pass over the ground as made, in metres a
+/// second (3.6 / `PACE` of `scripts/finished_kit/backpedal.py`).
+const BACKPEDAL: f32 = 2.25;
 /// The furthest the legs run round to a side (radians).
 const FURTHEST: f32 = 1.85;
 
@@ -330,6 +333,17 @@ fn bearing(clip: Clip, velocity: Vec2) -> f32 {
     way.clamp(-FURTHEST, FURTHEST)
 }
 
+/// How fast a gait plays for a body going at `velocity`; `stands`: its kit
+/// walks backwards with small steps (ADR 0174) and keeps its feet in place.
+fn pace(clip: Clip, velocity: Vec2, stands: bool) -> f32 {
+    let made_for = if stands && clip == Clip::Backward {
+        BACKPEDAL
+    } else {
+        2.4
+    };
+    (velocity.length() / made_for).clamp(0.65, 2.0)
+}
+
 /// The gait for `velocity`; `turns`: the hips turn the way the body goes.
 fn locomotion(velocity: Vec2, previous: Option<Clip>, turns: bool) -> Clip {
     let (along, across) = (velocity.y.abs(), velocity.x.abs());
@@ -365,7 +379,8 @@ fn jump_seek(timing: Timing, fighter: &Combatant, ground: i32, overstep: f32) ->
     takeoff + (landing - takeoff) * phase
 }
 
-/// Pose phase of an aligned locomotion loop; Backward is Forward reversed.
+/// Pose phase of an aligned locomotion loop; Backward's feet go through the
+/// step the other way round.
 fn pose_phase(clip: Clip, time: f32, cycle: f32) -> Option<f32> {
     match clip {
         Clip::Forward | Clip::Left | Clip::Right => Some(time.rem_euclid(cycle)),
@@ -693,7 +708,7 @@ impl Controller {
                 Clip::Attack => ATTACK_SPEED,
                 _ if let Some(pose) = performance => pose.speed,
                 _ if swing.is_some_and(|pose| pose.swing.whole == clip) => 1.0,
-                _ => (velocity.length() / 2.4).clamp(0.65, 2.0),
+                _ => pace(clip, velocity, self.stands()),
             },
             seek: match clip {
                 // After a complete takeoff the loop continues from its first
@@ -748,7 +763,7 @@ impl Controller {
             });
             self.locomotion = Some(moving);
             playback.clip = moving;
-            playback.speed = (velocity.length() / 2.4).clamp(0.65, 2.0);
+            playback.speed = pace(moving, velocity, self.stands());
             playback.seek = None;
         }
         let way = bearing(playback.clip, velocity);
@@ -1322,6 +1337,17 @@ mod tests {
         }
         position += Vec3::new(-0.03, 0.0, -0.24);
         assert_eq!(controller.step(sample(position, 20)).clip, Clip::Forward);
+    }
+
+    #[test]
+    fn a_backpedals_feet_keep_their_place_at_the_rules_pace() {
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let ahead =
+            arena_sim::arena::MOVE_PER_TICK as f32 / 1000.0 * arena_sim::TICKS_PER_SECOND as f32;
+        let back = Vec2::new(0.0, ahead * rules.backward_percent as f32 / 100.0);
+        assert!((pace(Clip::Backward, back, true) * BACKPEDAL - back.y).abs() < 1e-4);
+        assert!((pace(Clip::Backward, back, false) - 1.5).abs() < 1e-4);
+        assert_eq!(pace(Clip::Forward, Vec2::new(0.0, -ahead), true), 2.0);
     }
 
     #[test]

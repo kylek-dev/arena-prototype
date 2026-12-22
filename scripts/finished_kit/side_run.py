@@ -67,13 +67,11 @@ def sideways(kit, run, sign):
     return out
 
 
-def main():
-    kit = cast.Kit('female')
-    run = poses(kit, 'Move_Forward')[:-1]
+def replace(kit, clips):
+    """Writes the loops `clips` over the kit's own clips of those names, key for key."""
     views = {}
-    for name, sign in (('Strafe_Left', 1), ('Strafe_Right', -1)):
-        loop = sideways(kit, run, sign)
-        loop.append(loop[0])
+    for name, loop in clips.items():
+        loop = [*loop, loop[0]]
         clip = next(a for a in kit.doc['animations'] if a['name'] == name)
         for channel in clip['channels']:
             node, path = channel['target']['node'], channel['target']['path']
@@ -93,6 +91,12 @@ def main():
                 data['min'], data['max'] = (f(values.astype('<f4'), 0).tolist() for f in (np.min, np.max))
             views[data['bufferView']] = values.astype('<f4').tobytes()
     write(os.path.join(KITS, kit.id, f'{kit.id}.glb'), kit.doc, kit.bin, views)
+
+
+def main():
+    kit = cast.Kit('female')
+    run = poses(kit, 'Move_Forward')[:-1]
+    replace(kit, {'Strafe_Left': sideways(kit, run, 1), 'Strafe_Right': sideways(kit, run, -1)})
     print(f'{kit.id}: both strafes from Move_Forward, {len(run)} frames')
 
 

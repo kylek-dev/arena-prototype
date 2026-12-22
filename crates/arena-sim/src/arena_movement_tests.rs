@@ -1373,3 +1373,68 @@ fn a_zone_ending_pulls_those_still_inside_toward_its_centre() {
     settle(&mut arena);
     assert_eq!(at(&arena, 1), (1_000, 12_000));
 }
+
+/// How far actor 0, looking `facing`, gets in one tick along `axes`, with
+/// `turn` sent in the same tick.
+fn stepped(facing: u16, axes: (i16, i16), turn: Option<u16>) -> i32 {
+    let mut arena = fixture_match(1, &[(0, 0), (8_000, 8_000)]);
+    arena.fighters[0].facing = facing;
+    let input = ActorInput {
+        movement: Some(Axes {
+            x: axes.0,
+            z: axes.1,
+        }),
+        facing: turn,
+        ..ActorInput::default()
+    };
+    arena.advance(&[input]);
+    let at = arena.fighters[0].position;
+    at.x.abs().max(at.z.abs())
+}
+
+/// Walking backwards is slower, straight and at a slant; ahead and to the
+/// side are not (ADR 0174).
+#[test]
+fn a_step_backwards_is_slower_and_a_strafe_is_not() {
+    let rules = CombatData::embedded().rules();
+    let back = MOVE_PER_TICK * rules.backward_percent as i32 / 100;
+    assert!(back < MOVE_PER_TICK);
+    for (facing, ahead) in [(0, (0, -1)), (SOUTH, (0, 1)), (EAST, (1, 0))] {
+        let (x, z) = (ahead.0 * 1000, ahead.1 * 1000);
+        assert_eq!(stepped(facing, (x, z), None), MOVE_PER_TICK);
+        assert_eq!(stepped(facing, (-x, -z), None), back);
+        assert_eq!(stepped(facing, (-z, x), None), MOVE_PER_TICK);
+        assert_eq!(stepped(facing, (z, -x), None), MOVE_PER_TICK);
+        // Both keys at once, back and to a side.
+        let slant = stepped(facing, (z - x, -x - z), None);
+        assert!((slant - back * 707 / 1000).abs() <= 1, "{slant}");
+        // And ahead and to a side.
+        let slant = stepped(facing, (x + z, z - x), None);
+        assert!((slant - MOVE_PER_TICK * 707 / 1000).abs() <= 1, "{slant}");
+    }
+}
+
+/// The heading sent with a step settles it, so neither turning round as it
+/// runs costs a slow tick nor turning back as it steps saves one.
+#[test]
+fn the_heading_sent_with_a_step_says_whether_it_is_backwards() {
+    let back = stepped(0, (0, 1000), None);
+    assert_eq!(stepped(0, (0, 1000), Some(SOUTH)), MOVE_PER_TICK);
+    assert_eq!(stepped(SOUTH, (0, 1000), Some(0)), back);
+}
+
+/// The backwards pace is a share of whatever speed it has.
+#[test]
+fn the_backwards_pace_is_a_share_of_its_speed() {
+    let mut arena = fixture_match(1, &[(0, 0), (8_000, 8_000)]);
+    let rules = CombatData::embedded().rules();
+    let fighter = &mut arena.fighters[0];
+    fighter.facing = 0;
+    let (ahead, back) = (Axes { x: 0, z: -1000 }, Axes { x: 0, z: 1000 });
+    assert_eq!(fighter.pace_percent(ahead, 0), 100);
+    assert_eq!(fighter.pace_percent(Axes { x: 0, z: 0 }, 0), 100);
+    assert_eq!(
+        fighter.pace_percent(back, 0),
+        fighter.speed_percent() * rules.backward_percent as i32 / 100
+    );
+}

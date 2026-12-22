@@ -243,8 +243,10 @@ class CastingClips(unittest.TestCase):
                 self.assertGreater(turn, 0.9999, clip)
                 for at in (0.0, 0.25, 0.6):
                     ours, theirs = pose(document, buffers[0], clip, at), pose(whole, blob, gait, at)
+                    # backwards the arms hang from the shoulders of a stance, not of the gait (ADR 0174)
+                    own = arms + (('clavicle_l', 'clavicle_r') if clip == 'Dagger_Run_Backward' else ())
                     body = [n for n in ours if not (n.endswith(('_l', '_r')) and n.startswith(
-                        tuple(a[:-2] for a in arms)))]
+                        tuple(a[:-2] for a in own)))]
                     self.assertIn('foot_l', body)
                     distance, turn = self.apart({n: ours[n] for n in body}, {n: theirs[n] for n in body})
                     self.assertLess(distance, 0.004, f'{clip} {at}')

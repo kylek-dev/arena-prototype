@@ -1,4 +1,4 @@
-"""The runs with a dagger in each hand, forward, backward and to the sides, as clips for the game (ADRs 0172, 0173).
+"""The runs with a dagger in each hand, forward, backward and to the sides, as clips for the game (ADRs 0172 to 0174).
 
     python dagger_run.py [--check]
 
@@ -6,10 +6,11 @@ The gaits were made for empty hands: with the daggers seated in them the blades 
 from level to upright. Here the arms pump `PUMP` as far about the same middle, in the chest's own frame, and the hands
 turn against the forearms so that each blade keeps `ELEVATION` and `OUTWARD`, but for `FOLLOW` of what the arm would do
 to it. The forearm takes the roll, the wrist bends no further than `WRIST`. Legs, hips, spine and head are the gait's.
+Backwards the arms hang instead (backpedal.py).
 
 The user accepted the forward run in Blender on 2026-12-22. Writes assets/animations/runs/<kit id>.glb, which the web
 build adds to the kit (scripts/character_kits.py). The clips leave out the turn the game gives a hand round its weapon
-(assets/data/weapon_holds.toml, `weapon_hold.rs`): run this again after weapon_hold.py and side_run.py."""
+(assets/data/weapon_holds.toml, `weapon_hold.rs`): run this again after weapon_hold.py, side_run.py and backpedal.py."""
 import os
 import sys
 import tomllib
@@ -29,7 +30,7 @@ from gltfkit import accessor  # noqa: E402
 # Each clip's gait, how far the blades turn to her left with her chest (degrees), and how far the hands are carried from
 # where the gait has them: a strafe's hips turn under the pommels.
 SIDE = (.05, .03, .08)
-GAITS = {'Dagger_Run_Forward': ('Move_Forward', 0, (0, 0, 0)), 'Dagger_Run_Backward': ('Move_Backward', 0, (0, 0, 0)),
+GAITS = {'Dagger_Run_Forward': ('Move_Forward', 0, (0, 0, 0)), 'Dagger_Run_Backward': None,
          'Dagger_Run_Left': ('Strafe_Left', 30, SIDE), 'Dagger_Run_Right': ('Strafe_Right', -30, SIDE)}
 WEAPON, FPS = 'moonlit-voidblade', 30
 PUMP, FOLLOW, ELEVATION, OUTWARD, WRIST = .66, .30, 48, 12, 30
@@ -155,11 +156,18 @@ def swing(kit, world, holds, side):
 
 
 def main(check):
+    from backpedal import with_daggers
     kit = cast.Kit('female')
     with open(os.path.join(cast.ROOT, 'assets/data/weapon_holds.toml'), 'rb') as f:
         holds = tomllib.load(f)[WEAPON][kit.id]
     clips = {}
-    for name, (gait, turn, away) in GAITS.items():
+    for name, made in GAITS.items():
+        if made is None:
+            loop = with_daggers(kit, holds)
+            clips[name] = np.arange(len(loop) + 1) / FPS, [*loop, loop[0]]
+            print(f'{name}: {len(loop)} frames, arms hanging')
+            continue
+        gait, turn, away = made
         world = poses(kit, gait)
         ahead, back = np.eye(4), np.eye(4)
         back[:3, :3] = Rotation.from_euler('y', turn, degrees=True).as_matrix()

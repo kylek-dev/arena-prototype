@@ -1074,6 +1074,16 @@ fn every_rule_rejects_its_bad_value() {
             &["`melee_arc_degrees` is 181"],
         ),
         (
+            "melee_reach_mm = 2_000",
+            "melee_reach_mm = 2_000\nbackward_percent = 0",
+            &["`backward_percent` is 0"],
+        ),
+        (
+            "melee_reach_mm = 2_000",
+            "melee_reach_mm = 2_000\nbackward_arc_degrees = 181",
+            &["`backward_arc_degrees` is 181"],
+        ),
+        (
             "step_percent = 5",
             "step_percent = 0",
             &["`haste.step_percent` is 0"],

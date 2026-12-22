@@ -566,6 +566,31 @@ impl Combatant {
         }
     }
 
+    /// Its speed in percent for a step it chooses along `axes` while looking
+    /// `facing`: slower backwards (ADR 0174). A summon's own mind picks its
+    /// steps, at one pace.
+    pub fn pace_percent(&self, axes: Axes, facing: u16) -> i32 {
+        let rules = crate::data::CombatData::embedded().rules();
+        let still = axes.x == 0 && axes.z == 0;
+        let backwards = !still
+            && self.unit.is_none()
+            && crate::area::in_arc(
+                Position { x: 0, z: 0 },
+                facing.wrapping_add(1 << 15),
+                Position {
+                    x: axes.x.into(),
+                    z: axes.z.into(),
+                },
+                crate::area::half_angle_from_degrees(rules.backward_arc_degrees),
+            );
+        let speed = self.speed_percent();
+        if backwards {
+            speed * rules.backward_percent as i32 / 100
+        } else {
+            speed
+        }
+    }
+
     /// The channel it is casting, if any (ADR 0115).
     pub fn channel(&self) -> Option<&'static crate::spells::Channel> {
         self.active_cast
@@ -3894,6 +3919,13 @@ impl Arena {
             // An immunity may hold its bearer in place (ADR 0104).
             let held = self.fighters[actor].auras.immunity().cannot_move;
             if let Some(Axes { x, z }) = input.movement {
+                // The way it looks once this tick is over: what is behind it
+                // is settled by the heading sent with the step (ADR 0174).
+                let facing = input
+                    .facing
+                    .filter(|_| !controls.lost_control())
+                    .unwrap_or(self.fighters[actor].facing);
+                let speed = self.fighters[actor].pace_percent(Axes { x, z }, facing);
                 if !alive {
                     reject(&mut events, actor, Rejection::InvalidActor);
                 } else if !(-AXIS_LIMIT..=AXIS_LIMIT).contains(&x)
@@ -3905,14 +3937,14 @@ impl Arena {
                     && !held
                     && !forced[actor]
                 {
-                    if self.walk(actor, Axes { x, z }, gates[actor]) {
+                    if self.walk(actor, Axes { x, z }, speed, gates[actor]) {
                         *moved = true;
                     }
                     events.push(ArenaEvent::Moved { actor });
                 } else if !controls.cannot_walk()
                     && !held
                     && !forced[actor]
-                    && self.nudge(actor, Axes { x, z }, gates[actor])
+                    && self.nudge(actor, Axes { x, z }, speed, gates[actor])
                 {
                     // A standing jump moves while a direction is held (ADR 0141).
                     *moved = true;
@@ -3936,7 +3968,9 @@ impl Arena {
                     .filter(|_| from < count)
                     .unwrap_or(at);
                 if let Some((axes, facing)) = flee(away, at) {
-                    if self.walk(actor, axes, gates[actor]) {
+                    // Driven, not chosen: it runs, whichever way it looked.
+                    let speed = self.fighters[actor].speed_percent();
+                    if self.walk(actor, axes, speed, gates[actor]) {
                         *moved = true;
                     }
                     self.fighters[actor].facing = facing;
@@ -7084,25 +7118,37 @@ impl Arena {
         }
     }
 
-    /// One tick of `actor` walking along `axes` at their aura-adjusted speed
+    /// One tick of `actor` walking along `axes` at `speed` percent
     /// (ADR 0064), kept within `gate` while its start room's gate is closed
     /// (ADR 0119). `true` when they walked or were asked to.
-    fn walk(&mut self, actor: usize, axes: Axes, gate: Option<crate::map::Rect>) -> bool {
+    fn walk(
+        &mut self,
+        actor: usize,
+        axes: Axes,
+        speed: i32,
+        gate: Option<crate::map::Rect>,
+    ) -> bool {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let walked = motion.walk_at(axes, fighter.speed_percent(), &Gated { layout, gate });
+        let walked = motion.walk_at(axes, speed, &Gated { layout, gate });
         fighter.set_motion(motion);
         walked
     }
 
     /// `actor`'s move this tick in the air after leaving the ground standing
     /// still ([`crate::motion::Motion::nudge`]), kept within `gate`.
-    fn nudge(&mut self, actor: usize, axes: Axes, gate: Option<crate::map::Rect>) -> bool {
+    fn nudge(
+        &mut self,
+        actor: usize,
+        axes: Axes,
+        speed: i32,
+        gate: Option<crate::map::Rect>,
+    ) -> bool {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let moved = motion.nudge(axes, fighter.speed_percent(), &Gated { layout, gate });
+        let moved = motion.nudge(axes, speed, &Gated { layout, gate });
         fighter.set_motion(motion);
         moved
     }
@@ -11303,6 +11349,11 @@ mod tests {
             Position { x: ARENA_X, z: 0 }
         ));
     }
+    /// The heading that looks along (`x`, `z`).
+    fn looking(x: i16, z: i16) -> u16 {
+        binary_atan2(-i64::from(x), -i64::from(z))
+    }
+
     #[test]
     fn hexagonal_pillars_let_bodies_slide_along_faces_and_round_corners() {
         let pillar = pillars()[0];
@@ -11310,6 +11361,7 @@ mod tests {
         let run = |start: Position, x: i16, z: i16, ticks: usize| {
             let mut arena = default_arena();
             arena.fighters[0].position = start;
+            arena.fighters[0].facing = looking(x, z);
             let mut previous = start;
             for _ in 0..ticks {
                 arena.step(&[ArenaCommand::Move { actor: 0, x, z }]);
@@ -11387,6 +11439,7 @@ mod tests {
                 x: if x == 0 { beside_gate } else { 0 },
                 z: 0,
             };
+            arena.fighters[0].facing = looking(x, z);
             for _ in 0..ARENA_X / MOVE_PER_TICK + 10 {
                 arena.step(&[ArenaCommand::Move {
                     actor: 0,
@@ -11413,6 +11466,7 @@ mod tests {
         let run = |start: Position, x: i16, z: i16, ticks: i32| {
             let mut arena = default_arena();
             arena.fighters[0].position = start;
+            arena.fighters[0].facing = looking(x, z);
             for _ in 0..ticks {
                 arena.step(&[ArenaCommand::Move { actor: 0, x, z }]);
             }
