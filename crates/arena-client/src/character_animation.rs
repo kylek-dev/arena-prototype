@@ -45,6 +45,9 @@ pub(crate) enum Clip {
     PairLeftUpper,
     SlashLeft,
     SlashLeftUpper,
+    // The gaits with a dagger in each hand, blades kept steady (ADR 0172).
+    DaggerRunForward,
+    DaggerRunBackward,
     // How a fighter with a dagger in each hand stands and the moves between
     // (`stances`), those that go over a gait again from the waist up.
     DaggerAway,
@@ -65,12 +68,12 @@ impl Clip {
     /// What every kit carries; the spell performances and weapon moves
     /// follow.
     pub const KIT_COUNT: usize = 10;
-    /// With the spell performances and weapon moves; the pair and the
-    /// stances follow.
+    /// With the spell performances and weapon moves; the pair, the gaits
+    /// with weapons and the stances follow.
     pub const PERFORM_COUNT: usize = 18;
     /// Where the stances begin.
     pub const STANCES: usize = Self::DaggerAway as usize;
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 37] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -95,6 +98,8 @@ impl Clip {
         Self::PairLeftUpper,
         Self::SlashLeft,
         Self::SlashLeftUpper,
+        Self::DaggerRunForward,
+        Self::DaggerRunBackward,
         Self::DaggerAway,
         Self::DaggerOut,
         Self::DaggerReady,
@@ -116,6 +121,8 @@ impl Clip {
                 | Self::Backward
                 | Self::Left
                 | Self::Right
+                | Self::DaggerRunForward
+                | Self::DaggerRunBackward
                 | Self::DaggerAway
                 | Self::DaggerOut
                 | Self::DaggerReady
@@ -1622,18 +1629,48 @@ mod tests {
     }
 
     #[test]
-    fn a_class_with_a_stance_stands_in_it_and_runs_as_everybody_does() {
+    fn a_class_with_a_stance_stands_in_it_and_runs_with_its_weapons_steady() {
         use crate::{character::QUATERNIUS_FEMALE, held_weapon::Sheathed};
         use arena_sim::classes::Class;
         let nightblade = Class::from_id("nightblade").unwrap();
-        for (class, sheathed, clips, stands) in [
-            (nightblade, false, Clip::ALL.len(), Clip::DaggerOut),
-            (nightblade, true, Clip::ALL.len(), Clip::DaggerAway),
+        for (class, sheathed, clips, stands, runs) in [
+            (
+                nightblade,
+                false,
+                Clip::ALL.len(),
+                Clip::DaggerOut,
+                Clip::DaggerRunForward,
+            ),
+            (
+                nightblade,
+                true,
+                Clip::ALL.len(),
+                Clip::DaggerAway,
+                Clip::Forward,
+            ),
             // A kit without the stances yet, and one without any clip of
             // its own, and a class that has no stance.
-            (nightblade, false, Clip::PERFORM_COUNT, Clip::Idle),
-            (nightblade, false, Clip::KIT_COUNT, Clip::Idle),
-            (Class::Riftcaller, false, Clip::ALL.len(), Clip::Idle),
+            (
+                nightblade,
+                false,
+                Clip::PERFORM_COUNT,
+                Clip::Idle,
+                Clip::Forward,
+            ),
+            (
+                nightblade,
+                false,
+                Clip::KIT_COUNT,
+                Clip::Idle,
+                Clip::Forward,
+            ),
+            (
+                Class::Riftcaller,
+                false,
+                Clip::ALL.len(),
+                Clip::Idle,
+                Clip::Forward,
+            ),
         ] {
             let mut app = App::new();
             let nodes: Vec<_> = (0..clips).map(AnimationNodeIndex::new).collect();
@@ -1656,7 +1693,7 @@ mod tests {
                 ))
                 .id();
             let mut z = 0.0;
-            let mut plays = |app: &mut App, step: f32, clip: Clip| {
+            let mut plays = |app: &mut App, step: f32, clips: &[Clip]| {
                 z -= step;
                 let mut at = app.world_mut().get_mut::<Transform>(fighter).unwrap();
                 at.translation.z = z;
@@ -1665,24 +1702,30 @@ mod tests {
                     .advance_by(Duration::from_secs_f32(1.0 / 60.0));
                 app.world_mut().run_schedule(Update);
                 let transitions = app.world().get::<AnimationTransitions>(player).unwrap();
-                let wanted = nodes[clip as usize];
-                assert_eq!(transitions.get_main_animation(), Some(wanted), "{class:?}");
+                let main = transitions.get_main_animation();
+                let found = clips
+                    .iter()
+                    .find(|clip| main == Some(nodes[**clip as usize]));
+                *found.unwrap_or_else(|| panic!("{class:?} plays {main:?}, not {clips:?}"))
             };
-            plays(&mut app, 0.0, stands);
-            plays(&mut app, 0.05, Clip::Forward);
+            plays(&mut app, 0.0, &[stands]);
+            plays(&mut app, 0.05, &[runs]);
             if stands != Clip::DaggerAway {
                 continue;
             }
-            // Drawn on the run: the arms see to it, the legs run on.
+            // Drawn on the run: the arms see to it, the legs run on, and the
+            // run becomes the one with weapons, once.
             app.insert_resource(Sheathed(false));
             let over = nodes[Clip::DaggerDrawUpper as usize];
-            let mut seen = 0;
+            let (mut seen, mut run) = (0, Clip::Forward);
             for _ in 0..70 {
-                plays(&mut app, 0.05, Clip::Forward);
+                let either = [run, Clip::DaggerRunForward];
+                run = plays(&mut app, 0.05, &either);
                 let body = app.world().get::<AnimationPlayer>(player).unwrap();
                 seen += usize::from(body.animation(over).is_some());
             }
             assert!((47..64).contains(&seen), "{seen}");
+            assert_eq!(run, Clip::DaggerRunForward);
             let body = app.world().get::<Controller>(player).unwrap();
             assert_eq!(body.hands(), Some([true; 2]));
         }

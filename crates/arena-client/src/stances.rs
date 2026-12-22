@@ -150,6 +150,10 @@ impl Stance {
                 (Clip::Idle, Ready) => Clip::DaggerReady,
                 (Clip::Idle, Out) => Clip::DaggerOut,
                 (Clip::Idle, Away) => Clip::DaggerAway,
+                // Blades in the hands stay steady while the legs run (ADR
+                // 0172); a sidestep's arms are steady as they are.
+                (Clip::Forward, Out | Ready) => Clip::DaggerRunForward,
+                (Clip::Backward, Out | Ready) => Clip::DaggerRunBackward,
                 _ => clip,
             },
         }
@@ -681,7 +685,8 @@ mod tests {
         for clip in Clip::ALL {
             for posture in [Away, Out, Ready] {
                 let replaced = Stance::Daggers.clip(clip, posture) != clip;
-                assert_eq!(replaced, clip == Clip::Idle, "{clip:?} {posture:?}");
+                let runs = matches!(clip, Clip::Forward | Clip::Backward) && posture != Away;
+                assert_eq!(replaced, clip == Clip::Idle || runs, "{clip:?} {posture:?}");
             }
         }
     }

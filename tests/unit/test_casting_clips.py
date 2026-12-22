@@ -218,6 +218,38 @@ class CastingClips(unittest.TestCase):
                 moved = {names[n] for n, *_ in tracks(document, buffers[0], clip)}
                 self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
 
+    def test_a_run_with_daggers_keeps_the_gaits_legs_and_step_and_closes(self):
+        self.assertEqual([p.stem for p in sorted((ROOT / k.RUNS).glob('*.glb'))], self.stances())
+        gaits = dict(zip(k.RUN_CLIPS, ('Move_Forward', 'Move_Backward')))
+        arms = tuple(f'{joint}_{s}' for s in 'lr' for joint in (
+            'upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'))
+        for kit in self.stances():
+            path = ROOT / k.RUNS / f'{kit}.glb'
+            self.assertLess(path.stat().st_size, 80_000)
+            document, buffers = q.read_asset(path)
+            self.assertEqual(tuple(a['name'] for a in document['animations']), k.RUN_CLIPS)
+            self.assertNotIn('meshes', document)
+            whole, blob = k.share_textures.read_glb((ROOT / k.PREBUILT / kit / f'{kit}.glb').read_bytes())
+
+            def pose(of, data, clip, seconds):
+                world = contracts.world_pose(of, tracks(of, data, clip), seconds)
+                return {n['name']: world[i] for i, n in enumerate(of['nodes']) if 'name' in n}
+            for clip, gait in gaits.items():
+                ends = [max(times[-1] for _, _, times, _ in tracks(*of)) for of in (
+                    (document, buffers[0], clip), (whole, blob, gait))]
+                self.assertAlmostEqual(*ends, 4)
+                distance, turn = self.apart(pose(document, buffers[0], clip, 0), pose(document, buffers[0], clip, ends[0]))
+                self.assertLess(distance, 0.001, clip)
+                self.assertGreater(turn, 0.9999, clip)
+                for at in (0.0, 0.25, 0.6):
+                    ours, theirs = pose(document, buffers[0], clip, at), pose(whole, blob, gait, at)
+                    body = [n for n in ours if not (n.endswith(('_l', '_r')) and n.startswith(
+                        tuple(a[:-2] for a in arms)))]
+                    self.assertIn('foot_l', body)
+                    distance, turn = self.apart({n: ours[n] for n in body}, {n: theirs[n] for n in body})
+                    self.assertLess(distance, 0.004, f'{clip} {at}')
+                    self.assertGreater(turn, 0.9995, f'{clip} {at}')
+
     def test_a_kit_has_every_optional_library_or_none(self):
         with tempfile.TemporaryDirectory() as temp:
             some = [(Path(temp), ('A',)), k.OPTIONAL_LIBRARIES[0]]
