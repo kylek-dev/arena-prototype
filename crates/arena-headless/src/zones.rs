@@ -138,12 +138,14 @@ pub fn run(layout: &Layout) -> Result<ZoneReport, String> {
                     target,
                     damage,
                     source: Source::Spell(of),
+                    ..
                 } if of == flare => report.flare_hits.push((tick, target, damage)),
                 ArenaEvent::Healed {
                     actor: 0,
                     target,
                     amount,
                     source: Source::Periodic(of),
+                    ..
                 } if of == font => report.font_heals.push((tick, target, amount)),
                 ArenaEvent::Rejected { actor: 0, reason } => {
                     return Err(format!("a cast at tick {tick} was refused: {reason:?}"));

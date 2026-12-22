@@ -380,7 +380,8 @@ impl CombatMetrics {
             | InterruptReason::CasterDead
             | InterruptReason::Stunned
             | InterruptReason::Disarmed
-            | InterruptReason::Untargetable => {}
+            | InterruptReason::Untargetable
+            | InterruptReason::NotFacing => {}
         }
     }
 
@@ -616,6 +617,7 @@ pub const fn interrupt_reason_key(reason: InterruptReason) -> &'static str {
         InterruptReason::Silenced => "silenced",
         InterruptReason::OutOfRange => "out_of_range",
         InterruptReason::LineOfSight => "line_of_sight",
+        InterruptReason::NotFacing => "not_facing",
         InterruptReason::TargetDead => "target_dead",
         InterruptReason::CasterDead => "caster_dead",
         InterruptReason::Stunned => "stunned",
@@ -641,6 +643,7 @@ pub const fn rejection_key(reason: Rejection) -> &'static str {
         Rejection::NotCasting => "not_casting",
         Rejection::OutOfRange => "out_of_range",
         Rejection::LineOfSight => "line_of_sight",
+        Rejection::NotFacing => "not_facing",
         Rejection::Stunned => "stunned",
         Rejection::Disarmed => "disarmed",
         Rejection::NotInKit => "not_in_kit",
@@ -759,12 +762,14 @@ mod tests {
             target: 1,
             damage: 25,
             source: arena_sim::arena::Source::Spell(SpellId::named("pulse")),
+            critical: false,
         });
         a.record_arena_event(&ArenaEvent::Healed {
             actor: 1,
             target: 1,
             amount: 20,
             source: arena_sim::arena::Source::Spell(SpellId::named("mend")),
+            critical: false,
         });
         a.record_arena_event(&ArenaEvent::Rejected {
             actor: 0,
@@ -819,6 +824,7 @@ mod tests {
             target,
             damage,
             source: pulse,
+            critical: false,
         };
         let mut metrics = CombatMetrics::default();
         metrics.record_tick(&[

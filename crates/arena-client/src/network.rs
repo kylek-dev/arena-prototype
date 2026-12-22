@@ -120,12 +120,16 @@ pub enum Shown {
         target: usize,
         damage: u32,
         source: Source,
+        /// It struck critically (ADR 0168).
+        critical: bool,
     },
     Healed {
         actor: usize,
         target: usize,
         amount: u32,
         source: Source,
+        /// It struck critically (ADR 0168).
+        critical: bool,
     },
     /// A shield took `amount` of a blow (ADR 0103); its hit follows.
     Absorbed {
@@ -1293,22 +1297,26 @@ impl Session {
                 target,
                 damage,
                 source,
+                critical,
             } => Shown::Hit {
                 actor: local(actor)?,
                 target: local(target)?,
                 damage,
                 source: source.into(),
+                critical,
             },
             WireEvent::Healed {
                 actor,
                 target,
                 amount,
                 source,
+                critical,
             } => Shown::Healed {
                 actor: local(actor)?,
                 target: local(target)?,
                 amount,
                 source: source.into(),
+                critical,
             },
             WireEvent::Absorbed {
                 actor,

@@ -160,6 +160,7 @@ pub fn run(layout: &Layout) -> Result<SpreadReport, String> {
                 target: 1,
                 damage,
                 source,
+                ..
             } if source == rupture => Some(damage),
             _ => None,
         })

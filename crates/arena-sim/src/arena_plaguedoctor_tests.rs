@@ -132,6 +132,7 @@ fn hits(events: &[ArenaEvent], key: &str) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell(key) => Some((actor, target, damage)),
             _ => None,
         })
@@ -148,6 +149,7 @@ fn pulses(events: &[ArenaEvent], key: &str) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::Periodic(s),
+                ..
             } if s == spell(key) => Some((actor, target, damage)),
             _ => None,
         })

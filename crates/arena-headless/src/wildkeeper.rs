@@ -551,6 +551,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("briarcut") && report.briar.0 == 0 => {
                 report.briar = (damage, essence(me).saturating_sub(essence(&before[ME])));
             }
@@ -559,6 +560,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Periodic(s),
+                ..
             } if s == spell("gnawing_brambles") && report.brambles.len() < 6 => {
                 report.brambles.push(damage);
             }
@@ -605,6 +607,7 @@ fn observe(
                 target: ME,
                 amount,
                 source,
+                ..
             } => {
                 if source == Source::Spell(spell("stand_over")) {
                     report.stood.1 = amount;

@@ -37,7 +37,7 @@ import {
 import { installFocusPolicy, isTextEntry } from "./focus";
 import { holdTab, stopTabHold } from "./tab-targeting";
 import { chatShown, requestChat } from "../state/chat";
-import { classGuide, closeClassGuide, closeLauncherWindows } from "../state/windows";
+import { closeLauncherWindows } from "../state/windows";
 import { popupMenu } from "../state/popup-menu";
 // Precedence: conflict > capture > quick bind > text entry > Escape stops a cast >
 // modal/typing > layout > gameplay (see domain/bindings/escape.ts).
@@ -74,24 +74,25 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
   });
   let previousConfig = config();
   let previousProfile = preferences.get().active;
-  const unsubscribe = interaction.subscribe(() => {
-      cancel();
-      focusPolicy.restore();
-    }),
+  // A window or menu opening leaves held keys, the camera and autorun alone;
+  // only what blocks gameplay releases them (ADR 0166).
+  const modeChanged = () => {
+    if (blocksGameplay()) cancel();
+    focusPolicy.restore();
+  };
+  const unsubscribe = interaction.subscribe(modeChanged),
     unconfig = preferences.subscribe(() => {
       const next = config();
-      // Visibility hotkeys are presentation-only: keep walking/steering and
-      // held-key ownership intact. All other preference edits still cancel.
-      const onlyNameplates =
+      // Settings can change while the player walks: only an edit that moves
+      // what the held keys mean releases them.
+      const sameControls =
         preferences.get().active === previousProfile &&
-        next.nameplates !== previousConfig.nameplates &&
         next.bindings === previousConfig.bindings &&
         next.bars === previousConfig.bars &&
-        next.frames === previousConfig.frames &&
         next.assignmentsLocked === previousConfig.assignmentsLocked;
       previousConfig = next;
       previousProfile = preferences.get().active;
-      if (!onlyNameplates) cancel();
+      if (!sameControls) cancel();
     });
   // Opening the character close-up releases held movement like a menu does.
   const unCustomize = customizing.subscribe(() => {
@@ -102,14 +103,8 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     cancel();
     focusPolicy.restore();
   });
-  const unScoreboard = scoreboardVisible.subscribe(() => {
-    cancel();
-    focusPolicy.restore();
-  });
-  const unCustomLobby = customLobbyVisible.subscribe(() => {
-    cancel();
-    focusPolicy.restore();
-  });
+  const unScoreboard = scoreboardVisible.subscribe(modeChanged);
+  const unCustomLobby = customLobbyVisible.subscribe(modeChanged);
   const unDrag = draggingSpell.subscribe(() => {
     cancel();
     focusPolicy.restore();
@@ -290,20 +285,32 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     const menu = popupMenu.get();
     if (e.code === "Escape" && menu && !isTextEntry(document.activeElement)) {
       e.preventDefault();
+      // Not the game menu behind it too.
+      if (mode.panel) e.stopImmediatePropagation();
       if (!e.repeat) menu();
       return;
     }
-    // The class guide drawn over the custom lobby or the scoreboard (ADR
-    // 0124) closes before them.
+    // The game menu and Settings close on Escape, whatever has focus.
     if (
       e.code === "Escape" &&
-      classGuide.get() !== null &&
-      (customLobbyVisible.get() || scoreboardVisible.get()) &&
-      !mode.panel &&
+      (mode.panel === "menu" || mode.panel === "settings") &&
       !isTextEntry(document.activeElement)
     ) {
       e.preventDefault();
-      closeClassGuide();
+      e.stopImmediatePropagation();
+      if (!e.repeat) setPanel(null);
+      return;
+    }
+    // The windows drawn over the custom lobby or the scoreboard (ADR 0124)
+    // close before them.
+    if (
+      e.code === "Escape" &&
+      (customLobbyVisible.get() || scoreboardVisible.get()) &&
+      !mode.panel &&
+      !isTextEntry(document.activeElement) &&
+      closeLauncherWindows()
+    ) {
+      e.preventDefault();
       return;
     }
     if (

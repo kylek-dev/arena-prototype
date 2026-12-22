@@ -179,7 +179,9 @@ export function App() {
           <Modal
             key={mode.panel}
             title={title}
-            modal
+            // Over the arena it is a window like the others; outside it
+            // (launcher page, close-up) nothing is behind it to play.
+            modal={customizing || lobby}
             className={mode.panel === "menu" ? "menu-dialog" : "settings-dialog"}
             escapeBlocked={!!mode.capture || !!pending}
             close={() => setPanel(null)}

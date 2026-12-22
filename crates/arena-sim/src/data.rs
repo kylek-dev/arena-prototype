@@ -141,11 +141,18 @@ pub struct CombatRules {
     pub gcd_ms: u32,
     /// How close a melee fighter must stand to swing.
     pub melee_reach_mm: u32,
+    /// The arc in front of a fighter its melee blows land in (ADR 0167),
+    /// 1 to 180. Default 180, its front half.
+    #[serde(default = "front_half")]
+    pub melee_arc_degrees: u32,
     /// Longest cast buffer (ADR 0058).
     pub cast_buffer_ms: u32,
     pub haste: HasteRules,
     pub modifier_limits: ModifierLimits,
     pub crit: CritRules,
+    /// Stat points (ADR 0168). Default none: no points to spend.
+    #[serde(default)]
+    pub stats: StatRules,
     pub resilience: ResilienceRules,
     pub diminishing_returns: DiminishingReturns,
     /// How each crowd control category behaves unless an ability says
@@ -458,6 +465,25 @@ pub struct CritRules {
     pub chance_percent: u32,
     /// A critical strike deals this percentage of the normal damage.
     pub damage_percent: u32,
+}
+
+/// Stat points (ADR 0168): the budget every player spreads over cast speed,
+/// critical strikes, defense and Ruin, and what one point of each gives.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatRules {
+    /// Points every player may spend, whatever their class.
+    pub points: u32,
+    /// The build of a player who chose none.
+    pub default_build: crate::stats::StatPoints,
+    /// Faster casts and global cooldown per point, in permille.
+    pub cast_speed_permille: u32,
+    /// Critical strike chance per point, in permille.
+    pub crit_permille: u32,
+    /// Less damage taken per point, in permille.
+    pub defense_permille: u32,
+    /// More damage dealt per point, in permille (Ruin, ADR 0165).
+    pub ruin_permille: u32,
 }
 
 /// Resilience (ADR 0098): off unless `enabled`.
@@ -1695,6 +1721,11 @@ pub struct AbilityData {
     /// `range_mm`, never on a `Self` ability.
     #[serde(default)]
     pub min_range_mm: u32,
+    /// Whether the caster must face its target (ADR 0167), within the
+    /// rules' `melee_arc_degrees`. Always so with `range_mm = "melee"` on
+    /// an enemy; default `false` otherwise. Only on `Enemy` abilities.
+    #[serde(default)]
+    pub must_face: bool,
     pub cast_while_moving: bool,
     /// Its spell school (ADR 0107): one of `combat.toml`'s `[[schools]]`,
     /// or `"None"` for an ability no interrupt locks out (Break Free, and
@@ -3223,6 +3254,11 @@ impl DamageCategories {
     }
 }
 
+/// The default `melee_arc_degrees`: the front half.
+fn front_half() -> u32 {
+    180
+}
+
 /// What `range_mm = "melee"` reads as until the loader puts the rules'
 /// `melee_reach_mm` in its place ([`resolve_melee`]).
 pub const MELEE_RANGE: u32 = u32::MAX;
@@ -3267,7 +3303,13 @@ fn range_or_melee<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u
 
 /// Puts the rules' melee reach in place of every `"melee"` range: the
 /// class's abilities' and its units' attacks'.
+/// A melee ability at an enemy must face it (ADR 0167).
 fn resolve_melee(abilities: &mut [AbilityData], units: &mut [UnitData], melee_reach_mm: u32) {
+    for ability in abilities.iter_mut() {
+        if ability.range_mm == MELEE_RANGE && ability.target_type == TargetType::Enemy {
+            ability.must_face = true;
+        }
+    }
     let ranges = abilities
         .iter_mut()
         .map(|ability| &mut ability.range_mm)
@@ -3708,6 +3750,14 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         "melee_reach_mm",
         errors,
     );
+    check_range(
+        rules.melee_arc_degrees,
+        1,
+        180,
+        path,
+        "melee_arc_degrees",
+        errors,
+    );
     check_time(rules.cast_buffer_ms, false, path, "cast_buffer_ms", errors);
     check_range(
         rules.haste.step_percent,
@@ -3793,6 +3843,34 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         "crit.chance_percent",
         errors,
     );
+    let stats = &rules.stats;
+    // A build is one byte a stat on the wire.
+    check_range(stats.points, 0, 255, path, "stats.points", errors);
+    for (field, per_point, most) in [
+        (
+            "stats.cast_speed_permille",
+            stats.cast_speed_permille,
+            1_000,
+        ),
+        ("stats.crit_permille", stats.crit_permille, 1_000),
+        // Every point in defense still leaves some damage.
+        ("stats.defense_permille", stats.defense_permille, 900),
+        ("stats.ruin_permille", stats.ruin_permille, 1_000),
+    ] {
+        let all = per_point.saturating_mul(stats.points);
+        if all > most {
+            errors.push(format!(
+                "{path}: `{field}` is {per_point}: every point in it gives {all}, more than {most}"
+            ));
+        }
+    }
+    if !stats.default_build.is_valid_under(rules) {
+        errors.push(format!(
+            "{path}: `stats.default_build` spends {} of {} points",
+            stats.default_build.total(),
+            stats.points
+        ));
+    }
     check_range(
         u32::from(rules.resilience.reduction_percent),
         0,
@@ -5022,6 +5100,9 @@ fn validate_ability(
         }
     } else {
         check_range(ability.range_mm, 1, MAX_RANGE_MM, &at, "range_mm", errors);
+    }
+    if ability.must_face && ability.target_type != TargetType::Enemy {
+        errors.push(format!("{at}: `must_face` needs an `Enemy` target"));
     }
     if ability.min_range_mm != 0 {
         if ability.target_type == TargetType::SelfTarget {

@@ -109,6 +109,7 @@ async fn enter(server: &str, ticket: &str) -> WorldSocket {
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
         class: None,
+        stats: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     socket
@@ -497,7 +498,7 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
     // Still open: a refused answer did not answer it.
     say(
         &mut bo,
-        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"plaguedoctor"}"#
+        r#"{"type":"answer_challenge","from":"Guest#0032","accept":true,"class":"plaguedoctor","stats":{"cast_speed":4,"crit":5,"defense":6,"ruin":7}}"#
             .into(),
     )
     .await;
@@ -522,6 +523,22 @@ async fn a_challenge_seats_each_player_in_the_class_they_chose() {
         classes[tickets[1].0],
         Class::PlagueDoctor,
         "the accepter's choice"
+    );
+    let claims = key.verify(&from_hex(&tickets[0].1).unwrap(), 0).unwrap();
+    let builds = claims.seat_stats().unwrap();
+    assert_eq!(
+        builds[tickets[1].0],
+        arena_sim::stats::StatPoints {
+            cast_speed: 4,
+            crit: 5,
+            defense: 6,
+            ruin: 7
+        },
+        "the accepter's build"
+    );
+    assert_eq!(
+        builds[tickets[0].0],
+        arena_sim::stats::StatPoints::default_build()
     );
 }
 
@@ -548,6 +565,7 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
         ticket: from_hex(&ticket).unwrap(),
         appearance: None,
         class: Some(WireClass(Class::Nightblade)),
+        stats: None,
     };
     world.send(Message::binary(hello.encode())).await.unwrap();
     let ServerMessage::Welcome(welcome) = next_world(&mut world).await else {
@@ -605,6 +623,7 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
             ticket: from_hex(&ticket).unwrap(),
             appearance: None,
             class: Some(WireClass(refused)),
+            stats: None,
         };
         world.send(Message::binary(hello.encode())).await.unwrap();
         assert_eq!(
@@ -613,4 +632,68 @@ async fn a_class_choice_in_the_hub_swaps_the_fighter_at_once() {
             "{refused:?}"
         );
     }
+}
+
+/// The build this player chooses (ADR 0168) goes with their `Hello` into the
+/// hub, changes at once on `SetStats` and stays through a class change.
+#[tokio::test]
+async fn a_build_in_the_hub_joins_changes_and_outlives_a_class_change() {
+    use arena_protocol::{WireClass, WireStats};
+    use arena_sim::classes::Class;
+    use arena_sim::stats::StatPoints;
+    let build = |cast_speed, crit, defense| {
+        WireStats(StatPoints {
+            cast_speed,
+            crit,
+            defense,
+            ruin: 0,
+        })
+    };
+    let key = TicketKey::random();
+    let mut config = world_config(key.clone());
+    // Every snapshot in full, so each one tells the build.
+    config.world_limits.keyframe_every = 1;
+    let server = start(config).await.unwrap();
+    let door = door_for(Some(&server), key).await;
+    let mut ann = connect(door.addr, 1).await;
+    let (_, play, ticket) = world_ticket(&mut ann).await;
+    let (mut world, _) = connect_async(play.as_str()).await.unwrap();
+    let hello = ClientMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        ticket: from_hex(&ticket).unwrap(),
+        appearance: None,
+        class: Some(WireClass(Class::Nightblade)),
+        stats: Some(build(5, 6, 7)),
+    };
+    world.send(Message::binary(hello.encode())).await.unwrap();
+    let ServerMessage::Welcome(welcome) = next_world(&mut world).await else {
+        panic!("welcome first");
+    };
+    let actor = usize::from(welcome.actor);
+    let mut fighter = async |class: Class, stats: WireStats, say: Option<ClientMessage>| {
+        if let Some(message) = say {
+            world.send(Message::binary(message.encode())).await.unwrap();
+        }
+        // Whatever is still on its way, then exactly this.
+        for _ in 0..200 {
+            if let ServerMessage::Snapshot(snapshot) = next_world(&mut world).await {
+                let fighter = &snapshot.fighters[actor];
+                if fighter.class.0 == class {
+                    if fighter.stats == stats {
+                        return;
+                    }
+                    // A new class never shows without its player's build.
+                    assert_ne!(fighter.stats.0, StatPoints::NONE);
+                }
+            }
+        }
+        panic!("never {class:?} with {stats:?}");
+    };
+    fighter(Class::Nightblade, build(5, 6, 7), None).await;
+    let set = |stats| Some(ClientMessage::SetStats { stats });
+    fighter(Class::Nightblade, build(0, 0, 9), set(build(0, 0, 9))).await;
+    let class = Some(ClientMessage::SetClass {
+        class: WireClass(Class::Gladiator),
+    });
+    fighter(Class::Gladiator, build(0, 0, 9), class).await;
 }

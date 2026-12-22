@@ -525,13 +525,14 @@ fn the_canopys_footprint_and_the_howls_telegraph_show_on_the_ground() {
         z: -2_000,
     };
     let mut practice = wildkeepers();
+    let total_ticks = spell("sheltering_canopy").spell().cast_ticks;
     changed(&mut practice, |fighters| {
         fighters[0].active_cast = Some(ActiveCastState {
             spell: spell("sheltering_canopy"),
             target: None,
             point: Some(point),
-            remaining_ticks: 10,
-            total_ticks: 20,
+            remaining_ticks: total_ticks / 2,
+            total_ticks,
         });
     });
     let decals = ground_areas::casting(&practice.arena, |_| true);

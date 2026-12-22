@@ -554,6 +554,7 @@ fn struck(events: &[ArenaEvent], actor: usize, target: usize, key: &str) -> u32 
                 target: to,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if by == actor && to == target && s == spell(key) => Some(damage),
             _ => None,
         })
@@ -659,6 +660,7 @@ fn record(
                         target: ME,
                         amount,
                         source: Source::Spell(s),
+                        ..
                     } if s == spell("feast_of_fear") => Some(amount),
                     _ => None,
                 })
@@ -719,6 +721,7 @@ fn observe(report: &mut NightbladeReport, arena: &Arena, events: &[ArenaEvent], 
                 target: ME,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == SpellId::attack()
                 && holds(me, "crossed_blades")
                 && report.pulse_under_guard == 0 =>
@@ -742,6 +745,7 @@ fn observe(report: &mut NightbladeReport, arena: &Arena, events: &[ArenaEvent], 
                 target: ALLY,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == SpellId::attack() && holds(&arena.fighters()[ALLY], "shade_pact") => {
                 report.pact_pulse += damage;
             }

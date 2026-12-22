@@ -195,6 +195,7 @@ fn a_cleanse_takes_its_count_of_its_type_newest_first_and_fires_per_removal() {
                 target: 0,
                 amount,
                 source,
+                ..
             } if source == Source::Spell(rinse) => Some(amount),
             _ => None,
         })

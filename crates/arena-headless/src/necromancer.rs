@@ -23,7 +23,7 @@
 //! Soul from Soulwither's pulses, and the Hollow Host's claws keep Hollow
 //! Brand up. While a step waits the Necromancer bolts (its builder) where
 //! the step needs Suffering or Souls; until the finish the opponent mends
-//! itself below half health and its partner mends it below 60%.
+//! itself below half health and its partner mends it below 75%.
 //!
 //! It runs on the embedded data and the colosseum with no other input,
 //! deterministically, and the check reads every number from the data, so
@@ -442,7 +442,7 @@ pub fn run(layout: &Layout) -> Result<NecromancerReport, String> {
             });
             if current != Some(Step::Finish)
                 && partner.active_cast.is_none()
-                && opponent.health < opponent.max_health() * 3 / 5
+                && opponent.health < opponent.max_health() * 3 / 4
                 && arena.can_cast(PARTNER, spell("mend"), Some(FOE)).is_ok()
             {
                 commands.push(ArenaCommand::Cast {
@@ -617,7 +617,7 @@ fn observe(
                 actor: ME,
                 target: FOE,
                 damage,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("pallid_bolt") && report.bolt.0 == 0 => {
                 report.bolt = (
                     damage,
@@ -637,13 +637,13 @@ fn observe(
                 actor: ME,
                 target: FOE,
                 damage,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("requiem_spike") && report.spike == 0 => report.spike = damage,
             ArenaEvent::Hit {
                 actor: ME,
                 target: FOE,
                 damage,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("carrion_bloom") && report.bloom.0 == 0 => {
                 report.bloom.0 = damage;
                 report.bloom.1 = events.iter().any(|event| {
@@ -700,7 +700,7 @@ fn observe(
                 actor: ME,
                 target: ME,
                 amount,
-                source: Source::Spell(s),
+                source: Source::Spell(s), ..
             } if s == spell("stitch_the_vessel") => report.stitched = amount,
             ArenaEvent::Died {
                 actor: FOE,

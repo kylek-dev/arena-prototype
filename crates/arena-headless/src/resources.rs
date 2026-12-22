@@ -103,11 +103,23 @@ pub fn run(layout: &Layout) -> Result<ResourcesReport, String> {
                 if spell == sever {
                     report.spent = held(&arena, Resource::Momentum);
                 }
-                vec![ArenaCommand::Cast {
+                let mut commands = Vec::new();
+                // A melee blow needs its enemy in front (ADR 0167).
+                if spell.spell().must_face {
+                    commands.push(ArenaCommand::Face {
+                        actor,
+                        facing: crate::policy::heading(
+                            arena.fighters()[actor].position,
+                            arena.fighters()[target].position,
+                        ),
+                    });
+                }
+                commands.push(ArenaCommand::Cast {
                     actor,
                     spell,
                     target: Some(target),
-                }]
+                });
+                commands
             }
             _ => Vec::new(),
         };
@@ -119,6 +131,7 @@ pub fn run(layout: &Layout) -> Result<ResourcesReport, String> {
                     target,
                     damage,
                     source: Source::Spell(spell),
+                    ..
                 } if spell == sever => report.sever = Some((target, damage)),
                 _ => {}
             }

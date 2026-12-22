@@ -1,6 +1,7 @@
 use super::*;
 use arena_sim::arena::ArenaCommand;
 use arena_sim::data::MAX_FIXTURE_KIT_ABILITIES;
+use arena_sim::stats::StatPoints;
 
 /// Every school an interrupt can lock on `class` (a timed spell of its
 /// kit is of it), each for the longest time the data allows (ADR 0107).
@@ -58,18 +59,21 @@ fn client_samples() -> Vec<ClientMessage> {
             ticket: vec![7; MAX_TICKET],
             appearance: None,
             class: None,
+            stats: None,
         },
         ClientMessage::Hello {
             protocol: PROTOCOL_VERSION,
             ticket: vec![7; 64],
             appearance: Some(Box::new(sample_appearance())),
             class: None,
+            stats: None,
         },
         ClientMessage::Hello {
             protocol: 0,
             ticket: Vec::new(),
             appearance: None,
             class: None,
+            stats: None,
         },
         ClientMessage::Input(input(u32::MAX)),
         ClientMessage::Input(InputFrame {
@@ -104,6 +108,17 @@ fn client_samples() -> Vec<ClientMessage> {
         // A class choice (ADR 0128).
         ClientMessage::SetClass {
             class: WireClass(Class::Gladiator),
+        },
+        // A build (ADR 0168), alone and in a hello.
+        ClientMessage::SetStats {
+            stats: WireStats(StatPoints::default_build()),
+        },
+        ClientMessage::Hello {
+            protocol: PROTOCOL_VERSION,
+            ticket: vec![7; MAX_TICKET],
+            appearance: Some(Box::new(sample_appearance())),
+            class: Some(WireClass(Class::Gladiator)),
+            stats: Some(WireStats(StatPoints::default_build())),
         },
         // A look change (protocol 46, ADR 0057 amended 2026-12-17).
         ClientMessage::SetLook {
@@ -249,6 +264,7 @@ fn scaled_snapshot() -> Snapshot {
             target: 0,
             damage: arena_sim::arena::max_health(arena_sim::classes::Class::DEFAULT) / 3,
             source: WireSource::Spell(WireSpell::named("pulse")),
+            critical: false,
         },
     }];
     Snapshot::capture(&arena, 9, events, &[true, true])
@@ -301,6 +317,7 @@ fn busy_snapshot() -> Snapshot {
                 target: 4,
                 damage: u32::MAX,
                 source: WireSource::Spell(WireSpell::named("pulse")),
+                critical: false,
             },
             2 => WireEvent::Rejected(WireRejection::LineOfSight),
             3 => WireEvent::Finished(WireResult::Won { team: 1 }),
@@ -330,6 +347,7 @@ fn busy_snapshot() -> Snapshot {
                 target: 0,
                 amount: 30,
                 source: WireSource::Spell(WireSpell::named("mend")),
+                critical: false,
             },
         };
         events.push(TickEvent {
@@ -1128,7 +1146,8 @@ fn ordinary_traffic_is_small() {
     // Budgets, not measurements of a network: at 30 Hz a 3v3 snapshot
     // without events costs each player under 8 KB/s (only the spells cooling
     // down are sent since ADR 0093, so kits of any size cost the same while
-    // idle), and input under 0.6 KB/s.
+    // idle), and input under 0.6 KB/s. 266 bytes are 8 KB/s; a build's
+    // fourth stat (protocol 56) brought it from 253 to 259.
     assert!(ClientMessage::Input(input(1_000_000)).encode().len() <= 22);
     let quiet = ServerMessage::Snapshot(Snapshot::capture(
         &colosseum(3),
@@ -1136,7 +1155,7 @@ fn ordinary_traffic_is_small() {
         Vec::new(),
         &[true; MAX_FIGHTERS],
     ));
-    assert!(quiet.encode().len() <= 256, "{}", quiet.encode().len());
+    assert!(quiet.encode().len() <= 266, "{}", quiet.encode().len());
 }
 
 /// One of each event added in protocols 19 and 20, in variant order, each
@@ -1232,7 +1251,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 53);
+    assert_eq!(PROTOCOL_VERSION, 57);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1275,9 +1294,10 @@ fn the_wire_layout_is_pinned() {
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: None,
+            stats: None,
         }
         .encode(),
-        [0, 45, 2, 0xAB, 0xCD, 0, 0]
+        [0, 45, 2, 0xAB, 0xCD, 0, 0, 0]
     );
     // Hello.class (ADR 0128): an Option after the appearance, the class's
     // wire index.
@@ -1287,10 +1307,37 @@ fn the_wire_layout_is_pinned() {
             ticket: vec![0xAB, 0xCD],
             appearance: None,
             class: Some(WireClass(Class::Gladiator)),
+            stats: None,
         }
         .encode(),
-        [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index()]
+        [0, 45, 2, 0xAB, 0xCD, 0, 1, Class::Gladiator.index(), 0]
     );
+    // Hello.stats (protocol 54, ADR 0168): an Option after the class, then
+    // cast speed, critical strikes, defense and (56) Ruin, a byte each.
+    let stats = WireStats(StatPoints {
+        cast_speed: 1,
+        crit: 2,
+        defense: 3,
+        ruin: 4,
+    });
+    assert_eq!(
+        ClientMessage::Hello {
+            protocol: 45,
+            ticket: vec![0xAB, 0xCD],
+            appearance: None,
+            class: None,
+            stats: Some(stats),
+        }
+        .encode(),
+        [0, 45, 2, 0xAB, 0xCD, 0, 0, 1, 1, 2, 3, 4]
+    );
+    // SetStats: variant 6, the same four bytes.
+    assert_eq!(ClientMessage::SetStats { stats }.encode(), [6, 1, 2, 3, 4]);
+    assert_eq!(
+        ClientMessage::decode(&[6, 1, 2, 3, 4]),
+        Ok(ClientMessage::SetStats { stats })
+    );
+    assert!(ClientMessage::decode(&[6, 1, 2, 3]).is_err());
     // SetClass: variant 3, the class's wire index as one byte (ADR 0128);
     // an index past the last class does not decode.
     let index = Class::Nightblade.index();
@@ -1343,6 +1390,7 @@ fn the_wire_layout_is_pinned() {
             ticket: vec![0xAB, 0xCD],
             appearance: Some(Box::new(compact.clone())),
             class: None,
+            stats: None,
         }
         .encode(),
         [
@@ -1359,19 +1407,21 @@ fn the_wire_layout_is_pinned() {
             1, 6, b'R', b'a', b'n', b'g', b'e', b'r', 5, b'g', b'r', b'e', b'e',
             b'n', // variants
             0,    // class: None
+            0,    // stats: None (protocol 54)
         ]
     );
     // SetLook (protocol 46): variant 4, then the look's bytes exactly as
-    // in `Hello` (after its `Some` and before its class).
+    // in `Hello` (after its `Some` and before its class and build).
     let hello = ClientMessage::Hello {
         protocol: 39,
         ticket: vec![0xAB, 0xCD],
         appearance: Some(Box::new(compact.clone())),
         class: None,
+        stats: None,
     }
     .encode();
     let mut set_look = vec![4];
-    set_look.extend_from_slice(&hello[6..hello.len() - 1]);
+    set_look.extend_from_slice(&hello[6..hello.len() - 2]);
     assert_eq!(set_look[1..5], [3, b'e', b'l', b'f']);
     assert_eq!(
         ClientMessage::SetLook {
@@ -1398,10 +1448,10 @@ fn the_wire_layout_is_pinned() {
         .encode(),
         // variant 0, protocol 7, actor 0, team_size 2, tick 10, tick_rate 30,
         // round_ticks 600 (0xD8 0x04), preparation_ticks 450 (0xC2 0x03,
-        // protocol 40, ADR 0119), rules 63, data 300 (0xAC 0x02), map 1,
+        // protocol 40, ADR 0119), rules 68, data 300 (0xAC 0x02), map 1,
         // spectator true (1), hub false (0).
         [
-            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 63, 0xAC, 0x02, 1, 1, 0
+            0, 7, 0, 2, 10, 30, 0xD8, 0x04, 0xC2, 0x03, 68, 0xAC, 0x02, 1, 1, 0
         ]
     );
     // 18: a fighter's class is one byte, its index in `Class::ALL`; an
@@ -1436,22 +1486,29 @@ fn the_wire_layout_is_pinned() {
     // 32: a summon's own state (`None` 0) before `connected` (ADR 0110);
     // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
     // 0) after `connected` (ADR 0112); 38: the anchors (an empty list 0)
-    // after the summon's state (ADR 0117).
+    // after the summon's state (ADR 0117); 54: then the stat points (cast
+    // speed, critical strikes, defense; 56: Ruin), a byte each (ADR 0168).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 12..],
-        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 16..],
+        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
+    // The build is those four bytes and nothing else of the fighter.
+    let mut built = fighter.clone();
+    built.stats = stats;
+    let mut expected = bytes.clone();
+    expected[bytes.len() - 6..bytes.len() - 2].copy_from_slice(&[1, 2, 3, 4]);
+    assert_eq!(postcard::to_allocvec(&built).unwrap(), expected);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
         chosen: true,
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 14..],
-        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 18..],
+        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
@@ -1471,7 +1528,7 @@ fn the_wire_layout_is_pinned() {
     let expected = tail(&[
         &[1, 0],
         &spell_bytes("test_shove"),
-        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 1, 0],
+        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
     ]);
     assert_eq!(bytes[bytes.len() - expected.len()..], expected);
     fighter.motion = Some(WireMotion {
@@ -1489,7 +1546,9 @@ fn the_wire_layout_is_pinned() {
     let expected = tail(&[
         &[1, 3],
         &spell_bytes("test_rush"),
-        &[1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 1, 0],
+        &[
+            1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+        ],
     ]);
     assert_eq!(bytes[bytes.len() - expected.len()..], expected);
     // 25: an aura is its spell index, effect, caster, ticks left and what
@@ -1658,6 +1717,7 @@ fn the_wire_layout_is_pinned() {
     // u32::MAX (five bytes) in a Hit event (variant 4).
     // 19: then the source: variant 0 `Spell` or 1 `Periodic` and the spell
     // index (one byte below 128), or 2 `AutoAttack`, 3 `Environment`.
+    // 55: then whether it struck critically.
     let pulse = spell_bytes("pulse");
     let mend = spell_bytes("mend");
     let blight = spell_bytes("blight");
@@ -1667,9 +1727,10 @@ fn the_wire_layout_is_pinned() {
             target: 2,
             damage: 30_000,
             source: WireSource::Spell(WireSpell::named("pulse")),
+            critical: false,
         })
         .unwrap(),
-        tail(&[&[4, 1, 2, 0xB0, 0xEA, 0x01, 0], &pulse])
+        tail(&[&[4, 1, 2, 0xB0, 0xEA, 0x01, 0], &pulse, &[0]])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Healed {
@@ -1677,9 +1738,10 @@ fn the_wire_layout_is_pinned() {
             target: 2,
             amount: u32::MAX,
             source: WireSource::Spell(WireSpell::named("mend")),
+            critical: true,
         })
         .unwrap(),
-        tail(&[&[5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0], &mend])
+        tail(&[&[5, 1, 2, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F, 0], &mend, &[1]])
     );
     assert_eq!(
         postcard::to_allocvec(&WireEvent::Hit {
@@ -1687,9 +1749,10 @@ fn the_wire_layout_is_pinned() {
             target: 1,
             damage: 5,
             source: WireSource::Periodic(WireSpell::named("blight")),
+            critical: false,
         })
         .unwrap(),
-        tail(&[&[4, 0, 1, 5, 1], &blight])
+        tail(&[&[4, 0, 1, 5, 1], &blight, &[0]])
     );
     assert_eq!(postcard::to_allocvec(&WireSource::AutoAttack).unwrap(), [2]);
     assert_eq!(
@@ -1810,8 +1873,8 @@ fn the_wire_layout_is_pinned() {
     // 21: the swing timer and the engagement (0 and none here), and 24: the
     // areas (none), 28: the timed move (none), and 30: the resource
     // timing (no holds, no beat, 35: out of combat), and 32: a summon's
-    // state (none), and 38: the anchors (none), sit between the DR and
-    // `connected`; 35: `hidden` last.
+    // state (none), and 38: the anchors (none), and 54: the stat points
+    // (none), sit between the DR and `connected`; 35: `hidden` last.
     let tail = [
         &auras[..],
         &bytes[..],
@@ -1819,13 +1882,14 @@ fn the_wire_layout_is_pinned() {
         &[0, 0, 0],
         &[0],
         &[0],
+        &[0, 0, 0, 0],
         &[1],
         &[0],
     ]
     .concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, anchors, connected, hidden"
+        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, anchors, stats, connected, hidden"
     );
     // 32: a summon's state is `Some` 1, its kind, owner, birth and expiry
     // ticks, order (0 free, 1 attack and its target, 2 guard and its ally),
@@ -2294,6 +2358,7 @@ fn malformed_frames_are_rejected_not_trusted() {
         ticket: vec![0; MAX_TICKET + 1],
         appearance: None,
         class: None,
+        stats: None,
     };
     assert_eq!(
         ClientMessage::decode(&long.encode()),
@@ -2356,6 +2421,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             ticket: vec![1, 2],
             appearance: Some(Box::new(bad.clone())),
             class: None,
+            stats: None,
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
@@ -2393,6 +2459,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             ..sample_appearance()
         })),
         class: None,
+        stats: None,
     };
     assert_eq!(
         ClientMessage::decode(&huge_hello.encode()),
@@ -2418,6 +2485,7 @@ fn malformed_frames_are_rejected_not_trusted() {
             ticket: vec![1, 2],
             appearance: Some(Box::new(bad_pair)),
             class: None,
+            stats: None,
         };
         assert_eq!(
             ClientMessage::decode(&hello.encode()),
@@ -2631,6 +2699,7 @@ fn a_hello_reveals_its_version_even_from_a_future_client() {
         ticket: vec![1, 2, 3],
         appearance: None,
         class: None,
+        stats: None,
     };
     assert_eq!(
         peek_hello_protocol(&current.encode()),
@@ -2824,6 +2893,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
                 target: 2,
                 amount: 30,
                 source: Source::Spell(SpellId::named("mend")),
+                critical: false,
             },
             1
         ),
@@ -2832,6 +2902,7 @@ fn recipients_see_only_their_own_rejections_and_no_movement_noise() {
             target: 2,
             amount: 30,
             source: WireSource::Spell(WireSpell::named("mend")),
+            critical: false,
         })
     );
     // Scripted commands naming impossible actors never reach anyone.
@@ -3133,6 +3204,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
             target: 1,
             damage: 25,
             source: Source::Spell(SpellId::named("pulse")),
+            critical: false,
         })
         .is_some()
     );
@@ -3180,6 +3252,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     target: 3,
                     damage: 10,
                     source: WireSource::Spell(WireSpell::named("pulse")),
+                    critical: false,
                 },
             }],
             ..base_snap.clone()
@@ -3192,6 +3265,7 @@ fn welcome_and_snapshot_bounds_reject_invalid_teams_actors_and_results() {
                     target: 0,
                     amount: 10,
                     source: WireSource::Spell(WireSpell::named("mend")),
+                    critical: false,
                 },
             }],
             ..base_snap.clone()
@@ -4571,18 +4645,21 @@ fn events_the_rules_could_not_send_are_refused() {
             target: 1,
             damage: 5,
             source: WireSource::Periodic(pulse),
+            critical: false,
         },
         WireEvent::Hit {
             actor: 0,
             target: 1,
             damage: 5,
             source: WireSource::Periodic(wellspring),
+            critical: false,
         },
         WireEvent::Healed {
             actor: 0,
             target: 1,
             amount: 5,
             source: WireSource::Periodic(blight),
+            critical: false,
         },
         // A killing blow with a killer but no source, or a source but no
         // killer.
@@ -4639,12 +4716,14 @@ fn events_the_rules_could_not_send_are_refused() {
             target: 1,
             damage: 5,
             source: WireSource::Periodic(blight),
+            critical: false,
         },
         WireEvent::Healed {
             actor: 0,
             target: 1,
             amount: 5,
             source: WireSource::Periodic(wellspring),
+            critical: false,
         },
         WireEvent::Died {
             actor: 1,
@@ -4830,6 +4909,7 @@ fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished()
         target: 1,
         damage: 5,
         source: WireSource::Periodic(WireSpell::named("blight")),
+        critical: false,
     };
     let expired = WireEvent::AuraRemoved {
         actor: 0,
@@ -4863,6 +4943,7 @@ fn a_tick_past_the_event_limit_drops_aura_bookkeeping_first_and_keeps_finished()
         target: 1,
         damage: 5,
         source: WireSource::Spell(WireSpell::named("pulse")),
+        critical: false,
     };
     let mut events = vec![tick(expired); 4];
     events.extend(vec![tick(hit); 20]);
@@ -4942,12 +5023,14 @@ fn emitted_events_must_match_what_their_spells_do() {
         target: 1,
         damage: 5,
         source,
+        critical: false,
     };
     let healed = |source| WireEvent::Healed {
         actor: 0,
         target: 1,
         amount: 5,
         source,
+        critical: false,
     };
     let bad = [
         // An interrupter on a cast that ended for another reason, one whose
@@ -5035,6 +5118,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
         target,
         damage: 300,
         source: WireSource::AutoAttack,
+        critical: false,
     };
     let died = |actor, killer| WireEvent::Died {
         actor,
@@ -5081,6 +5165,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
                 target: 0,
                 amount: 5,
                 source: WireSource::AutoAttack,
+                critical: false,
             },
             false,
         ),
@@ -5096,6 +5181,7 @@ fn auto_attacks_come_only_from_fighters_with_a_weapon() {
             target: 0,
             damage: 1,
             source: WireSource::Environment,
+            critical: false,
         }
         .is_valid(&classes)
     );
@@ -5767,7 +5853,28 @@ fn moves_round_trip_and_are_checked() {
         WireRejection::from(Rejection::Preparation),
         WireRejection::Preparation
     );
-    assert!(postcard::from_bytes::<WireRejection>(&[29]).is_err());
+    // 57: `NotFacing` (ADR 0167) the last, as of the interrupts.
+    assert_eq!(
+        postcard::to_allocvec(&WireRejection::NotFacing).unwrap(),
+        [29]
+    );
+    assert_eq!(
+        Rejection::from(WireRejection::NotFacing),
+        Rejection::NotFacing
+    );
+    assert_eq!(
+        WireRejection::from(Rejection::NotFacing),
+        WireRejection::NotFacing
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireInterruptReason::NotFacing).unwrap(),
+        [11]
+    );
+    assert_eq!(
+        WireInterruptReason::from(InterruptReason::from(WireInterruptReason::NotFacing)),
+        WireInterruptReason::NotFacing
+    );
+    assert!(postcard::from_bytes::<WireRejection>(&[30]).is_err());
 }
 
 /// 30: a fighter's resource timing (ADR 0108) is its holds with trailing
@@ -5983,6 +6090,7 @@ fn what_areas_do_to_a_hidden_unit_is_not_sent_to_those_it_hides_from() {
         target,
         damage: 100,
         source,
+        critical: false,
     };
     let dropped = [
         hit(1, 0, WireSource::Spell(nova)),
@@ -6526,6 +6634,7 @@ fn control_behaviour_events_and_auras_decode_as_the_rules_make_them() {
             target: 0,
             damage: 100,
             source: WireSource::Periodic(fever),
+            critical: false,
         },
     ] {
         assert!(event.reveals(1), "{event:?}");
@@ -6537,6 +6646,7 @@ fn control_behaviour_events_and_auras_decode_as_the_rules_make_them() {
             target: 0,
             damage: 100,
             source: WireSource::Periodic(spell("blight")),
+            critical: false,
         }
         .reveals(1)
     );
@@ -6705,4 +6815,141 @@ fn cosmetics_and_restyle_variants_keep_their_places() {
         .encode(),
         [5, 2, 0xab, 0xcd]
     );
+}
+
+/// ADR 0168: a build survives the wire within the budget and is refused
+/// over it, in every message that carries one; its delta holds it only when
+/// it changed.
+#[test]
+fn builds_round_trip_within_the_budget_and_never_over_it() {
+    let budget = arena_sim::data::CombatData::embedded().rules().stats.points as u8;
+    let build = |cast_speed, crit, defense| {
+        WireStats(StatPoints {
+            cast_speed,
+            crit,
+            defense,
+            ruin: 0,
+        })
+    };
+    let ruin = |ruin| {
+        WireStats(StatPoints {
+            ruin,
+            ..StatPoints::NONE
+        })
+    };
+    let hello = |stats| ClientMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        ticket: vec![1, 2],
+        appearance: None,
+        class: Some(WireClass(Class::Gladiator)),
+        stats,
+    };
+    let full = Snapshot::capture(&colosseum(1), 0, Vec::new(), &[true, true]);
+    let mut next = full.clone();
+    next.tick += 1;
+    for (stats, ok) in [
+        (build(0, 0, 0), true),
+        (WireStats(StatPoints::default_build()), true),
+        (build(budget, 0, 0), true),
+        (build(0, budget, 0), true),
+        (build(1, 0, budget - 1), true),
+        (ruin(budget), true),
+        (ruin(budget + 1), false),
+        (build(1, 0, budget), false),
+        (build(budget + 1, 0, 0), false),
+        // Together they would wrap a byte to within the budget.
+        (build(255, 1, 0), false),
+        (build(255, 255, 255), false),
+    ] {
+        let set = ClientMessage::SetStats { stats };
+        let hello = hello(Some(stats));
+        for message in [set, hello] {
+            let decoded = ClientMessage::decode(&message.encode());
+            if ok {
+                assert_eq!(decoded, Ok(message));
+            } else {
+                assert_eq!(decoded, Err(DecodeError::Malformed), "{stats:?}");
+            }
+        }
+        // In a snapshot, seen by every recipient, under a hash that covers
+        // it.
+        let mut arena = colosseum(1);
+        assert_eq!(arena.set_stats(1, stats.0), ok);
+        if ok {
+            let snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true, true]);
+            for viewer in [Some(0), Some(1), None] {
+                let view = snapshot.clone().view(viewer);
+                let frame = ServerMessage::Snapshot(view.clone()).encode();
+                assert_eq!(
+                    ServerMessage::decode(&frame),
+                    Ok(ServerMessage::Snapshot(view.clone()))
+                );
+                assert_eq!(view.fighters[1].stats, stats);
+                assert_eq!(view.shared_hash(), view.hash);
+            }
+            assert_eq!(snapshot.hash == full.hash, stats == build(0, 0, 0));
+        } else {
+            let mut forged = full.clone();
+            forged.fighters[1].stats = stats;
+            assert_eq!(
+                ServerMessage::decode(&ServerMessage::Snapshot(forged).encode()),
+                Err(DecodeError::Malformed)
+            );
+        }
+        // A delta: the mask bit and four bytes, only when it changed.
+        next.fighters[1].stats = stats;
+        let (delta, _) = delta::SnapshotDelta::from_pair(&full, &next).unwrap();
+        let changed = stats != full.fighters[1].stats;
+        assert_eq!(delta.fighters[0].mask & delta::MASK_STATS, 0);
+        assert_eq!(delta.fighters[1].mask & delta::MASK_STATS != 0, changed);
+        let applied = delta::SnapshotDelta::apply(&full, &delta.encode());
+        if ok {
+            assert_eq!(applied, Ok(next.clone()));
+        } else {
+            assert_eq!(applied, Err(DecodeError::Malformed));
+        }
+        if ok && changed {
+            // Unchanged since: nothing of it is sent, and it stays.
+            let mut later = next.clone();
+            later.tick += 1;
+            let (delta, _) = delta::SnapshotDelta::from_pair(&next, &later).unwrap();
+            assert_eq!(delta.fighters[1].mask & delta::MASK_STATS, 0);
+            assert_eq!(
+                delta::SnapshotDelta::apply(&next, &delta.encode()),
+                Ok(later)
+            );
+        }
+    }
+}
+
+/// A hidden fighter keeps its build (ADR 0168), as it keeps its class, so
+/// every recipient still checks the one shared hash.
+#[test]
+fn a_hidden_fighters_build_is_sent_and_the_hash_holds() {
+    let stats = StatPoints {
+        cast_speed: 1,
+        crit: 2,
+        defense: 3,
+        ruin: 0,
+    };
+    let (arena, _) = stealth_snapshot();
+    let mut fighters = arena.fighters().to_vec();
+    fighters[0].stats = stats;
+    let mut snapshot = Snapshot::capture(&arena, 0, Vec::new(), &[true; 4]);
+    snapshot.fighters[0].stats = WireStats(stats);
+    snapshot.hash = snapshot.shared_hash();
+    assert_eq!(
+        snapshot.hash,
+        shared_hash(arena.tick(), &fighters, None, None)
+    );
+    for viewer in [Some(0), Some(1), Some(2), Some(3), None] {
+        let view = snapshot.clone().view(viewer);
+        assert_eq!(view.fighters[0].hidden, viewer == Some(1));
+        assert_eq!(view.fighters[0].stats.0, stats, "{viewer:?}");
+        let frame = ServerMessage::Snapshot(view).encode();
+        let Ok(ServerMessage::Snapshot(decoded)) = ServerMessage::decode(&frame) else {
+            panic!("{viewer:?} decodes");
+        };
+        assert_eq!(decoded.shared_hash(), snapshot.hash, "{viewer:?}");
+    }
 }

@@ -28,7 +28,8 @@ impl Outcome {
             | InterruptReason::LineOfSight
             | InterruptReason::TargetDead
             | InterruptReason::CasterDead
-            | InterruptReason::Untargetable => Self::Cancelled,
+            | InterruptReason::Untargetable
+            | InterruptReason::NotFacing => Self::Cancelled,
         }
     }
 

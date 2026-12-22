@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode } from "react";
 import { Button, Heading } from "@radix-ui/themes";
+import { isTextEntry } from "../runtime/focus";
 export function Modal({
   title,
   description,
@@ -18,7 +19,10 @@ export function Modal({
   modal?: boolean;
   className?: string;
 }) {
+  // A window that is not modal never takes the keyboard (ADR 0166): nothing in
+  // it has focus until clicked, and the game goes on behind it.
   const previousFocus = useRef(document.activeElement as HTMLElement | null);
+  const content = useRef<HTMLDivElement>(null);
   return (
     <Dialog.Root
       open
@@ -30,6 +34,7 @@ export function Modal({
       <Dialog.Portal container={document.getElementById("overlay-theme") ?? undefined}>
         <Dialog.Overlay className="scrim" />
         <Dialog.Content
+          ref={content}
           className={`dialog ${modal ? "" : "floating-dialog"} ${className}`}
           data-keyboard-owner={modal ? "true" : undefined}
           {...(description ? {} : { "aria-describedby": undefined })}
@@ -37,10 +42,15 @@ export function Modal({
             if (!modal) event.preventDefault();
           }}
           onEscapeKeyDown={(e) => {
-            if (escapeBlocked) e.preventDefault();
+            // Escape in a text field elsewhere (the chat) is that field's.
+            const active = document.activeElement;
+            const elsewhere = isTextEntry(active) && !content.current?.contains(active);
+            if (escapeBlocked || (!modal && elsewhere)) e.preventDefault();
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
+            // Never out of a text field the player went on to.
+            if (!modal && isTextEntry(document.activeElement)) return;
             const previous = previousFocus.current;
             if (previous?.isConnected) previous.focus();
             else document.getElementById("arena")?.focus();

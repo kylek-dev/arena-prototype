@@ -1069,6 +1069,11 @@ fn every_rule_rejects_its_bad_value() {
             &["`melee_reach_mm` is 0"],
         ),
         (
+            "melee_reach_mm = 2_000",
+            "melee_reach_mm = 2_000\nmelee_arc_degrees = 181",
+            &["`melee_arc_degrees` is 181"],
+        ),
+        (
             "step_percent = 5",
             "step_percent = 0",
             &["`haste.step_percent` is 0"],
@@ -2342,6 +2347,88 @@ fn crit_resilience_and_dr_kinds_are_checked() {
     // Crits and resilience are off in the fixture, as in matches before.
     let rules = fixture().rules().clone();
     assert!(!rules.crit.enabled && !rules.resilience.enabled);
+}
+
+/// `[stats]` (ADR 0168): absent it gives no points; present, its default
+/// build fits the budget and no stat's points run past what the rules bear.
+#[test]
+fn stat_points_are_optional_and_checked() {
+    use crate::stats::StatPoints;
+    let none = fixture().rules().clone();
+    assert_eq!(none.stats, StatRules::default());
+    assert!(StatPoints::NONE.is_valid_under(&none));
+    let one = StatPoints {
+        crit: 1,
+        ..StatPoints::NONE
+    };
+    assert!(!one.is_valid_under(&none), "nothing to spend");
+
+    const STATS: &str = "[stats]
+points = 30
+cast_speed_permille = 5
+crit_permille = 10
+defense_permille = 5
+ruin_permille = 5
+default_build = { cast_speed = 9, crit = 10, defense = 10, ruin = 1 }
+
+[resilience]";
+    let with = |from: &str, to: &str| {
+        load(
+            &edit(FIXTURE_COMBAT, "[resilience]", &edit(STATS, from, to)),
+            FIXTURE_CLASSES,
+        )
+    };
+    let rules = with("points = 30", "points = 30").unwrap().rules().clone();
+    let build = rules.stats.default_build;
+    assert_eq!(build.total(), 30);
+    assert_eq!(
+        (
+            build.cast_speed_permille(&rules),
+            build.crit_permille(&rules),
+            build.defense_permille(&rules),
+            build.ruin_permille(&rules)
+        ),
+        (45, 100, 50, 5)
+    );
+    assert!(build.is_valid_under(&rules) && one.is_valid_under(&rules));
+    let over = StatPoints { crit: 11, ..build };
+    assert!(!over.is_valid_under(&rules));
+    // A default build may leave points unspent.
+    with("defense = 10,", "defense = 0,").expect("an unspent default loads");
+
+    for (from, to, part) in [
+        ("points = 30", "points = 256", "`stats.points` is 256"),
+        (
+            "points = 30",
+            "points = 29",
+            "`stats.default_build` spends 30 of 29",
+        ),
+        (
+            "cast_speed_permille = 5",
+            "cast_speed_permille = 34",
+            "`stats.cast_speed_permille` is 34",
+        ),
+        (
+            "\ncrit_permille = 10",
+            "\ncrit_permille = 34",
+            "`stats.crit_permille` is 34",
+        ),
+        (
+            "defense_permille = 5",
+            "defense_permille = 31",
+            "`stats.defense_permille` is 31",
+        ),
+        (
+            "\nruin_permille = 5",
+            "\nruin_permille = 34",
+            "`stats.ruin_permille` is 34",
+        ),
+        ("crit = 10", "mastery = 10", "mastery"),
+        ("ruin_permille = 5\n", "", "ruin_permille"),
+        ("defense_permille = 5\n", "", "defense_permille"),
+    ] {
+        assert_error(&with(from, to).expect_err(part), &[part]);
+    }
 }
 
 /// An ability for the fixture's test class (`target_type`, `cooldown_ms`,
@@ -9747,6 +9834,33 @@ fn a_melee_range_reads_as_the_rules_melee_reach() {
         let errors = load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &bad]).unwrap_err();
         assert_error(&errors, &["whole number of millimetres", "\"melee\"", says]);
     }
+}
+
+/// `must_face` (ADR 0167) follows a melee range at an enemy, may be set on
+/// another enemy ability and is refused on any other target.
+#[test]
+fn must_face_follows_melee_and_needs_an_enemy() {
+    let faced = |target: &str, extra: &str, range: &str| {
+        let probe = edit(
+            &area_ability(target, 0, AREA_DAMAGE, ""),
+            "range_mm = 20000",
+            &format!("range_mm = {range}{extra}"),
+        );
+        let test = format!("{}{probe}", FIXTURE_CLASSES[TEST]);
+        load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &test]).map(|data| {
+            data.classes()
+                .iter()
+                .flat_map(|class| &class.abilities)
+                .find(|ability| ability.id == "area_probe")
+                .unwrap()
+                .must_face
+        })
+    };
+    assert_eq!(faced("Enemy", "", "20000"), Ok(false));
+    assert_eq!(faced("Enemy", "", "\"melee\""), Ok(true));
+    assert_eq!(faced("Enemy", "\nmust_face = true", "20000"), Ok(true));
+    let errors = faced("Ground", "\nmust_face = true", "20000").unwrap_err();
+    assert_error(&errors, &["`must_face` needs an `Enemy` target"]);
 }
 
 /// Summons fight at melee reach too (the user's decision 2026-12-14): the

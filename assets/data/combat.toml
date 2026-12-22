@@ -9,9 +9,14 @@
 # result rounds up to whole ticks).
 gcd_ms = 1_150
 # Melee reach: how close a melee fighter must stand to swing, and the range
-# of every ability whose `range_mm` is "melee" (5 m: the user's decision
-# 2026-12-14, "melee range is too small"; was 2 m).
-melee_reach_mm = 5_000
+# of every ability whose `range_mm` is "melee" (3 m: the user's decision
+# 2026-12-21; was 4 m that day, 5 m since 2026-12-14, 2 m before).
+melee_reach_mm = 3_000
+# How wide the arc in front of a fighter is that a melee blow lands in
+# (ADR 0167, the user's decision 2026-12-21): swings, abilities whose
+# `range_mm` is "melee" and those that say `must_face`. 180 is the front
+# half (proposed).
+melee_arc_degrees = 180
 # Longest cast buffer (spell queue window): a cast pressed this close to the
 # end of the GCD or an active cast is held and fires when it ends (ADR 0058).
 cast_buffer_ms = 400
@@ -49,6 +54,21 @@ enabled = false
 chance_percent = 24
 # A critical strike deals this percentage of the normal damage.
 damage_percent = 150
+
+# Stat points (ADR 0168): every player spreads the same `points` over cast
+# speed, critical strikes, defense and Ruin (damage, ADR 0165); a build is a sidegrade, never power.
+# The numbers are permille per point (10 is 1%), so all 30 points give 15%
+# faster casts, 30% critical strikes, 15% less damage taken or 15% more
+# damage dealt.
+# proposed, user to tune
+[stats]
+points = 30
+cast_speed_permille = 5
+crit_permille = 10
+defense_permille = 5
+ruin_permille = 5
+# The build of a player who has not chosen one.
+default_build = { cast_speed = 10, crit = 10, defense = 10, ruin = 0 }
 
 # Resilience (ADR 0098): off, as it has always been in matches. When
 # enabled, each direct damage effect of a spell rolls as for crits.

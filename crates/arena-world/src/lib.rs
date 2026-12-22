@@ -32,11 +32,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arena_protocol::{
     ClientMessage, ErrorCode, InputFrame, PROTOCOL_VERSION, ServerMessage, WireAppearance,
-    WireClass, peek_hello_protocol,
+    WireClass, WireStats, peek_hello_protocol,
 };
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{Arena, MAX_ROUND_TICKS};
 use arena_sim::map::Layout;
+use arena_sim::stats::StatPoints;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -228,6 +229,9 @@ pub enum CreateError {
     InvalidTeamSize,
     /// A seat asked for a class it may not play (ADR 0095).
     InvalidClass(ticket::ClassError),
+    /// A build over the stat point budget, or more builds than seats (ADR
+    /// 0164).
+    InvalidStats,
 }
 
 impl App {
@@ -305,11 +309,26 @@ impl App {
         spectators: usize,
         classes: &[Option<&str>],
     ) -> Result<NewMatch, CreateError> {
+        self.issue_match_with_builds(team_size, spectators, classes, &[])
+    }
+
+    /// [`Self::issue_match_with_classes`] where seat `i` also has the build
+    /// `stats[i]` (ADR 0168); a missing entry is no points.
+    pub fn issue_match_with_builds(
+        &self,
+        team_size: usize,
+        spectators: usize,
+        classes: &[Option<&str>],
+        stats: &[StatPoints],
+    ) -> Result<NewMatch, CreateError> {
         if self.is_draining() {
             return Err(CreateError::Draining);
         }
         if !(1..=arena_sim::map::MAX_TEAM).contains(&team_size) || classes.len() > 2 * team_size {
             return Err(CreateError::InvalidTeamSize);
+        }
+        if stats.len() > 2 * team_size || !stats.iter().all(|build| build.is_valid()) {
+            return Err(CreateError::InvalidStats);
         }
         let classes = classes
             .iter()
@@ -317,8 +336,15 @@ impl App {
             .collect::<Result<Vec<_>, _>>()
             .map_err(CreateError::InvalidClass)?;
         let expires = unix_now() + self.config.ticket_ttl.as_secs();
-        ticket::issue_match_with_classes(&self.config.key, team_size, &classes, spectators, expires)
-            .ok_or(CreateError::InvalidTeamSize)
+        ticket::issue_match_with_builds(
+            &self.config.key,
+            team_size,
+            &classes,
+            stats,
+            spectators,
+            expires,
+        )
+        .ok_or(CreateError::InvalidTeamSize)
     }
 
     /// The match a verified ticket names, starting it if this is the first
@@ -352,10 +378,20 @@ impl App {
         // The server decided every seat's class when it issued the tickets
         // (ADR 0095); `is_valid` checked each is one a seat may play.
         let classes = claims.seat_classes().ok_or(ErrorCode::BadTicket)?;
-        let arena = Arena::seated(layout, &classes)
+        // So it did every seat's build (ADR 0168), set before the first tick.
+        let builds = claims.seat_stats().ok_or(ErrorCode::BadTicket)?;
+        let mut arena = Arena::seated(layout, &classes)
             .and_then(|arena| arena.with_round_limit(round_ticks))
             .and_then(|arena| arena.with_preparation(self.config.preparation_ticks))
-            .ok_or(ErrorCode::BadTicket)?;
+            .ok_or(ErrorCode::BadTicket)?
+            // Critical strikes roll from it (ADR 0098, ADR 0168): never sent,
+            // or a client could tell which tick strikes critically.
+            .with_seed(ticket::random_u64());
+        for (seat, build) in builds.into_iter().enumerate() {
+            if !arena.set_stats(seat, build) {
+                return Err(ErrorCode::BadTicket);
+            }
+        }
         let (sender, receiver) = mpsc::channel(COMMAND_QUEUE);
         matches.live.insert(claims.match_id, sender.clone());
         drop(matches);
@@ -968,6 +1004,29 @@ struct DevMatchQuery {
     /// Each seat's class by data id, comma-separated in seat order (ADR
     /// 0095); an empty entry or a missing one is the default class.
     classes: Option<String>,
+    /// Each seat's build as `cast_speed:crit:defense:ruin`, comma-separated
+    /// in seat order (ADR 0168); an empty entry or a missing one is no points.
+    stats: Option<String>,
+}
+
+/// The builds a `/dev/match` `stats` list names; `None` for an unreadable
+/// one.
+fn dev_builds(list: &str) -> Option<Vec<StatPoints>> {
+    list.split(',')
+        .map(|build| {
+            if build.trim().is_empty() {
+                return Some(StatPoints::NONE);
+            }
+            let mut points = build.trim().split(':').map(|points| points.parse().ok());
+            let stats = StatPoints {
+                cast_speed: points.next()??,
+                crit: points.next()??,
+                defense: points.next()??,
+                ruin: points.next()??,
+            };
+            points.next().is_none().then_some(stats)
+        })
+        .collect()
 }
 
 async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuery>) -> Response {
@@ -984,7 +1043,12 @@ async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuer
                 .collect()
         })
         .unwrap_or_default();
-    match app.issue_match_with_classes(query.team_size.unwrap_or(1), spectators, &classes) {
+    let team_size = query.team_size.unwrap_or(1);
+    let created = match dev_builds(query.stats.as_deref().unwrap_or_default()) {
+        Some(stats) => app.issue_match_with_builds(team_size, spectators, &classes, &stats),
+        None => Err(CreateError::InvalidStats),
+    };
+    match created {
         Ok(created) => axum::Json(created).into_response(),
         Err(CreateError::Draining) => (StatusCode::SERVICE_UNAVAILABLE, "draining").into_response(),
         Err(CreateError::InvalidTeamSize) => (
@@ -995,6 +1059,11 @@ async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuer
         Err(CreateError::InvalidClass(error)) => {
             (StatusCode::BAD_REQUEST, error.to_string()).into_response()
         }
+        Err(CreateError::InvalidStats) => (
+            StatusCode::BAD_REQUEST,
+            "stats must be cast_speed:crit:defense:ruin per seat, each within the budget",
+        )
+            .into_response(),
     }
 }
 
@@ -1072,12 +1141,18 @@ impl RateWindow {
     }
 }
 
-/// What a `Hello` asks for: its ticket bytes, optional appearance choice
-/// and optional class choice.
-pub type Hello = (Vec<u8>, Option<WireAppearance>, Option<WireClass>);
+/// What a `Hello` asks for: its ticket bytes and optional appearance, class
+/// and build choices.
+pub type Hello = (
+    Vec<u8>,
+    Option<WireAppearance>,
+    Option<WireClass>,
+    Option<WireStats>,
+);
 
 /// Validates the first frame as a current-version `Hello` and returns its
-/// ticket bytes, optional appearance choice and optional class choice.
+/// ticket bytes and optional appearance, class and build choices. A build
+/// over the budget does not decode (ADR 0168).
 pub fn read_hello(frame: &[u8]) -> Result<Hello, ErrorCode> {
     match ClientMessage::decode(frame) {
         Ok(ClientMessage::Hello {
@@ -1085,7 +1160,10 @@ pub fn read_hello(frame: &[u8]) -> Result<Hello, ErrorCode> {
             ticket,
             appearance,
             class,
-        }) if protocol == PROTOCOL_VERSION => Ok((ticket, appearance.map(|look| *look), class)),
+            stats,
+        }) if protocol == PROTOCOL_VERSION => {
+            Ok((ticket, appearance.map(|look| *look), class, stats))
+        }
         Ok(ClientMessage::Hello { .. }) => Err(ErrorCode::VersionMismatch),
         Ok(_) => Err(ErrorCode::Malformed),
         Err(_) => match peek_hello_protocol(frame) {
@@ -1221,7 +1299,7 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
         outcome = tracing::field::Empty
     );
     let admitted = hello_span.in_scope(|| -> Result<_, ErrorCode> {
-        let (ticket, appearance, class) = read_hello(&frame)?;
+        let (ticket, appearance, class, stats) = read_hello(&frame)?;
         let claims = app
             .config
             .key
@@ -1256,9 +1334,9 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
         } else {
             Link::Match(app.match_for(&claims)?)
         };
-        Ok((claims, appearance, class, link))
+        Ok((claims, appearance, class, stats, link))
     });
-    let (claims, appearance, class, link) = match admitted {
+    let (claims, appearance, class, stats, link) = match admitted {
         Ok(admitted) => {
             hello_span.record("outcome", "admitted");
             admitted
@@ -1289,6 +1367,8 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                 appearance: appearance.map(Box::new),
                 // Joins as the chosen class (ADR 0128), checked above.
                 class: class.map(|class| class.0),
+                // With the chosen build (ADR 0168), checked by the decoder.
+                stats: stats.map(|stats| stats.0),
                 cosmetics: Box::new(claims.cosmetics.clone()),
                 out: out_sender,
             };
@@ -1375,12 +1455,14 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                             protocol,
                             appearance,
                             class,
+                            stats,
                             ..
                         } => ClientMessage::Hello {
                             protocol: *protocol,
                             ticket: Vec::new(),
                             appearance: appearance.clone(),
                             class: *class,
+                            stats: *stats,
                         }
                         .to_debug_json()
                         .replacen("\"ticket\":[]", "\"ticket\":\"<redacted>\"", 1),
@@ -1442,6 +1524,17 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                     ClientMessage::SetLook { appearance } => {
                         let Link::World(world) = &link else { continue };
                         let command = worlds::WorldCommand::SetLook { conn, appearance };
+                        if world.send(command).await.is_err() {
+                            break;
+                        }
+                    }
+                    // A build change (ADR 0168), within the budget or it
+                    // would not have decoded, applies at once in a hub
+                    // world, at most once a cooldown there; a match plays
+                    // the build its ticket names.
+                    ClientMessage::SetStats { stats } => {
+                        let Link::World(world) = &link else { continue };
+                        let command = worlds::WorldCommand::SetStats { conn, stats: stats.0 };
                         if world.send(command).await.is_err() {
                             break;
                         }
@@ -1707,12 +1800,13 @@ mod tests {
                 ticket: vec![1, 2],
                 appearance: None,
                 class: None,
+                stats: None,
             }
             .encode()
         };
         assert_eq!(
             read_hello(&hello(PROTOCOL_VERSION)),
-            Ok((vec![1, 2], None, None))
+            Ok((vec![1, 2], None, None, None))
         );
         assert_eq!(
             read_hello(&hello(PROTOCOL_VERSION + 1)),
@@ -1734,6 +1828,31 @@ mod tests {
             read_hello(&[0, PROTOCOL_VERSION as u8, 9]),
             Err(ErrorCode::Malformed)
         );
+    }
+
+    #[test]
+    fn dev_match_builds_are_read_in_seat_order() {
+        let build = |cast_speed, crit, defense| StatPoints {
+            cast_speed,
+            crit,
+            defense,
+            ruin: 0,
+        };
+        assert_eq!(dev_builds(""), Some(vec![StatPoints::NONE]));
+        assert_eq!(
+            dev_builds("1:2:3:0,, 0:0:9:0"),
+            Some(vec![build(1, 2, 3), StatPoints::NONE, build(0, 0, 9)])
+        );
+        for bad in [
+            "1:2:3",
+            "1:2:3:4:5",
+            "-1:0:0:0",
+            "256:0:0:0",
+            "a:b:c:d",
+            "1.2.3.4",
+        ] {
+            assert_eq!(dev_builds(bad), None, "{bad}");
+        }
     }
 
     #[test]

@@ -56,6 +56,7 @@ export function CombatText() {
             }
             data-spell={entry.spell ?? undefined}
             data-periodic={entry.periodic ? "" : undefined}
+            data-critical={entry.critical ? "" : undefined}
             style={{
               left: `${entry.x * 100}%`,
               top: `${entry.y * 100}%`,

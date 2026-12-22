@@ -1056,3 +1056,25 @@ The agent captured both windows in headless Chromium from the dev lab over a fix
 - **Other players' glows**, in a match and in the hub, changing at once in the hub when they wear another.
 - **Stealth**: an enemy hidden in stealth shows no name and no glow.
 Automated tests only. A headless Chromium (software WebGL2) run against a local dev door put two guests in one hub world and found both names in the page ("Guest" over the other guest, and over the player's own with that setting on), but the hub never finished loading in software rendering within 25 minutes, so there is no still. No logged-in browser session was run.
+
+2026-12-21: **built, pending the user's look.** Stat points in the Character window ([ADR 0168](decisions/0168-stat-points.md)). To look at:
+- the Stats section (**U**), between the level and the ranked rows: four sliders (the user's request, 2026-12-21, in place of buttons), each a slim (6 px, the user's request) textured bar in the stat's colour (blue for cast speed, red for critical strikes, violet for Ruin, grey for defense) with a square handle, its points and one line on what they do;
+- the points left and **Reset to default** under them; with no points left, raising one slider lowers the others, the largest first, and dragging back returns their points;
+- critical strikes in the combat text: the number of a critical strike or heal of yours is larger (36 px against 24), bold, outlined and popping in, red-orange for damage and green for healing;
+- the section as a guest, under the log-in line; the note during a match;
+- whether the window still fits at your interface scale.
+Automated tests only: no browser was run, so nothing here has been seen rendered. The checks are BROWSER.md item 102.
+
+2026-12-21: **built, pending the user's look.** Playing with windows open ([ADR 0166](decisions/0166-windows-leave-the-keys-with-the-game.md)). To look at:
+- the game menu and Settings over the game: no dimming behind them; walking, turning the camera with the mouse, autorun and spells all work, and a key held while one opens stays held;
+- the scoreboard and the custom lobby: the dimmed background lets the mouse through; the windows themselves do not;
+- a match-ready prompt while walking: it takes no key, so Space jumps and Accept needs a click;
+- in Settings: a slider, a checkbox and a dropdown each give the keys back once used; a text field keeps them;
+- Escape closes Settings or the menu, once.
+Automated tests only: no browser was run.
+
+2026-12-21: **built, pending the user's look.** Melee at 3 m and facing ([ADR 0167](decisions/0167-melee-needs-facing.md)). To look at:
+- a melee ability with the enemy behind you: refused, "You are facing the wrong way" in the error line, its slot tinted;
+- auto attacking with your back turned: the swings wait and the line shows, again every 2.5 seconds; turning round swings at once;
+- whether the line is too much in a fight where enemies run through you.
+Automated tests only: no browser was run.

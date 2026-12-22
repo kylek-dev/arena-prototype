@@ -184,6 +184,7 @@ cast_time_ms = 0
 cooldown_ms = 8_000
 gcd = "Normal"
 range_mm = 5_000
+must_face = true
 cast_while_moving = true
 school = "Weapon"
 weapon = true

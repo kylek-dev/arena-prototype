@@ -12,6 +12,7 @@ import { snapshot } from "./fixtures";
 import type { Snapshot } from "../../web/src/bridge/snapshot";
 import { spellFacts } from "../../web/src/domain/abilities/tooltip-template";
 import { spellRow } from "../../web/src/domain/casting";
+import { SPELLS as SPELL_ROWS } from "../../web/src/generated/spells.js";
 
 afterEach(cleanup);
 
@@ -87,10 +88,47 @@ it("shows the data's facts, live while a buff changes the spell, and no status w
   expect(screen.getByText(`3 ${pulse.resource}`)).toBeTruthy();
   expect(screen.getByText("0.5 s")).toBeTruthy();
   expect(screen.getByText("4.5 s")).toBeTruthy();
+  // No buff: the cast time is still the player's own, with their stat points
+  // (ADR 0168); cost and cooldown are the data's.
+  const { modified: _, ...plain } = live;
+  rerender(
+    <SpellDetails
+      state={snapshot({ spells: { pulse: { ...plain, castTime: 1.43 } } as Snapshot["spells"] })}
+      instruction="Drag to place."
+    />,
+  );
+  expect(screen.getByText("1.43 s")).toBeTruthy();
+  expect(screen.queryByText("4.5 s")).toBeNull();
   rerender(<SpellDetails state={null} instruction="Drag to place." />);
   expect(screen.getByText("Loading arena")).toBeTruthy();
   // The data's facts need no engine.
   expect(screen.getByText("Cost")).toBeTruthy();
+});
+
+it("writes the player's own cast time in the description too (ADR 0168)", () => {
+  const spell = SPELL_ROWS.find(
+    (row) => row.castMs > 0 && !row.channel && row.tooltip?.includes("It takes {cast} to cast"),
+  );
+  if (!spell) throw new Error("no ability describes its cast time");
+  const live = {
+    cooldown: 0,
+    maxCooldown: 0,
+    lockout: 0,
+    status: "Ready",
+    cost: 0,
+    range: 0,
+    castTime: 1.27,
+    power: 0,
+  };
+  const { container } = render(
+    <SpellDetails
+      ability={spell.id}
+      state={snapshot({ spells: { [spell.id]: live } as Snapshot["spells"] })}
+      instruction=""
+    />,
+  );
+  expect(container.textContent).toContain("It takes 1.27 seconds to cast");
+  expect(screen.getByText("1.27 s")).toBeTruthy();
 });
 
 it("shares spell details across slots and the spellbook, with live status and empty-slot help", async () => {

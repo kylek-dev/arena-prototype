@@ -335,11 +335,17 @@ async fn create(
     }
     let expires = unix_now() + door.config.ticket_ttl.as_secs();
     // Link matches are not custom matches: every seat plays the player
-    // default (slice 4.1), never the test class.
-    let seats = vec![arena_sim::classes::Class::PLAYER_DEFAULT; 2 * request.team_size];
-    let Some(created) =
-        ticket::issue_match_with_classes(&door.config.key, request.team_size, &seats, 0, expires)
-    else {
+    // default (slice 4.1), never the test class, with the default build
+    // (ADR 0168).
+    let seats = 2 * request.team_size;
+    let Some(created) = ticket::issue_match_with_builds(
+        &door.config.key,
+        request.team_size,
+        &vec![arena_sim::classes::Class::PLAYER_DEFAULT; seats],
+        &vec![arena_sim::stats::StatPoints::default_build(); seats],
+        0,
+        expires,
+    ) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     Metrics::add(&door.metrics.issued, 1);

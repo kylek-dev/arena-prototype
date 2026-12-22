@@ -34,13 +34,7 @@ export function UnitTooltip() {
     : state && activeTag
       ? resolveUnit(activeTag, unitRoster(state, focused))
       : null;
-  const suppressed =
-    dragging ||
-    mode.quick ||
-    !!mode.capture ||
-    mode.panel === "menu" ||
-    mode.panel === "settings" ||
-    !!failed;
+  const suppressed = dragging || mode.quick || !!mode.capture || !!failed;
   if (!mode.layout && (!unit || suppressed)) return null;
   if (!unit) return null;
   const className = unitClassName(unit.classId);

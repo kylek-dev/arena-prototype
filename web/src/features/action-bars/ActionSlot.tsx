@@ -164,7 +164,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
             beginSpellPress(event, { ability, source: slot.id }, rite ? slot.rite : undefined);
         }}
         onClick={() => {
-          if (!mode.quick && !mode.layout && !mode.panel) activateSlot(slot.id);
+          if (!mode.quick && !mode.layout && mode.panel !== "spellbook") activateSlot(slot.id);
         }}
         onDragStart={(event) => event.preventDefault()}
       >

@@ -310,8 +310,6 @@ it("hides during exclusive UI modes and fatal errors, but stays visible with the
     { layout: true },
     { quick: true },
     { capture: { action: "menu", entry: 0 as const } },
-    { panel: "menu" as const },
-    { panel: "settings" as const },
   ]) {
     act(() =>
       interaction.set({

@@ -7,10 +7,12 @@
   place-items: center;
   padding: 16px;
   background: color-mix(in srgb, var(--pal-night-1) 68%, transparent);
-  pointer-events: auto;
+  /* The game goes on behind it: only the window takes the mouse. */
+  pointer-events: none;
 }
 
 .custom-lobby {
+  pointer-events: auto;
   width: min(860px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow: auto;

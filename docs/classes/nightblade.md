@@ -23,7 +23,7 @@ steps a–g; see [Status](#status)); proposed 2026-12-12 (revised: area limits)
 
 **Auto attacks:** paired one-handed blades: every 1 s for 1% Physical
 damage, alternating hands, +4 Energy per swing (passive Paired Blades).
-**Range:** melee reach, 5 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 5 m since the user's decision 2026-12-14, was 2 m); thrown blades to 20 m; teleport to 25 m.
+**Range:** melee reach, 3 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 3 m since the user's decision 2026-12-21, was 5 m); thrown blades to 20 m; teleport to 25 m.
 **Damage categories / schools:** Physical and Shadow damage. Two lockout
 schools: **Blade** (weapon techniques; Disarm stops them, Silence does not)
 and **Umbral** (shadow techniques; Silence stops them, Disarm does not).
@@ -236,7 +236,7 @@ is what plays.
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 30 Energy; generates 20 Dread
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** two quick cuts dealing 5.5% Physical damage in total (the user's decision 2026-12-14: every Nightblade ability's damage +10%). Refreshes
   Gloomscar on the target if it is already there. School: Blade.
@@ -250,7 +250,7 @@ is what plays.
 - **Category:** Core Spender / Hard-Hitter
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 25 Energy and all Dread (at least 40); gives back 1 Energy per 4 Dread spent (the user's decision 2026-12-14)
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** a single deep cut dealing 0.22% Physical damage per Dread
   spent (8.8% at 40 Dread, 22% at 100; the user's decision 2026-12-14: every Nightblade ability's damage +10%). School: Blade.
@@ -264,7 +264,7 @@ is what plays.
 - **Category:** Core Spender / Hard-Hitter (secondary: applies Gloomscar)
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 25 Energy and all Dread (at least 40); gives back 1 Energy per 4 Dread spent (the user's decision 2026-12-14)
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** tears a wound that fills with shadow: damage over time
   totalling 0.26% Shadow damage per Dread spent (10.4% at 40, 26% at 100;
@@ -298,7 +298,7 @@ is what plays.
 - **Category:** Mini-Burst / Setup Cooldown
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** 20 Energy
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** summons a shade of the Nightblade behind the target for 8 s
   (in the data it rises beside the target for now; see Open questions).
@@ -319,7 +319,7 @@ is what plays.
 - **Category:** Mini-Burst / Setup Cooldown (secondary: area damage)
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 30 Energy; generates 10 Dread per enemy hit (at most 30)
-- **Range / target:** melee reach (5 m), Enemy (needs a main target in melee reach)
+- **Range / target:** melee reach (3 m), Enemy (needs a main target in melee reach)
 - **Area:** around target 3 m: the main target plus up to 2 other enemies
   within 3 m of it (at most 3 enemies, nearest to the main target first);
   not telegraphed, but only reaches enemies standing close to the target
@@ -339,7 +339,7 @@ is what plays.
 - **Category:** Execute / Finisher
 - **Cast:** instant · **Cooldown:** 12 s · **GCD:** normal
 - **Cost:** 40 Energy
-- **Range / target:** melee reach (5 m), Enemy below 30% health
+- **Range / target:** melee reach (3 m), Enemy below 30% health
 - **Area:** single target
 - **Effects:** usable only when the target is below 30% health. Deals 13.2%
   Physical damage, or 17.6% if the Nightblade is behind the target or in
@@ -356,7 +356,7 @@ is what plays.
 - **Category:** Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** off
 - **Cost:** none (every interrupt is free, the user's request of 2026-12-21)
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** a pommel jab to the throat; interrupts the target's cast and
   locks out that spell's school for 4 s. School: Blade.
@@ -370,7 +370,7 @@ is what plays.
 - **Category:** Hard Stun
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 25 Energy and all Dread (at least 40); gives back 1 Energy per 4 Dread spent (the user's decision 2026-12-14)
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** both hilts brought down on the target: Stun for 3 s at 40–69
   Dread, 4 s at 70–99, 5 s at 100. Stun diminishing returns apply. School:
@@ -385,7 +385,7 @@ is what plays.
 - **Category:** Spammable / Long-Duration CC
 - **Cast:** 1.5 s cast, instant from the Veil · **Cooldown:** none · **GCD:** normal
 - **Cost:** 30 Energy
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** wraps the target's head in living shadow: Incapacitate for
   6 s; any damage breaks it. On one target at a time: a new Shroud ends the
@@ -558,7 +558,7 @@ is what plays.
 - **Category:** Healing Reduction Debuff
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 20 Energy
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** marks the target with a shadow scar for 12 s: healing
   received is reduced by 30%. Twinfang Cut refreshes it if it is there;
@@ -792,7 +792,7 @@ Found while building (2026-12-13), open for the user:
   under 70%, finishers from 50 Dread (the user's decision), Gloomscar at 50
   Energy, Shade Pact on an ally under 50%, Pall of Night under 40%,
   Shadeslip beyond 3 m in the Veil and 8 m out of it, Moonrun beyond 10 m,
-  Pinned Shadows beyond 5 m.
+  Pinned Shadows beyond melee reach.
 - **Balance information** from the bot proof (seeds 1 to 4), not judged:
   the Nightblade's bots lost every match against the Gladiator's (1v1 16
   of 16, about 25 s; 2v2 16 of 16, about 30 s) and against the test

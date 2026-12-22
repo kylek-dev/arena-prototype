@@ -106,12 +106,14 @@ pub fn run(layout: &Layout) -> Result<AreaReport, String> {
                     target,
                     damage: amount,
                     source: Source::Spell(of),
+                    ..
                 }
                 | ArenaEvent::Healed {
                     actor: 0,
                     target,
                     amount,
                     source: Source::Spell(of),
+                    ..
                 } if of == spell => reached.push((target, amount)),
                 ArenaEvent::ControlApplied {
                     actor: 0,

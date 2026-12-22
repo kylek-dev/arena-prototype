@@ -685,6 +685,7 @@ fn swings_keep_hitting_a_rooted_unit_and_pause_on_a_feared_one() {
     let mut rooted_swings = 0;
     for _ in 0..90 {
         stand(&mut arena);
+        turn_to(&mut arena, 0, 1);
         let rooted = held(&arena, 1, "thornbind", 2).is_some();
         let events = arena.step(&[]);
         if rooted && swung(&events) {

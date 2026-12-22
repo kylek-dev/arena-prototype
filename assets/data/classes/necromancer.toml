@@ -16,7 +16,7 @@
 # beside the target (was 4 s; "beside" is within 5 m, proposed);
 # Unleash the Starved makes the Ghouls swing 50% faster (was twice as
 # fast); Weight of Years as written (50% for 8 s), measured after. Melee reach is combat.toml's `melee_reach_mm`
-# (5 m, the user's decision 2026-12-14): the Ghouls claw from it
+# (3 m, the user's decision 2026-12-21): the Ghouls claw from it
 # (`reach_mm = "melee"`).
 #
 # Proposed defaults of this slice (user to tune): health 30,000, the
@@ -381,8 +381,8 @@ effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
 
 # Hard Stun: a 2.5 s stun, 3 s while one of the caster's Ghouls stands
 # within 5 m of the target (the user's decision 2026-12-14, was 4 s; the
-# 5 m, the melee reach a clawing Ghoul stands in, is proposed: a Ghoul
-# stops 4.7 m from what it claws, so 3 m held only for one risen there); that
+# 5 m, past the melee reach a clawing Ghoul stands in, is proposed: a
+# Ghoul stops just inside that reach, so 3 m held only for one risen there); that
 # Ghoul (the nearest) grapples meanwhile and does not claw (ADR 0111).
 # Magic crowd control (the user's decision).
 [[abilities]]

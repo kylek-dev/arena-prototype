@@ -144,6 +144,22 @@ describe("a line for each kind", () => {
   });
 
   it("names heals, shields, immunities and parries", () => {
+    // A critical strike says so (ADR 0168).
+    const swing = ev("hit", { actor: 3, target: 2, amount: 900, source: "auto", spell: null });
+    expect(text({ ...swing, critical: true } as LogEvent)).toContain(" critically hits ");
+    expect(text({ ...swing, critical: false } as LogEvent)).toContain(" hits ");
+    expect(
+      text(
+        ev("heal", {
+          actor: 2,
+          target: 0,
+          amount: 2700,
+          source: "spell",
+          spell: "mend",
+          critical: true,
+        }),
+      ),
+    ).toContain(" critically heals you for ");
     expect(
       text(ev("heal", { actor: 2, target: 0, amount: 1800, source: "spell", spell: "mend" })),
     ).toBe(`${name("mend")} (Tamsin) heals you for 1,800`);

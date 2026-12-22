@@ -16,7 +16,7 @@ import { accountService, friendsService } from "../../state/account";
 import { matchQueue } from "../../state/network";
 import { requestChat } from "../../state/chat";
 import { holdPopupMenu } from "../../state/popup-menu";
-import { engine } from "../../state/session";
+import { blocksGameplay, engine } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import { OUT_OF_HUB } from "../../domain/hub";
 import "./friends.css";
@@ -210,7 +210,8 @@ function AddFriend({ friends, close }: { friends: FriendsService; close: () => v
           placeholder={HANDLE_EXAMPLE}
           autoComplete="off"
           spellCheck={false}
-          autoFocus
+          // Never from the game (ADR 0166): there the player clicks the field.
+          autoFocus={blocksGameplay()}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape") {

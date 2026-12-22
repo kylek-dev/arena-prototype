@@ -16,7 +16,9 @@ data offers outside custom matches (`CombatData::is_offered`: playable, not
 a test fixture and not `custom_only`), so it never plays the test kit,
 which is kept for custom matches since slice 4.1 of the class kits plan
 ([ADR 0095](decisions/0095-classes-and-per-player-kits.md) amendment); the
-door checks it as a queued player's (`ticket::offered_class`). The headless
+door checks it as a queued player's (`ticket::offered_class`). Bots name no
+build: from the queue they play the default one, and in `/dev/match` matches
+they have no stat points ([ADR 0168](decisions/0168-stat-points.md)). The headless
 runner (`arena-headless`) is a test harness, not a match players form: its
 scenarios and batches still seat the rules' default class (`test`) unless
 `--classes` names others, and its proofs name their opponents (the test
@@ -296,7 +298,7 @@ is below 70% within reach, Anvilfall inside it on a free target, on a cast
 while Chainbite cools, or with 35 Zeal while the Vigil cools; Crucible Blow
 into a control, in the Vigil, or below 40 Zeal; Scour on any shielded enemy;
 Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
-(White Heat holds after the spend); Scour from 85; Chainsweep on a snared
+(White Heat holds after the spend); Scour from 55; Chainsweep on a snared
 target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
 builder. Melee reach became 5 m (the user's decision 2026-12-14): the rules that
 meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.
@@ -470,7 +472,7 @@ applies in 1v1 and 2v2 with no scripted exemption.
 `assets/data/bots/tidesinger.toml`, from its gameplay loop and guide; its
 proof opponent is the Necromancer (casts to drown, Ghouls to push off,
 curses, slows and damage over time to rinse, and pressure on the partner
-for the heals and Drawn Ashore). Sink Beneath below 25% in combat, then a
+for the heals and Drawn Ashore). Sink Beneath below 30% in combat, then a
 hold while beneath (it cannot cast); Break Free; Drowned Note any cast past
 467 ms, Saltmouth one while it cools. Its own defence: Nacre Mantle below
 60% in combat, Freshet below 50%, Flowing Stride when snared, Spindrift

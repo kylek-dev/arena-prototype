@@ -351,6 +351,11 @@ pub fn run(layout: &Layout) -> Result<GladiatorReport, String> {
                 z: -1_000,
             });
         }
+        // It faces the opponent, as its melee blows need (ADR 0167).
+        commands.push(ArenaCommand::Face {
+            actor: 0,
+            facing: crate::policy::heading(me.position, opponent.position),
+        });
         // After the opening it closes on the opponent when out of reach
         // (not while it casts, nor while it waits to vault).
         let reach = i64::from(
@@ -472,6 +477,7 @@ fn record(
                     target: 1,
                     damage,
                     source: Source::Spell(s),
+                    ..
                 } if s == spell(key) => Some(damage),
                 _ => None,
             })
@@ -523,6 +529,7 @@ fn record(
                         target: 0,
                         amount,
                         source: Source::Spell(s),
+                        ..
                     } if s == spell("victors_draught") => Some(amount),
                     _ => None,
                 })
@@ -554,6 +561,7 @@ fn observe(report: &mut GladiatorReport, arena: &Arena, events: &[ArenaEvent], t
                 target: 0,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == SpellId::attack()
                 && arena.fighters()[0]
                     .auras
@@ -574,6 +582,7 @@ fn observe(report: &mut GladiatorReport, arena: &Arena, events: &[ArenaEvent], t
                 target: 1,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("vaulting_strike") => report.vault += damage,
             ArenaEvent::Hit {
                 actor: 0,

@@ -17,6 +17,7 @@ import {
   encodeRestyle,
   encodeSetClass,
   encodeSetLook,
+  encodeSetStats,
   endsLink,
   isAppearances,
   isCosmetics,
@@ -43,7 +44,9 @@ import {
   remoteAppearances,
 } from "../state/appearance";
 import { classById } from "../domain/classes";
+import type { StatBuild } from "../domain/stats";
 import { classChoice } from "../state/class-choice";
+import { buildOf, statBuilds } from "../state/stat-builds";
 import { remoteHandles, remoteTags } from "../state/network";
 import { createStore } from "../state/store";
 
@@ -78,6 +81,10 @@ export type LinkDeps = {
    * (`classChanged`), so the player plays it there at once. `null` sends
    * nothing. */
   playClass?: () => number | null;
+  /** The chosen class's stat points (ADR 0168): sent to a hub world in each
+   * `Hello`, after every class change and whenever they change
+   * (`statsChanged`). `null` sends nothing: the default build. */
+  stats?: () => StatBuild | null;
 };
 
 const TAB_KEY = "arena.match";
@@ -184,12 +191,21 @@ export function createLink(deps: LinkDeps) {
       // Frames from an older socket are stale once a new one is open.
       queue = [];
       // A hub world seats the player as the chosen class from the start
-      // (ADR 0128); a match is never told. A hub world also gets the look
+      // with its stat points (ADR 0128, ADR 0168); a match is never told:
+      // it plays what its ticket names. A hub world also gets the look
       // as it is now, a match the one locked on joining.
       if (ticket) {
         const look = liveWorld() ? currentLook() : lockedLook;
         sentLook = look ? lookKey(look) : null;
-        next.send(encodeHello(ticket.ticket, look, undefined, ticket.world ? chosenClass() : null));
+        next.send(
+          encodeHello(
+            ticket.ticket,
+            look,
+            undefined,
+            ticket.world ? chosenClass() : null,
+            ticket.world ? chosenStats() : null,
+          ),
+        );
       }
       update({ phase: "open", attempt: 0 });
     };
@@ -239,6 +255,19 @@ export function createLink(deps: LinkDeps) {
     if (!ticket?.world) return;
     const index = chosenClass();
     const frame = index === null ? null : encodeSetClass(index);
+    if (!frame) return;
+    to.send(frame);
+    // The world keeps the last build over a class change (ADR 0168): each
+    // class has its own, so it follows.
+    sendStats(to);
+  };
+  /** Tells a hub world the chosen class's stat points (ADR 0168); a match
+   * is never told. */
+  const chosenStats = () => deps.stats?.() ?? null;
+  const sendStats = (to: SocketLike) => {
+    if (!ticket?.world) return;
+    const build = chosenStats();
+    const frame = build ? encodeSetStats(build) : null;
     if (frame) to.send(frame);
   };
   /** A hub world (not watching): the player's look changes there live
@@ -318,6 +347,10 @@ export function createLink(deps: LinkDeps) {
     classChanged() {
       if (socket?.readyState === OPEN) sendClass(socket);
     },
+    /** The player changed their stat points: a hub world plays them at once. */
+    statsChanged() {
+      if (socket?.readyState === OPEN) sendStats(socket);
+    },
     /** The player changed their look: a hub world hears it at once (ADR
      * 0057 amended 2026-12-17); a match keeps the look locked at join. */
     lookChanged() {
@@ -369,6 +402,8 @@ export function installJoinLinks(link: Link, win: Window = window) {
 
 /** How long a class choice must stand before a hub world is told it. */
 const CLASS_SETTLE_MS = 300;
+/** How long stat points must stand before a hub world is told them. */
+const STATS_SETTLE_MS = 300;
 /** How long a look must stand before a hub world is told it: a slider
  * dragged or colours clicked through send only where they stop. The player
  * sees their own look at once. */
@@ -404,6 +439,7 @@ export function browserLink() {
       remoteTags.set(null);
     },
     playClass: () => classById(classChoice.get())?.index ?? null,
+    stats: () => buildOf(classChoice.get()),
   });
   // A hub world swaps the player's class as soon as it is chosen (ADR
   // 0128). Arrow keys choose as they move (the radio pattern): tell it once
@@ -412,6 +448,12 @@ export function browserLink() {
   const stopClass = classChoice.subscribe(() => {
     clearTimeout(settle);
     settle = setTimeout(() => link.classChanged(), CLASS_SETTLE_MS);
+  });
+  // Points are clicked in one by one (ADR 0168): told where they stop.
+  let statSettle: ReturnType<typeof setTimeout> | undefined;
+  const stopStats = statBuilds.subscribe(() => {
+    clearTimeout(statSettle);
+    statSettle = setTimeout(() => link.statsChanged(), STATS_SETTLE_MS);
   });
   // A hub world shows a changed look to everyone (ADR 0057 amended
   // 2026-12-17), once it settles; the player's own fighter shows it at once.
@@ -427,8 +469,10 @@ export function browserLink() {
     ...link,
     dispose() {
       clearTimeout(settle);
+      clearTimeout(statSettle);
       clearTimeout(lookSettle);
       stopClass();
+      stopStats();
       stopLook();
       stopLive();
       ownLookLive.set(false);

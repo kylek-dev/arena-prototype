@@ -210,6 +210,7 @@ fn players_are_friendly_harmful_spells_hit_only_training_enemies() {
         target: 0,
         damage: SpellId::named("pulse").spell().damage(),
         source: Source::Spell(SpellId::named("pulse")),
+        critical: false,
     }));
     assert_eq!(
         arena.fighters()[0].health,
@@ -601,6 +602,7 @@ fn scripted_commands_work_with_a_full_roster() {
         target: 0,
         damage: SpellId::named("pulse").spell().damage(),
         source: Source::Spell(SpellId::named("pulse")),
+        critical: false,
     }));
     assert!(events.contains(&ArenaEvent::Jumped {
         actor: *players.last().unwrap()
@@ -1427,6 +1429,7 @@ fn swings_at(arena: &mut Arena, actor: usize, target: usize, ticks: u32) -> Vec<
                 target: t,
                 damage,
                 source: Source::AutoAttack,
+                ..
             } = event
                 && a == actor
             {
@@ -1588,6 +1591,7 @@ fn tank_blows(events: &[ArenaEvent], target: usize) -> Vec<(u32, Source)> {
                 target: t,
                 damage,
                 source,
+                ..
             } if actor == TANK && t == target => Some((damage, source)),
             _ => None,
         })
@@ -1608,6 +1612,20 @@ fn a_new_world_has_a_tank_dummy_last_an_enemy_on_its_post() {
         arena.fighters(),
         arena.next_id()
     ));
+}
+
+/// It never turns, so it needs no facing as a player's weapon does (ADR
+/// 0167): it strikes on either side of its post.
+#[test]
+fn the_tank_dummy_strikes_all_round() {
+    let hub = &arena_sim::data::CombatData::embedded().rules().hub;
+    for dz in [-2_000, 2_000] {
+        let (mut arena, players) = world(1, &[near_tank(dz)]);
+        let blows: Vec<_> = (0..hub.tank_dummy_swing_ticks())
+            .flat_map(|_| tank_blows(&arena.advance(&[]), players[0]))
+            .collect();
+        assert_eq!(blows, [(hub.tank_dummy_damage, Source::AutoAttack)], "{dz}");
+    }
 }
 
 /// It strikes whoever stands nearest within its reach on each beat of

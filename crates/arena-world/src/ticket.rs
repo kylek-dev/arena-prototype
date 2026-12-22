@@ -8,11 +8,12 @@
 //! without talking to the world server. Time is passed in explicitly so
 //! verification is deterministic in tests.
 
-use arena_protocol::{Cosmetics, Handle, MAX_TICKET};
+use arena_protocol::{Cosmetics, Handle, MAX_TICKET, WireStats};
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::MAX_ROUND_TICKS;
 use arena_sim::classes::Class;
 use arena_sim::map::MAX_TEAM;
+use arena_sim::stats::StatPoints;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
@@ -139,6 +140,46 @@ impl SeatClasses {
     }
 }
 
+/// Every seat's build in a match (ADR 0168), in seat order beside its
+/// [`SeatClasses`]; seats past the match's have no points. Decoding refuses
+/// a build over the budget, so a ticket never carries one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeatStats([WireStats; MAX_TEAM * 2]);
+
+impl SeatStats {
+    /// No seat has any points.
+    pub const NONE: Self = Self([WireStats(StatPoints::NONE); MAX_TEAM * 2]);
+
+    /// `builds` for the first seats, no points for the rest; `None` for
+    /// more than a match's seats or a build over the budget.
+    pub fn new(builds: &[StatPoints]) -> Option<Self> {
+        if builds.len() > MAX_TEAM * 2 || !builds.iter().all(|build| build.is_valid()) {
+            return None;
+        }
+        let mut out = Self::NONE;
+        for (slot, &build) in out.0.iter_mut().zip(builds) {
+            *slot = WireStats(build);
+        }
+        Some(out)
+    }
+
+    /// The builds of the first `seats` seats, if every one is within the
+    /// budget and every seat past them has no points.
+    pub fn seats(self, seats: usize) -> Option<Vec<StatPoints>> {
+        if seats > MAX_TEAM * 2
+            || self.0[seats..]
+                .iter()
+                .any(|build| build.0 != StatPoints::NONE)
+        {
+            return None;
+        }
+        self.0[..seats]
+            .iter()
+            .map(|build| Some(build.0).filter(|build| build.is_valid()))
+            .collect()
+    }
+}
+
 /// Whether a seat may play `class`: the combat data marks it playable.
 pub fn is_seatable(class: Class) -> bool {
     arena_sim::data::CombatData::embedded().is_playable(class)
@@ -258,6 +299,9 @@ pub struct Claims {
     /// Every seat's class (ADR 0095); the default class throughout for hub
     /// worlds.
     pub classes: SeatClasses,
+    /// Every seat's build (ADR 0168); no points for hub worlds, where the
+    /// `Hello` names it.
+    pub stats: SeatStats,
     /// What other players see of the holder beyond their look (ADR 0151):
     /// display name, equipped title and weapon glows, set by the front door
     /// from the account's records. Empty for lobby links.
@@ -266,14 +310,16 @@ pub struct Claims {
 
 /// Who a ticket is for: the logged-in account, the handle to show, whether
 /// the account is an admin, and the class the seat plays (`None` is the
-/// default class; slice 0.7 fills it from the player's choice), and what
-/// others see of them (ADR 0151).
+/// default class; slice 0.7 fills it from the player's choice), the build it
+/// plays with (`None` is no points; the door fills in the player's choice or
+/// the default build, ADR 0168), and what others see of them (ADR 0151).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Holder {
     pub account: Option<u64>,
     pub handle: Option<Handle>,
     pub admin: bool,
     pub class: Option<Class>,
+    pub stats: Option<StatPoints>,
     pub cosmetics: Cosmetics,
 }
 
@@ -303,6 +349,7 @@ impl Claims {
         };
         if !team_size_valid
             || self.seat_classes().is_none()
+            || self.seat_stats().is_none()
             || !self.settings.is_none_or(MatchSettings::is_valid)
             || self.account == Some(0)
             || !self.handle.is_none_or(|handle| handle.is_valid())
@@ -321,6 +368,11 @@ impl Claims {
     /// is a class a seat may play.
     pub fn seat_classes(&self) -> Option<Vec<Class>> {
         self.classes.seats(2 * usize::from(self.team_size))
+    }
+    /// Every seat's build, in seat order (none for a hub world), if each is
+    /// within the budget (ADR 0168).
+    pub fn seat_stats(&self) -> Option<Vec<StatPoints>> {
+        self.stats.seats(2 * usize::from(self.team_size))
     }
     /// Whether the claims describe a playable place: a match seat or a hub
     /// world (never true for spectators).
@@ -391,7 +443,8 @@ pub fn issue_custom_match_with_spectators(
 /// Issues seat tickets (and `spectators` spectator tickets) for a match
 /// whose seat `i` plays `classes[i]` (the default class past the list;
 /// ADR 0095). `None` when the team size is invalid, there are more classes
-/// than seats, or a class cannot be played.
+/// than seats, or a class cannot be played. No seat has stat points
+/// ([`issue_match_with_builds`]).
 pub fn issue_match_with_classes(
     key: &TicketKey,
     team_size: usize,
@@ -399,13 +452,27 @@ pub fn issue_match_with_classes(
     spectators: usize,
     expires: u64,
 ) -> Option<NewMatch> {
-    if classes.len() > 2 * team_size {
+    issue_match_with_builds(key, team_size, classes, &[], spectators, expires)
+}
+
+/// [`issue_match_with_classes`] where seat `i` also has the build
+/// `stats[i]` (no points past the list; ADR 0168). `None` too for more
+/// builds than seats or one over the budget.
+pub fn issue_match_with_builds(
+    key: &TicketKey,
+    team_size: usize,
+    classes: &[Class],
+    stats: &[StatPoints],
+    spectators: usize,
+    expires: u64,
+) -> Option<NewMatch> {
+    if classes.len().max(stats.len()) > 2 * team_size {
         return None;
     }
-    let seats: Vec<Holder> = classes
-        .iter()
-        .map(|&class| Holder {
-            class: Some(class),
+    let seats: Vec<Holder> = (0..classes.len().max(stats.len()))
+        .map(|seat| Holder {
+            class: classes.get(seat).copied(),
+            stats: stats.get(seat).copied(),
             ..Holder::default()
         })
         .collect();
@@ -439,9 +506,10 @@ fn issue_match_full(
 /// Issues a ticket per seat, carrying `seats[i]`'s account and handle
 /// (missing entries get none), and one spectator ticket per entry of
 /// `spectators`. Every ticket carries every seat's class (`seats[i].class`,
-/// the default class where missing; ADR 0095). `None` when the team size or
-/// settings are invalid, when a seat's class cannot be played, or when
-/// spectators are asked for while `settings` forbids them.
+/// the default class where missing; ADR 0095) and build (`seats[i].stats`,
+/// no points where missing; ADR 0168). `None` when the team size or
+/// settings are invalid, when a seat's class cannot be played or its build
+/// is over the budget, or when spectators are asked for while `settings` forbids them.
 pub fn issue_seats(
     key: &TicketKey,
     team_size: usize,
@@ -465,6 +533,15 @@ pub fn issue_seats(
         })
         .collect();
     let classes = SeatClasses::new(&seat_classes)?;
+    let builds: Vec<StatPoints> = (0..2 * team_size)
+        .map(|seat| {
+            seats
+                .get(seat)
+                .and_then(|holder| holder.stats)
+                .unwrap_or(StatPoints::NONE)
+        })
+        .collect();
+    let stats = SeatStats::new(&builds)?;
     // Account 0 is never issued (treated as a guest); invalid handles drop.
     // Admin only with an account.
     let holder = |slot: Option<&Holder>| {
@@ -494,6 +571,7 @@ pub fn issue_seats(
                 handle,
                 admin,
                 classes,
+                stats,
                 cosmetics,
             }))
         })
@@ -513,6 +591,7 @@ pub fn issue_seats(
                 handle,
                 admin,
                 classes,
+                stats,
                 // A spectator is never seen.
                 cosmetics: Cosmetics::default(),
             }))
@@ -549,6 +628,7 @@ pub fn issue_hub(
         handle: holder.handle.filter(Handle::is_valid),
         admin: holder.admin && account.is_some(),
         classes: SeatClasses::default(),
+        stats: SeatStats::NONE,
         // Every class's glows: a hub player may change class (ADR 0128).
         cosmetics: seat_cosmetics(&holder),
     })
@@ -708,6 +788,7 @@ mod tests {
         handle: None,
         admin: false,
         classes: SeatClasses::DEFAULT,
+        stats: SeatStats::NONE,
         cosmetics: Cosmetics {
             name: None,
             title: None,
@@ -729,9 +810,9 @@ mod tests {
             assert!(key(1).verify(&forged, 0).is_err(), "{at}");
         }
         assert_eq!(key(1).verify(&[], 0), Err(TicketError::Malformed));
-        // Shorter than a tag, or a body with a byte missing.
+        // Only a tag, or a body with a byte missing.
         assert_eq!(
-            key(1).verify(&ticket[TAG..], 0),
+            key(1).verify(&ticket[ticket.len() - TAG..], 0),
             Err(TicketError::Malformed)
         );
         assert_eq!(
@@ -778,6 +859,7 @@ mod tests {
             handle: Handle::new("abcdefghijklmnop", 9999),
             admin: true,
             class: Some(Class::Nightblade),
+            stats: None,
             cosmetics: widest.clone(),
         };
         let hub = issue_hub(&key(1), u64::MAX, u64::MAX, holder.clone(), u64::MAX);
@@ -846,6 +928,7 @@ mod tests {
             handle,
             admin: account == Some(0xabc),
             class: None,
+            stats: None,
             cosmetics: Cosmetics::default(),
         };
         let rook = Handle::new("Rook", 7);
@@ -1042,6 +1125,7 @@ mod tests {
                 handle,
                 admin: true,
                 class: None,
+                stats: None,
                 cosmetics: Cosmetics::default(),
             },
             1_000,
@@ -1065,6 +1149,7 @@ mod tests {
                 handle: None,
                 admin: true,
                 class: None,
+                stats: None,
                 cosmetics: Cosmetics::default(),
             },
             1_000,
@@ -1112,6 +1197,126 @@ mod tests {
         assert!(!key(1).verify_signed("world-directory", b"{ }", &tag));
         assert!(!key(1).verify_signed("world-directory", b"{}", "zz"));
         assert!(!key(1).verify_signed("world-directory", b"{}", &tag[..10]));
+    }
+
+    /// Each seat's build travels signed in every seat's ticket (ADR 0168):
+    /// a missing one is no points, one over the budget is never issued, and
+    /// signed claims with one do not verify.
+    #[test]
+    fn seat_builds_are_issued_signed_and_checked() {
+        let build = |cast_speed, crit, defense| StatPoints {
+            cast_speed,
+            crit,
+            defense,
+            ruin: 0,
+        };
+        let budget = arena_sim::data::CombatData::embedded().rules().stats.points as u8;
+        let all_in = build(0, budget, 0);
+        let over = build(1, budget, 0);
+        let created = issue_match_with_builds(
+            &key(1),
+            2,
+            &[Class::PlagueDoctor],
+            &[build(1, 2, 3), StatPoints::NONE, all_in],
+            1,
+            100,
+        )
+        .unwrap();
+        for ticket in created.tickets.iter().chain(&created.spectator_tickets) {
+            let bytes = from_hex(ticket).unwrap();
+            let claims = key(1).verify(&bytes, 0).unwrap();
+            assert!(claims.is_valid());
+            assert_eq!(
+                claims.seat_stats(),
+                Some(vec![
+                    build(1, 2, 3),
+                    StatPoints::NONE,
+                    all_in,
+                    StatPoints::NONE
+                ])
+            );
+            // Any other build under the same signature is refused.
+            let plain = postcard::to_allocvec(&claims).unwrap();
+            let mut edited = claims.clone();
+            edited.stats = SeatStats::new(&[build(3, 2, 1)]).unwrap();
+            let mut forged = postcard::to_allocvec(&edited).unwrap();
+            forged.extend_from_slice(&bytes[plain.len()..]);
+            assert_eq!(key(1).verify(&forged, 0), Err(TicketError::BadSignature));
+        }
+        // Never issued: over the budget, or more builds than seats.
+        assert!(issue_match_with_builds(&key(1), 1, &[], &[over], 0, 100).is_none());
+        assert!(issue_match_with_builds(&key(1), 1, &[], &[all_in; 3], 0, 100).is_none());
+        assert!(SeatStats::new(&[over]).is_none());
+        // Signed all the same (a leaked key, a bug): it does not decode.
+        let bad = Claims {
+            stats: SeatStats([WireStats(over); MAX_TEAM * 2]),
+            ..CLAIMS
+        };
+        assert!(!bad.is_valid());
+        assert_eq!(
+            key(1).verify(&key(1).issue(&bad), 0),
+            Err(TicketError::Malformed)
+        );
+        // A build on a seat past the match's, or on a hub ticket.
+        let mut past = [WireStats(StatPoints::NONE); MAX_TEAM * 2];
+        past[4] = WireStats(all_in);
+        assert!(
+            !Claims {
+                stats: SeatStats(past),
+                ..CLAIMS
+            }
+            .is_valid()
+        );
+        let hub = Claims {
+            role: Role::Hub,
+            team_size: 0,
+            ..CLAIMS
+        };
+        assert!(hub.is_valid());
+        assert!(
+            !Claims {
+                stats: SeatStats::new(&[all_in]).unwrap(),
+                ..hub
+            }
+            .is_valid()
+        );
+        // Plain matches have none.
+        let plain = issue_match(&key(1), 1, 100).unwrap();
+        let claims = key(1)
+            .verify(&from_hex(&plain.tickets[0]).unwrap(), 0)
+            .unwrap();
+        assert_eq!(claims.seat_stats(), Some(vec![StatPoints::NONE; 2]));
+        // Twenty-four bytes, whatever the builds: the largest claims there are
+        // (every class's glows, full custom settings) still fit.
+        assert_eq!(postcard::to_allocvec(&bad.stats).unwrap().len(), 24);
+        let id = |c: char| format!("g{}", c.to_string().repeat(arena_protocol::MAX_ITEM_ID - 1));
+        let largest = key(1).issue(&Claims {
+            match_id: u64::MAX,
+            player: u64::MAX,
+            expires: u64::MAX,
+            settings: Some(MatchSettings::default()),
+            account: Some(u64::MAX),
+            handle: Handle::new("abcdefghijklmnop", 9999),
+            admin: true,
+            stats: SeatStats([WireStats(all_in); MAX_TEAM * 2]),
+            cosmetics: Cosmetics {
+                name: arena_protocol::DisplayName::new("abcdefghijklmnop"),
+                title: Some(id('t')),
+                glows: Class::ALL
+                    .into_iter()
+                    .flat_map(|class| {
+                        [false, true].map(|off| arena_protocol::WornGlow {
+                            class: arena_protocol::WireClass(class),
+                            off,
+                            glow: id('x'),
+                        })
+                    })
+                    .collect(),
+            },
+            ..CLAIMS
+        });
+        println!("largest ticket: {} of {MAX_TICKET} bytes", largest.len());
+        assert!(largest.len() <= MAX_TICKET, "{} bytes", largest.len());
     }
 
     /// Each seat's class travels signed in every seat's ticket (ADR 0095):

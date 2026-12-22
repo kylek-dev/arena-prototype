@@ -67,6 +67,7 @@ fn a_direct_hit_names_its_spell() {
                 target: 1,
                 damage: named("pulse").spell().damage(),
                 source: Source::Spell(named("pulse")),
+                critical: false,
             }
         ]
     );
@@ -105,6 +106,7 @@ fn a_heal_names_its_spell_and_a_heal_over_time_pulse_is_periodic() {
         target: 2,
         amount: named("mend").spell().heal(),
         source: Source::Spell(named("mend")),
+        critical: false,
     }));
 
     cast(&mut arena, 0, named("wellspring"), Some(2));
@@ -337,6 +339,7 @@ fn a_death_names_the_killer_and_the_killing_spell_once() {
                 target: 1,
                 damage: 1,
                 source: Source::Spell(named("pulse")),
+                critical: false,
             },
             ArenaEvent::Died {
                 actor: 1,

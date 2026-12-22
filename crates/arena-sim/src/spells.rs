@@ -713,6 +713,7 @@ fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
         },
         range: ability.range_mm as u16,
         min_range: ability.min_range_mm as u16,
+        must_face: ability.must_face,
         can_cast_while_moving: ability.cast_while_moving,
         school: data.school_of(id),
         weapon: ability.weapon,
@@ -2950,6 +2951,8 @@ pub struct Spell {
     pub range: u16,
     /// The nearest a target or a ground point may be (ADR 0106); 0 is none.
     pub min_range: u16,
+    /// The caster must face its target (ADR 0167).
+    pub must_face: bool,
     /// The units the effects reach instead of the target alone (ADR 0100);
     /// `None` is single target.
     pub area: Option<Area>,
@@ -3371,6 +3374,7 @@ impl Spell {
 
             range: 0,
             min_range: 0,
+            must_face: false,
             area: None,
 
             conditions: Vec::new(),

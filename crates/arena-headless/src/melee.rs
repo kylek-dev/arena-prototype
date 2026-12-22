@@ -129,6 +129,7 @@ pub fn run(layout: &Layout) -> Result<MeleeReport, String> {
                     target: 1,
                     damage,
                     source: Source::AutoAttack,
+                    ..
                 } => report.swings.push(Swing {
                     tick,
                     damage,

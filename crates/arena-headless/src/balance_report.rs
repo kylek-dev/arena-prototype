@@ -502,6 +502,13 @@ pub fn markdown(
         config.matches,
         config.round_ticks / TICKS_PER_SECOND
     );
+    if config.stats != [arena_sim::stats::StatPoints::NONE; 2] {
+        let _ = writeln!(
+            out,
+            "- Stat points (cast speed/crit/defense/Ruin), side 0 and side 1: {}",
+            crate::balance::stats_text(config.stats)
+        );
+    }
     let _ = writeln!(
         out,
         "- {} matchups, {} matches",

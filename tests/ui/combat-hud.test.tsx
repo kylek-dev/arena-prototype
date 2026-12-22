@@ -18,7 +18,9 @@ import {
   beginCast,
   castError,
   clearCastFeedback,
+  FACING_AWAY,
   observeCastResult,
+  observeSwingFacing,
 } from "../../web/src/runtime/cast-feedback";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
 
@@ -137,6 +139,33 @@ it("shows errors only after an attempted cast, refreshes repeated errors and exp
   act(() => error.set("Engine unavailable"));
   expect(area.textContent).toBe("");
   expect(screen.queryByRole("region", { name: "Practice round" })).toBeNull();
+});
+
+it("says a melee blow faces the wrong way, for an ability and for a waiting swing", () => {
+  // The ability's status, before it is sent.
+  engine.set(snapshot({ attackStatus: FACING_AWAY }));
+  activateSlot("bar-1-s1");
+  expect(castError.get()?.message).toBe("You are facing the wrong way");
+  // The server's refusal of one that was.
+  engine.set(snapshot());
+  activateSlot("bar-1-s1");
+  observeCastResult(snapshot({ tick: 31, feedback: FACING_AWAY }));
+  expect(castError.get()?.message).toBe(FACING_AWAY);
+  clearCastFeedback();
+  // The weapon: at once, again every 2.5 s, and never while it may swing.
+  observeSwingFacing(snapshot(), 0);
+  expect(castError.get()).toBeNull();
+  observeSwingFacing(snapshot({ facingAway: true }), 1_000);
+  expect(castError.get()?.message).toBe(FACING_AWAY);
+  clearCastFeedback();
+  observeSwingFacing(snapshot({ facingAway: true }), 2_000);
+  expect(castError.get()).toBeNull();
+  observeSwingFacing(snapshot({ facingAway: true }), 3_500);
+  expect(castError.get()?.message).toBe(FACING_AWAY);
+  clearCastFeedback();
+  observeSwingFacing(snapshot(), 3_600);
+  observeSwingFacing(snapshot({ facingAway: true }), 3_700);
+  expect(castError.get()?.message).toBe(FACING_AWAY);
 });
 
 it("reports authoritative rejections only for submitted casts, not passive feedback", () => {

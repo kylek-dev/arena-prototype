@@ -76,6 +76,7 @@ fn hit(actor: usize, target: usize, source: Source) -> ArenaEvent {
         target,
         damage: 7,
         source,
+        critical: false,
     }
 }
 
@@ -265,6 +266,7 @@ fn a_heal_draws_its_look_too_and_weapon_swings_draw_nothing() {
             target: 1,
             amount: 3,
             source: Source::Spell(s),
+            critical: false,
         }],
     );
     assert_eq!(practice.vfx.projectiles.len(), 1);

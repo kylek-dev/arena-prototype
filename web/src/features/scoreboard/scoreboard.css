@@ -8,12 +8,14 @@
   place-items: center;
   padding: 16px;
   background: color-mix(in srgb, var(--pal-night-1) 62%, transparent);
-  pointer-events: auto;
+  /* The game goes on behind it: only the board takes the mouse. */
+  pointer-events: none;
 }
 .scoreboard-backdrop.below-queue {
   padding-top: 108px;
 }
 .scoreboard {
+  pointer-events: auto;
   width: min(940px, calc(100vw - 32px));
   /* A fixed height, so the footer's Leave never moves when a reward or a
      rating arrives after the board opens (the user, 2026-12-21). */

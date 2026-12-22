@@ -28,7 +28,12 @@ type Effect = SpellRow["effects"][number];
 type Of<T extends Effect["type"]> = Extract<SpellEffectData, { type: T }>;
 
 /** Who reads the tooltip: the health pool of the class casting the spell. */
-export type TooltipContext = { readonly pool: number };
+export type TooltipContext = {
+  readonly pool: number;
+  /** The player's own cast time with their stat points (ADR 0168), for a
+   * timed cast shown with the engine running; else the data's. */
+  readonly castMs?: number;
+};
 
 /** The context of a class by id: its pool from the class table; the
  * default class's for a shared ability or a class the table lacks. */
@@ -454,7 +459,7 @@ const ABILITY: Record<string, Reader> = {
         ? `${formatDistance(spell.minRangeMm).slice(0, -2)}–${formatDistance(spell.rangeMm)}`
         : formatDistance(spell.rangeMm),
   /** Cast or channel time, in words as the text's other times: `1.5 seconds`. */
-  cast: (spell) => (spell.castMs > 0 ? formatTime(spell.castMs) : undefined),
+  cast: (spell, { castMs = spell.castMs }) => (spell.castMs > 0 ? formatTime(castMs) : undefined),
   /** Cooldown: `6 seconds`, `2 minutes`. */
   cooldown: (spell) => (spell.cooldownMs > 0 ? formatTime(spell.cooldownMs) : undefined),
   /** Resource cost with the resource's name from the data: `10 Mana`. */

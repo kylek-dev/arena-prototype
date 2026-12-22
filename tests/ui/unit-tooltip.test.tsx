@@ -102,12 +102,7 @@ it("suppresses during exclusive modes and drags but previews/selects in layout m
   act(() => draggingSpell.set(true));
   expect(screen.queryByRole("tooltip")).toBeNull();
   act(() => draggingSpell.set(false));
-  for (const change of [
-    { quick: true },
-    { panel: "menu" as const },
-    { panel: "settings" as const },
-    { capture: { action: "menu", entry: 0 as const } },
-  ]) {
+  for (const change of [{ quick: true }, { capture: { action: "menu", entry: 0 as const } }]) {
     act(() =>
       interaction.set({
         panel: null,

@@ -51,6 +51,26 @@ it("has no top-right toolbar or unlocked warning and opens the menu with Escape"
   expect(interaction.get().panel).toBeNull();
 });
 
+it("the menu and Settings never take the keyboard, and play goes on behind them", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  fireEvent.keyDown(window, { code: "KeyW", key: "w" });
+  await user.keyboard("{Escape}");
+  const menu = screen.getByRole("dialog", { name: "Game menu" });
+  expect(menu.contains(document.activeElement)).toBe(false);
+  expect(document.querySelector(".scrim")).toBeNull();
+  expect(router.sample()[1]).toBe(-1);
+  await user.click(within(menu).getByRole("button", { name: "Settings" }));
+  const settings = screen.getByRole("dialog", { name: "Settings" });
+  await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
+  expect(settings.contains(document.activeElement)).toBe(false);
+  expect(router.sample()[1]).toBe(-1);
+  // Escape closes Settings alone; the next opens the menu.
+  await user.keyboard("{Escape}");
+  expect(interaction.get().panel).toBeNull();
+  expect(router.sample()[1]).toBe(-1);
+});
+
 it("reaches settings from the menu and exposes a configurable menu action", async () => {
   const user = userEvent.setup();
   render(<App />);

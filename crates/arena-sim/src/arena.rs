@@ -481,6 +481,8 @@ pub struct Combatant {
     /// cooldowns and units fired on, free casts spent, refunds waiting on
     /// a kill, capped gains this second. Hashed, never in a snapshot.
     pub ledger: crate::procs::Ledger,
+    /// Its player's stat points (ADR 0168): none for a summon or a dummy.
+    pub stats: crate::stats::StatPoints,
 }
 impl Combatant {
     /// A fresh standing fighter of the default class ([`Class::DEFAULT`])
@@ -516,6 +518,7 @@ impl Combatant {
             tempo: Tempo::start(class),
             unit: None,
             ledger: crate::procs::Ledger::default(),
+            stats: crate::stats::StatPoints::NONE,
         }
     }
 
@@ -704,7 +707,9 @@ impl Combatant {
 
     /// `spell` as this fighter casts it: its definition with the class's
     /// passives applied (ADR 0098; today only casting while moving changes
-    /// the definition, damage passives apply as it resolves).
+    /// the definition, damage passives apply as it resolves). Its
+    /// `cast_ticks` are the base, before the build's cast speed (ADR
+    /// 0164): [`Self::cast_ticks`] is the time a cast takes.
     pub fn spell(&self, spell: SpellId) -> Spell {
         let mut def = spell.definition();
         if self.class_kit().passives.casts_while_moving(spell) {
@@ -713,6 +718,47 @@ impl Combatant {
         // Its auras that modify the spell (ADR 0114).
         crate::procs::modified(&mut def, &self.auras);
         def
+    }
+
+    /// [`Self::spell`] as a cast started now plays it, with stealth's own
+    /// rules of an ability (ADR 0112): instant while stealthed, and a
+    /// cooldown of its own in combat. Its `cast_ticks` are still the base.
+    fn spell_now(&self, spell: SpellId) -> Spell {
+        let mut def = self.spell(spell);
+        if def.instant_in_stealth && crate::stealth::is_stealthed(&self.auras) {
+            def.cast_ticks = 0;
+        }
+        if let Some(ticks) = def.combat_cooldown_ticks
+            && self.tempo.in_combat()
+        {
+            def.cooldown_ticks = ticks;
+        }
+        def
+    }
+
+    /// Its casting timers with nothing running, at the speed of its build
+    /// (ADR 0168) and its class's passives (ADR 0098): the one place both
+    /// join the rules.
+    fn casting_speed(&self) -> CombatState {
+        let rules = crate::data::CombatData::embedded().rules();
+        let mut combat = CombatState::new();
+        combat.set_haste_percentage(self.stats.haste_percentage(rules));
+        combat.set_gcd_multiplier_percentage(self.class_kit().passives.gcd_percent());
+        combat.set_cast_speed_permille(self.stats.cast_speed_permille(rules));
+        combat
+    }
+
+    /// A full normal global cooldown of this fighter, in ticks: with its
+    /// build's cast speed (ADR 0168) and its class's passives.
+    pub fn gcd_ticks(&self) -> u32 {
+        self.casting_speed().normal_gcd_ticks()
+    }
+
+    /// How long a cast of `spell` this fighter started now would take, in
+    /// ticks: shortened by its build's cast speed (ADR 0168), 0 when it
+    /// would be instant, a channel its whole length.
+    pub fn cast_ticks(&self, spell: SpellId) -> u32 {
+        self.casting_speed().cast_ticks_for(&self.spell_now(spell))
     }
 
     /// How much of `resource` this fighter holds (0 if its class lacks it).
@@ -818,6 +864,8 @@ impl Combatant {
             .rules()
             .diminishing_returns;
         self.health <= def.max_health
+            // Only a player has stat points (ADR 0168).
+            && self.stats == crate::stats::StatPoints::NONE
             && self.resources.is_empty()
             && self.tempo == Tempo::IDLE
             && self.gcd_remaining == 0
@@ -853,6 +901,7 @@ impl Combatant {
         // A seat plays only a playable class (ADR 0095).
         if !class_kit(self.class).playable
             || self.health > self.max_health()
+            || !self.stats.is_valid()
             || !self.resources.is_valid(self.class)
             || !self.tempo.is_valid(self.class)
         {
@@ -907,7 +956,7 @@ impl Combatant {
             if self.health == 0
                 || !self.knows(cast.spell)
                 || def.cast_ticks == 0
-                || cast.total_ticks == 0
+                || !valid_cast_total(&def, cast.total_ticks)
                 || cast.remaining_ticks == 0
                 || cast.remaining_ticks > cast.total_ticks
                 || cast.target.is_some_and(|t| t >= roster_len)
@@ -940,6 +989,20 @@ impl Combatant {
             // Its anchors (ADR 0117), flaring only for spells it knows.
             && crate::anchors::valid_anchors(&self.anchors, |spell| self.knows(spell))
     }
+}
+
+/// Whether a timed cast of `def` may last `total` ticks: from the time a
+/// build with the whole budget in cast speed gives (ADR 0168) to the time
+/// in the data, and a channel exactly its length. Not the caster's own
+/// build alone: a hub player may change it while the cast runs on.
+fn valid_cast_total(def: &Spell, total: u32) -> bool {
+    let stats = &crate::data::CombatData::embedded().rules().stats;
+    let fastest = if def.channel.is_some() {
+        def.cast_ticks
+    } else {
+        crate::formulas::hastened_ticks(def.cast_ticks, stats.points * stats.cast_speed_permille)
+    };
+    (fastest..=def.cast_ticks).contains(&total)
 }
 
 /// Whether a cast of `spell` may carry `target` and `point` (ADR 0101): a
@@ -1141,6 +1204,8 @@ pub enum Rejection {
     Disarmed,
     OutOfRange,
     LineOfSight,
+    /// A melee blow at an enemy the fighter does not face (ADR 0167).
+    NotFacing,
     /// The spell is not in the caster's class kit (ADR 0095).
     NotInKit,
     /// A ground cast's point is off the map or not open floor (ADR 0101).
@@ -1205,6 +1270,8 @@ pub enum InterruptReason {
     Disarmed,
     /// The target became an enemy that may not be targeted (ADR 0104).
     Untargetable,
+    /// The caster turned its back on a melee cast's target (ADR 0167).
+    NotFacing,
 }
 /// Why a summon is gone without being killed (ADR 0110).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1374,12 +1441,16 @@ pub enum ArenaEvent {
         target: usize,
         damage: u32,
         source: Source,
+        /// The blow struck critically (ADR 0168), for the combat log.
+        critical: bool,
     },
     Healed {
         actor: usize,
         target: usize,
         amount: u32,
         source: Source,
+        /// The heal struck critically (ADR 0168), its echoes with it.
+        critical: bool,
     },
     /// `actor`'s aura from `spell`'s effect number `effect` landed on
     /// `target`, new, for `duration_ticks`.
@@ -2043,7 +2114,9 @@ impl Arena {
     /// leave, so nothing of the old kit lingers. Casts others aim at them
     /// go on. `None` (and no change) for a match, a slot without a player,
     /// a class no seat may play, or the class they already play. Call
-    /// between ticks; the new class acts from the next one.
+    /// between ticks; the new class acts from the next one. Its stat points
+    /// are cleared too: a build belongs to a class, and the caller sets the
+    /// new one's (ADR 0168, [`Self::set_stats`]).
     pub fn change_class(&mut self, actor: usize, class: Class) -> Option<Vec<ArenaEvent>> {
         if self.rules != Rules::Hub
             || self.slots.get(actor).map(|slot| slot.occupant) != Some(Occupant::Player)
@@ -2075,6 +2148,30 @@ impl Arena {
         self.fighters[actor] = Combatant::of_class(class, position, facing);
         self.position_history.reset_actor(actor, position);
         Some(events)
+    }
+
+    /// Gives the player in `actor`'s seat the build `stats` (ADR 0168): when
+    /// a match is seated, or at any time in a hub world. The fighter keeps
+    /// everything else, a cast in progress included. `false` (and no
+    /// change) for a build over the budget or a seat without a player, and
+    /// for a match whose first tick has run. Call between ticks.
+    pub fn set_stats(&mut self, actor: usize, stats: crate::stats::StatPoints) -> bool {
+        (self.rules == Rules::Hub || self.tick == 0) && self.set_practice_stats(actor, stats)
+    }
+
+    /// [`Self::set_stats`] at any tick of a match too, for local practice
+    /// only: a build applies there at once. A server never calls it, as a
+    /// build cannot change during a match (ADR 0168).
+    pub fn set_practice_stats(&mut self, actor: usize, stats: crate::stats::StatPoints) -> bool {
+        let player = match self.rules {
+            Rules::Match => actor < self.fighters.len(),
+            Rules::Hub => self.slots.get(actor).map(|slot| slot.occupant) == Some(Occupant::Player),
+        };
+        if !player || self.fighters[actor].unit.is_some() || !stats.is_valid() {
+            return false;
+        }
+        self.fighters[actor].stats = stats;
+        true
     }
 
     /// Ends whatever `caster` has aimed at `target` in this hub world: a
@@ -2165,13 +2262,17 @@ impl Arena {
             if slot.respawn_at.is_some_and(|at| self.tick >= at) {
                 slot.respawn_at = None;
                 zone_step::drop_all(&mut self.fighters, actor, events);
-                let class = self.fighters[actor].class;
+                // The class and the build (ADR 0168) are the player's.
+                let Combatant { class, stats, .. } = self.fighters[actor];
                 // A healing dummy keeps the bonds on it (the user's report
                 // of 2026-12-21: Kinbond on a dummy vanished a second after
                 // heals filled it); its other auras go.
                 let mut bonds = self.fighters[actor].auras;
                 bonds.remove_where(|aura| !crate::links::is_link_aura(aura.spell, aura.effect));
-                self.fighters[actor] = Combatant::of_class(class, slot.home, slot.home_facing);
+                self.fighters[actor] = Combatant {
+                    stats,
+                    ..Combatant::of_class(class, slot.home, slot.home_facing)
+                };
                 if slot.occupant == Occupant::HealingDummy {
                     self.fighters[actor].health = 1;
                     self.fighters[actor].auras = bonds;
@@ -2982,10 +3083,12 @@ pub fn valid_hub_roster(slots: &[Slot], fighters: &[Combatant], next_id: u32) ->
                 pets[unit.owner] += 1;
             }
         }
-        // Practice posts never act or move: no cast, no held spell, and
-        // they stand on their posts, still and facing as placed (ADR 0075).
+        // Practice posts never act or move: no cast, no held spell, no stat
+        // points (ADR 0168), and they stand on their posts, still and
+        // facing as placed (ADR 0075).
         if slot.occupant.is_post()
             && (fighter.active_cast.is_some()
+                || fighter.stats != crate::stats::StatPoints::NONE
                 || fighter.buffered_cast.is_some()
                 || fighter.motion() != crate::motion::Motion::standing(slot.home)
                 || fighter.facing != slot.home_facing)
@@ -3435,6 +3538,53 @@ impl Arena {
             return Some(Rejection::Untargetable);
         }
         None
+    }
+
+    /// Whether `actor`'s weapon is ready to swing at the enemy it is
+    /// engaged with, in reach and sight, and waits only because it faces
+    /// away (ADR 0167). For the player's error line.
+    pub fn swing_faces_away(&self, actor: usize) -> bool {
+        let Some(fighter) = self.fighters.get(actor) else {
+            return false;
+        };
+        let Some(engaged) = fighter.engaged else {
+            return false;
+        };
+        if self.result.is_some()
+            || self.preparing()
+            || fighter.health == 0
+            || fighter.unit.is_some()
+            || class_kit(fighter.class).auto_attack.is_none()
+            || fighter.swing_remaining > 0
+            || fighter.active_cast.is_some()
+            || fighter.auras.controls().blocks_swings()
+            || fighter.auras.immunity().stops_swings()
+            || crate::stealth::is_stealthed(&fighter.auras)
+        {
+            return false;
+        }
+        let reach = crate::data::CombatData::embedded().rules().melee_reach_mm;
+        target_context(
+            &self.fighters,
+            &self.slots,
+            &self.layout,
+            actor,
+            engaged.actor,
+        )
+        .is_some_and(|seen| {
+            !seen.faced
+                && swing_reaches(
+                    Candidate {
+                        friendly: seen.is_friendly,
+                        alive: seen.health > 0,
+                        distance_squared: seen.distance_squared,
+                        in_sight: seen.has_line_of_sight,
+                        breakable: seen.auras.under_breakable_control(),
+                        untargetable: seen.untargetable,
+                    },
+                    reach,
+                )
+        })
     }
 
     /// Bins a scripted command list into per-actor slots, then advances one
@@ -4368,18 +4518,7 @@ impl Arena {
                 reject(&mut events, actor, reason);
                 continue;
             }
-            let mut def = self.fighters[actor].spell(spell);
-            // Stealth's own rules of an ability (ADR 0112): instant while
-            // stealthed, and a cooldown of its own in combat.
-            let stealthed = crate::stealth::is_stealthed(&self.fighters[actor].auras);
-            if def.instant_in_stealth && stealthed {
-                def.cast_ticks = 0;
-            }
-            if let Some(ticks) = def.combat_cooldown_ticks
-                && self.fighters[actor].tempo.in_combat()
-            {
-                def.cooldown_ticks = ticks;
-            }
+            let def = self.fighters[actor].spell_now(spell);
             // A press the rules accept, judged as if its caster's channel
             // were not running, ends that channel (ADR 0115); one they
             // refuse leaves it running. In its last cast buffer a channel
@@ -4439,7 +4578,7 @@ impl Arena {
                         &self.layout,
                         actor,
                         t,
-                        def.range,
+                        (def.range, def.must_face),
                         rewind_ticks,
                     )
                 }
@@ -4771,6 +4910,7 @@ impl Arena {
                             done: healing_done(pre_combat, aura.caster),
                             source: Source::Periodic(aura.spell),
                             echoes: true,
+                            critical: false,
                         });
                     }
                     _ => {}
@@ -4915,7 +5055,11 @@ impl Arena {
                 let aim = self.fighters[actor].engaged.map(|engaged| engaged.actor);
                 let in_reach = |target: usize| {
                     let seen = target_context(pre_combat, &self.slots, &self.layout, actor, target)
-                        .filter(|_| target != actor)?;
+                        .filter(|_| target != actor)
+                        // A player's swing waits until it faces its enemy
+                        // (ADR 0167); a summon turns to its own, and a tank
+                        // dummy, fixed to its post, strikes all round.
+                        .filter(|seen| seen.faced || tank || before.unit.is_some())?;
                     let aimed = Candidate {
                         friendly: seen.is_friendly,
                         alive: seen.health > 0,
@@ -4969,7 +5113,7 @@ impl Arena {
                                 categories: swing,
                                 amount: damage,
                                 source: Source::AutoAttack,
-                                roll: None,
+                                roll: Some(Roll::Swing(rolls)),
                                 spare: None,
                                 modified: false,
                                 zero_hits: true,
@@ -5131,6 +5275,7 @@ impl Arena {
                 target,
                 damage,
                 source,
+                critical,
             } = event
             else {
                 drained.push(event);
@@ -5206,6 +5351,7 @@ impl Arena {
                 target,
                 damage,
                 source,
+                critical,
             });
         }
         drained.extend(strips.into_iter().map(|(_, event)| event));
@@ -5808,6 +5954,7 @@ impl Arena {
                                         target: recipient,
                                         amount: restored,
                                         source: Source::Spell(spell),
+                                        critical: false,
                                     });
                                 }
                             }
@@ -6290,6 +6437,7 @@ impl Arena {
             done,
             source,
             echoes,
+            critical,
         } = heal;
         let taken = |unit: usize| pre_combat[unit].auras.healing_taken_percent();
         // Paid in health as its caster cast it: not one a modifier paid
@@ -6307,7 +6455,7 @@ impl Arena {
         }
         let amount = crate::auras::modified_amount(base, done, taken(target));
         let alive = self.fighters[target].health > 0;
-        let restored = self.apply_heal(actor, target, amount, source, events);
+        let restored = self.apply_heal((actor, target), amount, source, critical, events);
         if !alive {
             return;
         }
@@ -6346,7 +6494,7 @@ impl Arena {
                 kind,
                 link: Some(link),
             });
-            self.apply_heal(actor, to, lands, source, events);
+            self.apply_heal((actor, to), lands, source, critical, events);
         }
     }
 
@@ -6354,10 +6502,10 @@ impl Arena {
     /// what it restored; returns that.
     fn apply_heal(
         &mut self,
-        actor: usize,
-        target: usize,
+        (actor, target): (usize, usize),
         amount: u32,
         source: Source,
+        critical: bool,
         events: &mut Vec<ArenaEvent>,
     ) -> u32 {
         let max = self.fighters[target].max_health();
@@ -6368,6 +6516,7 @@ impl Arena {
                 target,
                 amount: restored,
                 source,
+                critical,
             });
         }
         restored
@@ -7140,6 +7289,17 @@ impl Arena {
                     }
                 }
             }
+            // Stat points (ADR 0168), only when there are some, likewise.
+            if fighter.stats != crate::stats::StatPoints::NONE {
+                let stats = fighter.stats;
+                hash.write(&[
+                    0x57,
+                    stats.cast_speed,
+                    stats.crit,
+                    stats.defense,
+                    stats.ruin,
+                ]);
+            }
             // Telegraphs and zones (ADR 0102).
             hash.write(&[fighter.areas.len() as u8]);
             for area in &fighter.areas {
@@ -7441,15 +7601,39 @@ fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState, CastingSt
         }
         None => (None, None),
     };
-    let combat = CombatState::from_parts(
-        fighter.gcd_remaining,
-        cooldowns,
-        active_cast,
-        ARENA_HASTE_PERCENTAGE,
-        // A passive may change the class's GCD (ADR 0098).
-        fighter.class_kit().passives.gcd_percent(),
-    );
+    let combat = fighter
+        .casting_speed()
+        .running(fighter.gcd_remaining, cooldowns, active_cast);
     (combat, CastingState::from_pending(pending))
+}
+
+/// Whether `fighter` faces `point`, within the rules' melee arc (ADR
+/// 0167): what a melee blow needs. For bots too.
+pub fn faces(fighter: &Combatant, point: Position) -> bool {
+    let arc = crate::data::CombatData::embedded()
+        .rules()
+        .melee_arc_degrees;
+    crate::area::in_arc(
+        fighter.position,
+        fighter.facing,
+        point,
+        crate::area::half_angle_from_degrees(arc),
+    )
+}
+
+/// Turns `actor` to face `target`, as a player does before a melee blow
+/// (ADR 0167).
+#[cfg(test)]
+fn turn_to(arena: &mut Arena, actor: usize, target: usize) {
+    let (from, to) = (
+        arena.fighters[actor].position,
+        arena.fighters[target].position,
+    );
+    if from != to {
+        let yaw = f64::from(from.x - to.x).atan2(f64::from(from.z - to.z));
+        arena.fighters[actor].facing =
+            ((yaw / std::f64::consts::TAU).rem_euclid(1.0) * 65_536.0).round() as u32 as u16;
+    }
 }
 
 /// What `actor` sees of `target`. `slots` are a hub world's (empty for a
@@ -7472,6 +7656,7 @@ fn target_context<'a>(
         distance_squared: attacker.position.distance_squared(defender.position) as u64,
         has_line_of_sight: actor == target
             || layout.line_of_sight(attacker.position, defender.position),
+        faced: actor == target || faces(attacker, defender.position),
         is_stunned: defender.auras.controls().has(Control::Stun),
         // An enemy's untargetable immunity refuses the cast (ADR 0104);
         // an untargetable unit refuses its allies' too (ADR 0111); a
@@ -7605,6 +7790,7 @@ fn summon_area_context<'a>(
     Some(TargetContext {
         distance_squared: 0,
         has_line_of_sight: true,
+        faced: true,
         ..present
     })
 }
@@ -8111,7 +8297,7 @@ fn target_context_with_lag_comp<'a>(
     layout: &Layout,
     actor: usize,
     target: usize,
-    spell_range: u16,
+    (spell_range, must_face): (u16, bool),
     rewind_ticks: u8,
 ) -> Option<TargetContext<'a>> {
     let present = target_context(fighters, slots, layout, actor, target)?;
@@ -8119,7 +8305,10 @@ fn target_context_with_lag_comp<'a>(
         return Some(present);
     }
     let range_sq = u64::from(spell_range).pow(2);
-    if present.distance_squared <= range_sq && present.has_line_of_sight {
+    if present.distance_squared <= range_sq
+        && present.has_line_of_sight
+        && (present.faced || !must_face)
+    {
         return Some(present);
     }
     let attacker = fighters[actor].position;
@@ -8134,10 +8323,13 @@ fn target_context_with_lag_comp<'a>(
             continue;
         };
         let dist_sq = attacker.distance_squared(hist_pos) as u64;
-        if dist_sq <= range_sq && layout.line_of_sight(attacker, hist_pos) {
+        let faced = faces(&fighters[actor], hist_pos);
+        if dist_sq <= range_sq && layout.line_of_sight(attacker, hist_pos) && (faced || !must_face)
+        {
             return Some(TargetContext {
                 distance_squared: dist_sq,
                 has_line_of_sight: true,
+                faced,
                 ..present
             });
         }
@@ -8147,6 +8339,10 @@ fn target_context_with_lag_comp<'a>(
 
 /// The salt of a removal's draws: crits and resilience use 0 to 2.
 const DRAW_SALT: u8 = 3;
+/// The salt and key of a weapon swing's critical strike (ADR 0168): no
+/// spell's roll uses the salt.
+const SWING_SALT: u8 = 4;
+const SWING_KEY: &[u8] = b"auto_attack";
 
 /// What critical strikes and resilience roll from (ADR 0098): the match
 /// seed and the tick. Removals that pick at random draw from it too.
@@ -8174,36 +8370,100 @@ impl Rolls {
     /// Keyed on the spell's stable data id, not its index (rules 35), so
     /// abilities added to the data before it never change its rolls.
     fn hash(self, actor: usize, target: usize, spell: SpellId, effect: usize, salt: u8) -> u64 {
+        self.hash_key(actor, target, spell.key().as_bytes(), effect, salt)
+    }
+
+    fn hash_key(self, actor: usize, target: usize, key: &[u8], effect: usize, salt: u8) -> u64 {
         let mut hash = Fnv(self.seed ^ 0x9e37_79b9_7f4a_7c15);
         hash.write(&self.tick.to_le_bytes());
         hash.write(&[actor as u8, target as u8, effect as u8, salt]);
-        hash.write(spell.key().as_bytes());
+        hash.write(key);
         hash.0
     }
 
-    /// `damage` after a critical strike and resilience, each only when the
-    /// data enables it (both are off by default, ADR 0098).
-    fn damage(
+    /// `damage` after a critical strike rolled from `hash`: by the global
+    /// chance, when the data enables it (ADR 0098), and the dealer's build
+    /// (`build`, in permille, ADR 0168). The roll's last two digits decide
+    /// whole percents, as [`Self::percent`] does, and the next one the
+    /// tenths, so a build only ever adds critical strikes.
+    /// Returns the amount and whether it struck critically.
+    fn crit(
+        rules: &CombatRules,
+        damage: u32,
+        build: u32,
+        hash: impl FnOnce() -> u64,
+    ) -> (u32, bool) {
+        let global = if rules.crit.enabled {
+            rules.crit.chance_percent * 10
+        } else {
+            0
+        };
+        let chance = global + build;
+        if chance == 0 {
+            return (damage, false);
+        }
+        let hash = hash();
+        let roll = (hash % 100 * 10 + hash / 100 % 10) as u32;
+        if roll < chance {
+            (crate::formulas::critical_damage(rules, damage), true)
+        } else {
+            (damage, false)
+        }
+    }
+
+    /// A weapon swing's `damage` after its critical strike (ADR 0168); a
+    /// swing has no resilience roll (ADR 0098).
+    fn swing_damage(
         self,
         rules: &CombatRules,
         damage: u32,
         actor: usize,
         target: usize,
+        build: u32,
+    ) -> (u32, bool) {
+        Self::crit(rules, damage, build, || {
+            self.hash_key(actor, target, SWING_KEY, 0, SWING_SALT)
+        })
+    }
+
+    /// A direct heal's `amount` after its critical strike (ADR 0168): the
+    /// roll of a direct blow, with no resilience.
+    fn heal(
+        self,
+        rules: &CombatRules,
+        amount: u32,
+        (actor, target): (usize, usize),
         spell: SpellId,
         effect: usize,
-    ) -> u32 {
-        let mut damage = damage;
-        if rules.crit.enabled {
-            let roll = self.percent(actor, target, spell, effect, 0);
-            damage = crate::formulas::crit_damage(rules, damage, rules.crit.chance_percent, roll);
-        }
+        build: u32,
+    ) -> (u32, bool) {
+        Self::crit(rules, amount, build, || {
+            self.hash(actor, target, spell, effect, 0)
+        })
+    }
+
+    /// `damage` after a critical strike ([`Self::crit`]) and resilience,
+    /// which rolls only when the data enables it (off by default, ADR
+    /// 0098).
+    fn damage(
+        self,
+        rules: &CombatRules,
+        damage: u32,
+        (actor, target): (usize, usize),
+        spell: SpellId,
+        effect: usize,
+        build: u32,
+    ) -> (u32, bool) {
+        let (mut damage, critical) = Self::crit(rules, damage, build, || {
+            self.hash(actor, target, spell, effect, 0)
+        });
         if rules.resilience.enabled && rules.resilience.reduction_percent > 0 {
             let chance = self.percent(actor, target, spell, effect, 1);
             let reduction = 1 + self.percent(actor, target, spell, effect, 2)
                 % rules.resilience.reduction_percent;
             damage = crate::formulas::resilient_damage(rules, damage, chance, reduction);
         }
-        damage
+        (damage, critical)
     }
 }
 
@@ -8271,6 +8531,8 @@ struct QueuedHeal {
     done: i32,
     source: Source,
     echoes: bool,
+    /// It struck critically (ADR 0168): `amount` already holds that.
+    critical: bool,
 }
 
 /// The rest of what one tick's effects queue for 4c (ADR 0103), each in the
@@ -8980,7 +9242,7 @@ fn queue_effects_on(
                             }
                         },
                         source,
-                        roll: Some((before.rolls, spell, index)),
+                        roll: Some(Roll::Spell(before.rolls, spell, index)),
                         spare: None,
                         modified: false,
                         zero_hits: true,
@@ -9000,6 +9262,7 @@ fn queue_effects_on(
                             done: healing_done(pre_combat, actor),
                             source,
                             echoes: false,
+                            critical: false,
                         });
                     }
                 }
@@ -9048,16 +9311,25 @@ fn queue_effects_on(
                 }
             }
             SpellEffect::Heal { amount, scale } => {
+                // A direct heal strikes critically by its healer's build
+                // (ADR 0168), itself healed or another.
+                let rules = crate::data::CombatData::embedded().rules();
+                let (amount, critical) = before.rolls.heal(
+                    rules,
+                    crate::procs::scaled(scaled(*amount, scale).saturating_add(bonus), modified),
+                    (actor, target),
+                    spell,
+                    index,
+                    caster.stats.crit_permille(rules),
+                );
                 out.heals.push(QueuedHeal {
                     actor,
                     target,
-                    amount: crate::procs::scaled(
-                        scaled(*amount, scale).saturating_add(bonus),
-                        modified,
-                    ),
+                    amount,
                     done: healing_done(pre_combat, actor),
                     source,
                     echoes: true,
+                    critical,
                 });
             }
             // An enemy immune to harmful effects refuses an interrupt of its
@@ -9278,7 +9550,7 @@ fn queue_effects_on(
                         categories,
                         amount,
                         source,
-                        roll: Some((before.rolls, spell, index)),
+                        roll: Some(Roll::Spell(before.rolls, spell, index)),
                         spare: None,
                         modified: false,
                         zero_hits: true,
@@ -9755,6 +10027,26 @@ fn taken_percent(
     taker.auras.damage_taken_percent_for_plus(blow, own)
 }
 
+/// What a direct blow's critical strike and resilience roll from (ADR
+/// 0098, ADR 0168).
+#[derive(Clone, Copy, Debug)]
+enum Roll {
+    /// A spell's direct blow, by its effect's index.
+    Spell(Rolls, SpellId, usize),
+    /// A weapon swing: a critical strike only.
+    Swing(Rolls),
+}
+
+/// `damage` to `unit` after its build's defense (ADR 0168): the last cut
+/// before shields. What a unit does to itself is not lessened.
+fn defended(pre_combat: &[Combatant], dealer: usize, unit: usize, damage: u32) -> u32 {
+    if dealer == unit {
+        return damage;
+    }
+    let rules = crate::data::CombatData::embedded().rules();
+    crate::formulas::defended_damage(damage, pre_combat[unit].stats.defense_permille(rules))
+}
+
 /// One blow for [`land_blow`] to send (ADR 0103, ADR 0113).
 struct Landing<'a> {
     dealer: usize,
@@ -9767,9 +10059,8 @@ struct Landing<'a> {
     /// Before modifiers; with `modified`, after them.
     amount: u32,
     source: Source,
-    /// Crits and resilience (`rolls`, its spell, its effect's index): a
-    /// spell's direct blow only.
-    roll: Option<(Rolls, SpellId, usize)>,
+    /// A direct blow's crit and resilience; none for a pulse or a copy.
+    roll: Option<Roll>,
     /// The most it takes from the struck unit (a non-lethal pulse).
     spare: Option<u32>,
     /// `amount` already holds its modifiers (a mirror's copy).
@@ -9784,13 +10075,16 @@ struct Landing<'a> {
 /// receiver's own `Hit` (or `Immune`) for each part, all credited to the
 /// dealer. In order: redirects taken before reductions come off the
 /// amount before modifiers (the receiver's own modifiers then apply to
-/// its part); then the struck unit's modifiers, crits and resilience;
+/// its part); then the struck unit's modifiers, the dealer's Ruin (ADR
+/// 0165), crits and resilience;
 /// then redirects taken after reductions and an even share with its
 /// linked group come off what is left (each receiver's own damage-taken
-/// modifiers apply again). Moved parts never move again (one hop); 4c
-/// drains each unit's shields. Returns what the blow deals in all after
-/// reductions (before shields), and what it would have dealt the struck
-/// unit without links (a mirror copies that).
+/// modifiers apply again). Each unit's own defense (ADR 0168) then lessens
+/// what lands on it alone, never a part on its way to another. Moved parts
+/// never move again (one hop); 4c drains each unit's shields. Returns what
+/// the blow deals in all after reductions (before shields), and what it
+/// would have dealt the struck unit without links and before its defense
+/// (a mirror copies that, and the defense lessens the copy as it lands).
 fn land_blow(
     pre_combat: &[Combatant],
     tick: u64,
@@ -9826,9 +10120,26 @@ fn send_blow(
     let rules = crate::data::CombatData::embedded().rules();
     let (dealer, taker, categories) = (blow.dealer, blow.taker, blow.categories);
     let roll = |damage: u32| {
-        blow.roll.map_or(damage, |(rolls, spell, effect)| {
-            rolls.damage(rules, damage, dealer, taker, spell, effect)
-        })
+        // A build changes nothing a unit does to itself (ADR 0168).
+        let (build, ruin) = if dealer == taker {
+            (0, 0)
+        } else {
+            let stats = pre_combat[dealer].stats;
+            (stats.crit_permille(rules), stats.ruin_permille(rules))
+        };
+        // Its dealer's Ruin (ADR 0165), once: a copy already holds it.
+        let damage = if blow.modified {
+            damage
+        } else {
+            crate::formulas::ruinous_damage(damage, ruin)
+        };
+        match blow.roll {
+            Some(Roll::Spell(rolls, spell, effect)) => {
+                rolls.damage(rules, damage, (dealer, taker), spell, effect, build)
+            }
+            Some(Roll::Swing(rolls)) => rolls.swing_damage(rules, damage, dealer, taker, build),
+            None => (damage, false),
+        }
     };
     let (done, taken) = if blow.modified {
         (0, 0)
@@ -9843,7 +10154,8 @@ fn send_blow(
             taken_percent(pre_combat, (dealer, taker), blow.spell, categories),
         )
     };
-    let full = roll(modified_damage(blow.amount, done, taken));
+    // Every part of the blow shares its one roll.
+    let (full, critical) = roll(modified_damage(blow.amount, done, taken));
     let spare = |damage: u32| blow.spare.map_or(damage, |most| damage.min(most));
     // A unit's own blow on itself (Brimming's pulse) stays its own.
     let selfward = dealer == taker;
@@ -9862,9 +10174,10 @@ fn send_blow(
         target,
         damage,
         source: blow.source,
+        critical,
     };
     if moves.is_empty() && share.is_none() {
-        let damage = spare(full);
+        let damage = spare(defended(pre_combat, dealer, taker, full));
         if damage > 0 || blow.zero_hits {
             events.push(hit(taker, damage));
         }
@@ -9885,7 +10198,7 @@ fn send_blow(
             base = base.saturating_sub(each);
         }
     }
-    let mut struck = roll(modified_damage(base, done, taken));
+    let (mut struck, _) = roll(modified_damage(base, done, taken));
     let reference = struck;
     for moving in moves.iter().filter(|moving| !before(moving.stage)) {
         let (each, _) = split(
@@ -9905,7 +10218,7 @@ fn send_blow(
             struck = struck.saturating_sub(each);
         }
     }
-    let struck = spare(struck);
+    let struck = spare(defended(pre_combat, dealer, taker, struck));
     let mut total = struck;
     if struck > 0 || blow.zero_hits {
         events.push(hit(taker, struck));
@@ -9940,10 +10253,11 @@ fn send_blow(
         }
         let own = taken_percent(pre_combat, (dealer, receiver), blow.spell, categories);
         let mut damage = if before_reductions {
-            roll(modified_damage(part, done, own))
+            roll(modified_damage(part, done, own)).0
         } else {
             modified_damage(part, 0, own)
         };
+        damage = defended(pre_combat, dealer, receiver, damage);
         if blow.spare.is_some() {
             let at = match spared.iter().position(|&(unit, _)| unit == receiver) {
                 Some(at) => at,
@@ -10103,6 +10417,7 @@ fn killing_blow(events: &[ArenaEvent], target: usize, health: u32) -> Option<(us
             target: hit,
             damage,
             source,
+            ..
         } if hit == target && damage > 0 && remaining > 0 => {
             remaining = remaining.saturating_sub(damage);
             (remaining == 0).then_some((actor, source))
@@ -10351,6 +10666,7 @@ fn rejection_from(error: CastError) -> Rejection {
         CastError::OutOfRange => Rejection::OutOfRange,
         CastError::TooClose => Rejection::TooClose,
         CastError::NoLineOfSight => Rejection::LineOfSight,
+        CastError::NotFacing => Rejection::NotFacing,
         CastError::InvalidPoint => Rejection::InvalidPoint,
         CastError::NotEnoughResource(_)
         | CastError::InvalidResourceCost
@@ -10367,6 +10683,7 @@ fn interrupt_reason_from(error: CastError) -> InterruptReason {
         CastError::Disarmed => InterruptReason::Disarmed,
         CastError::OutOfRange => InterruptReason::OutOfRange,
         CastError::NoLineOfSight => InterruptReason::LineOfSight,
+        CastError::NotFacing => InterruptReason::NotFacing,
         CastError::TargetDead | CastError::InvalidTarget => InterruptReason::TargetDead,
         CastError::Untargetable => InterruptReason::Untargetable,
         CastError::CasterDead | CastError::InvalidHealth => InterruptReason::CasterDead,
@@ -10752,6 +11069,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
             ]
         );
@@ -11252,6 +11570,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 attacked(1, 0),
                 ArenaEvent::Hit {
@@ -11259,6 +11578,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 ArenaEvent::Died {
                     actor: 0,
@@ -11320,6 +11640,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 attacked(1, 0),
                 ArenaEvent::Hit {
@@ -11327,6 +11648,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 attacked(3, 0),
                 ArenaEvent::Hit {
@@ -11334,6 +11656,7 @@ mod tests {
                     target: 0,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 // Two hits took the fallen's last health: the second, in
                 // event order, is the killing blow.
@@ -11565,6 +11888,7 @@ mod tests {
                     tempo: Tempo::IDLE,
                     unit: None,
                     ledger: crate::procs::Ledger::default(),
+                    stats: crate::stats::StatPoints::NONE,
                 },
                 Combatant {
                     class: Class::Test,
@@ -11636,6 +11960,7 @@ mod tests {
                     tempo: Tempo::IDLE,
                     unit: None,
                     ledger: crate::procs::Ledger::default(),
+                    stats: crate::stats::StatPoints::NONE,
                 },
             ],
             result: None,
@@ -11922,6 +12247,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
                 ArenaEvent::Finished(RoundResult::TimeLimitDraw)
             ]
@@ -12050,6 +12376,7 @@ mod tests {
                     target: 1,
                     damage: SpellId::named("rift_bolt").spell().damage(),
                     source: Source::Spell(SpellId::named("rift_bolt")),
+                    critical: false,
                 },
             ]
         );
@@ -12205,6 +12532,7 @@ mod tests {
                     target: 2,
                     amount: SpellId::named("mend").spell().heal(),
                     source: Source::Spell(SpellId::named("mend")),
+                    critical: false,
                 },
             ]
         );
@@ -12388,6 +12716,7 @@ mod tests {
                 target: 1,
                 damage: attack_damage(),
                 source: Source::Spell(SpellId::attack()),
+                critical: false,
             }) {
                 fired = Some(tick);
                 break;
@@ -12440,6 +12769,7 @@ mod tests {
                     target: 1,
                     damage: SpellId::named("rift_bolt").spell().damage(),
                     source: Source::Spell(SpellId::named("rift_bolt")),
+                    critical: false,
                 },
                 attacked(0, 1),
                 ArenaEvent::Hit {
@@ -12447,6 +12777,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 },
             ]
         );
@@ -12504,6 +12835,7 @@ mod tests {
                 target: 1,
                 damage: SpellId::named("pulse").spell().damage(),
                 source: Source::Spell(SpellId::named("pulse")),
+                critical: false,
             }));
         }
 
@@ -12556,6 +12888,7 @@ mod tests {
             target: 0,
             damage: attack_damage(),
             source: Source::Spell(SpellId::attack()),
+            critical: false,
         }));
         // Actor 1 is on GCD (28 ticks left) and cannot cast Rift Bolt,
         // but CAN cast off-GCD Quell to interrupt Actor 0!
@@ -13053,6 +13386,7 @@ mod tests {
                     target: 1,
                     damage: attack_damage(),
                     source: Source::Spell(SpellId::attack()),
+                    critical: false,
                 }
             ]
         );
@@ -13508,3 +13842,7 @@ mod class_change_tests;
 #[cfg(test)]
 #[path = "arena_cancel_tests.rs"]
 mod cancel_tests;
+
+#[cfg(test)]
+#[path = "arena_stat_tests.rs"]
+mod stat_tests;

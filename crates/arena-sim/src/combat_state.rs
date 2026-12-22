@@ -92,6 +92,8 @@ pub struct CombatState {
     active_cast: Option<ActiveCast>,
     haste_percentage: u32,
     gcd_multiplier_percentage: u32,
+    // Faster casts from the caster's build (ADR 0168).
+    cast_speed_permille: u32,
 }
 
 impl Default for CombatState {
@@ -108,16 +110,16 @@ impl CombatState {
             active_cast: None,
             haste_percentage: 0,
             gcd_multiplier_percentage: 100,
+            cast_speed_permille: 0,
         }
     }
 
-    /// Reconstructs combat timers from authoritative fighter fields.
-    pub fn from_parts(
+    /// These settings with the timers of a fighter's authoritative fields.
+    pub fn running(
+        self,
         gcd_remaining: u32,
         cooldowns: BTreeMap<SpellId, u32>,
         active_cast: Option<ActiveCast>,
-        haste_percentage: u32,
-        gcd_multiplier_percentage: u32,
     ) -> Self {
         let cooldowns = cooldowns
             .into_iter()
@@ -127,8 +129,7 @@ impl CombatState {
             gcd_remaining,
             cooldowns,
             active_cast,
-            haste_percentage,
-            gcd_multiplier_percentage,
+            ..self
         }
     }
 
@@ -142,6 +143,22 @@ impl CombatState {
     // This only changes Normal GCDs. Custom durations are exact tick values.
     pub fn set_gcd_multiplier_percentage(&mut self, percentage: u32) {
         self.gcd_multiplier_percentage = percentage;
+    }
+
+    // How much faster timed casts run, in permille (ADR 0168). Like haste,
+    // it affects future casts only: one in progress keeps its length.
+    pub fn set_cast_speed_permille(&mut self, permille: u32) {
+        self.cast_speed_permille = permille;
+    }
+
+    /// How long a cast of `spell` started now takes: a channel keeps its
+    /// length and its pulses, an instant spell stays instant (ADR 0168).
+    pub fn cast_ticks_for(&self, spell: &Spell) -> u32 {
+        if spell.channel.is_some() {
+            spell.cast_ticks
+        } else {
+            crate::formulas::hastened_ticks(spell.cast_ticks, self.cast_speed_permille)
+        }
     }
 
     pub fn gcd_remaining(&self) -> u32 {
@@ -160,15 +177,18 @@ impl CombatState {
         self.active_cast.is_some()
     }
 
+    /// A full normal global cooldown at these settings.
+    pub fn normal_gcd_ticks(&self) -> u32 {
+        calculate_gcd_ticks(self.haste_percentage, self.gcd_multiplier_percentage)
+    }
+
     pub fn gcd_ticks_for(&self, spell: &Spell) -> u32 {
         if spell.spell_type == SpellType::Passive {
             return 0;
         }
 
         match &spell.gcd {
-            GcdType::Normal => {
-                calculate_gcd_ticks(self.haste_percentage, self.gcd_multiplier_percentage)
-            }
+            GcdType::Normal => self.normal_gcd_ticks(),
             GcdType::OffGcd => 0,
             GcdType::Custom(ticks) => *ticks,
         }
@@ -220,10 +240,11 @@ impl CombatState {
         if channel {
             self.start_personal_cooldown(spell.id, spell.cooldown_ticks);
         }
+        let cast_ticks = self.cast_ticks_for(spell);
         self.active_cast = Some(ActiveCast {
             spell_id: spell.id,
-            remaining_ticks: spell.cast_ticks,
-            total_ticks: spell.cast_ticks,
+            remaining_ticks: cast_ticks,
+            total_ticks: cast_ticks,
             cooldown_ticks: if channel { 0 } else { spell.cooldown_ticks },
             started_gcd: starts_gcd,
             channel,

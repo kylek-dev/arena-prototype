@@ -26,6 +26,7 @@ use arena_sim::diminishing::{DR_KINDS, Diminishing, DrEntry, DrKind};
 use arena_sim::resources::{Beat, Tempo};
 use arena_sim::schools::{Lockouts, School};
 use arena_sim::spells::{Control, MAX_RESOURCES, SpellEffect, SpellId};
+use arena_sim::stats::StatPoints;
 use arena_sim::zones::{GroundArea, MAX_FIGHTER_AREAS, Stage};
 use serde::{Deserialize, Serialize};
 
@@ -253,7 +254,17 @@ use serde::{Deserialize, Serialize};
 ///     spends (`consume`, the user's request of 2026-12-21: Arterial
 ///     Surge's Vein Hook); the layout is the same, but an older decoder
 ///     refuses it.
-pub const PROTOCOL_VERSION: u16 = 53;
+/// 54: stat points (ADR 0168): `Hello.stats` (an `Option<WireStats>`,
+///     last), `ClientMessage::SetStats` (variant 6), which a hub world
+///     applies and a match ignores, and `FighterState.stats` (after
+///     `anchors`; delta mask bit 25).
+/// 55: `Hit.critical` and `Healed.critical` (a `bool`, last): the blow or
+///     heal struck critically (ADR 0168), for the combat log.
+/// 56: Ruin (ADR 0165): a fourth byte, last, in every `WireStats`
+///     (`Hello.stats`, `SetStats`, `FighterState.stats`) and signed build.
+/// 57: `WireRejection::NotFacing` and `WireInterruptReason::NotFacing`,
+///     each last (ADR 0167).
+pub const PROTOCOL_VERSION: u16 = 57;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -614,7 +625,15 @@ pub const PROTOCOL_VERSION: u16 = 53;
 ///    user's request of 2026-12-21): Curdle no longer costs health, Severed
 ///    Word no Energy, Throat Needle and Quell no Mana; the data refuses an
 ///    interrupt with a cost or on the global cooldown.
-pub const RULES_VERSION: u32 = 63;
+/// 64: stat points (ADR 0168) quicken casts and the global cooldown, strike
+///     critically and lessen damage taken; a fighter without points plays
+///     as before.
+/// 65: direct heals strike critically too (ADR 0168).
+/// 66: Ruin, the fourth stat (ADR 0165), raises the damage dealt to others.
+/// 67: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
+/// 68: melee reach is 3 m, and swings and melee abilities need their enemy
+///     in front of the fighter (ADR 0167).
+pub const RULES_VERSION: u32 = 68;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -740,6 +759,10 @@ pub enum ClientMessage {
         /// as it, and refuses a class it does not offer with
         /// `ClassNotOffered` (protocol 44); a match ignores it.
         class: Option<WireClass>,
+        /// The build the player chose (ADR 0168): a hub world seats them
+        /// with it, none being the default build; a match plays the build
+        /// its ticket names and ignores it.
+        stats: Option<WireStats>,
     },
     Input(InputFrame),
     Ping {
@@ -769,6 +792,11 @@ pub enum ClientMessage {
     /// ignores it (cosmetics stay as the seat joined).
     Restyle {
         ticket: Vec<u8>,
+    },
+    /// The build this player changed to (protocol 54, ADR 0168): a hub
+    /// world applies it; a match ignores it.
+    SetStats {
+        stats: WireStats,
     },
 }
 
@@ -1737,6 +1765,33 @@ impl<'de> Deserialize<'de> for WireClass {
     }
 }
 
+/// A build on the wire (ADR 0168): cast speed, critical strike, defense
+/// and Ruin (protocol 56) points, one byte each. Decoding refuses one over the budget.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WireStats(pub StatPoints);
+
+impl Serialize for WireStats {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (self.0.cast_speed, self.0.crit, self.0.defense, self.0.ruin).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for WireStats {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (cast_speed, crit, defense, ruin) = <(u8, u8, u8, u8)>::deserialize(deserializer)?;
+        let stats = StatPoints {
+            cast_speed,
+            crit,
+            defense,
+            ruin,
+        };
+        if !stats.is_valid() {
+            return Err(serde::de::Error::custom("stat points over the budget"));
+        }
+        Ok(Self(stats))
+    }
+}
+
 /// A fighter's resources on the wire (ADR 0094): a sequence of at most
 /// [`MAX_RESOURCES`] varint values, one per resource of the fighter's class in
 /// the class file's order. Decoding refuses longer lists; whether the count
@@ -2447,6 +2502,8 @@ pub struct FighterState {
     /// The fighter's ground anchors (ADR 0117, protocol 38), sent to
     /// everyone, its hidden form included.
     pub anchors: WireAnchors,
+    /// The player's stat points (ADR 0168, protocol 54), sent to everyone.
+    pub stats: WireStats,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -2492,6 +2549,7 @@ impl FighterState {
             unit: self.unit.map(WireUnit::unit),
             // Never sent (ADR 0114): a client remembers nothing.
             ledger: arena_sim::procs::Ledger::default(),
+            stats: self.stats.0,
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -2518,6 +2576,7 @@ impl FighterState {
             motion: fighter.motion.map(WireMotion::of),
             tempo: WireTempo(fighter.tempo),
             unit: fighter.unit.map(WireUnit::of),
+            stats: WireStats(fighter.stats),
             anchors: WireAnchors(fighter.anchors.clone()),
             connected,
             hidden: false,
@@ -2559,8 +2618,8 @@ fn is_concealed(cooldowns: &[u32], buffered: bool) -> bool {
 /// Reduces `fighter` to its hidden form (ADR 0112): what an enemy beyond
 /// its stealth's detection radius is sent. It keeps its class, health,
 /// resources, diminishing returns, resource timing, summon state, its
-/// own areas (placed where everyone saw them) and its ground anchors
-/// (everyone sees them, ADR 0117); where it is, where it
+/// own areas (placed where everyone saw them), its ground anchors
+/// (everyone sees them, ADR 0117) and its stat points (ADR 0168); where it is, where it
 /// faces, how it moves, what it casts, its timers, its auras and its
 /// weapon's aim are gone. Idempotent.
 pub fn hide(fighter: &mut Combatant) {
@@ -2759,6 +2818,9 @@ pub enum WireInterruptReason {
     Disarmed,
     /// The target became an untargetable enemy (ADR 0104).
     Untargetable,
+    /// The caster turned its back on a melee cast's target (ADR 0167,
+    /// protocol 57).
+    NotFacing,
 }
 impl From<WireInterruptReason> for InterruptReason {
     fn from(reason: WireInterruptReason) -> Self {
@@ -2774,6 +2836,7 @@ impl From<WireInterruptReason> for InterruptReason {
             WireInterruptReason::Stunned => Self::Stunned,
             WireInterruptReason::Disarmed => Self::Disarmed,
             WireInterruptReason::Untargetable => Self::Untargetable,
+            WireInterruptReason::NotFacing => Self::NotFacing,
         }
     }
 }
@@ -2791,6 +2854,7 @@ impl From<InterruptReason> for WireInterruptReason {
             InterruptReason::Stunned => Self::Stunned,
             InterruptReason::Disarmed => Self::Disarmed,
             InterruptReason::Untargetable => Self::Untargetable,
+            InterruptReason::NotFacing => Self::NotFacing,
         }
     }
 }
@@ -3146,12 +3210,14 @@ pub enum WireEvent {
         target: u8,
         damage: u32,
         source: WireSource,
+        critical: bool,
     },
     Healed {
         actor: u8,
         target: u8,
         amount: u32,
         source: WireSource,
+        critical: bool,
     },
     Finished(WireResult),
     /// Only ever sent to the actor whose intent was refused.
@@ -3468,22 +3534,26 @@ impl WireEvent {
                 target,
                 damage,
                 source,
+                critical,
             } => Some(Self::Hit {
                 actor: actor(index)?,
                 target: actor(target)?,
                 damage,
                 source: source.into(),
+                critical,
             }),
             ArenaEvent::Healed {
                 actor: index,
                 target,
                 amount,
                 source,
+                critical,
             } => Some(Self::Healed {
                 actor: actor(index)?,
                 target: actor(target)?,
                 amount,
                 source: source.into(),
+                critical,
             }),
             ArenaEvent::AuraApplied {
                 actor: index,
@@ -4447,6 +4517,9 @@ pub enum WireRejection {
     /// A weapon's attack input where weapons do not swing (ADR 0125,
     /// protocol 42).
     NoSwings,
+    /// A melee blow at an enemy the fighter does not face (ADR 0167,
+    /// protocol 57).
+    NotFacing,
 }
 impl From<WireRejection> for Rejection {
     fn from(reason: WireRejection) -> Self {
@@ -4480,6 +4553,7 @@ impl From<WireRejection> for Rejection {
             WireRejection::NoAnchor => Self::NoAnchor,
             WireRejection::Preparation => Self::Preparation,
             WireRejection::NoSwings => Self::NoSwings,
+            WireRejection::NotFacing => Self::NotFacing,
         }
     }
 }
@@ -4515,6 +4589,7 @@ impl From<Rejection> for WireRejection {
             Rejection::NoAnchor => Self::NoAnchor,
             Rejection::Preparation => Self::Preparation,
             Rejection::NoSwings => Self::NoSwings,
+            Rejection::NotFacing => Self::NotFacing,
         }
     }
 }

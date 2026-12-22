@@ -30,6 +30,8 @@ export type CombatTextProjection = {
   spell?: SpellKey | null;
   /** A pulse of the spell's damage or healing over time. */
   periodic?: boolean;
+  /** It struck critically (ADR 0168). */
+  critical?: boolean;
   x: number;
   y: number;
   progress: number;
@@ -72,6 +74,10 @@ export function validCombatText(value: CombatTextProjection): boolean {
       value.periodic === false ||
       // A pulse over time always names its spell.
       (value.periodic === true && typeof value.spell === "string")) &&
+    (value.critical === undefined ||
+      value.critical === false ||
+      // Only a number is critical.
+      (value.critical === true && value.delta !== 0)) &&
     // One hit or heal changes health by at most a whole pool, and no pool
     // exceeds the data's limit (ADR 0094).
     Math.abs(value.delta) <= MAX_AMOUNT &&
@@ -97,6 +103,8 @@ export const MAX_LANES = 6;
 /** A number's drawn size at 100% interface scale (24 px bold digits). */
 const TEXT_HEIGHT = 26;
 const DIGIT_WIDTH = 15;
+/** How much larger a critical strike is drawn (combat-text.css: 36 px). */
+const CRIT_SIZE = 36 / 24;
 
 /** The screen, in CSS pixels, and the interface scale, for placing numbers. */
 export type TextView = { width: number; height: number; scale: number };
@@ -113,12 +121,13 @@ export function laneOffset(lane: number): { x: number; y: number } {
 function box(entry: CombatTextProjection, lane: number, view: TextView) {
   const offset = laneOffset(lane);
   const chars = combatTextLabel(entry.delta, entry.absorbed, entry.avoided).length;
+  const scale = view.scale * (entry.critical ? CRIT_SIZE : 1);
   return {
     x: entry.x * view.width + offset.x * view.scale,
     // Drawn above its anchor (translate -100%): the box's centre.
-    y: entry.y * view.height + (offset.y - TEXT_HEIGHT / 2) * view.scale,
-    width: chars * DIGIT_WIDTH * view.scale,
-    height: TEXT_HEIGHT * view.scale,
+    y: entry.y * view.height + offset.y * view.scale - (TEXT_HEIGHT / 2) * scale,
+    width: chars * DIGIT_WIDTH * scale,
+    height: TEXT_HEIGHT * scale,
   };
 }
 

@@ -604,6 +604,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("bile_needle") => {
                 if report.needle.0 == 0 {
                     report.needle = (damage, gained);
@@ -623,6 +624,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Periodic(s),
+                ..
             } if s == spell("toxic_dart") && report.dart_pulse.0 == 0 => {
                 report.dart_pulse = (damage, gained);
             }
@@ -631,6 +633,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s) | Source::Periodic(s),
+                ..
             } if s == spell("fume_flask") => {
                 report.fumes.0 += damage;
             }
@@ -639,6 +642,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("caustic_rupture")
                 && holds(&before[ME], "plague_bell")
                 && report.rupture.1 < 2 =>
@@ -651,6 +655,7 @@ fn observe(
                 target: FOE,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell("mercy_dose") && report.mercy == 0 => report.mercy = damage,
             ArenaEvent::AuraApplied {
                 actor: ME,
@@ -707,6 +712,7 @@ fn observe(
                 target: ME,
                 amount,
                 source: Source::Spell(s),
+                ..
             } if s == spell("theriac") => report.theriac = amount,
             ArenaEvent::Died {
                 actor: FOE,

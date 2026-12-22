@@ -42,6 +42,7 @@ fn ticket(server: &Running, instance: u64, player: u64) -> Vec<u8> {
             handle: arena_protocol::Handle::new("Rook", player as u16),
             admin: false,
             class: None,
+            stats: None,
             cosmetics: Default::default(),
         },
         now() + 600,
@@ -74,6 +75,7 @@ impl Client {
             ticket,
             appearance: None,
             class: None,
+            stats: None,
         };
         sink.send(Message::binary(hello.encode())).await.unwrap();
         Self { sink, inbox }
@@ -454,6 +456,7 @@ fn styled_ticket(server: &Running, instance: u64, player: u64, title: &str) -> V
             handle: arena_protocol::Handle::new("Rook", player as u16),
             admin: false,
             class: None,
+            stats: None,
             cosmetics: styled(title),
         },
         now() + 600,
@@ -506,6 +509,7 @@ async fn a_restyle_in_a_hub_world_reaches_everyone_and_only_with_its_own_ticket(
                 handle: rook,
                 admin: false,
                 class: None,
+                stats: None,
                 cosmetics: styled("title-the-unbroken"),
             },
             now() + 600,

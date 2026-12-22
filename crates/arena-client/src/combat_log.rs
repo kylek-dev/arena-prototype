@@ -219,22 +219,26 @@ pub(crate) fn from_wire(
             target,
             damage,
             source,
+            critical,
         } => ArenaEvent::Hit {
             actor: local(actor)?,
             target: local(target)?,
             damage,
             source: source.into(),
+            critical,
         },
         WireEvent::Healed {
             actor,
             target,
             amount,
             source,
+            critical,
         } => ArenaEvent::Healed {
             actor: local(actor)?,
             target: local(target)?,
             amount,
             source: source.into(),
+            critical,
         },
         WireEvent::Absorbed {
             actor,
@@ -634,18 +638,23 @@ fn write_entry(json: &mut String, entry: &Entry) {
             target,
             damage: amount,
             source,
+            critical,
         }
         | ArenaEvent::Healed {
             actor,
             target,
             amount,
             source,
+            critical,
         } => {
             let _ = write!(
                 json,
                 r#","actor":{actor},"target":{target},"amount":{amount}"#
             );
             source_json(json, source);
+            if critical {
+                json.push_str(r#","critical":true"#);
+            }
         }
         ArenaEvent::Absorbed {
             actor,
@@ -921,6 +930,7 @@ mod tests {
                 target: 1,
                 damage: 2400,
                 source: Source::Periodic(SpellId::named("blight")),
+                critical: false,
             },
             0,
         );
@@ -1021,6 +1031,7 @@ mod tests {
                         target: 0,
                         amount: 5,
                         source: Source::Spell(SpellId::named("mend")),
+                        critical: false,
                     },
                     dr_step: 0,
                     health: None,
@@ -1042,6 +1053,35 @@ mod tests {
         assert_eq!(log.entries.len(), CAPACITY);
         log.advance(0.6);
         assert!(log.entries.is_empty());
+    }
+
+    #[test]
+    fn critical_strikes_reach_the_page_from_the_wire() {
+        // Marked on the wire, kept through it, and named only when true.
+        for critical in [true, false] {
+            let events = [
+                ArenaEvent::Hit {
+                    actor: 0,
+                    target: 1,
+                    damage: 3600,
+                    source: Source::AutoAttack,
+                    critical,
+                },
+                ArenaEvent::Healed {
+                    actor: 0,
+                    target: 1,
+                    amount: 1500,
+                    source: Source::Spell(SpellId::named("mend")),
+                    critical,
+                },
+            ];
+            for event in events {
+                let wire = WireEvent::for_recipient(&event, 0).expect("sent");
+                let logged = from_wire(wire, |actor| Some(usize::from(actor)), &[], &[]);
+                assert_eq!(logged.map(|logged| logged.event), Some(event));
+                assert_eq!(json_of(event, 0).contains(r#","critical":true"#), critical);
+            }
+        }
     }
 
     #[test]

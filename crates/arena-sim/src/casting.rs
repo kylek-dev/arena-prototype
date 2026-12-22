@@ -63,6 +63,8 @@ pub struct TargetContext<'a> {
     pub distance_squared: u64,
 
     pub has_line_of_sight: bool,
+    /// The caster faces it, within the melee arc (ADR 0167).
+    pub faced: bool,
     pub is_stunned: bool,
     /// An enemy the caster may not target (ADR 0104): it holds an
     /// untargetable immunity.
@@ -109,6 +111,8 @@ pub enum CastError {
     /// (ADR 0106).
     TooClose,
     NoLineOfSight,
+    /// The caster faces away from the target of a melee blow (ADR 0167).
+    NotFacing,
     /// A ground cast's point is not open floor (ADR 0101).
     InvalidPoint,
     ConditionNotMet,
@@ -501,6 +505,7 @@ fn resolve_target<'a>(
         max_health: caster.max_health,
         distance_squared: 0,
         has_line_of_sight: true,
+        faced: true,
         is_stunned: caster.is_stunned,
         untargetable: false,
         auras: caster.auras,
@@ -613,6 +618,10 @@ fn check_target_geometry(
         if !target.has_line_of_sight {
             return Err(CastError::NoLineOfSight);
         }
+
+        if spell.must_face && !target.faced {
+            return Err(CastError::NotFacing);
+        }
     }
 
     Ok(())
@@ -678,6 +687,7 @@ mod tests {
             max_health: 100,
             distance_squared: distance * distance,
             has_line_of_sight: los,
+            faced: true,
             is_stunned: false,
             untargetable: false,
             auras: &Auras::EMPTY,

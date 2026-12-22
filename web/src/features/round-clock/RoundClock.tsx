@@ -21,10 +21,7 @@ export function RoundClock() {
   const roundResult = useStore(engine, (s) => s?.roundResult ?? null);
   const networked = useStore(engine, (s) => Boolean(s?.networked));
   const spectating = useStore(engine, (s) => Boolean(s?.spectating));
-  const suppressed = useStore(
-    interaction,
-    (m) => m.layout || m.quick || !!m.capture || m.panel === "menu" || m.panel === "settings",
-  );
+  const suppressed = useStore(interaction, (m) => m.layout || m.quick || !!m.capture);
   const scoreboardOpen = useStore(scoreboardVisible, (v) => v);
   const hasScoreboard = useStore(engine, (s) => Boolean(s?.networked && s.won && s.scoreboard));
   const failed = useStore(error, Boolean);

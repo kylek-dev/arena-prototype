@@ -10,7 +10,7 @@ by 10 per second after 6 s without dealing or taking damage, so a Gladiator
 who disengages loses the charge built up in the fight.
 **Auto attacks:** two-handed greatsword: every 3 s for 3% Physical damage,
 +8 Momentum per swing (passive Two-Handed Arc).
-**Range:** melee reach, 5 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 5 m since the user's decision 2026-12-14, was 2 m); Broadside's cone reaches 6 m (the user's decision 2026-12-14, was 4 m) and Fistful of Sand 5 m (now equal to it);
+**Range:** melee reach, 3 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 3 m since the user's decision 2026-12-21, was 5 m); Broadside's cone reaches 6 m (the user's decision 2026-12-14, was 4 m) and Fistful of Sand 5 m (now equal to it);
 gap closers reach 25 m.
 **Damage categories / schools:** all damage is Physical. All abilities belong
 to the **Martial** school for interrupt lockouts (see Open questions).
@@ -142,7 +142,7 @@ what plays.
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** 4.5 s · **GCD:** normal
 - **Cost:** generates 15 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 6% Physical damage.
 - **Dispel:** None (physical: a weapon blow, nothing lasts).
@@ -154,7 +154,7 @@ what plays.
 - **Category:** Core Spender / Hard-Hitter
 - **Cast:** instant · **Cooldown:** 6 s · **GCD:** normal
 - **Cost:** 40 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 14% Physical damage. If the target is stunned, 18% instead
   (Conditional: target stunned).
@@ -204,7 +204,7 @@ what plays.
 - **Category:** Execute / Finisher (secondary: opener)
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
 - **Cost:** 30 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** usable only when the target is above 80% or below 20%
   health. Above 80%: 16% Physical damage. Below 20%: about 17% Physical
@@ -222,7 +222,7 @@ what plays.
 - **Category:** Interrupt / Spell Lock
 - **Cast:** instant · **Cooldown:** 15 s · **GCD:** off
 - **Cost:** none
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 2% Physical damage; interrupts the current cast and locks
   out that spell's school for 3 s.
@@ -236,7 +236,7 @@ what plays.
 - **Category:** Hard Stun
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** 20 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage and a 4 s Stun.
 - **Dispel:** None (a martial stun is never dispellable).
@@ -263,7 +263,7 @@ what plays.
 - **Category:** Snare / Slow
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 10 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 3% Physical damage; 50% movement slow for 8 s.
 - **Dispel:** None (a physical slow is never dispellable).
@@ -395,7 +395,7 @@ what plays.
 - **Category:** Healing Reduction Debuff
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
 - **Cost:** 10 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** 4% Physical damage; debuff for 10 s: healing received
   reduced by 35%.
@@ -409,7 +409,7 @@ what plays.
 - **Category:** Offensive Purge / Strip
 - **Cast:** instant · **Cooldown:** 30 s · **GCD:** normal
 - **Cost:** 20 Momentum
-- **Range / target:** melee reach (5 m), Enemy
+- **Range / target:** melee reach (3 m), Enemy
 - **Area:** single target
 - **Effects:** breaks every absorb shield on the target, whatever its
   dispel type (a shield break, not a dispel), and purges one Magic buff

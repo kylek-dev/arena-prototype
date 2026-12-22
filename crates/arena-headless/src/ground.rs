@@ -164,12 +164,14 @@ pub fn run(layout: &Layout) -> Result<GroundReport, String> {
                         target,
                         damage: amount,
                         source: Source::Spell(of),
+                        ..
                     }
                     | ArenaEvent::Healed {
                         actor: 0,
                         target,
                         amount,
                         source: Source::Spell(of),
+                        ..
                     },
                     Some(cast),
                 ) if of == cast.spell => {

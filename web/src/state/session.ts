@@ -35,23 +35,17 @@ export const customizing = createStore(false);
 // The launcher page before entering the game (features/launcher-page).
 // Gameplay waits until the player enters.
 export const prematch = createStore(false);
-// Post-match scoreboard modal retained locally after the match ends.
+// Post-match scoreboard retained locally after the match ends.
 export const scoreboardVisible = createStore(false);
-// Private custom match lobby modal.
+// Private custom match lobby window.
 export const customLobbyVisible = createStore(false);
+/** Whether the game takes no input: outside the arena, or while a mode needs
+ * the keys itself (a key capture, quick binding, the layout editor). Windows,
+ * menus and prompts never do: the player walks, looks and casts with them
+ * open (the user's request of 2026-12-21, ADR 0166). */
 export function blocksGameplay() {
   const mode = interaction.get();
-  return (
-    customizing.get() ||
-    prematch.get() ||
-    scoreboardVisible.get() ||
-    customLobbyVisible.get() ||
-    !!mode.capture ||
-    mode.quick ||
-    mode.layout ||
-    mode.panel === "menu" ||
-    mode.panel === "settings"
-  );
+  return customizing.get() || prematch.get() || !!mode.capture || mode.quick || mode.layout;
 }
 export function setPanel(panel: Panel) {
   interaction.set({

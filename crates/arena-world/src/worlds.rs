@@ -79,6 +79,8 @@ pub(crate) enum WorldCommand {
         /// The class to join as (ADR 0128), already checked as one the
         /// door would offer.
         class: Option<arena_sim::classes::Class>,
+        /// The build to join with (ADR 0168), within the budget.
+        stats: Option<arena_sim::stats::StatPoints>,
         /// From the ticket (ADR 0151). Boxed: most commands are small.
         cosmetics: Box<arena_protocol::Cosmetics>,
         out: mpsc::Sender<Outbound>,
@@ -91,6 +93,11 @@ pub(crate) enum WorldCommand {
     SetClass {
         conn: ConnId,
         class: arena_sim::classes::Class,
+    },
+    /// The connection's player chose a build within the budget (ADR 0168).
+    SetStats {
+        conn: ConnId,
+        stats: arena_sim::stats::StatPoints,
     },
     /// The connection's player changed their look (ADR 0057 amended
     /// 2026-12-17), already checked by the decoder.
@@ -155,7 +162,8 @@ impl App {
             allowed,
             self.config.world_limits,
             self.metrics.clone(),
-        );
+        )
+        .with_seed(crate::ticket::random_u64());
         let report = Arc::new(Mutex::new(world.report()));
         let (sender, receiver) = mpsc::channel(COMMAND_QUEUE);
         worlds.live.insert(
@@ -255,6 +263,7 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
             tags,
             appearance,
             class,
+            stats,
             cosmetics,
             out,
         } => {
@@ -266,6 +275,7 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
                 tags,
                 appearance.map(|look| *look),
                 class,
+                stats,
                 Some(*cosmetics),
             )
         }
@@ -275,6 +285,10 @@ fn apply(world: &mut World, conns: &mut Conns, command: WorldCommand) -> Vec<Out
         }
         WorldCommand::SetClass { conn, class } => {
             world.set_class(conn, class);
+            Vec::new()
+        }
+        WorldCommand::SetStats { conn, stats } => {
+            world.set_stats(conn, stats);
             Vec::new()
         }
         WorldCommand::SetLook { conn, appearance } => world.set_look(conn, *appearance),

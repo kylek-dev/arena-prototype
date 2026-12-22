@@ -146,19 +146,20 @@ describe("the mute key", () => {
     expect(audio.get().muted).toBe(!muted);
   });
 
-  it("does nothing while typing, with a menu open, or held down", () => {
+  it("does nothing while typing or held down, and works with a menu open", () => {
     document.querySelector<HTMLInputElement>("#chat")!.focus();
     press("KeyM");
     expect(audio.get().muted).toBe(false);
     canvas.focus();
     act(() => interaction.set({ ...interaction.get(), panel: "menu" }));
     press("KeyM");
+    expect(audio.get().muted).toBe(true);
+    press("KeyM");
     expect(audio.get().muted).toBe(false);
     act(() => interaction.set({ ...interaction.get(), panel: null }));
     canvas.focus();
     press("KeyM", { repeat: true });
     expect(audio.get().muted).toBe(false);
-    expect(nameplateNotice.get()).toBeNull();
   });
 });
 

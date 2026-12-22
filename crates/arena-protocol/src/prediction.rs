@@ -764,6 +764,66 @@ mod tests {
         }
     }
 
+    /// ADR 0168: a player with a build is predicted from like any other,
+    /// their build with them, while a cast it quickened is in progress.
+    #[test]
+    fn a_player_with_a_build_is_predicted_without_correction() {
+        use arena_sim::arena::ArenaCommand;
+        use arena_sim::classes::Class;
+        let points = arena_sim::data::CombatData::embedded().rules().stats.points as u8;
+        let stats = arena_sim::stats::StatPoints {
+            cast_speed: points,
+            crit: 0,
+            defense: 0,
+            ruin: 0,
+        };
+        let mut fighters = Arena::seated(layout(), &[Class::Test; 2])
+            .unwrap()
+            .fighters()
+            .to_vec();
+        // Within the bolt's reach.
+        fighters[1].position = arena_sim::arena::Position {
+            x: fighters[0].position.x,
+            z: fighters[0].position.z + 5_000,
+        };
+        let mut server = Arena::restore(layout(), 0, fighters, None).unwrap();
+        assert!(server.set_stats(0, stats));
+        server.step(&[ArenaCommand::Cast {
+            actor: 0,
+            spell: arena_sim::spells::SpellId::named("rift_bolt"),
+            target: Some(1),
+        }]);
+        assert!(server.fighters()[0].active_cast.is_some());
+        let mut predictor = Predictor::default();
+        predictor.reconcile(
+            &layout(),
+            server.tick(),
+            server.fighters().to_vec(),
+            None,
+            0,
+            0,
+        );
+        let walk = ActorInput {
+            movement: Some(Axes { x: 0, z: -1000 }),
+            ..ActorInput::default()
+        };
+        for seq in 1..=10 {
+            let predicted = predictor.apply(seq, walk).expect("a prediction");
+            assert_eq!(predicted.stats, stats);
+            server_tick(&mut server, Some(walk));
+            let moved = predictor.reconcile(
+                &layout(),
+                server.tick(),
+                server.fighters().to_vec(),
+                None,
+                0,
+                seq,
+            );
+            assert_eq!(moved, Some(0), "tick {seq}");
+            assert_eq!(predicted.position, server.fighters()[0].position);
+        }
+    }
+
     /// ADR 0106: a knockback the server started carries the predicted
     /// fighter along its path in the replay, the player's walking ignored
     /// as the server ignores it, so the prediction never rubber-bands.
@@ -1405,6 +1465,8 @@ mod swing_tests {
             movement: Some(Axes { x: 0, z: -1000 }),
             ..ActorInput::default()
         };
+        // It faces its enemy, east of it (ADR 0167).
+        fighters[0].facing = 0xC000;
         // The server's own arena swings and wins on the first tick.
         let mut server = Arena::restore(layout.clone(), 0, fighters.clone(), None).unwrap();
         step(&mut server, 0, walk);

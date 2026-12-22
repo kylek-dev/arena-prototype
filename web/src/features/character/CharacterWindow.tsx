@@ -10,6 +10,7 @@ import { loadRanked, ranked } from "../../state/ranked";
 import { createStore, useStore } from "../../state/store";
 import { characterWindowVisible } from "../../state/windows";
 import { DockWindow } from "../../ui/DockWindow";
+import { StatPoints } from "./StatPoints";
 import { TitledName } from "../rewards/TitledName";
 import "../rewards/rewards.css";
 import "./character.css";
@@ -99,10 +100,12 @@ function Standing() {
 }
 
 /** U: the character (ADR 0153): its name and title, its level and its
- * ranked standing in each bracket (ADR 0089). Its stats will join them. */
+ * ranked standing in each bracket (ADR 0089), and the stat points of the
+ * class it plays (ADR 0168), which guests spend too. */
 export function CharacterWindow() {
   const account = useStore(accountService, (a) => a);
   const me = useStore(account?.state ?? NO_ACCOUNT, (s) => s.me);
+  const guest = me !== null && !me.account;
   return (
     <DockWindow
       title="Character"
@@ -110,16 +113,17 @@ export function CharacterWindow() {
       close={() => characterWindowVisible.set(false)}
       className="character-window"
     >
-      {me && !me.account ? (
-        <p className="play-status">
-          Log in on the launcher page to keep a level and a ranked standing.
-        </p>
-      ) : (
-        <div className="character">
+      <div className="character">
+        {guest ? (
+          <p className="play-status">
+            Log in on the launcher page to keep a level and a ranked standing.
+          </p>
+        ) : (
           <Standing />
-          <RankedStandings />
-        </div>
-      )}
+        )}
+        <StatPoints />
+        {!guest && <RankedStandings />}
+      </div>
     </DockWindow>
   );
 }

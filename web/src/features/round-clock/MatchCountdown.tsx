@@ -18,10 +18,7 @@ export function MatchCountdown() {
       ? (s.status.countdownMs ?? null)
       : null,
   );
-  const suppressed = useStore(
-    interaction,
-    (m) => m.layout || m.quick || !!m.capture || m.panel === "menu" || m.panel === "settings",
-  );
+  const suppressed = useStore(interaction, (m) => m.layout || m.quick || !!m.capture);
   const scoreboardOpen = useStore(scoreboardVisible, (v) => v);
   const failed = useStore(error, Boolean);
   const [deadline, setDeadline] = useState<number | null>(null);

@@ -35,17 +35,7 @@ export function Nameplates() {
   const press = useRef<{ x: number; y: number } | null>(null);
   // The last frame's stacking order, so stacked plates do not flip.
   const stackOrder = useRef<string[]>([]);
-  if (
-    !scene ||
-    failure ||
-    dragging ||
-    mode.layout ||
-    mode.quick ||
-    mode.capture ||
-    mode.panel === "menu" ||
-    mode.panel === "settings"
-  )
-    return null;
+  if (!scene || failure || dragging || mode.layout || mode.quick || mode.capture) return null;
   const roster = unitRoster(scene, null);
   const spectating = Boolean(scene.spectating);
   const selectedId = spectating ? null : roster.target?.id;

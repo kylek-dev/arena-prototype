@@ -155,6 +155,7 @@ fn hits(events: &[ArenaEvent], key: &str) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::Spell(s),
+                ..
             } if s == spell(key) => Some((actor, target, damage)),
             _ => None,
         })
@@ -171,6 +172,7 @@ fn pulses(events: &[ArenaEvent], key: &str) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::Periodic(s),
+                ..
             } if s == spell(key) => Some((actor, target, damage)),
             _ => None,
         })
@@ -187,6 +189,7 @@ fn claws(arena: &Arena, events: &[ArenaEvent]) -> Vec<(usize, usize, u32)> {
                 target,
                 damage,
                 source: Source::AutoAttack,
+                ..
             } if arena.fighters[actor]
                 .unit
                 .is_some_and(|unit| unit.owner == 0 && unit.kind == ghoul()) =>
@@ -904,7 +907,7 @@ fn clutching_dead_stuns_longer_with_a_ghoul_beside_the_target_which_grapples() {
     let events = cast(&mut arena, 0, "unleash_the_starved", 1);
     assert!(!events.is_empty());
     idle(&mut arena, SETTLE * 4);
-    assert!(risen.iter().all(|&unit| gap(&arena, unit, 1) > 3_000));
+    assert!(risen.iter().all(|&unit| gap(&arena, unit, 1) > 2_000));
     assert!(risen.iter().any(|&unit| gap(&arena, unit, 1) <= within));
     arena.fighters[0]
         .cooldowns

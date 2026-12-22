@@ -14,6 +14,7 @@ const LIMITS: WorldLimits = WorldLimits {
     keyframe_every: 1,
     class_cooldown: 6,
     look_cooldown: 4,
+    stats_cooldown: 5,
 };
 
 fn world() -> World {
@@ -935,6 +936,148 @@ fn class_changes_wait_out_their_cooldown_and_the_latest_choice_wins() {
     assert_eq!(world.arena().fighters()[a].class, Class::Gladiator);
 }
 
+fn build(cast_speed: u8, crit: u8, defense: u8) -> arena_sim::stats::StatPoints {
+    arena_sim::stats::StatPoints {
+        cast_speed,
+        crit,
+        defense,
+        ruin: 0,
+    }
+}
+
+/// `player` arrives (or comes back) with the build of its `Hello`.
+fn join_with(
+    world: &mut World,
+    player: u64,
+    conn: ConnId,
+    stats: Option<arena_sim::stats::StatPoints>,
+) -> Vec<Out> {
+    world.attach_styled(
+        player,
+        conn,
+        Handle::new("Rook", player as u16),
+        Tags::default(),
+        None,
+        None,
+        stats,
+        None,
+    )
+}
+
+/// ADR 0168: an arrival has the build it names or the default one, from its
+/// first snapshot; a change applies at once, to everyone's eyes and with no
+/// other effect on the fighter.
+#[test]
+fn a_hub_player_joins_with_its_build_and_changes_it_at_once() {
+    let mut world = world();
+    let first = join_with(&mut world, 1, 10, Some(build(1, 2, 3)));
+    join_with(&mut world, 2, 20, None);
+    let (a, b) = (world.players[0].slot, world.players[1].slot);
+    assert_eq!(snapshot_for(&first, 10).fighters[a].stats.0, build(1, 2, 3));
+    assert_eq!(
+        world.arena().fighters()[b].stats,
+        arena_sim::stats::StatPoints::default_build()
+    );
+    let before = world.arena().fighters()[a].clone();
+    world.set_stats(10, build(0, 0, 5));
+    let mut expected = before;
+    expected.stats = build(0, 0, 5);
+    assert_eq!(world.arena().fighters()[a], expected);
+    let out = world.tick();
+    for conn in [10, 20] {
+        let snapshot = snapshot_for(&out, conn);
+        assert_eq!(snapshot.fighters[a].stats.0, build(0, 0, 5));
+        assert!(snapshot.hub_arena().is_some());
+    }
+    // One over the budget, and one from a connection that was replaced,
+    // change nothing; nor does coming back without naming one.
+    for _ in 0..LIMITS.stats_cooldown {
+        world.tick();
+    }
+    world.set_stats(10, build(255, 0, 0));
+    assert_eq!(world.arena().fighters()[a].stats, build(0, 0, 5));
+    join_with(&mut world, 1, 11, None);
+    world.set_stats(10, build(1, 1, 1));
+    assert_eq!(world.arena().fighters()[a].stats, build(0, 0, 5));
+    // Coming back with another one is a change.
+    let back = join_with(&mut world, 1, 12, Some(build(4, 4, 4)));
+    assert_eq!(snapshot_for(&back, 12).fighters[a].stats.0, build(4, 4, 4));
+}
+
+#[test]
+fn build_changes_wait_out_their_cooldown_and_the_latest_choice_wins() {
+    let mut world = world();
+    join_with(&mut world, 1, 10, Some(build(1, 0, 0)));
+    let a = world.players[0].slot;
+    world.set_stats(10, build(2, 0, 0));
+    assert_eq!(world.arena().fighters()[a].stats, build(2, 0, 0));
+    world.set_stats(10, build(3, 0, 0));
+    world.set_stats(10, build(4, 0, 0));
+    for _ in 1..LIMITS.stats_cooldown {
+        world.tick();
+        assert_eq!(world.arena().fighters()[a].stats, build(2, 0, 0));
+    }
+    let out = world.tick();
+    assert_eq!(snapshot_for(&out, 10).fighters[a].stats.0, build(4, 0, 0));
+    // Changing back to the build being played forgets the waiting one.
+    world.set_stats(10, build(5, 0, 0));
+    world.set_stats(10, build(4, 0, 0));
+    for _ in 0..=LIMITS.stats_cooldown {
+        world.tick();
+        assert_eq!(world.arena().fighters()[a].stats, build(4, 0, 0));
+    }
+}
+
+/// `Arena::change_class` makes a fighter without points: the world gives
+/// the player's build back, at once and when the change waited, and a
+/// `SetStats` right after the `SetClass` holds either way.
+#[test]
+fn a_class_change_keeps_the_players_build() {
+    use arena_sim::classes::Class;
+    let mut world = world();
+    join_with(&mut world, 1, 10, Some(build(7, 8, 9)));
+    let a = world.players[0].slot;
+    world.set_class(10, Class::Nightblade);
+    let fighter = &world.arena().fighters()[a];
+    assert_eq!(
+        (fighter.class, fighter.stats),
+        (Class::Nightblade, build(7, 8, 9))
+    );
+    world.set_stats(10, build(1, 1, 1));
+    assert_eq!(world.arena().fighters()[a].stats, build(1, 1, 1));
+    // Both too soon: both wait, and both land.
+    world.set_class(10, Class::PlagueDoctor);
+    world.set_stats(10, build(2, 2, 2));
+    for _ in 0..LIMITS.class_cooldown.max(LIMITS.stats_cooldown) {
+        world.tick();
+    }
+    let fighter = &world.arena().fighters()[a];
+    assert_eq!(
+        (fighter.class, fighter.stats),
+        (Class::PlagueDoctor, build(2, 2, 2))
+    );
+}
+
+/// A fallen hub player stands up with the build it had (ADR 0168).
+#[test]
+fn a_fallen_player_stands_up_with_its_build() {
+    let mut world = world();
+    join_with(&mut world, 1, 10, Some(build(7, 8, 9)));
+    let a = world.players[0].slot;
+    let mut fighters = world.arena.fighters().to_vec();
+    let mut slots = world.arena.slots().to_vec();
+    fighters[a].health = 0;
+    slots[a].respawn_at = Some(world.arena.tick() + 1);
+    world.arena =
+        Arena::restore_hub(world.arena.tick(), slots, fighters, world.arena.next_id()).unwrap();
+    for _ in 0..3 {
+        world.tick();
+    }
+    let fighter = &world.arena().fighters()[a];
+    assert!(fighter.health > 0, "stood up");
+    assert_eq!(fighter.stats, build(7, 8, 9));
+}
+
 #[test]
 fn every_offered_class_is_one_a_hub_player_may_change_to() {
     use arena_sim::classes::Class;
@@ -1340,6 +1483,7 @@ fn the_roster_carries_names_titles_and_glows_and_restyles_tell_who_not_where() {
         Tags::default(),
         None,
         None,
+        None,
         Some(styled("Rooky", "title-the-steady")),
     );
     assert!(matches!(sent(&first, 10)[0], ServerMessage::Welcome(_)));
@@ -1395,6 +1539,7 @@ fn the_roster_carries_names_titles_and_glows_and_restyles_tell_who_not_where() {
         11,
         Handle::new("Rook", 1),
         Tags::default(),
+        None,
         None,
         None,
         Some(styled("Rooky", "title-the-unbroken")),

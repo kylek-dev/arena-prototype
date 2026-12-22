@@ -321,7 +321,9 @@ it("the match-ready window counts down, shows acceptances and takes Accept or De
   expect(within(window).getByRole("timer").textContent).toContain("12");
   expect(window.textContent).toContain("1 of 4 accepted");
   expect(window.querySelectorAll(".match-ready-player.accepted")).toHaveLength(1);
-  expect(document.activeElement?.textContent).toBe("Accept");
+  // It never takes the keyboard: a jump is not an answer (ADR 0166).
+  expect(window.contains(document.activeElement)).toBe(false);
+  expect(window.hasAttribute("data-keyboard-owner")).toBe(false);
   fireEvent.click(within(window).getByRole("button", { name: "Accept" }));
   expect(fake.sent().at(-1)).toEqual({ type: "accept" });
   expect(window.textContent).toContain("You have accepted. Waiting for");

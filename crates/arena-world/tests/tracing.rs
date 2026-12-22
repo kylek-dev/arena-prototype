@@ -105,6 +105,7 @@ async fn join(server: SocketAddr, ticket: &str) -> impl Sized {
         ticket: from_hex(ticket).unwrap(),
         appearance: None,
         class: None,
+        stats: None,
     };
     socket.send(Message::binary(hello.encode())).await.unwrap();
     let frame = tokio::time::timeout(WAIT, socket.next())

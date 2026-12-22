@@ -1,5 +1,6 @@
 import { act } from "@testing-library/react";
 import type { MatchTicket } from "../../web/src/domain/network";
+import type { StatBuild } from "../../web/src/domain/stats";
 import { createQueue } from "../../web/src/runtime/matchmaking";
 
 type Fake = {
@@ -20,6 +21,7 @@ export function fakeQueue(
   options: {
     classChoice?: () => string | null;
     customClass?: () => string | null;
+    statBuild?: (id: string) => StatBuild;
     onLobbyLeft?: () => void;
   } = {},
 ) {
@@ -57,6 +59,7 @@ export function fakeQueue(
     },
     classChoice: options.classChoice,
     customClass: options.customClass,
+    statBuild: options.statBuild,
     onLobbyLeft: options.onLobbyLeft,
   });
   const latest = () => sockets[sockets.length - 1];

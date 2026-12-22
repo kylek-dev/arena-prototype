@@ -112,6 +112,7 @@ impl Client {
             ticket,
             appearance: None,
             class: None,
+            stats: None,
         })
         .await;
     }
@@ -289,6 +290,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
             handle: None,
             admin: false,
             classes: arena_world::ticket::SeatClasses::unchecked_for_tests(indices),
+            stats: Default::default(),
             cosmetics: Default::default(),
         })
     };
@@ -317,6 +319,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -334,6 +337,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -351,6 +355,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -373,6 +378,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -395,6 +401,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -417,6 +424,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -434,6 +442,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                 handle: None,
                 admin: false,
                 classes: arena_world::ticket::SeatClasses::default(),
+                stats: Default::default(),
                 cosmetics: Default::default(),
             }))),
             ErrorCode::BadTicket,
@@ -446,6 +455,7 @@ async fn hostile_connections_get_the_right_error_and_never_a_seat() {
                     ticket: valid.clone(),
                     appearance: None,
                     class: None,
+                    stats: None,
                 }
                 .encode(),
             ),
@@ -503,6 +513,7 @@ fn hello(ticket: Vec<u8>) -> Vec<u8> {
         ticket,
         appearance: None,
         class: None,
+        stats: None,
     }
     .encode()
 }
@@ -1523,6 +1534,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
             ticket: from_hex(&created.tickets[0]).unwrap(),
             appearance: Some(Box::new(bad_look)),
             class: None,
+            stats: None,
         })
         .await;
     assert_eq!(bad_client.error().await, ErrorCode::Malformed);
@@ -1534,6 +1546,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: Some(Box::new(look_a.clone())),
         class: None,
+        stats: None,
     })
     .await;
     assert!(matches!(a.next().await, Some(ServerMessage::Welcome(_))));
@@ -1550,6 +1563,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         ticket: from_hex(&created.tickets[1]).unwrap(),
         appearance: Some(Box::new(look_b.clone())),
         class: None,
+        stats: None,
     })
     .await;
     assert!(matches!(b.next().await, Some(ServerMessage::Welcome(_))));
@@ -1578,6 +1592,7 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: Some(Box::new(swapped)),
         class: None,
+        stats: None,
     })
     .await;
     assert!(matches!(a2.next().await, Some(ServerMessage::Welcome(_))));
@@ -1767,6 +1782,7 @@ async fn seats_show_the_handles_their_tickets_name() {
         handle: Handle::new("Watcher", 1),
         admin: false,
         class: None,
+        stats: None,
         cosmetics: Default::default(),
     };
     let created = issue_seats(
@@ -1779,6 +1795,7 @@ async fn seats_show_the_handles_their_tickets_name() {
                 handle: rook,
                 admin: true,
                 class: None,
+                stats: None,
                 cosmetics: Default::default(),
             },
             Holder {
@@ -1786,6 +1803,7 @@ async fn seats_show_the_handles_their_tickets_name() {
                 handle: ash,
                 admin: false,
                 class: None,
+                stats: None,
                 cosmetics: Default::default(),
             },
         ],
@@ -1863,6 +1881,7 @@ async fn seats_show_the_cosmetics_their_tickets_sign() {
         handle: Handle::new("Rook", 42),
         admin: false,
         class: Some(Class::Gladiator),
+        stats: None,
         cosmetics: Cosmetics {
             name: DisplayName::new("Rooky"),
             title: Some("title-arena-veteran".into()),
@@ -1874,6 +1893,7 @@ async fn seats_show_the_cosmetics_their_tickets_sign() {
         handle: Handle::new("Ash", 7),
         admin: false,
         class: None,
+        stats: None,
         cosmetics: Cosmetics::default(),
     };
     let created = issue_seats(&key, 1, None, &[rook, ash], &[], u64::MAX).unwrap();
@@ -2012,6 +2032,7 @@ async fn a_refresh_mid_match_gets_the_same_fighter_back_with_its_cooldowns() {
         ticket: from_hex(&created.tickets[0]).unwrap(),
         appearance: None,
         class: Some(WireClass(Class::Nightblade)),
+        stats: None,
     })
     .await;
     let Some(ServerMessage::Welcome(welcome)) = page.next().await else {
@@ -2051,5 +2072,71 @@ async fn a_refresh_mid_match_gets_the_same_fighter_back_with_its_cooldowns() {
         .await;
     assert!(refused.events.iter().any(|event| event.event
         == arena_protocol::WireEvent::Rejected(arena_protocol::WireRejection::Cooldown)));
+    running.shut_down(Duration::ZERO).await.unwrap();
+}
+
+/// ADR 0168: a match's fighters have the builds its tickets name, from the
+/// first snapshot; a build in the `Hello` or a `SetStats` changes nothing
+/// there, one over the budget is a malformed frame, and `/dev/match` gives
+/// no points unless asked.
+#[tokio::test]
+async fn a_matchs_fighters_have_the_builds_of_their_tickets() {
+    use arena_protocol::WireStats;
+    use arena_sim::stats::StatPoints;
+    let build = |cast_speed, crit, defense| StatPoints {
+        cast_speed,
+        crit,
+        defense,
+        ruin: 0,
+    };
+    let running = server().await;
+    let builds = [build(10, 0, 20), build(0, 30, 0)];
+    let created = running
+        .app
+        .issue_match_with_builds(1, 0, &[], &builds)
+        .unwrap();
+    let mut first = Client::open(running.addr).await;
+    first
+        .send(&ClientMessage::Hello {
+            protocol: PROTOCOL_VERSION,
+            ticket: from_hex(&created.tickets[0]).unwrap(),
+            appearance: None,
+            class: None,
+            stats: Some(WireStats(build(30, 0, 0))),
+        })
+        .await;
+    let (mut second, _) = Client::join(running.addr, &created.tickets[1]).await;
+    first
+        .send(&ClientMessage::SetStats {
+            stats: WireStats(build(1, 1, 1)),
+        })
+        .await;
+    first.input(forward()).await;
+    let seq = first.seq;
+    let after = first.snapshot_until(|snapshot| snapshot.ack == seq).await;
+    let seen = second.snapshot_until(|snapshot| snapshot.tick > 0).await;
+    for snapshot in [after, seen] {
+        assert_eq!(
+            snapshot
+                .fighters
+                .iter()
+                .map(|f| f.stats.0)
+                .collect::<Vec<_>>(),
+            builds
+        );
+    }
+    // `SetStats` is variant 6: a build over the budget never decodes.
+    first.raw(Message::binary(vec![6, 255, 255, 255])).await;
+    assert_eq!(first.error().await, ErrorCode::Malformed);
+
+    let plain = new_match(running.addr, 1).await;
+    let (mut client, _) = Client::join(running.addr, &plain.tickets[0]).await;
+    let snapshot = client.snapshot_until(|_| true).await;
+    assert!(
+        snapshot
+            .fighters
+            .iter()
+            .all(|fighter| fighter.stats.0 == StatPoints::NONE)
+    );
     running.shut_down(Duration::ZERO).await.unwrap();
 }

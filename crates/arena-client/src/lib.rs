@@ -65,11 +65,14 @@ mod weapons;
 use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::arena::{
-    ARENA_HASTE_PERCENTAGE, ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast,
-    CastAction, Combatant, Position, Source, attack_cooldown, attack_damage, attack_range,
+    ActiveCastState, ActorInput, Arena, ArenaEvent, Axes, BufferedCast, CastAction, Combatant,
+    Position, Source, attack_cooldown, attack_damage, attack_range,
 };
 use arena_sim::classes::Class;
-use arena_sim::spells::{Attack, GcdType, SpellId, SpellTarget, calculate_gcd_ticks};
+use arena_sim::spells::{Attack, GcdType, SpellId, SpellTarget};
+use arena_sim::stats::StatPoints;
+#[cfg(test)]
+use arena_sim::{arena::ARENA_HASTE_PERCENTAGE, spells::calculate_gcd_ticks};
 use bevy::{asset::AssetMetaCheck, core_pipeline::tonemapping::Tonemapping, prelude::*};
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -141,6 +144,9 @@ struct Practice {
     /// default (slice 4.1); their teammates and opponents play the player
     /// default too, never the test class.
     player_class: Class,
+    /// The player's stat points in practice (ADR 0168), kept across
+    /// restarts; the arena's fighter plays them.
+    player_stats: StatPoints,
     previous: Vec<Vec3>,
     movement: Vec2,
     facing: f32,
@@ -208,7 +214,12 @@ impl Default for Practice {
     /// The first practice round: everyone the player default class (slice
     /// 4.1) until the page names the chosen class.
     fn default() -> Self {
-        Self::playing(&arena_map::colosseum(), 1, Class::PLAYER_DEFAULT)
+        Self::playing(
+            &arena_map::colosseum(),
+            1,
+            Class::PLAYER_DEFAULT,
+            StatPoints::default_build(),
+        )
     }
 }
 impl Practice {
@@ -224,13 +235,24 @@ impl Practice {
     /// `class` (ADR 0128) and everyone else the player default class. A
     /// class practice does not offer (in development, a test fixture, or
     /// kept for custom matches like the test class; slice 4.1) plays the
-    /// player default instead.
-    fn playing(map: &MapFile, size: usize, class: Class) -> Self {
+    /// player default instead. The player has the build `stats` (ADR 0168);
+    /// everyone else has no points.
+    fn playing(map: &MapFile, size: usize, class: Class, stats: StatPoints) -> Self {
         let mut classes = vec![Class::PLAYER_DEFAULT; size * 2];
         if let Some(player) = classes.first_mut() {
             *player = practice_class(class);
         }
-        Self::seated(map, classes)
+        let mut practice = Self::seated(map, classes);
+        practice.set_player_stats(stats);
+        practice
+    }
+
+    /// Gives the player the build `stats` at once, this round and after a
+    /// restart (ADR 0168); a build over the budget changes nothing.
+    fn set_player_stats(&mut self, stats: StatPoints) {
+        if self.arena.set_practice_stats(0, stats) {
+            self.player_stats = stats;
+        }
     }
 
     /// A fresh round on `map` seating `classes` (the player first).
@@ -243,6 +265,7 @@ impl Practice {
         Self {
             arena,
             player_class: class,
+            player_stats: StatPoints::NONE,
             previous,
             movement: Vec2::ZERO,
             facing: facings[0],
@@ -900,11 +923,11 @@ fn practice_class(class: Class) -> Class {
     }
 }
 
-/// Starts a fresh round on `map`, keeping the team size and the player's
-/// class, with the camera behind the player's spawn heading.
+/// Starts a fresh round on `map`, keeping the player's class and stat
+/// points, with the camera behind the player's spawn heading.
 fn restart(practice: &mut Practice, orbit: &mut Orbit, map: &MapFile, size: usize) {
-    let class = practice.player_class;
-    *practice = Practice::playing(map, size, class);
+    let (class, stats) = (practice.player_class, practice.player_stats);
+    *practice = Practice::playing(map, size, class, stats);
     *orbit = Orbit {
         yaw: practice.facing,
         ..default()
@@ -932,6 +955,7 @@ fn read_controls(
         input.reset = false;
         input.team_size = None;
         input.practice_class = None;
+        input.practice_stats = None;
     }
     let spectating = net
         .session
@@ -943,6 +967,7 @@ fn read_controls(
         input.reset = false;
         input.team_size = None;
         input.practice_class = None;
+        input.practice_stats = None;
     }
     // Choosing another class restarts the practice round with it (ADR
     // 0128); a choice it cannot offer plays the default class.
@@ -951,6 +976,12 @@ fn read_controls(
     {
         practice.player_class = class;
         input.reset = true;
+    }
+    // Other stat points apply at once, the round going on (ADR 0168).
+    if let Some(stats) = input.practice_stats
+        && stats != practice.player_stats
+    {
+        practice.set_player_stats(stats);
     }
     if spectating {
         let actor_count = practice.arena.fighters().len();
@@ -1539,7 +1570,8 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 target,
                 damage,
                 source,
-            } => show_hit(practice, actor, target, damage, source),
+                critical,
+            } => show_hit(practice, actor, target, damage, source, critical),
             ArenaEvent::Absorbed {
                 actor,
                 target,
@@ -1569,7 +1601,8 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 target,
                 amount,
                 source,
-            } => show_heal(practice, actor, target, amount, source),
+                critical,
+            } => show_heal(practice, actor, target, amount, source, critical),
             ArenaEvent::CastCompleted {
                 actor,
                 spell,
@@ -1722,6 +1755,7 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
+        Err(arena_sim::arena::Rejection::NotFacing) => FACING_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
         Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
@@ -1769,6 +1803,9 @@ fn attack_status(arena: &Arena, target: usize) -> &'static str {
 /// Feedback when a defeated player tries to act while the round goes on.
 const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
 
+/// Feedback when a melee blow needs its enemy in front (ADR 0167).
+const FACING_FEEDBACK: &str = "You are facing the wrong way";
+
 /// Feedback when the server refuses a ground cast's point (ADR 0101).
 const INVALID_POINT_FEEDBACK: &str = "Can't target that location";
 
@@ -1778,8 +1815,17 @@ const NO_POINT_FEEDBACK: &str = "Aim at the ground";
 /// A hit as the player sees it (ADR 0096): a floating number naming its
 /// spell, the player's own feedback line, and the spell's visual (its
 /// `vfx_id` look, ADR 0122).
-fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, source: Source) {
-    practice.combat_text.hit(actor, target, damage, source);
+fn show_hit(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    damage: u32,
+    source: Source,
+    critical: bool,
+) {
+    practice
+        .combat_text
+        .hit(actor, target, damage, source, critical);
     if actor == 0 {
         practice.feedback = source_feedback(source, false);
     }
@@ -1788,10 +1834,17 @@ fn show_hit(practice: &mut Practice, actor: usize, target: usize, damage: u32, s
 
 /// A heal as the player sees it: a floating number naming its spell, the
 /// player's own feedback line, and the spell's visual (ADR 0122).
-fn show_heal(practice: &mut Practice, actor: usize, target: usize, amount: u32, source: Source) {
+fn show_heal(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    amount: u32,
+    source: Source,
+    critical: bool,
+) {
     practice
         .combat_text
-        .record(actor, target, i64::from(amount), source);
+        .record(actor, target, i64::from(amount), source, critical);
     if actor == 0 {
         practice.feedback = source_feedback(source, true);
     }
@@ -1824,6 +1877,7 @@ fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str
         arena_sim::arena::InterruptReason::Moved => "Cast cancelled by movement",
         arena_sim::arena::InterruptReason::OutOfRange => "Out of range · move closer",
         arena_sim::arena::InterruptReason::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::InterruptReason::NotFacing => FACING_FEEDBACK,
         _ => "Cast cancelled",
     }
 }
@@ -1841,6 +1895,7 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
         arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::Rejection::NotFacing => FACING_FEEDBACK,
         // A ground cast's point off the open floor (ADR 0101).
         arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
         // An immunity (ADR 0104): the target's, or the player's own.
@@ -2093,7 +2148,8 @@ fn network_receive(
                     target,
                     damage,
                     source,
-                } => show_hit(&mut practice, actor, target, damage, source),
+                    critical,
+                } => show_hit(&mut practice, actor, target, damage, source, critical),
                 network::Shown::Absorbed {
                     actor,
                     target,
@@ -2133,7 +2189,8 @@ fn network_receive(
                     target,
                     amount,
                     source,
-                } => show_heal(&mut practice, actor, target, amount, source),
+                    critical,
+                } => show_heal(&mut practice, actor, target, amount, source, critical),
                 network::Shown::CastCompleted {
                     actor,
                     spell,
@@ -2674,7 +2731,8 @@ fn publish(
     }
     let _ = write!(
         json,
-        r#","distance":{:.2},"range":{},"cooldown":{:.3},"attackStatus":"{}","feedback":"{}","won":{},"roundResult":{},"scoreboard":"#,
+        r#","facingAway":{},"distance":{:.2},"range":{},"cooldown":{:.3},"attackStatus":"{}","feedback":"{}","won":{},"roundResult":{},"scoreboard":"#,
+        practice.arena.swing_faces_away(0),
         distance,
         attack_range() / 1000,
         cooldown,
@@ -2800,7 +2858,7 @@ fn publish(
             );
             let _ = write!(
                 json,
-                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"avoided":{},"spell":{},"periodic":{},"x":{},"y":{},"progress":{}}}"#,
+                r#"{{"id":{},"source":"Player","target":"{}","delta":{},"absorbed":{},"avoided":{},"spell":{},"periodic":{},"critical":{},"x":{},"y":{},"progress":{}}}"#,
                 entry.id,
                 tags.get(entry.target).map_or("", String::as_str),
                 entry.delta,
@@ -2811,6 +2869,7 @@ fn publish(
                 ),
                 spell,
                 entry.source.is_periodic(),
+                entry.critical,
                 point.x,
                 point.y,
                 entry.age / 1.2
@@ -2929,7 +2988,8 @@ fn effective_cooldown(
         player.cooldown_remaining(spell)
     };
     if uses_gcd && player.gcd_remaining > raw_cd {
-        let gcd_ticks = calculate_gcd_ticks(ARENA_HASTE_PERCENTAGE, 100);
+        // With the player's own stat points (ADR 0168).
+        let gcd_ticks = player.gcd_ticks();
         (player.gcd_remaining, gcd_ticks.max(player.gcd_remaining))
     } else {
         (raw_cd, spell_cooldown_ticks)
@@ -3025,7 +3085,8 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             json.push(',');
         }
         // As the player casts it now (ADR 0114): its modifiers change its
-        // cost, cast time and cooldown.
+        // cost, cast time and cooldown, and so do its stat points the cast
+        // time (ADR 0168, `Combatant::cast_ticks`).
         let def = player.spell(spell);
         let modified = arena_sim::procs::modifiers_of(&player.auras, spell)
             .next()
@@ -3078,7 +3139,7 @@ fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, 
             status,
             cost,
             def.range / 1000,
-            def.cast_ticks as f64 / tps,
+            player.cast_ticks(spell) as f64 / tps,
             spell_power(&def),
         );
         // Charges held (ADR 0114), and a modifier at work, only when so.
@@ -3530,6 +3591,9 @@ struct Input {
     /// The class the player chose (field 24, ADR 0128), for practice;
     /// `None` from shells without the field.
     practice_class: Option<Class>,
+    /// The chosen class's stat points (fields 27 to 30, ADR 0168), for
+    /// practice; `None` from shells without the fields.
+    practice_stats: Option<StatPoints>,
     /// A buff the player right-clicked off (field 25, ADR 0146): its
     /// spell; `None` from shells without the field.
     cancel_aura: Option<SpellId>,
@@ -3767,6 +3831,10 @@ mod platform {
             // Field 26: the unit a cast goes at (rites); -1 or missing:
             // the selection.
             cast_target: super::cast_target_field(a.get(26).as_f64()),
+            // Fields 27 to 30: the chosen class's stat points (ADR 0168).
+            practice_stats: super::practice_stats_fields(
+                [27, 28, 29, 30].map(|field| a.get(field).as_f64()),
+            ),
         }
     }
     /// A right-click on a unit's body (ADR 0146): the page interacts
@@ -3795,6 +3863,25 @@ fn cast_target_field(value: Option<f64>) -> Option<usize> {
     value
         .filter(|n| n.is_finite() && n.fract() == 0.0 && *n >= 0.0 && *n < MAX_ACTORS as f64)
         .map(|n| n as usize)
+}
+
+/// Input fields 27 to 30 (ADR 0168): the points in cast speed, critical
+/// strikes, defense and Ruin. Anything but four whole numbers within the budget
+/// (missing, -1, over it) is no choice.
+#[cfg(any(target_arch = "wasm32", test))]
+fn practice_stats_fields(values: [Option<f64>; 4]) -> Option<StatPoints> {
+    let points = |value: Option<f64>| {
+        value
+            .filter(|n| n.fract() == 0.0 && (0.0..=f64::from(u8::MAX)).contains(n))
+            .map(|n| n as u8)
+    };
+    let stats = StatPoints {
+        cast_speed: points(values[0])?,
+        crit: points(values[1])?,
+        defense: points(values[2])?,
+        ruin: points(values[3])?,
+    };
+    stats.is_valid().then_some(stats)
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -5240,7 +5327,12 @@ mod tests {
         // Shadeslip lands behind the target facing it (ADR 0106). The
         // player's heading takes the turn, so the next tick's input (which
         // carries that heading) leaves the Nightblade facing the target.
-        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Nightblade);
+        let mut practice = Practice::playing(
+            &arena_map::colosseum(),
+            1,
+            Class::Nightblade,
+            StatPoints::NONE,
+        );
         assert_eq!(practice.player_class, Class::Nightblade);
         let shadeslip = SpellId::named("shadeslip");
         assert!(shadeslip.teleport_faces_target());
@@ -5342,6 +5434,7 @@ mod tests {
                         target: 1,
                         damage: 7,
                         source,
+                        critical: false,
                     }],
                 );
                 let drawn = source == Source::Spell(spell) && lightning(spell);
@@ -5363,12 +5456,14 @@ mod tests {
                         target: 1,
                         damage: 7,
                         source,
+                        critical: false,
                     },
                     ArenaEvent::Healed {
                         actor: 0,
                         target: 1,
                         amount: 3,
                         source,
+                        critical: false,
                     },
                 ],
             );
@@ -5383,6 +5478,7 @@ mod tests {
                 target: 1,
                 amount: 3,
                 source: Source::Periodic(SpellId::named("wellspring")),
+                critical: false,
             }],
         );
         assert_eq!(
@@ -6300,7 +6396,12 @@ mod tests {
         // practice opponents included, the player default (ADR 0128, slice
         // 4.1).
         for size in 1..=3 {
-            let practice = Practice::playing(&arena_map::colosseum(), size, Class::Nightblade);
+            let practice = Practice::playing(
+                &arena_map::colosseum(),
+                size,
+                Class::Nightblade,
+                StatPoints::NONE,
+            );
             let classes: Vec<Class> = practice.arena.fighters().iter().map(|f| f.class).collect();
             assert_eq!(classes[0], Class::Nightblade);
             assert!(
@@ -6313,7 +6414,12 @@ mod tests {
         // A class practice does not offer (a test fixture, the test class
         // kept for custom matches, or one in development) falls back to
         // the player default.
-        let fixture = Practice::playing(&arena_map::colosseum(), 1, Class::TestMelee);
+        let fixture = Practice::playing(
+            &arena_map::colosseum(),
+            1,
+            Class::TestMelee,
+            StatPoints::NONE,
+        );
         assert_eq!(fixture.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
         assert!(
             Practice::default()
@@ -6322,22 +6428,138 @@ mod tests {
                 .iter()
                 .all(|f| f.class == Class::PLAYER_DEFAULT)
         );
-        let test = Practice::playing(&arena_map::colosseum(), 1, Class::Test);
+        let test = Practice::playing(&arena_map::colosseum(), 1, Class::Test, StatPoints::NONE);
         assert_eq!(test.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
         assert!(test.arena.fighters().iter().all(|f| f.class != Class::Test));
         if let Some(unplayable) = Class::ALL
             .into_iter()
             .find(|&class| !arena_sim::spells::class_kit(class).playable)
         {
-            let practice = Practice::playing(&arena_map::colosseum(), 1, unplayable);
+            let practice =
+                Practice::playing(&arena_map::colosseum(), 1, unplayable, StatPoints::NONE);
             assert_eq!(practice.arena.fighters()[0].class, Class::PLAYER_DEFAULT);
         }
         // A restart keeps the round's class.
-        let mut practice = Practice::playing(&arena_map::colosseum(), 1, Class::Gladiator);
+        let mut practice = Practice::playing(
+            &arena_map::colosseum(),
+            1,
+            Class::Gladiator,
+            StatPoints::NONE,
+        );
         let mut orbit = Orbit::default();
         restart(&mut practice, &mut orbit, &arena_map::colosseum(), 2);
         assert_eq!(practice.arena.fighters()[0].class, Class::Gladiator);
         assert_eq!(practice.arena.fighters().len(), 4);
+    }
+
+    #[test]
+    fn practice_plays_the_chosen_stat_points_at_once_and_keeps_them() {
+        let stats = StatPoints {
+            cast_speed: 20,
+            crit: 4,
+            defense: 6,
+            ruin: 0,
+        };
+        let map = arena_map::colosseum();
+        let seats = |practice: &Practice| -> Vec<StatPoints> {
+            practice.arena.fighters().iter().map(|f| f.stats).collect()
+        };
+        // Until the page names a build, the default one; the opponents have
+        // no points.
+        let mut practice = Practice::default();
+        assert_eq!(
+            seats(&practice),
+            [StatPoints::default_build(), StatPoints::NONE]
+        );
+        // Mid-round, without restarting it.
+        practice.arena.advance(&[ActorInput::default(); 2]);
+        let tick = practice.arena.tick();
+        practice.set_player_stats(stats);
+        assert_eq!(practice.arena.tick(), tick);
+        assert_eq!(seats(&practice), [stats, StatPoints::NONE]);
+        // One over the budget changes nothing.
+        practice.set_player_stats(StatPoints {
+            cast_speed: u8::MAX,
+            ..StatPoints::NONE
+        });
+        assert_eq!(practice.player_stats, stats);
+        assert_eq!(seats(&practice)[0], stats);
+        // A restart, another class or size included, keeps them.
+        practice.player_class = Class::Nightblade;
+        restart(&mut practice, &mut Orbit::default(), &map, 2);
+        assert_eq!(practice.arena.fighters()[0].class, Class::Nightblade);
+        assert_eq!(seats(&practice)[0], stats);
+        assert!(seats(&practice)[1..].iter().all(|&s| s == StatPoints::NONE));
+    }
+
+    #[test]
+    fn the_practice_stats_fields_are_four_whole_numbers_within_the_budget() {
+        let fields =
+            |a: f64, b: f64, c: f64| practice_stats_fields([Some(a), Some(b), Some(c), Some(4.0)]);
+        assert_eq!(
+            fields(1.0, 2.0, 3.0),
+            Some(StatPoints {
+                cast_speed: 1,
+                crit: 2,
+                defense: 3,
+                ruin: 4
+            })
+        );
+        assert_eq!(
+            practice_stats_fields([Some(0.0); 4]),
+            Some(StatPoints::NONE)
+        );
+        // An older shell sends none; a page without a choice sends -1.
+        assert_eq!(practice_stats_fields([None; 4]), None);
+        assert_eq!(
+            practice_stats_fields([Some(1.0), Some(1.0), Some(1.0), None]),
+            None
+        );
+        for (a, b, c) in [
+            (-1.0, -1.0, -1.0),
+            (1.5, 0.0, 0.0),
+            (f64::NAN, 0.0, 0.0),
+            (256.0, 0.0, 0.0),
+            (255.0, 255.0, 255.0),
+        ] {
+            assert_eq!(fields(a, b, c), None);
+        }
+    }
+
+    /// The GCD sweep and the cast time the page shows are the player's own
+    /// with its stat points (ADR 0168).
+    #[test]
+    fn the_page_shows_the_gcd_and_cast_time_of_the_players_stat_points() {
+        let spell = SpellId::named("rift_bolt");
+        let shown = |stats: StatPoints| {
+            let mut practice = Practice::new(&arena_map::colosseum(), 1);
+            practice.set_player_stats(stats);
+            let mut json = String::from("{");
+            write_spells_json(&mut json, &practice.arena, Some(1), 30.0);
+            json.push('}');
+            let page: serde_json::Value = serde_json::from_str(&json).unwrap();
+            let cast = page[spell.key()]["castTime"].as_f64().unwrap();
+            let mut player = practice.arena.fighters()[0].clone();
+            player.gcd_remaining = 1;
+            let (_, gcd) = effective_cooldown(&player, spell, 0, true, false);
+            (cast, gcd)
+        };
+        let base = f64::from(spell.spell().cast_ticks);
+        let (cast, gcd) = shown(StatPoints::NONE);
+        assert!((cast - base / 30.0).abs() < 0.006, "{cast}");
+        assert_eq!(gcd, calculate_gcd_ticks(ARENA_HASTE_PERCENTAGE, 100));
+
+        let points = arena_sim::data::CombatData::embedded().rules().stats.points as u8;
+        let fast = StatPoints {
+            cast_speed: points,
+            ..StatPoints::NONE
+        };
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let speed = f64::from(1000 + fast.cast_speed_permille(rules)) / 1000.0;
+        let (hasted, hasted_gcd) = shown(fast);
+        let expected = (base / speed).ceil() / 30.0;
+        assert!((hasted - expected).abs() < 0.006, "{hasted} for {expected}");
+        assert!(hasted < cast && hasted_gcd < gcd);
     }
 
     #[test]

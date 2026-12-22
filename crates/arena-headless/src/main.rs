@@ -31,7 +31,7 @@ use arena_sim::{Command, Duel, TICKS_PER_SECOND};
 
 const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 
-const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--jobs N] [--one-side] [--brief] [--out FILE.md] [--csv FILE.csv]\n       (bot vs bot matches of every pair of the classes from both sides, mirrors once (--one-side: the earlier class as team 0 only), or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed, one thread a core; prints a summary table per matchup, a table per class and a win matrix per format, then each side's detail unless --brief; --out writes them as Markdown, --csv one row per matchup; docs/BALANCE.md)";
+const BALANCE_USAGE: &str = "usage: arena-headless balance [--classes A,B,...] [--pair A,B]... [--sizes 1,2] [--seeds 1-4] [--matches N] [--stats C/K/D/R[,C/K/D/R]] [--jobs N] [--one-side] [--brief] [--out FILE.md] [--csv FILE.csv]\n       (bot vs bot matches of every pair of the classes from both sides, mirrors once (--one-side: the earlier class as team 0 only), or of each --pair (team 0's class, team 1's); default every playable class, 1v1 and 2v2, seeds 1 to 4, 4 matches a seed, no stat points, one thread a core; --stats gives both sides, or side 0 and side 1, points in cast speed/crit/defense; prints a summary table per matchup, a table per class and a win matrix per format, then each side's detail unless --brief; --out writes them as Markdown, --csv one row per matchup; docs/BALANCE.md)";
 
 const USAGE: &str = "usage: arena-headless [--simulate] [--matches N] [--team-size 1|2|3] [--round-seconds S | --round-ticks T] [--seed N] [--map PATH] [--classes TEAM0,TEAM1] [--per-match] [--json]\n       (with no arguments, runs the scripted 1D duel and the mechanics, melee, area, ground, zone, shield, immunity, dispel, movement, schools, resources, summons, companion, stealth, links, procs, channels, spread, anchors, controls, preparation, Gladiator, Nightblade, Sunwarden, Necromancer, PlagueDoctor, Riftcaller, Wildkeeper, Bloodbinder and Tidesinger scenarios and the bot proof; classes default to the test class)\n       arena-headless balance --help";
 
@@ -310,7 +310,7 @@ fn write_file(path: &Path, text: &str) -> Result<(), String> {
 }
 
 fn parse_balance(args: impl Iterator<Item = String>) -> Result<Mode, String> {
-    use arena_headless::balance::{BalanceConfig, every_pair, parse_seeds};
+    use arena_headless::balance::{BalanceConfig, every_pair, parse_seeds, parse_stats};
     use arena_sim::classes::Class;
     let mut config = BalanceConfig::default();
     let mut classes: Option<Vec<Class>> = None;
@@ -364,6 +364,10 @@ fn parse_balance(args: impl Iterator<Item = String>) -> Result<Mode, String> {
                     Ok(matches) if (1..=1_000).contains(&matches) => matches,
                     _ => return Err(format!("--matches must be 1 to 1000\n{BALANCE_USAGE}")),
                 };
+            }
+            "--stats" => {
+                config.stats = parse_stats(&value("--stats")?)
+                    .map_err(|error| format!("{error}\n{BALANCE_USAGE}"))?;
             }
             "--jobs" => {
                 config.jobs = match value("--jobs")?.parse::<usize>() {

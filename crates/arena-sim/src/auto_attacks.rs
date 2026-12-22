@@ -36,7 +36,8 @@
 //!   an engagement with one is dropped.
 //! - **Damage:** the swing's amount with the attacker's damage-done and the
 //!   target's damage-taken modifiers, like any hit; swings hit one target
-//!   (no cleave), never miss and do not roll critical strikes. An immune
+//!   (no cleave) and never miss. They strike critically by the global
+//!   chance and the attacker's build (ADR 0168). An immune
 //!   target takes nothing (`Immune`), and a target's parry stance takes a
 //!   swing from its front (`Parried`, ADR 0104).
 
