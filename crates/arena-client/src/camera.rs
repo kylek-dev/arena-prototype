@@ -23,6 +23,10 @@ pub(super) struct Obstacle {
     /// Only free-standing boxes such as pillars may sit between the player
     /// and a distant camera (ADR 0014).
     encloses: bool,
+    /// Retracts the boom when it stands within [`NEAR_RETRACT`] of the focus.
+    /// Not a slim column a player stands beside (the hub's fountain): the
+    /// view past it matters more than the moment it hides the player.
+    crowds: bool,
 }
 
 /// The static map uses unrotated unit cubes scaled to their visible dimensions.
@@ -31,6 +35,7 @@ pub(super) fn solid_box(transform: Transform) -> (Transform, Obstacle) {
     let obstacle = Obstacle {
         shape: Prism::cuboid(transform.translation - half, transform.translation + half),
         encloses: false,
+        crowds: true,
     };
     (transform, obstacle)
 }
@@ -43,7 +48,16 @@ pub(super) fn solid_pillar(transform: Transform) -> (Transform, Obstacle) {
     let obstacle = Obstacle {
         shape: Prism::hexagon(center, half.x, half.z, center.y - half.y, center.y + half.y),
         encloses: false,
+        crowds: true,
     };
+    (transform, obstacle)
+}
+
+/// A slim free-standing column: the eye never rests inside it and moves
+/// round it, but it never pulls the boom in for standing beside the player.
+pub(super) fn slim_pillar(transform: Transform) -> (Transform, Obstacle) {
+    let (transform, mut obstacle) = solid_pillar(transform);
+    obstacle.crowds = false;
     (transform, obstacle)
 }
 
@@ -117,7 +131,7 @@ fn resolve_distance_slice(
             // boom: the eye stays on the boom instead of being dragged along
             // the face next to the player's head, which swung the view.
             if obstacle.encloses
-                || hit.distance < NEAR_RETRACT
+                || (obstacle.crowds && hit.distance < NEAR_RETRACT)
                 || obstacle.contains(focus + direction * safe)
             {
                 safe = safe.min(hit.distance);

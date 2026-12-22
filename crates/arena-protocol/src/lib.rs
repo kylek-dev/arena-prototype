@@ -633,7 +633,10 @@ pub const PROTOCOL_VERSION: u16 = 57;
 /// 67: melee reach is 4 m (was 5 m; the user's decision 2026-12-21).
 /// 68: melee reach is 3 m, and swings and melee abilities need their enemy
 ///     in front of the fighter (ADR 0167).
-pub const RULES_VERSION: u32 = 68;
+/// 69: the hub's fountain, planters, flower boxes, hedges and hay stand as
+///     high as they look and can be jumped onto; a body that dropped past
+///     an edge can always step away from it (ADR 0169).
+pub const RULES_VERSION: u32 = 69;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

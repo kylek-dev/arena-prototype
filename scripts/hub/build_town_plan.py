@@ -13,7 +13,8 @@ front), places every plan as the client places the model, and writes:
   each building's interior and doorways) and blocks with their tops, in
   millimetres. A solid's top is its own; a plan block's is measured from the
   model (`block_heights.py`), and one below head height is cut into the
-  parts of it that stand at different heights; a building's whole footprint, and a town
+  parts of it that stand at different heights; street planting without a plan
+  is measured the same way (ADR 0169); a building's whole footprint, and a town
   block without a `top`, is too tall to stand on (ADR 0141);
 - `assets/hub/anchors.json`: each building's NPC and interaction anchors in
   world metres, for spawning vendors and interactables later.
@@ -110,7 +111,7 @@ def plan():
         place = placement(building, model)
         name = building.get("name", building["model"])
         if not collision:
-            # A model without a plan (the Black Stone Hall, the cottage)
+            # A building without a plan (the Black Stone Hall, the cottage)
             # blocks its whole footprint: the town is walkable round it.
             across, _, depth = model["size"]
             footprint = world_rect(place, [-across / 2, -depth / 2, across / 2, depth / 2])
@@ -118,6 +119,16 @@ def plan():
                 if min(overlap(footprint, rect)) > 0:
                     errors.append(f"{name} at {building['at']} overlaps {other}")
             footprints.append((f"{name} at {building['at']}", footprint))
+            if building.get("centre"):
+                # Planting and farm goods (a flower box, a hedge, hay) stand
+                # as high as they look (ADR 0169).
+                if building["model"] not in measured:
+                    tris = block_heights.triangles(MODELS.parent / f"{building['model']}.glb")
+                    measured[building["model"]] = block_heights.prop_surfaces(
+                        tris, [-across / 2, -depth / 2, across / 2, depth / 2])
+                for n, (piece, height) in enumerate(measured[building["model"]]):
+                    blocks.append((f"{name} part {n + 1}", world_rect(place, piece), height))
+                continue
             blocks.append((f"{name} footprint", footprint, None))
             continue
         interiors = [world_rect(place, r) for r in collision.get("interior", [])]

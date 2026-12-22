@@ -32,6 +32,8 @@ Until now every obstacle stopped a body at every height ([ADR 0013](0013-momentu
 - **A standing body is drawn at its height exactly.** A prediction correction used to fade out over a few frames in all three directions, so a body on a seat bobbed above or below it and flickered the jump pose. While the prediction has the body standing (on the floor or a block), the vertical part of a correction is dropped at once and only the part along the ground fades. A body the server lands mid-jump is drawn standing at once, not floating down.
 - `?debug=1`'s `arenaDebug.state.feet` reports the player's rule height, velocity, the surface under it (mm), its predicted height, its drawn height (m) and the clip playing, for checking this in the browser.
 
+- **Amended by [ADR 0169](0169-hub-fountain-and-planting-as-they-look.md)** (2026-12-21): the hub's fountain and planters are low stone, no longer pillars, and planting and hay are measured too, no longer endlessly tall.
+
 ## Not covered
 
 - No ceilings: a body jumping under a roof or beam still rises through it, as before.

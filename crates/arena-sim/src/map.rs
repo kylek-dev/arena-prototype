@@ -213,6 +213,76 @@ pub struct Layout {
     /// are at or above a block's top passes over it and can stand on it
     /// ([ADR 0141](../../../docs/decisions/0141-standing-on-low-obstacles.md)).
     pub blocks: Vec<Block>,
+    /// Low round obstacles (a fountain's basin, a planter): as blocks, but
+    /// round, so bodies slide smoothly along their curve. Arena maps have
+    /// none.
+    pub rounds: Vec<Round>,
+}
+
+/// A round obstacle and how high it stands: a disc, or a ring around a hole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Round {
+    pub center: Position,
+    pub radius: i32,
+    /// The hole's radius; 0 for a whole disc. A hole must be wider than a
+    /// body, or nothing can stand in it.
+    pub inner: i32,
+    /// As [`Block::top`].
+    pub top: i32,
+}
+impl Round {
+    /// How far `p` is outside its stone, negative within it (millimetres,
+    /// rounded down).
+    fn clearance(self, p: Position) -> i64 {
+        let from_center = self.center.distance_squared(p).isqrt();
+        let outside = from_center - i64::from(self.radius);
+        if self.inner > 0 {
+            outside.max(i64::from(self.inner) - from_center)
+        } else {
+            outside
+        }
+    }
+
+    /// Whether `p` is within `padding` of it, or on it.
+    pub fn near(self, p: Position, padding: i32) -> bool {
+        let d = self.center.distance_squared(p);
+        let hole = i64::from(self.inner) - i64::from(padding);
+        d <= (i64::from(self.radius) + i64::from(padding)).pow(2)
+            && (self.inner == 0 || hole <= 0 || d >= hole.pow(2))
+    }
+
+    /// Whether it stops a body whose feet are at `feet` near `p`.
+    fn stops(self, p: Position, feet: i32) -> bool {
+        self.top > feet && self.near(p, BODY_RADIUS)
+    }
+
+    /// Moves `p` straight out to just beyond `padding` from it, along the
+    /// line from its centre: outwards, or into the hole if that is nearer.
+    fn push_out(self, p: Position, padding: i32) -> Position {
+        let (dx, dz) = (
+            i64::from(p.x - self.center.x),
+            i64::from(p.z - self.center.z),
+        );
+        let length = (dx * dx + dz * dz).isqrt();
+        // A few extra millimetres absorb rounding, as for pillars.
+        let margin = i64::from(padding) + 4;
+        let inward = i64::from(self.inner) - margin;
+        let reach = if inward > 0 && 2 * length < i64::from(self.inner) + i64::from(self.radius) {
+            inward
+        } else {
+            i64::from(self.radius) + margin
+        };
+        // Dead centre has no direction: step out to the south.
+        let (dx, dz, length) = if length == 0 {
+            (0, 1, 1)
+        } else {
+            (dx, dz, length)
+        };
+        Position {
+            x: self.center.x + (dx * reach / length) as i32,
+            z: self.center.z + (dz * reach / length) as i32,
+        }
+    }
 }
 
 /// A rectangular obstacle and how high it stands.
@@ -497,17 +567,44 @@ impl Layout {
             .iter()
             .any(|pillar| pillar.contains(p, BODY_RADIUS))
             || self.blocks.iter().any(|block| block.stops(p, feet))
+            || self.rounds.iter().any(|round| round.stops(p, feet))
+    }
+
+    /// Whether a step from `p` to `to` leads a body out of the low obstacles
+    /// it already overlaps: one that dropped past an edge hangs over it by up
+    /// to [`BODY_RADIUS`] − [`FOOTING`], more than a slow step covers. It may
+    /// go no nearer to any of them, and into nothing else.
+    fn leads_out(&self, p: Position, to: Position, feet: i32) -> bool {
+        self.regions_iter().any(|region| region.contains(to))
+            && !self
+                .pillars
+                .iter()
+                .any(|pillar| pillar.contains(to, BODY_RADIUS))
+            && self.blocks.iter().all(|block| {
+                let gap = |at: Position| at.distance_squared(block.rect.nearest(at));
+                !block.stops(to, feet) || (block.stops(p, feet) && gap(to) >= gap(p))
+            })
+            && self.rounds.iter().all(|round| {
+                !round.stops(to, feet)
+                    || (round.stops(p, feet) && round.clearance(to) >= round.clearance(p))
+            })
     }
 
     /// The surface a body centred at `p` with its feet `feet` above the
     /// floor stands on, or would land on: the highest top at or below its
-    /// feet among the blocks within [`FOOTING`] of its centre, or the floor
-    /// (0).
+    /// feet among the blocks and rounds within [`FOOTING`] of its centre, or
+    /// the floor (0).
     pub fn ground(&self, p: Position, feet: i32) -> i32 {
         self.blocks
             .iter()
             .filter(|block| block.top <= feet && block.rect.near(p, FOOTING))
             .map(|block| block.top)
+            .chain(
+                self.rounds
+                    .iter()
+                    .filter(|round| round.top <= feet && round.near(p, FOOTING))
+                    .map(|round| round.top),
+            )
             .fold(0, i32::max)
     }
 
@@ -559,6 +656,11 @@ impl Layout {
                 target = block.rect.push_out(target, BODY_RADIUS);
             }
         }
+        for round in &self.rounds {
+            if round.stops(target, feet) {
+                target = round.push_out(target, BODY_RADIUS);
+            }
+        }
         // Sliding never outruns the requested step: trim millimetre rounding.
         let step = |q: Position| i64::from(q.x - p.x).pow(2) + i64::from(q.z - p.z).pow(2);
         let allowed = i64::from(delta.x).pow(2) + i64::from(delta.z).pow(2);
@@ -569,7 +671,7 @@ impl Layout {
                 z: p.z + (i64::from(target.z - p.z) * want / have) as i32,
             };
         }
-        if self.walkable_at(target, feet) {
+        if self.walkable_at(target, feet) || self.leads_out(p, target, feet) {
             return target;
         }
         let next = Position {
@@ -1042,6 +1144,7 @@ pub(crate) fn fixture() -> Layout {
         rooms: vec![room(0, Edge::South), room(1, Edge::North)],
         areas: Vec::new(),
         blocks: Vec::new(),
+        rounds: Vec::new(),
     }
 }
 

@@ -179,6 +179,7 @@ fn match_layout() -> arena_sim::map::Layout {
         rooms: vec![room(0, Edge::South), room(1, Edge::North)],
         areas: Vec::new(),
         blocks: Vec::new(),
+        rounds: Vec::new(),
     }
 }
 

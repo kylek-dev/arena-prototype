@@ -157,10 +157,11 @@ CELL = 0.2
 STEP = 0.05
 
 
-def surfaces(tris, rect) -> list[tuple[list[float], float]]:
+def surfaces(tris, rect, level=0.0) -> list[tuple[list[float], float]]:
     """`rect` cut into pieces of at most `CELL` a side, each measured on its
     own (rounded up to `STEP`), pieces over no geometry dropped, and
-    neighbours of one height merged back into rectangles: `(rect, top)`."""
+    neighbours of one height merged back into rectangles: `(rect, top)`.
+    Heights within `level` below a higher one stand at that one."""
     x0, z0, x1, z1 = rect
     nx = max(1, math.ceil(round((x1 - x0) / CELL, 6)))
     nz = max(1, math.ceil(round((z1 - z0) / CELL, 6)))
@@ -169,12 +170,33 @@ def surfaces(tris, rect) -> list[tuple[list[float], float]]:
     # A millimetre inside each piece, so a face on its edge belongs to one side.
     inset = 0.001
     grid = [[None] * nx for _ in range(nz)]
+    # Each cell measures only the triangles whose bounds reach it: the same
+    # answer as measuring them all, in a fraction of the time.
+    near = [[[] for _ in range(nx)] for _ in range(nz)]
+    wide, deep = (x1 - x0) / nx, (z1 - z0) / nz
+    for triangle in tris:
+        px, pz = [p[0] for p in triangle], [p[2] for p in triangle]
+        # One cell more on each side than the bounds touch, for rounding.
+        i0 = max(0, math.floor((min(px) - x0) / wide) - 1)
+        i1 = min(nx - 1, math.floor((max(px) - x0) / wide) + 1)
+        j0 = max(0, math.floor((min(pz) - z0) / deep) - 1)
+        j1 = min(nz - 1, math.floor((max(pz) - z0) / deep) + 1)
+        for j in range(j0, j1 + 1):
+            for i in range(i0, i1 + 1):
+                near[j][i].append(triangle)
     for j in range(nz):
         for i in range(nx):
             cell = [xs[i] + inset, zs[j] + inset, xs[i + 1] - inset, zs[j + 1] - inset]
-            measured = top(tris, cell, None)
+            measured = top(near[j][i], cell, None)
             if measured is not None:
                 grid[j][i] = math.ceil(round(measured / STEP, 6)) * STEP
+    levelled = {}
+    highest = math.inf
+    for height in sorted({h for row in grid for h in row if h is not None}, reverse=True):
+        if highest - height > level + 1e-6:
+            highest = height
+        levelled[height] = highest
+    grid = [[levelled.get(h) for h in row] for row in grid]
     # Runs along x in each row, then equal runs stacked along z.
     runs = {}
     for j in range(nz):
@@ -198,6 +220,25 @@ def surfaces(tris, rect) -> list[tuple[list[float], float]]:
             used.add((last, i, k))
         out.append(([xs[i], zs[j], xs[k + 1], zs[last + 1]], round(height, 6)))
     return out
+
+
+# The highest feet a jump lifts (metres): `arena::JUMP_SPEED`, ADR 0141.
+JUMP = 1.32
+# Leaves, flowers and straw are uneven: parts of a prop within this much of
+# each other (metres) stand as one surface, so nobody trips on a petal.
+LEVEL = 0.2
+
+
+def prop_surfaces(tris, rect) -> list[tuple[list[float], float]]:
+    """A small prop without a collision plan (a flower box, a hedge, hay),
+    as `(rect, top)`: one block of its height if that is above a jump, else
+    its `surfaces` with nearly equal heights levelled up to the highest."""
+    whole = top(tris, rect, None)
+    if whole is None:
+        return []
+    if whole > JUMP:
+        return [(list(rect), whole)]
+    return surfaces(tris, rect, LEVEL)
 
 
 def main() -> None:
