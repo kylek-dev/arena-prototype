@@ -58,8 +58,7 @@ Parts are the cues of `sounds.toml`: `charge`, `release`, `flight`, `hit`, `afte
 
 The tool adds the approved style to each one (`MAGIC`: otherworldly, smooth, deep, soft edges, nothing harsh, metal, bell, voice or music). You write what happens, in the same order of three styles for every part.
 
-- **Magic, never material.** The first round asked for glass, stone, torn air and fire and lost nine spells of twenty-two whole: "too real and gritty, need more of a magic feel", "too ambrasive, should be more gental". Nine magical rounds lost none.
-- Even a blade is magic: "a soft dark rush of air that closes like a breath held", not "a sword slash". Never ask for clang, ring, crackle, debris or impact noise: "I do NOT like the loud clang".
+- Never ask for a clang: "I do NOT like the loud clang".
 - Say its shape in time: "one soft deep bloom, immediate, gone in half a second".
 - Give the class one shared thread (a kind of breath, a depth) and each spell its own movement: closing, opening, rising, falling, turning back.
 
