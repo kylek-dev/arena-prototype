@@ -58,6 +58,7 @@ mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod water;
 mod weapon_glow;
 mod weapon_hold;
 mod weapons;
@@ -518,6 +519,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             anchor_markers::RiftPlugin,
             shade::ShadePlugin,
             weapon_glow::WeaponGlowPlugin,
+            water::WaterPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)

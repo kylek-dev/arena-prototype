@@ -770,6 +770,7 @@ pub(crate) fn venue(
     net: Option<Res<crate::Net>>,
     assets: Option<Res<HubAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut waters: ResMut<Assets<crate::water::WaterMaterial>>,
     mut venue: Query<&mut Visibility, With<crate::venue::VenueEntity>>,
     rebuilt: Query<(), Added<crate::venue::VenueEntity>>,
     plaza: Query<Entity, With<Plaza>>,
@@ -801,6 +802,7 @@ pub(crate) fn venue(
     }
     if in_world {
         spawn_plaza(&mut commands, &mut meshes, &assets);
+        commands.spawn((Plaza, crate::water::fountain(&mut meshes, &mut waters)));
     } else {
         for entity in &plaza {
             commands.entity(entity).despawn();

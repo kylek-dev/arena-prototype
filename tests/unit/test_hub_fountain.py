@@ -58,6 +58,25 @@ class FountainTests(unittest.TestCase):
                 self.assertAlmostEqual(highest, top, delta=0.12)
                 self.assertLessEqual(highest, top + 0.02)
 
+    def test_the_water_meets_the_stone_of_each_bowl(self):
+        # The pools of `water.rs`: height, inside, outside, lands.
+        water = (ROOT / "crates/arena-client/src/water.rs").read_text()
+        table = re.search(r"const POOLS.*?= \[(.*?)\n\];", water, re.S)[1]
+        pools = [[float(n) for n in re.findall(r": ([\d.]+)", pool)] for pool in table.split("Pool {")[1:]]
+        self.assertEqual(len(pools), 3)
+        # Every triangle counts here: the bowls stand above head height.
+        headroom, block_heights.HEADROOM = block_heights.HEADROOM, 99.0
+        self.addCleanup(setattr, block_heights, "HEADROOM", headroom)
+        for (height, _inside, outside, _lands), roof in zip(pools, (2.0, 3.0, 4.4)):
+            # Only this bowl's stone, not a bowl or the griffin's wings over it.
+            tris = [t for t in self.tris if min(p[1] for p in t) < roof]
+            for angle in self.BETWEEN:
+                def stone(radius):
+                    x, z = (radius * f(math.radians(angle)) for f in (math.cos, math.sin))
+                    return block_heights.top(tris, [x - 0.01, z - 0.01, x + 0.01, z + 0.01], 0.0)
+                self.assertLess(stone(outside - 0.15), height, f"open water at {height} {angle}")
+                self.assertGreater(stone(outside + 0.07), height - 0.01, f"stone at {height} {angle}")
+
 
 if __name__ == "__main__":
     unittest.main()
