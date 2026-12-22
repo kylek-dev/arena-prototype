@@ -96,7 +96,8 @@ stages. To change one thing, re-run its stage and every later stage.
 | A face that moves (on an installed kit) | `face.py human-female` | `assets/characters/kits/*/*.glb`, `kit.json` |
 | Scraps under the braid (on an installed kit) | `braid.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
-| Runs with a dagger in each hand, after `weapon_hold.py` | `dagger_run.py` | `assets/animations/runs/*.glb` |
+| Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Runs with a dagger in each hand, after `weapon_hold.py` and `side_run.py` | `dagger_run.py` | `assets/animations/runs/*.glb` |
 
 ### After a kit is installed
 

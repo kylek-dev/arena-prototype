@@ -58,6 +58,7 @@ mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod waist;
 mod water;
 mod weapon_glow;
 mod weapon_hold;
@@ -612,6 +613,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 // shoulders follow the arms and the face takes its expression.
                 (
                     weapon_hold::close,
+                    (waist::find, waist::turn).chain(),
                     (shoulders::find, shoulders::follow).chain(),
                     (face::find, face::express).chain(),
                 )

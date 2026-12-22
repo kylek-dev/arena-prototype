@@ -1,5 +1,5 @@
 //! Authored character clips driven by presentation samples; never writes rules.
-use std::time::Duration;
+use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
 use bevy::prelude::*;
@@ -10,6 +10,7 @@ use crate::{
     spell_vfx::registry::{ClipName, Registry},
     stances::{Body, Stance, Standing},
     swing_clip::{self, SwingClip, Swinging},
+    waist::Bearing,
 };
 
 /// Indices are fixed by scripts/prepare_character.py, not source export order.
@@ -48,6 +49,8 @@ pub(crate) enum Clip {
     // The gaits with a dagger in each hand, blades kept steady (ADR 0172).
     DaggerRunForward,
     DaggerRunBackward,
+    DaggerRunLeft,
+    DaggerRunRight,
     // How a fighter with a dagger in each hand stands and the moves between
     // (`stances`), those that go over a gait again from the waist up.
     DaggerAway,
@@ -73,7 +76,7 @@ impl Clip {
     pub const PERFORM_COUNT: usize = 18;
     /// Where the stances begin.
     pub const STANCES: usize = Self::DaggerAway as usize;
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 39] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -100,6 +103,8 @@ impl Clip {
         Self::SlashLeftUpper,
         Self::DaggerRunForward,
         Self::DaggerRunBackward,
+        Self::DaggerRunLeft,
+        Self::DaggerRunRight,
         Self::DaggerAway,
         Self::DaggerOut,
         Self::DaggerReady,
@@ -123,6 +128,8 @@ impl Clip {
                 | Self::Right
                 | Self::DaggerRunForward
                 | Self::DaggerRunBackward
+                | Self::DaggerRunLeft
+                | Self::DaggerRunRight
                 | Self::DaggerAway
                 | Self::DaggerOut
                 | Self::DaggerReady
@@ -191,6 +198,13 @@ const LANDING_SECONDS: f32 = 0.80;
 /// is kept, so jitter near the boundary cannot alternate clips every frame.
 const STRAFE_ENTER: f32 = 0.45;
 const STRAFE_EXIT: f32 = 0.35;
+/// The same going back, for a body whose hips turn the way it goes
+/// (`waist`): it runs backwards at a slant, and to the side only within
+/// about 27 degrees of it (34 to leave).
+const STRAFE_BACK_ENTER: f32 = 2.0;
+const STRAFE_BACK_EXIT: f32 = 1.5;
+/// The furthest the legs run round to a side (radians).
+const FURTHEST: f32 = 1.85;
 
 #[derive(Component)]
 pub(crate) struct Controller {
@@ -222,6 +236,8 @@ pub(crate) struct Controller {
     was_airborne: bool,
     takeoff: bool,
     land_remaining: f32,
+    /// Which way the legs run, between the clips' ways (`waist`).
+    bearing: Bearing,
 }
 
 struct Sample {
@@ -278,11 +294,53 @@ impl Playback {
     }
 }
 
-fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
+/// Whether `clip` is a way of going, or standing.
+pub(crate) fn gait(clip: Clip) -> bool {
+    matches!(
+        clip,
+        Clip::Idle | Clip::Forward | Clip::Backward | Clip::Left | Clip::Right
+    )
+}
+
+/// How long the hips of a kit whose strafe is a run to the side (ADR 0173)
+/// take to turn into one or out of it (ms): they go 70 degrees, and twice
+/// that from one side to the other. Off the ground there is less time.
+fn turn_ms(from: Option<Clip>, to: Clip) -> Option<u64> {
+    let aside = |clip| matches!(clip, Clip::Left | Clip::Right);
+    let from = from?;
+    if aside(from) && matches!(to, Clip::JumpStart | Clip::Jump) {
+        Some(130)
+    } else if aside(from) && aside(to) {
+        Some(280)
+    } else if (aside(from) && gait(to)) || (aside(to) && (gait(from) || from == Clip::JumpLand)) {
+        Some(220)
+    } else {
+        None
+    }
+}
+
+/// Where the legs of `clip` run for a body going at `velocity` (radians to
+/// its left of ahead; a run backwards counts from behind).
+fn bearing(clip: Clip, velocity: Vec2) -> f32 {
+    let way = match clip {
+        Clip::Forward | Clip::Left | Clip::Right => (-velocity.x).atan2(-velocity.y),
+        Clip::Backward => velocity.x.atan2(velocity.y),
+        _ => 0.0,
+    };
+    way.clamp(-FURTHEST, FURTHEST)
+}
+
+/// The gait for `velocity`; `turns`: the hips turn the way the body goes.
+fn locomotion(velocity: Vec2, previous: Option<Clip>, turns: bool) -> Clip {
     let (along, across) = (velocity.y.abs(), velocity.x.abs());
+    let (enter, exit) = if turns && velocity.y > 0.0 {
+        (STRAFE_BACK_ENTER, STRAFE_BACK_EXIT)
+    } else {
+        (STRAFE_ENTER, STRAFE_EXIT)
+    };
     let longitudinal = match previous {
-        Some(Clip::Left | Clip::Right) => across < along * STRAFE_EXIT,
-        _ => across <= along * STRAFE_ENTER,
+        Some(Clip::Left | Clip::Right) => across < along * exit,
+        _ => across <= along * enter,
     };
     if velocity.length() < 0.08 {
         Clip::Idle
@@ -338,6 +396,57 @@ impl Controller {
         self.actor
     }
 
+    /// How much of the upper body a move over the gait has.
+    pub(crate) fn over_gait(&self) -> f32 {
+        self.layer.share()
+    }
+
+    /// The way the legs run (radians to its left of ahead).
+    pub(crate) fn bearing(&self) -> f32 {
+        self.bearing.get()
+    }
+
+    /// The way the clips `player` blends run by themselves, as
+    /// [`Controller::bearing`] counts: the moves over a gait have no legs.
+    pub(crate) fn clips_bearing(&self, player: &AnimationPlayer) -> f32 {
+        let (mut turn, mut all) = (0.0, 0.0);
+        for (node, active) in player.playing_animations() {
+            if self.layer.has(*node) {
+                continue;
+            }
+            let of = |clips: [Clip; 2]| {
+                let mut nodes = clips.iter().map(|clip| self.nodes.get(*clip as usize));
+                nodes.any(|found| found == Some(node))
+            };
+            let way = if of([Clip::Left, Clip::DaggerRunLeft]) {
+                FRAC_PI_2
+            } else if of([Clip::Right, Clip::DaggerRunRight]) {
+                -FRAC_PI_2
+            } else {
+                0.0
+            };
+            turn += active.weight() * way;
+            all += active.weight();
+        }
+        if all > 0.0 { turn / all } else { 0.0 }
+    }
+
+    /// A body of a kit with every clip, its legs running to `bearing` and a
+    /// move having `over` of its upper body.
+    #[cfg(test)]
+    pub(crate) fn running(bearing: f32, over: f32) -> Self {
+        let nodes = (1..=Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+        let mut body = Self::new_for(0, crate::character::QUATERNIUS_FEMALE.timing, nodes);
+        body.bearing.set(bearing);
+        body.layer = swing_clip::Layer::with_share(AnimationNodeIndex::new(99), over);
+        body
+    }
+
+    #[cfg(test)]
+    pub(crate) fn node(&self, clip: Clip) -> AnimationNodeIndex {
+        self.nodes[clip as usize]
+    }
+
     /// The clip last played, for the `?debug` state.
     pub(crate) fn clip(&self) -> Option<Clip> {
         self.current
@@ -370,6 +479,7 @@ impl Controller {
             was_airborne: false,
             takeoff: false,
             land_remaining: 0.0,
+            bearing: Bearing::default(),
         }
     }
 
@@ -392,7 +502,7 @@ impl Controller {
     }
 
     /// Whether it carries the stances and the pair of cuts as well.
-    fn stands(&self) -> bool {
+    pub(crate) fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()
     }
 
@@ -498,7 +608,7 @@ impl Controller {
             (self.land_remaining - played).max(0.0)
         };
         self.was_airborne = airborne;
-        let moving = locomotion(velocity, self.locomotion);
+        let moving = locomotion(velocity, self.locomotion, self.stands());
         if moving != Clip::Idle {
             // The planted landing recovery cannot carry a moving body: running
             // out of a landing (or starting to move during recovery) goes
@@ -641,6 +751,12 @@ impl Controller {
             playback.speed = (velocity.length() / 2.4).clamp(0.65, 2.0);
             playback.seek = None;
         }
+        let way = bearing(playback.clip, velocity);
+        if reset {
+            self.bearing.set(way);
+        } else {
+            self.bearing.follow(way, played);
+        }
         playback
     }
 }
@@ -760,6 +876,7 @@ pub(crate) fn animate(
             over = over.or(standing.layer());
             shown = passing.map_or(stance.clip(shown, standing.posture()), |(clip, _)| clip);
         }
+        let turns_aside = controller.stands();
         let Some(&index) = nodes.get(shown as usize) else {
             continue;
         };
@@ -795,6 +912,10 @@ pub(crate) fn animate(
                 index,
                 if playback.reset {
                     Duration::ZERO
+                } else if let Some(turn) =
+                    turn_ms(controller.current, playback.clip).filter(|_| turns_aside)
+                {
+                    Duration::from_millis(turn)
                 } else if matches!(playback.clip, Clip::JumpStart | Clip::Jump | Clip::JumpLand) {
                     Duration::from_millis(45)
                 } else {
@@ -1729,6 +1850,52 @@ mod tests {
             let body = app.world().get::<Controller>(player).unwrap();
             assert_eq!(body.hands(), Some([true; 2]));
         }
+    }
+
+    /// The user's report of 2026-12-22: between ahead and the side the legs
+    /// ran straight to the side, and she slid.
+    #[test]
+    fn the_legs_run_the_way_the_body_goes_whatever_clip_is_on() {
+        let left_of_ahead = |degrees: f32| {
+            let (left, ahead) = degrees.to_radians().sin_cos();
+            Vec2::new(-left, -ahead) * 6.0
+        };
+        for (went, clip, legs) in [
+            (0.0, Clip::Forward, 0.0),
+            (20.0, Clip::Forward, 20.0),
+            (45.0, Clip::Left, 45.0),
+            (-45.0, Clip::Right, -45.0),
+            (90.0, Clip::Left, 90.0),
+            (-90.0, Clip::Right, -90.0),
+            (105.0, Clip::Left, 105.0),
+            // Backwards at a slant: the legs point away from where she goes.
+            (135.0, Clip::Backward, -45.0),
+            (-135.0, Clip::Backward, 45.0),
+            (180.0, Clip::Backward, 0.0),
+        ] {
+            let velocity = left_of_ahead(went);
+            let found = locomotion(velocity, Some(Clip::Idle), true);
+            assert_eq!(found, clip, "{went}");
+            let way = bearing(found, velocity).to_degrees();
+            assert!((way - legs).abs() < 0.01, "{went}: {way}");
+        }
+        // A kit whose strafe is a shuffle slants to the side either way.
+        let back = locomotion(left_of_ahead(135.0), Some(Clip::Idle), false);
+        assert_eq!(back, Clip::Left);
+        assert_eq!(bearing(Clip::JumpStart, left_of_ahead(90.0)), 0.0);
+    }
+
+    #[test]
+    fn hips_that_turn_far_take_longer_to_blend() {
+        use Clip::*;
+        assert_eq!(turn_ms(Some(Forward), Left), Some(220));
+        assert_eq!(turn_ms(Some(Right), Idle), Some(220));
+        assert_eq!(turn_ms(Some(Left), Right), Some(280));
+        assert_eq!(turn_ms(Some(Left), JumpStart), Some(130));
+        for (from, to) in [(Forward, Backward), (Idle, Forward), (Left, Cast)] {
+            assert_eq!(turn_ms(Some(from), to), None);
+        }
+        assert_eq!(turn_ms(None, Left), None);
     }
 
     #[test]

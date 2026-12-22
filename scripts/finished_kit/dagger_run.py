@@ -1,4 +1,4 @@
-"""The run and the run backwards with a dagger in each hand, as clips for the game (ADR 0172).
+"""The runs with a dagger in each hand, forward, backward and to the sides, as clips for the game (ADRs 0172, 0173).
 
     python dagger_run.py [--check]
 
@@ -9,7 +9,7 @@ to it. The forearm takes the roll, the wrist bends no further than `WRIST`. Legs
 
 The user accepted the forward run in Blender on 2026-12-22. Writes assets/animations/runs/<kit id>.glb, which the web
 build adds to the kit (scripts/character_kits.py). The clips leave out the turn the game gives a hand round its weapon
-(assets/data/weapon_holds.toml, `weapon_hold.rs`): run this again after weapon_hold.py."""
+(assets/data/weapon_holds.toml, `weapon_hold.rs`): run this again after weapon_hold.py and side_run.py."""
 import os
 import sys
 import tomllib
@@ -26,7 +26,11 @@ sys.modules.setdefault('mathutils', types.SimpleNamespace(Matrix=None, Vector=No
 import cast_clips as cast  # noqa: E402
 from gltfkit import accessor  # noqa: E402
 
-GAITS = {'Dagger_Run_Forward': 'Move_Forward', 'Dagger_Run_Backward': 'Move_Backward'}
+# Each clip's gait, how far the blades turn to her left with her chest (degrees), and how far the hands are carried from
+# where the gait has them: a strafe's hips turn under the pommels.
+SIDE = (.05, .03, .08)
+GAITS = {'Dagger_Run_Forward': ('Move_Forward', 0, (0, 0, 0)), 'Dagger_Run_Backward': ('Move_Backward', 0, (0, 0, 0)),
+         'Dagger_Run_Left': ('Strafe_Left', 30, SIDE), 'Dagger_Run_Right': ('Strafe_Right', -30, SIDE)}
 WEAPON, FPS = 'moonlit-voidblade', 30
 PUMP, FOLLOW, ELEVATION, OUTWARD, WRIST = .66, .30, 48, 12, 30
 
@@ -155,9 +159,13 @@ def main(check):
     with open(os.path.join(cast.ROOT, 'assets/data/weapon_holds.toml'), 'rb') as f:
         holds = tomllib.load(f)[WEAPON][kit.id]
     clips = {}
-    for name, gait in GAITS.items():
+    for name, (gait, turn, away) in GAITS.items():
         world = poses(kit, gait)
-        loop, most = carried(kit, world[:-1], holds)
+        ahead, back = np.eye(4), np.eye(4)
+        back[:3, :3] = Rotation.from_euler('y', turn, degrees=True).as_matrix()
+        ahead[:3, :3] = back[:3, :3].T
+        loop, most = carried(kit, [{i: ahead @ m for i, m in w.items()} for w in world[:-1]], holds, away)
+        loop = [{i: back @ m for i, m in w.items()} for w in loop]
         clips[name] = np.arange(len(world)) / FPS, [*loop, loop[0]]
         print(f'{name}: {len(loop)} frames;', '; '.join(
             f'{s} blade {swing(kit, world, holds, s):.0f} -> {swing(kit, loop, holds, s):.0f} degrees off its mean, '

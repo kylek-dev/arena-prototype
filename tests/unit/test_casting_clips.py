@@ -220,12 +220,12 @@ class CastingClips(unittest.TestCase):
 
     def test_a_run_with_daggers_keeps_the_gaits_legs_and_step_and_closes(self):
         self.assertEqual([p.stem for p in sorted((ROOT / k.RUNS).glob('*.glb'))], self.stances())
-        gaits = dict(zip(k.RUN_CLIPS, ('Move_Forward', 'Move_Backward')))
+        gaits = dict(zip(k.RUN_CLIPS, ('Move_Forward', 'Move_Backward', 'Strafe_Left', 'Strafe_Right')))
         arms = tuple(f'{joint}_{s}' for s in 'lr' for joint in (
             'upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'))
         for kit in self.stances():
             path = ROOT / k.RUNS / f'{kit}.glb'
-            self.assertLess(path.stat().st_size, 80_000)
+            self.assertLess(path.stat().st_size, 120_000)
             document, buffers = q.read_asset(path)
             self.assertEqual(tuple(a['name'] for a in document['animations']), k.RUN_CLIPS)
             self.assertNotIn('meshes', document)

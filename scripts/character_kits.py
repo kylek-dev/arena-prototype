@@ -100,9 +100,9 @@ WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
 PAIRS = ROOT.parent / 'animations/pairs'
 PAIR_CLIPS = tuple(f'Dagger_{name}{part}' for name in ('Pair_Right', 'Pair_Left', 'Slash_Left')
                    for part in ('', '_Upper'))
-# The gaits with a dagger in each hand (ADR 0172, scripts/finished_kit/dagger_run.py): before the stances as well.
+# The gaits with a dagger in each hand (ADRs 0172 and 0173, scripts/finished_kit/dagger_run.py): before the stances as well.
 RUNS = ROOT.parent / 'animations/runs'
-RUN_CLIPS = ('Dagger_Run_Forward', 'Dagger_Run_Backward')
+RUN_CLIPS = ('Dagger_Run_Forward', 'Dagger_Run_Backward', 'Dagger_Run_Left', 'Dagger_Run_Right')
 # How a fighter with two daggers stands and the moves between (ADR 0143, scripts/blender/stance_clips.py), last.
 STANCES = ROOT.parent / 'animations/stances'
 STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
