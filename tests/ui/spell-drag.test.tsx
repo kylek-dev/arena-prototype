@@ -254,3 +254,72 @@ it("provides an explicit unlock for saved locked profiles without silently chang
   dropSpell();
   expect(preferences.get().profiles[0].config.bars[0].slots[4].ability).toBe("pulse");
 });
+
+/** A profile with rite `rite-hook` ("cast Pulse at focus") in slot 5. */
+function withRite() {
+  act(() =>
+    updateConfig((c) => ({
+      ...c,
+      rites: [{ id: "rite-hook", name: "Hook", text: "cast Pulse at focus" }],
+      bars: c.bars.map((bar, b) => ({
+        ...bar,
+        slots: bar.slots.map((slot, i) =>
+          b === 0 && i === 4 ? { id: slot.id, ability: null, rite: "rite-hook" } : slot,
+        ),
+      })),
+    })),
+  );
+}
+const slotElement = (index: number) =>
+  document.querySelector<HTMLElement>(
+    `[data-spell-drop-slot="${preferences.get().profiles[0].config.bars[0].slots[index].id}"]`,
+  )!;
+
+it("drags a rite between slots as the rite, swapping, and off onto the world", () => {
+  withRite();
+  hitTarget(slotElement(5));
+  press(slotElement(4));
+  moveSpell();
+  dropSpell();
+  let slots = preferences.get().profiles[0].config.bars[0].slots;
+  expect([slots[4].rite, slots[5].rite, slots[5].ability]).toEqual([undefined, "rite-hook", null]);
+  // Onto a spell: the two swap.
+  hitTarget(slotElement(0));
+  press(slotElement(5));
+  moveSpell();
+  dropSpell();
+  slots = preferences.get().profiles[0].config.bars[0].slots;
+  expect([slots[0].rite, slots[5].ability, slots[5].rite]).toEqual([
+    "rite-hook",
+    "pulse",
+    undefined,
+  ]);
+  // Onto the world: the rite leaves its slot, and stays saved.
+  hitTarget(canvas);
+  press(slotElement(0));
+  moveSpell();
+  dropSpell();
+  const config = preferences.get().profiles[0].config;
+  expect([config.bars[0].slots[0].rite, config.bars[0].slots[0].ability]).toEqual([
+    undefined,
+    null,
+  ]);
+  expect(config.rites.map((rite) => rite.id)).toEqual(["rite-hook"]);
+});
+
+it("Shift copies a rite, and locked assignments keep it in place", () => {
+  withRite();
+  hitTarget(slotElement(6));
+  press(slotElement(4), true);
+  moveSpell();
+  dropSpell();
+  let slots = preferences.get().profiles[0].config.bars[0].slots;
+  expect([slots[4].rite, slots[6].rite]).toEqual(["rite-hook", "rite-hook"]);
+  act(() => updateConfig((c) => ({ ...c, assignmentsLocked: true })));
+  hitTarget(slotElement(7));
+  press(slotElement(4));
+  moveSpell();
+  dropSpell();
+  slots = preferences.get().profiles[0].config.bars[0].slots;
+  expect([slots[4].rite, slots[7].rite]).toEqual(["rite-hook", undefined]);
+});

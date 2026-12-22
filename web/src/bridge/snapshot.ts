@@ -64,8 +64,10 @@ export type Snapshot = {
   tick: number;
   frames: number;
   /** `buffered`: the spell the cast buffer holds until the GCD or the
-   * current cast ends (ADR 0058); `null` when none. */
-  player: Entity & { x: number; z: number; buffered?: SpellKey | null };
+   * current cast ends (ADR 0058); `null` when none. `inCombat`: whether
+   * the rules hold the player in combat (ADR 0112), for rites' `combat`
+   * conditions; absent from older engines. */
+  player: Entity & { x: number; z: number; buffered?: SpellKey | null; inCombat?: boolean };
   target: Entity & { x: number; z: number };
   selected: boolean;
   selectedPlayer?: boolean;
@@ -647,6 +649,8 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
     spellCooldownEdgesDiffer(previous.spells, next.spells) ||
     combatEdgesDiffer(previous.player, next.player) ||
+    // Entering or leaving combat changes which rite line a press takes.
+    next.player.inCombat !== previous.player.inCombat ||
     combatEdgesDiffer(previous.target, next.target)
   ) {
     return true;
@@ -1057,6 +1061,9 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
+  const inCombat: unknown = (r.player as { inCombat?: unknown }).inCombat;
+  if (inCombat !== undefined && typeof inCombat !== "boolean")
+    throw new Error("Invalid player combat state");
   const targetCombat = validateCombatFields(r.target, targetLimits.maxResource, targetLimits.kinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);

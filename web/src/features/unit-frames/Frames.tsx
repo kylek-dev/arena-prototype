@@ -101,8 +101,11 @@ function TaggedFrame({
         e.preventDefault();
         // Arena (enemy) frames focus, Shift opening their menu (with their
         // class guide, ADR 0124); the others open the unit menu.
-        if (role === "opponent" && !e.shiftKey) interactUnit(tag, "focus");
-        else
+        // A right-click on the one already focused clears it.
+        if (role === "opponent" && !e.shiftKey) {
+          if (unit && focus.get() === unit.id) focus.set(null);
+          else interactUnit(tag, "focus");
+        } else
           openUnitMenu({
             tag,
             unitId: unit?.id ?? "",

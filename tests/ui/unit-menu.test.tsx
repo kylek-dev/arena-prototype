@@ -237,6 +237,16 @@ it("leaves the keys with the game under real clicks; Escape closes only the menu
     expect(focus.get()).toBe(teamSnapshot(3).roster?.[2].id);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(canvas);
+    // Right-clicking the focus frame offers to clear the focus instead.
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: document.querySelector<HTMLElement>('[data-unit-tag="Focus"]')!,
+    });
+    await act(async () => {});
+    expect(screen.queryByRole("menuitem", { name: "Focus" })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Clear focus" }));
+    await act(async () => {});
+    expect(focus.get()).toBeNull();
   } finally {
     router.dispose();
   }
