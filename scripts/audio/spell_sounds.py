@@ -13,7 +13,8 @@ A plan's `[swing.hit]` is the class's weapon connecting (its auto attack, ADR
 0099), named `<class>_swing` here: its three versions are variations of one
 sound, and the game takes turns with every one `choose` finds whole
 (`CLASS_swing=13` takes versions 1 and 3). A weapon is a real thing hitting
-another, so its prompts get the style of a recording, not of a spell.
+another, so its prompts get the style of a recording, not of a spell. A spell's
+part with `physical = true` (a stab, a cut, a blow) gets one too.
 
 CLASS names the plan `scripts/audio/plans/CLASS.toml` (prompts, weights and
 the class's credit budget; the spell-sounds skill says how to write one).
@@ -63,21 +64,21 @@ CREDITS_A_SECOND = 13
 MOST_TEXT = 450
 VERSIONS = (1, 2, 3)
 FPS = 30
-# Added to every prompt. With it nine spells in nine had a version the user
-# took; with literal glass, stone and fire thirteen in twenty-two.
-MAGIC = (' Dark fantasy magic spell sound design, otherworldly, smooth and deep, soft edges, mostly '
-         'low and middle frequencies, gentle and airy. No harsh highs, no crackle, no grit, no debris, '
-         'no metal, no bell, no chime, no voice, no music.')
+# Added to a spell's prompt: the wording behind Repulse Seam and the shadow
+# spells the user picked (ADR 0135, amended 2026-12-19: magic keeps a real layer).
+MAGIC = (' Dark fantasy spell, half magic and half real material, punchy immediate attack, cinematic, dry, '
+         'close. Not metallic, no clang, no bell, no ringing, no music, no voice.')
+# The same for a part that swells (SOFT) and must not start with a blow.
+SWELL = (' Dark fantasy spell gathering, half magic and half real material, grows without a break to its '
+         'height at the very end, dry, close. No blow, no metal, no bell, no ringing, no music, no voice.')
+# A part marked `physical = true`: an ability done with a blade or a body.
+# Short steel is wanted there, a long ring is not.
+PHYSICAL = (' Realistic recorded foley, one single event, close and dry, starts immediately at full force. '
+            'No long metallic ringing, no voice, no music, no echo.')
 # A weapon hit's, in its place: the user turned a magical one down as "not real
 # enough" and took this one at once (2026-12-18).
 REAL = (' Realistic recorded foley, close and dry, one single hit that starts immediately. '
         'No music, no voice, no ringing metal clang, no room echo.')
-# Every part's three prompts are one style each, in this order: 1 soft low
-# breath and air, 2 a warm hum that blooms and bends, 3 a reversed or
-# underwater swell. The user took the hum in six spells of nine, so it starts
-# ahead by this much; with it the choice was theirs in seven of the nine
-# (the score alone: five; guessing: three).
-AHEAD = {2: 0.5}
 # Why a take is made again, and what its prompt then says too.
 REASONS = {
     'again': '',
@@ -150,6 +151,8 @@ class Plan:
                     found.append(f'{where}: weight is one of {", ".join(WEIGHTS)}')
                 if not 0.5 <= part.get('seconds', 0) <= 6:
                     found.append(f'{where}: seconds 0.5 to 6')
+                if not isinstance(part.get('physical', False), bool):
+                    found.append(f'{where}: physical is true or false')
                 if cue == 'charge' and part.get('seconds', 0) * 1000 < self.kit[spell].get('cast_time_ms', 0):
                     found.append(f'{where}: shorter than the cast')
             if not self.parts(spell):
@@ -197,11 +200,19 @@ def load(path):
     return np.repeat(x, 2, axis=1) if x.shape[1] == 1 else x
 
 
+def style(plan, spell, cue):
+    if spell == plan.swing:
+        return REAL
+    if plan.spells[spell][cue].get('physical'):
+        return PHYSICAL
+    return SWELL if cue in SOFT else MAGIC
+
+
 def prompt(plan, spell, cue, version):
     part = plan.spells[spell][cue]
     again = plan.state()['retakes'].get(f'{stem(spell)}/{cue}-{version}', [])
     return part['prompts'][version - 1].strip() + (
-        ''.join(REASONS[r] for r in again) + (REAL if spell == plan.swing else MAGIC))
+        ''.join(REASONS[r] for r in again) + style(plan, spell, cue))
 
 
 def api_key():
@@ -320,16 +331,17 @@ def choose(plan, orders, by='user'):
                 rows[version].append((cue, judge.score(taste.measure(x)), taste.faults(x, cue in SOFT)))
         means = {v: float(np.mean([score for _, score, _ in row])) for v, row in rows.items()}
         whole = [v for v, row in rows.items() if not any(wrong for _, _, wrong in row)]
+        # The score was learned from spells and knows nothing of a real blow.
+        real = spell == plan.swing or any(part.get('physical') for _, part in plan.parts(spell))
         turns = [int(v) for v in ordered[spell]] if spell in ordered else [max(
-            whole or rows, key=lambda v: means[v] + AHEAD.get(v, 0))]
+            whole or rows, key=means.get)]
         if spell == plan.swing and spell not in ordered:
             turns = whole or turns
         if not set(turns) <= set(rows) or not turns or len(turns) > 1 and spell != plan.swing:
             raise SystemExit(f'{spell}: versions are {VERSIONS}')
         best = turns[0]
-        # The score was learned from spells and knows nothing of a real blow;
-        # and one alone, every second, is a machine.
-        good = all(v in whole and (spell == plan.swing or means[v] >= taste.FLOOR) for v in turns)
+        # A weapon with one sound alone, every second, is a machine.
+        good = all(v in whole and (real or means[v] >= taste.FLOOR) for v in turns)
         good = good and (spell != plan.swing or len(turns) > 1)
         if spell in ordered and by == 'agent' and not good:
             raise SystemExit(f'{spell}: version {best} is not among the well measured; only the user may pick it')

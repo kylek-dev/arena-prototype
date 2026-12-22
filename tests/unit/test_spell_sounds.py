@@ -163,6 +163,29 @@ class SpellSounds(unittest.TestCase):
         loud = [sound_taste.loudness(sounds[v] * made[f'riftcaller-swing/hit-{v}']['level']) for v in (1, 2)]
         self.assertAlmostEqual(*loud, delta=0.1)
 
+    def test_each_part_is_asked_for_in_its_own_style(self):
+        part = self.plan.spells['unthread']['hit']
+        self.plan.spells['unthread'] |= {'charge': part, 'arrive': {**part, 'physical': True}}
+        ends = {cue: spell_sounds.prompt(self.plan, 'unthread', cue, 1).removeprefix('one')
+                for cue in ('hit', 'charge', 'arrive')}
+        self.assertEqual(ends, {'hit': spell_sounds.MAGIC, 'charge': spell_sounds.SWELL,
+                                'arrive': spell_sounds.PHYSICAL})
+        self.assertEqual(self.plan.wrong(), [])
+        self.plan.spells['unthread']['arrive']['physical'] = 'yes'
+        self.assertEqual(self.plan.wrong(), ['unthread.arrive: physical is true or false'])
+
+    def test_a_physical_part_is_not_held_to_the_spells_score(self):
+        for physical in (False, True):
+            self.plan.spells['unthread']['hit']['physical'] = physical
+            for version in spell_sounds.VERSIONS:
+                path = spell_sounds.take('unthread', 'hit', version)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            with mock.patch.object(spell_sounds, 'load', lambda _: tone(110)), \
+                    mock.patch.object(sound_taste, 'FLOOR', 99):
+                self.quiet(spell_sounds.choose, self.plan, [])
+            self.assertEqual(self.plan.state()['choices']['unthread']['good'], physical)
+
     def test_a_blend_lays_its_takes_strike_on_strike(self):
         for name, lead in (('early', 100), ('late', 400)):
             click = np.zeros((44100, 2))

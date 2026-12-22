@@ -1,6 +1,6 @@
 ---
 name: spell-sounds
-description: "Use when making, replacing or judging the sound effects of Pitborn's spells: one spell or a whole class, without the user choosing each take ('do the sounds for the Nightblade', 'this spell needs audio', 'the sound is too harsh/late/loud'). Covers the plan file, prompts in the approved magical style, generating with ElevenLabs under a credit budget, measuring and choosing takes, timing them to the spell's film, loudness, and entering them in the game. Not for music, voices or interface sounds."
+description: "Use when making, replacing or judging the sound effects of Pitborn's spells: one spell or a whole class, without the user choosing each take ('do the sounds for the Nightblade', 'this spell needs audio', 'the sound is too harsh/late/loud'). Covers the plan file, prompts in the approved styles, generating with ElevenLabs under a credit budget, measuring and choosing takes, timing them to the spell's film, loudness, and entering them in the game. Not for music, voices or interface sounds."
 ---
 
 # Spell sounds
@@ -35,13 +35,14 @@ Generate one spell first and read its measurements before paying for the class.
 budget = 2500          # the credits the user agreed to
 
 [spells.hiltfall.hit]
+physical = true        # a blade or a body; leave out for magic
 weight = "heavy"       # faint, small, medium, heavy, finisher
 seconds = 1.2
 frame = 16             # the film's frame it belongs to (a charge: where the cast ends)
 prompts = [
-  "…",                 # 1 soft low breath and air
-  "…",                 # 2 a warm hum that blooms and bends
-  "…",                 # 3 a reversed or underwater swell
+  "…",                 # three different ideas of the same moment
+  "…",
+  "…",
 ]
 ```
 
@@ -56,7 +57,7 @@ Parts are the cues of `sounds.toml`: `charge`, `release`, `flight`, `hit`, `afte
 
 ### Prompts
 
-The tool adds the approved style to each one (`MAGIC`: otherworldly, smooth, deep, soft edges, nothing harsh, metal, bell, voice or music). You write what happens, in the same order of three styles for every part.
+The tool adds the style (ADR 0135): `MAGIC` to a spell's part (half magic, half real material, punchy), `SWELL` to a `charge`, `aura_start` or `ground_open`, and `PHYSICAL` to a part marked `physical = true` (recorded foley; short steel allowed, no long ringing). Mark every stab, cut and blow physical. You write what happens, as three different ideas for the part.
 
 - Never ask for a clang: "I do NOT like the loud clang".
 - Say its shape in time: "one soft deep bloom, immediate, gone in half a second".
@@ -66,7 +67,7 @@ Accepted ones to learn from: `prompts.json` in each spell's folder under `~/dev/
 
 ### Choosing, and how far to trust it
 
-`sound_taste.py` holds ten measurements of the 168 takes the user judged, and their verdicts. Tested on spells it had not seen: a take they picked outscores one they rejected 85 times in 100; of three versions it names their pick 12 times in 22 (guessing: 7), and with the small preference for the hum 7 times in 9 on magical rounds. So trust it to turn away a bad batch, less to find the best of three good ones. Nine rounds is little evidence.
+`sound_taste.py` holds ten measurements of the 168 takes the user judged, and their verdicts. Tested on spells it had not seen: a take they picked outscores one they rejected 85 times in 100; of three versions it names their pick 12 times in 22 (guessing: 7), and with the small preference for the hum 7 times in 9 on magical rounds. So trust it to turn away a bad batch, less to find the best of three good ones. Nine rounds is little evidence, and all of it is from the older, softer style: for sounds with a real layer trust it less, and for physical parts the tool does not hold it against them.
 
 - `*` marks the choice. "retake or write new prompts for" lists spells whose best version is broken or under the floor.
 - Faults: `silent`, `clips`, `late` (the attack comes after the blow is seen), `tick`, `cut`, `rings` (a pitch stands out: the clang), `thin` (only bass: small speakers drop it).
