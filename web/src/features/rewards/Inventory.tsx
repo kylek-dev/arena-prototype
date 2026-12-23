@@ -111,9 +111,7 @@ export function Inventory() {
             // The tooltip sits inside the trigger, as in the Play window.
             <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
               <Hint text={entry.hint} className="kit-tooltip">
-                <span className="kit-tab-label" data-tab-icon={entry.id}>
-                  {entry.label}
-                </span>
+                <span className="kit-tab-label">{entry.label}</span>
               </Hint>
             </Tabs.Trigger>
           ))}

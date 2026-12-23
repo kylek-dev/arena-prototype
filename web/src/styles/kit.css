@@ -168,14 +168,12 @@
 }
 
 /* Tabs on a window's top edge. The window is `kit-tabbed`: its ground moves
-   to a layer of its own, so that the closed tabs, children of the window,
-   can stand behind it and take its shadow, while the open one lies over its
-   frame, held by a gold stone. Their widths follow their names. */
+   to a layer of its own, so that the tabs, children of the window, can stand
+   behind it and take its shadow. The open one is lit, and marked by a gold
+   stone that lies over the window's edge. */
 .overlay-theme .kit-tabbed {
-  --kit-tab-height: calc(32px * var(--ui-scale, 1));
+  --kit-tab-height: calc(33px * var(--ui-scale, 1));
   --kit-tab-behind: 18px;
-  /* How far the open one reaches over the window's frame. */
-  --kit-tab-over: 5px;
   background: none;
   box-shadow: none;
 }
@@ -194,7 +192,8 @@
     0 12px 32px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
   pointer-events: none;
 }
-/* The row itself takes no layer, so that each tab takes its own. */
+/* Neither the row nor a tab takes a layer: a tab's plate is behind the
+   window, its name and its stone in front. */
 .overlay-theme .kit-tabs {
   position: absolute;
   bottom: calc(100% - var(--kit-tab-behind));
@@ -203,39 +202,40 @@
   align-items: flex-end;
   justify-content: center;
   gap: calc(6px * var(--ui-scale, 1));
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 18px);
+  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 14px);
   box-shadow: none;
-  /* It lies over the closed tabs, so it must let the pointer through. */
+  /* It reaches over the window's edge: the pointer goes through. */
   pointer-events: none;
 }
 .overlay-theme .kit-tab {
   --kit-tab-face: var(--kit-tab-inactive);
+  --kit-tab-light: linear-gradient(
+    color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
+    color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
+  );
   --kit-shade: 45%;
   position: relative;
-  z-index: -3;
   flex: none;
   pointer-events: auto;
   box-sizing: border-box;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind));
-  padding: 0 calc(3px * var(--ui-scale, 1)) var(--kit-tab-behind);
+  height: var(--kit-tab-height);
+  margin-bottom: var(--kit-tab-behind);
+  padding: 0 calc(13px * var(--ui-scale, 1)) calc(3px * var(--ui-scale, 1));
   color: var(--pal-obsidian-11);
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
-      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
-    ),
-    var(--kit-panel) 0 0 / var(--kit-panel-size),
-    var(--pal-obsidian-3);
+  background: none;
 }
 .overlay-theme .kit-tab::before {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: auto;
+  inset: 0 0 calc(-1 * var(--kit-tab-behind));
+  z-index: -3;
   width: auto;
   height: auto;
   box-sizing: border-box;
-  background: none;
+  background:
+    var(--kit-tab-light),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-3);
   border: 1px solid transparent;
   border-image:
     var(--kit-tab-face) var(--kit-tab-inactive-slice) / var(--kit-tab-inactive-width) stretch;
@@ -245,69 +245,39 @@
   --kit-shade: 10%;
   color: var(--pal-obsidian-12);
 }
-/* The open one stands higher, over the frame: lit from below. */
 .overlay-theme .kit-tab[data-state="active"] {
   --kit-tab-face: var(--kit-tab-active);
-  z-index: 2;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-over) + 5px);
-  margin-bottom: calc(var(--kit-tab-behind) - var(--kit-tab-over));
-  padding-bottom: 3px;
+  --kit-tab-light: radial-gradient(
+    ellipse 75% 100% at 50% 75%,
+    color-mix(in srgb, var(--pal-gold-4) 60%, transparent),
+    color-mix(in srgb, var(--pal-gold-4) 18%, transparent) 60%,
+    transparent
+  );
   color: var(--pal-gold-5);
-  background:
-    radial-gradient(
-      ellipse 75% 100% at 50% 100%,
-      color-mix(in srgb, var(--pal-gold-4) 62%, transparent),
-      color-mix(in srgb, var(--pal-gold-4) 16%, transparent) 60%,
-      transparent
-    ),
-    var(--kit-panel) 0 0 / var(--kit-panel-size),
-    var(--pal-obsidian-3);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--pal-gold-4) 40%, transparent);
+}
+.overlay-theme .kit-tab[data-state="active"]::before {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--pal-gold-4) 40%, transparent);
 }
 .overlay-theme .kit-tab[data-state="active"]::after {
   content: "";
   position: absolute;
-  inset: -7px 0 -15px;
-  background:
-    var(--kit-tab-stone-top) 50% 0 / var(--kit-tab-stone-top-size) no-repeat,
-    var(--kit-tab-stone) 50% 100% / var(--kit-tab-stone-size) no-repeat;
+  inset: auto 0 -18px;
+  height: 24px;
+  background: var(--kit-tab-stone) 50% 50% / var(--kit-tab-stone-size) no-repeat;
   filter: drop-shadow(0 1px 2px var(--pal-obsidian-1));
   pointer-events: none;
 }
 .kit-tab-label {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(3px * var(--ui-scale, 1));
   font-family: var(--font-display);
-  font-size: calc(var(--kit-tab-font, 12px) * var(--ui-scale, 1));
+  font-size: calc(var(--kit-tab-font, 13px) * var(--ui-scale, 1));
 }
-.kit-tab-label::before {
-  content: "";
-  width: calc(15px * var(--ui-scale, 1));
-  height: calc(15px * var(--ui-scale, 1));
-  background: var(--kit-tab-icon) center / contain no-repeat;
-  filter: saturate(0.55) brightness(0.8);
-}
-.kit-tab:is(:hover, [data-state="active"]) .kit-tab-label::before {
-  filter: none;
-}
-.kit-tab-label[data-tab-icon="bags"] {
-  --kit-tab-icon: var(--kit-tab-icon-bags);
-}
-.kit-tab-label[data-tab-icon="infusions"] {
-  --kit-tab-icon: var(--kit-tab-icon-infusions);
-}
-.kit-tab-label[data-tab-icon="forge"] {
-  --kit-tab-icon: var(--kit-tab-icon-forge);
-}
-.kit-tab-label[data-tab-icon="titles"] {
-  --kit-tab-icon: var(--kit-tab-icon-titles);
-}
-.kit-tab-label[data-tab-icon="collection"] {
-  --kit-tab-icon: var(--kit-tab-icon-collection);
+/* Radix sizes a tab by a hidden copy of its name in another weight and
+   spacing; here the name itself gives the width. */
+.kit-tab .rt-BaseTabListTriggerInnerHidden {
+  display: none;
 }
 .kit-tabs.kit-tabs .kit-tab[data-state] .rt-BaseTabListTriggerInner {
-  z-index: 1;
+  position: static;
   padding: 0;
   letter-spacing: 0;
   color: inherit;

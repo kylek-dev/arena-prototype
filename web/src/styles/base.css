@@ -27,7 +27,7 @@
   --font-text: "Alegreya Sans", sans-serif;
   --font-display: "Cinzel Variable", serif;
   /* All capitals, so wide: the tabs stay in the window. */
-  --kit-tab-font: 9.5px;
+  --kit-tab-font: 10.5px;
 }
 [data-font="metamorphous"] {
   --font-text: "Spectral", serif;
