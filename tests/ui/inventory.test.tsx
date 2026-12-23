@@ -413,3 +413,26 @@ it("searches a tab: the bags dim what does not match, the lists leave it out", (
   search("infusions", "ember");
   expect(infusions()).toContain("Ember Temper");
 });
+
+it("keeps the rows as they are while the door answers, and sends one choice at a time", async () => {
+  let answer = (_: Response) => {};
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+  inventoryTab.set("titles");
+  view();
+  const rows = () =>
+    within(screen.getByRole("list", { name: "All titles" })).getAllByRole<HTMLButtonElement>(
+      "button",
+    );
+  const enabled = () => rows().map((row) => !row.disabled);
+  const before = enabled();
+  fetched.mockClear();
+  const other = rows().find((row) => !row.disabled && row.ariaPressed !== "true")!;
+  fireEvent.click(other);
+  expect(enabled()).toEqual(before);
+  fireEvent.click(other);
+  expect(fetched).toHaveBeenCalledTimes(1);
+  await act(async () => answer(new Response(null, { status: 500 })));
+  expect(enabled()).toEqual(before);
+});

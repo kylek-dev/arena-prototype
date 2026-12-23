@@ -20,6 +20,8 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
   const worn = titles.find((title) => title.owned && title.id === read.equippedTitle) ?? null;
   const found = titles.filter((title) => itemMatches(query, title));
   const busy = state.busy !== null;
+  // The rows stay enabled while the door answers, or all of them would flash;
+  // `equipTitle` takes no second choice until then.
   return (
     <section className="titles" aria-label="Titles">
       <div className="title-preview kit-well">
@@ -40,7 +42,6 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
             className="title-choice kit-button kit-choice"
             aria-label={`None: ${name}`}
             aria-pressed={worn === null}
-            disabled={busy}
             onClick={() => void equipTitle(null)}
           >
             <span className="title-choice-name">None</span>
@@ -55,7 +56,7 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
               aria-pressed={worn?.id === title.id}
               aria-label={`${title.name}: ${titledName(name, title)}${title.owned ? "" : ", not owned"}`}
               data-owned={title.owned}
-              disabled={busy || !title.owned}
+              disabled={!title.owned}
               onClick={() => void equipTitle(title.id)}
             >
               <span className="title-choice-name">

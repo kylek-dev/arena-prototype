@@ -55,7 +55,7 @@ export function Forge({ read, query }: { read: Inventory; query: string }) {
                   variant="soft"
                   color="gray"
                   className="kit-button"
-                  disabled={row.state !== "ready" || state.busy !== null}
+                  disabled={row.state !== "ready" || busy}
                   title={row.short ? `${number.format(row.short)} Materials short` : undefined}
                   onClick={() => void craft(item.id)}
                 >

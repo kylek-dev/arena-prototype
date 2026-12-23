@@ -68,7 +68,7 @@ export function Infusions({ read, query }: { read: Inventory; query: string }) {
             className="choice-row kit-button kit-choice"
             aria-label="None"
             aria-pressed={worn === null}
-            disabled={!weapon || state.busy !== null}
+            disabled={!weapon}
             onClick={() => weapon && void wearGlow(weapon, null)}
           >
             <span className="choice-icon" aria-hidden="true" />
@@ -87,7 +87,7 @@ export function Infusions({ read, query }: { read: Inventory; query: string }) {
                 aria-label={glow.owned ? glow.name : `${glow.name}, not owned`}
                 aria-pressed={worn === glow.id}
                 data-owned={glow.owned}
-                disabled={!glow.owned || !weapon || state.busy !== null}
+                disabled={!glow.owned || !weapon}
                 onClick={() => weapon && void wearGlow(weapon, glow.id)}
               >
                 <span className="choice-icon">
