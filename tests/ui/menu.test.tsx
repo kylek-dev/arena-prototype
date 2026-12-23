@@ -9,6 +9,7 @@ import { chord } from "../../web/src/domain/bindings/model";
 import { pendingBinding } from "../../web/src/state/binding-capture";
 import { installInput } from "../../web/src/runtime/input-router";
 import { endDrag } from "../../web/src/runtime/spell-drag";
+import { everySpell } from "./spellbook-pages";
 import { snapshot } from "./fixtures";
 
 let router: ReturnType<typeof installInput>;
@@ -137,11 +138,9 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
   // It opens in the window dock at the left middle, like every window.
   expect(screen.getByRole("dialog", { name: "Spells" }).closest(".window-dock")).toBeTruthy();
   expect(screen.queryByRole("dialog", { name: "Spellbook" })).toBeNull();
-  const spells = screen.getByRole("group", { name: "Known spells" });
   // The kit, ADR 0064's fourteen effect test spells, ADR 0098's three
   // condition fixtures and the shared Break Free (ADR 0104).
-  expect(spells.querySelectorAll("button")).toHaveLength(22);
-  expect(spells.querySelector("small")).toBeNull();
+  expect(everySpell()).toHaveLength(22);
   fireEvent.keyDown(document.activeElement!, { code: "KeyW", key: "w" });
   expect(router.sample()[1]).toBe(-1);
   expect(

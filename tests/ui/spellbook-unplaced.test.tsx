@@ -1,13 +1,14 @@
 // The Spellbook marks the spells no action bar slot holds, directly or in a
 // rite, so the player sees what is left to place.
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { initial } from "../../web/src/domain/preferences/schema";
 import { Spellbook, UNPLACED_HINT } from "../../web/src/features/spellbook/Spellbook";
 import { persistence, preferences, updateConfig } from "../../web/src/state/config";
 import { engine } from "../../web/src/state/session";
 import { snapshot } from "./fixtures";
+import { findSpell } from "./spellbook-pages";
 
 /** The default profile with Pulse, Rift Bolt, Quell and Mend on one bar. */
 function kitOnly() {
@@ -20,7 +21,7 @@ function kitOnly() {
   return prefs;
 }
 
-const icon = (name: string) => screen.getByRole("button", { name: `${name} spell` });
+const icon = findSpell;
 
 beforeEach(() => {
   preferences.set(kitOnly());

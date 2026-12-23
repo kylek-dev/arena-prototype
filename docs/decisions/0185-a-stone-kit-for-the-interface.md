@@ -28,6 +28,17 @@ Windows wear a painted stone frame ([ADR 0059](0059-hud-art-and-combat-feedback.
 - **It fades at the top too**, over 12 px, since there is no line under the title.
 - **The character creator is a window of its own** and keeps its look.
 
+### The Spellbook (2026-12-23)
+
+The user: "it should be a two column spell list with an icon and the name next it, paged, not scrollable."
+
+- **An open book.** Two columns with a fold between them, read down the left and then the right: the icon in the kit's slot, the name beside it, and one quiet line at most, the key it is cast with or "Passive". The rest stays in the tooltip, which also names the key now. A spell on no action bar keeps its gold ring, without the glow.
+- **Pages, never a scrollbar.** `domain/spellbook.ts` works out, from the space the window has, how many whole rows fit and how large icons and text are, so the interface scale and other open windows are both followed: 18 spells a page at 100%, 14 at 60%, a whole class on one page at 160%. The last page keeps the same places.
+- **Turning.** The two buttons beside "Page 1 of 2", the mouse wheel (one page a notch, at most one in 250 ms, for touchpads), and Left, Right, Page Up and Page Down while the book has the keyboard focus. No turning while a spell is held for dragging. The place is kept while the window is open, also when a resize changes the page size; another class starts at the first page.
+- **The whole entry is the handle:** icon and name are one button to drag, point at or focus. It replaces the 64 px action slot of [ADR 0009](0009-pointer-spell-placement.md); the drag itself is the same.
+- **No headings.** The list has no groups, tabs or search today, so the pages know none.
+- **The spell tooltip in the kit's look** has no filled heading: the school is the line under it. Only the Spellbook uses it; the action bars' tooltips are unchanged.
+
 ## Consequences
 
 The kit adds 52 KB of pictures. Tabs are wider than before; every other control in the window keeps its box. The Inventory has no text field: `kit-field` is only on the sheet at `web/dev/ui-kit.html`.
@@ -40,4 +51,5 @@ The window frame is 360 px square (12 KB). The Inventory's scrolling part is 8 p
 - Secondary text on the lightest pixel of the panel stone is 5.9:1; the fills are darker. Disabled labels are about 3.5:1.
 - The frame on a small, a tall, a wide and an Inventory-sized window.
 - The Character window in headless Chromium at 1x and 2x on `web/dev/inventory.html?only-character` (with `&guest`, `&empty` and `&scale=`), at interface scales 60%, 100% and 160%, and on a short screen.
+- The Spellbook on `web/dev/spellbook.html` (`?class=`, `&scale=`, `&bars=`, `&locked`), every class at 100% and 60%, one at 160%, and on a short screen; turning by button, wheel and keys. Dragging from it is covered by the interface tests, not by hand.
 - Not seen in the game, nor in other browsers.

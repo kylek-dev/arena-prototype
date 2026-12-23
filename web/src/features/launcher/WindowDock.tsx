@@ -69,7 +69,7 @@ export function WindowDock() {
           keyboardOwner={false}
           close={() => setPanel(null)}
           // A dragged spell drops onto the action bars through the window.
-          className={`spells-window ${dragging ? "drag-through" : ""}`}
+          className={`spells-window kit-panel ${dragging ? "drag-through" : ""}`}
         >
           <Spellbook />
         </DockWindow>
