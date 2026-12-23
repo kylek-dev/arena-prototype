@@ -499,12 +499,56 @@ CSS 9-slice border (`web/src/styles/window-art.css` gives its slices).
 - **Master** (1024² on opaque black, in the gitignored `assets/ui/source/`),
   SHA-256: `window-frame.png`
   `ea8f54551af6e9b6dc43dc476095b7e8bd7131141312247726e5319e330d5ea8`.
-- **Prepared** by `scripts/prepare_ui_art.py`: the black ground and black
-  centre made transparent, cropped, its corner slices measured to keep the
-  gold corner ornaments whole, Lanczos downscale to 360 px, WebP quality 90
-  with lossless alpha. Colours as generated (near-black stone, antique
-  gold), not remapped to the palette.
+- **Prepared** by `scripts/prepare_ui_art.py`: the black ground and centre
+  made transparent, cropped, corner slices kept whole. Since 2026-12-23
+  (ADR 0185) the four painted edges are evened in brightness and joined into
+  one long repeating run per side, the stone is toned to a neutral obsidian
+  and the corners' stone matched to it. 980 px square, WebP quality 96 with
+  lossless alpha. The gold is as generated. The master is unchanged.
 - **Status:** in use for review; not yet accepted in the browser.
+
+## Interface stone kit (2026-12-23)
+
+`assets/ui/kit/*.webp`: 9-slice frames, panel stone, divider and bar texture
+for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
+
+- **Generated** by the user with Google Gemini and supplied on 2026-12-23 as
+  twelve JPEGs (model and plan not recorded), from prompts written with
+  Claude for original black stone and antique gold pieces, with the window
+  frame above as the style reference. AI assistance does not establish
+  exclusive rights.
+- **Masters** (in the gitignored `assets/ui/source/kit/`), SHA-256:
+  - `bar-fill.jpeg`
+    `31c2565e78976fd457dec40d6f44eb9db8134eb334b40da0885d0bbae7988302`
+  - `button-disabled.jpeg` (not used)
+    `2805ad695851a824c0abe5dab6a6215940ec462d6002ff0ac9e2548b64de6fb2`
+  - `button-hover.jpeg`
+    `dbec39a048ddc064be25b14e5bdf843c544094990e3341a847b5d6049ec16949`
+  - `button-normal.jpeg`
+    `c19590d16735d6f39b8f23ee584331d9404af44fc2730441f491688c8d54db71`
+  - `button-pressed.jpeg` (not used)
+    `5faec42d51c3a9f55b64f60470ab349a5784efdcb43ed644fb378db41de849c9`
+  - `divider.jpeg`
+    `9e02c66734113e78d17f8aa3b932a8037d37c76dec28e5b668df07052f99a5dd`
+  - `input.jpeg`
+    `46195807fc13f9f130bc7d9742bdbd5b75e30a40eaf20a7ad8433e84ffc6eff4`
+  - `panel-stone.jpeg`
+    `b9ccff66f47d04493b9d5affec2844a0256cdbe22e92748659437d06a90fd70d`
+  - `slot.jpeg`
+    `ef7cfdf9fa1c2dc9193e0c6500d293747066785938fb26916dbf3cee6ab33bac`
+  - `tab-active.jpeg`
+    `72495a36ff699c9598a89eadcc29b810d00c8f9e7112ece815e0bdffa410aec1`
+  - `tab-inactive.jpeg`
+    `fa7f1e47e38c5f7e917a57635a5fa962a6271acab25fafeb591d8c00cb4bc5d0`
+  - `tooltip.jpeg`
+    `64a328925c713c53a93e9d990a15bc2f8f22961065663fd3046ed46834e74665`
+- **Prepared** by `scripts/prepare_ui_kit.py`: green keyed out and despilled,
+  middles cleared, pressed and disabled buttons derived from the normal one,
+  panel stone evened, tiled and toned to obsidian, button and tab frames
+  shrunk band by band so their gold is a whole pixel, `row.webp` the button
+  frame with muted gold; twice the drawn size, WebP.
+- **Status:** in use for review in the Inventory window; the look in the game
+  is pending.
 
 ## Cast bar art (2026-11-28)
 
