@@ -5,7 +5,7 @@ use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
 use bevy::prelude::*;
 
 use crate::{
-    held_weapon,
+    held_weapon, leap,
     spell_clips::{self, Performance},
     spell_vfx::registry::{ClipName, Registry},
     stances::{self, Body, Posture, Stance, Standing},
@@ -204,7 +204,7 @@ const LANDING_SECONDS: f32 = 0.80;
 /// The same for a kit whose jump is one movement (ADR 0175): its takeoff
 /// clip is the whole flight, and it is up again sooner (`LANDING` of
 /// `scripts/finished_kit/jump.py`).
-const QUICK_LANDING: f32 = 0.5;
+const QUICK_LANDING: f32 = 0.80;
 /// Any clear sideways component plays the strafe: forward/back + strafe keys
 /// (45 degrees) always strafe, with the feet stepping across. The two bounds
 /// (about 24 and 19 degrees off straight) leave a band where the current clip
@@ -252,8 +252,16 @@ pub(crate) struct Controller {
     was_airborne: bool,
     takeoff: bool,
     land_remaining: f32,
+    /// The highest it was in the air (m), and how long ago and how hard it
+    /// came down on the run (`leap`).
+    top: f32,
+    gave: Option<(f32, f32)>,
+    /// The last join of a jump with a gait, and how many there were.
+    joined: (leap::Join, u32),
     /// Which way the legs run, between the clips' ways (`waist`).
     bearing: Bearing,
+    /// The way its legs last ran on the ground, and whether backwards.
+    way: (f32, bool),
 }
 
 struct Sample {
@@ -335,6 +343,20 @@ fn turn_ms(from: Option<Clip>, to: Clip) -> Option<u64> {
     }
 }
 
+/// Whether a jump meets a gait or a stand where `to` takes over from `from`.
+/// It ends in the stand's first pose by itself.
+fn joins(from: Option<Clip>, to: Clip) -> Option<leap::Join> {
+    let runs = |clip| gait(clip) && clip != Clip::Idle;
+    let flies = |clip| matches!(clip, Clip::JumpStart | Clip::Jump);
+    match from? {
+        Clip::Idle if to == Clip::JumpStart => Some(leap::Join::Stand),
+        from if runs(from) && flies(to) => Some(leap::Join::Off),
+        from if flies(from) && gait(to) => Some(leap::Join::Down),
+        Clip::JumpLand if runs(to) => Some(leap::Join::Up),
+        _ => None,
+    }
+}
+
 /// Where the legs of `clip` run for a body going at `velocity` (radians to
 /// its left of ahead; a run backwards counts from behind).
 fn bearing(clip: Clip, velocity: Vec2) -> f32 {
@@ -413,7 +435,8 @@ fn flight_phase(fighter: &Combatant, ground: i32, overstep: f32) -> f32 {
         (JUMP_SPEED - fighter.vertical_velocity) as f32 / GRAVITY as f32 - 1.0
             + overstep.clamp(0.0, 1.0)
     } else {
-        flight_ticks
+        // The rules have it down: it is drawn on its last tick to there.
+        flight_ticks - 1.0 + overstep.clamp(0.0, 1.0)
     };
     (elapsed / flight_ticks).clamp(0.0, 1.0)
 }
@@ -422,6 +445,12 @@ impl Controller {
     /// The fighter this character shows.
     pub(crate) fn actor(&self) -> usize {
         self.actor
+    }
+
+    /// The way its legs last ran on the ground (as [`Controller::bearing`]),
+    /// and whether backwards.
+    pub(crate) fn way(&self) -> (f32, bool) {
+        self.way
     }
 
     /// How much of the upper body a move over the gait has.
@@ -507,7 +536,11 @@ impl Controller {
             was_airborne: false,
             takeoff: false,
             land_remaining: 0.0,
+            top: 0.0,
+            gave: None,
+            joined: (leap::Join::Off, 0),
             bearing: Bearing::default(),
+            way: (0.0, false),
         }
     }
 
@@ -532,6 +565,27 @@ impl Controller {
     /// Whether it carries the stances and the pair of cuts as well.
     pub(crate) fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()
+    }
+
+    /// The last join of a jump with a gait, and its number.
+    pub(crate) fn joined(&self) -> (leap::Join, u32) {
+        self.joined
+    }
+
+    #[cfg(test)]
+    pub(crate) fn join(&mut self, join: leap::Join) {
+        self.joined = (join, self.joined.1 + 1);
+    }
+
+    /// How long ago it came down on the run (s) and how hard (0 to 1), while
+    /// that shows.
+    pub(crate) fn giving(&self) -> Option<(f32, f32)> {
+        self.gave
+    }
+
+    /// Whether it is in the air, as it is drawn.
+    pub(crate) fn flies(&self) -> bool {
+        matches!(self.current, Some(Clip::JumpStart | Clip::Jump))
     }
 
     /// How long its landing takes (s).
@@ -652,6 +706,20 @@ impl Controller {
             // straight to the gait instead of sliding the crouched pose.
             self.land_remaining = 0.0;
         }
+        self.gave = if reset || airborne {
+            None
+        } else if landed && moving != Clip::Idle && sample.ground == 0 {
+            Some((0.0, leap::weight(self.top - ground)))
+        } else {
+            self.gave
+                .map(|(since, share)| (since + played, share))
+                .filter(|(since, _)| *since < leap::OVER)
+        };
+        self.top = if airborne && !reset {
+            self.top.max(sample.position.y)
+        } else {
+            sample.position.y
+        };
         let performance = if reset || !performs {
             self.performance.clear();
             None
@@ -790,7 +858,13 @@ impl Controller {
             playback.speed = pace(moving, velocity, self.stands());
             playback.seek = None;
         }
-        let way = bearing(playback.clip, velocity);
+        let mut way = bearing(playback.clip, velocity);
+        if gait(playback.clip) {
+            self.way = (way, playback.clip == Clip::Backward);
+        } else if self.stands() && matches!(playback.clip, Clip::JumpStart | Clip::Jump) {
+            // In the air the hips stay the way she leapt (`leap`).
+            way = self.way.0;
+        }
         if reset {
             self.bearing.set(way);
         } else {
@@ -950,22 +1024,21 @@ pub(crate) fn animate(
                     let time = player.animation(from_node)?.seek_time();
                     carried_seek(from, time, playback.clip, cycle)
                 });
+            let join =
+                joins(controller.current, playback.clip).filter(|_| turns_aside && !playback.reset);
+            if let Some(join) = join {
+                controller.joined = (join, controller.joined.1 + 1);
+            }
             let active = transitions.play(
                 &mut player,
                 index,
-                if playback.reset {
+                if playback.reset || join.is_some() {
+                    // `leap` carries the pose over a jump's joins.
                     Duration::ZERO
                 } else if let Some(turn) =
                     turn_ms(controller.current, playback.clip).filter(|_| turns_aside)
                 {
                     Duration::from_millis(turn)
-                } else if turns_aside
-                    && playback.clip == Clip::JumpStart
-                    && controller.current == Some(Clip::Idle)
-                {
-                    // It begins in the stance, and holds the body to the
-                    // ground while it pushes off: half of it would float.
-                    Duration::ZERO
                 } else if matches!(playback.clip, Clip::JumpStart | Clip::Jump | Clip::JumpLand) {
                     Duration::from_millis(45)
                 } else {
@@ -1288,6 +1361,10 @@ mod tests {
     /// clip, and is up again half a second after it lands.
     #[test]
     fn a_kit_with_every_clip_jumps_in_one_movement() {
+        // Out of the long idle its arms are carried over, never dropped.
+        let stood = joins(Some(Clip::Idle), Clip::JumpStart);
+        assert_eq!(stood, Some(leap::Join::Stand));
+        assert_eq!(joins(Some(Clip::JumpLand), Clip::Idle), None);
         let mut body = kit(Clip::ALL.len());
         let timing = crate::character::QUATERNIUS_FEMALE.timing;
         let edges = timing.jump_edges.unwrap();

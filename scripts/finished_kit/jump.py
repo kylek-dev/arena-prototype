@@ -9,24 +9,43 @@ from it (`held_back`) and lets it catch up. Posed as code, with the user in Blen
 
 Replaces the values of `Jump_Start` and `Jump_Land` in the kit, from the stance with a weapon in the hands, `Idle`."""
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 
 from backpedal import about, ease
 from dagger_run import Rotation, between, cast, poses, unit
 
 STARTS, LANDS = 41, 39                                      # keys, 30 to a second of clip; the game sets the pace
-LANDING = .5                                                # seconds
+LANDING = .80                                               # seconds
 SPEED, GRAVITY = 240, 20                                    # the rules' jump, millimetres and ticks (arena.rs)
 AIR = (2 * SPEED // GRAVITY + 1) / 30                       # seconds in the air
-# Where the arms float to, as the feet touch: outward, up, ahead. The forearm follows the upper arm, the hand the forearm.
-UPPER, FORE = (.93, -.22, -.12), (.62, -.02, .74)
-LAG, DRAG, OTHER = .045, .09, .025                           # of forearm, hand and the right arm, seconds
-FOLD, SHRUG = 26, 9                                         # forearm lifted on the way up; shoulders (degrees)
-LIMP = 1.7                                                  # how much of its drag the wrist shows
+# Where the arms point, by seconds: outward, up, ahead. None: as she stands. Drawn in as she pushes off, then rising all
+# the while to a W: elbows low, hands out at the shoulders' height. They fall the moment her feet touch, and hang by her
+# sides before she begins to stand up; as she bounces they swing a little.
+UPPER = ((0, None), (.075, (.27, -.92, -.28)), (.21, (.58, -.80, .02)), (.36, (.80, -.60, -.06)), (AIR - .03, (.88, -.47, -.05)),
+         (AIR + .09, (.70, -.71, .02)), (AIR + .19, (.42, -.90, -.02)), (AIR + .36, (.36, -.93, -.12)), (AIR + .50, (.34, -.94, .01)),
+         (AIR + .70, None))
+FORE = ((0, None), (.085, (.14, -.52, .84)), (.21, (.20, -.80, .56)), (.33, (.84, .02, .48)), (.48, (.88, .38, .26)),
+        (AIR - .02, (.83, .54, .16)), (AIR + .10, (.86, -.38, .34)), (AIR + .21, (.40, -.90, .20)), (AIR + .38, (.30, -.95, .12)),
+        (AIR + .53, (.20, -.93, .30)), (AIR + .73, None))
+HAND = ((0, 0), (.08, 6), (.17, -24), (.30, -34), (.50, -14), (.72, 10), (AIR, 18), (AIR + .11, 26), (AIR + .25, -16),
+        (AIR + .42, 8), (AIR + .58, -5), (AIR + .76, 0))    # degrees the hand is lifted from the forearm's line
+# In the air her palms turn to the front, thumbs up, so that what she holds stands upright: when, by seconds, and how
+# much of that turn the upper arm and the forearm take, for the wrist not to be wrung.
+FRONT = ((0, 0), (.09, 0), (.44, 1), (AIR, 1), (AIR + .20, .16), (AIR + .32, .12), (AIR + .55, 0))   # the last of it keeps a blade off her leg
+ROLLS = .34, .72
+BLADE = np.array([.241, .128, .962])                        # along a held blade in the left hand (weapon_hold.py), mirrored in x
+OTHER, LESS = .04, .95                                      # the right arm is later (seconds) and goes less far
+# How far the hips are down after landing, of DIP: deep at once, then she pops up past where she stands and bounces once.
+SPRING = ((0, 0), (.12, 1), (.17, .97), (.39, -.055), (.52, .085), (.65, -.012), (.76, 0))
+SHRUG = 9                                                   # shoulders, degrees
 THIGH, KNEE = 14, 68                                        # right leg at its most curled, degrees
 TOES, TOUCH = 34, 14                                        # feet pointed down in the air and as they touch, degrees
-CROUCH, LEAN, OFF = .24, 9, .055                            # before she leaves: of DIP, degrees, seconds
-DIP, BACK = .27, .10                                       # how far the hips give on landing, metres
-CHEST, NECK, HEAD = 25, 20, 14                               # forward on landing, degrees
+# Before she leaves: the knees bend, then drive her up until they are straight and she is on her toes, and only then do
+# her feet leave the ground. By seconds, of CROUCH, itself of DIP; LEAN and TIPTOE in degrees.
+PUSH = ((0, 0), (.07, 1), (.135, -.58), (.27, 0))
+CROUCH, LEAN, TIPTOE, OFF = .46, 16, 34, .115
+DIP, BACK, HEELS = .38, .09, 26                              # how far the hips give on landing, metres; heels lifted, degrees
+CHEST, NECK, HEAD = 76, 4, 6                                 # forward on landing, degrees
 
 
 def ramp(t, a, b):
@@ -43,6 +62,19 @@ def afloat(t):
     return (.5 * x + .5 * (1 - (1 - x) ** 2.4)) * (1 - ramp(t, AIR, AIR + .26)) + .16 * bump(t, AIR + .06, AIR + .22, AIR + .42)
 
 
+def keyed(keys, t):
+    """The value of `keys` at `t`, smoothly and never past a key."""
+    return PchipInterpolator([k for k, _ in keys], [v for _, v in keys])(np.clip(t, 0, keys[-1][0]))
+
+
+def frame(along, over):
+    """The turn that takes y along `along` and z as near `over` as may be."""
+    y = unit(np.array(along, float))
+    z = np.array(over, float)
+    z = unit(z - y * (z @ y))
+    return Rotation.from_matrix(np.stack([np.cross(y, z), y, z], 1))
+
+
 def height(t):
     """How high the rules have her `t` seconds after she jumps, metres."""
     ticks = np.arange(round(AIR * 30) + 1)
@@ -51,24 +83,27 @@ def height(t):
 
 def held_back(t):
     """How far below that she is drawn: she pushes off first."""
-    return height(t) * (1 - ramp(t, OFF * .7, OFF + .17))
+    return height(t) * (1 - ramp(t, OFF - .03, OFF + .215))
 
 
 def flight(u):
     """How each part stands at `u` of the flight."""
     t = u * AIR
-    push = bump(t, -.02, OFF, OFF + .09)
-    hang = ramp(t, OFF + .02, OFF + .20) * (1 - ramp(u, .66, 1))
-    return dict(time=t, sink=held_back(t), hang=hang, curl=ramp(u, .12, .50) * (1 - ramp(u, .58, .95)),
-                toes=TOES * np.maximum(hang, bump(t, OFF, OFF + .07, OFF + .3)) + TOUCH * ramp(u, .7, 1), dip=CROUCH * push,
-                chest=LEAN * push - 5 * bump(t, OFF + .03, .32, .8), neck=-3 * bump(u, .1, .4, .8), head=5 * bump(u, .5, .85, 1.3))
+    push = float(keyed(PUSH, t))
+    hang = ramp(t, OFF + .04, OFF + .20) * (1 - ramp(u, .66, 1))
+    toes = np.maximum(TOES * hang, TIPTOE * bump(t, .06, .135, .40))
+    return dict(time=t, sink=held_back(t), hang=hang, curl=ramp(u, .16, .52) * (1 - ramp(u, .58, .95)),
+                toes=toes + TOUCH * ramp(u, .7, 1), dip=CROUCH * push,
+                chest=LEAN * max(push, 0) - 5 * bump(t, OFF + .02, .32, .8), neck=-3 * bump(u, .1, .4, .8), head=5 * bump(u, .5, .85, 1.3))
 
 
 def landing(t):
     """The same `t` seconds after the feet touch."""
-    jerk = bump(t, .02, .13, .36) - .12 * bump(t, .28, .38, .5)
+    jerk = bump(t, .02, .13, .38) - .12 * bump(t, .34, .46, .6)
+    deep = float(keyed(SPRING, t)) if t > .12 else 1 - (1 - t / .12) ** 2   # the fall goes on into it
+    pop = bump(t, .30, .39, .50)
     return dict(time=AIR + t, sink=0, hang=0, curl=0,
-                toes=TOUCH * (1 - ramp(t, 0, .07)), dip=bump(t, -.03, .10, .42), chest=CHEST * bump(t, -.01, .12, .44),
+                toes=TOUCH * (1 - ramp(t, 0, .07)) + HEELS * deep ** 2 + 9 * pop, dip=deep, chest=CHEST * bump(t, -.02, .13, .42) + 4 * bump(t, .42, .53, .72),
                 neck=NECK * jerk, head=HEAD * jerk + 5 * bump(1, .5, .85, 1.3) * (1 - ramp(t, 0, .1)))
 
 
@@ -80,21 +115,41 @@ def posed(kit, stance, s, holds=None):
     lean = {'pelvis': s['chest'] * .5, 'spine_01': s['chest'] * .65, 'spine_02': s['chest'] * .85, 'spine_03': s['chest'],
             'neck_01': s['chest'] * .6 + s['neck'], 'Head': s['chest'] * .3 + s['head']}
     def arm(side, t):
-        """The upper arm's and the forearm's turn at a time."""
+        """The upper arm's, the forearm's and the hand's turn at a time."""
         upper, fore, hand = (at[f'{j}_{side}'] for j in ('upperarm', 'lowerarm', 'hand'))
-        sign, t = (1, t) if side == 'l' else (-1, t - OTHER)
+        sign, t = (1, t) if side == 'l' else (-1, t - OTHER * (1 - .7 * ramp(t, AIR - .25, AIR)))   # they land together
         a, b, c = (stance[k][:3, 3] for k in (upper, fore, hand))
-        most = 1 if side == 'l' else .92
-        up = between(b - a, np.array(UPPER) * [sign, 1, 1]).as_rotvec() * afloat(t) * most
-        out = between(c - b, np.array(FORE) * [sign, 1, 1]).as_rotvec() * afloat(t - LAG) * most
-        fold = about('x', -FOLD * bump(t, 0, .45 * AIR, AIR + .1))
-        return Rotation.from_rotvec(up) * turn(stance[upper]), fold * Rotation.from_rotvec(out) * turn(stance[fore])
+        most = 1 if side == 'l' else LESS
+        grip = own[hand] * Rotation.from_quat(holds[side]['hand']) if holds else own[hand]   # as the game shows it
+
+        def pointed(own, keys):
+            own = unit(own)
+            keys = [(k, own if v is None else unit(own * (1 - most) + unit(np.array(v) * [sign, 1, 1]) * most)) for k, v in keys]
+            return between(own, keyed(keys, t))
+        up, out = pointed(b - a, UPPER), pointed(c - b, FORE)
+        way = out.apply(unit(c - b))
+        hinge = unit(np.cross(way, [sign * .3, 1, -.3]))    # lifts the hand, whichever way the forearm points
+        lift = Rotation.from_rotvec(hinge * np.radians(keyed(HAND, t)) * most * (.35 if holds else 1))
+        front = float(keyed(FRONT, t))
+        plain = out * turn(stance[fore])
+        loose = lift * plain * grip
+        # the hand with the blade upright and the fingers outward, the palm so to the front
+        blade = BLADE * [sign, 1, 1]
+        fingers = np.array([0, 1, 0]) - blade * blade[1]
+        upright = frame([0, 1, 0], [sign, 0, .12]) * frame(blade, fingers).inv()
+        # how far that is rolled about the forearm, thumb first forward and then up
+        r = (upright * (plain * grip).inv()).as_quat()
+        roll = np.degrees(2 * np.arctan2(r[:3] @ way, r[3])) * -sign
+        roll = (roll + 60) % 360 - 60
+        about_arm = lambda axis, share: Rotation.from_rotvec(unit(axis) * np.radians(-sign * roll * share * front))  # noqa: E731
+        rolled = about_arm(way, 1) * loose
+        rest = (upright * (Rotation.from_rotvec(way * np.radians(-sign * roll)) * plain * grip).inv()).as_rotvec()
+        settled = Rotation.from_rotvec(rest) * Rotation.from_rotvec(way * np.radians(-sign * roll * front)) * plain * grip
+        steady = Rotation.from_rotvec((settled * rolled.inv()).as_rotvec() * front) * rolled
+        return (about_arm(up.apply(unit(b - a)), ROLLS[0]) * up * turn(stance[upper]), about_arm(way, ROLLS[1]) * plain, steady)
     arms = {}
     for side in 'lr':
-        upper, fore = arm(side, s['time'])
-        before = arm(side, s['time'] - DRAG)[1]
-        drag = (before * fore.inv()).as_rotvec() * LIMP * (.35 if holds else 1)
-        arms[side] = upper, fore, Rotation.from_rotvec(drag) * fore * own[at[f'hand_{side}']]
+        arms[side] = arm(side, s['time'])
     pose, q = {}, {}
 
     def put(i):
@@ -136,7 +191,7 @@ def posed(kit, stance, s, holds=None):
         reach = unit(reach)
         along = (a * a - b * b + n * n) / (2 * n)
         out = stance[calf][:3, 3] - (stance[thigh][:3, 3] + stance[foot][:3, 3]) / 2
-        pole = unit(out) + np.array([0, 0, .6])
+        pole = unit(out) + np.array([0, 0, .6]) * max(s['hang'], min(abs(s['dip']) / .3, 1))   # standing, as she stands
         pole = unit(pole - reach * (pole @ reach))
         knee = hip + reach * along + pole * np.sqrt(max(a * a - along * along, 0))
         q[thigh] = between(stance[calf][:3, 3] - stance[thigh][:3, 3], knee - hip) * turn(stance[thigh])

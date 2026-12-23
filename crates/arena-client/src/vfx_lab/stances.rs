@@ -75,8 +75,9 @@ const STRIKES: [(f32, ClipName); 4] = [
     (14.2, ClipName::DaggerSlash),
 ];
 
-/// When the player jumps (s): standing ready, and on the run.
-const JUMPS: [f32; 2] = [18.6, 15.1];
+/// When the player jumps (s): standing ready, on the run to the side and on
+/// the run ahead, coming down while it still runs.
+const JUMPS: [f32; 3] = [18.6, 14.8, 22.05];
 
 fn doing(clock: f32) -> Doing {
     let mut now = DOINGS[0].1;

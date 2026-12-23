@@ -1,6 +1,6 @@
 # ADR 0175: A higher jump in one movement, and one way to stand unarmed
 
-Date: 2026-12-22. Status: the height and the stance are the user's decisions; the animation accepted by the user in Blender, pending its look in the game.
+Date: 2026-12-22. Status: the height and the stance are the user's decisions; the animation accepted by the user in Blender, pending its look in the game. The animation is changed by [ADR 0177](0177-jumps-that-join-the-run.md).
 
 ## Context
 

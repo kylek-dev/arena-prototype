@@ -79,9 +79,15 @@ impl Settings {
 pub(crate) struct AnimationLod {
     graph: Option<Handle<AnimationGraph>>,
     since: f32,
+    sparse: bool,
 }
 
 impl AnimationLod {
+    /// Whether it poses every frame, near and in view.
+    pub(crate) fn every_frame(&self) -> bool {
+        !self.sparse
+    }
+
     /// Whether to pose this frame, `dt` after the last frame, at `interval`
     /// seconds between poses. A pose restarts the count.
     pub(crate) fn due(&mut self, dt: f32, interval: f32) -> bool {
@@ -171,6 +177,7 @@ fn skip(
             on_screen,
             actor == 0 || selected == Some(actor),
         );
+        lod.sparse = interval > 0.0;
         if lod.due(dt, interval) || graph.0 == empty.0 {
             continue;
         }

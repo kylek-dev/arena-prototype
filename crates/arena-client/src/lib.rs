@@ -28,6 +28,7 @@ mod heraldry;
 mod hover;
 mod hub;
 mod humanoid;
+mod leap;
 mod lighting;
 mod lightning;
 mod loading;
@@ -612,9 +613,14 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 // Fingers close on a weapon over this frame's clips, the
                 // shoulders follow the arms and the face takes its expression.
                 (
-                    weapon_hold::close,
-                    (waist::find, waist::turn).chain(),
-                    (shoulders::find, shoulders::follow).chain(),
+                    (
+                        (weapon_hold::close, (waist::find, waist::turn).chain()),
+                        // Over the pose they made of the clips, before the
+                        // shoulders follow the arms.
+                        (leap::find, leap::follow).chain(),
+                        (shoulders::find, shoulders::follow).chain(),
+                    )
+                        .chain(),
                     (face::find, face::express).chain(),
                 )
                     .after(bevy::app::AnimationSystems)
