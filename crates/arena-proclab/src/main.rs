@@ -34,7 +34,8 @@
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
 //! female kit, and `--female-struck` the one its spell strikes (to see an
-//! effect on her body); `--camera front|side|back|face` goes along with it, and `--camera blade` frames its hands and weapons close. `--stances`
+//! effect on her body); `--camera front|side|back|face` goes along with it, `--camera blade` frames its hands and weapons close, and `--camera
+//! across` looks at it from before, as far off as the game's camera. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
 //! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
 //! swings at an enemy in reach, standing and then running round it;
@@ -189,8 +190,9 @@ impl Options {
                         "back" => View::Back,
                         "face" => View::Face,
                         "blade" => View::Blade,
+                        "across" => View::Across,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|front|side|back|face|blade, not `{other}`"
+                            "--camera game|close|impact|around|front|side|back|face|blade|across, not `{other}`"
                         )),
                     }
                 }

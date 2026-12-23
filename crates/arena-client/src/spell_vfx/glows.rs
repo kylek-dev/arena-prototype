@@ -17,12 +17,12 @@ use crate::palette;
 
 /// Bounds the file's glow numbers are checked against.
 const MAX_BRIGHTNESS: f32 = 12.0;
-/// A halo stands out at most this far from the steel (m): wider, and the
-/// blade loses its shape (ADR 0180).
-const MAX_HALO_WIDTH: f32 = 0.05;
-/// At most this much of the light lies over the metal between the edges: the
-/// steel stays readable on every infusion.
-const MAX_VEIL: f32 = 0.3;
+/// The aura of a dagger reaches at most this far from the blade's line (m):
+/// further, and it washes over the whole body (ADR 0180).
+const MAX_HALO_WIDTH: f32 = 0.3;
+/// And at least this far, unless there is none: nearer, and it draws the
+/// blade's outline again, the bubble the user refused.
+const MIN_HALO_WIDTH: f32 = 0.08;
 /// What a blade sheds lives at most this long (s) and falls at most this
 /// far (m), so it stays by the blade and off the legs.
 const MAX_SHED_LIFE: f32 = 0.9;
@@ -37,7 +37,7 @@ const MAX_LIGHT_RANGE: f32 = 6.0;
 const MAX_FLICKER_RATE: f32 = 30.0;
 /// Pattern grain and speed, as multiples of the pattern's own.
 const MAX_PATTERN: f32 = 8.0;
-/// Halo smoke drifts at most this fast (m/s), up or down.
+/// An aura's lobes drift at most this fast (m/s), up or down the blade.
 const MAX_DRIFT: f32 = 4.0;
 /// What a glow sheds and holds: lists of emitters, pieces along the blade,
 /// orbs round it, and the longest between two strikes (s).
@@ -53,8 +53,8 @@ const MAX_REACH: f32 = 3.0;
 /// greatsword is richer than a dagger without burying it.
 pub(crate) const REFERENCE_LENGTH: f32 = 0.6;
 
-/// What shows on the blade between its lit edges (`weapon_glow.wesl`): thin
-/// shapes over clear steel, each its own motion, not only its own colour.
+/// What moves over the burning blade (`weapon_glow.wesl`): shapes in its
+/// light, each its own motion, not only its own colour.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Pattern {
@@ -103,7 +103,7 @@ pub(crate) struct GlowFile {
     /// whose anchors are both swatches (docs/palette.json).
     #[serde(default)]
     pub lean: Option<Lean>,
-    /// The deep saturated swatch its light falls away to.
+    /// The saturated swatch of the light in the air round it, deep far out.
     pub outer: String,
     /// Brightness of the light behind the edge and of the pattern.
     pub body: f32,
@@ -111,16 +111,18 @@ pub(crate) struct GlowFile {
     pub edge: f32,
     /// Brightness of its outline, where the eye grazes the steel.
     pub rim: f32,
-    /// How much of the outer colour lies over the metal between the edges.
-    #[serde(default = "thin")]
+    /// How far the blade is its own light rather than steel, 0 to 1.
+    #[serde(default = "burning")]
     pub veil: f32,
-    /// How far the halo is torn into licks with cut edges, 0 (an even
-    /// light) to 1.
+    /// Brightness of the hot line up its middle.
     #[serde(default = "one")]
-    pub licks: f32,
-    /// Brightness of the light beside the edge (0: none is drawn), and how
-    /// far that stands out from the steel (m): the same on a dagger as on
-    /// a greatsword, whose wider blade makes it larger anyway.
+    pub heart: f32,
+    /// Brightness of a star at its tip (0: none).
+    #[serde(default)]
+    pub star: f32,
+    /// Brightness of the aura, the light in the air round the blade (0: none
+    /// is drawn), and how far it reaches from the blade's line on a dagger
+    /// 0.3 m long (m); further on a longer blade, by the square root.
     pub halo: f32,
     pub halo_width: f32,
     /// How much its light also covers what is behind it where it shines, 0
@@ -147,16 +149,16 @@ pub(crate) struct GlowFile {
     pub pattern_scale: f32,
     #[serde(default = "one")]
     pub pattern_speed: f32,
-    /// How far its halo's licks are darkness in the accent instead of light,
-    /// 0 to 1: smoke off the edge, or a darkness that eats the light.
+    /// How far its aura is stained darkness in the accent instead of light,
+    /// 0 to 1.
     #[serde(default)]
     pub dark: f32,
     /// Brightness of a band of light that runs up its edges now and then.
     #[serde(default)]
     pub surge: f32,
-    /// How fast the halo's licks run toward the tip, or toward the guard
-    /// when negative: along the blade, never down off it.
-    #[serde(default = "rising")]
+    /// How fast the aura's lobes run toward the tip, or toward the guard
+    /// when negative; 0: each sways in its place.
+    #[serde(default)]
     pub drift: f32,
     /// The light it throws on the hand, arm and floor.
     #[serde(default)]
@@ -179,12 +181,8 @@ const fn one() -> f32 {
     1.0
 }
 
-const fn rising() -> f32 {
-    1.1
-}
-
-const fn thin() -> f32 {
-    0.05
+const fn burning() -> f32 {
+    0.8
 }
 
 const fn whole() -> f32 {
@@ -297,7 +295,8 @@ pub(crate) struct Glow {
     pub colors: [Vec3; 3],
     pub outer: Vec3,
     pub veil: f32,
-    pub licks: f32,
+    pub heart: f32,
+    pub star: f32,
     pub body: f32,
     pub edge: f32,
     pub rim: f32,
@@ -450,8 +449,9 @@ pub(crate) fn check(
             ("body", glow.body, MAX_BRIGHTNESS),
             ("edge", glow.edge, MAX_BRIGHTNESS),
             ("rim", glow.rim, MAX_BRIGHTNESS),
-            ("veil", glow.veil, MAX_VEIL),
-            ("licks", glow.licks, 1.0),
+            ("veil", glow.veil, 1.0),
+            ("heart", glow.heart, MAX_BRIGHTNESS),
+            ("star", glow.star, MAX_BRIGHTNESS),
             ("halo", glow.halo, MAX_BRIGHTNESS),
             ("halo_width", glow.halo_width, MAX_HALO_WIDTH),
             ("cover", glow.cover, 1.0),
@@ -465,6 +465,13 @@ pub(crate) fn check(
             ("surge", glow.surge, MAX_BRIGHTNESS),
         ] {
             range(errors, &format!("{at}.{name}"), value, 0.0, most);
+        }
+        if glow.halo > 0.0 && glow.halo_width < MIN_HALO_WIDTH {
+            errors.push(format!(
+                "{PATH}: `{at}.halo_width` {} is a rim round the blade, not a light in the air; \
+                 at least {MIN_HALO_WIDTH}",
+                glow.halo_width
+            ));
         }
         range(
             errors,
@@ -704,7 +711,8 @@ pub(crate) fn resolve(
                 colors: [core, glow, accent],
                 outer: linear(&file.outer),
                 veil: file.veil,
-                licks: file.licks,
+                heart: file.heart,
+                star: file.star,
                 body: file.body,
                 edge: file.edge,
                 rim: file.rim,

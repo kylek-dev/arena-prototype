@@ -1,53 +1,56 @@
-// A weapon glow (ADR 0150, 0180; `weapon_glow.rs`), an infusion to players:
-// the blade of a held weapon drawn again over its steel, twice, and never as
-// a sheet over it. The shell lies on the steel and lights its edges, its
-// tip and its outline; between them the metal stays clear, but for thin hard
-// shapes in the glow's own pattern (streaks, arcs, rime, a dark that bites
-// in from the edge, cracks, glyphs, beads, facets, licks of ghost fire, a
-// lit fuller, smoke or a sweeping sheen). The halo is a narrow light beside
-// the edges, never over the face: it lies behind the steel, falls to nothing
-// before its own outline (so it has none), and breaks into licks with cut
-// edges, swept toward the tip.
+// A weapon glow (ADR 0150, 0180; `weapon_glow.rs`), an infusion to players,
+// in two draws. The shell is the blade drawn again on its own steel: it
+// burns in the glow's saturated colour, shaded so its form still reads, with
+// a white-hot heart up the middle, a crisp hot edge and tip, and shapes in
+// the glow's own pattern (streaks, arcs, rime, a dark that bites in from the
+// edge, cracks, glyphs, beads, facets, ghost fire, smoke or a sheen). It
+// never leaves the steel.
 //
-// Colour runs up one ramp: the deep outer colour where the light is weak,
-// the glow's own, and the white-hot core where it is strong, above 1 so
-// bloom, where it is on, takes it from there. Nothing depends on bloom.
+// The aura is the light in the air: one quad that faces the eye along the
+// blade's line, several blade widths wide, filled with a few large soft
+// round lobes that drift and breathe along the blade, and a small hot spot
+// in each. It knows nothing of the blade's outline, so no bubble can show
+// it; every lobe ends inside the quad, so the quad has no edge at any
+// angle, and seen along the blade it is a round light. It lies a little
+// behind the steel. Its deep colour covers a little of what is behind it, so
+// it holds over the pale floor; the rest adds.
+//
+// Light above 1 feeds bloom, where it is on. Nothing depends on bloom.
 //
 // Only the part the weapon model marks as its `Glow` is drawn (the whole
-// blade, or a staff's head). Each vertex carries where on that part it is
-// (how far along, from the heel's 0 at the guard to the tip's 1, and how
-// near its edge, from the middle's 0 to the edge's 1, and on which side, -1
-// to 1) and the part's length, all measured from the part itself, so the
-// same numbers fit a dagger, a greatsword and a crystal. Everything is drawn
-// from numbers, with no texture or storage buffer: WebGPU and WebGL2 show
-// the same. The result is premultiplied: the light adds, and covers what is
-// behind it only where it shines, as much as `cover` says, so its colour
-// holds over the pale floor; a dark glow covers with darkness there.
+// blade, or a staff's head). Each vertex of the shell carries where on that
+// part it is (how far along, from the heel's 0 at the guard to the tip's 1,
+// and on which side of its middle, -1 to 1) and the part's length, all
+// measured from the part itself, so the same numbers fit a dagger, a
+// greatsword and a crystal. Everything is drawn from numbers, with no
+// texture, storage buffer or depth read: WebGPU and WebGL2 show the same.
+// The result is premultiplied.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag, mesh_normal_local_to_world};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Glow {
     // The white-hot edge (linear); w: the edge line's brightness.
     core: vec4<f32>,
-    // The blade's light; w: its brightness over the faces.
+    // The blade's own light; w: its brightness over the faces.
     glow: vec4<f32>,
-    // The outline's brightness, the halo's, how far the halo stands out
-    // (m), and how much the light covers.
+    // The outline's brightness, the aura's, how far the aura reaches from
+    // a blade 0.3 m long (m), and how much the light covers.
     light: vec4<f32>,
     // How deep it breathes, breaths a second, blade lengths a second its
     // light runs up the blade, how broken its edge line is.
     moves: vec4<f32>,
-    // x: 1 for the halo, 0 for the shell; y: the pattern; z, w: its grain
+    // x: 1 for the aura, 0 for the shell; y: the pattern; z, w: its grain
     // and speed (1: its own).
     mode: vec4<f32>,
-    // How far the halo darkens toward the accent, the brightness of a band
-    // running up the blade, how fast the halo's licks run toward the tip
-    // (m/s), and how much of the halo is licks (0: an even light).
+    // How far the aura darkens toward the accent, the brightness of a band
+    // running up the blade, how fast the aura's lobes run toward the tip
+    // (m/s), and the brightness of the hot line up the middle.
     more: vec4<f32>,
-    // The accent (linear): smoke, crust, the void's black.
+    // The accent (linear): smoke, crust, the void's black; w: the
+    // brightness of the star at the tip.
     accent: vec4<f32>,
-    // The deep outer colour (linear); w: how much light lies over the
-    // middle of the blade.
+    // The aura's saturated colour (linear); w: how far the blade is its
+    // light rather than steel.
     outer: vec4<f32>,
 };
 
@@ -71,8 +74,10 @@ struct VertexOutput {
     @location(3) @interpolate(flat) length: f32,
     @location(4) @interpolate(flat) seed: f32,
     @location(5) side: f32,
-    // The halo: how far out it is, from the steel's 0 to its outline's 1.
-    @location(6) away: f32,
+    // The aura: where this is on its quad, along the blade's line from its
+    // heel and across it (m), and that line's length as seen and its reach.
+    @location(6) at: vec2<f32>,
+    @location(7) @interpolate(flat) span: vec2<f32>,
 };
 
 const TAU: f32 = 6.2831853;
@@ -95,28 +100,58 @@ fn is(pattern: f32) -> bool {
     return abs(glow.mode.y - pattern) < 0.5;
 }
 
+// The aura's quad: `position` is the heel, `normal` the way from it to the
+// tip, `blade` the corner (0 or 1 along, -1 or 1 across).
+fn aura(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
+    let heel = (model * vec4<f32>(v.position, 1.0)).xyz;
+    let tip = heel + (model * vec4<f32>(v.normal, 0.0)).xyz;
+    let middle = (heel + tip) * 0.5;
+    let eye = view.world_position;
+    let far = max(distance(eye, middle), 0.05);
+    let facing = (eye - middle) / far;
+    // Both ends as the eye sees them, on the plane through the middle that
+    // faces it.
+    let near_heel = dot(eye - heel, facing);
+    let near_tip = dot(eye - tip, facing);
+    let a = eye + (heel - eye) * far / max(near_heel, 0.05);
+    let b = eye + (tip - eye) * far / max(near_tip, 0.05);
+    let seen = distance(a, b);
+    // Seen along the blade there is no direction left: any one will do, for
+    // the light is round then.
+    let up = select(normalize(cross(facing, vec3<f32>(0.31, 0.2, 0.93))), (b - a) / max(seen, 1e-4), seen > 1e-3);
+    let across = cross(facing, up);
+    let reach = glow.light.z * clamp(sqrt(distance(heel, tip) / 0.3), 0.75, 1.9);
+    let at = vec2<f32>(mix(-reach, seen + reach, v.blade.x), v.blade.y * reach);
+    let world = a + up * at.x + across * at.y;
+    var out: VertexOutput;
+    out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+    // As deep as the blade's own line there, and a little behind it, so the
+    // steel stands before its light and a body nearer than it hides it.
+    let end = select(heel, tip, v.blade.x > 0.5) - facing * 0.03;
+    let deep = view.clip_from_world * vec4<f32>(end, 1.0);
+    out.clip.z = clamp(deep.z / max(deep.w, 0.01), 0.0, 1.0) * out.clip.w;
+    out.world = world;
+    out.normal = facing;
+    out.blade = v.blade;
+    out.length = distance(heel, tip);
+    out.side = 0.0;
+    out.at = at;
+    out.span = vec2<f32>(seen, reach);
+    out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    return out;
+}
+
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
+    if glow.mode.x > 0.5 {
+        return aura(v, model);
+    }
     let normal = normalize(mesh_normal_local_to_world(v.normal, v.instance));
-    let along = v.blade.x;
     let steel = (model * vec4<f32>(v.position, 1.0)).xyz;
     let eye = normalize(view.world_position - steel);
     // On the steel, and a hair toward the eye so no ridge pokes through.
-    var world = steel + normal * 0.0008 + eye * 0.002;
-    var away = 0.0;
-    if glow.mode.x > 0.5 {
-        // Out from the steel's outline as this eye sees it, so the light
-        // stands as far off both edges however the blade is turned, and a
-        // little behind the steel, which hides all of it but what is
-        // outside. It narrows to the tip, so the point stays a point, and
-        // rises quickly out of the guard.
-        let across = normal - eye * dot(normal, eye);
-        let turned = length(across);
-        away = smoothstep(0.2, 0.7, turned);
-        let taper = (1.0 - 0.6 * smoothstep(0.6, 1.0, along)) * (0.35 + 0.65 * smoothstep(0.0, 0.06, along));
-        world = steel + across / max(turned, 1e-4) * away * glow.light.z * taper - eye * 0.008;
-    }
+    let world = steel + normal * 0.0008 + eye * 0.002;
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.world = world;
@@ -124,7 +159,8 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.blade = v.blade;
     out.length = v.size.x;
     out.side = v.size.y;
-    out.away = away;
+    out.at = vec2<f32>(0.0);
+    out.span = vec2<f32>(0.0);
     out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
     return out;
 }
@@ -228,6 +264,75 @@ fn ramp(x: f32) -> vec3<f32> {
     return mix(low, glow.core.rgb, smoothstep(0.65, 1.0, x));
 }
 
+// A soft round light: 1 in its middle, and exactly 0 from `reach` out.
+fn soft(d: vec2<f32>, reach: f32) -> f32 {
+    let x = max(0.0, 1.0 - dot(d, d) / (reach * reach));
+    return x * x * x;
+}
+
+const LOBES: i32 = 5;
+
+// The light in the air round the blade.
+fn air(in: VertexOutput) -> vec4<f32> {
+    let t = globals.time;
+    let pace = glow.mode.w;
+    let seen = in.span.x;
+    let reach = in.span.y;
+    let breath = 0.5 + 0.5 * sin(t * glow.moves.y * TAU + in.seed * 5.0);
+    var h = glow.light.y * (1.0 - glow.moves.x * breath);
+    if is(STORM) {
+        // It flares with the arcs.
+        h *= 0.55 + 0.45 * step(0.45, hash(vec3(floor(t * 14.0 * pace), in.seed, 2.0)));
+    } else if is(SPECTRAL) || is(SMOKE) {
+        h *= 0.85 + 0.15 * sin(t * 11.0 * pace + in.seed) * sin(t * 6.1 * pace);
+    }
+    // Large lobes, each its own size, strength and slow sway; together they
+    // are the haze. A lobe's furthest point is 0.98 of the reach.
+    var haze = 0.0;
+    var hot = 0.0;
+    let run = t * glow.more.z * 0.25 / max(in.length, 0.1);
+    for (var k = 0; k < LOBES; k++) {
+        let kf = f32(k);
+        let own = hash(vec3(kf, in.seed, 5.0));
+        let other = hash(vec3(kf, in.seed, 9.0));
+        let up = fract((kf + 0.5 + 0.5 * (own - 0.5)) / f32(LOBES) + run);
+        // One leaving at the tip dies away, as the next is born at the heel.
+        let alive = select(1.0, smoothstep(0.0, 0.15, up) * smoothstep(1.0, 0.8, up), glow.more.z != 0.0);
+        let sway = vec2<f32>(sin(t * (0.5 + own) + kf * 2.4), sin(t * (0.7 + 0.6 * other) + kf * 4.1 + in.seed));
+        let centre = vec2<f32>(up * seen, 0.0) + sway * vec2<f32>(0.05, 0.16) * reach;
+        let wide = reach * (0.5 + 0.3 * other) * (1.0 + 0.02 * sway.x);
+        let d = in.at - centre;
+        haze += soft(d, wide) * (0.35 + 0.65 * own) * alive;
+        // Its hot spot, near the steel.
+        let spot = vec2<f32>(up * seen, sway.y * 0.05 * reach);
+        hot += soft(in.at - spot, reach * (0.24 + 0.16 * own)) * (0.55 + 0.45 * sin(t * (1.1 + other) * pace + kf * 1.9)) * alive;
+    }
+    // A line of light close by the steel, joining them.
+    let along = clamp(in.at.x, 0.0, seen);
+    let close = soft(in.at - vec2<f32>(along, 0.0), reach * 0.42);
+    let dense = 1.0 - exp(-1.4 * haze);
+    let bright = 1.0 - exp(-(1.3 * hot + 0.3 * close));
+    // A star at the tip, with four faint rays.
+    let s = in.at - vec2<f32>(seen, 0.0);
+    let turned = vec2<f32>(s.x + s.y, s.x - s.y) * 0.7071;
+    let rays = soft(turned * vec2<f32>(1.0, 11.0), 0.13) + soft(turned * vec2<f32>(11.0, 1.0), 0.13);
+    // As large on a greatsword as on a dagger, or it would hide the point.
+    let star = soft(s, min(reach * 0.36, 0.1)) + 0.12 * rays;
+    let blaze = glow.accent.w * (0.8 + 0.2 * sin(t * 3.1 + in.seed));
+
+    let outer = glow.outer.rgb;
+    let dark = glow.more.x;
+    // Deep and saturated far out, its full colour nearer, its own hot light
+    // at the steel; a dark one is stained shadow far out.
+    let deep = mix(outer * 0.95, outer * 0.22 + glow.accent.rgb * 0.05, dark);
+    // Thinning twice as fast as it covers, so that over the dark too it dies
+    // away and never ends.
+    let lit = (deep * dense * (0.35 + 0.65 * dense) + outer * 1.5 * bright * (1.0 - 0.45 * dark) + glow.glow.rgb * 0.5 * bright * bright) * h
+        + (glow.glow.rgb * star + glow.core.rgb * 1.3 * star * star * star) * blaze;
+    let cover = clamp((dense * mix(0.3 + 0.4 * dense, 0.85, dark) + 0.3 * bright) * min(h, 1.2) * glow.light.w + 0.4 * min(star * blaze, 1.0), 0.0, 0.92);
+    return vec4<f32>(lit, cover);
+}
+
 struct Shell {
     lit: vec3<f32>,
     cover: f32,
@@ -235,6 +340,9 @@ struct Shell {
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    if glow.mode.x > 0.5 {
+        return air(in);
+    }
     let along = in.blade.x;
     // From the signed side, so a face that spans the blade knows its middle.
     let edge = abs(in.side);
@@ -263,42 +371,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // meet.
     let tip = smoothstep(0.03, 0.004, (1.0 - along) * in.length);
 
-    if glow.mode.x > 0.5 {
-        // Licks, each a height off the steel, leaning toward the tip, with
-        // cut edges; under them a faint even light. Both end before the
-        // outline.
-        let away = in.away;
-        let sides = select(-1.0, 1.0, side > 0.0) * 9.0;
-        let along_edge = m - t * glow.more.z * 0.15;
-        let run = along_edge * 44.0 * grain - away * 2.6;
-        let flame = noise(vec3(run, sides, t * 0.9 + in.seed)) * 0.75
-            + noise(vec3(run * 2.3 - away, sides + 3.0, t * 1.5 + in.seed)) * 0.25;
-        // They come in tufts, tall here and low there, never a comb.
-        let tuft = smoothstep(0.25, 0.75, noise(vec3(along_edge * 13.0 * grain, sides + 5.0, t * 0.5 + in.seed)));
-        var height = 0.22 + smoothstep(0.3, 0.75, flame) * mix(0.25, 1.0, tuft) * (1.0 - 0.8 * smoothstep(0.88, 0.98, along));
-        var h = pulse * smoothstep(0.0, 0.08, along);
-        if is(STORM) {
-            // It flares with the arcs.
-            h *= 0.35 + 0.65 * step(0.45, hash(vec3(floor(t * 14.0 * pace), in.seed, 2.0)));
-        } else if is(RADIANT) {
-            // Rays standing straight out of the edge, turning slowly, no two
-            // alike.
-            let ray = noise(vec3<f32>(m * 75.0 * grain, sides, t * 0.35 * pace + in.seed)) * 0.7
-                + noise(vec3<f32>(m * 170.0 * grain, sides + 2.0, t * 0.5 * pace + in.seed)) * 0.3;
-            height = 0.2 + smoothstep(0.4, 0.75, ray) * mix(0.1, 0.8, tuft * tuft);
-        }
-        let end = 1.0 - smoothstep(0.8, 1.0, away);
-        let lick = cut(height - away, 0.08) * end;
-        let even = (1.0 - away) * (1.0 - away);
-        let licks = glow.more.w;
-        let shape = mix(even, max(lick * (1.0 - 0.25 * away), even * 0.45), licks) * h;
-        let dark = glow.more.x;
-        let shine = ramp(mix(0.72, 0.05, smoothstep(0.1, 0.8, away))) * glow.light.y * shape * (1.0 - dark);
-        let darkness = dark * lick * h * 0.92;
-        let alpha = clamp(mix(cover, 1.0, 0.6 * lick) * min(shape * glow.light.y, 1.0) * (1.0 - dark) + darkness, 0.0, 0.95);
-        return vec4<f32>(shine + accent * 0.04 * darkness, alpha);
-    }
-
     // What every pattern shares. The cutting edge: a hot line at least a
     // pixel and a half wide however far away, and the deep light behind it,
     // gone before the middle. The outline where the eye grazes the steel.
@@ -312,18 +384,30 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let wear = noise(vec3(up * 34.0 * grain, side * 2.0, in.seed)) * 0.65
         + noise(vec3(up * 90.0 * grain, side * 3.0, in.seed + 4.0)) * 0.35;
     let broken = mix(1.0, cut(wear, 0.42), torn);
-    let edges = core * edge_bright * line * broken
+    let edges = mix(light, core, 0.6) * edge_bright * line * broken
         + light * edge_bright * 0.3 * smoothstep(0.72, 0.95, edge) * broken
         + ramp(0.5 * bank) * body * bank * (1.0 - 0.5 * torn * (1.0 - wear))
         + light * rim_bright * rim;
-    // A little of its colour on the metal between, which it does not hide.
-    let veil = outer * body * glow.outer.w;
-    // So small that its edges are all there is to see (the game's own
-    // distance, a dagger four pixels wide): its colour fills it.
-    let far = smoothstep(0.24, 0.36, fwidth(edge)) * (1.0 - glow.more.x);
+    // The blade itself is its light, as far as `veil` says: saturated, and
+    // shaded like the steel it replaces, so its ridges and bevels read;
+    // deepest between the heart and the edge.
+    let bevel = 0.5 + 0.5 * dot(normalize(in.normal), normalize(vec3<f32>(0.35, 0.8, 0.3)));
+    let grainy = 0.75 + 0.5 * noise(vec3(up * 18.0 * grain, side * 2.2, in.seed));
+    let form = mix(0.35, 1.15, bevel) * grainy;
+    let hollow = 1.0 - 0.45 * smoothstep(0.1, 0.45, edge) * smoothstep(0.95, 0.6, edge);
+    let veil = mix(outer, light, 0.35 + 0.5 * bevel) * form * hollow * body * glow.outer.w;
+    // The white-hot line up its middle, thinning to the tip.
+    let slim = mix(0.2, 0.1, along) + grown * 0.6;
+    let heart = smoothstep(slim, slim * 0.25, edge) * smoothstep(1.0, 0.85, along);
+    let hot = (core * heart + light * 0.35 * smoothstep(slim * 2.4, 0.0, edge)) * glow.more.w;
+    // From far off (the game's own distance, a dagger four pixels wide) fine
+    // shapes would only sparkle: it settles into its colour. By metres a
+    // pixel, along whichever way is less foreshortened.
+    let pixel = min(length(dpdx(in.world)), length(dpdy(in.world)));
+    let far = 0.95 * smoothstep(0.003, 0.0075, pixel);
     var s: Shell;
-    s.lit = edges + veil;
-    s.cover = cover * max(bank * 0.6, line * broken);
+    s.lit = edges + veil + hot;
+    s.cover = max(cover * max(bank * 0.6, line * broken), max(glow.outer.w, heart * min(glow.more.w, 1.0)));
 
     if is(STORM) {
         // Arcs crawling along the blade, each a jagged line re-rolled many
@@ -360,8 +444,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let bite = edge + (swirl - 0.5) * 1.1;
         let eaten = cut(bite, 0.62);
         let lip = eaten * (1.0 - cut(bite, 0.72));
-        s.lit = edges * mix(1.0, 0.35, eaten * (1.0 - line)) + veil + light * lip * body * 0.9;
-        s.cover = max(eaten * 0.9, line * cover);
+        s.lit = edges * mix(1.0, 0.35, eaten * (1.0 - line)) + (veil + hot) * (1.0 - 0.9 * eaten) + light * lip * body * 1.2;
+        s.cover = max(s.cover, eaten * 0.95);
     } else if is(MOLTEN) {
         // Molten light in cracks over the dark steel, pulsing along them.
         let c = cells(vec2(m * 16.0 * grain, side * 1.7), in.seed * 1.3);
@@ -418,8 +502,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let flicker = 0.75 + 0.25 * sin(t * 13.0 * pace + in.seed) * sin(t * 7.3 * pace);
         let tongue = edge * 0.5 + wisp * 0.8;
         let lick = cut(tongue, 0.74);
-        let heart = cut(tongue, 0.9);
-        s.lit = (s.lit + mix(ramp(0.4), ramp(0.8), heart) * lick * body * 0.8) * flicker;
+        let flame = cut(tongue, 0.9);
+        s.lit = (s.lit + mix(ramp(0.4), ramp(0.8), flame) * lick * body * 0.8) * flicker;
         s.cover = max(s.cover, cover * lick * 0.7);
     } else if is(RADIANT) {
         // A lit fuller up the middle of clear steel, shimmering softly.
@@ -434,8 +518,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let thick = cut(edge * 0.55 + smoke * 0.75, 0.68);
         let ember = cut(noise(vec3(m * 75.0, side * 3.0, t * 1.6 * pace)), 0.66) * bank;
         s.lit = accent * 0.05 * thick + ramp(0.5 + 0.5 * ember) * ember * edge_bright
-            + outer * bank * body * 0.6 + light * rim_bright * rim + veil;
-        s.cover = max(thick * cover, ember * 0.5);
+            + outer * bank * body * 0.6 + light * rim_bright * rim + (veil + hot) * (1.0 - 0.85 * thick);
+        s.cover = max(s.cover, max(thick * cover, ember * 0.5));
     } else if is(SHEEN) {
         // Bare steel with a sheen sweeping up it now and then, slanted.
         let sweep = fract(t * 0.28 * pace + in.seed * 0.07) * 1.8 - 0.4;
@@ -456,6 +540,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // A band of light running up the edges now and then.
     let climb = fract(t * 0.35 * pace + in.seed * 0.13) * 1.6 - 0.3;
     let band = exp(-pow((along - climb) * 6.0, 2.0)) * glow.more.y * max(bank, 0.12);
-    let lit = s.lit * pulse + mix(light, core, 0.5) * band + ramp(0.5) * min(body, 1.2) * 0.75 * far;
-    return vec4<f32>(lit, clamp(max(s.cover, 0.5 * far), 0.0, 0.95));
+    let near_lit = s.lit * pulse + mix(light, core, 0.5) * band;
+    // The same light, evened out: its own colour, and a wide soft heart.
+    let middle = 1.0 - smoothstep(0.0, 0.6, edge);
+    let even = (light * mix(1.1, 1.5, bevel) + core * 0.45 * middle * glow.more.w) * body * glow.outer.w
+        * (1.0 - 0.6 * glow.more.x) * pulse;
+    return vec4<f32>(mix(near_lit, even, far), clamp(mix(s.cover, glow.outer.w, far), 0.0, 0.97));
 }

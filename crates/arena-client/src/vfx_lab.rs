@@ -208,6 +208,9 @@ pub enum View {
     Back,
     /// Their face, close.
     Face,
+    /// From before them and to their right, as far and as high as the
+    /// game's own boom starts: what an opponent sees of them.
+    Across,
     /// Their hands and what they hold, close, from their right: to judge a
     /// weapon's infusion (ADR 0150).
     Blade,
@@ -678,10 +681,12 @@ fn frame_view(
             staging.view,
             match staging.view {
                 // With the body as it is drawn, between two ticks too.
-                View::Front | View::Side | View::Back | View::Face | View::Blade => bodies
-                    .iter()
-                    .find(|(body, _)| body.0 == 0)
-                    .map_or(crate::world(viewer.position), |(_, at)| at.translation),
+                View::Front | View::Side | View::Back | View::Face | View::Across | View::Blade => {
+                    bodies
+                        .iter()
+                        .find(|(body, _)| body.0 == 0)
+                        .map_or(crate::world(viewer.position), |(_, at)| at.translation)
+                }
                 _ => crate::world(viewer.position),
             },
             crate::world(target.position),
@@ -739,6 +744,15 @@ fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Transform {
         View::Back => along(Vec3::Z),
         View::Face => Transform::from_translation(caster + Vec3::new(0.25, 1.75 * stature, -0.95))
             .looking_at(caster + Vec3::Y * 1.67 * stature, Vec3::Y),
+        View::Across => {
+            let Orbit {
+                distance, pitch, ..
+            } = Orbit::default();
+            let focus = caster + Vec3::Y * 1.1 * stature;
+            let flat = (ahead * 0.8 + right).normalize_or(Vec3::X);
+            let away = flat * pitch.cos() + Vec3::Y * pitch.sin();
+            Transform::from_translation(focus + away * distance).looking_at(focus, Vec3::Y)
+        }
         View::Blade => Transform::from_translation(
             caster + right * 1.7 + ahead * 0.9 + Vec3::Y * 1.45 * stature,
         )

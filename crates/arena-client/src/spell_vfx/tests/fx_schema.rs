@@ -308,7 +308,7 @@ fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
     mentions(&errors, &["glow-adders-weep.shed[1].from", "1.2"]);
     mentions(&errors, &["glow-adders-weep.shed[1]", "past `to`"]);
     let errors = refused(
-        "light = { brightness = 0.0085, range = 2.5,",
+        "light = { brightness = 0.014, range = 2.8,",
         "light = { brightness = 3.0, range = 30.0,",
     );
     mentions(&errors, &["glow-vigil-dawn.light.brightness"]);
@@ -327,17 +327,26 @@ fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
 /// of light over the metal, a halo that swells the blade, and mist or drops
 /// that fall over the legs.
 #[test]
-fn an_infusion_leaves_the_steel_and_the_legs_clear() {
+fn an_infusions_air_is_no_rim_and_what_it_sheds_stays_off_the_legs() {
     let errors = refused(
         "outer = \"cerulean-1\"\npattern = \"frost\"",
         "outer = \"ice\"\npattern = \"frost\"",
     );
     mentions(&errors, &["glow-hoarfrost-creep.outer", "ice"]);
-    let errors = refused("halo_width = 0.026", "halo_width = 0.09\nlicks = 1.5");
-    mentions(&errors, &["glow-crimson-oath.halo_width", "0.09"]);
-    mentions(&errors, &["glow-crimson-oath.licks", "1.5"]);
-    let errors = refused("veil = 0.04\nhalo = 1.3", "veil = 0.8\nhalo = 1.3");
-    mentions(&errors, &["glow-hoarfrost-creep.veil", "0.8"]);
+    // Too wide, it washes over the body; too narrow, it draws the blade's
+    // outline again.
+    let crimson = "halo = 1.3\nhalo_width = 0.28\n";
+    let errors = refused(crimson, "halo = 1.3\nhalo_width = 0.5\n");
+    mentions(&errors, &["glow-crimson-oath.halo_width", "0.5"]);
+    let errors = refused(crimson, "halo = 1.3\nhalo_width = 0.03\n");
+    mentions(
+        &errors,
+        &["glow-crimson-oath.halo_width", "a rim round the blade"],
+    );
+    let frost = "veil = 0.85\nheart = 1.0\n";
+    let errors = refused(frost, "veil = 1.8\nheart = -1.0\n");
+    mentions(&errors, &["glow-hoarfrost-creep.veil", "1.8"]);
+    mentions(&errors, &["glow-hoarfrost-creep.heart", "-1"]);
     let drops = "[emitters.gw-venom-drops]\nkind = \"particles\"\nsprite = \"mote\"\nshape = \"line\"\nradius = 0.008\ndirection = \"down\"\ncone = 10.0\nrate = 5\nlife = [0.2, 0.28]";
     let errors = refused(drops, &drops.replace("0.28", "0.6"));
     mentions(&errors, &["gw-venom-drops", "falls 1.14 m"]);
