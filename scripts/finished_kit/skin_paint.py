@@ -16,7 +16,7 @@ from kitlib import *
 
 Z_WAIST, Z_HEM = BODY['z_waist'], BODY['z_hem']      # the old shirt hem / trunks waist, and the old shorts hem on the thigh
 KEEP_TOP = BODY['keep_top']
-NATURAL = np.array([0xdb, 0x9e, 0x7a], np.float32) / 255      # skinAtlas in web/src/domain/appearance.ts (the palette's "skin-natural" until ADR 0181)
+NATURAL = np.array([0xdb, 0x9e, 0x7a], np.float32) / 255      # skinAtlas in web/src/domain/appearance.ts (the palette's "skin-natural")
 col = np.asarray(Image.open(KIT + 'work/bake_dense.png').convert('RGB'), np.float32) / 255; R = col.shape[0]; PX = R / 2048   # filter sizes are tuned at 2048
 aux = np.load(KIT + 'work/bake_aux.npz'); pos = aux['pos']; cloth = aux['cloth'].astype(np.float32); band = aux['band'].astype(np.float32); cov = aux['mask']
 geo = np.load(KIT + 'work/bake_geo.npz'); tid, bary, T = geo['tid'], geo['bary'], geo['T']

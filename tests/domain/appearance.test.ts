@@ -7,6 +7,7 @@ import {
   hairSet,
   eyeSet,
   muscleTargets,
+  skinSet,
   skinTones,
   srgb,
   swatchOf,
@@ -467,7 +468,17 @@ describe("character appearance", () => {
     const kit = finishedKit();
     for (const id of before.hair) expect(swatchOf(hairSet(kit), id), id).toBeDefined();
     for (const id of before.eyes) expect(swatchOf(eyeSet, id), id).toBeDefined();
-    for (const id of before.skin) expect(skinTones.map((c) => c.id)).toContain(id);
+    for (const id of before.skin) expect(swatchOf(skinSet, id), id).toBeDefined();
+    expect(["olive", "honey", "ivory"].map((id) => swatchOf(skinSet, id)?.id)).toEqual([
+      "tan",
+      "natural",
+      "natural",
+    ]);
+    // A saved olive reaches the character as tan, not as the fallback for an unknown id.
+    const saved = parseAppearance({ ...defaultAppearance, skinTone: "olive" })!;
+    expect(renderSpec(kit, saved).materials.find((m) => m.name === "Skin")?.tint).toEqual(
+      skinTones.find((c) => c.id === "tan")?.rgb,
+    );
     const shown = (id: string) => swatchOf(hairSet(kit), id)?.id;
     expect(["crimson", "violet", "azure", "emerald", "black"].map(shown)).toEqual([
       "auburn",
@@ -479,7 +490,7 @@ describe("character appearance", () => {
     expect(swatchOf(eyeSet, "violet")?.id).toBe("blue");
     // The aliases name swatches that exist, and never hide one.
     const undead = { ...kit, ancestry: "undead" };
-    for (const set of [hairSet(kit), hairSet(undead), eyeSet])
+    for (const set of [hairSet(kit), hairSet(undead), eyeSet, skinSet])
       for (const [from, to] of Object.entries(set.aliases)) {
         expect(set.options.map((c) => c.id)).toContain(to);
         expect(set.options.map((c) => c.id)).not.toContain(from);
@@ -487,6 +498,15 @@ describe("character appearance", () => {
     // Tints stay within what the engine takes.
     for (const { rgb } of [...skinTones, ...hairColors, ...eyeColors])
       for (const c of rgb) expect(c > 0 && c < 2).toBe(true);
+  });
+
+  it("keeps porcelain, fair and natural skin exactly as before ADR 0181", () => {
+    // The tints commit 1eabd597 sent the engine.
+    const before = { porcelain: [1.1, 1.05, 1.03], fair: [1.04, 1, 0.96], natural: [1, 1, 1] };
+    expect(skinTones.slice(0, 3).map((c) => [c.id, c.rgb])).toEqual(Object.entries(before));
+    expect(skinTones.map((c) => c.label)).toEqual(
+      "Porcelain Fair Natural Tan Bronze Brown Mahogany Deep Ebony".split(" "),
+    );
   });
 
   it("offers regular colours: skin from fair to deep, no neon anywhere", () => {
@@ -498,7 +518,7 @@ describe("character appearance", () => {
     for (let i = 1; i < tones.length; i += 1) expect(tones[i]).toBeLessThan(tones[i - 1]);
     // The spread of channels every natural colour stays under (the old ones reached 0.62).
     for (const { id, color } of [...skinTones, ...hairColors, ...eyeColors])
-      expect(chroma(color), id).toBeLessThan(0.44);
+      expect(chroma(color), id).toBeLessThan(0.46);
   });
 
   it("leaves the undead's hair exactly as it was, brows with it", () => {

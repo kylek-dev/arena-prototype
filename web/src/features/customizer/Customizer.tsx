@@ -12,7 +12,7 @@ import {
   outfitSlots,
   randomAppearance,
   selectKit,
-  skinTones,
+  skinSet,
   swatchOf,
   tintsEyes,
   tintsSkin,
@@ -170,8 +170,8 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
       {tintsSkin(kit) && (
         <Swatches
           label="Skin tone"
-          options={skinTones}
-          value={look.skinTone}
+          options={skinSet.options}
+          value={swatchOf(skinSet, look.skinTone)?.id ?? look.skinTone}
           onChange={(skinTone) => set({ ...look, skinTone })}
         />
       )}

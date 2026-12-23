@@ -199,21 +199,15 @@ pub const ARCANE_5: Swatch = Swatch::new("arcane-5", 0xb48cf0);
 /// Dusk lavender: cloud shadows.
 pub const ARCANE_6: Swatch = Swatch::new("arcane-6", 0xb3b8e0);
 
-// skin: Human skin tones as they appear on screen, fair to deep, each with its undertone (ADR 0181). Code derives each texture tint as swatch / atlas base.
+// skin: Human skin tones as they appear on screen, fair to deep (ADR 0181). Code derives each texture tint as swatch / atlas base.
 /// Porcelain.
-pub const SKIN_PORCELAIN: Swatch = Swatch::new("skin-porcelain", 0xe8c1ac);
-/// Ivory.
-pub const SKIN_IVORY: Swatch = Swatch::new("skin-ivory", 0xe1c1a2);
+pub const SKIN_PORCELAIN: Swatch = Swatch::new("skin-porcelain", 0xf1a67e);
 /// Fair.
-pub const SKIN_FAIR: Swatch = Swatch::new("skin-fair", 0xdfb299);
-/// Light.
-pub const SKIN_NATURAL: Swatch = Swatch::new("skin-natural", 0xd2a587);
-/// Honey.
-pub const SKIN_HONEY: Swatch = Swatch::new("skin-honey", 0xc4986d);
-/// Olive.
-pub const SKIN_OLIVE: Swatch = Swatch::new("skin-olive", 0xad875e);
+pub const SKIN_FAIR: Swatch = Swatch::new("skin-fair", 0xe49e76);
+/// Natural: the untinted atlas.
+pub const SKIN_NATURAL: Swatch = Swatch::new("skin-natural", 0xdb9e7a);
 /// Tan.
-pub const SKIN_TAN: Swatch = Swatch::new("skin-tan", 0xaf7f5e);
+pub const SKIN_TAN: Swatch = Swatch::new("skin-tan", 0xb9825f);
 /// Bronze.
 pub const SKIN_BRONZE: Swatch = Swatch::new("skin-bronze", 0x946847);
 /// Brown.
@@ -391,11 +385,8 @@ pub const ALL: &[Swatch] = &[
     ARCANE_5,
     ARCANE_6,
     SKIN_PORCELAIN,
-    SKIN_IVORY,
     SKIN_FAIR,
     SKIN_NATURAL,
-    SKIN_HONEY,
-    SKIN_OLIVE,
     SKIN_TAN,
     SKIN_BRONZE,
     SKIN_BROWN,

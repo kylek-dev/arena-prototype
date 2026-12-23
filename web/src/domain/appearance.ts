@@ -97,18 +97,26 @@ const tone =
       (c, i) => Math.round(toSrgb(toLinear(c) / toLinear(atlas[i])) * 1000) / 1000,
     ) as unknown as Rgb,
   });
+// As every tint was made until ADR 0181 (sRGB division, two decimals), for the
+// colours that must come out exactly as they did then.
+const toneAsBefore =
+  (atlas: Rgb) =>
+  (id: string, label: string, color: PaletteId): Swatch => ({
+    id,
+    label,
+    color,
+    rgb: srgb(color).map((c, i) => Math.round((c / atlas[i]) * 100) / 100) as unknown as Rgb,
+  });
 const skin = tone(skinAtlas);
+const keptSkin = toneAsBefore(skinAtlas);
 const hair = tone(hairAtlas);
 const iris = tone(irisAtlas);
 
-// Fair to deep, with cool, neutral, golden and olive undertones among them.
+// Fair to deep. The first three are the tones of before ADR 0181, unchanged, as the user prefers them.
 export const skinTones: Swatch[] = [
-  skin("porcelain", "Porcelain", "skin-porcelain"),
-  skin("ivory", "Ivory", "skin-ivory"),
-  skin("fair", "Fair", "skin-fair"),
-  skin("natural", "Light", "skin-natural"),
-  skin("honey", "Honey", "skin-honey"),
-  skin("olive", "Olive", "skin-olive"),
+  keptSkin("porcelain", "Porcelain", "skin-porcelain"),
+  keptSkin("fair", "Fair", "skin-fair"),
+  keptSkin("natural", "Natural", "skin-natural"),
   skin("tan", "Tan", "skin-tan"),
   skin("bronze", "Bronze", "skin-bronze"),
   skin("brown", "Brown", "skin-brown"),
@@ -116,7 +124,11 @@ export const skinTones: Swatch[] = [
   skin("deep", "Deep", "skin-deep"),
   skin("ebony", "Ebony", "skin-ebony"),
 ];
-const skinSet: ColorSet = { options: skinTones, aliases: {} };
+export const skinSet: ColorSet = {
+  options: skinTones,
+  // Tones no longer offered, and the nearest that is.
+  aliases: { olive: "tan", honey: "natural", ivory: "natural" },
+};
 
 // The human hair atlases are near-white greys meant to be tinted: blacks and
 // browns, reds, blondes, then greys to white. An unknown id shows the untinted
@@ -154,13 +166,7 @@ const naturalHair: ColorSet = {
 
 // The undead keep the hair of before ADR 0181 to the last digit: its shades, its
 // fantasy colours and its sRGB division by the atlas average of that time.
-const graveAtlas: Rgb = [0.78, 0.78, 0.76];
-const grave = (id: string, label: string, color: PaletteId): Swatch => ({
-  id,
-  label,
-  color,
-  rgb: srgb(color).map((c, i) => Math.round((c / graveAtlas[i]) * 100) / 100) as unknown as Rgb,
-});
+const grave = toneAsBefore([0.78, 0.78, 0.76]);
 export const graveHairColors: Swatch[] = [
   grave("black", "Black", "grave-hair-black"),
   grave("dark-brown", "Dark brown", "grave-hair-dark-brown"),
