@@ -31,7 +31,7 @@ The female body differs from the male in three ways the scripts handle:
   `pose_rest.npz`); later stages use those (`REST_FIT`, `REST_POSE` in
   `kitlib.py`).
 - She keeps her painted top (`keep_top`): `skin_paint.py` lays it back on the
-  blank skin with a smoothed edge. She has four hairstyles (below) and no
+  blank skin with a smoothed edge. She has seven hairstyles (below) and no
   beards or stubble (the user's choice).
 
 Set `KIT_CYCLES_DEVICE=CUDA` to run the normal bake on the GPU; the review
@@ -97,6 +97,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Scraps under the braid (on an installed kit) | `braid.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Slimmer limbs and softer muscles (on an installed kit, after those above) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Skin that bends at armpits and elbows (on an installed kit, after `slim.py`) | `bends.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Her hairstyles with clean edges, and the new ones (on an installed kit, any time) | `hair_build.py`, then `hair_edges.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
@@ -256,6 +257,37 @@ tinted by a hair swatch (the palette colour divided by `hairAtlas`); `--head-z`,
 
 `build_kit.py` embeds opaque textures as JPEG (colour quality 90, normals 95 at
 full chroma) and alpha-blended ones as PNG; the PNG masters stay in `tex/`.
+
+### Her hairstyles (ADR 0182)
+
+Her installed styles no longer come from the seven steps above but from three
+files that start at the same fitted busts (`hair_fit.py`):
+
+- `hair_rim.py` unwraps the head to a plane, where the hair painted on a bust
+  is a picture. Its smoothed outline is the line the piece is cut along,
+  through the triangles; it goes round the ears. Combed hair is drawn down to
+  the skin over the last 5 to 8 mm, free locks keep their thickness. After the
+  reduction the edge gets sections of at most 6 mm, laid on the head's own
+  triangles, with a skirt into the head. `strip` is the painted hairline: a
+  ribbon of fine strokes on the skin, fading out 5 mm in front of the edge
+  (material `Hair_Scalp`, alpha blended).
+- `hair_build.py [Style ...]` makes the pieces (a few minutes; Blender for the
+  reduction, the unwrapping and the normal map, by `hair_low.py --reduce` and
+  `--low`, which splits a chart that lies over itself, `uv_overlap.py`) in
+  `$PITBORN_ART/hair-work/pieces/`. Each style is a class. Crown,
+  Ponytail and LongLoose are made from the braid's and the bob's busts: no new
+  generation.
+- `hair_edges.py [KIT.glb] [--out DIR]` puts them into the kit, in place, and
+  enters them in `kit.json`. It touches nothing but the hair nodes, their
+  materials and `Hair_Scalp`, keeps the tint the brows have, and can run again.
+  It takes the weights from the head and neck of the kit it is given: run it
+  again after those change, and before a script that adds face shapes to the hair.
+
+Check with `hair_check.py BEFORE.glb AFTER.glb` (everything that is not hair is
+the same, and each piece is sound), `hair_turn.py KIT.glb` (does skin come
+through an edge when the head turns or nods), `hair_clips.py` (motion) and
+`hair_views.py` with `hair_sheet.py` (close-ups on the CPU; `--turn left,right,down,up` moves the head, `--flat` shows the
+paint alone, in which skin showing through a gap stands out).
 
 ### Weapons
 
