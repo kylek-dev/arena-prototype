@@ -3,7 +3,8 @@
 The user's choice in Blender, 2026-12-22. She rested on one leg and changed to the other within the loop, hips tipped
 5.5 degrees and pushed out over it, and swung an arm out against them. Now her feet are side by side, both knees bent
 alike, and only a small sway about the ankles is left; breath, gaze, the look at her hand and the flip of a dagger are
-as they were.
+as they were. Her arms hang by her sides, wrists straight, blades ahead beside the legs (the user's choice of 2026-12-23: they
+stood off, forearms pumping, wrists bent by up to 42 degrees and the blades across her thighs).
 
 `even` makes a relaxed stance's loop so. `fitted` takes a move that begins or ends in one along: the hips and the back
 with the whole of it or less and less, a foot only while it steps, an arm only until it reaches for something."""
@@ -11,9 +12,11 @@ import numpy as np
 
 WIDE, OUT, AHEAD, KNEES = .115, 12., -.070, 30.   # half the way between the feet and their place, m; toes out, knees, degrees
 HIPS = .018                                       # the hips ahead of the ankles, m
-# Upper arm and forearm away from her side, degrees; how much softer the elbow, the hand turned out.
-HANG = {'Dagger_Away': (14.5, 7., 7., 3.5), 'Dagger_Out': (17., 11., 4., 0.)}
-FLIP = 352, 378, 452, 478                         # of the loop with the daggers out: the right hand has its own to do
+# How the arms hang, degrees: upper arm outward and ahead, forearm outward and ahead, the thumb's side turned outward, the
+# hand from the forearm's line towards the little finger (a blade held square to it then points a little down).
+HANG = {'Dagger_Away': (10.5, -4., 5., 11., -14., 0.), 'Dagger_Out': (11., -4., 7., 12., 5., 5.)}
+WRUNG = 12.                                       # of the hand's turn about the forearm the wrist keeps this much, degrees
+FLIP = 340, 378, 452, 478                         # of the loop with the daggers out: the right hand has its own to do
 # How the poses were made: the weight on the left leg (1) or the right (-1) moved the hips by SHIFT; it turned them and the chest.
 SHIFT, TILT, TURN, LATE = .04505, 5.5, 7., 6.6
 SPINE = {'spine_01': .3, 'spine_02': .65}
@@ -57,6 +60,20 @@ def between(a, b):
     v = np.cross(a, b)
     k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
     return np.eye(3) + k + k @ k / (1 + a @ b)
+
+
+def framed(a, b):
+    """Axes along `a`, and along `b` as far as it is square to it."""
+    a = unit(a)
+    b = unit(b - a * (b @ a))
+    return np.stack([a, b, np.cross(a, b)], 1)
+
+
+def twist(r, axis):
+    """The part of a turn that is about `axis`, degrees from -180 to 180."""
+    w = np.sqrt(max(1 + np.trace(r), 1e-12)) / 2
+    v = np.array([r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1]]) / (4 * w)
+    return (np.degrees(2 * np.arctan2(v @ axis, w)) + 180) % 360 - 180
 
 
 def placed(r, at):
@@ -149,22 +166,32 @@ class Stand:
         return new
 
     def arms(self, new, name, k, count):
-        """Both arms hanging alike all the while: they swung out against hips that no longer shift."""
-        upper, fore, soft, hand = HANG[name]
-        u = 2 * np.pi * k / count
+        """Both arms hanging by her sides all the while, with a breath of movement."""
+        out, ahead, fore_out, fore_ahead, turned, bent = HANG[name]
+        u, at, rest = 2 * np.pi * k / count, self.at, self.rest
         for s, sign, phase in (('l', 1, 0.), ('r', -1, 2.1)):
-            a, b, c = (new[self.at[f'{j}_{s}']][:3, 3] for j in ('upperarm', 'lowerarm', 'hand'))
             much = 1.
             if name == 'Dagger_Out' and s == 'r':
                 much = 1 - ease((k - FLIP[0]) / (FLIP[1] - FLIP[0])) * (1 - ease((k - FLIP[2]) / (FLIP[3] - FLIP[2])))
-            ahead = lambda v: np.arctan2(v[2], -v[1])  # noqa: E731
-            hung = lambda out, forward: np.array([sign * np.tan(rad(out)), -1, np.tan(forward)])  # noqa: B023, E731
-            to = hung(upper + 1.1 * np.sin(2 * u + phase) + .6 * np.sin(3 * u + phase), ahead(b - a))
-            softer = rad(soft) * max(0, 1 - max(0, np.degrees(ahead(c - b)) - 20) / 20)
-            on = hung(fore + 1.3 * np.sin(2 * u + phase - .5) + .7 * np.sin(3 * u + phase - .5), ahead(c - b) + softer)
-            if much > 0:
-                new = self.arm(new, s, {'upperarm': share(between(b - a, to), much), 'lowerarm': share(between(c - b, on), much),
-                                        'hand': roll(sign * hand * much)})
+            if much <= 0:
+                continue
+            arm, fore, hand = (at[f'{j}_{s}'] for j in ('upperarm', 'lowerarm', 'hand'))
+            a, b, c, middle, index, pinky = (new[at[f'{j}_{s}']][:3, 3] for j in ('upperarm', 'lowerarm', 'hand', 'middle_01', 'index_01', 'pinky_01'))
+            hung = lambda o, f: unit(np.array([sign * np.tan(rad(o)), -1, np.tan(rad(f))]))  # noqa: B023, E731
+            one, two, late = np.sin(2 * u + phase), np.sin(3 * u + 1.7 * phase + .6), np.sin(2 * u + phase - .6)
+            upper = hung(out + .7 * one, ahead + two)
+            lower = hung(fore_out + .8 * late, fore_ahead + 1.6 * two + .8 * late)
+            thumb = yaw(sign * (turned + 1.2 * late)) @ np.array([0, 0, 1.])
+            across = framed(lower, thumb)
+            fingers = np.cos(rad(bent)) * across[:, 0] - np.sin(rad(bent)) * across[:, 1]
+            turns = {'upperarm': between(b - a, upper), 'lowerarm': between(c - b, lower),
+                     'hand': framed(fingers, thumb) @ framed(middle - c, index - pinky).T}
+            # The forearm turns along with the hand, so that the wrist is not wrung.
+            r = turns['lowerarm'] @ new[fore][:3, :3]
+            bone = rest[fore][:3, :3].T
+            wrung = twist(r.T @ turns['hand'] @ new[hand][:3, :3] @ (bone @ rest[hand][:3, :3]).T, unit(bone @ (rest[hand] - rest[fore])[:3, 3]))
+            turns['lowerarm'] = turn(lower, rad(wrung - np.clip(wrung, -WRUNG, WRUNG))) @ turns['lowerarm']
+            new = self.arm(new, s, {n: share(t, much) for n, t in turns.items()})
         return new
 
     def fitted(self, poses, start, end):

@@ -7,6 +7,7 @@ the art workspace (`$PITBORN_STANCES`, by default ~/dev/pitborn-gen/nightblade/s
 the scripts that made them. This only turns them into a library a kit, assets/animations/stances/<kit id>.glb, which
 the web build adds to the kit (scripts/character_kits.py). A body without poses has no library and stands as before.
 
+- **Her arms hang by her sides, wrists straight** (ADR 0187), from the same file.
 - **She stands evenly** (ADR 0178): `even_stand.py` takes the shift from leg to leg out of the accepted poses.
 - **The daggers** move in the hands (the flip in the relaxed stance, the grip that changes while one is drawn):
   `socket_weapon_r` and `_l` carry them, so that the weapon the game seats there is where it was in Blender. While
