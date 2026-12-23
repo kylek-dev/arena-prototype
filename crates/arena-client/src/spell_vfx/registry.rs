@@ -517,6 +517,24 @@ pub(crate) struct ProjectilePart {
     /// returning); the way back bursts nothing.
     #[serde(default)]
     pub returns: bool,
+    /// Where it leaves the caster from; a second-generation look's own
+    /// (`[fx.<id>].projectile.from`), the hand for an older one.
+    #[serde(skip)]
+    pub from: Launch,
+}
+
+/// Where a projectile leaves its caster from (and a returning one comes
+/// back to).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Launch {
+    /// The body's fixed point as the cast strikes (`[body].hand`, or the
+    /// clip's `strike`).
+    #[default]
+    Hand,
+    /// The caster's real palm as it lets go (`at = "palm"`), kept on its
+    /// body for the flight: it moves with the caster, not with the hand.
+    Palm,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -593,6 +611,12 @@ pub(crate) struct Look {
     /// A look in the new form (ADR 0130): its moments' emitters and its
     /// three colours. `parts` then only times it.
     pub fx: Option<Box<Moments>>,
+    /// How the ground decal of an area the spell lays is drawn (a
+    /// new-form look's `decal`; the full ring and fill otherwise).
+    pub decal: fx_data::DecalStyle,
+    /// How a link the spell lays is drawn (a new-form look's `tether`; the
+    /// plain line otherwise).
+    pub tether: fx_data::TetherStyle,
 }
 
 /// A reloaded registry (the VFX lab), when there is one.
@@ -952,6 +976,8 @@ fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look 
                 [core, glow, accent],
             ))
         }),
+        decal: fx.map(|look| look.decal).unwrap_or_default(),
+        tether: fx.map(|look| look.tether).unwrap_or_default(),
         parts,
     }
 }
@@ -1312,6 +1338,9 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 ability.id, ability.cast_time_ms
             ));
         }
+    }
+    for (id, look) in &file.fx {
+        fx_data::check_marks(id, look, data, errors);
     }
 }
 

@@ -513,6 +513,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
         .init_resource::<stature::Statures>()
+        .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
@@ -525,6 +526,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
         .add_plugins((
             spell_vfx::fx::FxPlugin,
+            spell_vfx::skin::SkinPlugin,
             anchor_markers::RiftPlugin,
             shade::ShadePlugin,
             weapon_glow::WeaponGlowPlugin,
@@ -612,7 +614,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             )
                 .chain(),
         )
-        .add_systems(Update, fire::tag)
+        .add_systems(Update, (fire::tag, spell_vfx::palms::find))
         .add_systems(
             PostUpdate,
             (
@@ -640,11 +642,12 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // Effects follow this frame's drawn units (ADR 0122) and
-                // their blades, and the trails of glowing ones (ADR 0150).
+                // Effects follow this frame's drawn units (ADR 0122), their
+                // blades and palms, and the trails of glowing ones (ADR 0150).
                 (
                     spell_vfx::blades::follow,
                     weapon_glow::follow,
+                    spell_vfx::palms::track,
                     spell_vfx::draw,
                 )
                     .chain()
@@ -1662,15 +1665,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 spell,
                 ..
             } => spell_vfx::on_applied(practice, actor, target, spell, None),
-            // A purge lays nothing: what it took off its enemy draws it.
+            // A purge lays nothing: what it took off its enemy draws it; so
+            // does what a cleanse moved onto its caster (Shoulder the Wound).
             ArenaEvent::Dispelled {
                 actor,
                 target,
                 spell,
-                ..
-            } if spell_vfx::purges(spell) => {
-                spell_vfx::on_applied(practice, actor, target, spell, None);
-            }
+                aura_caster,
+                aura,
+            } => spell_vfx::on_dispelled(practice, (actor, target), spell, (aura_caster, aura)),
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,
@@ -2257,6 +2260,21 @@ fn network_receive(
                     to,
                     spell,
                 } => spell_vfx::on_spread(&mut practice, actor, (from, to), spell),
+                network::Shown::Dispelled {
+                    actor,
+                    target,
+                    spell,
+                    aura_caster,
+                    aura,
+                } => match aura_caster {
+                    Some(aura_caster) => spell_vfx::on_dispelled(
+                        &mut practice,
+                        (actor, target),
+                        spell,
+                        (aura_caster, aura),
+                    ),
+                    None => spell_vfx::on_applied(&mut practice, actor, target, spell, None),
+                },
                 network::Shown::Transferred { from, to, link } => {
                     spell_vfx::on_transferred(&mut practice, (from, to), link);
                 }

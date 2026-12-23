@@ -1478,7 +1478,7 @@ mod tests {
             .as_ref()
             .map_or(Vec::new(), |strike| strike.emit.clone());
         for frame in 0..(seconds / dt) as usize {
-            fx.update(dt, registry.emitters(), |_, _, _| Some(Vec3::ZERO));
+            fx.update(dt, registry.emitters(), |_, _, _, _| Some(Vec3::ZERO));
             shed(
                 &mut fx,
                 registry,

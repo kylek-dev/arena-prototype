@@ -7,11 +7,12 @@
 //! ([`Emitter`], [`Moments`]).
 use std::collections::BTreeMap;
 
+use arena_sim::spells::SpellId;
 use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::registry::{
-    AuraPart, CastPart, ClipName, GroundPart, ImpactPart, PATH, Parts, ProjectilePart,
+    AuraPart, CastPart, ClipName, GroundPart, ImpactPart, Launch, PATH, Parts, ProjectilePart,
     ProjectileShape, SwingPart, TrailPart,
 };
 use crate::palette;
@@ -131,6 +132,48 @@ pub(crate) struct FxLook {
     pub swing: Option<SwingMoment>,
     #[serde(default)]
     pub wake: Option<WakeMoment>,
+    /// How the rules' ground decal of an area the look's spell lays is
+    /// drawn (`ground_areas`): the side's ring and fill, or its outline
+    /// alone.
+    #[serde(default)]
+    pub decal: DecalStyle,
+    /// How a link the look's spell lays is drawn between its bearer and
+    /// its caster (`bond_tether`): the side's plain line, none, or a line of
+    /// blood.
+    #[serde(default)]
+    pub tether: TetherStyle,
+    /// Hardened blood (or any second skin) drawn on the bearer's own body
+    /// while its `aura` lasts ([`super::skin`], ADR 0171).
+    #[serde(default)]
+    pub skin: Option<SkinFile>,
+}
+
+/// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DecalStyle {
+    /// The side's ring and its translucent fill, as every area is drawn.
+    #[default]
+    Full,
+    /// No fill in any phase: a telegraph's and a warning's ring as ever, a
+    /// zone's a thin, soft line of the side's colour, so the look's own
+    /// pool fills the circle.
+    Outline,
+}
+
+/// `tether`: how a link is drawn between its bearer and its caster (ADR
+/// 0113).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TetherStyle {
+    /// Nothing: the look's own aura shows the link (Communion of Blood).
+    Hidden,
+    /// The thin side-coloured line, every link's placeholder.
+    #[default]
+    Line,
+    /// A dark, wet strand of blood, sagging and wavering, slow crimson
+    /// pulses running along it from the caster to the bearer.
+    Blood,
 }
 
 /// Up to three palette swatches: a hot `core`, a body `glow` and an
@@ -178,6 +221,10 @@ pub(crate) struct ProjectileMoment {
     pub arc: f32,
     #[serde(default)]
     pub returns: bool,
+    /// Where it leaves from: `"hand"` (the body's fixed point, the
+    /// default) or `"palm"` (the caster's real palm as it lets go).
+    #[serde(default)]
+    pub from: Launch,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -287,7 +334,17 @@ pub(crate) enum At {
     /// swing, the centre of a ground area, the end of a line.
     #[default]
     Origin,
+    /// A fixed point of the body: `[body].hand`, or the clip's
+    /// `[body.hands]` point (ADR 0134). It stays where it is written while
+    /// the gesture moves the real hand.
     Hand,
+    /// The caster's real palm, this frame: it follows the hand bone of the
+    /// hand its look's clip casts with (the left for `cast`, the right for
+    /// `cast_throw`, between the two for `cast_heavy` and `cast_crush`),
+    /// so `offset = [0.0, 0.0, 0.1]` is a hand-width in front of the palm.
+    /// Only on a cast (`cast.emit`, `cast.flash`); a body without bones
+    /// (a summon, a stand-in) has its `hand` here.
+    Palm,
     Chest,
     Head,
     Feet,
@@ -908,6 +965,8 @@ pub(crate) struct Moments {
     pub impact_shake: f32,
     /// Seconds a direct blow freezes both characters' animation.
     pub hit_pause: f32,
+    /// What its aura draws on the bearer's body, if anything.
+    pub skin: Option<Skin>,
 }
 
 /// The 0122 parts a new-form look stands for, so the events decide when it
@@ -945,6 +1004,7 @@ pub(crate) fn parts_of(look: &FxLook) -> Parts {
             tail: 0.0,
             brightness: 1.0,
             returns: p.returns,
+            from: p.from,
         }),
         beam: None,
         impact: look.impact.as_ref().map(|impact| ImpactPart {
@@ -1133,6 +1193,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .impact
             .as_ref()
             .map_or(0.0, |impact| impact.hit_pause_ms as f32 / 1000.0),
+        skin: look.skin.as_ref().map(|skin| skin.resolve(&colors)),
     }
 }
 
@@ -1538,6 +1599,9 @@ pub(crate) fn check_look(
             }
         }
     }
+    if let Some(skin) = &look.skin {
+        check_skin(&at, skin, look.aura.is_some(), errors);
+    }
     // Each moment's emitters and, for one that plays once, how long it
     // lasts (ms); a lasting one has no end (and no start to delay from).
     let mut lists: Vec<(&str, &[String], Option<u32>)> = Vec::new();
@@ -1751,6 +1815,7 @@ pub(crate) fn check_look(
                     let at = format!("{at}.{which}");
                     check_start(&at, name, e, lasts, errors);
                     check_line(&at, which, name, e, errors);
+                    check_palm(&at, which, name, e, errors);
                 }
             }
         }
@@ -1764,6 +1829,24 @@ fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut V
     if lies && !["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which) {
         errors.push(format!(
             "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail` and `wake` have one"
+        ));
+    }
+}
+
+/// Checks that an element at the caster's palm runs while it casts, and
+/// moves with the hand rather than staying where its moment began.
+fn check_palm(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
+    if e.at != At::Palm {
+        return;
+    }
+    if !["cast.emit", "cast.flash"].contains(&which) {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}`: `at = \"palm\"` is the caster's hand as it casts; only `cast.emit` and `cast.flash` have one (`hand` is the body's fixed point)"
+        ));
+    }
+    if e.pin {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}`: `pin` stays where the moment began and `at = \"palm\"` follows the hand; one or the other"
         ));
     }
 }
@@ -1793,4 +1876,392 @@ fn check_start(
             e.delay_ms
         ));
     }
+}
+
+/// A look's `decal` and `tether` change how the rules' own marks of its
+/// spells are drawn, so each needs every ability naming the look to lay
+/// such a mark, and at least one to: a ground decal (an area that stays on
+/// the floor, flares round anchors, or is shown while a timed cast fills)
+/// for `decal`, a link for `tether`.
+pub(crate) fn check_marks(
+    id: &str,
+    look: &FxLook,
+    data: &arena_sim::data::CombatData,
+    errors: &mut Vec<String>,
+) {
+    let named: Vec<SpellId> = (0..data.spell_count())
+        .filter_map(SpellId::from_index)
+        .filter(|&spell| data.ability(spell).vfx_id.as_deref() == Some(id))
+        .collect();
+    // A key, whether the look sets it, what it needs, and whether a spell
+    // (cast in so many ms) lays that.
+    type Needs<'a> = (&'a str, bool, &'a str, fn(SpellId, u32) -> bool);
+    let checks: [Needs<'_>; 2] = [
+        (
+            "decal",
+            look.decal != DecalStyle::Full,
+            "a ground area (one that stays on the floor, flares round anchors, or shows while its cast fills)",
+            lays_decal,
+        ),
+        (
+            "tether",
+            look.tether != TetherStyle::Line,
+            "a link (`type = \"Link\"`)",
+            lays_link,
+        ),
+    ];
+    for (key, set, what, lays) in checks {
+        if !set {
+            continue;
+        }
+        if named.is_empty() {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.{key}`: no ability names `{id}` as its `vfx_id`, so nothing is drawn by it; `{key}` needs one that lays {what}"
+            ));
+        }
+        for &spell in &named {
+            let ability = data.ability(spell);
+            if !lays(spell, ability.cast_time_ms) {
+                errors.push(format!(
+                    "{PATH}: `fx.{id}.{key}`: ability `{}` names `{id}` but lays no {what}, so `{key}` would change nothing; take it out",
+                    ability.id
+                ));
+            }
+        }
+    }
+}
+
+/// The body regions of the character kits a `skin` may lie on: its name in
+/// the file, and the kit's mesh node (`regions` of each kit's `kit.json`).
+pub(crate) const REGIONS: [(&str, &str); 13] = [
+    ("head", "Body_Head"),
+    ("neck", "Body_Neck"),
+    ("chest", "Body_Chest"),
+    ("abdomen", "Body_Abdomen"),
+    ("shoulders", "Body_Shoulders"),
+    ("upper_arms", "Body_UpperArms"),
+    ("forearms", "Body_Forearms"),
+    ("hands", "Body_Hands"),
+    ("knees", "Body_Knees"),
+    ("calves", "Body_Calves"),
+    ("shins", "Body_Shins"),
+    ("feet", "Body_Feet"),
+    ("trunks", "Trunks"),
+];
+
+/// Names that stand for several regions.
+const REGION_GROUPS: [(&str, &[&str]); 4] = [
+    ("arms", &["shoulders", "upper_arms", "forearms", "hands"]),
+    ("legs", &["knees", "calves", "shins", "feet"]),
+    ("torso", &["chest", "abdomen"]),
+    (
+        "body",
+        &[
+            "neck",
+            "chest",
+            "abdomen",
+            "shoulders",
+            "upper_arms",
+            "forearms",
+            "hands",
+            "knees",
+            "calves",
+            "shins",
+            "feet",
+            "trunks",
+        ],
+    ),
+];
+
+/// The regions `name` stands for, as bits by [`REGIONS`]' order.
+pub(crate) fn region_bits(name: &str) -> Option<u16> {
+    if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
+        return Some(1 << i);
+    }
+    let (_, members) = REGION_GROUPS.iter().find(|(id, _)| *id == name)?;
+    members.iter().map(|member| region_bits(member)).sum()
+}
+
+/// What a `skin` draws over the body.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SkinPattern {
+    /// Glossy plates of set blood with wet crimson cracks between them;
+    /// `cover` below 1 leaves some plates out.
+    #[default]
+    Crust,
+    /// Branching raised veins with a crimson pulse in them, the skin about
+    /// them stained and hardened; `cover` is how much of it they mark.
+    Veins,
+    /// An even film with a faint grain: a tint of the body (`cover` its
+    /// strength).
+    Plain,
+}
+
+impl SkinPattern {
+    /// Its number in `skin.wesl`.
+    pub(crate) const fn id(self) -> f32 {
+        match self {
+            Self::Crust => 0.0,
+            Self::Veins => 1.0,
+            Self::Plain => 2.0,
+        }
+    }
+}
+
+/// Whether `spell` (cast in `cast_time_ms`) puts a ground decal on the
+/// floor (`ground_areas`).
+fn lays_decal(spell: SpellId, cast_time_ms: u32) -> bool {
+    use arena_sim::area::{Centre, Shape};
+    spell.spell().area.as_ref().is_some_and(|area| {
+        area.lingers()
+            || area.around_anchors()
+            || (cast_time_ms > 0
+                && matches!(
+                    area.shape,
+                    Shape::Circle {
+                        centre: Centre::Point,
+                        ..
+                    } | Shape::Line { .. }
+                ))
+    })
+}
+
+/// Whether `spell` lays a link (`bond_tether`).
+fn lays_link(spell: SpellId, _: u32) -> bool {
+    (0..spell.spell().leaves().len())
+        .any(|effect| u8::try_from(effect).is_ok_and(|e| arena_sim::links::is_link_aura(spell, e)))
+}
+
+/// Where on the body a `skin` starts as it comes, crawling out from there.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SkinFrom {
+    #[default]
+    Chest,
+    Feet,
+    Head,
+}
+
+impl SkinFrom {
+    /// The point in the kits' rest pose (metres from the soles, +Z the
+    /// body's front), and the farthest a body reaches from it.
+    pub(crate) const fn point(self) -> ([f32; 3], f32) {
+        match self {
+            Self::Chest => ([0.0, 1.38, 0.1], 1.45),
+            Self::Feet => ([0.0, 0.0, 0.0], 1.85),
+            Self::Head => ([0.0, 1.75, 0.0], 1.85),
+        }
+    }
+}
+
+/// `skin`, as written: drawn on the bearer's own body for as long as the
+/// look's aura lasts (ADR 0171). Only `regions` must be given.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SkinFile {
+    /// The body regions it lies on: [`REGIONS`]' names, or `arms`, `legs`,
+    /// `torso` and `body` (all but the head).
+    pub regions: Vec<String>,
+    #[serde(default)]
+    pub pattern: SkinPattern,
+    /// Its lit colour, its colour in the dark between the light, and its
+    /// wet edge's glow: `core`, `glow`, `accent`, `white` or a swatch.
+    #[serde(default = "glow_key")]
+    pub color: String,
+    #[serde(default = "deep_key")]
+    pub deep: String,
+    #[serde(default = "core")]
+    pub edge: String,
+    /// How much of its regions it covers, 0 to 1.
+    #[serde(default = "one")]
+    pub cover: f32,
+    /// How solid it is where it covers, 0 to 1.
+    #[serde(default = "skin_opacity")]
+    pub opacity: f32,
+    /// Its grain: plates or veins a metre.
+    #[serde(default = "skin_scale")]
+    pub scale: f32,
+    /// 0 (matt) to 1 (glossy, near metallic).
+    #[serde(default = "skin_gloss")]
+    pub gloss: f32,
+    /// How bright its wet edge glows: cracks, veins, the crawling front.
+    #[serde(default = "skin_glow")]
+    pub glow: f32,
+    /// How deep its heartbeat is (0 to 1) and beats a second, running out
+    /// from where it began.
+    #[serde(default = "skin_pulse")]
+    pub pulse: [f32; 2],
+    /// Metres it stands off the skin.
+    #[serde(default = "skin_lift")]
+    pub lift: f32,
+    #[serde(default)]
+    pub from: SkinFrom,
+    /// How long it takes to crawl over the body as the aura begins, and
+    /// to crumble away once it ends.
+    #[serde(default = "skin_spread_ms")]
+    pub spread_ms: u32,
+    #[serde(default = "skin_fade_ms")]
+    pub fade_ms: u32,
+}
+
+fn glow_key() -> String {
+    "glow".into()
+}
+fn deep_key() -> String {
+    "obsidian-1".into()
+}
+const fn skin_opacity() -> f32 {
+    0.95
+}
+const fn skin_scale() -> f32 {
+    9.0
+}
+const fn skin_gloss() -> f32 {
+    0.6
+}
+const fn skin_glow() -> f32 {
+    1.5
+}
+const fn skin_pulse() -> [f32; 2] {
+    [0.4, 1.0]
+}
+const fn skin_lift() -> f32 {
+    0.004
+}
+const fn skin_spread_ms() -> u32 {
+    700
+}
+const fn skin_fade_ms() -> u32 {
+    600
+}
+
+/// The most a skin stands off the body (m).
+const MAX_LIFT: f32 = 0.03;
+
+/// A `skin` resolved: its regions bits, its colours linear.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Skin {
+    pub regions: u16,
+    pub pattern: SkinPattern,
+    pub color: Vec3,
+    pub deep: Vec3,
+    pub edge: Vec3,
+    pub cover: f32,
+    pub opacity: f32,
+    pub scale: f32,
+    pub gloss: f32,
+    pub glow: f32,
+    pub pulse: [f32; 2],
+    pub lift: f32,
+    pub from: SkinFrom,
+    /// Seconds.
+    pub spread: f32,
+    pub fade: f32,
+}
+
+impl SkinFile {
+    /// Resolved in a look of `colors` (core, glow, accent); checked first.
+    fn resolve(&self, colors: &[Vec3; 3]) -> Skin {
+        let hue = |key: &str| Hue::parse(key).unwrap_or(Hue::Glow).resolve(colors);
+        Skin {
+            regions: self
+                .regions
+                .iter()
+                .filter_map(|name| region_bits(name))
+                .fold(0, |all, bits| all | bits),
+            pattern: self.pattern,
+            color: hue(&self.color),
+            deep: hue(&self.deep),
+            edge: hue(&self.edge),
+            cover: self.cover,
+            opacity: self.opacity,
+            scale: self.scale,
+            gloss: self.gloss,
+            glow: self.glow,
+            pulse: self.pulse,
+            lift: self.lift,
+            from: self.from,
+            spread: self.spread_ms as f32 / 1000.0,
+            fade: self.fade_ms as f32 / 1000.0,
+        }
+    }
+}
+
+/// Checks a look's `skin`: it lasts with an aura, on regions a kit has, in
+/// colours of the palette, its numbers in bounds.
+fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
+    let at = format!("{at}.skin");
+    if !aura {
+        errors.push(format!(
+            "{PATH}: `{at}` is drawn while the look's aura lasts, and the look has no `aura`"
+        ));
+    }
+    if skin.regions.is_empty() {
+        errors.push(format!("{PATH}: `{at}.regions` names no region"));
+    }
+    for name in &skin.regions {
+        if region_bits(name).is_none() {
+            let known: Vec<&str> = REGIONS
+                .iter()
+                .map(|(id, _)| *id)
+                .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
+                .collect();
+            errors.push(format!(
+                "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
+                known.join(", ")
+            ));
+        }
+    }
+    for (field, key) in [
+        ("color", &skin.color),
+        ("deep", &skin.deep),
+        ("edge", &skin.edge),
+    ] {
+        if Hue::parse(key).is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}.{field}` `{key}` is neither `core`, `glow`, `accent`, `white` nor a swatch of docs/palette.json"
+            ));
+        }
+    }
+    range(errors, &format!("{at}.cover"), skin.cover, 0.0, 1.0);
+    range(errors, &format!("{at}.opacity"), skin.opacity, 0.0, 1.0);
+    range(errors, &format!("{at}.scale"), skin.scale, 0.5, 60.0);
+    range(errors, &format!("{at}.gloss"), skin.gloss, 0.0, 1.0);
+    range(
+        errors,
+        &format!("{at}.glow"),
+        skin.glow,
+        0.0,
+        MAX_BRIGHTNESS,
+    );
+    range(
+        errors,
+        &format!("{at}.pulse depth"),
+        skin.pulse[0],
+        0.0,
+        1.0,
+    );
+    range(
+        errors,
+        &format!("{at}.pulse beats"),
+        skin.pulse[1],
+        0.0,
+        4.0,
+    );
+    range(errors, &format!("{at}.lift"), skin.lift, 0.0, MAX_LIFT);
+    count(
+        errors,
+        &format!("{at}.spread_ms"),
+        skin.spread_ms,
+        0,
+        MAX_MS,
+    );
+    count(
+        errors,
+        &format!("{at}.fade_ms"),
+        skin.fade_ms,
+        1,
+        MAX_EDGE_MS,
+    );
 }

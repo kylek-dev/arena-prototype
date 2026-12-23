@@ -1,0 +1,537 @@
+// A skin on a body (ADR 0171, `skin.rs`): hardened blood, or any second
+// skin a look's aura lays, drawn over the body's own meshes on the same
+// bones, a few millimetres off them.
+//
+// Its pattern is drawn from numbers on the body's rest pose (where each
+// vertex sits before the bones move it, in metres from the soles), so it
+// sticks to the skin as the body moves, with no seam where the kit's
+// texture has one. It crawls out from one point of the body as it comes
+// (a bright wet front running ahead), beats from there while it lasts, and
+// crumbles piece by piece as it goes: the mesh tag carries how far along
+// each is. Premultiplied: what it covers it hides, its glow adds.
+//
+// Each pattern is a height over the skin (metres) with its exact slope,
+// worked out with it (no screen derivatives, so it is as sharp at every
+// pixel and the same on WebGPU and WebGL2): the crust's plates stand up
+// with rounded, bevelled edges, a forged rim line inset along them and
+// growth ripples on their faces, pitted and grained, between cracks of
+// many widths with a wet crimson thread deep in them; the veins stand up
+// as rounded cords. The slope bends the normal, and the sun and a sky of
+// its own light it as lacquer over dark metal: a tight clear-coat glint, a
+// broader tinted sheen, a Fresnel rim, crevices darkened by how low they
+// lie. Everything is numbers, no texture.
+import bevy_pbr::render::mesh_functions;
+import bevy_pbr::render::skinning;
+import bevy_pbr::render::mesh_bindings::mesh;
+import bevy_pbr::render::morph;
+import bevy_pbr::render::forward_io::{Vertex, UncompressedVertex, decompress_vertex};
+import bevy_pbr::render::mesh_view_bindings::{view, globals, lights};
+
+struct Skin {
+    // Its lit colour (linear); w: how solid it is.
+    color: vec4<f32>,
+    // Its colour in the dark; w: its gloss.
+    deep: vec4<f32>,
+    // The wet edge's glow; w: its brightness.
+    edge: vec4<f32>,
+    // How much it covers, its grain a metre, how far it stands off (m),
+    // its pattern.
+    shape: vec4<f32>,
+    // The heartbeat's depth and beats a second.
+    moves: vec4<f32>,
+    // Where it crawls out from (rest pose, m); w: the farthest it reaches.
+    origin: vec4<f32>,
+};
+
+@group(3) @binding(0) var<uniform> skin: Skin;
+
+struct SkinOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) rest: vec3<f32>,
+    // How far it has come and how far it has crumbled, 0 to 1, and the
+    // bearer's own seed.
+    @location(3) @interpolate(flat) state: vec3<f32>,
+    // Where the rest pose's axes point in the world here (its bones'
+    // turn), to carry the pattern's slope onto the drawn body.
+    @location(4) axis_x: vec3<f32>,
+    @location(5) axis_y: vec3<f32>,
+    @location(6) axis_z: vec3<f32>,
+};
+
+const TAU: f32 = 6.2831853;
+const CRUST: f32 = 0.0;
+const VEINS: f32 = 1.0;
+const PLAIN: f32 = 2.0;
+
+@if(MORPH_TARGETS)
+fn morph_vertex(vertex_in: UncompressedVertex, instance_index: u32) -> UncompressedVertex {
+    var vertex = vertex_in;
+    let first_vertex = mesh[instance_index].first_vertex_index;
+    let vertex_index = vertex.index - first_vertex;
+    let morph_descriptor_index = mesh[instance_index].morph_descriptor_index;
+    let weight_count = morph::layer_count(morph_descriptor_index);
+    for (var i: u32 = 0u; i < weight_count; i++) {
+        let weight = morph::weight_at(i, morph_descriptor_index);
+        if weight == 0.0 {
+            continue;
+        }
+        vertex.position += weight * morph::morph_position(vertex_index, i, morph_descriptor_index);
+        @if(VERTEX_NORMALS)
+        vertex.normal += weight * morph::morph_normal(vertex_index, i, morph_descriptor_index);
+    }
+    return vertex;
+}
+
+@vertex
+fn vertex(vertex_no_morph: Vertex) -> SkinOut {
+    let instance = vertex_no_morph.instance_index;
+    let unmorphed = decompress_vertex(vertex_no_morph, instance);
+@if(MORPH_TARGETS)
+    var vertex = morph_vertex(unmorphed, instance);
+@else
+    var vertex = unmorphed;
+
+@if(SKINNED)
+    let world_from_local = skinning::skin_model(vertex.joint_indices, vertex.joint_weights, instance);
+@else
+    let world_from_local = mesh_functions::get_world_from_local(instance);
+
+@if(SKINNED)
+    let normal = skinning::skin_normals(world_from_local, vertex.normal);
+@else
+    let normal = mesh_functions::mesh_normal_local_to_world(vertex.normal, instance);
+
+    let tag = mesh_functions::get_tag(instance);
+    let come = f32(tag & 255u) / 255.0;
+    let gone = f32((tag >> 8u) & 255u) / 255.0;
+    let seed = f32((tag >> 16u) & 255u);
+    // Off the skin, and lifting further as it crumbles away.
+    let lift = skin.shape.z + gone * 0.012;
+    let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0)).xyz
+        + normalize(normal) * lift;
+    var out: SkinOut;
+    out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+    out.world = world;
+    out.normal = normal;
+    out.rest = vertex.position;
+    out.state = vec3<f32>(come, gone, seed);
+    out.axis_x = world_from_local[0].xyz;
+    out.axis_y = world_from_local[1].xyz;
+    out.axis_z = world_from_local[2].xyz;
+    return out;
+}
+
+fn hash(p: vec3<f32>) -> f32 {
+    var q = fract(p * 0.1031);
+    q += dot(q, q.zyx + 31.32);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+fn noise(p: vec3<f32>) -> f32 {
+    let cell = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let low = mix(
+        mix(hash(cell), hash(cell + vec3(1.0, 0.0, 0.0)), u.x),
+        mix(hash(cell + vec3(0.0, 1.0, 0.0)), hash(cell + vec3(1.0, 1.0, 0.0)), u.x),
+        u.y,
+    );
+    let high = mix(
+        mix(hash(cell + vec3(0.0, 0.0, 1.0)), hash(cell + vec3(1.0, 0.0, 1.0)), u.x),
+        mix(hash(cell + vec3(0.0, 1.0, 1.0)), hash(cell + vec3(1.0, 1.0, 1.0)), u.x),
+        u.y,
+    );
+    return mix(low, high, u.z);
+}
+
+// The same noise with its slope: x the value (0 to 1), yzw its gradient.
+fn noised(p: vec3<f32>) -> vec4<f32> {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let du = 6.0 * f * (1.0 - f);
+    let a = hash(i);
+    let b = hash(i + vec3(1.0, 0.0, 0.0));
+    let c = hash(i + vec3(0.0, 1.0, 0.0));
+    let d = hash(i + vec3(1.0, 1.0, 0.0));
+    let e = hash(i + vec3(0.0, 0.0, 1.0));
+    let g = hash(i + vec3(1.0, 0.0, 1.0));
+    let h = hash(i + vec3(0.0, 1.0, 1.0));
+    let k = hash(i + vec3(1.0, 1.0, 1.0));
+    let k1 = b - a;
+    let k2 = c - a;
+    let k3 = e - a;
+    let k4 = a - b - c + d;
+    let k5 = a - c - e + h;
+    let k6 = a - b - e + g;
+    let k7 = -a + b + c - d + e - g - h + k;
+    let v = a + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z
+        + k6 * u.z * u.x + k7 * u.x * u.y * u.z;
+    let slope = du * vec3<f32>(
+        k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z,
+        k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,
+        k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y,
+    );
+    return vec4<f32>(v, slope);
+}
+
+fn fbm(p: vec3<f32>) -> f32 {
+    return noise(p) * 0.5 + noise(p * 2.03 + vec3(1.7)) * 0.3 + noise(p * 4.01 + vec3(3.1)) * 0.2;
+}
+
+// A cell's point, inside it.
+fn point_of(cell: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(hash(cell), hash(cell + vec3(17.3)), hash(cell + vec3(41.9))) * 0.8 + 0.1;
+}
+
+// The plate a point lies on: cells in space, with the true distance to
+// the plate's edge.
+struct Plate {
+    // How far in from its edge (cells).
+    inset: f32,
+    // Which way is in, away from the nearest edge (the inset's slope).
+    inward: vec3<f32>,
+    // From here to the plate's own point (cells).
+    centre: vec3<f32>,
+    // The plate's number and its nearest edge's, 0 to 1.
+    id: f32,
+    seam: f32,
+};
+
+fn plate(q: vec3<f32>) -> Plate {
+    let cell = floor(q);
+    let f = fract(q);
+    var nearest = 8.0;
+    var mine = vec3<f32>(0.0);
+    var home = vec3<f32>(0.0);
+    for (var z = -1; z <= 1; z++) {
+        for (var y = -1; y <= 1; y++) {
+            for (var x = -1; x <= 1; x++) {
+                let o = vec3<f32>(f32(x), f32(y), f32(z));
+                let r = o + point_of(cell + o) - f;
+                let d = dot(r, r);
+                if d < nearest {
+                    nearest = d;
+                    mine = r;
+                    home = o;
+                }
+            }
+        }
+    }
+    // The edge: halfway to each neighbour's point, across the line to it.
+    var inset = 8.0;
+    var inward = vec3<f32>(0.0, 1.0, 0.0);
+    var seam = 0.0;
+    for (var z = -1; z <= 1; z++) {
+        for (var y = -1; y <= 1; y++) {
+            for (var x = -1; x <= 1; x++) {
+                let o = home + vec3<f32>(f32(x), f32(y), f32(z));
+                let r = o + point_of(cell + o) - f;
+                let across = r - mine;
+                if dot(across, across) > 1e-5 {
+                    let towards = normalize(across);
+                    let d = dot(0.5 * (mine + r), towards);
+                    if d < inset {
+                        inset = d;
+                        inward = -towards;
+                        // The same for the plates on both sides of it.
+                        seam = hash(cell * 2.0 + home + o + vec3(5.3, 1.7, 9.1));
+                    }
+                }
+            }
+        }
+    }
+    var out: Plate;
+    out.inset = inset;
+    out.inward = inward;
+    out.centre = mine;
+    out.id = hash(cell + home + vec3(7.7, 3.1, 5.3));
+    out.seam = seam;
+    return out;
+}
+
+// A ridge where the noise crosses its middle: 1 on it, falling to 0.
+fn ridge(n: f32) -> f32 {
+    return 1.0 - abs(n * 2.0 - 1.0);
+}
+
+// A smoothstep's slope.
+fn smoothstep_slope(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return 6.0 * t * (1.0 - t) / (e1 - e0);
+}
+
+// A heartbeat, 0 to 1: a hard beat and a softer one after it.
+fn beat(x: f32) -> f32 {
+    let f = fract(x);
+    let hard = f * 9.0;
+    let soft = (f - 0.22) * 11.0;
+    return exp(-hard * hard) + 0.55 * exp(-soft * soft);
+}
+
+// How much of a detail `per_m` waves a metre still shows when a pixel
+// spans `pixel` metres: none once it is finer than a few pixels.
+fn shows(per_m: f32, pixel: f32) -> f32 {
+    return 1.0 - smoothstep(0.3, 0.75, per_m * pixel);
+}
+
+// The GGX highlight of a surface `rough`, for the cosines given.
+fn ggx(towards: f32, rough: f32) -> f32 {
+    let a2 = rough * rough * rough * rough;
+    let d = towards * towards * (a2 - 1.0) + 1.0;
+    return a2 / (3.14159265 * d * d);
+}
+
+@fragment
+fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
+    let t = globals.time;
+    let come = in.state.x;
+    let gone = in.state.y;
+    let seed = in.state.z;
+    let p = in.rest;
+    let scale = skin.shape.y;
+    let q = p * scale + vec3<f32>(seed * 3.7, seed * 1.3, seed * 2.1);
+    let cover = skin.shape.x;
+    let pattern = skin.shape.w;
+    // How much of the rest pose a pixel spans (m): finer detail fades out
+    // rather than glitter.
+    let pixel = length(fwidth(p)) + 1e-5;
+
+    // How far out from where it began this point is (0 there, about 1 at
+    // the far end of the body), a little torn.
+    let torn = (fbm(p * 6.0 + vec3<f32>(seed)) - 0.5) * 0.22;
+    let out_by = distance(p, skin.origin.xyz) / skin.origin.w + torn;
+    let front = come * 1.25;
+    let grown = smoothstep(front, front - 0.07, out_by);
+    let at_front = smoothstep(0.09, 0.0, abs(out_by - front)) * (1.0 - step(0.999, come));
+    // Just behind the front it is still wet, and sets as the front moves on.
+    let fresh = smoothstep(0.3, 0.0, front - out_by) * (1.0 - step(0.999, come));
+
+    // The pattern: how solid (0 to 1), how high it stands (m) and its
+    // slope (m a metre, in the rest pose), how open to the sky (0 in a
+    // crevice), its wet glow, how light the piece is, which piece it is
+    // (pieces go in that order), how thin it is (light through it), its
+    // gloss and edge (where a piece breaks first).
+    var solid = 0.0;
+    var height = 0.0;
+    var slope = vec3<f32>(0.0);
+    var open = 1.0;
+    var wet = 0.0;
+    var light = 0.5;
+    var piece = 0.5;
+    var thin = 0.0;
+    var sheen = 1.0;
+    var rim_of = 0.0;
+    var worn = 0.0;
+    if abs(pattern - CRUST) < 0.5 {
+        // The cells warped, so plates run long and curved, not tiles.
+        let warp = vec3<f32>(noise(q * 0.7 + vec3(3.1)), noise(q * 0.7 + vec3(9.4)), noise(q * 0.7 + vec3(5.8))) - 0.5;
+        let c = plate(q + warp * 0.9);
+        let d = c.inset;
+        let into = c.inward * scale;
+        // Cracks of every width, hairlines to open seams, some wet.
+        let wide = c.seam * c.seam;
+        let width = 0.016 + 0.06 * wide + 0.016 * noise(q * 3.1);
+        let bevel = 0.09 + 0.09 * fract(c.id * 7.31);
+        // The plate stands 8 mm off its crack, its edge rounded over.
+        let rise = clamp((d - width) / bevel, 0.0, 1.0);
+        let top = 1.0 - (1.0 - rise) * (1.0 - rise);
+        let top_slope = select(0.0, 2.0 * (1.0 - rise) / bevel, d > width && d < width + bevel);
+        let in_crack = 1.0 - smoothstep(width * 0.6, width, d);
+        height = 0.008 * top - 0.002 * in_crack;
+        var dh = 0.008 * top_slope;
+        // A slight dome over the face.
+        let dome = smoothstep(0.0, 0.45, d);
+        height += 0.0018 * dome;
+        dh += 0.0018 * smoothstep_slope(0.0, 0.45, d);
+        // A forged rim line inset along every edge, and a fainter second.
+        let line_at = width + bevel + 0.06;
+        let off1 = (d - line_at) / 0.028;
+        let off2 = (d - line_at - 0.08) / 0.018;
+        let ink = exp(-off1 * off1);
+        let ink2 = exp(-off2 * off2) * 0.45;
+        let lines = shows(scale / 0.07, pixel);
+        height += 0.0016 * (ink + ink2) * lines;
+        dh += 0.0016 * lines * (ink * -2.0 * off1 / 0.028 + ink2 * -2.0 * off2 / 0.018);
+        slope = into * dh;
+        // Each plate set at its own slight angle, so each takes the sun
+        // its own way.
+        let lean = vec3<f32>(hash(vec3(c.id * 91.0)), hash(vec3(c.id * 53.0 + 1.0)), hash(vec3(c.id * 17.0 + 2.0))) - 0.5;
+        slope += lean * 0.45 * rise;
+        // Growth ripples round each plate's heart, as on knapped glass.
+        let from_heart = length(c.centre);
+        let wobble = noise(q * 1.7) * 2.2;
+        let ripples = shows(scale * 6.0, pixel) * smoothstep(width + bevel, width + bevel + 0.08, d);
+        let ripple = sin(from_heart * 38.0 + wobble + c.id * TAU);
+        height += 0.0004 * ripple * ripples;
+        slope += -c.centre / max(from_heart, 1e-3) * scale * 0.0004 * 38.0
+            * cos(from_heart * 38.0 + wobble + c.id * TAU) * ripples;
+        // Pitted and grained, finer than the plates.
+        let grain = noised(q * 4.3 + vec3(2.1));
+        let grain_shows = shows(scale * 4.3, pixel);
+        height += 0.001 * (grain.x - 0.5) * grain_shows;
+        slope += grain.yzw * scale * 4.3 * 0.001 * grain_shows;
+        let pits = noised(q * 9.7 + vec3(8.3));
+        let pit = smoothstep(0.68, 0.82, pits.x);
+        let pit_shows = shows(scale * 9.7, pixel);
+        height -= 0.0007 * pit * pit_shows;
+        slope -= pits.yzw * scale * 9.7 * 0.0007 * smoothstep_slope(0.68, 0.82, pits.x) * pit_shows;
+        // Crazed across its face: shallow hairline grooves, as set lacquer.
+        let craze_n = noised(q * 2.6 + vec3<f32>(c.id * 13.0));
+        let craze_r = ridge(craze_n.x);
+        let on_face = smoothstep(width + bevel * 0.5, width + bevel + 0.05, d);
+        let craze_shows = shows(scale * 2.6 * 5.0, pixel) * on_face;
+        let craze = smoothstep(0.93, 0.985, craze_r) * craze_shows;
+        height -= 0.0012 * craze;
+        slope -= 0.0012 * craze_shows * smoothstep_slope(0.93, 0.985, craze_r)
+            * -2.0 * sign(craze_n.x * 2.0 - 1.0) * craze_n.yzw * scale * 2.6;
+        // Wet in places, dry and dark in others, the wet slowly moving:
+        // a thin thread of it deep in the crack, wider cracks wetter.
+        let seep = smoothstep(0.3, 0.75, noise(q * 0.9 + vec3<f32>(0.0, t * 0.15, 0.0)));
+        let deep_in = d / max(width * 0.42, 1e-3);
+        let thread = exp(-deep_in * deep_in);
+        // Which plates there are: all at a cover of 1, fewer below.
+        let spot = mix(fbm(p * 2.6 + vec3<f32>(seed)), c.id, 0.45);
+        let kept = smoothstep(1.0 - cover - 0.04, 1.0 - cover + 0.04, spot);
+        solid = kept;
+        open = mix(0.06, 1.0, top) * (1.0 - 0.45 * pit * pit_shows) * mix(1.0, 0.7, ink * lines)
+            * (1.0 - 0.6 * craze);
+        // Only the open seams are wet, and not all along them.
+        let broken = smoothstep(0.45, 0.7, noise(q * 2.2 + vec3(c.seam * 17.0)));
+        wet = thread * kept * (0.3 + 0.7 * seep) * smoothstep(0.4, 0.75, c.seam) * broken;
+        // Garnet to near black, plate by plate, a few nearly crimson.
+        // Its bevelled edges worn lighter, as the crest of forged plate.
+        let crest = smoothstep(0.15, 0.55, rise) * (1.0 - smoothstep(0.65, 1.0, rise));
+        worn = crest;
+        // Deep in the face, set blood clouded darker and lighter.
+        let cloud = fbm(q * 1.3 + vec3<f32>(c.id * 7.0));
+        light = 0.13 + 0.47 * c.id + 0.3 * (cloud - 0.5);
+        piece = c.id;
+        thin = 0.5 * smoothstep(0.82, 1.0, c.id) * top * (1.0 - 0.6 * dome);
+        sheen = mix(0.35, 1.0, top) * (1.0 - 0.6 * pit * pit_shows) * (1.0 + 0.8 * crest);
+        rim_of = 1.0 - smoothstep(width, width + bevel * 1.5, d);
+    } else if abs(pattern - VEINS) < 0.5 {
+        let big = noised(q);
+        let small = noised(q * 2.3 + vec3(7.1));
+        let big_ridge = ridge(big.x);
+        let small_ridge = ridge(small.x);
+        let big_slope = -2.0 * sign(big.x * 2.0 - 1.0) * big.yzw * scale;
+        let small_slope = -2.0 * sign(small.x * 2.0 - 1.0) * small.yzw * scale * 2.3;
+        let vein_big = smoothstep(0.86, 0.97, big_ridge);
+        let vein_small = smoothstep(0.9, 0.98, small_ridge) * 0.75;
+        let vein = max(vein_big, vein_small);
+        let core = smoothstep(0.95, 0.995, big_ridge);
+        // Where it marks: patches of hardened skin the veins run through.
+        let spot = fbm(p * 2.2 + vec3<f32>(seed * 0.7));
+        let marked = smoothstep(1.0 - cover - 0.08, 1.0 - cover + 0.08, spot);
+        let stain = marked * (0.45 + 0.35 * fbm(q * 0.6));
+        let reach = smoothstep(1.0 - cover - 0.25, 1.0 - cover, spot);
+        solid = max(vein * reach, stain);
+        // The veins stand up as rounded cords, 3 mm, the small ones less.
+        let cord_big = sqrt(vein_big);
+        let cord_small = sqrt(vein_small / 0.75) * 0.6;
+        height = 0.003 * max(cord_big, cord_small) * reach;
+        if cord_big >= cord_small {
+            slope = 0.003 * reach * 0.5 / max(cord_big, 0.05)
+                * smoothstep_slope(0.86, 0.97, big_ridge) * big_slope;
+        } else {
+            slope = 0.003 * reach * 0.6 * 0.5 / max(cord_small, 0.05)
+                * smoothstep_slope(0.9, 0.98, small_ridge) * small_slope;
+        }
+        // The hardened skin about them crazed with a fine grain.
+        let grain = noised(q * 5.1 + vec3(4.4));
+        let grain_shows = shows(scale * 5.1, pixel) * stain;
+        height += 0.0004 * (grain.x - 0.5) * grain_shows;
+        slope += grain.yzw * scale * 5.1 * 0.0004 * grain_shows;
+        // Darker at the foot of each vein, where it meets the skin.
+        open = mix(0.55, 1.0, max(smoothstep(0.0, 0.5, vein), 1.0 - smoothstep(0.6, 0.86, big_ridge)));
+        wet = (core + vein * 0.12) * reach;
+        light = 0.4 + 0.6 * noise(q * 0.5);
+        piece = noise(q * 0.35 + vec3(3.3));
+        thin = vein * (1.0 - core) * 0.6;
+        sheen = mix(0.45, 1.0, vein);
+        rim_of = vein;
+    } else {
+        let grain = noised(q);
+        solid = cover * (0.82 + 0.18 * grain.x);
+        height = grain.x * 0.0005;
+        slope = grain.yzw * scale * 0.0005;
+        light = 0.75 + 0.25 * grain.x;
+        piece = noise(q * 0.5);
+    }
+
+    // The slope onto the drawn body: through its bones' turn (and back out
+    // of their scale), then across the surface.
+    let normal = normalize(in.normal);
+    let stretch = max(dot(in.axis_x, in.axis_x), 1e-6);
+    let tilt = (in.axis_x * slope.x + in.axis_y * slope.y + in.axis_z * slope.z) / stretch;
+    let n = normalize(normal - (tilt - normal * dot(normal, tilt)));
+
+    // The sun, a sky of its own, and the gloss.
+    var sun = normalize(vec3<f32>(0.35, 0.85, 0.4));
+    if lights.n_directional_lights > 0u {
+        sun = normalize(lights.directional_lights[0].direction_to_light);
+    }
+    let eye = normalize(view.world_position - in.world);
+    let gloss = skin.deep.w;
+    let lit = max(dot(n, sun), 0.0);
+    let facing = max(dot(n, eye), 1e-3);
+    let half_way = normalize(sun + eye);
+    let towards = max(dot(n, half_way), 0.0);
+    let turn = max(dot(sun, half_way), 0.1);
+    // Lacquer over dark metal: a tight clear coat (rougher where a pixel
+    // spans much, so it never glitters) and a broader sheen in its colour.
+    let coat_rough = max(mix(0.4, 0.09, gloss), clamp(pixel * 14.0, 0.0, 0.35));
+    let metal_rough = mix(0.65, 0.3, gloss);
+    let schlick = pow(1.0 - turn, 5.0);
+    let coat_f = 0.04 + 0.96 * schlick;
+    let coat = ggx(towards, coat_rough) * coat_f * lit / (4.0 * turn * turn) * gloss * sheen;
+    let metal = ggx(towards, metal_rough) * lit / (4.0 * turn * turn) * 0.1 * gloss * sheen;
+    // What it mirrors: the sky above, the pale floor below, dark between.
+    let up = reflect(-eye, n).y;
+    let sky = mix(
+        mix(vec3<f32>(0.1, 0.1, 0.11), vec3<f32>(0.02, 0.02, 0.025), smoothstep(-0.6, -0.05, up)),
+        vec3<f32>(0.68, 0.73, 0.82),
+        smoothstep(-0.05, 0.6, up),
+    );
+    let rim = 0.09 + 0.91 * pow(1.0 - facing, 4.0);
+
+    let fresh_hue = skin.edge.rgb * 0.45;
+    // Worn edges pale toward steel, not toward a brighter red.
+    let steel = vec3<f32>(dot(skin.color.rgb, vec3<f32>(0.5))) + vec3<f32>(0.03);
+    let albedo = mix(
+        mix(mix(skin.deep.rgb, skin.color.rgb, clamp(light, 0.0, 1.0)), steel, worn * 0.2),
+        fresh_hue,
+        fresh * 0.7,
+    );
+    // Metal takes its colour into what it reflects; the coat does not.
+    let tint = mix(skin.color.rgb * 2.2, vec3<f32>(dot(skin.color.rgb, vec3<f32>(0.6))), 0.35) + vec3<f32>(0.05);
+    let ambient = 0.18 + 0.12 * up;
+    let surface = albedo * (ambient * open + 0.6 * lit * mix(0.5, 1.0, open))
+        + vec3<f32>(1.0, 0.97, 0.95) * coat * open
+        + tint * metal * open
+        + sky * rim * gloss * open * sheen * (1.0 + fresh)
+        + tint * sky * 0.18 * gloss * open;
+    // Light through it where it is thin: a deep crimson, stronger with
+    // the sun behind it.
+    let through = skin.edge.rgb * thin * (0.04 + 0.14 * max(dot(-sun, eye), 0.0) + 0.04 * lit);
+
+    // Its beat runs out from where it began.
+    let beating = beat(t * skin.moves.y - out_by * 1.4 + seed * 0.37);
+    let pulse = 1.0 - skin.moves.x + skin.moves.x * beating;
+
+    // It crumbles piece by piece, each breaking first along its edge.
+    let goes_at = piece * 0.85 + 0.05;
+    let left = 1.0 - step(goes_at, gone);
+    let breaking = smoothstep(0.1, 0.0, goes_at - gone) * step(0.001, gone);
+    let fading = 1.0 - smoothstep(0.85, 1.0, gone);
+
+    let a = clamp(solid * skin.color.w * grown * left * fading, 0.0, 1.0);
+    let glow = skin.edge.rgb * skin.edge.w
+        * (wet * pulse * grown + at_front * 1.8 * solid + fresh * 0.25 * rim_of * solid
+            + breaking * (0.4 + 1.6 * rim_of) * solid) * left * fading;
+    return vec4<f32>((surface + through) * a + glow * max(a, 0.35), a);
+}
