@@ -78,122 +78,193 @@ fn every_bloodbinder_ability_has_its_own_look_in_blood_colours_without_brown() {
     assert!(registry().swing(BLOODBINDER).is_none());
     assert!(registry().weapon(BLOODBINDER).is_none());
     assert!(!file.classes.contains_key("bloodbinder"));
-    // The health cost's bleed: its own look, a small crimson burst.
+    // The health cost's bleed: its own look, a small crimson spurt at the
+    // chest whose few drops fall and are gone well within a second (new
+    // form, ADR 0130): never a flight, a cast or a lasting mark.
     let cost = registry().health_cost().unwrap();
     assert_eq!(cost.id, "lifeprice");
     assert!(!seen.contains(&cost.id));
     let tint = cost.parts.tint.clone().unwrap();
     assert!(blood_swatch(&tint.core) && blood_swatch(&tint.glow));
-    let burst = cost.parts.impact.unwrap();
-    assert!(burst.size < 0.5 && burst.duration_ms <= 300 && burst.periodic == 0.0);
-    assert!(cost.parts.cast.is_none() && cost.parts.projectile.is_none());
+    let file = super::riftcaller::file();
+    let look = file.fx[&cost.id].clone();
+    let burst = look.impact.clone().unwrap();
+    assert!(burst.duration_ms <= 800 && burst.periodic == 0.0);
+    assert!(look.cast.is_none() && look.projectile.is_none() && look.aura.is_none());
+    for id in &burst.emit {
+        let e = &file.emitters[id];
+        assert!(e.size.iter().all(|s| *s <= 0.35), "{id} stays small");
+    }
 }
 
 /// The Bloodbinder's lasting marks are told apart from every other
 /// playable class's (the Gladiator's bleeds and the Sunwarden's embers
-/// above all). See [`marks_apart`].
+/// above all). Its looks are of the new form (ADR 0130), painted rather
+/// than motes, so no other class's look runs its marks: none shares an
+/// emitter with another class's, and no two of its own lasting marks are
+/// the same.
 #[test]
 fn the_bloodbinders_marks_are_not_confused_with_another_classs() {
-    marks_apart("bloodbinder", 13);
+    use super::riftcaller::{emitters_of, file};
+    let file = file();
+    let data = CombatData::embedded();
+    let ours: Vec<String> = looked()
+        .iter()
+        .flat_map(|ability| emitters_of(&file.fx[&registry().look(spell(&ability.id)).id]))
+        .collect();
+    let mut compared = 0;
+    for other in data
+        .classes()
+        .iter()
+        .filter(|c| c.id != "bloodbinder" && !c.fixture && !c.id.starts_with("test"))
+    {
+        for ability in &other.abilities {
+            let look = registry().look(spell(&ability.id));
+            let Some(theirs) = file.fx.get(&look.id) else {
+                continue;
+            };
+            for id in emitters_of(theirs) {
+                compared += 1;
+                assert!(
+                    !ours.contains(&id),
+                    "{} shares {id} with the Bloodbinder",
+                    ability.id
+                );
+            }
+        }
+    }
+    assert!(compared > 100, "{compared}");
+    let mut auras: Vec<(String, Vec<String>)> = Vec::new();
+    for ability in looked() {
+        if let Some(aura) = super::riftcaller::fx(&ability.id).aura {
+            for (other, theirs) in &auras {
+                assert_ne!(&aura.emit, theirs, "{} looks like {other}", ability.id);
+            }
+            auras.push((ability.id.clone(), aura.emit));
+        }
+    }
+    assert!(auras.len() >= 13, "{}", auras.len());
 }
 
 #[test]
 fn the_bloodbinders_signature_looks_have_the_parts_its_kit_file_describes() {
-    let look = |id: &str| registry().look(spell(id)).clone();
+    use super::riftcaller::{emitters_of, file, fx};
+    let file = file();
+    // Every look of the kit is a new-form look with its ability's role in
+    // the kit (docs/classes/bloodbinder.md, "How it looks"); the old form
+    // is gone from the class.
+    let role = |id: &str| match id {
+        "vein_hook" | "bursting_vessels" | "thinned_blood" | "arterial_surge" => {
+            fx_data::Role::Damage
+        }
+        "curdle" | "heartseize" | "bloodless_swoon" | "vertigo_bloom" | "leaden_veins"
+        | "congealing_pool" => fx_data::Role::Control,
+        "threadwalk" | "quickened_pulse" => fx_data::Role::Mobility,
+        "kinbond" | "exchanged_hearts" => fx_data::Role::Utility,
+        _ => fx_data::Role::Defensive,
+    };
+    for ability in looked() {
+        let id = ability.id.as_str();
+        let look = registry().look(spell(id));
+        let moments = look
+            .fx
+            .as_ref()
+            .unwrap_or_else(|| panic!("{id} is new-form"));
+        assert_eq!(moments.role, Some(role(id)), "{id}");
+        assert!(!file.vfx.contains_key(&look.id), "{}", look.id);
+    }
     // Its links pulse: Kinbond, Communion of Blood and Exchanged Hearts
-    // carry a trail (on_transferred); Threadwalk streaks along the bond.
+    // carry a trail (on_transferred); Threadwalk tears along the bond.
+    // Exchanged Hearts' swap is the fullest of them: two hearts crossing.
     for id in [
         "kinbond",
         "communion_of_blood",
         "exchanged_hearts",
         "threadwalk",
     ] {
-        assert!(look(id).parts.trail.is_some(), "{id}");
+        assert!(fx(id).trail.is_some(), "{id}");
     }
-    // Kinbond's pulse is the thinnest; Exchanged Hearts' swap the widest.
-    let thread = look("kinbond").parts.trail.unwrap();
-    let swap = look("exchanged_hearts").parts.trail.unwrap();
-    let web = look("communion_of_blood").parts.trail.unwrap();
-    assert!(thread.width < web.width && web.width < swap.width);
-    // The bond's knot and Communion's web mark their bearers at the chest.
+    let swap = fx("exchanged_hearts").trail.unwrap().emit.len();
     for id in ["kinbond", "communion_of_blood"] {
-        let aura = look(id).parts.aura.unwrap();
-        assert!((1.0..=1.3).contains(&aura.height), "{id}");
+        assert!(fx(id).trail.unwrap().emit.len() < swap, "{id}");
     }
-    // Its pools: Crimson Font's glyph lit while it heals and bursting
-    // small on each ally each second; Congealing Pool's brightest as it
-    // sets (its warning).
-    let font = look("crimson_font");
-    assert!(font.parts.ground.unwrap().phases[2] >= 1.0);
-    assert!(font.parts.impact.unwrap().periodic > 0.0);
-    let pool = look("congealing_pool").parts.ground.unwrap();
-    assert!(pool.phases[1] > pool.phases[2] && pool.phases[1] > pool.phases[0]);
-    assert_ne!(font.parts.ground.unwrap().points, pool.points);
-    // Its bleeds: Bursting Vessels' drops and Thinned Blood's trickle,
-    // each bursting small on each tick, told apart by their motion.
-    let (vessels, thinned) = (
-        look("bursting_vessels").parts.aura.unwrap(),
-        look("thinned_blood").parts.aura.unwrap(),
-    );
-    assert!(look("bursting_vessels").parts.impact.unwrap().periodic > 0.0);
-    assert!(look("thinned_blood").parts.impact.unwrap().periodic > 0.0);
-    assert!(vessels.height < thinned.height && thinned.spin > vessels.spin + 0.3);
-    // Vein Hook flies back to the hand with what it leeches; Curdle is
-    // the fastest flight; Bursting Vessels bursts from within (no flight).
-    let hook = look("vein_hook").parts.projectile.unwrap();
-    assert!(hook.returns);
-    let curdle = look("curdle").parts.projectile.unwrap();
+    // The bond is told at its two ends and in its pulse: the game draws its
+    // tether, so Kinbond lays no lasting mark of its own; Communion of
+    // Blood marks each bound body for as long as it lasts.
+    assert!(fx("kinbond").aura.is_none());
+    assert!(fx("communion_of_blood").aura.is_some());
+    // Its pools: Crimson Font opens, lasts and heals on each ally each
+    // second; Congealing Pool spreads while it warns, sets brightest, and
+    // grips every unit it roots.
+    let font = fx("crimson_font");
+    assert!(font.ground_open.is_some() && font.ground_end.is_some());
+    assert!(font.ground.unwrap().phases[2] >= 1.0);
+    assert!(font.impact.unwrap().periodic > 0.0);
+    let pool = fx("congealing_pool");
+    let phases = pool.ground.unwrap().phases;
+    assert!(phases[1] > phases[2] && phases[1] > phases[0]);
+    assert!(pool.ground_open.is_some() && pool.aura.is_some());
+    // Its bleeds: Bursting Vessels' and Thinned Blood's each spurt on every
+    // tick and keep a lasting mark till they end.
+    for id in ["bursting_vessels", "thinned_blood"] {
+        let look = fx(id);
+        assert!(look.impact.unwrap().periodic > 0.0, "{id}");
+        assert!(look.aura.is_some() && look.aura_end.is_some(), "{id}");
+    }
+    // Vein Hook flies back to the hand with what it tears out; Bursting
+    // Vessels bursts from within, with no flight.
+    assert!(fx("vein_hook").projectile.unwrap().returns);
+    assert!(fx("bursting_vessels").projectile.is_none());
+    // Every lasting control shows for as long as it holds, and breaks up
+    // as it ends: the stun, the swoon, the disorient, the slow, the root.
+    for id in [
+        "heartseize",
+        "bloodless_swoon",
+        "vertigo_bloom",
+        "leaden_veins",
+        "congealing_pool",
+    ] {
+        let look = fx(id);
+        assert!(look.aura.is_some() && look.aura_end.is_some(), "{id}");
+    }
+    // Vertigo Bloom sweeps round its caster, its 7 m.
+    assert!(fx("vertigo_bloom").swing.is_some());
+    // The defences harden and crumble: Coagulant Skin, Clotting Ward and
+    // Blood Tithe each last and break up as they end.
+    for id in ["coagulant_skin", "clotting_ward", "ichor_carapace"] {
+        let look = fx(id);
+        assert!(look.aura.is_some() && look.aura_end.is_some(), "{id}");
+    }
+    // The saves: Red Wellspring's and Opened Artery's bursts are the widest
+    // of the kit's heals.
+    let widest = |id: &str| fx(id).impact.unwrap().emit.len();
+    let saves = widest("red_wellspring").min(widest("opened_artery"));
     for ability in looked() {
-        if let Some(flight) = look(&ability.id).parts.projectile {
-            assert!(flight.speed <= curdle.speed, "{}", ability.id);
+        let look = fx(&ability.id);
+        if look.role == fx_data::Role::Defensive
+            && let Some(impact) = look.impact
+        {
+            assert!(impact.emit.len() <= saves, "{}", ability.id);
         }
     }
-    assert!(look("bursting_vessels").parts.projectile.is_none());
-    // The feet: Leaden Veins' heavy wide ring, Congealing Pool's thick
-    // still clot, Quickened Pulse's racing motes.
-    let feet = |id: &str| {
-        let aura = look(id).parts.aura.unwrap();
-        assert!(aura.height <= 0.15, "{id}");
-        aura
-    };
-    let (leaden, clot, quick) = (
-        feet("leaden_veins"),
-        feet("congealing_pool"),
-        feet("quickened_pulse"),
-    );
-    assert!(clot.motes > leaden.motes && clot.spin == 0.0);
-    assert!(leaden.radius > clot.radius);
-    assert!(quick.spin > 1.5);
-    // The controls: the stun's still, gripped heart at the chest; the
-    // swoon's dim drift over the head; the bloom's quick dizzy motes.
-    let (heart, swoon, dizzy) = (
-        look("heartseize").parts.aura.unwrap(),
-        look("bloodless_swoon").parts.aura.unwrap(),
-        look("vertigo_bloom").parts.aura.unwrap(),
-    );
-    assert!(heart.spin == 0.0 && heart.radius < 0.2 && heart.height < 1.5);
-    assert!(swoon.height > 1.8 && swoon.brightness <= 1.0 && swoon.spin < 0.2);
-    assert!(dizzy.height > 1.6 && dizzy.spin > 1.0);
-    let ring = look("vertigo_bloom").parts.swing.unwrap();
-    assert!(ring.arc >= 360.0 && ring.radius >= 3.0);
-    // The defences: Blood Tithe's dense bright shell against Coagulant
-    // Skin's three large plates; Clotting Ward's plates on the ally.
-    let (shell, plates, ward) = (
-        look("ichor_carapace").parts.aura.unwrap(),
-        look("coagulant_skin").parts.aura.unwrap(),
-        look("clotting_ward").parts.aura.unwrap(),
-    );
-    assert!(shell.motes > ward.motes && ward.motes > plates.motes);
-    assert!(plates.size > shell.size && shell.brightness > plates.brightness);
-    // The saves: Red Wellspring's and Opened Artery's bursts are the
-    // kit's widest.
-    let widest = look("opened_artery").parts.impact.unwrap().shards;
+    // Blood is painted, not lit (a red light turns the pale floor pink): a
+    // light is white and brief, but for Red Wellspring's dim glow at the
+    // hand through its long cast.
     for ability in looked() {
-        if let Some(impact) = look(&ability.id).parts.impact {
-            assert!(impact.shards <= widest, "{}", ability.id);
+        for id in emitters_of(&fx(&ability.id)) {
+            let e = &file.emitters[&id];
+            if e.kind != fx_data::Kind::Light {
+                continue;
+            }
+            let peak = e.brightness.iter().flatten().copied().fold(0.0, f32::max);
+            if id == "rw-hand-light" {
+                assert!(peak <= 0.3, "{id}");
+            } else {
+                assert!(e.color.iter().all(|c| c == "white"), "{id}");
+                assert!(e.life[1] <= 0.25 && peak <= 1.0, "{id}");
+            }
         }
     }
-    assert!(look("red_wellspring").parts.impact.unwrap().shards >= 12);
 }
 
 fn completed(actor: usize, id: &str) -> ArenaEvent {
@@ -237,7 +308,9 @@ fn a_health_cost_bleeds_on_its_caster_as_the_cast_completes() {
         .impact
         .unwrap()
         .duration_ms;
-    assert!(!frame(&mut practice, 0.016, 0.0).positions.is_empty());
+    // Drawn in the new form (ADR 0130): its emitters, no motes.
+    frame(&mut practice, 0.016, 0.0);
+    assert!(practice.vfx.fx.drawn_emitters().next().is_some());
     frame(&mut practice, life as f32 / 1000.0, 0.1);
     assert!(cost_bursts(&practice).is_empty());
     // Paid in Blood: none.
@@ -324,7 +397,9 @@ fn a_links_transfer_pulses_along_it_where_both_ends_are_seen() {
     let first = practice.vfx.streaks[0];
     let at = |unit: usize| world(practice.arena.fighters()[unit].position);
     assert_eq!((first.from, first.to), (at(1), at(0)));
-    assert!(!frame(&mut practice, 0.016, 0.0).positions.is_empty());
+    // Drawn in the new form (ADR 0130): its trail's emitters, no motes.
+    frame(&mut practice, 0.016, 0.0);
+    assert!(practice.vfx.fx.drawn_emitters().next().is_some());
     // An end hidden from the viewer: none.
     let mut practice = bloodbinders();
     practice.hidden = vec![false, true];
@@ -474,11 +549,20 @@ fn a_cleanse_that_moves_harm_draws_on_the_friend_and_no_enemy_cast() {
     // Laid fresh, the bleed draws its caster's cast.
     let mut practice = bloodbinders();
     apply(&mut practice, vec![moved]);
-    assert!(practice.vfx.flashes.iter().any(|f| f.unit == 1), "a fresh cast");
+    assert!(
+        practice.vfx.flashes.iter().any(|f| f.unit == 1),
+        "a fresh cast"
+    );
     // Moved, it draws only the cleanse, on its caster and its friend.
     let mut practice = bloodbinders();
     apply(&mut practice, vec![taken, taken, moved]);
     assert!(!practice.vfx.flashes.is_empty());
-    assert!(practice.vfx.flashes.iter().all(|f| f.unit == 0 && f.spell == shoulder));
+    assert!(
+        practice
+            .vfx
+            .flashes
+            .iter()
+            .all(|f| f.unit == 0 && f.spell == shoulder)
+    );
     assert!(practice.vfx.projectiles.iter().all(|p| p.spell == shoulder));
 }

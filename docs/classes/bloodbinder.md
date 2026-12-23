@@ -127,6 +127,97 @@ pressure on the Bloodbinder, healing reduction and cutting the bond (range,
 line of sight, or killing the partner) leave it short of both health and
 Blood.
 
+## How it looks
+
+Second-generation looks (ADR 0130, 0132), built 2026-12-23, pending the
+user's review; open them with `?vfxlab=bloodbinder` (docs/BROWSER.md). **Blood that obeys**: everything the Bloodbinder makes is
+blood, the Bloodbinder's own or its target's, and blood is heavy. It
+**falls, beads, pools, stretches into threads and sets hard**. It never
+burns, never rises like flame and never glows on its own like a lamp: its
+light is the wet crimson rim of a dark body, and only a strike's heart goes
+white.
+
+**Colour.** Crimson `ember-3` over dark garnet `ember-1`/`ember-2`, a
+white-hot heart (`hot = "white"`) for one or two frames of a strike, and
+real dark beside it (`obsidian-1` to `-3`, painted with `blend = "alpha"`).
+Bone white `obsidian-12` only as a thin accent: a glint running along a
+thread, the needle's point. Never orange or gold (`ember-4`, `ember-5`,
+`gold-*`: the Sunwarden's embers and the Riftcaller's fire), never wine
+pink (`ember-6` only as the tiniest hot speck, if at all), never brown.
+
+**Three matters**, and nothing borrowed from another class (no glass, panes
+or seams in the air: the Riftcaller's; no ink smoke or steel strands: the
+Nightblade's; no flame sprites or fire sheets anywhere):
+
+- **Liquid**: dark garnet bodies with a lit crimson rim (`cover` 0.3 to
+  0.5 so it reads on the pale sunlit floor), drops with gravity that splash
+  and spatter, streams (`ribbon-ink` tinted, not `ribbon-fire`), pools with
+  a glossy surface. Heals and damage.
+- **Thread**: thin crimson strands, taut, with a bone-white glint running
+  along them; the class emblem is a needle threaded with blood. Links,
+  bonds, a heal's delivery, Threadwalk.
+- **Clot**: blood gone dark and hard: crusted, cracked, scab-like (the
+  rough kit: `chunk`, `crumble`, `splinters`, `broken_ring`, `broken_dome`,
+  `facet`), near-black garnet with crimson in the cracks. Control and
+  defence.
+
+**By kind** (from the taste rules): a **heal** is blood *given*: it leaves
+the Bloodbinder (wrist, palm, chest) and soaks *into* the ally, closing
+inward, warm, on a heartbeat. **Damage** is blood *torn out*: it bursts
+outward from the target, flung drops, spatter on the floor, one or two
+white frames. **Control** is blood *stopped*: dark, still, clotting and
+closing in, almost no light, and it sits where it acts (a seized heart at
+the chest, a drained face, heavy legs, set feet). **Defence** is blood
+*hardened* round the body: low, open, the face and feet still seen.
+**Movement** is a thread, not a burst. Health costs keep their small
+crimson bleed at the chest (`lifeprice`).
+
+The rules' ground rings stay the side's own (teal a friend's, ember an
+enemy's) and the Kinbond tether stays the shared side-coloured line: a look
+never repeats or recolours them.
+
+| Ability | Reads as (three words) | Matter | Size | Beats: gather → strike → left |
+|---|---|---|---|---|
+| Lifeprice (health cost) | side of chest bleeds | liquid | tiny | → a small torn spurt at the side of the chest → two or three drops run down and fall, gone in 0.7 s |
+| Vital Offering | gob given away | liquid | small | a dark blot gathers at the wrist with the cast → a torn, spinning gob shedding drops flies to the ally → drops soak in, one small white beat |
+| Crimson Font | spring wells up | liquid | low, the circle | a flick from the hand → dark garnet cracks open and blood wells into a ragged pool → glossy pool with beads for 6 s; a small burst on each ally it heals; breaks up and sinks |
+| Red Wellspring | blood column rises | liquid | big | blood drawn up into the raised hand through the cast → a tall torn column of blood round the target, white heart → heavy drops falling, soaking in |
+| Communion of Blood | blood bound in | thread, liquid | big | drops pulled into the chest, closing in a knot, white beat → a thread snaps to each ally → dark crimson loops at chest and waist of each bound body for the 8 s; they fall away at the end |
+| Clotting Ward | clot plates orbit | clot | medium | a short arc of droplets to the friend → five dark clot plates set at the waist, white-hot in their cracks, near-white frame → the plates orbit for 8 s, then crumble |
+| Opened Artery | vein torn open | liquid | big, fast | the wrist bursts → a thick torn jet to the ally, white heart and a brief white light → the ally flushed, drops and a splash at the feet |
+| Vein Hook | barbed thread yanks | thread, liquid | small | a barbed curl at the hand with the cast → it lashes out, a white pinch, a gout torn out → the lash flies back to the hand with the blood |
+| Arterial Surge (ready) | knuckles pulse thorns | clot | small, lasting | three dark splinters at the knuckles, white-hot at the core, swelling on a two-beat heart while the next Vein Hook is empowered |
+| Bursting Vessels | body bursts outward | liquid | medium-big | a squeeze at the hand → a thread snaps, the body bursts in a directed spray with a white flash and light → spurts on each bleed tick |
+| Curdle | cast cut off | clot | small, sharp | a clench → a thick torn lash, the target's hands burst white and clotted splinters fly → a cracked clot on the hand for the 4 s lockout |
+| Heartseize | clot grips heart | clot | unmistakable | a closing fist, a thread → dark clot talons clamp round the chest → a beating clot caged at the chest for the whole 3 s, crumbling at the end |
+| Bloodless Swoon | colour drains away | liquid (drained) | unmistakable | a pale thread from the target to the hand grows with the cast → one white snap → torn pale veils hang from the shoulders, dark drops falling, for the 6 s; face clear |
+| Vertigo Bloom | blood spirals inward | liquid, clot | medium, 7 m | → dark ribbons spiral inward over the floor round the caster → a white frame on each enemy and a tilted broken ring reeling round the head for the 3 s |
+| Leaden Veins | legs weighed down | clot, liquid | small, lasting | → drops pour down the body, a white thud at the shins → heavy black-red clot on both lower legs, a smear dragging behind, for the 6 s; cracks off at the end |
+| Congealing Pool | pool sets hard | liquid → clot | low, the circle | a dark puddle spreads while it warns → one white crack as it sets into a crusted pool → spikes stab up round each rooted unit's ankles; the crust cracks and crumbles as it ends |
+| Blood Tithe | veins carry the cost | liquid | medium, lasting | a beat of veins across the back, white heart → crimson vein cracks pulse down the spine and chest while the stance holds |
+| Coagulant Skin | skin crusts over | clot | medium, lasting | blood rises at the feet → the crust clamps on piece by piece, two near-white frames → a cracked crust over shoulders and chest and a low rim of clot shards round the shins for 8 s; crumbles away |
+| Reclaim the Spilled | spilt blood returns | liquid | medium | rough stains seep in round the caster's side, one after another → blood rises from them into the chest, white heart → gone |
+| Threadwalk | body tears along | thread | medium | coils unwind at the start → a ragged ribbon of droplets and splinters along the path, raining to the floor → a near-white frame and a low splash where the body lands |
+| Quickened Pulse | bloody strides race | liquid | low, lasting | a splash at the feet → dark stains left along the run at uneven spacing for the sprint |
+| Thinned Blood | watery blood runs | liquid (thin) | small, lasting | a pale bead wrung in the fist → one torn dark lash, a white heart on the body → a dark runnel from ribs to calf with steady drops and a watery stain at the feet for 12 s |
+| Shoulder the Wound | wounds pulled across | clot, thread | medium | a fine bone-white line flicks to the friend → dark clots crack off its wounds and are reeled back in clumps → they land on the Bloodbinder's shoulder and chest, one bone-white frame |
+| Kinbond | needle stitches bond | thread | medium | a bone needle glint at the fingertip → a white needle streak stitches a torn crimson thread to the ally, a knot at each end → the stitch frays away, leaving the shared tether; a torn pulse runs along the bond when health moves |
+| Exchanged Hearts | hearts trade places | liquid | big | a dark heart swells from each chest → torn ropes twist across with drops running both ways → each heart sinks into the other with a white frame, drops falling from the line |
+
+**Where it falls short** (after two review rounds per look; the independent
+reviewer's last verdicts): most looks are small at the game camera, a single
+body being small at that distance, and the class casts almost no light, by
+choice; Communion of Blood's 8 s bond, Clotting Ward's plates and Coagulant
+Skin's lasting crust are faint at distance; Blood Tithe and Quickened Pulse
+still lean toward reading as wounds; Thinned Blood can be taken for Vein
+Hook's leftover at distance. Not filmable in the lab: Crimson Font's flick
+and per-ally heal (nobody stands in it), the links' pulses, and Arterial
+Surge (its beat comes every 10 s of the world's clock, the lab's rounds are
+shorter); a preview put its mark on another aura. Engine needs: a body tint
+for Bloodless Swoon's drain, an aura for Curdle's school lockout, effects
+sorted after the ground areas' fill (Congealing Pool's tar can draw under
+it), and more than four curve keys for a true two-beat pulse.
+
 ## Kit summary
 
 | Category | Count (range) | Abilities |

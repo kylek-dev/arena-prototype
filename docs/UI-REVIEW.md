@@ -1078,3 +1078,11 @@ Automated tests only: no browser was run.
 - auto attacking with your back turned: the swings wait and the line shows, again every 2.5 seconds; turning round swings at once;
 - whether the line is too much in a fight where enemies run through you.
 Automated tests only: no browser was run.
+2026-12-23: **pending human review.** Bloodbinder spell effects, second generation ([ADR 0130](decisions/0130-spell-vfx-v2.md), [ADR 0132](decisions/0132-cinematic-spell-vfx.md); the user's request for a custom effect for every Bloodbinder ability). All 24 abilities and the Lifeprice health cost are new-form looks, one line per look in [docs/classes/bloodbinder.md](classes/bloodbinder.md), "How it looks": blood that obeys, as liquid, thread and clot, dark garnet over crimson with a white strike heart, painted with alpha, and almost no light (a red light turns the pale floor pink). Each look had an independent review and a blind comparison, two rounds at most; the native films are in the working folder named in the branch's report. Open the VFX lab (`?vfxlab=bloodbinder`, docs/BROWSER.md scenario 109) in both the WebGPU and WebGL2 builds. What to check:
+
+- **The direction.** Does dark, wet, gory blood with no coloured glow suit the class, or should it be bigger, brighter, or carry some red light on the floor?
+- **Readable at game distance, roles apart.** Heals give blood into the ally, damage tears it out, control stops it (clot), defences harden it round the body, moves are threads. The faintest by the reviews: Communion of Blood's 8 s bond, Clotting Ward's plates and Coagulant Skin's crust at distance; Blood Tithe and Quickened Pulse may still read as wounds.
+- **No two alike.** Vein Hook and Thinned Blood, Kinbond and Exchanged Hearts were the pairs reviewers found closest.
+- **Shoulder the Wound** now draws on the ally it takes harm from, and the harm it moves no longer draws as a fresh enemy cast (a client change, with a test).
+- **Not seen in the lab:** Crimson Font's flick and its burst on each ally it heals, the links' pulses, Arterial Surge's mark: check them in practice. Bloodless Swoon's grey is warp, faint on WebGL2.
+- **Performance.** The `?debug` panel with several Bloodbinders casting in practice.
