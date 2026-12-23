@@ -190,8 +190,8 @@ const fn middle() -> f32 {
     0.5
 }
 
-/// A glow's point light: no shadows, in its glow colour, at `at` along the
-/// blade (0 the heel, 1 the tip).
+/// A glow's light: no shadows, turned away from its bearer, in its glow
+/// colour, at `at` along the blade (0 the heel, 1 the tip).
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LightFile {
