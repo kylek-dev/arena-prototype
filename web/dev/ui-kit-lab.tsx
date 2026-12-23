@@ -101,6 +101,20 @@ createRoot(document.getElementById("lab")!).render(
           </button>
         ))}
       </Row>
+      <Row name="List row">
+        {STATES.map((state) => (
+          <button
+            key={state}
+            type="button"
+            className="kit-button kit-choice"
+            data-force={force(state)}
+            disabled={state === "disabled"}
+            style={{ width: 118, height: 48 }}
+          >
+            Title
+          </button>
+        ))}
+      </Row>
       <Row name="Text field">
         <input className="kit-field" placeholder="Search" style={{ width: 180, height: 34 }} />
         <input className="kit-field" defaultValue="Griffin" style={{ width: 180, height: 34 }} />

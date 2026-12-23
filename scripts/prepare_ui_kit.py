@@ -13,7 +13,7 @@ after replacing a master:
 Every piece is painted on flat green. The green is keyed out with soft alpha,
 the colour it spilled on the art is taken away, and the art is cropped to
 itself. Then a piece is made at twice the size it is drawn, as a 9-slice
-border image: its frame shrunk evenly, and its middle clear. The stylesheet
+border image: its frame shrunk, and its middle clear. The stylesheet
 (``web/src/styles/kit.css``) paints the middle in palette colours, so nothing
 smears or bands when a control is wide.
 
@@ -81,6 +81,13 @@ def tone(art, gain=1.0, saturation=1.0, contrast=1.0, pivot=30.0):
     rgb = grey + (art[..., :3] - grey) * saturation
     rgb = pivot + (rgb - pivot) * contrast
     return np.dstack([np.clip(rgb * gain, 0, 255), art[..., 3]])
+
+
+def lift(art, stone, gold):
+    """`art` with its stone and its gold brightened apart."""
+    is_gold = np.clip((art[..., 0] - art[..., 2] - 6) / 20, 0, 1)[..., None]
+    gain = stone * (1 - is_gold) + gold * is_gold
+    return np.dstack([np.clip(art[..., :3] * gain, 0, 255), art[..., 3]])
 
 
 def mute_gold(art, keep):
@@ -198,6 +205,61 @@ def nine_slice(art, name, frame_px, drawn, slices=None):
     )
 
 
+def drawn_axis(art, axis, segments):
+    """`art` along one axis made of `segments`: (from, to, output px)."""
+    parts = []
+    for start, end, px in segments:
+        piece = np.take(art, range(start, end), axis=axis)
+        size = (px, piece.shape[0]) if axis == 1 else (piece.shape[1], px)
+        parts.append(
+            np.dstack(
+                [
+                    np.asarray(Image.fromarray(piece[..., c].astype(np.float32)).resize(size, Image.BOX))
+                    for c in range(piece.shape[2])
+                ]
+            )
+        )
+    return np.concatenate(parts, axis=axis)
+
+
+def bold_slice(art, name, bands, corner, open_foot=False):
+    """Save `art` with its frame redrawn band by band: `bands` are (from, to,
+    CSS px) from the outside in, each a whole number of pixels, so the bevel,
+    the stone and the gold stay crisp lines at real size where an even shrink
+    leaves the gold a third of a pixel. `corner` is how far the corner slices
+    reach in; what lies past the bands shrinks evenly."""
+    drawn = sum(px for _, _, px in bands)
+    inner = bands[-1][1]
+    scale = drawn / inner * DENSITY
+    weight = art[..., 3:] / 255
+    art = np.dstack([art[..., :3] * weight, art[..., 3]])
+
+    def axis(length, both):
+        near = [(a, b, px * DENSITY) for a, b, px in bands]
+        reach = round((corner - inner) * scale)
+        if reach:
+            near.append((inner, corner, reach))
+        far = [(length - b, length - a, px) for a, b, px in reversed(near)] if both else []
+        end = length - corner if both else length
+        return [*near, (corner, end, max(4, round((end - corner) * scale))), *far]
+
+    h, w = art.shape[:2]
+    small = drawn_axis(drawn_axis(art, 1, axis(w, True)), 0, axis(h, not open_foot))
+    alpha = np.clip(small[..., 3], 0, 255)
+    rgb = small[..., :3] / np.maximum(alpha[..., None] / 255, 1e-3)
+    out = np.round(np.dstack([np.clip(rgb, 0, 255), alpha])).astype(np.uint8)
+    save(Image.fromarray(out, "RGBA"), name)
+    cut = drawn * DENSITY + round((corner - inner) * scale)
+    slices = [cut, cut, 0 if open_foot else cut, cut]
+    pieces.extend(
+        [
+            f'  --kit-{name}: url("../../../assets/ui/kit/{name}.webp");',
+            f"  --kit-{name}-slice: {' '.join(map(str, slices))};",
+            f"  --kit-{name}-width: {' '.join(f'{c / DENSITY:g}px' if c else '0' for c in slices)};",
+        ]
+    )
+
+
 def picture(name, width, height):
     pieces.extend(
         [
@@ -210,7 +272,7 @@ def picture(name, width, height):
 # --- Panel stone -----------------------------------------------------------
 
 PANEL_CSS = 384  # px a tile covers
-PANEL_CONTRAST = 1.4
+PANEL_CONTRAST = 2.3
 
 
 def seamless(image, band):
@@ -277,24 +339,30 @@ def buttons():
     w = min(normal.shape[1], hover.shape[1])
     normal, hover = normal[:h, :w], hover[:h, :w]
     frame, ornament = 96, 268
+    # Bevel, stone, gold: the plain frame leaves out the thin outer rim.
+    plain = [(17, 31, 1), (31, 80, 2), (82, 92, 1)]
+    rich = [(0, 80, 4), (82, 92, 1)]
     looks = {
-        "": normal,
-        "-hover": hover,
-        "-pressed": tone(mute_gold(normal, 0.62), 0.78),
-        "-disabled": tone(normal, 0.8, 0.12, 0.5),
+        "": lift(normal, 1.35, 1.6),
+        "-hover": lift(hover, 1.35, 1.6),
+        "-pressed": lift(mute_gold(normal, 0.6), 0.75, 0.9),
+        "-disabled": tone(normal, 0.85, 0.1, 0.5),
     }
     for state, art in looks.items():
         art = even_edges(art, frame, ornament)
-        nine_slice(open_middle(art, (frame,) * 4), f"button-ornate{state}", frame, 5, (ornament,) * 4)
-        nine_slice(open_middle(mitred(art, frame, ornament), (frame,) * 4), f"button{state}", frame, 3)
+        middle = (92,) * 4
+        bold_slice(open_middle(art, middle), f"button-ornate{state}", rich, ornament)
+        bold_slice(open_middle(mitred(art, frame, ornament), middle), f"button{state}", plain, 92)
+    # A row to choose from a list: the same stone, its gold asleep.
+    row = even_edges(lift(mute_gold(normal, 0.45), 1.05, 1.0), frame, ornament)
+    bold_slice(open_middle(mitred(row, frame, ornament), (92,) * 4), "row", plain, 92)
 
 
 def tabs():
-    for name, gain in (("tab-active", 1.0), ("tab-inactive", 0.85)):
-        art = tone(cut_out(name), gain)
-        frame, corner = 118, 330
-        art = open_middle(art, (frame, frame, 0, frame))
-        nine_slice(art, name, frame, 5, (corner, corner, 0, corner))
+    for name, stone, gold in (("tab-active", 1.25, 1.5), ("tab-inactive", 0.8, 0.8)):
+        art = lift(cut_out(name), stone, gold)
+        art = open_middle(art, (118, 118, 0, 118))
+        bold_slice(art, name, [(0, 102, 4), (104, 116, 1)], 330, open_foot=True)
 
 
 def field():

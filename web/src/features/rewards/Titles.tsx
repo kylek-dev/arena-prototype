@@ -35,7 +35,7 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
           <li>
             <button
               type="button"
-              className="title-choice kit-button"
+              className="title-choice kit-button kit-choice"
               aria-label={`None: ${name}`}
               aria-pressed={worn === null}
               disabled={busy}
@@ -49,7 +49,7 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
             <li key={title.id}>
               <button
                 type="button"
-                className="title-choice kit-button"
+                className="title-choice kit-button kit-choice"
                 aria-pressed={worn?.id === title.id}
                 aria-label={`${title.name}: ${titledName(name, title)}`}
                 disabled={busy}

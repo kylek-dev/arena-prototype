@@ -169,7 +169,9 @@
   flex: none;
   display: grid;
   gap: 6px;
-  padding: 8px 14px 10px;
+  /* Room for the divider at its top, and clear of the frame's gold. */
+  margin: 0 2px 1px;
+  padding: 16px 12px 9px;
 }
 .inventory-level {
   display: flex;

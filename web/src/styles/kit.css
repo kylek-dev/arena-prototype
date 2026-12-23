@@ -5,13 +5,15 @@
 
    Frames are border images over transparent 1 px borders, so no state
    changes a control's size, and its hit area stays its box. The frames are
-   open in the middle; `--kit-fill` paints it. */
+   open in the middle, where the control's ground shows, the same black
+   stone as the window's, darkened by `--kit-shade`, never a flat grey. A
+   state is told by its edge and its gold. */
 
 /* A window's ground: quiet stone, darker towards the bottom. It goes with
    the window frame of obsidian.css. */
 .overlay-theme .kit-panel {
   background:
-    linear-gradient(180deg, transparent, color-mix(in srgb, var(--pal-obsidian-1) 35%, transparent)),
+    linear-gradient(180deg, transparent, color-mix(in srgb, var(--pal-obsidian-1) 25%, transparent)),
     var(--kit-panel) 0 0 / var(--kit-panel-size),
     var(--pal-obsidian-3);
 }
@@ -57,9 +59,15 @@
 .overlay-theme .kit-button,
 .kit-panel .dock-window-close {
   --kit-face: var(--kit-button);
-  --kit-fill: linear-gradient(180deg, var(--pal-obsidian-6), var(--pal-obsidian-4));
+  --kit-shade: 45%;
   color: var(--pal-obsidian-12);
-  background: var(--kit-fill);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
+      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
+    ),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-2);
   border: 1px solid transparent;
   border-radius: 0;
   box-shadow: none;
@@ -70,19 +78,21 @@
   border-image:
     var(--kit-face) var(--kit-button-ornate-slice) / var(--kit-button-ornate-width) round stretch;
 }
-/* The chosen one keeps the bright gold; pointing at it lights its middle. */
+/* A row of a list to choose from, in carved stone with its trim asleep until it is
+   pointed at. */
+.overlay-theme .kit-button.kit-choice:not(:hover, :disabled, [aria-pressed="true"]) {
+  --kit-face: var(--kit-row);
+}
+/* The chosen one keeps the bright gold; pointing at it clears its ground. */
 .overlay-theme .kit-button[aria-pressed="true"] {
   --kit-face: var(--kit-button-ornate-hover);
 }
 .overlay-theme .kit-button:hover,
 .kit-panel .dock-window-close:is(:hover, :focus-visible) {
   --kit-face: var(--kit-button-hover);
-  /* No lighter: rarity colours are read on it too (WCAG AA). */
-  --kit-fill: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--pal-obsidian-7) 50%, var(--pal-obsidian-6)),
-    var(--pal-obsidian-5)
-  );
+}
+.overlay-theme .kit-button:hover {
+  --kit-shade: 25%;
 }
 .overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"]):hover {
   --kit-face: var(--kit-button-ornate-hover);
@@ -90,14 +100,15 @@
 .overlay-theme .kit-button:active,
 .kit-panel .dock-window-close:active {
   --kit-face: var(--kit-button-pressed);
-  --kit-fill: linear-gradient(180deg, var(--pal-obsidian-1), var(--pal-obsidian-3) 60%);
+  --kit-shade: 80%;
+  box-shadow: inset 0 5px 5px var(--pal-obsidian-1);
 }
 .overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"]):active {
   --kit-face: var(--kit-button-ornate-pressed);
 }
 .overlay-theme .kit-button:disabled {
   --kit-face: var(--kit-button-disabled);
-  --kit-fill: var(--pal-obsidian-3);
+  --kit-shade: 60%;
   color: var(--pal-obsidian-10);
   opacity: 1;
 }
@@ -128,7 +139,7 @@
 .overlay-theme .kit-tab {
   --kit-tab-top: var(--pal-obsidian-2);
   --kit-tab-foot: var(--pal-obsidian-1);
-  padding-inline: 5px;
+  padding-inline: 4px;
   color: var(--pal-obsidian-11);
   /* Inside the frame only: its upper corners are cut off. */
   background:
@@ -149,8 +160,11 @@
   color: var(--pal-obsidian-12);
 }
 .overlay-theme .kit-tab[data-state="active"] {
-  --kit-tab-top: var(--pal-obsidian-7);
-  --kit-tab-foot: var(--pal-obsidian-4);
+  /* The window's own ground, over the row's line: it joins the panel. */
+  background:
+    var(--kit-panel) 50% 3px / var(--kit-panel-size) no-repeat,
+    var(--pal-obsidian-3);
+  background-clip: content-box;
   border-image-source: var(--kit-tab-active);
 }
 .overlay-theme .kit-tab[data-state="active"]::before {
@@ -162,7 +176,13 @@
 
 /* A tooltip, with its fine line and small corner pieces. */
 .overlay-theme .kit-tooltip {
-  background: var(--pal-obsidian-4);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--pal-obsidian-1) 40%, transparent),
+      color-mix(in srgb, var(--pal-obsidian-1) 40%, transparent)
+    ),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-2);
   border: 1px solid transparent;
   border-radius: 0;
   border-image:
@@ -189,15 +209,22 @@
   outline-offset: 1px;
 }
 
-/* The gold divider, over the top edge of what follows it. */
-.kit-divided {
+/* A footer under the gold divider. What scrolls above it is cut off at its
+   top, clear of the divider, and it has a ground of its own. */
+.overlay-theme .kit-divided {
   position: relative;
-  border-top: 1px solid var(--pal-obsidian-6);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--pal-obsidian-1) 45%, transparent),
+      color-mix(in srgb, var(--pal-obsidian-1) 45%, transparent)
+    ),
+    var(--kit-panel) 0 100% / var(--kit-panel-size),
+    var(--pal-obsidian-2);
 }
 .kit-divided::before {
   content: "";
   position: absolute;
-  top: -7px;
+  top: 1px;
   left: 0;
   right: 0;
   height: 12px;
