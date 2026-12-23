@@ -236,12 +236,11 @@ swing = "sunwarden-hammer"
 #   veil        0 to 1: how far the blade is its own light rather than
 #               steel (default 0.8); it stays shaded, so its form reads
 #   heart       brightness of the hot line up its middle (default 1)
-#   star        brightness of a star at its tip (default 0: none)
 #   halo        brightness of the aura, the light in the air (0: none, and
 #               one draw less), and `halo_width` how far it reaches from a
 #               dagger's line (m, 0.08 to 0.3; further on a longer blade).
-#               One quad facing the camera, filled with drifting soft
-#               lobes; never a copy of the blade's shape, which is a bubble
+#               A quad facing the camera, filled with drifting soft lobes,
+#               in slices so a leg or the floor cuts it softly; never a copy of the blade's shape, which is a bubble
 #   cover       0 to 1: how much the light also covers what is behind it
 #               where it shines, so its colour holds over the pale floor
 #   torn        0 to 1: how broken the edge line is
@@ -309,8 +308,8 @@ trail = { emit = ["gw-light"], speed = 3.0 }
 light = { brightness = 0.0065, range = 2.1, flicker = 0.25, flicker_rate = 5.0 }
 shed = [{ emit = ["gw-forge-sparks"] }]
 
-# Rime Whisper (rare): a blade of clear deep blue light with a white heart
-# and a cold star at its tip, breathing slowly in a blue air; glints.
+# Rime Whisper (rare): a blade of clear deep blue light with a white
+# heart, breathing slowly in a blue air; glints.
 [glows.glow-rime-whisper]
 tint = { core = "sky-8", glow = "sky-4", accent = "sky-3" }
 lean = { toward = "teal-4", by = 0.1 }
@@ -320,7 +319,6 @@ edge = 1.8
 rim = 0.6
 veil = 0.85
 heart = 1.2
-star = 1.0
 halo = 1.4
 halo_width = 0.25
 cover = 0.85
@@ -331,18 +329,17 @@ trail = { emit = ["gw-mist", "gw-light"], speed = 2.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.8 }
 shed = [{ emit = ["gw-rime-glints"], from = 0.2 }]
 
-# Crimson Oath (epic): a magenta-hot blade with a pink-white heart, in a
-# great uneven crimson glow that stains the air; embers and small black
+# Crimson Oath (epic): a deep red blade with a hot pale heart, in a great
+# uneven crimson glow that stains the air; embers and small black
 # wisps, and a torn wall of black smoke behind a swing.
 [glows.glow-crimson-oath]
-tint = { core = "ember-6", glow = "ember-4", accent = "obsidian-2" }
-lean = { toward = "arcane-4", by = 0.5 }
+tint = { core = "ember-6", glow = "ember-3", accent = "obsidian-2" }
 outer = "ember-3"
-body = 1.6
-edge = 2.0
-rim = 0.7
-veil = 0.9
-heart = 1.4
+body = 1.4
+edge = 1.05
+rim = 0.5
+veil = 0.93
+heart = 1.15
 halo = 1.3
 halo_width = 0.28
 cover = 0.9
@@ -355,7 +352,7 @@ light = { brightness = 0.0085, range = 2.3, flicker = 0.3, flicker_rate = 3.0 }
 shed = [{ emit = ["gw-oath-embers", "gw-dark-wisps"], from = 0.1 }]
 
 # Hollow Star (legendary): a violet blade with a star-white heart that
-# flickers fast, a star at its tip, in a great violet night; motes of
+# flickers fast, in a great violet night; motes of
 # starlight drawn in, and a long night-black trail with violet in it.
 [glows.glow-hollow-star]
 tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
@@ -366,7 +363,6 @@ edge = 2.6
 rim = 0.9
 veil = 0.88
 heart = 1.5
-star = 1.2
 halo = 1.6
 halo_width = 0.3
 cover = 0.95
@@ -380,20 +376,20 @@ light = { brightness = 0.009, range = 2.4, flicker = 0.35, flicker_rate = 7.0 }
 shed = [{ emit = ["gw-star-motes", "gw-dark-wisps"] }]
 
 # Whetstone Gleam (common): cold steel gone bright, a keen edge, a sheen
-# sweeping up it now and then, a glint or two and a thin blue cold round it.
+# sweeping up it now and then, a glint or two and a thin silver light round it.
 [glows.glow-whetstone-gleam]
-tint = { core = "sky-8", glow = "stone-6", accent = "stone-5" }
-lean = { toward = "sky-5", by = 0.45 }
-outer = "sky-4"
+tint = { core = "sky-8", glow = "stone-7", accent = "obsidian-10" }
+lean = { toward = "sand-8", by = 0.5 }
+outer = "obsidian-12"
 pattern = "sheen"
-body = 0.8
-edge = 2.0
-rim = 0.6
-veil = 0.5
+body = 0.75
+edge = 2.4
+rim = 0.7
+veil = 0.6
 heart = 0.5
-halo = 0.75
+halo = 0.25
 halo_width = 0.17
-cover = 0.6
+cover = 0.4
 torn = 0.2
 pulse = [0.1, 0.3]
 trail = { emit = ["gw-light"], speed = 3.5 }
@@ -427,16 +423,17 @@ shed = [
   { emit = ["gw-venom-drip"], from = 0.9 },
 ]
 
-# Ashen Shroud (uncommon): a charred blade with embers burning along its
-# edges, in a black air stained red; ash drifts from it.
+# Ashen Shroud (uncommon): a blade charred black, embers in its cracks and
+# winking along its edges, in a sooty dark stained with ember red; ash drifts
+# from it.
 [glows.glow-ashen-shroud]
-tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-2" }
+tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
 outer = "ember-3"
 pattern = "smoke"
 body = 1.2
 edge = 2.4
 rim = 0.4
-veil = 0.7
+veil = 0.93
 heart = 0.35
 halo = 1.3
 halo_width = 0.25
@@ -444,7 +441,7 @@ cover = 0.9
 torn = 0.5
 flow = 0.4
 pulse = [0.15, 0.4]
-dark = 0.7
+dark = 0.9
 drift = 0.25
 trail = { emit = ["gw-smoke-long", "gw-smoke"], speed = 1.5 }
 light = { brightness = 0.0045, range = 1.7, flicker = 0.6, flicker_rate = 4.0 }
@@ -472,8 +469,7 @@ light = { brightness = 0.007, range = 2.1, flicker = 0.2, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-rune-motes"], from = 0.1 }]
 
 # Hoarfrost Creep (rare): plates of white rime grow in over a cyan blade
-# from both edges and fall back, a white star at the tip, in a deep cyan
-# cold; scraps of frost and ice glints.
+# from both edges and fall back, in a deep cyan cold; scraps of frost and ice glints.
 [glows.glow-hoarfrost-creep]
 tint = { core = "sky-8", glow = "sky-5", accent = "cerulean-1" }
 lean = { toward = "teal-4", by = 0.35 }
@@ -484,7 +480,6 @@ edge = 1.8
 rim = 0.6
 veil = 0.85
 heart = 1.0
-star = 1.2
 halo = 1.35
 halo_width = 0.25
 cover = 0.9
@@ -518,8 +513,7 @@ light = { brightness = 0.009, range = 2.2, flicker = 0.35, flicker_rate = 4.0 }
 shed = [{ emit = ["gw-cinders", "gw-heat-smoke"] }]
 
 # Thunder Vein (epic): white arcs crawl and jump over an electric blue
-# blade, the air round it flaring with them, a spark-star at the tip;
-# sparks spit, and now and then an arc leaps to the ground.
+# blade, the air round it flaring with them; sparks spit, and now and then an arc leaps to the ground.
 [glows.glow-thunder-vein]
 tint = { core = "sky-8", glow = "sky-4", accent = "sky-3" }
 lean = { toward = "arcane-4", by = 0.35 }
@@ -530,7 +524,6 @@ edge = 2.2
 rim = 0.6
 veil = 0.85
 heart = 0.5
-star = 1.3
 halo = 1.6
 halo_width = 0.27
 cover = 0.85
@@ -538,7 +531,7 @@ torn = 0.6
 pulse = [0.1, 0.5]
 trail = { emit = ["gw-light", "gw-edge"], speed = 2.0 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.8, flicker_rate = 12.0 }
-shed = [{ emit = ["gw-storm-sparks"], from = 0.1 }]
+shed = [{ emit = ["gw-storm-sparks"], from = 0.1, to = 0.85 }]
 strike = { emit = ["gw-arc-bolt", "gw-arc-core", "gw-arc-splash"], every = 1.7, chance = 0.6, reach = 0.9 }
 
 # Geodeheart (epic): an amethyst blade cut in facets that catch the light in
@@ -582,7 +575,7 @@ torn = 0.3
 pulse = [0.2, 0.3]
 trail = { emit = ["gw-light"], speed = 2.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.6 }
-orbit = { emit = ["gw-moon", "gw-moon-haze", "gw-moon-tail"], count = 3, radius = 0.1, speed = 0.5, from = 0.15, to = 0.95 }
+orbit = { emit = ["gw-moon", "gw-moon-haze", "gw-moon-tail"], count = 3, radius = 0.1, speed = 0.5, from = 0.1, to = 0.72 }
 
 # Pale Procession (epic): a blade of ghost fire in vivid teal, licks racing
 # up it, its air rising and flickering like a candle's; scraps torn off.
@@ -631,8 +624,8 @@ trail = { emit = ["gw-smoke-long", "gw-smoke", "gw-edge"], speed = 1.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.3, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-maw-motes", "gw-maw-ink"] }]
 
-# Vigil Dawn (legendary): a blade of burning gold with a near-white heart, a
-# star at its tip and a band of light climbing it, in the widest and
+# Vigil Dawn (legendary): a blade of burning gold with a near-white heart
+# and a band of light climbing it, in the widest and
 # brightest air of them all; gold motes rise.
 [glows.glow-vigil-dawn]
 tint = { core = "sand-8", glow = "gold-5", accent = "gold-3" }
@@ -644,7 +637,6 @@ edge = 2.2
 rim = 0.8
 veil = 0.88
 heart = 1.3
-star = 1.3
 halo = 1.25
 halo_width = 0.3
 cover = 0.9

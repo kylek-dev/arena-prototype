@@ -129,7 +129,7 @@ impl GlowUniform {
                 glow.pattern_speed,
             ),
             more: Vec4::new(glow.dark, glow.surge, glow.drift, glow.heart),
-            accent: accent.extend(glow.star),
+            accent: accent.extend(0.0),
             outer: vivid(glow.outer, 1.5).extend(glow.veil),
         }
     }
@@ -761,9 +761,15 @@ pub(crate) fn blade_mesh(mesh: &Mesh, to_weapon: Mat4, part: &Part) -> Option<Me
     )
 }
 
+/// How many slices the aura is drawn in, one behind another, each with its
+/// share of the light, so what stands in it cuts it softly (ADR 0180).
+const AURA_SLICES: u16 = 8;
+
 /// The quad `part`'s aura is drawn on, in the weapon's space: every corner
 /// at the line's beginning, its normal the way to the tip, its first
-/// coordinates which corner it is. The shader turns it to the camera.
+/// coordinates which corner it is, its second the slice's share and depth
+/// (-1 behind the blade to 1 before it), the furthest first. The shader
+/// turns it to the camera.
 fn aura_mesh(part: &Part) -> Mesh {
     // Through the middle of the blade where it begins and ends, for a
     // curved one's point is not over the middle of its guard.
@@ -776,18 +782,29 @@ fn aura_mesh(part: &Part) -> Mesh {
     let tip = middle(part.tip, 1.0);
     let end = middle(part.end, if part.end == part.heel { 0.0 } else { 1.0 });
     let line = tip - end;
+    let corners = 4 * usize::from(AURA_SLICES);
+    // Those before the blade weaker the nearer they are to the eye.
+    let deep = |k| (f32::from(k) + 0.5) * 2.0 / f32::from(AURA_SLICES) - 1.0;
+    let weight = |k| 1.0 - 0.5 * f32::max(deep(k), 0.0);
+    let whole: f32 = (0..AURA_SLICES).map(weight).sum();
+    let slices: Vec<[f32; 2]> = (0..AURA_SLICES)
+        .flat_map(|k| [[weight(k) / whole, deep(k)]; 4])
+        .collect();
+    let indices = (0..AURA_SLICES)
+        .flat_map(|k| [0, 1, 2, 0, 2, 3].map(|corner| 4 * k + corner))
+        .collect();
     Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD,
     )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![end.to_array(); 4])
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![line.to_array(); 4])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![end.to_array(); corners])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![line.to_array(); corners])
     .with_inserted_attribute(
         Mesh::ATTRIBUTE_UV_0,
-        vec![[0.0, -1.0], [1.0, -1.0], [1.0, 1.0], [0.0, 1.0]],
+        [[0.0, -1.0], [1.0, -1.0], [1.0, 1.0], [0.0, 1.0]].repeat(usize::from(AURA_SLICES)),
     )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[line.length(), 0.0]; 4])
-    .with_inserted_indices(Indices::U32(vec![0, 1, 2, 0, 2, 3]))
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, slices)
+    .with_inserted_indices(Indices::U16(indices))
 }
 
 /// Where a glowing blade has been while it moved, the oldest first.
@@ -1277,10 +1294,10 @@ mod tests {
     /// The air's light is one quad a weapon, along the line from guard to
     /// tip, whatever the blade's outline (ADR 0180).
     #[test]
-    fn the_aura_is_one_quad_along_the_blades_line() {
+    fn the_aura_is_one_quad_in_slices_along_the_blades_line() {
         let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
         let quad = aura_mesh(&part);
-        assert_eq!(quad.indices().unwrap().len(), 6);
+        assert_eq!(quad.indices().unwrap().len(), 6 * usize::from(AURA_SLICES));
         let of = |attribute| quad.attribute(attribute).unwrap().as_float3().unwrap();
         for (at, line) in of(Mesh::ATTRIBUTE_POSITION)
             .iter()
@@ -1289,10 +1306,20 @@ mod tests {
             assert!(Vec3::from(*at).distance(Vec3::Y * 0.1) < 1e-5, "{at:?}");
             assert!(Vec3::from(*line).distance(Vec3::Y * 0.4) < 1e-5, "{line:?}");
         }
-        assert_eq!(
-            blade_coordinates(&quad),
-            [[0.0, -1.0], [1.0, -1.0], [1.0, 1.0], [0.0, 1.0]]
-        );
+        for corners in blade_coordinates(&quad).chunks(4) {
+            assert_eq!(corners, [[0.0, -1.0], [1.0, -1.0], [1.0, 1.0], [0.0, 1.0]]);
+        }
+        // Together the slices are the whole light, from behind the blade to
+        // before it.
+        let Some(bevy::mesh::VertexAttributeValues::Float32x2(slices)) =
+            quad.attribute(Mesh::ATTRIBUTE_UV_1)
+        else {
+            panic!("no slices");
+        };
+        let share: f32 = slices.iter().step_by(4).map(|s| s[0]).sum();
+        assert!((share - 1.0).abs() < 1e-5);
+        assert!(slices.windows(2).all(|w| w[0][1] <= w[1][1]));
+        assert!((slices[0][1] + slices.last().unwrap()[1]).abs() < 1e-5);
     }
 
     #[test]

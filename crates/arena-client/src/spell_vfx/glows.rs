@@ -117,9 +117,6 @@ pub(crate) struct GlowFile {
     /// Brightness of the hot line up its middle.
     #[serde(default = "one")]
     pub heart: f32,
-    /// Brightness of a star at its tip (0: none).
-    #[serde(default)]
-    pub star: f32,
     /// Brightness of the aura, the light in the air round the blade (0: none
     /// is drawn), and how far it reaches from the blade's line on a dagger
     /// 0.3 m long (m); further on a longer blade, by the square root.
@@ -296,7 +293,6 @@ pub(crate) struct Glow {
     pub outer: Vec3,
     pub veil: f32,
     pub heart: f32,
-    pub star: f32,
     pub body: f32,
     pub edge: f32,
     pub rim: f32,
@@ -451,7 +447,6 @@ pub(crate) fn check(
             ("rim", glow.rim, MAX_BRIGHTNESS),
             ("veil", glow.veil, 1.0),
             ("heart", glow.heart, MAX_BRIGHTNESS),
-            ("star", glow.star, MAX_BRIGHTNESS),
             ("halo", glow.halo, MAX_BRIGHTNESS),
             ("halo_width", glow.halo_width, MAX_HALO_WIDTH),
             ("cover", glow.cover, 1.0),
@@ -712,7 +707,6 @@ pub(crate) fn resolve(
                 outer: linear(&file.outer),
                 veil: file.veil,
                 heart: file.heart,
-                star: file.star,
                 body: file.body,
                 edge: file.edge,
                 rim: file.rim,
