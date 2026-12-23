@@ -247,7 +247,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 57;
+export const PROTOCOL_VERSION = 58;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -292,8 +292,10 @@ function encodeWireAppearance(look: Appearance): number[] | null {
     ...encodeAsciiString(wire.skin_tone),
     ...encodeAsciiString(wire.hair_color),
     ...encodeAsciiString(wire.facial_hair_color),
+    ...encodeAsciiString(wire.brow_color),
     ...encodeAsciiString(wire.eyes),
     wire.build,
+    wire.muscle,
     ...varint(wire.groups.length),
   ];
   for (const [k, v] of wire.groups) {

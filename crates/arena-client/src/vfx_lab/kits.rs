@@ -6,6 +6,7 @@
 //! the same prepared manifest, for a few fixed looks.
 use std::path::Path;
 
+use bevy::prelude::*;
 use serde_json::{Value, json};
 
 use crate::palette;
@@ -65,12 +66,20 @@ const FEMALE: Look = Look {
 /// The average colour of the atlases a tint multiplies, as in
 /// `appearance.ts` (`skinAtlas`, `hairAtlas`, `irisAtlas`).
 const SKIN_ATLAS: [f32; 3] = [0.86, 0.62, 0.48];
-const HAIR_ATLAS: [f32; 3] = [0.78, 0.78, 0.76];
-const IRIS_ATLAS: [f32; 3] = [0.53, 0.53, 0.52];
+const HAIR_ATLAS: [f32; 3] = [0.8, 0.8, 0.78];
+const IRIS_ATLAS: [f32; 3] = [0.59, 0.59, 0.59];
 
 fn tint(swatch: palette::Swatch, atlas: [f32; 3]) -> Value {
-    let rgb = swatch.srgb();
-    json!([rgb[0] / atlas[0], rgb[1] / atlas[1], rgb[2] / atlas[2]])
+    // Divided in linear light, as the engine multiplies.
+    let rgb = Color::srgb_from_array(swatch.srgb()).to_linear();
+    let atlas = Color::srgb_from_array(atlas).to_linear();
+    let tint = Srgba::from(LinearRgba {
+        red: rgb.red / atlas.red,
+        green: rgb.green / atlas.green,
+        blue: rgb.blue / atlas.blue,
+        alpha: 1.0,
+    });
+    json!([tint.red, tint.green, tint.blue])
 }
 
 /// The roster the client's appearance channel takes, from the manifest
@@ -144,8 +153,8 @@ fn spec(kit: &Value, look: &Look) -> Value {
         .map(|(name, material)| {
             let tint = match material["tint"].as_str() {
                 Some("skin") => tint(look.skin, SKIN_ATLAS),
-                Some("hair" | "facialHair") => tint(look.hair, HAIR_ATLAS),
-                Some("eyes") => tint(palette::HAIR_DARK_BROWN, IRIS_ATLAS),
+                Some("hair" | "brows" | "facialHair") => tint(look.hair, HAIR_ATLAS),
+                Some("eyes") => tint(palette::EYE_BROWN, IRIS_ATLAS),
                 _ => json!([1.0, 1.0, 1.0]),
             };
             let texture = material["variants"][0]["texture"].clone();

@@ -42,8 +42,10 @@ fn sample_appearance() -> WireAppearance {
         skin_tone: "natural".into(),
         hair_color: "auburn".into(),
         facial_hair_color: "auburn".into(),
+        brow_color: "dark-brown".into(),
         eyes: "brown".into(),
         build: 30,
+        muscle: 65,
         groups: vec![
             ("hair".into(), "Hair_Buns".into()),
             ("torso".into(), "Ranger".into()),
@@ -1251,7 +1253,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 57);
+    assert_eq!(PROTOCOL_VERSION, 58);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1379,8 +1381,10 @@ fn the_wire_layout_is_pinned() {
         skin_tone: "fair".into(),
         hair_color: "black".into(),
         facial_hair_color: "grey".into(),
+        brow_color: "ash".into(),
         eyes: "blue".into(),
         build: 50,
+        muscle: 100,
         groups: vec![("hair".into(), "Hair_Long".into())],
         variants: vec![("Ranger".into(), "green".into())],
     };
@@ -1400,8 +1404,10 @@ fn the_wire_layout_is_pinned() {
             4, b'f', b'a', b'i', b'r', // skin_tone
             5, b'b', b'l', b'a', b'c', b'k', // hair_color
             4, b'g', b'r', b'e', b'y', // facial_hair_color
+            3, b'a', b's', b'h', // brow_color (protocol 58)
             4, b'b', b'l', b'u', b'e', // eyes
             50,   // build
+            100,  // muscle (protocol 58)
             1, 4, b'h', b'a', b'i', b'r', 9, b'H', b'a', b'i', b'r', b'_', b'L', b'o', b'n',
             b'g', // groups
             1, 6, b'R', b'a', b'n', b'g', b'e', b'r', 5, b'g', b'r', b'e', b'e',
@@ -2387,11 +2393,23 @@ fn malformed_frames_are_rejected_not_trusted() {
             ..sample_appearance()
         },
         WireAppearance {
+            brow_color: "".into(),
+            ..sample_appearance()
+        },
+        WireAppearance {
+            brow_color: "../brows".into(),
+            ..sample_appearance()
+        },
+        WireAppearance {
             eyes: "has space".into(),
             ..sample_appearance()
         },
         WireAppearance {
             build: 101,
+            ..sample_appearance()
+        },
+        WireAppearance {
+            muscle: 101,
             ..sample_appearance()
         },
         WireAppearance {

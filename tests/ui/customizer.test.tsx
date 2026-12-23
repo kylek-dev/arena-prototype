@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { defaultAppearance } from "../../web/src/domain/appearance";
 import { Customizer } from "../../web/src/features/customizer/Customizer";
@@ -6,6 +6,7 @@ import { GameMenu } from "../../web/src/features/menu/GameMenu";
 import { Launcher } from "../../web/src/features/launcher/Launcher";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import {
+  APPEARANCE_KEY,
   appearance,
   characterKits,
   customizerVisible,
@@ -143,12 +144,21 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
     eyes: "green",
     groups: expect.objectContaining({ face: "broad" }),
   });
+  expect(appearance.get().browColor).toBe("black");
   choose("Facial hair colour", "Ginger");
+  choose("Eyebrow colour", "Dark brown");
   choose("Hair colour", "Blonde");
   expect(appearance.get()).toMatchObject({
     hairColor: "blonde",
     facialHairColor: "ginger",
+    browColor: "dark-brown",
   });
+  // A colour retired since it was saved shows as the nearest, still saved as it was.
+  act(() => appearance.set({ ...appearance.get(), hairColor: "crimson", eyes: "violet" }));
+  const checked = (group: string) =>
+    within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { checked: true });
+  expect(checked("Hair colour").getAttribute("aria-label")).toBe("Auburn");
+  expect(checked("Eye colour").getAttribute("aria-label")).toBe("Blue");
   const spec = JSON.parse((readAppearance() as [number, string])[1]);
   expect(spec.morphs).toEqual([
     { node: "Body_Head", weights: [1, 0] },
@@ -157,6 +167,34 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
   ]);
   // Eye colour is a tint on these kits, not a texture list.
   expect(screen.queryByRole("radiogroup", { name: "Eyes" })).toBeNull();
+});
+
+it("shapes the body with a muscle slider only where the kit has the muscle", () => {
+  const male = finishedKit();
+  const female = {
+    ...male,
+    id: "meshy-human-female",
+    body: "female",
+    build: { label: "Muscle", nodes: { Body_Chest: 0 } },
+  };
+  characterKits.set([male, female]);
+  open();
+  expect(screen.queryByRole("slider")).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Female" }));
+  const slider = screen.getByRole("slider", { name: "Muscle" }) as HTMLInputElement;
+  expect([slider.min, slider.max, slider.step, slider.value]).toEqual(["0", "100", "1", "0"]);
+  const spec = () => JSON.parse((readAppearance() as [number, string])[1]);
+  expect(spec().shapes).toEqual([{ node: "Body_Chest", target: 0, weight: 0 }]);
+  // Each step of a drag reaches the engine and the saved look; the number shows beside the name.
+  for (const value of ["20", "65"]) fireEvent.change(slider, { target: { value } });
+  expect(spec().shapes[0].weight).toBe(0.65);
+  expect(JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? "").muscle).toBe(65);
+  expect(within(slider.parentElement as HTMLElement).getByText("65")).toBeTruthy();
+  // Another body keeps the value but not the shape.
+  fireEvent.click(screen.getByRole("radio", { name: "Male" }));
+  expect(screen.queryByRole("slider")).toBeNull();
+  expect(spec().shapes).toEqual([]);
+  expect(appearance.get().muscle).toBe(65);
 });
 
 it("hides the facial hair picker on a body without beards", () => {
@@ -204,6 +242,7 @@ it("offers the undead ancestry with complexions and eye glows instead of skin to
         variants: variants("head", ["grave", "ashen"]),
       },
       Eyes: { variants: variants("eyes", ["grave", "ember"]) },
+      Brows_Natural: { tint: "hair" as const },
     },
     eyes: "grave",
   };
@@ -221,6 +260,11 @@ it("offers the undead ancestry with complexions and eye glows instead of skin to
   expect(appearance.get().variants.Skin).toBe("ashen");
   fireEvent.click(screen.getByRole("tab", { name: "Head" }));
   expect(screen.queryByRole("radiogroup", { name: "Eye colour" })).toBeNull();
+  // Their hair keeps its own shades, brows with it.
+  expect(screen.queryByRole("radiogroup", { name: "Eyebrow colour" })).toBeNull();
+  const hair = within(screen.getByRole("radiogroup", { name: "Hair colour" }));
+  expect(hair.getByRole("radio", { name: "Crimson" })).toBeTruthy();
+  expect(hair.queryByRole("radio", { name: "Light brown" })).toBeNull();
   fireEvent.click(
     within(screen.getByRole("radiogroup", { name: "Eye glow" })).getByRole("radio", {
       name: "Ember",

@@ -367,8 +367,10 @@ fn more_malformed_hub_frames_are_refused() {
         skin_tone: "fair".into(),
         hair_color: "black".into(),
         facial_hair_color: "black".into(),
+        brow_color: "black".into(),
         eyes: "blue".into(),
         build: 0,
+        muscle: 0,
         groups: Vec::new(),
         variants: Vec::new(),
     };

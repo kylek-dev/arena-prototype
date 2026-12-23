@@ -857,6 +857,7 @@ def install(body, kit_dir):
     glb.save(os.path.join(kit_dir, f'{kit_id}.glb'))
 
     manifest = json.load(open(os.path.join(REPO, 'assets', 'characters', 'kits', human_id, 'kit.json')))
+    manifest.pop('build', None)                      # the muscle is the human female's (ADR 0181)
     materials = {}
     for name, material in manifest['materials'].items():
         if name in ('Skin', 'Skin_Head'):
@@ -866,7 +867,8 @@ def install(body, kit_dir):
         elif name == 'Eye_Iris':
             materials['Eyes'] = {'variants': eye_variants}
         else:
-            materials[name] = material
+            # Their brows stay in their hair colour (ADR 0181).
+            materials[name] = {**material, 'tint': 'hair'} if material.get('tint') == 'brows' else material
     manifest.update(id=kit_id, ancestry='undead', path=f'characters/kits/{kit_id}.glb',
                     materials=materials, eyes=next(iter(GLOWS)), clips=human_id)
     with open(os.path.join(kit_dir, 'kit.json'), 'w') as out:

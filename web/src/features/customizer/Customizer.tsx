@@ -1,17 +1,19 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { Button } from "@radix-ui/themes";
 import {
   chosen,
   chosenVariant,
   defaultAppearance,
-  eyeColors,
+  eyeSet,
   featureGroups,
   groupLabels,
-  hairColors,
+  hairSet,
+  muscleTargets,
   outfitSlots,
   randomAppearance,
   selectKit,
   skinTones,
+  swatchOf,
   tintsEyes,
   tintsSkin,
   type Appearance,
@@ -190,11 +192,35 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
             max={1}
             step={0.05}
             value={look.build}
+            style={{ "--share": look.build } as CSSProperties}
             onChange={(e) => set({ ...look, build: e.target.valueAsNumber })}
           />
           <span className="customizer-range-labels" aria-hidden="true">
             <span>Lean</span>
             <span>Heavy</span>
+          </span>
+        </label>
+      )}
+      {muscleTargets(kit).length > 0 && (
+        <label className="customizer-field customizer-slider">
+          <span>
+            {kit.build?.label ?? "Muscle"}{" "}
+            <span className="customizer-current" aria-hidden="true">
+              {look.muscle}
+            </span>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={look.muscle}
+            style={{ "--share": look.muscle / 100 } as CSSProperties}
+            onChange={(e) => set({ ...look, muscle: e.target.valueAsNumber })}
+          />
+          <span className="customizer-range-labels" aria-hidden="true">
+            <span>Slim</span>
+            <span>Muscular</span>
           </span>
         </label>
       )}
@@ -205,7 +231,11 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
 function HeadTab({ kit, look, set }: TabProps) {
   const eyes = kit.materials.Eyes?.variants ?? [];
   const tintedEyes = tintsEyes(kit);
-  const tintedBeard = Object.values(kit.materials).some((m) => m.tint === "facialHair");
+  const tinted = (part: "brows" | "facialHair") =>
+    Object.values(kit.materials).some((m) => m.tint === part);
+  const hairs = hairSet(kit);
+  /** The offered swatch a saved id shows as (a retired one shows as the nearest). */
+  const shown = (id: string) => swatchOf(hairs, id)?.id ?? id;
   const hooded = kit.groups.head && chosen(kit, look, "head")?.id !== "none";
   const shades = variantChoices(kit, "Hair_Fantasy");
   return (
@@ -229,23 +259,32 @@ function HeadTab({ kit, look, set }: TabProps) {
       {hooded && <p className="customizer-note">Your hood covers your hair while worn.</p>}
       <Swatches
         label="Hair colour"
-        options={hairColors}
-        value={look.hairColor}
-        onChange={(hairColor) =>
-          // The beard follows the hair until it is given its own colour.
+        options={hairs.options}
+        value={shown(look.hairColor)}
+        onChange={(hairColor) => {
+          // Brows and beard follow the hair until they are given their own colour.
+          const follow = (own: string) => (own === look.hairColor ? hairColor : own);
           set({
             ...look,
             hairColor,
-            facialHairColor:
-              look.facialHairColor === look.hairColor ? hairColor : look.facialHairColor,
-          })
-        }
+            browColor: follow(look.browColor),
+            facialHairColor: follow(look.facialHairColor),
+          });
+        }}
       />
-      {tintedBeard && (
+      {tinted("brows") && (
+        <Swatches
+          label="Eyebrow colour"
+          options={hairs.options}
+          value={shown(look.browColor)}
+          onChange={(browColor) => set({ ...look, browColor })}
+        />
+      )}
+      {tinted("facialHair") && (
         <Swatches
           label="Facial hair colour"
-          options={hairColors}
-          value={look.facialHairColor}
+          options={hairs.options}
+          value={shown(look.facialHairColor)}
           onChange={(facialHairColor) => set({ ...look, facialHairColor })}
         />
       )}
@@ -260,8 +299,8 @@ function HeadTab({ kit, look, set }: TabProps) {
       {tintedEyes && (
         <Swatches
           label="Eye colour"
-          options={eyeColors}
-          value={eyeColors.some((c) => c.id === look.eyes) ? look.eyes : kit.eyes}
+          options={eyeSet.options}
+          value={swatchOf(eyeSet, look.eyes)?.id ?? kit.eyes}
           onChange={(eyes) => set({ ...look, eyes })}
         />
       )}

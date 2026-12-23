@@ -1493,8 +1493,10 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         skin_tone: "natural".into(),
         hair_color: "auburn".into(),
         facial_hair_color: "auburn".into(),
+        brow_color: "auburn".into(),
         eyes: "brown".into(),
         build: 0,
+        muscle: 30,
         groups: vec![
             ("hair".into(), "Hair_Buns".into()),
             ("torso".into(), "Ranger".into()),
@@ -1507,8 +1509,10 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         skin_tone: "fair".into(),
         hair_color: "platinum".into(),
         facial_hair_color: "platinum".into(),
+        brow_color: "platinum".into(),
         eyes: "blue".into(),
         build: 50,
+        muscle: 60,
         groups: vec![("hair".into(), "Race_Hair".into())],
         variants: Vec::new(),
     };
@@ -1518,8 +1522,10 @@ async fn server_validates_locks_and_relays_player_appearances_across_reconnects(
         skin_tone: "olive".into(),
         hair_color: "black".into(),
         facial_hair_color: "black".into(),
+        brow_color: "black".into(),
         eyes: "amber".into(),
         build: 100,
+        muscle: 90,
         groups: Vec::new(),
         variants: Vec::new(),
     };

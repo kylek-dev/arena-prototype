@@ -200,10 +200,12 @@ mod tests {
             let node = nodes.iter().find(|node| node["name"] == name).unwrap();
             let mesh = &kit["meshes"][node["mesh"].as_u64().unwrap() as usize];
             let names = mesh["extras"]["targetNames"].as_array().unwrap().iter();
-            let names: Vec<_> = names.map(|n| n.as_str().unwrap().to_owned()).collect();
+            let mut names: Vec<_> = names.map(|n| n.as_str().unwrap().to_owned()).collect();
             for primitive in mesh["primitives"].as_array().unwrap() {
                 assert_eq!(primitive["targets"].as_array().unwrap().len(), names.len());
             }
+            // The body's muscle (ADR 0181), where it has it, comes last.
+            names.pop_if(|name| name == "Muscle");
             names
         };
         let presets = ["Broad", "Lean", "Rugged"];

@@ -32,7 +32,7 @@ The art plan ([ADR 0052](decisions/0052-art-scope-and-quality-bar.md)):
 
 **Only colors in [palette.json](palette.json) may be used.** The palette is closed: environment tints, materials, characters, weapons, props, the sky, light colors, the HUD, menus and the map editor all draw from the same swatches, so nothing looks like it came from a different game. **Spell effects are the one exemption.** They may use any color or intensity because they are meant to stand out; nothing else may out-glow or out-saturate them.
 
-- Swatches are grouped into ramps ordered dark (1) to light: `night` (UI neutrals and deep shadow), `stone`, `sand`, `wood`, `gold`, `ember`, `leaf`, `teal`, `sky`, `arcane`, plus on-screen `skin` and `hair` tones.
+- Swatches are grouped into ramps ordered dark (1) to light: `night` (UI neutrals and deep shadow), `stone`, `sand`, `wood`, `gold`, `ember`, `leaf`, `teal`, `sky`, `arcane`, plus on-screen `skin`, `hair` and `eye` tones and the undead's `grave` hair.
 - Reference swatches by id, never by copying a hex value: Rust `palette::color(palette::STONE_3)`, TypeScript `palette["stone-3"]`, CSS `var(--pal-stone-3)`.
 - Opacity, blends between swatches, lighting math (exposure, emission strength, linear lifts) and white as an untinted identity multiplier are not new colors and are allowed.
 - Textures ship near-neutral and are tinted with swatches. Hand-authored textures and imported models must be painted from, or recolored to, the palette.

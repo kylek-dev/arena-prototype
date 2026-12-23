@@ -1175,8 +1175,10 @@ fn look(body: &str, hair: &str) -> WireAppearance {
         skin_tone: "fair".into(),
         hair_color: hair.into(),
         facial_hair_color: hair.into(),
+        brow_color: hair.into(),
         eyes: "brown".into(),
         build: 50,
+        muscle: 30,
         groups: vec![("hair".into(), "short".into())],
         variants: Vec::new(),
     }

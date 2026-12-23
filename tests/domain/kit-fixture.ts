@@ -94,7 +94,7 @@ export function finishedKit(): Kit {
       Skin: { tint: "skin" },
       Skin_Head: { tint: "skin" },
       Eye_Iris: { tint: "eyes" },
-      Brows_Natural: { tint: "hair" },
+      Brows_Natural: { tint: "brows" },
       Hair_SweptBack: { tint: "hair" },
       Beard_Full: { tint: "facialHair" },
     },

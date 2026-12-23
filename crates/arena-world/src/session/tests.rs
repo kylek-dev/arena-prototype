@@ -1967,8 +1967,10 @@ fn session_locks_first_appearance_per_seat_and_relays_to_connected_players() {
         skin_tone: "natural".into(),
         hair_color: hair.into(),
         facial_hair_color: hair.into(),
+        brow_color: hair.into(),
         eyes: "brown".into(),
         build: 20,
+        muscle: 0,
         groups: vec![("hair".into(), "Hair_Buns".into())],
         variants: vec![],
     };
@@ -3034,8 +3036,10 @@ fn refreshed(arena: &Arena, away: u32) -> arena_sim::arena::Combatant {
         skin_tone: "fair".into(),
         hair_color: hair.into(),
         facial_hair_color: "grey".into(),
+        brow_color: "grey".into(),
         eyes: "blue".into(),
         build: 50,
+        muscle: 0,
         groups: Vec::new(),
         variants: Vec::new(),
     };

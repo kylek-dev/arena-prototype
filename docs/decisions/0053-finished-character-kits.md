@@ -52,7 +52,7 @@ kit keeps the generated shape and paint and replaces everything else.
   | --- | --- | --- | --- |
   | Skin | `Body_*` regions | `Skin`, `Skin_Head` | skin tone tint |
   | Eyes | `Eyes` | `Eye_White`, `Eye_Iris` (grey) | eye colour tint |
-  | Eyebrows | `Brows_*` (alpha-blended) | `Brows_*` (grey) | shape; hair colour tint |
+  | Eyebrows | `Brows_*` (alpha-blended) | `Brows_*` (grey) | shape; its own colour tint ([ADR 0181](0181-regular-colours-brow-colour-and-muscle.md)) |
   | Hair | `Hair_*` | `Hair_*`, one per style (grey) | style; hair colour tint |
   | Facial hair | `Beard_*` (stubble alpha-blended) | `Beard_*`, one per style (grey) | style; its own colour tint |
   | Face | morph targets on `Body_Head` | | preset |

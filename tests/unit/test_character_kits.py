@@ -284,6 +284,44 @@ class KitTests(unittest.TestCase):
                 self.assertNotIn(jpeg, data)
                 self.assertEqual(data[:len(positions)], positions, 'geometry survives')
 
+    def test_the_muscle_target_and_its_manifest_entry_ship(self):
+        """ADR 0181: the shipping step moves images and adds clips; every morph target (values, order, names) and
+        the manifest's `build` reach the browser."""
+        blob = b'\x89PNG\r\n\x1a\nkit skin'
+        floats = [struct.pack('<9f', *(n + i / 8 for i in range(9))) for n in range(4)]
+        binary, views = bytearray(), []
+        for part in floats + [blob]:
+            views.append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(part)})
+            binary.extend(part)
+        vec = lambda view: {'bufferView': view, 'componentType': 5126, 'count': 3, 'type': 'VEC3'}
+        chest = {'attributes': {'POSITION': 0}, 'targets': [{'POSITION': 1}, {'POSITION': 2, 'NORMAL': 3}]}
+        document = {'asset': {'version': '2.0'}, 'buffers': [{'byteLength': len(binary)}], 'bufferViews': views,
+                    'accessors': [vec(i) for i in range(4)],
+                    'images': [{'name': 'Skin', 'mimeType': 'image/png', 'bufferView': 4}],
+                    'nodes': [{'name': 'Body_Chest', 'mesh': 0}],
+                    'meshes': [{'primitives': [chest, dict(chest)], 'weights': [0, 0],
+                                'extras': {'targetNames': ['Broad', 'Muscle']}}]}
+        entry = {'id': 'hero-female', 'ancestry': 'human', 'body': 'female', 'sole': 0.0, 'top': 1.8,
+                 'path': 'characters/kits/hero-female.glb', 'regions': ['Body_Chest'], 'groups': {},
+                 'materials': {'Brows_Natural': {'tint': 'brows'}},
+                 'build': {'label': 'Muscle', 'nodes': {'Body_Chest': 1}}}
+        with tempfile.TemporaryDirectory() as temp:
+            source, out = Path(temp) / 'source', Path(temp) / 'out'
+            folder = source / 'hero-female'
+            folder.mkdir(parents=True)
+            out.mkdir()
+            (folder / 'kit.json').write_text(json.dumps(entry))
+            (folder / 'hero-female.glb').write_bytes(
+                k.share_textures.write_glb(json.loads(json.dumps(document)), bytes(binary)))
+            self.assertEqual(k.prebuilt(out, source), [entry])
+            shipped, data = k.share_textures.read_glb((out / 'hero-female.glb').read_bytes())
+            self.assertIn('uri', shipped['images'][0])
+            self.assertEqual(shipped['meshes'], document['meshes'])
+            for accessor, values in zip(shipped['accessors'], floats):
+                view = shipped['bufferViews'][accessor['bufferView']]
+                start = view.get('byteOffset', 0)
+                self.assertEqual(data[start:start + view['byteLength']], values)
+
     def test_only_finished_kits_ship_by_default(self):
         self.assertEqual(k.SHIPPED, ())
         with tempfile.TemporaryDirectory() as tmp:
@@ -305,7 +343,7 @@ class KitTests(unittest.TestCase):
 
     def test_installed_finished_kits_offer_hair_the_client_can_show(self):
         # featureGroups and the tint kinds in web/src/domain/appearance.ts
-        features, tints = {'face', 'hair', 'brows', 'beard', 'horns'}, {'skin', 'hair', 'facialHair', 'eyes'}
+        features, tints = {'face', 'hair', 'brows', 'beard', 'horns'}, {'skin', 'hair', 'brows', 'facialHair', 'eyes'}
         manifests = sorted(k.PREBUILT.glob('*/kit.json'))
         self.assertTrue(manifests)
         for manifest in manifests:

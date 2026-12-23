@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   defaultAppearance,
   eyeColors,
+  graveHairColors,
   hairColors,
+  hairSet,
+  eyeSet,
+  muscleTargets,
+  skinTones,
+  srgb,
+  swatchOf,
   parseAppearance,
   parseKits,
   parseNetworkAppearances,
@@ -48,6 +55,35 @@ const quaterniusLook: Appearance = {
 };
 const visible = (spec: ReturnType<typeof renderSpec>) =>
   spec.parts.filter(([, shown]) => shown).map(([node]) => node);
+
+// What every body's hair tints were before ADR 0181, computed from the palette and
+// atlas of that time: the undead's stay these.
+const graveTints: Record<string, number[]> = {
+  black: [0.1, 0.09, 0.08],
+  "dark-brown": [0.26, 0.17, 0.11],
+  brown: [0.45, 0.3, 0.18],
+  chestnut: [0.56, 0.28, 0.14],
+  auburn: [0.66, 0.25, 0.12],
+  ginger: [0.9, 0.45, 0.18],
+  strawberry: [0.98, 0.66, 0.46],
+  blonde: [0.98, 0.82, 0.5],
+  platinum: [1.08, 1.04, 0.92],
+  grey: [0.68, 0.68, 0.68],
+  white: [1.18, 1.18, 1.18],
+  crimson: [0.98, 0.29, 0.35],
+  violet: [0.7, 0.4, 1.12],
+  azure: [0.34, 0.7, 1.14],
+  emerald: [0.32, 0.82, 0.55],
+};
+
+/** A body with the muscle (ADR 0181): the head's target follows its presets, fold and expression. */
+const strongKit = (): Kit => ({
+  ...finishedKit(),
+  id: "meshy-human-female",
+  body: "female",
+  earFold: { node: "Body_Head", target: 2 },
+  build: { label: "Muscle", nodes: { Body_Chest: 0, Body_Head: 9 } },
+});
 
 describe("character appearance", () => {
   it("default look shows the dressed body and hides covered skin", () => {
@@ -110,9 +146,9 @@ describe("character appearance", () => {
     const materials = Object.fromEntries(
       renderSpec(humanKit(), look).materials.map((m) => [m.name, m]),
     );
-    expect(materials.Skin.tint).toEqual([0.36, 0.26, 0.2]);
+    expect(materials.Skin.tint).toEqual(skinTones.find((c) => c.id === "deep")?.rgb);
     expect(materials.Skin.texture).toBe("characters/kits/textures/skin-light.png");
-    expect(materials.Hair_2.tint).toEqual([0.1, 0.09, 0.08]);
+    expect(materials.Hair_2.tint).toEqual(hairColors.find((c) => c.id === "black")?.rgb);
     expect(materials.Eyes.texture).toBe("characters/kits/textures/eye-blue.png");
     expect(materials.Ranger).toEqual({
       name: "Ranger",
@@ -125,7 +161,9 @@ describe("character appearance", () => {
       skinTone: "x",
       eyes: "x",
     }).materials;
-    expect(odd.find((m) => m.name === "Skin")?.tint).toEqual([1, 1, 1]);
+    expect(odd.find((m) => m.name === "Skin")?.tint).toEqual(
+      skinTones.find((c) => c.id === "natural")?.rgb,
+    );
     expect(odd.find((m) => m.name === "Eyes")?.texture).toContain("eye-brown");
   });
 
@@ -137,6 +175,7 @@ describe("character appearance", () => {
       body: "male",
       hairColor: "black",
       facialHairColor: "ginger",
+      browColor: "dark-blonde",
       eyes: "green",
       groups: {
         face: "lean",
@@ -148,7 +187,8 @@ describe("character appearance", () => {
     const spec = renderSpec(kit, look);
     const tint = (name: string) => spec.materials.find((m) => m.name === name)?.tint;
     expect(tint("Eye_Iris")).toEqual(eyeColors.find((c) => c.id === "green")?.rgb);
-    expect(tint("Brows_Natural")).toEqual(hairColors.find((c) => c.id === "black")?.rgb);
+    expect(tint("Hair_SweptBack")).toEqual(hairColors.find((c) => c.id === "black")?.rgb);
+    expect(tint("Brows_Natural")).toEqual(hairColors.find((c) => c.id === "dark-blonde")?.rgb);
     expect(tint("Beard_Full")).toEqual(hairColors.find((c) => c.id === "ginger")?.rgb);
     // Every morph node gets the preset's weights, bounded to 0..1.
     expect(spec.morphs).toEqual([
@@ -181,6 +221,8 @@ describe("character appearance", () => {
       const random = randomAppearance([kit], () => ((seed * 37 + 11) % 97) / 97);
       expect(eyeColors.map((c) => c.id)).toContain(random.eyes);
       expect(random.facialHairColor).toBe(random.hairColor);
+      expect(random.browColor).toBe(random.hairColor);
+      expect(random.muscle).toBe(0);
     }
   });
 
@@ -371,6 +413,128 @@ describe("character appearance", () => {
     expect(parseAppearance(older)?.facialHairColor).toBe("ginger");
     expect(parseAppearance({ ...older, facialHairColor: "white" })?.facialHairColor).toBe("white");
     expect(parseAppearance({ ...older, facialHairColor: 7 })?.facialHairColor).toBe("ginger");
+  });
+
+  it("looks saved before brows had a colour and bodies muscle keep their brows and body", () => {
+    const { browColor: _brow, muscle: _muscle, ...older } = { ...defaultAppearance };
+    const saved = JSON.parse(JSON.stringify({ ...older, hairColor: "ginger" }));
+    expect(parseAppearance(saved)).toMatchObject({ browColor: "ginger", muscle: 0 });
+    expect(parseAppearance({ ...saved, browColor: 7 })?.browColor).toBe("ginger");
+    expect(parseAppearance({ ...saved, browColor: "black" })?.browColor).toBe("black");
+    const tints = renderSpec(finishedKit(), parseAppearance(saved)!).materials;
+    const tint = (name: string) => tints.find((m) => m.name === name)?.tint;
+    expect(tint("Brows_Natural")).toEqual(tint("Hair_SweptBack"));
+    // Whole and in range whatever was stored.
+    for (const [stored, muscle] of [
+      [35, 35],
+      [35.6, 36],
+      [-4, 0],
+      [900, 100],
+      ["80", 0],
+      [null, 0],
+      [Number.NaN, 0],
+    ])
+      expect(parseAppearance({ ...saved, muscle: stored })?.muscle).toBe(muscle);
+  });
+
+  it("muscle sets only its own morph target, and only on a body that has it", () => {
+    const kit = strongKit();
+    const look = { ...defaultAppearance, body: "female", muscle: 35 };
+    const spec = renderSpec(kit, { ...look, groups: { face: "broad" } });
+    expect(spec.shapes).toEqual([
+      { node: "Body_Chest", target: 0, weight: 0.35 },
+      { node: "Body_Head", target: 9, weight: 0.35 },
+    ]);
+    // The head's preset and fold go their own way, never as far as the muscle.
+    expect(spec.morphs[0]).toEqual({ node: "Body_Head", weights: [1, 0, 0] });
+    // 0 is sent too: the slider goes back to the body as built.
+    expect(renderSpec(kit, { ...look, muscle: 0 }).shapes.map((s) => s.weight)).toEqual([0, 0]);
+    // The male has none, and a malformed manifest entry is no muscle rather than no body.
+    expect(renderSpec(finishedKit(), look).shapes).toEqual([]);
+    const nodes = { A: -1, B: 0.5, C: "1", D: 256, E: 3 } as unknown as Record<string, number>;
+    expect(muscleTargets({ ...kit, build: { label: "Muscle", nodes } })).toEqual([["E", 3]]);
+    expect(muscleTargets({ ...kit, build: {} as Kit["build"] })).toEqual([]);
+    const random = randomAppearance([kit], () => 0.5);
+    expect(random.muscle).toBe(50);
+  });
+
+  it("every colour a player could have saved still shows, on the nearest regular one", () => {
+    const before = {
+      hair: Object.keys(graveTints),
+      eyes: ["brown", "hazel", "amber", "green", "blue", "grey", "violet"],
+      skin: "porcelain fair natural olive tan bronze brown deep ebony".split(" "),
+    };
+    const kit = finishedKit();
+    for (const id of before.hair) expect(swatchOf(hairSet(kit), id), id).toBeDefined();
+    for (const id of before.eyes) expect(swatchOf(eyeSet, id), id).toBeDefined();
+    for (const id of before.skin) expect(skinTones.map((c) => c.id)).toContain(id);
+    const shown = (id: string) => swatchOf(hairSet(kit), id)?.id;
+    expect(["crimson", "violet", "azure", "emerald", "black"].map(shown)).toEqual([
+      "auburn",
+      "dark-grey",
+      "grey",
+      "grey",
+      "black",
+    ]);
+    expect(swatchOf(eyeSet, "violet")?.id).toBe("blue");
+    // The aliases name swatches that exist, and never hide one.
+    const undead = { ...kit, ancestry: "undead" };
+    for (const set of [hairSet(kit), hairSet(undead), eyeSet])
+      for (const [from, to] of Object.entries(set.aliases)) {
+        expect(set.options.map((c) => c.id)).toContain(to);
+        expect(set.options.map((c) => c.id)).not.toContain(from);
+      }
+    // Tints stay within what the engine takes.
+    for (const { rgb } of [...skinTones, ...hairColors, ...eyeColors])
+      for (const c of rgb) expect(c > 0 && c < 2).toBe(true);
+  });
+
+  it("offers regular colours: skin from fair to deep, no neon anywhere", () => {
+    const light = (id: Parameters<typeof srgb>[0]) =>
+      srgb(id).reduce((sum, c, i) => sum + c * [0.299, 0.587, 0.114][i], 0);
+    const chroma = (id: Parameters<typeof srgb>[0]) =>
+      Math.max(...srgb(id)) - Math.min(...srgb(id));
+    const tones = skinTones.map((c) => light(c.color));
+    for (let i = 1; i < tones.length; i += 1) expect(tones[i]).toBeLessThan(tones[i - 1]);
+    // The spread of channels every natural colour stays under (the old ones reached 0.62).
+    for (const { id, color } of [...skinTones, ...hairColors, ...eyeColors])
+      expect(chroma(color), id).toBeLessThan(0.44);
+  });
+
+  it("leaves the undead's hair exactly as it was, brows with it", () => {
+    const kits = parseKits([undeadMaleManifest, undeadFemaleManifest]);
+    expect(graveHairColors.map((c) => c.id)).toEqual(Object.keys(graveTints));
+    for (const kit of kits) {
+      expect(hairSet(kit).options).toBe(graveHairColors);
+      expect(kit.build).toBeUndefined();
+      for (const [id, rgb] of Object.entries(graveTints)) {
+        const look = {
+          ...defaultAppearance,
+          ancestry: "undead",
+          hairColor: id,
+          browColor: "white",
+        };
+        const spec = renderSpec(kit, { ...look, facialHairColor: id, muscle: 100 });
+        expect(spec.shapes).toEqual([]);
+        for (const { name, tint } of spec.materials)
+          expect(tint, `${kit.id} ${name} ${id}`).toEqual(
+            /^(Hair|Brows|Beard)_/.test(name) ? rgb : [1, 1, 1],
+          );
+      }
+    }
+    // A living shade chosen before turning undead shows as their nearest.
+    for (const { id } of hairColors) expect(swatchOf(hairSet(kits[0]), id), id).toBeDefined();
+  });
+
+  it("the shipped human kits tint brows apart from hair", () => {
+    for (const kit of parseKits([maleManifest, femaleManifest])) {
+      const look = { ...defaultAppearance, hairColor: "blonde", browColor: "brown" };
+      for (const { name, tint } of renderSpec(kit, look).materials)
+        if (/^(Hair|Brows)_/.test(name))
+          expect(tint, name).toEqual(
+            hairColors.find((c) => c.id === (name.startsWith("Brows") ? "brown" : "blonde"))?.rgb,
+          );
+    }
   });
 
   it("parses stored looks defensively and keeps randomized looks valid", () => {

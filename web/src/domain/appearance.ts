@@ -20,7 +20,7 @@ export interface MaterialVariant {
   texture: string | null;
 }
 export interface KitMaterial {
-  tint?: "skin" | "hair" | "facialHair" | "eyes";
+  tint?: "skin" | "hair" | "brows" | "facialHair" | "eyes";
   variants?: MaterialVariant[];
   /** Another material whose chosen variant this one's follows, by id (the undead head's skin follows the body's). */
   follows?: string;
@@ -43,6 +43,8 @@ export interface Kit {
   morphNodes?: string[];
   /** The morph target that folds the ears flat under a helmet (ADR 0129): set to 1 while the head slot is worn. */
   earFold?: { node: string; target: number };
+  /** The body's muscle (ADR 0181): the morph target of each node it shapes. A kit without it has no slider. */
+  build?: { label: string; nodes: Record<string, number> };
   eyes: string;
 }
 
@@ -62,71 +64,151 @@ export function srgb(id: PaletteId): Rgb {
   return [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255) as unknown as Rgb;
 }
 
-// Approximate average sRGB colour of each tintable atlas. A swatch's tint is
-// its palette colour divided by the atlas, so the tinted atlas reads as that
-// palette colour and the customizer can show the swatch itself.
+/** The swatches a kit's colour offers, in the order the customizer shows them. */
+export interface ColorSet {
+  options: Swatch[];
+  /** Ids this set does not offer (retired, or another body's), and the nearest it does. */
+  aliases: Record<string, string>;
+}
+
+/** The swatch a saved colour id shows in a set; `undefined` for an id nobody knows. */
+export const swatchOf = (set: ColorSet, id: string): Swatch | undefined =>
+  set.options.find((s) => s.id === id) ?? set.options.find((s) => s.id === set.aliases[id]);
+
+// Average sRGB colour of each tintable atlas over the surface that shows it
+// (measured on the kits, ADR 0181). A swatch's tint is its palette colour
+// divided by the atlas, so the tinted atlas reads as that palette colour and
+// the customizer can show the swatch itself.
 export const skinAtlas: Rgb = [0.86, 0.62, 0.48];
-export const hairAtlas: Rgb = [0.78, 0.78, 0.76];
+export const hairAtlas: Rgb = [0.8, 0.8, 0.78];
 /** Average of the grey iris texture of kits whose eye colour is a tint. */
-export const irisAtlas: Rgb = [0.53, 0.53, 0.52];
+export const irisAtlas: Rgb = [0.59, 0.59, 0.59];
+const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+// The engine multiplies in linear light, so the division is done there: divided
+// as sRGB, the dark shades came out darker than their swatches.
 const tone =
   (atlas: Rgb) =>
   (id: string, label: string, color: PaletteId): Swatch => ({
     id,
     label,
     color,
-    rgb: srgb(color).map((c, i) => Math.round((c / atlas[i]) * 100) / 100) as unknown as Rgb,
+    rgb: srgb(color).map(
+      (c, i) => Math.round(toSrgb(toLinear(c) / toLinear(atlas[i])) * 1000) / 1000,
+    ) as unknown as Rgb,
   });
 const skin = tone(skinAtlas);
 const hair = tone(hairAtlas);
 const iris = tone(irisAtlas);
 
-// The skin atlases are a light tan, so "Natural" is the untinted source;
-// lighter tones lift slightly.
+// Fair to deep, with cool, neutral, golden and olive undertones among them.
 export const skinTones: Swatch[] = [
   skin("porcelain", "Porcelain", "skin-porcelain"),
+  skin("ivory", "Ivory", "skin-ivory"),
   skin("fair", "Fair", "skin-fair"),
-  skin("natural", "Natural", "skin-natural"),
+  skin("natural", "Light", "skin-natural"),
+  skin("honey", "Honey", "skin-honey"),
   skin("olive", "Olive", "skin-olive"),
   skin("tan", "Tan", "skin-tan"),
   skin("bronze", "Bronze", "skin-bronze"),
   skin("brown", "Brown", "skin-brown"),
+  skin("mahogany", "Mahogany", "skin-mahogany"),
   skin("deep", "Deep", "skin-deep"),
   skin("ebony", "Ebony", "skin-ebony"),
 ];
-// The human hair atlases are near-white greys meant to be tinted. Unknown or
-// retired ids (such as an earlier "natural") fall back to the untinted atlas.
-// Fantasy shades borrow the palette's hue ramps.
+const skinSet: ColorSet = { options: skinTones, aliases: {} };
+
+// The human hair atlases are near-white greys meant to be tinted: blacks and
+// browns, reds, blondes, then greys to white. An unknown id shows the untinted
+// atlas.
 export const hairColors: Swatch[] = [
   hair("black", "Black", "hair-black"),
+  hair("espresso", "Darkest brown", "hair-espresso"),
   hair("dark-brown", "Dark brown", "hair-dark-brown"),
   hair("brown", "Brown", "hair-brown"),
+  hair("light-brown", "Light brown", "hair-light-brown"),
   hair("chestnut", "Chestnut", "hair-chestnut"),
   hair("auburn", "Auburn", "hair-auburn"),
   hair("ginger", "Ginger", "hair-ginger"),
   hair("strawberry", "Strawberry blonde", "hair-strawberry"),
+  hair("dark-blonde", "Dark blonde", "hair-dark-blonde"),
   hair("blonde", "Blonde", "hair-blonde"),
+  hair("light-blonde", "Light blonde", "hair-light-blonde"),
   hair("platinum", "Platinum", "hair-platinum"),
+  hair("dark-grey", "Dark grey", "hair-dark-grey"),
   hair("grey", "Grey", "hair-grey"),
+  hair("silver", "Silver", "hair-silver"),
   hair("white", "White", "hair-white"),
-  hair("crimson", "Crimson", "ember-3"),
-  hair("violet", "Violet", "arcane-4"),
-  hair("azure", "Azure", "sky-4"),
-  hair("emerald", "Emerald", "leaf-4"),
 ];
+const naturalHair: ColorSet = {
+  options: hairColors,
+  // The fantasy shades humans had until ADR 0181, and an even older "natural".
+  aliases: {
+    crimson: "auburn",
+    violet: "dark-grey",
+    azure: "grey",
+    emerald: "grey",
+    natural: "silver",
+  },
+};
+
+// The undead keep the hair of before ADR 0181 to the last digit: its shades, its
+// fantasy colours and its sRGB division by the atlas average of that time.
+const graveAtlas: Rgb = [0.78, 0.78, 0.76];
+const grave = (id: string, label: string, color: PaletteId): Swatch => ({
+  id,
+  label,
+  color,
+  rgb: srgb(color).map((c, i) => Math.round((c / graveAtlas[i]) * 100) / 100) as unknown as Rgb,
+});
+export const graveHairColors: Swatch[] = [
+  grave("black", "Black", "grave-hair-black"),
+  grave("dark-brown", "Dark brown", "grave-hair-dark-brown"),
+  grave("brown", "Brown", "grave-hair-brown"),
+  grave("chestnut", "Chestnut", "grave-hair-chestnut"),
+  grave("auburn", "Auburn", "grave-hair-auburn"),
+  grave("ginger", "Ginger", "grave-hair-ginger"),
+  grave("strawberry", "Strawberry blonde", "grave-hair-strawberry"),
+  grave("blonde", "Blonde", "grave-hair-blonde"),
+  grave("platinum", "Platinum", "grave-hair-platinum"),
+  grave("grey", "Grey", "grave-hair-grey"),
+  grave("white", "White", "grave-hair-white"),
+  grave("crimson", "Crimson", "ember-3"),
+  grave("violet", "Violet", "arcane-4"),
+  grave("azure", "Azure", "sky-4"),
+  grave("emerald", "Emerald", "leaf-4"),
+];
+const graveHair: ColorSet = {
+  options: graveHairColors,
+  // A living body's shades, on a character turned undead.
+  aliases: {
+    espresso: "dark-brown",
+    "light-brown": "brown",
+    "dark-blonde": "blonde",
+    "light-blonde": "blonde",
+    "dark-grey": "grey",
+    silver: "grey",
+  },
+};
+
+/** The hair, brow and beard colours of a kit. */
+export const hairSet = (kit: Kit): ColorSet =>
+  kit.ancestry === "undead" ? graveHair : naturalHair;
 
 // Eye colours for kits whose iris is tinted; the ids match the eye texture
-// variants of the other kits, so one saved choice works on every kit. Dark,
-// dull steps of each ramp: brighter swatches made the eyes glow in game.
+// variants of the other kits, so one saved choice works on every kit. Dull:
+// brighter swatches made the eyes glow in game.
 export const eyeColors: Swatch[] = [
-  iris("brown", "Brown", "hair-dark-brown"),
-  iris("hazel", "Hazel", "sand-3"),
-  iris("amber", "Amber", "gold-2"),
-  iris("green", "Green", "leaf-2"),
-  iris("blue", "Blue", "stone-1"),
-  iris("grey", "Grey", "stone-3"),
-  iris("violet", "Violet", "arcane-2"),
+  iris("dark-brown", "Dark brown", "eye-dark-brown"),
+  iris("brown", "Brown", "eye-brown"),
+  iris("amber", "Amber brown", "eye-amber"),
+  iris("hazel", "Hazel", "eye-hazel"),
+  iris("green", "Green", "eye-green"),
+  iris("blue", "Blue", "eye-blue"),
+  iris("light-blue", "Light blue", "eye-light-blue"),
+  iris("grey", "Grey", "eye-grey"),
 ];
+export const eyeSet: ColorSet = { options: eyeColors, aliases: { violet: "blue" } };
 
 // Equipment slots a kit may offer. "torso", "arms", "legs" and "feet" are the
 // outfit pieces of the Quaternius kits; the rest are the armour slots of ADR 0053.
@@ -181,11 +263,15 @@ export interface Appearance {
   hairColor: string;
   /** Beard and stubble colour; follows the hair colour until chosen separately. */
   facialHairColor: string;
+  /** Eyebrow colour (ADR 0181); follows the hair colour until chosen separately. */
+  browColor: string;
   eyes: string;
   /** Chosen texture variant per kit material slot. */
   variants: Record<string, string>;
   /** Race "Size" morph, 0..1. */
   build: number;
+  /** Muscle in percent, a whole number 0..100 (ADR 0181): 0 is the body as built. */
+  muscle: number;
 }
 
 // The finished human male (ADR 0053) with its swept-back hair. The outfit ids
@@ -209,10 +295,18 @@ export const defaultAppearance: Appearance = {
   skinTone: "natural",
   hairColor: "auburn",
   facialHairColor: "auburn",
+  browColor: "auburn",
   eyes: "brown",
   variants: {},
   build: 0,
+  muscle: 0,
 };
+
+/** Muscle as a look holds it: whole and within its range; 0 for anything that is no number. */
+export const boundedMuscle = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, Math.round(value)))
+    : 0;
 
 const isGroup = (key: string): key is Group =>
   (outfitSlots as readonly string[]).includes(key) ||
@@ -252,9 +346,12 @@ export function parseAppearance(value: unknown): Appearance | null {
     hairColor: v.hairColor as string,
     // Looks saved or sent before facial hair had its own colour use the hair colour.
     facialHairColor: (text(v.facialHairColor) ? v.facialHairColor : v.hairColor) as string,
+    // Likewise the brows, which wore the hair colour until ADR 0181.
+    browColor: (text(v.browColor) ? v.browColor : v.hairColor) as string,
     eyes: v.eyes as string,
     variants,
     build: Math.min(1, Math.max(0, v.build)),
+    muscle: boundedMuscle(v.muscle),
   };
 }
 
@@ -296,8 +393,25 @@ export function chosenVariant(kit: Kit, appearance: Appearance, material: string
   );
 }
 
-const swatch = (list: Swatch[], id: string, fallback = "natural") =>
-  (list.find((s) => s.id === id) ?? list.find((s) => s.id === fallback))?.rgb ?? [1, 1, 1];
+const untinted: Rgb = [1, 1, 1];
+
+function tintOf(kit: Kit, material: KitMaterial, look: Appearance): Rgb {
+  const hairs = hairSet(kit);
+  switch (material.tint) {
+    case "skin":
+      return (swatchOf(skinSet, look.skinTone) ?? swatchOf(skinSet, "natural"))?.rgb ?? untinted;
+    case "hair":
+      return swatchOf(hairs, look.hairColor)?.rgb ?? untinted;
+    case "brows":
+      return swatchOf(hairs, look.browColor)?.rgb ?? untinted;
+    case "facialHair":
+      return swatchOf(hairs, look.facialHairColor)?.rgb ?? untinted;
+    case "eyes":
+      return (swatchOf(eyeSet, look.eyes) ?? swatchOf(eyeSet, kit.eyes))?.rgb ?? untinted;
+    default:
+      return untinted;
+  }
+}
 
 export interface RenderSpec {
   kit: { id: string; path: string; sole: number; top: number; ancestry: string; body: string };
@@ -306,6 +420,8 @@ export interface RenderSpec {
   morph: { node: string; weight: number } | null;
   /** Morph target weights per node (face presets); empty when the kit has none. */
   morphs: { node: string; weights: number[] }[];
+  /** Single morph targets set beside those (the muscle): the node's others are left alone. */
+  shapes: { node: string; target: number; weight: number }[];
 }
 
 export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
@@ -326,16 +442,7 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
   for (const region of kit.regions) if (!covered.has(region)) shown.add(region);
   const materials = Object.entries(kit.materials).map(([name, material]) => ({
     name,
-    tint:
-      material.tint === "skin"
-        ? swatch(skinTones, appearance.skinTone)
-        : material.tint === "hair"
-          ? swatch(hairColors, appearance.hairColor)
-          : material.tint === "facialHair"
-            ? swatch(hairColors, appearance.facialHairColor)
-            : material.tint === "eyes"
-              ? swatch(eyeColors, appearance.eyes, kit.eyes)
-              : ([1, 1, 1] as Rgb),
+    tint: tintOf(kit, material, appearance),
     texture: material.follows
       ? (material.variants?.find(
           (v) => v.id === chosenVariant(kit, appearance, material.follows!)?.id,
@@ -355,14 +462,32 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
     materials,
     morph: kit.morph ? { node: kit.morph, weight: appearance.build } : null,
     morphs: morphWeights(kit, appearance, headWorn),
+    shapes: muscleTargets(kit).map(([node, target]) => ({
+      node,
+      target,
+      weight: boundedMuscle(appearance.muscle) / 100,
+    })),
   };
 }
 
-/** A kit's tinted iris means its eye colours are the shared swatches, not textures. */
+/** The most nodes a kit's muscle may shape, and targets a node may have (the engine's `MAX_SHAPES`, `MAX_TARGETS`). */
+const MAX_SHAPES = 64;
+const MAX_TARGETS = 256;
+
+/** The nodes a kit's muscle shapes, each with its morph target; none for a kit without (or a malformed entry). */
+export function muscleTargets(kit: Kit): [string, number][] {
+  const nodes = kit.build?.nodes;
+  if (!nodes || typeof nodes !== "object") return [];
+  return Object.entries(nodes)
+    .filter(([, target]) => Number.isInteger(target) && target >= 0 && target < MAX_TARGETS)
+    .slice(0, MAX_SHAPES);
+}
+
 /** A kit whose skin takes the shared skin tones (the undead's complexions are textures instead). */
 export const tintsSkin = (kit: Kit) =>
   Object.values(kit.materials).some((material) => material.tint === "skin");
 
+/** A kit's tinted iris means its eye colours are the shared swatches, not textures. */
 export const tintsEyes = (kit: Kit) =>
   Object.values(kit.materials).some((material) => material.tint === "eyes");
 
@@ -431,7 +556,7 @@ export function randomAppearance(kits: Kit[], random = Math.random): Appearance 
     ancestry: kit.ancestry,
     groups,
     skinTone: pick(skinTones, random).id,
-    ...naturalHair(random),
+    ...randomHair(kit, random),
     eyes: pick(
       tintsEyes(kit)
         ? eyeColors.map((c) => c.id)
@@ -440,13 +565,15 @@ export function randomAppearance(kits: Kit[], random = Math.random): Appearance 
     ),
     variants,
     build: kit.morph ? Math.round(random() * 10) / 10 : 0,
+    muscle: muscleTargets(kit).length ? Math.round(random() * 20) * 5 : 0,
   };
 }
 
-// A natural shade; the beard matches the hair.
-function naturalHair(random: () => number) {
-  const hairColor = pick(hairColors.slice(0, 11), random).id;
-  return { hairColor, facialHairColor: hairColor };
+// A natural shade (the undead's fantasy ones come last); brows and beard match the hair.
+function randomHair(kit: Kit, random: () => number) {
+  const shades = kit.ancestry === "undead" ? graveHairColors.slice(0, 11) : hairColors;
+  const hairColor = pick(shades, random).id;
+  return { hairColor, facialHairColor: hairColor, browColor: hairColor };
 }
 
 /** Deterministic PRNG (mulberry32) for stable, distinct practice opponent looks. */
