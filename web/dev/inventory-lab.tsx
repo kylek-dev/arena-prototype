@@ -4,7 +4,8 @@
  * answers the page's requests in the door's own format, so the windows run
  * their real code: `?tab=bags|infusions|forge|titles|collection` picks the
  * Inventory tab, `?character` opens the Character window beside it, and
- * `?empty` gives a fresh account. Wearing, forging and titles work against
+ * `?empty` gives a fresh account, `?guest` a guest, and `?scale=0.6` to 1.6
+ * the interface scale. Wearing, forging and titles work against
  * the fixture. Not part of the production build (vite.config.ts lists its
  * pages).
  */
@@ -27,6 +28,8 @@ import { TooltipProvider } from "../src/ui/Tooltip";
 
 const query = new URLSearchParams(location.search);
 const empty = query.has("empty");
+const guest = query.has("guest");
+const scale = Number(query.get("scale") ?? 1);
 const item = (
   id: string,
   name: string,
@@ -89,10 +92,10 @@ const wallet = () => ({
 });
 const door: Record<string, () => unknown> = {
   "/api/auth/me": () => ({
-    account: "00112233445566ff",
+    account: guest ? null : "00112233445566ff",
     admin: false,
     login: true,
-    handle: "Rook#0042",
+    handle: guest ? null : "Rook#0042",
     rename_at: null,
     displayName: "Rook",
   }),
@@ -173,6 +176,8 @@ createRoot(document.getElementById("lab")!).render(
     radius="medium"
     panelBackground="solid"
     style={{
+      ["--ui-scale" as string]: scale,
+      ["--scaling" as string]: scale,
       minHeight: "100vh",
       background:
         "linear-gradient(180deg, var(--pal-stone-4), var(--pal-stone-2) 55%, var(--pal-night-2))",

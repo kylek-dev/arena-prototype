@@ -209,7 +209,7 @@
   display: grid;
   gap: 4px;
 }
-/* A slim track with a square stone handle, as the stat points' (character.css). */
+/* A slim track with a square stone handle, as the stone kit's (kit.css). */
 .customizer-slider input {
   --handle: 8px;
   width: 100%;

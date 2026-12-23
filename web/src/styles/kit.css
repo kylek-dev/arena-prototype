@@ -261,3 +261,65 @@
     var(--kit-bar-tint, var(--pal-gold-4));
   background-blend-mode: multiply;
 }
+
+/* A slider (a range input): the bar's texture up to `--kit-share` (0 to 1)
+   of the way, and a square gold handle. Its box, 18 px high, takes the pointer. */
+.overlay-theme .kit-slider {
+  --kit-handle: 8px;
+  --kit-handle-top: var(--pal-gold-5);
+  --kit-handle-foot: var(--pal-gold-3);
+  --kit-filled: calc(var(--kit-share, 0) * (100% - var(--kit-handle)) + var(--kit-handle) / 2);
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.overlay-theme .kit-slider:is(:hover, :active) {
+  --kit-handle-top: var(--pal-gold-6);
+  --kit-handle-foot: var(--pal-gold-4);
+}
+.overlay-theme .kit-slider:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  /* Inside the box, clear of the text above and below. */
+  outline-offset: -2px;
+}
+.overlay-theme .kit-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 1px solid var(--pal-obsidian-1);
+  background:
+    linear-gradient(90deg, transparent var(--kit-filled), var(--pal-obsidian-1) var(--kit-filled)),
+    var(--kit-bar) 0 50% / auto 100%,
+    var(--kit-bar-tint, var(--pal-gold-4));
+  background-blend-mode: normal, multiply, normal;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent);
+}
+.overlay-theme .kit-slider::-moz-range-track {
+  height: 6px;
+  border: 1px solid var(--pal-obsidian-1);
+  background:
+    linear-gradient(90deg, transparent var(--kit-filled), var(--pal-obsidian-1) var(--kit-filled)),
+    var(--kit-bar) 0 50% / auto 100%,
+    var(--kit-bar-tint, var(--pal-gold-4));
+  background-blend-mode: normal, multiply, normal;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent);
+}
+.overlay-theme .kit-slider::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -4px;
+  box-sizing: border-box;
+  width: var(--kit-handle);
+  height: 14px;
+  border: 1px solid var(--pal-obsidian-1);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--kit-handle-top), var(--kit-handle-foot));
+}
+.overlay-theme .kit-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--kit-handle);
+  height: 14px;
+  border: 1px solid var(--pal-obsidian-1);
+  border-radius: 0;
+  background: linear-gradient(180deg, var(--kit-handle-top), var(--kit-handle-foot));
+}

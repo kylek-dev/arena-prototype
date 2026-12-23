@@ -1,6 +1,6 @@
 # ADR 0185: A stone kit for the interface
 
-Date: 2026-12-23. Status: **proposed**. The user reviewed the first pictures and said to go ahead with changes (the frame's joins, no grey fills); this is the second version, awaiting their look. Built for the Inventory window only, except the window frame, which every window wears.
+Date: 2026-12-23. Status: **proposed**. The user reviewed the first pictures and said to go ahead with changes (the frame's joins, no grey fills); this is the second version, accepted for the Inventory by the user ("Inventory UI is fine"). The Character window wears it since 2026-12-23 (below), awaiting their look. The window frame is on every window.
 
 ## Context
 
@@ -14,10 +14,18 @@ Windows wear a painted stone frame ([ADR 0059](0059-hud-art-and-combat-feedback.
 - **Thin lines are whole pixels.** Bevel, stone and gold of the button and tab frames are shrunk band by band, so the gold is 1 px at real size instead of a third of one.
 - **The window frame is smooth and stretched.** The first frame's chipped edges showed their repeat, even evened and joined into a longer run. The user supplied a frame of smooth polished stone (2026-12-23): `scripts/prepare_ui_art.py window_frame` evens the light along it, and the border uses `stretch`, so no window has a join at any size.
 - **The footer has its own ground**, and the divider sits inside it, clear of what scrolls above. What scrolls fades into that ground over 36 px (2026-12-23): the user found the first, hard cut bad.
-- **Classes are opt-in** (`kit-panel`, `kit-well`, `kit-slot`, `kit-button`, `kit-choice`, `kit-tab`, `kit-tooltip`, `kit-field`, `kit-divided`, `kit-bar`). Nothing without one changes; a unit test holds that. `Hint` takes a `className` so that only the Inventory's tooltips change.
+- **Classes are opt-in** (`kit-panel`, `kit-well`, `kit-slot`, `kit-button`, `kit-choice`, `kit-tab`, `kit-tooltip`, `kit-field`, `kit-divided`, `kit-bar`, `kit-slider`). Nothing without one changes; a unit test holds that. `Hint` takes a `className` so that only the Inventory's tooltips change.
 - **Two buttons.** Below about 44 px of height the gold corners are specks, so `kit-button` has mitred corners made from the same frame. The ornate frame is for taller buttons, and in its bright gold it marks the chosen one of a set (the title worn).
 - **Every button state has the normal button's shape.** Pressed and disabled are derived from the normal master, because the generated ones came out lighter than it. Hover uses its own master's brighter frame.
 - **Slots stay quiet.** Their gold is halved; the colour round a filled slot is its rarity's. The stone reaches into the gap between slots, so icons and hit areas keep their size.
+
+### The Character window (2026-12-23)
+
+- **What it wears:** the panel's stone, recessed rows for the stats and the ranked brackets, the kit's bar for the level, and the kit's button for Reset to default and the close button. It has no tabs, item slots, tooltips or 3D preview.
+- **One new piece, `kit-slider`:** the bar's texture in the stat's colour up to a square gold handle, on a black track. It replaces the brown sand texture and needs no new picture. The slider keeps its 18 px high box and 8 px handle.
+- **The level is in a footer** under the gold divider, as in the Inventory, so that the rows have something to fade into. A guest reads the log-in line there. The rows stand closer together, so at the normal scale nothing needs scrolling.
+- **It fades at the top too**, over 12 px, since there is no line under the title.
+- **The character creator is a window of its own** and keeps its look.
 
 ## Consequences
 
@@ -30,4 +38,5 @@ The window frame is 360 px square (12 KB). The Inventory's scrolling part is 8 p
 - Headless Chromium at 1x and 2x on `web/dev/inventory.html` and `web/dev/ui-kit.html`: boxes of all controls against the old look, and of a button at rest, hovered and pressed. The first version left the Character window the same to the pixel; now its frame differs, as every window's does.
 - Secondary text on the lightest pixel of the panel stone is 5.9:1; the fills are darker. Disabled labels are about 3.5:1.
 - The frame on a small, a tall, a wide and an Inventory-sized window.
+- The Character window in headless Chromium at 1x and 2x on `web/dev/inventory.html?only-character` (with `&guest`, `&empty` and `&scale=`), at interface scales 60%, 100% and 160%, and on a short screen.
 - Not seen in the game, nor in other browsers.

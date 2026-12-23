@@ -1,31 +1,52 @@
-/* The Character window (U, ADR 0153): the name as the world shows it and
-   the level, then one row per ranked bracket. Square rows on obsidian,
-   no edge stripes. */
-.character {
-  display: grid;
-  gap: 14px;
+/* The Character window (U, ADR 0153): the name as the world shows it, the
+   stat points and one row per ranked bracket, over a footer with the level.
+   Its look is the stone kit's (styles/kit.css). */
+.character-window .dock-window-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
 }
-.character-standing {
+.character {
+  flex: 1 1 0;
   display: grid;
-  gap: 8px;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 14px 0;
+  overflow-y: auto;
+  /* There is no line under the title: what scrolls up fades out below it. */
+  scroll-padding-top: 12px;
+  mask-image: linear-gradient(transparent, var(--pal-night-1) 12px);
+}
+.character-foot {
+  flex: none;
+  box-sizing: border-box;
+  /* The level's row, so nothing moves when it arrives. */
+  min-height: 43px;
+  /* Room for the divider at its top, and clear of the frame's gold. */
+  margin: 0 2px 1px;
+  padding: 16px 12px 9px;
 }
 .character-name {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
+  line-height: 24px;
 }
 .character-ranked {
   display: grid;
-  gap: 4px;
+  gap: 2px;
+}
+.character :is(.character-stats, .character-ranked) > .inventory-section-title {
+  margin-bottom: 4px;
 }
 .character-ranked-row {
   display: grid;
   grid-template-columns: 3em 1fr auto;
   align-items: center;
   gap: 10px;
-  padding: 6px 8px;
-  background: var(--pal-obsidian-3);
-  border: 1px solid var(--pal-obsidian-6);
+  padding: 5px 8px;
   font-size: 13px;
 }
 .character-ranked-mode {
@@ -45,17 +66,16 @@
    textured slider and what they do. */
 .character-stats {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 .character-stat {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 2px 10px;
-  padding: 5px 8px;
-  background: var(--pal-obsidian-3);
-  border: 1px solid var(--pal-obsidian-6);
+  column-gap: 10px;
+  padding: 5px 8px 6px;
   font-size: 13px;
+  line-height: 17px;
 }
 .character-stat-name {
   font-weight: 700;
@@ -66,82 +86,33 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-/* One stat's points: a textured bar in its colour with a square stone
-   handle. The whole row height takes the pointer. */
+/* One stat's points, in its colour. The whole row height takes the pointer. */
 .character-stat-slider {
-  --bar-color: var(--pal-sky-4);
-  --handle: 8px;
+  --kit-bar-tint: var(--pal-sky-4);
   grid-column: 1 / -1;
   width: 100%;
-  height: 18px;
-  margin: 0;
-  padding: 0;
-  appearance: none;
-  background: none;
-  cursor: pointer;
 }
 .character-stat-slider[data-stat="crit"] {
-  --bar-color: var(--pal-ember-3);
+  --kit-bar-tint: var(--pal-ember-3);
 }
 .character-stat-slider[data-stat="ruin"] {
-  --bar-color: var(--pal-arcane-4);
+  --kit-bar-tint: var(--pal-arcane-4);
 }
 .character-stat-slider[data-stat="defense"] {
-  --bar-color: var(--pal-stone-4);
-}
-.character-stat-slider::-webkit-slider-runnable-track {
-  height: 6px;
-  border: 1px solid var(--pal-obsidian-1);
-  background:
-    url("/assets/textures/ground-sand.png") 0 50% / 128px,
-    linear-gradient(var(--bar-color), var(--bar-color)) 0 0 /
-    calc(var(--stat-share, 0) * (100% - var(--handle)) + var(--handle) / 2) 100% no-repeat,
-    var(--pal-obsidian-1);
-  background-blend-mode: overlay, normal, normal;
-}
-.character-stat-slider::-moz-range-track {
-  height: 4px;
-  border: 1px solid var(--pal-obsidian-1);
-  background:
-    url("/assets/textures/ground-sand.png") 0 50% / 128px,
-    linear-gradient(var(--bar-color), var(--bar-color)) 0 0 /
-    calc(var(--stat-share, 0) * (100% - var(--handle)) + var(--handle) / 2) 100% no-repeat,
-    var(--pal-obsidian-1);
-  background-blend-mode: overlay, normal, normal;
-}
-.character-stat-slider::-webkit-slider-thumb {
-  appearance: none;
-  box-sizing: border-box;
-  width: var(--handle);
-  height: 14px;
-  margin-top: -5px;
-  border: 1px solid var(--pal-obsidian-1);
-  border-radius: 0;
-  background: var(--pal-obsidian-12);
-}
-.character-stat-slider::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--handle);
-  height: 14px;
-  border: 1px solid var(--pal-obsidian-1);
-  border-radius: 0;
-  background: var(--pal-obsidian-12);
-}
-.character-stat-slider:focus-visible {
-  outline: 2px solid var(--pal-gold-4);
-  outline-offset: 1px;
+  --kit-bar-tint: var(--pal-stone-4);
 }
 .character-stat-effect {
   grid-column: 1 / -1;
   color: var(--gray-11);
   font-size: 12px;
+  line-height: 15px;
 }
 .character-stats-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 4px 0;
+  padding: 6px 0 4px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
