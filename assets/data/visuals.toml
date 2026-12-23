@@ -213,45 +213,61 @@ swing = "sunwarden-hammer"
 
 # ---- Weapon glows (ADR 0150) -------------------------------------------
 #
-# A glow is a cosmetic enchantment on a held weapon's blade: light over the
-# steel running up toward the tip, a white-hot cutting edge broken in
-# places, a soft halo torn by smoke, and while the blade moves a trail of
-# ribbons behind it (drawn like a swing's wake, ADR 0144). Players own
-# them (the economy's catalogue names the same ids, with each one's name
-# and rarity) and wear one per hand. `weapon_glow.rs` draws them.
+# A glow is a cosmetic enchantment on a held weapon's blade: the blade
+# burning in its colour with a hot heart, shapes in its own pattern moving
+# over it, and a large soft light in the air round it that has nothing of
+# the blade's outline (ADR 0180); while the blade moves, a trail of ribbons
+# (drawn like a swing's wake, ADR 0144). Players own them (the economy's
+# catalogue names the same ids, with each one's name and rarity) and wear
+# one per hand. `weapon_glow.rs` draws them. The tints are mirrored in the
+# page's INFUSION_TINTS (web/src/domain/item-icons.ts).
 #
-#   tint        core: the white-hot edge; glow: the blade's light and its
-#               halo; accent: what trails behind (its smoke or mist)
-#   lean        the light leant toward a second swatch, `by` 0 to 1
-#   body        brightness of the light over the blade's faces
+# Light over 1 is white-hot and feeds bloom where the player has it on (the
+# Low preset does not): a look must hold without it. Colours are drawn more
+# saturated than their swatches, for light whitens where it adds up.
+#
+#   tint        core: the white-hot heart and edge; glow: the blade's own
+#               colour; accent: what trails behind (its smoke or its light)
+#   lean        the blade's colour leant toward a second swatch, `by` 0 to 1
+#   outer       the swatch of the light in the air: deep far out
+#   body        brightness of the blade and of the pattern
 #   edge        brightness of the line along the cutting edge
 #   rim         brightness of the outline where the eye grazes the steel
-#   halo        brightness of the soft light round it, and `halo_width`
-#               how far it stands out from the steel (m)
-#   cover       0 to 1: how much the light also covers what is behind it,
-#               so its colour holds over the pale floor
+#   veil        0 to 1: how far the blade is its own light rather than
+#               steel (default 0.8); it stays shaded, so its form reads
+#   heart       brightness of the hot line up its middle (default 1)
+#   halo        brightness of the aura, the light in the air (0: none, and
+#               one draw less), and `halo_width` how far it reaches from a
+#               dagger's line (m, 0.08 to 0.3; further on a longer blade).
+#               A quad facing the camera, filled with drifting soft lobes,
+#               in slices so a leg or the floor cuts it softly; never a copy of the blade's shape, which is a bubble
+#   cover       0 to 1: how much the light also covers what is behind it
+#               where it shines, so its colour holds over the pale floor
 #   torn        0 to 1: how broken the edge line is
 #   flow        blade lengths a second the light runs up the blade
 #   pulse       [depth 0 to 1, breaths a second]
 #   trail       `emit`: ribbon emitters, their `size`, `offset` and `tip`
 #               in blade lengths; drawn while the tip moves at least
 #               `speed` m/s
-#   pattern     how the light moves over the blade: "streaks" (the
-#               default), "storm", "frost", "void", "molten", "runes",
-#               "venom", "crystal", "spectral", "radiant", "smoke" or
-#               "sheen" (weapon_glow.wesl); `pattern_scale` and
-#               `pattern_speed` its grain and pace (1: its own)
-#   dark        0 to 1: how far the halo darkens toward the accent (smoke,
-#               a darkness that eats the light)
-#   surge       brightness of a band of light climbing the blade now and then
-#   drift       m/s the halo's smoke drifts, up (default 1.1) or down
+#   pattern     what moves over the blade: "streaks" (the default),
+#               "storm", "frost", "void", "molten", "runes", "venom",
+#               "crystal", "spectral", "radiant", "smoke" or "sheen"
+#               (weapon_glow.wesl); `pattern_scale` and `pattern_speed` its
+#               grain and pace (1: its own)
+#   dark        0 to 1: how far the aura is stained darkness in the accent
+#               instead of light
+#   surge       brightness of a band of light climbing the edges now and then
+#   drift       how fast the aura's lobes run toward the tip (m/s; negative:
+#               toward the guard; default 0: each sways in its place)
 #   light       a point light without shadows on the hand, arm and floor:
 #               `brightness` (1 is an effect light of brightness 1),
 #               `range` m, `flicker` 0 to 1 and `flicker_rate` a second,
 #               `at` 0 (heel) to 1 (tip)
 #   shed        lists of particle emitters born on the blade's line from
 #               `from` to `to` (0 heel, 1 tip; `shape = "line"`), their
-#               `rate` for a 0.6 m blade (more on a longer one)
+#               `rate` for a 0.6 m blade (more on a longer one); they live
+#               at most 0.9 s and fall at most 0.3 m, so they stay by the
+#               blade and off the legs
 #   studs       `count` pieces on its edges from `from` to `to`, sides in
 #               turn, leaning `lean` toward the tip: mesh or sprite
 #               emitters (a mesh with `orient = "path"` points out of the edge)
@@ -271,340 +287,385 @@ swing = "sunwarden-hammer"
 # blade, or a staff's head; scripts/weapons/mark_glow.py). A model without
 # one shows no glow.
 
-# Ember Temper (uncommon): a blade fresh from the forge, its edge still
-# orange-hot; no smoke, only a short warm streak when it swings, a few
-# sparks lifting off it and a warm light on the hand.
+# Ember Temper (uncommon): a blade fresh from the forge, burning orange with
+# a yellow-hot heart, in a deep orange heat; sparks lift off it.
 [glows.glow-ember-temper]
-tint = { core = "gold-5", glow = "ember-4", accent = "ember-2" }
-lean = { toward = "gold-3", by = 0.45 }
-body = 1.1
-edge = 2.6
-rim = 0.6
+tint = { core = "gold-5", glow = "ember-4", accent = "ember-3" }
+lean = { toward = "gold-3", by = 0.35 }
+outer = "ember-4"
+body = 1.2
+edge = 1.6
+rim = 0.5
+veil = 0.85
+heart = 1.1
 halo = 1.2
-halo_width = 0.025
-cover = 0.75
-torn = 0.55
+halo_width = 0.22
+cover = 0.85
+torn = 0.4
 flow = 0.3
 pulse = [0.2, 0.5]
 trail = { emit = ["gw-light"], speed = 3.0 }
-light = { brightness = 0.009, range = 2.2, flicker = 0.25, flicker_rate = 5.0 }
+light = { brightness = 0.0065, range = 2.1, flicker = 0.25, flicker_rate = 5.0 }
 shed = [{ emit = ["gw-forge-sparks"] }]
 
-# Rime Whisper (rare): ice-blue light with a white edge, breathing slowly,
-# a pale frost mist left in the air behind it, cold glints falling off it.
+# Rime Whisper (rare): a blade of clear deep blue light with a white
+# heart, breathing slowly in a blue air; glints.
 [glows.glow-rime-whisper]
-tint = { core = "sky-8", glow = "sky-5", accent = "sky-7" }
-lean = { toward = "teal-5", by = 0.2 }
-body = 1.1
-edge = 3.0
-rim = 1.0
-halo = 2.0
-halo_width = 0.04
-cover = 0.7
-torn = 0.4
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-3" }
+lean = { toward = "teal-4", by = 0.1 }
+outer = "sky-3"
+body = 1.3
+edge = 1.8
+rim = 0.6
+veil = 0.85
+heart = 1.2
+halo = 1.4
+halo_width = 0.25
+cover = 0.85
+torn = 0.35
 flow = 0.25
 pulse = [0.25, 0.4]
-drift = -0.4
 trail = { emit = ["gw-mist", "gw-light"], speed = 2.5 }
-light = { brightness = 0.012, range = 2.2, flicker = 0.1, flicker_rate = 0.8 }
+light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.8 }
 shed = [{ emit = ["gw-rime-glints"], from = 0.2 }]
 
-# Crimson Oath (epic): the whole blade burns crimson leaning to magenta
-# round a white-hot edge, sheds embers and black wisps, and drags a torn
-# wall of black smoke behind it.
+# Crimson Oath (epic): a deep red blade with a hot pale heart, in a great
+# uneven crimson glow that stains the air; embers and small black
+# wisps, and a torn wall of black smoke behind a swing.
 [glows.glow-crimson-oath]
 tint = { core = "ember-6", glow = "ember-3", accent = "obsidian-2" }
-lean = { toward = "arcane-4", by = 0.25 }
-body = 1.6
-edge = 4.0
-rim = 1.0
-halo = 2.6
-halo_width = 0.045
-cover = 0.8
-torn = 0.45
+outer = "ember-3"
+body = 1.4
+edge = 1.05
+rim = 0.5
+veil = 0.93
+heart = 1.15
+halo = 1.3
+halo_width = 0.28
+cover = 0.9
+torn = 0.4
 flow = 0.5
-pulse = [0.3, 0.7]
+pulse = [0.2, 0.7]
 surge = 0.8
 trail = { emit = ["gw-smoke", "gw-light", "gw-edge"], speed = 2.0 }
-light = { brightness = 0.011, range = 2.4, flicker = 0.3, flicker_rate = 3.0 }
+light = { brightness = 0.0085, range = 2.3, flicker = 0.3, flicker_rate = 3.0 }
 shed = [{ emit = ["gw-oath-embers", "gw-dark-wisps"], from = 0.1 }]
 
-# Hollow Star (legendary): violet light round a star-white edge that
-# flickers fast, a deep halo, motes of starlight drawn in to the blade, and
-# a long trail of night-black smoke with a violet light in it.
+# Hollow Star (legendary): a violet blade with a star-white heart that
+# flickers fast, in a great violet night; motes of
+# starlight drawn in, and a long night-black trail with violet in it.
 [glows.glow-hollow-star]
 tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
 lean = { toward = "arcane-3", by = 0.35 }
-body = 1.0
-edge = 5.0
-rim = 1.4
-halo = 2.8
-halo_width = 0.06
-cover = 0.85
-torn = 0.6
+outer = "arcane-3"
+body = 1.6
+edge = 2.6
+rim = 0.9
+veil = 0.88
+heart = 1.5
+halo = 1.6
+halo_width = 0.3
+cover = 0.95
+torn = 0.5
 flow = 0.9
-pulse = [0.45, 1.1]
+pulse = [0.3, 1.1]
 surge = 1.2
-dark = 0.25
+dark = 0.15
 trail = { emit = ["gw-smoke-long", "gw-smoke", "gw-light", "gw-edge"], speed = 1.5 }
-light = { brightness = 0.013, range = 2.6, flicker = 0.35, flicker_rate = 7.0 }
+light = { brightness = 0.009, range = 2.4, flicker = 0.35, flicker_rate = 7.0 }
 shed = [{ emit = ["gw-star-motes", "gw-dark-wisps"] }]
 
-# Whetstone Gleam (common): cold bare steel, a sheen sweeping up it now and
-# then, a glint or two, and the faintest cold light.
+# Whetstone Gleam (common): cold steel gone bright, a keen edge, a sheen
+# sweeping up it now and then, a glint or two and a thin silver light round it.
 [glows.glow-whetstone-gleam]
-tint = { core = "sky-8", glow = "stone-6", accent = "night-8" }
+tint = { core = "sky-8", glow = "stone-7", accent = "obsidian-10" }
+lean = { toward = "sand-8", by = 0.5 }
+outer = "obsidian-12"
 pattern = "sheen"
-body = 0.7
+body = 0.75
 edge = 2.4
-rim = 0.9
-halo = 0.6
-halo_width = 0.02
-cover = 0.45
+rim = 0.7
+veil = 0.6
+heart = 0.5
+halo = 0.25
+halo_width = 0.17
+cover = 0.4
 torn = 0.2
 pulse = [0.1, 0.3]
 trail = { emit = ["gw-light"], speed = 3.5 }
-light = { brightness = 0.005, range = 1.6 }
+light = { brightness = 0.004, range = 1.5 }
 shed = [{ emit = ["gw-whet-glints"], from = 0.3 }]
 
-# Adder's Weep (uncommon): wet green poison over the steel, dark ooze
-# sliding on it, beads running along the edge, drops falling from the blade
-# and the tip, and a thin sickly fume.
+# Adder's Weep (uncommon): a poison-green blade, bright runnels creeping in
+# from its edges and beads running to the tip, in a sick green air; drops
+# fall a hand's breadth from it.
 [glows.glow-adders-weep]
-tint = { core = "leaf-7", glow = "leaf-5", accent = "leaf-1" }
+tint = { core = "leaf-7", glow = "leaf-5", accent = "leaf-3" }
 lean = { toward = "leaf-4", by = 0.4 }
+outer = "leaf-4"
 pattern = "venom"
-body = 1.3
-edge = 3.0
-rim = 1.2
-halo = 1.4
-halo_width = 0.03
-cover = 0.75
-torn = 0.3
+body = 1.4
+edge = 1.7
+rim = 0.6
+veil = 0.82
+heart = 0.5
+halo = 1.3
+halo_width = 0.22
+cover = 0.9
+torn = 0.4
 flow = 0.1
 pulse = [0.2, 0.6]
-drift = -0.3
+drift = -0.12
 trail = { emit = ["gw-mist", "gw-light"], speed = 2.5 }
-light = { brightness = 0.01, range = 2.0, flicker = 0.15, flicker_rate = 1.5 }
+light = { brightness = 0.0065, range = 1.9, flicker = 0.15, flicker_rate = 1.5 }
 shed = [
-  { emit = ["gw-venom-drops", "gw-venom-fume"], from = 0.15 },
+  { emit = ["gw-venom-drops"], from = 0.15 },
   { emit = ["gw-venom-drip"], from = 0.9 },
 ]
 
-# Ashen Shroud (uncommon): a dark blade wrapped in slow smoke rolling up
-# off it, ash drifting from it, embers winking on its edge.
+# Ashen Shroud (uncommon): a blade charred black, embers in its cracks and
+# winking along its edges, in a sooty dark stained with ember red; ash drifts
+# from it.
 [glows.glow-ashen-shroud]
-tint = { core = "ember-5", glow = "obsidian-9", accent = "obsidian-2" }
+tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
+outer = "ember-3"
 pattern = "smoke"
-body = 0.8
+body = 1.2
 edge = 2.4
-rim = 0.5
-halo = 1.0
-halo_width = 0.05
-cover = 0.85
+rim = 0.4
+veil = 0.93
+heart = 0.35
+halo = 1.3
+halo_width = 0.25
+cover = 0.9
 torn = 0.5
 flow = 0.4
 pulse = [0.15, 0.4]
-dark = 0.85
-drift = 0.6
+dark = 0.9
+drift = 0.25
 trail = { emit = ["gw-smoke-long", "gw-smoke"], speed = 1.5 }
-light = { brightness = 0.004, range = 1.6, flicker = 0.6, flicker_rate = 4.0 }
-shed = [{ emit = ["gw-shroud-smoke", "gw-ash"] }]
+light = { brightness = 0.0045, range = 1.7, flicker = 0.6, flicker_rate = 4.0 }
+shed = [{ emit = ["gw-dark-wisps", "gw-ash"] }]
 
-# Scrivened Steel (rare): gold glyphs climb the middle of the blade, each
-# flaring in turn, and loose gold motes rise from it.
+# Scrivened Steel (rare): white-gold glyphs climb a burning gold blade,
+# each flaring in turn, in a deep gold air; loose motes rise from it.
 [glows.glow-scrivened-steel]
-tint = { core = "gold-6", glow = "gold-4", accent = "gold-1" }
+tint = { core = "gold-6", glow = "gold-4", accent = "gold-3" }
+lean = { toward = "gold-3", by = 0.6 }
+outer = "gold-3"
 pattern = "runes"
-body = 0.9
-edge = 3.2
-rim = 0.7
-halo = 1.5
-halo_width = 0.035
-cover = 0.7
-torn = 0.4
+body = 0.95
+edge = 1.8
+rim = 0.5
+veil = 0.82
+heart = 0.0
+halo = 1.15
+halo_width = 0.21
+cover = 0.9
+torn = 0.3
 pulse = [0.2, 0.5]
 trail = { emit = ["gw-light", "gw-edge"], speed = 2.5 }
-light = { brightness = 0.009, range = 2.2, flicker = 0.2, flicker_rate = 2.0 }
+light = { brightness = 0.007, range = 2.1, flicker = 0.2, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-rune-motes"], from = 0.1 }]
 
-# Hoarfrost Creep (rare): white rime grows up the blade from the guard and
-# falls back, crystals in it; a cold mist spills down off it and ice
-# glints fall.
+# Hoarfrost Creep (rare): plates of white rime grow in over a cyan blade
+# from both edges and fall back, in a deep cyan cold; scraps of frost and ice glints.
 [glows.glow-hoarfrost-creep]
-tint = { core = "sky-8", glow = "sky-6", accent = "sky-7" }
-lean = { toward = "teal-5", by = 0.25 }
+tint = { core = "sky-8", glow = "sky-5", accent = "cerulean-1" }
+lean = { toward = "teal-4", by = 0.35 }
+outer = "cerulean-1"
 pattern = "frost"
-body = 1.2
-edge = 2.8
-rim = 1.2
-halo = 1.6
-halo_width = 0.04
-cover = 0.75
-torn = 0.3
+body = 1.25
+edge = 1.8
+rim = 0.6
+veil = 0.85
+heart = 1.0
+halo = 1.35
+halo_width = 0.25
+cover = 0.9
+torn = 0.4
 flow = 0.15
 pulse = [0.1, 0.3]
-drift = -0.7
 trail = { emit = ["gw-mist", "gw-light"], speed = 2.5 }
-light = { brightness = 0.012, range = 2.2, flicker = 0.1, flicker_rate = 0.5 }
-shed = [{ emit = ["gw-frost-mist", "gw-rime-glints"] }]
+light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.5 }
+shed = [{ emit = ["gw-frost-scraps", "gw-rime-glints"] }]
 
-# Cinder Fissure (rare): a black crust cracked over molten light that
-# pulses along the cracks; cinders lift off it with a little heat smoke.
+# Cinder Fissure (rare): a glowing red-orange blade cracked with yellow
+# molten light that pulses along the cracks, in a red heat; cinders.
 [glows.glow-cinder-fissure]
 tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-2" }
-lean = { toward = "gold-3", by = 0.3 }
+lean = { toward = "gold-3", by = 0.15 }
+outer = "ember-4"
 pattern = "molten"
-body = 1.4
-edge = 3.0
-rim = 0.6
-halo = 1.6
-halo_width = 0.035
-cover = 0.85
+body = 1.3
+edge = 2.0
+rim = 0.4
+veil = 0.8
+heart = 0.0
+halo = 1.35
+halo_width = 0.24
+cover = 0.9
 torn = 0.5
-pulse = [0.25, 0.5]
-drift = 0.9
+pulse = [0.2, 0.5]
+drift = 0.15
 trail = { emit = ["gw-smoke", "gw-light"], speed = 2.0 }
-light = { brightness = 0.016, range = 2.4, flicker = 0.35, flicker_rate = 4.0 }
+light = { brightness = 0.009, range = 2.2, flicker = 0.35, flicker_rate = 4.0 }
 shed = [{ emit = ["gw-cinders", "gw-heat-smoke"] }]
 
-# Thunder Vein (epic): arcs crawl and jump along a storm-dark blade,
-# sparks spit off it, and now and then an arc leaps from the tip to the
-# ground. Its light flickers with the arcs.
+# Thunder Vein (epic): white arcs crawl and jump over an electric blue
+# blade, the air round it flaring with them; sparks spit, and now and then an arc leaps to the ground.
 [glows.glow-thunder-vein]
-tint = { core = "sky-8", glow = "sky-5", accent = "sky-2" }
-lean = { toward = "arcane-4", by = 0.3 }
+tint = { core = "sky-8", glow = "sky-4", accent = "sky-3" }
+lean = { toward = "arcane-4", by = 0.35 }
+outer = "sky-3"
 pattern = "storm"
-body = 1.0
-edge = 4.0
-rim = 0.9
-halo = 2.2
-halo_width = 0.045
-cover = 0.65
-torn = 0.5
+body = 1.3
+edge = 2.2
+rim = 0.6
+veil = 0.85
+heart = 0.5
+halo = 1.6
+halo_width = 0.27
+cover = 0.85
+torn = 0.6
 pulse = [0.1, 0.5]
 trail = { emit = ["gw-light", "gw-edge"], speed = 2.0 }
-light = { brightness = 0.02, range = 2.6, flicker = 0.8, flicker_rate = 12.0 }
-shed = [{ emit = ["gw-storm-sparks"], from = 0.1 }]
+light = { brightness = 0.012, range = 2.4, flicker = 0.8, flicker_rate = 12.0 }
+shed = [{ emit = ["gw-storm-sparks"], from = 0.1, to = 0.85 }]
 strike = { emit = ["gw-arc-bolt", "gw-arc-core", "gw-arc-splash"], every = 1.7, chance = 0.6, reach = 0.9 }
 
-# Geodeheart (epic): amethyst crystals stand out of both edges, faceted
-# light over the blade between them, glints shed from it.
+# Geodeheart (epic): an amethyst blade cut in facets that catch the light in
+# turn, crystals standing out of both edges, in a violet air; glints.
 [glows.glow-geodeheart]
 tint = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
-lean = { toward = "sky-6", by = 0.2 }
+lean = { toward = "arcane-5", by = 0.2 }
+outer = "arcane-3"
 pattern = "crystal"
-body = 1.2
-edge = 3.0
-rim = 1.0
-halo = 1.6
-halo_width = 0.035
-cover = 0.8
+body = 1.35
+edge = 1.8
+rim = 0.6
+veil = 0.85
+heart = 0.4
+halo = 1.0
+halo_width = 0.25
+cover = 0.9
 torn = 0.3
 pulse = [0.2, 0.4]
 trail = { emit = ["gw-light", "gw-edge"], speed = 2.0 }
-light = { brightness = 0.012, range = 2.2, flicker = 0.15, flicker_rate = 1.0 }
-studs = { emit = ["gw-geode-shard"], count = 7, from = 0.12, to = 0.88, lean = 0.45 }
+light = { brightness = 0.0085, range = 2.2, flicker = 0.15, flicker_rate = 1.0 }
 shed = [{ emit = ["gw-geode-glints"] }]
+studs = { emit = ["gw-geode-shard"], count = 7, from = 0.12, to = 0.88, lean = 0.45 }
 
-# Wandering Moons (epic): three small pale moons circle the blade, each at
-# its own pace and height, trailing light; the blade itself only softly lit.
+# Wandering Moons (epic): three small moons circle a moonlit blue blade,
+# each at its own pace and height, in a soft periwinkle air.
 [glows.glow-wandering-moons]
-tint = { core = "sky-8", glow = "arcane-6", accent = "night-3" }
-lean = { toward = "sky-6", by = 0.3 }
+tint = { core = "sky-8", glow = "sky-5", accent = "sky-3" }
+lean = { toward = "arcane-5", by = 0.45 }
+outer = "arcane-4"
 pattern = "radiant"
-body = 0.5
-edge = 2.0
-rim = 0.8
-halo = 1.0
-halo_width = 0.03
-cover = 0.5
+body = 1.1
+edge = 1.6
+rim = 0.5
+veil = 0.8
+heart = 0.7
+halo = 1.1
+halo_width = 0.26
+cover = 0.8
 torn = 0.3
 pulse = [0.2, 0.3]
 trail = { emit = ["gw-light"], speed = 2.5 }
-light = { brightness = 0.012, range = 2.2, flicker = 0.1, flicker_rate = 0.6 }
-orbit = { emit = ["gw-moon", "gw-moon-haze", "gw-moon-tail"], count = 3, radius = 0.1, speed = 0.5, from = 0.15, to = 0.95 }
+light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.6 }
+orbit = { emit = ["gw-moon", "gw-moon-haze", "gw-moon-tail"], count = 3, radius = 0.1, speed = 0.5, from = 0.1, to = 0.72 }
 
-# Pale Procession (epic): a see-through ghost light flowing fast up the
-# blade, flickering like a candle, ghost wisps rising off it.
+# Pale Procession (epic): a blade of ghost fire in vivid teal, licks racing
+# up it, its air rising and flickering like a candle's; scraps torn off.
 [glows.glow-pale-procession]
-tint = { core = "sky-7", glow = "teal-5", accent = "teal-1" }
-lean = { toward = "sky-6", by = 0.3 }
+tint = { core = "sky-7", glow = "teal-5", accent = "teal-3" }
+lean = { toward = "teal-4", by = 0.7 }
+outer = "teal-4"
 pattern = "spectral"
-body = 1.3
-edge = 2.6
-rim = 1.6
-halo = 2.6
-halo_width = 0.07
-cover = 0.4
+body = 1.25
+edge = 1.7
+rim = 0.7
+veil = 0.8
+heart = 0.9
+halo = 1.35
+halo_width = 0.28
+cover = 0.85
 torn = 0.5
 flow = 1.2
 pulse = [0.3, 0.8]
-drift = 1.6
+drift = 0.6
 trail = { emit = ["gw-mist", "gw-light"], speed = 2.0 }
-light = { brightness = 0.012, range = 2.2, flicker = 0.45, flicker_rate = 8.0 }
+light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 8.0 }
 shed = [{ emit = ["gw-ghost-wisps", "gw-ghost-motes"] }]
 
-# Starless Maw (legendary): a black blade that eats the light, a bright torn
-# outline round it, darkness pooling round it and motes of light drawn into
-# it; a long black trail.
+# Starless Maw (legendary): a violet blade that a dark eats from its edges
+# in torn teeth round a star-white heart, in a great violet-black hole in
+# the air; motes of light drawn in; a long black trail.
 [glows.glow-starless-maw]
 tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
-lean = { toward = "arcane-5", by = 0.2 }
+lean = { toward = "arcane-5", by = 0.15 }
+outer = "arcane-3"
 pattern = "void"
-body = 1.0
-edge = 4.5
-rim = 3.0
-halo = 2.0
-halo_width = 0.06
-cover = 0.95
-torn = 0.55
-pulse = [0.3, 0.6]
-dark = 0.9
-drift = 0.3
+body = 1.6
+edge = 2.6
+rim = 1.0
+veil = 0.9
+heart = 1.4
+halo = 1.4
+halo_width = 0.3
+cover = 1.0
+torn = 0.45
+pulse = [0.25, 0.6]
+dark = 0.75
+drift = -0.15
 trail = { emit = ["gw-smoke-long", "gw-smoke", "gw-edge"], speed = 1.5 }
-light = { brightness = 0.008, range = 2.0, flicker = 0.3, flicker_rate = 2.0 }
+light = { brightness = 0.0075, range = 2.1, flicker = 0.3, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-maw-motes", "gw-maw-ink"] }]
 
-# Vigil Dawn (legendary): warm near-white radiance, rays standing out of the
-# blade's halo, a band of light climbing it, gold motes rising; the brightest light
-# of them all.
+# Vigil Dawn (legendary): a blade of burning gold with a near-white heart
+# and a band of light climbing it, in the widest and
+# brightest air of them all; gold motes rise.
 [glows.glow-vigil-dawn]
 tint = { core = "sand-8", glow = "gold-5", accent = "gold-3" }
-lean = { toward = "gold-6", by = 0.3 }
+lean = { toward = "gold-3", by = 0.6 }
+outer = "gold-3"
 pattern = "radiant"
-body = 1.8
-edge = 4.0
-rim = 1.6
-halo = 3.2
-halo_width = 0.09
-cover = 0.75
-torn = 0.3
-pulse = [0.2, 0.4]
-surge = 1.6
-drift = 0.4
+body = 1.3
+edge = 2.2
+rim = 0.8
+veil = 0.88
+heart = 1.3
+halo = 1.25
+halo_width = 0.3
+cover = 0.9
+torn = 0.15
+pulse = [0.15, 0.4]
+surge = 1.4
+drift = 0.12
 trail = { emit = ["gw-light", "gw-edge"], speed = 2.0 }
-light = { brightness = 0.03, range = 3.0, flicker = 0.1, flicker_rate = 0.7 }
+light = { brightness = 0.014, range = 2.8, flicker = 0.1, flicker_rate = 0.7 }
 shed = [{ emit = ["gw-dawn-motes"] }]
 
-# The trails' ribbons, sized in blade lengths.
-# Smoke, in the glow's accent, widening and tearing as it ages.
+# Smoke, in the glow's accent, tearing into cut scraps as it ages, their
+# edges lit in the glow.
 [emitters.gw-smoke]
 kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
 offset = [0.0, -0.25, 0.0]
-life = [0.5, 0.5]
-size = [1.1, 1.45, 1.8]
+life = [0.32, 0.32]
+size = [0.9, 1.0, 1.0]
 tip = 0.4
-uv_metres = 0.9
+uv_metres = 0.7
 color = ["accent"]
 hot = "glow"
-brightness = [1.6, 1.1, 0.6]
-alpha = [0.95, 0.8, 0.0]
-dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.2
-edge = 1.4
+brightness = [1.6, 1.3, 0.8]
+alpha = [0.95, 0.9, 0.0]
+dissolve = [0.2, 0.55, 0.98]
+noise_scale = 1.8
+edge = 2.2
 tail_dissolve = 0.4
 
 # The legendary's longer smoke, thinner and further behind.
@@ -613,37 +674,37 @@ kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
 offset = [0.0, -0.35, 0.0]
-life = [0.58, 0.58]
-size = [1.2, 1.7, 2.1]
+life = [0.45, 0.45]
+size = [1.0, 1.2, 1.3]
 tip = 0.6
-uv_metres = 1.2
+uv_metres = 0.9
 color = ["accent"]
 hot = "glow"
-brightness = [1.2, 0.8, 0.4]
-alpha = [0.6, 0.45, 0.0]
-dissolve = [0.15, 0.45, 0.95]
-noise_scale = 1.0
-edge = 1.0
+brightness = [1.2, 1.0, 0.6]
+alpha = [0.75, 0.65, 0.0]
+dissolve = [0.3, 0.6, 0.98]
+noise_scale = 1.5
+edge = 1.6
 tail_dissolve = 0.6
 
-# Pale mist, for the cold glows.
+# A torn scrap of deep light behind the cold, ghostly and venomous ones:
+# added, never a grey mist.
 [emitters.gw-mist]
 kind = "ribbon"
 sprite = "ribbon-ink"
-blend = "alpha"
 offset = [0.0, -0.2, 0.0]
-life = [0.38, 0.38]
-size = [0.9, 1.3, 1.7]
+life = [0.24, 0.24]
+size = [0.8, 0.8, 0.7]
 tip = 0.4
-uv_metres = 0.9
+uv_metres = 0.7
 color = ["accent"]
-hot = "core"
-brightness = [1.1, 0.9, 0.7]
-alpha = [0.35, 0.25, 0.0]
-dissolve = [0.1, 0.4, 0.95]
-noise_scale = 1.4
-edge = 0.8
+hot = "glow"
+brightness = [1.3, 1.1, 0.7]
+dissolve = [0.3, 0.6, 0.98]
+noise_scale = 1.9
+edge = 1.6
 tail_dissolve = 0.5
+cover = 0.85
 
 # The light itself, a short streak the shape of the blade's sweep.
 [emitters.gw-light]
@@ -656,9 +717,9 @@ tip = 0.3
 uv_metres = 1.4
 color = ["glow"]
 hot = "core"
-brightness = [2.2, 1.0, 0.1]
+brightness = [1.6, 1.0, 0.2]
 dissolve = [0.1, 0.45, 0.95]
-cover = 0.35
+cover = 0.75
 
 # A hair of white-hot light on the line the tip took.
 [emitters.gw-edge]
@@ -689,7 +750,7 @@ radius = 0.01
 direction = "up"
 cone = 40.0
 rate = 8
-life = [0.4, 0.9]
+life = [0.3, 0.7]
 speed = [0.2, 0.7]
 gravity = -0.4
 size = [0.06, 0.015]
@@ -698,23 +759,21 @@ color = ["core", "glow"]
 hot = "white"
 brightness = [6.0, 1.5]
 
-# Cold glints dropping off a frosted blade.
+# Cold glints winking beside a frosted blade.
 [emitters.gw-rime-glints]
 kind = "particles"
 sprite = "spark"
 shape = "line"
 radius = 0.015
-direction = "down"
-cone = 30.0
+direction = "random"
 rate = 7
-life = [0.6, 1.1]
-speed = [0.05, 0.25]
-gravity = 0.6
-size = [0.045, 0.012]
+life = [0.25, 0.5]
+speed = [0.02, 0.12]
+size = [0.0, 0.05, 0.0]
 size_jitter = 0.5
 color = ["core"]
 hot = "white"
-brightness = [5.0, 3.0, 0.5]
+brightness = [5.0, 4.0, 1.0]
 
 # Embers torn off a burning blade.
 [emitters.gw-oath-embers]
@@ -725,41 +784,41 @@ radius = 0.015
 direction = "up"
 cone = 50.0
 rate = 14
-life = [0.5, 1.0]
+life = [0.4, 0.8]
 speed = [0.2, 0.8]
 gravity = -0.6
 drag = 0.5
-size = [0.07, 0.02]
+size = [0.045, 0.012]
 size_jitter = 0.5
 color = ["glow", "core"]
 hot = "core"
-brightness = [6.0, 3.0, 0.5]
-cover = 0.4
+brightness = [2.6, 2.0, 0.6]
+cover = 0.6
 
-# Black wisps curling up off the blade.
+# Small black wisps curling up off the blade, cut out and lit at the edges.
 [emitters.gw-dark-wisps]
 kind = "particles"
 sprite = "ink"
 blend = "alpha"
 shape = "line"
-radius = 0.02
+radius = 0.012
 direction = "up"
 cone = 30.0
 rate = 5
-life = [0.6, 1.0]
-speed = [0.15, 0.4]
+life = [0.35, 0.6]
+speed = [0.1, 0.3]
 gravity = -0.3
 align = "upright"
-size = [0.07, 0.18, 0.24]
+size = [0.05, 0.1, 0.11]
 size_jitter = 0.4
 color = ["accent"]
 hot = "glow"
-brightness = [1.0, 0.6, 0.3]
-alpha = [0.0, 0.55, 0.0]
-dissolve = [0.2, 0.4, 0.95]
-noise_scale = 1.3
+brightness = [1.2, 1.0, 0.6]
+alpha = [0.0, 0.85, 0.0]
+dissolve = [0.3, 0.55, 0.98]
+noise_scale = 1.6
 scroll = [0.0, 0.8]
-edge = 1.0
+edge = 2.0
 
 # Starlight drawn in to the blade from round it.
 [emitters.gw-star-motes]
@@ -791,111 +850,67 @@ color = ["core"]
 hot = "white"
 brightness = [7.0]
 
-# Poison drops falling from the blade, and faster from its tip.
+# Poison drops falling a hand's breadth from the blade, more from its tip.
 [emitters.gw-venom-drops]
 kind = "particles"
 sprite = "mote"
 shape = "line"
-radius = 0.012
+radius = 0.008
 direction = "down"
-cone = 15.0
+cone = 10.0
 rate = 5
-life = [0.5, 0.9]
-speed = [0.0, 0.15]
+life = [0.2, 0.28]
+speed = [0.0, 0.1]
 gravity = 6.0
 align = "velocity"
 stretch = 0.02
-size = [0.035, 0.03]
+size = [0.03, 0.026, 0.0]
 size_jitter = 0.3
 color = ["glow"]
 hot = "core"
-brightness = [2.6, 1.6]
-alpha = [1.0, 1.0, 0.0]
+brightness = [2.6, 1.8]
 cover = 0.6
 
 [emitters.gw-venom-drip]
 kind = "particles"
 sprite = "mote"
 shape = "line"
-radius = 0.008
+radius = 0.005
 direction = "down"
-cone = 8.0
+cone = 6.0
 rate = 7
-life = [0.6, 1.0]
+life = [0.2, 0.28]
 speed = [0.0, 0.1]
-gravity = 7.0
+gravity = 6.0
 align = "velocity"
 stretch = 0.025
-size = [0.045, 0.035]
+size = [0.036, 0.03, 0.0]
 size_jitter = 0.3
 color = ["glow"]
 hot = "core"
-brightness = [2.8, 1.8]
-alpha = [1.0, 1.0, 0.0]
+brightness = [2.8, 2.0]
 cover = 0.6
 
-# A thin sickly fume.
-[emitters.gw-venom-fume]
-kind = "particles"
-sprite = "wisp"
-blend = "alpha"
-shape = "line"
-radius = 0.02
-direction = "up"
-cone = 30.0
-rate = 5
-life = [0.8, 1.3]
-speed = [0.05, 0.2]
-gravity = -0.15
-spin = [-0.4, 0.4]
-size = [0.08, 0.2, 0.28]
-size_jitter = 0.3
-color = ["glow"]
-hot = "core"
-wash = 0.4
-alpha = [0.0, 0.3, 0.0]
-
-# Slow dark smoke rolling up off a shrouded blade, and ash in it.
-[emitters.gw-shroud-smoke]
-kind = "particles"
-sprite = "smoke-puff"
-blend = "alpha"
-shape = "line"
-radius = 0.02
-direction = "up"
-cone = 25.0
-rate = 12
-life = [0.9, 1.6]
-speed = [0.15, 0.45]
-drag = 0.3
-gravity = -0.2
-spin = [-0.4, 0.4]
-size = [0.1, 0.28, 0.42]
-size_jitter = 0.3
-color = ["accent", "obsidian-5"]
-hot = "obsidian-6"
-wash = 0.1
-alpha = [0.0, 0.5, 0.0]
-
+# Ash off a shrouded blade.
 [emitters.gw-ash]
 kind = "particles"
 sprite = "fleck"
 blend = "alpha"
 shape = "line"
-radius = 0.03
+radius = 0.02
 direction = "up"
 cone = 60.0
-rate = 6
-life = [0.8, 1.4]
-speed = [0.1, 0.4]
+rate = 7
+life = [0.4, 0.8]
+speed = [0.1, 0.35]
 gravity = -0.1
 spin = [-2.0, 2.0]
-size = [0.03, 0.02]
+size = [0.026, 0.016]
 size_jitter = 0.4
 color = ["obsidian-4"]
 hot = "core"
 brightness = [2.0]
-alpha = [0.0, 0.9, 0.0]
+alpha = [0.0, 1.0, 0.0]
 
 # Gold motes rising off written steel.
 [emitters.gw-rune-motes]
@@ -906,35 +921,35 @@ radius = 0.01
 direction = "up"
 cone = 20.0
 rate = 5
-life = [0.8, 1.4]
-speed = [0.1, 0.3]
+life = [0.4, 0.8]
+speed = [0.08, 0.25]
 gravity = -0.1
-size = [0.0, 0.045, 0.0]
+size = [0.0, 0.032, 0.0]
 color = ["glow"]
 hot = "core"
 brightness = [4.5]
+cover = 0.3
 
-# Cold mist spilling down off the blade.
-[emitters.gw-frost-mist]
+# Scraps of frost torn off the edge: cut shapes in clear cyan light.
+[emitters.gw-frost-scraps]
 kind = "particles"
-sprite = "wisp"
-blend = "alpha"
+sprite = "flame-scrap"
 shape = "line"
-radius = 0.02
-direction = "down"
-cone = 35.0
-rate = 9
-life = [0.9, 1.5]
-speed = [0.05, 0.2]
-gravity = 0.25
-drag = 0.5
-spin = [-0.3, 0.3]
-size = [0.06, 0.22, 0.34]
-size_jitter = 0.3
-color = ["accent"]
+radius = 0.012
+direction = "random"
+rate = 7
+life = [0.25, 0.45]
+speed = [0.04, 0.14]
+align = "upright"
+size = [0.03, 0.06, 0.05]
+size_jitter = 0.4
+color = ["glow", "accent"]
 hot = "core"
-wash = 0.3
-alpha = [0.0, 0.4, 0.0]
+brightness = [1.8, 1.3, 0.4]
+dissolve = [0.2, 0.45, 0.95]
+noise_scale = 1.6
+edge = 1.4
+cover = 0.4
 
 # Cinders lifting off a cracked molten blade, and its heat smoke.
 [emitters.gw-cinders]
@@ -945,35 +960,39 @@ radius = 0.01
 direction = "up"
 cone = 35.0
 rate = 12
-life = [0.5, 1.2]
-speed = [0.3, 0.9]
+life = [0.4, 0.8]
+speed = [0.2, 0.7]
 gravity = -0.7
 drag = 0.4
-size = [0.06, 0.015]
+size = [0.028, 0.008]
 size_jitter = 0.5
 color = ["glow", "core"]
 hot = "core"
-brightness = [6.0, 3.0, 0.5]
-cover = 0.4
+brightness = [2.6, 2.0, 0.6]
+cover = 0.6
 
 [emitters.gw-heat-smoke]
 kind = "particles"
-sprite = "smoke-puff"
+sprite = "ink"
 blend = "alpha"
 shape = "line"
-radius = 0.02
+radius = 0.01
 direction = "up"
 cone = 20.0
-rate = 4
-life = [0.8, 1.3]
-speed = [0.2, 0.4]
+rate = 3
+life = [0.35, 0.6]
+speed = [0.15, 0.3]
 gravity = -0.2
-size = [0.08, 0.22, 0.3]
+align = "upright"
+size = [0.05, 0.09, 0.1]
 size_jitter = 0.3
 color = ["accent"]
 hot = "glow"
-wash = 0.3
-alpha = [0.0, 0.35, 0.0]
+brightness = [1.2, 1.0, 0.6]
+alpha = [0.0, 0.7, 0.0]
+dissolve = [0.3, 0.55, 0.98]
+noise_scale = 1.6
+edge = 1.8
 
 # Sparks spitting off a storm blade.
 [emitters.gw-storm-sparks]
@@ -983,8 +1002,8 @@ shape = "line"
 radius = 0.01
 direction = "random"
 rate = 18
-life = [0.08, 0.2]
-speed = [1.5, 4.0]
+life = [0.06, 0.16]
+speed = [0.8, 2.2]
 drag = 4.0
 align = "velocity"
 stretch = 0.03
@@ -1086,10 +1105,10 @@ cover = 0.3
 kind = "sprite"
 sprite = "glow"
 life = [1.0, 1.0]
-size = [0.2]
+size = [0.12]
 color = ["glow"]
 hot = "core"
-brightness = [1.4]
+brightness = [0.6]
 
 [emitters.gw-moon-tail]
 kind = "particles"
@@ -1101,41 +1120,41 @@ color = ["glow", "core"]
 hot = "core"
 brightness = [3.5, 0.5]
 
-# Ghost wisps rising and turning, and pale motes.
+# Scraps of ghost fire torn off and rising, and pale motes.
 [emitters.gw-ghost-wisps]
 kind = "particles"
-sprite = "wisp"
+sprite = "flame-scrap"
 shape = "line"
-radius = 0.03
+radius = 0.015
 direction = "up"
-cone = 25.0
+cone = 20.0
 rate = 9
-life = [0.7, 1.3]
-speed = [0.2, 0.5]
+life = [0.3, 0.55]
+speed = [0.2, 0.45]
 gravity = -0.3
-swirl = 0.3
-spin = [-0.6, 0.6]
-size = [0.06, 0.2, 0.28]
+align = "upright"
+size = [0.05, 0.09, 0.07]
 size_jitter = 0.3
-color = ["glow"]
+color = ["glow", "accent"]
 hot = "core"
-brightness = [1.5, 1.0, 0.0]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.3, 0.4, 0.9]
-cover = 0.3
+brightness = [1.8, 1.3, 0.4]
+dissolve = [0.2, 0.45, 0.95]
+noise_scale = 1.5
+edge = 1.2
+cover = 0.4
 
 [emitters.gw-ghost-motes]
 kind = "particles"
 sprite = "mote"
 shape = "line"
-radius = 0.04
+radius = 0.03
 direction = "up"
 cone = 30.0
-rate = 6
-life = [0.8, 1.4]
-speed = [0.15, 0.4]
+rate = 5
+life = [0.4, 0.8]
+speed = [0.12, 0.35]
 gravity = -0.2
-size = [0.0, 0.04, 0.0]
+size = [0.0, 0.03, 0.0]
 color = ["core"]
 hot = "white"
 brightness = [4.0]
@@ -1160,38 +1179,39 @@ kind = "particles"
 sprite = "ink"
 blend = "alpha"
 shape = "line"
-radius = 0.14
+radius = 0.07
 direction = "in"
-rate = 10
-life = [0.5, 0.8]
-speed = [0.1, 0.25]
+rate = 8
+life = [0.35, 0.55]
+speed = [0.08, 0.16]
 align = "upright"
-size = [0.09, 0.22, 0.1]
+size = [0.05, 0.11, 0.05]
 size_jitter = 0.3
 color = ["accent"]
 hot = "glow"
-brightness = [1.0, 0.6, 0.3]
-alpha = [0.0, 0.85, 0.0]
-dissolve = [0.2, 0.35, 0.95]
-noise_scale = 1.3
-edge = 1.2
+brightness = [1.2, 1.0, 0.6]
+alpha = [0.0, 0.95, 0.0]
+dissolve = [0.3, 0.45, 0.98]
+noise_scale = 1.6
+edge = 2.2
 
-# Gold motes rising off a radiant blade, and thin shafts of light.
+# Gold motes rising off a radiant blade.
 [emitters.gw-dawn-motes]
 kind = "particles"
 sprite = "mote"
 shape = "line"
-radius = 0.04
+radius = 0.025
 direction = "up"
 cone = 25.0
-rate = 12
-life = [1.0, 1.8]
-speed = [0.15, 0.45]
+rate = 10
+life = [0.5, 0.9]
+speed = [0.12, 0.35]
 gravity = -0.15
-size = [0.0, 0.05, 0.0]
+size = [0.0, 0.038, 0.0]
 color = ["core", "glow"]
 hot = "white"
 brightness = [5.0]
+cover = 0.25
 
 # The shared looks. Phase 3 adds each class's own.
 

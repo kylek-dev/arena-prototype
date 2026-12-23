@@ -1,5 +1,7 @@
 # ADR 0150: Weapon glows
 
+How the shell, halo, trails and shed particles look is replaced by [ADR 0180](0180-infusions-burn-in-soft-air.md) (2026-12-22): the blade burns in its colour and a soft round light, never a copy of its outline, fills the air round it. The descriptions of the look below are history; the rest stands.
+
 Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below). Amended again 2026-12-21: infusions, a light, particles, twelve new looks and icons (below), pending the user's look.
 
 Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below). Amended 2026-12-21 overnight: other players see your glows (below, and ADR 0151).

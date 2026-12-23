@@ -37,9 +37,12 @@ mod bench;
 mod fight;
 #[cfg(not(target_arch = "wasm32"))]
 mod film;
+mod infusions;
 #[cfg(not(target_arch = "wasm32"))]
 mod kits;
 mod stances;
+
+pub use infusions::Ground;
 
 /// What the lab was asked to show: a class id or a look id.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -130,6 +133,11 @@ pub struct Staging {
     /// No spell: the class's weapon swings at an enemy in reach
     /// ([`fight`]).
     pub fight: bool,
+    /// No spell: every infusion in turn on the class's weapons, held and
+    /// then swung ([`infusions`]).
+    pub infusions: bool,
+    /// Pale or dark ground laid under the player.
+    pub ground: Option<Ground>,
     /// The caster wears the female kit, not the male.
     pub female: bool,
     /// The one struck wears the female kit, not the male: to see an effect
@@ -138,6 +146,11 @@ pub struct Staging {
 }
 
 impl Staging {
+    /// Whether the lab shows something other than a spell being cast.
+    const fn silent(self) -> bool {
+        self.stances || self.fight || self.infusions
+    }
+
     /// The actor that casts and the one struck. The player, actor 0, is the
     /// viewer either way, and an actor's team is its number's parity.
     const fn cast_by(self) -> (usize, usize) {
@@ -167,6 +180,8 @@ impl Default for Staging {
             run: false,
             stances: false,
             fight: false,
+            infusions: false,
+            ground: None,
             female: false,
             female_struck: false,
         }
@@ -193,6 +208,9 @@ pub enum View {
     Back,
     /// Their face, close.
     Face,
+    /// From before them and to their right, as far and as high as the
+    /// game's own boom starts: what an opponent sees of them.
+    Across,
     /// Their hands and what they hold, close, from their right: to judge a
     /// weapon's infusion (ADR 0150).
     Blade,
@@ -276,6 +294,8 @@ impl Plugin for LabPlugin {
             stances::only(&mut lab);
         } else if staging.is_some_and(|staging| staging.fight) {
             fight::only(&mut lab);
+        } else if staging.is_some_and(|staging| staging.infusions) {
+            infusions::only(&mut lab);
         }
         info!(
             "VFX lab: {} looks ({})",
@@ -299,11 +319,15 @@ impl Plugin for LabPlugin {
             .insert_resource(Time::<Fixed>::from_seconds(
                 1.0 / arena_sim::TICKS_PER_SECOND as f64,
             ))
+            .add_systems(Startup, infusions::lay)
             .add_systems(Update, (keys, drive).chain())
-            .add_systems(FixedPreUpdate, (run, stances::steer, fight::steer))
+            .add_systems(
+                FixedPreUpdate,
+                (run, stances::steer, fight::steer, infusions::steer),
+            )
             .add_systems(
                 Update,
-                stances::stage
+                (stances::stage, infusions::stage)
                     .after(drive)
                     .after(crate::held_weapon::read)
                     .before(crate::character_animation::animate),
@@ -390,7 +414,7 @@ fn drive(
         practice.selected = Some(staging.cast_by().1);
         practice.cast = Some(blow);
     }
-    if !lab.cast_sent && lab.clock >= CAST_AT && !staging.stances && !staging.fight {
+    if !lab.cast_sent && lab.clock >= CAST_AT && !staging.silent() {
         lab.cast_sent = true;
         let entry = lab.current().clone();
         cast(&mut practice, &entry, *staging);
@@ -576,7 +600,7 @@ pub(crate) fn seat(
         }];
     }
     let mut facings = crate::spawn_facings(&fighters);
-    if staging.stances || staging.fight {
+    if staging.silent() {
         // Along the cameras that go with it, and at the enemy.
         facings[0] = 0.0;
     }
@@ -657,10 +681,12 @@ fn frame_view(
             staging.view,
             match staging.view {
                 // With the body as it is drawn, between two ticks too.
-                View::Front | View::Side | View::Back | View::Face | View::Blade => bodies
-                    .iter()
-                    .find(|(body, _)| body.0 == 0)
-                    .map_or(crate::world(viewer.position), |(_, at)| at.translation),
+                View::Front | View::Side | View::Back | View::Face | View::Across | View::Blade => {
+                    bodies
+                        .iter()
+                        .find(|(body, _)| body.0 == 0)
+                        .map_or(crate::world(viewer.position), |(_, at)| at.translation)
+                }
                 _ => crate::world(viewer.position),
             },
             crate::world(target.position),
@@ -718,6 +744,15 @@ fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Transform {
         View::Back => along(Vec3::Z),
         View::Face => Transform::from_translation(caster + Vec3::new(0.25, 1.75 * stature, -0.95))
             .looking_at(caster + Vec3::Y * 1.67 * stature, Vec3::Y),
+        View::Across => {
+            let Orbit {
+                distance, pitch, ..
+            } = Orbit::default();
+            let focus = caster + Vec3::Y * 1.1 * stature;
+            let flat = (ahead * 0.8 + right).normalize_or(Vec3::X);
+            let away = flat * pitch.cos() + Vec3::Y * pitch.sin();
+            Transform::from_translation(focus + away * distance).looking_at(focus, Vec3::Y)
+        }
         View::Blade => Transform::from_translation(
             caster + right * 1.7 + ahead * 0.9 + Vec3::Y * 1.45 * stature,
         )
@@ -969,7 +1004,7 @@ pub mod native {
 
     pub use super::film::Film;
     use super::{CAST_AT, Lab, LabRequest, bench, film, kits};
-    pub use super::{Staging, View};
+    pub use super::{Ground, Staging, View};
 
     /// How to run the lab natively.
     #[derive(Clone, Debug)]
