@@ -209,17 +209,39 @@
   outline-offset: 1px;
 }
 
-/* A footer under the gold divider. What scrolls above it is cut off at its
-   top, clear of the divider, and it has a ground of its own. */
+/* A footer under the gold divider. What scrolls above it fades into its
+   ground before it reaches the divider; the scrolling part needs
+   `kit-above-divider`, so its last line can be scrolled clear of the fade. */
 .overlay-theme .kit-divided {
+  --kit-foot: color-mix(in srgb, var(--pal-obsidian-1) 45%, var(--pal-obsidian-2));
   position: relative;
   background:
+    linear-gradient(var(--kit-foot), transparent 32px),
     linear-gradient(
       color-mix(in srgb, var(--pal-obsidian-1) 45%, transparent),
       color-mix(in srgb, var(--pal-obsidian-1) 45%, transparent)
     ),
     var(--kit-panel) 0 100% / var(--kit-panel-size),
     var(--pal-obsidian-2);
+}
+.kit-divided::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: 36px;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--kit-foot) 35%, transparent) 35%,
+    color-mix(in srgb, var(--kit-foot) 85%, transparent) 72%,
+    var(--kit-foot)
+  );
+  pointer-events: none;
+}
+.overlay-theme .kit-above-divider {
+  padding-bottom: 36px;
+  scroll-padding-bottom: 36px;
 }
 .kit-divided::before {
   content: "";

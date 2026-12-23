@@ -111,7 +111,7 @@ export function Inventory() {
             </Tabs.Trigger>
           ))}
         </Tabs.List>
-        <Tabs.Content value={tab} className="play-tab-panel inventory-tab-panel">
+        <Tabs.Content value={tab} className="play-tab-panel inventory-tab-panel kit-above-divider">
           {tab === "bags" ? (
             <Bags read={read} account={me?.account ?? ""} />
           ) : tab === "infusions" ? (
