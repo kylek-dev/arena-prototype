@@ -579,6 +579,38 @@ pub(crate) fn seat(
         {
             fighters[2].auras = auras;
         }
+        // A swap of health finds the ally lower than the caster, and a
+        // cleanse that moves harm onto its caster (Shoulder the Wound) finds
+        // the ally bleeding under the enemy's Thinned Blood, or neither has
+        // anything to show.
+        if effects
+            .iter()
+            .any(|effect| matches!(effect, SpellEffect::SwapHealth { .. }))
+        {
+            fighters[caster].health = fighters[caster].max_health();
+            fighters[2].health = fighters[2].max_health() / 4;
+        }
+        if effects
+            .iter()
+            .any(|effect| matches!(effect, SpellEffect::Cleanse { .. }))
+            && let Some(thinned) = SpellId::from_key("thinned_blood")
+        {
+            let harm: Vec<Aura> = (0..2)
+                .filter_map(|effect| {
+                    let spec = arena_sim::auras::aura_spec(thinned, effect)?;
+                    Some(Aura {
+                        spell: thinned,
+                        effect,
+                        caster: struck,
+                        remaining_ticks: spec.duration_ticks,
+                        amount: 0,
+                    })
+                })
+                .collect();
+            if let Some(auras) = Auras::from_list(&harm) {
+                fighters[2].auras = auras;
+            }
+        }
         for condition in &spell.conditions {
             if let SpellCondition::TargetHealthBelow(percent) = condition
                 && definition.target == SpellTarget::FriendlyNotSelf
