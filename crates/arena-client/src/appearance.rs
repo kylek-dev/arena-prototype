@@ -62,7 +62,7 @@ pub struct Spec {
 const MAX_GLOWS: usize = 2 * Class::ALL.len();
 
 /// Most nodes and targets per node a spec may set morph weights on.
-const MAX_MORPH_NODES: usize = 16;
+const MAX_MORPH_NODES: usize = 32;
 const MAX_MORPH_TARGETS: usize = 16;
 
 impl Spec {

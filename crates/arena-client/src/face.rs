@@ -15,8 +15,9 @@ use crate::appearance::KitInstance;
 const EYES: &str = "face_eyes";
 const MOUTH: &str = "face_mouth";
 const BROW: &str = "face_brow";
-/// Of the head's and the brows' shapes, those before these are the face
-/// preset's and the ear fold's (`appearance`).
+/// Of the head's and the brows' shapes, those before these are the first
+/// three face presets' and the ear fold's (`appearance`); further presets
+/// come after the expression's, on every piece (ADR 0184).
 const HEAD_OWN: usize = 4;
 const BROW_OWN: usize = 3;
 
@@ -206,13 +207,26 @@ mod tests {
             }
             names
         };
-        let presets = ["Broad", "Lean", "Rugged"];
-        let head = ["Blink", "MouthOpen", "MouthPress", "SmirkL", "SmirkR"];
-        assert_eq!(shapes("Body_Head")[..3], presets);
-        assert_eq!(shapes("Body_Head")[HEAD_OWN..], head);
+        // Three face presets come first on head and brows, further ones
+        // (ADR 0184) last on every piece that has them.
+        let head = shapes("Body_Head");
+        let (presets, own) = head.split_at(BROW_OWN);
+        let own_names = [
+            "EarFold",
+            "Blink",
+            "MouthOpen",
+            "MouthPress",
+            "SmirkL",
+            "SmirkR",
+        ];
+        assert_eq!(own[..6], own_names);
+        assert_eq!(own[HEAD_OWN - BROW_OWN], "Blink");
+        let further = &own[6..];
         for brows in ["Brows_Natural", "Brows_Bold", "Brows_Fine"] {
-            assert_eq!(shapes(brows)[..BROW_OWN], presets);
-            assert_eq!(shapes(brows)[BROW_OWN..], ["BrowUp"]);
+            let brows = shapes(brows);
+            assert_eq!(&brows[..BROW_OWN], presets);
+            assert_eq!(brows[BROW_OWN], "BrowUp");
+            assert_eq!(&brows[BROW_OWN + 1..], further);
         }
         let eyes = [
             "LookLeft",
@@ -223,8 +237,27 @@ mod tests {
             "Tuck",
             "Dim",
         ];
-        assert_eq!(shapes("Eyes"), eyes);
-        assert_eq!(shapes("Eyelids"), ["Shut", "LidMid"]);
+        assert_eq!(shapes("Eyes")[..7], eyes);
+        assert_eq!(shapes("Eyelids")[..2], ["Shut", "LidMid"]);
+
+        // Each weight of a face in kit.json lands on the target of its name.
+        let manifest: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../assets/characters/kits/meshy-human-female/kit.json"
+        ))
+        .unwrap();
+        let faces = manifest["groups"]["face"].as_array().unwrap();
+        for node in manifest["morphNodes"].as_array().unwrap() {
+            let node = node.as_str().unwrap();
+            let shapes = shapes(node);
+            for face in faces {
+                let weights = face["weights"].as_array().unwrap();
+                for (nth, _) in weights.iter().enumerate().filter(|(_, w)| **w == 1.0) {
+                    let at = manifest["faceTargets"][node][nth].as_u64();
+                    let at = at.map_or(nth, |at| at as usize);
+                    assert_eq!(face["label"], shapes[at], "{node}");
+                }
+            }
+        }
         for control in [EYES, MOUTH, BROW] {
             let node = nodes.iter().find(|node| node["name"] == control).unwrap();
             assert_eq!(node["translation"], serde_json::json!([0.0, 0.0, 0.0]));

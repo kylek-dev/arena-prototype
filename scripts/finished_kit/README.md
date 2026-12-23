@@ -98,6 +98,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Slimmer limbs and softer muscles (on an installed kit, after those above) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Skin that bends at armpits and elbows (on an installed kit, after `slim.py`) | `bends.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The muscle slider's morph target (on an installed kit, after `bends.py`) | `muscle.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
+| Her faces beside Chiseled (on an installed kit, last of those that change its shape) | `female_faces.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
@@ -168,6 +169,26 @@ shorts against shorts), and right forearm and body for a moment in
 `Dagger_Slash_Right` and `Dagger_Pair_Right` (1.5 to -1.0 cm; their `_Upper`
 twins already did, -1.2 to -2.1). A sheathed dagger's tip or edge sinks in a
 little further in the strafes (-0.9 to -1.3 cm).
+
+`female_faces.py [--kit DIR]` gives the female the faces beside Chiseled ([ADR
+0184](../../docs/decisions/0184-faces-of-real-women.md)): Gentle, Delicate,
+Radiant, Noble, Serene, Seasoned. They replace the Broad, Lean and Rugged that
+`faces.py` made (the male keeps his). Run it after everything done to the hair,
+since it gives each `Hair_*` piece its share of every face; `muscle.py` may run
+before or after. It runs once and says so in the kit (`asset.extras.faces`); to
+change a face, start from the kit without them and turn the values in `FACES`:
+how much of which shape, how much wider and taller the eye is and how far its
+outer corner goes up, and how far the brow goes up at its inner end, middle
+and outer end. `a>b` stands for what turns the scaffold's person a into b.
+In `kit.json` an option's `weights` has one number per face, and `faceTargets`
+says which morph target of each node each of them sets. It needs, in the art
+workspace:
+
+- `faces-work/src/`: the folders `cheek`, `chin`, `head`, `macrodetails`,
+  `mouth` and `nose` of the MPFB add-on's `data/targets` (2.0.18), CC0;
+- `bodyfit/human-female-head/stage/human-female-kit/work/{mh_base,fit_rest}.npz`,
+  the scaffold and its fit to her;
+- `human-male-kit/work/eye_loops_l.npy`, the rings of vertices round the eye.
 
 ### Ear fold
 
