@@ -40,6 +40,7 @@ OUT = ROOT / "assets/ui/kit"
 CSS = ROOT / "web/src/styles/kit-art.css"
 DENSITY = 2  # image px per CSS px
 QUALITY = 95
+SCROLL_CSS = 14  # px a scrollbar is wide
 # The ground's mean colour, between obsidian-3 and obsidian-4 of the palette.
 PANEL_GROUND = np.array([25.0, 24.5, 29.0])
 GREEN = 245.0  # how much greener than red and blue the ground is
@@ -397,6 +398,39 @@ def bar():
     picture("bar", width, height)
 
 
+def scrollbar():
+    """The groove with its end stones, and the handle that runs in it."""
+    # The groove: the photo's white and the wall behind it go by position.
+    art = np.asarray(Image.open(SOURCE / "scrollbar.png").convert("RGB"), dtype=np.float64)
+    art = np.dstack([art, np.full(art.shape[:2], 255.0)])[166:5499, 182:521]
+    side = SCROLL_CSS * DENSITY
+    groove = art[700:4600].mean(0, keepdims=True).repeat(side, 0)
+    groove[:, :20] = groove[:, 318:] = 0
+    end = art[:339].copy()
+    ys, xs = np.mgrid[0:339, 0:339]
+    # Its corners are cut: white shows past them.
+    end[np.minimum(ys, 338 - ys) + np.minimum(xs, 338 - xs) < 10] = 0
+    looks = {"scroll-groove": tone(groove, 0.8), "scroll-end": lift(end, 1.25, 1.1)}
+    for name, look in looks.items():
+        image = shrink(look, (side, side))
+        save(image, name)
+        picture(name, SCROLL_CSS, SCROLL_CSS)
+        if name == "scroll-groove":
+            save(image.transpose(Image.ROTATE_90), f"{name}-x")
+            picture(f"{name}-x", SCROLL_CSS, SCROLL_CSS)
+
+    # The handle: bevel, stone and gold a pixel each. The ornaments inside
+    # its gold would be under a pixel wide: plain stone instead.
+    art = np.asarray(Image.open(SOURCE / "slider.png").convert("RGBA"), dtype=np.float64)[145:4334, 183:713]
+    art[..., 3] = 255
+    art[80:-80, 80:-80] = art[2000:2200, 100:430].mean((0, 1))
+    clear = 20
+    art = np.pad(art, ((clear, clear), (clear, clear), (0, 0)))
+    bands = [(0, clear, 2), (clear + 10, clear + 44, 1), (clear + 44, clear + 62, 1), (clear + 64, clear + 74, 1)]
+    for state, stone, gold in (("", 1.7, 1.25), ("-hover", 2.1, 1.7), ("-held", 1.4, 2.0)):
+        bold_slice(lift(art, stone, gold), f"scroll-handle{state}", bands, clear + 74)
+
+
 def main():
     global SOURCE
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -412,6 +446,7 @@ def main():
     field()
     divider()
     bar()
+    scrollbar()
     CSS.write_text(
         "\n".join(
             [

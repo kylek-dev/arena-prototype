@@ -4,6 +4,7 @@
 .character-window .dock-window-body {
   display: flex;
   flex-direction: column;
+  margin-right: 0;
   padding: 0;
   overflow: hidden;
 }
@@ -13,17 +14,22 @@
   align-content: start;
   gap: 12px;
   min-height: 0;
+  margin-right: 4px;
   padding: 8px 14px 0;
   overflow-y: auto;
-  /* There is no line under the title: what scrolls up fades out below it. */
+  /* There is no line under the title: what scrolls up fades out below it,
+     but for the scrollbar. */
   scroll-padding-top: 12px;
-  mask-image: linear-gradient(transparent, var(--pal-night-1) 12px);
+  mask:
+    linear-gradient(var(--pal-night-1), var(--pal-night-1)) 100% 0 / 14px 100% no-repeat,
+    linear-gradient(transparent, var(--pal-night-1) 12px);
 }
 .character-foot {
   flex: none;
   box-sizing: border-box;
   /* The level's row, so nothing moves when it arrives. */
   min-height: 43px;
+  --kit-fade-sliver: 2px;
   /* Room for the divider at its top, and clear of the frame's gold. */
   margin: 0 2px 1px;
   padding: 16px 12px 9px;

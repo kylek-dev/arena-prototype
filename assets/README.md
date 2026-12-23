@@ -521,6 +521,7 @@ for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
   Claude for original black stone and antique gold pieces, with the window
   frame above as the style reference. AI assistance does not establish
   exclusive rights.
+- **Scrollbars** (`scroll-*.webp`, 2026-12-23): made with Gemini by the user from prompts written for this kit, no reference picture. Masters `scrollbar.png` (SHA-256 `7ece5a9d15e0ef64caa31bd371880e1b7073b100129d6a50d6ee35b3e88e8a8f`) and `slider.png` (`8a17d3a9790612e6d8457445219ca8cde5cdd16ca43589604e306174ca89c0ca`), in the same folder. The handle's corner ornaments are left out: they would be under a pixel wide.
 - **Masters** (in the gitignored `assets/ui/source/kit/`), SHA-256:
   - `bar-fill.jpeg`
     `31c2565e78976fd457dec40d6f44eb9db8134eb334b40da0885d0bbae7988302`

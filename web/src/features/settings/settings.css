@@ -92,8 +92,6 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 14px 10px 6px 4px;
-  scrollbar-color: var(--gray-7) transparent;
-  scrollbar-width: thin;
 }
 
 /* Groups and rows. */

@@ -47,4 +47,19 @@
   --kit-divider-size: 220px 12px;
   --kit-bar: url("../../../assets/ui/kit/bar.webp");
   --kit-bar-size: 192px 24px;
+  --kit-scroll-groove: url("../../../assets/ui/kit/scroll-groove.webp");
+  --kit-scroll-groove-size: 14px 14px;
+  --kit-scroll-groove-x: url("../../../assets/ui/kit/scroll-groove-x.webp");
+  --kit-scroll-groove-x-size: 14px 14px;
+  --kit-scroll-end: url("../../../assets/ui/kit/scroll-end.webp");
+  --kit-scroll-end-size: 14px 14px;
+  --kit-scroll-handle: url("../../../assets/ui/kit/scroll-handle.webp");
+  --kit-scroll-handle-slice: 10 10 10 10;
+  --kit-scroll-handle-width: 5px 5px 5px 5px;
+  --kit-scroll-handle-hover: url("../../../assets/ui/kit/scroll-handle-hover.webp");
+  --kit-scroll-handle-hover-slice: 10 10 10 10;
+  --kit-scroll-handle-hover-width: 5px 5px 5px 5px;
+  --kit-scroll-handle-held: url("../../../assets/ui/kit/scroll-handle-held.webp");
+  --kit-scroll-handle-held-slice: 10 10 10 10;
+  --kit-scroll-handle-held-width: 5px 5px 5px 5px;
 }

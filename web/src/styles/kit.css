@@ -283,8 +283,11 @@
 /* A footer under the gold divider. What scrolls above it fades into its
    ground before it reaches the divider; the scrolling part needs
    `kit-above-divider`, so its last line can be scrolled clear of the fade. */
+.overlay-theme .kit-above-divider,
 .overlay-theme .kit-divided {
   --kit-foot: color-mix(in srgb, var(--pal-obsidian-1) 45%, var(--pal-obsidian-2));
+}
+.overlay-theme .kit-divided {
   position: relative;
   background:
     linear-gradient(var(--kit-foot), transparent 32px),
@@ -295,12 +298,11 @@
     var(--kit-panel) 0 100% / var(--kit-panel-size),
     var(--pal-obsidian-2);
 }
+/* The fade stands in the scrolling panel, so it ends where the scrollbar
+   begins, and once more over the sliver between panel and frame. */
+.kit-above-divider::after,
 .kit-divided::after {
   content: "";
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
   height: 36px;
   background: linear-gradient(
     transparent,
@@ -310,8 +312,23 @@
   );
   pointer-events: none;
 }
+.kit-above-divider::after {
+  position: sticky;
+  /* At the panel's foot, both when it scrolls and when it is half empty. */
+  top: calc(100% - 36px);
+  bottom: 0;
+  z-index: 2;
+  /* Over the panel's padding. */
+  margin: 0 calc(-1 * var(--kit-panel-right, 14px)) 0 -14px;
+}
+.kit-divided::after {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: var(--kit-fade-sliver, 4px);
+}
 .overlay-theme .kit-above-divider {
-  padding-bottom: 36px;
+  padding-bottom: 0;
   scroll-padding-bottom: 36px;
 }
 .kit-divided::before {

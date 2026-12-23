@@ -53,3 +53,7 @@ The window frame is 360 px square (12 KB). The Inventory's scrolling part is 8 p
 - The Character window in headless Chromium at 1x and 2x on `web/dev/inventory.html?only-character` (with `&guest`, `&empty` and `&scale=`), at interface scales 60%, 100% and 160%, and on a short screen.
 - The Spellbook on `web/dev/spellbook.html` (`?class=`, `&scale=`, `&bars=`, `&locked`), every class at 100% and 60%, one at 160%, and on a short screen; turning by button, wheel and keys. Dragging from it is covered by the interface tests, not by hand.
 - Not seen in the game, nor in other browsers.
+
+## Scrollbars (2026-12-23)
+
+Every scrolling place wears the kit's scrollbar: a groove between two end stones, 14 px wide, and a stone handle whose gold brightens under the pointer and while it is held. It is drawn by `::-webkit-scrollbar` in `web/src/styles/scrollbars.css` for all elements, unlike the rest of the kit, so a new panel needs nothing. A browser without those pseudo-elements (Firefox) gets a thin grey bar. `scrollbar-color` and `scrollbar-width` must not be set elsewhere: Chromium then ignores the painted parts. The fade above a gold divider stands in the scrolling panel, so it ends beside the bar.

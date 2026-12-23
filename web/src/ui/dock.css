@@ -78,6 +78,8 @@
 .dock-window-body {
   flex: 1 1 auto;
   min-height: 0;
+  /* The scrollbar keeps clear of the window's frame. */
+  margin-right: 4px;
   padding: 12px 14px;
   overflow-y: auto;
 }
@@ -87,6 +89,7 @@
 /* The Play window: Radix tabs under the title, the panel scrolling below. */
 .play-window .dock-window-body {
   display: flex;
+  margin-right: 0;
   padding: 0;
   overflow: hidden;
 }
@@ -112,6 +115,7 @@
 .play-tab-panel {
   flex: 1 1 0;
   min-height: 0;
+  margin-right: 4px;
   padding: 12px 14px;
   overflow-y: auto;
 }

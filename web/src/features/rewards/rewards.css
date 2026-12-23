@@ -139,6 +139,7 @@
    the name and round the slot only. */
 .inventory-window .dock-window-body {
   display: flex;
+  margin-right: 0;
   padding: 0;
   overflow: hidden;
 }
@@ -154,6 +155,9 @@
 }
 .inventory-tab-panel {
   padding-top: 4px;
+  /* Eight bag slots fit beside the scrollbar. */
+  --kit-panel-right: 4px;
+  padding-right: var(--kit-panel-right);
   display: grid;
   align-content: start;
   gap: 10px;
