@@ -62,4 +62,24 @@
   --kit-scroll-handle-held: url("../../../assets/ui/kit/scroll-handle-held.webp");
   --kit-scroll-handle-held-slice: 10 10 10 10;
   --kit-scroll-handle-held-width: 5px 5px 5px 5px;
+  --kit-tab-active: url("../../../assets/ui/kit/tab-active.webp");
+  --kit-tab-active-slice: 28 28 28 28;
+  --kit-tab-active-width: 14px 14px 14px 14px;
+  --kit-tab-stone-top: url("../../../assets/ui/kit/tab-stone-top.webp");
+  --kit-tab-stone-top-size: 17px 16px;
+  --kit-tab-stone: url("../../../assets/ui/kit/tab-stone.webp");
+  --kit-tab-stone-size: 34px 24px;
+  --kit-tab-inactive: url("../../../assets/ui/kit/tab-inactive.webp");
+  --kit-tab-inactive-slice: 28 28 28 28;
+  --kit-tab-inactive-width: 14px 14px 14px 14px;
+  --kit-tab-icon-bags: url("../../../assets/ui/kit/tab-icon-bags.webp");
+  --kit-tab-icon-bags-size: 20px 20px;
+  --kit-tab-icon-infusions: url("../../../assets/ui/kit/tab-icon-infusions.webp");
+  --kit-tab-icon-infusions-size: 20px 20px;
+  --kit-tab-icon-forge: url("../../../assets/ui/kit/tab-icon-forge.webp");
+  --kit-tab-icon-forge-size: 20px 20px;
+  --kit-tab-icon-titles: url("../../../assets/ui/kit/tab-icon-titles.webp");
+  --kit-tab-icon-titles-size: 20px 20px;
+  --kit-tab-icon-collection: url("../../../assets/ui/kit/tab-icon-collection.webp");
+  --kit-tab-icon-collection-size: 20px 20px;
 }

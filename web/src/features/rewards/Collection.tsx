@@ -1,17 +1,22 @@
 import { Text } from "@radix-ui/themes";
 import { listed } from "../../domain/collection";
-import { kindName, oddsLines, rarityName, type Inventory } from "../../domain/rewards";
+import { itemMatches, kindName, oddsLines, rarityName, type Inventory } from "../../domain/rewards";
 import { ItemIcon } from "./ItemIcon";
 
 /** The Collection tab (ADR 0090): every cosmetic in one list, the owned
  * ones first, and the published drop rates. */
-export function Collection({ read }: { read: Inventory }) {
-  const items = listed(read.items);
+export function Collection({ read, query }: { read: Inventory; query: string }) {
+  const items = listed(read.items).filter((item) => itemMatches(query, item));
   return (
     <section className="collection" aria-label="Collection">
       <Text size="2" as="p" className="inventory-count">
         {read.items.length} of {read.catalogueSize} items collected.
       </Text>
+      {items.length === 0 && (
+        <p className="search-nothing" role="status">
+          No item matches “{query.trim()}”.
+        </p>
+      )}
       <ul className="item-rows" aria-label="All items">
         {items.map((item) => (
           <li

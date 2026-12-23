@@ -388,3 +388,28 @@ it("binds Character to U by default without taking a key a profile already uses"
   expect(kept.bindings.jump[0]?.code).toBe("KeyU");
   expect(kept.bindings.character).toEqual([null, null]);
 });
+
+it("searches a tab: the bags dim what does not match, the lists leave it out", () => {
+  view();
+  const search = (tab: string, value: string) =>
+    fireEvent.change(screen.getByRole("searchbox", { name: `Search ${tab}` }), {
+      target: { value },
+    });
+  const names = slotNames();
+  search("bags", "epic banner");
+  expect(slotNames()).toEqual(names);
+  expect(slots()[0].className).toContain("unmatched");
+  expect(slots()[1].className).not.toContain("unmatched");
+  expect(slots()[2].className).not.toContain("unmatched");
+  search("bags", "zzz");
+  expect(screen.getByText("Nothing in your bags matches “zzz”.")).toBeTruthy();
+  // Another tab opens with everything shown.
+  act(() => inventoryTab.set("infusions"));
+  const infusions = () => screen.getByRole("tabpanel").textContent;
+  expect(infusions()).toContain("Ember Temper");
+  search("infusions", "zzz");
+  expect(infusions()).not.toContain("Ember Temper");
+  expect(infusions()).toContain("No infusion matches “zzz”.");
+  search("infusions", "ember");
+  expect(infusions()).toContain("Ember Temper");
+});

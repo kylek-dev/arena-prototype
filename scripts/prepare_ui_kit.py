@@ -32,7 +32,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,6 +40,7 @@ OUT = ROOT / "assets/ui/kit"
 CSS = ROOT / "web/src/styles/kit-art.css"
 DENSITY = 2  # image px per CSS px
 QUALITY = 95
+TAB_ICON = 20  # px a tab's icon is wide
 SCROLL_CSS = 14  # px a scrollbar is wide
 # The ground's mean colour, between obsidian-3 and obsidian-4 of the palette.
 PANEL_GROUND = np.array([25.0, 24.5, 29.0])
@@ -431,6 +432,67 @@ def scrollbar():
         bold_slice(lift(art, stone, gold), f"scroll-handle{state}", bands, clear + 74)
 
 
+TAB_FRAME = 95  # art px the tabs' gold is thick
+TAB_CORNER = 262  # and how far their corner pieces reach
+
+
+def tabs():
+    """The tabs' frames, the open one's two stones, and the tabs' icons."""
+    for name in ("tab-active", "tab-inactive"):
+        rgba = cut_out(name)
+        # The box of the frame itself: the open one's stones stand out of it.
+        wide = np.flatnonzero((rgba[..., 3] > 128).sum(1) > rgba.shape[1] * 0.9)
+        # The corner pieces stand 8 px proud of the edge.
+        art = rgba[wide[0] - 8 : wide[-1] + 9]
+        # The plain edge up to where the stones begin, met by its other end.
+        art = np.concatenate([art[:, :1300], art[:, -1300:]], axis=1)
+        art = open_middle(art, (TAB_FRAME,) * 4)
+        nine_slice(art, name, TAB_FRAME, 5, (TAB_CORNER,) * 4)
+        if name == "tab-active":
+            middle = rgba.shape[1] // 2
+            bottom = rgba.shape[0]
+            # (name, half its width, rows, its outline from the middle, CSS px wide)
+            for stone, half, rows, outline, width in (
+                ("tab-stone-top", 98, (0, 190), [(0, 0), (96, 94), (0, 189)], 17),
+                (
+                    "tab-stone",
+                    196,
+                    (bottom - 276, bottom),
+                    [(0, 0), (76, 76), (138, 76), (194, 140), (138, 206), (68, 206), (0, 275)],
+                    34,
+                ),
+            ):
+                piece = rgba[rows[0] : rows[1], middle - half : middle + half].copy()
+                mask = Image.new("L", (half * 2, rows[1] - rows[0]))
+                right = [(half + x, y) for x, y in outline]
+                left = [(half - x, y) for x, y in reversed(outline)]
+                ImageDraw.Draw(mask).polygon(right + left, fill=255)
+                soft = gaussian_filter(np.asarray(mask, dtype=np.float64), 1.5)
+                piece[..., 3] = np.minimum(piece[..., 3], soft)
+                height = round(width * piece.shape[0] / piece.shape[1])
+                save(shrink(piece, (width * DENSITY, height * DENSITY)), stone)
+                picture(stone, width, height)
+    # Five icons in a row, in the order of the inventory's tabs.
+    rgba = cut_out("tab-icons")
+    solid = (rgba[..., 3] > 60).any(0)
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], solid, [False]]).astype(int)))
+    spans = [(a, b) for a, b in edges.reshape(-1, 2) if b - a > 150]
+    assert len(spans) == 5, spans
+    for icon, (a, b) in zip(("bags", "infusions", "forge", "titles", "collection"), spans, strict=True):
+        art = rgba[:, a:b]
+        rows = np.flatnonzero((art[..., 3] > 60).any(1))
+        art = art[rows[0] : rows[-1] + 1]
+        side = max(art.shape[:2])
+        square = np.zeros((side, side, 4))
+        y, x = (side - art.shape[0]) // 2, (side - art.shape[1]) // 2
+        square[y : y + art.shape[0], x : x + art.shape[1]] = art
+        if icon == "infusions":
+            # The sword's glow took the ground's green with it: gold again.
+            square[..., 1] = np.minimum(square[..., 1], 0.8 * square[..., 0] + 0.1 * square[..., 2])
+        save(shrink(square, (TAB_ICON * DENSITY,) * 2), f"tab-icon-{icon}")
+        picture(f"tab-icon-{icon}", TAB_ICON, TAB_ICON)
+
+
 def main():
     global SOURCE
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -447,6 +509,7 @@ def main():
     divider()
     bar()
     scrollbar()
+    tabs()
     CSS.write_text(
         "\n".join(
             [

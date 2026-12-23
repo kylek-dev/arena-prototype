@@ -19,6 +19,28 @@
   gap: 22px;
 }
 
+/* Search results: only settings, under their sections' names. */
+.settings-found > section:not(:has(.setting-row, .binding-row)),
+.settings-found .settings-group:not(:has(.setting-row)),
+.settings-found :is(.settings-actions, .settings-stack > .setting-hint, .bindings-status:empty) {
+  display: none;
+}
+.settings-found > section {
+  margin-bottom: 22px;
+}
+.overlay-theme .settings-found-title {
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--pal-gold-4);
+  background: none;
+  border: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+.overlay-theme .settings-found-title:hover {
+  color: var(--pal-gold-5);
+}
+
 /* The section list. */
 .settings-nav {
   display: flex;
@@ -78,8 +100,9 @@
 .settings-panel-heading h3 {
   margin: 0;
   color: var(--gray-12);
-  font-size: 18px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
 }
 .settings-panel-heading p {
   margin: 4px 0 0;
@@ -230,9 +253,9 @@
 .bindings-search {
   flex: 1 1 200px;
 }
-.bindings-search input {
-  width: 100%;
-  box-sizing: border-box;
+.bindings-toolbar[hidden],
+.bindings-footer[hidden] {
+  display: none;
 }
 .segmented {
   display: inline-flex;

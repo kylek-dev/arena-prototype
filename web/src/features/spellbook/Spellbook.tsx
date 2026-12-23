@@ -19,7 +19,10 @@ import { ownKit } from "../../domain/classes";
 import { bookLayout, bookPage, spellKeys, turnPage } from "../../domain/spellbook";
 import { DEFAULT_CLASS } from "../../generated/spells.js";
 import { ClassGuideButton } from "../class-guide/ClassGuide";
-import { SPELLS } from "../../domain/abilities/catalog";
+import { SPELLS, spellSchool } from "../../domain/abilities/catalog";
+import { matches } from "../../domain/search";
+import { isTextEntry } from "../../runtime/focus";
+import { SearchField } from "../../ui/SearchField";
 import { Hint } from "../../ui/Tooltip";
 import { SpellDetails } from "../abilities/SpellDetails";
 import { SpellIcon } from "../abilities/SpellIcon";
@@ -51,7 +54,17 @@ export function Spellbook() {
   // the player sees what is left to place.
   const unplaced = useMemo(() => unplacedSpells(bars, rites, kit), [bars, rites, kit]);
   const keys = useMemo(() => spellKeys(bars, bindings), [bars, bindings]);
-  const known = useMemo(() => ABILITY_IDS.filter((ability) => kit.has(ability)), [kit]);
+  const [search, setSearch] = useState("");
+  const known = useMemo(
+    () =>
+      ABILITY_IDS.filter((ability) => {
+        if (!kit.has(ability)) return false;
+        const { name, description } = SPELLS[ability];
+        const passive = spellRow(ability).passive && "Passive";
+        return matches(search, name, description, spellSchool(ability), passive || null);
+      }),
+    [kit, search],
+  );
 
   const book = useRef<HTMLDivElement>(null);
   const spread = useRef<HTMLDivElement>(null);
@@ -91,6 +104,7 @@ export function Spellbook() {
     setOpened({ kit, at: next });
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (isTextEntry(event.target as Element)) return;
     const by = TURNS[event.key];
     if (!by || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
@@ -114,6 +128,20 @@ export function Spellbook() {
         >
           Unlock spell dragging
         </Button>
+      )}
+      <SearchField
+        className="spellbook-search"
+        label="Search spells"
+        value={search}
+        onChange={(value) => {
+          setSearch(value);
+          setOpened({ kit, at: 0 });
+        }}
+      />
+      {known.length === 0 && (
+        <p className="search-nothing spellbook-search" role="status">
+          No spell matches “{search.trim()}”.
+        </p>
       )}
       <div
         className="spellbook-spread"

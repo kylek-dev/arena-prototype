@@ -1,5 +1,12 @@
-import { rarityName, titledName, titlePosition, type Inventory } from "../../domain/rewards";
+import {
+  itemMatches,
+  rarityName,
+  titledName,
+  titlePosition,
+  type Inventory,
+} from "../../domain/rewards";
 import { listed } from "../../domain/collection";
+import { matches } from "../../domain/search";
 import { equipTitle, forgeState } from "../../state/inventory";
 import { useStore } from "../../state/store";
 import { TitledName } from "./TitledName";
@@ -7,10 +14,11 @@ import { TitledName } from "./TitledName";
 /** The Titles tab (ADR 0153): every title as it reads with the
  * player's name, the owned ones first; one of those worn, or none. The title shows with the name above
  * the head, never on unit frames. */
-export function Titles({ read, name }: { read: Inventory; name: string }) {
+export function Titles({ read, name, query }: { read: Inventory; name: string; query: string }) {
   const state = useStore(forgeState, (s) => s);
   const titles = listed(read.items, "title");
   const worn = titles.find((title) => title.owned && title.id === read.equippedTitle) ?? null;
+  const found = titles.filter((title) => itemMatches(query, title));
   const busy = state.busy !== null;
   return (
     <section className="titles" aria-label="Titles">
@@ -20,8 +28,13 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
           <TitledName name={name} title={worn} />
         </span>
       </div>
+      {found.length === 0 && (
+        <p className="search-nothing" role="status">
+          No title matches “{query.trim()}”.
+        </p>
+      )}
       <ul className="title-list" aria-label="All titles">
-        <li>
+        <li hidden={!matches(query, "None")}>
           <button
             type="button"
             className="title-choice kit-button kit-choice"
@@ -34,7 +47,7 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
             <span className="title-choice-detail">{name}</span>
           </button>
         </li>
-        {titles.map((title) => (
+        {found.map((title) => (
           <li key={title.id}>
             <button
               type="button"

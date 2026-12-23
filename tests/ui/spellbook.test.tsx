@@ -90,3 +90,23 @@ it("stays at its page while a spell is held, and opens another class's at the fi
   act(() => engine.set(playing("sunwarden")));
   expect(page()).toBe("Page 1 of 2");
 });
+
+it("searches names and descriptions from the first page, and Escape empties the field", () => {
+  fireEvent.click(button("Next page"));
+  const field = screen.getByRole<HTMLInputElement>("searchbox", { name: "Search spells" });
+  fireEvent.change(field, { target: { value: "TWINFANG" } });
+  // The spell itself, and those whose descriptions name it.
+  expect(shown()).toContain("Twinfang Cut spell");
+  expect(shown().length).toBeLessThan(6);
+  expect(page()).toBe("Page 1 of 1");
+  // The arrows move in the field, not through the book.
+  fireEvent.change(field, { target: { value: "" } });
+  fireEvent.keyDown(field, { key: "ArrowRight" });
+  expect(page()).toBe("Page 1 of 2");
+  fireEvent.change(field, { target: { value: "zzz" } });
+  expect(screen.getByText("No spell matches “zzz”.")).toBeTruthy();
+  // The first Escape is the field's, the next one the window's.
+  expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(false);
+  expect(field.value).toBe("");
+  expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(true);
+});

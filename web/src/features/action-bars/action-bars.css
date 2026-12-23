@@ -81,7 +81,7 @@
   max-width: calc(100% - 8px);
   overflow: hidden;
   white-space: nowrap;
-  font-family: var(--font-sans);
+  font-family: var(--font-text);
   font-size: max(12px, calc(var(--action-slot-size, 64px) * 0.24));
   font-weight: 800;
   line-height: 1;
@@ -318,15 +318,10 @@
 .spell-drag-preview {
   position: fixed;
   z-index: 60;
-  /* Its left/top are the pointer: centre the icon on it, at the
-     interface scale like the bars it is dropped on. */
+  /* Its left/top are the pointer: centre the icon on it. SpellDragPreview
+     sets the size, measured from the bars. */
   translate: -50% -50%;
-  scale: var(--ui-scale, 1);
+  border: 1px solid var(--gray-7);
   pointer-events: none !important;
-  text-align: center;
-  opacity: 0.85;
-}
-.spell-drag-preview small {
-  position: relative;
-  text-shadow: 0 0 3px var(--pal-night-1);
+  opacity: 0.9;
 }

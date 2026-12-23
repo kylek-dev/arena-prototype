@@ -6,6 +6,8 @@ import { useConfigSelector, updateConfig } from "../../state/config";
 import { captureMessage, acceptBinding, pendingBinding } from "../../state/binding-capture";
 import { interaction } from "../../state/session";
 import { useStore } from "../../state/store";
+import { SearchField } from "../../ui/SearchField";
+import { matches } from "../../domain/search";
 import { Modal } from "../../ui/Dialog";
 
 /** Every built-in action's name as the player reads it. */
@@ -132,7 +134,9 @@ const FILTERS = [
   { id: "slots", label: "Action bars" },
 ];
 
-export function BindingsEditor() {
+/** The keybindings, all of them with their own search and filters; or, for
+ * the settings window's search, those that `query` finds. */
+export function BindingsEditor({ query: asked = "" }: { query?: string }) {
   const bindings = useConfigSelector((c) => c.bindings),
     bars = useConfigSelector((c) => c.bars);
   const capture = useStore(interaction, (s) => s.capture),
@@ -155,7 +159,7 @@ export function BindingsEditor() {
       actions: bar.slots.map((s) => `slot:${s.id}`),
     })),
   ];
-  const query = search.trim().toLowerCase();
+  const query = (asked || search).trim();
   const shown = groups
     .filter((g) => filter === "all" || g.id === filter)
     .map((g) => ({
@@ -163,24 +167,21 @@ export function BindingsEditor() {
       actions: g.actions.filter(
         (a) =>
           !query ||
-          actionName(a, bars).toLowerCase().includes(query) ||
-          a.toLowerCase().includes(query) ||
-          bindings[a]?.some((c) => c && label(c).toLowerCase() === query),
+          matches(query, actionName(a, bars), a) ||
+          bindings[a]?.some((c) => c && label(c).toLowerCase() === query.toLowerCase()),
       ),
     }))
     .filter((g) => g.actions.length);
   return (
     <div className="bindings">
-      <div className="bindings-toolbar">
-        <label className="bindings-search">
-          <span className="visually-hidden">Search actions</span>
-          <input
-            type="search"
-            placeholder="Search actions or keys"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
+      <div className="bindings-toolbar" hidden={!!asked}>
+        <SearchField
+          className="bindings-search"
+          label="Search actions"
+          placeholder="Search actions or keys"
+          value={search}
+          onChange={setSearch}
+        />
         <div className="segmented" role="group" aria-label="Show">
           {FILTERS.map((f) => (
             <button
@@ -268,8 +269,8 @@ export function BindingsEditor() {
           </div>
         ))}
       </div>
-      {!shown.length && <p className="bindings-empty">No action matches “{search}”.</p>}
-      <div className="bindings-footer">
+      {!asked && !shown.length && <p className="bindings-empty">No action matches “{search}”.</p>}
+      <div className="bindings-footer" hidden={!!asked}>
         <p className="setting-hint">
           Keys are physical positions, so a printed letter may differ on non-US keyboards. Plain
           keys and Shift chords work; Ctrl, Alt, Meta and function keys stay with the browser. An

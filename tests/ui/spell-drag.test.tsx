@@ -320,3 +320,15 @@ it("Shift copies a rite, and locked assignments keep it in place", () => {
   slots = preferences.get().profiles[0].config.bars[0].slots;
   expect([slots[4].rite, slots[7].rite]).toEqual(["rite-hook", undefined]);
 });
+
+it("carries the icon alone, as wide as the slots are drawn", () => {
+  const slot = screen.getByRole("button", { name: "Slot 5 empty" });
+  slot.getBoundingClientRect = () => ({ width: 51 }) as DOMRect;
+  hitTarget(slot);
+  press(screen.getByRole("button", { name: "Pulse spell" }));
+  moveSpell();
+  const preview = document.querySelector<HTMLElement>(".spell-drag-preview")!;
+  expect(preview.style.getPropertyValue("--action-slot-size")).toBe("51px");
+  expect(preview.textContent).toBe("");
+  dropSpell();
+});

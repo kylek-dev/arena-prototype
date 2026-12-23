@@ -62,7 +62,16 @@ Every scrolling place wears the kit's scrollbar: a groove between two end stones
 
 Asked for by the user:
 
-- **Header:** the title in the light gold, lamplight on the stone behind it and a thin gold line with the divider's stone under it, on every window with `kit-panel`. Titles use `--font-display`; which fantasy font that and the text become is the user's choice, still open.
+- **Header:** the title in the light gold, lamplight on the stone behind it and a thin gold line with the divider's stone under it, on every window with `kit-panel`. Titles use `--font-display`.
 - **Dropdowns** stay native `select` elements, dressed by `web/src/styles/select.css` with `appearance: base-select`. Browsers without it show their own.
 - **Infusions** choose the weapon in a dropdown and show one list. Infusions, Titles and Collection list everything: the owned first, then the rest, each from the rarest down (`web/src/domain/collection.ts`, from the catalogue shipped with the page).
 - **Spellbook:** a spell's key is a small mark on its icon, as on the action bar, not a line "Key 1". The spell pointed at, or focused, lights its slots on the action bars.
+
+## Fonts, painted tabs, search and dragged spells (2026-12-23)
+
+Asked for by the user:
+
+- **Fonts:** Marcellus for titles, section names and tabs, Alegreya for all other text, chosen by the user from three samples; both OFL-1.1, bundled and pinned like the Inter they replace. Alegreya's small letters are low, so `font-size-adjust` draws every font with small letters half as high as its size; numerals stand on the line everywhere.
+- **Tabs** have pictures of their own: a dim bronze frame, and for the open one a gold frame, a stone on its top edge and a larger one that holds it to the window. The open tab lies over the window's frame, the others behind it. The stones are pieces of their own and the glow is painted by the stylesheet, so tabs are as wide as their names need. Each has an icon.
+- **Search** in the Spellbook, every Inventory tab and Settings (`web/src/ui/SearchField.tsx`, `web/src/domain/search.ts`): every word must be in the name, the rarity, the kind or the description, in any order. The bags dim what does not match, so that nothing leaves its slot; lists leave it out. Settings searches all sections at once and shows the found settings, ready to change, under their sections' names. Escape empties the field before it closes the window. Friends waits for its own rework.
+- **A dragged spell** is its icon alone, as wide as the slots are on screen (measured, whatever their scale), without the spell's name over it.

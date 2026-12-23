@@ -542,17 +542,20 @@ for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
   - `slot.jpeg`
     `ef7cfdf9fa1c2dc9193e0c6500d293747066785938fb26916dbf3cee6ab33bac`
   - `tab-active.jpeg`
-    `72495a36ff699c9598a89eadcc29b810d00c8f9e7112ece815e0bdffa410aec1`
+    `59c907ec29bf6929ed4e482e1ff353f357205f42929215c42a2371f9f768dd63`
+  - `tab-icons.jpeg`
+    `aefb02d9120964122cc0e41c99b745063755f431c3e80195959d7f9bf54bc708`
   - `tab-inactive.jpeg`
-    `fa7f1e47e38c5f7e917a57635a5fa962a6271acab25fafeb591d8c00cb4bc5d0`
+    `59540c5dd4183365261106c1ddb2817625c573c92ae15f9408390695fd3143f8`
   - `tooltip.jpeg`
     `64a328925c713c53a93e9d990a15bc2f8f22961065663fd3046ed46834e74665`
 - **Prepared** by `scripts/prepare_ui_kit.py`: green keyed out and despilled,
   middles cleared, pressed and disabled buttons derived from the normal one,
   panel stone evened, tiled and toned to obsidian, button frames
   shrunk band by band so their gold is a whole pixel, `row.webp` the button
-  frame with muted gold; twice the drawn size, WebP. The two tab masters are
-  no longer used: the tabs wear the window's frame.
+  frame with muted gold; twice the drawn size, WebP. The three tab masters
+  (2026-12-23, Gemini, supplied by the user in place of two earlier ones) give
+  the frames, the open tab's two stones and the five icons.
 - **Status:** in use for review in the Inventory window; the look in the game
   is pending.
 

@@ -167,13 +167,15 @@
   padding-inline: calc(var(--space-2) - 1px);
 }
 
-/* Tabs that stand up from behind a window's top edge. The window is
-   `kit-tabbed`: its ground moves to a layer of its own, so that the tabs,
-   children of the window, can lie under it and take its shadow. They wear
-   the window's own frame, smaller; its lower corners are behind the window. */
+/* Tabs on a window's top edge. The window is `kit-tabbed`: its ground moves
+   to a layer of its own, so that the closed tabs, children of the window,
+   can stand behind it and take its shadow, while the open one lies over its
+   frame, held by a gold stone. Their widths follow their names. */
 .overlay-theme .kit-tabbed {
-  --kit-tab-height: calc(34px * var(--ui-scale, 1));
+  --kit-tab-height: calc(36px * var(--ui-scale, 1));
   --kit-tab-behind: 18px;
+  /* How far the open one reaches over the window's frame. */
+  --kit-tab-over: 5px;
   background: none;
   box-shadow: none;
 }
@@ -192,24 +194,26 @@
     0 12px 32px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
   pointer-events: none;
 }
+/* The row itself takes no layer, so that each tab takes its own. */
 .overlay-theme .kit-tabs {
   position: absolute;
   bottom: calc(100% - var(--kit-tab-behind));
-  left: 14px;
-  right: 14px;
-  z-index: -3;
+  left: 5px;
+  right: 5px;
   align-items: flex-end;
-  gap: 3px;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 5px);
+  gap: 0;
+  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 18px);
   box-shadow: none;
 }
 .overlay-theme .kit-tab {
-  --kit-tab-stone: 5px;
-  --kit-shade: 62%;
+  --kit-tab-face: var(--kit-tab-inactive);
+  --kit-shade: 45%;
   position: relative;
+  z-index: -3;
+  flex: 1 0 auto;
   box-sizing: border-box;
   height: calc(var(--kit-tab-height) + var(--kit-tab-behind));
-  padding: 0 7px var(--kit-tab-behind);
+  padding: 0 calc(3px * var(--ui-scale, 1)) var(--kit-tab-behind);
   color: var(--pal-obsidian-11);
   background:
     linear-gradient(
@@ -228,29 +232,80 @@
   height: auto;
   box-sizing: border-box;
   background: none;
-  border: calc(var(--kit-tab-stone) * var(--window-art-slice) / var(--window-art-stone)) solid
-    transparent;
-  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 stretch;
-  filter: brightness(0.7);
+  border: 1px solid transparent;
+  border-image:
+    var(--kit-tab-face) var(--kit-tab-inactive-slice) / var(--kit-tab-inactive-width) stretch;
   pointer-events: none;
 }
 .overlay-theme .kit-tab:hover {
-  --kit-shade: 35%;
+  --kit-shade: 10%;
   color: var(--pal-obsidian-12);
 }
-/* The open one stands a little higher, lit, its name in gold. */
+/* The open one stands higher, over the frame: lit from below. */
 .overlay-theme .kit-tab[data-state="active"] {
-  --kit-shade: 0%;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 5px);
+  --kit-tab-face: var(--kit-tab-active);
+  z-index: 2;
+  height: calc(var(--kit-tab-height) + var(--kit-tab-over) + 5px);
+  margin-bottom: calc(var(--kit-tab-behind) - var(--kit-tab-over));
+  padding-bottom: 3px;
   color: var(--pal-gold-5);
+  background:
+    radial-gradient(
+      ellipse 75% 100% at 50% 100%,
+      color-mix(in srgb, var(--pal-gold-4) 62%, transparent),
+      color-mix(in srgb, var(--pal-gold-4) 16%, transparent) 60%,
+      transparent
+    ),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-3);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pal-gold-4) 40%, transparent);
 }
-.overlay-theme .kit-tab:is(:hover, [data-state="active"])::before {
+.overlay-theme .kit-tab[data-state="active"]::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0 -15px;
+  background:
+    var(--kit-tab-stone-top) 50% 0 / var(--kit-tab-stone-top-size) no-repeat,
+    var(--kit-tab-stone) 50% 100% / var(--kit-tab-stone-size) no-repeat;
+  filter: drop-shadow(0 1px 2px var(--pal-obsidian-1));
+  pointer-events: none;
+}
+.kit-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--ui-scale, 1));
+  font-family: var(--font-display);
+  font-size: calc(13px * var(--ui-scale, 1));
+}
+.kit-tab-label::before {
+  content: "";
+  width: calc(17px * var(--ui-scale, 1));
+  height: calc(17px * var(--ui-scale, 1));
+  background: var(--kit-tab-icon) center / contain no-repeat;
+  filter: saturate(0.55) brightness(0.8);
+}
+.kit-tab:is(:hover, [data-state="active"]) .kit-tab-label::before {
   filter: none;
 }
-.overlay-theme .kit-tab[data-state="active"]::before {
-  filter: brightness(1.25);
+.kit-tab-label[data-tab-icon="bags"] {
+  --kit-tab-icon: var(--kit-tab-icon-bags);
+}
+.kit-tab-label[data-tab-icon="infusions"] {
+  --kit-tab-icon: var(--kit-tab-icon-infusions);
+}
+.kit-tab-label[data-tab-icon="forge"] {
+  --kit-tab-icon: var(--kit-tab-icon-forge);
+}
+.kit-tab-label[data-tab-icon="titles"] {
+  --kit-tab-icon: var(--kit-tab-icon-titles);
+}
+.kit-tab-label[data-tab-icon="collection"] {
+  --kit-tab-icon: var(--kit-tab-icon-collection);
 }
 .kit-tabs.kit-tabs .kit-tab[data-state] .rt-BaseTabListTriggerInner {
+  z-index: 1;
+  padding: 0;
+  letter-spacing: 0;
   color: inherit;
   background: none;
 }

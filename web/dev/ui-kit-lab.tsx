@@ -6,7 +6,8 @@
  * force them in the browser's tools (`data-force` names which). Not part of
  * the production build.
  */
-import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/alegreya/wght.css";
+import "@fontsource/marcellus/400.css";
 import { Button, Tabs, Theme } from "@radix-ui/themes";
 import "@radix-ui/themes/styles.css";
 import type { ReactNode } from "react";

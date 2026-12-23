@@ -2,7 +2,15 @@ import { Text } from "@radix-ui/themes";
 import { useState } from "react";
 import { classById } from "../../domain/classes";
 import { listed } from "../../domain/collection";
-import { type Hand, handName, rarityName, weaponKey, type Inventory } from "../../domain/rewards";
+import {
+  type Hand,
+  handName,
+  itemMatches,
+  rarityName,
+  weaponKey,
+  type Inventory,
+} from "../../domain/rewards";
+import { matches } from "../../domain/search";
 import { classChoice } from "../../state/class-choice";
 import { forgeState, wearGlow } from "../../state/inventory";
 import { engine } from "../../state/session";
@@ -12,7 +20,7 @@ import { ItemIcon } from "./ItemIcon";
 /** The Infusions tab (ADR 0150; "weapon glows" in code and data): a weapon
  * of the class being played, and one list of every infusion to choose what
  * it wears, the owned ones first. One infusion may be worn on many weapons. */
-export function Infusions({ read }: { read: Inventory }) {
+export function Infusions({ read, query }: { read: Inventory; query: string }) {
   const playing = useStore(engine, (s) => s?.playerClass);
   const chosen = useStore(classChoice, (c) => c);
   const state = useStore(forgeState, (s) => s);
@@ -23,6 +31,7 @@ export function Infusions({ read }: { read: Inventory }) {
   const hand = hands.includes(picked) ? picked : hands[0];
   const weapon = row && hand ? weaponKey(row.id, hand) : null;
   const worn = (weapon && read.glows[weapon]) || null;
+  const all = listed(read.items, "weapon_glow").filter((glow) => itemMatches(query, glow));
   const price = new Map(read.forge.map((item) => [item.id, item.materials]));
   return (
     <section className="infusions" aria-label="Infusions">
@@ -47,8 +56,13 @@ export function Infusions({ read }: { read: Inventory }) {
       <p className="inventory-status" role="status" aria-live="polite">
         {state.busy === null ? (state.error ?? "") : ""}
       </p>
+      {all.length === 0 && (
+        <p className="search-nothing" role="status">
+          No infusion matches “{query.trim()}”.
+        </p>
+      )}
       <ul className="choice-list" aria-label="All infusions">
-        <li>
+        <li hidden={!matches(query, "None")}>
           <button
             type="button"
             className="choice-row kit-button kit-choice"
@@ -63,7 +77,7 @@ export function Infusions({ read }: { read: Inventory }) {
             </span>
           </button>
         </li>
-        {listed(read.items, "weapon_glow").map((glow) => {
+        {all.map((glow) => {
           const materials = price.get(glow.id);
           return (
             <li key={glow.id}>

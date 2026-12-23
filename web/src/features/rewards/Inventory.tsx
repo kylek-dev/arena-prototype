@@ -1,5 +1,5 @@
 import { Tabs, Text } from "@radix-ui/themes";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { shownName } from "../../domain/account";
 import { levelShare, levelText, type Inventory as InventoryRead } from "../../domain/rewards";
 import { LOADING_ACCOUNT } from "../../runtime/account";
@@ -7,6 +7,7 @@ import { accountService } from "../../state/account";
 import { inventory, loadInventory } from "../../state/inventory";
 import { createStore, useStore } from "../../state/store";
 import { inventoryTab, type InventoryTab } from "../../state/windows";
+import { SearchField } from "../../ui/SearchField";
 import { Hint } from "../../ui/Tooltip";
 import "./rewards.css";
 import { Bags } from "./Bags";
@@ -75,6 +76,8 @@ export function InventorySummary({ read }: { read: InventoryRead }) {
  * under every tab. Nothing here changes a match. */
 export function Inventory() {
   const state = useStore(inventory, (i) => i);
+  // A search belongs to its tab: another one opens with everything shown.
+  const [asked, setAsked] = useState({ tab: "", query: "" });
   const tab = useStore(inventoryTab, (t) => t);
   const account = useStore(accountService, (a) => a);
   const me = useStore(account?.state ?? NO_ACCOUNT, (s) => s.me);
@@ -94,6 +97,8 @@ export function Inventory() {
         Loading your inventory.
       </Text>
     );
+  const query = asked.tab === tab ? asked.query : "";
+  const label = INVENTORY_TABS.find((entry) => entry.id === tab)!.label.toLowerCase();
   return (
     <div className="inventory">
       <Tabs.Root
@@ -106,22 +111,30 @@ export function Inventory() {
             // The tooltip sits inside the trigger, as in the Play window.
             <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
               <Hint text={entry.hint} className="kit-tooltip">
-                <span>{entry.label}</span>
+                <span className="kit-tab-label" data-tab-icon={entry.id}>
+                  {entry.label}
+                </span>
               </Hint>
             </Tabs.Trigger>
           ))}
         </Tabs.List>
+        <SearchField
+          className="inventory-search"
+          label={`Search ${label}`}
+          value={query}
+          onChange={(value) => setAsked({ tab, query: value })}
+        />
         <Tabs.Content value={tab} className="play-tab-panel inventory-tab-panel kit-above-divider">
           {tab === "bags" ? (
-            <Bags read={read} account={me?.account ?? ""} />
+            <Bags read={read} account={me?.account ?? ""} query={query} />
           ) : tab === "infusions" ? (
-            <Infusions read={read} />
+            <Infusions read={read} query={query} />
           ) : tab === "forge" ? (
-            <Forge read={read} />
+            <Forge read={read} query={query} />
           ) : tab === "titles" ? (
-            <Titles read={read} name={shownName(me) ?? "Your name"} />
+            <Titles read={read} name={shownName(me) ?? "Your name"} query={query} />
           ) : (
-            <Collection read={read} />
+            <Collection read={read} query={query} />
           )}
         </Tabs.Content>
       </Tabs.Root>

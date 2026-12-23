@@ -86,6 +86,15 @@ function targetAt(x: number, y: number) {
   return document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-spell-drop-slot], canvas");
 }
 
+/** How wide the carried icon is: as the slot it is over, else the one it
+ * came from, else any on the bars, whatever scale those are drawn at. */
+function slotSize(over: HTMLElement | null | undefined, source: HTMLElement): number | null {
+  const slot = [over, source, document.querySelector<HTMLElement>("[data-spell-drop-slot]")].find(
+    (element) => element?.dataset.spellDropSlot,
+  );
+  return slot?.getBoundingClientRect().width || null;
+}
+
 export function installSpellDragging(canvas: HTMLCanvasElement) {
   const controller = new AbortController();
   const options = { signal: controller.signal, capture: true };
@@ -113,6 +122,7 @@ export function installSpellDragging(canvas: HTMLCanvasElement) {
         y: event.clientY,
         target: target?.dataset.spellDropSlot ?? null,
         ability: press.assignment.ability,
+        size: slotSize(target, press.source),
       });
     },
     options,

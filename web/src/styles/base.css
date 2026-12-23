@@ -1,22 +1,30 @@
 :root {
   color-scheme: dark;
   /* The game's own fonts, bundled with it (app/main.tsx), so text is the
-     same on every system and browser: Inter for all text, JetBrains Mono
-     for codes and identifiers. The generic family is only a fallback while
+     same on every system and browser: Alegreya for all text, Marcellus for
+     titles, JetBrains Mono for codes and identifiers (ADR 0185). The generic family is only a fallback while
      they load. */
-  --font-sans: "Inter Variable", sans-serif;
-  --font-display: var(--font-sans);
+  --font-text: "Alegreya Variable", serif;
+  --font-display: "Marcellus", serif;
   --font-mono: "JetBrains Mono Variable", monospace;
-  font-family: var(--font-sans);
+  font-family: var(--font-text);
+  /* Alegreya's small letters are low for its size: every font is drawn so
+     that its small letters are half the size named, whatever font it is. */
+  font-size-adjust: 0.5;
+  /* Its numerals would hang below the line. This property, unlike
+     font-variant-numeric, adds to the tabular ones asked for elsewhere. */
+  font-feature-settings: "lnum";
+  /* And its spaces are narrow. */
+  word-spacing: 0.07em;
 }
 /* Radix Themes' windows and controls take the same fonts, not their own
    system stacks. */
 .radix-themes {
-  --default-font-family: var(--font-sans);
-  --heading-font-family: var(--font-sans);
-  --strong-font-family: var(--font-sans);
-  --em-font-family: var(--font-sans);
-  --quote-font-family: var(--font-sans);
+  --default-font-family: var(--font-text);
+  --heading-font-family: var(--font-display);
+  --strong-font-family: var(--font-text);
+  --em-font-family: var(--font-text);
+  --quote-font-family: var(--font-text);
   --code-font-family: var(--font-mono);
 }
 :root {
@@ -57,6 +65,7 @@ input,
 select,
 textarea {
   font: inherit;
+  word-spacing: inherit;
 }
 
 .overlay-theme {

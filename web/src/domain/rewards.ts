@@ -3,6 +3,8 @@
 // /api/inventory`), and how the interface words them. Pure, so it is unit
 // tested without a server.
 
+import { matches } from "./search";
+
 export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export const RARITIES: readonly Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
 const RARITY_NAMES: Record<Rarity, string> = {
@@ -374,6 +376,9 @@ export const rarityName = (rarity: Rarity) => RARITY_NAMES[rarity];
 export const kindName = (kind: ItemKind) => KINDS[kind].name;
 /** A line about the kind, for an item's tooltip. */
 export const kindAbout = (kind: ItemKind) => KINDS[kind].about;
+/** Whether a search for `query` finds `item`: by name, rarity or kind. */
+export const itemMatches = (query: string, item: Item) =>
+  matches(query, item.name, rarityName(item.rarity), kindName(item.kind), item.spell);
 /** Whether items of `kind` are objects carried in the bags (ADR 0153). */
 export const isPhysical = (kind: ItemKind) => KINDS[kind].physical;
 /** The owned titles, by name. */

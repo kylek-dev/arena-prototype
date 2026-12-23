@@ -153,6 +153,10 @@
 .inventory-message {
   padding: 12px 14px;
 }
+.inventory-search {
+  flex: none;
+  margin: 6px 14px 10px;
+}
 .inventory-tab-panel {
   padding-top: 4px;
   /* Eight bag slots fit beside the scrollbar. */
@@ -332,6 +336,10 @@
 .bag-slot:hover:not(.empty) {
   --kit-ring: var(--rarity);
   filter: brightness(1.12);
+}
+/* Not what is searched for. */
+.bag-slot.unmatched {
+  opacity: 0.28;
 }
 .bag-slot.lifted {
   opacity: 0.4;

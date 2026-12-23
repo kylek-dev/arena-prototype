@@ -17,6 +17,8 @@ export const heldSlots = createStore<ReadonlySet<string>>(new Set());
 // the one-shot engine reset is queued, regardless of its UI/key entry point.
 export const inputReset = createStore(0);
 export const spellDragPreview = createStore<{
+  /** How wide the action slots are on screen, in CSS pixels, if any shows. */
+  size: number | null;
   x: number;
   y: number;
   target: string | null;

@@ -1,7 +1,14 @@
 import { Text } from "@radix-ui/themes";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { BAG_COLUMNS, physicalItems } from "../../domain/bags";
-import { kindAbout, kindName, rarityName, type Inventory, type Item } from "../../domain/rewards";
+import {
+  itemMatches,
+  kindAbout,
+  kindName,
+  rarityName,
+  type Inventory,
+  type Item,
+} from "../../domain/rewards";
 import { bagLayouts, bagSlotsFor, keepBagSlots, moveBagItem } from "../../state/bags";
 import { useStore } from "../../state/store";
 import { Hint, TooltipCard } from "../../ui/Tooltip";
@@ -25,8 +32,17 @@ function slotAt(x: number, y: number): number | null {
  * arranged like the action bars. Drag an item to another slot to move it,
  * onto an item to swap them; or from the keyboard, Enter picks an item up,
  * the arrow keys choose a slot, Enter puts it there and Escape puts it
- * back. The arrangement is kept per account in this browser. */
-export function Bags({ read, account }: { read: Inventory; account: string }) {
+ * back. The arrangement is kept per account in this browser. A search dims
+ * what it does not find, so nothing leaves its place. */
+export function Bags({
+  read,
+  account,
+  query,
+}: {
+  read: Inventory;
+  account: string;
+  query: string;
+}) {
   useStore(bagLayouts, (layouts) => layouts[account]);
   const items = useMemo(() => physicalItems(read.items), [read.items]);
   const slots = bagSlotsFor(account, items);
@@ -160,6 +176,11 @@ export function Bags({ read, account }: { read: Inventory; account: string }) {
           {used} / {slots.length}
         </Text>
       </div>
+      {query.trim() && !items.some((item) => itemMatches(query, item)) && (
+        <p className="search-nothing" role="status">
+          Nothing in your bags matches “{query.trim()}”.
+        </p>
+      )}
       <div
         className="bag-grid kit-well"
         role="group"
@@ -178,6 +199,7 @@ export function Bags({ read, account }: { read: Inventory; account: string }) {
               className={[
                 "bag-slot kit-slot",
                 item ? `rarity-${item.rarity}` : "empty",
+                item && !itemMatches(query, item) ? "unmatched" : "",
                 held === index || drag?.from === index ? "lifted" : "",
                 over === index && drag && drag.from !== index ? "drop-target" : "",
                 held !== null && held !== index && focused === index ? "drop-target" : "",

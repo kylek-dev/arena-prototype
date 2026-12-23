@@ -22,6 +22,10 @@
   flex: none;
   margin: 4px 14px;
 }
+.spellbook-search {
+  flex: none;
+  margin: 6px 14px 4px;
+}
 .spellbook-spread {
   position: relative;
   flex: 1 1 0;
