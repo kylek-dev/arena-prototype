@@ -499,12 +499,16 @@ CSS 9-slice border (`web/src/styles/window-art.css` gives its slices).
 - **Master** (1024² on opaque black, in the gitignored `assets/ui/source/`),
   SHA-256: `window-frame.png`
   `ea8f54551af6e9b6dc43dc476095b7e8bd7131141312247726e5319e330d5ea8`.
-- **Prepared** by `scripts/prepare_ui_art.py`: the black ground and centre
-  made transparent, cropped, corner slices kept whole. Since 2026-12-23
-  (ADR 0185) the four painted edges are evened in brightness and joined into
-  one long repeating run per side, the stone is toned to a neutral obsidian
-  and the corners' stone matched to it. 980 px square, WebP quality 96 with
-  lossless alpha. The gold is as generated. The master is unchanged.
+- **Replaced on 2026-12-23** by the user's second frame, of smooth polished
+  stone with the same gold corners (supplied as a transparent 2048² PNG;
+  tool, model and plan not recorded). Master, SHA-256:
+  `window-frame-clean.png`
+  `42b20e119e8b1e1fa411a84e58d804f9b69f39e1d8863dbc1c103f1308eb1779`.
+  The first master is kept but no longer used.
+- **Prepared** by `scripts/prepare_ui_art.py`: cropped, the band made solid,
+  the stone's slow light and dark along the frame evened and its hue set to
+  the interface's obsidian, 360 px square, WebP quality 96 with lossless
+  alpha. The gold is as supplied. Its edges are stretched, not repeated.
 - **Status:** in use for review; not yet accepted in the browser.
 
 ## Interface stone kit (2026-12-23)

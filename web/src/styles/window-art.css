@@ -3,8 +3,8 @@
 /* The window frame's 9-slice, in the prepared image's pixels. Its
    corner slices (ornaments included) and its stone band's thickness,
    then: a frame drawn with stone T px thick uses border widths of
-   slice / stone x T. Its edges repeat without a join. */
+   slice / stone x T. Its smooth edges stretch, so nothing repeats. */
 :root {
-  --window-art-slice: 65;
-  --window-art-stone: 24.3;
+  --window-art-slice: 68;
+  --window-art-stone: 25.0;
 }

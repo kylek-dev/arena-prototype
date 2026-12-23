@@ -32,8 +32,8 @@ cropped to itself. Then:
 - The window frame is a 9-slice border too, its middle cleared and its
   corner slices big enough to keep the gold corner ornaments whole
   (``web/src/styles/window-art.css``); windows and dialogs wear it. Its
-  edges are made from all four painted ones, evened and joined, so they
-  repeat without a visible step.
+  master has its own transparency and smooth edges, which are evened in
+  brightness and stretched, so no window shows a repeat.
 
 Name one or more parts to prepare only those, e.g.
 ``prepare_ui_art.py window_frame``.
@@ -328,23 +328,23 @@ def cast_bar():
 
 
 WINDOW_FRAME = {
-    "master": "window-frame.png",
+    # The user's art of 2026-12-23: smooth polished stone, its middle already
+    # transparent.
+    "master": "window-frame-clean.png",
     # A 9-slice border: its gold corner ornaments reach `corner` master px in
-    # from the frame's outer edge, its stone band is `stone` px thick, and
-    # its middle (pure black in the master) is cleared.
-    "corner": 176,
-    "stone": 66,
-    "centre": (512, 512),
+    # from the frame's outer edge; `depth` is the whole band with both gold
+    # lines, and `stone` is what its thickness on screen counts as.
+    "corner": 385,
+    "depth": 138,
+    "stone": 142,
+    # The stone's brightness, and how much of the painted slow light and dark
+    # along the frame stays: enough to look lit, too little for a side to
+    # begin bright and end dark.
+    "light": 38,
+    "keep": 0.25,
+    "reach": 110,
     # Its stone is drawn about 11 CSS px thick: twice that for sharp screens.
-    # The width the master's own frame would have; the prepared one is
-    # larger, by its longer edges.
     "width": 360,
-    # How far in from the outside an edge is taken (a little past the stone
-    # band and its inner gold), and how far edge pieces fade into each other.
-    "depth": 70,
-    "overlap": 48,
-    # The stone's mean brightness: top (lit from above), right, bottom, left.
-    "light": (42, 38, 38, 38),
 }
 
 
@@ -352,130 +352,47 @@ WINDOW_FRAME = {
 STONE_TINT = np.array([0.965, 0.975, 1.06])
 
 
-def side_strips(art, corner, depth):
-    """The frame's four edges between its corners, each as (depth from the
-    outside, along the edge, channel): top, right, bottom, left."""
-    h, w = art.shape[:2]
-    along = art[:, corner : w - corner]
-    down = art[corner : h - corner].transpose(1, 0, 2)
-    return [along[:depth], down[::-1][:depth], along[::-1][:depth], down[:depth]]
-
-
-def even_strip(strip):
-    """A strip as detail: each depth's pixels against that depth's own mean
-    colour, with the slow drift along the edge taken out and the hardest
-    chips held back. Returns (detail, mean colours)."""
-    mean = strip.mean(axis=1, keepdims=True)
-    light = strip.mean(axis=2)
-    stone = light[14:54].mean(axis=0)
-    reach = 45
-    padded = np.pad(stone, reach, mode="reflect")
+def blur(field, reach):
+    """A soft two-way blur, `reach` px to each side."""
     kernel = np.hanning(2 * reach + 1)
-    drift = np.convolve(padded, kernel / kernel.sum(), mode="valid") / stone.mean()
-    detail = light / np.maximum(light.mean(axis=1, keepdims=True), 1) / drift
-    detail = 1 + 0.7 * np.tanh((detail - 1) / 0.7)
-    return detail / detail.mean(axis=1, keepdims=True), mean
-
-
-def join(parts, overlap):
-    """Strips of detail one after another, each fading into the next and the
-    last into the first, so the whole repeats without a join."""
-    total = sum(p.shape[1] - overlap for p in parts)
-    out = np.zeros((parts[0].shape[0], total))
-    ramp = np.linspace(0, 1, overlap)
-    at = 0
-    for part in parts:
-        weight = np.ones(part.shape[1])
-        weight[:overlap] = ramp
-        weight[-overlap:] = 1 - ramp
-        columns = (at + np.arange(part.shape[1])) % total
-        np.add.at(out, (slice(None), columns), part * weight)
-        at += part.shape[1] - overlap
-    return out
+    kernel /= kernel.sum()
+    for axis in (0, 1):
+        field = np.apply_along_axis(lambda v: np.convolve(v, kernel, mode="same"), axis, field)
+    return field
 
 
 def window_frame():
     spec = WINDOW_FRAME
-    color, lum, alpha = cut_out(spec["master"])
-    alpha[flood(lum, [spec["centre"]], BACKGROUND)] = 0.0
-    x0, y0, x1, y1 = bbox(alpha > 0)
+    art = np.asarray(Image.open(SOURCE / spec["master"]).convert("RGBA")).astype(float)
+    color, alpha = art[..., :3], art[..., 3] / 255
+    x0, y0, x1, y1 = bbox(alpha > 0.5)
     color, alpha = color[y0:y1, x0:x1], alpha[y0:y1, x0:x1]
     h, w = alpha.shape
-    corner, depth = spec["corner"], spec["depth"]
-    # As painted, each edge gets darker along its length and repeats every
-    # 100 px or so. Each side's new edge is all four painted edges in a row,
-    # in the side's own colours, so a chip comes back only after a long way.
-    evened = [even_strip(s) for s in side_strips(color, corner, depth)]
-    opacity = [
-        s.mean(axis=1, keepdims=True) for s in side_strips(alpha[..., None], corner, depth)
-    ]
-    sides, grounds = [], []
-    for side, (_, mean) in enumerate(evened):
-        parts = [evened[(side + k) % 4][0] for k in range(4)]
-        # Every other one mirrored, so neighbouring sides read differently.
-        parts = [p[:, ::-1] if (side + k) % 2 else p for k, p in enumerate(parts)]
-        run = join(parts, spec["overlap"])
-        level = spec["light"][side] / mean[14:54].mean()
-        gain = np.ones((depth, 1, 1))
-        gain[10:57] = level
-        paint = mean.copy()
-        paint[10:57] = paint[10:57].mean(axis=2, keepdims=True) * STONE_TINT
-        grounds.append(paint * gain)
-        sides.append(np.clip(run[..., None] * paint * gain, 0, 255))
-    length = sides[0].shape[1]
-    size = 2 * corner + length
-    out = np.zeros((size, size, 3))
-    clear = np.zeros((size, size))
-    # The corners, their stone brought to the brightness of the edges it
-    # meets; the gold as painted.
+    ys, xs = np.mgrid[0:h, 0:w]
+    inward = np.minimum(np.minimum(xs, w - 1 - xs), np.minimum(ys, h - 1 - ys))
+    # The band itself is solid; the cut-out left it a little see-through.
+    alpha = np.where(inward < spec["depth"] - 6, 1.0, alpha)
+    # Stone, not gold: what is evened. On a quarter of the pixels, since the
+    # drift it takes out is slow.
     gold = np.clip((color[..., 0] - color[..., 2] - 6) / 16, 0, 1)
-    ys, xs = np.mgrid[0:corner, 0:corner]
-    share = np.clip((xs - ys) / corner + 0.5, 0, 1)
-    # Stone beside the slice line, just inside each corner: what the edge meets.
-    near = 28
-    strips = side_strips(color, corner - near, depth)
-    masks = side_strips(1 - gold[..., None], corner - near, depth)
-    for bottom in (0, 1):
-        for right in (0, 1):
-            flip = (slice(None, None, -1 if bottom else 1), slice(None, None, -1 if right else 1))
-            level = []
-            for side, end in ((2 if bottom else 0, right), (1 if right else 3, bottom)):
-                span = slice(-near, None) if end else slice(0, near)
-                stone, weight = strips[side][14:54, span], masks[side][14:54, span]
-                here = (stone.mean(axis=2) * weight[..., 0]).sum() / weight.sum()
-                level.append(spec["light"][side] / here)
-            gain = level[0] ** share * level[1] ** (1 - share)
-            part = color[flip][:corner, :corner]
-            keep = gold[flip][:corner, :corner]
-            stone = part.mean(axis=2, keepdims=True) * STONE_TINT * gain[..., None]
-            keep = keep[..., None]
-            out[flip][:corner, :corner] = np.clip(part * keep + stone * (1 - keep), 0, 255)
-            clear[flip][:corner, :corner] = alpha[flip][:corner, :corner]
-    span = slice(corner, corner + length)
-    top, right, bottom, left = sides
-    out[:depth, span], clear[:depth, span] = top, opacity[0][..., 0]
-    out[::-1][:depth, span], clear[::-1][:depth, span] = bottom, opacity[2][..., 0]
-    out[span, :depth], clear[span, :depth] = left.transpose(1, 0, 2), opacity[3][..., 0].T
-    out[:, ::-1][span, :depth] = right.transpose(1, 0, 2)
-    clear[:, ::-1][span, :depth] = opacity[1][..., 0].T
+    stone = (1 - gold) * (inward > 24) * (inward < 112)
+    light = color.mean(axis=2)
+    few = (slice(None, None, 4), slice(None, None, 4))
+    weight = blur(stone[few], spec["reach"] // 4)
+    drift = blur((light * stone)[few], spec["reach"] // 4) / np.maximum(weight, 1e-6)
+    drift = np.where(weight > 1e-3, drift, spec["light"])
+    drift = Image.fromarray(drift.astype(np.float32)).resize((w, h), Image.BILINEAR)
+    gain = (spec["light"] / np.maximum(np.asarray(drift), 1)) ** (1 - spec["keep"])
+    # The hue settles on the interface's obsidian; the gold stays as painted.
+    even = light[..., None] * STONE_TINT * gain[..., None]
+    color = np.clip(color * gold[..., None] + even * (1 - gold[..., None]), 0, 255)
+    save(color, alpha, (0, 0, w, h), spec["width"], OUT / "window-frame.webp", quality=96)
     scale = spec["width"] / w
-    # Beside the slice line the corners' stone settles into the edge's own
-    # colours from outside to inside, so no line shows where they meet.
-    ramp = np.linspace(0, 1, 60)[None, :, None] ** 0.7
-    for strip, ground in zip(side_strips(out, 0, depth), grounds, strict=True):
-        for line in (strip, strip[:, ::-1]):
-            stone = line[10:57, corner - 60 : corner]
-            is_gold = np.clip((stone[..., :1] - stone[..., 2:] - 6) / 16, 0, 1)
-            into = ramp * (1 - is_gold)
-            stone[...] = stone * (1 - into) + ground[10:57] * into
-    # Finer than the rest: near black, a coarser one turns the stone brown.
-    whole = (0, 0, size, size)
-    save(out, clear, whole, round(size * scale), OUT / "window-frame.webp", quality=96)
     lines = [
         "/* The window frame's 9-slice, in the prepared image's pixels. Its",
         "   corner slices (ornaments included) and its stone band's thickness,",
         "   then: a frame drawn with stone T px thick uses border widths of",
-        "   slice / stone x T. Its edges repeat without a join. */",
+        "   slice / stone x T. Its smooth edges stretch, so nothing repeats. */",
         ":root {",
         f"  --window-art-slice: {round(spec['corner'] * scale)};",
         f"  --window-art-stone: {spec['stone'] * scale:.1f};",
