@@ -9,7 +9,9 @@
 //!
 //! The weapon itself is never touched. Each mesh of its glowing part gets
 //! two twins, children drawing a copy of that mesh in a [`GlowMaterial`]
-//! (`weapon_glow.wesl`): the shell over the steel and the halo round it.
+//! (`weapon_glow.wesl`): the shell, which lights the steel's edges and
+//! leaves the metal between them clear, and the halo beside those edges
+//! (ADR 0180; a glow with none has one twin).
 //! The copy is made once per model; its vertices carry where on the part
 //! they are, measured along the part's own longest extent, so one material
 //! fits every weapon. While the tip moves fast enough, its trail is drawn
@@ -100,6 +102,7 @@ pub(crate) struct GlowUniform {
     mode: Vec4,
     more: Vec4,
     accent: Vec4,
+    outer: Vec4,
 }
 
 impl GlowUniform {
@@ -116,8 +119,9 @@ impl GlowUniform {
                 glow.pattern_scale,
                 glow.pattern_speed,
             ),
-            more: Vec4::new(glow.dark, glow.surge, glow.drift, 0.0),
+            more: Vec4::new(glow.dark, glow.surge, glow.drift, glow.licks),
             accent: accent.extend(0.0),
+            outer: glow.outer.extend(glow.veil),
         }
     }
 }
@@ -425,7 +429,8 @@ pub(crate) fn dress(
                     handle
                 }
             };
-            for material in [&shell, &halo] {
+            let halo = (look.halo > 0.0).then_some(&halo);
+            for material in std::iter::once(&shell).chain(halo) {
                 let twin = commands
                     .spawn((
                         Name::new("Glow twin"),
@@ -520,18 +525,25 @@ impl Part {
     /// takes it into the weapon's space. `None` for no meshes, or none with
     /// positions.
     pub(crate) fn measure<'a>(meshes: impl IntoIterator<Item = (&'a Mesh, Mat4)>) -> Option<Self> {
-        let points: Vec<Vec3> = meshes
-            .into_iter()
-            .filter_map(|(mesh, to_weapon)| {
-                let positions = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
-                Some(
-                    positions
-                        .iter()
-                        .map(move |p| to_weapon.transform_point3(Vec3::from(*p))),
-                )
-            })
-            .flatten()
-            .collect();
+        let mut points: Vec<Vec3> = Vec::new();
+        let mut lines: Vec<(Vec3, Vec3)> = Vec::new();
+        for (mesh, to_weapon) in meshes {
+            let Some(positions) = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .and_then(|positions| positions.as_float3())
+            else {
+                continue;
+            };
+            let place = |k: usize| to_weapon.transform_point3(Vec3::from(positions[k]));
+            points.extend((0..positions.len()).map(place));
+            let corners: Vec<usize> = match mesh.indices() {
+                Some(indices) => indices.iter().collect(),
+                None => (0..positions.len()).collect(),
+            };
+            for &[a, b, c] in corners.as_chunks::<3>().0 {
+                lines.extend([(a, b), (b, c), (c, a)].map(|(a, b)| (place(a), place(b))));
+            }
+        }
         let (low, high) = points.iter().fold(
             (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
             |(low, high), p| (low.min(*p), high.max(*p)),
@@ -571,10 +583,16 @@ impl Part {
             tip,
             widths: [(f32::INFINITY, f32::NEG_INFINITY); BANDS],
         };
-        for &p in &points {
-            let (low, high) = &mut part.widths[part.band(p)];
-            *low = low.min(p[wide]);
-            *high = high.max(p[wide]);
+        // Along every edge of every face, not only at its corners: a long
+        // face with no corner in a band is as wide there all the same.
+        for (a, b) in lines {
+            let steps = ((part.along(b) - part.along(a)).abs() * BANDS as f32 * 4.0).ceil();
+            for k in 0..=steps as usize {
+                let p = a.lerp(b, k as f32 / steps.max(1.0));
+                let (low, high) = &mut part.widths[part.band(p)];
+                *low = low.min(p[wide]);
+                *high = high.max(p[wide]);
+            }
         }
         Some(part)
     }
@@ -601,7 +619,7 @@ impl Part {
     /// Where `p` is across it: -1 on one edge, 0 in the middle, 1 on the
     /// other.
     fn side(&self, p: Vec3) -> f32 {
-        let (low, high) = self.widths[self.band(p)];
+        let (low, high) = self.width_at(self.along(p)).unwrap_or_default();
         if high > low {
             ((p[self.wide] - (low + high) * 0.5) / ((high - low) * 0.5)).clamp(-1.0, 1.0)
         } else {
@@ -1183,6 +1201,31 @@ mod tests {
         assert_eq!(out, Vec3::NEG_Z);
     }
 
+    /// A tapering blade of two long faces, with corners only at its ends:
+    /// how near the edge a point is must follow the taper between them.
+    #[test]
+    fn a_long_faces_edge_is_known_between_its_corners() {
+        let mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(
+            Mesh::ATTRIBUTE_POSITION,
+            vec![
+                [0.0, 0.1, -0.04],
+                [0.0, 0.1, 0.04],
+                [0.0, 0.5, 0.02],
+                [0.0, 0.5, -0.02],
+            ],
+        )
+        .with_inserted_indices(Indices::U32(vec![0, 1, 2, 0, 2, 3]));
+        let part = Part::measure([(&mesh, Mat4::IDENTITY)]).unwrap();
+        // Halfway up it is 3 cm to either side.
+        assert!((part.side(Vec3::new(0.0, 0.3, 0.03)) - 1.0).abs() < 0.05);
+        assert!((part.side(Vec3::new(0.0, 0.3, -0.015)) + 0.5).abs() < 0.05);
+        assert!(part.side(Vec3::new(0.0, 0.3, 0.0)).abs() < 0.05);
+    }
+
     #[test]
     fn crystals_stand_on_both_edges_unevenly_and_lean_toward_the_tip() {
         let registry = Registry::embedded();
@@ -1325,6 +1368,8 @@ mod tests {
                 .unwrap()
                 .to_owned()
         };
+        let common = registry.glow_named("glow-whetstone-gleam").unwrap();
+        let glint = glows[usize::from(common)].light.unwrap().brightness;
         // How it moves: its pattern and what it sheds, holds and strikes.
         let mut motions = HashSet::new();
         for glow in glows {
@@ -1355,7 +1400,7 @@ mod tests {
                 );
                 // Brighter than the common one's glint, even the dark ones'.
                 let light = glow.light.unwrap();
-                assert!(light.brightness >= 0.008, "{}", glow.id);
+                assert!(light.brightness > glint, "{}", glow.id);
             }
         }
         // At least ten ways to move.

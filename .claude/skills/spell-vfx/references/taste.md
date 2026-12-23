@@ -16,6 +16,7 @@ From their verdicts on the Riftcaller, December 2026. Quotes are theirs.
 | "i don't think it needs the straight lines at all" | thin guide lines round a mark | leave them out |
 | "no glass edge" | a bright even rim | a torn edge, broken in places |
 | "makes no sound or animation if it doesn't hit anyone" | an instant with no target hit showed nothing | the cast always shows |
+| "glowing ice pops": infusions milky over the blade, swollen, grey wisps over the legs (2026-12-22, [ADR 0180](../../../../docs/decisions/0180-infusions-light-the-edge-not-the-blade.md)) | a sheet of light on the steel, a pushed-out shell, soft alpha smoke that falls | clear metal, light at edges and tip, cut licks, a ramp from white-hot to a deep saturated colour, particles short-lived and close |
 
 Found in our own reviews and kept out since: evenly spaced flames ("birthday candles"), glow sticks, lemon yellow, wine pink, brown, the look of lightning, a buff that reads as a debuff (feet on fire), bright motes over a face, a lasting bubble nobody can see a fighter through.
 

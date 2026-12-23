@@ -17,8 +17,16 @@ use crate::palette;
 
 /// Bounds the file's glow numbers are checked against.
 const MAX_BRIGHTNESS: f32 = 12.0;
-/// A halo stands out at most this far from the steel (m).
-const MAX_HALO_WIDTH: f32 = 0.2;
+/// A halo stands out at most this far from the steel (m): wider, and the
+/// blade loses its shape (ADR 0180).
+const MAX_HALO_WIDTH: f32 = 0.05;
+/// At most this much of the light lies over the metal between the edges: the
+/// steel stays readable on every infusion.
+const MAX_VEIL: f32 = 0.3;
+/// What a blade sheds lives at most this long (s) and falls at most this
+/// far (m), so it stays by the blade and off the legs.
+const MAX_SHED_LIFE: f32 = 0.9;
+const MAX_SHED_FALL: f32 = 0.3;
 const MAX_PULSES: f32 = 8.0;
 const MAX_FLOW: f32 = 10.0;
 const MAX_TRAIL_SPEED: f32 = 50.0;
@@ -45,8 +53,8 @@ const MAX_REACH: f32 = 3.0;
 /// greatsword is richer than a dagger without burying it.
 pub(crate) const REFERENCE_LENGTH: f32 = 0.6;
 
-/// How the light moves over the blade (`weapon_glow.wesl`): each its own
-/// motion, not only its own colour.
+/// What shows on the blade between its lit edges (`weapon_glow.wesl`): thin
+/// shapes over clear steel, each its own motion, not only its own colour.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Pattern {
@@ -55,23 +63,23 @@ pub(crate) enum Pattern {
     Streaks,
     /// Arcs crawling and jumping across the blade, flickering.
     Storm,
-    /// White rime creeping up from the guard over cold light, crystals in it.
+    /// Plates of rime grown in from the edges, deepest at the guard.
     Frost,
-    /// A black core that eats the light, round a bright torn rim.
+    /// A dark that bites in from the edges in torn teeth, lit where it ends.
     Void,
-    /// A dark crust cracked over molten light that pulses in the cracks.
+    /// Molten light pulsing in cracks over the dark steel.
     Molten,
     /// Glyphs scrolling up the middle of the blade.
     Runes,
-    /// A sickly bubbling wet light, dark ooze over it, beads on the edge.
+    /// Runnels creeping in from the edges, beads running along them.
     Venom,
-    /// Flat facets, each its own brightness, bright seams between, glints.
+    /// Clear facets with bright seams, a few catching the light, glints.
     Crystal,
-    /// Pale see-through light, flowing fast, flickering like a flame.
+    /// Licks of ghost fire racing up from the edges, flickering.
     Spectral,
-    /// Even, warm, near-white light, a soft shimmer.
+    /// A lit fuller up the middle, a soft shimmer.
     Radiant,
-    /// Dark smoke rolling over the steel, a dim ember edge.
+    /// Dark smoke torn off the edges, embers winking in it.
     Smoke,
     /// A cold sheen sweeping up the steel now and then.
     Sheen,
@@ -88,26 +96,35 @@ impl Pattern {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct GlowFile {
-    /// `core`: the white-hot cutting edge; `glow`: the light of the blade
-    /// and its halo; `accent`: what trails behind it (its smoke).
+    /// `core`: the white-hot cutting edge; `glow`: the light's own colour;
+    /// `accent`: what trails behind it (its smoke or its deep light).
     pub tint: FxTint,
     /// The blade's light leant toward a second swatch, by 0 to 1: a blend
     /// whose anchors are both swatches (docs/palette.json).
     #[serde(default)]
     pub lean: Option<Lean>,
-    /// Brightness of the light over the blade's faces.
+    /// The deep saturated swatch its light falls away to.
+    pub outer: String,
+    /// Brightness of the light behind the edge and of the pattern.
     pub body: f32,
     /// Brightness of the line along its cutting edge.
     pub edge: f32,
     /// Brightness of its outline, where the eye grazes the steel.
     pub rim: f32,
-    /// Brightness of the soft light round it, and how far that stands
-    /// out from the steel (m): the same on a dagger as on a greatsword,
-    /// whose wider blade makes it larger anyway.
+    /// How much of the outer colour lies over the metal between the edges.
+    #[serde(default = "thin")]
+    pub veil: f32,
+    /// How far the halo is torn into licks with cut edges, 0 (an even
+    /// light) to 1.
+    #[serde(default = "one")]
+    pub licks: f32,
+    /// Brightness of the light beside the edge (0: none is drawn), and how
+    /// far that stands out from the steel (m): the same on a dagger as on
+    /// a greatsword, whose wider blade makes it larger anyway.
     pub halo: f32,
     pub halo_width: f32,
-    /// How much its light also covers what is behind it, 0 to 1, so its
-    /// colour holds over the pale sunlit floor.
+    /// How much its light also covers what is behind it where it shines, 0
+    /// to 1, so its colour holds over the pale sunlit floor.
     #[serde(default)]
     pub cover: f32,
     /// How broken its edge line is, 0 (whole) to 1 (in pieces).
@@ -130,15 +147,15 @@ pub(crate) struct GlowFile {
     pub pattern_scale: f32,
     #[serde(default = "one")]
     pub pattern_speed: f32,
-    /// How far its halo darkens toward the accent instead of shining, 0 to
-    /// 1: smoke round the blade, or a darkness that eats the light.
+    /// How far its halo's licks are darkness in the accent instead of light,
+    /// 0 to 1: smoke off the edge, or a darkness that eats the light.
     #[serde(default)]
     pub dark: f32,
-    /// Brightness of a band of light that runs up the blade now and then.
+    /// Brightness of a band of light that runs up its edges now and then.
     #[serde(default)]
     pub surge: f32,
-    /// Metres a second the halo's smoke drifts: up, or down when negative
-    /// (a cold mist falling).
+    /// How fast the halo's licks run toward the tip, or toward the guard
+    /// when negative: along the blade, never down off it.
     #[serde(default = "rising")]
     pub drift: f32,
     /// The light it throws on the hand, arm and floor.
@@ -164,6 +181,10 @@ const fn one() -> f32 {
 
 const fn rising() -> f32 {
     1.1
+}
+
+const fn thin() -> f32 {
+    0.05
 }
 
 const fn whole() -> f32 {
@@ -274,6 +295,9 @@ pub(crate) struct Glow {
     pub id: String,
     /// Core, glow (leant) and accent.
     pub colors: [Vec3; 3],
+    pub outer: Vec3,
+    pub veil: f32,
+    pub licks: f32,
     pub body: f32,
     pub edge: f32,
     pub rim: f32,
@@ -363,6 +387,23 @@ fn check_list(
     }
 }
 
+/// How far (m) an emitter's particles can fall in their life: thrown down
+/// unless they go up or in to the blade, slowed by their drag.
+fn longest_fall(e: &EmitterFile) -> f32 {
+    let life = e.life[1];
+    let thrown = match e.direction {
+        fx_data::Direction::Up if e.cone <= 90.0 => 0.0,
+        fx_data::Direction::In => 0.0,
+        _ => e.speed[1],
+    };
+    let coasts = if e.drag > 0.0 {
+        (1.0 - (-e.drag * life).exp()) / e.drag
+    } else {
+        life
+    };
+    thrown * coasts + 0.5 * e.gravity.max(0.0) * life * life
+}
+
 /// Checks a span along the blade, 0 to 1 and in order.
 fn check_span(at: &str, from: f32, to: f32, errors: &mut Vec<String>) {
     range(errors, &format!("{at}.from"), from, 0.0, 1.0);
@@ -392,6 +433,7 @@ pub(crate) fn check(
             ("tint.glow", Some(&tint.glow)),
             ("tint.accent", tint.accent.as_ref()),
             ("lean.toward", lean),
+            ("outer", Some(&glow.outer)),
         ] {
             if let Some(swatch) = swatch
                 && palette::by_id(swatch).is_none()
@@ -408,6 +450,8 @@ pub(crate) fn check(
             ("body", glow.body, MAX_BRIGHTNESS),
             ("edge", glow.edge, MAX_BRIGHTNESS),
             ("rim", glow.rim, MAX_BRIGHTNESS),
+            ("veil", glow.veil, MAX_VEIL),
+            ("licks", glow.licks, 1.0),
             ("halo", glow.halo, MAX_BRIGHTNESS),
             ("halo_width", glow.halo_width, MAX_HALO_WIDTH),
             ("cover", glow.cover, 1.0),
@@ -512,6 +556,21 @@ fn check_more(
                 errors.push(format!(
                     "{PATH}: `{at}.emit` `{name}`: what a blade sheds is born on its line \
                      (`shape = \"line\"`, at its origin, in the world)"
+                ));
+            }
+            let Some(e) = emitters.get(name) else {
+                continue;
+            };
+            if e.life[1] > MAX_SHED_LIFE {
+                errors.push(format!(
+                    "{PATH}: `{at}.emit` `{name}`: what a blade sheds lives at most {MAX_SHED_LIFE} s, not {}",
+                    e.life[1]
+                ));
+            }
+            let falls = longest_fall(e);
+            if falls > MAX_SHED_FALL {
+                errors.push(format!(
+                    "{PATH}: `{at}.emit` `{name}`: falls {falls:.2} m; what a blade sheds falls at most {MAX_SHED_FALL} m"
                 ));
             }
         }
@@ -643,6 +702,9 @@ pub(crate) fn resolve(
             Glow {
                 id: id.clone(),
                 colors: [core, glow, accent],
+                outer: linear(&file.outer),
+                veil: file.veil,
+                licks: file.licks,
                 body: file.body,
                 edge: file.edge,
                 rim: file.rim,
