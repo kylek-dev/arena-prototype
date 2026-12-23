@@ -1,6 +1,6 @@
 # ADR 0177: Jumps that push off, land deep and join the run
 
-Date: 2026-12-22. Status: the animation accepted by the user in Blender, figure by figure; pending its look in the game. Changes the animation of [ADR 0175](0175-one-jump.md); the rules are as they were.
+Date: 2026-12-22. Status: the animation accepted by the user in Blender, figure by figure; pending its look in the game. Changes the animation of [ADR 0175](0175-one-jump.md); the rules are as they were. The arms and the stance it starts from were changed by [ADR 0178](0178-even-feet-and-a-slimmer-body.md).
 
 ## Context
 

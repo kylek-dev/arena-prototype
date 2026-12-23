@@ -95,6 +95,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Shoulders that keep their shape (on an installed kit, last) | `shoulders.py human-female` | `assets/characters/kits/*/*.glb` |
 | A face that moves (on an installed kit) | `face.py human-female` | `assets/characters/kits/*/*.glb`, `kit.json` |
 | Scraps under the braid (on an installed kit) | `braid.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Slimmer limbs and softer muscles (on an installed kit, the last of those that change the mesh) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
@@ -125,6 +126,13 @@ newly built kit.
 clean eye whites, eyelids, shapes for look, blink, mouth and brows, and brows
 of strokes. Its source is kept in the art workspace; run it after `mend.py`,
 again whenever the kit is built anew.
+
+`slim.py` draws the female's arms and legs in and softens the muscles in her
+skin's pictures ([ADR 0178](../../docs/decisions/0178-even-feet-and-a-slimmer-body.md)).
+Run it once, after the steps above: `mend.py`, `hips.py` and `shoulders.py`
+know a kit by where its vertices are, so do not run them on a slimmed one.
+Start again from the kit before it (in Git) instead; it refuses a kit that has
+been slimmed.
 
 ### Ear fold
 

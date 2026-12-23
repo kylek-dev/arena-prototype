@@ -19,13 +19,13 @@ LANDING = .80                                               # seconds
 SPEED, GRAVITY = 240, 20                                    # the rules' jump, millimetres and ticks (arena.rs)
 AIR = (2 * SPEED // GRAVITY + 1) / 30                       # seconds in the air
 # Where the arms point, by seconds: outward, up, ahead. None: as she stands. Drawn in as she pushes off, then rising all
-# the while to a W: elbows low, hands out at the shoulders' height. They fall the moment her feet touch, and hang by her
+# the while to a W: elbows low and well bent, hands at the shoulders. They fall the moment her feet touch, and hang by her
 # sides before she begins to stand up; as she bounces they swing a little.
-UPPER = ((0, None), (.075, (.27, -.92, -.28)), (.21, (.58, -.80, .02)), (.36, (.80, -.60, -.06)), (AIR - .03, (.88, -.47, -.05)),
-         (AIR + .09, (.70, -.71, .02)), (AIR + .19, (.42, -.90, -.02)), (AIR + .36, (.36, -.93, -.12)), (AIR + .50, (.34, -.94, .01)),
+UPPER = ((0, None), (.075, (.27, -.92, -.28)), (.21, (.46, -.887, .02)), (.36, (.56, -.828, .0)), (AIR - .03, (.63, -.775, .04)),
+         (AIR + .09, (.52, -.853, .03)), (AIR + .19, (.38, -.92, -.02)), (AIR + .36, (.36, -.93, -.12)), (AIR + .50, (.34, -.94, .01)),
          (AIR + .70, None))
-FORE = ((0, None), (.085, (.14, -.52, .84)), (.21, (.20, -.80, .56)), (.33, (.84, .02, .48)), (.48, (.88, .38, .26)),
-        (AIR - .02, (.83, .54, .16)), (AIR + .10, (.86, -.38, .34)), (AIR + .21, (.40, -.90, .20)), (AIR + .38, (.30, -.95, .12)),
+FORE = ((0, None), (.085, (.14, -.52, .84)), (.21, (.24, -.52, .82)), (.33, (.60, .02, .80)), (.48, (.66, .36, .66)),
+        (AIR - .02, (.64, .60, .48)), (AIR + .10, (.70, -.42, .58)), (AIR + .21, (.40, -.90, .20)), (AIR + .38, (.30, -.95, .12)),
         (AIR + .53, (.20, -.93, .30)), (AIR + .73, None))
 HAND = ((0, 0), (.08, 6), (.17, -24), (.30, -34), (.50, -14), (.72, 10), (AIR, 18), (AIR + .11, 26), (AIR + .25, -16),
         (AIR + .42, 8), (AIR + .58, -5), (AIR + .76, 0))    # degrees the hand is lifted from the forearm's line
@@ -34,10 +34,12 @@ HAND = ((0, 0), (.08, 6), (.17, -24), (.30, -34), (.50, -14), (.72, 10), (AIR, 1
 FRONT = ((0, 0), (.09, 0), (.44, 1), (AIR, 1), (AIR + .20, .16), (AIR + .32, .12), (AIR + .55, 0))   # the last of it keeps a blade off her leg
 ROLLS = .34, .72
 BLADE = np.array([.241, .128, .962])                        # along a held blade in the left hand (weapon_hold.py), mirrored in x
+# Held loosely it sways: degrees outward and ahead, seconds to and fro, and where in that each hand begins (of a turn).
+SWAY = ((8, .58, {'l': .05, 'r': .30}), (7, .74, {'l': .55, 'r': .15}))
 OTHER, LESS = .04, .95                                      # the right arm is later (seconds) and goes less far
 # How far the hips are down after landing, of DIP: deep at once, then she pops up past where she stands and bounces once.
 SPRING = ((0, 0), (.12, 1), (.17, .97), (.39, -.055), (.52, .085), (.65, -.012), (.76, 0))
-SHRUG = 9                                                   # shoulders, degrees
+SHRUG = 2                                                   # shoulders, degrees: more, and raised arms, stretch the chest
 THIGH, KNEE = 14, 68                                        # right leg at its most curled, degrees
 TOES, TOUCH = 34, 14                                        # feet pointed down in the air and as they touch, degrees
 # Before she leaves: the knees bend, then drive her up until they are straight and she is on her toes, and only then do
@@ -137,6 +139,8 @@ def posed(kit, stance, s, holds=None):
         blade = BLADE * [sign, 1, 1]
         fingers = np.array([0, 1, 0]) - blade * blade[1]
         upright = frame([0, 1, 0], [sign, 0, .12]) * frame(blade, fingers).inv()
+        outward, ahead = (np.radians(d * np.sin(2 * np.pi * (s['time'] / every + begins[side]))) for d, every, begins in SWAY)
+        upright = Rotation.from_rotvec([ahead, 0, -sign * outward]) * upright
         # how far that is rolled about the forearm, thumb first forward and then up
         r = (upright * (plain * grip).inv()).as_quat()
         roll = np.degrees(2 * np.arctan2(r[:3] @ way, r[3])) * -sign
