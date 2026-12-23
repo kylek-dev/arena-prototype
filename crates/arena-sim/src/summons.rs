@@ -95,6 +95,9 @@ pub struct Unit {
     pub swing_percent: u32,
     /// The enemy its owner last cast a hostile spell at.
     pub focus: Option<usize>,
+
+    pub summon_cost: u32,
+
 }
 impl Unit {
     /// A fresh unit of `kind` for `owner`, rising at `tick`.
@@ -108,6 +111,7 @@ impl Unit {
             order_until: 0,
             swing_percent: 0,
             focus: None,
+            summon_cost: 0,
         }
     }
 

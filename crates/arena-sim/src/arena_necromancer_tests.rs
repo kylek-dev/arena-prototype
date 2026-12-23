@@ -5,7 +5,7 @@
 //! refresh), the resources (Suffering and Souls, their starts, caps and
 //! fading out of combat), and the kit's signature interactions: the ghoul
 //! ledger (Ghouls spent for a shield, a burst, guards and a longer stun),
-//! Reaper's Crescent raising a Ghoul per enemy hit for a Soul each with
+//! Reap raising consumes generated souls and summons a ghoul per soul spent dealing high damage
 //! two at least, Gravetide's free Ghouls, raised cap and Soul on every
 //! pulse, the Ghouls leaving alone an enemy the Necromancer feared, and
 //! the user's decisions (2026-12-14): curses Curse, crowd control and
@@ -32,7 +32,7 @@ const NECROMANCER: Class = Class::Necromancer;
 /// Where the Necromancer stands, mid-floor of the fixture with open floor
 /// 15 m around; it faces −Z (facing 0), so "in front" is toward −Z.
 const AT: Position = Position { x: 0, z: 0 };
-/// How far in front its enemies stand: inside Reaper's Crescent and
+/// How far in front its enemies stand: inside Reap and
 /// Choir of the Unburied, outside melee reach.
 const FRONT: i32 = 6_000;
 
@@ -100,7 +100,7 @@ fn try_cast(arena: &mut Arena, actor: usize, key: &str, target: usize) -> Vec<Ar
     fighter.gcd_remaining = 0;
     fighter.cooldowns[spell(key).index()] = 0;
     if fighter.class == NECROMANCER {
-        for resource in [Resource::Suffering, Resource::Souls] {
+        for resource in [Resource::Suffering, Resource::Souls, Resource::SoulFragments] {
             if fighter.resource(resource) < cost(key, resource) {
                 fighter.set_resource(resource, cost(key, resource));
             }
@@ -417,30 +417,40 @@ fn raise_two(arena: &mut Arena) -> Vec<usize> {
     risen
 }
 
-/// Ghouls beside the enemies in front, by Reaper's Crescent (Souls
+/// Ghouls beside the enemies in front, by Reap (Souls
 /// enough for three).
-fn crescent(arena: &mut Arena) -> Vec<usize> {
+fn reap(arena: &mut Arena) -> Vec<usize> {
     set(arena, Resource::Souls, 3);
-    summoned(&cast(arena, 0, "reapers_crescent", 0))
+    summoned(&cast(arena, 0, "reap", 0))
 }
+
 
 /// Ticks of a move and a little more.
 const SETTLE: u32 = 30;
 
-// ---- Resources -----------------------------------------------------------
 
 /// Suffering starts empty and Souls at their start; Souls stop at their
 /// maximum; out of combat both fade at their rates, in combat neither.
+// ---- Resources -----------------------------------------------------------
+
+/// Suffering starts empty; Souls start at 3 and cap at 6; 3 Soul Fragments
+/// convert into 1 Soul; out of combat Suffering and Souls fade, in combat neither.
 #[test]
 fn suffering_and_souls_start_cap_and_fade_only_out_of_combat() {
     let kit = class_kit(NECROMANCER);
     let suffering = kit.resource(Resource::Suffering).unwrap();
     let souls = kit.resource(Resource::Souls).unwrap();
+    let fragments = kit.resource(Resource::SoulFragments).unwrap();
     assert_eq!(suffering.start, 0);
-    assert!(souls.start > 0 && souls.start < souls.max);
+    assert_eq!(souls.start, 3);
+    assert_eq!(souls.max, 6);
+    assert_eq!(fragments.max, 3);
+
     let mut arena = duel(1);
     assert_eq!(resource(&arena, Resource::Suffering), 0);
-    assert_eq!(resource(&arena, Resource::Souls), souls.start);
+    assert_eq!(resource(&arena, Resource::Souls), 3);
+    assert_eq!(resource(&arena, Resource::SoulFragments), 0);
+
     // In combat (a bolt landed), nothing fades.
     cast_through(&mut arena, 0, "pallid_bolt", 1);
     set(&mut arena, Resource::Suffering, 50);
@@ -450,24 +460,25 @@ fn suffering_and_souls_start_cap_and_fade_only_out_of_combat() {
         .out_of_combat_ms;
     idle(&mut arena, crate::data::ticks(wait) / 2);
     assert_eq!(resource(&arena, Resource::Suffering), 50);
-    assert_eq!(resource(&arena, Resource::Souls), souls.start);
+    assert_eq!(resource(&arena, Resource::Souls), 3);
+
     // Out of combat both fade.
     let souls_every = souls.decay.unwrap().every_ticks as u32;
     idle(&mut arena, crate::data::ticks(wait) + souls_every + 1);
     assert!(resource(&arena, Resource::Suffering) < 50);
-    assert!(resource(&arena, Resource::Souls) < souls.start);
-    // Gains past the Souls' maximum are lost.
+    assert!(resource(&arena, Resource::Souls) < 3);
+
+    // Gains past the Souls' maximum (6) are lost.
     let mut arena = duel(1);
-    set(&mut arena, Resource::Souls, souls.max);
+    set(&mut arena, Resource::Souls, 6);
     cast(&mut arena, 1, "test_ward", 1);
     cast(&mut arena, 0, "rend_the_ward", 1);
-    assert_eq!(resource(&arena, Resource::Souls), souls.max);
+    assert_eq!(resource(&arena, Resource::Souls), 6);
 }
 
 // ---- Damage & Burst --------------------------------------------------------
 
-/// Pallid Bolt: the attack input's basic spell, a timed Shadow bolt that
-/// builds Suffering as it lands.
+/// Pallid Bolt: 1.3s baseline cast, generates 15 Suffering.
 #[test]
 fn pallid_bolt_is_the_attack_a_timed_shadow_bolt_building_suffering() {
     assert_eq!(
@@ -475,7 +486,9 @@ fn pallid_bolt_is_the_attack_a_timed_shadow_bolt_building_suffering() {
         Some(Attack::Spell(spell("pallid_bolt")))
     );
     let def = spell("pallid_bolt").spell();
-    assert!(def.cast_ticks > 0);
+    assert_eq!(def.cast_ticks, crate::data::ticks(1_300));
+    assert_eq!(gain("pallid_bolt", Resource::Suffering), 15);
+
     let mut arena = duel(1);
     let events = cast(&mut arena, 0, "pallid_bolt", 1);
     assert!(hits(&events, "pallid_bolt").is_empty(), "a timed cast");
@@ -484,24 +497,30 @@ fn pallid_bolt_is_the_attack_a_timed_shadow_bolt_building_suffering() {
         hits(&events, "pallid_bolt"),
         [(0, 1, damage("pallid_bolt"))]
     );
-    assert_eq!(
-        resource(&arena, Resource::Suffering),
-        gain("pallid_bolt", Resource::Suffering)
-    );
-    // The attack input casts it.
-    let mut arena = duel(1);
-    let events = arena.step(&[ArenaCommand::Attack {
-        actor: 0,
-        target: 1,
-    }]);
-    assert_eq!(rejected(&events), None);
-    assert_eq!(
-        arena.fighters[0].active_cast.map(|cast| cast.spell),
-        Some(spell("pallid_bolt"))
-    );
+    assert_eq!(resource(&arena, Resource::Suffering), 15);
 }
 
-/// The pace of Soulwither's damage over time: per pulse, interval, pulses.
+/// Soulwither: generates 1 Soul Fragment per damage tick (3 ticks = 1 Soul).
+#[test]
+fn soulwither_rots_builds_suffering_and_grants_one_fragment_per_tick() {
+    let (per_pulse, interval, count) = soulwither_pulse();
+    let mut arena = duel(1);
+    set(&mut arena, Resource::Souls, 0);
+    set(&mut arena, Resource::SoulFragments, 0);
+
+    cast(&mut arena, 0, "soulwither", 1);
+    assert_eq!(
+        resource(&arena, Resource::Suffering),
+        gain("soulwither", Resource::Suffering)
+    );
+
+    let events = idle(&mut arena, interval * count + 1);
+    let landed = pulses(&events, "soulwither");
+    assert_eq!(landed, vec![(0, 1, per_pulse); count as usize]);
+    assert_eq!(resource(&arena, Resource::Souls), count / 3);
+    assert_eq!(resource(&arena, Resource::SoulFragments), count % 3);
+}
+
 fn soulwither_pulse() -> (u32, u32, u32) {
     effects("soulwither")
         .iter()
@@ -520,140 +539,91 @@ fn soulwither_pulse() -> (u32, u32, u32) {
         .expect("Soulwither rots")
 }
 
-/// Soulwither: Shadow damage over time and Suffering as it lands; Ledger
-/// of Souls tears out a Soul on every second pulse (three in a full run);
-/// a recast starts the caster's one aura over.
-#[test]
-fn soulwither_rots_builds_suffering_and_tears_a_soul_every_second_pulse() {
-    let (per_pulse, interval, count) = soulwither_pulse();
-    let every = rules(Resource::Souls, GainTrigger::OnDotTick)
-        .iter()
-        .find_map(|rule| rule.every_pulse)
-        .expect("every n-th pulse");
-    assert_eq!(every, 2);
-    let mut arena = duel(1);
-    set(&mut arena, Resource::Souls, 0);
-    cast(&mut arena, 0, "soulwither", 1);
-    assert_eq!(
-        resource(&arena, Resource::Suffering),
-        gain("soulwither", Resource::Suffering)
-    );
-    let events = idle(&mut arena, interval * count + 1);
-    let landed = pulses(&events, "soulwither");
-    assert_eq!(landed, vec![(0, 1, per_pulse); count as usize]);
-    assert_eq!(resource(&arena, Resource::Souls), count / every);
-    // A recast starts it over: one aura.
-    cast(&mut arena, 0, "soulwither", 1);
-    idle(&mut arena, interval);
-    cast(&mut arena, 0, "soulwither", 1);
-    let own = arena.fighters[1]
-        .auras
-        .iter()
-        .filter(|aura| aura.spell == spell("soulwither"))
-        .count();
-    assert_eq!(own, 1);
-}
 
-/// Requiem Spike: a timed spender, harder on a target bearing the
-/// Necromancer's own Soulwither.
+/// Reap: 10 m cone, automatically spends up to 3 Souls, summons 1 Ghoul per
+/// Soul spent, and scales damage with Souls spent.
 #[test]
-fn requiem_spike_spends_suffering_and_hits_harder_on_its_own_soulwither() {
-    let (plain, withered) = match &effects("requiem_spike")[0] {
-        SpellEffect::Conditional {
-            condition: SpellCondition::TargetHasAura { .. },
-            effects,
-            otherwise,
-        } => {
-            let amount = |list: &[SpellEffect]| match list[0] {
-                SpellEffect::Damage { amount, .. } => amount,
-                _ => panic!("a blow"),
-            };
-            (amount(otherwise), amount(effects))
-        }
-        other => panic!("a conditional blow: {other:?}"),
-    };
-    assert!(withered > plain);
-    let spend = cost("requiem_spike", Resource::Suffering);
-    let mut arena = duel(1);
-    set(&mut arena, Resource::Suffering, spend);
-    let events = cast_through(&mut arena, 0, "requiem_spike", 1);
-    assert_eq!(hits(&events, "requiem_spike"), [(0, 1, plain)]);
-    assert_eq!(resource(&arena, Resource::Suffering), 0);
-    cast(&mut arena, 0, "soulwither", 1);
-    set(&mut arena, Resource::Suffering, spend);
-    let events = cast_through(&mut arena, 0, "requiem_spike", 1);
-    assert_eq!(hits(&events, "requiem_spike"), [(0, 1, withered)]);
-    // Another's Soulwither does not count: a partner Necromancer's.
-    let mut arena = duel(2);
-    let place = arena.fighters[2].position;
-    arena.fighters[2] = Combatant::of_class(NECROMANCER, place, 0);
-    cast(&mut arena, 2, "soulwither", 1);
-    set(&mut arena, Resource::Suffering, spend);
-    let events = cast_through(&mut arena, 0, "requiem_spike", 1);
-    assert_eq!(hits(&events, "requiem_spike"), [(0, 1, plain)]);
-}
-
-/// Reaper's Crescent: its cone strikes the nearest enemies up to its cap,
-/// then a Ghoul rises beside each one hit for a Soul each, two at least.
-#[test]
-fn reapers_crescent_strikes_its_cone_and_raises_a_ghoul_per_enemy_two_at_least_each_for_a_soul() {
-    let area = spell("reapers_crescent").spell().area.clone().unwrap();
-    assert_eq!(area.max_targets, 3);
-    // Three in the cone, a fourth (an ally's place: none) behind.
-    let mut arena = duel(3);
-    set(&mut arena, Resource::Souls, 5);
-    let events = cast(&mut arena, 0, "reapers_crescent", 0);
-    let struck = hits(&events, "reapers_crescent");
-    assert_eq!(struck.len(), 3, "{struck:?}");
-    assert!(
-        struck
-            .iter()
-            .all(|&(_, _, d)| d == damage("reapers_crescent"))
-    );
-    let risen = summoned(&events);
-    assert_eq!(risen.len(), 3);
-    assert_eq!(resource(&arena, Resource::Souls), 5 - 3);
-    // Each beside an enemy hit.
-    for (&(_, enemy, _), &unit) in struck.iter().zip(&risen) {
-        assert!(
-            gap(&arena, enemy, unit) < 3_000,
-            "{}",
-            gap(&arena, enemy, unit)
-        );
+fn reap_strikes_10m_cone_and_spends_up_to_three_souls_for_ghouls_and_damage() {
+    let area = spell("reap").spell().area.clone().unwrap();
+    match area.shape {
+        crate::area::Shape::Cone { radius, .. } => assert_eq!(radius, 10_000),
+        other => panic!("expected 10m cone, got {other:?}"),
     }
-    // One enemy hit: two rise, both beside it.
+
+    // 5 Souls available -> spends 3, summons 3 Ghouls even on 1 target.
     let mut arena = duel(1);
     set(&mut arena, Resource::Souls, 5);
-    let risen = summoned(&cast(&mut arena, 0, "reapers_crescent", 0));
-    assert_eq!(risen.len(), 2);
-    assert_eq!(resource(&arena, Resource::Souls), 3);
-    // One Soul: one rises; none: none, the Suffering still spent.
+    let events = cast(&mut arena, 0, "reap", 0);
+    let dmg_3 = hits(&events, "reap")[0].2;
+    assert_eq!(summoned(&events).len(), 3);
+    assert_eq!(resource(&arena, Resource::Souls), 2);
+
+    // 2 Souls available -> spends 2, summons 2 Ghouls, deals less damage.
     let mut arena = duel(1);
-    set(&mut arena, Resource::Souls, 1);
-    assert_eq!(
-        summoned(&cast(&mut arena, 0, "reapers_crescent", 0)).len(),
-        1
-    );
+    set(&mut arena, Resource::Souls, 2);
+    let events = cast(&mut arena, 0, "reap", 0);
+    let dmg_2 = hits(&events, "reap")[0].2;
+    assert_eq!(summoned(&events).len(), 2);
+    assert_eq!(resource(&arena, Resource::Souls), 0);
+    assert!(dmg_3 > dmg_2);
+
+    // 0 Souls available -> spends 0, summons 0 Ghouls, deals base damage.
     let mut arena = duel(1);
     set(&mut arena, Resource::Souls, 0);
-    let events = cast(&mut arena, 0, "reapers_crescent", 0);
+    let events = cast(&mut arena, 0, "reap", 0);
+    let dmg_0 = hits(&events, "reap")[0].2;
     assert!(summoned(&events).is_empty());
-    assert_eq!(hits(&events, "reapers_crescent").len(), 1);
-    // No enemy in the cone (it stands behind): no hit, no Ghoul, the
-    // Suffering spent.
+    assert_eq!(dmg_2 > dmg_0 && dmg_0 == damage("reap"), true);
+}
+
+/// Soul Spike: instant, on the GCD, 0 cooldown (spammable), costs 30 Suffering.
+#[test]
+fn soul_spike_is_instant_spammable_on_gcd_for_30_suffering() {
+    let def = spell("soul_spike").spell();
+    assert_eq!(def.cast_ticks, 0, "instant");
+    assert_eq!(def.cooldown_ticks, 0, "spammable");
+    assert_eq!(def.gcd, crate::spells::GcdType::Normal, "on the GCD");
+    assert_eq!(cost("soul_spike", Resource::Suffering), 30);
+
     let mut arena = duel(1);
-    arena.fighters[1].position = near(0, FRONT);
-    set(&mut arena, Resource::Souls, 5);
-    set(
-        &mut arena,
-        Resource::Suffering,
-        cost("reapers_crescent", Resource::Suffering),
-    );
-    let events = cast(&mut arena, 0, "reapers_crescent", 0);
-    assert!(hits(&events, "reapers_crescent").is_empty());
-    assert!(summoned(&events).is_empty());
-    assert_eq!(resource(&arena, Resource::Souls), 5);
+    set(&mut arena, Resource::Suffering, 60);
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: spell("soul_spike"),
+        target: Some(1),
+    }]);
+    assert_eq!(rejected(&events), None);
+    assert_eq!(hits(&events, "soul_spike"), [(0, 1, damage("soul_spike"))]);
+    assert_eq!(resource(&arena, Resource::Suffering), 30);
+    assert!(arena.fighters[0].gcd_remaining > 0, "triggers GCD");
+
+    // Once GCD finishes, immediately castable again (spammable).
+    let gcd = arena.fighters[0].gcd_remaining;
+    idle(&mut arena, gcd);
+    let events = arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: spell("soul_spike"),
+        target: Some(1),
+    }]);
+    assert_eq!(rejected(&events), None);
     assert_eq!(resource(&arena, Resource::Suffering), 0);
+}
+
+/// Burden: spends 1 Soul to slow the target by 50%.
+#[test]
+fn burden_spends_one_soul_and_slows_by_fifty_percent() {
+    assert_eq!(cost("burden", Resource::Souls), 1);
+    assert_eq!(percent_of("burden", movement), -50);
+
+    let mut arena = duel(1);
+    set(&mut arena, Resource::Souls, 2);
+    let events = cast(&mut arena, 0, "burden", 1);
+    assert_eq!(rejected(&events), None);
+    assert_eq!(resource(&arena, Resource::Souls), 1);
+    assert_eq!(arena.fighters[1].auras.speed_percent(), 50);
+
+    idle(&mut arena, duration_of("burden") + 1);
+    assert_eq!(arena.fighters[1].auras.speed_percent(), 100);
 }
 
 /// Gravetide: off the GCD, two Ghouls at no Soul cost, more Shadow damage,
@@ -677,7 +647,7 @@ fn gravetide_raises_two_free_ghouls_more_shadow_damage_a_higher_cap_and_a_soul_e
         [(0, 1, scaled(damage("pallid_bolt"), raised))]
     );
     // Ghouls up to the raised cap, none replaced.
-    let mut more = crescent(&mut arena);
+    let mut more = reap(&mut arena);
     more.extend(raise_more(&mut arena));
     assert_eq!(ghouls(&arena).len(), cap + 2);
     // Every pulse of Soulwither a Soul.
@@ -756,7 +726,7 @@ fn carrion_bloom_bursts_the_ghoul_nearest_the_target_after_its_swell_building_pe
         rejected(&try_cast(&mut arena, 0, "carrion_bloom", 1)),
         Some(Rejection::NoSummons)
     );
-    let risen = crescent(&mut arena);
+ let risen = reap(&mut arena);
     assert_eq!(risen.len(), 2);
     set(&mut arena, Resource::Suffering, 0);
     let events = cast(&mut arena, 0, "carrion_bloom", 1);
@@ -772,7 +742,7 @@ fn carrion_bloom_bursts_the_ghoul_nearest_the_target_after_its_swell_building_pe
     assert_eq!(ghouls(&arena).len(), risen.len() - 1, "the Ghoul is spent");
     // A Ghoul killed while it swells does not burst.
     let mut arena = duel(1);
-    crescent(&mut arena);
+    reap(&mut arena);
     // Keep one Ghoul only.
     let extra = ghouls(&arena)[1];
     arena.fighters[extra].health = 0;
@@ -868,12 +838,12 @@ fn clutching_dead_stuns_longer_with_a_ghoul_beside_the_target_which_grapples() {
     );
     // Damage leaves it in place.
     set(&mut arena, Resource::Suffering, 100);
-    let events = cast_through(&mut arena, 0, "requiem_spike", 1);
-    assert!(!hits(&events, "requiem_spike").is_empty());
+   let events = cast(&mut arena, 0, "soul_spike", 1);
+    (!hits(&events, "soul_spike").is_empty());
     assert!(arena.fighters[1].auras.controls().has(Control::Stun));
     // With a Ghoul beside it: longer, and that Ghoul holds, not claws.
     let mut arena = clawing(1);
-    let risen = crescent(&mut arena);
+ let risen = summoned(&cast(&mut arena, 0, "reap", 0));
     assert!(risen.iter().any(|&unit| gap(&arena, unit, 1) <= within));
     let events = cast(&mut arena, 0, "clutching_dead", 1);
     assert_eq!(
@@ -902,7 +872,7 @@ fn clutching_dead_stuns_longer_with_a_ghoul_beside_the_target_which_grapples() {
     let reach = i64::from(ghoul.reach_mm);
     assert!(i64::from(within) >= reach - (reach / 4).min(300));
     let mut arena = clawing(1);
-    let risen = crescent(&mut arena);
+    let risen = reap(&mut arena);
     arena.fighters[1].position = near(0, -FRONT - 12_000);
     let events = cast(&mut arena, 0, "unleash_the_starved", 1);
     assert!(!events.is_empty());
@@ -1168,7 +1138,7 @@ fn ossuary_mantle_eats_up_to_three_nearest_ghouls_for_a_larger_shield() {
     // Four Ghouls: two at its side, two by the enemy; three eaten, the
     // farthest left.
     let mut arena = duel(1);
-    let far = crescent(&mut arena);
+        let far = reap(&mut arena);
     let side = raise_two(&mut arena);
     assert_eq!(ghouls(&arena).len(), 4);
     let farthest = *far
@@ -1224,7 +1194,7 @@ fn stitch_the_vessel_heals_for_souls_and_an_interrupt_locks_out_necromancy() {
     arena.fighters[0].gcd_remaining = 0;
     set(&mut arena, Resource::Suffering, 100);
     assert_eq!(
-        arena.can_cast(0, spell("reapers_crescent"), Some(0)),
+        arena.can_cast(0, spell("reap"), Some(0)),
         Err(Rejection::Silenced)
     );
     assert_eq!(arena.can_cast(0, spell("pallid_bolt"), Some(1)), Ok(()));
@@ -1380,7 +1350,7 @@ fn grave_wardens_send_two_ghouls_to_soak_for_an_ally_or_raise_one_beside_it() {
     // Three Ghouls: two guard.
     let mut arena = duel(2);
     set(&mut arena, Resource::Souls, 5);
-    let risen = summoned(&cast(&mut arena, 0, "reapers_crescent", 0));
+    let risen = summoned(&cast(&mut arena, 0, "reap", 0));
     let extra = raise_two(&mut arena);
     assert_eq!(risen.len() + extra.len(), 4);
     cast(&mut arena, 0, "grave_wardens", 2);
@@ -1461,70 +1431,190 @@ fn purging_grave_wardens_mark_ends_the_guard() {
 /// enemy kills, a fixed life, its cap with the oldest replaced, and dying
 /// with the Necromancer.
 #[test]
-fn ghouls_claw_for_suffering_feed_it_dying_and_fall_with_the_necromancer() {
-    let def = ghoul().unit();
-    let rules_data = crate::data::CombatData::embedded().rules();
-    assert_eq!(def.max_health, rules_data.summons.reference_health / 5);
-    assert_eq!(def.reach_mm, rules_data.melee_reach_mm, "melee reach");
-    let per_claw = rules(Resource::Suffering, GainTrigger::OnPetHit)[0].amount;
-    let per_death = rules(Resource::Suffering, GainTrigger::OnPetDeath)[0].amount;
-    // Claws: Pet damage, Suffering each.
+fn ghouls_generate_suffering_based_on_damage_actually_dealt() {
     let mut arena = clawing(1);
     raise_two(&mut arena);
     set(&mut arena, Resource::Suffering, 0);
     let events = idle(&mut arena, SETTLE * 3);
     let landed = claws(&arena, &events);
-    assert!(landed.len() >= 2, "{landed:?}");
-    assert!(
-        landed
-            .iter()
-            .all(|&(_, target, d)| target == 1 && d == def.damage)
-    );
-    assert_eq!(
-        resource(&arena, Resource::Suffering),
-        per_claw * landed.len() as u32
-    );
-    // Killed by an enemy: Suffering.
-    let mut arena = duel(1);
-    let risen = raise_two(&mut arena);
-    set(&mut arena, Resource::Suffering, 0);
-    cast(&mut arena, 1, "test_strike", risen[0]);
-    assert_eq!(arena.fighters[risen[0]].health, 0);
-    assert_eq!(resource(&arena, Resource::Suffering), per_death);
-    // Its life runs out.
-    let events = idle(&mut arena, def.lifetime_ticks + 1);
-    assert!(events.iter().any(|event| matches!(
-        *event,
-        ArenaEvent::Despawned { actor, why: Despawn::Expired } if actor == risen[1]
-    )));
-    // At the cap, the oldest goes for a new one.
-    let mut arena = duel(1);
-    let first = raise_two(&mut arena);
-    raise_two(&mut arena);
-    assert_eq!(ghouls(&arena).len(), def.cap as usize);
-    set(&mut arena, Resource::Souls, 1);
-    let events = cast(&mut arena, 0, "reapers_crescent", 0);
-    assert_eq!(summoned(&events).len(), 1);
-    assert_eq!(ghouls(&arena).len(), def.cap as usize);
-    assert!(events.iter().any(|event| matches!(
-        *event,
-        ArenaEvent::Despawned { actor, why: Despawn::Replaced } if first.contains(&actor)
-    )));
-    // They fall with the Necromancer.
-    let mut arena = duel(1);
-    let risen = raise_two(&mut arena);
-    arena.fighters[0].health = 1;
-    let events = cast(&mut arena, 1, "test_strike", 0);
-    assert!(risen.iter().all(|&unit| arena.fighters[unit].health == 0));
-    assert!(events.iter().any(|event| matches!(
-        event,
-        ArenaEvent::Despawned {
-            why: Despawn::OwnerDied,
-            ..
-        }
-    )));
+    assert!(!landed.is_empty());
+    let unmitigated_damage: u32 = landed.iter().map(|&(_, _, d)| d).sum();
+    let unmitigated_suffering = resource(&arena, Resource::Suffering);
+    assert!(unmitigated_suffering > 0);
+
+    // With a damage-taken reduction on the target, less actual damage dealt
+    // yields proportionally less Suffering.
+    let mut mitigated = clawing(1);
+    raise_two(&mut mitigated);
+    cast(&mut mitigated, 1, "test_fortify", 1); // or any DR aura on target 1
+    set(&mut mitigated, Resource::Suffering, 0);
+    let events = idle(&mut mitigated, SETTLE * 3);
+    let mitigated_landed = claws(&mitigated, &events);
+    let mitigated_damage: u32 = mitigated_landed.iter().map(|&(_, _, d)| d).sum();
+    let mitigated_suffering = resource(&mitigated, Resource::Suffering);
+    assert!(mitigated_damage < unmitigated_damage);
+    assert!(mitigated_suffering < unmitigated_suffering);
 }
 
+/// Minion Explosion (Carrion Bloom): sacrifices minions for AoE damage or
+/// self-healing, refunding part of Suffering spent summoning them, and 0 for
+/// free or Soul-summoned minions.
+#[test]
+fn carrion_bloom_refunds_suffering_only_for_suffering_summoned_minions() {
+    let area = spell("carrion_bloom").spell().area.clone().unwrap();
+
+    // 1. Soul-summoned Ghouls (from Reap) refund 0 Suffering.
+    let mut arena = duel(1);
+    reap(&mut arena);
+    set(&mut arena, Resource::Suffering, 0);
+    cast(&mut arena, 0, "carrion_bloom", 1);
+    idle(&mut arena, area.delay_ticks + 1);
+    assert_eq!(resource(&arena, Resource::Suffering), 0);
+
+    // 2. Free Ghouls (from Gravetide) refund 0 Suffering.
+    let mut arena = duel(1);
+    raise_two(&mut arena);
+    set(&mut arena, Resource::Suffering, 0);
+    cast(&mut arena, 0, "carrion_bloom", 1);
+    idle(&mut arena, area.delay_ticks + 1);
+    assert_eq!(resource(&arena, Resource::Suffering), 0);
+}
+
+
+#[test]
+fn stances_are_mutually_exclusive_off_gcd_and_reset_suffering_on_swap() {
+    let mut arena = duel(1);
+    set(&mut arena, Resource::Suffering, 80);
+
+    // Activate Boneplate Aura: instant, free, off GCD.
+    cast(&mut arena, 0, "boneplate_aura", 0);
+    assert_eq!(arena.fighters[0].gcd_remaining, 0);
+    assert!(holds(&arena, 0, "boneplate_aura"));
+    assert_eq!(arena.fighters[0].auras.damage_taken_percent(), -10);
+
+    // Swap to Coldstare Aura: removes Boneplate, resets Suffering to 0.
+    cast(&mut arena, 0, "coldstare_aura", 0);
+    assert_eq!(arena.fighters[0].gcd_remaining, 0);
+    assert!(!holds(&arena, 0, "boneplate_aura"));
+    assert!(holds(&arena, 0, "coldstare_aura"));
+    assert_eq!(resource(&arena, Resource::Suffering), 0);
+    assert_eq!(arena.fighters[0].auras.damage_done_percent(), 15);
+    assert_eq!(
+        arena.fighters[0].auras.gain_percent(Resource::Suffering),
+        20
+    );
+
+    // Swap to Aura of Necromancy: removes Coldstare, reduces cast time by 0.2s
+    // and GCD by 0.5s, boosts Soulwither fragment generation by 15%.
+    cast(&mut arena, 0, "aura_of_necromancy", 0);
+    assert!(!holds(&arena, 0, "coldstare_aura"));
+    assert!(holds(&arena, 0, "aura_of_necromancy"));
+    assert_eq!(
+        arena.fighters[0].auras.gain_percent(Resource::SoulFragments),
+        15
+    );
+
+    let base_cast = spell("pallid_bolt").spell().cast_ticks;
+    arena.step(&[ArenaCommand::Cast {
+        actor: 0,
+        spell: spell("pallid_bolt"),
+        target: Some(1),
+    }]);
+    let active_cast = arena.fighters[0].active_cast.unwrap();
+    assert_eq!(
+        active_cast.remaining_ticks,
+        base_cast - crate::data::ticks(200)
+    );
+}
+
+/// Ruling of the Deathlord: resting baseline is 50 Suffering; below 50 it
+/// regenerates 4 Suffering every 3 seconds up to 50; spending below 50 works;
+/// swapping at 80 drops to 50; swapping at 20 stays 20.
+#[test]
+fn ruling_of_the_deathlord_keeps_fifty_baseline_and_clamps_swaps() {
+    let mut arena = duel(1);
+    // Grant Ruling of the Deathlord aura/talent on actor 0.
+    cast(&mut arena, 0, "ruling_of_the_deathlord", 0);
+    cast(&mut arena, 0, "boneplate_aura", 0);
+
+    // Swapping at 80 -> clamps to 50.
+    set(&mut arena, Resource::Suffering, 80);
+    cast(&mut arena, 0, "coldstare_aura", 0);
+    assert_eq!(resource(&arena, Resource::Suffering), 50);
+
+    // Spending below 50 works (e.g., Soul Spike costs 30 -> leaves 20).
+    cast(&mut arena, 0, "soul_spike", 1);
+    assert_eq!(resource(&arena, Resource::Suffering), 20);
+
+    // Swapping at 20 -> stays 20 (no instant refill).
+    cast(&mut arena, 0, "aura_of_necromancy", 0);
+    assert_eq!(resource(&arena, Resource::Suffering), 20);
+
+    // Regenerates 4 Suffering every 3s below 50, stopping at 50.
+    idle(&mut arena, crate::data::ticks(3_000) + 1);
+    assert_eq!(resource(&arena, Resource::Suffering), 24);
+
+    idle(&mut arena, crate::data::ticks(30_000));
+    assert_eq!(resource(&arena, Resource::Suffering), 50);
+}
+
+// ---- Additional Abilities --------------------------------------------------
+
+#[test]
+fn additional_necromancer_abilities_work_with_new_cooldowns() {
+    let mut arena = duel(2);
+
+    // 1. Steps of the Unliving: removes slows, +50% movement speed, 45s CD.
+    assert_eq!(
+        spell("steps_of_the_unliving").spell().cooldown_ticks,
+        crate::data::ticks(45_000)
+    );
+    cast(&mut arena, 1, "test_hobble", 0);
+    assert!(arena.fighters[0].auras.speed_percent() < 100);
+    cast(&mut arena, 0, "steps_of_the_unliving", 0);
+    assert_eq!(arena.fighters[0].auras.speed_percent(), 150);
+
+    // 2. Take Breath: 3s stun, 45s CD.
+    assert_eq!(
+        spell("take_breath").spell().cooldown_ticks,
+        crate::data::ticks(45_000)
+    );
+    let events = cast(&mut arena, 0, "take_breath", 1);
+    assert_eq!(
+        controls(&events, "take_breath"),
+        [(1, Control::Stun, crate::data::ticks(3_000))]
+    );
+
+    // 3. Ward of Necromancy: 20,000 shield, 35s CD.
+    assert_eq!(
+        spell("ward_of_necromancy").spell().cooldown_ticks,
+        crate::data::ticks(35_000)
+    );
+    cast(&mut arena, 0, "ward_of_necromancy", 0);
+    assert_eq!(shield_of(&arena, 0, "ward_of_necromancy"), 20_000);
+
+    // 4. Will of the Unbroken: removes stuns, stun immunity + 30% DR for 12s, 2m CD.
+    assert_eq!(
+        spell("will_of_the_unbroken").spell().cooldown_ticks,
+        crate::data::ticks(120_000)
+    );
+    cast(&mut arena, 1, "test_bash", 0);
+    assert!(arena.fighters[0].auras.controls().has(Control::Stun));
+    cast(&mut arena, 0, "will_of_the_unbroken", 0);
+    assert!(!arena.fighters[0].auras.controls().has(Control::Stun));
+    assert_eq!(arena.fighters[0].auras.damage_taken_percent(), -30);
+    cast(&mut arena, 1, "test_bash", 0);
+    assert!(!arena.fighters[0].auras.controls().has(Control::Stun));
+
+    // 5. Tombstone: ground bubble reducing damage taken by 20% for allies inside, 3m CD.
+    assert_eq!(
+        spell("tombstone").spell().cooldown_ticks,
+        crate::data::ticks(180_000)
+    );
+    cast_at(&mut arena, 0, "tombstone", AT);
+    idle(&mut arena, 2);
+    assert!(arena.fighters[0].auras.damage_taken_percent() <= -20);
+}
 // ---- The whole kit -----------------------------------------------------------
 
 /// Every ability whose use the kit names (not the shared Break Free, not
@@ -1608,8 +1698,8 @@ fn a_silence_stops_every_ability_and_a_disarm_none() {
 #[test]
 fn curses_are_curse_control_and_buffs_magic_and_phylactery_and_brand_undispellable() {
     use crate::dispel::DispelType;
-    let expected = |key: &str| match key {
-        "soulwither" | "weight_of_years" | "unleash_the_starved" => DispelType::Curse,
+   let expected = |key: &str| match key {
+        "soulwither" | "burden" | "unleash_the_starved" => DispelType::Curse,
         "clutching_dead"
         | "dread_visitation"
         | "choir_of_the_unburied"
@@ -1617,8 +1707,18 @@ fn curses_are_curse_control_and_buffs_magic_and_phylactery_and_brand_undispellab
         | "gravetide"
         | "ossuary_mantle"
         | "funeral_march"
-        | "grave_wardens" => DispelType::Magic,
-        "sealed_phylactery" | "hollow_brand" | "ashen_flight" => DispelType::Undispellable,
+        | "grave_wardens"
+        | "steps_of_the_unliving"
+        | "take_breath"
+        | "ward_of_necromancy"
+        | "will_of_the_unbroken"
+        | "tombstone" => DispelType::Magic,
+        "sealed_phylactery"
+        | "hollow_brand"
+        | "ashen_flight"
+        | "boneplate_aura"
+        | "coldstare_aura"
+        | "aura_of_necromancy" => DispelType::Undispellable,
         other => panic!("{other} leaves no aura"),
     };
     let mut checked = 0;

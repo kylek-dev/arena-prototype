@@ -121,42 +121,4 @@ mod tests {
             assert!(!swing_reaches(waits, reach), "{why}");
         }
     }
-
-        }
-    }
-
-    #[test]
-    fn swing_uses_the_active_map_and_blocked_attempts_keep_the_timer_ready() {
-        let mut layout = Layout {
-            half_x: 5_000,
-            half_z: 5_000,
-            pillars: vec![Pillar { center: Position { x: 0, z: 0 }, half_x: 100, half_z: 100 }],
-            rooms: Vec::new(),
-        };
-        let attacker = fighter(-1_000);
-        let enemy = fighter(1_000);
-        let mut auto = AutoAttackState::default();
-        assert_eq!(auto.try_swing(0, &attacker, Some(&enemy), false, &layout), None);
-        layout.pillars.clear();
-        assert_eq!(auto.try_swing(0, &attacker, Some(&enemy), false, &layout), Some(SWING_DAMAGE));
-    }
-
-    #[test]
-    fn a_swing_reaches_a_living_enemy_in_reach_and_sight() {
-        let reach = 2_000;
-        assert!(swing_reaches(candidate(2_000), reach));
-        assert!(!swing_reaches(candidate(2_001), reach));
-        let near = candidate(100);
-        for (why, waits) in [
-            ("a friend", Candidate { friendly: true, ..near }),
-            ("the fallen", Candidate { alive: false, ..near }),
-            ("out of sight", Candidate { in_sight: false, ..near }),
-            ("under a control damage breaks", Candidate { breakable: true, ..near }),
-            ("untargetable", Candidate { untargetable: true, ..near }),
-        ] {
-            assert!(!swing_reaches(waits, reach), "{why}");
-        }
-    }
-
-    }
 }

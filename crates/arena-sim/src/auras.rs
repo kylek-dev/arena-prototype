@@ -493,6 +493,3 @@ mod tests {
         let mut gap = Auras::EMPTY; gap.slots[1] = Some(aura(SpellId::named("blight"), 1, 5)); assert!(!gap.is_valid(2));
     }
 }
-
-    }
-}

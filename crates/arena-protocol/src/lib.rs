@@ -2145,6 +2145,7 @@ impl WireUnit {
             owner: actor(unit.owner),
             born: unit.born,
             expires: unit.expires,
+            summon_cost: 0,
             order: match unit.order {
                 Order::Free => WireOrder::Free,
                 Order::Attack { target } => WireOrder::Attack(actor(target)),

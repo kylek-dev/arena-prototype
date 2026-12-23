@@ -34,6 +34,7 @@ pub struct GainRule {
     pub slot: usize,
     pub trigger: GainTrigger,
     pub amount: u32,
+     pub damage_percent: Option<u32>,
     /// Only events of these spells count; empty is all.
     pub abilities: Vec<SpellId>,
     pub max_per_cast: Option<u32>,
@@ -56,6 +57,8 @@ pub struct GainRule {
     /// Only blows from a unit bearing the fighter's aura of this spell
     /// (ADR 0114: Champion's Challenge).
     pub from_aura: Option<SpellId>,
+
+    
 }
 
 /// A `Threshold` passive (ADR 0108): while the resource in `slot` is
@@ -668,7 +671,26 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
         }
         // A swing of one of the fighter's summons that struck an enemy
         // (ADR 0110).
-        T::OnPetHit => {
+         T::OnPetHit => {
+            if let Some(pct) = rule.damage_percent {
+                let mut total_damage = 0u32;
+                for (index, event) in events.iter().enumerate() {
+                    if let ArenaEvent::Hit {
+                        actor,
+                        target,
+                        damage,
+                        source: Source::AutoAttack,
+                        ..
+                    } = *event
+                        && owner_of(before, actor) == Some(unit)
+                        && enemies(unit, target)
+                        && struck(index)
+                    {
+                        total_damage = total_damage.saturating_add(damage);
+                    }
+                }
+                return ((u64::from(total_damage) * u64::from(pct)) / 100) as u32;
+            }
             for (index, event) in events.iter().enumerate() {
                 if let ArenaEvent::Hit {
                     actor,
@@ -814,6 +836,7 @@ mod tests {
             slot: 0,
             trigger,
             amount,
+            damage_percent: None,
             abilities: Vec::new(),
             max_per_cast: None,
             every_percent: None,

@@ -449,6 +449,7 @@ fn gains_from_data(
         slot,
         trigger: gain.trigger,
         amount: gain.amount,
+        damage_percent: None,
         abilities: gain
             .abilities
             .iter()
@@ -3117,7 +3118,5 @@ mod tests {
         }
         assert_eq!(SpellId::from_index(SpellId::count()), None);
         assert_eq!(SpellId::from_key("no_such_spell"), None);
-    }
-
     }
 }

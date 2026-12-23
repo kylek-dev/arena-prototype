@@ -117,10 +117,11 @@ pub enum Resource {
     Flux,
     Cadence,
     Souls,
+    SoulFragments,
 }
 
 impl Resource {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Mana,
         Self::Energy,
         Self::Rage,
@@ -134,6 +135,7 @@ impl Resource {
         Self::Flux,
         Self::Cadence,
         Self::Souls,
+        Self::SoulFragments,
     ];
 
     /// The resource's id in combat data files (`assets/data`).
@@ -152,6 +154,7 @@ impl Resource {
             Self::Flux => "Flux",
             Self::Cadence => "Cadence",
             Self::Souls => "Souls",
+            Self::SoulFragments => "SoulFragments",
         }
     }
 
@@ -172,6 +175,4 @@ mod tests {
         }
         assert_eq!(Resource::from_name("None"), None);
     }
-}
-
 }
