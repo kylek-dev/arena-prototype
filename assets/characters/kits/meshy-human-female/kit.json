@@ -331,5 +331,20 @@
   "Hair_Bun": 7847,
   "Eyes": 560,
   "Eyelids": 768
+ },
+ "build": {
+  "label": "Muscle",
+  "nodes": {
+   "Body_Neck": 0,
+   "Body_Chest": 0,
+   "Body_Abdomen": 0,
+   "Body_Shoulders": 0,
+   "Body_UpperArms": 0,
+   "Body_Forearms": 0,
+   "Body_Knees": 0,
+   "Body_Calves": 0,
+   "Body_Shins": 0,
+   "Trunks": 0
+  }
  }
 }
