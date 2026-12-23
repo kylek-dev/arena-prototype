@@ -1,5 +1,5 @@
 import { Button, Text } from "@radix-ui/themes";
-import { forgeRow, rarityName, type Inventory } from "../../domain/rewards";
+import { forgeRow, itemMatches, rarityName, type Inventory } from "../../domain/rewards";
 import { craft, forgeState } from "../../state/inventory";
 import { useStore } from "../../state/store";
 import { ItemIcon } from "./ItemIcon";
@@ -8,7 +8,7 @@ const number = new Intl.NumberFormat("en-US");
 
 /** The Forge tab (ADR 0150): the infusions it makes for Materials, by
  * rarity and price, what is owned already, and what was just made. */
-export function Forge({ read }: { read: Inventory }) {
+export function Forge({ read, query }: { read: Inventory; query: string }) {
   const state = useStore(forgeState, (s) => s);
   if (!read.forge.length)
     return (
@@ -16,6 +16,7 @@ export function Forge({ read }: { read: Inventory }) {
         The forge has nothing to make yet.
       </Text>
     );
+  const made = read.forge.filter((item) => itemMatches(query, item));
   const owned = new Set(read.items.map((item) => item.id));
   const materials = read.wallet.materials;
   return (
@@ -28,8 +29,13 @@ export function Forge({ read }: { read: Inventory }) {
           ? `Forged ${state.made.name}. ${number.format(materials)} Materials left.`
           : (state.error ?? "")}
       </p>
+      {made.length === 0 && (
+        <p className="search-nothing" role="status">
+          No infusion matches “{query.trim()}”.
+        </p>
+      )}
       <ul>
-        {read.forge.map((item) => {
+        {made.map((item) => {
           const row = forgeRow(item, owned, materials);
           const busy = state.busy === item.id;
           return (
@@ -49,7 +55,7 @@ export function Forge({ read }: { read: Inventory }) {
                   variant="soft"
                   color="gray"
                   className="kit-button"
-                  disabled={row.state !== "ready" || state.busy !== null}
+                  disabled={row.state !== "ready" || busy}
                   title={row.short ? `${number.format(row.short)} Materials short` : undefined}
                   onClick={() => void craft(item.id)}
                 >

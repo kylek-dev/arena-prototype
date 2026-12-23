@@ -21,7 +21,7 @@
 
 ## Default window area
 
-The spell catalog is labelled **Spells** in the menu, window and binding settings. Its internal `spellbook` action/profile key stays unchanged so saved P/custom bindings continue to work. Icons form a five-column grid, filling rows as real abilities are added; Pulse is still the only implemented spell, with no placeholder abilities.
+The spell catalog is labelled **Spells** in the menu, window and binding settings. Its internal `spellbook` action/profile key stays unchanged so saved P/custom bindings continue to work. The spells of the player's class are an open book in pages ([ADR 0185](decisions/0185-a-stone-kit-for-the-interface.md)): `domain/spellbook.ts` holds the page size and turning as pure functions, `features/spellbook` measures the window and draws them.
 
 The reusable, opt-in `.window-area-left` class in `ui/panels.css` provides a 520×480 CSS px area on the left, roughly 3.5vw from the edge and 18dvh from the top, below the default unit frames. It shrinks to fit smaller viewports and reserves bottom action-bar space; dialog content scrolls when necessary. Only Spells currently uses it; future windows can opt in through `Modal`'s `className`. Other dialogs keep their existing centered placement and sizing, including compact menu/capture windows. Spells remains nonmodal and retains spell-drag pass-through. HUD frames and the movable layout inspector retain their independent placement. Human rendered review of this window area and grid is pending.
 

@@ -1,7 +1,6 @@
 /* The class picker (ADR 0097). Each entry's name is drawn in its class
-   colour (`--class-colour`, a palette swatch); the chosen entry shows it
-   with a full tinted border and a light tint of the stone, never a stripe
-   on one edge. Square corners, as the Play window's bracket rows. */
+   colour (`--class-colour`, a palette swatch); the chosen entry stands
+   in gold corners, as every chosen row of the stone kit (ADR 0185). */
 .class-picker-groups {
   display: grid;
   gap: 12px;
@@ -13,11 +12,10 @@
 .class-picker-heading {
   margin: 0;
   padding: 0 2px;
-  color: var(--gray-11);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 400;
 }
 .class-picker-list {
   display: grid;
@@ -26,33 +24,16 @@
 }
 .class-picker-entry {
   display: grid;
+  align-content: start;
   gap: 3px;
-  padding: 8px 12px;
-  color: var(--gray-12);
+  min-height: 56px;
+  padding: 10px 14px;
   text-align: left;
   font: inherit;
-  background: var(--pal-obsidian-3);
-  border: 1px solid var(--pal-obsidian-7);
-  border-radius: 0;
-  cursor: var(--cursor-game-set);
-  transition:
-    background-color 120ms,
-    border-color 120ms;
 }
-.class-picker-entry:not([aria-disabled]):hover {
-  background: var(--pal-obsidian-4);
-  border-color: color-mix(in srgb, var(--class-colour) 45%, var(--pal-obsidian-7));
-}
-.class-picker-entry:focus-visible {
-  outline: 2px solid var(--accent-8);
-  outline-offset: 1px;
-}
-.class-picker-entry[aria-checked="true"] {
-  background: color-mix(in srgb, var(--class-colour) 14%, var(--pal-obsidian-3));
-  border-color: var(--class-colour);
-}
-.class-picker-entry[aria-disabled="true"] {
-  cursor: var(--cursor-game-set);
+.overlay-theme .class-picker-entry[aria-disabled="true"] {
+  --kit-face: var(--kit-button-disabled);
+  --kit-shade: 60%;
 }
 .class-picker-entry[aria-disabled="true"] > * {
   opacity: 0.55;
@@ -137,24 +118,6 @@
 }
 .class-select option {
   color: var(--class-colour, var(--gray-12));
-}
-/* The class line in the Play window's Queue and Host tabs. */
-.play-class {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  padding: 6px 10px;
-  background: var(--pal-obsidian-3);
-  border: 1px solid var(--pal-obsidian-7);
-}
-.play-class-label {
-  color: var(--gray-11);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 /* The chosen class's guide (ADR 0124), under the picker. */
 .class-picker-guide {

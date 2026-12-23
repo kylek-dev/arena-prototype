@@ -521,6 +521,7 @@ for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
   Claude for original black stone and antique gold pieces, with the window
   frame above as the style reference. AI assistance does not establish
   exclusive rights.
+- **Scrollbars** (`scroll-*.webp`, 2026-12-23): made with Gemini by the user from prompts written for this kit, no reference picture. Masters `scrollbar.png` (SHA-256 `7ece5a9d15e0ef64caa31bd371880e1b7073b100129d6a50d6ee35b3e88e8a8f`) and `slider.png` (`8a17d3a9790612e6d8457445219ca8cde5cdd16ca43589604e306174ca89c0ca`), in the same folder. The handle's corner ornaments are left out: they would be under a pixel wide.
 - **Masters** (in the gitignored `assets/ui/source/kit/`), SHA-256:
   - `bar-fill.jpeg`
     `31c2565e78976fd457dec40d6f44eb9db8134eb334b40da0885d0bbae7988302`
@@ -538,20 +539,27 @@ for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
     `46195807fc13f9f130bc7d9742bdbd5b75e30a40eaf20a7ad8433e84ffc6eff4`
   - `panel-stone.jpeg`
     `b9ccff66f47d04493b9d5affec2844a0256cdbe22e92748659437d06a90fd70d`
+  - `slider-knob.jpeg`
+    `a755de16eaa1dff80a0b91a9246d7a09739b41e29439efc1130b50cf6563eb12`
+  - `slider-track.jpeg` (the user's `slider.jpeg`, 2026-12-23)
+    `9a0feb98c17daa3828e650cdf6ae4fb224ca067915c4609cef1818880eedc1f2`
   - `slot.jpeg`
     `ef7cfdf9fa1c2dc9193e0c6500d293747066785938fb26916dbf3cee6ab33bac`
   - `tab-active.jpeg`
-    `72495a36ff699c9598a89eadcc29b810d00c8f9e7112ece815e0bdffa410aec1`
+    `59c907ec29bf6929ed4e482e1ff353f357205f42929215c42a2371f9f768dd63`
+  - `tab-icons.jpeg`
+    `aefb02d9120964122cc0e41c99b745063755f431c3e80195959d7f9bf54bc708`
   - `tab-inactive.jpeg`
-    `fa7f1e47e38c5f7e917a57635a5fa962a6271acab25fafeb591d8c00cb4bc5d0`
+    `59540c5dd4183365261106c1ddb2817625c573c92ae15f9408390695fd3143f8`
   - `tooltip.jpeg`
     `64a328925c713c53a93e9d990a15bc2f8f22961065663fd3046ed46834e74665`
 - **Prepared** by `scripts/prepare_ui_kit.py`: green keyed out and despilled,
   middles cleared, pressed and disabled buttons derived from the normal one,
   panel stone evened, tiled and toned to obsidian, button frames
   shrunk band by band so their gold is a whole pixel, `row.webp` the button
-  frame with muted gold; twice the drawn size, WebP. The two tab masters are
-  no longer used: the tabs wear the window's frame.
+  frame with muted gold; twice the drawn size, WebP. The three tab masters
+  (2026-12-23, Gemini, supplied by the user in place of two earlier ones) give
+  the frames, the open tab's two stones and the five icons.
 - **Status:** in use for review in the Inventory window; the look in the game
   is pending.
 

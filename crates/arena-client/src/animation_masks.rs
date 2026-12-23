@@ -1,22 +1,22 @@
-//! Casting and striking over the run (ADR 0163), a prototype that is off by
-//! default (`[mask]` in `assets/data/animation.toml`).
+//! Casting and striking over the run (ADR 0163), switched by `[mask]` in
+//! `assets/data/animation.toml`.
 //!
-//! A moving character that casts or strikes plays a whole-body clip, so its
-//! legs stop. With `cast_over_gait` on, each character's animation graph
-//! carries a second copy of the shared cast and strike and of the spells'
-//! performances, with an [`AnimationMask`] that hides the gait's bones
-//! (`lower_bones`) from them. A moving character plays that copy on its
-//! upper body, as the weapon moves' authored upper clips already are
-//! (`swing_clip::Layer`), and its legs keep running.
+//! A cast, a strike or a spell's performance is a whole-body clip, and would
+//! stop the legs of a character that runs or jumps. So each character's
+//! animation graph carries a second copy of those clips, with an
+//! [`AnimationMask`] that hides the gait's bones (`lower_bones`) from them.
+//! While the legs are needed the body plays that copy on its upper body, as
+//! the weapon moves' authored upper clips already are (`swing_clip::Layer`),
+//! and its legs keep running.
 //!
 //! The authored upper clips also turn the spine so the chest keeps its
-//! direction over the gait (`scripts/blender/motion_clips.py`); a mask
-//! cannot, so a masked clip's spine is the clip's own, blended over the
-//! run's.
-use bevy::animation::{AnimatedBy, AnimationTargetId};
+//! direction over the gait (`scripts/blender/motion_clips.py`). A mask
+//! cannot: a masked spine is the clip's own on hips that are not. `waist`
+//! makes up for it from the hips the clip itself has.
+use bevy::animation::{AnimatedBy, AnimationTargetId, animated_field, graph::AnimationNodeType};
 use bevy::prelude::*;
 
-use crate::character_animation::Clip;
+use crate::character_animation::{Clip, Controller};
 
 const ANIMATION_TOML: &str = include_str!("../../../assets/data/animation.toml");
 
@@ -41,6 +41,10 @@ pub(crate) const MASKED: [Clip; 8] = [
 pub(crate) struct Settings {
     pub cast_over_gait: bool,
     pub lower_bones: Vec<String>,
+    /// The most a chest may turn from its hips under a masked clip, and how
+    /// far the hips come round to help before the chest falls short.
+    pub twist_degrees: f32,
+    pub hips_degrees: f32,
 }
 
 impl Settings {
@@ -53,6 +57,11 @@ impl Settings {
             .map_err(|error: toml::de::Error| error.to_string())?;
         if settings.lower_bones.is_empty() {
             return Err("[mask] lower_bones names no bone".into());
+        }
+        if !(0.0..=180.0).contains(&settings.twist_degrees)
+            || !(0.0..=90.0).contains(&settings.hips_degrees)
+        {
+            return Err("[mask] twist_degrees or hips_degrees out of range".into());
         }
         Ok(settings)
     }
@@ -79,15 +88,8 @@ pub(crate) fn on() -> bool {
     Settings::get().cast_over_gait
 }
 
-/// Whether a body playing `clip` plays it over its gait instead: with the
-/// prototype `on`, on the ground, moving (`gait` is not Idle), and only a
-/// cast, a strike or a spell's performance.
-pub(crate) fn goes_over_gait(on: bool, airborne: bool, gait: Clip, clip: Clip) -> bool {
-    on && !airborne && gait != Clip::Idle && MASKED.contains(&clip)
-}
-
-/// A character file's graph: its clips in [`Clip`] order, and, when the
-/// prototype is on, a masked copy of each of [`MASKED`] the file has. The
+/// A character file's graph: its clips in [`Clip`] order, and, when they
+/// are on, a masked copy of each of [`MASKED`] the file has. The
 /// copies come after every clip, so the clips' own nodes are where they
 /// always were.
 pub(crate) fn graph(
@@ -106,22 +108,48 @@ pub(crate) fn graph(
     (graph, nodes)
 }
 
-/// The nodes a moving character's layer plays: `nodes` with each clip of
-/// [`MASKED`] the file has in place of its masked copy, as [`graph`] laid
-/// them out; `None` while the prototype is off.
-pub(crate) fn over_nodes(nodes: &[AnimationNodeIndex]) -> Option<Vec<AnimationNodeIndex>> {
-    if !on() {
+/// The node of the masked copy of `clip`, as [`graph`] laid them out, for a
+/// file whose clips play `nodes`; `None` when it has none.
+pub(crate) fn node(nodes: &[AnimationNodeIndex], clip: Clip) -> Option<AnimationNodeIndex> {
+    let first = nodes.first()?.index();
+    // A kit that lacks clips has fewer nodes than its graph
+    // (`character::resolve_assets`).
+    let clips = if nodes.len() > Clip::BASE_COUNT {
+        Clip::ALL.len()
+    } else {
+        nodes.len()
+    };
+    if clip as usize >= nodes.len() {
         return None;
     }
-    let after = nodes.last()?.index() + 1;
-    let mut over = nodes.to_vec();
-    let present = MASKED
-        .into_iter()
-        .filter(|clip| (*clip as usize) < nodes.len());
-    for (k, clip) in present.enumerate() {
-        over[clip as usize] = AnimationNodeIndex::new(after + k);
+    let at = MASKED.into_iter().position(|masked| masked == clip)?;
+    Some(AnimationNodeIndex::new(first + clips + at))
+}
+
+/// How the clips of `playing` (masked nodes and their shares) hold `bone`
+/// between them, and their share together; `None` with none that has it.
+pub(crate) fn sampled(
+    playing: impl Iterator<Item = (AnimationNodeIndex, f32)>,
+    (player, graph, clips): (&AnimationPlayer, &AnimationGraph, &Assets<AnimationClip>),
+    bone: AnimationTargetId,
+) -> Option<(Quat, f32)> {
+    let mut found: Option<(Quat, f32)> = None;
+    for (node, share) in playing.filter(|(_, share)| *share > 0.0) {
+        let Some(AnimationNodeType::Clip(clip)) = graph.get(node).map(|node| &node.node_type)
+        else {
+            continue;
+        };
+        let at = player.animation(node).map(|active| active.seek_time());
+        let rotation = clips.get(clip).zip(at).and_then(|(clip, at)| {
+            clip.sample_clamped(animated_field!(Transform::rotation), bone, at)
+        });
+        let Some(rotation) = rotation else { continue };
+        found = Some(found.map_or((rotation, share), |(all, shares)| {
+            let together = shares + share;
+            (all.slerp(rotation, share / together), together)
+        }));
     }
-    Some(over)
+    found.map(|(rotation, share)| (rotation, share.min(1.0)))
 }
 
 pub(crate) struct AnimationMasksPlugin;
@@ -135,23 +163,27 @@ impl Plugin for AnimationMasksPlugin {
     }
 }
 
-/// Puts each gait bone of a newly spawned body into the mask group the
+/// Puts the gait's bones of a newly spawned body into the mask group the
 /// masked copies hide, in its player's graph (shared by everyone with that
-/// file, so adding it again changes nothing).
-fn group_lower_bones(
-    bones: Query<(&AnimationTargetId, &AnimatedBy, &Name), Added<AnimatedBy>>,
-    players: Query<&AnimationGraphHandle>,
+/// file, so only the first one changes it).
+pub(crate) fn group_lower_bones(
+    players: Query<&AnimationGraphHandle, Added<Controller>>,
+    bones: Query<(&AnimationTargetId, &AnimatedBy, &Name)>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
 ) {
+    if players.is_empty() {
+        return;
+    }
     let lower = &Settings::get().lower_bones;
     for (target, by, name) in &bones {
-        if !lower.iter().any(|bone| bone == name.as_str()) {
-            continue;
-        }
         let Ok(handle) = players.get(by.0) else {
             continue;
         };
-        if let Some(mut graph) = graphs.get_mut(handle) {
+        let new = lower.iter().any(|bone| bone == name.as_str())
+            && graphs
+                .get(handle)
+                .is_some_and(|graph| !graph.mask_groups.contains_key(target));
+        if new && let Some(mut graph) = graphs.get_mut(handle) {
             graph.add_target_to_mask_group(*target, LOWER);
         }
     }
@@ -162,66 +194,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_shipped_mask_is_off_and_names_the_gait() {
+    fn the_shipped_mask_is_on_and_names_the_gait() {
         let settings = Settings::parse(ANIMATION_TOML).unwrap();
-        assert!(!settings.cast_over_gait);
+        assert!(settings.cast_over_gait);
         for bone in ["pelvis", "thigh_l", "foot_r"] {
             assert!(settings.lower_bones.iter().any(|b| b == bone), "{bone}");
         }
         assert!(!settings.lower_bones.iter().any(|b| b.starts_with("spine")));
     }
 
+    /// Whichever clips a kit has: the woman's all, the man's 18 and the
+    /// undead's 10, in graphs of the same size.
     #[test]
-    fn masked_copies_follow_the_clips_in_order() {
-        let count = Clip::ALL.len();
-        let (mut graph, nodes) =
-            AnimationGraph::from_clips((0..count).map(|_| Handle::<AnimationClip>::default()));
-        let added: Vec<_> = MASKED
-            .into_iter()
-            .map(|_| graph.add_clip_with_mask(Handle::default(), 1 << LOWER, 1.0, graph.root))
-            .collect();
-        // What `over_nodes` would name with the prototype on.
-        let after = nodes.last().unwrap().index() + 1;
-        for (k, node) in added.iter().enumerate() {
-            assert_eq!(*node, AnimationNodeIndex::new(after + k));
-            assert_eq!(graph.get(*node).unwrap().mask, 1 << LOWER);
+    fn masked_copies_follow_the_clips_whatever_a_kit_lacks() {
+        let handles = |n: usize| (0..n).map(|_| Handle::<AnimationClip>::default());
+        for (made, has) in [
+            (Clip::ALL.len(), Clip::ALL.len()),
+            (Clip::ALL.len(), Clip::PERFORM_COUNT),
+            (Clip::ALL.len(), Clip::KIT_COUNT),
+            (Clip::BASE_COUNT, Clip::BASE_COUNT),
+        ] {
+            let (graph, mut nodes) = graph(handles(made));
+            // The clips' own nodes do not move.
+            assert_eq!(nodes, AnimationGraph::from_clips(handles(made)).1);
+            nodes.truncate(has);
+            for clip in MASKED {
+                let node = node(&nodes, clip);
+                assert_eq!(node.is_some(), (clip as usize) < has, "{has} {clip:?}");
+                if on()
+                    && let Some(node) = node
+                {
+                    assert_eq!(graph.get(node).unwrap().mask, 1 << LOWER, "{has}");
+                }
+            }
+            assert_eq!(node(&nodes, Clip::Forward), None);
         }
-        // The clips' own nodes do not move.
-        assert_eq!(
-            nodes[Clip::Cast as usize],
-            AnimationNodeIndex::new(1 + Clip::Cast as usize)
-        );
-    }
-
-    #[test]
-    fn only_a_moving_grounded_cast_or_strike_goes_over_the_gait() {
-        assert!(goes_over_gait(true, false, Clip::Forward, Clip::Cast));
-        assert!(goes_over_gait(true, false, Clip::Left, Clip::ThrowRelease));
-        assert!(
-            !goes_over_gait(false, false, Clip::Forward, Clip::Cast),
-            "off"
-        );
-        assert!(
-            !goes_over_gait(true, true, Clip::Forward, Clip::Cast),
-            "in the air"
-        );
-        assert!(
-            !goes_over_gait(true, false, Clip::Idle, Clip::Cast),
-            "standing"
-        );
-        assert!(
-            !goes_over_gait(true, false, Clip::Forward, Clip::SlashRight),
-            "has its own"
-        );
-    }
-
-    #[test]
-    fn off_the_graph_is_the_clips_alone() {
-        if on() {
-            return; // switched on for a native film
-        }
-        let (graph, nodes) = graph((0..Clip::ALL.len()).map(|_| Handle::default()));
-        assert_eq!(graph.graph.node_count(), nodes.len() + 1);
-        assert!(over_nodes(&nodes).is_none());
     }
 }

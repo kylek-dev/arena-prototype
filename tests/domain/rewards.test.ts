@@ -1,11 +1,10 @@
 import { expect, it } from "vitest";
+import { listed } from "../../web/src/domain/collection";
 import {
-  byRarity,
   dropText,
   duplicateText,
   forgeRow,
   handName,
-  ownedGlows,
   parseCrafted,
   refusalText,
   weaponKey,
@@ -146,12 +145,16 @@ it("reads an inventory and words the published odds", () => {
   };
   const read = parseInventory(raw)!;
   expect(read.items).toHaveLength(3);
-  expect(byRarity(read.items).map(([rarity, items]) => [rarity, items.map((i) => i.name)])).toEqual(
-    [
-      ["legendary", ["Stormcaller"]],
-      ["common", ["Ash Grey Dye", "Moss Dye"]],
-    ],
-  );
+  // One list: the owned ones from the rarest down, then every other one.
+  const list = listed(read.items);
+  expect(list.slice(0, 3).map((item) => item.name)).toEqual([
+    "Stormcaller",
+    "Ash Grey Dye",
+    "Moss Dye",
+  ]);
+  expect(list.slice(0, 3).every((item) => item.owned)).toBe(true);
+  expect(list.slice(3).some((item) => item.owned)).toBe(false);
+  expect(new Set(list.map((item) => item.id)).size).toBe(list.length);
   expect(oddsLines(read.odds)).toEqual([
     "Each finished queue match: a 25% chance of a drop, 35% after a win.",
     "A drop is certain after 5 matches in a row without one.",
@@ -360,8 +363,10 @@ it("names each hand a class wears a glow in and lists the glows owned", () => {
       spell: null,
     },
   ];
-  expect(ownedGlows(items).map((item) => item.id)).toEqual([
+  const glows = listed(items, "weapon_glow");
+  expect(glows.slice(0, 2).map((item) => item.id)).toEqual([
     "glow-crimson-oath",
     "glow-rime-whisper",
   ]);
+  expect(glows.every((item) => item.kind === "weapon_glow")).toBe(true);
 });

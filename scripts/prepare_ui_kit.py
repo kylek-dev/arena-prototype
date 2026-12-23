@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the interface's stone kit (ADR 0185) from its generated masters.
 
-Masters are the user's twelve JPEGs in the gitignored
+Masters are the user's pictures in the gitignored
 ``assets/ui/source/kit/``; the small WebPs in ``assets/ui/kit/`` and the
 generated ``web/src/styles/kit-art.css`` (each piece's image, slices and
 drawn thickness) are tracked, so the build never runs this script. Rerun it
@@ -32,7 +32,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import gaussian_filter
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,6 +40,8 @@ OUT = ROOT / "assets/ui/kit"
 CSS = ROOT / "web/src/styles/kit-art.css"
 DENSITY = 2  # image px per CSS px
 QUALITY = 95
+TAB_ICON = 20  # px a tab's icon is wide
+SCROLL_CSS = 14  # px a scrollbar is wide
 # The ground's mean colour, between obsidian-3 and obsidian-4 of the palette.
 PANEL_GROUND = np.array([25.0, 24.5, 29.0])
 GREEN = 245.0  # how much greener than red and blue the ground is
@@ -397,6 +399,130 @@ def bar():
     picture("bar", width, height)
 
 
+def scrollbar():
+    """The groove with its end stones, and the handle that runs in it."""
+    # The groove: the photo's white and the wall behind it go by position.
+    art = np.asarray(Image.open(SOURCE / "scrollbar.png").convert("RGB"), dtype=np.float64)
+    art = np.dstack([art, np.full(art.shape[:2], 255.0)])[166:5499, 182:521]
+    side = SCROLL_CSS * DENSITY
+    groove = art[700:4600].mean(0, keepdims=True).repeat(side, 0)
+    groove[:, :20] = groove[:, 318:] = 0
+    end = art[:339].copy()
+    ys, xs = np.mgrid[0:339, 0:339]
+    # Its corners are cut: white shows past them.
+    end[np.minimum(ys, 338 - ys) + np.minimum(xs, 338 - xs) < 10] = 0
+    looks = {"scroll-groove": tone(groove, 0.8), "scroll-end": lift(end, 1.25, 1.1)}
+    for name, look in looks.items():
+        image = shrink(look, (side, side))
+        save(image, name)
+        picture(name, SCROLL_CSS, SCROLL_CSS)
+        if name == "scroll-groove":
+            save(image.transpose(Image.ROTATE_90), f"{name}-x")
+            picture(f"{name}-x", SCROLL_CSS, SCROLL_CSS)
+
+    # The handle: bevel, stone and gold a pixel each. The ornaments inside
+    # its gold would be under a pixel wide: plain stone instead.
+    art = np.asarray(Image.open(SOURCE / "slider.png").convert("RGBA"), dtype=np.float64)[145:4334, 183:713]
+    art[..., 3] = 255
+    art[80:-80, 80:-80] = art[2000:2200, 100:430].mean((0, 1))
+    clear = 20
+    art = np.pad(art, ((clear, clear), (clear, clear), (0, 0)))
+    bands = [(0, clear, 2), (clear + 10, clear + 44, 1), (clear + 44, clear + 62, 1), (clear + 64, clear + 74, 1)]
+    for state, stone, gold in (("", 1.7, 1.25), ("-hover", 2.1, 1.7), ("-held", 1.4, 2.0)):
+        bold_slice(lift(art, stone, gold), f"scroll-handle{state}", bands, clear + 74)
+
+
+def off_white(name):
+    """The art without its white ground, cropped to itself. Nothing painted
+    in it comes near white."""
+    rgb = load(name)
+    low = rgb.min(2)
+    alpha = np.clip((225 - low) / 90, 0, 1)
+    solid = alpha > 0.5
+    # Specks of the JPEG's noise are not art: whole rows and columns are.
+    ys, xs = np.flatnonzero(solid.sum(1) > 20), np.flatnonzero(solid.sum(0) > 20)
+    color = (rgb - (1 - alpha[..., None]) * 255) / np.maximum(alpha[..., None], 0.05)
+    art = np.dstack([np.clip(color, 0, 255), alpha * 255])
+    return art[ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1]
+
+
+KNOB_CSS = (14, 24)  # px a slider's handle is wide and high
+
+
+def slider():
+    """A slider's track, its groove open for the fill, and its handle."""
+    art = off_white("slider-track")
+    side, edge = 160, 84  # art px the frame is thick at the ends, and above
+    art = open_middle(lift(art, 1.35, 1.5), (edge, side, edge, side))
+    nine_slice(art, "slider", edge, 3, (edge, side, edge, side))
+    art = off_white("slider-knob")
+    size = tuple(px * DENSITY for px in KNOB_CSS)
+    for state, stone, gold in (("", 1.3, 1.35), ("-hover", 1.7, 1.8)):
+        save(shrink(lift(art, stone, gold), size), f"slider-knob{state}")
+        picture(f"slider-knob{state}", *KNOB_CSS)
+
+
+TAB_FRAME = 95  # art px the tabs' gold is thick
+TAB_CORNER = 262  # and how far their corner pieces reach
+
+
+def tabs():
+    """The tabs' frames, the open one's two stones, and the tabs' icons."""
+    for name in ("tab-active", "tab-inactive"):
+        rgba = cut_out(name)
+        # The box of the frame itself: the open one's stones stand out of it.
+        wide = np.flatnonzero((rgba[..., 3] > 128).sum(1) > rgba.shape[1] * 0.9)
+        # The corner pieces stand 8 px proud of the edge.
+        art = rgba[wide[0] - 8 : wide[-1] + 9]
+        # The plain edge up to where the stones begin, met by its other end.
+        art = np.concatenate([art[:, :1300], art[:, -1300:]], axis=1)
+        art = open_middle(art, (TAB_FRAME,) * 4)
+        nine_slice(art, name, TAB_FRAME, 5, (TAB_CORNER,) * 4)
+        if name == "tab-active":
+            middle = rgba.shape[1] // 2
+            bottom = rgba.shape[0]
+            # (name, half its width, rows, its outline from the middle, CSS px wide)
+            for stone, half, rows, outline, width in (
+                ("tab-stone-top", 98, (0, 190), [(0, 0), (96, 94), (0, 189)], 17),
+                (
+                    "tab-stone",
+                    196,
+                    (bottom - 276, bottom),
+                    [(0, 0), (76, 76), (138, 76), (194, 140), (138, 206), (68, 206), (0, 275)],
+                    34,
+                ),
+            ):
+                piece = rgba[rows[0] : rows[1], middle - half : middle + half].copy()
+                mask = Image.new("L", (half * 2, rows[1] - rows[0]))
+                right = [(half + x, y) for x, y in outline]
+                left = [(half - x, y) for x, y in reversed(outline)]
+                ImageDraw.Draw(mask).polygon(right + left, fill=255)
+                soft = gaussian_filter(np.asarray(mask, dtype=np.float64), 1.5)
+                piece[..., 3] = np.minimum(piece[..., 3], soft)
+                height = round(width * piece.shape[0] / piece.shape[1])
+                save(shrink(piece, (width * DENSITY, height * DENSITY)), stone)
+                picture(stone, width, height)
+    # Five icons in a row, in the order of the inventory's tabs.
+    rgba = cut_out("tab-icons")
+    solid = (rgba[..., 3] > 60).any(0)
+    edges = np.flatnonzero(np.diff(np.concatenate([[False], solid, [False]]).astype(int)))
+    spans = [(a, b) for a, b in edges.reshape(-1, 2) if b - a > 150]
+    assert len(spans) == 5, spans
+    for icon, (a, b) in zip(("bags", "infusions", "forge", "titles", "collection"), spans, strict=True):
+        art = rgba[:, a:b]
+        rows = np.flatnonzero((art[..., 3] > 60).any(1))
+        art = art[rows[0] : rows[-1] + 1]
+        side = max(art.shape[:2])
+        square = np.zeros((side, side, 4))
+        y, x = (side - art.shape[0]) // 2, (side - art.shape[1]) // 2
+        square[y : y + art.shape[0], x : x + art.shape[1]] = art
+        if icon == "infusions":
+            # The sword's glow took the ground's green with it: gold again.
+            square[..., 1] = np.minimum(square[..., 1], 0.8 * square[..., 0] + 0.1 * square[..., 2])
+        save(shrink(square, (TAB_ICON * DENSITY,) * 2), f"tab-icon-{icon}")
+        picture(f"tab-icon-{icon}", TAB_ICON, TAB_ICON)
+
+
 def main():
     global SOURCE
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -412,6 +538,9 @@ def main():
     field()
     divider()
     bar()
+    scrollbar()
+    slider()
+    tabs()
     CSS.write_text(
         "\n".join(
             [

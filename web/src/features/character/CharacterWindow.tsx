@@ -113,7 +113,7 @@ export function CharacterWindow() {
       title="Character"
       keyboardOwner={false}
       close={() => characterWindowVisible.set(false)}
-      className="character-window kit-panel"
+      className="character-window"
     >
       <div className="character kit-above-divider">
         {!guest && <CharacterName />}

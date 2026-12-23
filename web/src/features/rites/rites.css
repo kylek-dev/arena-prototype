@@ -31,13 +31,9 @@
   gap: 8px;
   align-items: center;
   width: 100%;
-  min-height: 36px;
-  padding: 3px 8px 3px 3px;
+  min-height: 46px;
+  padding: 6px 12px 6px 8px;
   text-align: left;
-}
-.rites-entry[aria-pressed="true"] {
-  background: var(--gray-5);
-  border-color: var(--pal-gold-4);
 }
 .rites-entry-name {
   flex: 1 1 auto;
@@ -52,11 +48,9 @@
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  overflow: hidden;
-  background: var(--gray-4);
-  border-radius: var(--radius-1);
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
 }
 .rite-icon .spell-icon {
   inset: 0;
@@ -74,7 +68,6 @@
   height: 16px;
   color: var(--pal-night-1);
   background: var(--pal-ember-5);
-  border-radius: 50%;
   font-size: 11px;
   font-weight: 800;
   line-height: 1;
@@ -82,8 +75,7 @@
 .rite-editor {
   display: grid;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--gray-6);
+  padding-top: 4px;
 }
 .rite-field {
   display: grid;
@@ -129,12 +121,13 @@
   font-size: 12px;
 }
 .rite-guide {
-  border-top: 1px solid var(--gray-6);
-  padding-top: 8px;
+  padding-top: 4px;
   font-size: 12px;
 }
 .rite-guide summary {
-  font-weight: 600;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 15px;
   cursor: var(--cursor-game-set);
 }
 .rite-guide-body {
@@ -156,13 +149,11 @@
   margin: 0;
   padding: 6px 8px;
   overflow-x: auto;
-  background: var(--pal-night-1);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-2);
 }
 .rite-guide-heading {
   margin: 4px 0 0;
-  color: var(--gray-12);
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 400;
 }

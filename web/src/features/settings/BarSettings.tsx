@@ -129,6 +129,7 @@ export function BarSettings() {
           />
           <div className="settings-actions">
             <button
+              className="kit-button"
               type="button"
               disabled={bars.length <= 1}
               onClick={() => {
@@ -142,10 +143,16 @@ export function BarSettings() {
         </Group>
       ))}
       <div className="settings-actions">
-        <button type="button" disabled={bars.length >= MAX_BARS} onClick={addBar}>
+        <button
+          className="kit-button"
+          type="button"
+          disabled={bars.length >= MAX_BARS}
+          onClick={addBar}
+        >
           Add action bar
         </button>
         <button
+          className="kit-button"
           type="button"
           title="Closes Settings and shows the bars on screen to move, add or remove them."
           onClick={() => editLayoutFrom("bars")}

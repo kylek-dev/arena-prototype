@@ -131,46 +131,54 @@ it("says why the forge refused", async () => {
   expect(forgeState.get().busy).toBeNull();
 });
 
-it("wears an owned infusion in each hand of the class played, and the engine's spec carries it", async () => {
+it("lists every infusion once, owned first and then by rarity, and wears one on the weapon chosen", async () => {
   const posted = door(() => [200, {}]);
   inventoryTab.set("infusions");
   render(<InventoryView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
-  expect(picker.textContent).toContain("Nightblade");
-  const right = within(picker).getByRole("group", { name: "Right hand" });
-  const left = within(picker).getByRole("group", { name: "Left hand" });
-  // None and every owned infusion, as tiles; none worn yet.
-  expect(
-    within(right)
-      .getAllByRole("button")
-      .map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")]),
-  ).toEqual([
-    ["None", "true"],
-    ["Ember Temper", "false"],
+  const weapon = within(picker).getByRole("combobox", { name: "Nightblade" });
+  expect([...weapon.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+    "Right hand",
+    "Left hand",
   ]);
+  const rows = within(picker).getAllByRole("button");
+  expect(rows.slice(0, 2).map((b) => b.getAttribute("aria-label"))).toEqual([
+    "None",
+    "Ember Temper",
+  ]);
+  expect(rows[0].getAttribute("aria-pressed")).toBe("true");
+  // Then all it does not have, the rarest first, none of which can be worn.
+  const missing = rows.slice(2);
+  expect(missing.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+  expect(missing.map((b) => b.getAttribute("aria-label"))).toContain("Hollow Star, not owned");
+  const rarities = ["Legendary", "Epic", "Rare", "Uncommon", "Common"];
+  const order = missing.map((b) =>
+    rarities.indexOf(b.querySelector(".choice-words .choice-detail")!.textContent!),
+  );
+  expect(order).toEqual([...order].sort((a, b) => a - b));
   const before = readAppearance() as [number, string];
   expect(JSON.parse(before[1]).glows).toBeUndefined();
+  fireEvent.change(weapon, { target: { value: "off" } });
+  const ember = within(picker).getByRole("button", { name: "Ember Temper" });
   await act(async () => {
-    fireEvent.click(within(left).getByRole("button", { name: "Ember Temper" }));
+    fireEvent.click(ember);
   });
   expect(posted).toEqual([["/api/glows", { weapon: "nightblade.off", glow: EMBER.id }]]);
-  expect(
-    within(left).getByRole("button", { name: "Ember Temper" }).getAttribute("aria-pressed"),
-  ).toBe("true");
-  expect(left.textContent).toContain("Ember Temper");
+  expect(ember.getAttribute("aria-pressed")).toBe("true");
+  expect(ember.textContent).toContain("Worn");
   const after = readAppearance() as [number, string];
   expect(after[0]).toBeGreaterThan(before[0]);
   expect(JSON.parse(after[1]).glows).toEqual({ "nightblade.off": EMBER.id });
   expect(JSON.parse(after[1]).specs[0].glows).toEqual({ "nightblade.off": EMBER.id });
+  // The other hand still wears none.
+  fireEvent.change(weapon, { target: { value: "main" } });
+  expect(ember.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.change(weapon, { target: { value: "off" } });
   await act(async () => {
-    fireEvent.click(within(left).getByRole("button", { name: "None" }));
+    fireEvent.click(within(picker).getByRole("button", { name: "None" }));
   });
   expect(posted[1]).toEqual(["/api/glows", { weapon: "nightblade.off", glow: null }]);
   expect(JSON.parse((readAppearance() as [number, string])[1]).glows).toBeUndefined();
-  // The owned list names each one; never "weapon glow".
-  expect(within(picker).getByRole("list", { name: "Owned infusions" }).textContent).toContain(
-    "Ember Temper",
-  );
   expect(picker.textContent).not.toMatch(/weapon glow/i);
 });
 
@@ -179,20 +187,26 @@ it("offers one weapon for a class with one, and none for a caster", () => {
   classChoice.set("gladiator");
   const { unmount } = render(<InventoryView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
-  expect(within(picker).getAllByRole("group")).toHaveLength(1);
-  within(picker).getByRole("group", { name: "Weapon" });
+  expect(
+    within(picker)
+      .getAllByRole("option")
+      .map((o) => o.textContent),
+  ).toEqual(["Weapon"]);
   unmount();
   classChoice.set("riftcaller");
   render(<InventoryView />);
-  expect(screen.getByRole("region", { name: "Infusions" }).textContent).toContain(
-    "holds no weapon",
+  const caster = screen.getByRole("region", { name: "Infusions" });
+  expect(caster.textContent).toContain("holds no weapon");
+  expect(within(caster).getByRole("button", { name: "Ember Temper" })).toHaveProperty(
+    "disabled",
+    true,
   );
 });
 
 it("shows an infusion's painted icon, or a tile in its own light until it has one", () => {
   inventoryTab.set("infusions");
   render(<InventoryView />);
-  const hand = screen.getByRole("group", { name: "Right hand" });
+  const hand = screen.getByRole("button", { name: "Ember Temper" });
   // The painted infusion icons (ADR 0150) may or may not have landed yet.
   if (itemIcon(EMBER)) {
     expect(hand.querySelector("img.item-icon")).not.toBeNull();

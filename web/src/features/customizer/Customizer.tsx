@@ -188,11 +188,12 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
           <span>Build</span>
           <input
             type="range"
+            className="kit-slider"
             min={0}
             max={1}
             step={0.05}
             value={look.build}
-            style={{ "--share": look.build } as CSSProperties}
+            style={{ "--kit-share": look.build } as CSSProperties}
             onChange={(e) => set({ ...look, build: e.target.valueAsNumber })}
           />
           <span className="customizer-range-labels" aria-hidden="true">
@@ -211,11 +212,12 @@ function BodyTab({ kits, kit, look, set }: TabProps) {
           </span>
           <input
             type="range"
+            className="kit-slider"
             min={0}
             max={100}
             step={1}
             value={look.muscle}
-            style={{ "--share": look.muscle / 100 } as CSSProperties}
+            style={{ "--kit-share": look.muscle / 100 } as CSSProperties}
             onChange={(e) => set({ ...look, muscle: e.target.valueAsNumber })}
           />
           <span className="customizer-range-labels" aria-hidden="true">

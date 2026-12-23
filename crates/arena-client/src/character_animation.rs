@@ -253,6 +253,8 @@ pub(crate) struct Controller {
     attack_remaining: f32,
     /// The charge or release of a spell with clips of its own.
     performance: Performance,
+    /// The cast, strike or performance as it plays.
+    gesture: Option<Gesturing>,
     /// The weapon move, and its share of a body that runs or flies.
     swinging: Swinging,
     layer: swing_clip::Layer,
@@ -306,6 +308,29 @@ struct Sample {
     due: Option<(&'static SwingClip, f32)>,
 }
 
+/// A cast, strike or performance this far into its clip (s).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Gesturing {
+    clip: Clip,
+    time: f32,
+    speed: f32,
+    started: bool,
+    /// On the upper body, over whatever the legs do (`animation_masks`).
+    over: bool,
+}
+
+impl Gesturing {
+    fn over(self) -> Option<swing_clip::Over> {
+        self.over.then_some(swing_clip::Over {
+            clip: self.clip,
+            time: self.time,
+            started: self.started,
+            speed: self.speed,
+            masked: true,
+        })
+    }
+}
+
 #[derive(Debug)]
 struct Playback {
     clip: Clip,
@@ -317,8 +342,7 @@ struct Playback {
     performance_started: bool,
     /// The weapon move playing, over `clip` when it is an upper one.
     swing: Option<swing_clip::Pose>,
-    /// A cast or strike on the upper body while `clip` runs
-    /// (`animation_masks`, off by default).
+    /// A cast or strike on the upper body over `clip` (`animation_masks`).
     over_gait: Option<swing_clip::Over>,
 }
 
@@ -327,6 +351,7 @@ impl Playback {
     fn body(&self) -> Body {
         match self.clip {
             _ if self.swing.is_some() => Body::Strikes,
+            _ if self.over_gait.is_some() => Body::Gestures,
             Clip::Idle => Body::Stands,
             Clip::Forward
             | Clip::Backward
@@ -494,6 +519,11 @@ impl Controller {
         self.layer.share()
     }
 
+    /// The casts and strikes among them ([`swing_clip::Layer::masked`]).
+    pub(crate) fn masked(&self) -> impl Iterator<Item = (AnimationNodeIndex, f32)> + '_ {
+        self.layer.masked()
+    }
+
     /// The way the legs run (radians to its left of ahead).
     pub(crate) fn bearing(&self) -> f32 {
         self.bearing.get()
@@ -562,6 +592,7 @@ impl Controller {
             gesture_tick: None,
             attack_remaining: 0.0,
             performance: Performance::default(),
+            gesture: None,
             swinging: Swinging::default(),
             layer: swing_clip::Layer::default(),
             stance: None,
@@ -683,6 +714,42 @@ impl Controller {
             }
         }
         if all > 0.0 { own / all } else { 0.0 }
+    }
+
+    /// The gesture `clip` this frame, `played` seconds after the last, and
+    /// whether it leaves the legs alone: they are needed (`legs`), or were
+    /// when it began.
+    fn gestures(
+        &self,
+        clip: Clip,
+        speed: f32,
+        started: bool,
+        legs: bool,
+        played: f32,
+    ) -> Gesturing {
+        let begins = match clip {
+            Clip::Cast => self.timing.cast.0,
+            Clip::Attack => self.timing.attack.0,
+            _ => 0.0,
+        };
+        let before = self
+            .gesture
+            .filter(|before| !started && before.clip == clip);
+        let time = before.map_or(begins, |before| {
+            let time = before.time + played * before.speed;
+            spell_clips::held(clip, time).unwrap_or(time)
+        });
+        // Once the legs have left it, they never snap back into it; and it
+        // does not start under one that still has the arms.
+        let over = crate::animation_masks::on()
+            && (legs || before.is_some_and(|before| before.over) || self.layer.share() > 0.0);
+        Gesturing {
+            clip,
+            time,
+            speed,
+            started: before.is_none(),
+            over,
+        }
     }
 
     fn step(&mut self, sample: Sample) -> Playback {
@@ -839,6 +906,31 @@ impl Controller {
         let share = if self.stands() { 1.0 } else { TAKEOFF_SHARE };
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
+        // Out of a landing it stands in it casts with its whole body.
+        let legs = airborne || moving != Clip::Idle;
+        let gesture = if let Some(pose) = performance {
+            Some((pose.clip, pose.speed, pose.started))
+        } else if swing.is_some() {
+            None
+        } else if self.cast_remaining > 0.0 || channeling {
+            // Play the cast clip on a rule-owned Pulse cooldown edge or while
+            // channeling an authoritative timed cast, never on rejected input.
+            let speed = if channeling && self.cast_remaining <= 0.0 {
+                CHANNEL_SPEED
+            } else {
+                CAST_SPEED
+            };
+            Some((Clip::Cast, speed, cast_started))
+        } else if self.attack_remaining > 0.0 {
+            // A weapon blow or a strike the rules confirmed (ADR 0127).
+            Some((Clip::Attack, ATTACK_SPEED, attack_started))
+        } else {
+            None
+        };
+        self.gesture =
+            gesture.map(|(clip, speed, started)| self.gestures(clip, speed, started, legs, played));
+        // On the legs as well: standing, or with the masks off.
+        let gesture = self.gesture.filter(|gesture| !gesture.over);
         let clip = if airborne {
             let rises = if self.stands() {
                 self.floats.is_none()
@@ -850,37 +942,22 @@ impl Controller {
             } else {
                 Clip::Jump
             }
-        } else if let Some(pose) = performance {
-            pose.clip
+        } else if let Some(gesture) = gesture {
+            gesture.clip
         } else if let Some(pose) = swing.filter(|pose| !pose.upper) {
             pose.swing.whole
-        } else if self.cast_remaining > 0.0 || channeling {
-            // Play the cast clip on a rule-owned Pulse cooldown edge or while
-            // channeling an authoritative timed cast, never on rejected input.
-            Clip::Cast
-        } else if self.attack_remaining > 0.0 {
-            // A weapon blow or a strike the rules confirmed (ADR 0127).
-            Clip::Attack
         } else if self.timing.jump_edges.is_some() && self.land_remaining > 0.0 {
             Clip::JumpLand
         } else {
             self.locomotion = Some(moving);
             moving
         };
-        let mut playback = Playback {
+        let playback = Playback {
             clip,
             speed: match clip {
                 Clip::Jump | Clip::JumpStart | Clip::JumpLand => 0.0,
-                Clip::Cast => {
-                    if channeling && self.cast_remaining <= 0.0 {
-                        CHANNEL_SPEED
-                    } else {
-                        CAST_SPEED
-                    }
-                }
                 Clip::Idle => 1.0,
-                Clip::Attack => ATTACK_SPEED,
-                _ if let Some(pose) = performance => pose.speed,
+                _ if let Some(gesture) = gesture => gesture.speed,
                 _ if swing.is_some_and(|pose| pose.swing.whole == clip) => 1.0,
                 _ => pace(clip, velocity, self.stands()),
             },
@@ -925,29 +1002,8 @@ impl Controller {
             attack_started,
             performance_started: performance.is_some_and(|pose| pose.started && pose.clip == clip),
             swing,
-            over_gait: None,
+            over_gait: self.gesture.and_then(Gesturing::over),
         };
-        // The prototype of ADR 0163: a moving body casts or strikes from the
-        // waist up, and its legs keep the gait.
-        if crate::animation_masks::goes_over_gait(
-            crate::animation_masks::on(),
-            airborne,
-            moving,
-            playback.clip,
-        ) {
-            playback.over_gait = Some(swing_clip::Over {
-                clip: playback.clip,
-                time: playback.seek.unwrap_or_default(),
-                started: playback.cast_started
-                    || playback.attack_started
-                    || playback.performance_started,
-                speed: playback.speed,
-            });
-            self.locomotion = Some(moving);
-            playback.clip = moving;
-            playback.speed = pace(moving, velocity, self.stands());
-            playback.seek = None;
-        }
         let mut way = bearing(playback.clip, velocity);
         if gait(playback.clip) {
             self.way = (way, playback.clip == Clip::Backward);
@@ -1182,15 +1238,9 @@ pub(crate) fn animate(
                 active.seek_to(time);
             }
         }
-        // Over the run, a cast or strike plays its masked copy.
-        let over_nodes = crate::animation_masks::over_nodes(nodes);
-        controller.layer.drive(
-            &mut player,
-            over_nodes.as_deref().unwrap_or(nodes),
-            over,
-            held,
-            time.delta_secs(),
-        );
+        controller
+            .layer
+            .drive(&mut player, nodes, over, held, time.delta_secs());
     }
 }
 
@@ -1312,6 +1362,65 @@ mod tests {
         assert!(animated.step(asked(5, ClipName::Attack)).attack_started);
         animated.step(sample(Vec3::ZERO, 0));
         assert!(animated.step(asked(5, ClipName::Attack)).attack_started);
+    }
+
+    /// ADR 0163: a gesture begun standing goes on where it was over the run,
+    /// and stays off the legs once they have left it.
+    #[test]
+    fn a_strike_goes_over_the_run_from_where_it_is_and_never_snaps_back() {
+        use crate::spell_vfx::Gesture;
+        if !crate::animation_masks::on() {
+            return;
+        }
+        let mut body = controller();
+        let mut at = Vec3::ZERO;
+        body.step(sample(at, 1));
+        let mut last = 0.0;
+        for frame in 0..30 {
+            let runs = (5..15).contains(&frame);
+            if runs {
+                at.z -= 0.1;
+            }
+            let mut next = sample(at, 2 + frame);
+            next.gesture = Some(Gesture {
+                tick: 2,
+                clip: ClipName::Attack,
+            });
+            let playback = body.step(next);
+            if frame < 5 {
+                assert_eq!((playback.clip, playback.over_gait), (Clip::Attack, None));
+                last = body.gesture.unwrap().time;
+                continue;
+            }
+            let expected = if runs { Clip::Forward } else { Clip::Idle };
+            assert_eq!(playback.clip, expected, "{frame}");
+            assert_eq!(playback.body(), Body::Gestures);
+            let over = playback.over_gait.unwrap();
+            assert_eq!((over.clip, over.started), (Clip::Attack, false));
+            assert!((over.time - last - ATTACK_SPEED / 60.0).abs() < 1e-4);
+            last = over.time;
+        }
+    }
+
+    /// In the air as well, where a cast was not seen before.
+    #[test]
+    fn a_cast_in_the_air_leaves_the_legs_to_the_jump() {
+        use crate::spell_vfx::Gesture;
+        if !crate::animation_masks::on() {
+            return;
+        }
+        let mut body = kit(Clip::KIT_COUNT);
+        body.step(sample(Vec3::ZERO, 1));
+        let mut leaps = sample(Vec3::Y * 0.3, 2);
+        leaps.fighter.height = 300;
+        leaps.fighter.vertical_velocity = 100;
+        leaps.gesture = Some(Gesture {
+            tick: 2,
+            clip: ClipName::Cast,
+        });
+        let playback = body.step(leaps);
+        assert_eq!(playback.clip, Clip::JumpStart);
+        assert_eq!(playback.over_gait.map(|over| over.clip), Some(Clip::Cast));
     }
 
     #[test]

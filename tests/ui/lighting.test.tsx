@@ -20,10 +20,17 @@ it("feeds the renderer the authored preset", () => {
     0.18, 0.21, 0.25, 300, 3200, 200, 8.5, 0.22, 0.8, 0.4,
   ]);
   // Appended last, so older engine builds ignore it: the sky's light.
-  expect(readLighting()).toHaveLength(31);
+  expect(readLighting()).toHaveLength(35);
   expect(readLighting()[29]).toBe(360);
   // Appended after it: the hub's own exposure (less light for pale stone).
   expect(readLighting()[30]).toBe(10);
+  // Then characters' own light in shade (ADR 0186).
+  expect(readLighting().slice(31)).toEqual([
+    lightingPreset.characterLift,
+    lightingPreset.characterLiftUntil,
+    lightingPreset.characterRim,
+    lightingPreset.characterBlacks,
+  ]);
 });
 
 it("offers no lighting tweaks window anywhere (removed in playtest)", () => {

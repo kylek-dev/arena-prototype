@@ -21,8 +21,8 @@
 //! effects mesh, and nothing allocated in steady play.
 //!
 //! Players call them infusions (the code keeps "glow"). Beyond the shell
-//! and aura a glow may throw a light (a point light without shadows at the
-//! part, in its colour, on the hand, arm and floor), shed particles along
+//! and aura a glow may throw a light (a spot light without shadows at the
+//! part, in its colour, away from its bearer and on the floor), shed particles along
 //! the part's line, hold pieces on its edges (crystals), keep orbs circling
 //! it and now and then strike the ground from its tip: all of it the
 //! effects' own particles, sprites, meshes and ribbons, run from the part
@@ -38,7 +38,7 @@ use arena_sim::classes::Class;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
-    light::{NotShadowCaster, NotShadowReceiver},
+    light::{NotShadowCaster, NotShadowReceiver, SpotLight},
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
     mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -48,7 +48,7 @@ use bevy::{
 };
 
 use crate::{
-    Practice,
+    FighterVisual, Practice,
     appearance::Desired,
     held_weapon::{Hand, HeldWeapon},
     spell_vfx::{
@@ -271,7 +271,8 @@ pub(crate) struct Glowing {
 #[derive(Component)]
 pub(crate) struct GlowTwin;
 
-/// A glowing weapon's light: a point light at its part, without shadows.
+/// A glowing weapon's light, at its part and without shadows: a wide cone
+/// turned away from its bearer ([`lamp_way`]).
 #[derive(Component)]
 pub(crate) struct GlowLamp;
 
@@ -411,7 +412,7 @@ pub(crate) fn dress(
                     Name::new("Glow light"),
                     GlowLamp,
                     ChildOf(entity),
-                    PointLight {
+                    SpotLight {
                         color: {
                             let c = look.colors[1] / look.colors[1].max_element().max(1e-3);
                             Color::linear_rgb(c.x, c.y, c.z)
@@ -419,6 +420,8 @@ pub(crate) fn dress(
                         intensity: 0.0,
                         range: light.range,
                         shadow_maps_enabled: false,
+                        inner_angle: LAMP_INNER,
+                        outer_angle: LAMP_OUTER,
                         ..default()
                     },
                     Transform::from_translation(part.heel.lerp(part.tip, light.at)),
@@ -763,13 +766,13 @@ pub(crate) fn blade_mesh(mesh: &Mesh, to_weapon: Mat4, part: &Part) -> Option<Me
 
 /// How many slices the aura is drawn in, one behind another, each with its
 /// share of the light, so what stands in it cuts it softly (ADR 0180).
-const AURA_SLICES: u16 = 8;
+const AURA_SLICES: u16 = 6;
 
 /// The quad `part`'s aura is drawn on, in the weapon's space: every corner
 /// at the line's beginning, its normal the way to the tip, its first
 /// coordinates which corner it is, its second the slice's share and depth
-/// (-1 behind the blade to 1 before it), the furthest first. The shader
-/// turns it to the camera.
+/// (0 behind the blade to 1 at it), the furthest first. The shader turns it
+/// to the camera.
 fn aura_mesh(part: &Part) -> Mesh {
     // Through the middle of the blade where it begins and ends, for a
     // curved one's point is not over the middle of its guard.
@@ -783,12 +786,9 @@ fn aura_mesh(part: &Part) -> Mesh {
     let end = middle(part.end, if part.end == part.heel { 0.0 } else { 1.0 });
     let line = tip - end;
     let corners = 4 * usize::from(AURA_SLICES);
-    // Those before the blade weaker the nearer they are to the eye.
-    let deep = |k| (f32::from(k) + 0.5) * 2.0 / f32::from(AURA_SLICES) - 1.0;
-    let weight = |k| 1.0 - 0.5 * f32::max(deep(k), 0.0);
-    let whole: f32 = (0..AURA_SLICES).map(weight).sum();
+    let share = 1.0 / f32::from(AURA_SLICES);
     let slices: Vec<[f32; 2]> = (0..AURA_SLICES)
-        .flat_map(|k| [[weight(k) / whole, deep(k)]; 4])
+        .flat_map(|k| [[share, (f32::from(k) + 0.5) * share]; 4])
         .collect();
     let indices = (0..AURA_SLICES)
         .flat_map(|k| [0, 1, 2, 0, 2, 3].map(|corner| 4 * k + corner))
@@ -934,15 +934,30 @@ fn studs(glow: &Glow, part: &Part, seed: u32) -> ([(Vec3, Vec3); MAX_STUDS], usi
 /// What a glowing blade draws beside the weapon: its twins and its light.
 type Drawn = Or<(With<GlowTwin>, With<GlowLamp>)>;
 
+/// The half angles of a glow light's cone: full to the first, gone at the
+/// second.
+const LAMP_INNER: f32 = 0.6;
+const LAMP_OUTER: f32 = 1.45;
+
+/// Which way a glow light at `from` shines for a bearer standing at `feet`:
+/// down and away from them. It casts no shadow, so whatever it reached of
+/// its bearer it would light through the rest of them: the far arm and leg
+/// through the body (ADR 0180). Close over their middle it shines down.
+fn lamp_way(from: Vec3, feet: Vec3) -> Vec3 {
+    let out = (from - feet).with_y(0.0) / 0.3;
+    (out.clamp_length_max(1.0) - 0.6 * Vec3::Y).normalize()
+}
+
 /// Follows each glowing blade as this frame draws it: its twins and light
 /// hidden while its fighter is in shadow or hidden, its light breathing,
 /// its trail stepped, and all of it handed to the effects.
 pub(crate) fn follow(
     time: Res<Time>,
     mut practice: ResMut<Practice>,
-    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform)>,
+    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform), Without<GlowLamp>>,
     mut twins: Query<&mut Visibility, Drawn>,
-    mut lamps: Query<&mut PointLight, With<GlowLamp>>,
+    mut lamps: Query<(&mut SpotLight, &mut GlobalTransform), With<GlowLamp>>,
+    bodies: Query<(&FighterVisual, &GlobalTransform), Without<GlowLamp>>,
 ) {
     let registry = Registry::embedded();
     let practice = &mut *practice;
@@ -965,7 +980,7 @@ pub(crate) fn follow(
             continue;
         };
         if let (Some(lamp), Some(light)) = (glowing.light, glow.light)
-            && let Ok(mut lamp) = lamps.get_mut(lamp)
+            && let Ok((mut lamp, mut placed)) = lamps.get_mut(lamp)
         {
             let seed = glowing.seed as f32 * 0.013;
             let rate = light.flicker_rate * std::f32::consts::TAU;
@@ -973,6 +988,16 @@ pub(crate) fn follow(
             let wave = (now * rate + seed).sin() * (now * rate * 0.37 + seed * 3.1).sin();
             let flicker = 1.0 - light.flicker * (0.5 + 0.5 * wave);
             lamp.intensity = light.brightness * LUMENS * flicker;
+            // Turned here, after the frame's transforms are settled: where
+            // its bearer stands is known only now.
+            let from = placed.translation();
+            let feet = bodies
+                .iter()
+                .find(|(body, _)| body.0 == actor)
+                .map_or(from, |(_, body)| body.translation());
+            *placed = Transform::from_translation(from)
+                .looking_to(lamp_way(from, feet), Vec3::X)
+                .into();
         }
         let Some(part) = glowing.part else {
             continue;
@@ -1319,7 +1344,29 @@ mod tests {
         let share: f32 = slices.iter().step_by(4).map(|s| s[0]).sum();
         assert!((share - 1.0).abs() < 1e-5);
         assert!(slices.windows(2).all(|w| w[0][1] <= w[1][1]));
-        assert!((slices[0][1] + slices.last().unwrap()[1]).abs() < 1e-5);
+        assert!(slices.iter().all(|s| (0.0..=1.0).contains(&s[1])));
+    }
+
+    /// A glow's light casts no shadow, so none of it may go toward its
+    /// bearer (ADR 0180, 2026-12-23).
+    #[test]
+    fn a_glows_light_never_shines_through_its_bearer() {
+        let feet = Vec3::new(4.0, 0.0, -7.0);
+        for turn in 0..16 {
+            let out = Quat::from_rotation_y(turn as f32 * 0.4) * Vec3::X;
+            let blade = feet + out * 0.35 + Vec3::Y * 0.9;
+            let way = lamp_way(blade, feet);
+            assert!((way.length() - 1.0).abs() < 1e-5);
+            // Their middle, their far leg and arm, their head: all outside.
+            for (across, height) in [(0.0, 0.9), (-0.15, 0.3), (-0.3, 1.2), (0.0, 1.7)] {
+                let to = (feet + out * across + Vec3::Y * height - blade).normalize();
+                assert!(way.dot(to) < LAMP_OUTER.cos(), "{across} {height}");
+            }
+            // The floor beside them is lit.
+            assert!(way.dot(Vec3::NEG_Y) > LAMP_OUTER.cos());
+        }
+        // Over their middle there is no side to choose: down.
+        assert_eq!(lamp_way(feet + Vec3::Y, feet), Vec3::NEG_Y);
     }
 
     #[test]

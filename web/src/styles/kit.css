@@ -17,8 +17,50 @@
     var(--kit-panel) 0 0 / var(--kit-panel-size),
     var(--pal-obsidian-3);
 }
-.kit-panel .dock-window-title {
-  border-bottom-color: transparent;
+/* Its header: the title lit, lamplight on the stone behind it, and a
+   thin line with the divider's stone under it. */
+.overlay-theme .kit-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+  flex: none;
+  margin: 0 2px 6px;
+  padding: 9px 10px 12px 14px;
+  background: radial-gradient(
+    ellipse 62% 100% at 50% 100%,
+    color-mix(in srgb, var(--pal-gold-4) 24%, transparent),
+    color-mix(in srgb, var(--pal-gold-4) 7%, transparent) 55%,
+    transparent
+  );
+  border-bottom: 0;
+}
+.kit-header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -6px;
+  height: 12px;
+  background:
+    var(--kit-divider) center / var(--kit-divider-size) no-repeat,
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--pal-gold-4) 55%, transparent) 25% 75%,
+      transparent
+    )
+    center / 100% 1px no-repeat;
+  pointer-events: none;
+}
+.overlay-theme .kit-header h2 {
+  margin: 0;
+  font-weight: 400;
+  color: var(--pal-gold-5);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px var(--pal-obsidian-1);
 }
 
 /* A recess in the ground: rows, groups and the bag's bed. */
@@ -57,7 +99,7 @@
    `kit-ornate` too, or while it is the chosen one of a set, it wears the
    gold corners, which need about 44 px of height. */
 .overlay-theme .kit-button,
-.kit-panel .dock-window-close {
+.overlay-theme .kit-close {
   --kit-face: var(--kit-button);
   --kit-shade: 45%;
   color: var(--pal-obsidian-12);
@@ -73,37 +115,38 @@
   box-shadow: none;
   border-image: var(--kit-face) var(--kit-button-slice) / var(--kit-button-width) round stretch;
 }
-.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"]) {
+.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"], [aria-checked="true"]) {
   --kit-face: var(--kit-button-ornate);
   border-image:
     var(--kit-face) var(--kit-button-ornate-slice) / var(--kit-button-ornate-width) round stretch;
 }
 /* A row of a list to choose from, in carved stone with its trim asleep until it is
    pointed at. */
-.overlay-theme .kit-button.kit-choice:not(:hover, :disabled, [aria-pressed="true"]) {
+.overlay-theme
+  .kit-button.kit-choice:not(:hover, :disabled, [aria-pressed="true"], [aria-checked="true"]) {
   --kit-face: var(--kit-row);
 }
 /* The chosen one keeps the bright gold; pointing at it clears its ground. */
-.overlay-theme .kit-button[aria-pressed="true"] {
+.overlay-theme .kit-button:is([aria-pressed="true"], [aria-checked="true"]) {
   --kit-face: var(--kit-button-ornate-hover);
 }
 .overlay-theme .kit-button:hover,
-.kit-panel .dock-window-close:is(:hover, :focus-visible) {
+.overlay-theme .kit-close:is(:hover, :focus-visible) {
   --kit-face: var(--kit-button-hover);
 }
 .overlay-theme .kit-button:hover {
   --kit-shade: 25%;
 }
-.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"]):hover {
+.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"], [aria-checked="true"]):hover {
   --kit-face: var(--kit-button-ornate-hover);
 }
 .overlay-theme .kit-button:active,
-.kit-panel .dock-window-close:active {
+.overlay-theme .kit-close:active {
   --kit-face: var(--kit-button-pressed);
   --kit-shade: 80%;
   box-shadow: inset 0 5px 5px var(--pal-obsidian-1);
 }
-.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"]):active {
+.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"], [aria-checked="true"]):active {
   --kit-face: var(--kit-button-ornate-pressed);
 }
 .overlay-theme .kit-button:disabled {
@@ -112,7 +155,7 @@
   color: var(--pal-obsidian-10);
   opacity: 1;
 }
-.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"]):disabled {
+.overlay-theme .kit-button:is(.kit-ornate, [aria-pressed="true"], [aria-checked="true"]):disabled {
   --kit-face: var(--kit-button-ornate-disabled);
 }
 .overlay-theme .kit-button:focus-visible {
@@ -120,23 +163,96 @@
   outline-offset: 1px;
 }
 /* The × in the middle of its button. */
-.kit-panel .dock-window-close {
+.overlay-theme .kit-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 18px;
   display: grid;
   place-items: center;
   padding-bottom: 3px;
   line-height: 1;
 }
-/* Radix buttons have no border of their own: the padding gives way. */
 .overlay-theme .kit-button.rt-Button {
-  padding-inline: calc(var(--space-2) - 1px);
+  padding-inline: var(--space-3);
 }
 
-/* Tabs that stand up from behind a window's top edge. The window is
-   `kit-tabbed`: its ground moves to a layer of its own, so that the tabs,
-   children of the window, can lie under it and take its shadow. They wear
-   the window's own frame, smaller; its lower corners are behind the window. */
+/* The main action of a set, with lamplight on its stone and a lit name. */
+.overlay-theme .kit-button.kit-main:not(:disabled) {
+  color: var(--pal-gold-5);
+  background:
+    radial-gradient(
+      ellipse 70% 100% at 50% 100%,
+      color-mix(in srgb, var(--pal-gold-4) 38%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
+      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
+    ),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-2);
+}
+/* One that takes something away. */
+.overlay-theme .kit-button[data-accent-color="red"]:not(:disabled) {
+  color: var(--pal-ember-5);
+}
+
+/* One of a few to pick from, without a frame of its own: a segment in a
+   `kit-well`, or a line of a list. The chosen one is lit. */
+.overlay-theme .kit-pick {
+  color: var(--pal-obsidian-11);
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.overlay-theme .kit-pick:hover {
+  color: var(--pal-obsidian-12);
+  background: color-mix(in srgb, var(--pal-obsidian-12) 5%, transparent);
+}
+.overlay-theme .kit-pick:is([aria-pressed="true"], [aria-checked="true"], [aria-current="true"]) {
+  color: var(--pal-gold-5);
+  background: radial-gradient(
+    ellipse 60% 100% at 50% 100%,
+    color-mix(in srgb, var(--pal-gold-4) 34%, transparent),
+    color-mix(in srgb, var(--pal-gold-4) 8%, transparent) 70%,
+    transparent
+  );
+}
+.overlay-theme .kit-pick:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  outline-offset: -2px;
+}
+
+/* A menu: a tooltip's stone, its lines like the ones above. */
+.overlay-theme .kit-menu {
+  padding: 5px;
+}
+.overlay-theme .kit-menu button {
+  padding: 7px 10px;
+  color: var(--pal-obsidian-12);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-size: 13px;
+}
+.overlay-theme .kit-menu button:is(:hover, :focus-visible) {
+  color: var(--pal-gold-5);
+  background: color-mix(in srgb, var(--pal-gold-4) 14%, transparent);
+}
+.overlay-theme .kit-menu button.danger {
+  color: var(--pal-ember-5);
+}
+
+/* Tabs on a window's top edge. The window is `kit-tabbed`: its ground moves
+   to a layer of its own, so that the tabs, children of the window, can stand
+   behind it and take its shadow. The open one is lit, and marked by a gold
+   stone that lies over the window's edge. */
 .overlay-theme .kit-tabbed {
-  --kit-tab-height: calc(34px * var(--ui-scale, 1));
+  --kit-tab-height: calc(33px * var(--ui-scale, 1));
   --kit-tab-behind: 18px;
   background: none;
   box-shadow: none;
@@ -150,71 +266,97 @@
     linear-gradient(transparent, color-mix(in srgb, var(--pal-obsidian-1) 25%, transparent)),
     var(--kit-panel) 0 0 / var(--kit-panel-size),
     var(--pal-obsidian-3);
-  box-shadow:
-    0 -2px 4px var(--pal-obsidian-1),
-    0 -4px 14px 2px color-mix(in srgb, var(--pal-obsidian-1) 90%, transparent),
-    0 12px 32px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
+  box-shadow: var(--window-shadow);
   pointer-events: none;
 }
+/* Neither the row nor a tab takes a layer: a tab's plate is behind the
+   window, its name and its stone in front. */
 .overlay-theme .kit-tabs {
   position: absolute;
   bottom: calc(100% - var(--kit-tab-behind));
-  left: 14px;
-  right: 14px;
-  z-index: -3;
+  left: 5px;
+  right: 5px;
   align-items: flex-end;
-  gap: 3px;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 5px);
+  justify-content: center;
+  gap: calc(6px * var(--ui-scale, 1));
+  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 14px);
   box-shadow: none;
+  /* It reaches over the window's edge: the pointer goes through. */
+  pointer-events: none;
 }
 .overlay-theme .kit-tab {
-  --kit-tab-stone: 5px;
-  --kit-shade: 62%;
+  --kit-tab-face: var(--kit-tab-inactive);
+  --kit-tab-light: linear-gradient(
+    color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
+    color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
+  );
+  --kit-shade: 45%;
   position: relative;
+  flex: none;
+  pointer-events: auto;
   box-sizing: border-box;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind));
-  padding: 0 7px var(--kit-tab-behind);
+  height: var(--kit-tab-height);
+  margin-bottom: var(--kit-tab-behind);
+  padding: 0 calc(13px * var(--ui-scale, 1)) calc(3px * var(--ui-scale, 1));
   color: var(--pal-obsidian-11);
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
-      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
-    ),
-    var(--kit-panel) 0 0 / var(--kit-panel-size),
-    var(--pal-obsidian-3);
+  background: none;
 }
 .overlay-theme .kit-tab::before {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: auto;
+  inset: 0 0 calc(-1 * var(--kit-tab-behind));
+  z-index: -3;
   width: auto;
   height: auto;
   box-sizing: border-box;
-  background: none;
-  border: calc(var(--kit-tab-stone) * var(--window-art-slice) / var(--window-art-stone)) solid
-    transparent;
-  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 stretch;
-  filter: brightness(0.7);
+  background:
+    var(--kit-tab-light),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-3);
+  border: 1px solid transparent;
+  border-image:
+    var(--kit-tab-face) var(--kit-tab-inactive-slice) / var(--kit-tab-inactive-width) stretch;
   pointer-events: none;
 }
 .overlay-theme .kit-tab:hover {
-  --kit-shade: 35%;
+  --kit-shade: 10%;
   color: var(--pal-obsidian-12);
 }
-/* The open one stands a little higher, lit, its name in gold. */
 .overlay-theme .kit-tab[data-state="active"] {
-  --kit-shade: 0%;
-  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 5px);
+  --kit-tab-face: var(--kit-tab-active);
+  --kit-tab-light: radial-gradient(
+    ellipse 75% 100% at 50% 75%,
+    color-mix(in srgb, var(--pal-gold-4) 60%, transparent),
+    color-mix(in srgb, var(--pal-gold-4) 18%, transparent) 60%,
+    transparent
+  );
   color: var(--pal-gold-5);
 }
-.overlay-theme .kit-tab:is(:hover, [data-state="active"])::before {
-  filter: none;
-}
 .overlay-theme .kit-tab[data-state="active"]::before {
-  filter: brightness(1.25);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--pal-gold-4) 40%, transparent);
+}
+.overlay-theme .kit-tab[data-state="active"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -18px;
+  height: 24px;
+  background: var(--kit-tab-stone) 50% 50% / var(--kit-tab-stone-size) no-repeat;
+  filter: drop-shadow(0 1px 2px var(--pal-obsidian-1));
+  pointer-events: none;
+}
+.kit-tab-label {
+  font-family: var(--font-display);
+  font-size: calc(var(--kit-tab-font, 13px) * var(--ui-scale, 1));
+}
+/* Radix sizes a tab by a hidden copy of its name in another weight and
+   spacing; here the name itself gives the width. */
+.kit-tab .rt-BaseTabListTriggerInnerHidden {
+  display: none;
 }
 .kit-tabs.kit-tabs .kit-tab[data-state] .rt-BaseTabListTriggerInner {
+  position: static;
+  padding: 0;
+  letter-spacing: 0;
   color: inherit;
   background: none;
 }
@@ -242,19 +384,89 @@
 .overlay-theme .kit-tooltip .tooltip-arrow {
   fill: var(--pal-obsidian-7);
 }
+/* A spell's card in it: its heading and facts on the tooltip's own stone,
+   square, the school told by the heading's line. */
+.overlay-theme .kit-tooltip .spell-tooltip .tooltip-heading {
+  padding: 0 0 8px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: 0;
+}
+.overlay-theme .kit-tooltip .spell-tooltip .tooltip-facts {
+  background: color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
+  border-color: var(--pal-obsidian-1);
+  border-radius: 0;
+}
+.overlay-theme .kit-tooltip .spell-tooltip :is(.tooltip-icon, .spell-icon) {
+  border-radius: 0;
+}
+.overlay-theme .kit-tooltip .spell-tooltip :is(.tooltip-status, .tooltip-shortcut) {
+  background: none;
+  border-radius: 0;
+}
 
-/* A text field. */
-.overlay-theme .kit-field {
+/* A tick box, a small recess. */
+.overlay-theme .kit-panel input[type="checkbox"] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(180deg, var(--pal-obsidian-1), var(--pal-obsidian-2));
+  border: 1px solid var(--pal-obsidian-8);
+  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
+}
+.overlay-theme .kit-panel input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--pal-gold-4);
+}
+.overlay-theme .kit-panel input[type="checkbox"]:checked {
+  border-color: var(--pal-gold-3);
+}
+.overlay-theme .kit-panel input[type="checkbox"]:checked::before {
+  content: "";
+  width: 4px;
+  height: 9px;
+  margin-top: -3px;
+  border: solid var(--pal-gold-5);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.overlay-theme .kit-panel input[type="checkbox"]:disabled {
+  opacity: 0.5;
+}
+
+/* A text field; in a window, every one. */
+.overlay-theme .kit-field,
+.overlay-theme
+  .kit-panel
+  :where(textarea, input:not([type]), input:is([type="text"], [type="number"], [type="password"])) {
   color: var(--pal-obsidian-12);
   background: linear-gradient(180deg, var(--pal-obsidian-1), var(--pal-obsidian-2));
   border: 1px solid transparent;
   border-radius: 0;
   border-image: var(--kit-field) var(--kit-field-slice) / var(--kit-field-width) round stretch;
 }
-.overlay-theme .kit-field::placeholder {
+.overlay-theme .kit-field::placeholder,
+.overlay-theme
+  .kit-panel
+  :where(
+    textarea,
+    input:not([type]),
+    input:is([type="text"], [type="number"], [type="password"])
+  )::placeholder {
   color: var(--pal-obsidian-11);
 }
-.overlay-theme .kit-field:focus-visible {
+.overlay-theme .kit-field:focus-visible,
+.overlay-theme
+  .kit-panel
+  :where(
+    textarea,
+    input:not([type]),
+    input:is([type="text"], [type="number"], [type="password"])
+  ):focus-visible {
   outline: 2px solid var(--pal-gold-4);
   outline-offset: 1px;
 }
@@ -262,8 +474,11 @@
 /* A footer under the gold divider. What scrolls above it fades into its
    ground before it reaches the divider; the scrolling part needs
    `kit-above-divider`, so its last line can be scrolled clear of the fade. */
+.overlay-theme .kit-above-divider,
 .overlay-theme .kit-divided {
   --kit-foot: color-mix(in srgb, var(--pal-obsidian-1) 45%, var(--pal-obsidian-2));
+}
+.overlay-theme .kit-divided {
   position: relative;
   background:
     linear-gradient(var(--kit-foot), transparent 32px),
@@ -274,12 +489,12 @@
     var(--kit-panel) 0 100% / var(--kit-panel-size),
     var(--pal-obsidian-2);
 }
+/* The fade stands in the scrolling panel, so it ends where the scrollbar
+   begins, and once more over the sliver between panel and frame. */
+.kit-above-divider::after,
 .kit-divided::after {
   content: "";
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  right: 0;
+  display: block;
   height: 36px;
   background: linear-gradient(
     transparent,
@@ -289,8 +504,23 @@
   );
   pointer-events: none;
 }
+.kit-above-divider::after {
+  position: sticky;
+  /* At the panel's foot, both when it scrolls and when it is half empty. */
+  top: calc(100% - 36px);
+  bottom: 0;
+  z-index: 2;
+  /* Over the panel's padding. */
+  margin: 0 calc(-1 * var(--kit-panel-right, 14px)) 0 -14px;
+}
+.kit-divided::after {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: var(--kit-fade-sliver, 4px);
+}
 .overlay-theme .kit-above-divider {
-  padding-bottom: 36px;
+  padding-bottom: 0;
   scroll-padding-bottom: 36px;
 }
 .kit-divided::before {
@@ -312,23 +542,22 @@
   background-blend-mode: multiply;
 }
 
-/* A slider (a range input): the bar's texture up to `--kit-share` (0 to 1)
-   of the way, and a square gold handle. Its box, 18 px high, takes the pointer. */
+/* A slider (a range input): a painted track, its groove filled with the
+   bar's texture up to `--kit-share` (0 to 1) of the way, and a handle set
+   with a stone. Its box, 24 px high, takes the pointer. */
 .overlay-theme .kit-slider {
-  --kit-handle: 8px;
-  --kit-handle-top: var(--pal-gold-5);
-  --kit-handle-foot: var(--pal-gold-3);
+  --kit-handle: 14px;
+  --kit-knob: var(--kit-slider-knob);
   --kit-filled: calc(var(--kit-share, 0) * (100% - var(--kit-handle)) + var(--kit-handle) / 2);
-  height: 18px;
+  height: 24px;
   margin: 0;
   padding: 0;
   appearance: none;
   background: none;
-  cursor: pointer;
+  cursor: var(--cursor-game-set);
 }
 .overlay-theme .kit-slider:is(:hover, :active) {
-  --kit-handle-top: var(--pal-gold-6);
-  --kit-handle-foot: var(--pal-gold-4);
+  --kit-knob: var(--kit-slider-knob-hover);
 }
 .overlay-theme .kit-slider:focus-visible {
   outline: 2px solid var(--pal-gold-4);
@@ -336,40 +565,47 @@
   outline-offset: -2px;
 }
 .overlay-theme .kit-slider::-webkit-slider-runnable-track {
-  height: 8px;
-  border: 1px solid var(--pal-obsidian-1);
+  box-sizing: border-box;
+  height: 12px;
   background:
     linear-gradient(90deg, transparent var(--kit-filled), var(--pal-obsidian-1) var(--kit-filled)),
     var(--kit-bar) 0 50% / auto 100%,
     var(--kit-bar-tint, var(--pal-gold-4));
   background-blend-mode: normal, multiply, normal;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent);
+  background-origin: border-box;
+  border: 1px solid transparent;
+  border-image: var(--kit-slider) var(--kit-slider-slice) / var(--kit-slider-width) stretch;
 }
 .overlay-theme .kit-slider::-moz-range-track {
-  height: 6px;
-  border: 1px solid var(--pal-obsidian-1);
+  box-sizing: border-box;
+  height: 12px;
   background:
     linear-gradient(90deg, transparent var(--kit-filled), var(--pal-obsidian-1) var(--kit-filled)),
     var(--kit-bar) 0 50% / auto 100%,
     var(--kit-bar-tint, var(--pal-gold-4));
   background-blend-mode: normal, multiply, normal;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent);
+  background-origin: border-box;
+  border: 1px solid transparent;
+  border-image: var(--kit-slider) var(--kit-slider-slice) / var(--kit-slider-width) stretch;
 }
 .overlay-theme .kit-slider::-webkit-slider-thumb {
   appearance: none;
-  margin-top: -4px;
+  /* Centred on the 12 px track, inside its border. */
+  margin-top: -7px;
   box-sizing: border-box;
   width: var(--kit-handle);
-  height: 14px;
-  border: 1px solid var(--pal-obsidian-1);
+  height: 24px;
+  border: 0;
   border-radius: 0;
-  background: linear-gradient(180deg, var(--kit-handle-top), var(--kit-handle-foot));
+  background: var(--kit-knob) center / var(--kit-slider-knob-size) no-repeat;
+  filter: drop-shadow(0 1px 2px var(--pal-obsidian-1));
 }
 .overlay-theme .kit-slider::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--kit-handle);
-  height: 14px;
-  border: 1px solid var(--pal-obsidian-1);
+  height: 24px;
+  border: 0;
   border-radius: 0;
-  background: linear-gradient(180deg, var(--kit-handle-top), var(--kit-handle-foot));
+  background: var(--kit-knob) center / var(--kit-slider-knob-size) no-repeat;
+  filter: drop-shadow(0 1px 2px var(--pal-obsidian-1));
 }

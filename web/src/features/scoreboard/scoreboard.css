@@ -29,7 +29,7 @@
   background: var(--pal-night-2);
   border: 1px solid var(--gray-7);
   border-radius: var(--radius-5);
-  box-shadow: var(--shadow-6);
+  box-shadow: var(--window-shadow);
 }
 .scoreboard-backdrop.below-queue .scoreboard {
   height: min(680px, calc(100dvh - 124px));

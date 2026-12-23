@@ -98,7 +98,7 @@ export function ClassPicker({
                     }}
                     type="button"
                     role="radio"
-                    className={`class-picker-entry${classEmblem(row) ? " has-emblem" : ""}`}
+                    className={`class-picker-entry kit-button kit-choice${classEmblem(row) ? " has-emblem" : ""}`}
                     data-class={row.id}
                     aria-checked={row.id === chosen}
                     aria-disabled={choosable ? undefined : true}

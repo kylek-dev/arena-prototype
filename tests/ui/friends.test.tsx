@@ -132,12 +132,14 @@ it("lists requests, friends with presence, sent requests and blocks as rows", as
   const rows = within(screen.getByRole("list", { name: "Friends list" }))
     .getAllByRole("listitem")
     .map((row) => row.querySelector(".friend-name")?.textContent);
-  expect(rows).toEqual([
-    "Cyd#0003Friend request",
-    "Ash#1000Online",
-    "Zed#0001Offline",
-    "Dot#0004Request sent",
-    "Eve#0005Blocked",
+  expect(rows).toEqual(["Cyd#0003", "Ash#1000", "Zed#0001", "Dot#0004", "Eve#0005"]);
+  // The headings say what each row is, once.
+  expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+    "Friend requests",
+    "Online",
+    "Offline",
+    "Requests sent",
+    "Blocked",
   ]);
   expect(screen.getByRole("button", { name: "Accept Cyd#0003" })).toBeTruthy();
   // Only friends who are on can be invited or whispered.
@@ -146,6 +148,28 @@ it("lists requests, friends with presence, sent requests and blocks as rows", as
   expect(menuOf("Zed#0001").queryByRole("menuitem", { name: "Invite to group" })).toBeNull();
   expect(menuOf("Dot#0004").getByRole("menuitem", { name: "Withdraw request" })).toBeTruthy();
   expect(menuOf("Eve#0005").getByRole("menuitem", { name: "Unblock" })).toBeTruthy();
+});
+
+it("finds players in every part of the list, and says when there are none", async () => {
+  const { account } = fakeDoor({
+    "/api/auth/me": { status: 200, body: ROOK },
+    "/api/friends": { status: 200, body: LIST },
+  });
+  await account.refresh();
+  await act(async () => {
+    render(<Friends />);
+  });
+  const field = screen.getByRole("searchbox", { name: "Search friends" });
+  const names = () =>
+    [...document.querySelectorAll(".friend-name")].map((name) => name.textContent);
+  fireEvent.change(field, { target: { value: "eve" } });
+  expect(names()).toEqual(["Eve#0005"]);
+  expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
+  fireEvent.change(field, { target: { value: "nobody" } });
+  expect(names()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toContain("nobody");
+  fireEvent.keyDown(field, { key: "Escape" });
+  expect(names()).toHaveLength(5);
 });
 
 it("offers party invitations in the in-game Friends window", async () => {
@@ -190,7 +214,7 @@ it("adds through a prompt, accepts, removes and blocks after confirming, and wor
   await act(async () => {
     render(<Friends />);
   });
-  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a player" }));
   const form = within(screen.getByRole("form", { name: "Add or block a player" }));
   const field = form.getByRole("textbox", { name: "Player name and number" });
   expect(field.getAttribute("placeholder")).toBe("Name#0000");
@@ -519,7 +543,7 @@ it("blocks any player by name from the Add prompt, and a requester from their ro
   await act(async () => {
     render(<Friends />);
   });
-  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a player" }));
   const form = within(screen.getByRole("form", { name: "Add or block a player" }));
   fireEvent.change(form.getByRole("textbox", { name: "Player name and number" }), {
     target: { value: "Spammer#0666" },

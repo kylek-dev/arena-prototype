@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import {
   addPillar,
   addProp,

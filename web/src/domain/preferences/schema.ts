@@ -1,3 +1,4 @@
+import { DEFAULT_FONT, FONTS, type Font } from "../fonts";
 import {
   ABILITY_IDS,
   type AbilityId,
@@ -116,6 +117,8 @@ export type Config = {
   /** The whole interface's size: every HUD frame's own scale is
    * multiplied by it, and nameplates and windows follow it. */
   uiScale: number;
+  /** The fonts all text is in (ADR 0185). */
+  font: Font;
   /** How every frame's health and resource bars write their value. */
   barText: BarTextPreferences;
   /** Low health and low resource alerts on the frames and nameplates. */
@@ -228,6 +231,7 @@ export function defaultConfig(): Config {
     nameplates: { friendly: true, enemy: true },
     unitNames: { ...DEFAULT_UNIT_NAMES },
     uiScale: UI_SCALE.initial,
+    font: DEFAULT_FONT,
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
     controlAlert: { ...DEFAULT_CONTROL_ALERT },
@@ -638,6 +642,11 @@ export function validateConfig(value: unknown): Config {
       size: num(record(r.unitNames).size, NAME_SIZE.initial, NAME_SIZE.min, NAME_SIZE.max),
     },
     uiScale: num(r.uiScale, UI_SCALE.initial, UI_SCALE.min, UI_SCALE.max),
+    font: oneOf(
+      r.font,
+      FONTS.map((f) => f.id),
+      DEFAULT_FONT,
+    ),
     barText: {
       style: oneOf(record(r.barText).style, ["actual", "percent"], DEFAULT_BAR_TEXT.style),
       show: oneOf(record(r.barText).show, ["always", "hover"], DEFAULT_BAR_TEXT.show),

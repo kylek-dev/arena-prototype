@@ -60,3 +60,34 @@ it("groups the keybindings, names the slots by bar and spell, and filters them",
   fireEvent.change(screen.getByLabelText("Search actions"), { target: { value: "zzz" } });
   expect(screen.getByText(/No action matches/)).toBeTruthy();
 });
+
+it("searches every section, and opens one from its results", () => {
+  render(<Settings />);
+  const field = screen.getByRole<HTMLInputElement>("searchbox", { name: "Search settings" });
+  const search = (value: string) => fireEvent.change(field, { target: { value } });
+  search("master volume");
+  expect(screen.getByLabelText("Master volume")).toBeTruthy();
+  expect(screen.queryByLabelText("Effects volume")).toBeNull();
+  expect(screen.queryByLabelText("Interface scale")).toBeNull();
+  // A group's name finds all its settings; keys are found by action or key.
+  search("cooldowns");
+  expect(screen.getByLabelText("Show cooldown numbers")).toBeTruthy();
+  search("autorun");
+  expect(screen.getByRole("button", { name: "Bind Autorun primary" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Bind Jump primary" })).toBeNull();
+  search("zzz");
+  expect(screen.getByText("No setting matches “zzz”.")).toBeTruthy();
+  search("volume");
+  const sound = screen.getByRole("region", { name: "Sound" });
+  fireEvent.click(within(sound).getByRole("button", { name: "Sound" }));
+  expect(field.value).toBe("");
+  expect(screen.getByRole("heading", { name: "Sound" })).toBeTruthy();
+  expect(screen.getByLabelText("Effects volume")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "General" }));
+});
+
+it("chooses the font, saved with the profile", () => {
+  render(<Settings />);
+  fireEvent.change(screen.getByLabelText("Font"), { target: { value: "cinzel" } });
+  expect(config().font).toBe("cinzel");
+});

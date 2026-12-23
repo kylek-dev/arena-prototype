@@ -1,5 +1,6 @@
 import { inMatch as inMatchOf } from "../../domain/network";
-import { Button, Text } from "@radix-ui/themes";
+import { Text } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { setMode, setPanel, selectedLayout } from "../../state/session";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
@@ -29,7 +30,7 @@ export function GameMenu() {
   const mapEditor = useMapEditorAllowed();
   return (
     <div className="stack game-menu">
-      <Text size="2" color="gray">
+      <Text size="2" color="gray" align="center">
         {inMatch
           ? spectating
             ? "Spectating"
@@ -38,10 +39,13 @@ export function GameMenu() {
             ? "Hub"
             : "Practice"}
       </Text>
-      <Button onClick={() => setPanel(null)}>Resume</Button>
+      <Button size="3" className="kit-ornate" onClick={() => setPanel(null)}>
+        Resume
+      </Button>
       {inWorld && (
         <Button
-          variant="soft"
+          size="3"
+          variant="surface"
           color="gray"
           onClick={() => {
             setPanel(null);
@@ -53,7 +57,8 @@ export function GameMenu() {
       )}
       {inMatch && link && (
         <Button
-          variant="soft"
+          size="3"
+          variant="surface"
           color="red"
           onClick={() => {
             setPanel(null);
@@ -65,7 +70,9 @@ export function GameMenu() {
       )}
       {remembered && link && (
         <Button
+          size="3"
           variant="surface"
+          color="gray"
           onClick={() => {
             setPanel(null);
             link.join(remembered);
@@ -77,7 +84,9 @@ export function GameMenu() {
       {/* The account, friends and party invitations live outside the game. */}
       {!inMatch && (
         <Button
+          size="3"
           variant="surface"
+          color="gray"
           onClick={() => {
             // Out of the hub too: the launcher page is outside the game.
             leaveHub();
@@ -88,6 +97,7 @@ export function GameMenu() {
         </Button>
       )}
       <Button
+        size="3"
         variant="surface"
         color="gray"
         onClick={() => {
@@ -97,11 +107,12 @@ export function GameMenu() {
       >
         Character
       </Button>
-      <Button variant="surface" color="gray" onClick={() => setPanel("settings")}>
+      <Button size="3" variant="surface" color="gray" onClick={() => setPanel("settings")}>
         Settings
       </Button>
       {mapEditor && (
         <Button
+          size="3"
           variant="surface"
           color="gray"
           onClick={() => {
@@ -115,6 +126,7 @@ export function GameMenu() {
       {!spectating && (
         <>
           <Button
+            size="3"
             variant="surface"
             color="gray"
             onClick={() => {
@@ -124,13 +136,14 @@ export function GameMenu() {
           >
             Edit layout
           </Button>
-          <Button variant="surface" color="gray" onClick={() => setMode("quick")}>
+          <Button size="3" variant="surface" color="gray" onClick={() => setMode("quick")}>
             Quick binding
           </Button>
         </>
       )}
       {debugEnabled && (
         <Button
+          size="3"
           variant="surface"
           color="gray"
           onClick={() => diagnosticsVisible.set(!diagnosticsVisible.get())}

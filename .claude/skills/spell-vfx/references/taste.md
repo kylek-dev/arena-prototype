@@ -18,6 +18,7 @@ From their verdicts on the Riftcaller, December 2026. Quotes are theirs.
 | "makes no sound or animation if it doesn't hit anyone" | an instant with no target hit showed nothing | the cast always shows |
 | "my problem wasn't the size ... my problem was the bubble effect surrounding the blade shape, and it didn't blend in with the environment" (infusions, 2026-12-23, [ADR 0180](../../../../docs/decisions/0180-infusions-burn-in-soft-air.md)) | a glow made by pushing the blade's own mesh outward, milky pale light, grey wisps; and the first fix, which made it small and dull | big and vivid: the blade burns in a saturated colour with a hot heart, in a wide uneven glow of soft round lobes that shows no outline |
 | "I do not like the orb at the tip of the blade" (infusions, 2026-12-23, ADR 0180) | a star or bright ball on the point of a weapon | the tip ends crisp in the blade's own hot colour; soft light round the blade only |
+| "An infusion light shows through the character model which looks a bit strange" (2026-12-23, ADR 0180) | glow drawn nearer the eye than its source; a light without shadows that reaches its own bearer | a body before the light hides it, and the glow shows only round the outline; a light without shadows shines away from who carries it |
 
 Found in our own reviews and kept out since: evenly spaced flames ("birthday candles"), glow sticks, lemon yellow, wine pink, brown, the look of lightning, a buff that reads as a debuff (feet on fire), bright motes over a face, a lasting bubble nobody can see a fighter through.
 

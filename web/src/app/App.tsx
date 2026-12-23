@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { TooltipProvider } from "../ui/Tooltip";
 import { Theme } from "@radix-ui/themes";
 import { Frames } from "../features/unit-frames/Frames";
@@ -89,6 +89,11 @@ export function App() {
     }
   }, [spectating]);
   const uiScale = useConfigSelector((c) => c.uiScale);
+  // On the page itself, so that menus and tooltips outside the theme follow.
+  const font = useConfigSelector((c) => c.font);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.font = font;
+  }, [font]);
   const title = mode.panel === "menu" ? "Game menu" : "Settings";
 
   return (
