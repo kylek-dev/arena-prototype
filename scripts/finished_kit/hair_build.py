@@ -44,10 +44,10 @@ class Style:
         """Above 0 on what holds the hair and is not hair, by its paint."""
 
     @staticmethod
-    def dark(b, there, less, rounds=8, sign=1):
+    def dark(b, there, less, rounds=8, sign=1, even=3):
         """The corners among `there` that are painted darker than `less`, as one even patch."""
         A = averaging(b.F, len(b.V))
-        g = np.where(there, np.clip((less - spread(A, b.rgb @ LUM, 3)) * sign / .02, -3, 3), -3)
+        g = np.where(there, np.clip((less - spread(A, b.rgb @ LUM, even)) * sign / .02, -3, 3), -3)
         return spread(A, g, rounds)
 
 
@@ -67,7 +67,7 @@ class Dreads(Style):
         for p, q in zip(cord[:-1], cord[1:]):
             t = np.clip((P - p) @ (q - p) / ((q - p) @ (q - p)), 0, 1)
             near = np.minimum(near, np.linalg.norm(P - p - t[:, None] * (q - p), axis=1))
-        return self.dark(b, near < .010, .245, 14)
+        return self.dark(b, near < .0105, .292, 10, even=22)
 
 
 class Waves(Style):
@@ -102,7 +102,8 @@ class HighTail(Style):
         x, y, z = b.V.T
         along = .374 * y + .927 * z                                           # a cuff, leaning back with the tail
         g = np.minimum(along - 1.6655, 1.6898 - along) / .0006
-        return np.where((np.abs(x) < .036) & (y > .025) & (y < .105) & (z > 1.75), np.clip(g, -3, 3), -3)
+        inside = np.hypot(x, .927 * y - .374 * z + .6115) < .031               # not the tail that falls behind it
+        return np.where(inside & (z > 1.75), np.clip(g, -3, 3), -3)
 
 
 class LowBun(Style):
@@ -178,6 +179,7 @@ def edge(head, V, F):
     on = np.linalg.norm(V[r] - C, axis=1) < .003
     V[r[on]] += N[on] * (-SUNK * MM - h[on])[:, None]
     n = normals(V, F)
+    on = np.where(on)[0][(n[r[on]] * N[on]).sum(1) > .5]                      # a lock's edge keeps its own
     n[r[on]] = N[on]
     return V, F, n
 
@@ -321,8 +323,10 @@ def scalp(head, b, st):
         dense *= smooth(ndimage.gaussian_filter((raw > .15).astype(float), 4 / mm), .2, .95)
         fine = ndimage.gaussian_filter(np.random.default_rng(3).standard_normal((n, n)), .6)
         fine = np.clip(.5 + fine / fine.std() * .25, 0, 1)
-        stubble = .88 * smooth(dense - .22 * fine, 0, .72) * (1 - .22 * fine)
-        a, lum = a * (1 - crop) + stubble * crop, lum * (1 - crop) + mid * .86 * crop
+        stubble = .64 * smooth(dense - .22 * fine, 0, .72) * (1 - .22 * fine)
+        a, lum = a * (1 - crop) + stubble * crop, lum * (1 - crop) + mid * .72 * crop
+    rim = smooth(ndimage.distance_transform_edt(a > .6) * mm, .5, 5)
+    lum = np.minimum(lum, mid * (.80 + .35 * rim))                            # there the bust's paint is half skin, and bright
     # corners that carry hair
     most = ndimage.maximum_filter(a, 5)
     T = SF[(np.stack([B.of(most, (uv[SF] * np.array(w)[:, None]).sum(1), 0) for w in
@@ -367,7 +371,9 @@ def build(name, to):
         take = held if own else (band[F] < 1.5).any(1)
         if not take.any():
             continue
-        PV, PF = compact(V, F[take])
+        PV, PF, pb = compact(V, F[take], band)
+        if held.any():                                                        # the hair goes in under the band
+            PV = PV + normals(PV, PF) * (np.where(own, .35, -.8 * np.clip(pb + .5, 0, 1)) * MM)[:, None]
         share = held.mean() * 1.5
         parts.append((own, *reduced(PV, PF, int(st.tris * (share if own else 1)) if held.any() else st.tris, .05)))
     LV, LF, LN, kind = [], [], [], []
@@ -387,7 +393,7 @@ def build(name, to):
     if st.calm:                                                               # dashes and pits of dark paint, not whole shades
         mean = lambda g: ndimage.gaussian_filter(np.where(m, g, 0), 3) / np.maximum(ndimage.gaussian_filter(m.astype(float), 3), 1e-3)
         img = np.where(m, np.maximum(img, st.calm * mean(img)), img)
-        img = np.where(m, mean(img) + (img - mean(img)) * .75, img)
+        img = np.where(m, mean(img) + (img - mean(img)) * .6, img)
     tone = Tone(img[m], st.contrast)
     save = lambda g, path: Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype(np.uint8)).save(path)
     save(filled(tone(img), m)[..., None] * GREY / GREY[0], f'{to}/{name}.png')
@@ -395,7 +401,7 @@ def build(name, to):
     n[(np.linalg.norm(n / 127.5 - 1, axis=2) < .5) | (n[..., 2] < 90)] = 128, 128, 255     # where the bake met nothing
     n = filled(n, m)
     if st.calm:
-        n = ndimage.gaussian_filter(n, (1.6, 1.6, 0))                         # the bust's pits, which light turns into specks
+        n = ndimage.gaussian_filter(n, (2.4, 2.4, 0))                         # the bust's pits, which light turns into specks
     Image.fromarray(n).save(f'{to}/{name}_n.png')
     used, sf, suv, lum, a = scalp(head, b, st)
     grey = np.where(a > .01, tone(lum), GREY[0])

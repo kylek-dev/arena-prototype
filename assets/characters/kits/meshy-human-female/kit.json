@@ -452,12 +452,12 @@
   "Eyes": 560,
   "Eyelids": 768,
   "Hair_Waves": 12446,
-  "Hair_SideShave": 9802,
-  "Hair_Dreads": 13482,
+  "Hair_SideShave": 9800,
+  "Hair_Dreads": 13752,
   "Hair_Shag": 13417,
-  "Hair_Mohawk": 11446,
-  "Hair_HighTail": 10639,
-  "Hair_LowBun": 10654
+  "Hair_Mohawk": 11440,
+  "Hair_HighTail": 10568,
+  "Hair_LowBun": 10652
  },
  "build": {
   "label": "Muscle",
