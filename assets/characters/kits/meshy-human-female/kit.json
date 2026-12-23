@@ -30,34 +30,85 @@
     "weights": [
      0.0,
      0.0,
+     0.0,
+     0.0,
+     0.0,
      0.0
     ]
    },
    {
-    "id": "broad",
-    "label": "Broad",
+    "id": "gentle",
+    "label": "Gentle",
     "nodes": [],
     "weights": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "delicate",
+    "label": "Delicate",
+    "nodes": [],
+    "weights": [
+     0.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "radiant",
+    "label": "Radiant",
+    "nodes": [],
+    "weights": [
+     0.0,
+     0.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "noble",
+    "label": "Noble",
+    "nodes": [],
+    "weights": [
+     0.0,
+     0.0,
+     0.0,
      1.0,
      0.0,
      0.0
     ]
    },
    {
-    "id": "lean",
-    "label": "Lean",
+    "id": "serene",
+    "label": "Serene",
     "nodes": [],
     "weights": [
+     0.0,
+     0.0,
+     0.0,
      0.0,
      1.0,
      0.0
     ]
    },
    {
-    "id": "rugged",
-    "label": "Rugged",
+    "id": "seasoned",
+    "label": "Seasoned",
     "nodes": [],
     "weights": [
+     0.0,
+     0.0,
+     0.0,
      0.0,
      0.0,
      1.0
@@ -125,6 +176,27 @@
     "nodes": [
      "Hair_Bun"
     ]
+   },
+   {
+    "id": "Hair_Ponytail",
+    "label": "High ponytail",
+    "nodes": [
+     "Hair_Ponytail"
+    ]
+   },
+   {
+    "id": "Hair_Crown",
+    "label": "Crown braid",
+    "nodes": [
+     "Hair_Crown"
+    ]
+   },
+   {
+    "id": "Hair_LongLoose",
+    "label": "Long",
+    "nodes": [
+     "Hair_LongLoose"
+    ]
    }
   ],
   "beard": [
@@ -171,6 +243,15 @@
   },
   "Eyelid": {
    "tint": "skin"
+  },
+  "Hair_Ponytail": {
+   "tint": "hair"
+  },
+  "Hair_Crown": {
+   "tint": "hair"
+  },
+  "Hair_LongLoose": {
+   "tint": "hair"
   }
  },
  "morph": null,
@@ -186,7 +267,12 @@
   "Hair_Braid",
   "Hair_Bob",
   "Hair_Pixie",
-  "Hair_Bun"
+  "Hair_Bun",
+  "Hair_Ponytail",
+  "Hair_Crown",
+  "Hair_LongLoose",
+  "Eyes",
+  "Eyelids"
  ],
  "eyes": "brown",
  "sockets": {
@@ -325,12 +411,15 @@
   "Brows_Natural": 408,
   "Brows_Bold": 408,
   "Brows_Fine": 408,
-  "Hair_Braid": 7779,
-  "Hair_Bob": 7758,
-  "Hair_Pixie": 7846,
-  "Hair_Bun": 7847,
+  "Hair_Braid": 7918,
+  "Hair_Bob": 7778,
+  "Hair_Pixie": 7958,
+  "Hair_Bun": 7941,
   "Eyes": 560,
-  "Eyelids": 768
+  "Eyelids": 768,
+  "Hair_Ponytail": 7757,
+  "Hair_Crown": 7881,
+  "Hair_LongLoose": 7637
  },
  "build": {
   "label": "Muscle",
@@ -346,5 +435,111 @@
    "Body_Shins": 0,
    "Trunks": 0
   }
+ },
+ "faceTargets": {
+  "Body_Head": [
+   0,
+   1,
+   2,
+   9,
+   10,
+   11
+  ],
+  "Brows_Natural": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "Brows_Bold": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "Brows_Fine": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "Hair_Braid": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Bob": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Pixie": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Bun": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Ponytail": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Crown": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_LongLoose": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Eyes": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "Eyelids": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
  }
 }

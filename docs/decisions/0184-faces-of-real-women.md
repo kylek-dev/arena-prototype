@@ -1,6 +1,6 @@
 # ADR 0184: Faces of real women for the human female
 
-Date: 2026-12-23. Status: proposed; pending the user's look in Blender and in the game. Replaces three of the female's four face presets of [ADR 0053](0053-finished-character-kits.md); the male and the undead keep theirs. Stands beside the muscle slider of [ADR 0183](0183-a-muscle-slider.md).
+Date: 2026-12-23. Status: accepted by the user from rendered pictures, 2026-12-23; the look in the game is pending.
 
 ## Context
 
