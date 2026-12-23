@@ -31,9 +31,15 @@ cropped to itself. Then:
   crystal's tip) is written to ``web/src/styles/cursor-art.css``.
 - The window frame is a 9-slice border too, its middle cleared and its
   corner slices big enough to keep the gold corner ornaments whole
-  (``web/src/styles/window-art.css``); windows and dialogs wear it.
+  (``web/src/styles/window-art.css``); windows and dialogs wear it. Its
+  master has its own transparency and smooth edges, which are evened in
+  brightness and stretched, so no window shows a repeat.
+
+Name one or more parts to prepare only those, e.g.
+``prepare_ui_art.py window_frame``.
 """
 
+import sys
 from collections import deque
 from pathlib import Path
 
@@ -186,7 +192,7 @@ def part_box(lum, seed, limit, name):
     return bbox(part)
 
 
-def save(color, alpha, crop, width, out, sharpen=False):
+def save(color, alpha, crop, width, out, sharpen=False, quality=QUALITY):
     x0, y0, x1, y1 = crop
     rgba = np.dstack([color, alpha * 255])[y0:y1, x0:x1]
     height = round(width * (y1 - y0) / (x1 - x0))
@@ -195,7 +201,7 @@ def save(color, alpha, crop, width, out, sharpen=False):
     )
     if sharpen:
         image = image.filter(SHARPEN)
-    image.save(out, "WEBP", quality=QUALITY, method=6, alpha_quality=100)
+    image.save(out, "WEBP", quality=quality, method=6, alpha_quality=100)
     print(f"{out.relative_to(ROOT)}: {width}x{height}, {out.stat().st_size:,} bytes")
     return width / (x1 - x0)
 
@@ -322,32 +328,74 @@ def cast_bar():
 
 
 WINDOW_FRAME = {
-    "master": "window-frame.png",
+    # The user's art of 2026-12-23: smooth polished stone, its middle already
+    # transparent.
+    "master": "window-frame-clean.png",
     # A 9-slice border: its gold corner ornaments reach `corner` master px in
-    # from the frame's outer edge, its stone band is `stone` px thick, and
-    # its middle (pure black in the master) is cleared.
-    "corner": 176,
-    "stone": 66,
-    "centre": (512, 512),
+    # from the frame's outer edge; `depth` is the whole band with both gold
+    # lines, and `stone` is what its thickness on screen counts as.
+    "corner": 385,
+    "depth": 138,
+    "stone": 142,
+    # The stone's brightness, and how much of the painted slow light and dark
+    # along the frame stays: enough to look lit, too little for a side to
+    # begin bright and end dark.
+    "light": 38,
+    "keep": 0.25,
+    "reach": 110,
     # Its stone is drawn about 11 CSS px thick: twice that for sharp screens.
     "width": 360,
 }
 
 
+# The stone's hue: the interface's obsidian, a breath of violet.
+STONE_TINT = np.array([0.965, 0.975, 1.06])
+
+
+def blur(field, reach):
+    """A soft two-way blur, `reach` px to each side."""
+    kernel = np.hanning(2 * reach + 1)
+    kernel /= kernel.sum()
+    for axis in (0, 1):
+        field = np.apply_along_axis(lambda v: np.convolve(v, kernel, mode="same"), axis, field)
+    return field
+
+
 def window_frame():
     spec = WINDOW_FRAME
-    color, lum, alpha = cut_out(spec["master"])
-    alpha[flood(lum, [spec["centre"]], BACKGROUND)] = 0.0
-    crop = bbox(alpha > 0)
-    scale = save(color, alpha, crop, spec["width"], OUT / "window-frame.webp")
+    art = np.asarray(Image.open(SOURCE / spec["master"]).convert("RGBA")).astype(float)
+    color, alpha = art[..., :3], art[..., 3] / 255
+    x0, y0, x1, y1 = bbox(alpha > 0.5)
+    color, alpha = color[y0:y1, x0:x1], alpha[y0:y1, x0:x1]
+    h, w = alpha.shape
+    ys, xs = np.mgrid[0:h, 0:w]
+    inward = np.minimum(np.minimum(xs, w - 1 - xs), np.minimum(ys, h - 1 - ys))
+    # The band itself is solid; the cut-out left it a little see-through.
+    alpha = np.where(inward < spec["depth"] - 6, 1.0, alpha)
+    # Stone, not gold: what is evened. On a quarter of the pixels, since the
+    # drift it takes out is slow.
+    gold = np.clip((color[..., 0] - color[..., 2] - 6) / 16, 0, 1)
+    stone = (1 - gold) * (inward > 24) * (inward < 112)
+    light = color.mean(axis=2)
+    few = (slice(None, None, 4), slice(None, None, 4))
+    weight = blur(stone[few], spec["reach"] // 4)
+    drift = blur((light * stone)[few], spec["reach"] // 4) / np.maximum(weight, 1e-6)
+    drift = np.where(weight > 1e-3, drift, spec["light"])
+    drift = Image.fromarray(drift.astype(np.float32)).resize((w, h), Image.BILINEAR)
+    gain = (spec["light"] / np.maximum(np.asarray(drift), 1)) ** (1 - spec["keep"])
+    # The hue settles on the interface's obsidian; the gold stays as painted.
+    even = light[..., None] * STONE_TINT * gain[..., None]
+    color = np.clip(color * gold[..., None] + even * (1 - gold[..., None]), 0, 255)
+    save(color, alpha, (0, 0, w, h), spec["width"], OUT / "window-frame.webp", quality=96)
+    scale = spec["width"] / w
     lines = [
         "/* The window frame's 9-slice, in the prepared image's pixels. Its",
         "   corner slices (ornaments included) and its stone band's thickness,",
         "   then: a frame drawn with stone T px thick uses border widths of",
-        "   slice / stone x T. */",
+        "   slice / stone x T. Its smooth edges stretch, so nothing repeats. */",
         ":root {",
         f"  --window-art-slice: {round(spec['corner'] * scale)};",
-        f"  --window-art-stone: {spec['stone'] * scale:.1f};",
+        f"  --window-art-stone: {round(spec['stone'] * scale, 1):g};",
         "}",
     ]
     write_css(ROOT / "web/src/styles/window-art.css", lines)
@@ -409,10 +457,9 @@ def cursor():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    unit_frame()
-    cast_bar()
-    window_frame()
-    cursor()
+    parts = {f.__name__: f for f in (unit_frame, cast_bar, window_frame, cursor)}
+    for name in sys.argv[1:] or parts:
+        parts[name]()
 
 
 if __name__ == "__main__":

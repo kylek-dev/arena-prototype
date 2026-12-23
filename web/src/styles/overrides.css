@@ -9,8 +9,3 @@
     transition: none !important;
   }
 }
-@media (max-width: 600px) {
-  .dialog {
-    padding: 16px;
-  }
-}

@@ -11,9 +11,9 @@ ids = ht['lm_ids'].tolist(); P = ht['lm_p']
 centre = (P[ids.index(168)] if 168 in ids else P.mean(0)) + np.array([0, 0, -0.025])      # between the eyes, a little lower
 lin = lambda x: np.where(np.asarray(x) <= 0.04045, np.asarray(x) / 12.92, ((np.asarray(x) + 0.055) / 1.055) ** 2.4)
 hexrgb = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
-DARK_BROWN = '#342215'                                                    # docs/palette.json hair-dark-brown (eyes 'brown' and hair 'dark-brown')
+DARK_BROWN = '#342215'                                                    # the hair-dark-brown of before ADR 0181 (eyes 'brown' and hair 'dark-brown')
 HAIR = {'black': '#141210', 'dark-brown': '#342215', 'brown': '#5a3c23', 'chestnut': '#6f381b', 'auburn': '#833217', 'ginger': '#b35a23',
-        'strawberry': '#c38359', 'blonde': '#c3a361', 'platinum': '#d7cfb2', 'grey': '#878784', 'white': '#ebebe5'}   # docs/palette.json hair-*
+        'strawberry': '#c38359', 'blonde': '#c3a361', 'platinum': '#d7cfb2', 'grey': '#878784', 'white': '#ebebe5'}   # docs/palette.json grave-hair-* (everybody's before ADR 0181)
 hp_ = json.load(open(c['out'] + 'head/headpaint.json')); bc_ = np.array(hp_.get('brow_colour') or hexrgb(DARK_BROWN))
 brow_swatch = min(HAIR, key=lambda k: np.linalg.norm(hexrgb(HAIR[k]) - bc_))            # the hair colour a player would pick for these brows
 tints = {'Eye_Iris': (lin(hexrgb(DARK_BROWN)) / lin([0.53, 0.53, 0.52])).tolist(),      # the kit's default eyes 'brown'; irisAtlas (web/src/domain/appearance.ts)

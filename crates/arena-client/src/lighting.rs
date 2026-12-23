@@ -2,7 +2,9 @@
 use bevy::{camera::Exposure, post_process::bloom::Bloom, prelude::*};
 use bevy::{core_pipeline::tonemapping::Tonemapping, render::view::ColorGrading};
 
-pub const VALUE_COUNT: usize = 31;
+use crate::character_light::CharacterLight;
+
+pub const VALUE_COUNT: usize = 35;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
@@ -32,6 +34,9 @@ pub struct Settings {
     /// Exposure while the hub's plaza shows: its pale painted stone needs
     /// about 1.5 stops less light than the arena's darker venue.
     hub_exposure: f32,
+    /// Characters' light in shade; its `blacks` the share of what the
+    /// contrast cuts from the darkest tones that they keep.
+    character: CharacterLight,
 }
 
 impl Default for Settings {
@@ -76,12 +81,35 @@ impl Default for Settings {
                 tonemapping: read("tonemapping") as u8,
                 sky: read("skyLight"),
                 hub_exposure: read("hubExposure"),
+                character: CharacterLight {
+                    lift: read("characterLift"),
+                    until: read("characterLiftUntil"),
+                    rim: read("characterRim"),
+                    blacks: read("characterBlacks"),
+                },
             }
         })
     }
 }
 
 impl Settings {
+    /// The most a character's shade is lifted: past it, a point facing up
+    /// with more light could be drawn darker than one with less.
+    pub(crate) const MAX_LIFT: f32 = 1.2;
+    /// The light characters get in shade (`character_light`).
+    pub(crate) fn character(self) -> CharacterLight {
+        // Contrast turns about 0.5 in linear light, so over 1 it takes this
+        // much from every tone before it is shown (0.0146 at 1.03).
+        let cut = (0.5 * (self.contrast - 1.0) / self.contrast).max(0.0);
+        CharacterLight {
+            blacks: self.character.blacks * cut,
+            ..self.character
+        }
+    }
+    #[cfg(test)]
+    pub(crate) fn contrast(self) -> f32 {
+        self.contrast
+    }
     pub(crate) fn exposure(self) -> f32 {
         self.exposure
     }
@@ -136,6 +164,12 @@ impl Settings {
             tonemapping: read(28, defaults.tonemapping as f32, 0.0, 5.0).round() as u8,
             sky: read(29, defaults.sky, 0.0, 5000.0),
             hub_exposure: read(30, defaults.hub_exposure, 4.0, 14.0),
+            character: CharacterLight {
+                lift: read(31, defaults.character.lift, 0.0, f64::from(Self::MAX_LIFT)),
+                until: read(32, defaults.character.until, 0.1, 4.0),
+                rim: read(33, defaults.character.rim, 0.0, 2.0),
+                blacks: read(34, defaults.character.blacks, 0.0, 1.0),
+            },
         }
     }
 }
@@ -170,6 +204,7 @@ pub fn apply(
     hub: Option<Res<crate::hub::Hub>>,
     mut background: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
+    character: Option<ResMut<CharacterLight>>,
     mut lights: Query<(&ArenaLight, &mut DirectionalLight, &mut Transform)>,
     mut cameras: Query<
         (
@@ -192,6 +227,9 @@ pub fn apply(
     }
     if ambient.brightness != settings.ambient {
         ambient.brightness = settings.ambient;
+    }
+    if let Some(mut character) = character {
+        character.set_if_neq(settings.character());
     }
     for (role, mut light, mut transform) in &mut lights {
         let (value, color, angles) = match role {

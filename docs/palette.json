@@ -198,34 +198,71 @@
     },
     {
       "name": "skin",
-      "role": "Skin tones as they appear on screen. Code derives each texture tint as swatch / atlas base.",
+      "role": "Human skin tones as they appear on screen, fair to deep (ADR 0181). Code derives each texture tint as swatch / atlas base.",
       "swatches": [
         { "id": "skin-porcelain", "hex": "#f1a67e", "use": "Porcelain" },
         { "id": "skin-fair", "hex": "#e49e76", "use": "Fair" },
         { "id": "skin-natural", "hex": "#db9e7a", "use": "Natural: the untinted atlas" },
-        { "id": "skin-olive", "hex": "#c18656", "use": "Olive" },
-        { "id": "skin-tan", "hex": "#b46f47", "use": "Tan" },
-        { "id": "skin-bronze", "hex": "#915231", "use": "Bronze" },
-        { "id": "skin-brown", "hex": "#6e3a22", "use": "Brown" },
-        { "id": "skin-deep", "hex": "#4f2918", "use": "Deep" },
-        { "id": "skin-ebony", "hex": "#371c11", "use": "Ebony" }
+        { "id": "skin-tan", "hex": "#b9825f", "use": "Tan" },
+        { "id": "skin-bronze", "hex": "#946847", "use": "Bronze" },
+        { "id": "skin-brown", "hex": "#7b533b", "use": "Brown" },
+        { "id": "skin-mahogany", "hex": "#683f2b", "use": "Mahogany" },
+        { "id": "skin-deep", "hex": "#533728", "use": "Deep" },
+        { "id": "skin-ebony", "hex": "#3a281e", "use": "Ebony" }
       ]
     },
     {
       "name": "hair",
-      "role": "Natural hair colors as they appear on screen. Fantasy hair uses the ember, arcane, sky and leaf ramps.",
+      "role": "Human hair, brow and beard colors as they appear on screen (ADR 0181).",
       "swatches": [
-        { "id": "hair-black", "hex": "#141210", "use": "Black" },
-        { "id": "hair-dark-brown", "hex": "#342215", "use": "Dark brown" },
-        { "id": "hair-brown", "hex": "#5a3c23", "use": "Brown" },
-        { "id": "hair-chestnut", "hex": "#6f381b", "use": "Chestnut" },
-        { "id": "hair-auburn", "hex": "#833217", "use": "Auburn" },
-        { "id": "hair-ginger", "hex": "#b35a23", "use": "Ginger" },
-        { "id": "hair-strawberry", "hex": "#c38359", "use": "Strawberry blonde" },
-        { "id": "hair-blonde", "hex": "#c3a361", "use": "Blonde" },
-        { "id": "hair-platinum", "hex": "#d7cfb2", "use": "Platinum" },
-        { "id": "hair-grey", "hex": "#878784", "use": "Grey" },
-        { "id": "hair-white", "hex": "#ebebe5", "use": "White" }
+        { "id": "hair-black", "hex": "#191716", "use": "Black" },
+        { "id": "hair-espresso", "hex": "#2c211c", "use": "Darkest brown" },
+        { "id": "hair-dark-brown", "hex": "#3f2f24", "use": "Dark brown" },
+        { "id": "hair-brown", "hex": "#594231", "use": "Brown" },
+        { "id": "hair-light-brown", "hex": "#7d6046", "use": "Light brown" },
+        { "id": "hair-chestnut", "hex": "#66402e", "use": "Chestnut" },
+        { "id": "hair-auburn", "hex": "#763f2c", "use": "Auburn" },
+        { "id": "hair-ginger", "hex": "#a46237", "use": "Ginger" },
+        { "id": "hair-strawberry", "hex": "#bf8f67", "use": "Strawberry blonde" },
+        { "id": "hair-dark-blonde", "hex": "#987d5b", "use": "Dark blonde" },
+        { "id": "hair-blonde", "hex": "#c1a171", "use": "Blonde" },
+        { "id": "hair-light-blonde", "hex": "#d5be95", "use": "Light blonde" },
+        { "id": "hair-platinum", "hex": "#dfd7c2", "use": "Platinum" },
+        { "id": "hair-dark-grey", "hex": "#5b5957", "use": "Dark grey" },
+        { "id": "hair-grey", "hex": "#8a8986", "use": "Grey" },
+        { "id": "hair-silver", "hex": "#bcbbb9", "use": "Silver" },
+        { "id": "hair-white", "hex": "#edebe5", "use": "White" }
+      ]
+    },
+    {
+      "name": "eye",
+      "role": "Human iris colors as they appear on screen, dull enough not to glow (ADR 0181).",
+      "swatches": [
+        { "id": "eye-dark-brown", "hex": "#31221a", "use": "Dark brown" },
+        { "id": "eye-brown", "hex": "#563a28", "use": "Brown" },
+        { "id": "eye-amber", "hex": "#825424", "use": "Amber brown" },
+        { "id": "eye-hazel", "hex": "#72613b", "use": "Hazel" },
+        { "id": "eye-green", "hex": "#57684d", "use": "Green" },
+        { "id": "eye-blue", "hex": "#44647f", "use": "Blue" },
+        { "id": "eye-light-blue", "hex": "#708a9b", "use": "Light blue" },
+        { "id": "eye-grey", "hex": "#71787d", "use": "Grey" }
+      ]
+    },
+    {
+      "name": "grave",
+      "role": "Hair of the undead as it appears on screen: the shades of every body until ADR 0181. Their fantasy shades use the ember, arcane, sky and leaf ramps.",
+      "swatches": [
+        { "id": "grave-hair-black", "hex": "#141210", "use": "Black" },
+        { "id": "grave-hair-dark-brown", "hex": "#342215", "use": "Dark brown" },
+        { "id": "grave-hair-brown", "hex": "#5a3c23", "use": "Brown" },
+        { "id": "grave-hair-chestnut", "hex": "#6f381b", "use": "Chestnut" },
+        { "id": "grave-hair-auburn", "hex": "#833217", "use": "Auburn" },
+        { "id": "grave-hair-ginger", "hex": "#b35a23", "use": "Ginger" },
+        { "id": "grave-hair-strawberry", "hex": "#c38359", "use": "Strawberry blonde" },
+        { "id": "grave-hair-blonde", "hex": "#c3a361", "use": "Blonde" },
+        { "id": "grave-hair-platinum", "hex": "#d7cfb2", "use": "Platinum" },
+        { "id": "grave-hair-grey", "hex": "#878784", "use": "Grey" },
+        { "id": "grave-hair-white", "hex": "#ebebe5", "use": "White" }
       ]
     }
   ],

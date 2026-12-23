@@ -24,6 +24,13 @@ hub_models_after_arena = true
 # decoded before the next one starts in its place. At least 1.
 hub_models_at_once = 2
 
+# Whether the browser fetches each texture's block-compressed copy (KTX2,
+# made by the build; ADR 0176) where the graphics card can read one: about a
+# fifth of the memory on the card, and no decoding or mips on the page's
+# thread, for about three times the download. false goes back to the JPEG and
+# PNG files, as a card without block compression always does.
+compressed_textures = true
+
 # Milliseconds a frame may spend making texture mips on the page's thread,
 # arena and model textures together; the rest wait a frame (one texture
 # always gets its mips). CPU work: textures held for their mips reach the GPU

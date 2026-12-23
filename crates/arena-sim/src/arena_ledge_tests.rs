@@ -17,6 +17,7 @@ fn arena_with_block(top: i32) -> Arena {
     let mut arena = Arena::seated(fixture(), &classes).unwrap();
     arena.set_auto_attacks(false);
     arena.fighters[0].position = Position { x: 0, z: 0 };
+    arena.fighters[0].facing = 1 << 15;
     arena.fighters[1].position = Position { x: 0, z: -20_000 };
     arena.layout.blocks.push(Block {
         rect: Rect {
@@ -104,7 +105,7 @@ fn a_running_jump_lands_on_a_low_block_and_stands_there() {
             break;
         }
     }
-    assert_eq!(apex, 900 + 1_320, "the same jump, from its top");
+    assert_eq!(apex, 900 + 1_560, "the same jump, from its top");
     assert_eq!(me(&arena).height, 900);
 }
 
@@ -147,7 +148,7 @@ fn walking_off_a_blocks_edge_falls_to_the_floor_carried_forward() {
 
 #[test]
 fn a_block_above_the_jumps_apex_stays_a_wall() {
-    let mut arena = arena_with_block(1_400);
+    let mut arena = arena_with_block(1_600);
     arena.step(&[FORWARD, JUMP]);
     run_until_landed(&mut arena);
     assert_eq!(me(&arena).height, 0);
@@ -157,10 +158,10 @@ fn a_block_above_the_jumps_apex_stays_a_wall() {
         me(&arena)
     );
     // At exactly the apex it can be stood on.
-    let mut arena = arena_with_block(1_320);
+    let mut arena = arena_with_block(1_560);
     arena.step(&[FORWARD, JUMP]);
     run_until_landed(&mut arena);
-    assert_eq!(me(&arena).height, 1_320);
+    assert_eq!(me(&arena).height, 1_560);
 }
 
 #[test]

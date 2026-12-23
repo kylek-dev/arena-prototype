@@ -19,11 +19,19 @@ def write_glb(path, g, buf):
     out += struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(buf), 0x004E4942) + bytes(buf)
     open(path, 'wb').write(out)
 
-CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
+CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8, 5122: '<i2'}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
 def accessor(g, buf, i):
-    a = g['accessors'][i]; bv = g['bufferViews'][a['bufferView']]
+    a = g['accessors'][i]
+    if 'sparse' in a:                                                # nought but for the corners it names
+        s = a['sparse']; k = s['indices']; dt = np.dtype(CT[a['componentType']]); n = NC[a['type']]
+        view = lambda h: g['bufferViews'][h['bufferView']].get('byteOffset', 0) + h.get('byteOffset', 0)
+        assert 'bufferView' not in a; arr = np.zeros((a['count'], n), dt)
+        at = np.frombuffer(bytes(buf[view(k):view(k) + s['count'] * np.dtype(CT[k['componentType']]).itemsize]), CT[k['componentType']])
+        arr[at] = np.frombuffer(bytes(buf[view(s['values']):view(s['values']) + s['count'] * n * dt.itemsize]), dt).reshape(-1, n)
+        return arr
+    bv = g['bufferViews'][a['bufferView']]
     dt = np.dtype(CT[a['componentType']]); n = NC[a['type']]
     start = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
     stride = bv.get('byteStride', dt.itemsize * n)
@@ -32,7 +40,7 @@ def accessor(g, buf, i):
     else:
         raw = np.frombuffer(bytes(buf[start:start + a['count'] * stride]), np.uint8).reshape(a['count'], stride)
         arr = raw[:, :dt.itemsize * n].copy().view(dt).reshape(a['count'], n)
-    return arr
+    return arr / np.float32(np.iinfo(dt).max) if a.get('normalized') else arr
 
 def quat_to_mat(q):
     x, y, z, w = q

@@ -32,10 +32,13 @@ export function Hint({
   children,
   text,
   side = "top",
+  className = "",
 }: {
   children: ReactElement;
   text: ReactNode;
   side?: Tooltip.TooltipContentProps["side"];
+  /** A look of its own for this tooltip (`kit-tooltip`, styles/kit.css). */
+  className?: string;
 }) {
   const disabled = useContext(Suppressed);
   const [open, setOpen] = useState(false);
@@ -46,7 +49,12 @@ export function Hint({
     <Tooltip.Root open={!disabled && open} onOpenChange={(next) => setOpen(!disabled && next)}>
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal container={document.getElementById("overlay-theme") ?? undefined}>
-        <Tooltip.Content className="tooltip" side={side} sideOffset={8} collisionPadding={12}>
+        <Tooltip.Content
+          className={`tooltip ${className}`.trim()}
+          side={side}
+          sideOffset={8}
+          collisionPadding={12}
+        >
           {text}
           <Tooltip.Arrow className="tooltip-arrow" />
         </Tooltip.Content>

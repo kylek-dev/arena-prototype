@@ -23,6 +23,11 @@
     var(--pal-obsidian-2) 40%,
     var(--pal-obsidian-1) 100%
   );
+  /* Under every window: close and dark round its edge, then wide below. */
+  --window-shadow:
+    0 -2px 4px var(--pal-obsidian-1),
+    0 -4px 14px 2px color-mix(in srgb, var(--pal-obsidian-1) 90%, transparent),
+    0 12px 32px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
   --obsidian-sheen: inset 0 1px 0 color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent);
 }
 /* Windows, dialogs and menus: the glass gradient, lit along the top edge. */
@@ -55,6 +60,7 @@
   isolation: isolate;
   border-color: transparent;
   border-radius: 0;
+  box-shadow: var(--window-shadow);
 }
 .overlay-theme .dock-window {
   position: relative;
@@ -77,6 +83,6 @@
   box-sizing: border-box;
   border: calc(var(--window-stone) * var(--window-art-slice) / var(--window-art-stone)) solid
     transparent;
-  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 round;
+  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 stretch;
   pointer-events: none;
 }

@@ -220,8 +220,10 @@ fn cast_ticks(key: &str) -> u32 {
 }
 
 pub(super) fn run(mut app: App, assets: AssetPlugin, size: UVec2) -> AppExit {
+    let folder = assets.file_path.clone();
     crate::build(
         &mut app,
+        &folder,
         DefaultPlugins
             .set(assets)
             .set(WindowPlugin {

@@ -1,13 +1,165 @@
-/* A spell no action bar slot holds, directly or in a rite: a soft accent
- * ring and glow so the player sees what is left to place. */
-.spellbook-icon[data-unplaced="true"] {
-  border-color: var(--accent-9);
-  box-shadow:
-    0 0 0 1px var(--accent-9),
-    0 0 10px 1px var(--accent-a8);
+/* The Spellbook (P, ADR 0185): an open book of two columns in the stone
+   kit's look (styles/kit.css), read down the left and then the right, over
+   a footer that turns its pages. Spellbook.tsx sizes the rows, icons and
+   text to the window. */
+.spells-window .dock-window-body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
 }
-.spellbook-icon[data-unplaced="true"]:hover {
-  box-shadow:
-    0 0 0 1px var(--accent-10),
-    0 0 14px 2px var(--accent-a9);
+.spellbook {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.spellbook:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  outline-offset: -4px;
+}
+.spellbook > .spellbook-unlock {
+  flex: none;
+  margin: 4px 14px;
+}
+.spellbook-search {
+  flex: none;
+  margin: 6px 14px 4px;
+}
+.spellbook-spread {
+  position: relative;
+  flex: 1 1 0;
+  display: grid;
+  grid-template: repeat(var(--book-rows), minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  column-gap: min(16px, 4.5%);
+  min-height: 0;
+  margin: 4px min(14px, 3.6%);
+}
+/* The book's fold: a groove in the stone that fades out at both ends. */
+.spellbook-spread::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  width: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--pal-obsidian-1) 50%,
+    color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent) 50%
+  );
+  mask-image: linear-gradient(
+    transparent,
+    var(--pal-night-1) 25%,
+    var(--pal-night-1) 75%,
+    transparent
+  );
+}
+.overlay-theme .spellbook-entry {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--book-icon) * 0.18);
+  min-width: 0;
+  padding: 0 0 0 1px;
+  color: var(--pal-obsidian-12);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  touch-action: none;
+  user-select: none;
+}
+.spellbook-entry[data-spell-draggable="true"] {
+  cursor: grab;
+}
+.overlay-theme .spellbook-entry:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  outline-offset: -1px;
+}
+.spellbook-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--book-icon);
+  height: var(--book-icon);
+}
+.spellbook-icon kbd {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  z-index: 1;
+  font: inherit;
+  font-size: max(9px, calc(var(--book-text) - 2px));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pal-night-12);
+  text-shadow:
+    0 0 3px var(--pal-obsidian-1),
+    1px 1px 1px var(--pal-obsidian-1);
+}
+.spellbook-icon .spell-icon {
+  border-radius: 0;
+}
+.spellbook-icon .spell-symbol {
+  font-size: calc(var(--book-icon) * 0.5);
+}
+.spellbook-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  min-width: 0;
+  font-size: var(--book-text);
+  line-height: 1.2;
+}
+.spellbook-name {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+.spellbook-note {
+  color: var(--gray-11);
+  font-size: max(10px, calc(var(--book-text) - 2px));
+}
+.spellbook-entry:hover .spellbook-name {
+  color: var(--pal-gold-5);
+}
+.spellbook-entry:hover .spellbook-icon {
+  filter: brightness(1.12);
+}
+/* A spell no action bar slot holds, directly or in a rite, wears a ring,
+   so the player sees what is left to place. */
+.spellbook-entry[data-unplaced="true"] .spellbook-icon {
+  --kit-ring: var(--pal-gold-4);
+  --kit-ring-width: 2px;
+}
+.spellbook-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  /* Room for the divider at its top, and clear of the frame's gold. */
+  margin: 0 2px 1px;
+  padding: 18px 12px 9px;
+}
+/* Nothing scrolls above it: its ground only begins softly, clear of the
+   last row. */
+.spellbook-foot.kit-divided::after {
+  width: 100%;
+  height: 10px;
+}
+.spellbook-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.spellbook-turn {
+  width: 28px;
+  height: 28px;
+  padding: 0 0 3px;
+  font-size: 18px;
+  line-height: 1;
 }

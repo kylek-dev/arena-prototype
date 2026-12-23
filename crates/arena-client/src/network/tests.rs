@@ -1424,8 +1424,10 @@ fn relayed_appearances_renumber_into_local_order_and_serialize_to_json() {
         skin_tone: "natural".into(),
         hair_color: "auburn".into(),
         facial_hair_color: "auburn".into(),
+        brow_color: "black".into(),
         eyes: "brown".into(),
         build: 25,
+        muscle: 40,
         groups: vec![("hair".into(), "Hair_Buns".into())],
         variants: vec![("Ranger".into(), "green".into())],
     };
@@ -1460,6 +1462,8 @@ fn relayed_appearances_renumber_into_local_order_and_serialize_to_json() {
     assert_eq!(parsed[0]["ancestry"], "elf");
     assert_eq!(parsed[0]["body"], "male");
     assert_eq!(parsed[0]["build"], 0.25);
+    assert_eq!(parsed[0]["browColor"], "black");
+    assert_eq!(parsed[0]["muscle"], 40);
     assert_eq!(parsed[1]["ancestry"], "human");
     assert_eq!(parsed[2]["ancestry"], "orc");
     assert!(parsed[3].is_null());

@@ -1,0 +1,43 @@
+/* Scrollbars, everywhere (ADR 0185): a groove between two end stones, and a stone
+   handle that lights up under the pointer. Chromium and Safari draw these;
+   they would ignore them beside `scrollbar-color` or `scrollbar-width`, so
+   those are for the browsers that know nothing else. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+::-webkit-scrollbar-track {
+  background: var(--kit-scroll-groove) 0 0 / var(--kit-scroll-groove-size) repeat-y;
+}
+::-webkit-scrollbar-track:horizontal {
+  background: var(--kit-scroll-groove-x) 0 0 / var(--kit-scroll-groove-x-size) repeat-x;
+}
+::-webkit-scrollbar-button:single-button {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--kit-scroll-end) 0 0 / var(--kit-scroll-end-size) no-repeat;
+}
+::-webkit-scrollbar-thumb {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-image:
+    var(--kit-scroll-handle) var(--kit-scroll-handle-slice) fill / var(--kit-scroll-handle-width)
+    stretch;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-image-source: var(--kit-scroll-handle-hover);
+}
+::-webkit-scrollbar-thumb:active {
+  border-image-source: var(--kit-scroll-handle-held);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--gray-7) transparent;
+    scrollbar-width: thin;
+  }
+}

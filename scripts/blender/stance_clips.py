@@ -7,6 +7,8 @@ the art workspace (`$PITBORN_STANCES`, by default ~/dev/pitborn-gen/nightblade/s
 the scripts that made them. This only turns them into a library a kit, assets/animations/stances/<kit id>.glb, which
 the web build adds to the kit (scripts/character_kits.py). A body without poses has no library and stands as before.
 
+- **Her arms hang by her sides, wrists straight** (ADR 0187), from the same file.
+- **She stands evenly** (ADR 0178): `even_stand.py` takes the shift from leg to leg out of the accepted poses.
 - **The daggers** move in the hands (the flip in the relaxed stance, the grip that changes while one is drawn):
   `socket_weapon_r` and `_l` carry them, so that the weapon the game seats there is where it was in Blender. While
   one lies on the back its socket waits where the hand will take it.
@@ -26,11 +28,14 @@ sys.path.insert(0, HERE)
 import cast_clips as cast  # noqa: E402
 import motion_clips as motion  # noqa: E402
 from cast_clips import ROOT, SIDES, mat_to_quat  # noqa: E402
+from even_stand import Stand  # noqa: E402
 
 SOURCE = os.path.expanduser(os.environ.get('PITBORN_STANCES', '~/dev/pitborn-gen/nightblade/stances-live'))
 # The order the game finds them in: the three stances, the moves, and those a running body plays over its gait.
 # `PASSAGES` in arena-client's stances.rs has the same lengths and changes of hand.
 STANCES = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready')
+ENDS = {'Dagger_To_Ready': ('Dagger_Out', 'Dagger_Ready'), 'Dagger_To_Out': ('Dagger_Ready', 'Dagger_Out'), 'Dagger_Draw': ('Dagger_Away', 'Dagger_Out'),
+        'Dagger_Draw_Ready': ('Dagger_Away', 'Dagger_Ready'), 'Dagger_Stow': ('Dagger_Out', 'Dagger_Away')}
 MOVES = ('Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw', 'Dagger_Draw_Ready', 'Dagger_Stow')
 UPPER = ('Dagger_Draw', 'Dagger_Draw_Ready', 'Dagger_Stow')
 LOOK = 19.0   # degrees of a full look (face.py's shapes)
@@ -80,6 +85,23 @@ def held(kit, flesh, name, poses, weapons, times, takes):
     return tracks, at
 
 
+def clear(kit, flesh, name, before, after, data):
+    """Prints how near each blade comes to the body while a hand has it, as accepted and as fitted."""
+    fps, takes = int(data[f'{name}/fps']), data[f'{name}/takes'] if f'{name}/takes' in data else None
+    for text, poses in (('accepted', before), ('fitted', after)):
+        near = {}
+        for n, s in enumerate('rl'):
+            hand, found = kit.index[f'hand_{s}'], []
+            for k in range(0, len(poses), 4 if name in STANCES else 1):
+                if name == 'Dagger_Away' or takes is not None and (k / fps > takes[n]) == (name == 'Dagger_Stow'):
+                    continue
+                pose = dict(poses[k])
+                pose[hand] = pose[hand] @ np.linalg.inv(before[k][hand]) @ data[f'{name}/weapon_{s}'][k] @ np.linalg.inv(flesh.socket[s])
+                found.append((round(100 * flesh.clearance(pose, (s,))[s], 1), k))
+            near[s] = min(found, default=None)
+        print(f'  {name} {text}: blade to body cm, frame', near)
+
+
 def face(times, rows):
     yaw, pitch, blink, brow, opened, press, smirk = np.asarray(rows, float).T
     tracks = {}
@@ -99,24 +121,32 @@ def build(body, check):
     kit, data = cast.Kit(body), np.load(path)
     flesh = motion.Flesh(kit)
     order = [kit.index[n] for n in data['names']]
-    clips, props, only = {}, {}, {}
+    clips, props, only, accepted = {}, {}, {}, {}
     for name in (*STANCES, *MOVES):
-        poses = []
+        poses = accepted[name] = []
         for frame in data[f'{name}/pose']:
             world = dict(zip(order, frame))
             for i in world:
                 world[i] = world[i].copy()
                 world[i][:3, :3] = motion.rotation(world[i])
             poses.append(world)
+    stand = Stand(kit, {name: accepted[name] for name in ('Dagger_Away', 'Dagger_Out')})
+    for name, was in accepted.items():
+        poses = stand.fitted(was, *ENDS[name]) if name in ENDS else stand.even(name, was) if name in stand.old else was
         fps, count = int(data[f'{name}/fps']), len(poses)
         times = np.arange(count) / fps
         if name in MOVES:
             times[-1] = float(data[f'{name}/end'])
-        weapons = {s: data[f'{name}/weapon_{s}'] for s in SIDES}
+        weapons = {}
+        for s in SIDES:   # with the hand they are in
+            hand = kit.index[f'hand_{s}']
+            weapons[s] = [new[hand] @ np.linalg.inv(old[hand]) @ w for new, old, w in zip(poses, was, data[f'{name}/weapon_{s}'])]
         takes = data[f'{name}/takes'] if f'{name}/takes' in data else None
         tracks, at = held(kit, flesh, name, poses, weapons, times, takes)
         clips[name] = (times, poses)
         props[name] = tracks | face(times, data[f'{name}/face'])
+        if check:
+            clear(kit, flesh, name, was, poses, data)
         ends = [max(np.linalg.norm(poses[a][i][:3, 3] - poses[b][i][:3, 3]) for i in order) for a, b in ((0, -1),)]
         print(f'{kit.id} {name}: {times[-1]:.4f} s, {count} poses' + (
             f', hand and back change at r {at["r"]:.4f} l {at["l"]:.4f} s' if at else '') + (

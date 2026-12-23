@@ -30,34 +30,85 @@
     "weights": [
      0.0,
      0.0,
+     0.0,
+     0.0,
+     0.0,
      0.0
     ]
    },
    {
-    "id": "broad",
-    "label": "Broad",
+    "id": "gentle",
+    "label": "Gentle",
     "nodes": [],
     "weights": [
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "delicate",
+    "label": "Delicate",
+    "nodes": [],
+    "weights": [
+     0.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "radiant",
+    "label": "Radiant",
+    "nodes": [],
+    "weights": [
+     0.0,
+     0.0,
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "noble",
+    "label": "Noble",
+    "nodes": [],
+    "weights": [
+     0.0,
+     0.0,
+     0.0,
      1.0,
      0.0,
      0.0
     ]
    },
    {
-    "id": "lean",
-    "label": "Lean",
+    "id": "serene",
+    "label": "Serene",
     "nodes": [],
     "weights": [
+     0.0,
+     0.0,
+     0.0,
      0.0,
      1.0,
      0.0
     ]
    },
    {
-    "id": "rugged",
-    "label": "Rugged",
+    "id": "seasoned",
+    "label": "Seasoned",
     "nodes": [],
     "weights": [
+     0.0,
+     0.0,
+     0.0,
      0.0,
      0.0,
      1.0
@@ -99,31 +150,72 @@
     "nodes": []
    },
    {
-    "id": "Hair_Braid",
-    "label": "Braid",
+    "id": "Hair_Waves",
+    "label": "Long waves",
     "nodes": [
-     "Hair_Braid"
+     "Hair_Waves"
+    ],
+    "replaces": [
+     "Hair_LongLoose"
     ]
    },
    {
-    "id": "Hair_Bob",
-    "label": "Bob",
+    "id": "Hair_SideShave",
+    "label": "Side shave",
     "nodes": [
+     "Hair_SideShave"
+    ],
+    "replaces": [
      "Hair_Bob"
     ]
    },
    {
-    "id": "Hair_Pixie",
-    "label": "Pixie",
+    "id": "Hair_Dreads",
+    "label": "Dreadlocks",
     "nodes": [
+     "Hair_Dreads"
+    ],
+    "replaces": []
+   },
+   {
+    "id": "Hair_Shag",
+    "label": "Shag",
+    "nodes": [
+     "Hair_Shag"
+    ],
+    "replaces": [
      "Hair_Pixie"
     ]
    },
    {
-    "id": "Hair_Bun",
-    "label": "Bun",
+    "id": "Hair_Mohawk",
+    "label": "Braided mohawk",
     "nodes": [
-     "Hair_Bun"
+     "Hair_Mohawk"
+    ],
+    "replaces": [
+     "Hair_Braid"
+    ]
+   },
+   {
+    "id": "Hair_HighTail",
+    "label": "High ponytail",
+    "nodes": [
+     "Hair_HighTail"
+    ],
+    "replaces": [
+     "Hair_Ponytail"
+    ]
+   },
+   {
+    "id": "Hair_LowBun",
+    "label": "Low bun",
+    "nodes": [
+     "Hair_LowBun"
+    ],
+    "replaces": [
+     "Hair_Bun",
+     "Hair_Crown"
     ]
    }
   ],
@@ -146,31 +238,58 @@
    "tint": "eyes"
   },
   "Brows_Natural": {
-   "tint": "hair"
+   "tint": "brows"
   },
   "Brows_Bold": {
-   "tint": "hair"
+   "tint": "brows"
   },
   "Brows_Fine": {
-   "tint": "hair"
-  },
-  "Hair_Braid": {
-   "tint": "hair"
-  },
-  "Hair_Bob": {
-   "tint": "hair"
-  },
-  "Hair_Pixie": {
-   "tint": "hair"
-  },
-  "Hair_Bun": {
-   "tint": "hair"
-  },
-  "Hair_Scalp": {
-   "tint": "hair"
+   "tint": "brows"
   },
   "Eyelid": {
    "tint": "skin"
+  },
+  "Hair_Waves": {
+   "tint": "hair"
+  },
+  "Hair_Waves_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_SideShave": {
+   "tint": "hair"
+  },
+  "Hair_SideShave_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_Dreads": {
+   "tint": "hair"
+  },
+  "Hair_Dreads_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_Shag": {
+   "tint": "hair"
+  },
+  "Hair_Shag_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_Mohawk": {
+   "tint": "hair"
+  },
+  "Hair_Mohawk_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_HighTail": {
+   "tint": "hair"
+  },
+  "Hair_HighTail_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_LowBun": {
+   "tint": "hair"
+  },
+  "Hair_LowBun_Scalp": {
+   "tint": "hair"
   }
  },
  "morph": null,
@@ -183,10 +302,15 @@
   "Brows_Natural",
   "Brows_Bold",
   "Brows_Fine",
-  "Hair_Braid",
-  "Hair_Bob",
-  "Hair_Pixie",
-  "Hair_Bun"
+  "Hair_Waves",
+  "Hair_SideShave",
+  "Hair_Dreads",
+  "Hair_Shag",
+  "Hair_Mohawk",
+  "Hair_HighTail",
+  "Hair_LowBun",
+  "Eyes",
+  "Eyelids"
  ],
  "eyes": "brown",
  "sockets": {
@@ -325,11 +449,142 @@
   "Brows_Natural": 408,
   "Brows_Bold": 408,
   "Brows_Fine": 408,
-  "Hair_Braid": 7779,
-  "Hair_Bob": 7758,
-  "Hair_Pixie": 7846,
-  "Hair_Bun": 7847,
   "Eyes": 560,
-  "Eyelids": 768
+  "Eyelids": 768,
+  "Hair_Waves": 12446,
+  "Hair_SideShave": 9800,
+  "Hair_Dreads": 13752,
+  "Hair_Shag": 13417,
+  "Hair_Mohawk": 11440,
+  "Hair_HighTail": 10568,
+  "Hair_LowBun": 10652
+ },
+ "build": {
+  "label": "Muscle",
+  "nodes": {
+   "Body_Neck": 0,
+   "Body_Chest": 0,
+   "Body_Abdomen": 0,
+   "Body_Shoulders": 0,
+   "Body_UpperArms": 0,
+   "Body_Forearms": 0,
+   "Body_Knees": 0,
+   "Body_Calves": 0,
+   "Body_Shins": 0,
+   "Trunks": 0,
+   "Hair_Waves": 6,
+   "Hair_SideShave": 6,
+   "Hair_Dreads": 6,
+   "Hair_Shag": 6,
+   "Hair_Mohawk": 6,
+   "Hair_HighTail": 6,
+   "Hair_LowBun": 6
+  }
+ },
+ "faceTargets": {
+  "Body_Head": [
+   0,
+   1,
+   2,
+   9,
+   10,
+   11
+  ],
+  "Brows_Natural": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "Brows_Bold": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "Brows_Fine": [
+   0,
+   1,
+   2,
+   4,
+   5,
+   6
+  ],
+  "Eyes": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "Eyelids": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "Hair_Waves": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_SideShave": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Dreads": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Shag": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Mohawk": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_HighTail": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_LowBun": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ]
  }
 }

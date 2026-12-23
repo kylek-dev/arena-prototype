@@ -58,6 +58,7 @@ Changing the key invalidates every link already handed out.
 
 - **News.** Admins (accounts in `ARENA_ADMIN_ACCOUNTS`) post and delete the launcher page's news on the page itself. The door keeps it in `/var/lib/arena/news/news.json` on the `door-data` volume (`--news-dir`), so it survives restarts; back it up with the volume.
 - **Caching.** Caddy serves the client with `Cache-Control: no-cache`, so browsers revalidate each file (an unchanged one is a 304). The client's `pkg/arena_client.js` and `pkg/arena_client_bg.wasm` keep their names across builds; a browser that reused one from an older build failed to start ("function import requires a callable"), seen in a local trial on 2026-11-26.
+- **Compressed textures** ([ADR 0176](decisions/0176-compressed-textures.md)). `dist/` holds a `.ktx2` and a `.ktx2.zst` for each texture; Caddy sends the second as `Content-Encoding: zstd` (`precompressed zstd` in the Caddyfile, so restart Caddy when first deploying it). All of them are 262 MB to download, against about 90 MB as JPEG and PNG, once per browser. `compressed_textures = false` in `assets/data/loading.toml` goes back to the images.
 - **SIGTERM drains.** `docker compose stop world` (or a redeploy) sends
   SIGTERM. The server then stops starting matches and lets running ones
   finish for up to 1210 s. A round lasts at most 20 minutes, plus a 5 s

@@ -23,7 +23,7 @@
   background: var(--color-panel-solid);
   border: 1px solid var(--gray-7);
   border-radius: var(--radius-4);
-  box-shadow: var(--shadow-6);
+  box-shadow: var(--window-shadow);
 }
 
 .custom-lobby-header {

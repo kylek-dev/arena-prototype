@@ -47,6 +47,7 @@ const LOADING_TOML: &str = include_str!("../../../assets/data/loading.toml");
 pub(crate) struct Settings {
     hub_models_after_arena: bool,
     hub_models_at_once: usize,
+    compressed_textures: bool,
     mip_budget_ms: u64,
     texture_upload_kib_per_frame: usize,
     mesh_slab_start_mib: u64,
@@ -92,6 +93,11 @@ impl Settings {
     /// Whether hub models wait for the arena's loading screen to finish.
     pub(crate) fn hub_models_after_arena(&self) -> bool {
         self.hub_models_after_arena
+    }
+
+    /// Whether to fetch the compressed copies of textures (`gpu_textures`).
+    pub(crate) fn compressed_textures(&self) -> bool {
+        self.compressed_textures
     }
 
     /// Time a frame may spend making texture mips.
@@ -453,6 +459,7 @@ mod tests {
         let text = |growth: &str, start: &str, kib: &str| {
             format!(
                 "hub_models_after_arena = true\nhub_models_at_once = 2\nmip_budget_ms = 6\n\
+                 compressed_textures = true\n\
                  texture_upload_kib_per_frame = {kib}\n\
                  mesh_slab_start_mib = {start}\nmesh_slab_growth = {growth}\n\
                  pipeline_variants_per_frame = 1\npipeline_variant_rest_frames = 2\n"

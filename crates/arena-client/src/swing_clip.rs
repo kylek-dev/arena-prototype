@@ -10,8 +10,10 @@ use arena_sim::{TICKS_PER_SECOND, arena::Combatant, data::CombatData, stealth::i
 use bevy::prelude::*;
 
 use crate::{
+    animation_masks,
     character_animation::Clip,
     held_weapon::Hand,
+    spell_clips,
     spell_vfx::registry::{ClipName, Registry},
 };
 
@@ -252,6 +254,7 @@ impl Pose {
             time: self.time,
             started: self.started,
             speed: 1.0,
+            masked: false,
         })
     }
 }
@@ -268,6 +271,9 @@ pub(crate) struct Over {
     /// How fast it plays: 1 but for a cast or strike over the run
     /// (`animation_masks`), which keeps its own speed.
     pub speed: f32,
+    /// A cast or strike that has no upper clip of its own: its masked copy
+    /// plays, held to `time`.
+    pub masked: bool,
 }
 
 /// One character's weapon move.
@@ -382,6 +388,11 @@ const RISE_DRAWING: f32 = 0.16;
 const FULL: f32 = 0.995;
 
 fn rise(begun: &Over) -> f32 {
+    if begun.masked && begun.time <= 0.1 {
+        // As fast as the whole clip comes in.
+        let blend = spell_clips::blend_ms(None, begun.clip).unwrap_or(120);
+        return blend as f32 / 1000.0;
+    }
     let swings = swing_clips().iter().any(|swing| swing.upper == begun.clip);
     // One taken up half way finds the arms where it has them.
     if swings || begun.time > 0.1 {
@@ -391,15 +402,53 @@ fn rise(begun: &Over) -> f32 {
     }
 }
 
-/// The upper-body moves a character is blending over its gait: node, share,
-/// and how long that takes to rise.
+/// One upper-body move being blended over a gait.
+#[derive(Debug)]
+struct Blend {
+    node: AnimationNodeIndex,
+    share: f32,
+    /// How long its share takes to rise, and to fall when nothing follows.
+    rise: f32,
+    fall: f32,
+    masked: bool,
+}
+
+/// The upper-body moves a character is blending over its gait.
 #[derive(Debug, Default)]
-pub(crate) struct Layer(Vec<(AnimationNodeIndex, f32, f32)>);
+pub(crate) struct Layer(Vec<Blend>);
 
 impl Layer {
     /// Forgets them: their player was stopped.
     pub fn clear(&mut self) {
         self.0.clear();
+    }
+
+    /// Whether `node` is one of them.
+    pub fn has(&self, node: AnimationNodeIndex) -> bool {
+        self.0.iter().any(|blend| blend.node == node)
+    }
+
+    /// How much of the upper body they have.
+    pub fn share(&self) -> f32 {
+        let together: f32 = self.0.iter().map(|blend| blend.share).sum();
+        together.min(1.0)
+    }
+
+    /// The masked casts and strikes among them, and their shares.
+    pub fn masked(&self) -> impl Iterator<Item = (AnimationNodeIndex, f32)> + '_ {
+        let masked = self.0.iter().filter(|blend| blend.masked);
+        masked.map(|blend| (blend.node, blend.share))
+    }
+
+    #[cfg(test)]
+    pub fn with_share(node: AnimationNodeIndex, share: f32) -> Self {
+        Self(vec![Blend {
+            node,
+            share,
+            rise: 1.0,
+            fall: 1.0,
+            masked: false,
+        }])
     }
 
     /// Blends toward `wanted` over `dt`, or hands the upper body back;
@@ -412,43 +461,75 @@ impl Layer {
         held: bool,
         dt: f32,
     ) {
-        let wanted = wanted.and_then(|over| Some((*nodes.get(over.clip as usize)?, over)));
+        let wanted = wanted.and_then(|over| {
+            let node = if over.masked {
+                animation_masks::node(nodes, over.clip)
+            } else {
+                nodes.get(over.clip as usize).copied()
+            };
+            Some((node?, over))
+        });
+        let mut replaced = REPLACED;
         if let Some((node, over)) = wanted {
-            let playing = self.0.iter().any(|(active, ..)| *active == node);
+            let playing = self.has(node);
             if over.started || !playing {
                 player.start(node).seek_to(over.time);
+            } else if over.masked
+                && let Some(active) = player.animation_mut(node)
+            {
+                // A held charge loops, and a finished clip does not move
+                // again by itself.
+                if active.is_finished() {
+                    active.replay();
+                }
+                active.seek_to(over.time);
             }
             if !playing {
-                self.0.push((node, 0.0, rise(&over)));
+                let left = over
+                    .masked
+                    .then(|| spell_clips::blend_ms(Some(over.clip), Clip::Idle));
+                self.0.push(Blend {
+                    node,
+                    share: 0.0,
+                    rise: rise(&over),
+                    fall: left.flatten().map_or(FALL, |ms| ms as f32 / 1000.0),
+                    masked: over.masked,
+                });
+            }
+            if over.masked {
+                // What it follows goes as it comes.
+                let mut blends = self.0.iter().filter(|blend| blend.node == node);
+                replaced = blends.next().map_or(REPLACED, |blend| blend.rise);
             }
         }
-        for (node, share, rise) in &mut self.0 {
+        for blend in &mut self.0 {
             let change = match wanted {
-                Some((wanted, _)) if wanted == *node => dt / *rise,
-                Some(_) => -dt / REPLACED,
-                None => -dt / FALL,
+                Some((wanted, _)) if wanted == blend.node => dt / blend.rise,
+                Some(_) => -dt / replaced,
+                None => -dt / blend.fall,
             };
-            *share = (*share + change).clamp(0.0, 1.0);
+            blend.share = (blend.share + change).clamp(0.0, 1.0);
         }
         // Together they leave the gait what is left: while one takes over
         // from another, the arms never fall back to the run.
-        let together: f32 = self.0.iter().map(|(_, share, _)| share).sum();
-        let left = 1.0 - together.min(1.0) * FULL;
-        for (node, share, _) in &self.0 {
+        let left = 1.0 - self.share() * FULL;
+        for blend in &self.0 {
             let speed = match wanted {
                 _ if held => 0.0,
-                Some((wanted, over)) if wanted == *node => over.speed,
+                Some((wanted, over)) if wanted == blend.node => over.speed,
                 _ => 1.0,
             };
-            if let Some(active) = player.animation_mut(*node) {
-                active.set_weight(share * FULL / left).set_speed(speed);
+            if let Some(active) = player.animation_mut(blend.node) {
+                active
+                    .set_weight(blend.share * FULL / left)
+                    .set_speed(speed);
             }
         }
         let kept = wanted.map(|(node, _)| node);
-        self.0.retain(|(node, share, _)| {
-            let stays = *share > 0.0 || kept == Some(*node);
+        self.0.retain(|blend| {
+            let stays = blend.share > 0.0 || kept == Some(blend.node);
             if !stays {
-                player.stop(*node);
+                player.stop(blend.node);
             }
             stays
         });
@@ -757,6 +838,7 @@ mod tests {
                 time,
                 started: false,
                 speed: 1.0,
+                masked: false,
             };
             for _ in 0..4 {
                 layer.drive(&mut player, &nodes, Some(over), false, 0.016);

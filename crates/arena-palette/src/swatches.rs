@@ -199,49 +199,103 @@ pub const ARCANE_5: Swatch = Swatch::new("arcane-5", 0xb48cf0);
 /// Dusk lavender: cloud shadows.
 pub const ARCANE_6: Swatch = Swatch::new("arcane-6", 0xb3b8e0);
 
-// skin: Skin tones as they appear on screen. Code derives each texture tint as swatch / atlas base.
+// skin: Human skin tones as they appear on screen, fair to deep (ADR 0181). Code derives each texture tint as swatch / atlas base.
 /// Porcelain.
 pub const SKIN_PORCELAIN: Swatch = Swatch::new("skin-porcelain", 0xf1a67e);
 /// Fair.
 pub const SKIN_FAIR: Swatch = Swatch::new("skin-fair", 0xe49e76);
 /// Natural: the untinted atlas.
 pub const SKIN_NATURAL: Swatch = Swatch::new("skin-natural", 0xdb9e7a);
-/// Olive.
-pub const SKIN_OLIVE: Swatch = Swatch::new("skin-olive", 0xc18656);
 /// Tan.
-pub const SKIN_TAN: Swatch = Swatch::new("skin-tan", 0xb46f47);
+pub const SKIN_TAN: Swatch = Swatch::new("skin-tan", 0xb9825f);
 /// Bronze.
-pub const SKIN_BRONZE: Swatch = Swatch::new("skin-bronze", 0x915231);
+pub const SKIN_BRONZE: Swatch = Swatch::new("skin-bronze", 0x946847);
 /// Brown.
-pub const SKIN_BROWN: Swatch = Swatch::new("skin-brown", 0x6e3a22);
+pub const SKIN_BROWN: Swatch = Swatch::new("skin-brown", 0x7b533b);
+/// Mahogany.
+pub const SKIN_MAHOGANY: Swatch = Swatch::new("skin-mahogany", 0x683f2b);
 /// Deep.
-pub const SKIN_DEEP: Swatch = Swatch::new("skin-deep", 0x4f2918);
+pub const SKIN_DEEP: Swatch = Swatch::new("skin-deep", 0x533728);
 /// Ebony.
-pub const SKIN_EBONY: Swatch = Swatch::new("skin-ebony", 0x371c11);
+pub const SKIN_EBONY: Swatch = Swatch::new("skin-ebony", 0x3a281e);
 
-// hair: Natural hair colors as they appear on screen. Fantasy hair uses the ember, arcane, sky and leaf ramps.
+// hair: Human hair, brow and beard colors as they appear on screen (ADR 0181).
 /// Black.
-pub const HAIR_BLACK: Swatch = Swatch::new("hair-black", 0x141210);
+pub const HAIR_BLACK: Swatch = Swatch::new("hair-black", 0x191716);
+/// Darkest brown.
+pub const HAIR_ESPRESSO: Swatch = Swatch::new("hair-espresso", 0x2c211c);
 /// Dark brown.
-pub const HAIR_DARK_BROWN: Swatch = Swatch::new("hair-dark-brown", 0x342215);
+pub const HAIR_DARK_BROWN: Swatch = Swatch::new("hair-dark-brown", 0x3f2f24);
 /// Brown.
-pub const HAIR_BROWN: Swatch = Swatch::new("hair-brown", 0x5a3c23);
+pub const HAIR_BROWN: Swatch = Swatch::new("hair-brown", 0x594231);
+/// Light brown.
+pub const HAIR_LIGHT_BROWN: Swatch = Swatch::new("hair-light-brown", 0x7d6046);
 /// Chestnut.
-pub const HAIR_CHESTNUT: Swatch = Swatch::new("hair-chestnut", 0x6f381b);
+pub const HAIR_CHESTNUT: Swatch = Swatch::new("hair-chestnut", 0x66402e);
 /// Auburn.
-pub const HAIR_AUBURN: Swatch = Swatch::new("hair-auburn", 0x833217);
+pub const HAIR_AUBURN: Swatch = Swatch::new("hair-auburn", 0x763f2c);
 /// Ginger.
-pub const HAIR_GINGER: Swatch = Swatch::new("hair-ginger", 0xb35a23);
+pub const HAIR_GINGER: Swatch = Swatch::new("hair-ginger", 0xa46237);
 /// Strawberry blonde.
-pub const HAIR_STRAWBERRY: Swatch = Swatch::new("hair-strawberry", 0xc38359);
+pub const HAIR_STRAWBERRY: Swatch = Swatch::new("hair-strawberry", 0xbf8f67);
+/// Dark blonde.
+pub const HAIR_DARK_BLONDE: Swatch = Swatch::new("hair-dark-blonde", 0x987d5b);
 /// Blonde.
-pub const HAIR_BLONDE: Swatch = Swatch::new("hair-blonde", 0xc3a361);
+pub const HAIR_BLONDE: Swatch = Swatch::new("hair-blonde", 0xc1a171);
+/// Light blonde.
+pub const HAIR_LIGHT_BLONDE: Swatch = Swatch::new("hair-light-blonde", 0xd5be95);
 /// Platinum.
-pub const HAIR_PLATINUM: Swatch = Swatch::new("hair-platinum", 0xd7cfb2);
+pub const HAIR_PLATINUM: Swatch = Swatch::new("hair-platinum", 0xdfd7c2);
+/// Dark grey.
+pub const HAIR_DARK_GREY: Swatch = Swatch::new("hair-dark-grey", 0x5b5957);
 /// Grey.
-pub const HAIR_GREY: Swatch = Swatch::new("hair-grey", 0x878784);
+pub const HAIR_GREY: Swatch = Swatch::new("hair-grey", 0x8a8986);
+/// Silver.
+pub const HAIR_SILVER: Swatch = Swatch::new("hair-silver", 0xbcbbb9);
 /// White.
-pub const HAIR_WHITE: Swatch = Swatch::new("hair-white", 0xebebe5);
+pub const HAIR_WHITE: Swatch = Swatch::new("hair-white", 0xedebe5);
+
+// eye: Human iris colors as they appear on screen, dull enough not to glow (ADR 0181).
+/// Dark brown.
+pub const EYE_DARK_BROWN: Swatch = Swatch::new("eye-dark-brown", 0x31221a);
+/// Brown.
+pub const EYE_BROWN: Swatch = Swatch::new("eye-brown", 0x563a28);
+/// Amber brown.
+pub const EYE_AMBER: Swatch = Swatch::new("eye-amber", 0x825424);
+/// Hazel.
+pub const EYE_HAZEL: Swatch = Swatch::new("eye-hazel", 0x72613b);
+/// Green.
+pub const EYE_GREEN: Swatch = Swatch::new("eye-green", 0x57684d);
+/// Blue.
+pub const EYE_BLUE: Swatch = Swatch::new("eye-blue", 0x44647f);
+/// Light blue.
+pub const EYE_LIGHT_BLUE: Swatch = Swatch::new("eye-light-blue", 0x708a9b);
+/// Grey.
+pub const EYE_GREY: Swatch = Swatch::new("eye-grey", 0x71787d);
+
+// grave: Hair of the undead as it appears on screen: the shades of every body until ADR 0181. Their fantasy shades use the ember, arcane, sky and leaf ramps.
+/// Black.
+pub const GRAVE_HAIR_BLACK: Swatch = Swatch::new("grave-hair-black", 0x141210);
+/// Dark brown.
+pub const GRAVE_HAIR_DARK_BROWN: Swatch = Swatch::new("grave-hair-dark-brown", 0x342215);
+/// Brown.
+pub const GRAVE_HAIR_BROWN: Swatch = Swatch::new("grave-hair-brown", 0x5a3c23);
+/// Chestnut.
+pub const GRAVE_HAIR_CHESTNUT: Swatch = Swatch::new("grave-hair-chestnut", 0x6f381b);
+/// Auburn.
+pub const GRAVE_HAIR_AUBURN: Swatch = Swatch::new("grave-hair-auburn", 0x833217);
+/// Ginger.
+pub const GRAVE_HAIR_GINGER: Swatch = Swatch::new("grave-hair-ginger", 0xb35a23);
+/// Strawberry blonde.
+pub const GRAVE_HAIR_STRAWBERRY: Swatch = Swatch::new("grave-hair-strawberry", 0xc38359);
+/// Blonde.
+pub const GRAVE_HAIR_BLONDE: Swatch = Swatch::new("grave-hair-blonde", 0xc3a361);
+/// Platinum.
+pub const GRAVE_HAIR_PLATINUM: Swatch = Swatch::new("grave-hair-platinum", 0xd7cfb2);
+/// Grey.
+pub const GRAVE_HAIR_GREY: Swatch = Swatch::new("grave-hair-grey", 0x878784);
+/// White.
+pub const GRAVE_HAIR_WHITE: Swatch = Swatch::new("grave-hair-white", 0xebebe5);
 
 /// Every swatch, in palette order.
 pub const ALL: &[Swatch] = &[
@@ -333,21 +387,46 @@ pub const ALL: &[Swatch] = &[
     SKIN_PORCELAIN,
     SKIN_FAIR,
     SKIN_NATURAL,
-    SKIN_OLIVE,
     SKIN_TAN,
     SKIN_BRONZE,
     SKIN_BROWN,
+    SKIN_MAHOGANY,
     SKIN_DEEP,
     SKIN_EBONY,
     HAIR_BLACK,
+    HAIR_ESPRESSO,
     HAIR_DARK_BROWN,
     HAIR_BROWN,
+    HAIR_LIGHT_BROWN,
     HAIR_CHESTNUT,
     HAIR_AUBURN,
     HAIR_GINGER,
     HAIR_STRAWBERRY,
+    HAIR_DARK_BLONDE,
     HAIR_BLONDE,
+    HAIR_LIGHT_BLONDE,
     HAIR_PLATINUM,
+    HAIR_DARK_GREY,
     HAIR_GREY,
+    HAIR_SILVER,
     HAIR_WHITE,
+    EYE_DARK_BROWN,
+    EYE_BROWN,
+    EYE_AMBER,
+    EYE_HAZEL,
+    EYE_GREEN,
+    EYE_BLUE,
+    EYE_LIGHT_BLUE,
+    EYE_GREY,
+    GRAVE_HAIR_BLACK,
+    GRAVE_HAIR_DARK_BROWN,
+    GRAVE_HAIR_BROWN,
+    GRAVE_HAIR_CHESTNUT,
+    GRAVE_HAIR_AUBURN,
+    GRAVE_HAIR_GINGER,
+    GRAVE_HAIR_STRAWBERRY,
+    GRAVE_HAIR_BLONDE,
+    GRAVE_HAIR_PLATINUM,
+    GRAVE_HAIR_GREY,
+    GRAVE_HAIR_WHITE,
 ];

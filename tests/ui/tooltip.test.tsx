@@ -154,6 +154,9 @@ it("shares spell details across slots and the spellbook, with live status and em
   expect(within(tooltip).getByText("Empty slot")).toBeTruthy();
   expect(within(tooltip).queryByText("Cost")).toBeNull();
   expect(within(tooltip).getByText("Unbound")).toBeTruthy();
+  // The Spellbook's search comes before its spells.
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search spells" }));
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
   expect(within(tooltip).getByText("Cost")).toBeTruthy();

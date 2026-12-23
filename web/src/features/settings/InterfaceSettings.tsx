@@ -1,4 +1,5 @@
 import { DR_ICON_SIZE, UI_SCALE } from "../../domain/preferences/schema";
+import { FONTS, type Font } from "../../domain/fonts";
 import { updateConfig, useConfigSelector } from "../../state/config";
 import { Fragment } from "react";
 import type { BarTextStyle } from "../../domain/units/bar-text";
@@ -12,6 +13,7 @@ import type { ControlAlertPreferences } from "../../domain/units/auras";
  * with the interface profile. */
 export function InterfaceSettings() {
   const uiScale = useConfigSelector((c) => c.uiScale);
+  const font = useConfigSelector((c) => c.font);
   const text = useConfigSelector((c) => c.barText);
   const arenaCastTarget = useConfigSelector((c) => c.arenaCastTarget);
   const drSize = useConfigSelector((c) => c.arenaDrSize);
@@ -29,7 +31,7 @@ export function InterfaceSettings() {
     }));
   return (
     <div className="settings-stack">
-      <Group title="Size">
+      <Group title="Size and font">
         <Row
           label="Interface scale"
           hint="Every frame, bar, nameplate and window grows or shrinks with it."
@@ -43,6 +45,19 @@ export function InterfaceSettings() {
             value={uiScale}
             onChange={(e) => updateConfig((c) => ({ ...c, uiScale: +e.target.value }))}
           />
+        </Row>
+        <Row label="Font" hint="Titles, then all other text. Inter is the plainest to read.">
+          <select
+            className="font-choice"
+            value={font}
+            onChange={(e) => updateConfig((c) => ({ ...c, font: e.target.value as Font }))}
+          >
+            {FONTS.map(({ id, label }) => (
+              <option key={id} value={id} data-font={id}>
+                {label}
+              </option>
+            ))}
+          </select>
         </Row>
       </Group>
       <Group

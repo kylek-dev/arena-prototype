@@ -1,39 +1,40 @@
 import { Text } from "@radix-ui/themes";
-import { byRarity, kindName, oddsLines, rarityName, type Inventory } from "../../domain/rewards";
+import { listed } from "../../domain/collection";
+import { itemMatches, kindName, oddsLines, rarityName, type Inventory } from "../../domain/rewards";
 import { ItemIcon } from "./ItemIcon";
 
-/** The Collection tab (ADR 0090): every owned cosmetic by rarity, rarest
- * first, and the published drop rates. */
-export function Collection({ read }: { read: Inventory }) {
-  const groups = byRarity(read.items);
+/** The Collection tab (ADR 0090): every cosmetic in one list, the owned
+ * ones first, and the published drop rates. */
+export function Collection({ read, query }: { read: Inventory; query: string }) {
+  const items = listed(read.items).filter((item) => itemMatches(query, item));
   return (
     <section className="collection" aria-label="Collection">
       <Text size="2" as="p" className="inventory-count">
         {read.items.length} of {read.catalogueSize} items collected.
       </Text>
-      {groups.length === 0 ? (
-        <Text size="2" color="gray" as="p" role="status">
-          No items yet. Finished queue matches can drop dyes, banners, titles, spell looks and
-          infusions.
-        </Text>
-      ) : (
-        groups.map(([rarity, items]) => (
-          <section key={rarity} className={`inventory-group rarity-${rarity}`}>
-            <h3>
-              {rarityName(rarity)} ({items.length})
-            </h3>
-            <ul className="item-rows">
-              {items.map((item) => (
-                <li key={item.id} className="item-row">
-                  <ItemIcon item={item} />
-                  <span className="item-name">{item.name}</span>
-                  <span className="item-kind">{kindName(item.kind)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
+      {items.length === 0 && (
+        <p className="search-nothing" role="status">
+          No item matches “{query.trim()}”.
+        </p>
       )}
+      <ul className="item-rows" aria-label="All items">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className={`item-row kit-well rarity-${item.rarity}`}
+            data-owned={item.owned}
+          >
+            <ItemIcon item={item} />
+            <span className="choice-words">
+              <span className="item-name">{item.name}</span>
+              <span className="choice-detail">
+                {rarityName(item.rarity)} {kindName(item.kind).toLowerCase()}
+              </span>
+            </span>
+            <span className="item-kind">{item.owned ? "Owned" : "Not owned"}</span>
+          </li>
+        ))}
+      </ul>
       <details className="inventory-odds">
         <summary>Drop rates</summary>
         <ul>

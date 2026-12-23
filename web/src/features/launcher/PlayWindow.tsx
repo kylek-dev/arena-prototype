@@ -1,5 +1,6 @@
 import { inMatch as inMatchOf } from "../../domain/network";
-import { Button, Tabs } from "@radix-ui/themes";
+import { Tabs } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useState } from "react";
 import {
   IDLE_QUEUE,
@@ -60,8 +61,7 @@ const REFUSALS = new Set([
 /** The chosen class, with a way to the Class tab (ADR 0097). */
 function ClassLine() {
   return (
-    <div className="play-row play-class" role="group" aria-label="Your class">
-      <span className="play-class-label">Class</span>
+    <div className="play-row play-class kit-well" role="group" aria-label="Your class">
       <ChosenClass />
       <Button size="1" variant="soft" color="gray" onClick={() => playTab.set("class")}>
         Change
@@ -95,7 +95,7 @@ function Practice() {
           {hub === "in" ? "You are in the hub." : "Entering the hub."} Practice takes you to the
           arena against stationary opponents.
         </p>
-        <Hint text="Leave the hub and start a practice round in the arena.">
+        <Hint className="kit-tooltip" text="Leave the hub and start a practice round in the arena.">
           <Button
             variant="soft"
             onClick={() => {
@@ -111,7 +111,7 @@ function Practice() {
   return (
     <div className="play-tab stack">
       {queue && (
-        <Hint text="Return to the hub, where the other players are.">
+        <Hint className="kit-tooltip" text="Return to the hub, where the other players are.">
           <Button onClick={() => enterHub()}>Return to the hub</Button>
         </Hint>
       )}
@@ -130,7 +130,7 @@ function Practice() {
           <option value="3">3v3</option>
         </select>
       </label>
-      <Hint text="Start a new practice round with the selected team size.">
+      <Hint className="kit-tooltip" text="Start a new practice round with the selected team size.">
         <Button variant="soft" color="gray" onClick={() => dispatch("reset")}>
           Reset practice
         </Button>
@@ -142,15 +142,16 @@ function Practice() {
 /** Unranked or ranked queues (ADR 0089). */
 function RankedSwitch({ ranked }: { ranked: boolean }) {
   return (
-    <div className="play-ranked-switch" role="radiogroup" aria-label="Queue type">
+    <div className="play-ranked-switch kit-well" role="radiogroup" aria-label="Queue type">
       {[
         { id: false, label: "Unranked", hint: "Open to everyone, guests included." },
         { id: true, label: "Ranked", hint: "Rated matches with tiers. Needs an account." },
       ].map((option) => (
-        <Hint key={option.label} text={option.hint}>
+        <Hint className="kit-tooltip" key={option.label} text={option.hint}>
           <button
             type="button"
             role="radio"
+            className="kit-pick"
             aria-checked={ranked === option.id}
             onClick={() => rankedChosen.set(option.id)}
           >
@@ -279,10 +280,14 @@ function QueueTab({ queue }: { queue: Queue }) {
                 ? standings?.brackets.find((bracket) => bracket.mode === mode.id)
                 : undefined;
               return (
-                <Hint key={id} text={blocked ?? (ranked ? `Ranked: ${mode.hint}` : mode.hint)}>
+                <Hint
+                  className="kit-tooltip"
+                  key={id}
+                  text={blocked ?? (ranked ? `Ranked: ${mode.hint}` : mode.hint)}
+                >
                   <button
                     type="button"
-                    className="play-bracket"
+                    className="play-bracket kit-button kit-choice"
                     aria-disabled={blocked ? true : undefined}
                     aria-label={
                       ranked
@@ -297,7 +302,6 @@ function QueueTab({ queue }: { queue: Queue }) {
                   >
                     <span className="play-bracket-size">{mode.label}</span>
                     <span className="play-bracket-body">
-                      <span className="play-bracket-name">{ranked ? "Ranked" : "Unranked"}</span>
                       <span className="play-bracket-party">
                         {mode.maxParty === 1 ? "Solo" : `Solo or a party of ${mode.maxParty}`}
                       </span>
@@ -362,7 +366,10 @@ function HostTab({ queue }: { queue: Queue }) {
       ) : (
         <>
           <ClassLine />
-          <Hint text="Create a private lobby. You choose the teams, team size and round limit.">
+          <Hint
+            className="kit-tooltip"
+            text="Create a private lobby. You choose the teams, team size and round limit."
+          >
             <Button disabled={searching} onClick={() => queue.createLobby("1v1")}>
               Host custom match
             </Button>
@@ -397,7 +404,7 @@ function HostTab({ queue }: { queue: Queue }) {
   );
 }
 
-/** P: Play, with Practice, Queue and Host tabs along the bottom. */
+/** P: Play, with Practice, Queue, Host and Class tabs on its top edge. */
 export function PlayWindow() {
   const tab = useStore(playTab, (t) => t);
   const queue = useStore(matchQueue, (q) => q);
@@ -412,20 +419,20 @@ export function PlayWindow() {
       title="Play"
       keyboardOwner={false}
       close={() => playWindowVisible.set(false)}
-      className="play-window"
+      className="play-window kit-tabbed"
     >
       <Tabs.Root
         className="play-tabs"
         value={tab}
         onValueChange={(value) => playTab.set(value as PlayTab)}
       >
-        <Tabs.List className="play-tabs-list" aria-label="Play" size="2">
+        <Tabs.List className="play-tabs-list kit-tabs" aria-label="Play" size="1">
           {TABS.map((entry) => (
             // The tooltip sits inside the trigger: wrapping the trigger would
             // replace its data-state, which draws the active tab's style.
-            <Tabs.Trigger key={entry.id} value={entry.id}>
-              <Hint text={entry.hint}>
-                <span>{entry.label}</span>
+            <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
+              <Hint text={entry.hint} className="kit-tooltip">
+                <span className="kit-tab-label">{entry.label}</span>
               </Hint>
             </Tabs.Trigger>
           ))}

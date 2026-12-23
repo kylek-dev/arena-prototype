@@ -12,7 +12,7 @@ import {
 } from "../../domain/abilities/catalog";
 import { label, shortLabel } from "../../domain/bindings/model";
 import { useConfigSelector } from "../../state/config";
-import { engine, heldSlots, interaction, spellDragPreview } from "../../state/session";
+import { engine, heldSlots, interaction, spellDragPreview, spellInBook } from "../../state/session";
 import { useStore } from "../../state/store";
 import { activateSlot } from "../../runtime/commands";
 import { Hint, TooltipCard } from "../../ui/Tooltip";
@@ -61,6 +61,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
   const eligibility = useRef({ pointer: false, focus: false });
   const dropTarget = useStore(spellDragPreview, (preview) => preview?.target === slot.id);
   const keyHeld = useStore(heldSlots, (slots) => slots.has(slot.id));
+  const inBook = useStore(spellInBook, (spell) => spell !== null && spell === shown);
   function hover(kind: "pointer" | "focus", active: boolean) {
     eligibility.current[kind] = active;
     const eligible = eligibility.current.pointer || eligibility.current.focus;
@@ -136,6 +137,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         }
         data-weapon-attack={weapon ? "true" : undefined}
         data-rite={rite ? "true" : undefined}
+        data-in-book={inBook ? "true" : undefined}
         data-buffered={!!ability && state?.player.buffered === ability ? "true" : undefined}
         data-locked={lockout > 0 ? "true" : undefined}
         data-modified={live?.modified ? "true" : undefined}

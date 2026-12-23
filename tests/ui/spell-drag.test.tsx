@@ -84,12 +84,9 @@ function press(source: HTMLElement, shiftKey = false) {
   });
 }
 
-it("uses the shared 64px dimension for bar tracks and spellbook/slot icons", () => {
+it("uses the shared 64px dimension for bar tracks and slot icons", () => {
   const bar = screen.getByRole("region", { name: "Action bar bar-1" });
   expect(bar.style.gridTemplateColumns).toContain("var(--action-slot-size, 64px)");
-  expect(
-    screen.getByRole("button", { name: "Pulse spell" }).classList.contains("action-slot"),
-  ).toBe(true);
   expect(
     screen.getByRole("button", { name: "Slot 1 Pulse" }).classList.contains("action-slot"),
   ).toBe(true);
@@ -322,4 +319,16 @@ it("Shift copies a rite, and locked assignments keep it in place", () => {
   dropSpell();
   slots = preferences.get().profiles[0].config.bars[0].slots;
   expect([slots[4].rite, slots[7].rite]).toEqual(["rite-hook", undefined]);
+});
+
+it("carries the icon alone, as wide as the slots are drawn", () => {
+  const slot = screen.getByRole("button", { name: "Slot 5 empty" });
+  slot.getBoundingClientRect = () => ({ width: 51 }) as DOMRect;
+  hitTarget(slot);
+  press(screen.getByRole("button", { name: "Pulse spell" }));
+  moveSpell();
+  const preview = document.querySelector<HTMLElement>(".spell-drag-preview")!;
+  expect(preview.style.getPropertyValue("--action-slot-size")).toBe("51px");
+  expect(preview.textContent).toBe("");
+  dropSpell();
 });

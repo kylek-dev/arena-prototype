@@ -34,10 +34,16 @@
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
 //! female kit, and `--female-struck` the one its spell strikes (to see an
-//! effect on her body); `--camera front|side|back|face` goes along with it, and `--camera blade` frames its hands and weapons close. `--stances`
+//! effect on her body); `--camera front|side|back|face` goes along with it, `--camera blade` frames its hands and weapons close, and `--camera
+//! across` looks at it from before, as far off as the game's camera. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
 //! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
-//! swings at an enemy in reach, standing and then running round it. The assets
+//! swings at an enemy in reach, standing and then running round it;
+//! `--go left` (or ahead, back, right, ahead-left, back-right) moves the
+//! caster that way through the cast, facing its enemy, and `--jump` has it
+//! jump just before (ADR 0163);
+//! `--infusions` every weapon infusion in turn, held and then swung (ADR
+//! 0180), and `--ground pale|dark` lays pale or dark stone under it. The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
 //! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead
@@ -52,7 +58,7 @@ mod scenes;
 
 use std::f32::consts::PI;
 
-use arena_client::vfx_lab::native::{Film, Staging, View};
+use arena_client::vfx_lab::native::{Film, Ground, Staging, View};
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::camera::{Exposure, Hdr, RenderTarget};
 use bevy::core_pipeline::tonemapping::Tonemapping;
@@ -156,8 +162,30 @@ impl Options {
                 }
                 "--foe" => options.staging.foe = true,
                 "--run" => options.staging.run = true,
+                "--jump" => options.staging.jump = true,
+                "--go" => {
+                    options.staging.go = Some(match value().as_str() {
+                        "ahead" => Vec2::NEG_Y,
+                        "back" => Vec2::Y,
+                        "left" => Vec2::NEG_X,
+                        "right" => Vec2::X,
+                        "ahead-left" => Vec2::NEG_ONE,
+                        "back-right" => Vec2::ONE,
+                        other => usage(&format!(
+                            "--go ahead|back|left|right|ahead-left|back-right, not `{other}`"
+                        )),
+                    });
+                }
                 "--stances" => options.staging.stances = true,
                 "--fight" => options.staging.fight = true,
+                "--infusions" => options.staging.infusions = true,
+                "--ground" => {
+                    options.staging.ground = match value().as_str() {
+                        "pale" => Some(Ground::Pale),
+                        "dark" => Some(Ground::Dark),
+                        other => usage(&format!("--ground pale|dark, not `{other}`")),
+                    }
+                }
                 "--female" => options.staging.female = true,
                 "--female-struck" => options.staging.female_struck = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
@@ -179,8 +207,9 @@ impl Options {
                         "back" => View::Back,
                         "face" => View::Face,
                         "blade" => View::Blade,
+                        "across" => View::Across,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|front|side|back|face|blade, not `{other}`"
+                            "--camera game|close|impact|around|front|side|back|face|blade|across, not `{other}`"
                         )),
                     }
                 }

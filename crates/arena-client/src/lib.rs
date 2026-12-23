@@ -14,12 +14,14 @@ mod camera_shake;
 mod cast_ends;
 mod character;
 mod character_animation;
+mod character_light;
 mod combat_log;
 mod combat_text;
 mod face;
 mod field_of_view;
 mod fire;
 mod gpu_culling;
+mod gpu_textures;
 mod graphics;
 mod ground_areas;
 mod ground_reticle;
@@ -28,9 +30,12 @@ mod heraldry;
 mod hover;
 mod hub;
 mod humanoid;
+mod leap;
 mod lighting;
 mod lightning;
 mod loading;
+#[cfg(test)]
+mod masked_moves;
 mod nameplates;
 mod network;
 mod occlusion;
@@ -58,6 +63,7 @@ mod target_marker;
 mod textures;
 mod venue;
 pub mod vfx_lab;
+mod waist;
 mod water;
 mod weapon_glow;
 mod weapon_hold;
@@ -460,6 +466,7 @@ pub fn run() {
     }
     build(
         &mut app,
+        "assets",
         DefaultPlugins
             .set(AssetPlugin {
                 // These static GLBs use default loader settings, with no .meta sidecars.
@@ -481,9 +488,10 @@ pub fn run() {
 }
 
 /// The whole client but its window: resources, plugins and systems.
-/// `plugins` is Bevy's default group, set up for a browser canvas by `run`
+/// `assets` is the folder they are read from; `plugins` is Bevy's default group, set up for a browser canvas by `run`
 /// or for an offscreen still by `still::run`.
-fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
+fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
+    gpu_textures::read_from(app, assets);
     app.insert_resource(practice_window_settings(cfg!(target_arch = "wasm32")))
         .insert_resource(ClearColor(palette::color(palette::NIGHT_6)))
         .init_resource::<textures::MipQueue>()
@@ -511,6 +519,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<hub::HealingShades>()
         .init_resource::<hub::TankShades>()
         .add_plugins(plugins)
+        .add_plugins(gpu_textures::GpuTexturesPlugin)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
@@ -522,6 +531,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             water::WaterPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
+        .add_plugins(character_light::CharacterLightPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)
@@ -611,8 +621,14 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 // Fingers close on a weapon over this frame's clips, the
                 // shoulders follow the arms and the face takes its expression.
                 (
-                    weapon_hold::close,
-                    (shoulders::find, shoulders::follow).chain(),
+                    (
+                        (weapon_hold::close, (waist::find, waist::turn).chain()),
+                        // Over the pose they made of the clips, before the
+                        // shoulders follow the arms.
+                        (leap::find, leap::follow).chain(),
+                        (shoulders::find, shoulders::follow).chain(),
+                    )
+                        .chain(),
                     (face::find, face::express).chain(),
                 )
                     .after(bevy::app::AnimationSystems)

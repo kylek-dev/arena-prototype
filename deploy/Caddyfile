@@ -36,7 +36,11 @@
 		# the client's JS glue and WASM keep their names across builds and
 		# must come from the same build, or the client fails to start.
 		header Cache-Control no-cache
-		file_server
+		# The compressed textures (*.ktx2) lie packed beside the plain ones:
+		# the browser unpacks them off the page's thread (ADR 0176).
+		file_server {
+			precompressed zstd
+		}
 	}
 
 	# JSON access log, without the OAuth callback's one-time code and state

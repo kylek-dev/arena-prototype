@@ -499,12 +499,69 @@ CSS 9-slice border (`web/src/styles/window-art.css` gives its slices).
 - **Master** (1024² on opaque black, in the gitignored `assets/ui/source/`),
   SHA-256: `window-frame.png`
   `ea8f54551af6e9b6dc43dc476095b7e8bd7131141312247726e5319e330d5ea8`.
-- **Prepared** by `scripts/prepare_ui_art.py`: the black ground and black
-  centre made transparent, cropped, its corner slices measured to keep the
-  gold corner ornaments whole, Lanczos downscale to 360 px, WebP quality 90
-  with lossless alpha. Colours as generated (near-black stone, antique
-  gold), not remapped to the palette.
+- **Replaced on 2026-12-23** by the user's second frame, of smooth polished
+  stone with the same gold corners (supplied as a transparent 2048² PNG;
+  tool, model and plan not recorded). Master, SHA-256:
+  `window-frame-clean.png`
+  `42b20e119e8b1e1fa411a84e58d804f9b69f39e1d8863dbc1c103f1308eb1779`.
+  The first master is kept but no longer used.
+- **Prepared** by `scripts/prepare_ui_art.py`: cropped, the band made solid,
+  the stone's slow light and dark along the frame evened and its hue set to
+  the interface's obsidian, 360 px square, WebP quality 96 with lossless
+  alpha. The gold is as supplied. Its edges are stretched, not repeated.
 - **Status:** in use for review; not yet accepted in the browser.
+
+## Interface stone kit (2026-12-23)
+
+`assets/ui/kit/*.webp`: 9-slice frames, panel stone, divider and bar texture
+for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
+
+- **Generated** by the user with Google Gemini and supplied on 2026-12-23 as
+  twelve JPEGs (model and plan not recorded), from prompts written with
+  Claude for original black stone and antique gold pieces, with the window
+  frame above as the style reference. AI assistance does not establish
+  exclusive rights.
+- **Scrollbars** (`scroll-*.webp`, 2026-12-23): made with Gemini by the user from prompts written for this kit, no reference picture. Masters `scrollbar.png` (SHA-256 `7ece5a9d15e0ef64caa31bd371880e1b7073b100129d6a50d6ee35b3e88e8a8f`) and `slider.png` (`8a17d3a9790612e6d8457445219ca8cde5cdd16ca43589604e306174ca89c0ca`), in the same folder. The handle's corner ornaments are left out: they would be under a pixel wide.
+- **Masters** (in the gitignored `assets/ui/source/kit/`), SHA-256:
+  - `bar-fill.jpeg`
+    `31c2565e78976fd457dec40d6f44eb9db8134eb334b40da0885d0bbae7988302`
+  - `button-disabled.jpeg` (not used)
+    `2805ad695851a824c0abe5dab6a6215940ec462d6002ff0ac9e2548b64de6fb2`
+  - `button-hover.jpeg`
+    `dbec39a048ddc064be25b14e5bdf843c544094990e3341a847b5d6049ec16949`
+  - `button-normal.jpeg`
+    `c19590d16735d6f39b8f23ee584331d9404af44fc2730441f491688c8d54db71`
+  - `button-pressed.jpeg` (not used)
+    `5faec42d51c3a9f55b64f60470ab349a5784efdcb43ed644fb378db41de849c9`
+  - `divider.jpeg`
+    `9e02c66734113e78d17f8aa3b932a8037d37c76dec28e5b668df07052f99a5dd`
+  - `input.jpeg`
+    `46195807fc13f9f130bc7d9742bdbd5b75e30a40eaf20a7ad8433e84ffc6eff4`
+  - `panel-stone.jpeg`
+    `b9ccff66f47d04493b9d5affec2844a0256cdbe22e92748659437d06a90fd70d`
+  - `slider-knob.jpeg`
+    `a755de16eaa1dff80a0b91a9246d7a09739b41e29439efc1130b50cf6563eb12`
+  - `slider-track.jpeg` (the user's `slider.jpeg`, 2026-12-23)
+    `9a0feb98c17daa3828e650cdf6ae4fb224ca067915c4609cef1818880eedc1f2`
+  - `slot.jpeg`
+    `ef7cfdf9fa1c2dc9193e0c6500d293747066785938fb26916dbf3cee6ab33bac`
+  - `tab-active.jpeg`
+    `59c907ec29bf6929ed4e482e1ff353f357205f42929215c42a2371f9f768dd63`
+  - `tab-icons.jpeg`
+    `aefb02d9120964122cc0e41c99b745063755f431c3e80195959d7f9bf54bc708`
+  - `tab-inactive.jpeg`
+    `59540c5dd4183365261106c1ddb2817625c573c92ae15f9408390695fd3143f8`
+  - `tooltip.jpeg`
+    `64a328925c713c53a93e9d990a15bc2f8f22961065663fd3046ed46834e74665`
+- **Prepared** by `scripts/prepare_ui_kit.py`: green keyed out and despilled,
+  middles cleared, pressed and disabled buttons derived from the normal one,
+  panel stone evened, tiled and toned to obsidian, button frames
+  shrunk band by band so their gold is a whole pixel, `row.webp` the button
+  frame with muted gold; twice the drawn size, WebP. The three tab masters
+  (2026-12-23, Gemini, supplied by the user in place of two earlier ones) give
+  the frames, the open tab's two stones and the five icons.
+- **Status:** in use for review in the Inventory window; the look in the game
+  is pending.
 
 ## Cast bar art (2026-11-28)
 
@@ -3291,6 +3348,33 @@ Both `assets/characters/kits/meshy-human-*/*.glb` were changed in place by `scri
 ### Stances and the female's face (2026-12-19)
 
 `assets/animations/pairs/meshy-human-female.glb`: dagger cuts with both hands in turn, whole and from the waist up, on the finished kit's own skeleton, no mesh. Motion: Meshy animation library, preset 202, as the female's slash above; the left arm's cut and the ways between were posed as code with Anthropic Claude Opus 5.5 assistance, 2026-12-20, under the user's corrections in Blender. See `assets/animations/pairs/README.md` (ADR 0145).
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/side_run.py`, 2026-12-22: `Strafe_Left` and `Strafe_Right` are now computed from its own `Move_Forward`, with that clip's origin and terms (ADR 0173). No new source; Anthropic Claude Opus 5.6 assistance, accepted by the user in Blender.
+
+`assets/animations/runs/meshy-human-female.glb`: her runs ahead, backwards and to both sides with a dagger in each hand, on the finished kit's own skeleton, no mesh. Legs, hips, spine and head are the kit's own `Move_Forward`, `Move_Backward`, `Strafe_Left` and `Strafe_Right`, with their origin and terms; the arms are computed by `scripts/finished_kit/dagger_run.py` from theirs, and backwards from her stance with both daggers drawn, 2026-12-22, with Anthropic Claude Opus 5.6 assistance, and accepted by the user in Blender. No new source; the new curves are MIT. See `assets/animations/runs/README.md` (ADRs 0172 to 0174). Also her jumps with daggers and with empty hands (`Dagger_Jump_*`, `Rest_Jump_*`, ADR 0175), posed as code from her stances `Dagger_Out` and `Dagger_Away` by `scripts/finished_kit/jump.py`, same date, assistance and terms.
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/jump.py`, 2026-12-22: `Jump_Start` and `Jump_Land` are a new jump (ADR 0175) posed as code from the kit's own `Idle`, with that clip's origin and terms, with Anthropic Claude Opus 5.6 assistance under the user's corrections in Blender. No new source; the new curves are MIT.
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/backpedal.py`, 2026-12-22: `Move_Backward` is a new walk backwards (ADR 0174), its body and legs posed as code with Anthropic Claude Opus 5.6 assistance under the user's corrections in Blender, its arms and hands from the kit's own `Idle`, with that clip's origin and terms. No new source; the new curves are MIT.
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/slim.py`, 2026-12-22: arms and legs drawn in, and the muscles in the skin's and the shorts' colour and relief softened (ADR 0178). Computed from the kit's own mesh and textures, which keep their terms; no new source. Anthropic Claude Opus 5.6 assistance, chosen by the user in Blender. The same day `scripts/blender/even_stand.py` changed the stances in `assets/animations/stances/meshy-human-female.glb` to an even stand, computed from the accepted poses; MIT.
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/bends.py`, 2026-12-22: skin weights at armpits and elbows, and elbows up to 1 cm fuller, computed from the kit's own mesh (ADR 0179). The same day `scripts/finished_kit/jump.py` replaced `Jump_Start`, `Jump_Land` and `Jump` (now the loop of a long fall) in it, and `dagger_run.py` the jumps in the library of runs, with `Dagger_Fall` and `Rest_Fall` new there: posed as code from the user's own drawing, with Anthropic Claude Opus 5.6 assistance, accepted by the user in Blender. No new source; the new curves are MIT.
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/muscle.py`, 2026-12-22: a morph target `Muscle` on ten body pieces (ADR 0183), computed from the kit's own earlier mesh and relief and from seven shapes of the MPFB Blender extension 2.0.18 (`universal-female-` and `universal-male-young-maxmuscle-averageweight`, `l-`/`r-upperleg-muscle-incr`, `l-`/`r-lowerleg-muscle-incr`, `torso-muscle-dorsi-incr`), which the MakeHuman and MPFB projects publish as CC0. Anthropic Claude Opus 5.6 assistance; no generator was used. The human kits' `Brows_*` materials carry the tint `brows` (ADR 0181); no texture or model changed for it.
+
+**Replaced by the entry below (ADR 0188).** Human female hairstyles (ADR 0182, 2026-12-23): `Hair_Braid`, `Hair_Bob`, `Hair_Pixie` and `Hair_Bun` are cut anew from the four busts generated in Meshy on 2026-12-17. `Hair_Ponytail` (the braid's combed hair, the bob's locks, a tie made in code), `Hair_Crown` (the braid's combed hair and its braid) and `Hair_LongLoose` (the bob, lengthened) are derived from the same busts. No new generation or third-party source. The `Hair_Scalp` stroke texture is drawn by `scripts/finished_kit/hair_edges.py`. Anthropic Claude Opus 5.6 assistance and Blender 5.3.
+
+Human female hairstyles (ADR 0188, 2026-12-23): `Hair_Waves`, `Hair_SideShave`, `Hair_Dreads`, `Hair_Shag`, `Hair_Mohawk`, `Hair_HighTail` and `Hair_LowBun` in `meshy-human-female.glb` replace the seven of ADR 0182. Each is cut from its own bust, generated with Meshy (Pro plan, 270 credits). Fitted, cut, reduced, unwrapped (xatlas) and painted by `scripts/finished_kit/hair_fit.py`, `hair_build.py` and `hair_install.py`; the painted scalp layer uses the kit's own head triangles. No other sources.
+
+- Reference: refs/head_{front,side,back}.png, renders of the kit's own bald head (refs.py). No outside image used.
+- Concepts, nano-banana-2 multi-view image edits, 6 credits each: side shave 01a2a1e8-3c91-7138-a25b-373bef0a211e, then hair off the eye 01a2a1eb-73b9-7328-ac19-d9eee322fc33 (used); dreadlocks 01a2a1e8-4a56-7144-ac19-48464d7beaa5; long waves 01a2a1e8-5305-7095-9b3e-c6631d745dbc; shag 01a2a1e8-5d4a-7270-a800-c25deb82aff7, then calmer 01a2a1eb-7cfe-7740-af27-3b795fe1b86d (used); braided mohawk 01a2a1e8-68d8-765e-9db0-f95e32b98e29; high ponytail 01a2a1e8-74d7-74d9-9bb7-c7c792ff890d; big curls 01a2a1e8-8007-73ac-bf1f-43ee8864a17c (not chosen); low bun 01a2a1e8-8ba0-75f4-a69b-4f96b8195dd8.
+- Chosen by the user: all but the curls. Sheets with two heads were cut apart (split.py).
+- Busts, Meshy 7.1 multi-image to 3D with the meshy-7 texture at 4K, 30 credits each: dreads 01a2a1eb-83ec-75a6-bb89-27e378ca7b3e; waves 01a2a1eb-8cdc-70bf-9361-2cbf5f793586; ponytail 01a2a1eb-957f-743a-8f45-3a2a5ef5c26a; lowbun 01a2a1eb-9edb-7781-a0fc-a9b7549ed70d; mohawk 01a2a1ec-342e-7498-b7f8-3e008539781a; sideshave 01a2a1ec-429c-72ed-b7cf-dcda2273d7d5; shag 01a2a1ec-4dac-7357-ac59-38e01934b489.
+
+Human female faces and neck (ADR 0184, 2026-12-23): the face presets are mixed by `scripts/finished_kit/female_faces.py` from MakeHuman targets shipped with the MPFB add-on 2.0.18 (`data/targets`: cheek, chin, head, macrodetails, mouth, nose), CC0; no paid generation, no likeness of a real person. `scripts/finished_kit/neck_skin.py` evens the hard borders in the kit's own `Skin` and `Skin_Head` colour pictures, without new source material. Anthropic Claude Opus 5.6 assistance.
+
+`assets/characters/kits/meshy-human-female/meshy-human-female.glb` was changed in place by `scripts/finished_kit/braid.py`, 2026-12-22: 156 triangles of the generated bust's back, left under the braid of `Hair_Braid`, taken away, and 74 over its own vertices that close the underside. No new source.
 
 `assets/animations/stances/meshy-human-female.glb`: three standing loops with a pair of daggers (away, drawn, ready) and the five moves between them, on the finished kit's own skeleton, no mesh. Original motion, posed as code with Anthropic Claude Opus 5.5 assistance in a live Blender 5.3 with the user, who judged and corrected it frame by frame; no motion capture, generated motion or paid service. New curves MIT; they start from Idle (Quaternius, CC0). See [the stances' README](animations/stances/README.md) and [ADR 0143](../docs/decisions/0143-the-accepted-stances-and-a-face-that-moves.md).
 

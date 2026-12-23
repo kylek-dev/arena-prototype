@@ -604,7 +604,7 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   ["Bags", "Infusions", "Forge", "Titles", "Collection"].forEach((name, i) =>
     expect(within(dialog()).getByRole("tab", { name: new RegExp(`^${name}`) })).toBe(tabs[i]),
   );
-  expect(within(dialog()).getByText(/No items yet/).textContent).toContain("infusions");
+  within(dialog()).getByText(/^0 of \d+ items collected/);
   shown.unmount();
   const character = render(<CharacterWindow />, { wrapper: TooltipProvider });
   await act(async () => {});
@@ -631,13 +631,13 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   expect(currencies.textContent).toContain("(60 / 1,000 this week)");
   expect(currencies.textContent).toContain("Materials45");
   expect(within(dialog()).getByText("2 of 24 items collected.")).toBeTruthy();
-  const headings = within(dialog())
-    .getAllByRole("heading", { level: 3 })
-    .map((h) => h.textContent);
-  expect(headings).toEqual(["Epic (1)", "Common (1)"]);
-  expect(within(dialog()).getByText("Quell: Frostbind").closest("section")?.className).toContain(
-    "rarity-epic",
+  // One list: the two owned first, the rarer before the other.
+  const items = within(within(dialog()).getByRole("list", { name: "All items" })).getAllByRole(
+    "listitem",
   );
+  expect(items.map((row) => row.dataset.owned).slice(0, 3)).toEqual(["true", "true", "false"]);
+  expect(items[0].textContent).toContain("Quell: Frostbind");
+  expect(items[0].className).toContain("rarity-epic");
   expect(within(dialog()).getByText("Drop rates")).toBeTruthy();
   expect(within(dialog()).getByText(/A drop is certain after 5 matches/)).toBeTruthy();
 });

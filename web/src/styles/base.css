@@ -1,21 +1,57 @@
 :root {
   color-scheme: dark;
-  /* The game's own fonts, bundled with it (app/main.tsx), so text is the
-     same on every system and browser: Inter for all text, JetBrains Mono
-     for codes and identifiers. The generic family is only a fallback while
-     they load. */
-  --font-sans: "Inter Variable", sans-serif;
+  /* The game's own fonts, bundled with it (app/fonts.ts), so text is the
+     same on every system and browser: a pair the player chooses for titles
+     and text (below), JetBrains Mono for codes and identifiers (ADR 0185).
+     The generic family is only a fallback while they load. */
+  --font-text: "Alegreya Variable", serif;
+  --font-display: "Marcellus", serif;
   --font-mono: "JetBrains Mono Variable", monospace;
-  font-family: var(--font-sans);
+  font-family: var(--font-text);
+  /* Small letters are half the size named, whatever font it is: most of
+     these fonts have low ones. */
+  font-size-adjust: 0.5;
+  /* Some numerals would hang below the line. This property, unlike
+     font-variant-numeric, adds to the tabular ones asked for elsewhere. */
+  font-feature-settings: "lnum";
+  /* And the spaces are narrow. */
+  word-spacing: 0.07em;
+}
+/* The other pairs (domain/fonts.ts): on the page, and on each choice in
+   Settings, which shows itself. */
+[data-font="marcellus"] {
+  --font-text: "Alegreya Variable", serif;
+  --font-display: "Marcellus", serif;
+}
+[data-font="cinzel"] {
+  --font-text: "Alegreya Sans", sans-serif;
+  --font-display: "Cinzel Variable", serif;
+  /* All capitals, so wide: the tabs stay in the window. */
+  --kit-tab-font: 10.5px;
+}
+[data-font="metamorphous"] {
+  --font-text: "Spectral", serif;
+  --font-display: "Metamorphous", serif;
+}
+[data-font="inter"] {
+  --font-text: "Inter Variable", sans-serif;
+  --font-display: var(--font-text);
+}
+:root[data-font="inter"] {
+  font-size-adjust: none;
+  word-spacing: normal;
+}
+.font-choice option {
+  font-family: var(--font-display);
 }
 /* Radix Themes' windows and controls take the same fonts, not their own
    system stacks. */
 .radix-themes {
-  --default-font-family: var(--font-sans);
-  --heading-font-family: var(--font-sans);
-  --strong-font-family: var(--font-sans);
-  --em-font-family: var(--font-sans);
-  --quote-font-family: var(--font-sans);
+  --default-font-family: var(--font-text);
+  --heading-font-family: var(--font-display);
+  --strong-font-family: var(--font-text);
+  --em-font-family: var(--font-text);
+  --quote-font-family: var(--font-text);
   --code-font-family: var(--font-mono);
 }
 :root {
@@ -56,6 +92,7 @@ input,
 select,
 textarea {
   font: inherit;
+  word-spacing: inherit;
 }
 
 .overlay-theme {

@@ -85,7 +85,7 @@
   color: var(--gray-12);
   background: color-mix(in srgb, var(--color-panel-solid) 94%, transparent);
   border-left: 1px solid var(--gray-6);
-  box-shadow: var(--shadow-5);
+  box-shadow: var(--window-shadow);
   font-size: 13px;
 }
 .customizer-header {
@@ -209,13 +209,17 @@
   display: grid;
   gap: 4px;
 }
+.customizer-slider input {
+  width: 100%;
+}
 .customizer-range-labels {
   display: flex;
   justify-content: space-between;
   color: var(--gray-11);
   font-size: 12px;
 }
-.customizer button:focus-visible {
+.customizer button:focus-visible,
+.customizer input:focus-visible {
   outline: 2px solid var(--accent-9);
   outline-offset: 2px;
 }

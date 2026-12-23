@@ -69,12 +69,31 @@ test('the Queue tab stacks full-width bracket buttons', () => {
   assert.doesNotMatch(css, /\.dock-tab/);
 });
 
-test('the active Play tab carries a visible highlight', () => {
-  const css = readFileSync(new URL('../../web/src/ui/dock.css', import.meta.url), 'utf8');
-  assert.match(
-    css,
-    /\.play-tabs \.rt-TabsTrigger\[data-state="active"\] \.rt-BaseTabListTriggerInner\s*\{[^}]*background-color:/,
+test('the Play window wears the kit tabs, as the Inventory does (ADR 0185)', () => {
+  const tsx = readFileSync(
+    new URL('../../web/src/features/launcher/PlayWindow.tsx', import.meta.url),
+    'utf8',
   );
+  assert.match(tsx, /className="play-window kit-tabbed"/);
+  assert.match(tsx, /<Tabs\.Trigger [^>]*className="kit-tab"/);
+});
+
+test('a prompt opened from the floating Settings window lies over it', () => {
+  const css = readFileSync(new URL('../../web/src/ui/panels.css', import.meta.url), 'utf8');
+  const layer = (selector) =>
+    Number(css.match(new RegExp(`(?:^|\\n)\\${selector} \\{[^}]*z-index: (\\d+)`))[1]);
+  assert.ok(layer('.floating-dialog') < layer('.scrim'));
+  assert.ok(layer('.scrim') < layer('.dialog'));
+});
+
+test('every window casts the same shadow (ADR 0185)', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const obsidian = read('../../web/src/styles/obsidian.css');
+  const windows = obsidian.match(/([^{}]*)\{[^}]*--window-stone:[^}]*box-shadow: var\(--window-shadow\)/)[1];
+  for (const box of ['.dialog', '.dock-window', '.movable-window']) assert.ok(windows.includes(box));
+  // A window with tabs draws it on a layer in front of them.
+  const kit = read('../../web/src/styles/kit.css');
+  assert.match(kit, /\.kit-tabbed::after\s*\{[^}]*box-shadow: var\(--window-shadow\)/);
 });
 
 test('the notification panel stacks its cards from the top center, without a transform', () => {
@@ -299,7 +318,7 @@ test('cast labels sit over the fill, sized to it, and nameplate fills round less
   assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
 });
 
-test('the class picker shows the class colour with full borders and tints, never an edge stripe or a circle (ADR 0097)', () => {
+test('the class picker shows the class colour on the name, never an edge stripe or a circle (ADR 0097)', () => {
   // Declarations only: comments may explain what must not be there.
   const css = readFileSync(
     new URL('../../web/src/features/class-picker/class-picker.css', import.meta.url),
@@ -309,9 +328,6 @@ test('the class picker shows the class colour with full borders and tints, never
   assert.doesNotMatch(css, /inset/);
   assert.doesNotMatch(css, /border-radius:\s*(50%|999)/);
   assert.doesNotMatch(css, /(^|[\s;{])transform:/);
-  const chosen = css.match(/\.class-picker-entry\[aria-checked="true"\]\s*\{([^}]*)\}/)[1];
-  assert.match(chosen, /border-color:\s*var\(--class-colour\)/);
-  assert.match(chosen, /background:\s*color-mix\(in srgb, var\(--class-colour\)/);
   assert.match(css, /\.class-picker-name\s*\{[^}]*color:\s*var\(--class-colour\)/);
 });
 
@@ -353,7 +369,7 @@ test('the Play window keeps its tab row while a tall tab scrolls under it', () =
   assert.match(panel, /min-height:\s*0/);
   assert.match(panel, /overflow-y:\s*auto/);
   const tsx = readFileSync(new URL('../../web/src/features/launcher/PlayWindow.tsx', import.meta.url), 'utf8');
-  assert.match(tsx, /<Tabs\.List className="play-tabs-list"/);
+  assert.match(tsx, /<Tabs\.List className="play-tabs-list kit-tabs"/);
   assert.match(tsx, /<Tabs\.Content [^>]*className="play-tab-panel"/);
 });
 
@@ -494,4 +510,21 @@ test("the thin resource bars' text is sized from the bar's own height, inside it
     css,
     /:is\(\.second-resource-track, \.unit-frame\.two-resources \.resource-track\) \.resource-mark\s*\{[^}]*--notch:\s*2px;[^}]*top:\s*-1px;[^}]*bottom:\s*-1px;/,
   );
+});
+
+test('the stone kit is opt-in, and every picture it names is there (ADR 0185)', () => {
+  const read = (path) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Every rule needs a `kit-` class: a window without one keeps its look.
+  const kit = read('../../web/src/styles/kit.css');
+  for (const [, selectors] of kit.matchAll(/([^{}]+)\{[^{}]*\}/g))
+    for (const selector of selectors.split(/,(?![^()]*(?:\([^()]*\)[^()]*)*\))/))
+      assert.match(selector, /\.kit-/, `${selector.trim()} applies without a kit class`);
+  const art = read('../../web/src/styles/kit-art.css');
+  const urls = [...art.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]);
+  assert.ok(urls.length > 0);
+  for (const url of urls)
+    assert.ok(statSync(new URL(url, new URL('../../web/src/styles/', import.meta.url))).size > 0);
+  for (const [name] of kit.matchAll(/(?<=var\()--kit-[a-z-]+(?:-slice|-width|-size)(?=\))/g))
+    assert.ok(art.includes(`${name}:`), `${name} is not in kit-art.css`);
 });

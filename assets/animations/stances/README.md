@@ -15,6 +15,8 @@ One library a kit that has them, `<kit id>.glb`: the kit's own 65 joints, its tw
 
 `Dagger_Draw`, `Dagger_Draw_Ready` and `Dagger_Stow` come again from the waist up (`_Upper`), for a body that runs.
 
+Since 2026-12-22 she stands evenly on both feet in `Away` and `Out`, and the moves begin and end so: `scripts/blender/even_stand.py` takes the shift from leg to leg out of the accepted poses ([ADR 0178](../../../docs/decisions/0178-even-feet-and-a-slimmer-body.md)).
+
 Original motion, made as code with Anthropic Claude Opus 5.5 assistance and with the user in a live Blender, 2026-12-19. MIT. The skeleton and the Idle pose they start from are Quaternius', CC0. The accepted poses (`poses-female.npz`), and the scripts and settings that made them, are kept outside the repository with the art sources.
 
 ```bash

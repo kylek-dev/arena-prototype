@@ -1,6 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode } from "react";
-import { Button, Heading } from "@radix-ui/themes";
 import { isTextEntry } from "../runtime/focus";
 export function Modal({
   title,
@@ -35,7 +34,7 @@ export function Modal({
         <Dialog.Overlay className="scrim" />
         <Dialog.Content
           ref={content}
-          className={`dialog ${modal ? "" : "floating-dialog"} ${className}`}
+          className={`dialog kit-panel ${modal ? "" : "floating-dialog"} ${className}`}
           data-keyboard-owner={modal ? "true" : undefined}
           {...(description ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={(event) => {
@@ -58,17 +57,19 @@ export function Modal({
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}
         >
-          <div className="dialog-heading">
+          <div className="dialog-heading kit-header">
             <Dialog.Title asChild>
-              <Heading size="5">{title}</Heading>
+              <h2>{title}</h2>
             </Dialog.Title>
             <Dialog.Close asChild>
-              <Button variant="ghost" color="gray" aria-label={`Close ${title}`}>
+              <button type="button" className="kit-close" aria-label={`Close ${title}`}>
                 ×
-              </Button>
+              </button>
             </Dialog.Close>
           </div>
-          {description && <Dialog.Description>{description}</Dialog.Description>}
+          {description && (
+            <Dialog.Description className="dialog-description">{description}</Dialog.Description>
+          )}
           {/* Only the body scrolls: the dialog keeps its stone frame (drawn
               by its ::before, which would scroll away with the content). */}
           <div className="dialog-body">{children}</div>

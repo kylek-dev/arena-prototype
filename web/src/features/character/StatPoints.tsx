@@ -60,12 +60,12 @@ export function StatPoints() {
         const points = build[id];
         const effect = effectText(id, points);
         return (
-          <div key={id} className="character-stat" role="group" aria-label={name}>
+          <div key={id} className="character-stat kit-well" role="group" aria-label={name}>
             <span className="character-stat-name">{name}</span>
             <output className="character-stat-value">{points}</output>
             <input
               type="range"
-              className="character-stat-slider"
+              className="character-stat-slider kit-slider"
               data-stat={id}
               aria-label={`${name} points`}
               aria-valuetext={`${points} points, ${effect}`}
@@ -73,7 +73,7 @@ export function StatPoints() {
               max={STAT_RULES.points}
               step={1}
               value={points}
-              style={{ "--stat-share": points / STAT_RULES.points } as CSSProperties}
+              style={{ "--kit-share": points / STAT_RULES.points } as CSSProperties}
               onPointerDown={() => startDrag(build)}
               onChange={(event) =>
                 setBuild(classId, movePoints(dragFrom.current ?? build, id, +event.target.value))
@@ -91,6 +91,7 @@ export function StatPoints() {
           size="1"
           variant="soft"
           color="gray"
+          className="kit-button"
           disabled={sameBuild(build, DEFAULT_BUILD)}
           onClick={() => setBuild(classId, DEFAULT_BUILD)}
         >

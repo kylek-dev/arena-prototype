@@ -31,7 +31,7 @@ The female body differs from the male in three ways the scripts handle:
   `pose_rest.npz`); later stages use those (`REST_FIT`, `REST_POSE` in
   `kitlib.py`).
 - She keeps her painted top (`keep_top`): `skin_paint.py` lays it back on the
-  blank skin with a smoothed edge. She has four hairstyles (below) and no
+  blank skin with a smoothed edge. She has seven hairstyles (below) and no
   beards or stubble (the user's choice).
 
 Set `KIT_CYCLES_DEVICE=CUDA` to run the normal bake on the GPU; the review
@@ -54,7 +54,7 @@ renders take `--gpu` (Cycles on CUDA).
     and `work/mh_base.npz` copied from the male's.
   - `human-male-kit/work/`, `tex/`, `out/`, `qa/`: intermediate files, final
     textures, the built kit and review renders. All are regenerated.
-- **Python 3.12** with numpy 2.2, scipy 1.18, libigl 2.5, opencv-python-headless
+- **Python 3.12** with numpy 2.2, scipy 1.18, libigl 2.5, scikit-image, xatlas, opencv-python-headless
   5.1 and pillow 13 (`KIT_PYTHON`, default `~/dev/warrior/.venv/bin/python`).
 - **Blender 5.3**, headless (`BLENDER`, default `~/dev/blender-5.3/blender`),
   for the normal bake and the review renders.
@@ -94,7 +94,17 @@ stages. To change one thing, re-run its stage and every later stage.
 | Hips without a step in the shorts (on an installed kit) | `hips.py human-female` | `assets/characters/kits/*/*.glb` |
 | Shoulders that keep their shape (on an installed kit, last) | `shoulders.py human-female` | `assets/characters/kits/*/*.glb` |
 | A face that moves (on an installed kit) | `face.py human-female` | `assets/characters/kits/*/*.glb`, `kit.json` |
+| Slimmer limbs and softer muscles (on an installed kit, after those above) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Skin that bends at armpits and elbows (on an installed kit, after `slim.py`) | `bends.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| The muscle slider's morph target (on an installed kit, after `bends.py`) | `muscle.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
+| Her hairstyles (on an installed kit, before or after `female_faces.py`) | `hair_fit.py`, `hair_build.py`, then `hair_install.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
+| Her faces beside Chiseled (on an installed kit, last of those that change its shape) | `female_faces.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
+| Her neck without hard colour edges (on an installed kit, any time) | `neck_skin.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
+| Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| The jump and the loop of a long fall with a weapon in hand (on an installed kit) | `jump.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Runs with a dagger in each hand and the other jumps and falls, after `weapon_hold.py`, `side_run.py`, `backpedal.py` and the stances | `dagger_run.py` | `assets/animations/runs/*.glb` |
 
 ### After a kit is installed
 
@@ -120,6 +130,74 @@ newly built kit.
 clean eye whites, eyelids, shapes for look, blink, mouth and brows, and brows
 of strokes. Its source is kept in the art workspace; run it after `mend.py`,
 again whenever the kit is built anew.
+
+`slim.py` draws the female's arms and legs in and softens the muscles in her
+skin's pictures ([ADR 0178](../../docs/decisions/0178-even-feet-and-a-slimmer-body.md)).
+Run it once, after the steps above: `mend.py`, `hips.py` and `shoulders.py`
+know a kit by where its vertices are, so do not run them on a slimmed one.
+Start again from the kit before it (in Git) instead; it refuses a kit that has
+been slimmed.
+
+`bends.py` follows it: skin that hung on the wrong joint at her armpits and
+above her elbows, and fuller elbows ([ADR
+0179](../../docs/decisions/0179-arms-up-at-the-top-and-a-long-fall.md)). It too
+runs once and says so in the kit.
+
+`muscle.py [--kit DIR]` adds the morph target `Muscle` that the character
+screen's slider drives, and `build` to `kit.json` ([ADR
+0183](../../docs/decisions/0183-a-muscle-slider.md)). Run it after `bends.py`,
+before or after anything done to the hair; it runs once and says so in the kit
+(`asset.extras.muscle`). To change the shape, start from the kit without it and
+turn the values at its top: `MIX` (how much of the scaffold's woman's and man's
+muscles, on limbs and trunk), `GROUPS` (single muscle groups), `GIRTH` (what `slim.py` took), `DEEPER`, `RELIEF`
+(definition) and `INNER`, `HIP`, `BUST`, `PIT`, `BACK` (what is left where less is
+wanted). It needs, in the art workspace:
+
+- `muscle-work/src/`: `universal-{female,male}-young-maxmuscle-averageweight`,
+  `[lr]-upperleg-muscle-incr`, `[lr]-lowerleg-muscle-incr` and
+  `torso-muscle-dorsi-incr` (`.target.gz`), copied from the MPFB add-on
+  (2.0.18, `data/targets`), CC0;
+- `bodyfit/human-female-head/stage/human-female-kit/work/{mh_base,fit_rest}.npz`,
+  the scaffold and its fit to her;
+- `dagger-run/kit-before-slim.glb`, the kit before `slim.py`.
+
+Measured over all clips, 16 poses each, at 0 and at 1, the whole dagger with
+its pommel: standing with daggers drawn they stay 2.8 cm or more off the body
+(3.4 at 0), in the cuts 3.0 (3.3), in the run 1.2 (1.2); sheathed on her back
+standing, 3 mm (4). Hands at rest are 1.5 cm from her thighs (2.1). Two things
+touch that did not: the thighs as they pass in the strafes (0.5 to -1.1 cm,
+shorts against shorts), and right forearm and body for a moment in
+`Dagger_Slash_Right` and `Dagger_Pair_Right` (1.5 to -1.0 cm; their `_Upper`
+twins already did, -1.2 to -2.1). A sheathed dagger's tip or edge sinks in a
+little further in the strafes (-0.9 to -1.3 cm).
+
+`female_faces.py [--kit DIR]` gives the female the faces beside Chiseled ([ADR
+0184](../../docs/decisions/0184-faces-of-real-women.md)): Gentle, Delicate,
+Radiant, Noble, Serene, Seasoned. They replace the Broad, Lean and Rugged that
+`faces.py` made (the male keeps his). Run it after everything done to the hair,
+since it gives each `Hair_*` piece its share of every face; `muscle.py` may run
+before or after. It runs once and says so in the kit (`asset.extras.faces`); to
+change a face, start from the kit without them and turn the values in `FACES`:
+how much of which shape, how much wider and taller the eye is and how far its
+outer corner goes up, and how far the brow goes up at its inner end, middle
+and outer end. `a>b` stands for what turns the scaffold's person a into b.
+In `kit.json` an option's `weights` has one number per face, and `faceTargets`
+says which morph target of each node each of them sets. It needs, in the art
+workspace:
+
+- `faces-work/src/`: the folders `cheek`, `chin`, `head`, `macrodetails`,
+  `mouth` and `nose` of the MPFB add-on's `data/targets` (2.0.18), CC0;
+- `bodyfit/human-female-head/stage/human-female-kit/work/{mh_base,fit_rest}.npz`,
+  the scaffold and its fit to her;
+- `human-male-kit/work/eye_loops_l.npy`, the rings of vertices round the eye.
+
+`neck_skin.py [--kit DIR]` takes the hard colour edges out of the female's neck
+([ADR 0184](../../docs/decisions/0184-faces-of-real-women.md)): borders of the
+generated paint's patches, and the step between `Skin_Head` and `Skin`. It works
+on the kit's own two colour pictures, before or after the other scripts, and
+only once (`asset.extras.neckSkin`). `mend.py` writes the body's picture from the
+masters again, so after it the neck has to be mended again. The male's neck has
+no such edges.
 
 ### Ear fold
 
@@ -237,6 +315,53 @@ tinted by a hair swatch (the palette colour divided by `hairAtlas`); `--head-z`,
 
 `build_kit.py` embeds opaque textures as JPEG (colour quality 90, normals 95 at
 full chroma) and alpha-blended ones as PNG; the PNG masters stay in `tex/`.
+
+### Her hairstyles (ADR 0188)
+
+Her seven styles do not come from the steps above; those still make the male's
+hair and beards, and the four styles a newly built female kit starts with,
+which `hair_install.py` then replaces. Each is made from a bust in
+`$PITBORN_ART/hair-new/busts/` (`<name>.glb`, `<name>_base_color.png`):
+
+1. `hair_fit.py busts/<name>.glb work/<name>_fit.npz`, with
+   `PITBORN_ART=$PITBORN_ART/bodyfit/human-female-head/stage KIT_BODY=human-female`.
+   The ponytail's needs `--head .45`, since its tail stands high over the head.
+2. `hair_build.py [Waves SideShave Dreads Shag Mohawk HighTail LowBun]` writes
+   `hair-new/pieces/`. `hair_bust.py` holds the work on the bust:
+   - `Bust` draws the bust's bare skin (and shaved sides) onto hers, to about
+     0.3 mm, and the hair goes along; `lifted` raises hair that would lie in
+     her skull or on an ear it covers; `aside` keeps hanging hair 3 mm off neck,
+     back and chest.
+   - `solid` (styles with `slits`: Dreads and Shag) first makes the bust one
+     closed surface, filling the slits and tunnels of generated locks up to that
+     width; the paint is then looked up by place on the bust as it was.
+   - `standing` is the hair with a body of its own, 1 mm clear of her skin. It is
+     cut out along that line, the edge evened and sunk 0.6 mm into the skin. What
+     cannot be seen from outside goes. Blender reduces it (`hair_low.py --reduce`),
+     xatlas unwraps it and Blender bakes its normals (`--low`).
+   - `scalp` paints the rest on her own scalp: a layer of the head's own
+     triangles, 0.5 mm above them, with a picture of its own (grey, and how
+     much of it is hair) taken from the bust: hairline, short fine hairs,
+     partings and shaved sides. Both pictures come from the same paint, so the
+     piece's edge cannot be seen against it. It paints only where hair grows
+     (`natural`, from the ponytail's bust, kept in `work/natural.npy`; delete
+     that when its code changes), so never on eyes, brows or ears.
+   - A style's `band` finds leather, cords and pins by their paint. They become a
+     primitive of their own, `Hair_<Style>_Band`, dark and never tinted.
+3. `hair_install.py [KIT.glb] [--out DIR] [--only Waves,LowBun]` replaces every
+   `Hair_*` node of the kit and its entries in `kit.json`; the first style is the
+   default, and `replaces` names the retired styles whose wearers get it. It
+   touches nothing else and can run again. It gives the hair weights from the
+   skin of the kit it is given (run it again after those change), its share of
+   the faces where the kit has them, and a `Muscle` target where the body under
+   it grows.
+
+Check with `hair_check.py BEFORE.glb AFTER.glb` (everything that is not hair is
+the same, and each piece is sound; at most 14,000 triangles), `hair_turn.py KIT.glb`
+(does skin come through an edge when the head turns or nods), `hair_clips.py`
+(motion) and `hair_views.py` with `hair_sheet.py` (close-ups; `--gpu`, `--turn
+left,right,down,up` moves the head, `--skin`, `--muscle`, `--face`, `--flat` shows
+the paint alone, in which skin showing through a gap stands out).
 
 ### Weapons
 

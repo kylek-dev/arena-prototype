@@ -131,5 +131,5 @@ These come from the user's own feedback. Each was learned the hard way.
 
 - Whether other players should see a fighter's sheath state (needs a
   protocol change).
-- Texture budget beyond JPEG: KTX2/Basis would need a C++ transcoder in the
-  WASM build.
+- Texture budget beyond JPEG: decided in ADR 0176 (BC7, BC5 and BC4 copies
+  made by the build, no transcoder in the WASM build).

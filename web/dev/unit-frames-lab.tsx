@@ -8,6 +8,7 @@
  * over the matching ones in `web/src/features/unit-frames/unit-frames.css`.
  * Not part of the production build (vite.config.ts lists its pages).
  */
+import "../src/app/fonts";
 import { Theme } from "@radix-ui/themes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -34,7 +35,6 @@ const TEXTURES = [
 ];
 const FONTS = [
   "inherit",
-  "Inter, system-ui, sans-serif",
   "'Segoe UI', sans-serif",
   "Arial, sans-serif",
   "Verdana, sans-serif",

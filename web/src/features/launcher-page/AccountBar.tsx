@@ -1,4 +1,5 @@
-import { Button, Text } from "@radix-ui/themes";
+import { Text } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useRef, useState } from "react";
 import {
   LOGIN_URL,

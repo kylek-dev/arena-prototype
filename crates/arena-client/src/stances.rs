@@ -139,17 +139,37 @@ impl Crossing {
     }
 }
 
+/// The clip of a body with nothing in its hands for a shared one, whatever
+/// its class (ADR 0175).
+pub(crate) fn at_rest(clip: Clip) -> Clip {
+    match clip {
+        Clip::Idle => Clip::DaggerAway,
+        Clip::JumpStart => Clip::RestJumpStart,
+        Clip::JumpLand => Clip::RestJumpLand,
+        Clip::Jump => Clip::RestFall,
+        _ => clip,
+    }
+}
+
 impl Stance {
-    /// The stance's own clip for a shared one in that posture. Only
-    /// standing is its own so far: gaits, flights and gestures are
-    /// everybody's.
+    /// The stance's own clip for a shared one in that posture: standing,
+    /// running and jumping. Gestures are everybody's.
     pub fn clip(self, clip: Clip, posture: Posture) -> Clip {
         use Posture::{Away, Out, Ready};
         match self {
             Self::Daggers => match (clip, posture) {
                 (Clip::Idle, Ready) => Clip::DaggerReady,
                 (Clip::Idle, Out) => Clip::DaggerOut,
-                (Clip::Idle, Away) => Clip::DaggerAway,
+                (_, Away) => at_rest(clip),
+                // Blades in the hands stay steady while the legs run (ADRs
+                // 0172 and 0173).
+                (Clip::Forward, Out | Ready) => Clip::DaggerRunForward,
+                (Clip::Backward, Out | Ready) => Clip::DaggerRunBackward,
+                (Clip::Left, Out | Ready) => Clip::DaggerRunLeft,
+                (Clip::Right, Out | Ready) => Clip::DaggerRunRight,
+                (Clip::JumpStart, Out | Ready) => Clip::DaggerJumpStart,
+                (Clip::JumpLand, Out | Ready) => Clip::DaggerJumpLand,
+                (Clip::Jump, Out | Ready) => Clip::DaggerFall,
                 _ => clip,
             },
         }
@@ -370,6 +390,7 @@ impl Standing {
             time: passing.time,
             started: passing.started,
             speed: 1.0,
+            masked: false,
         })
     }
 
@@ -681,7 +702,13 @@ mod tests {
         for clip in Clip::ALL {
             for posture in [Away, Out, Ready] {
                 let replaced = Stance::Daggers.clip(clip, posture) != clip;
-                assert_eq!(replaced, clip == Clip::Idle, "{clip:?} {posture:?}");
+                let runs =
+                    clip != Clip::Idle && crate::character_animation::gait(clip) && posture != Away;
+                let own = matches!(
+                    clip,
+                    Clip::Idle | Clip::Jump | Clip::JumpStart | Clip::JumpLand
+                );
+                assert_eq!(replaced, own || runs, "{clip:?} {posture:?}");
             }
         }
     }

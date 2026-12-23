@@ -43,6 +43,14 @@ pub struct MaterialOverride {
     pub texture: Option<String>,
 }
 
+/// One morph target of a node, by its place among the node's targets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    pub node: String,
+    pub target: usize,
+    pub weight: f32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spec {
     pub kit: KitRef,
@@ -52,6 +60,9 @@ pub struct Spec {
     /// Morph target weights per named node, in the node's own target order
     /// (face presets, ADR 0053). Empty for kits without them.
     pub morphs: Vec<(String, Vec<f32>)>,
+    /// Single morph targets beside those: the body's muscle (ADR 0181), whose
+    /// target comes after the presets', the ear fold's and the expression's.
+    pub shapes: Vec<Shape>,
     /// The weapon glows worn (ADR 0150): `(class, off hand, glow id)`, the
     /// fighter's class picking its own; one the visuals registry does not
     /// know shows nothing.
@@ -62,8 +73,12 @@ pub struct Spec {
 const MAX_GLOWS: usize = 2 * Class::ALL.len();
 
 /// Most nodes and targets per node a spec may set morph weights on.
-const MAX_MORPH_NODES: usize = 16;
+const MAX_MORPH_NODES: usize = 32;
 const MAX_MORPH_TARGETS: usize = 16;
+/// Most single morph targets a spec may set, and the highest one (Bevy's
+/// `MAX_MORPH_WEIGHTS`).
+const MAX_SHAPES: usize = 64;
+const MAX_TARGETS: u64 = 256;
 
 impl Spec {
     /// Parses one browser render spec from a JSON string. Anything malformed is
@@ -150,6 +165,22 @@ impl Spec {
                 })
                 .collect::<Option<Vec<_>>>()?,
         };
+        let shapes = match value.get("shapes") {
+            None | Some(serde_json::Value::Null) => Vec::new(),
+            Some(list) => list
+                .as_array()
+                .filter(|list| list.len() <= MAX_SHAPES)?
+                .iter()
+                .map(|shape| {
+                    let target = shape.get("target")?.as_u64().filter(|t| *t < MAX_TARGETS)?;
+                    Some(Shape {
+                        node: shape.get("node")?.as_str()?.to_owned(),
+                        target: target as usize,
+                        weight: finite(shape.get("weight")?)?.clamp(0.0, 1.0),
+                    })
+                })
+                .collect::<Option<Vec<_>>>()?,
+        };
         // `{"<class id>.main" | "<class id>.off": glow id}`, as the door
         // lists them; a malformed entry is no glow rather than no look.
         let glows = value
@@ -179,6 +210,7 @@ impl Spec {
             materials,
             morph,
             morphs,
+            shapes,
             glows,
         })
     }
@@ -654,6 +686,14 @@ pub fn apply(
                         *target = *value;
                     }
                 }
+                // Only its own target: the presets and the ear fold above
+                // and the face's expression (`face::express`) hold the
+                // others. A node without it stays as it is.
+                for shape in spec.shapes.iter().filter(|s| s.node == name.as_str()) {
+                    if let Some(target) = weights.weights_mut().get_mut(shape.target) {
+                        *target = shape.weight;
+                    }
+                }
             }
             let Ok((material_name, mut handle)) = surfaces.get_mut(entity) else {
                 continue;
@@ -991,6 +1031,292 @@ mod tests {
         // A shorter body's face is framed lower, by its height.
         let short = open.framing(0.9);
         assert!((short.0 - face.0 * 0.9).abs() < 1e-5 && short.1 == face.1);
+    }
+
+    #[test]
+    fn a_spec_names_the_muscle_target_of_each_node_and_a_bad_one_is_refused() {
+        let with = |shapes: &str| {
+            Spec::parse(&SPEC.replace(
+                "\"morph\":null",
+                &format!("\"morph\":null,\"shapes\":{shapes}"),
+            ))
+        };
+        assert!(Spec::parse(SPEC).unwrap().shapes.is_empty());
+        assert!(with("null").unwrap().shapes.is_empty());
+        let shape = |node: &str, target, weight| Shape {
+            node: node.into(),
+            target,
+            weight,
+        };
+        assert_eq!(
+            with(
+                r#"[{"node":"Body_Chest","target":0,"weight":0.35},
+                    {"node":"Body_Head","target":9,"weight":7}]"#
+            )
+            .unwrap()
+            .shapes,
+            vec![shape("Body_Chest", 0, 0.35), shape("Body_Head", 9, 1.0)]
+        );
+        for bad in [
+            r#"{"node":"N","target":0,"weight":0}"#,
+            r#"[{"target":0,"weight":0}]"#,
+            r#"[{"node":"N","target":-1,"weight":0}]"#,
+            r#"[{"node":"N","target":0.5,"weight":0}]"#,
+            r#"[{"node":"N","target":256,"weight":0}]"#,
+            r#"[{"node":"N","target":0,"weight":"1"}]"#,
+        ] {
+            assert_eq!(with(bad), None, "{bad}");
+        }
+        let many = vec![r#"{"node":"N","target":0,"weight":0}"#; MAX_SHAPES + 1].join(",");
+        assert_eq!(with(&format!("[{many}]")), None);
+    }
+
+    /// The muscle on a body like the kit's: a head whose targets are the
+    /// presets (3), the ear fold, the expression (5) and the muscle, a chest
+    /// drawn as two primitives, and parts without the target.
+    #[test]
+    fn muscle_moves_its_own_target_beside_the_face_and_the_expression() {
+        use bevy::mesh::morph::MeshMorphWeights;
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_asset::<StandardMaterial>()
+            .add_systems(
+                Update,
+                (apply, crate::face::find, crate::face::express).chain(),
+            );
+        let spec = |muscle: f32, preset: [u8; 4]| {
+            let shapes: Vec<_> = [
+                ("Body_Head", 9),
+                ("Body_Chest", 0),
+                ("Body_Feet", 4),
+                ("Gone", 0),
+            ]
+            .map(|(node, target)| serde_json::json!({"node": node, "target": target, "weight": muscle}))
+            .into();
+            let mut value: serde_json::Value = serde_json::from_str(SPEC).unwrap();
+            value["shapes"] = shapes.into();
+            value["morphs"] = serde_json::json!([{"node": "Body_Head", "weights": preset}]);
+            Spec::from_value(&value)
+        };
+        let mut desired = Desired::default();
+        desired.set_roster([spec(0.0, [0, 1, 0, 0]), spec(0.8, [1, 0, 0, 1])]);
+        app.insert_resource(desired);
+        let body = |app: &mut App, actor| {
+            let mut kit = KitInstance::new_for(actor, "characters/kits/human-male.glb");
+            kit.ready = true;
+            let world = app.world_mut();
+            let root = world.spawn((kit, Visibility::Hidden)).id();
+            let mut part = |name: &'static str, targets: usize| {
+                let mut part = world.spawn((Name::new(name), Transform::default(), ChildOf(root)));
+                if targets > 0 {
+                    part.insert(MorphWeights::new(vec![0.0; targets], None).unwrap());
+                }
+                part.id()
+            };
+            let head = part("Body_Head", 10);
+            let chest = part("Body_Chest", 1);
+            // One target, not the fifth its entry names; and no targets.
+            let feet = part("Body_Feet", 1);
+            part("Body_Hands", 0);
+            let eyes = part("face_eyes", 0);
+            part("face_mouth", 0);
+            part("face_brow", 0);
+            for _ in 0..2 {
+                world.spawn((MeshMorphWeights::Reference(chest), ChildOf(chest)));
+            }
+            (head, chest, feet, eyes)
+        };
+        let (own, other) = (body(&mut app, 0), body(&mut app, 1));
+        app.update();
+        app.update();
+        let weights = |app: &App, e| {
+            let weights = app.world().get::<MorphWeights>(e).unwrap();
+            weights.weights().to_vec()
+        };
+        // At 0 every target is as it was: the body as built.
+        assert_eq!(
+            weights(&app, own.0),
+            [0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        );
+        assert_eq!(weights(&app, own.1), [0.0]);
+        // Another player's body wears its own, with its preset and ears.
+        assert_eq!(
+            weights(&app, other.0),
+            [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8]
+        );
+        assert_eq!(weights(&app, other.1), [0.8]);
+        assert_eq!(weights(&app, other.2), [0.0], "no such target");
+
+        // The slider is dragged while the eyes shut: neither undoes the other.
+        app.world_mut()
+            .get_mut::<Transform>(own.3)
+            .unwrap()
+            .translation = Vec3::Z;
+        app.update();
+        for muscle in [0.25, 1.0, 0.5] {
+            let look = [spec(muscle, [0, 1, 0, 0]), spec(0.8, [1, 0, 0, 1])];
+            app.world_mut().resource_mut::<Desired>().set_roster(look);
+            app.update();
+            assert_eq!(
+                weights(&app, own.0),
+                [0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, muscle]
+            );
+            assert_eq!(weights(&app, own.1), [muscle]);
+        }
+        assert_eq!(
+            weights(&app, other.1),
+            [0.8],
+            "the other body is left alone"
+        );
+        // Back to 0 is the body as built again.
+        let look = [spec(0.0, [0, 1, 0, 0])];
+        app.world_mut().resource_mut::<Desired>().set_roster(look);
+        app.update();
+        assert_eq!(weights(&app, own.1), [0.0]);
+        assert_eq!(weights(&app, own.0)[9], 0.0);
+    }
+
+    /// Loads the kit at `file` in `folder` as the client does, sets its
+    /// muscle and gives each named node's weights, with how many of its
+    /// primitives are drawn with them.
+    fn worn(folder: &std::path::Path, file: &str, shapes: Vec<Shape>) -> Vec<(Vec<f32>, usize)> {
+        use bevy::{mesh::morph::MeshMorphWeights, world_serialization::WorldInstanceReady};
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin {
+                file_path: folder.to_string_lossy().into_owned(),
+                ..default()
+            },
+            bevy::world_serialization::WorldSerializationPlugin,
+            TransformPlugin,
+            bevy::mesh::MeshPlugin,
+            AnimationPlugin,
+            bevy::gltf::GltfPlugin::default(),
+        ))
+        .init_asset::<Image>()
+        .init_asset::<StandardMaterial>()
+        .register_type::<Visibility>()
+        .init_resource::<Desired>()
+        .add_systems(Update, apply);
+        app.finish();
+        app.cleanup();
+        let server = app.world().resource::<AssetServer>().clone();
+        let handle: Handle<Gltf> = server.load(file.to_owned());
+        let settle = |app: &mut App, done: &dyn Fn(&mut App) -> bool| {
+            for _ in 0..200_000 {
+                app.update();
+                if done(app) {
+                    return;
+                }
+            }
+            panic!("the kit did not load");
+        };
+        settle(&mut app, &|app| match server.get_load_state(handle.id()) {
+            Some(bevy::asset::LoadState::Failed(error)) => panic!("{error}"),
+            state => {
+                matches!(state, Some(bevy::asset::LoadState::Loaded))
+                    && app.world().resource::<Assets<Gltf>>().contains(&handle)
+            }
+        });
+        let gltf = app.world().resource::<Assets<Gltf>>().get(&handle).unwrap();
+        let scene = gltf.scenes[0].clone();
+        let mut spec = Spec::parse(SPEC).unwrap();
+        spec.shapes = shapes.clone();
+        let mut desired = Desired::default();
+        desired.set_roster([Some(spec)]);
+        let kit = KitInstance::new_for(0, "characters/kits/human-male.glb");
+        app.insert_resource(desired);
+        app.world_mut()
+            .spawn((WorldAssetRoot(scene), Visibility::Hidden, kit))
+            .observe(
+                |ready: On<WorldInstanceReady>, mut kits: Query<&mut KitInstance>| {
+                    kits.get_mut(ready.entity).unwrap().ready = true;
+                },
+            );
+        settle(&mut app, &|app| {
+            let mut kits = app.world_mut().query::<&KitInstance>();
+            kits.single(app.world()).unwrap().applied.is_some()
+        });
+        let world = app.world_mut();
+        let mut nodes = world.query::<(Entity, &Name, &MorphWeights)>();
+        let mut primitives = world.query::<&MeshMorphWeights>();
+        shapes
+            .iter()
+            .map(|shape| {
+                let found = nodes.iter(world).find(|(_, n, _)| n.as_str() == shape.node);
+                let (node, _, weights) = found.expect(&shape.node);
+                let drawn = primitives
+                    .iter(world)
+                    .filter(|by| matches!(by, MeshMorphWeights::Reference(at) if *at == node));
+                (weights.weights().to_vec(), drawn.count())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_loaded_kit_wears_its_muscle_on_every_primitive_of_a_node() {
+        // One triangle at the origin, its targets still: only weights matter.
+        let zeros = "A".repeat(48);
+        let part = r#"{"attributes":{"POSITION":0},"targets":[{"POSITION":0},{"POSITION":0}]}"#;
+        let kit = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0,1]}}],
+            "nodes":[{{"name":"Body_Chest","mesh":0}},{{"name":"Body_Head","mesh":0}}],
+            "meshes":[{{"primitives":[{part},{part}],
+                "extras":{{"targetNames":["Broad","Muscle"]}}}}],
+            "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[0,0,0]}}],
+            "bufferViews":[{{"buffer":0,"byteLength":36}}],
+            "buffers":[{{"byteLength":36,
+                "uri":"data:application/octet-stream;base64,{zeros}"}}]}}"#
+        );
+        let folder = std::env::temp_dir().join(format!("arena-muscle-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("kit.gltf"), kit).unwrap();
+        let shape = |node: &str, weight| Shape {
+            node: node.into(),
+            target: 1,
+            weight,
+        };
+        let shapes = vec![shape("Body_Chest", 0.5), shape("Body_Head", 1.0)];
+        let worn = worn(&folder, "kit.gltf", shapes);
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(worn, [(vec![0.0, 0.5], 2), (vec![0.0, 1.0], 2)]);
+    }
+
+    /// A shipped kit whose kit.json offers the muscle has its target, by
+    /// that name, at that place in every primitive of every node it names.
+    #[test]
+    fn a_shipped_kits_muscle_entry_names_its_muscle_targets() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/characters/kits");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let kit = entry.unwrap().path();
+            let Ok(text) = std::fs::read_to_string(kit.join("kit.json")) else {
+                continue;
+            };
+            let manifest: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let Some(build) = manifest.get("build") else {
+                continue;
+            };
+            let id = manifest["id"].as_str().unwrap();
+            let data = std::fs::read(kit.join(format!("{id}.glb"))).unwrap();
+            let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+            let glb: serde_json::Value = serde_json::from_slice(&data[20..20 + size]).unwrap();
+            let named = build["nodes"].as_object().unwrap();
+            assert!(!named.is_empty() && named.len() <= MAX_SHAPES, "{id}");
+            for (name, target) in named {
+                let target = target.as_u64().unwrap() as usize;
+                let nodes = glb["nodes"].as_array().unwrap();
+                let node = nodes.iter().find(|n| n["name"] == *name).expect(name);
+                let mesh = &glb["meshes"][node["mesh"].as_u64().unwrap() as usize];
+                assert_eq!(mesh["extras"]["targetNames"][target], "Muscle", "{name}");
+                for primitive in mesh["primitives"].as_array().unwrap() {
+                    let targets = primitive["targets"].as_array().unwrap();
+                    assert!(target < targets.len(), "{name}");
+                }
+            }
+        }
     }
 
     #[test]

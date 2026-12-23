@@ -9,12 +9,16 @@ export const nameplateScene = createStore<Snapshot | null>(null);
 export const focus = createStore<string | null>(null);
 export const draggingSpell = createStore(false);
 export const pressingSpell = createStore(false);
+/** The spell pointed at or focused in the Spellbook: its action slots light up. */
+export const spellInBook = createStore<AbilityId | null>(null);
 // Input feedback only; independent of spell assignments and combat availability.
 export const heldSlots = createStore<ReadonlySet<string>>(new Set());
 // Synchronous reset intent lets input adapters release browser capture before
 // the one-shot engine reset is queued, regardless of its UI/key entry point.
 export const inputReset = createStore(0);
 export const spellDragPreview = createStore<{
+  /** How wide the action slots are on screen, in CSS pixels, if any shows. */
+  size: number | null;
   x: number;
   y: number;
   target: string | null;

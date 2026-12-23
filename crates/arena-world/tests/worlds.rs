@@ -376,8 +376,10 @@ fn wire_look(body: &str) -> arena_protocol::WireAppearance {
         skin_tone: "fair".into(),
         hair_color: "black".into(),
         facial_hair_color: "black".into(),
+        brow_color: "black".into(),
         eyes: "brown".into(),
         build: 50,
+        muscle: 0,
         groups: vec![("hair".into(), "short".into())],
         variants: Vec::new(),
     }

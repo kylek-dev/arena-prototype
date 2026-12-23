@@ -54,7 +54,7 @@ export function SoundSettings() {
         />
       </Group>
       <div className="settings-actions">
-        <button type="button" onClick={() => updateAudio(defaultAudio)}>
+        <button className="kit-button" type="button" onClick={() => updateAudio(defaultAudio)}>
           Reset sound
         </button>
       </div>

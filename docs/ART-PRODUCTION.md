@@ -130,9 +130,9 @@ texture.
 
 | Feature | How it is built | In game |
 | --- | --- | --- |
-| Skin tone | The body's paint is blank skin, graded onto the palette's `skin-natural`: "Natural" shows it as is and every other tone lands on its swatch | Tint of `Skin` and `Skin_Head` |
+| Skin tone | The body's paint is blank skin, graded onto one tan (`skinAtlas` in `web/src/domain/appearance.ts`), so every tone lands on its swatch | Tint of `Skin` and `Skin_Head` |
 | Eye colour | Real eyelid openings with an eye white and a grey iris behind them | Tint of `Eye_Iris` |
-| Eyebrows | A thin layer of the forehead's own quads with a grey, alpha-blended brow texture | Shape choice; hair colour tint |
+| Eyebrows | A thin layer of the forehead's own quads with a grey, alpha-blended brow texture | Shape choice; its own colour tint ([ADR 0181](decisions/0181-regular-colours-brow-colour-and-muscle.md)) |
 | Hair | Separate meshes weighted to `Head`, grey textures | Style choice; hair colour tint |
 | Facial hair | Separate meshes and a stubble layer, grey textures | Style choice; its own colour tint |
 | Face | Morph targets on the head, followed by brows and beards | Preset choice |

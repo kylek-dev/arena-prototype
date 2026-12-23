@@ -447,6 +447,13 @@ describe("preferences and profiles", () => {
     expect(loaded.frames.target.portrait).toBe(false);
     expect(loaded.frames.chat.portrait).toBeUndefined();
   });
+  it("keeps a known font, the first pair by default", () => {
+    const config = initial().profiles[0].config;
+    expect(config.font).toBe("marcellus");
+    expect(validateConfig({ ...config, font: undefined }).font).toBe("marcellus");
+    expect(validateConfig({ ...config, font: "inter" }).font).toBe("inter");
+    expect(validateConfig({ ...config, font: "papyrus" }).font).toBe("marcellus");
+  });
   it("keeps the interface scale within 60-160%, 100% by default", () => {
     const config = initial().profiles[0].config;
     expect(config.uiScale).toBe(1);

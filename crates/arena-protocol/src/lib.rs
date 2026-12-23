@@ -264,7 +264,9 @@ use serde::{Deserialize, Serialize};
 ///     (`Hello.stats`, `SetStats`, `FighterState.stats`) and signed build.
 /// 57: `WireRejection::NotFacing` and `WireInterruptReason::NotFacing`,
 ///     each last (ADR 0167).
-pub const PROTOCOL_VERSION: u16 = 57;
+/// 58: `WireAppearance.brow_color` (after `facial_hair_color`) and
+///     `WireAppearance.muscle` (a percent, after `build`) (ADR 0181).
+pub const PROTOCOL_VERSION: u16 = 58;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -636,7 +638,10 @@ pub const PROTOCOL_VERSION: u16 = 57;
 /// 69: the hub's fountain, planters, flower boxes, hedges and hay stand as
 ///     high as they look and can be jumped onto; a body that dropped past
 ///     an edge can always step away from it (ADR 0169).
-pub const RULES_VERSION: u32 = 69;
+/// 70: walking backwards is half as fast (ADR 0174).
+/// 71: a jump rises 1.56 m (was 1.32 m) and lasts two ticks longer
+///     (ADR 0175).
+pub const RULES_VERSION: u32 = 71;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;
@@ -701,9 +706,14 @@ pub struct WireAppearance {
     pub hair_color: String,
     /// Beard and stubble colour; clients send the hair colour until one is chosen.
     pub facial_hair_color: String,
+    /// Eyebrow colour (protocol 58); clients send the hair colour until one is chosen.
+    pub brow_color: String,
     pub eyes: String,
     /// Race build morph weight in percent (`0..=100`, mapped to `0.0..=1.0`).
     pub build: u8,
+    /// Muscle in percent (`0..=100`, protocol 58, ADR 0181): how far a body
+    /// that has the shape is drawn toward it. Never read by the rules.
+    pub muscle: u8,
     /// `(group_id, option_id)` pairs (unique keys, at most [`MAX_APPEARANCE_GROUPS`]).
     pub groups: Vec<(String, String)>,
     /// `(material_slot, variant_id)` pairs (unique keys, at most [`MAX_APPEARANCE_VARIANTS`]).
@@ -727,8 +737,10 @@ impl WireAppearance {
             || !Self::is_valid_id(&self.skin_tone)
             || !Self::is_valid_id(&self.hair_color)
             || !Self::is_valid_id(&self.facial_hair_color)
+            || !Self::is_valid_id(&self.brow_color)
             || !Self::is_valid_id(&self.eyes)
             || self.build > 100
+            || self.muscle > 100
             || self.groups.len() > MAX_APPEARANCE_GROUPS
             || self.variants.len() > MAX_APPEARANCE_VARIANTS
         {

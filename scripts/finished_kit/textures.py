@@ -9,8 +9,8 @@ import layout
 L = layout.compute(); os.makedirs(KIT + 'tex', exist_ok=True)
 load = lambda n: np.asarray(Image.open(KIT + 'work/' + n).convert('RGB'), np.float32) / 255
 skin, cloth, nrm = load('tex_skin.png'), load('bake_dense.png'), load('bake_normal.png'); R = skin.shape[0]
-# The game tints skin by (palette swatch / skinAtlas). skin_paint.py grades the paint onto skinAtlas, so the
-# "Natural" tone (tint 1) shows it as is and every other tone lands on its swatch.
+# The game tints skin by (palette swatch / skinAtlas). skin_paint.py grades the paint onto skinAtlas, so
+# every tone lands on its swatch (ADR 0181).
 cov = np.load(KIT + 'work/bake_aux.npz')['mask']
 print('skin average %s (skinAtlas is [0.86 0.62 0.48])' % skin[cov].mean(0, dtype=np.float64).round(3))
 def save(img, name, normal=False):

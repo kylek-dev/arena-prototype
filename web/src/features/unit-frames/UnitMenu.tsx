@@ -249,7 +249,7 @@ function MenuList({
   return (
     <div
       ref={menu}
-      className="unit-menu"
+      className="unit-menu kit-tooltip kit-menu"
       role="menu"
       // Escape closes this menu, not the game menu behind it (for a
       // player who reached it with Tab).

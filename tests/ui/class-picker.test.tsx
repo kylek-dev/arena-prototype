@@ -5,6 +5,7 @@ import { ClassPicker, ClassSelect } from "../../web/src/features/class-picker/Cl
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
 import { InvitePrompt } from "../../web/src/features/friends/InvitePrompt";
 import { Spellbook } from "../../web/src/features/spellbook/Spellbook";
+import { everySpell } from "./spellbook-pages";
 import { ActionBars } from "../../web/src/features/action-bars/ActionBars";
 import { CLASS_KEY, classGroups, classLabel, kitOf } from "../../web/src/domain/classes";
 import { classEmblem } from "../../web/src/domain/class-icons";
@@ -385,16 +386,9 @@ describe("the player's own kit (ADR 0097)", () => {
         <ActionBars />
       </TooltipProvider>,
     );
-    const known = screen.getByRole("group", { name: "Known spells" });
     const kit = kitOf(smaller.id);
     const name = (id: string) => SPELLS.find((spell) => spell.id === id)?.name;
-    expect(
-      new Set(
-        within(known)
-          .getAllByRole("button")
-          .map((b) => b.getAttribute("aria-label")),
-      ),
-    ).toEqual(new Set(kit.map((id) => `${name(id)} spell`)));
+    expect(new Set(everySpell())).toEqual(new Set(kit.map((id) => `${name(id)} spell`)));
     // Slots holding another class's spells show empty: every slot shown is
     // a spell of the kit, or the attack slot of a class with a weapon
     // (ADR 0125). A subset suffices: the default bars bind slots by spell
@@ -412,6 +406,6 @@ describe("the player's own kit (ADR 0097)", () => {
     for (const label of shown) expect(allowed).toContain(label);
     // The default class: every spell again.
     act(() => engine.set(snapshot()));
-    expect(within(known).getAllByRole("button")).toHaveLength(kitOf(DEFAULT_CLASS).length);
+    expect(everySpell()).toHaveLength(kitOf(DEFAULT_CLASS).length);
   });
 });

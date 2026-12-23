@@ -175,6 +175,7 @@ export function GraphicsSettings() {
       </Group>
       <div className="settings-actions">
         <button
+          className="kit-button"
           type="button"
           onClick={() =>
             updateGraphics({ ...defaultGraphics, cameraShake: undefined, fieldOfView: undefined })

@@ -3,7 +3,7 @@
 // WebSocket; the page keeps whether it is in a world and why it left. Also
 // the look as it goes on the wire. Pure, so it is unit tested without sockets.
 
-import { parseAppearance, type Appearance } from "./appearance";
+import { boundedMuscle, parseAppearance, type Appearance } from "./appearance";
 import type { LinkState } from "./network";
 
 const WIRE_ID = /^[A-Za-z0-9_-]{1,32}$/;
@@ -17,8 +17,10 @@ export type WireAppearanceJson = {
   skin_tone: string;
   hair_color: string;
   facial_hair_color: string;
+  brow_color: string;
   eyes: string;
   build: number;
+  muscle: number;
   groups: [string, string][];
   variants: [string, string][];
 };
@@ -33,6 +35,7 @@ export function wireAppearance(look: Appearance): WireAppearanceJson | null {
     look.skinTone,
     look.hairColor,
     look.facialHairColor,
+    look.browColor,
     look.eyes,
   ];
   if (!required.every((id) => typeof id === "string" && WIRE_ID.test(id))) return null;
@@ -50,10 +53,12 @@ export function wireAppearance(look: Appearance): WireAppearanceJson | null {
     skin_tone: look.skinTone,
     hair_color: look.hairColor,
     facial_hair_color: look.facialHairColor,
+    brow_color: look.browColor,
     eyes: look.eyes,
     build: Number.isFinite(look.build)
       ? Math.max(0, Math.min(100, Math.round(look.build * 100)))
       : 0,
+    muscle: boundedMuscle(look.muscle),
     groups: pairs(look.groups, MAX_GROUPS),
     variants: pairs(look.variants, MAX_VARIANTS),
   };
@@ -63,11 +68,19 @@ export function wireAppearance(look: Appearance): WireAppearanceJson | null {
 export function parseWireAppearance(value: unknown): WireAppearanceJson | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
-  const ids = ["ancestry", "body", "skin_tone", "hair_color", "facial_hair_color", "eyes"];
+  const ids = [
+    "ancestry",
+    "body",
+    "skin_tone",
+    "hair_color",
+    "facial_hair_color",
+    "brow_color",
+    "eyes",
+  ];
   if (!ids.every((key) => typeof v[key] === "string" && WIRE_ID.test(v[key] as string)))
     return null;
-  if (!Number.isInteger(v.build) || (v.build as number) < 0 || (v.build as number) > 100)
-    return null;
+  const percent = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 100;
+  if (!percent(v.build) || !percent(v.muscle)) return null;
   const pairs = (raw: unknown, limit: number) =>
     Array.isArray(raw) &&
     raw.length <= limit &&
@@ -91,8 +104,10 @@ export function appearanceFromWire(wire: WireAppearanceJson): Appearance | null 
     skinTone: wire.skin_tone,
     hairColor: wire.hair_color,
     facialHairColor: wire.facial_hair_color,
+    browColor: wire.brow_color,
     eyes: wire.eyes,
     build: wire.build / 100,
+    muscle: wire.muscle,
     groups: Object.fromEntries(wire.groups),
     variants: Object.fromEntries(wire.variants),
   });

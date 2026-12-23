@@ -276,6 +276,18 @@ it("wears a title or none, previewing it before or after the player's name", asy
     "None",
     "Arena Veteran Rook",
     "Rook the Bold",
+    "Stormcaller Rook",
+    "Rook the Unbroken",
+    "Rook the Steady",
+  ]);
+  // Those not owned come last and cannot be chosen.
+  expect(choices.map((c) => (c as HTMLButtonElement).disabled)).toEqual([
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
   ]);
   expect(choices[0].getAttribute("aria-pressed")).toBe("true");
   await act(async () => {
@@ -375,4 +387,52 @@ it("binds Character to U by default without taking a key a profile already uses"
   const kept = validateConfig({ bindings: { jump: [u, null] } });
   expect(kept.bindings.jump[0]?.code).toBe("KeyU");
   expect(kept.bindings.character).toEqual([null, null]);
+});
+
+it("searches a tab: the bags dim what does not match, the lists leave it out", () => {
+  view();
+  const search = (tab: string, value: string) =>
+    fireEvent.change(screen.getByRole("searchbox", { name: `Search ${tab}` }), {
+      target: { value },
+    });
+  const names = slotNames();
+  search("bags", "epic banner");
+  expect(slotNames()).toEqual(names);
+  expect(slots()[0].className).toContain("unmatched");
+  expect(slots()[1].className).not.toContain("unmatched");
+  expect(slots()[2].className).not.toContain("unmatched");
+  search("bags", "zzz");
+  expect(screen.getByText("Nothing in your bags matches “zzz”.")).toBeTruthy();
+  // Another tab opens with everything shown.
+  act(() => inventoryTab.set("infusions"));
+  const infusions = () => screen.getByRole("tabpanel").textContent;
+  expect(infusions()).toContain("Ember Temper");
+  search("infusions", "zzz");
+  expect(infusions()).not.toContain("Ember Temper");
+  expect(infusions()).toContain("No infusion matches “zzz”.");
+  search("infusions", "ember");
+  expect(infusions()).toContain("Ember Temper");
+});
+
+it("keeps the rows as they are while the door answers, and sends one choice at a time", async () => {
+  let answer = (_: Response) => {};
+  const fetched = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+  inventoryTab.set("titles");
+  view();
+  const rows = () =>
+    within(screen.getByRole("list", { name: "All titles" })).getAllByRole<HTMLButtonElement>(
+      "button",
+    );
+  const enabled = () => rows().map((row) => !row.disabled);
+  const before = enabled();
+  fetched.mockClear();
+  const other = rows().find((row) => !row.disabled && row.ariaPressed !== "true")!;
+  fireEvent.click(other);
+  expect(enabled()).toEqual(before);
+  fireEvent.click(other);
+  expect(fetched).toHaveBeenCalledTimes(1);
+  await act(async () => answer(new Response(null, { status: 500 })));
+  expect(enabled()).toEqual(before);
 });

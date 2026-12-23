@@ -6,6 +6,7 @@ import {
   appearanceFromWire,
   hubNoticeText,
   hubRequests,
+  parseWireAppearance,
   wireAppearance,
 } from "../../web/src/domain/hub";
 import { parseQueueMessage } from "../../web/src/domain/matchmaking";
@@ -91,5 +92,16 @@ describe("hub worlds through the door (ADR 0057)", () => {
     const back = appearanceFromWire(wire)!;
     expect(back.body).toBe(defaultAppearance.body);
     expect(back.build).toBeCloseTo(0.42);
+    // Brow colour and muscle (protocol 58, ADR 0181).
+    const strong = { ...defaultAppearance, hairColor: "blonde", browColor: "brown", muscle: 35 };
+    const sent = wireAppearance(strong)!;
+    expect([sent.brow_color, sent.muscle]).toEqual(["brown", 35]);
+    expect(appearanceFromWire(sent)).toEqual(strong);
+    expect(parseWireAppearance(sent)).toEqual(sent);
+    expect(wireAppearance({ ...strong, muscle: 250 })?.muscle).toBe(100);
+    expect(wireAppearance({ ...strong, browColor: "../x" })).toBeNull();
+    for (const muscle of [-1, 101, 3.5, "5", undefined])
+      expect(parseWireAppearance({ ...sent, muscle })).toBeNull();
+    expect(parseWireAppearance({ ...sent, brow_color: undefined })).toBeNull();
   });
 });

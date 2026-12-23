@@ -573,8 +573,10 @@ impl Session {
                         "skinTone": look.skin_tone,
                         "hairColor": look.hair_color,
                         "facialHairColor": look.facial_hair_color,
+                        "browColor": look.brow_color,
                         "eyes": look.eyes,
                         "build": f64::from(look.build) / 100.0,
+                        "muscle": look.muscle,
                         "groups": groups,
                         "variants": variants,
                     })

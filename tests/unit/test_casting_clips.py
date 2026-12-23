@@ -218,6 +218,64 @@ class CastingClips(unittest.TestCase):
                 moved = {names[n] for n, *_ in tracks(document, buffers[0], clip)}
                 self.assertEqual(moved, set(names) - legs if clip.endswith('_Upper') else set(names))
 
+    def test_a_run_with_daggers_keeps_the_gaits_legs_and_step_and_closes(self):
+        self.assertEqual([p.stem for p in sorted((ROOT / k.RUNS).glob('*.glb'))], self.stances())
+        gaits = dict(zip(k.RUN_CLIPS, ('Move_Forward', 'Move_Backward', 'Strafe_Left', 'Strafe_Right')))
+        arms = tuple(f'{joint}_{s}' for s in 'lr' for joint in (
+            'upperarm', 'lowerarm', 'hand', 'index', 'middle', 'ring', 'pinky', 'thumb'))
+        for kit in self.stances():
+            path = ROOT / k.RUNS / f'{kit}.glb'
+            self.assertLess(path.stat().st_size, 180_000)
+            document, buffers = q.read_asset(path)
+            self.assertEqual(tuple(a['name'] for a in document['animations']), k.RUN_CLIPS)
+            self.assertNotIn('meshes', document)
+            whole, blob = k.share_textures.read_glb((ROOT / k.PREBUILT / kit / f'{kit}.glb').read_bytes())
+
+            def pose(of, data, clip, seconds):
+                world = contracts.world_pose(of, tracks(of, data, clip), seconds)
+                return {n['name']: world[i] for i, n in enumerate(of['nodes']) if 'name' in n}
+            for clip, gait in gaits.items():
+                ends = [max(times[-1] for _, _, times, _ in tracks(*of)) for of in (
+                    (document, buffers[0], clip), (whole, blob, gait))]
+                self.assertAlmostEqual(*ends, 4)
+                distance, turn = self.apart(pose(document, buffers[0], clip, 0), pose(document, buffers[0], clip, ends[0]))
+                self.assertLess(distance, 0.001, clip)
+                self.assertGreater(turn, 0.9999, clip)
+                for at in (0.0, 0.25, 0.6):
+                    ours, theirs = pose(document, buffers[0], clip, at), pose(whole, blob, gait, at)
+                    # backwards the arms hang from the shoulders of a stance, not of the gait (ADR 0174)
+                    own = arms + (('clavicle_l', 'clavicle_r') if clip == 'Dagger_Run_Backward' else ())
+                    body = [n for n in ours if not (n.endswith(('_l', '_r')) and n.startswith(
+                        tuple(a[:-2] for a in own)))]
+                    self.assertIn('foot_l', body)
+                    distance, turn = self.apart({n: ours[n] for n in body}, {n: theirs[n] for n in body})
+                    self.assertLess(distance, 0.004, f'{clip} {at}')
+                    self.assertGreater(turn, 0.9995, f'{clip} {at}')
+
+    def test_a_jump_begins_and_ends_on_the_ground_in_its_stance(self):
+        for kit in self.stances():
+            def poses(path):
+                document, buffers = q.read_asset(path)
+
+                def pose(clip, seconds):
+                    world = contracts.world_pose(document, tracks(document, buffers[0], clip), seconds)
+                    return {n['name']: world[i] for i, n in enumerate(document['nodes']) if 'name' in n}
+                return pose
+            jump, stance = poses(ROOT / k.RUNS / f'{kit}.glb'), poses(ROOT / k.STANCES / f'{kit}.glb')
+            for name, stands in (('Dagger', 'Dagger_Out'), ('Rest', 'Dagger_Away')):
+                start, land = f'{name}_Jump_Start', f'{name}_Jump_Land'
+                still = stance(stands, 0)
+                feet = [n for n in still if n.startswith(('ball_', 'foot_'))]
+                for clip, at in ((start, 0), (land, 0.3), (land, 38 / 30)):
+                    now = jump(clip, at)
+                    self.assertLess(self.apart({n: now[n] for n in feet if n.startswith('ball_')},
+                                               {n: still[n] for n in feet if n.startswith('ball_')})[0], 0.02, f'{clip} {at}')
+                body = [n for n in still if n.startswith(('pelvis', 'spine', 'thigh', 'calf', 'foot', 'ball'))]
+                end = jump(land, 38 / 30)
+                self.assertLess(self.apart({n: end[n] for n in body}, {n: still[n] for n in body})[0], 0.03, name)
+                # one movement: the landing goes on where the flight ends
+                self.assertLess(self.apart(jump(start, 40 / 30), jump(land, 0))[0], 0.06, name)
+
     def test_a_kit_has_every_optional_library_or_none(self):
         with tempfile.TemporaryDirectory() as temp:
             some = [(Path(temp), ('A',)), k.OPTIONAL_LIBRARIES[0]]

@@ -10,7 +10,7 @@ use bevy::light::{EnvironmentMapLight, Skybox};
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureViewDescriptor, TextureViewDimension};
 
-pub const PATH: &str = "textures/sky.png";
+pub(crate) const PATH: &str = "textures/sky.png";
 /// Skybox luminance in cd/m²; with the arena's ~EV 9–10 exposure this keeps
 /// the painted colours near their authored values after tonemapping.
 pub(crate) const BRIGHTNESS: f32 = 1000.0;
