@@ -85,3 +85,9 @@ it("searches every section, and opens one from its results", () => {
   expect(screen.getByLabelText("Effects volume")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "General" }));
 });
+
+it("chooses the font, saved with the profile", () => {
+  render(<Settings />);
+  fireEvent.change(screen.getByLabelText("Font"), { target: { value: "cinzel" } });
+  expect(config().font).toBe("cinzel");
+});

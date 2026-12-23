@@ -6,8 +6,7 @@
  * the share of the bars' default spells still on them. Not part of the
  * production build (vite.config.ts lists its pages).
  */
-import "@fontsource-variable/alegreya/wght.css";
-import "@fontsource/marcellus/400.css";
+import "../src/app/fonts";
 import { Theme } from "@radix-ui/themes";
 import "@radix-ui/themes/styles.css";
 import { createRoot } from "react-dom/client";

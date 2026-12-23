@@ -8,8 +8,7 @@
  * over the matching ones in `web/src/features/unit-frames/unit-frames.css`.
  * Not part of the production build (vite.config.ts lists its pages).
  */
-import "@fontsource-variable/alegreya/wght.css";
-import "@fontsource/marcellus/400.css";
+import "../src/app/fonts";
 import { Theme } from "@radix-ui/themes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";

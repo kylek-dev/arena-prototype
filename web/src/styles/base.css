@@ -1,21 +1,48 @@
 :root {
   color-scheme: dark;
-  /* The game's own fonts, bundled with it (app/main.tsx), so text is the
-     same on every system and browser: Alegreya for all text, Marcellus for
-     titles, JetBrains Mono for codes and identifiers (ADR 0185). The generic family is only a fallback while
-     they load. */
+  /* The game's own fonts, bundled with it (app/fonts.ts), so text is the
+     same on every system and browser: a pair the player chooses for titles
+     and text (below), JetBrains Mono for codes and identifiers (ADR 0185).
+     The generic family is only a fallback while they load. */
   --font-text: "Alegreya Variable", serif;
   --font-display: "Marcellus", serif;
   --font-mono: "JetBrains Mono Variable", monospace;
   font-family: var(--font-text);
-  /* Alegreya's small letters are low for its size: every font is drawn so
-     that its small letters are half the size named, whatever font it is. */
+  /* Small letters are half the size named, whatever font it is: most of
+     these fonts have low ones. */
   font-size-adjust: 0.5;
-  /* Its numerals would hang below the line. This property, unlike
+  /* Some numerals would hang below the line. This property, unlike
      font-variant-numeric, adds to the tabular ones asked for elsewhere. */
   font-feature-settings: "lnum";
-  /* And its spaces are narrow. */
+  /* And the spaces are narrow. */
   word-spacing: 0.07em;
+}
+/* The other pairs (domain/fonts.ts): on the page, and on each choice in
+   Settings, which shows itself. */
+[data-font="marcellus"] {
+  --font-text: "Alegreya Variable", serif;
+  --font-display: "Marcellus", serif;
+}
+[data-font="cinzel"] {
+  --font-text: "Alegreya Sans", sans-serif;
+  --font-display: "Cinzel Variable", serif;
+  /* All capitals, so wide: the tabs stay in the window. */
+  --kit-tab-font: 9.5px;
+}
+[data-font="metamorphous"] {
+  --font-text: "Spectral", serif;
+  --font-display: "Metamorphous", serif;
+}
+[data-font="inter"] {
+  --font-text: "Inter Variable", sans-serif;
+  --font-display: var(--font-text);
+}
+:root[data-font="inter"] {
+  font-size-adjust: none;
+  word-spacing: normal;
+}
+.font-choice option {
+  font-family: var(--font-display);
 }
 /* Radix Themes' windows and controls take the same fonts, not their own
    system stacks. */
