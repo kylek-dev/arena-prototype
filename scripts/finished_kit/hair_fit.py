@@ -1,7 +1,9 @@
 """Fit a generated bust (head with hair or a beard) onto the kit head: a trimmed similarity ICP driven only by
 kit skin that is skin on both models, so the hair or beard never pulls the fit.
 Then the signed distance of every raw vertex outside the kit head, for cutting the hair piece out.
-python hair_fit.py RAW.glb OUT.npz [--beard]   ->  raw mesh in work space (V, F, UV per corner), distance, fit residuals"""
+A mesh of over a million triangles is matched by its corners. --head F: her head starts at this share of the bust's height
+(0.6; lower where hair stands high over it).
+python hair_fit.py RAW.glb OUT.npz [--beard] [--head F]   ->  raw mesh in work space (V, F, UV per corner), distance, fit residuals"""
 import sys
 import numpy as np
 import igl
@@ -25,11 +27,11 @@ K = P[use]; nose_k = V[hv][np.argmin(np.where(np.abs(P[:, 0]) < 0.004, P[:, 1], 
 
 g, buf, RP, RUV, RF = load_mesh(raw_path)
 R0 = gltf_to_blender(RP)
-BEARD = '--beard' in sys.argv
+BEARD = '--beard' in sys.argv; HEAD = float(sys.argv[sys.argv.index('--head') + 1]) if '--head' in sys.argv else 0.6
 if BEARD:                                                                 # a bald bust: start from the top of the scalp
     anchor_k = V[hv][np.argmax(P[:, 2])]; anchor_r = R0[np.argmax(R0[:, 2])]
 else:                                                                     # hair on top: start from the nose tip
-    up = R0[:, 2] > R0[:, 2].min() + 0.6 * np.ptp(R0[:, 2])               # head part of the bust
+    up = R0[:, 2] > R0[:, 2].min() + HEAD * np.ptp(R0[:, 2])              # head part of the bust
     mid = up & (np.abs(R0[:, 0]) < 0.02 * np.ptp(R0[:, 0]))
     anchor_k = nose_k; anchor_r = R0[np.where(mid)[0][np.argmin(R0[mid, 1])]]
 
@@ -38,11 +40,16 @@ def umeyama(A, B):                                                        # B ~ 
     U, S, Vt = np.linalg.svd(b.T @ a / len(A)); D = np.eye(3); D[2, 2] = np.sign(np.linalg.det(U @ Vt))
     Rm = U @ D @ Vt; s = np.trace(np.diag(S) @ D) / (a ** 2).sum(1).mean(); return s, Rm, mb - s * Rm @ ma
 
+from scipy.spatial import cKDTree
+TREE = cKDTree(R0) if len(RF) > 1000000 else None
+def matched(P):
+    return R0[TREE.query(P, workers=-1)[1]] if TREE else igl.point_mesh_squared_distance(P, R0, RF)[2]
+
 def icp(s0, iters=40, keep=0.8):
     s, Rm = s0, np.eye(3); t = anchor_k - s * anchor_r
     for it in range(iters):
         Kr = ((K - t) @ Rm) / s                                            # kit points in raw space
-        d2, fi, C = igl.point_mesh_squared_distance(Kr, R0, RF)
+        C = matched(Kr)
         Cw = s * C @ Rm.T + t; res = np.linalg.norm(Cw - K, axis=1)
         sel = res <= np.quantile(res, keep)
         s, Rm, t = umeyama(C[sel], K[sel])

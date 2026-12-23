@@ -1,7 +1,7 @@
 """Close-up pictures of a kit's hairstyles, on the CPU, lit and tinted the way the game does it.
 
-blender -b --factory-startup -P hair_views.py -- KIT.glb OUT_DIR [--styles Hair_Bob,...] [--views ear_l,front,...]
-        [--tint 'blonde=#c9a86a,dark=#3a2a20'] [--size 480] [--samples 24] [--clip NAME:FRACTION,...] [--turn left,right,down,up] [--flat]
+blender -b --factory-startup -P hair_views.py -- KIT.glb OUT_DIR [--styles Hair_Waves,...] [--views ear_l,front,...]
+        [--tint 'blonde=#c9a86a,dark=#3a2a20'] [--size 480] [--samples 24] [--skin '#rrggbb'] [--muscle 0..1] [--face NAME] [--clip NAME:FRACTION,...] [--turn left,right,down,up] [--flat]
 
 Triangles that face away are not drawn, as in the game (a hole or a flipped piece shows). OUT_DIR/<style>_<tint>_<view>.png,
 or with --clip <style>_<tint>_<clip>-<frame>_<view>.png. --turn: the head 45 degrees to a side or nodded 30, a third of it in
@@ -43,8 +43,8 @@ for n, o in meshes.items():
 hair = [n for n in meshes if n.startswith('Hair_')]
 lin = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
 rgb = lambda h: [int(h.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-ATLAS = {'Hair_': (.78, .78, .76), 'Brows_': (.78, .78, .76)}
-mixers = []
+ATLAS = {'Hair_': (.8, .8, .78), 'Brows_': (.8, .8, .78)}
+mixers, skins = [], []
 for m in bpy.data.materials:
     if not m.node_tree:
         continue
@@ -53,7 +53,7 @@ for m in bpy.data.materials:
     if not b:
         continue
     b.inputs['Specular IOR Level'].default_value = .5
-    if m.name.startswith(('Hair_', 'Brows_', 'Eye_Iris')) and b.inputs['Base Color'].links:
+    if m.name.startswith(('Hair_', 'Brows_', 'Eye_Iris', 'Skin', 'Eyelid')) and not m.name.endswith('_Band') and b.inputs['Base Color'].links:
         src = b.inputs['Base Color'].links[0].from_socket
         mx = nt.nodes.new('ShaderNodeMix')
         mx.data_type, mx.blend_type = 'RGBA', 'MULTIPLY'
@@ -61,7 +61,9 @@ for m in bpy.data.materials:
         a_in, b_in = [i for i in mx.inputs if i.type == 'RGBA'][:2]
         nt.links.new(src, a_in)
         nt.links.new(next(o for o in mx.outputs if o.type == 'RGBA'), b.inputs['Base Color'])
-        if m.name.startswith('Eye'):
+        if m.name.startswith(('Skin', 'Eyelid')):
+            skins.append(b_in)
+        elif m.name.startswith('Eye'):
             b_in.default_value = (.2, .1, .05, 1)
         else:
             mixers.append(b_in)
@@ -79,7 +81,11 @@ for m in bpy.data.materials:
         nt.links.new(clear.outputs[0], mix.inputs[2])
         nt.links.new(mix.outputs[0], end.inputs[0])
 sc.render.engine = 'CYCLES'
-sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.max_bounces = 'CPU', SAMPLES, True, 6
+if '--gpu' in a:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from cycles_gpu import use_gpu
+    use_gpu(sc, SAMPLES)
+sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.max_bounces = SAMPLES, True, 6
 sc.cycles.transparent_max_bounces = 16
 sc.render.use_persistent_data = True
 sc.view_settings.view_transform = 'Standard'
@@ -94,6 +100,12 @@ sc.collection.objects.link(cam)
 sc.camera = cam
 cam.data.lens, cam.data.clip_start = 85, .01
 arm.data.pose_position = 'REST'
+for b_in in skins:
+    b_in.default_value = (*[lin(c) / lin(t) for c, t in zip(rgb(opt('--skin', '#dbab8f')), (.86, .62, .48))], 1) if '--skin' in a else (1, 1, 1, 1)
+for o in meshes.values():
+    for key, value in (('Muscle', float(opt('--muscle', 0))), (opt('--face', ''), 1)):
+        if o.data.shape_keys and key in o.data.shape_keys.key_blocks:
+            o.data.shape_keys.key_blocks[key].value = value
 os.makedirs(out, exist_ok=True)
 sc.render.resolution_x = sc.render.resolution_y = SIZE
 
@@ -139,7 +151,7 @@ views = opt('--views', 'front,hairline,temple_l,temple_r,ear_l,ear_r,ear34_l,ear
 tints = [t.split('=') for t in opt('--tint', 'blonde=#c9a86a').split(',')]
 poses = [p.split(':') for p in opt('--clip', '').split(',') if p]
 for tag, colour in tints:
-    tint = [lin(min(c / t, 4)) for c, t in zip(rgb(colour), ATLAS['Hair_'])]
+    tint = [lin(c) / lin(t) for c, t in zip(rgb(colour), ATLAS['Hair_'])]
     for s in mixers:
         s.default_value = (*tint, 1)
     for h in styles:

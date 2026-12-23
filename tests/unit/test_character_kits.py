@@ -363,7 +363,9 @@ class KitTests(unittest.TestCase):
                         self.assertIn(node, entry['morphNodes'], node)
                         tint = 'hair' if group == 'hair' else 'facialHair'
                         self.assertEqual(entry['materials'][node]['tint'], tint, node)
-                        self.assertLessEqual(entry['triangles'][node], 8000, node)
+                        # ADR 0053's budget; hers may take more where a style needs it (ADR 0188)
+                        most = 14_000 if entry['id'] == 'meshy-human-female' else 8000
+                        self.assertLessEqual(entry['triangles'][node], most, node)
 
     def test_installed_finished_kits_offer_each_body_once_on_one_layout(self):
         # ADR 0053: the human male and female ship; the female is built on the male's layout

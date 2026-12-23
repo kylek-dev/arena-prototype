@@ -13,6 +13,8 @@ export interface KitOption {
   covers?: string[];
   /** Morph target weights the option sets on the kit's `morphNodes` (face presets). */
   weights?: number[];
+  /** Retired options whose wearers get this one (ADR 0188). */
+  replaces?: string[];
 }
 export interface MaterialVariant {
   id: string;
@@ -372,7 +374,8 @@ export function selectKit(kits: Kit[], appearance: Appearance): Kit | undefined 
 }
 
 /**
- * The chosen option in a group. A look naming no option, or one this kit lacks (such as another
+ * The chosen option in a group. A look naming a retired option gets the one that replaced it. A look
+ * naming no option, or one this kit lacks (such as another
  * body's hairstyle), gets the kit's default: the default look's option where the kit has it, else
  * for hair the kit's first style (so a female look does not start bald on the male's swept-back
  * hair), then "none", then the group's first option.
@@ -381,7 +384,9 @@ export function chosen(kit: Kit, appearance: Appearance, group: Group): KitOptio
   const options = kit.groups[group];
   if (!options?.length) return undefined;
   const find = (id: string | undefined) =>
-    id === undefined ? undefined : options.find((o) => o.id === id);
+    id === undefined
+      ? undefined
+      : (options.find((o) => o.id === id) ?? options.find((o) => o.replaces?.includes(id)));
   return (
     find(appearance.groups[group]) ??
     find(defaultAppearance.groups[group]) ??

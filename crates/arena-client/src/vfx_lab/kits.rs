@@ -58,7 +58,7 @@ pub(super) const LOOKS: [Look; 4] = [
 /// The caster in the female kit ([`super::Staging::female`]).
 const FEMALE: Look = Look {
     body: "female",
-    options: &[("hair", "Hair_Braid"), ("brows", "Brows_Natural")],
+    options: &[("hair", "Hair_Waves"), ("brows", "Brows_Natural")],
     skin: palette::SKIN_NATURAL,
     hair: palette::HAIR_AUBURN,
 };
@@ -205,12 +205,13 @@ mod tests {
     /// the client accepts.
     #[test]
     fn the_labs_looks_resolve_against_the_shipped_kit() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/characters/kits/meshy-human-male/kit.json"
-        );
-        let kit: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        for look in &LOOKS {
+        for look in LOOKS.iter().chain([&FEMALE]) {
+            let path = format!(
+                "{}/../../assets/characters/kits/meshy-human-{}/kit.json",
+                env!("CARGO_MANIFEST_DIR"),
+                look.body
+            );
+            let kit: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
             for (group, id) in look.options {
                 assert!(
                     kit["groups"][group]
