@@ -14,6 +14,7 @@ mod camera_shake;
 mod cast_ends;
 mod character;
 mod character_animation;
+mod character_light;
 mod combat_log;
 mod combat_text;
 mod face;
@@ -530,6 +531,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             water::WaterPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
+        .add_plugins(character_light::CharacterLightPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)

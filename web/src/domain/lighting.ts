@@ -68,6 +68,39 @@ const controls = [
   { key: "skyLight", label: "Sky light", min: 0, max: 5000, step: 10, initial: 1000 },
   // The hub's own exposure while its plaza shows (pale painted stone).
   { key: "hubExposure", label: "Hub exposure (EV100)", min: 4, max: 14, step: 0.1, initial: 10 },
+  // Characters' own light in shade (ADR 0186).
+  {
+    key: "characterLift",
+    label: "Characters: lift in shade",
+    min: 0,
+    max: 1.2,
+    step: 0.05,
+    initial: 0,
+  },
+  {
+    key: "characterLiftUntil",
+    label: "Characters: light where the lift ends",
+    min: 0.1,
+    max: 4,
+    step: 0.05,
+    initial: 1,
+  },
+  {
+    key: "characterRim",
+    label: "Characters: rim in shade",
+    min: 0,
+    max: 2,
+    step: 0.05,
+    initial: 0,
+  },
+  {
+    key: "characterBlacks",
+    label: "Characters: share of dark tones kept",
+    min: 0,
+    max: 1,
+    step: 0.05,
+    initial: 0,
+  },
 ] as const;
 // One editable preset drives Rust startup, the web controls and Reset.
 export const lightingControls = controls.map((control) => ({
@@ -86,6 +119,7 @@ export const toneMappingOptions = [
 export const lightingGroups = [
   { title: "Brightness & color", controls: [6, 30, 10, 11, 12, 13, 14, 15, 16, 17] },
   { title: "Light strength", controls: [3, 4, 5, 29] },
+  { title: "Characters in shade", controls: [31, 32, 33, 34] },
   { title: "Light colors & direction", controls: [18, 19, 20, 21, 22, 23, 24, 25, 26, 27] },
   { title: "Background", controls: [0, 1, 2] },
   { title: "Bloom", controls: [7, 8, 9] },

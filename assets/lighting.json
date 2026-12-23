@@ -29,5 +29,9 @@
   "fillYaw": 131.7803,
   "tonemapping": 0,
   "skyLight": 360,
-  "hubExposure": 10
+  "hubExposure": 10,
+  "characterLift": 1.2,
+  "characterLiftUntil": 0.8,
+  "characterRim": 0.5,
+  "characterBlacks": 0.65
 }
