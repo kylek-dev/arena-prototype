@@ -26,7 +26,7 @@ use arena_sim::arena::{ActiveCastState, ActorInput, Arena, CastAction, Position}
 use arena_sim::auras::{Aura, Auras};
 use arena_sim::classes::Class;
 use arena_sim::data::{CombatData, PassiveEffectData};
-use arena_sim::spells::{SpellEffect, SpellId, SpellTarget, SpellType};
+use arena_sim::spells::{SpellCondition, SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
 use crate::spell_vfx::{fx_data, registry::Registry};
@@ -550,6 +550,34 @@ pub(crate) fn seat(
         }])
     {
         fighters[struck].auras = auras;
+    }
+    // A spell on the bond's partner (Threadwalk) finds the caster already
+    // bound to its ally by Kinbond, and one that needs its friend low
+    // (Opened Artery) finds the ally that low, or the rules would refuse
+    // both and the loop show nothing.
+    let definition = entry.spell.definition();
+    if !staging.foe {
+        if definition.bond_partner
+            && let Some(kinbond) = SpellId::from_key("kinbond")
+            && let Some(spec) = arena_sim::auras::aura_spec(kinbond, 0)
+            && let Some(auras) = Auras::from_list(&[Aura {
+                spell: kinbond,
+                effect: 0,
+                caster,
+                remaining_ticks: spec.longest_ticks,
+                amount: 0,
+            }])
+        {
+            fighters[2].auras = auras;
+        }
+        for condition in &spell.conditions {
+            if let SpellCondition::TargetHealthBelow(percent) = condition
+                && definition.target == SpellTarget::FriendlyNotSelf
+            {
+                let max = fighters[2].max_health();
+                fighters[2].health = max * u32::from(*percent).saturating_sub(10).max(5) / 100;
+            }
+        }
     }
     // A spell that uses an anchor finds one of the caster's own beside the
     // enemy; the others are shown without its glow next to theirs.
@@ -1396,7 +1424,7 @@ mod tests {
 
     #[test]
     fn the_lab_stands_a_caster_where_each_of_its_spells_is_allowed() {
-        for class in ["riftcaller", "nightblade"] {
+        for class in ["riftcaller", "nightblade", "bloodbinder"] {
             assert_eq!(refused(class), Vec::<String>::new(), "{class}");
         }
     }
