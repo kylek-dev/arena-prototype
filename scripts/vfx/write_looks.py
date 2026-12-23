@@ -17,6 +17,10 @@ helpers P, S, M, R and I (particles, sprite, mesh, ribbon, light) and sets
             'tc-cut': S('rift-cut', life=[0.2, 0.2], size=[1.0, 2.0], ...),
         })])
 
+A look's other fields go in as keywords and are written as given, e.g. a
+`skin` drawn on the bearer's body while its aura lasts (ADR 0171):
+`look(..., skin={'regions': ['chest', 'arms'], 'pattern': 'veins'})`.
+
 A part's first value is the moment its emitters play in (`cast.flash` for an
 instant cast's); `moments` gives a moment's other fields. The whole block
 `# >>> GROUP` ... `# <<< GROUP` is written again each time, and an old look
@@ -46,9 +50,10 @@ def helper(kind):
     return make
 
 
-def look(comment, role, tint, parts, clip=None, moments=None):
+def look(comment, role, tint, parts, clip=None, moments=None, **tables):
+    # `tables`: a look's other fields, written as given (`skin={...}`).
     return {'comment': comment, 'role': role, 'tint': tint, 'clip': clip,
-            'moments': moments or {}, 'parts': parts}
+            'moments': moments or {}, 'parts': parts, 'tables': tables}
 
 
 def value(x):
@@ -80,6 +85,7 @@ def write_look(name, made):
     if made['clip']:
         text += f'clip = {value(made["clip"])}\n'
     text += ''.join(f'{at} = {value(fields)}\n' for at, fields in moments.items())
+    text += ''.join(f'{key} = {value(fields)}\n' for key, fields in made.get('tables', {}).items())
     for _, said, emitters in made['parts']:
         text += '\n' + (comment(said) if said else '')
         text += '\n'.join(f'[emitters.{e}]\n' + ''.join(f'{k} = {value(v)}\n' for k, v in fields.items())
