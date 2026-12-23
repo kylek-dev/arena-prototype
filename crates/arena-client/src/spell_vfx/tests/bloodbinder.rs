@@ -452,3 +452,33 @@ fn a_bad_costs_entry_is_refused_naming_it() {
             .is_none()
     );
 }
+
+/// Shoulder the Wound takes no aura of its own off its friend, so it draws
+/// as a purge does: on the friend it took harm from. What it moves onto the
+/// Bloodbinder lands as its first caster's aura, and only flares there: no
+/// flash or thread of a cast by the enemy who laid it long before.
+#[test]
+fn a_cleanse_that_moves_harm_draws_on_the_friend_and_no_enemy_cast() {
+    let shoulder = spell("shoulder_the_wound");
+    let thinned = spell("thinned_blood");
+    assert!(transfers(shoulder) && !purges(shoulder));
+    assert!(!transfers(thinned) && !transfers(spell("vital_offering")));
+    let taken = ArenaEvent::Dispelled {
+        actor: 0,
+        target: 1,
+        spell: shoulder,
+        aura_caster: 1,
+        aura: thinned,
+    };
+    let moved = applied(1, 0, thinned);
+    // Laid fresh, the bleed draws its caster's cast.
+    let mut practice = bloodbinders();
+    apply(&mut practice, vec![moved]);
+    assert!(practice.vfx.flashes.iter().any(|f| f.unit == 1), "a fresh cast");
+    // Moved, it draws only the cleanse, on its caster and its friend.
+    let mut practice = bloodbinders();
+    apply(&mut practice, vec![taken, taken, moved]);
+    assert!(!practice.vfx.flashes.is_empty());
+    assert!(practice.vfx.flashes.iter().all(|f| f.unit == 0 && f.spell == shoulder));
+    assert!(practice.vfx.projectiles.iter().all(|p| p.spell == shoulder));
+}

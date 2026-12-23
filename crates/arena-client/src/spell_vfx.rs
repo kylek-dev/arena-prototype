@@ -727,6 +727,40 @@ pub(crate) fn purges(spell: SpellId) -> bool {
     spell.spell().leaves().iter().any(purge)
 }
 
+/// Whether `spell` cleanses by moving what it takes onto its caster
+/// (Shoulder the Wound): its `Dispelled` draws it on the friend it took
+/// from, as a purge's does, and what it moved draws no cast.
+pub(crate) fn transfers(spell: SpellId) -> bool {
+    spell.spell().leaves().iter().any(|effect| {
+        matches!(
+            effect,
+            arena_sim::spells::SpellEffect::Cleanse { rule, .. } if rule.transfer_percent.is_some()
+        )
+    })
+}
+
+/// What `actor`'s `spell` taking `aura_caster`'s `aura` off `target` draws
+/// (`Dispelled`): a purge or a cleanse that moves harm draws as an aura
+/// laid on `target` ([`on_applied`]); what a cleanse moves onto its caster
+/// is noted first, so the moved aura's own landing (an `AuraApplied` of
+/// its first caster) only flares on its new bearer and draws no cast by
+/// the enemy who first laid it.
+pub(crate) fn on_dispelled(
+    practice: &mut Practice,
+    (actor, target): (usize, usize),
+    spell: SpellId,
+    (aura_caster, aura): (usize, SpellId),
+) {
+    let moves = transfers(spell);
+    if moves {
+        let tick = practice.arena.tick();
+        practice.vfx.note_spread((tick, aura_caster, actor, aura));
+    }
+    if moves || purges(spell) {
+        on_applied(practice, actor, target, spell, None);
+    }
+}
+
 /// What an aura started over draws (`AuraRefreshed`): as one laid
 /// ([`on_applied`]), except one that a swing of its caster's summon
 /// started over this tick (The Hollow Host's claw on Hollow Brand): that
@@ -953,7 +987,7 @@ pub(crate) fn on_completed(
     practice.vfx.note_completed(tick, actor, spell);
     flash(practice, actor, spell);
     if let Some(target) = target.filter(|&target| target != actor) {
-        if purges(spell) && practice.shows(actor) {
+        if (purges(spell) || transfers(spell)) && practice.shows(actor) {
             throw(practice, actor, target, spell, true);
         }
         through_post(practice, actor, target, spell);
