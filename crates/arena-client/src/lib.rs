@@ -505,6 +505,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
         .init_resource::<stature::Statures>()
+        .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
@@ -603,7 +604,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
             )
                 .chain(),
         )
-        .add_systems(Update, fire::tag)
+        .add_systems(Update, (fire::tag, spell_vfx::palms::find))
         .add_systems(
             PostUpdate,
             (
@@ -625,11 +626,12 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // Effects follow this frame's drawn units (ADR 0122) and
-                // their blades, and the trails of glowing ones (ADR 0150).
+                // Effects follow this frame's drawn units (ADR 0122), their
+                // blades and palms, and the trails of glowing ones (ADR 0150).
                 (
                     spell_vfx::blades::follow,
                     weapon_glow::follow,
+                    spell_vfx::palms::track,
                     spell_vfx::draw,
                 )
                     .chain()

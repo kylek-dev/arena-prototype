@@ -12,7 +12,7 @@ use bevy::math::Vec3;
 use serde::Deserialize;
 
 use super::registry::{
-    AuraPart, CastPart, ClipName, GroundPart, ImpactPart, PATH, Parts, ProjectilePart,
+    AuraPart, CastPart, ClipName, GroundPart, ImpactPart, Launch, PATH, Parts, ProjectilePart,
     ProjectileShape, SwingPart, TrailPart,
 };
 use crate::palette;
@@ -221,6 +221,10 @@ pub(crate) struct ProjectileMoment {
     pub arc: f32,
     #[serde(default)]
     pub returns: bool,
+    /// Where it leaves from: `"hand"` (the body's fixed point, the
+    /// default) or `"palm"` (the caster's real palm as it lets go).
+    #[serde(default)]
+    pub from: Launch,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -330,7 +334,17 @@ pub(crate) enum At {
     /// swing, the centre of a ground area, the end of a line.
     #[default]
     Origin,
+    /// A fixed point of the body: `[body].hand`, or the clip's
+    /// `[body.hands]` point (ADR 0134). It stays where it is written while
+    /// the gesture moves the real hand.
     Hand,
+    /// The caster's real palm, this frame: it follows the hand bone of the
+    /// hand its look's clip casts with (the left for `cast`, the right for
+    /// `cast_throw`, between the two for `cast_heavy` and `cast_crush`),
+    /// so `offset = [0.0, 0.0, 0.1]` is a hand-width in front of the palm.
+    /// Only on a cast (`cast.emit`, `cast.flash`); a body without bones
+    /// (a summon, a stand-in) has its `hand` here.
+    Palm,
     Chest,
     Head,
     Feet,
@@ -990,6 +1004,7 @@ pub(crate) fn parts_of(look: &FxLook) -> Parts {
             tail: 0.0,
             brightness: 1.0,
             returns: p.returns,
+            from: p.from,
         }),
         beam: None,
         impact: look.impact.as_ref().map(|impact| ImpactPart {
@@ -1800,6 +1815,7 @@ pub(crate) fn check_look(
                     let at = format!("{at}.{which}");
                     check_start(&at, name, e, lasts, errors);
                     check_line(&at, which, name, e, errors);
+                    check_palm(&at, which, name, e, errors);
                 }
             }
         }
@@ -1813,6 +1829,24 @@ fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut V
     if lies && !["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which) {
         errors.push(format!(
             "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail` and `wake` have one"
+        ));
+    }
+}
+
+/// Checks that an element at the caster's palm runs while it casts, and
+/// moves with the hand rather than staying where its moment began.
+fn check_palm(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
+    if e.at != At::Palm {
+        return;
+    }
+    if !["cast.emit", "cast.flash"].contains(&which) {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}`: `at = \"palm\"` is the caster's hand as it casts; only `cast.emit` and `cast.flash` have one (`hand` is the body's fixed point)"
+        ));
+    }
+    if e.pin {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}`: `pin` stays where the moment began and `at = \"palm\"` follows the hand; one or the other"
         ));
     }
 }

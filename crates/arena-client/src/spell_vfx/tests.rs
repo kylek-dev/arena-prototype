@@ -54,6 +54,7 @@ fn drawn() -> Drawn {
         ],
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     )
 }
 
@@ -984,6 +985,7 @@ fn many_arrivals_in_one_frame_all_burst() {
             flight: None,
             back: false,
             empty: false,
+            palm: None,
         });
     }
     let capacity = practice.vfx.arrived.capacity();
@@ -2645,6 +2647,7 @@ fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
             .collect(),
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     );
     let motes_drawn = |practice: &mut Practice, drawn: &mut Drawn| {
         let mut out = Geometry::default();
@@ -2867,6 +2870,7 @@ fn drawn_at(arena: &Arena) -> Drawn {
             .iter()
             .map(|fighter| Some(GlobalTransform::from_translation(world(fighter.position))))
             .collect(),
+        Vec::new(),
         Vec::new(),
         Vec::new(),
     )

@@ -775,7 +775,7 @@ fn a_light_shines_by_its_curves_and_the_brightest_win_the_pool() {
     }
     assert_eq!(fx.lights().len(), fx::LIGHTS);
     assert!(fx.lights().iter().all(|glow| glow.intensity > 1.9));
-    fx.update(0.01, registry.emitters(), |_, _, _| None);
+    fx.update(0.01, registry.emitters(), |_, _, _, _| None);
     assert!(fx.lights().is_empty(), "asked for anew each frame");
     let errors = refused(&text(
         &light.replace("\"light\"", "\"light\"\nsprite = \"glow\""),
@@ -994,7 +994,7 @@ fn steady_play_of_the_new_kinds_reuses_its_buffers() {
     for i in 0..600 {
         let now = i as f32 / 60.0;
         let age = now.fract();
-        fx.update(1.0 / 60.0, registry.emitters(), |_, _, _| None);
+        fx.update(1.0 / 60.0, registry.emitters(), |_, _, _, _| None);
         for unit in 0..8 {
             let mut ctx = Ctx::at(Vec3::Y, [Vec3::ONE; 3], unit);
             ctx.strike_from(Vec3::new(0.0, 1.0, 5.0), Vec3::Y);
@@ -1071,6 +1071,7 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
             flight: None,
             back: false,
             empty: false,
+            palm: None,
         });
         step(&mut practice, &registry, &mut units(), 0.01);
         let at = practice.vfx.fx.queued(flash)[0].0;
@@ -1225,6 +1226,7 @@ fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
             flight: None,
             back: false,
             empty: false,
+            palm: None,
         });
         step(&mut practice, &registry, &mut drawn(), dt);
         assert!(practice.vfx.projectiles.is_empty());
@@ -1236,4 +1238,117 @@ fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
         step(&mut practice, &registry, &mut drawn(), 0.01);
         assert_eq!((born, practice.vfx.fx.particle_count()), (1, 1), "{dt}");
     }
+}
+
+/// `at = "palm"` follows the caster's real hand as the gesture moves it
+/// (the left for the shared Cast), a hand-width before it; the flash and a
+/// projectile `from = "palm"` leave where the palm was as the charge was
+/// last drawn, though the hand drops at once; a body without hand bones
+/// keeps its hand point.
+#[test]
+fn a_palm_follows_the_casting_hand_and_lets_go_where_it_was() {
+    let palm = |name: &str| {
+        format!(
+            "\n[emitters.{name}]\nkind = \"sprite\"\nsprite = \"glow\"\nat = \"palm\"\noffset = [0.0, 0.0, 0.1]\nlife = [1.0, 1.0]\nsize = [1.0]\n"
+        )
+    };
+    let emitters = palm("t-bead")
+        + &palm("t-let")
+        + "\n[emitters.t-pull]\nkind = \"particles\"\nsprite = \"mote\"\nat = \"palm\"\nspace = \"local\"\nrate = 200.0\nspeed = [0.0, 0.0]\nlife = [1.0, 1.0]\nsize = [0.1]\n"
+        + "\n[emitters.t-line]\nkind = \"ribbon\"\nsprite = \"streak\"\nsize = [0.2]\n";
+    let whole = text(&emitters, "\"t-line\"", 600, "")
+        .replacen(
+            "cast = { emit = [\"t-own\"], flash = [\"t-own\"]",
+            "cast = { emit = [\"t-own\", \"t-bead\", \"t-pull\"], flash = [\"t-own\", \"t-let\"]",
+            1,
+        )
+        .replacen(FLIGHT, &format!("{FLIGHT}\"t-line\", "), 1)
+        .replacen("arc = 0.1 }", "arc = 0.1, from = \"palm\" }", 1);
+    let names = ["t-bead", "t-let", "t-pull", "t-line"];
+    let (registry, [bead, let_go, pull, line]) = demo(&whole, names);
+    let bolt = spell("riftcaller_rift_bolt");
+    // The caster stands at the origin facing −Z: a hand-width before the
+    // palm is 0.1 m further along −Z.
+    let ahead = Vec3::new(0.0, 0.0, -0.1);
+    let raised = Vec3::new(-0.3, 1.4, -0.5);
+    let units = |left: Option<Vec3>| {
+        let mut units = drawn();
+        units.3 = left
+            .map(|left| vec![Some([left, Vec3::new(0.3, 1.0, 0.0)])])
+            .unwrap_or_default();
+        units
+    };
+    let casting = |practice: &mut Practice, casting: bool| {
+        tidesinger::changed(practice, |fighters| {
+            fighters[0].active_cast = casting.then_some(ActiveCastState {
+                spell: bolt,
+                target: Some(1),
+                point: None,
+                remaining_ticks: 10,
+                total_ticks: 45,
+            });
+        });
+    };
+    let mut practice = riftcaller::riftcallers();
+    casting(&mut practice, true);
+    step(&mut practice, &registry, &mut units(Some(raised)), 0.01);
+    let at = practice.vfx.fx.queued(bead)[0].0;
+    assert!(at.abs_diff_eq(raised + ahead, 1e-4), "{at}");
+    // The hand moves on; the bead and the motes drawn in go with it.
+    let moved = Vec3::new(-0.1, 1.6, -0.6);
+    step(&mut practice, &registry, &mut units(Some(moved)), 0.01);
+    let at = practice.vfx.fx.queued(bead)[0].0;
+    assert!(at.abs_diff_eq(moved + ahead, 1e-4), "{at}");
+    let mote = practice.vfx.fx.particles().find(|p| p.emitter() == pull);
+    assert!(mote.unwrap().position().abs_diff_eq(moved, 1e-4));
+    // It completes: the hand drops to the hip as the gesture starts over,
+    // but the flash and the flight leave where the charge last was.
+    casting(&mut practice, false);
+    on_completed(&mut practice, 0, None, bolt);
+    practice.vfx.projectiles.push(Projectile {
+        actor: 0,
+        target: 1,
+        spell: bolt,
+        seed: 1,
+        age: 0.0,
+        flight: None,
+        back: false,
+        empty: false,
+        palm: None,
+    });
+    let hip = Vec3::new(-0.25, 0.9, 0.0);
+    step(&mut practice, &registry, &mut units(Some(hip)), 0.01);
+    let at = practice.vfx.fx.queued(let_go)[0].0;
+    assert!(at.abs_diff_eq(moved + ahead, 1e-4), "{at}");
+    let path = practice.vfx.fx.queued(line)[0].2;
+    assert!(path.0.abs_diff_eq(moved, 1e-4), "{path:?}");
+    // A body with no hand bones (a summon, the stand-in): its hand point.
+    let mut practice = riftcaller::riftcallers();
+    casting(&mut practice, true);
+    step(&mut practice, &registry, &mut units(None), 0.01);
+    let at = practice.vfx.fx.queued(bead)[0].0;
+    let hand = on_caster(registry.body.hand);
+    assert!(at.abs_diff_eq(hand + ahead, 1e-4), "{at}");
+}
+
+#[test]
+fn a_palm_is_refused_where_no_caster_casts_and_with_a_pin() {
+    let palm = "\n[emitters.t-palm]\nkind = \"sprite\"\nsprite = \"glow\"\nat = \"palm\"\nlife = [0.2, 0.2]\nsize = [1.0]\n";
+    let errors = refused(&text(palm, "\"t-palm\"", 600, ""));
+    assert!(
+        errors.contains("impact.emit` `t-palm`: `at = \"palm\"`"),
+        "{errors}"
+    );
+    let flash = with(FLASH, "flash = [\"t-palm\", ");
+    demo(&format!("{flash}{palm}"), ["t-palm"]);
+    let errors = refused(&format!("{flash}{palm}pin = true\n"));
+    assert!(
+        errors.contains("`pin`") && errors.contains("follows the hand"),
+        "{errors}"
+    );
+    let errors = refused(&with("arc = 0.1 }", "arc = 0.1, from = \"chest\" }"));
+    assert!(
+        errors.contains("hand") && errors.contains("palm"),
+        "{errors}"
+    );
 }

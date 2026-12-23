@@ -358,6 +358,9 @@ fn check_list(
                 "{PATH}: `{at}` `{name}` is a {:?}; here only {kinds:?}",
                 e.kind
             )),
+            Some(e) if e.at == fx_data::At::Palm => errors.push(format!(
+                "{PATH}: `{at}` `{name}`: `at = \"palm\"` is a caster's hand as it casts; a blade has none"
+            )),
             Some(_) => {}
         }
     }

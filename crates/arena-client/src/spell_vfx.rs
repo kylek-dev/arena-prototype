@@ -51,6 +51,7 @@ pub(crate) mod fx;
 pub(crate) mod fx_data;
 mod geometry;
 pub(crate) mod glows;
+pub(crate) mod palms;
 pub(crate) mod registry;
 pub(crate) mod skin;
 #[cfg(test)]
@@ -166,6 +167,9 @@ pub(crate) struct Projectile {
     /// Nothing came of it (a purge with nothing to take): it flies, and
     /// arrives without its impact.
     empty: bool,
+    /// Where it left its caster's palm (`from = "palm"`), right, up and
+    /// forward of the caster's feet: taken on its first frame.
+    palm: Option<[f32; 3]>,
 }
 
 impl Projectile {
@@ -250,6 +254,8 @@ pub(crate) struct Flash {
     age: f32,
     /// Where it began, taken on the first frame it is drawn.
     began: Option<fx::Place>,
+    /// Where its caster's palm let go, taken then too ([`Effects::let_go`]).
+    palm: Option<fx::Palm>,
 }
 
 /// A weapon's arc swept around `unit`.
@@ -336,6 +342,31 @@ pub(crate) struct Effects {
     /// The shakes asked of the view since it was last drawn: how hard, and
     /// where.
     shakes: Vec<(f32, Vec3)>,
+    /// Where each unit's palm last was while it charged a cast (right, up
+    /// and forward of its feet), and when (s): where its flash and a
+    /// palm's projectile leave from, since the gesture that follows a
+    /// completed cast moves the hand at once.
+    charged: Vec<Option<([f32; 3], f32)>>,
+}
+
+/// How long after its charge was last drawn a cast still lets go where
+/// that charge was (s).
+const LET_GO: f32 = 0.25;
+
+/// Where `actor`'s cast lets go of its palm, `palm` its palm now: where
+/// that palm was as its charge was last drawn ([`Effects::charged`]), if
+/// that was just now ([`LET_GO`]), else where it is. It stays there (on
+/// the caster's body) while what it lets go plays.
+fn let_go(charged: &[Option<([f32; 3], f32)>], actor: usize, palm: fx::Palm, now: f32) -> fx::Palm {
+    let at = match charged.get(actor).copied().flatten() {
+        Some((at, when)) if (0.0..=LET_GO).contains(&(now - when)) => at,
+        _ => palm.at,
+    };
+    fx::Palm {
+        at,
+        live: false,
+        ..palm
+    }
 }
 
 /// A character's animation frozen for `left` seconds, in `wait` seconds.
@@ -429,6 +460,7 @@ impl Effects {
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
+            charged: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
@@ -524,6 +556,9 @@ impl Effects {
         }
         if let Some(seen) = self.seen.get_mut(actor) {
             *seen = None;
+        }
+        if let Some(charged) = self.charged.get_mut(actor) {
+            *charged = None;
         }
         if let Some(hold) = self.holds.get_mut(actor) {
             *hold = Hold::default();
@@ -1061,6 +1096,7 @@ fn push_flash(practice: &mut Practice, actor: usize, spell: SpellId) {
         spell,
         age: 0.0,
         began: None,
+        palm: None,
     };
     push_capped(&mut practice.vfx.flashes, limit, flash);
 }
@@ -1453,6 +1489,7 @@ fn throw(practice: &mut Practice, actor: usize, target: usize, spell: SpellId, e
                 flight: None,
                 back: false,
                 empty,
+                palm: None,
             },
         );
         return;
@@ -1570,10 +1607,16 @@ pub(crate) fn spawn(
 }
 
 /// Where each unit is drawn this frame, by actor, whether its model has
-/// the spell performances (ADR 0134), and its height over the visuals
-/// file's `stature` (`Statures::factor`; 1 when not given).
+/// the spell performances (ADR 0134), its height over the visuals file's
+/// `stature` (`Statures::factor`; 1 when not given), and its left and
+/// right palm (world) when its model has hand bones ([`palms::Palms`]).
 #[derive(Default)]
-pub(crate) struct Drawn(Vec<Option<GlobalTransform>>, Vec<bool>, Vec<f32>);
+pub(crate) struct Drawn(
+    Vec<Option<GlobalTransform>>,
+    Vec<bool>,
+    Vec<f32>,
+    Vec<Option<[Vec3; 2]>>,
+);
 
 /// Whose hands an effect is at: a caster's while its charge is held, or as
 /// its release strikes.
@@ -1602,6 +1645,32 @@ impl Drawn {
 
     fn at(&self, actor: usize) -> Option<&GlobalTransform> {
         self.0.get(actor).and_then(Option::as_ref)
+    }
+
+    /// `actor`'s palm on `side` now, right, up and forward of its feet
+    /// standing at `unit` (as [`Body::hand`]), if its model has hand bones.
+    fn palm(&self, actor: usize, side: fx::Side, unit: &GlobalTransform) -> Option<[f32; 3]> {
+        let [left, right] = (*self.3.get(actor)?)?;
+        let world = match side {
+            fx::Side::Left => left,
+            fx::Side::Right => right,
+            fx::Side::Both => left.midpoint(right),
+        };
+        let local = unit.rotation().inverse() * (world - unit.translation());
+        // Models face their local −Z.
+        Some([local.x, local.y, -local.z])
+    }
+
+    /// The palm of `actor` casting a spell whose look is `look`, its body
+    /// as [`Self::casting`] has it: the hand its clip casts with, or that
+    /// body's hand point on a model without hand bones.
+    fn palm_of(&self, actor: usize, look: &Look, body: &Body, unit: &GlobalTransform) -> fx::Palm {
+        let side = fx::Side::of(look.parts.clip);
+        fx::Palm {
+            side,
+            at: self.palm(actor, side, unit).unwrap_or(body.hand),
+            live: true,
+        }
     }
 
     /// `actor`'s height over the visuals file's `stature`.
@@ -1634,7 +1703,11 @@ impl View {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
-    (startup, statures): (Res<crate::startup::State>, Res<crate::stature::Statures>),
+    (startup, statures, palms): (
+        Res<crate::startup::State>,
+        Res<crate::stature::Statures>,
+        Res<palms::Palms>,
+    ),
     (time, real): (Res<Time>, Res<Time<Real>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
@@ -1680,6 +1753,8 @@ pub(crate) fn draw(
         }
         drawn.1[actor] |= character.performs();
     }
+    drawn.3.clear();
+    drawn.3.extend_from_slice(&palms.0);
     geometry.clear();
     // The tab was away: a flight started meanwhile is past, and would land
     // late on a later frame, with its sound and shake.
@@ -1945,10 +2020,16 @@ pub(crate) fn build(
     // The second generation's particles move on before this frame's
     // emitters run; one whose unit is hidden or gone goes (ADR 0130).
     let mut fx = std::mem::take(&mut practice.vfx.fx);
-    fx.update(dt, registry.emitters(), |unit, at, hand| {
-        drawn
-            .at(unit)
-            .map(|transform| fx::body_point((at, hand), transform, &drawn.body(registry, unit)))
+    fx.update(dt, registry.emitters(), |unit, at, hand, palm| {
+        drawn.at(unit).map(|transform| {
+            // A palm's particles follow the hand as it moves now.
+            let palm = match palm.live {
+                true => drawn.palm(unit, palm.side, transform).unwrap_or(palm.at),
+                false => palm.at,
+            };
+            let body = drawn.body(registry, unit);
+            fx::body_point((at, hand, palm), transform, &body)
+        })
     });
     let vfx = &mut practice.vfx;
     for (actor, (blade, fighter)) in vfx.blades.iter().zip(practice.arena.fighters()).enumerate() {
@@ -2001,6 +2082,7 @@ pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) 
             .iter()
             .map(|&at| Some(GlobalTransform::from_translation(at)))
             .collect(),
+        Vec::new(),
         Vec::new(),
         Vec::new(),
     );
@@ -2175,6 +2257,10 @@ fn build_rest(
         if let Some(moments) = &look.fx {
             let seed = hash(actor as u32, cast.spell.index() as u32 ^ 0xca57);
             let mut ctx = on(&body, actor, unit, At::Hand, moments.colors, seed);
+            ctx.palm = drawn.palm_of(actor, look, &body, unit);
+            if let Some(charged) = practice.vfx.charged.get_mut(actor) {
+                *charged = Some((ctx.palm.at, now));
+            }
             ctx.progress = progress;
             // Its line runs to the chest of the target, if that is shown, so
             // an emitter may gather there (`at = "to"`).
@@ -2284,6 +2370,7 @@ fn build_rest(
     });
 
     // Flashes: an instant cast's brief glow on the hand, fading.
+    let charged = &practice.vfx.charged;
     practice.vfx.flashes.retain_mut(|flash| {
         let look = registry.look(flash.spell);
         let (Some(part), Some(unit)) = (look.parts.cast, drawn.at(flash.unit)) else {
@@ -2299,6 +2386,10 @@ fn build_rest(
         if let Some(moments) = &look.fx {
             let seed = hash(flash.unit as u32, flash.spell.index() as u32 ^ 0xf1a5);
             let mut ctx = on(&body, flash.unit, unit, At::Hand, moments.colors, seed);
+            let palm = drawn.palm_of(flash.unit, look, &body, unit);
+            ctx.palm = *flash
+                .palm
+                .get_or_insert_with(|| let_go(charged, flash.unit, palm, now));
             ctx.pin = Some(*flash.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,
@@ -2909,7 +3000,19 @@ fn build_rest(
         if !shows(shot.actor) || !shows(shot.target) {
             return false;
         }
-        let body = drawn.casting(registry, shot.actor, look, Pose::Strike);
+        let mut body = drawn.casting(registry, shot.actor, look, Pose::Strike);
+        // One that leaves from the palm keeps where the palm let go of it,
+        // and comes back to the hand where it is then.
+        if part.from == registry::Launch::Palm {
+            let palm = drawn.palm_of(shot.actor, look, &body, caster);
+            body.hand = if shot.back {
+                palm.at
+            } else {
+                *shot
+                    .palm
+                    .get_or_insert_with(|| let_go(&effects.charged, shot.actor, palm, now).at)
+            };
+        }
         let struck = drawn.body(registry, shot.target);
         let (from, to) = if shot.back {
             (chest(&struck, target), hand(&body, caster))

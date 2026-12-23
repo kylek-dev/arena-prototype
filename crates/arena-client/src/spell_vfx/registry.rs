@@ -517,6 +517,24 @@ pub(crate) struct ProjectilePart {
     /// returning); the way back bursts nothing.
     #[serde(default)]
     pub returns: bool,
+    /// Where it leaves the caster from; a second-generation look's own
+    /// (`[fx.<id>].projectile.from`), the hand for an older one.
+    #[serde(skip)]
+    pub from: Launch,
+}
+
+/// Where a projectile leaves its caster from (and a returning one comes
+/// back to).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Launch {
+    /// The body's fixed point as the cast strikes (`[body].hand`, or the
+    /// clip's `strike`).
+    #[default]
+    Hand,
+    /// The caster's real palm as it lets go (`at = "palm"`), kept on its
+    /// body for the flight: it moves with the caster, not with the hand.
+    Palm,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
