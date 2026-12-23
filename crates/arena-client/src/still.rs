@@ -44,6 +44,11 @@ const SETTLE_FRAMES: u32 = 12;
 const MAX_FRAMES: u32 = 1500;
 
 pub fn run(shot: Shot) {
+    // The fighters' looks, a roster as the page sends it (`appearance.ts`).
+    if let Some(path) = std::env::var_os("ARENA_LOOKS") {
+        let looks = std::fs::read_to_string(&path).expect("ARENA_LOOKS names a roster file");
+        *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, looks));
+    }
     let mut app = App::new();
     crate::build(
         &mut app,
@@ -78,11 +83,41 @@ pub fn run(shot: Shot) {
         .insert_resource(shot)
         .init_resource::<Progress>()
         .add_systems(Update, retarget)
+        .add_systems(First, stand)
         .add_systems(
             PostUpdate,
             take.before(bevy::transform::TransformSystems::Propagate),
         )
         .run();
+}
+
+/// Puts the first two fighters where `ARENA_STAND=x,z,degrees` says (m), the
+/// second at the first's left, both turned that way (0 looks to -z), so a
+/// still can show them in the sun or in a shadow.
+fn stand(mut practice: ResMut<crate::Practice>, mut done: Local<bool>) {
+    if std::mem::replace(&mut *done, true) {
+        return;
+    }
+    let Ok(text) = std::env::var("ARENA_STAND") else {
+        return;
+    };
+    let at: Vec<f32> = text.split(',').filter_map(|v| v.parse().ok()).collect();
+    let [x, z, degrees] = at[..] else {
+        panic!("ARENA_STAND is x,z,degrees");
+    };
+    let turned = degrees.to_radians();
+    let layout = practice.arena.layout().clone();
+    let mut fighters = practice.arena.fighters().to_vec();
+    let left = Quat::from_rotation_y(turned) * Vec3::NEG_X * 1.2;
+    for (index, fighter) in fighters.iter_mut().take(2).enumerate() {
+        let place = Vec3::new(x, 0.0, z) + left * index as f32;
+        fighter.position.x = (place.x * 1000.0) as i32;
+        fighter.position.z = (place.z * 1000.0) as i32;
+    }
+    practice.arena = arena_sim::arena::Arena::restore(layout, 0, fighters, None)
+        .expect("ARENA_STAND is open floor");
+    practice.facing = turned;
+    practice.facings = vec![turned; practice.arena.fighters().len()];
 }
 
 /// Points the game camera at an image, there being no window.
