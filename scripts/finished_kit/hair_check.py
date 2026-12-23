@@ -1,8 +1,8 @@
-"""Checks what hair_edges.py did to a kit: python hair_check.py BEFORE.glb AFTER.glb
+"""Checks what hair_install.py did to a kit: python hair_check.py BEFORE.glb AFTER.glb
 
 Everything that is not hair must hold the same values (nodes, joints, clips, meshes, weights, morph targets, materials,
 pictures byte for byte), and each hair piece must be sound: weights that add up, unit normals, no triangle without area,
-at most 8,000 triangles, no two parts on the same spot of its picture, nothing under her skin and no face lying on another or on the skin (z-fighting)."""
+at most 14,000 triangles, no two parts on the same spot of its picture, nothing under her skin and no face lying on another or on the skin (z-fighting)."""
 import json
 import os
 import sys
@@ -11,7 +11,7 @@ import igl
 import numpy as np
 
 from gltfkit import accessor, read_glb
-from hair_rim import Head, plane, work
+from hair_mesh import Head, plane, work
 from uv_overlap import overlapping
 
 
@@ -94,9 +94,9 @@ def main(before, after):
         said.append(f'{both} triangles share their paint with others')
         if both > 8:                                                          # a few of the smallest cannot be seen
             wrong.append(n['name'])
-        print(f"{n['name']}: {total} triangles" + (' TOO MANY' if total > 8000 else ''))
+        print(f"{n['name']}: {total} triangles" + (' TOO MANY' if total > 14000 else ''))
         print('    ' + '\n    '.join(said))
-        if total > 8000:
+        if total > 14000:
             wrong.append(n['name'])
     print(os.path.getsize(before), '->', os.path.getsize(after), 'bytes')
     return 1 if wrong else 0

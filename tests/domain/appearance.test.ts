@@ -265,6 +265,20 @@ describe("character appearance", () => {
     expect(helmed).not.toContain("Hair_SweptBack");
   });
 
+  it("a look with a retired hairstyle gets the one that replaced it, not a bald head", () => {
+    const kits = parseKits([maleManifest, femaleManifest]);
+    const look: Appearance = { ...defaultAppearance, body: "female" };
+    const her = selectKit(kits, look);
+    if (!her) throw new Error("no female kit");
+    const worn = (hair: string) => chosen(her, { ...look, groups: { hair } }, "hair")?.id;
+    for (const style of ["Braid", "Bob", "Pixie", "Bun", "Ponytail", "Crown", "LongLoose"]) {
+      const now = worn(`Hair_${style}`);
+      expect(her.groups.hair.find((o) => o.id === now)?.replaces).toContain(`Hair_${style}`);
+    }
+    expect(worn("Hair_Mohawk")).toBe("Hair_Mohawk");
+    expect(worn("none")).toBe("none");
+  });
+
   it("the shipped finished kits offer a human male and a human female with her own hairstyles", () => {
     // The manifests ship as written; the engine scales each to its race and sex's height.
     const kits = parseKits([maleManifest, femaleManifest]);

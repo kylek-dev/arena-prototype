@@ -7,7 +7,7 @@ stay as they are; joints, weights, texture coordinates and the number of vertice
 still fits. The pictures lose part of what is as wide as a muscle and keep what is as fine as a seam.
 
 A kit that has been slimmed says so (`asset.extras.slimmed`) and is refused: start from the kit as it was. Run it after
-mend.py, hips.py, shoulders.py and braid.py, which know the skin by where its vertices were (ADR 0178)."""
+mend.py, hips.py and shoulders.py, which know the skin by where its vertices were (ADR 0178)."""
 import io
 import os
 import sys

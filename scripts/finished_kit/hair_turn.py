@@ -10,7 +10,7 @@ import igl
 import numpy as np
 
 from gltfkit import accessor, read_glb
-from hair_rim import Head, work
+from hair_mesh import Head, work
 
 
 def turned(kit, axis, degrees, neck):
@@ -67,7 +67,8 @@ def main(path, styles):
     for n in kit.doc['nodes']:
         if not n.get('name', '').startswith('Hair_') or styles and n['name'] not in styles:
             continue
-        for k, p in enumerate(kit.doc['meshes'][n['mesh']]['primitives']):
+        for p in kit.doc['meshes'][n['mesh']]['primitives']:
+            painted = kit.doc['materials'][p['material']]['name'].endswith('_Scalp')
             get = lambda a: accessor(kit.doc, kit.bin, p['attributes'][a])
             P, PJ, PW = work(get('POSITION')), get('JOINTS_0').astype(int), get('WEIGHTS_0').astype(float)
             _, _, C = igl.point_mesh_squared_distance(P, V, F)
@@ -80,9 +81,9 @@ def main(path, styles):
                 worst.append((np.abs(h - rest)[near].max(initial=0), (over & (h < 0)).sum(), name, P[near][np.abs(h - rest)[near].argmax()] if near.any() else 0))
             d, _, name, spot = max(worst, key=lambda x: x[0])
             under = max(x[1] for x in worst)
-            print(f"{n['name']} {'edge ' if k else 'hair '}: {near.sum()} corners by the skin, moved at most {d:.2f} mm against it ({name}, at {np.round(spot, 3).tolist()}), "
+            print(f"{n['name']} {'scalp' if painted else 'hair '}: {near.sum()} corners by the skin, moved at most {d:.2f} mm against it ({name}, at {np.round(spot, 3).tolist()}), "
                   f'{under} go under it')
-            if k and under > 2:
+            if painted and under > 2:
                 bad.append(n['name'])
     return 1 if bad else 0
 
