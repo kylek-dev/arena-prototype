@@ -54,7 +54,7 @@ renders take `--gpu` (Cycles on CUDA).
     and `work/mh_base.npz` copied from the male's.
   - `human-male-kit/work/`, `tex/`, `out/`, `qa/`: intermediate files, final
     textures, the built kit and review renders. All are regenerated.
-- **Python 3.12** with numpy 2.2, scipy 1.18, libigl 2.5, opencv-python-headless
+- **Python 3.12** with numpy 2.2, scipy 1.18, libigl 2.5, scikit-image, xatlas, opencv-python-headless
   5.1 and pillow 13 (`KIT_PYTHON`, default `~/dev/warrior/.venv/bin/python`).
 - **Blender 5.3**, headless (`BLENDER`, default `~/dev/blender-5.3/blender`),
   for the normal bake and the review renders.
