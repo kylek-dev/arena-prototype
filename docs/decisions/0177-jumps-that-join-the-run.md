@@ -16,6 +16,7 @@ Human female only, as before. Only the drawing changes: she still leaves the gro
 
 - **Off a gait** the foot nearer the ground stays on it, bends, and drives her the way she goes; the other knee comes up; the legs are together again before she lands. The hips keep the way she ran while she is in the air, so a strafe leaps to its side. Going backwards she hops, pushed off by the foot before her.
 - **Down on a gait** the hips sink by up to 27 cm, by how far she fell, while the feet keep the gait's steps; half as much going backwards. The knees bend the way the legs run.
+- **Jumping again at once** (2026-12-22, the user's finding in the game: the arms stayed up when jumping was spammed on the run). The arms were still up from the landing and took 0.3 to 0.5 s to come over, by when the next jump raised them again. They now come down in 0.15 to 0.21 s, while she pushes off, and rise again. A jump on the very tick of the landing counts as a new one, though no frame shows her on the ground.
 
 A body that is not posed every frame (`animation_lod`) changes clips without this.
 

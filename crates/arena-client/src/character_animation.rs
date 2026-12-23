@@ -250,6 +250,10 @@ pub(crate) struct Controller {
     shown: Option<Clip>,
     locomotion: Option<Clip>,
     was_airborne: bool,
+    /// How far its flight was, and whether another began in this frame
+    /// without its feet being seen on the ground.
+    flown: f32,
+    again: Option<leap::Join>,
     takeoff: bool,
     land_remaining: f32,
     /// The highest it was in the air (m), and how long ago and how hard it
@@ -349,7 +353,7 @@ fn joins(from: Option<Clip>, to: Clip) -> Option<leap::Join> {
     let runs = |clip| gait(clip) && clip != Clip::Idle;
     let flies = |clip| matches!(clip, Clip::JumpStart | Clip::Jump);
     match from? {
-        Clip::Idle if to == Clip::JumpStart => Some(leap::Join::Stand),
+        Clip::Idle | Clip::JumpLand if to == Clip::JumpStart => Some(leap::Join::Stand),
         from if runs(from) && flies(to) => Some(leap::Join::Off),
         from if flies(from) && gait(to) => Some(leap::Join::Down),
         Clip::JumpLand if runs(to) => Some(leap::Join::Up),
@@ -534,6 +538,8 @@ impl Controller {
             shown: None,
             locomotion: None,
             was_airborne: false,
+            flown: 0.0,
+            again: None,
             takeoff: false,
             land_remaining: 0.0,
             top: 0.0,
@@ -758,6 +764,14 @@ impl Controller {
         // Start follows the first part of actual rule flight: never delay takeoff
         // or play anticipation while the rules say the player is still grounded.
         let phase = flight_phase(&sample.fighter, sample.ground, sample.overstep);
+        self.again = (airborne && !reset && phase + 0.3 < self.flown).then(|| {
+            if moving == Clip::Idle {
+                leap::Join::Stand
+            } else {
+                leap::Join::Again
+            }
+        });
+        self.flown = if airborne { phase } else { 0.0 };
         let share = if self.stands() { 1.0 } else { TAKEOFF_SHARE };
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
@@ -1012,6 +1026,12 @@ pub(crate) fn animate(
             || (playback.clip == Clip::Attack && playback.attack_started)
             || playback.performance_started
             || swing_started;
+        if let Some(join) = controller.again.filter(|_| {
+            // The clip goes on, from its beginning (`Playback::seek`).
+            turns_aside && !change && playback.clip == Clip::JumpStart
+        }) {
+            controller.joined = (join, controller.joined.1 + 1);
+        }
         if change {
             // Aligned loops continue the current step rather than restarting.
             let carried = controller
@@ -1390,6 +1410,31 @@ mod tests {
         assert!(*flight.last().unwrap() > 0.9 * edges.start.1);
         let seconds = landing.len() as f32 / arena_sim::TICKS_PER_SECOND as f32;
         assert!((seconds - QUICK_LANDING).abs() < 0.07, "{seconds}");
+    }
+
+    /// A frame can miss the one tick on the ground between two jumps.
+    #[test]
+    fn a_jump_on_the_tick_of_the_landing_is_a_jump_of_its_own() {
+        let mut body = kit(Clip::ALL.len());
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let mut again = Vec::new();
+        for tick in 0..40 {
+            let fighter = arena.fighters()[0].clone();
+            if tick == 0 || fighter.height > 0 {
+                let height = fighter.height as f32 / 1000.0;
+                let mut value = sample(Vec3::Y * height, arena.tick());
+                value.fighter = fighter;
+                value.dt = 1.0 / arena_sim::TICKS_PER_SECOND as f32;
+                let clip = body.step(value).clip;
+                assert_eq!(clip == Clip::JumpStart, tick > 0);
+                again.extend(body.again.map(|join| (tick, join)));
+            }
+            arena.step(&[ArenaCommand::Jump { actor: 0 }]);
+        }
+        assert!(
+            matches!(again[..], [(25..=27, leap::Join::Stand)]),
+            "once, at the second jump: {again:?}"
+        );
     }
 
     #[test]
