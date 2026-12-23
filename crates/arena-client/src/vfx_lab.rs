@@ -135,6 +135,9 @@ pub struct Staging {
     /// The one struck wears the female kit, not the male: to see an effect
     /// on her body (a stun's stars round her head).
     pub female_struck: bool,
+    /// A spell that may land on a friend or its caster (Red Wellspring)
+    /// lands on the ally beside the caster instead of the caster itself.
+    pub ally: bool,
 }
 
 impl Staging {
@@ -169,6 +172,7 @@ impl Default for Staging {
             fight: false,
             female: false,
             female_struck: false,
+            ally: false,
         }
     }
 }
@@ -536,6 +540,11 @@ pub(crate) fn seat(
         .any(|effect| matches!(effect, SpellEffect::Heal { .. }))
     {
         fighters[caster].health = fighters[caster].max_health() / 2;
+        // And its ally, or a heal on a friend at full health heals nothing
+        // and draws nothing (Vital Offering).
+        if !staging.foe {
+            fighters[2].health = fighters[2].max_health() / 2;
+        }
     }
     if effects
         .iter()
@@ -808,6 +817,10 @@ fn cast(practice: &mut Practice, entry: &Entry, staging: Staging) {
             practice.cast_at = Some((entry.spell, beside(enemy, aside)));
         }
         SpellTarget::FriendlyNotSelf => {
+            practice.selected = Some(2);
+            practice.cast = Some(entry.spell);
+        }
+        SpellTarget::Friendly if staging.ally => {
             practice.selected = Some(2);
             practice.cast = Some(entry.spell);
         }
