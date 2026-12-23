@@ -390,6 +390,7 @@ impl Standing {
             time: passing.time,
             started: passing.started,
             speed: 1.0,
+            masked: false,
         })
     }
 

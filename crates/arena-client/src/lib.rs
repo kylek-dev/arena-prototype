@@ -33,6 +33,8 @@ mod leap;
 mod lighting;
 mod lightning;
 mod loading;
+#[cfg(test)]
+mod masked_moves;
 mod nameplates;
 mod network;
 mod occlusion;

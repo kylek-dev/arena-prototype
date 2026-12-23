@@ -861,10 +861,15 @@ mod tests {
         assert_eq!(cached.scene.as_ref(), kit.scenes.first());
         assert_eq!(cached.graph, kit_graph);
         let kit_graph = graphs.get(&cached.graph).unwrap();
+        let copies = if crate::animation_masks::on() {
+            crate::animation_masks::MASKED.len()
+        } else {
+            0
+        };
         assert_eq!(
             kit_graph.nodes().count(),
-            KIT.clip_count() + 1,
-            "the root and one clip per Clip"
+            KIT.clip_count() + 1 + copies,
+            "the root, one clip per Clip and the masked copies (ADR 0163)"
         );
         // The legacy single model's scene goes on the player's body.
         let children = world.get::<Children>(body).expect("player scene spawned");

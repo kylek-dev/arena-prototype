@@ -10,12 +10,24 @@
 //! While one plays, the spine takes all of the turn back, by as much as the
 //! move has of the upper body. The gaits' own sway is below [`FROM`] and
 //! stays. Only for a kit whose strafes are runs to the side
-//! (`Controller::stands`). Presentation only.
-use bevy::animation::AnimatedBy;
+//! (`Controller::stands`).
+//!
+//! A cast or strike masked off the legs (`animation_masks`, ADR 0163) has a
+//! spine made for hips of its own, not for these. Whatever the kit, its
+//! chest is put where the clip has it: turned back by the difference between
+//! the two hips. Where that would wring the waist (legs running to the left
+//! under a chest that aims to the right), the hips come round a little under
+//! the same legs, the chest falls short of the rest, and the arms and the
+//! head take that up, so the hand still points where it aims.
+//! Presentation only.
+use bevy::animation::{AnimatedBy, AnimationTargetId};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
-use crate::character_animation::Controller;
+use crate::{
+    animation_masks::{self, Settings},
+    character_animation::Controller,
+};
 
 /// The chest's part of the hips' turn, as the strafes have it: 36 of 90
 /// degrees (`scripts/finished_kit/side_run.py`).
@@ -30,6 +42,10 @@ const PACE: f32 = 18.0;
 /// The spine, the neck and the head, lowest first.
 const ABOVE: [&str; 5] = ["spine_01", "spine_02", "spine_03", "neck_01", "Head"];
 const SPINE: usize = 3;
+/// What takes up the rest of a turn: the thighs under hips that come round,
+/// and each arm with the collarbone it hangs on.
+const THIGHS: [&str; 2] = ["thigh_l", "thigh_r"];
+const ARMS: [[&str; 2]; 2] = [["clavicle_l", "upperarm_l"], ["clavicle_r", "upperarm_r"]];
 
 /// The way the legs run (radians to her left of ahead), as it is shown: it
 /// follows the way she goes and never jumps.
@@ -66,6 +82,16 @@ pub(crate) struct Waist {
     rest: Quat,
     up: Vec3,
     above: [Entity; ABOVE.len()],
+    /// The chest's rest in the pelvis.
+    chest: Quat,
+    limbs: Option<Limbs>,
+}
+
+/// The [`THIGHS`] and [`ARMS`] of a whole body.
+#[derive(Debug, PartialEq)]
+struct Limbs {
+    thighs: [Entity; 2],
+    arms: [[Entity; 2]; 2],
 }
 
 /// Finds the waist of every character spawned since the last frame.
@@ -76,6 +102,10 @@ pub(crate) fn find(
     children: Query<&Children>,
     names: Query<&Name>,
 ) {
+    let child = |of: Entity, joint: &str| {
+        let named = |child: &Entity| names.get(*child).is_ok_and(|n| n.as_str() == joint);
+        children.get(of).ok()?.iter().find(named)
+    };
     for (pelvis, name, parent) in &added {
         if name.as_str() != "pelvis" {
             continue;
@@ -83,10 +113,7 @@ pub(crate) fn find(
         let mut above = [pelvis; ABOVE.len()];
         let mut below = pelvis;
         let whole = ABOVE.iter().zip(&mut above).all(|(joint, found)| {
-            let next = children.get(below).ok().and_then(|children| {
-                let named = |child: &Entity| names.get(*child).is_ok_and(|n| n.as_str() == *joint);
-                children.iter().find(named)
-            });
+            let next = child(below, joint);
             below = next.unwrap_or(below);
             *found = below;
             next.is_some()
@@ -96,74 +123,191 @@ pub(crate) fn find(
         };
         let root = parent.and_then(|parent| transforms.get(parent.parent()).ok());
         let root = root.map_or(Quat::IDENTITY, |root| root.rotation);
+        let chest = above[..SPINE].iter().fold(Quat::IDENTITY, |at, joint| {
+            at * transforms
+                .get(*joint)
+                .map_or(Quat::IDENTITY, |j| j.rotation)
+        });
+        let limbs = || {
+            let arm = |[collar, arm]: [&str; 2]| {
+                let collar = child(above[SPINE - 1], collar)?;
+                Some([collar, child(collar, arm)?])
+            };
+            Some(Limbs {
+                thighs: [child(pelvis, THIGHS[0])?, child(pelvis, THIGHS[1])?],
+                arms: [arm(ARMS[0])?, arm(ARMS[1])?],
+            })
+        };
         if whole {
             commands.entity(pelvis).insert(Waist {
                 rest: rest.rotation,
                 up: root.inverse() * Vec3::Y,
                 above,
+                chest,
+                limbs: limbs(),
             });
         }
     }
 }
 
+/// How far `turn` goes about `up` (radians, to her left).
+fn yaw_of(up: Vec3, turn: Quat) -> f32 {
+    let turn = if turn.w < 0.0 { -turn } else { turn };
+    2.0 * turn.xyz().dot(up).atan2(turn.w)
+}
+
 /// How far a clip has turned the hips about `up` (radians, to her left), as
 /// far as it counts.
 fn turned(up: Vec3, rest: Quat, now: Quat) -> f32 {
-    let turn = now * rest.inverse();
-    let turn = if turn.w < 0.0 { -turn } else { turn };
-    let yaw = 2.0 * turn.xyz().dot(up).atan2(turn.w);
+    let yaw = yaw_of(up, now * rest.inverse());
     let t = ((yaw.abs().to_degrees() - FROM) / (FULL - FROM)).clamp(0.0, 1.0);
     yaw * t * t * (3.0 - 2.0 * t)
 }
 
+/// What a masked clip asks of hips and chest beside the gait's own turn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Aim {
+    /// The hips come round by this, the legs under them do not (radians).
+    hips: f32,
+    /// The chest's turn over those hips, from where the clip's spine has it.
+    chest: Quat,
+    /// How far the chest falls short, for the arms and the head (radians).
+    short: f32,
+}
+
+impl Aim {
+    const NONE: Self = Self {
+        hips: 0.0,
+        chest: Quat::IDENTITY,
+        short: 0.0,
+    };
+
+    /// For the hips at `now` and a clip made for them at `made`, the spine
+    /// turning the chest by `own` over either, as far as the clip has the
+    /// body (`share`).
+    fn new(up: Vec3, now: Quat, made: Quat, own: f32, share: f32) -> Self {
+        let settings = Settings::get();
+        let off = made * now.inverse();
+        let twist = yaw_of(up, off) + own;
+        let more = (twist.abs() - settings.twist_degrees.to_radians()).max(0.0);
+        let hips = more.min(settings.hips_degrees.to_radians());
+        let (hips, short) = (hips * twist.signum(), (more - hips) * twist.signum());
+        let about = |angle| Quat::from_axis_angle(up, angle);
+        let chest = about(-short) * made * (about(hips) * now).inverse();
+        Self {
+            hips: hips * share,
+            chest: Quat::IDENTITY.slerp(chest, share),
+            short: short * share,
+        }
+    }
+}
+
 /// Turns the hips the way the body goes, and the chest and head back.
-/// `left` has the hips as this left them: a body no clip has posed since
-/// (`animation_lod`) is not turned again.
+/// `left` has the hips and the spine as this left them: a body no clip has
+/// posed since (`animation_lod`) is not turned again.
+#[allow(clippy::type_complexity)]
 pub(crate) fn turn(
-    waists: Query<(&Waist, &AnimatedBy, Entity)>,
-    bodies: Query<(&Controller, &AnimationPlayer)>,
+    waists: Query<(&Waist, &AnimatedBy, Entity, Option<&AnimationTargetId>)>,
+    bodies: Query<(&Controller, &AnimationPlayer, Option<&AnimationGraphHandle>)>,
+    graphs: Option<Res<Assets<AnimationGraph>>>,
+    clips: Option<Res<Assets<AnimationClip>>>,
     mut joints: Query<&mut Transform>,
-    mut left: Local<HashMap<Entity, Quat>>,
+    mut left: Local<HashMap<Entity, [Quat; 2]>>,
 ) {
     let before = std::mem::take(&mut *left);
-    for (waist, by, pelvis) in &waists {
-        let Ok((body, player)) = bodies.get(by.0) else {
+    for (waist, by, pelvis, target) in &waists {
+        let Ok((body, player, graph)) = bodies.get(by.0) else {
             continue;
         };
-        if !body.stands() {
+        let aims = body.masked().next().is_some();
+        if !body.stands() && !aims {
             continue;
         }
-        let Ok(mut hips) = joints.get_mut(pelvis) else {
-            continue;
-        };
-        if before.get(&pelvis) == Some(&hips.rotation) {
-            left.insert(pelvis, hips.rotation);
+        let turns = |joint| joints.get(joint).map(|at: &Transform| at.rotation);
+        let Ok(posed) = turns(pelvis) else { continue };
+        let mut spines = [Quat::IDENTITY; SPINE];
+        for (joint, turn) in waist.above.iter().zip(&mut spines) {
+            *turn = turns(*joint).unwrap_or(*turn);
+        }
+        if before.get(&pelvis) == Some(&[posed, spines[0]]) {
+            left.insert(pelvis, [posed, spines[0]]);
             continue;
         }
+        // The hips as the masked clips themselves have them.
+        let made = graph
+            .filter(|_| aims)
+            .and_then(|graph| graphs.as_ref()?.get(graph))
+            .zip(clips.as_deref())
+            .zip(target)
+            .and_then(|((graph, clips), target)| {
+                animation_masks::sampled(body.masked(), (player, graph, clips), *target)
+            });
+        let masked = made.map_or(0.0, |(_, share)| share);
         let over = body.over_gait();
-        let more = body.bearing() - body.clips_bearing(player);
-        let clips = turned(waist.up, waist.rest, hips.rotation);
-        let spine = -((1.0 - over) * (1.0 - CHEST) * more + over * (clips + more));
+        let (more, clips) = if body.stands() {
+            (
+                body.bearing() - body.clips_bearing(player),
+                turned(waist.up, waist.rest, posed),
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        let spine =
+            -((1.0 - over) * (1.0 - CHEST) * more + (over - masked).max(0.0) * (clips + more));
         let head = -(1.0 - over) * CHEST * more;
-        if more.abs() < 1e-4 && spine.abs() < 1e-4 {
+        if more.abs() < 1e-4 && spine.abs() < 1e-4 && masked == 0.0 {
             continue;
         }
-        hips.rotation = (Quat::from_axis_angle(waist.up, more) * hips.rotation).normalize();
-        left.insert(pelvis, hips.rotation);
-        let mut below = hips.rotation;
+        let about = |angle| Quat::from_axis_angle(waist.up, angle);
+        let gone = about(more) * posed;
+        let aim = made.map_or(Aim::NONE, |(made, share)| {
+            let chest: Quat = spines.iter().product();
+            let own = waist.rest * chest * waist.chest.inverse() * waist.rest.inverse();
+            Aim::new(waist.up, gone, made, yaw_of(waist.up, own), share)
+        });
+        let hips = (about(aim.hips) * gone).normalize();
+        let mut place = |joint: Entity, turn: &dyn Fn(Quat) -> Quat| {
+            let mut joint = joints.get_mut(joint).ok()?;
+            joint.rotation = turn(joint.rotation).normalize();
+            Some(joint.rotation)
+        };
+        place(pelvis, &|_| hips);
+        if let Some(limbs) = waist.limbs.as_ref().filter(|_| aim.hips != 0.0) {
+            for thigh in limbs.thighs {
+                place(thigh, &|thigh| hips.inverse() * gone * thigh);
+            }
+        }
+        // A third of the chest's way for each joint of the spine.
+        let part = Quat::IDENTITY.slerp(aim.chest, 1.0 / SPINE as f32);
+        let mut below = hips;
         for (k, joint) in waist.above.into_iter().enumerate() {
-            let share = if k < SPINE {
-                spine / SPINE as f32
+            let by = if k < SPINE {
+                part * about(spine / SPINE as f32)
             } else {
-                head / (ABOVE.len() - SPINE) as f32
-            };
-            let Ok(mut joint) = joints.get_mut(joint) else {
-                break;
+                about((head + aim.short) / (ABOVE.len() - SPINE) as f32)
             };
             // About the body's vertical, whatever the joints below made of it.
-            let about = Quat::from_axis_angle(waist.up, share);
-            joint.rotation = (below.inverse() * about * below * joint.rotation).normalize();
-            below *= joint.rotation;
+            let Some(set) = place(joint, &|at| below.inverse() * by * below * at) else {
+                break;
+            };
+            below *= set;
+            if k == 0 {
+                left.insert(pelvis, [hips, set]);
+            }
+            let arms = waist.limbs.as_ref().map(|limbs| limbs.arms);
+            if k == SPINE - 1
+                && aim.short != 0.0
+                && let Some(arms) = arms
+            {
+                for [collar, arm] in arms {
+                    let Some(collar) = place(collar, &|at| at) else {
+                        continue;
+                    };
+                    let shoulder = below * collar;
+                    let by = about(aim.short);
+                    place(arm, &|at| shoulder.inverse() * by * shoulder * at);
+                }
+            }
         }
     }
 }
