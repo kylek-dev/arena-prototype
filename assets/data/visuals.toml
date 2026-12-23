@@ -259,7 +259,8 @@ swing = "sunwarden-hammer"
 #   surge       brightness of a band of light climbing the edges now and then
 #   drift       how fast the aura's lobes run toward the tip (m/s; negative:
 #               toward the guard; default 0: each sways in its place)
-#   light       a point light without shadows on the hand, arm and floor:
+#   light       a cone of light without shadows, down and away from the
+#               bearer, on the floor and whoever is there:
 #               `brightness` (1 is an effect light of brightness 1),
 #               `range` m, `flicker` 0 to 1 and `flicker_rate` a second,
 #               `at` 0 (heel) to 1 (tip)

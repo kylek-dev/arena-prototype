@@ -12,10 +12,11 @@
 // in each. It knows nothing of the blade's outline, so no bubble can show
 // it; every lobe ends inside the quad, so the quad has no edge at any
 // angle, and seen along the blade it is a round light. The quad is drawn in
-// slices, from a little behind the blade to a little before it, each with
-// its share of the light: a leg, a hand or the floor standing in it hides
+// slices, from a little behind the blade to its own depth, each with
+// its share of the light: a leg or the floor close behind the blade hides
 // them one after another, so the light sinks into it with no hard line, and
-// needs no depth texture for that. Its deep colour covers a little of what
+// needs no depth texture for that. A body before the blade hides them all:
+// the light shows round it, never on it. Its deep colour covers a little of what
 // is behind it, so it holds over the pale floor; the rest adds.
 //
 // Light above 1 feeds bloom, where it is on. Nothing depends on bloom.
@@ -65,7 +66,7 @@ struct Vertex {
     // Up the blade, 0 to 1, and toward its cutting edge, 0 to 1.
     @location(2) blade: vec2<f32>,
     // The blade's length (m), and the side of its middle, -1 to 1. The
-    // aura: its slice's share of the light, and how deep the slice lies, -1
+    // aura: its slice's share of the light, and how deep the slice lies, 0
     // behind the blade to 1 before it.
     @location(3) size: vec2<f32>,
 };
@@ -89,10 +90,10 @@ struct VertexOutput {
 const TAU: f32 = 6.2831853;
 
 // How far behind the blade the aura's slices begin, in reaches, and how far
-// before it they end (m): enough that a thigh or an arm before the blade
-// sinks into the light, not so far that the light lies over a whole body.
+// before it they end (m): the hand's own depth, no more, or the light would
+// show through a body standing between the blade and the eye.
 const SLICES_BEHIND: f32 = 0.45;
-const SLICES_BEFORE: f32 = 0.3;
+const SLICES_BEFORE: f32 = 0.04;
 
 // The patterns, as `[glows.*] pattern` names them (`glows::Pattern`).
 const STREAKS: f32 = 0.0;
@@ -139,7 +140,7 @@ fn aura(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     // As deep as the blade's own line there, and before or behind it as its
     // slice lies.
-    let end = select(heel, tip, v.blade.x > 0.5) + facing * (v.size.y * select(SLICES_BEHIND * reach, SLICES_BEFORE, v.size.y > 0.0));
+    let end = select(heel, tip, v.blade.x > 0.5) + facing * mix(-SLICES_BEHIND * reach, SLICES_BEFORE, v.size.y);
     let deep = view.clip_from_world * vec4<f32>(end, 1.0);
     out.clip.z = clamp(deep.z / max(deep.w, 0.01), 0.0, 1.0) * out.clip.w;
     out.world = world;
