@@ -87,6 +87,9 @@ pub(crate) enum Join {
     Stand,
     /// Off the ground out of a gait.
     Off,
+    /// The same with the arms still up from the jump before: they fall as she
+    /// pushes off, and rise again.
+    Again,
     /// Out of the air into a gait, or to a stand on top of something.
     Down,
     /// Out of the landing into a gait.
@@ -105,6 +108,11 @@ enum Part {
 }
 
 impl Join {
+    /// Whether a foot drives her off a gait.
+    fn drives(self) -> bool {
+        matches!(self, Self::Off | Self::Again)
+    }
+
     /// How long the clip takes to have all of a part (s).
     fn seconds(self, part: Part) -> f32 {
         match (self, part) {
@@ -112,11 +120,14 @@ impl Join {
             (Self::Stand, Part::Hips | Part::Leg) => 0.07,
             (Self::Stand, Part::Hand) => 0.22,
             (Self::Stand, _) => 0.18,
+            (Self::Again, Part::UpperArm) => 0.15,
+            (Self::Again, Part::Forearm) => 0.18,
+            (Self::Again, Part::Hand) => 0.21,
             (Self::Off, Part::UpperArm) => 0.30,
             (Self::Off, Part::Forearm) => 0.40,
             (Self::Off, Part::Hand) => 0.48,
-            (Self::Off, Part::Hips | Part::Trunk) => 0.26,
-            (Self::Off, Part::Leg) => 0.15,
+            (Self::Off | Self::Again, Part::Hips | Part::Trunk) => 0.26,
+            (Self::Off | Self::Again, Part::Leg) => 0.15,
             // Loose: each part comes down after the one above it.
             (Self::Down, Part::UpperArm) => 0.30,
             (Self::Down, Part::Forearm) => 0.38,
@@ -317,6 +328,22 @@ fn drive(pose: &mut Pose, [before, first, clip]: [&Pose; 3], up: Vec3, stride: S
     }
 }
 
+/// Legs still straight from the fall, under hips that bend already: no foot
+/// lower than the clip has it.
+fn clear(pose: &mut Pose, clip: &Pose, up: Vec3, across: Vec3) {
+    for thigh in LEGS {
+        let [.., ankle] = leg(pose, thigh);
+        let [.., least] = leg(clip, thigh);
+        let sunk = (least.translation - ankle.translation).dot(up);
+        if sunk > 0.0 {
+            let (hips, over) = (pose[0], ankle.translation + up * sunk);
+            // As flat as it is deep: the toes would go in first.
+            let sole = ankle.rotation.slerp(least.rotation, ease(sunk / 0.05));
+            reach(pose, hips, thigh, over, sole, across.cross(up));
+        }
+    }
+}
+
 /// The hips lowered by `share` of the whole, leaning, the feet where they
 /// were.
 fn give(pose: &mut Pose, up: Vec3, across: Vec3, knees: Vec3, share: f32) {
@@ -403,8 +430,14 @@ pub(crate) fn follow(
         }
         let mut pose = clip;
         if let Some(last) = leap.last.filter(|_| fresh) {
+            let falling = matches!(leap.join, Some((Join::Down, ..)));
+            let join = if join == Join::Off && falling {
+                Join::Again
+            } else {
+                join
+            };
             leap.join = Some((join, 0.0, last, clip));
-            leap.stride = (join == Join::Off).then(|| {
+            leap.stride = join.drives().then(|| {
                 let (way, back) = body.way();
                 let stride = Stride {
                     lead: swinging(&last, leap.up),
@@ -438,7 +471,7 @@ pub(crate) fn follow(
                 shown.translation = before.translation.lerp(shown.translation, taken);
                 shown.rotation = before.rotation.slerp(shown.rotation, taken);
             }
-            if *join == Join::Off {
+            if join.drives() {
                 // She bends, pushes and leaves the ground with the clip.
                 let low = (before[0].translation - first[0].translation).dot(leap.up);
                 let height = clip[0].translation.dot(leap.up) + low * (1.0 - ease(*since / 0.12));
@@ -446,6 +479,9 @@ pub(crate) fn follow(
                 pose[0].translation += leap.up * above;
                 if let Some((stride, _)) = leap.stride {
                     drive(&mut pose, [before, first, &clip], leap.up, stride, *since);
+                    if *join == Join::Again {
+                        clear(&mut pose, &clip, leap.up, stride.across);
+                    }
                 }
             }
             if done {
@@ -664,6 +700,41 @@ mod tests {
             DRIVE + TRAILS,
         );
         assert_eq!(pose, stood);
+    }
+
+    /// Jumping again before the arms are down: they come down first.
+    #[test]
+    fn a_jump_right_after_a_landing_brings_the_arms_down() {
+        const ARM: usize = 7;
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .add_systems(Update, (find, follow).chain());
+        let (by, joints) = body(&mut app);
+        let frame = |app: &mut App, raised: f32| {
+            for joint in &joints {
+                *app.world_mut().get_mut::<Transform>(*joint).unwrap() = default();
+            }
+            let arm = &mut app.world_mut().get_mut::<Transform>(joints[ARM]).unwrap();
+            arm.rotation = Quat::from_rotation_z(raised);
+            let step = std::time::Duration::from_secs_f32(1.0 / 60.0);
+            app.world_mut().resource_mut::<Time>().advance_by(step);
+            app.update();
+            let arm = app.world().get::<Transform>(joints[ARM]).unwrap();
+            arm.rotation.to_scaled_axis().z
+        };
+        let join = |app: &mut App, join: Join| {
+            let mut controller = app.world_mut().get_mut::<Controller>(by).unwrap();
+            controller.join(join);
+        };
+        frame(&mut app, 1.4);
+        join(&mut app, Join::Down);
+        for _ in 0..4 {
+            frame(&mut app, 0.1);
+        }
+        join(&mut app, Join::Off);
+        let shown: Vec<f32> = (0..10).map(|_| frame(&mut app, 0.1)).collect();
+        assert!(shown[0] > 1.0, "no jump at the join: {shown:?}");
+        assert!(shown[8] < 0.11, "down within 0.15 s: {shown:?}");
     }
 
     /// Raised arms do not drop when the run takes over: they start where
