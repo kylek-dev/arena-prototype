@@ -322,3 +322,50 @@ fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
     let errors = refused("pattern = \"storm\"", "pattern = \"tornado\"");
     mentions(&errors, &["tornado"]);
 }
+
+#[test]
+fn a_look_says_how_its_areas_decal_and_its_links_tether_are_drawn() {
+    use super::fx_data::{DecalStyle, TetherStyle};
+    let registry = Registry::embedded();
+    let look = |spell: &str| registry.look(SpellId::named(spell));
+    // The Bloodbinder's pools draw the rules' ring as an outline alone, its
+    // Kinbond a strand of blood and its Communion no line at all.
+    assert_eq!(look("crimson_font").decal, DecalStyle::Outline);
+    assert_eq!(look("congealing_pool").decal, DecalStyle::Outline);
+    assert_eq!(look("kinbond").tether, TetherStyle::Blood);
+    assert_eq!(look("communion_of_blood").tether, TetherStyle::Hidden);
+    // Every other look keeps the full decal and the plain line.
+    assert_eq!(look("threadwalk").tether, TetherStyle::Line);
+    assert_eq!(look("crimson_font").tether, TetherStyle::Line);
+    assert_eq!(look("test_ground_font").decal, DecalStyle::Full);
+    assert_eq!(look("test_kinbond").tether, TetherStyle::Line);
+    // Only on a look whose abilities lay the mark it changes.
+    let errors = refused(
+        "clip = \"cast\"\ntether = \"blood\"",
+        "clip = \"cast\"\ntether = \"blood\"\ndecal = \"outline\"",
+    );
+    mentions(&errors, &["fx.kinbond.decal", "`kinbond`", "ground area"]);
+    let errors = refused(
+        "decal = \"outline\"\ncast = { flash = [\"cf-squeeze\"",
+        "decal = \"outline\"\ntether = \"blood\"\ncast = { flash = [\"cf-squeeze\"",
+    );
+    mentions(
+        &errors,
+        &["fx.crimson-font.tether", "`crimson_font`", "link"],
+    );
+    // And words they know.
+    mentions(
+        &refused(
+            "clip = \"cast\"\ntether = \"hidden\"",
+            "clip = \"cast\"\ntether = \"rope\"",
+        ),
+        &["rope"],
+    );
+    mentions(
+        &refused(
+            "decal = \"outline\"\ncast = { flash = [\"cf-squeeze\"",
+            "decal = \"dotted\"\ncast = { flash = [\"cf-squeeze\"",
+        ),
+        &["dotted"],
+    );
+}

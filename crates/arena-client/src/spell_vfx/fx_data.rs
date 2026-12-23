@@ -7,6 +7,7 @@
 //! ([`Emitter`], [`Moments`]).
 use std::collections::BTreeMap;
 
+use arena_sim::spells::SpellId;
 use bevy::math::Vec3;
 use serde::Deserialize;
 
@@ -131,6 +132,44 @@ pub(crate) struct FxLook {
     pub swing: Option<SwingMoment>,
     #[serde(default)]
     pub wake: Option<WakeMoment>,
+    /// How the rules' ground decal of an area the look's spell lays is
+    /// drawn (`ground_areas`): the side's ring and fill, or its outline
+    /// alone.
+    #[serde(default)]
+    pub decal: DecalStyle,
+    /// How a link the look's spell lays is drawn between its bearer and
+    /// its caster (`bond_tether`): the side's plain line, none, or a line of
+    /// blood.
+    #[serde(default)]
+    pub tether: TetherStyle,
+}
+
+/// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DecalStyle {
+    /// The side's ring and its translucent fill, as every area is drawn.
+    #[default]
+    Full,
+    /// No fill in any phase: a telegraph's and a warning's ring as ever, a
+    /// zone's a thin, soft line of the side's colour, so the look's own
+    /// pool fills the circle.
+    Outline,
+}
+
+/// `tether`: how a link is drawn between its bearer and its caster (ADR
+/// 0113).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TetherStyle {
+    /// Nothing: the look's own aura shows the link (Communion of Blood).
+    Hidden,
+    /// The thin side-coloured line, every link's placeholder.
+    #[default]
+    Line,
+    /// A dark, wet strand of blood, sagging and wavering, slow crimson
+    /// pulses running along it from the caster to the bearer.
+    Blood,
 }
 
 /// Up to three palette swatches: a hot `core`, a body `glow` and an
@@ -1793,4 +1832,81 @@ fn check_start(
             e.delay_ms
         ));
     }
+}
+
+/// A look's `decal` and `tether` change how the rules' own marks of its
+/// spells are drawn, so each needs every ability naming the look to lay
+/// such a mark, and at least one to: a ground decal (an area that stays on
+/// the floor, flares round anchors, or is shown while a timed cast fills)
+/// for `decal`, a link for `tether`.
+pub(crate) fn check_marks(
+    id: &str,
+    look: &FxLook,
+    data: &arena_sim::data::CombatData,
+    errors: &mut Vec<String>,
+) {
+    let named: Vec<SpellId> = (0..data.spell_count())
+        .filter_map(SpellId::from_index)
+        .filter(|&spell| data.ability(spell).vfx_id.as_deref() == Some(id))
+        .collect();
+    // A key, whether the look sets it, what it needs, and whether a spell
+    // (cast in so many ms) lays that.
+    type Needs<'a> = (&'a str, bool, &'a str, fn(SpellId, u32) -> bool);
+    let checks: [Needs<'_>; 2] = [
+        (
+            "decal",
+            look.decal != DecalStyle::Full,
+            "a ground area (one that stays on the floor, flares round anchors, or shows while its cast fills)",
+            lays_decal,
+        ),
+        (
+            "tether",
+            look.tether != TetherStyle::Line,
+            "a link (`type = \"Link\"`)",
+            lays_link,
+        ),
+    ];
+    for (key, set, what, lays) in checks {
+        if !set {
+            continue;
+        }
+        if named.is_empty() {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.{key}`: no ability names `{id}` as its `vfx_id`, so nothing is drawn by it; `{key}` needs one that lays {what}"
+            ));
+        }
+        for &spell in &named {
+            let ability = data.ability(spell);
+            if !lays(spell, ability.cast_time_ms) {
+                errors.push(format!(
+                    "{PATH}: `fx.{id}.{key}`: ability `{}` names `{id}` but lays no {what}, so `{key}` would change nothing; take it out",
+                    ability.id
+                ));
+            }
+        }
+    }
+}
+
+/// Whether `spell` (cast in `cast_time_ms`) puts a ground decal on the
+/// floor (`ground_areas`).
+fn lays_decal(spell: SpellId, cast_time_ms: u32) -> bool {
+    use arena_sim::area::{Centre, Shape};
+    spell.spell().area.as_ref().is_some_and(|area| {
+        area.lingers()
+            || area.around_anchors()
+            || (cast_time_ms > 0
+                && matches!(
+                    area.shape,
+                    Shape::Circle {
+                        centre: Centre::Point,
+                        ..
+                    } | Shape::Line { .. }
+                ))
+    })
+}
+
+/// Whether `spell` lays a link (`bond_tether`).
+fn lays_link(spell: SpellId, _: u32) -> bool {
+    (0..spell.spell().leaves().len())
+        .any(|effect| u8::try_from(effect).is_ok_and(|e| arena_sim::links::is_link_aura(spell, e)))
 }

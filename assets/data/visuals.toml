@@ -66,6 +66,24 @@
 #               gesture). Timed casts and channels play the cast clip
 #               anyway; charges and leaps play the run from their movement.
 #
+# A second-generation look (`[fx.<id>]`) may also say how the rules' own
+# marks of its spells are drawn; refused on a look whose abilities lay no
+# such mark:
+#
+#   decal       the ground decal of an area its spell lays (ADR 0102):
+#               "full" (the default: the side's ring and translucent fill)
+#               or "outline": no fill in any phase, the telegraph's and
+#               warning's ring as ever (the danger still reads), and the
+#               zone's ring a thin, soft line of the side's colour, so the
+#               look's own pool fills the circle.
+#   tether      the line between a link's bearer and its caster (ADR
+#               0113): "line" (the default: the thin teal or ember
+#               placeholder), "hidden" (none: the look's aura shows the
+#               link) or "blood": a dark, wet strand of blood, sagging and
+#               wavering, with slow crimson pulses running from the caster
+#               to the bearer (bond_tether.rs). Where two links bind the
+#               same pair, blood wins over a line, a line over none.
+#
 # Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
 # hidden in stealth has no cast glow, auras or trail, a projectile needs
 # both ends shown, and an impact its unit.
@@ -17424,11 +17442,13 @@ size = [0.16, 0.11]
 # in torn, uneven blots that join into a glossy dark pool, beads popping up
 # out of it and torn ripples spreading for the 6 s; each ally it heals gets
 # beads rising up the legs; at the end the pool sinks into the floor. The
-# rules' teal ring stays the edge.
+# rules' ring stays the edge, as a thin soft line of the side's colour with
+# no fill (`decal = "outline"`).
 [fx.crimson-font]
 role = "defensive"
 tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
 clip = "cast"
+decal = "outline"
 cast = { flash = ["cf-squeeze", "cf-flick"], flash_ms = 240 }
 ground_open = { emit = ["cf-cracks", "cf-open-a", "cf-open-b", "cf-open-c", "cf-up"], duration_ms = 700 }
 ground = { emit = ["cf-rim-a", "cf-rim-b", "cf-pool-a", "cf-pool-b", "cf-pool-c", "cf-seep", "cf-ripple", "cf-beads", "cf-gloss"], phases = [1.0, 1.0, 1.0] }
@@ -17841,11 +17861,13 @@ size = [0.18, 0.12]
 # chests; for the 8 s every bound body has torn threads of blood wound round
 # its chest and waist, a bone glint running along them, dripping slowly:
 # bound, not wounded. Health moved along the link runs as a torn pulse of
-# blood; at the end the threads fall as drops.
+# blood; at the end the threads fall as drops. No line is drawn between
+# the bound (`tether = "hidden"`): the threads round each body show the link.
 [fx.communion-of-blood]
 role = "defensive"
 tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
 clip = "cast"
+tether = "hidden"
 cast = { flash = ["cb-draw", "cb-draw-glint", "cb-knot", "cb-knot-back", "cb-heart", "cb-bind"], flash_ms = 400 }
 impact = { emit = ["cb-thread", "cb-thread-glint", "cb-in", "cb-land"], duration_ms = 900 }
 aura = { emit = ["cb-loop-chest", "cb-loop-chest-b", "cb-loop-waist", "cb-glint-chest", "cb-glint-waist", "cb-drip"] }
@@ -19515,13 +19537,15 @@ alpha = [0.8, 0.0]
 # Kinbond: the lasting bond to an ally. A bone-white needle point glints at
 # the fingertip and flies to the ally on an arc, stitching a torn crimson
 # thread behind it; a small knot of blood cinches tight at each end with a
-# white frame, the stitched thread frays away, and only the rules' own side-
-# coloured tether is left. Each time the bond moves health, a torn crimson
-# pulse runs along it to the unit that gains, a bead landing there.
+# white frame, the stitched thread frays away, and the bond is left as a
+# strand of blood between the two (`tether = "blood"`). Each time the bond
+# moves health, a torn crimson pulse runs along it to the unit that gains, a
+# bead landing there.
 [fx.kinbond]
 role = "utility"
 tint = { core = "ember-3", glow = "ember-1", accent = "obsidian-12" }
 clip = "cast"
+tether = "blood"
 cast = { flash = ["kb-point", "kb-bead"], flash_ms = 240 }
 projectile = { emit = ["kb-thread", "kb-thread-core", "kb-thread-glint", "kb-needle", "kb-beads"], speed = 24.0, max_flight_ms = 380, arc = 0.6 }
 impact = { emit = ["kb-tied", "kb-tied-core", "kb-tied-glint", "kb-knot-ally", "kb-knot-ally-back", "kb-knot-caster", "kb-glow-ally", "kb-glow-caster", "kb-cinch-ally", "kb-cinch-caster", "kb-knot-drops", "kb-knot-drops-caster"], duration_ms = 1000 }
@@ -22260,11 +22284,13 @@ alpha = [1.0, 0.8, 0.0]
 # for the zone. On each enemy rooted, one white frame and jagged spikes of
 # clot stab up round the ankles and hold for the 3 s, then crumble. When the
 # zone ends the crust cracks, breaks up and is gone. The ring stays the
-# rules' own.
+# rules' own: as ever through the warning, then a thin soft line of the
+# side's colour for the zone, never a fill (`decal = "outline"`).
 [fx.congealing-pool]
 role = "control"
 tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
 clip = "cast"
+decal = "outline"
 cast = { flash = ["cp-fist-crumbs", "cp-fist-clot", "cp-fist-pinch", "cp-wrung"], flash_ms = 240 }
 ground = { emit = ["cp-puddle", "cp-wet"], phases = [1.0, 1.3, 0.6] }
 ground_open = { emit = ["cp-set-white", "cp-set-crack", "cp-crust-base", "cp-crust", "cp-cracks", "cp-set-flecks"], duration_ms = 500 }

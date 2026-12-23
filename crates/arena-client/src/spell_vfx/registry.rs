@@ -593,6 +593,12 @@ pub(crate) struct Look {
     /// A look in the new form (ADR 0130): its moments' emitters and its
     /// three colours. `parts` then only times it.
     pub fx: Option<Box<Moments>>,
+    /// How the ground decal of an area the spell lays is drawn (a
+    /// new-form look's `decal`; the full ring and fill otherwise).
+    pub decal: fx_data::DecalStyle,
+    /// How a link the spell lays is drawn (a new-form look's `tether`; the
+    /// plain line otherwise).
+    pub tether: fx_data::TetherStyle,
 }
 
 /// A reloaded registry (the VFX lab), when there is one.
@@ -952,6 +958,8 @@ fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look 
                 [core, glow, accent],
             ))
         }),
+        decal: fx.map(|look| look.decal).unwrap_or_default(),
+        tether: fx.map(|look| look.tether).unwrap_or_default(),
         parts,
     }
 }
@@ -1312,6 +1320,9 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 ability.id, ability.cast_time_ms
             ));
         }
+    }
+    for (id, look) in &file.fx {
+        fx_data::check_marks(id, look, data, errors);
     }
 }
 

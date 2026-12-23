@@ -18,7 +18,10 @@ helpers P, S, M, R and I (particles, sprite, mesh, ribbon, light) and sets
         })])
 
 A part's first value is the moment its emitters play in (`cast.flash` for an
-instant cast's); `moments` gives a moment's other fields. The whole block
+instant cast's); `moments` gives a moment's other fields. `decal` and
+`tether` (optional) write the look's own keys of those names: how the rules'
+ground decal of its area (`decal='outline'`) and the line of a link it lays
+(`tether='hidden'` or `'blood'`) are drawn. The whole block
 `# >>> GROUP` ... `# <<< GROUP` is written again each time, and an old look
 of the same id, in either form, is taken out. The TOML is what ships: keep
 the source in your working folder, or go on editing the TOML by hand once
@@ -46,9 +49,9 @@ def helper(kind):
     return make
 
 
-def look(comment, role, tint, parts, clip=None, moments=None):
+def look(comment, role, tint, parts, clip=None, moments=None, decal=None, tether=None):
     return {'comment': comment, 'role': role, 'tint': tint, 'clip': clip,
-            'moments': moments or {}, 'parts': parts}
+            'moments': moments or {}, 'parts': parts, 'decal': decal, 'tether': tether}
 
 
 def value(x):
@@ -79,6 +82,9 @@ def write_look(name, made):
     text = comment(made['comment']) + f'[fx.{name}]\nrole = {value(made["role"])}\ntint = {value(tint)}\n'
     if made['clip']:
         text += f'clip = {value(made["clip"])}\n'
+    for key in ('decal', 'tether'):
+        if made.get(key):
+            text += f'{key} = {value(made[key])}\n'
     text += ''.join(f'{at} = {value(fields)}\n' for at, fields in moments.items())
     for _, said, emitters in made['parts']:
         text += '\n' + (comment(said) if said else '')

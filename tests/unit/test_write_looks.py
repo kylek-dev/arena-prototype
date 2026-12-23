@@ -46,6 +46,16 @@ class WriteLooks(unittest.TestCase):
                          {'kind': 'mesh', 'mesh': 'splinters', 'sprite': 'rough-glass'})
         self.assertTrue(data['emitters']['tw-cut']['pin'])
 
+    def test_a_look_may_say_how_its_decal_and_tether_are_drawn(self):
+        made = dict(self.looks['twin-cut'])
+        made['decal'], made['tether'] = 'outline', 'blood'
+        look = tomllib.loads(writer.merge(FILE, 'Blades', {'twin-cut': made}))['fx']['twin-cut']
+        self.assertEqual((look['decal'], look['tether']), ('outline', 'blood'))
+        plain = tomllib.loads(writer.merge(FILE, 'Blades', self.looks))['fx']['twin-cut']
+        self.assertNotIn('decal', plain)
+        self.assertNotIn('tether', plain)
+        self.assertEqual(writer.look('c', 'damage', ('a', 'b'), [], tether='hidden')['tether'], 'hidden')
+
     def test_a_particle_emitter_keeps_its_own_shape(self):
         made = writer.helper('particles')('spark', shape='sphere')
         self.assertEqual(made, {'kind': 'particles', 'sprite': 'spark', 'shape': 'sphere'})
