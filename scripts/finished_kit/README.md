@@ -332,16 +332,20 @@ which `hair_install.py` then replaces. Each is made from a bust in
      0.3 mm, and the hair goes along; `lifted` raises hair that would lie in
      her skull or on an ear it covers; `aside` keeps hanging hair 3 mm off neck,
      back and chest.
+   - `solid` (styles with `slits`: Dreads and Shag) first makes the bust one
+     closed surface, filling the slits and tunnels of generated locks up to that
+     width; the paint is then looked up by place on the bust as it was.
    - `standing` is the hair with a body of its own, 1 mm clear of her skin. It is
-     cut out along that line and its edge sunk 0.6 mm into the skin. What cannot
-     be seen from outside goes. Blender reduces it (`hair_low.py --reduce`),
-     unwraps it and bakes its normals (`--low`); a chart that lies over itself is
-     split (`uv_overlap.py`).
+     cut out along that line, the edge evened and sunk 0.6 mm into the skin. What
+     cannot be seen from outside goes. Blender reduces it (`hair_low.py --reduce`),
+     xatlas unwraps it and Blender bakes its normals (`--low`).
    - `scalp` paints the rest on her own scalp: a layer of the head's own
      triangles, 0.5 mm above them, with a picture of its own (grey, and how
-     much of it is hair) taken from the bust: hairline, baby hair, partings and
-     shaved sides. Both pictures come from the same paint, so the piece's edge
-     cannot be seen against it.
+     much of it is hair) taken from the bust: hairline, short fine hairs,
+     partings and shaved sides. Both pictures come from the same paint, so the
+     piece's edge cannot be seen against it. It paints only where hair grows
+     (`natural`, from the ponytail's bust, kept in `work/natural.npy`; delete
+     that when its code changes), so never on eyes, brows or ears.
    - A style's `band` finds leather, cords and pins by their paint. They become a
      primitive of their own, `Hair_<Style>_Band`, dark and never tinted.
 3. `hair_install.py [KIT.glb] [--out DIR] [--only Waves,LowBun]` replaces every

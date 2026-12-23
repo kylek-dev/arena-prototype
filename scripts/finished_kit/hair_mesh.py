@@ -69,6 +69,8 @@ class Head:
         """How far the skin (the skull behind an ear) is from the axis, at points of the plane."""
         d = np.stack([np.sin(uz[:, 0] / ROUND), -np.cos(uz[:, 0] / ROUND)], 1)
         out = np.full(len(uz), np.nan)
+        if not len(uz):
+            return out
         lo, hi = self._z.min(1), self._z.max(1)
         order = np.argsort(uz[:, 1])
         for idx in np.array_split(order, max(1, len(order) // 400)):

@@ -1,6 +1,6 @@
 """Close-up pictures of a kit's hairstyles, on the CPU, lit and tinted the way the game does it.
 
-blender -b --factory-startup -P hair_views.py -- KIT.glb OUT_DIR [--styles Hair_Bob,...] [--views ear_l,front,...]
+blender -b --factory-startup -P hair_views.py -- KIT.glb OUT_DIR [--styles Hair_Waves,...] [--views ear_l,front,...]
         [--tint 'blonde=#c9a86a,dark=#3a2a20'] [--size 480] [--samples 24] [--skin '#rrggbb'] [--muscle 0..1] [--face NAME] [--clip NAME:FRACTION,...] [--turn left,right,down,up] [--flat]
 
 Triangles that face away are not drawn, as in the game (a hole or a flipped piece shows). OUT_DIR/<style>_<tint>_<view>.png,

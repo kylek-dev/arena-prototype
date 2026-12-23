@@ -138,13 +138,12 @@ def grown(ok, F, n, rings):
     return ok
 
 
-def standing(head, b, clear=1.0, thick=6.0, cloth=.175, even=3, skin=lambda V: np.zeros(len(V), bool), held=None):
+def standing(head, b, clear=1.0, thick=6.0, cloth=.175, even=3, face=None, held=None):
     """Millimetres by which each corner of the bust is hair with a body of its own (negative: skin, clothes, or hair so close
-    to the scalp that it is painted). `skin(V)`: corners that never are hair, whatever they look like; `held`:
-    those of a band."""
+    to the scalp that it is painted). `face`: corners where no hair grows, only passes over; `held`: those of a band."""
     V, F, n = b.V, b.F, len(b.V)
     A = averaging(F, n)
-    d2, _, C = igl.point_mesh_squared_distance(V, *head.all[:2])
+    d2, at, C = igl.point_mesh_squared_distance(V, *head.all[:2])
     within = igl.fast_winding_number_for_meshes(*head.all[:2], V) > .5
     d = np.sqrt(d2) / MM * np.where(within, -1, 1)
     p = spread(A, b.hair, 4)
@@ -157,12 +156,19 @@ def standing(head, b, clear=1.0, thick=6.0, cloth=.175, even=3, skin=lambda V: n
         worn &= ~held
         p = np.where(held, 1, p)
     g = np.minimum(d - clear, (p - .5) * 6)
-    face = (V[:, 1] < -.03) & (np.abs(V[:, 0]) < .06) & (V[:, 2] < 1.72) & (V[:, 2] > 1.52)
-    off = (d > thick) & ~ear & ~worn & (~face | (p > .2) | (d > 2 * thick)) & ((V[:, 2] > 1.55) | (p > .3))
+    middle = (V[:, 1] < -.03) & (np.abs(V[:, 0]) < .06) & (V[:, 2] < 1.72) & (V[:, 2] > 1.52)
+    off = (d > thick) & ~ear & ~worn & (~middle | (p > .2) | (d > 2 * thick)) & ((V[:, 2] > 1.55) | (p > .3))
     g = np.where(off, np.maximum(g, 2), g)
     x = np.abs(V[:, 0])                                                       # her painted eyes and lashes are as dark as hair
     eyes = (x > .010) & (x < .056) & (V[:, 2] > 1.642) & (V[:, 2] < 1.684) & (V[:, 1] < -.03) & (d < 4.5)
-    g[worn | b.shaved | eyes | skin(V)] = -4
+    if face is not None:                                                      # her cheek in the shade of a lock that hangs before it
+        S, T = head.all[:2]
+        out = np.cross(S[T[at, 1]] - S[T[at, 0]], S[T[at, 2]] - S[T[at, 0]])
+        out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-20)
+        facing = (spread(A, normals(V, F), 4) * out).sum(1)
+        g[face & (d < 2.6) & (facing > .5)] = -4
+        g[face & (np.abs(V[:, 0]) > .034) & (d > .4) & (facing < -.2)] = 2    # the lock's own back, whatever its colour
+    g[worn | b.shaved | eyes] = -4
     # patches of skin colour inside the hair (the shade in a fold, light on an edge) are hair
     out = np.where((g[F] < 0).all(1))[0]
     lab = parts_of(F[out], n)
@@ -307,6 +313,9 @@ def solid(b, close, cell=.0008):
         move = ((V[F[f, 0]] - S) * face[f]).sum(1) / np.maximum((face[f] * N).sum(1), .35)
         ok &= np.abs(move) < 1.6 * cell
         S = S + N * (spread(A, move * ok, 3) / np.maximum(spread(A, ok.astype(float), 3), .5))[:, None]
+    lost = spread(A, 1 - ok.astype(float), 3)[:, None]                        # over cracks, where there was nothing to go back to
+    for _ in range(8):
+        S = S + (A @ S - S) * np.minimum(lost * 2, 1)
     b.first, b.CUV = (V, F, b.CUV), S[T].astype(np.float32)
     _, f, C = igl.point_mesh_squared_distance(S, V, F)
     i = F[f, np.linalg.norm(V[F[f]] - C[:, None], axis=2).argmin(1)]

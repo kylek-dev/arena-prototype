@@ -34,13 +34,11 @@ class Style:
     shaved = ()                                          # a spot on each shaved side
     close = 0                                            # mm: partings up to this wide are closed
     thick = 6.0
-    feather, contrast = 3.0, 1.25                        # mm of fine hairs past the hairline; how deep the paint's lights and darks go
+    feather, contrast = 2.6, 1.25                        # mm of fine hairs past the hairline; how deep the paint's lights and darks go
+    calm = 0                                             # how much of its neighbourhood's light the darkest texel keeps
     slits = 0                                            # mm: gaps between locks up to this wide are filled (hair_bust.solid)
     wisps, low = 12, 1.545                               # mm of thin strands painted past the hairline; where the paint ends below
     replaces = ()                                        # the styles of ADR 0182 whose wearers get this one
-
-    def skin(self, V):
-        return np.zeros(len(V), bool)
 
     def band(self, b):
         """Above 0 on what holds the hair and is not hair, by its paint."""
@@ -61,7 +59,7 @@ class SideShave(Style):
 
 class Dreads(Style):
     bust, label, tris = 'dreads', 'Dreadlocks', 12600
-    slits, feather, contrast = 1.0, 0, 1.0
+    slits, feather, contrast, calm = 1.0, 0, 1.0, .8
 
     def band(self, b):
         cord = np.array([(.097, 1.797), (.115, 1.76), (.128, 1.725), (.15, 1.718), (.172, 1.712)])
@@ -80,7 +78,7 @@ class Waves(Style):
 
 class Shag(Style):
     bust, label, tris = 'shag', 'Shag', 12600
-    slits, wisps, contrast = 1.6, 2, .8
+    slits, wisps, contrast, calm = 2.6, 2, .75, .92
     replaces = ('Pixie',)
 
 
@@ -97,7 +95,7 @@ class Mohawk(Style):
 
 class HighTail(Style):
     bust, label, tris = 'ponytail', 'High ponytail', 9500
-    slits, wisps = 1.2, 4
+    wisps = 4
     replaces = ('Ponytail',)
 
     def band(self, b):
@@ -119,11 +117,33 @@ class LowBun(Style):
 STYLES = {c.__name__: c for c in (Waves, SideShave, Dreads, Shag, Mohawk, HighTail, LowBun)}
 
 
+def evened(V, F, rounds=80, rings=6):
+    """The cut's edge without its small teeth and bites; the surface behind it goes along."""
+    from scipy import sparse
+    e = rims(F)
+    e = np.concatenate([e, e[:, ::-1]])
+    L = sparse.csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(V), len(V)))
+    r = np.unique(e)
+    L = sparse.diags(1 / np.maximum(np.asarray(L.sum(1)).ravel(), 1)) @ L
+    X = V.copy()
+    for _ in range(rounds):
+        X[r] += .5 * ((L @ X)[r] - X[r])
+    move, A = np.zeros_like(V), averaging(F, len(V))
+    move[r] = X[r] - V[r]
+    fixed = move[r].copy()
+    for _ in range(rings):
+        move = A @ move
+        move[r] = fixed
+    return V + move
+
+
 def body(head, b, st):
     """The hair that stands clear of her, its edge sunk into the skin. -> V, F, CUV and the band's value at each corner."""
     band = st.band(b)
     band = np.full(len(b.V), -9.) if band is None else band
-    g, d, p = standing(head, b, clear=CLEAR, thick=st.thick, skin=st.skin, held=band > -1.5)
+    grown = Around().of(ndimage.distance_transform_edt(~natural(head)) * Around(Style.scalp).px, Around().uv(b.V)[0])
+    face = (grown > 6) & (b.V[:, 1] < 0) & (b.V[:, 2] < 1.70) & (b.V[:, 2] > 1.52)
+    g, d, p = standing(head, b, clear=CLEAR, thick=st.thick, face=face, held=band > -1.5)
     V, F, CUV, d, band = cut(b.V, b.F, b.CUV, g, d, band)
     lab = parts_of(F, len(V))
     area = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2
@@ -134,13 +154,14 @@ def body(head, b, st):
     keep &= (most[lab] > 4.5) | (band[F].max(1) > 0)                         # her skin in the shade of a lock
     CUV = CUV[keep]
     V, F, d, band = compact(V, F[keep], d, band)
+    V = evened(V, F)
     rim = cKDTree(V[np.unique(rims(F))])
     near = smooth(rim.query(V, workers=-1)[0] / MM, 2, 5)
     low = np.where((d < 6) & (near < 1))[0]                                   # down into the skin over the last millimetres
     _, _, C, N = head.nearest(V[low], 'all')
     V[low] -= N * ((CLEAR + SUNK) * (1 - smooth(d[low], CLEAR, CLEAR + 3.5)) * (1 - near[low]) * MM)[:, None]
     V = aside(head, V)
-    ok = seen(V, F, head.all[:2], margin=5 if st.slits else 2)
+    ok = seen(V, F, head.all[:2], margin=12 if st.slits else 2)
     CUV = CUV[ok]
     V, F, d, band = compact(V, F[ok], d, band)
     return V, F, CUV, band
@@ -285,11 +306,11 @@ def scalp(head, b, st):
         u, v = (x + .5) / n - .5, (y + .5) / n - .5
         r, turn = np.hypot(u, v), np.arctan2(v, u)
         rng = np.random.default_rng(5)
-        hairs = ndimage.zoom(ndimage.gaussian_filter1d(rng.random((1500, 60)), .7, axis=0), (1, 4), order=1)
+        hairs = ndimage.zoom(ndimage.gaussian_filter1d(rng.random((2400, 60)), .6, axis=0), (1, 4), order=1)
         hairs = (hairs - hairs.mean()) / hairs.std()
-        long = ndimage.map_coordinates(hairs, [(turn / (2 * np.pi) + .5) * 1499, r * 1.6 * 239], order=1, mode='nearest')
+        long = ndimage.map_coordinates(hairs, [(turn / (2 * np.pi) + .5) * 2399, r * 1.6 * 239], order=1, mode='nearest')
         away, at = ndimage.distance_transform_edt(a < .5, return_indices=True)
-        soft = .9 * smooth(st.feather * np.clip(.55 + .4 * long, .1, 1.5) - away * mm, 0, 1.2) * (ear > 1.02) * (P[..., 2] > st.low)
+        soft = .8 * smooth(1 - away * mm / (st.feather * np.clip(.8 + .3 * long, .3, 1.5)), 0, 1.1) * (ear > 1.02) * (P[..., 2] > st.low)
         soft *= 1 - ndimage.gaussian_filter(crop, 1 / mm)
         lum = np.where(a < .5, lum[at[0], at[1]], lum)
         a = np.maximum(a, soft)
@@ -363,12 +384,19 @@ def build(name, to):
     V2, F2, UV = low['V'], low['F'], low['UV']
     assert len(V2) == len(LV) and (F2 == LF).all()
     img, m = paint(b, V2, F2, UV, (V, F, CUV), st.res)
+    if st.calm:                                                               # dashes and pits of dark paint, not whole shades
+        mean = lambda g: ndimage.gaussian_filter(np.where(m, g, 0), 3) / np.maximum(ndimage.gaussian_filter(m.astype(float), 3), 1e-3)
+        img = np.where(m, np.maximum(img, st.calm * mean(img)), img)
+        img = np.where(m, mean(img) + (img - mean(img)) * .75, img)
     tone = Tone(img[m], st.contrast)
     save = lambda g, path: Image.fromarray((np.clip(g, 0, 1) * 255 + .5).astype(np.uint8)).save(path)
     save(filled(tone(img), m)[..., None] * GREY / GREY[0], f'{to}/{name}.png')
     n = np.array(Image.open(w + '_normal.png').convert('RGB'))
     n[(np.linalg.norm(n / 127.5 - 1, axis=2) < .5) | (n[..., 2] < 90)] = 128, 128, 255     # where the bake met nothing
-    Image.fromarray(filled(n, m)).save(f'{to}/{name}_n.png')
+    n = filled(n, m)
+    if st.calm:
+        n = ndimage.gaussian_filter(n, (1.6, 1.6, 0))                         # the bust's pits, which light turns into specks
+    Image.fromarray(n).save(f'{to}/{name}_n.png')
     used, sf, suv, lum, a = scalp(head, b, st)
     grey = np.where(a > .01, tone(lum), GREY[0])
     a = np.round(a * 24) / 24                                                 # fewer steps, a third smaller

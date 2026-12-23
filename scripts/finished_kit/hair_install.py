@@ -37,7 +37,6 @@ def gltf(p):
 class Kit:
     def __init__(self, path):
         self.doc, self.bin = read_glb(path)
-        self.none = {}
 
     def view(self, data, target=None):
         self.bin += b'\0' * (-len(self.bin) % 4)
@@ -81,19 +80,17 @@ class Kit:
                     targets=[dict(POSITION=self.still(morphs[k])) for k in range(len(morphs))])
 
     def still(self, d):
-        """A morph target's moves, only those of the corners that move; one that moves nothing is kept once for a number of corners."""
+        """A morph target's moves, only those of the corners that move."""
         d = np.where(np.linalg.norm(d, axis=1, keepdims=True) < 1.5e-4, 0, d).astype('<f4')
         at = np.where(d.any(1))[0].astype('<u2')
         if len(at) > .8 * len(d):
             return self.array(d, 'VEC3', bounds=True)
-        if len(at):
-            self.doc['accessors'].append(dict(
-                componentType=5126, count=len(d), type='VEC3', min=d.min(0).tolist(), max=d.max(0).tolist(),
-                sparse=dict(count=len(at), indices=dict(bufferView=self.view(at.tobytes()), componentType=5123), values=dict(bufferView=self.view(d[at].tobytes())))))
-            return len(self.doc['accessors']) - 1
-        if len(d) not in self.none:
-            self.none[len(d)] = self.array(d, 'VEC3', bounds=True)
-        return self.none[len(d)]
+        if not len(at):                                                       # nothing moves: the format wants one corner named
+            at = np.zeros(1, '<u2')
+        self.doc['accessors'].append(dict(
+            componentType=5126, count=len(d), type='VEC3', min=d.min(0).tolist(), max=d.max(0).tolist(),
+            sparse=dict(count=len(at), indices=dict(bufferView=self.view(at.tobytes()), componentType=5123), values=dict(bufferView=self.view(d[at].tobytes())))))
+        return len(self.doc['accessors']) - 1
 
     def tidy(self):
         """Drops what nothing uses any more, keeping the order of the rest; the bytes kept are copied as they are."""

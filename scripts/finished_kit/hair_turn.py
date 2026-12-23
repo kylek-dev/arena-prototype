@@ -1,4 +1,4 @@
-"""Does her skin come through a hairstyle's edge when she moves her head? python hair_turn.py KIT.glb [Hair_Bun ...]
+"""Does her skin come through a hairstyle's edge when she moves her head? python hair_turn.py KIT.glb [Hair_LowBun ...]
 
 Turns the head 45 degrees each way and nods it 30 up and 30 down, a third of it in the neck, and all of the turn in the
 head alone. For the corners that lie within 3 mm of the skin at rest: how far their height above that spot of skin
