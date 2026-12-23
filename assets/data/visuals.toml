@@ -95,8 +95,10 @@
 #   regions    the body regions it lies on: head, neck, chest, abdomen,
 #              shoulders, upper_arms, forearms, hands, knees, calves, shins,
 #              feet, trunks; or arms, legs, torso, body (all but the head).
-#   pattern    "crust" (glossy plates, wet cracks; the default), "veins"
-#              (raised veins pulsing, the skin about them hardened) or
+#   pattern    "crust" (bevelled lacquered plates of set blood, pitted,
+#              rimmed and crazed, between dark cracks with a wet crimson
+#              thread in the open ones; the default), "veins" (raised
+#              glossy cords pulsing, the skin about them hardened) or
 #              "plain" (an even film: a tint of the body).
 #   color, deep, edge   its lit colour, its colour in the dark, its wet
 #              edge's glow: core, glow, accent, white or a swatch (glow,
@@ -23902,279 +23904,6 @@ edge = 0.8
 
 # <<< Bloodbinder heartseize
 
-# >>> Bloodbinder coagulant skin
-
-# Coagulant Skin: blood wells at the feet and crawls up the body, setting as
-# a near-metallic mask of hardened blood over all of it but the head, glossy
-# dark plates with wet crimson cracks and a slow heartbeat in them, for the
-# 8 s; then it cracks and flakes off.
-[fx.coagulant-skin]
-role = "defensive"
-tint = { core = "ember-3", glow = "ember-1", accent = "obsidian-12" }
-clip = "cast"
-cast = { flash = ["cs-pool", "cs-rise", "cs-crack-shin", "cs-crack-hip", "cs-crack-back", "cs-set-back", "cs-set-front", "cs-set-light", "cs-spit"], flash_ms = 700 }
-aura = { emit = ["cs-glint", "cs-drip"] }
-aura_end = { emit = ["cs-shed", "cs-shed-legs", "cs-shed-chips"], duration_ms = 1000 }
-skin = { regions = ["body"], pattern = "crust", color = "ember-2", deep = "ember-1", edge = "ember-3", cover = 0.92, opacity = 1.0, scale = 6.5, gloss = 0.95, glow = 1.0, pulse = [0.35, 0.8], spread_ms = 380, fade_ms = 1000, from = "feet" }
-
-# Gather: blood wells at the feet and is drawn up the body as the skin
-# crawls over it; white-hot cracks run up behind the front as it sets; a
-# near-white set at 0.23 s, a weak white light, scabs spat off.
-[emitters.cs-pool]
-kind = "sprite"
-sprite = "ember"
-blend = "alpha"
-align = "ground"
-at = "feet"
-offset = [0.0, 0.03, 0.0]
-life = [0.5, 0.5]
-size = [0.5, 1.3, 1.25]
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [1.6, 1.2]
-alpha = [1.0, 1.0, 0.0]
-dissolve = [0.0, 0.15, 1.0]
-edge = 0.6
-noise_scale = 1.4
-
-[emitters.cs-rise]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 0.05, 0.0]
-shape = "ring"
-radius = 0.45
-direction = "up"
-cone = 12.0
-burst = 44
-life = [0.18, 0.3]
-speed = [5.0, 7.5]
-drag = 3.0
-swirl = 0.6
-align = "velocity"
-stretch = 0.05
-size = [0.09, 0.11, 0.06]
-size_jitter = 0.5
-color = ["ember-2", "ember-1"]
-hot = "ember-3"
-brightness = [2.2, 1.6]
-alpha = [1.0, 1.0, 0.0]
-
-[emitters.cs-crack-shin]
-kind = "sprite"
-sprite = "crack"
-blend = "alpha"
-align = "upright"
-at = "feet"
-offset = [0.0, 0.35, -0.12]
-tilt = 8.0
-delay_ms = 70
-life = [0.18, 0.18]
-size = [0.35, 0.5]
-color = ["obsidian-1"]
-hot = "white"
-brightness = [4.0, 1.5]
-dissolve = [0.2, 0.9]
-
-[emitters.cs-crack-hip]
-kind = "sprite"
-sprite = "crack"
-blend = "alpha"
-align = "upright"
-at = "feet"
-offset = [0.0, 0.85, -0.12]
-tilt = -14.0
-delay_ms = 140
-life = [0.18, 0.18]
-size = [0.42, 0.6]
-color = ["obsidian-1"]
-hot = "white"
-brightness = [4.0, 1.5]
-dissolve = [0.2, 0.9]
-
-[emitters.cs-crack-back]
-kind = "sprite"
-sprite = "crack"
-blend = "alpha"
-align = "upright"
-at = "feet"
-offset = [0.0, 1.35, -0.12]
-tilt = 20.0
-delay_ms = 210
-life = [0.18, 0.18]
-size = [0.48999999999999994, 0.7]
-color = ["obsidian-1"]
-hot = "white"
-brightness = [4.0, 1.5]
-dissolve = [0.2, 0.9]
-
-[emitters.cs-set-back]
-kind = "sprite"
-sprite = "burst-streaks"
-at = "chest"
-offset = [0.0, 0.22, -0.2]
-delay_ms = 230
-life = [0.08, 0.08]
-size = [0.5, 1.0]
-color = ["white", "ember-2"]
-hot = "white"
-brightness = [3.0, 1.0]
-dissolve = [0.0, 0.6]
-cover = 0.6
-
-[emitters.cs-set-front]
-kind = "sprite"
-sprite = "burst-streaks"
-at = "chest"
-offset = [0.0, 0.18, 0.2]
-delay_ms = 230
-life = [0.08, 0.08]
-size = [0.45, 0.9]
-color = ["white", "ember-2"]
-hot = "white"
-brightness = [3.0, 1.0]
-dissolve = [0.0, 0.6]
-cover = 0.6
-
-[emitters.cs-set-light]
-kind = "light"
-at = "chest"
-offset = [0.0, 0.9, -1.0]
-delay_ms = 230
-life = [0.16, 0.16]
-size = [4.0]
-color = ["white"]
-brightness = [0.12, 0.0]
-
-[emitters.cs-spit]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-at = "chest"
-offset = [0.0, 0.0, 0.0]
-delay_ms = 230
-shape = "sphere"
-radius = 0.4
-direction = "out"
-burst = 22
-life = [0.35, 0.6]
-speed = [1.5, 3.2]
-gravity = 9.0
-spin = [-4.0, 4.0]
-size = [0.09, 0.07]
-size_jitter = 0.5
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [2.0, 1.4]
-alpha = [1.0, 1.0, 0.0]
-
-# The mask holds: glints run over the glossy crust, a scab drops now and
-# then.
-[emitters.cs-glint]
-kind = "particles"
-sprite = "spark"
-at = "chest"
-offset = [0.0, -0.2, 0.0]
-shape = "sphere"
-radius = 0.4
-rate = 5.0
-life = [0.12, 0.2]
-size = [0.0, 0.12, 0.0]
-color = ["white"]
-hot = "white"
-brightness = [3.0]
-cover = 0.4
-
-[emitters.cs-drip]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-at = "chest"
-offset = [0.0, 0.0, 0.0]
-shape = "ring"
-radius = 0.24
-direction = "down"
-rate = 3.0
-life = [0.4, 0.7]
-speed = [0.2, 0.6]
-gravity = 9.0
-spin = [-3.0, 3.0]
-size = [0.07, 0.05]
-size_jitter = 0.4
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [1.8]
-alpha = [1.0, 1.0, 0.0]
-
-# It cracks and flakes off the whole body: scabs and chips fall.
-[emitters.cs-shed]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-at = "chest"
-offset = [0.0, 0.1, 0.0]
-shape = "sphere"
-radius = 0.32
-direction = "out"
-cone = 60.0
-burst = 30
-life = [0.5, 0.9]
-speed = [0.4, 1.8]
-gravity = 9.0
-spin = [-4.0, 4.0]
-size = [0.11, 0.08]
-size_jitter = 0.5
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [2.0, 1.4]
-alpha = [1.0, 1.0, 0.0]
-
-[emitters.cs-shed-legs]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-at = "feet"
-offset = [0.0, 0.5, 0.0]
-shape = "sphere"
-radius = 0.25
-direction = "out"
-cone = 60.0
-burst = 20
-life = [0.35, 0.6]
-speed = [0.3, 1.2]
-gravity = 9.0
-spin = [-4.0, 4.0]
-size = [0.1, 0.07]
-size_jitter = 0.5
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [2.0, 1.4]
-alpha = [1.0, 1.0, 0.0]
-
-[emitters.cs-shed-chips]
-kind = "particles"
-sprite = "shard"
-blend = "alpha"
-at = "chest"
-offset = [0.0, 0.0, 0.0]
-shape = "sphere"
-radius = 0.4
-direction = "out"
-burst = 16
-life = [0.45, 0.8]
-speed = [0.6, 2.2]
-gravity = 10.0
-spin = [-5.0, 5.0]
-size = [0.14, 0.1]
-size_jitter = 0.5
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [2.6, 1.8]
-alpha = [1.0, 1.0, 0.0]
-
-# <<< Bloodbinder coagulant skin
-
 # >>> Bloodbinder wards and movement
 
 # Clotting Ward: blood hardened over a friend (or the Bloodbinder itself).
@@ -25946,3 +25675,550 @@ dissolve = [0.1, 0.25, 0.9]
 edge = 1.3
 
 # <<< Bloodbinder wards and movement
+
+# >>> Bloodbinder coagulant skin
+
+# Coagulant Skin: blood wells at the feet and climbs the limbs, setting as
+# forged armour of hardened blood over the arms and legs (shoulders to
+# fingertips, knees to toes): bevelled lacquered plates, garnet to near
+# black, with wet crimson deep in their cracks and a slow heartbeat, for the
+# 8 s; then it cracks and flakes off plate by plate.
+[fx.coagulant-skin]
+role = "defensive"
+tint = { core = "ember-3", glow = "ember-1", accent = "obsidian-12" }
+clip = "cast"
+cast = { flash = ["cs-pool", "cs-rise", "cs-crack-shin-l", "cs-crack-shin-r", "cs-crack-knee-l", "cs-crack-knee-r", "cs-crack-hand", "cs-set-hand", "cs-set-knee-l", "cs-set-knee-r", "cs-set-light", "cs-spit-hand", "cs-spit-l", "cs-spit-r"], flash_ms = 700 }
+aura = { emit = ["cs-glint-l", "cs-glint-r", "cs-glint-legs", "cs-drip-l", "cs-drip-r"] }
+aura_end = { emit = ["cs-shed-l", "cs-shed-r", "cs-shed-arm-l", "cs-shed-arm-r", "cs-shed-legs-l", "cs-shed-legs-r", "cs-chips-l", "cs-chips-r", "cs-chips-legs"], duration_ms = 1000 }
+skin = { regions = ["arms", "legs"], pattern = "crust", color = "ember-2", deep = "obsidian-1", edge = "ember-3", cover = 1.0, opacity = 1.0, scale = 8.0, gloss = 0.9, glow = 1.2, pulse = [0.35, 0.8], spread_ms = 450, fade_ms = 1000, from = "feet" }
+
+# Gather: blood wells at the feet and is drawn up the legs and arms as the
+# armour crawls over them; white-hot cracks run up the legs and flash at the
+# casting hand as it sets; a near-white set at the hand and both knees at
+# 0.25 s, a weak white light, scabs spat off them.
+[emitters.cs-pool]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0.0, 0.03, 0.0]
+life = [0.5, 0.5]
+size = [0.5, 1.3, 1.25]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.6, 1.2]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.0, 0.15, 1.0]
+edge = 0.6
+noise_scale = 1.4
+
+[emitters.cs-rise]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.05, 0.0]
+shape = "ring"
+radius = 0.3
+direction = "up"
+cone = 10.0
+burst = 36
+life = [0.14, 0.24]
+speed = [3.5, 5.5]
+drag = 3.0
+swirl = 0.4
+align = "velocity"
+stretch = 0.05
+size = [0.08, 0.1, 0.05]
+size_jitter = 0.5
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [2.2, 1.6]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.cs-crack-shin-l]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+align = "upright"
+at = "feet"
+offset = [-0.12, 0.28, -0.07]
+tilt = 8.0
+delay_ms = 60
+life = [0.16, 0.16]
+size = [0.192, 0.32]
+color = ["obsidian-1"]
+hot = "white"
+brightness = [4.0, 1.5]
+dissolve = [0.2, 0.9]
+
+[emitters.cs-crack-shin-r]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+align = "upright"
+at = "feet"
+offset = [0.13, 0.3, -0.07]
+tilt = -10.0
+delay_ms = 80
+life = [0.16, 0.16]
+size = [0.18, 0.3]
+color = ["obsidian-1"]
+hot = "white"
+brightness = [4.0, 1.5]
+dissolve = [0.2, 0.9]
+
+[emitters.cs-crack-knee-l]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+align = "upright"
+at = "feet"
+offset = [-0.12, 0.5, -0.05]
+tilt = -12.0
+delay_ms = 130
+life = [0.16, 0.16]
+size = [0.156, 0.26]
+color = ["obsidian-1"]
+hot = "white"
+brightness = [4.0, 1.5]
+dissolve = [0.2, 0.9]
+
+[emitters.cs-crack-knee-r]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+align = "upright"
+at = "feet"
+offset = [0.12, 0.52, -0.05]
+tilt = 14.0
+delay_ms = 150
+life = [0.16, 0.16]
+size = [0.156, 0.26]
+color = ["obsidian-1"]
+hot = "white"
+brightness = [4.0, 1.5]
+dissolve = [0.2, 0.9]
+
+[emitters.cs-crack-hand]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+align = "upright"
+at = "hand"
+offset = [0.0, 0.0, -0.05]
+tilt = -20.0
+delay_ms = 190
+life = [0.16, 0.16]
+size = [0.16, 0.26]
+color = ["obsidian-1"]
+hot = "white"
+brightness = [4.0, 1.5]
+dissolve = [0.2, 0.9]
+
+[emitters.cs-set-hand]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "hand"
+offset = [0.0, 0.0, -0.04]
+delay_ms = 250
+life = [0.08, 0.08]
+size = [0.22, 0.42]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.cs-set-knee-l]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "feet"
+offset = [-0.12, 0.5, -0.06]
+delay_ms = 250
+life = [0.08, 0.08]
+size = [0.21, 0.42]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.cs-set-knee-r]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "feet"
+offset = [0.12, 0.52, -0.06]
+delay_ms = 250
+life = [0.08, 0.08]
+size = [0.2, 0.4]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.cs-set-light]
+kind = "light"
+at = "chest"
+offset = [0.0, 0.9, -1.0]
+delay_ms = 250
+life = [0.16, 0.16]
+size = [4.0]
+color = ["white"]
+brightness = [0.12, 0.0]
+
+[emitters.cs-spit-hand]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.0, 0.0]
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+delay_ms = 250
+shape = "sphere"
+radius = 0.1
+direction = "out"
+burst = 8
+life = [0.35, 0.6]
+speed = [1.2, 2.8]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.08, 0.06]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-spit-l]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [-0.12, 0.5, 0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+delay_ms = 250
+shape = "sphere"
+radius = 0.1
+direction = "out"
+burst = 6
+life = [0.35, 0.6]
+speed = [1.2, 2.8]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.08, 0.06]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-spit-r]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [0.12, 0.52, 0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+delay_ms = 250
+shape = "sphere"
+radius = 0.1
+direction = "out"
+burst = 6
+life = [0.35, 0.6]
+speed = [1.2, 2.8]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.08, 0.06]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+# The armour holds: glints run over the plates of the arms and legs, a drop
+# falls from the fingertips now and then.
+[emitters.cs-glint-l]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+offset = [-0.29, 1.02, -0.01]
+shape = "sphere"
+radius = 0.09
+rate = 1.3
+life = [0.12, 0.2]
+size = [0.0, 0.1, 0.0]
+color = ["white"]
+hot = "white"
+brightness = [2.6]
+cover = 0.4
+
+[emitters.cs-glint-r]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+offset = [0.27, 1.25, -0.02]
+shape = "sphere"
+radius = 0.09
+rate = 1.3
+life = [0.12, 0.2]
+size = [0.0, 0.1, 0.0]
+color = ["white"]
+hot = "white"
+brightness = [2.6]
+cover = 0.4
+
+[emitters.cs-glint-legs]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+offset = [-0.12, 0.28, 0.0]
+shape = "sphere"
+radius = 0.09
+rate = 1.0
+life = [0.12, 0.2]
+size = [0.0, 0.1, 0.0]
+color = ["white"]
+hot = "white"
+brightness = [2.6]
+cover = 0.4
+
+[emitters.cs-drip-l]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [-0.3, 0.86, 0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.04
+direction = "down"
+rate = 1.2
+life = [0.4, 0.7]
+speed = [0.2, 0.6]
+gravity = 9.0
+spin = [-3.0, 3.0]
+size = [0.06, 0.045]
+size_jitter = 0.4
+brightness = [1.8]
+
+[emitters.cs-drip-r]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [0.31, 0.85, 0.03]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.04
+direction = "down"
+rate = 1.0
+life = [0.4, 0.7]
+speed = [0.2, 0.6]
+gravity = 9.0
+spin = [-3.0, 3.0]
+size = [0.06, 0.045]
+size_jitter = 0.4
+brightness = [1.8]
+
+# It cracks and flakes off the arms and legs plate by plate: scabs and chips
+# fall from each limb.
+[emitters.cs-shed-l]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [-0.29, 1.02, -0.01]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 60.0
+burst = 9
+life = [0.45, 0.85]
+speed = [0.3, 1.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-shed-r]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [0.3, 1.04, 0.0]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 60.0
+burst = 9
+life = [0.45, 0.85]
+speed = [0.3, 1.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-shed-arm-l]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [-0.26, 1.27, -0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 60.0
+burst = 6
+life = [0.45, 0.85]
+speed = [0.3, 1.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-shed-arm-r]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [0.27, 1.25, -0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 60.0
+burst = 6
+life = [0.45, 0.85]
+speed = [0.3, 1.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-shed-legs-l]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [-0.12, 0.5, 0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 60.0
+burst = 9
+life = [0.45, 0.85]
+speed = [0.3, 1.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-shed-legs-r]
+kind = "particles"
+sprite = "fleck"
+at = "feet"
+offset = [0.13, 0.3, 0.0]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 60.0
+burst = 9
+life = [0.45, 0.85]
+speed = [0.3, 1.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+brightness = [2.0, 1.4]
+
+[emitters.cs-chips-l]
+kind = "particles"
+sprite = "shard"
+at = "feet"
+offset = [-0.29, 1.02, -0.01]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.1
+direction = "out"
+burst = 5
+life = [0.45, 0.8]
+speed = [0.5, 1.9]
+gravity = 10.0
+spin = [-5.0, 5.0]
+size = [0.13, 0.09]
+size_jitter = 0.5
+brightness = [2.6, 1.8]
+
+[emitters.cs-chips-r]
+kind = "particles"
+sprite = "shard"
+at = "feet"
+offset = [0.27, 1.25, -0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.1
+direction = "out"
+burst = 5
+life = [0.45, 0.8]
+speed = [0.5, 1.9]
+gravity = 10.0
+spin = [-5.0, 5.0]
+size = [0.13, 0.09]
+size_jitter = 0.5
+brightness = [2.6, 1.8]
+
+[emitters.cs-chips-legs]
+kind = "particles"
+sprite = "shard"
+at = "feet"
+offset = [0.12, 0.52, 0.02]
+blend = "alpha"
+color = ["ember-1"]
+hot = "ember-3"
+alpha = [1.0, 1.0, 0.0]
+shape = "sphere"
+radius = 0.1
+direction = "out"
+burst = 5
+life = [0.45, 0.8]
+speed = [0.5, 1.9]
+gravity = 10.0
+spin = [-5.0, 5.0]
+size = [0.13, 0.09]
+size_jitter = 0.5
+brightness = [2.6, 1.8]
+
+# <<< Bloodbinder coagulant skin

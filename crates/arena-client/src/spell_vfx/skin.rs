@@ -1,6 +1,7 @@
 //! Skins (ADR 0171): what an aura's look draws on its bearer's own body,
-//! hardened blood set over the arms and chest (Blood Tithe), a dark shell
-//! over the whole body (Coagulant Skin), a pale tint. Data: a look's
+//! hardened blood set over the arms and chest (Blood Tithe), forged
+//! hardened-blood armour on the arms and legs (Coagulant Skin), a pale
+//! tint. Data: a look's
 //! `skin` (`fx_data::SkinFile`).
 //!
 //! The body itself is never touched, as with the shadows (`shade.rs`):
@@ -541,7 +542,12 @@ mod tests {
         assert_eq!(tithe.regions & head, 0, "the face stays clear");
         let coagulant = skin("coagulant_skin");
         assert_eq!(coagulant.regions & head, 0, "the face stays clear");
-        assert!(coagulant.regions.count_ones() > tithe.regions.count_ones());
+        // The armour lies on the skin a player sees: the shirt covers the
+        // torso.
+        let limbs = region_bits("arms").unwrap() | region_bits("legs").unwrap();
+        assert_eq!(coagulant.regions, limbs, "arms and legs only");
+        let torso = region_bits("torso").unwrap() | region_bits("trunks").unwrap();
+        assert_eq!(coagulant.regions & torso, 0, "nothing on the torso");
         assert!(coagulant.cover >= tithe.cover, "a shell, not markings");
         for skin in [tithe, coagulant] {
             assert!(skin.spread > 0.0 && skin.fade > 0.0);
@@ -599,14 +605,17 @@ mod tests {
         let parts = body(&mut app, 0);
         app.update();
         let mut query = app.world_mut().query_filtered::<&ChildOf, With<SkinTwin>>();
-        let on_chest = query
-            .iter(app.world())
-            .filter(|parent| parent.parent() == parts["Body_Chest"])
-            .count();
-        assert_eq!(on_chest, 2, "one twin a skin");
+        let mut on = |app: &App, part: &str| {
+            query
+                .iter(app.world())
+                .filter(|parent| parent.parent() == parts[part])
+                .count()
+        };
+        assert_eq!(on(&app, "Body_UpperArms"), 2, "one twin a skin");
+        assert_eq!(on(&app, "Body_Chest"), 1, "the armour leaves the chest");
         assert!(
             twin_of(&mut app, parts["Body_Shins"]).is_some(),
-            "the shell reaches the legs"
+            "the armour reaches the legs"
         );
 
         app.world_mut().resource_mut::<Practice>().hidden = vec![true, false];
