@@ -150,12 +150,52 @@
     "nodes": []
    },
    {
+    "id": "Hair_Waves",
+    "label": "Long waves",
+    "nodes": [
+     "Hair_Waves"
+    ],
+    "replaces": [
+     "Hair_LongLoose"
+    ]
+   },
+   {
+    "id": "Hair_SideShave",
+    "label": "Side shave",
+    "nodes": [
+     "Hair_SideShave"
+    ],
+    "replaces": [
+     "Hair_Bob"
+    ]
+   },
+   {
     "id": "Hair_Dreads",
     "label": "Dreadlocks",
     "nodes": [
      "Hair_Dreads"
     ],
     "replaces": []
+   },
+   {
+    "id": "Hair_Shag",
+    "label": "Shag",
+    "nodes": [
+     "Hair_Shag"
+    ],
+    "replaces": [
+     "Hair_Pixie"
+    ]
+   },
+   {
+    "id": "Hair_Mohawk",
+    "label": "Braided mohawk",
+    "nodes": [
+     "Hair_Mohawk"
+    ],
+    "replaces": [
+     "Hair_Braid"
+    ]
    },
    {
     "id": "Hair_HighTail",
@@ -176,46 +216,6 @@
     "replaces": [
      "Hair_Bun",
      "Hair_Crown"
-    ]
-   },
-   {
-    "id": "Hair_Mohawk",
-    "label": "Braided mohawk",
-    "nodes": [
-     "Hair_Mohawk"
-    ],
-    "replaces": [
-     "Hair_Braid"
-    ]
-   },
-   {
-    "id": "Hair_Shag",
-    "label": "Shag",
-    "nodes": [
-     "Hair_Shag"
-    ],
-    "replaces": [
-     "Hair_Pixie"
-    ]
-   },
-   {
-    "id": "Hair_SideShave",
-    "label": "Side shave",
-    "nodes": [
-     "Hair_SideShave"
-    ],
-    "replaces": [
-     "Hair_Bob"
-    ]
-   },
-   {
-    "id": "Hair_Waves",
-    "label": "Long waves",
-    "nodes": [
-     "Hair_Waves"
-    ],
-    "replaces": [
-     "Hair_LongLoose"
     ]
    }
   ],
@@ -249,10 +249,34 @@
   "Eyelid": {
    "tint": "skin"
   },
+  "Hair_Waves": {
+   "tint": "hair"
+  },
+  "Hair_Waves_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_SideShave": {
+   "tint": "hair"
+  },
+  "Hair_SideShave_Scalp": {
+   "tint": "hair"
+  },
   "Hair_Dreads": {
    "tint": "hair"
   },
   "Hair_Dreads_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_Shag": {
+   "tint": "hair"
+  },
+  "Hair_Shag_Scalp": {
+   "tint": "hair"
+  },
+  "Hair_Mohawk": {
+   "tint": "hair"
+  },
+  "Hair_Mohawk_Scalp": {
    "tint": "hair"
   },
   "Hair_HighTail": {
@@ -266,30 +290,6 @@
   },
   "Hair_LowBun_Scalp": {
    "tint": "hair"
-  },
-  "Hair_Mohawk": {
-   "tint": "hair"
-  },
-  "Hair_Mohawk_Scalp": {
-   "tint": "hair"
-  },
-  "Hair_Shag": {
-   "tint": "hair"
-  },
-  "Hair_Shag_Scalp": {
-   "tint": "hair"
-  },
-  "Hair_SideShave": {
-   "tint": "hair"
-  },
-  "Hair_SideShave_Scalp": {
-   "tint": "hair"
-  },
-  "Hair_Waves": {
-   "tint": "hair"
-  },
-  "Hair_Waves_Scalp": {
-   "tint": "hair"
   }
  },
  "morph": null,
@@ -302,13 +302,13 @@
   "Brows_Natural",
   "Brows_Bold",
   "Brows_Fine",
+  "Hair_Waves",
+  "Hair_SideShave",
   "Hair_Dreads",
+  "Hair_Shag",
+  "Hair_Mohawk",
   "Hair_HighTail",
   "Hair_LowBun",
-  "Hair_Mohawk",
-  "Hair_Shag",
-  "Hair_SideShave",
-  "Hair_Waves",
   "Eyes",
   "Eyelids"
  ],
@@ -451,13 +451,13 @@
   "Brows_Fine": 408,
   "Eyes": 560,
   "Eyelids": 768,
-  "Hair_Dreads": 13489,
-  "Hair_HighTail": 10648,
-  "Hair_LowBun": 10656,
-  "Hair_Mohawk": 11447,
-  "Hair_Shag": 13418,
-  "Hair_SideShave": 9803,
-  "Hair_Waves": 12449
+  "Hair_Waves": 12446,
+  "Hair_SideShave": 9802,
+  "Hair_Dreads": 13482,
+  "Hair_Shag": 13417,
+  "Hair_Mohawk": 11446,
+  "Hair_HighTail": 10639,
+  "Hair_LowBun": 10654
  },
  "build": {
   "label": "Muscle",
@@ -472,13 +472,13 @@
    "Body_Calves": 0,
    "Body_Shins": 0,
    "Trunks": 0,
-   "Hair_Dreads": 6,
-   "Hair_HighTail": 6,
-   "Hair_LowBun": 6,
-   "Hair_Mohawk": 6,
-   "Hair_Shag": 6,
+   "Hair_Waves": 6,
    "Hair_SideShave": 6,
-   "Hair_Waves": 6
+   "Hair_Dreads": 6,
+   "Hair_Shag": 6,
+   "Hair_Mohawk": 6,
+   "Hair_HighTail": 6,
+   "Hair_LowBun": 6
   }
  },
  "faceTargets": {
@@ -530,7 +530,39 @@
    6,
    7
   ],
+  "Hair_Waves": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_SideShave": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
   "Hair_Dreads": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Shag": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "Hair_Mohawk": [
    0,
    1,
    2,
@@ -547,38 +579,6 @@
    5
   ],
   "Hair_LowBun": [
-   0,
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
-  "Hair_Mohawk": [
-   0,
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
-  "Hair_Shag": [
-   0,
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
-  "Hair_SideShave": [
-   0,
-   1,
-   2,
-   3,
-   4,
-   5
-  ],
-  "Hair_Waves": [
    0,
    1,
    2,
