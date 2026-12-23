@@ -573,10 +573,10 @@ mod tests {
         assert!(town.all_reachable(spawn_point(0), &points));
         // Blocks stand where bodies walk, each wholly inside the town.
         // Every block has a top (ADR 0141); furniture below a jump's apex
-        // (1.32 m) can be stood on, and its top is the ground over it.
+        // (1.56 m) can be stood on, and its top is the ground over it.
         let apex =
             crate::arena::JUMP_SPEED * (crate::arena::JUMP_SPEED / crate::arena::GRAVITY + 1) / 2;
-        assert_eq!(apex, 1_320);
+        assert_eq!(apex, 1_560);
         let low: Vec<_> = town
             .blocks
             .iter()

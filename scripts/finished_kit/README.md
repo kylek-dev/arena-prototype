@@ -94,7 +94,12 @@ stages. To change one thing, re-run its stage and every later stage.
 | Hips without a step in the shorts (on an installed kit) | `hips.py human-female` | `assets/characters/kits/*/*.glb` |
 | Shoulders that keep their shape (on an installed kit, last) | `shoulders.py human-female` | `assets/characters/kits/*/*.glb` |
 | A face that moves (on an installed kit) | `face.py human-female` | `assets/characters/kits/*/*.glb`, `kit.json` |
+| Scraps under the braid (on an installed kit) | `braid.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
+| Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| The jump with a weapon in hand (on an installed kit) | `jump.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Runs with a dagger in each hand and the other jumps, after `weapon_hold.py`, `side_run.py`, `backpedal.py` and the stances | `dagger_run.py` | `assets/animations/runs/*.glb` |
 
 ### After a kit is installed
 

@@ -782,3 +782,24 @@ fn an_ability_puts_on_another_abilitys_aura_and_never_a_second() {
     assert!(sear(&arena).is_empty());
     assert!(held(&arena, 1, "test_wound", 0).is_none());
 }
+
+/// Fear drives its bearer at its full pace, even on the first tick, when it
+/// still looks at whom it flees from (ADR 0174).
+#[test]
+fn a_feared_fighter_does_not_back_away_slowly() {
+    let mut arena = fixture_match(Class::Test, 1);
+    land(&mut arena, 0, "dread", 1);
+    let (from, at) = (arena.fighters[0].position, arena.fighters[1].position);
+    arena.fighters[1].facing = crate::arena::binary_atan2(
+        i64::from(at.x) - i64::from(from.x),
+        i64::from(at.z) - i64::from(from.z),
+    );
+    assert!(faces(&arena.fighters[1], from), "it looks at its fearer");
+    let pace = i64::from(MOVE_PER_TICK) * i64::from(arena.fighters[1].speed_percent()) / 100;
+    arena.step(&[]);
+    let went = at
+        .distance_squared(arena.fighters[1].position)
+        .unsigned_abs()
+        .isqrt() as i64;
+    assert!((went - pace).abs() <= 2, "{went} of {pace}");
+}

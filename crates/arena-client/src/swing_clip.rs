@@ -402,6 +402,22 @@ impl Layer {
         self.0.clear();
     }
 
+    /// Whether `node` is one of them.
+    pub fn has(&self, node: AnimationNodeIndex) -> bool {
+        self.0.iter().any(|(active, ..)| *active == node)
+    }
+
+    /// How much of the upper body they have.
+    pub fn share(&self) -> f32 {
+        let together: f32 = self.0.iter().map(|(_, share, _)| share).sum();
+        together.min(1.0)
+    }
+
+    #[cfg(test)]
+    pub fn with_share(node: AnimationNodeIndex, share: f32) -> Self {
+        Self(vec![(node, share, 1.0)])
+    }
+
     /// Blends toward `wanted` over `dt`, or hands the upper body back;
     /// `held` stops it with the rest of the body.
     pub fn drive(

@@ -636,7 +636,10 @@ pub const PROTOCOL_VERSION: u16 = 57;
 /// 69: the hub's fountain, planters, flower boxes, hedges and hay stand as
 ///     high as they look and can be jumped onto; a body that dropped past
 ///     an edge can always step away from it (ADR 0169).
-pub const RULES_VERSION: u32 = 69;
+/// 70: walking backwards is half as fast (ADR 0174).
+/// 71: a jump rises 1.56 m (was 1.32 m) and lasts two ticks longer
+///     (ADR 0175).
+pub const RULES_VERSION: u32 = 71;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

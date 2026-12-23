@@ -100,13 +100,17 @@ WEAPON_CLIPS = ('Dagger_Slash_Right', 'Dagger_Slash_Right_Upper')
 PAIRS = ROOT.parent / 'animations/pairs'
 PAIR_CLIPS = tuple(f'Dagger_{name}{part}' for name in ('Pair_Right', 'Pair_Left', 'Slash_Left')
                    for part in ('', '_Upper'))
+# The gaits with a dagger in each hand, jumps with them and with empty hands (ADRs 0172 to 0175, scripts/finished_kit/dagger_run.py): before the stances as well.
+RUNS = ROOT.parent / 'animations/runs'
+RUN_CLIPS = ('Dagger_Run_Forward', 'Dagger_Run_Backward', 'Dagger_Run_Left', 'Dagger_Run_Right',
+             'Dagger_Jump_Start', 'Dagger_Jump_Land', 'Rest_Jump_Start', 'Rest_Jump_Land')
 # How a fighter with two daggers stands and the moves between (ADR 0143, scripts/blender/stance_clips.py), last.
 STANCES = ROOT.parent / 'animations/stances'
 STANCE_CLIPS = ('Dagger_Away', 'Dagger_Out', 'Dagger_Ready', 'Dagger_To_Ready', 'Dagger_To_Out', 'Dagger_Draw',
                 'Dagger_Draw_Ready', 'Dagger_Stow', 'Dagger_Draw_Upper', 'Dagger_Draw_Ready_Upper',
                 'Dagger_Stow_Upper')
 LIBRARIES = ((CASTING, CASTING_CLIPS), (WEAPONS, WEAPON_CLIPS))
-OPTIONAL_LIBRARIES = ((PAIRS, PAIR_CLIPS), (STANCES, STANCE_CLIPS))
+OPTIONAL_LIBRARIES = ((PAIRS, PAIR_CLIPS), (RUNS, RUN_CLIPS), (STANCES, STANCE_CLIPS))
 OUTFIT_SETS = (('Ranger', 'Ranger'), ('Peasant', 'Peasant'))
 
 
@@ -733,8 +737,8 @@ def prebuilt(out, source=PREBUILT, libraries=LIBRARIES, optional=OPTIONAL_LIBRAR
         if not glb.is_file():
             raise ValueError(f'{manifest}: {glb.name} is missing')
         # A kit made from another (the undead from the human, scripts/undead) shares its skeleton and so its
-        # clip libraries: `clips` names the kit whose libraries it takes. The optional ones (weapon moves,
-        # stances, both hands) were made for one kit's own skeleton, so only that kit takes them.
+        # clip libraries: `clips` names the kit whose libraries it takes. The optional ones (both hands, runs,
+        # stances) were made for one kit's own skeleton, so only that kit takes them.
         donor = entry.pop('clips', identifier)
         own = [library for library in optional if (library[0] / glb.name).is_file()]
         if own and len(own) < len(optional):                 # the game finds clips by place

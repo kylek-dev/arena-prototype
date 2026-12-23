@@ -145,6 +145,14 @@ pub struct CombatRules {
     /// 1 to 180. Default 180, its front half.
     #[serde(default = "front_half")]
     pub melee_arc_degrees: u32,
+    /// How fast a fighter walks backwards, in percent of the speed it would
+    /// have (ADR 0174), 1 to 100. Default 100, no slower.
+    #[serde(default = "unslowed")]
+    pub backward_percent: u32,
+    /// The arc behind a fighter in which a step counts as backwards, 1 to
+    /// 180. Default 126.
+    #[serde(default = "backward_arc")]
+    pub backward_arc_degrees: u32,
     /// Longest cast buffer (ADR 0058).
     pub cast_buffer_ms: u32,
     pub haste: HasteRules,
@@ -3259,6 +3267,16 @@ fn front_half() -> u32 {
     180
 }
 
+/// The default `backward_percent`: as fast as ahead.
+fn unslowed() -> u32 {
+    100
+}
+
+/// The default `backward_arc_degrees`: the back diagonals, not the sides.
+fn backward_arc() -> u32 {
+    126
+}
+
 /// What `range_mm = "melee"` reads as until the loader puts the rules'
 /// `melee_reach_mm` in its place ([`resolve_melee`]).
 pub const MELEE_RANGE: u32 = u32::MAX;
@@ -3758,6 +3776,12 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
         "melee_arc_degrees",
         errors,
     );
+    for (field, value, most) in [
+        ("backward_percent", rules.backward_percent, 100),
+        ("backward_arc_degrees", rules.backward_arc_degrees, 180),
+    ] {
+        check_range(value, 1, most, path, field, errors);
+    }
     check_time(rules.cast_buffer_ms, false, path, "cast_buffer_ms", errors);
     check_range(
         rules.haste.step_percent,

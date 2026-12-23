@@ -1,15 +1,16 @@
 //! Authored character clips driven by presentation samples; never writes rules.
-use std::time::Duration;
+use std::{f32::consts::FRAC_PI_2, time::Duration};
 
 use arena_sim::arena::{Combatant, GRAVITY, JUMP_SPEED};
 use bevy::prelude::*;
 
 use crate::{
-    held_weapon,
+    held_weapon, leap,
     spell_clips::{self, Performance},
     spell_vfx::registry::{ClipName, Registry},
-    stances::{Body, Stance, Standing},
+    stances::{self, Body, Posture, Stance, Standing},
     swing_clip::{self, SwingClip, Swinging},
+    waist::Bearing,
 };
 
 /// Indices are fixed by scripts/prepare_character.py, not source export order.
@@ -45,6 +46,16 @@ pub(crate) enum Clip {
     PairLeftUpper,
     SlashLeft,
     SlashLeftUpper,
+    // The gaits with a dagger in each hand, blades kept steady (ADR 0172).
+    DaggerRunForward,
+    DaggerRunBackward,
+    DaggerRunLeft,
+    DaggerRunRight,
+    // The jump with a dagger in each hand and with empty ones (ADR 0175).
+    DaggerJumpStart,
+    DaggerJumpLand,
+    RestJumpStart,
+    RestJumpLand,
     // How a fighter with a dagger in each hand stands and the moves between
     // (`stances`), those that go over a gait again from the waist up.
     DaggerAway,
@@ -65,12 +76,12 @@ impl Clip {
     /// What every kit carries; the spell performances and weapon moves
     /// follow.
     pub const KIT_COUNT: usize = 10;
-    /// With the spell performances and weapon moves; the pair and the
-    /// stances follow.
+    /// With the spell performances and weapon moves; the pair, the gaits
+    /// with weapons and the stances follow.
     pub const PERFORM_COUNT: usize = 18;
     /// Where the stances begin.
     pub const STANCES: usize = Self::DaggerAway as usize;
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 43] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -95,6 +106,14 @@ impl Clip {
         Self::PairLeftUpper,
         Self::SlashLeft,
         Self::SlashLeftUpper,
+        Self::DaggerRunForward,
+        Self::DaggerRunBackward,
+        Self::DaggerRunLeft,
+        Self::DaggerRunRight,
+        Self::DaggerJumpStart,
+        Self::DaggerJumpLand,
+        Self::RestJumpStart,
+        Self::RestJumpLand,
         Self::DaggerAway,
         Self::DaggerOut,
         Self::DaggerReady,
@@ -116,6 +135,10 @@ impl Clip {
                 | Self::Backward
                 | Self::Left
                 | Self::Right
+                | Self::DaggerRunForward
+                | Self::DaggerRunBackward
+                | Self::DaggerRunLeft
+                | Self::DaggerRunRight
                 | Self::DaggerAway
                 | Self::DaggerOut
                 | Self::DaggerReady
@@ -150,7 +173,7 @@ pub struct Timing {
     /// Older local characters have one combined jump clip, not separate edges.
     pub jump_edges: Option<JumpEdges>,
     /// Shared length of locomotion loops whose footfalls are frame-aligned
-    /// (Backward is the reversed Forward). Switching between them keeps the
+    /// (Backward's in reverse). Switching between them keeps the
     /// step phase instead of restarting the new loop from its first frame.
     pub locomotion_cycle: Option<f32>,
 }
@@ -178,12 +201,26 @@ const GESTURE_TAIL: f32 = 0.25;
 /// over to the airborne loop exactly on that loop's first pose.
 const TAKEOFF_SHARE: f32 = 0.70;
 const LANDING_SECONDS: f32 = 0.80;
+/// The same for a kit whose jump is one movement (ADR 0175): its takeoff
+/// clip is the whole flight, and it is up again sooner (`LANDING` of
+/// `scripts/finished_kit/jump.py`).
+const QUICK_LANDING: f32 = 0.80;
 /// Any clear sideways component plays the strafe: forward/back + strafe keys
 /// (45 degrees) always strafe, with the feet stepping across. The two bounds
 /// (about 24 and 19 degrees off straight) leave a band where the current clip
 /// is kept, so jitter near the boundary cannot alternate clips every frame.
 const STRAFE_ENTER: f32 = 0.45;
 const STRAFE_EXIT: f32 = 0.35;
+/// The same going back, for a body whose hips turn the way it goes
+/// (`waist`): it runs backwards at a slant, and to the side only within
+/// about 27 degrees of it (34 to leave).
+const STRAFE_BACK_ENTER: f32 = 2.0;
+const STRAFE_BACK_EXIT: f32 = 1.5;
+/// How fast the backpedal's feet pass over the ground as made, in metres a
+/// second (3.6 / `PACE` of `scripts/finished_kit/backpedal.py`).
+const BACKPEDAL: f32 = 2.25;
+/// The furthest the legs run round to a side (radians).
+const FURTHEST: f32 = 1.85;
 
 #[derive(Component)]
 pub(crate) struct Controller {
@@ -215,6 +252,16 @@ pub(crate) struct Controller {
     was_airborne: bool,
     takeoff: bool,
     land_remaining: f32,
+    /// The highest it was in the air (m), and how long ago and how hard it
+    /// came down on the run (`leap`).
+    top: f32,
+    gave: Option<(f32, f32)>,
+    /// The last join of a jump with a gait, and how many there were.
+    joined: (leap::Join, u32),
+    /// Which way the legs run, between the clips' ways (`waist`).
+    bearing: Bearing,
+    /// The way its legs last ran on the ground, and whether backwards.
+    way: (f32, bool),
 }
 
 struct Sample {
@@ -271,11 +318,78 @@ impl Playback {
     }
 }
 
-fn locomotion(velocity: Vec2, previous: Option<Clip>) -> Clip {
+/// Whether `clip` is a way of going, or standing.
+pub(crate) fn gait(clip: Clip) -> bool {
+    matches!(
+        clip,
+        Clip::Idle | Clip::Forward | Clip::Backward | Clip::Left | Clip::Right
+    )
+}
+
+/// How long the hips of a kit whose strafe is a run to the side (ADR 0173)
+/// take to turn into one or out of it (ms): they go 70 degrees, and twice
+/// that from one side to the other. Off the ground there is less time.
+fn turn_ms(from: Option<Clip>, to: Clip) -> Option<u64> {
+    let aside = |clip| matches!(clip, Clip::Left | Clip::Right);
+    let from = from?;
+    if aside(from) && matches!(to, Clip::JumpStart | Clip::Jump) {
+        Some(130)
+    } else if aside(from) && aside(to) {
+        Some(280)
+    } else if (aside(from) && gait(to)) || (aside(to) && (gait(from) || from == Clip::JumpLand)) {
+        Some(220)
+    } else {
+        None
+    }
+}
+
+/// Whether a jump meets a gait or a stand where `to` takes over from `from`.
+/// It ends in the stand's first pose by itself.
+fn joins(from: Option<Clip>, to: Clip) -> Option<leap::Join> {
+    let runs = |clip| gait(clip) && clip != Clip::Idle;
+    let flies = |clip| matches!(clip, Clip::JumpStart | Clip::Jump);
+    match from? {
+        Clip::Idle if to == Clip::JumpStart => Some(leap::Join::Stand),
+        from if runs(from) && flies(to) => Some(leap::Join::Off),
+        from if flies(from) && gait(to) => Some(leap::Join::Down),
+        Clip::JumpLand if runs(to) => Some(leap::Join::Up),
+        _ => None,
+    }
+}
+
+/// Where the legs of `clip` run for a body going at `velocity` (radians to
+/// its left of ahead; a run backwards counts from behind).
+fn bearing(clip: Clip, velocity: Vec2) -> f32 {
+    let way = match clip {
+        Clip::Forward | Clip::Left | Clip::Right => (-velocity.x).atan2(-velocity.y),
+        Clip::Backward => velocity.x.atan2(velocity.y),
+        _ => 0.0,
+    };
+    way.clamp(-FURTHEST, FURTHEST)
+}
+
+/// How fast a gait plays for a body going at `velocity`; `stands`: its kit
+/// walks backwards with small steps (ADR 0174) and keeps its feet in place.
+fn pace(clip: Clip, velocity: Vec2, stands: bool) -> f32 {
+    let made_for = if stands && clip == Clip::Backward {
+        BACKPEDAL
+    } else {
+        2.4
+    };
+    (velocity.length() / made_for).clamp(0.65, 2.0)
+}
+
+/// The gait for `velocity`; `turns`: the hips turn the way the body goes.
+fn locomotion(velocity: Vec2, previous: Option<Clip>, turns: bool) -> Clip {
     let (along, across) = (velocity.y.abs(), velocity.x.abs());
+    let (enter, exit) = if turns && velocity.y > 0.0 {
+        (STRAFE_BACK_ENTER, STRAFE_BACK_EXIT)
+    } else {
+        (STRAFE_ENTER, STRAFE_EXIT)
+    };
     let longitudinal = match previous {
-        Some(Clip::Left | Clip::Right) => across < along * STRAFE_EXIT,
-        _ => across <= along * STRAFE_ENTER,
+        Some(Clip::Left | Clip::Right) => across < along * exit,
+        _ => across <= along * enter,
     };
     if velocity.length() < 0.08 {
         Clip::Idle
@@ -300,7 +414,8 @@ fn jump_seek(timing: Timing, fighter: &Combatant, ground: i32, overstep: f32) ->
     takeoff + (landing - takeoff) * phase
 }
 
-/// Pose phase of an aligned locomotion loop; Backward is Forward reversed.
+/// Pose phase of an aligned locomotion loop; Backward's feet go through the
+/// step the other way round.
 fn pose_phase(clip: Clip, time: f32, cycle: f32) -> Option<f32> {
     match clip {
         Clip::Forward | Clip::Left | Clip::Right => Some(time.rem_euclid(cycle)),
@@ -320,7 +435,8 @@ fn flight_phase(fighter: &Combatant, ground: i32, overstep: f32) -> f32 {
         (JUMP_SPEED - fighter.vertical_velocity) as f32 / GRAVITY as f32 - 1.0
             + overstep.clamp(0.0, 1.0)
     } else {
-        flight_ticks
+        // The rules have it down: it is drawn on its last tick to there.
+        flight_ticks - 1.0 + overstep.clamp(0.0, 1.0)
     };
     (elapsed / flight_ticks).clamp(0.0, 1.0)
 }
@@ -329,6 +445,63 @@ impl Controller {
     /// The fighter this character shows.
     pub(crate) fn actor(&self) -> usize {
         self.actor
+    }
+
+    /// The way its legs last ran on the ground (as [`Controller::bearing`]),
+    /// and whether backwards.
+    pub(crate) fn way(&self) -> (f32, bool) {
+        self.way
+    }
+
+    /// How much of the upper body a move over the gait has.
+    pub(crate) fn over_gait(&self) -> f32 {
+        self.layer.share()
+    }
+
+    /// The way the legs run (radians to its left of ahead).
+    pub(crate) fn bearing(&self) -> f32 {
+        self.bearing.get()
+    }
+
+    /// The way the clips `player` blends run by themselves, as
+    /// [`Controller::bearing`] counts: the moves over a gait have no legs.
+    pub(crate) fn clips_bearing(&self, player: &AnimationPlayer) -> f32 {
+        let (mut turn, mut all) = (0.0, 0.0);
+        for (node, active) in player.playing_animations() {
+            if self.layer.has(*node) {
+                continue;
+            }
+            let of = |clips: [Clip; 2]| {
+                let mut nodes = clips.iter().map(|clip| self.nodes.get(*clip as usize));
+                nodes.any(|found| found == Some(node))
+            };
+            let way = if of([Clip::Left, Clip::DaggerRunLeft]) {
+                FRAC_PI_2
+            } else if of([Clip::Right, Clip::DaggerRunRight]) {
+                -FRAC_PI_2
+            } else {
+                0.0
+            };
+            turn += active.weight() * way;
+            all += active.weight();
+        }
+        if all > 0.0 { turn / all } else { 0.0 }
+    }
+
+    /// A body of a kit with every clip, its legs running to `bearing` and a
+    /// move having `over` of its upper body.
+    #[cfg(test)]
+    pub(crate) fn running(bearing: f32, over: f32) -> Self {
+        let nodes = (1..=Clip::ALL.len()).map(AnimationNodeIndex::new).collect();
+        let mut body = Self::new_for(0, crate::character::QUATERNIUS_FEMALE.timing, nodes);
+        body.bearing.set(bearing);
+        body.layer = swing_clip::Layer::with_share(AnimationNodeIndex::new(99), over);
+        body
+    }
+
+    #[cfg(test)]
+    pub(crate) fn node(&self, clip: Clip) -> AnimationNodeIndex {
+        self.nodes[clip as usize]
     }
 
     /// The clip last played, for the `?debug` state.
@@ -363,6 +536,11 @@ impl Controller {
             was_airborne: false,
             takeoff: false,
             land_remaining: 0.0,
+            top: 0.0,
+            gave: None,
+            joined: (leap::Join::Off, 0),
+            bearing: Bearing::default(),
+            way: (0.0, false),
         }
     }
 
@@ -385,8 +563,38 @@ impl Controller {
     }
 
     /// Whether it carries the stances and the pair of cuts as well.
-    fn stands(&self) -> bool {
+    pub(crate) fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()
+    }
+
+    /// The last join of a jump with a gait, and its number.
+    pub(crate) fn joined(&self) -> (leap::Join, u32) {
+        self.joined
+    }
+
+    #[cfg(test)]
+    pub(crate) fn join(&mut self, join: leap::Join) {
+        self.joined = (join, self.joined.1 + 1);
+    }
+
+    /// How long ago it came down on the run (s) and how hard (0 to 1), while
+    /// that shows.
+    pub(crate) fn giving(&self) -> Option<(f32, f32)> {
+        self.gave
+    }
+
+    /// Whether it is in the air, as it is drawn.
+    pub(crate) fn flies(&self) -> bool {
+        matches!(self.current, Some(Clip::JumpStart | Clip::Jump))
+    }
+
+    /// How long its landing takes (s).
+    fn landing(&self) -> f32 {
+        if self.stands() {
+            QUICK_LANDING
+        } else {
+            LANDING_SECONDS
+        }
     }
 
     /// Whether its right and left weapon are in their hands, if its body
@@ -486,18 +694,32 @@ impl Controller {
             // Coming down on something (a bench, a counter) it stands at
             // once, without the crouched recovery (ADR 0141, the user's
             // request of 2026-12-19).
-            LANDING_SECONDS
+            self.landing()
         } else {
             (self.land_remaining - played).max(0.0)
         };
         self.was_airborne = airborne;
-        let moving = locomotion(velocity, self.locomotion);
+        let moving = locomotion(velocity, self.locomotion, self.stands());
         if moving != Clip::Idle {
             // The planted landing recovery cannot carry a moving body: running
             // out of a landing (or starting to move during recovery) goes
             // straight to the gait instead of sliding the crouched pose.
             self.land_remaining = 0.0;
         }
+        self.gave = if reset || airborne {
+            None
+        } else if landed && moving != Clip::Idle && sample.ground == 0 {
+            Some((0.0, leap::weight(self.top - ground)))
+        } else {
+            self.gave
+                .map(|(since, share)| (since + played, share))
+                .filter(|(since, _)| *since < leap::OVER)
+        };
+        self.top = if airborne && !reset {
+            self.top.max(sample.position.y)
+        } else {
+            sample.position.y
+        };
         let performance = if reset || !performs {
             self.performance.clear();
             None
@@ -536,10 +758,12 @@ impl Controller {
         // Start follows the first part of actual rule flight: never delay takeoff
         // or play anticipation while the rules say the player is still grounded.
         let phase = flight_phase(&sample.fighter, sample.ground, sample.overstep);
+        let share = if self.stands() { 1.0 } else { TAKEOFF_SHARE };
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
         let clip = if airborne {
-            if self.timing.jump_edges.is_some() && self.takeoff && phase < TAKEOFF_SHARE {
+            if self.timing.jump_edges.is_some() && self.takeoff && (self.stands() || phase < share)
+            {
                 Clip::JumpStart
             } else {
                 Clip::Jump
@@ -576,13 +800,13 @@ impl Controller {
                 Clip::Attack => ATTACK_SPEED,
                 _ if let Some(pose) = performance => pose.speed,
                 _ if swing.is_some_and(|pose| pose.swing.whole == clip) => 1.0,
-                _ => (velocity.length() / 2.4).clamp(0.65, 2.0),
+                _ => pace(clip, velocity, self.stands()),
             },
             seek: match clip {
                 // After a complete takeoff the loop continues from its first
                 // pose in real flight time; without edges it spans the flight.
                 Clip::Jump if self.takeoff && self.timing.jump_edges.is_some() => Some(
-                    (self.timing.jump.0 + (phase - TAKEOFF_SHARE).max(0.0) * flight_seconds)
+                    (self.timing.jump.0 + (phase - share).max(0.0) * flight_seconds)
                         .min(self.timing.jump.1),
                 ),
                 Clip::Jump => Some(jump_seek(
@@ -593,12 +817,12 @@ impl Controller {
                 )),
                 Clip::JumpStart => self.timing.jump_edges.map(|edges| {
                     edges.start.0
-                        + (edges.start.1 - edges.start.0) * (phase / TAKEOFF_SHARE).clamp(0.0, 1.0)
+                        + (edges.start.1 - edges.start.0) * (phase / share).clamp(0.0, 1.0)
                 }),
                 Clip::JumpLand => self.timing.jump_edges.map(|edges| {
                     edges.land.0
                         + (edges.land.1 - edges.land.0)
-                            * (1.0 - self.land_remaining / LANDING_SECONDS).clamp(0.0, 1.0)
+                            * (1.0 - self.land_remaining / self.landing()).clamp(0.0, 1.0)
                 }),
                 Clip::Cast => Some(self.timing.cast.0),
                 Clip::Attack => Some(self.timing.attack.0),
@@ -631,8 +855,20 @@ impl Controller {
             });
             self.locomotion = Some(moving);
             playback.clip = moving;
-            playback.speed = (velocity.length() / 2.4).clamp(0.65, 2.0);
+            playback.speed = pace(moving, velocity, self.stands());
             playback.seek = None;
+        }
+        let mut way = bearing(playback.clip, velocity);
+        if gait(playback.clip) {
+            self.way = (way, playback.clip == Clip::Backward);
+        } else if self.stands() && matches!(playback.clip, Clip::JumpStart | Clip::Jump) {
+            // In the air the hips stay the way she leapt (`leap`).
+            way = self.way.0;
+        }
+        if reset {
+            self.bearing.set(way);
+        } else {
+            self.bearing.follow(way, played);
         }
         playback
     }
@@ -705,9 +941,10 @@ pub(crate) fn animate(
         let controller = &mut *controller;
         let held = practice.vfx.holds(actor);
         // Its class's stance; a mirror stands in its owner's.
+        let person = fighter.unit.is_none() || crate::shade::caster_of(&fighter).is_some();
         let stance = Registry::embedded()
             .stance(fighter.class)
-            .filter(|_| fighter.unit.is_none() || crate::shade::caster_of(&fighter).is_some())
+            .filter(|_| person)
             .filter(|_| controller.stands());
         let sheathed = sheathed.as_deref().is_some_and(|sheathed| sheathed.0);
         let wanted = held_weapon::wanted_posture(roster, actor, sheathed);
@@ -752,7 +989,11 @@ pub(crate) fn animate(
             passing = standing.whole();
             over = over.or(standing.layer());
             shown = passing.map_or(stance.clip(shown, standing.posture()), |(clip, _)| clip);
+        } else if person && controller.stands() && wanted == Posture::Away {
+            // Its weapon on the back, whatever it is (ADR 0175).
+            shown = stances::at_rest(shown);
         }
+        let turns_aside = controller.stands();
         let Some(&index) = nodes.get(shown as usize) else {
             continue;
         };
@@ -783,11 +1024,21 @@ pub(crate) fn animate(
                     let time = player.animation(from_node)?.seek_time();
                     carried_seek(from, time, playback.clip, cycle)
                 });
+            let join =
+                joins(controller.current, playback.clip).filter(|_| turns_aside && !playback.reset);
+            if let Some(join) = join {
+                controller.joined = (join, controller.joined.1 + 1);
+            }
             let active = transitions.play(
                 &mut player,
                 index,
-                if playback.reset {
+                if playback.reset || join.is_some() {
+                    // `leap` carries the pose over a jump's joins.
                     Duration::ZERO
+                } else if let Some(turn) =
+                    turn_ms(controller.current, playback.clip).filter(|_| turns_aside)
+                {
+                    Duration::from_millis(turn)
                 } else if matches!(playback.clip, Clip::JumpStart | Clip::Jump | Clip::JumpLand) {
                     Duration::from_millis(45)
                 } else {
@@ -1002,7 +1253,7 @@ mod tests {
             arena.step(&[ArenaCommand::Jump { actor: 0 }]);
             let mut previous_seek = 0.0;
             let mut seeks = Vec::new();
-            for _ in 0..23 {
+            for _ in 0..25 {
                 let fighter = arena.fighters()[0].clone();
                 if fighter.height > 0 {
                     let mut airborne =
@@ -1106,6 +1357,41 @@ mod tests {
         assert!(first_loop_seek - timing.jump.0 < 0.1);
     }
 
+    /// ADR 0175: a kit with every clip rises, floats and comes down in one
+    /// clip, and is up again half a second after it lands.
+    #[test]
+    fn a_kit_with_every_clip_jumps_in_one_movement() {
+        // Out of the long idle its arms are carried over, never dropped.
+        let stood = joins(Some(Clip::Idle), Clip::JumpStart);
+        assert_eq!(stood, Some(leap::Join::Stand));
+        assert_eq!(joins(Some(Clip::JumpLand), Clip::Idle), None);
+        let mut body = kit(Clip::ALL.len());
+        let timing = crate::character::QUATERNIUS_FEMALE.timing;
+        let edges = timing.jump_edges.unwrap();
+        let mut arena = Arena::practice(arena_map::colosseum().layout, 1).unwrap();
+        let (mut flight, mut landing) = (Vec::new(), Vec::new());
+        for tick in 0..60 {
+            let fighter = arena.fighters()[0].clone();
+            let height = fighter.height;
+            let mut value = sample(Vec3::Y * height as f32 / 1000.0, arena.tick());
+            value.fighter = fighter;
+            value.dt = 1.0 / arena_sim::TICKS_PER_SECOND as f32;
+            let playback = body.step(value);
+            match playback.clip {
+                Clip::JumpStart => flight.push(playback.seek.unwrap()),
+                Clip::JumpLand => landing.push(playback.seek.unwrap()),
+                clip => assert_eq!((clip, height), (Clip::Idle, 0)),
+            }
+            let jump = [ArenaCommand::Jump { actor: 0 }];
+            arena.step(if tick == 0 { &jump } else { &[] });
+        }
+        assert_eq!(flight.len(), 24, "every tick off the ground");
+        assert!(flight.is_sorted() && landing.is_sorted());
+        assert!(*flight.last().unwrap() > 0.9 * edges.start.1);
+        let seconds = landing.len() as f32 / arena_sim::TICKS_PER_SECOND as f32;
+        assert!((seconds - QUICK_LANDING).abs() < 0.07, "{seconds}");
+    }
+
     #[test]
     fn landing_while_moving_runs_on_instead_of_sliding_the_recovery_pose() {
         use crate::character::QUATERNIUS_FEMALE;
@@ -1194,6 +1480,17 @@ mod tests {
         }
         position += Vec3::new(-0.03, 0.0, -0.24);
         assert_eq!(controller.step(sample(position, 20)).clip, Clip::Forward);
+    }
+
+    #[test]
+    fn a_backpedals_feet_keep_their_place_at_the_rules_pace() {
+        let rules = arena_sim::data::CombatData::embedded().rules();
+        let ahead =
+            arena_sim::arena::MOVE_PER_TICK as f32 / 1000.0 * arena_sim::TICKS_PER_SECOND as f32;
+        let back = Vec2::new(0.0, ahead * rules.backward_percent as f32 / 100.0);
+        assert!((pace(Clip::Backward, back, true) * BACKPEDAL - back.y).abs() < 1e-4);
+        assert!((pace(Clip::Backward, back, false) - 1.5).abs() < 1e-4);
+        assert_eq!(pace(Clip::Forward, Vec2::new(0.0, -ahead), true), 2.0);
     }
 
     #[test]
@@ -1622,18 +1919,63 @@ mod tests {
     }
 
     #[test]
-    fn a_class_with_a_stance_stands_in_it_and_runs_as_everybody_does() {
+    fn a_class_with_a_stance_stands_in_it_and_runs_with_its_weapons_steady() {
         use crate::{character::QUATERNIUS_FEMALE, held_weapon::Sheathed};
         use arena_sim::classes::Class;
         let nightblade = Class::from_id("nightblade").unwrap();
-        for (class, sheathed, clips, stands) in [
-            (nightblade, false, Clip::ALL.len(), Clip::DaggerOut),
-            (nightblade, true, Clip::ALL.len(), Clip::DaggerAway),
+        for (class, sheathed, clips, stands, runs) in [
+            (
+                nightblade,
+                false,
+                Clip::ALL.len(),
+                Clip::DaggerOut,
+                Clip::DaggerRunForward,
+            ),
+            (
+                nightblade,
+                true,
+                Clip::ALL.len(),
+                Clip::DaggerAway,
+                Clip::Forward,
+            ),
             // A kit without the stances yet, and one without any clip of
             // its own, and a class that has no stance.
-            (nightblade, false, Clip::PERFORM_COUNT, Clip::Idle),
-            (nightblade, false, Clip::KIT_COUNT, Clip::Idle),
-            (Class::Riftcaller, false, Clip::ALL.len(), Clip::Idle),
+            (
+                nightblade,
+                false,
+                Clip::PERFORM_COUNT,
+                Clip::Idle,
+                Clip::Forward,
+            ),
+            (
+                nightblade,
+                false,
+                Clip::KIT_COUNT,
+                Clip::Idle,
+                Clip::Forward,
+            ),
+            (
+                Class::Riftcaller,
+                false,
+                Clip::ALL.len(),
+                Clip::Idle,
+                Clip::Forward,
+            ),
+            // With its weapon on its back every class stands alike (ADR 0175).
+            (
+                Class::Riftcaller,
+                true,
+                Clip::ALL.len(),
+                Clip::DaggerAway,
+                Clip::Forward,
+            ),
+            (
+                Class::Riftcaller,
+                true,
+                Clip::PERFORM_COUNT,
+                Clip::Idle,
+                Clip::Forward,
+            ),
         ] {
             let mut app = App::new();
             let nodes: Vec<_> = (0..clips).map(AnimationNodeIndex::new).collect();
@@ -1656,7 +1998,7 @@ mod tests {
                 ))
                 .id();
             let mut z = 0.0;
-            let mut plays = |app: &mut App, step: f32, clip: Clip| {
+            let mut plays = |app: &mut App, step: f32, clips: &[Clip]| {
                 z -= step;
                 let mut at = app.world_mut().get_mut::<Transform>(fighter).unwrap();
                 at.translation.z = z;
@@ -1665,27 +2007,79 @@ mod tests {
                     .advance_by(Duration::from_secs_f32(1.0 / 60.0));
                 app.world_mut().run_schedule(Update);
                 let transitions = app.world().get::<AnimationTransitions>(player).unwrap();
-                let wanted = nodes[clip as usize];
-                assert_eq!(transitions.get_main_animation(), Some(wanted), "{class:?}");
+                let main = transitions.get_main_animation();
+                let found = clips
+                    .iter()
+                    .find(|clip| main == Some(nodes[**clip as usize]));
+                *found.unwrap_or_else(|| panic!("{class:?} plays {main:?}, not {clips:?}"))
             };
-            plays(&mut app, 0.0, stands);
-            plays(&mut app, 0.05, Clip::Forward);
-            if stands != Clip::DaggerAway {
+            plays(&mut app, 0.0, &[stands]);
+            plays(&mut app, 0.05, &[runs]);
+            if stands != Clip::DaggerAway || class != nightblade {
                 continue;
             }
-            // Drawn on the run: the arms see to it, the legs run on.
+            // Drawn on the run: the arms see to it, the legs run on, and the
+            // run becomes the one with weapons, once.
             app.insert_resource(Sheathed(false));
             let over = nodes[Clip::DaggerDrawUpper as usize];
-            let mut seen = 0;
+            let (mut seen, mut run) = (0, Clip::Forward);
             for _ in 0..70 {
-                plays(&mut app, 0.05, Clip::Forward);
+                let either = [run, Clip::DaggerRunForward];
+                run = plays(&mut app, 0.05, &either);
                 let body = app.world().get::<AnimationPlayer>(player).unwrap();
                 seen += usize::from(body.animation(over).is_some());
             }
             assert!((47..64).contains(&seen), "{seen}");
+            assert_eq!(run, Clip::DaggerRunForward);
             let body = app.world().get::<Controller>(player).unwrap();
             assert_eq!(body.hands(), Some([true; 2]));
         }
+    }
+
+    /// The user's report of 2026-12-22: between ahead and the side the legs
+    /// ran straight to the side, and she slid.
+    #[test]
+    fn the_legs_run_the_way_the_body_goes_whatever_clip_is_on() {
+        let left_of_ahead = |degrees: f32| {
+            let (left, ahead) = degrees.to_radians().sin_cos();
+            Vec2::new(-left, -ahead) * 6.0
+        };
+        for (went, clip, legs) in [
+            (0.0, Clip::Forward, 0.0),
+            (20.0, Clip::Forward, 20.0),
+            (45.0, Clip::Left, 45.0),
+            (-45.0, Clip::Right, -45.0),
+            (90.0, Clip::Left, 90.0),
+            (-90.0, Clip::Right, -90.0),
+            (105.0, Clip::Left, 105.0),
+            // Backwards at a slant: the legs point away from where she goes.
+            (135.0, Clip::Backward, -45.0),
+            (-135.0, Clip::Backward, 45.0),
+            (180.0, Clip::Backward, 0.0),
+        ] {
+            let velocity = left_of_ahead(went);
+            let found = locomotion(velocity, Some(Clip::Idle), true);
+            assert_eq!(found, clip, "{went}");
+            let way = bearing(found, velocity).to_degrees();
+            assert!((way - legs).abs() < 0.01, "{went}: {way}");
+        }
+        // A kit whose strafe is a shuffle slants to the side either way.
+        let back = locomotion(left_of_ahead(135.0), Some(Clip::Idle), false);
+        assert_eq!(back, Clip::Left);
+        assert_eq!(bearing(Clip::JumpStart, left_of_ahead(90.0)), 0.0);
+    }
+
+    #[test]
+    fn hips_that_turn_far_take_longer_to_blend() {
+        use Clip::*;
+        assert_eq!(turn_ms(Some(Forward), Left), Some(220));
+        assert_eq!(turn_ms(Some(Right), Idle), Some(220));
+        assert_eq!(turn_ms(Some(Left), Right), Some(280));
+        assert_eq!(turn_ms(Some(Left), JumpStart), Some(130));
+        for (from, to) in [(Forward, Backward), (Idle, Forward), (Left, Cast)] {
+            assert_eq!(turn_ms(Some(from), to), None);
+        }
+        assert_eq!(turn_ms(None, Left), None);
     }
 
     #[test]

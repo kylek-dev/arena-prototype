@@ -47,6 +47,8 @@ They show fields this draft proposes but the loader does not accept yet (§3). T
 | `gcd_ms` | integer, 1–10,000 | Global cooldown before haste (every full 5% haste removes 50 ms) |
 | `melee_reach_mm` | integer > 0 | How close a melee fighter must stand to swing, and the range of every ability whose `range_mm` is `"melee"` (3,000 since the user's decision 2026-12-21; was 5,000) |
 | `melee_arc_degrees` | integer 1–180, default 180 | The arc in front of a fighter its melee blows need their enemy in ([ADR 0167](decisions/0167-melee-needs-facing.md)): swings and every `must_face` ability. 180 is its front half, the side line included |
+| `backward_percent` | integer 1–100, default 100 | How fast a fighter walks backwards, in percent of the speed it would have ([ADR 0174](decisions/0174-walking-backwards-is-slow.md)); 50 shipped |
+| `backward_arc_degrees` | integer 1–180, default 126 | The arc behind a fighter in which a step it chooses counts as backwards: back, and back and to a side |
 | `cast_buffer_ms` | integer, whole ticks, at most 255 ticks | Longest cast buffer (spell queue window, ADR 0058) |
 | `haste.step_percent`, `haste.step_ms` | integers, 1–100 and 0–`gcd_ms` | Every full `step_percent` of haste removes `step_ms` from the GCD |
 | `modifier_limits.min_speed_percent`, `.max_speed_percent` | 0–100 and 100–1000 | Summed slows and quickening clamp walking speed to this range, in percent of normal |

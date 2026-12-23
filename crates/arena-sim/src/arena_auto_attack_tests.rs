@@ -206,6 +206,11 @@ fn swings_need_a_living_enemy_in_reach_and_sight() {
 #[test]
 fn swings_continue_while_moving() {
     let mut arena = duel(Class::TestMelee, 1_000);
+    let (me, enemy) = (arena.fighters[0].position, arena.fighters[1].position);
+    arena.fighters[0].facing = binary_atan2(
+        i64::from(me.x) - i64::from(enemy.x),
+        i64::from(me.z) - i64::from(enemy.z),
+    );
     let s = attack_of(Class::TestMelee).swing_ticks;
     let mut at = Vec::new();
     for tick in 0..=2 * s {
