@@ -24,7 +24,7 @@ export function Collection({ read }: { read: Inventory }) {
             </h3>
             <ul className="item-rows">
               {items.map((item) => (
-                <li key={item.id} className="item-row">
+                <li key={item.id} className="item-row kit-well">
                   <ItemIcon item={item} />
                   <span className="item-name">{item.name}</span>
                   <span className="item-kind">{kindName(item.kind)}</span>

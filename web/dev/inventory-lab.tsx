@@ -76,6 +76,7 @@ const priced = (id: string, name: string, rarity: string, materials: number) => 
 const forge = [
   priced("glow-ember-temper", "Ember Temper", "uncommon", 60),
   priced("glow-rime-whisper", "Rime Whisper", "rare", 160),
+  priced("glow-thunder-vein", "Thunder Vein", "rare", 160),
   priced("glow-crimson-oath", "Crimson Oath", "epic", 480),
   priced("glow-hollow-star", "Hollow Star", "legendary", 1600),
 ];

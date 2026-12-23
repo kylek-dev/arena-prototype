@@ -77,6 +77,6 @@
   box-sizing: border-box;
   border: calc(var(--window-stone) * var(--window-art-slice) / var(--window-art-stone)) solid
     transparent;
-  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 round;
+  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 repeat;
   pointer-events: none;
 }

@@ -23,4 +23,6 @@
 @import "../features/loading/loading.css";
 @import "./window-art.css";
 @import "./obsidian.css";
+@import "./kit-art.css";
+@import "./kit.css";
 @import "./overrides.css";

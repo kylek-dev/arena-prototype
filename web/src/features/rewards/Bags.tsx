@@ -161,7 +161,7 @@ export function Bags({ read, account }: { read: Inventory; account: string }) {
         </Text>
       </div>
       <div
-        className="bag-grid"
+        className="bag-grid kit-well"
         role="group"
         aria-label="Bag slots"
         style={{ gridTemplateColumns: `repeat(${BAG_COLUMNS}, var(--bag-slot-size))` }}
@@ -176,7 +176,7 @@ export function Bags({ read, account }: { read: Inventory; account: string }) {
               }}
               type="button"
               className={[
-                "bag-slot",
+                "bag-slot kit-slot",
                 item ? `rarity-${item.rarity}` : "empty",
                 held === index || drag?.from === index ? "lifted" : "",
                 over === index && drag && drag.from !== index ? "drop-target" : "",
@@ -204,6 +204,7 @@ export function Bags({ read, account }: { read: Inventory; account: string }) {
           return item ? (
             <Hint
               key={index}
+              className="kit-tooltip"
               text={
                 <TooltipCard
                   title={<span className={`rarity-${item.rarity} item-name`}>{item.name}</span>}

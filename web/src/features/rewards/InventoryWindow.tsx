@@ -23,7 +23,7 @@ export function InventoryWindow() {
       title="Inventory"
       keyboardOwner={false}
       close={() => inventoryWindowVisible.set(false)}
-      className="inventory-window"
+      className="inventory-window kit-panel"
     >
       {me && !me.account ? (
         <p className="play-status inventory-message">

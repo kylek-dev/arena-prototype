@@ -495,3 +495,20 @@ test("the thin resource bars' text is sized from the bar's own height, inside it
     /:is\(\.second-resource-track, \.unit-frame\.two-resources \.resource-track\) \.resource-mark\s*\{[^}]*--notch:\s*2px;[^}]*top:\s*-1px;[^}]*bottom:\s*-1px;/,
   );
 });
+
+test('the stone kit is opt-in, and every picture it names is there (ADR 0185)', () => {
+  const read = (path) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  // Every rule needs a `kit-` class: a window without one keeps its look.
+  const kit = read('../../web/src/styles/kit.css');
+  for (const [, selectors] of kit.matchAll(/([^{}]+)\{[^{}]*\}/g))
+    for (const selector of selectors.split(/,(?![^(]*\))/))
+      assert.match(selector, /\.kit-/, `${selector.trim()} applies without a kit class`);
+  const art = read('../../web/src/styles/kit-art.css');
+  const urls = [...art.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]);
+  assert.ok(urls.length > 0);
+  for (const url of urls)
+    assert.ok(statSync(new URL(url, new URL('../../web/src/styles/', import.meta.url))).size > 0);
+  for (const [name] of kit.matchAll(/(?<=var\()--kit-[a-z-]+(?:-slice|-width|-size)(?=\))/g))
+    assert.ok(art.includes(`${name}:`), `${name} is not in kit-art.css`);
+});
