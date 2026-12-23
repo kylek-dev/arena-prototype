@@ -97,6 +97,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Scraps under the braid (on an installed kit) | `braid.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Slimmer limbs and softer muscles (on an installed kit, after those above) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Skin that bends at armpits and elbows (on an installed kit, after `slim.py`) | `bends.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| The muscle slider's morph target (on an installed kit, after `bends.py`) | `muscle.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
@@ -139,6 +140,34 @@ been slimmed.
 above her elbows, and fuller elbows ([ADR
 0179](../../docs/decisions/0179-arms-up-at-the-top-and-a-long-fall.md)). It too
 runs once and says so in the kit.
+
+`muscle.py [--kit DIR]` adds the morph target `Muscle` that the character
+screen's slider drives, and `build` to `kit.json` ([ADR
+0183](../../docs/decisions/0183-a-muscle-slider.md)). Run it after `bends.py`,
+before or after anything done to the hair; it runs once and says so in the kit
+(`asset.extras.muscle`). To change the shape, start from the kit without it and
+turn the values at its top: `MIX` (how much of the scaffold's woman's and man's
+muscles, on limbs and trunk), `GROUPS` (single muscle groups), `GIRTH` (what `slim.py` took), `DEEPER`, `RELIEF`
+(definition) and `INNER`, `HIP`, `BUST`, `PIT`, `BACK` (what is left where less is
+wanted). It needs, in the art workspace:
+
+- `muscle-work/src/`: `universal-{female,male}-young-maxmuscle-averageweight`,
+  `[lr]-upperleg-muscle-incr`, `[lr]-lowerleg-muscle-incr` and
+  `torso-muscle-dorsi-incr` (`.target.gz`), copied from the MPFB add-on
+  (2.0.18, `data/targets`), CC0;
+- `bodyfit/human-female-head/stage/human-female-kit/work/{mh_base,fit_rest}.npz`,
+  the scaffold and its fit to her;
+- `dagger-run/kit-before-slim.glb`, the kit before `slim.py`.
+
+Measured over all clips, 16 poses each, at 0 and at 1, the whole dagger with
+its pommel: standing with daggers drawn they stay 2.8 cm or more off the body
+(3.4 at 0), in the cuts 3.0 (3.3), in the run 1.2 (1.2); sheathed on her back
+standing, 3 mm (4). Hands at rest are 1.5 cm from her thighs (2.1). Two things
+touch that did not: the thighs as they pass in the strafes (0.5 to -1.1 cm,
+shorts against shorts), and right forearm and body for a moment in
+`Dagger_Slash_Right` and `Dagger_Pair_Right` (1.5 to -1.0 cm; their `_Upper`
+twins already did, -1.2 to -2.1). A sheathed dagger's tip or edge sinks in a
+little further in the strafes (-0.9 to -1.3 cm).
 
 ### Ear fold
 
