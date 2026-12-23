@@ -516,6 +516,7 @@ fn build(app: &mut App, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
         .add_plugins((
             spell_vfx::fx::FxPlugin,
+            spell_vfx::skin::SkinPlugin,
             anchor_markers::RiftPlugin,
             shade::ShadePlugin,
             weapon_glow::WeaponGlowPlugin,

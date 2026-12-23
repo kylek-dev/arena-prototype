@@ -87,6 +87,32 @@
 # Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
 # hidden in stealth has no cast glow, auras or trail, a projectile needs
 # both ends shown, and an impact its unit.
+#
+# A second-generation look (`[fx.<id>]`, ADR 0130) with an `aura` may also
+# carry a `skin` (ADR 0171): drawn on the bearer's own body, over the
+# kit's region meshes on the same bones, while the aura lasts; it crawls on
+# as the aura begins and crumbles off as it ends. Only `regions` is needed:
+#   regions    the body regions it lies on: head, neck, chest, abdomen,
+#              shoulders, upper_arms, forearms, hands, knees, calves, shins,
+#              feet, trunks; or arms, legs, torso, body (all but the head).
+#   pattern    "crust" (glossy plates, wet cracks; the default), "veins"
+#              (raised veins pulsing, the skin about them hardened) or
+#              "plain" (an even film: a tint of the body).
+#   color, deep, edge   its lit colour, its colour in the dark, its wet
+#              edge's glow: core, glow, accent, white or a swatch (glow,
+#              obsidian-1, core).
+#   cover      how much of its regions it covers, 0 to 1 (1); opacity, how
+#              solid where it does (0.95); scale, plates or veins a metre
+#              (9); gloss, 0 matt to 1 near metallic (0.6); glow, the wet
+#              edge's brightness (1.5); pulse, [depth 0 to 1, beats a
+#              second] of a heartbeat running out over it ([0.4, 1.0]);
+#              lift, metres off the skin (0.004).
+#   from       where it starts crawling from: "chest" (default), "feet",
+#              "head"; spread_ms, how long it takes to cover the body (700),
+#              fade_ms, to crumble away once the aura ends (600, at most
+#              1200).
+# A body with no kit (a stand-in) has no regions and shows none; a unit
+# drawn as a shadow or hidden shows none.
 
 # Caps on effects drawn at once; past them the oldest goes.
 [limits]
@@ -16283,6 +16309,7 @@ clip = "cast"
 cast = { flash = ["cs-pool", "cs-rise", "cs-clamp-ring", "cs-clamp-fr", "cs-clamp-nape", "cs-clamp-l", "cs-clamp-r", "cs-clamp-nl", "cs-clamp-nr", "cs-set-back", "cs-set-front", "cs-set-light", "cs-spit"], flash_ms = 700 }
 aura = { emit = ["cs-crust-ring", "cs-crust-fr-b", "cs-crust-fr", "cs-crust-nape-b", "cs-crust-nape", "cs-crust-l-b", "cs-crust-l", "cs-crust-l-s", "cs-crust-r-b", "cs-crust-r", "cs-crust-r-s", "cs-crust-nl", "cs-crust-nr", "cs-drip"] }
 aura_end = { emit = ["cs-flake-ring", "cs-flake-fr-b", "cs-flake-fr", "cs-flake-nape-b", "cs-flake-nape", "cs-flake-l-b", "cs-flake-l", "cs-flake-r-b", "cs-flake-r", "cs-flake-nl", "cs-flake-nr", "cs-shed", "cs-shed-chips"], duration_ms = 1000 }
+skin = { regions = ["body"], pattern = "crust", color = "ember-1", deep = "obsidian-1", edge = "ember-2", cover = 0.95, opacity = 0.97, scale = 10.0, gloss = 0.9, glow = 1.4, pulse = [0.5, 0.8], from = "feet", spread_ms = 700, fade_ms = 900 }
 
 # Gather: blood wells at the feet and is drawn up the body (0 to 0.2 s).
 # Set: the pieces close on in order, the rim first, the shoulders last, a
@@ -23775,6 +23802,7 @@ clip = "cast"
 cast = { flash = ["bt-beat", "bt-beat-front", "bt-heart", "bt-wrung"], flash_ms = 500 }
 aura = { emit = ["bt-back", "bt-chest", "bt-arm-l", "bt-arm-r", "bt-beads", "bt-bead-drop"] }
 aura_end = { emit = ["bt-fade", "bt-fall"], duration_ms = 900 }
+skin = { regions = ["chest", "shoulders", "upper_arms", "forearms"], pattern = "veins", color = "ember-2", deep = "ember-1", edge = "ember-3", cover = 0.7, opacity = 0.95, scale = 6.0, gloss = 0.7, glow = 1.0, pulse = [0.6, 1.1], spread_ms = 600, fade_ms = 800 }
 
 # The heart beats once, hard: veins light outward from the chest, a near-
 # white heart for one frame, a few drops wrung out.

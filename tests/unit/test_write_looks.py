@@ -56,6 +56,17 @@ class WriteLooks(unittest.TestCase):
         self.assertNotIn('tether', plain)
         self.assertEqual(writer.look('c', 'damage', ('a', 'b'), [], tether='hidden')['tether'], 'hidden')
 
+    def test_a_looks_other_fields_are_written_as_given(self):
+        sprite = writer.helper('sprite')
+        looks = {'crust': writer.look(
+            'Crust: blood set on the body.', 'defensive', ('ember-3', 'ember-1'),
+            parts=[('aura', None, {'cr-drip': sprite('fleck', size=[0.1])})],
+            skin={'regions': ['chest', 'arms'], 'pattern': 'veins', 'pulse': [0.5, 1.0]})}
+        look = tomllib.loads(writer.merge(FILE, 'Crust', looks))['fx']['crust']
+        self.assertEqual(look['aura'], {'emit': ['cr-drip']})
+        self.assertEqual(look['skin'], {'regions': ['chest', 'arms'], 'pattern': 'veins',
+                                        'pulse': [0.5, 1.0]})
+
     def test_a_particle_emitter_keeps_its_own_shape(self):
         made = writer.helper('particles')('spark', shape='sphere')
         self.assertEqual(made, {'kind': 'particles', 'sprite': 'spark', 'shape': 'sphere'})

@@ -142,6 +142,10 @@ pub(crate) struct FxLook {
     /// blood.
     #[serde(default)]
     pub tether: TetherStyle,
+    /// Hardened blood (or any second skin) drawn on the bearer's own body
+    /// while its `aura` lasts ([`super::skin`], ADR 0171).
+    #[serde(default)]
+    pub skin: Option<SkinFile>,
 }
 
 /// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).
@@ -947,6 +951,8 @@ pub(crate) struct Moments {
     pub impact_shake: f32,
     /// Seconds a direct blow freezes both characters' animation.
     pub hit_pause: f32,
+    /// What its aura draws on the bearer's body, if anything.
+    pub skin: Option<Skin>,
 }
 
 /// The 0122 parts a new-form look stands for, so the events decide when it
@@ -1172,6 +1178,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .impact
             .as_ref()
             .map_or(0.0, |impact| impact.hit_pause_ms as f32 / 1000.0),
+        skin: look.skin.as_ref().map(|skin| skin.resolve(&colors)),
     }
 }
 
@@ -1577,6 +1584,9 @@ pub(crate) fn check_look(
             }
         }
     }
+    if let Some(skin) = &look.skin {
+        check_skin(&at, skin, look.aura.is_some(), errors);
+    }
     // Each moment's emitters and, for one that plays once, how long it
     // lasts (ms); a lasting one has no end (and no start to delay from).
     let mut lists: Vec<(&str, &[String], Option<u32>)> = Vec::new();
@@ -1887,6 +1897,84 @@ pub(crate) fn check_marks(
     }
 }
 
+/// The body regions of the character kits a `skin` may lie on: its name in
+/// the file, and the kit's mesh node (`regions` of each kit's `kit.json`).
+pub(crate) const REGIONS: [(&str, &str); 13] = [
+    ("head", "Body_Head"),
+    ("neck", "Body_Neck"),
+    ("chest", "Body_Chest"),
+    ("abdomen", "Body_Abdomen"),
+    ("shoulders", "Body_Shoulders"),
+    ("upper_arms", "Body_UpperArms"),
+    ("forearms", "Body_Forearms"),
+    ("hands", "Body_Hands"),
+    ("knees", "Body_Knees"),
+    ("calves", "Body_Calves"),
+    ("shins", "Body_Shins"),
+    ("feet", "Body_Feet"),
+    ("trunks", "Trunks"),
+];
+
+/// Names that stand for several regions.
+const REGION_GROUPS: [(&str, &[&str]); 4] = [
+    ("arms", &["shoulders", "upper_arms", "forearms", "hands"]),
+    ("legs", &["knees", "calves", "shins", "feet"]),
+    ("torso", &["chest", "abdomen"]),
+    (
+        "body",
+        &[
+            "neck",
+            "chest",
+            "abdomen",
+            "shoulders",
+            "upper_arms",
+            "forearms",
+            "hands",
+            "knees",
+            "calves",
+            "shins",
+            "feet",
+            "trunks",
+        ],
+    ),
+];
+
+/// The regions `name` stands for, as bits by [`REGIONS`]' order.
+pub(crate) fn region_bits(name: &str) -> Option<u16> {
+    if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
+        return Some(1 << i);
+    }
+    let (_, members) = REGION_GROUPS.iter().find(|(id, _)| *id == name)?;
+    members.iter().map(|member| region_bits(member)).sum()
+}
+
+/// What a `skin` draws over the body.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SkinPattern {
+    /// Glossy plates of set blood with wet crimson cracks between them;
+    /// `cover` below 1 leaves some plates out.
+    #[default]
+    Crust,
+    /// Branching raised veins with a crimson pulse in them, the skin about
+    /// them stained and hardened; `cover` is how much of it they mark.
+    Veins,
+    /// An even film with a faint grain: a tint of the body (`cover` its
+    /// strength).
+    Plain,
+}
+
+impl SkinPattern {
+    /// Its number in `skin.wesl`.
+    pub(crate) const fn id(self) -> f32 {
+        match self {
+            Self::Crust => 0.0,
+            Self::Veins => 1.0,
+            Self::Plain => 2.0,
+        }
+    }
+}
+
 /// Whether `spell` (cast in `cast_time_ms`) puts a ground decal on the
 /// floor (`ground_areas`).
 fn lays_decal(spell: SpellId, cast_time_ms: u32) -> bool {
@@ -1909,4 +1997,237 @@ fn lays_decal(spell: SpellId, cast_time_ms: u32) -> bool {
 fn lays_link(spell: SpellId, _: u32) -> bool {
     (0..spell.spell().leaves().len())
         .any(|effect| u8::try_from(effect).is_ok_and(|e| arena_sim::links::is_link_aura(spell, e)))
+}
+
+/// Where on the body a `skin` starts as it comes, crawling out from there.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SkinFrom {
+    #[default]
+    Chest,
+    Feet,
+    Head,
+}
+
+impl SkinFrom {
+    /// The point in the kits' rest pose (metres from the soles, +Z the
+    /// body's front), and the farthest a body reaches from it.
+    pub(crate) const fn point(self) -> ([f32; 3], f32) {
+        match self {
+            Self::Chest => ([0.0, 1.38, 0.1], 1.45),
+            Self::Feet => ([0.0, 0.0, 0.0], 1.85),
+            Self::Head => ([0.0, 1.75, 0.0], 1.85),
+        }
+    }
+}
+
+/// `skin`, as written: drawn on the bearer's own body for as long as the
+/// look's aura lasts (ADR 0171). Only `regions` must be given.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SkinFile {
+    /// The body regions it lies on: [`REGIONS`]' names, or `arms`, `legs`,
+    /// `torso` and `body` (all but the head).
+    pub regions: Vec<String>,
+    #[serde(default)]
+    pub pattern: SkinPattern,
+    /// Its lit colour, its colour in the dark between the light, and its
+    /// wet edge's glow: `core`, `glow`, `accent`, `white` or a swatch.
+    #[serde(default = "glow_key")]
+    pub color: String,
+    #[serde(default = "deep_key")]
+    pub deep: String,
+    #[serde(default = "core")]
+    pub edge: String,
+    /// How much of its regions it covers, 0 to 1.
+    #[serde(default = "one")]
+    pub cover: f32,
+    /// How solid it is where it covers, 0 to 1.
+    #[serde(default = "skin_opacity")]
+    pub opacity: f32,
+    /// Its grain: plates or veins a metre.
+    #[serde(default = "skin_scale")]
+    pub scale: f32,
+    /// 0 (matt) to 1 (glossy, near metallic).
+    #[serde(default = "skin_gloss")]
+    pub gloss: f32,
+    /// How bright its wet edge glows: cracks, veins, the crawling front.
+    #[serde(default = "skin_glow")]
+    pub glow: f32,
+    /// How deep its heartbeat is (0 to 1) and beats a second, running out
+    /// from where it began.
+    #[serde(default = "skin_pulse")]
+    pub pulse: [f32; 2],
+    /// Metres it stands off the skin.
+    #[serde(default = "skin_lift")]
+    pub lift: f32,
+    #[serde(default)]
+    pub from: SkinFrom,
+    /// How long it takes to crawl over the body as the aura begins, and
+    /// to crumble away once it ends.
+    #[serde(default = "skin_spread_ms")]
+    pub spread_ms: u32,
+    #[serde(default = "skin_fade_ms")]
+    pub fade_ms: u32,
+}
+
+fn glow_key() -> String {
+    "glow".into()
+}
+fn deep_key() -> String {
+    "obsidian-1".into()
+}
+const fn skin_opacity() -> f32 {
+    0.95
+}
+const fn skin_scale() -> f32 {
+    9.0
+}
+const fn skin_gloss() -> f32 {
+    0.6
+}
+const fn skin_glow() -> f32 {
+    1.5
+}
+const fn skin_pulse() -> [f32; 2] {
+    [0.4, 1.0]
+}
+const fn skin_lift() -> f32 {
+    0.004
+}
+const fn skin_spread_ms() -> u32 {
+    700
+}
+const fn skin_fade_ms() -> u32 {
+    600
+}
+
+/// The most a skin stands off the body (m).
+const MAX_LIFT: f32 = 0.03;
+
+/// A `skin` resolved: its regions bits, its colours linear.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Skin {
+    pub regions: u16,
+    pub pattern: SkinPattern,
+    pub color: Vec3,
+    pub deep: Vec3,
+    pub edge: Vec3,
+    pub cover: f32,
+    pub opacity: f32,
+    pub scale: f32,
+    pub gloss: f32,
+    pub glow: f32,
+    pub pulse: [f32; 2],
+    pub lift: f32,
+    pub from: SkinFrom,
+    /// Seconds.
+    pub spread: f32,
+    pub fade: f32,
+}
+
+impl SkinFile {
+    /// Resolved in a look of `colors` (core, glow, accent); checked first.
+    fn resolve(&self, colors: &[Vec3; 3]) -> Skin {
+        let hue = |key: &str| Hue::parse(key).unwrap_or(Hue::Glow).resolve(colors);
+        Skin {
+            regions: self
+                .regions
+                .iter()
+                .filter_map(|name| region_bits(name))
+                .fold(0, |all, bits| all | bits),
+            pattern: self.pattern,
+            color: hue(&self.color),
+            deep: hue(&self.deep),
+            edge: hue(&self.edge),
+            cover: self.cover,
+            opacity: self.opacity,
+            scale: self.scale,
+            gloss: self.gloss,
+            glow: self.glow,
+            pulse: self.pulse,
+            lift: self.lift,
+            from: self.from,
+            spread: self.spread_ms as f32 / 1000.0,
+            fade: self.fade_ms as f32 / 1000.0,
+        }
+    }
+}
+
+/// Checks a look's `skin`: it lasts with an aura, on regions a kit has, in
+/// colours of the palette, its numbers in bounds.
+fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
+    let at = format!("{at}.skin");
+    if !aura {
+        errors.push(format!(
+            "{PATH}: `{at}` is drawn while the look's aura lasts, and the look has no `aura`"
+        ));
+    }
+    if skin.regions.is_empty() {
+        errors.push(format!("{PATH}: `{at}.regions` names no region"));
+    }
+    for name in &skin.regions {
+        if region_bits(name).is_none() {
+            let known: Vec<&str> = REGIONS
+                .iter()
+                .map(|(id, _)| *id)
+                .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
+                .collect();
+            errors.push(format!(
+                "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
+                known.join(", ")
+            ));
+        }
+    }
+    for (field, key) in [
+        ("color", &skin.color),
+        ("deep", &skin.deep),
+        ("edge", &skin.edge),
+    ] {
+        if Hue::parse(key).is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}.{field}` `{key}` is neither `core`, `glow`, `accent`, `white` nor a swatch of docs/palette.json"
+            ));
+        }
+    }
+    range(errors, &format!("{at}.cover"), skin.cover, 0.0, 1.0);
+    range(errors, &format!("{at}.opacity"), skin.opacity, 0.0, 1.0);
+    range(errors, &format!("{at}.scale"), skin.scale, 0.5, 60.0);
+    range(errors, &format!("{at}.gloss"), skin.gloss, 0.0, 1.0);
+    range(
+        errors,
+        &format!("{at}.glow"),
+        skin.glow,
+        0.0,
+        MAX_BRIGHTNESS,
+    );
+    range(
+        errors,
+        &format!("{at}.pulse depth"),
+        skin.pulse[0],
+        0.0,
+        1.0,
+    );
+    range(
+        errors,
+        &format!("{at}.pulse beats"),
+        skin.pulse[1],
+        0.0,
+        4.0,
+    );
+    range(errors, &format!("{at}.lift"), skin.lift, 0.0, MAX_LIFT);
+    count(
+        errors,
+        &format!("{at}.spread_ms"),
+        skin.spread_ms,
+        0,
+        MAX_MS,
+    );
+    count(
+        errors,
+        &format!("{at}.fade_ms"),
+        skin.fade_ms,
+        1,
+        MAX_EDGE_MS,
+    );
 }

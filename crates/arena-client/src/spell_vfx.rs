@@ -52,6 +52,7 @@ pub(crate) mod fx_data;
 mod geometry;
 pub(crate) mod glows;
 pub(crate) mod registry;
+pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
 
