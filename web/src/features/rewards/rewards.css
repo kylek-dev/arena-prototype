@@ -133,8 +133,8 @@
   }
 }
 
-/* The inventory (the in-game Inventory window, ADR 0153): tabs over a
-   scrolling panel, the level and currencies in a footer under every tab.
+/* The inventory (the in-game Inventory window, ADR 0153): tabs behind
+   its top edge over a scrolling panel, the level and currencies in a footer under every tab.
    Its look is the stone kit's (styles/kit.css); a rarity's colour is on
    the name and round the slot only. */
 .inventory-window .dock-window-body {
@@ -152,10 +152,8 @@
 .inventory-message {
   padding: 12px 14px;
 }
-.inventory-tabs .rt-TabsTrigger {
-  padding-inline: 2px;
-}
 .inventory-tab-panel {
+  padding-top: 4px;
   display: grid;
   align-content: start;
   gap: 10px;

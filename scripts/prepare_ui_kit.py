@@ -222,7 +222,7 @@ def drawn_axis(art, axis, segments):
     return np.concatenate(parts, axis=axis)
 
 
-def bold_slice(art, name, bands, corner, open_foot=False):
+def bold_slice(art, name, bands, corner):
     """Save `art` with its frame redrawn band by band: `bands` are (from, to,
     CSS px) from the outside in, each a whole number of pixels, so the bevel,
     the stone and the gold stay crisp lines at real size where an even shrink
@@ -244,13 +244,13 @@ def bold_slice(art, name, bands, corner, open_foot=False):
         return [*near, (corner, end, max(4, round((end - corner) * scale))), *far]
 
     h, w = art.shape[:2]
-    small = drawn_axis(drawn_axis(art, 1, axis(w, True)), 0, axis(h, not open_foot))
+    small = drawn_axis(drawn_axis(art, 1, axis(w, True)), 0, axis(h, True))
     alpha = np.clip(small[..., 3], 0, 255)
     rgb = small[..., :3] / np.maximum(alpha[..., None] / 255, 1e-3)
     out = np.round(np.dstack([np.clip(rgb, 0, 255), alpha])).astype(np.uint8)
     save(Image.fromarray(out, "RGBA"), name)
     cut = drawn * DENSITY + round((corner - inner) * scale)
-    slices = [cut, cut, 0 if open_foot else cut, cut]
+    slices = [cut, cut, cut, cut]
     pieces.extend(
         [
             f'  --kit-{name}: url("../../../assets/ui/kit/{name}.webp");',
@@ -358,13 +358,6 @@ def buttons():
     bold_slice(open_middle(mitred(row, frame, ornament), (92,) * 4), "row", plain, 92)
 
 
-def tabs():
-    for name, stone, gold in (("tab-active", 1.25, 1.5), ("tab-inactive", 0.8, 0.8)):
-        art = lift(cut_out(name), stone, gold)
-        art = open_middle(art, (118, 118, 0, 118))
-        bold_slice(art, name, [(0, 102, 4), (104, 116, 1)], 330, open_foot=True)
-
-
 def field():
     art = cut_out("input")
     frame = 96
@@ -416,7 +409,6 @@ def main():
     slot()
     buttons()
     tooltip()
-    tabs()
     field()
     divider()
     bar()

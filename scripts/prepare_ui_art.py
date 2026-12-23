@@ -395,7 +395,7 @@ def window_frame():
         "   slice / stone x T. Its smooth edges stretch, so nothing repeats. */",
         ":root {",
         f"  --window-art-slice: {round(spec['corner'] * scale)};",
-        f"  --window-art-stone: {spec['stone'] * scale:.1f};",
+        f"  --window-art-stone: {round(spec['stone'] * scale, 1):g};",
         "}",
     ]
     write_css(ROOT / "web/src/styles/window-art.css", lines)

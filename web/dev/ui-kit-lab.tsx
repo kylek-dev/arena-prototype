@@ -158,19 +158,24 @@ createRoot(document.getElementById("lab")!).render(
         <small>empty, four rarities, hover, focus, chosen</small>
       </Row>
       <Row name="Tabs">
-        <Tabs.Root defaultValue="a" style={{ width: 560 }}>
-          <Tabs.List size="1" className="kit-tabs">
-            <Tabs.Trigger value="a" className="kit-tab">
-              Active, focus
-            </Tabs.Trigger>
-            <Tabs.Trigger value="b" className="kit-tab">
-              Inactive
-            </Tabs.Trigger>
-            <Tabs.Trigger value="c" className="kit-tab" data-force="hover">
-              Hover
-            </Tabs.Trigger>
-          </Tabs.List>
-        </Tabs.Root>
+        <section
+          className="dock-window kit-panel kit-tabbed"
+          style={{ width: 560, height: 70, marginTop: 44 }}
+        >
+          <Tabs.Root defaultValue="a" style={{ width: 560 }}>
+            <Tabs.List size="1" className="kit-tabs">
+              <Tabs.Trigger value="a" className="kit-tab">
+                Active, focus
+              </Tabs.Trigger>
+              <Tabs.Trigger value="b" className="kit-tab">
+                Inactive
+              </Tabs.Trigger>
+              <Tabs.Trigger value="c" className="kit-tab" data-force="hover">
+                Hover
+              </Tabs.Trigger>
+            </Tabs.List>
+          </Tabs.Root>
+        </section>
       </Row>
       <Row name="Tooltip">
         <div className="tooltip kit-tooltip" style={{ width: 300 }}>

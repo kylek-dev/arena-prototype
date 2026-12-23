@@ -131,47 +131,97 @@
   padding-inline: calc(var(--space-2) - 1px);
 }
 
-/* Tabs along the top of a panel, open towards it. */
+/* Tabs that stand up from behind a window's top edge. The window is
+   `kit-tabbed`: its ground moves to a layer of its own, so that the tabs,
+   children of the window, can lie under it and take its shadow. They wear
+   the window's own frame, smaller; its lower corners are behind the window. */
+.overlay-theme .kit-tabbed {
+  --kit-tab-height: calc(34px * var(--ui-scale, 1));
+  --kit-tab-behind: 18px;
+  background: none;
+  box-shadow: none;
+}
+.kit-tabbed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(transparent, color-mix(in srgb, var(--pal-obsidian-1) 25%, transparent)),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-3);
+  box-shadow:
+    0 -2px 4px var(--pal-obsidian-1),
+    0 -4px 14px 2px color-mix(in srgb, var(--pal-obsidian-1) 90%, transparent),
+    0 12px 32px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
+  pointer-events: none;
+}
 .overlay-theme .kit-tabs {
-  gap: 2px;
-  padding-inline: 5px;
+  position: absolute;
+  bottom: calc(100% - var(--kit-tab-behind));
+  left: 14px;
+  right: 14px;
+  z-index: -3;
+  align-items: flex-end;
+  gap: 3px;
+  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 5px);
+  box-shadow: none;
 }
 .overlay-theme .kit-tab {
-  --kit-tab-top: var(--pal-obsidian-2);
-  --kit-tab-foot: var(--pal-obsidian-1);
-  padding-inline: 4px;
+  --kit-tab-stone: 5px;
+  --kit-shade: 62%;
+  position: relative;
+  box-sizing: border-box;
+  height: calc(var(--kit-tab-height) + var(--kit-tab-behind));
+  padding: 0 7px var(--kit-tab-behind);
   color: var(--pal-obsidian-11);
-  /* Inside the frame only: its upper corners are cut off. */
   background:
-    linear-gradient(180deg, var(--kit-tab-top), var(--kit-tab-foot)) 50% 3px / calc(100% - 6px)
-    calc(100% - 3px) no-repeat;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-image:
-    var(--kit-tab-inactive) var(--kit-tab-inactive-slice) / var(--kit-tab-inactive-width) round
-    stretch;
+    linear-gradient(
+      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent),
+      color-mix(in srgb, var(--pal-obsidian-1) var(--kit-shade), transparent)
+    ),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-3);
 }
-/* Radix rings the label inside; the page's own outline would be cut off by
-   the scrolling tab row. */
-.overlay-theme .kit-tab:focus-visible {
-  outline: none;
+.overlay-theme .kit-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  width: auto;
+  height: auto;
+  box-sizing: border-box;
+  background: none;
+  border: calc(var(--kit-tab-stone) * var(--window-art-slice) / var(--window-art-stone)) solid
+    transparent;
+  border-image: url("../../../assets/ui/window-frame.webp") var(--window-art-slice) / 1 / 0 stretch;
+  filter: brightness(0.7);
+  pointer-events: none;
 }
-.overlay-theme .kit-tab:is(:hover, [data-state="active"]) {
+.overlay-theme .kit-tab:hover {
+  --kit-shade: 35%;
   color: var(--pal-obsidian-12);
 }
+/* The open one stands a little higher, lit, its name in gold. */
 .overlay-theme .kit-tab[data-state="active"] {
-  /* The window's own ground, over the row's line: it joins the panel. */
-  background:
-    var(--kit-panel) 50% 3px / var(--kit-panel-size) no-repeat,
-    var(--pal-obsidian-3);
-  background-clip: content-box;
-  border-image-source: var(--kit-tab-active);
+  --kit-shade: 0%;
+  height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 5px);
+  color: var(--pal-gold-5);
+}
+.overlay-theme .kit-tab:is(:hover, [data-state="active"])::before {
+  filter: none;
 }
 .overlay-theme .kit-tab[data-state="active"]::before {
-  content: none;
+  filter: brightness(1.25);
 }
 .kit-tabs.kit-tabs .kit-tab[data-state] .rt-BaseTabListTriggerInner {
+  color: inherit;
   background: none;
+}
+/* Radix rings the label inside; the page's own outline would be cut off by
+   the tab row. */
+.overlay-theme .kit-tab:focus-visible {
+  outline: none;
 }
 
 /* A tooltip, with its fine line and small corner pieces. */

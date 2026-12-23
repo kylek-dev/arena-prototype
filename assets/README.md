@@ -548,9 +548,10 @@ for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
     `64a328925c713c53a93e9d990a15bc2f8f22961065663fd3046ed46834e74665`
 - **Prepared** by `scripts/prepare_ui_kit.py`: green keyed out and despilled,
   middles cleared, pressed and disabled buttons derived from the normal one,
-  panel stone evened, tiled and toned to obsidian, button and tab frames
+  panel stone evened, tiled and toned to obsidian, button frames
   shrunk band by band so their gold is a whole pixel, `row.webp` the button
-  frame with muted gold; twice the drawn size, WebP.
+  frame with muted gold; twice the drawn size, WebP. The two tab masters are
+  no longer used: the tabs wear the window's frame.
 - **Status:** in use for review in the Inventory window; the look in the game
   is pending.
 
