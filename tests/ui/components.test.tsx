@@ -81,7 +81,7 @@ it("traps modal focus and returns it to the opener", async () => {
   opener.remove();
 });
 
-it("has an icon-only draggable spellbook with no assignment forms", () => {
+it("has a draggable spellbook of icons and names with no assignment forms", () => {
   render(
     <Tooltip.Provider>
       <Spellbook />
@@ -93,7 +93,7 @@ it("has an icon-only draggable spellbook with no assignment forms", () => {
   expect(screen.getByRole("button", { name: "Quell spell" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Mend spell" })).toBeTruthy();
   expect(spell.getAttribute("data-spell-draggable")).toBe("true");
-  expect(spell.classList.contains("action-slot")).toBe(true);
+  expect(spell.textContent).toContain("Pulse");
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.queryByRole("button", { name: "Place Pulse" })).toBeNull();
   const canvas = document.createElement("canvas");

@@ -242,6 +242,27 @@
 .overlay-theme .kit-tooltip .tooltip-arrow {
   fill: var(--pal-obsidian-7);
 }
+/* A spell's card in it: its heading and facts on the tooltip's own stone,
+   square, the school told by the heading's line. */
+.overlay-theme .kit-tooltip .spell-tooltip .tooltip-heading {
+  padding: 0 0 8px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: 0;
+}
+.overlay-theme .kit-tooltip .spell-tooltip .tooltip-facts {
+  background: color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
+  border-color: var(--pal-obsidian-1);
+  border-radius: 0;
+}
+.overlay-theme .kit-tooltip .spell-tooltip :is(.tooltip-icon, .spell-icon) {
+  border-radius: 0;
+}
+.overlay-theme .kit-tooltip .spell-tooltip :is(.tooltip-status, .tooltip-shortcut) {
+  background: none;
+  border-radius: 0;
+}
 
 /* A text field. */
 .overlay-theme .kit-field {

@@ -84,12 +84,9 @@ function press(source: HTMLElement, shiftKey = false) {
   });
 }
 
-it("uses the shared 64px dimension for bar tracks and spellbook/slot icons", () => {
+it("uses the shared 64px dimension for bar tracks and slot icons", () => {
   const bar = screen.getByRole("region", { name: "Action bar bar-1" });
   expect(bar.style.gridTemplateColumns).toContain("var(--action-slot-size, 64px)");
-  expect(
-    screen.getByRole("button", { name: "Pulse spell" }).classList.contains("action-slot"),
-  ).toBe(true);
   expect(
     screen.getByRole("button", { name: "Slot 1 Pulse" }).classList.contains("action-slot"),
   ).toBe(true);

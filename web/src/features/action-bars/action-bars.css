@@ -300,22 +300,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.spellbook-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
-  align-content: start;
-}
-/* The player's class guide (ADR 0124), under the spells. */
-.spellbook-guide {
-  display: flex;
-  justify-content: flex-end;
-}
-.spellbook-icon {
-  width: min(var(--action-slot-size, 64px), 100%);
-  height: auto;
-  aspect-ratio: 1;
-}
 .action-slot[data-spell-draggable="true"] {
   cursor: grab;
 }

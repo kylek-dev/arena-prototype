@@ -208,11 +208,25 @@ export function ClassGuideWindow() {
 }
 
 /** A button that opens the guide on class `id` (the picker, the spellbook). */
-export function ClassGuideButton({ id, label }: { id: string; label?: string }) {
+export function ClassGuideButton({
+  id,
+  label,
+  className,
+}: {
+  id: string;
+  label?: string;
+  className?: string;
+}) {
   const row = classById(id);
   if (!row || !hasGuide(id)) return null;
   return (
-    <Button size="1" variant="soft" color="gray" onClick={() => openClassGuide(id)}>
+    <Button
+      size="1"
+      variant="soft"
+      color="gray"
+      className={className}
+      onClick={() => openClassGuide(id)}
+    >
       {label ?? `${classLabel(row)} guide`}
     </Button>
   );
