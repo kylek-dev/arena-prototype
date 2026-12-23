@@ -42,29 +42,37 @@ fn limits() -> &'static crate::data::ModifierLimits {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Aura {
     pub spell: SpellId,
-    /// Index of the effect among `spell`'s leaves.
+    /// Index of the effect among `spell`'s leaves ([`crate::spells::Spell::leaves`]:
+    /// its effects, with a `Conditional`'s branches in its place).
     pub effect: u8,
     /// The actor who applied it.
     pub caster: usize,
-    /// Ticks left after this one (`0..=duration`).
+    /// Ticks left after this one (`0..=duration`); see the module notes.
     pub remaining_ticks: u32,
-    /// What a shield still absorbs; for damage over time a finisher-scaled pulse; 0 otherwise.
+    /// What a shield still absorbs (ADR 0103); for damage over time a
+    /// finisher scaled, each pulse (ADR 0108); 0 for every other aura.
     pub amount: u32,
 }
 
 fn spec_effect(aura: &Aura) -> Option<AuraEffect> {
     aura.spec().map(|spec| spec.effect)
 }
-
 impl Aura {
+    /// Whether this is an absorb shield (ADR 0103).
     pub fn is_shield(&self) -> bool {
-        self.spec().is_some_and(|spec| spec.effect == AuraEffect::Shield)
+        self.spec()
+            .is_some_and(|spec| spec.effect == AuraEffect::Shield)
     }
 
+    /// The rules for this aura's effect, if its spell has such an effect.
     pub fn spec(&self) -> Option<AuraSpec> {
         aura_spec(self.spell, self.effect)
     }
 
+    /// The pulses a damage over time has left after this tick (ADR 0116):
+    /// it pulses on each later tick whose `remaining_ticks` is a multiple
+    /// of its interval, down to 0; this tick's pulse (phase 4p) is past.
+    /// 0 for any other aura.
     pub fn remaining_pulses(&self) -> u32 {
         match spec_effect(self) {
             Some(AuraEffect::DamageOverTime { interval, .. })
@@ -76,10 +84,17 @@ impl Aura {
         }
     }
 
+    /// The damage a damage over time has left after this tick, before
+    /// modifiers (ADR 0116): its pulses left times its pulse (a finisher's
+    /// own amount, ADR 0108). 0 for any other aura.
     pub fn remaining_damage(&self) -> u32 {
         let per_pulse = match spec_effect(self) {
             Some(AuraEffect::DamageOverTime { per_pulse, .. }) => {
-                if self.amount > 0 { self.amount } else { per_pulse }
+                if self.amount > 0 {
+                    self.amount
+                } else {
+                    per_pulse
+                }
             }
             _ => return 0,
         };
@@ -90,32 +105,72 @@ impl Aura {
 /// What an aura does each tick, resolved from its spell's definition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuraEffect {
-    DamageOverTime { per_pulse: u32, interval: u32 },
-    HealOverTime { per_pulse: u32, interval: u32 },
+    /// Damage every `interval` ticks.
+    DamageOverTime {
+        per_pulse: u32,
+        interval: u32,
+    },
+    /// Healing every `interval` ticks.
+    HealOverTime {
+        per_pulse: u32,
+        interval: u32,
+    },
     Control(Control),
+    /// Movement speed change in percent.
     MovementSpeed(i16),
+    /// Damage dealt change in percent, for the blows the filter passes.
     DamageDone(i16, DamageFilter),
+    /// Damage taken change in percent, for the blows the filter passes.
     DamageTaken(i16, DamageFilter),
+    /// Healing done change in percent, plus a missing-health bonus
+    /// (ADR 0103).
     HealingDone(i16, Option<MissingHealth>),
+    /// Healing received change in percent (ADR 0103): negative is healing
+    /// reduction.
     HealingTaken(i16),
+    /// An absorb shield (ADR 0103): what it holds is the aura's `amount`.
     Shield,
+    /// An immunity and the rules it brings (ADR 0104).
     Immunity(Immunity),
-    Parry { half_angle: u16 },
+    /// A parry stance (ADR 0104): enemy weapon blows from within
+    /// `half_angle` of the bearer's facing deal no damage.
+    Parry {
+        half_angle: u16,
+    },
+    /// Resource gain and regeneration modifiers and a decay pause (ADR
+    /// 0108).
     ResourceRates(crate::resources::Rates),
+    /// Stealth (ADR 0112): its `amount` is the duration it was put on with,
+    /// so its age is `amount - remaining_ticks`.
     Stealth(crate::stealth::Stealth),
+    /// A link (ADR 0113): its `amount` is the ticks its leashed ends have
+    /// been apart (0 without a leash).
     Link(crate::links::Link),
+    /// An event trigger (ADR 0114): its rules are its spell's leaf.
     Proc,
+    /// A modifier of its bearer's abilities (ADR 0114): its rules are its
+    /// spell's leaf.
     Modify,
+    /// A guard order's mark on the ally its caster's summons guard: the
+    /// order ends once it goes.
     Guarded,
 }
 
-/// What a unit is immune to and what else holds while it is (ADR 0104).
+/// What a unit is immune to and what else holds while it is (ADR 0104):
+/// one `Immunity` aura's rules, or every such aura's together
+/// ([`Auras::immunity`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Immunity {
     pub damage: bool,
     pub categories: u16,
     pub harmful: bool,
     pub control: bool,
+
+
+    // Specific protection against interrupts and silences.
+    pub interrupts: bool,
+    pub silences: bool,
+
     pub roots_and_slows: bool,
     pub displacement: bool,
     pub untargetable: bool,
@@ -133,6 +188,11 @@ impl Immunity {
             categories: self.categories | other.categories,
             harmful: self.harmful || other.harmful,
             control: self.control || other.control,
+
+
+            interrupts: self.interrupts || other.interrupts,
+            silences: self.silences || other.silences,
+
             roots_and_slows: self.roots_and_slows || other.roots_and_slows,
             displacement: self.displacement || other.displacement,
             untargetable: self.untargetable || other.untargetable,
@@ -145,93 +205,174 @@ impl Immunity {
     }
 
     pub fn refuses_damage(self, categories: &[DamageCategory]) -> bool {
-        self.damage || categories.iter().any(|category| self.categories & category.bit() != 0)
+        self.damage
+            || categories
+                .iter()
+                .any(|category| self.categories & category.bit() != 0)
     }
+
+pub const fn refuses_interrupts(self) -> bool {
+    self.harmful || self.interrupts
+}
+    
 
     pub fn refuses(self, spec: AuraSpec) -> bool {
-        if spec.polarity != Polarity::Debuff { return false; }
-        self.harmful || match spec.effect {
-            AuraEffect::Control(control) => self.control || (self.roots_and_slows && control == Control::Root),
-            AuraEffect::MovementSpeed(change) => self.roots_and_slows && change < 0,
-            _ => false,
+        if spec.polarity != Polarity::Debuff {
+            return false;
         }
+
+        self.harmful
+            || match spec.effect {
+                AuraEffect::Control(control) => {
+                    self.control
+                        || (self.silences && control == Control::Silence)
+                        || (self.roots_and_slows && control == Control::Root)
+                }
+
+                AuraEffect::MovementSpeed(change) => {
+                    self.roots_and_slows && change < 0
+                }
+
+                _ => false,
+            }
     }
 
-    pub const fn refuses_displacement(self) -> bool { self.displacement || self.control || self.harmful }
-    pub const fn stops_swings(self) -> bool { self.cannot_cast || self.ends_on_hostile }
+    pub const fn refuses_displacement(self) -> bool {
+        self.displacement || self.control || self.harmful
+    }
+
+    pub const fn stops_swings(self) -> bool {
+        self.cannot_cast || self.ends_on_hostile
+    }
 }
 
-/// An aura effect's rules: what it does, how long it lasts, and whether it is a buff or debuff.
+/// An aura effect's rules: what it does, how long it lasts, and whether it
+/// is a buff or a debuff.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AuraSpec {
     pub effect: AuraEffect,
     pub duration_ticks: u32,
+    /// The most time the aura may have left: its duration, plus the
+    /// longest move for crowd control timed from a landing (ADR 0106).
     pub longest_ticks: u32,
     pub polarity: Polarity,
+    /// A control's behaviour (ADR 0118); `None` for any other aura.
     pub hold: Option<ControlRules>,
 }
-
 impl AuraSpec {
+    /// Whether damage can break this aura: a control that breaks on any
+    /// blow or past a threshold ([`ControlRules::damage_breaks`]).
     pub const fn damage_breaks(&self) -> bool {
-        match self.hold { Some(rules) => rules.damage_breaks(), None => false }
+        match self.hold {
+            Some(rules) => rules.damage_breaks(),
+            None => false,
+        }
     }
+
+    /// Whether swings pause on its bearer and pets leave it alone (ADR
+    /// 0099 as changed by the user 2026-12-12, ADR 0110, ADR 0118): a
+    /// control that takes control away and that damage may break. A root
+    /// that breaks past a threshold leaves its bearer able to fight back,
+    /// so blows on it go on.
     pub const fn pauses_attacks(&self) -> bool {
-        matches!(self.effect, AuraEffect::Control(control) if control.loses_control()) && self.damage_breaks()
+        matches!(self.effect, AuraEffect::Control(control) if control.loses_control())
+            && self.damage_breaks()
     }
 }
 
+/// The mark on a threshold control's `amount` while its grace lasts (ADR
+/// 0118): the rest of the amount is the `remaining_ticks` at which the
+/// grace ends. Past it the amount is the damage counted so far.
 pub const GRACE_MARK: u32 = 1 << 31;
 
+/// The `amount` a control with `rules` lands with when it lasts
+/// `remaining_ticks` (ADR 0118): a threshold with a grace marks when the
+/// grace ends; every other control holds 0.
 pub const fn landing_amount(rules: ControlRules, remaining_ticks: u32) -> u32 {
     match rules.breaks {
-        Breaks::Threshold { grace_ticks, .. } if grace_ticks > 0 => GRACE_MARK | remaining_ticks.saturating_sub(grace_ticks),
+        Breaks::Threshold { grace_ticks, .. } if grace_ticks > 0 => {
+            GRACE_MARK | remaining_ticks.saturating_sub(grace_ticks)
+        }
         _ => 0,
     }
 }
 
-pub fn struck_control(aura: &Aura, rules: ControlRules, direct: u32, periodic: u32, max_health: u32) -> Option<u32> {
+/// What `direct` damage and `periodic` damage (over time) struck on its
+/// bearer do to a control `aura` with `rules` (ADR 0118), for a bearer of
+/// `max_health`: `None` when it breaks, else the aura's new `amount` (a
+/// threshold's count, unchanged in its grace). With a `periodic_percent`
+/// (the user's decision 2026-12-21) pulses count toward their own share
+/// instead of breaking as blows.
+pub fn struck_control(
+    aura: &Aura,
+    rules: ControlRules,
+    direct: u32,
+    periodic: u32,
+    max_health: u32,
+) -> Option<u32> {
     let pulse_share = rules.periodic_percent;
     match rules.breaks {
         Breaks::Never => Some(aura.amount),
         Breaks::AnyDamage if pulse_share == 0 || direct > 0 => None,
+        // Only pulses struck: counted toward their share.
         Breaks::AnyDamage => {
             let counted = aura.amount.saturating_add(periodic);
-            (counted < threshold(pulse_share, max_health)).then_some(counted.min(crate::data::MAX_AMOUNT))
+            (counted < threshold(pulse_share, max_health))
+                .then_some(counted.min(crate::data::MAX_AMOUNT))
         }
         Breaks::Threshold { percent, .. } => {
-            let damage = if pulse_share == 0 { direct.saturating_add(periodic) } else {
+            // A pulse weighs `percent / pulse_share` of a blow.
+            let damage = if pulse_share == 0 {
+                direct.saturating_add(periodic)
+            } else {
                 let weighted = u64::from(periodic) * u64::from(percent) / u64::from(pulse_share);
                 direct.saturating_add(u32::try_from(weighted).unwrap_or(u32::MAX))
             };
             let counted = if aura.amount & GRACE_MARK != 0 {
-                if aura.remaining_ticks > aura.amount & !GRACE_MARK { return Some(aura.amount); }
+                if aura.remaining_ticks > aura.amount & !GRACE_MARK {
+                    return Some(aura.amount);
+                }
                 0
-            } else { aura.amount };
+            } else {
+                aura.amount
+            };
+            let threshold = threshold(percent, max_health);
             let counted = counted.saturating_add(damage);
-            (counted < threshold(percent, max_health)).then_some(counted.min(crate::data::MAX_AMOUNT))
+            (counted < threshold).then_some(counted.min(crate::data::MAX_AMOUNT))
         }
     }
 }
 
+/// The damage that breaks a threshold control of `percent` on a unit of
+/// `max_health`: at least 1 (ADR 0118).
 fn threshold(percent: u8, max_health: u32) -> u32 {
     ((u64::from(max_health) * u64::from(percent) / 100).max(1)) as u32
 }
 
 type SpecTable = Vec<[Option<AuraSpec>; MAX_SPELL_EFFECTS]>;
 
+/// The aura `spell`'s effect number `effect` leaves, if any. Read from a
+/// table built once from the spell definitions, so ticking auras never
+/// allocates.
 pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
     static TABLE: OnceLock<SpecTable> = OnceLock::new();
     let table = TABLE.get_or_init(|| {
         let mut table = vec![[None; MAX_SPELL_EFFECTS]; SpellId::count()];
         for &spell in SpellId::all() {
+            // Effects number by the spell's leaves: a `Conditional`'s
+            // branch effects take its place (ADR 0098).
             let def = spell.spell();
             for (index, effect) in def.leaves().into_iter().enumerate() {
                 let mut spec = spec_of(effect);
+                // A finisher's crowd control may last longer by its
+                // highest step (ADR 0108).
                 if let Some(spec) = &mut spec
                     && matches!(effect, SpellEffect::CrowdControl { .. })
                     && def.spend_all.is_some()
                 {
-                    spec.longest_ticks = spec.longest_ticks.saturating_add(def.leaf(index).most_step_ticks());
+                    spec.longest_ticks = spec
+                        .longest_ticks
+                        .saturating_add(def.leaf(index).most_step_ticks());
                 }
                 table[spell.index()][index] = spec;
             }
@@ -241,29 +382,70 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
     *table.get(spell.index())?.get(usize::from(effect))?
 }
 
+/// Whether the unit bearing `spell`'s aura from effect `effect` may cancel
+/// it (ADR 0146): a buff, whoever cast it, but never a link (its two ends
+/// hold each other), a guard order's mark (its caster's order), the aura of
+/// a passive (its passive would put it straight back), or one of an
+/// ability whose data says `no_cancel`. A stealth is a buff: cancelling it
+/// leaves stealth.
 pub fn cancellable(spell: SpellId, effect: u8) -> bool {
     let def = spell.spell();
-    def.spell_type != crate::spells::SpellType::Passive && !def.no_cancel
-        && aura_spec(spell, effect).is_some_and(|spec| spec.polarity == Polarity::Buff && !matches!(spec.effect, AuraEffect::Link(_) | AuraEffect::Guarded))
+    def.spell_type != crate::spells::SpellType::Passive
+        && !def.no_cancel
+        && aura_spec(spell, effect).is_some_and(|spec| {
+            spec.polarity == Polarity::Buff
+                && !matches!(spec.effect, AuraEffect::Link(_) | AuraEffect::Guarded)
+        })
 }
 
+/// The aura an effect leaves, if it leaves one with valid timing.
 pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
     let duration_ticks = effect.aura_duration().filter(|&ticks| ticks > 0)?;
     let polarity = effect.polarity()?;
     let longest_ticks = match *effect {
-        SpellEffect::CrowdControl { after_move: true, .. } => duration_ticks + crate::forced::MAX_MOTION_TICKS,
+        SpellEffect::CrowdControl {
+            after_move: true, ..
+        } => duration_ticks + crate::forced::MAX_MOTION_TICKS,
         _ => duration_ticks,
     };
-    let hold = match *effect { SpellEffect::CrowdControl { rules, .. } => Some(rules), _ => None };
-    let pulse = |total: u32, interval: u32| (interval > 0 && duration_ticks.is_multiple_of(interval)).then(|| total / (duration_ticks / interval));
+    let hold = match *effect {
+        SpellEffect::CrowdControl { rules, .. } => Some(rules),
+        _ => None,
+    };
+    let pulse = |total: u32, interval: u32| {
+        (interval > 0 && duration_ticks.is_multiple_of(interval))
+            .then(|| total / (duration_ticks / interval))
+    };
     let effect = match *effect {
-        SpellEffect::DamageOverTime { total_damage, tick_interval_ticks, .. } => AuraEffect::DamageOverTime { per_pulse: pulse(total_damage, tick_interval_ticks)?, interval: tick_interval_ticks },
-        SpellEffect::HealOverTime { total_heal, tick_interval_ticks, .. } => AuraEffect::HealOverTime { per_pulse: pulse(total_heal, tick_interval_ticks)?, interval: tick_interval_ticks },
+        SpellEffect::DamageOverTime {
+            total_damage,
+            tick_interval_ticks,
+            ..
+        } => AuraEffect::DamageOverTime {
+            per_pulse: pulse(total_damage, tick_interval_ticks)?,
+            interval: tick_interval_ticks,
+        },
+        SpellEffect::HealOverTime {
+            total_heal,
+            tick_interval_ticks,
+            ..
+        } => AuraEffect::HealOverTime {
+            per_pulse: pulse(total_heal, tick_interval_ticks)?,
+            interval: tick_interval_ticks,
+        },
         SpellEffect::CrowdControl { control, .. } => AuraEffect::Control(control),
         SpellEffect::MovementSpeed { percentage, .. } => AuraEffect::MovementSpeed(percentage),
-        SpellEffect::DamageDone { percentage, filter, .. } => AuraEffect::DamageDone(percentage, filter),
-        SpellEffect::DamageTaken { percentage, filter, .. } => AuraEffect::DamageTaken(percentage, filter),
-        SpellEffect::HealingDone { percentage, missing_health, .. } => AuraEffect::HealingDone(percentage, missing_health),
+        SpellEffect::DamageDone {
+            percentage, filter, ..
+        } => AuraEffect::DamageDone(percentage, filter),
+        SpellEffect::DamageTaken {
+            percentage, filter, ..
+        } => AuraEffect::DamageTaken(percentage, filter),
+        SpellEffect::HealingDone {
+            percentage,
+            missing_health,
+            ..
+        } => AuraEffect::HealingDone(percentage, missing_health),
         SpellEffect::HealingTaken { percentage, .. } => AuraEffect::HealingTaken(percentage),
         SpellEffect::Shield { .. } => AuraEffect::Shield,
         SpellEffect::Immunity { immunity, .. } => AuraEffect::Immunity(immunity),
@@ -276,177 +458,688 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,
     };
-    Some(AuraSpec { effect, duration_ticks, longest_ticks, polarity, hold })
+    Some(AuraSpec {
+        effect,
+        duration_ticks,
+        longest_ticks,
+        polarity,
+        hold,
+    })
 }
 
+/// The crowd control a fighter is under, as a set.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Controls(u8);
 impl Controls {
     pub const NONE: Self = Self(0);
-    pub const fn has(self, control: Control) -> bool { self.0 & (1 << control as u8) != 0 }
-    const fn with(self, control: Control) -> Self { Self(self.0 | (1 << control as u8)) }
-    pub const fn with_control(self, control: Control) -> Self { self.with(control) }
-    pub const fn without(self, control: Control) -> Self { Self(self.0 & !(1 << control as u8)) }
+
+    pub const fn has(self, control: Control) -> bool {
+        self.0 & (1 << control as u8) != 0
+    }
+
+    const fn with(self, control: Control) -> Self {
+        Self(self.0 | (1 << control as u8))
+    }
+
+    /// These controls and `control`.
+    pub const fn with_control(self, control: Control) -> Self {
+        self.with(control)
+    }
+
+    /// These controls but `control`.
+    pub const fn without(self, control: Control) -> Self {
+        Self(self.0 & !(1 << control as u8))
+    }
+
+    /// These controls but those `spell` is usable while (its data's
+    /// `usable_while`, ADR 0104): the ones that stop it.
     pub fn against(self, spell: SpellId) -> Self {
-        spell.spell().usable_while.iter().filter_map(|hindrance| hindrance.control()).fold(self, |controls, control| controls.without(control))
+        spell
+            .spell()
+            .usable_while
+            .iter()
+            .filter_map(|hindrance| hindrance.control())
+            .fold(self, |controls, control| controls.without(control))
     }
-    pub const fn lost_control(self) -> bool { self.has(Control::Stun) || self.has(Control::Incapacitate) || self.has(Control::Fear) }
-    pub const fn cannot_walk(self) -> bool { self.lost_control() || self.has(Control::Root) }
+
+    /// Stunned, incapacitated or feared: no walking, turning, jumping or
+    /// casting.
+    pub const fn lost_control(self) -> bool {
+        self.has(Control::Stun) || self.has(Control::Incapacitate) || self.has(Control::Fear)
+    }
+
+    /// Whether walking is stopped (control lost or rooted). A feared unit
+    /// still runs, but not by its player's hand.
+    pub const fn cannot_walk(self) -> bool {
+        self.lost_control() || self.has(Control::Root)
+    }
+
+    /// Whether `spell` is blocked: everything while control is lost, spells
+    /// under a silence, weapon blows (the data's `weapon` tag, ADR 0099)
+    /// under a disarm.
     pub fn blocks(self, spell: SpellId) -> bool {
-        self.lost_control() || if spell.is_weapon_blow() { self.has(Control::Disarm) } else { self.has(Control::Silence) }
+        self.lost_control()
+            || if spell.is_weapon_blow() {
+                self.has(Control::Disarm)
+            } else {
+                self.has(Control::Silence)
+            }
     }
-    pub const fn blocks_swings(self) -> bool { self.lost_control() || self.has(Control::Disarm) }
+
+    /// Whether auto attacks are stopped (ADR 0099): swings are weapon
+    /// blows, so a disarm stops them and a silence does not, and a fighter
+    /// that has lost control does not swing.
+    pub const fn blocks_swings(self) -> bool {
+        self.lost_control() || self.has(Control::Disarm)
+    }
 }
 
+/// What landing an aura did ([`Auras::apply`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Landed { Added, Refreshed, Replaced(Aura) }
+pub enum Landed {
+    /// A new aura in a free slot.
+    Added,
+    /// The same caster's aura from the same spell effect, started over.
+    Refreshed,
+    /// A new aura that took the slot of this one, the one with the least
+    /// time left, because every slot was full.
+    Replaced(Aura),
+}
 
+/// A fighter's auras, packed at the front in the order they landed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Auras { slots: [Option<Aura>; MAX_AURAS] }
-impl Default for Auras { fn default() -> Self { Self::EMPTY } }
+pub struct Auras {
+    slots: [Option<Aura>; MAX_AURAS],
+}
+impl Default for Auras {
+    fn default() -> Self {
+        Self::EMPTY
+    }
+}
 impl Auras {
-    pub const EMPTY: Self = Self { slots: [None; MAX_AURAS] };
+    pub const EMPTY: Self = Self {
+        slots: [None; MAX_AURAS],
+    };
+
+    /// Auras packed from a list, in order. `None` when there are more than
+    /// [`MAX_AURAS`].
     pub fn from_list(list: &[Aura]) -> Option<Self> {
-        if list.len() > MAX_AURAS { return None; }
+        if list.len() > MAX_AURAS {
+            return None;
+        }
         let mut auras = Self::EMPTY;
-        for (slot, aura) in auras.slots.iter_mut().zip(list) { *slot = Some(*aura); }
+        for (slot, aura) in auras.slots.iter_mut().zip(list) {
+            *slot = Some(*aura);
+        }
         Some(auras)
     }
-    pub fn iter(&self) -> impl Iterator<Item = &Aura> { self.slots.iter().map_while(Option::as_ref) }
-    pub fn len(&self) -> usize { self.iter().count() }
-    pub fn is_empty(&self) -> bool { self.slots[0].is_none() }
-    pub fn clear(&mut self) { *self = Self::EMPTY; }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Aura> {
+        self.slots.iter().map_while(Option::as_ref)
+    }
+
+    pub fn len(&self) -> usize {
+        self.iter().count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.slots[0].is_none()
+    }
+
+    pub fn clear(&mut self) {
+        *self = Self::EMPTY;
+    }
+
+    /// Lands `aura`: refreshes this caster's aura from the same spell effect,
+    /// or adds it, replacing the aura with the least time left (the first of
+    /// equals) when every slot is taken. Says which it did.
     pub fn apply(&mut self, aura: Aura) -> Landed {
         let len = self.len();
-        if let Some(same) = self.slots[..len].iter_mut().flatten().find(|held| held.spell == aura.spell && held.effect == aura.effect && held.caster == aura.caster) {
-            *same = aura; return Landed::Refreshed;
+        if let Some(same) = self.slots[..len].iter_mut().flatten().find(|held| {
+            held.spell == aura.spell && held.effect == aura.effect && held.caster == aura.caster
+        }) {
+            *same = aura;
+            return Landed::Refreshed;
         }
-        if len < MAX_AURAS { self.slots[len] = Some(aura); return Landed::Added; }
-        let shortest = (0..MAX_AURAS).min_by_key(|&index| self.slots[index].map_or(0, |held| held.remaining_ticks)).unwrap_or(0);
+        if len < MAX_AURAS {
+            self.slots[len] = Some(aura);
+            return Landed::Added;
+        }
+        let shortest = (0..MAX_AURAS)
+            .min_by_key(|&index| self.slots[index].map_or(0, |held| held.remaining_ticks))
+            .unwrap_or(0);
         let replaced = self.slots[shortest].expect("every slot is taken");
-        self.remove_at(shortest); self.slots[MAX_AURAS - 1] = Some(aura); Landed::Replaced(replaced)
+        self.remove_at(shortest);
+        self.slots[MAX_AURAS - 1] = Some(aura);
+        Landed::Replaced(replaced)
     }
-    pub fn top_up(&mut self, spell: SpellId, effect: u8, caster: usize, remaining_ticks: u32, at_most: u32) -> bool {
-        match self.slots.iter_mut().flatten().find(|held| held.spell == spell && held.effect == effect && held.caster == caster) {
-            Some(held) => { if held.remaining_ticks <= at_most { held.remaining_ticks = remaining_ticks; } true }
+
+    /// Starts `caster`'s aura from `spell`'s effect number `effect` over at
+    /// `remaining_ticks` if it is held with at most `at_most` ticks left,
+    /// quietly (a zone keeping its inside aura from running out, ADR
+    /// 0102). Says whether it was held.
+    pub fn top_up(
+        &mut self,
+        spell: SpellId,
+        effect: u8,
+        caster: usize,
+        remaining_ticks: u32,
+        at_most: u32,
+    ) -> bool {
+        match self
+            .slots
+            .iter_mut()
+            .flatten()
+            .find(|held| held.spell == spell && held.effect == effect && held.caster == caster)
+        {
+            Some(held) => {
+                if held.remaining_ticks <= at_most {
+                    held.remaining_ticks = remaining_ticks;
+                }
+                true
+            }
             None => false,
         }
     }
+
+    /// Starts every aura `pick` chooses over at its full duration, in
+    /// place (ADR 0103), crowd control excepted (it would dodge
+    /// diminishing returns), handing each to `refreshed`.
     pub fn refresh(&mut self, pick: impl Fn(&Aura) -> bool, mut refreshed: impl FnMut(&Aura)) {
         for aura in self.slots.iter_mut().flatten() {
-            let Some(spec) = aura.spec() else { continue; };
-            if pick(aura) && !matches!(spec.effect, AuraEffect::Control(_)) { aura.remaining_ticks = spec.duration_ticks; refreshed(aura); }
+            let Some(spec) = aura.spec() else {
+                continue;
+            };
+            if pick(aura) && !matches!(spec.effect, AuraEffect::Control(_)) {
+                aura.remaining_ticks = spec.duration_ticks;
+                refreshed(aura);
+            }
         }
     }
+
+    /// Removes every aura `remove` picks, keeping the rest packed in order.
     pub fn remove_where(&mut self, mut remove: impl FnMut(&Aura) -> bool) {
-        let mut kept = Self::EMPTY; let mut next = 0;
-        for aura in self.iter() { if !remove(aura) { kept.slots[next] = Some(*aura); next += 1; } }
+        let mut kept = Self::EMPTY;
+        let mut next = 0;
+        for aura in self.iter() {
+            if !remove(aura) {
+                kept.slots[next] = Some(*aura);
+                next += 1;
+            }
+        }
         *self = kept;
     }
-    fn remove_at(&mut self, index: usize) { self.slots.copy_within(index + 1.., index); self.slots[MAX_AURAS - 1] = None; }
-    pub fn remap_casters(&mut self, mut map: impl FnMut(usize) -> usize) { for aura in self.slots.iter_mut().flatten() { aura.caster = map(aura.caster); } }
-    pub fn decay(&mut self) -> Self { self.decay_except(|_| false) }
+
+    fn remove_at(&mut self, index: usize) {
+        self.slots.copy_within(index + 1.., index);
+        self.slots[MAX_AURAS - 1] = None;
+    }
+
+    /// Renames every caster through `map`, as a client renumbering seats
+    /// does (a permutation keeps the auras valid).
+    pub fn remap_casters(&mut self, mut map: impl FnMut(usize) -> usize) {
+        for aura in self.slots.iter_mut().flatten() {
+            aura.caster = map(aura.caster);
+        }
+    }
+
+    /// End-of-tick decay: an aura at `0` expires, the rest lose a tick.
+    /// Returns the auras that expired, in order.
+    pub fn decay(&mut self) -> Self {
+        self.decay_except(|_| false)
+    }
+
+    /// End-of-tick decay of every aura but those `frozen` picks (damage
+    /// over time an immunity pauses, ADR 0104), which keep their time.
+    /// Returns the auras that expired, in order.
     pub fn decay_except(&mut self, frozen: impl Fn(&Aura) -> bool) -> Self {
-        let mut expired = Self::EMPTY; let mut count = 0;
-        self.remove_where(|aura| { let done = aura.remaining_ticks == 0 && !frozen(aura); if done { expired.slots[count] = Some(*aura); count += 1; } done });
-        for aura in self.slots.iter_mut().flatten() { if !frozen(aura) { aura.remaining_ticks -= 1; } }
+        let mut expired = Self::EMPTY;
+        let mut count = 0;
+        self.remove_where(|aura| {
+            let done = aura.remaining_ticks == 0 && !frozen(aura);
+            if done {
+                expired.slots[count] = Some(*aura);
+                count += 1;
+            }
+            done
+        });
+        for aura in self.slots.iter_mut().flatten() {
+            if !frozen(aura) {
+                aura.remaining_ticks -= 1;
+            }
+        }
         expired
     }
+
+    /// Every immunity these auras hold, together (ADR 0104); nothing
+    /// without one.
     pub fn immunity(&self) -> Immunity {
-        self.iter().filter_map(|aura| { let spec = aura.spec()?; match spec.effect { AuraEffect::Immunity(immunity) => Some(immunity), AuraEffect::Control(_) => spec.hold.map(|rules| rules.immunity), _ => None } }).fold(Immunity::default(), Immunity::union)
+        self.iter()
+            .filter_map(|aura| {
+                let spec = aura.spec()?;
+                match spec.effect {
+                    AuraEffect::Immunity(immunity) => Some(immunity),
+                    // A control may make its held unit immune (ADR 0118).
+                    AuraEffect::Control(_) => spec.hold.map(|rules| rules.immunity),
+                    _ => None,
+                }
+            })
+            .fold(Immunity::default(), Immunity::union)
     }
-    pub fn parry_half_angle(&self) -> Option<u16> { self.iter().filter_map(|aura| match aura.spec()?.effect { AuraEffect::Parry { half_angle } => Some(half_angle), _ => None }).max() }
-    pub fn controls(&self) -> Controls { self.iter().filter_map(|aura| match aura.spec()?.effect { AuraEffect::Control(control) => Some(control), _ => None }).fold(Controls::NONE, Controls::with) }
-    pub fn snared(&self) -> bool { self.controls().has(Control::Root) || self.iter().any(|aura| aura.spec().is_some_and(|spec| matches!(spec.effect, AuraEffect::MovementSpeed(change) if change < 0))) }
-    pub fn fear_source(&self) -> Option<usize> { self.flight().map(|aura| aura.caster) }
-    pub fn flight(&self) -> Option<&Aura> { self.iter().find(|aura| aura.spec().and_then(|spec| spec.hold).is_some_and(|rules| rules.motion == Motion::Flee)) }
-    pub fn held_still(&self) -> bool { self.iter().any(|aura| aura.spec().and_then(|spec| spec.hold).is_some_and(|rules| rules.motion == Motion::Still)) }
+
+    /// The widest parry these auras hold, as a half angle either side of
+    /// the facing (ADR 0104); `None` without a parry.
+    pub fn parry_half_angle(&self) -> Option<u16> {
+        self.iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::Parry { half_angle } => Some(half_angle),
+                _ => None,
+            })
+            .max()
+    }
+
+    /// The crowd control these auras impose.
+    pub fn controls(&self) -> Controls {
+        self.iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::Control(control) => Some(control),
+                _ => None,
+            })
+            .fold(Controls::NONE, Controls::with)
+    }
+
+    /// Whether this fighter is rooted or slowed: a root, or a slow (a
+    /// negative `MovementSpeed` aura). Stealth's slower walk is no slow
+    /// (ADR 0112). Chainsweep's condition (ADR 0098 as amended).
+    pub fn snared(&self) -> bool {
+        self.controls().has(Control::Root)
+            || self.iter().any(|aura| {
+                aura.spec().is_some_and(
+                    |spec| matches!(spec.effect, AuraEffect::MovementSpeed(change) if change < 0),
+                )
+            })
+    }
+
+    /// Who frightened this fighter (the caster of the first control still
+    /// on it that makes it flee), if anyone.
+    pub fn fear_source(&self) -> Option<usize> {
+        self.flight().map(|aura| aura.caster)
+    }
+
+    /// The first control on this fighter that makes it flee (ADR 0118),
+    /// if any: its caster, and its rules say from whom.
+    pub fn flight(&self) -> Option<&Aura> {
+        self.iter().find(|aura| {
+            aura.spec()
+                .and_then(|spec| spec.hold)
+                .is_some_and(|rules| rules.motion == Motion::Flee)
+        })
+    }
+
+    /// Whether a control holds this fighter still (ADR 0118): a stun, a
+    /// root, or any control whose motion is `Still`. A held unit does not
+    /// flee.
+    pub fn held_still(&self) -> bool {
+        self.iter().any(|aura| {
+            aura.spec()
+                .and_then(|spec| spec.hold)
+                .is_some_and(|rules| rules.motion == Motion::Still)
+        })
+    }
+
+    /// Walking speed in percent of normal: the strongest quickening plus the
+    /// strongest slow, within the speed limits in combat data.
     pub fn speed_percent(&self) -> i32 {
         let (mut fastest, mut slowest) = (0i32, 0i32);
         for aura in self.iter() {
-            let change = match aura.spec().map(|spec| spec.effect) { Some(AuraEffect::MovementSpeed(change)) => change, Some(AuraEffect::Stealth(stealth)) => stealth.speed_percent, _ => continue };
-            fastest = fastest.max(i32::from(change)); slowest = slowest.min(i32::from(change));
+            // Stealth slows like a slow (ADR 0112).
+            let change = match aura.spec().map(|spec| spec.effect) {
+                Some(AuraEffect::MovementSpeed(change)) => change,
+                Some(AuraEffect::Stealth(stealth)) => stealth.speed_percent,
+                _ => continue,
+            };
+            fastest = fastest.max(i32::from(change));
+            slowest = slowest.min(i32::from(change));
         }
-        let limits = limits(); (100 + fastest + slowest).clamp(limits.min_speed_percent, limits.max_speed_percent)
+        let limits = limits();
+        (100 + fastest + slowest).clamp(limits.min_speed_percent, limits.max_speed_percent)
     }
-    pub fn damage_done_percent(&self) -> i32 { self.damage_done_percent_plus(0) }
-    pub fn damage_done_percent_plus(&self, extra: i32) -> i32 { clamp_damage_percent(self.modifier_sum(|_, effect| match effect { AuraEffect::DamageDone(change, _) => Some(change), _ => None }).saturating_add(extra)) }
+
+    /// The summed damage-done modifier in percent, clamped, for any blow
+    /// (unfiltered and filtered modifiers alike; a test helper).
+    pub fn damage_done_percent(&self) -> i32 {
+        self.damage_done_percent_plus(0)
+    }
+
+    /// The summed damage-done modifier plus `extra` (a caster's passive
+    /// bonus, ADR 0098), the total clamped to `modifier_limits`, counting
+    /// every modifier whatever its filter.
+    pub fn damage_done_percent_plus(&self, extra: i32) -> i32 {
+        clamp_damage_percent(
+            self.modifier_sum(|_, effect| match effect {
+                AuraEffect::DamageDone(change, _) => Some(change),
+                _ => None,
+            })
+            .saturating_add(extra),
+        )
+    }
+
+    /// The damage-done modifier of the bearer's `blow` plus `extra` (its
+    /// passives), clamped (ADR 0103): only the modifiers whose filter
+    /// passes the blow (its categories, and the unit it hits).
     pub fn damage_done_percent_for(&self, blow: Blow, extra: i32) -> i32 {
-        clamp_damage_percent(self.modifier_sum(|aura, effect| match effect { AuraEffect::DamageDone(change, filter) if filter.passes((blow.categories, blow.spell), blow.taker, aura.caster) => Some(change), _ => None }).saturating_add(extra))
+        clamp_damage_percent(
+            self.modifier_sum(|aura, effect| match effect {
+                AuraEffect::DamageDone(change, filter)
+                    if filter.passes((blow.categories, blow.spell), blow.taker, aura.caster) =>
+                {
+                    Some(change)
+                }
+                _ => None,
+            })
+            .saturating_add(extra),
+        )
     }
-    pub fn damage_taken_percent(&self) -> i32 { clamp_damage_percent(self.modifier_sum(|_, effect| match effect { AuraEffect::DamageTaken(change, _) => Some(change), _ => None })) }
-    pub fn damage_taken_percent_for(&self, blow: Blow) -> i32 { self.damage_taken_percent_for_plus(blow, 0) }
+
+    /// The summed damage-taken modifier in percent, clamped, for any blow
+    /// (a test helper).
+    pub fn damage_taken_percent(&self) -> i32 {
+        clamp_damage_percent(self.modifier_sum(|_, effect| match effect {
+            AuraEffect::DamageTaken(change, _) => Some(change),
+            _ => None,
+        }))
+    }
+
+    /// The damage-taken modifier of the bearer's `blow`, clamped (ADR
+    /// 0103): only the modifiers whose filter passes the blow (its
+    /// categories, and the unit that deals it).
+    pub fn damage_taken_percent_for(&self, blow: Blow) -> i32 {
+        self.damage_taken_percent_for_plus(blow, 0)
+    }
+
+    /// [`Self::damage_taken_percent_for`] plus `extra` (a summon's own
+    /// damage taken, ADR 0110), the total clamped.
     pub fn damage_taken_percent_for_plus(&self, blow: Blow, extra: i32) -> i32 {
-        clamp_damage_percent(self.modifier_sum(|aura, effect| match effect { AuraEffect::DamageTaken(change, filter) if filter.passes((blow.categories, blow.spell), blow.dealer, aura.caster) => Some(change), _ => None }).saturating_add(extra))
+        clamp_damage_percent(
+            self.modifier_sum(|aura, effect| match effect {
+                AuraEffect::DamageTaken(change, filter)
+                    if filter.passes((blow.categories, blow.spell), blow.dealer, aura.caster) =>
+                {
+                    Some(change)
+                }
+                _ => None,
+            })
+            .saturating_add(extra),
+        )
     }
+
+    /// The healing-done modifier of a bearer with `health` of `max_health`
+    /// plus `extra` (its passives), summed and clamped to `modifier_limits`
+    /// (ADR 0103).
     pub fn healing_done_percent(&self, health: u32, max_health: u32, extra: i32) -> i32 {
-        let sum = self.iter().filter_map(|aura| match aura.spec()?.effect { AuraEffect::HealingDone(change, bonus) => Some(i32::from(change).saturating_add(bonus.map_or(0, |bonus| bonus.percent(health, max_health)))), _ => None }).fold(extra, i32::saturating_add);
+        let sum = self
+            .iter()
+            .filter_map(|aura| match aura.spec()?.effect {
+                AuraEffect::HealingDone(change, bonus) => Some(
+                    i32::from(change)
+                        .saturating_add(bonus.map_or(0, |bonus| bonus.percent(health, max_health))),
+                ),
+                _ => None,
+            })
+            .fold(extra, i32::saturating_add);
         clamp_healing_percent(sum)
     }
-    pub fn under_breakable_control(&self) -> bool { self.iter().any(|aura| aura.spec().is_some_and(|spec| spec.pauses_attacks())) }
-    fn rates(&self, resource: crate::classes::Resource) -> impl Iterator<Item = crate::resources::Rates> + '_ { self.iter().filter_map(move |aura| match spec_effect(aura) { Some(AuraEffect::ResourceRates(rates)) if rates.resource == resource => Some(rates), _ => None }) }
-    pub fn gain_percent(&self, resource: crate::classes::Resource) -> i32 { clamp_rate(self.rates(resource).map(|rates| i32::from(rates.gain_percent)).sum()) }
-    pub fn regen_percent(&self, resource: crate::classes::Resource) -> i32 { clamp_rate(self.rates(resource).map(|rates| i32::from(rates.regen_percent)).sum()) }
-    pub fn decay_paused(&self, resource: crate::classes::Resource) -> bool { self.rates(resource).any(|rates| rates.pause_decay) }
-    pub fn healing_taken_percent(&self) -> i32 { clamp_healing_percent(self.modifier_sum(|_, effect| match effect { AuraEffect::HealingTaken(change) => Some(change), _ => None })) }
-    fn modifier_sum(&self, pick: impl Fn(&Aura, AuraEffect) -> Option<i16>) -> i32 { self.iter().filter_map(|aura| pick(aura, aura.spec()?.effect)).map(i32::from).sum::<i32>() }
-    pub fn absorb_total(&self) -> u32 { self.iter().filter(|aura| aura.is_shield()).fold(0, |sum, aura| sum.saturating_add(aura.amount)) }
-    pub fn shields_in_order(&self, order: ConsumeOrder) -> Vec<usize> {
-        let mut slots: Vec<usize> = (0..self.len()).filter(|&slot| self.slots[slot].is_some_and(|aura| aura.is_shield())).collect();
-        let held = |slot: usize| self.slots[slot].expect("a held slot");
-        match order { ConsumeOrder::Oldest => {}, ConsumeOrder::Newest => slots.reverse(), ConsumeOrder::Smallest => slots.sort_by_key(|&slot| held(slot).amount), ConsumeOrder::SoonestToExpire => slots.sort_by_key(|&slot| held(slot).remaining_ticks) }
-        slots
+
+    /// Whether the bearer is under a control damage breaks, from anyone
+    /// (an incapacitate today): swings pause on it and pets leave it alone
+    /// (ADR 0099, changed by the user 2026-12-12; ADR 0110).
+    pub fn under_breakable_control(&self) -> bool {
+        self.iter()
+            .any(|aura| aura.spec().is_some_and(|spec| spec.pauses_attacks()))
     }
-    pub fn get(&self, slot: usize) -> Option<&Aura> { self.slots.get(slot)?.as_ref() }
-    pub fn get_mut(&mut self, slot: usize) -> Option<&mut Aura> { self.slots.get_mut(slot)?.as_mut() }
-    pub fn thresholds_hold(&self, max_health: u32) -> bool {
-        self.iter().all(|aura| match aura.spec().and_then(|spec| spec.hold) {
-            Some(ControlRules { breaks: Breaks::Threshold { percent, .. }, .. }) if aura.amount & GRACE_MARK == 0 => aura.amount < threshold(percent, max_health),
-            Some(ControlRules { breaks: Breaks::AnyDamage, periodic_percent, .. }) if periodic_percent > 0 => aura.amount < threshold(periodic_percent, max_health),
-            _ => true,
+
+    /// The `ResourceRates` auras on `resource` (ADR 0108).
+    fn rates(
+        &self,
+        resource: crate::classes::Resource,
+    ) -> impl Iterator<Item = crate::resources::Rates> + '_ {
+        self.iter().filter_map(move |aura| match spec_effect(aura) {
+            Some(AuraEffect::ResourceRates(rates)) if rates.resource == resource => Some(rates),
+            _ => None,
         })
     }
+
+    /// The summed gain modifier on `resource`, in percent, clamped to
+    /// `resources.min_rate_percent` and `max_rate_percent` (ADR 0108).
+    pub fn gain_percent(&self, resource: crate::classes::Resource) -> i32 {
+        clamp_rate(
+            self.rates(resource)
+                .map(|rates| i32::from(rates.gain_percent))
+                .sum(),
+        )
+    }
+
+    /// The summed regeneration modifier on `resource`, clamped as
+    /// [`Self::gain_percent`].
+    pub fn regen_percent(&self, resource: crate::classes::Resource) -> i32 {
+        clamp_rate(
+            self.rates(resource)
+                .map(|rates| i32::from(rates.regen_percent))
+                .sum(),
+        )
+    }
+
+    /// Whether an aura pauses `resource`'s decay (ADR 0108).
+    pub fn decay_paused(&self, resource: crate::classes::Resource) -> bool {
+        self.rates(resource).any(|rates| rates.pause_decay)
+    }
+
+    /// The healing-taken modifier (ADR 0103): every increase and every
+    /// reduction summed, like damage taken, then clamped to the healing
+    /// limits (changed by the user, 2026-12-12: they all stack).
+    pub fn healing_taken_percent(&self) -> i32 {
+        clamp_healing_percent(self.modifier_sum(|_, effect| match effect {
+            AuraEffect::HealingTaken(change) => Some(change),
+            _ => None,
+        }))
+    }
+
+    fn modifier_sum(&self, pick: impl Fn(&Aura, AuraEffect) -> Option<i16>) -> i32 {
+        self.iter()
+            .filter_map(|aura| pick(aura, aura.spec()?.effect))
+            .map(i32::from)
+            .sum::<i32>()
+    }
+
+    /// What this unit's shields hold in all (ADR 0103).
+    pub fn absorb_total(&self) -> u32 {
+        self.iter()
+            .filter(|aura| aura.is_shield())
+            .fold(0, |sum, aura| sum.saturating_add(aura.amount))
+    }
+
+    /// The slots of this unit's shields in the order a blow drains them
+    /// (ADR 0103, `order`); ties go to the shield that landed first.
+    pub fn shields_in_order(&self, order: ConsumeOrder) -> Vec<usize> {
+        let mut slots: Vec<usize> = (0..self.len())
+            .filter(|&slot| self.slots[slot].is_some_and(|aura| aura.is_shield()))
+            .collect();
+        let held = |slot: usize| self.slots[slot].expect("a held slot");
+        match order {
+            ConsumeOrder::Oldest => {}
+            ConsumeOrder::Newest => slots.reverse(),
+            ConsumeOrder::Smallest => slots.sort_by_key(|&slot| held(slot).amount),
+            ConsumeOrder::SoonestToExpire => {
+                slots.sort_by_key(|&slot| held(slot).remaining_ticks);
+            }
+        }
+        slots
+    }
+
+    /// The aura in `slot`, if one is held there.
+    pub fn get(&self, slot: usize) -> Option<&Aura> {
+        self.slots.get(slot)?.as_ref()
+    }
+
+    /// The aura in `slot` to change in place (a shield draining).
+    pub fn get_mut(&mut self, slot: usize) -> Option<&mut Aura> {
+        self.slots.get_mut(slot)?.as_mut()
+    }
+
+    /// Whether each threshold control's count (ADR 0118) stays below what
+    /// breaks it on a bearer of `max_health`: the rules break it as the
+    /// count reaches its threshold, so none at or past it is ever held.
+    pub fn thresholds_hold(&self, max_health: u32) -> bool {
+        self.iter().all(|aura| {
+            match aura.spec().and_then(|spec| spec.hold) {
+                Some(ControlRules {
+                    breaks: Breaks::Threshold { percent, .. },
+                    ..
+                }) if aura.amount & GRACE_MARK == 0 => aura.amount < threshold(percent, max_health),
+                // Pulses counted toward an `AnyDamage` control's share.
+                Some(ControlRules {
+                    breaks: Breaks::AnyDamage,
+                    periodic_percent,
+                    ..
+                }) if periodic_percent > 0 => aura.amount < threshold(periodic_percent, max_health),
+                _ => true,
+            }
+        })
+    }
+
+    /// Whether these auras are ones the rules could hold: packed, each a real
+    /// aura effect with time no longer than its duration, cast by an actor
+    /// on the roster, with no two from one caster's same spell effect.
     pub fn is_valid(&self, roster_len: usize) -> bool {
         let len = self.len();
-        if self.slots[len..].iter().any(Option::is_some) { return false; }
+        if self.slots[len..].iter().any(Option::is_some) {
+            return false;
+        }
         let held = &self.slots[..len];
         held.iter().flatten().enumerate().all(|(index, aura)| {
-            aura.spec().is_some_and(|spec| aura.remaining_ticks <= spec.longest_ticks)
+            aura.spec()
+                .is_some_and(|spec| aura.remaining_ticks <= spec.longest_ticks)
+                // A shield holds something (a drained one is gone), within
+                // the data's amounts; damage over time a finisher scaled
+                // or an ambush raised holds its pulse (ADR 0108, ADR 0112);
+                // no other aura holds an amount.
                 && match spec_effect(aura) {
                     Some(AuraEffect::Shield) => (1..=crate::data::MAX_AMOUNT).contains(&aura.amount),
-                    Some(AuraEffect::DamageOverTime { .. }) => aura.amount <= crate::data::MAX_AMOUNT,
-                    Some(AuraEffect::Stealth(_)) => aura.spec().is_some_and(|spec| (1..=spec.longest_ticks).contains(&aura.amount)) && aura.remaining_ticks <= aura.amount,
-                    Some(AuraEffect::Link(link)) => aura.amount < link.leash.map_or(1, |(_, ticks)| ticks.max(1)),
+                    Some(AuraEffect::DamageOverTime { .. }) => {
+                        aura.amount <= crate::data::MAX_AMOUNT
+                    }
+                    // Stealth holds the duration it was put on with (ADR
+                    // 0112), at least what it has left.
+                    Some(AuraEffect::Stealth(_)) => {
+                        aura.spec()
+                            .is_some_and(|spec| (1..=spec.longest_ticks).contains(&aura.amount))
+                            && aura.remaining_ticks <= aura.amount
+                    }
+                    // A leashed link counts the ticks its ends have been
+                    // apart, less than its break time (ADR 0113).
+                    Some(AuraEffect::Link(link)) => {
+                        aura.amount < link.leash.map_or(1, |(_, ticks)| ticks.max(1))
+                    }
+                    // A threshold control marks its grace's end or counts
+                    // the damage it has taken (ADR 0118).
+                    // Only a control with a grace marks one. (The count
+                    // stays below the bearer's threshold:
+                    // `thresholds_hold`.)
                     Some(AuraEffect::Control(_)) => match aura.spec().and_then(|spec| spec.hold) {
-                        Some(ControlRules { breaks: Breaks::Threshold { grace_ticks, .. }, .. }) => if aura.amount & GRACE_MARK != 0 { grace_ticks > 0 && aura.spec().is_some_and(|spec| aura.amount & !GRACE_MARK <= spec.longest_ticks) } else { aura.amount <= crate::data::MAX_AMOUNT },
-                        Some(ControlRules { breaks: Breaks::AnyDamage, periodic_percent, .. }) if periodic_percent > 0 => aura.amount <= crate::data::MAX_AMOUNT,
+                        Some(ControlRules {
+                            breaks: Breaks::Threshold { grace_ticks, .. },
+                            ..
+                        }) => {
+                            if aura.amount & GRACE_MARK != 0 {
+                                grace_ticks > 0
+                                    && aura.spec().is_some_and(|spec| {
+                                        aura.amount & !GRACE_MARK <= spec.longest_ticks
+                                    })
+                            } else {
+                                aura.amount <= crate::data::MAX_AMOUNT
+                            }
+                        }
+                        // One damage breaks counts pulses toward their
+                        // share (the user's decision 2026-12-21).
+                        Some(ControlRules {
+                            breaks: Breaks::AnyDamage,
+                            periodic_percent,
+                            ..
+                        }) if periodic_percent > 0 => aura.amount <= crate::data::MAX_AMOUNT,
                         _ => aura.amount == 0,
                     },
                     _ => aura.amount == 0,
                 }
                 && aura.caster < roster_len
-                && !held[..index].iter().flatten().any(|earlier| earlier.spell == aura.spell && earlier.effect == aura.effect && earlier.caster == aura.caster)
+                && !held[..index].iter().flatten().any(|earlier| {
+                    earlier.spell == aura.spell
+                        && earlier.effect == aura.effect
+                        && earlier.caster == aura.caster
+                })
         })
     }
 }
 
+/// One blow as a damage modifier sees it (ADR 0103): its categories, who
+/// deals it and who takes it.
 #[derive(Clone, Copy, Debug)]
-pub struct Blow<'a> { pub categories: &'a [DamageCategory], pub dealer: usize, pub taker: usize, pub spell: Option<SpellId> }
+pub struct Blow<'a> {
+    pub categories: &'a [DamageCategory],
+    pub dealer: usize,
+    pub taker: usize,
+    /// The spell whose blow it is (a swing's is none).
+    pub spell: Option<crate::spells::SpellId>,
+}
 
-pub fn clamp_damage_percent(percent: i32) -> i32 { percent.clamp(limits().min_damage_percent, limits().max_damage_percent) }
-pub fn clamp_rate(percent: i32) -> i32 { let rules = &crate::data::CombatData::embedded().rules().resources; percent.clamp(rules.min_rate_percent, rules.max_rate_percent) }
-pub fn rated(amount: u32, percent: i32) -> u32 { let scaled = i64::from(amount) * i64::from(100 + percent.max(-100)) / 100; u32::try_from(scaled).unwrap_or(u32::MAX) }
-pub fn clamp_healing_percent(percent: i32) -> i32 { percent.clamp(limits().min_healing_percent, limits().max_healing_percent) }
-pub fn modified_amount(amount: u32, done_percent: i32, taken_percent: i32) -> u32 { modified_damage(amount, done_percent, taken_percent) }
+/// A summed damage modifier clamped to `modifier_limits`.
+pub fn clamp_damage_percent(percent: i32) -> i32 {
+    percent.clamp(limits().min_damage_percent, limits().max_damage_percent)
+}
+
+/// A resource rate modifier clamped to `resources` (ADR 0108).
+pub fn clamp_rate(percent: i32) -> i32 {
+    let rules = &crate::data::CombatData::embedded().rules().resources;
+    percent.clamp(rules.min_rate_percent, rules.max_rate_percent)
+}
+
+/// `amount` changed by `percent` (at least -100), rounded down (ADR 0108).
+pub fn rated(amount: u32, percent: i32) -> u32 {
+    let scaled = i64::from(amount) * i64::from(100 + percent.max(-100)) / 100;
+    u32::try_from(scaled).unwrap_or(u32::MAX)
+}
+
+/// A healing modifier clamped to `modifier_limits` (ADR 0103).
+pub fn clamp_healing_percent(percent: i32) -> i32 {
+    percent.clamp(limits().min_healing_percent, limits().max_healing_percent)
+}
+
+/// `amount` after the dealer's and the taker's modifiers (percent): damage
+/// done and taken, or healing done and taken (ADR 0103).
+pub fn modified_amount(amount: u32, done_percent: i32, taken_percent: i32) -> u32 {
+    modified_damage(amount, done_percent, taken_percent)
+}
+
+/// `amount` after the dealer's and the taker's damage modifiers (percent).
 pub fn modified_damage(amount: u32, done_percent: i32, taken_percent: i32) -> u32 {
-    let scaled = i64::from(amount) * i64::from(100 + done_percent) * i64::from(100 + taken_percent) / 10_000;
+    // Fits an i64: amount < 2^32 and each factor is at most a few thousand.
+    let scaled =
+        i64::from(amount) * i64::from(100 + done_percent) * i64::from(100 + taken_percent) / 10_000;
     scaled.clamp(0, i64::from(u32::MAX)) as u32
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn aura(spell: SpellId, caster: usize, remaining_ticks: u32) -> Aura { Aura { spell, effect: 0, caster, remaining_ticks, amount: 0 } }
+
+    fn aura(spell: SpellId, caster: usize, remaining_ticks: u32) -> Aura {
+        Aura {
+            spell,
+            effect: 0,
+            caster,
+            remaining_ticks,
+            amount: 0,
+        }
+    }
 
     #[test]
     fn every_test_spell_effect_with_a_duration_has_an_aura_spec() {
@@ -454,9 +1147,57 @@ mod tests {
             let def = spell.definition();
             assert!(def.leaves().len() <= MAX_SPELL_EFFECTS, "{spell:?}");
             for (index, effect) in def.leaves().into_iter().enumerate() {
-                assert_eq!(aura_spec(spell, index as u8).is_some(), effect.aura_duration().is_some(), "{spell:?} effect {index}");
+                assert_eq!(
+                    aura_spec(spell, index as u8).is_some(),
+                    effect.aura_duration().is_some(),
+                    "{spell:?} effect {index}"
+                );
             }
         }
+        let blight = aura_spec(SpellId::named("blight"), 0).unwrap();
+        assert_eq!(blight.polarity, Polarity::Debuff);
+        let SpellEffect::DamageOverTime {
+            total_damage,
+            duration_ticks,
+            tick_interval_ticks,
+            ..
+        } = SpellId::named("blight").spell().effects[0]
+        else {
+            panic!("blight is damage over time");
+        };
+        assert_eq!(
+            blight.effect,
+            AuraEffect::DamageOverTime {
+                per_pulse: total_damage / (duration_ticks / tick_interval_ticks),
+                interval: tick_interval_ticks
+            }
+        );
+        assert_eq!(
+            aura_spec(SpellId::named("wellspring"), 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(
+            aura_spec(SpellId::named("quicken"), 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(
+            aura_spec(SpellId::named("hobble"), 0).unwrap().polarity,
+            Polarity::Debuff
+        );
+        assert_eq!(
+            aura_spec(SpellId::named("fervor"), 0).unwrap().polarity,
+            Polarity::Buff
+        );
+        assert_eq!(
+            aura_spec(SpellId::named("mark_of_ruin"), 0)
+                .unwrap()
+                .polarity,
+            Polarity::Debuff
+        );
+        assert_eq!(
+            aura_spec(SpellId::named("bulwark"), 0).unwrap().polarity,
+            Polarity::Buff
+        );
         assert_eq!(aura_spec(SpellId::named("pulse"), 0), None);
         assert_eq!(aura_spec(SpellId::named("blight"), 9), None);
     }
@@ -467,29 +1208,127 @@ mod tests {
         auras.apply(aura(SpellId::named("blight"), 1, 50));
         auras.apply(aura(SpellId::named("blight"), 3, 40));
         auras.apply(aura(SpellId::named("blight"), 1, 180));
-        assert_eq!(auras.len(), 2);
+        assert_eq!(auras.len(), 2, "the same caster's Blight refreshes");
         assert_eq!(auras.iter().next().unwrap().remaining_ticks, 180);
+
         let mut full = Auras::EMPTY;
-        for caster in 0..MAX_AURAS { full.apply(aura(SpellId::named("blight"), caster, 100 + caster as u32)); }
+        for caster in 0..MAX_AURAS {
+            full.apply(aura(SpellId::named("blight"), caster, 100 + caster as u32));
+        }
+        assert_eq!(full.len(), MAX_AURAS);
         full.apply(aura(SpellId::named("hobble"), 0, 5));
+        assert_eq!(full.len(), MAX_AURAS);
+        assert!(
+            full.iter()
+                .all(|held| held.caster != 0 || held.spell == SpellId::named("hobble"))
+        );
         assert!(full.is_valid(MAX_AURAS));
     }
 
     #[test]
     fn decay_expires_at_zero_and_keeps_the_rest_packed() {
-        let mut auras = Auras::from_list(&[aura(SpellId::named("blight"), 0, 0), aura(SpellId::named("hobble"), 0, 2)]).unwrap();
-        auras.decay(); assert_eq!(auras.len(), 1); auras.decay(); auras.decay(); assert!(auras.is_empty());
+        let mut auras = Auras::from_list(&[
+            aura(SpellId::named("blight"), 0, 0),
+            aura(SpellId::named("hobble"), 0, 2),
+        ])
+        .unwrap();
+        auras.decay();
+        assert_eq!(auras.len(), 1);
+        assert_eq!(auras.iter().next().unwrap().remaining_ticks, 1);
+        auras.decay();
+        auras.decay();
+        assert!(auras.is_empty());
+    }
+
+    #[test]
+    fn controls_speed_and_modifiers_combine() {
+        let auras = Auras::from_list(&[
+            aura(SpellId::named("hush"), 1, 10),
+            aura(SpellId::named("thornbind"), 1, 10),
+            aura(SpellId::named("hobble"), 1, 10),
+            aura(SpellId::named("quicken"), 0, 10),
+            aura(SpellId::named("mark_of_ruin"), 1, 10),
+            aura(SpellId::named("bulwark"), 0, 10),
+        ])
+        .unwrap();
+        let controls = auras.controls();
+        assert!(controls.has(Control::Silence) && controls.has(Control::Root));
+        assert!(!controls.lost_control());
+        assert!(controls.cannot_walk());
+        assert!(
+            controls.blocks(SpellId::named("pulse")),
+            "silence stops spells"
+        );
+        assert!(
+            !controls.blocks(SpellId::named("haft_strike")),
+            "but not weapon blows"
+        );
+        assert!(!controls.blocks_swings(), "nor swings (ADR 0099)");
+        assert_eq!(auras.speed_percent(), 90, "+40 and −50");
+        assert_eq!(auras.damage_taken_percent(), -10, "+20 and −30");
+        assert_eq!(auras.damage_done_percent(), 0);
+
+        let disarmed = Auras::from_list(&[aura(SpellId::named("wrench"), 1, 10)]).unwrap();
+        assert!(disarmed.controls().blocks(SpellId::named("haft_strike")));
+        assert!(!disarmed.controls().blocks(SpellId::named("pulse")));
+        assert!(disarmed.controls().blocks_swings());
+
+        let stunned = Auras::from_list(&[aura(SpellId::named("clout"), 1, 10)]).unwrap();
+        assert!(stunned.controls().lost_control());
+        assert!(stunned.controls().blocks(SpellId::named("pulse")));
+        assert!(stunned.controls().blocks(SpellId::named("haft_strike")));
+        assert!(stunned.controls().blocks_swings());
+
+        let feared = Auras::from_list(&[aura(SpellId::named("dread"), 3, 10)]).unwrap();
+        assert_eq!(feared.fear_source(), Some(3));
+        assert!(feared.controls().blocks_swings());
+        let slumbering = Auras::from_list(&[aura(SpellId::named("slumber"), 1, 10)]).unwrap();
+        assert!(slumbering.controls().blocks_swings());
+        // An incapacitate breaks on any damage and a fear past a threshold
+        // (ADR 0118), so their bearers are never swung at (ADR 0099); a
+        // stun never breaks, and a disarm takes no control away.
+        assert!(slumbering.under_breakable_control());
+        assert!(feared.under_breakable_control());
+        for other in [&disarmed, &stunned] {
+            assert!(!other.under_breakable_control());
+        }
+        // A root may break past a threshold but leaves its bearer able to
+        // fight back: blows on it go on.
+        let rooted = Auras::from_list(&[aura(SpellId::named("thornbind"), 1, 10)]).unwrap();
+        assert!(rooted.controls().has(Control::Root));
+        assert!(!rooted.under_breakable_control());
+        assert_eq!(stunned.fear_source(), None);
+        assert_eq!(modified_damage(100, 25, 20), 150);
+        assert_eq!(modified_damage(100, 0, -30), 70);
+        assert_eq!(modified_damage(u32::MAX, 200, 200), u32::MAX);
+        assert_eq!(modified_damage(3_000, 25, 20), 4_500);
+        assert_eq!(modified_damage(u32::MAX, -90, 0), u32::MAX / 10);
     }
 
     #[test]
     fn validation_rejects_gaps_overlong_timers_strangers_and_duplicates() {
         let good = Auras::from_list(&[aura(SpellId::named("blight"), 1, 180)]).unwrap();
         assert!(good.is_valid(2));
-        assert!(!good.is_valid(1));
-        assert!(!Auras::from_list(&[aura(SpellId::named("blight"), 1, 181)]).unwrap().is_valid(2));
-        assert!(!Auras::from_list(&[aura(SpellId::named("pulse"), 1, 1)]).unwrap().is_valid(2));
-        let twice = Auras::from_list(&[aura(SpellId::named("blight"), 1, 5), aura(SpellId::named("blight"), 1, 6)]).unwrap();
+        assert!(!good.is_valid(1), "caster off the roster");
+        assert!(
+            !Auras::from_list(&[aura(SpellId::named("blight"), 1, 181)])
+                .unwrap()
+                .is_valid(2)
+        );
+        assert!(
+            !Auras::from_list(&[aura(SpellId::named("pulse"), 1, 1)])
+                .unwrap()
+                .is_valid(2)
+        );
+        let twice = Auras::from_list(&[
+            aura(SpellId::named("blight"), 1, 5),
+            aura(SpellId::named("blight"), 1, 6),
+        ])
+        .unwrap();
         assert!(!twice.is_valid(2));
-        let mut gap = Auras::EMPTY; gap.slots[1] = Some(aura(SpellId::named("blight"), 1, 5)); assert!(!gap.is_valid(2));
+        let mut gap = Auras::EMPTY;
+        gap.slots[1] = Some(aura(SpellId::named("blight"), 1, 5));
+        assert!(!gap.is_valid(2));
+        assert!(Auras::from_list(&[aura(SpellId::named("blight"), 0, 1); MAX_AURAS + 1]).is_none());
     }
 }

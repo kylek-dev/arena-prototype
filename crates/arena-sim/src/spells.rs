@@ -1336,6 +1336,8 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 pause_periodic,
                 cancel_on_recast,
                 ends_on_hostile,
+                interrupts: to.contains(&ImmuneTo::Interrupt),
+silences: to.contains(&ImmuneTo::Silence),
             },
         },
         EffectData::Parry {
