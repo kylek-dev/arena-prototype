@@ -48,6 +48,6 @@ Per blade, by the numbers in the data (no frame time was measured):
 
 ## Checked by
 
-- Stills from the VFX lab before and after, all sixteen on the human female's daggers: held and in a slash, close and from the game's camera, over pale and dark ground; with bloom off over the dark; and on the Gladiator's greatsword (native, OpenGL backend).
+- Stills from the VFX lab before and after, all sixteen on the human female's daggers: held, close, over pale and dark ground; in a slash and from the game's camera over pale ground only; and held with bloom off over the dark (native, OpenGL backend). The Gladiator's greatsword was filmed too, just before the last change to the shader (how the point fades and how Vigil Dawn's rays stand).
 - Tests: the registry refuses an unknown `outer`, a veil or halo past its limit, and shed emitters that live too long or fall too far; a long face's edge is known between its corners; the lab shows every infusion.
 - The shader, with Bevy's imports stubbed, passes Chromium's WebGPU shader compiler without a message. **Not seen in a browser, in either build.** The user's look in the game is pending.
