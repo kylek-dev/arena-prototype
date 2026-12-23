@@ -198,6 +198,9 @@ pub(crate) struct Leap {
     /// The join being faded: which, how long ago, the pose before it and
     /// the clip's first.
     join: Option<(Join, f32, Pose, Pose)>,
+    /// The most a cast or strike over the jump has had of the arms and the
+    /// chest since: they are its own, and go with it (`animation_masks`).
+    given: f32,
     /// The leap off a gait, and since when.
     stride: Option<(Stride, f32)>,
     /// The number of the last one seen.
@@ -233,6 +236,7 @@ pub(crate) fn find(
                 across: root * Vec3::X,
                 last: None,
                 join: None,
+                given: 0.0,
                 stride: None,
                 joined: 0,
             });
@@ -344,9 +348,9 @@ fn clear(pose: &mut Pose, clip: &Pose, up: Vec3, across: Vec3) {
     }
 }
 
-/// The hips lowered by `share` of the whole, leaning, the feet where they
-/// were.
-fn give(pose: &mut Pose, up: Vec3, across: Vec3, knees: Vec3, share: f32) {
+/// The hips lowered by `share` of the whole, the feet where they were, the
+/// chest leaning by `lean` of it.
+fn give(pose: &mut Pose, up: Vec3, [across, knees]: [Vec3; 2], share: f32, lean: f32) {
     let hips = pose[0];
     let sunk = Transform {
         translation: hips.translation - up * DIP * share,
@@ -361,7 +365,7 @@ fn give(pose: &mut Pose, up: Vec3, across: Vec3, knees: Vec3, share: f32) {
     for (k, joint) in pose[SPINE..=HEAD].iter_mut().enumerate() {
         // Three of the spine lean, the neck and the head nod.
         let degrees = if k < 3 { LEAN / 3.0 } else { NOD / 2.0 };
-        let about = Quat::from_axis_angle(across, (degrees * share).to_radians());
+        let about = Quat::from_axis_angle(across, (degrees * share * lean).to_radians());
         joint.rotation = (below.inverse() * about * below * joint.rotation).normalize();
         below *= joint.rotation;
     }
@@ -437,6 +441,7 @@ pub(crate) fn follow(
                 join
             };
             leap.join = Some((join, 0.0, last, clip));
+            leap.given = 0.0;
             leap.stride = join.drives().then(|| {
                 let (way, back) = body.way();
                 let stride = Stride {
@@ -460,13 +465,18 @@ pub(crate) fn follow(
                 leap.stride = None;
             }
         }
+        let gesture: f32 = body.masked().map(|(_, share)| share).sum();
+        let gesture = gesture.min(1.0);
         if let Some((join, since, before, first)) = &mut leap.join {
             *since += time.delta_secs();
+            leap.given = leap.given.max(gesture);
             let mut done = true;
             let from = before.iter().zip(first.iter());
             for ((shown, (before, first)), (_, part)) in pose.iter_mut().zip(from).zip(JOINTS) {
                 let before = join.start(before, first, shown);
+                let own = !matches!(part, Part::Hips | Part::Leg);
                 let taken = ease(*since / join.seconds(part));
+                let taken = taken.max(if own { leap.given } else { 0.0 });
                 done &= taken >= 1.0;
                 shown.translation = before.translation.lerp(shown.translation, taken);
                 shown.rotation = before.rotation.slerp(shown.rotation, taken);
@@ -494,7 +504,10 @@ pub(crate) fn follow(
             // The knees bend the way the legs run, not the way she looks.
             let knees = Quat::from_axis_angle(leap.up, body.bearing()) * leap.across;
             let knees = knees.cross(leap.up);
-            give(&mut pose, leap.up, leap.across, knees, depth(since) * share);
+            // A chest that aims a cast or a strike does not nod with it.
+            let lean = 1.0 - gesture;
+            let axes = [leap.across, knees];
+            give(&mut pose, leap.up, axes, depth(since) * share, lean);
         }
         for ((joint, shown), clip) in leap.joints.iter().zip(&pose).zip(&clip) {
             if shown != clip
@@ -538,7 +551,7 @@ mod tests {
         let stood = standing();
         for share in [0.0, 0.3, 1.0] {
             let mut pose = stood;
-            give(&mut pose, Vec3::Y, Vec3::X, Vec3::Z, share);
+            give(&mut pose, Vec3::Y, [Vec3::X, Vec3::Z], share, 1.0);
             let sunk = stood[0].translation.y - pose[0].translation.y;
             assert!((sunk - DIP * share).abs() < 1e-4);
             for thigh in LEGS {
@@ -619,7 +632,7 @@ mod tests {
                 pose[thigh].rotation = Quat::from_rotation_x(0.02);
                 pose[thigh + 1].rotation = Quat::from_rotation_x(-0.04);
             }
-            give(&mut pose, Vec3::Y, Vec3::X, turned * Vec3::Z, 1.0);
+            give(&mut pose, Vec3::Y, [Vec3::X, turned * Vec3::Z], 1.0, 1.0);
             for thigh in LEGS {
                 let [hip, knee, ankle] = leg(&pose, thigh).map(|joint| joint.translation);
                 let bent = (knee - (hip + ankle) / 2.0).dot(turned * Vec3::Z);

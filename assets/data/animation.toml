@@ -39,13 +39,18 @@ held_seconds = 0.1
 # How long a wound-up blow is waited for past its time.
 grace_seconds = 0.1
 
-# Casting and striking over the run (ADR 0163): a prototype, off. When on,
-# a moving character plays the shared cast and strike and the spells'
+# Casting and striking over the run and the jump (ADR 0163). When on, a
+# character that moves plays the shared cast and strike and the spells'
 # performances on its upper body (an AnimationMask hides `lower_bones` from
-# them), and its legs keep the gait. Off, they take the whole body as
-# before and the legs stop.
+# them), and its legs keep the gait or the jump. Off, they take the whole
+# body and the legs stop.
 [mask]
-cast_over_gait = false
+cast_over_gait = true
+# How far (degrees) a chest may turn from the hips under it to aim such a
+# clip. Beyond it the hips come round by up to `hips_degrees` over the same
+# legs, then the arms and the head make up what the chest falls short of.
+twist_degrees = 60.0
+hips_degrees = 25.0
 # The bones the gait keeps: the same as the weapon moves' upper clips leave
 # out (`LEGS` in scripts/blender/motion_clips.py).
 lower_bones = [

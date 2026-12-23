@@ -127,6 +127,12 @@ pub struct Staging {
     /// The player runs in a ring the whole loop, as a look that trails a
     /// runner needs (Frictionless).
     pub run: bool,
+    /// The player goes this way from just before the cast till well after it
+    /// (metres to its right and behind it), facing its enemy: to judge a cast
+    /// or strike over a gait (ADR 0163).
+    pub go: Option<Vec2>,
+    /// With `go`, or standing: it jumps just before the cast.
+    pub jump: bool,
     /// No spell: the class's stances and gaits with its weapons, on the
     /// timetable of [`stances`].
     pub stances: bool,
@@ -178,6 +184,8 @@ impl Default for Staging {
             foe: false,
             back_mm: 0,
             run: false,
+            go: None,
+            jump: false,
             stances: false,
             fight: false,
             infusions: false,
@@ -643,9 +651,35 @@ pub(crate) fn seat(
 /// Seconds a running caster takes round its ring.
 const LAP: f32 = 3.0;
 
+/// When the player sets off with [`Staging::go`] and when it stands again,
+/// and when it jumps.
+const GOES: (f32, f32) = (0.05, 1.7);
+const JUMPS_AT: f32 = CAST_AT - 0.2;
+
 /// Keeps the player running round ([`Staging::run`]), over what the keys
-/// said: first away to the side, then back behind where it stood.
-fn run(staging: Res<Staging>, lab: Res<Lab>, mut practice: ResMut<Practice>) {
+/// said: first away to the side, then back behind where it stood; or sends
+/// it one way ([`Staging::go`]).
+fn run(
+    staging: Res<Staging>,
+    lab: Res<Lab>,
+    mut practice: ResMut<Practice>,
+    mut jumped: Local<bool>,
+) {
+    if let Some(way) = staging.go {
+        let goes = (GOES.0..GOES.1).contains(&lab.clock);
+        // It faces its enemy, away from the camera.
+        practice.movement = if goes {
+            way.normalize_or_zero()
+        } else {
+            Vec2::ZERO
+        };
+        practice.facing = 0.0;
+    }
+    let jumps = staging.jump && lab.clock >= JUMPS_AT;
+    if jumps && !std::mem::replace(&mut *jumped, jumps) {
+        practice.jump = true;
+    }
+    *jumped = jumps;
     if staging.run && lab.clock >= 0.0 {
         let angle = lab.clock / LAP * std::f32::consts::TAU;
         let way = Vec2::new(-angle.cos(), angle.sin());
