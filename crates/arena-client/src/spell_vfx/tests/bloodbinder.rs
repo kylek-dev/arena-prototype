@@ -614,13 +614,19 @@ fn the_bloodbinders_round_two_looks_keep_what_the_user_asked_for() {
             "{id} is not at the waist"
         );
     }
-    // Vein Hook's channel sits in front of the hand.
-    let hook = fx("vein_hook").cast.expect("Vein Hook has a cast");
-    for id in &hook.emit {
-        let e = &file.emitters[id];
-        assert!(
-            e.at == At::Hand && e.offset[2] > 0.2,
-            "{id} is not in front of the hand"
-        );
+    // Vein Hook's channel and Vital Offering's bead sit right in front of
+    // the casting palm, following it, and leave from there.
+    for spell in ["vein_hook", "vital_offering"] {
+        let look = fx(spell);
+        let cast = look.cast.expect("it has a cast");
+        for id in cast.emit.iter().chain(cast.flash.iter().flatten()) {
+            let e = &file.emitters[id];
+            assert!(
+                e.at == At::Palm && (0.05..=0.2).contains(&e.offset[2]),
+                "{spell}: {id} is not right in front of the palm"
+            );
+        }
+        let flight = look.projectile.expect("it flies");
+        assert_eq!(flight.from, registry::Launch::Palm, "{spell}");
     }
 }

@@ -38,7 +38,7 @@ use bevy::{
 use super::fx_data::{
     Align, At, Blend, Direction, Emitter, Kind, Orient, Over, ShapeName, Space, Spawn,
 };
-use super::registry::{Body, Registry};
+use super::registry::{Body, ClipName, Registry};
 use crate::loading::LayerQueue;
 
 /// No unit: a ground area's or an anchor's effect, seen by everyone.
@@ -68,6 +68,43 @@ pub(crate) const ATTRIBUTE_SHEET: MeshVertexAttribute =
 /// Set on a sheet's `grid` in [`ATTRIBUTE_SHEET`]: its UVs wrap inside a
 /// cell (a scrolling strip) rather than end at its edge. `fx.wesl` too.
 const TILED: u8 = 0x80;
+
+/// Which hand a caster's palm effects follow (`at = "palm"`): the one its
+/// look's clip casts with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Side {
+    /// The kits' Cast gesture raises the left hand.
+    #[default]
+    Left,
+    /// A throw (and a weapon's strike) leaves from the right.
+    Right,
+    /// The heavy and the crushing performances hold both hands together:
+    /// between the two palms.
+    Both,
+}
+
+impl Side {
+    /// The hand a caster playing `clip` casts with.
+    pub(crate) fn of(clip: Option<ClipName>) -> Self {
+        match clip {
+            None | Some(ClipName::Cast) => Self::Left,
+            Some(ClipName::CastThrow | ClipName::Attack | ClipName::DaggerSlash) => Self::Right,
+            Some(ClipName::CastHeavy | ClipName::CastCrush) => Self::Both,
+        }
+    }
+}
+
+/// A caster's palm: the hand it is on, and where it is, right, up and
+/// forward of its feet (m, as [`Ctx::hand`]); the body's hand point when
+/// its model has no hand bones.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Palm {
+    pub side: Side,
+    pub at: [f32; 3],
+    /// Whether what is there follows the hand as it moves (a charge), or
+    /// stays where the hand let go, on the caster's body (a flash).
+    pub live: bool,
+}
 
 /// Where a moment happens: its unit (for hiding and following), the unit's
 /// feet and turn, its own point, its forward, its line, and what scales it.
@@ -100,6 +137,9 @@ pub(crate) struct Ctx {
     /// Its unit's hand now: right, up and forward of its feet
     /// (`Body::hand`, or a performance's), as tall as the unit is drawn.
     pub hand: [f32; 3],
+    /// Its caster's real palm now (`at = "palm"`); its `hand` where the
+    /// model has no hand bones, or the moment is on no caster.
+    pub palm: Palm,
     /// Its unit's height over the visuals file's `stature` (`Body::scale`):
     /// what the file's body points and an emitter's `offset` up from one
     /// are multiplied by. 1 on no unit.
@@ -162,6 +202,7 @@ impl Ctx {
             seed,
             origin_at: At::Origin,
             hand: [0.0; 3],
+            palm: Palm::default(),
             stature: 1.0,
             pin: None,
             flight: None,
@@ -212,10 +253,18 @@ impl Ctx {
     ) -> Self {
         let rotation = transform.rotation();
         let feet = transform.translation();
+        let palm = Palm {
+            at: body.hand,
+            ..Palm::default()
+        };
         let origin = match origin_at {
-            At::Hand | At::Chest | At::Head | At::Feet => {
-                point(origin_at, feet, rotation, (origin, (origin, origin)), body)
-            }
+            At::Hand | At::Palm | At::Chest | At::Head | At::Feet => point(
+                origin_at,
+                feet,
+                rotation,
+                (origin, (origin, origin)),
+                (body, palm.at),
+            ),
             _ => origin,
         };
         Self {
@@ -225,6 +274,7 @@ impl Ctx {
             forward: rotation * Vec3::NEG_Z,
             origin_at,
             hand: body.hand,
+            palm,
             stature: body.scale,
             ..Self::at(origin, colors, seed)
         }
@@ -242,7 +292,7 @@ impl Ctx {
             self.feet,
             self.rotation,
             (self.origin, self.path),
-            &body,
+            (&body, self.palm.at),
         )
     }
 
@@ -252,20 +302,21 @@ impl Ctx {
     }
 }
 
-/// The point `at` names on a unit standing at `feet`, turned `rotation`.
+/// The point `at` names on a unit standing at `feet`, turned `rotation`,
+/// its palm at `palm` (right, up, forward of its feet).
 fn point(
     at: At,
     feet: Vec3,
     rotation: Quat,
     (origin, path): (Vec3, (Vec3, Vec3)),
-    body: &Body,
+    (body, palm): (&Body, [f32; 3]),
 ) -> Vec3 {
+    // Models face their local −Z.
+    let on = |[right, up, forward]: [f32; 3]| feet + rotation * Vec3::new(right, up, -forward);
     match at {
         At::Origin => origin,
-        At::Hand => {
-            let [right, up, forward] = body.hand;
-            feet + rotation * Vec3::new(right, up, -forward)
-        }
+        At::Hand => on(body.hand),
+        At::Palm => on(palm),
         At::Chest => feet + Vec3::Y * body.chest,
         At::Head => feet + Vec3::Y * body.head,
         At::Feet => feet,
@@ -274,17 +325,24 @@ fn point(
     }
 }
 
-/// Body point `at` (the hand, chest, head or feet; anything else the
-/// feet) of a unit standing at `transform`: where a following particle's
-/// anchor is this frame, its unit's hand where it was born (`Ctx::hand`).
+/// Body point `at` (the hand, palm, chest, head or feet; anything else
+/// the feet) of a unit standing at `transform`: where a following
+/// particle's anchor is this frame, its unit's hand where it was born
+/// (`Ctx::hand`) and its palm where it is now.
 pub(crate) fn body_point(
-    (at, hand): (At, [f32; 3]),
+    (at, hand, palm): (At, [f32; 3], [f32; 3]),
     transform: &GlobalTransform,
     body: &Body,
 ) -> Vec3 {
     let feet = transform.translation();
     let body = Body { hand, ..*body };
-    point(at, feet, transform.rotation(), (feet, (feet, feet)), &body)
+    point(
+        at,
+        feet,
+        transform.rotation(),
+        (feet, (feet, feet)),
+        (&body, palm),
+    )
 }
 
 /// Right, up and forward of a level frame facing `forward`.
@@ -320,6 +378,8 @@ pub(crate) struct Particle {
     target: u16,
     at: At,
     hand: [f32; 3],
+    /// Its caster's palm as it was born, followed while it is drawn.
+    palm: Palm,
     local: bool,
     body: [Vec3; 4],
     hot: Vec3,
@@ -514,13 +574,14 @@ impl Fx {
 
     /// Ages and moves every particle by `dt`, before this frame's emitters
     /// run: one whose unit is no longer shown goes (ADR 0112), a local one
-    /// follows its unit's point (`anchor`), and the sprites and meshes of
-    /// the last frame are forgotten.
+    /// follows its unit's point (`anchor`: the unit, the point, its hand
+    /// and its palm as the particle was born), and the sprites and meshes
+    /// of the last frame are forgotten.
     pub(crate) fn update(
         &mut self,
         dt: f32,
         emitters: &[Emitter],
-        anchor: impl Fn(usize, At, [f32; 3]) -> Option<Vec3>,
+        anchor: impl Fn(usize, At, [f32; 3], Palm) -> Option<Vec3>,
     ) {
         self.sprites.clear();
         self.meshes.clear();
@@ -532,13 +593,14 @@ impl Fx {
                 return false;
             }
             if p.unit != NONE {
-                match anchor(usize::from(p.unit), p.at, p.hand) {
+                match anchor(usize::from(p.unit), p.at, p.hand, p.palm) {
                     Some(point) if p.local => p.origin = point,
                     Some(_) => {}
                     None => return false,
                 }
             }
-            if p.target != NONE && anchor(usize::from(p.target), At::Feet, p.hand).is_none() {
+            if p.target != NONE && anchor(usize::from(p.target), At::Feet, p.hand, p.palm).is_none()
+            {
                 return false;
             }
             let Some(e) = emitters.get(usize::from(p.emitter)) else {
@@ -719,7 +781,10 @@ impl Fx {
         let speed = lerp(e.speed, rng.unit()) * ctx.scale.sqrt();
         let local = e.space == Space::Local
             && ctx.unit.is_some()
-            && matches!(on_body, At::Hand | At::Chest | At::Head | At::Feet);
+            && matches!(
+                on_body,
+                At::Hand | At::Palm | At::Chest | At::Head | At::Feet
+            );
         let anchor = ctx.point(e.at, &registry.body);
         let mut body = [Vec3::ZERO; 4];
         for (slot, hue) in body.iter_mut().zip(e.color) {
@@ -751,6 +816,7 @@ impl Fx {
             target: number(ctx.target.filter(|_| e.at == At::To)),
             at: on_body,
             hand: ctx.hand,
+            palm: ctx.palm,
             local,
             body,
             hot: e.hot.resolve(&ctx.colors),
@@ -2488,7 +2554,7 @@ mod tests {
     fn stream(fx: &mut Fx, list: &[u16], seconds: f32, dt: f32) {
         let mut now = 0.0;
         while now < seconds - 1e-4 {
-            fx.update(dt, registry().emitters(), |_, _, _| None);
+            fx.update(dt, registry().emitters(), |_, _, _, _| None);
             fx.run(registry(), list, &ctx(7), (now, now + dt), Run::Lasting);
             now += dt;
         }
@@ -2566,7 +2632,7 @@ mod tests {
         let list = [emitter("rb-hit-sparks")];
         let mut first = Vec::new();
         for moment in 0..20 {
-            fx.update(0.001, registry().emitters(), |_, _, _| None);
+            fx.update(0.001, registry().emitters(), |_, _, _, _| None);
             fx.run(registry(), &list, &ctx(moment), (0.0, 0.001), Run::Once);
             if moment == 0 {
                 first = fx.particles().map(|p| p.seed).collect();
@@ -2610,7 +2676,7 @@ mod tests {
         let mut fx = Fx::new(1200, 192, 48);
         let mut out = FxGeometry::default();
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
-            fx.update(1.0 / 60.0, registry().emitters(), |_, _, _| None);
+            fx.update(1.0 / 60.0, registry().emitters(), |_, _, _, _| None);
             fx.run(
                 registry(),
                 &list,
@@ -2740,12 +2806,12 @@ mod tests {
         assert!(fx.particle_count() > 0);
         assert!(fx.particles().all(|p| p.unit() == Some(3)));
         // Local particles follow it...
-        fx.update(0.01, registry().emitters(), |_, _, _| {
+        fx.update(0.01, registry().emitters(), |_, _, _, _| {
             Some(Vec3::new(5.0, 0.0, 2.0))
         });
         assert!(fx.particles().all(|p| (p.position().x - 5.0).abs() < 1.0));
         // ...and go with it.
-        fx.update(0.01, registry().emitters(), |_, _, _| None);
+        fx.update(0.01, registry().emitters(), |_, _, _, _| None);
         assert_eq!(fx.particle_count(), 0);
     }
     /// The CPU cost of a frame at every cap: run with `cargo test -p
@@ -2776,7 +2842,7 @@ mod tests {
         let mut out = FxGeometry::default();
         let dt = 1.0 / 60.0;
         let frame = |fx: &mut Fx, out: &mut FxGeometry, now: f32| {
-            fx.update(dt, registry().emitters(), |_, _, _| None);
+            fx.update(dt, registry().emitters(), |_, _, _, _| None);
             for unit in 0..(limits.particles as u32 / 100) {
                 fx.run(
                     registry(),
