@@ -566,3 +566,61 @@ fn a_cleanse_that_moves_harm_draws_on_the_friend_and_no_enemy_cast() {
     );
     assert!(practice.vfx.projectiles.iter().all(|p| p.spell == shoulder));
 }
+
+/// Round 2: what the user asked for on each preview stays (docs/classes/
+/// bloodbinder.md, "How it looks"; docs/UI-REVIEW.md, 2026-12-23).
+#[test]
+fn the_bloodbinders_round_two_looks_keep_what_the_user_asked_for() {
+    use super::riftcaller::{emitters_of, file, fx};
+    use fx_data::{At, DecalStyle, ShapeName, SkinPattern, TetherStyle};
+    let file = file();
+    let meshes = |id: &str| -> Vec<Option<ShapeName>> {
+        emitters_of(&fx(id))
+            .iter()
+            .map(|e| file.emitters[e].mesh)
+            .collect()
+    };
+    // Its zones are outlined, the blood pool filling them; its links draw
+    // their own line, or none.
+    for id in ["crimson_font", "congealing_pool"] {
+        assert_eq!(fx(id).decal, DecalStyle::Outline, "{id}");
+    }
+    assert_eq!(fx("communion_of_blood").tether, TetherStyle::Hidden);
+    assert_eq!(fx("kinbond").tether, TetherStyle::Blood);
+    // Blood Tithe's veins and Coagulant Skin's shell lie on the skin, the
+    // face clear.
+    let tithe = fx("ichor_carapace").skin.expect("Blood Tithe has a skin");
+    assert_eq!(tithe.pattern, SkinPattern::Veins);
+    let shell = fx("coagulant_skin")
+        .skin
+        .expect("Coagulant Skin has a skin");
+    assert_eq!(shell.pattern, SkinPattern::Crust);
+    assert!(shell.regions.iter().any(|r| r == "body"));
+    for skin in [&tithe, &shell] {
+        assert!(!skin.regions.iter().any(|r| r == "head"));
+    }
+    // No flat panes beside Heartseize's target; no framing beams round Red
+    // Wellspring's.
+    assert!(!meshes("heartseize").contains(&Some(ShapeName::Pane)));
+    assert!(!meshes("red_wellspring").contains(&Some(ShapeName::Beam)));
+    // Arterial Surge circles the waist.
+    let surge = fx("arterial_surge")
+        .aura
+        .expect("Arterial Surge has a mark");
+    for id in &surge.emit {
+        let e = &file.emitters[id];
+        assert!(
+            e.at == At::Feet && (0.8..=1.1).contains(&e.offset[1]),
+            "{id} is not at the waist"
+        );
+    }
+    // Vein Hook's channel sits in front of the hand.
+    let hook = fx("vein_hook").cast.expect("Vein Hook has a cast");
+    for id in &hook.emit {
+        let e = &file.emitters[id];
+        assert!(
+            e.at == At::Hand && e.offset[2] > 0.2,
+            "{id} is not in front of the hand"
+        );
+    }
+}
