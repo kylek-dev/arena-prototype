@@ -31,10 +31,10 @@ export const INVENTORY_TABS: { id: InventoryTab; label: string; hint: string }[]
 export function InventorySummary({ read }: { read: InventoryRead }) {
   const { wallet } = read;
   return (
-    <div className="inventory-summary">
+    <div className="inventory-summary kit-divided">
       <div className="inventory-level">
         <div
-          className="rewards-bar"
+          className="rewards-bar kit-bar"
           role="meter"
           aria-label="Experience"
           aria-valuemin={0}
@@ -101,11 +101,11 @@ export function Inventory() {
         value={tab}
         onValueChange={(value) => inventoryTab.set(value as InventoryTab)}
       >
-        <Tabs.List className="play-tabs-list" aria-label="Inventory" size="1">
+        <Tabs.List className="play-tabs-list kit-tabs" aria-label="Inventory" size="1">
           {INVENTORY_TABS.map((entry) => (
             // The tooltip sits inside the trigger, as in the Play window.
-            <Tabs.Trigger key={entry.id} value={entry.id}>
-              <Hint text={entry.hint}>
+            <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
+              <Hint text={entry.hint} className="kit-tooltip">
                 <span>{entry.label}</span>
               </Hint>
             </Tabs.Trigger>

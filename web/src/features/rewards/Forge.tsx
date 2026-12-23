@@ -33,7 +33,7 @@ export function Forge({ read }: { read: Inventory }) {
           const row = forgeRow(item, owned, materials);
           const busy = state.busy === item.id;
           return (
-            <li key={item.id} className={`forge-row rarity-${item.rarity} ${row.state}`}>
+            <li key={item.id} className={`forge-row kit-well rarity-${item.rarity} ${row.state}`}>
               <ItemIcon item={item} />
               <span className="forge-label">
                 <span className="forge-name">{item.name}</span>
@@ -48,6 +48,7 @@ export function Forge({ read }: { read: Inventory }) {
                   size="1"
                   variant="soft"
                   color="gray"
+                  className="kit-button"
                   disabled={row.state !== "ready" || state.busy !== null}
                   title={row.short ? `${number.format(row.short)} Materials short` : undefined}
                   onClick={() => void craft(item.id)}

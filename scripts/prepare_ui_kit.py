@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Prepare the interface's stone kit (ADR 0185) from its generated masters.
+
+Masters are the user's twelve JPEGs in the gitignored
+``assets/ui/source/kit/``; the small WebPs in ``assets/ui/kit/`` and the
+generated ``web/src/styles/kit-art.css`` (each piece's image, slices and
+drawn thickness) are tracked, so the build never runs this script. Rerun it
+after replacing a master:
+
+    python3 scripts/prepare_ui_kit.py                  # needs Pillow, NumPy, SciPy
+    python3 scripts/prepare_ui_kit.py --source DIR     # masters elsewhere
+
+Every piece is painted on flat green. The green is keyed out with soft alpha,
+the colour it spilled on the art is taken away, and the art is cropped to
+itself. Then a piece is made at twice the size it is drawn, as a 9-slice
+border image: its frame shrunk evenly, and its middle clear. The stylesheet
+(``web/src/styles/kit.css``) paints the middle in palette colours, so nothing
+smears or bands when a control is wide.
+
+- Two buttons: ``ornate`` keeps the gold corner ornaments, for tall
+  controls; ``plain`` has mitred corners made from the same frame's edges,
+  for controls too low for the ornaments to be more than specks.
+- Normal, hover, pressed and disabled all come from ``button-normal``, so a
+  button never changes shape between them; only hover takes
+  ``button-hover``'s brighter frame (its patchy middle is not used). The masters ``button-pressed`` and
+  ``button-disabled`` are lighter than the normal button and are not used.
+- The panel stone loses its slow drift in brightness, is made to tile in
+  both directions and is calmed, since text sits on it.
+"""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy.ndimage import gaussian_filter
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "assets/ui/kit"
+CSS = ROOT / "web/src/styles/kit-art.css"
+DENSITY = 2  # image px per CSS px
+QUALITY = 95
+# The ground's mean colour, between obsidian-3 and obsidian-4 of the palette.
+PANEL_GROUND = np.array([25.0, 24.5, 29.0])
+GREEN = 245.0  # how much greener than red and blue the ground is
+SHARPEN = ImageFilter.UnsharpMask(radius=0.7, percent=60, threshold=1)
+
+pieces = []  # CSS lines, in the order made
+total = 0
+
+
+def load(name):
+    return np.asarray(Image.open(SOURCE / f"{name}.jpeg").convert("RGB"), dtype=np.float64)
+
+
+def cut_out(name):
+    """The art without its green ground, cropped to itself: RGBA, 0 to 255."""
+    rgb = load(name)
+    spill = rgb[..., 1] - np.maximum(rgb[..., 0], rgb[..., 2])
+    alpha = np.clip(1 - spill / GREEN, 0, 1)
+    # JPEG noise: nearly ground is ground, nearly art is art.
+    alpha = np.clip((alpha - 0.12) / 0.76, 0, 1)
+    ground = np.array([4.0, 250.0, 4.0])
+    color = (rgb - (1 - alpha[..., None]) * ground) / np.maximum(alpha[..., None], 0.05)
+    # Nothing painted is greener than it is red or blue: what is left of it
+    # is the ground's light on the art.
+    color[..., 1] = np.minimum(color[..., 1], np.maximum(color[..., 0], color[..., 2]))
+    solid = alpha > 0.5
+    ys, xs = np.flatnonzero(solid.any(1)), np.flatnonzero(solid.any(0))
+    crop = np.dstack([np.clip(color, 0, 255), alpha * 255])
+    return crop[ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1]
+
+
+def luma(rgb):
+    return rgb[..., :3] @ np.array([0.299, 0.587, 0.114])
+
+
+def tone(art, gain=1.0, saturation=1.0, contrast=1.0, pivot=30.0):
+    """`art` with its brightness, saturation and contrast scaled."""
+    grey = luma(art)[..., None]
+    rgb = grey + (art[..., :3] - grey) * saturation
+    rgb = pivot + (rgb - pivot) * contrast
+    return np.dstack([np.clip(rgb * gain, 0, 255), art[..., 3]])
+
+
+def mute_gold(art, keep):
+    """`art` with its gold (where red leads blue) dimmed towards the stone."""
+    gold = np.clip((art[..., 0] - art[..., 2] - 6) / 20, 0, 1)[..., None]
+    grey = luma(art)[..., None]
+    dim = (grey + (art[..., :3] - grey) * 0.8) * keep
+    return np.dstack([art[..., :3] * (1 - gold) + dim * gold, art[..., 3]])
+
+
+def mitred(art, frame, clear):
+    """`art` with corners made from its own edges, met at 45 degrees: the
+    ornaments, which reach `clear` px along the edges, are gone."""
+    out = art.copy()
+    h, w = art.shape[:2]
+    ys, xs = np.mgrid[0:clear, 0:clear]
+    for flip_y in (False, True):
+        for flip_x in (False, True):
+            view = art[:: -1 if flip_y else 1, :: -1 if flip_x else 1]
+            # The edges beside the corner, mirrored into it.
+            top = view[ys, 2 * clear - 1 - xs]
+            side_row = np.minimum(2 * clear - 1 - ys, h // 2)
+            left = view[side_row, xs]
+            corner = np.where((ys < xs)[..., None], top, left)
+            corner[frame:, frame:] = view[h // 2, w // 2]
+            out[:: -1 if flip_y else 1, :: -1 if flip_x else 1][:clear, :clear] = corner
+    return out
+
+
+def open_middle(art, frame):
+    """`art` with the middle inside `frame` (top, right, bottom, left)
+    clear: the stylesheet paints it, so no width can smear or band it."""
+    top, right, bottom, left = frame
+    out = art.copy()
+    h, w = art.shape[:2]
+    out[top : h - bottom, left : w - right, 3] = 0
+    return out
+
+
+def even_edges(art, frame, corner):
+    """The top and bottom edges between the corners made to repeat: their
+    slow changes in brightness flattened, their ends faded into each other."""
+    out = art.copy()
+    w = art.shape[1]
+    span = slice(corner, w - corner)
+    for rows in (slice(0, frame), slice(art.shape[0] - frame, art.shape[0])):
+        edge = art[rows, span, :3]
+        light = gaussian_filter(luma(edge).mean(0), 60, mode="nearest")
+        edge = edge * (light.mean() / light)[None, :, None]
+        # The corners' stone meets the edge at the same brightness.
+        out[rows, :corner, :3] *= light.mean() / light[0]
+        out[rows, w - corner :, :3] *= light.mean() / light[-1]
+        n, band = edge.shape[1], edge.shape[1] // 6
+        # The first columns fade in from what would follow the last ones.
+        ramp = np.linspace(0, 1, band)[None, :, None]
+        follow = edge[:, ::-1][:, :band]
+        edge[:, :band] = edge[:, :band] * ramp + follow * (1 - ramp)
+        out[rows, span, :3] = edge
+    return out
+
+
+def only_gold(art, frame):
+    """The middle clear, but for the gold that reaches into it."""
+    h, w = art.shape[:2]
+    out = art.copy()
+    inner = out[frame : h - frame, frame : w - frame]
+    gold = np.clip((inner[..., 0] - inner[..., 2] - 8) / 14, 0, 1)
+    inner[..., 3] = 255 * np.maximum(gold, gaussian_filter(gold, 1.5))
+    return out
+
+
+def shrink(art, size):
+    """Shrunk with its colour weighted by alpha, then lightly sharpened."""
+    weight = art[..., 3:] / 255
+    layers = np.dstack([art[..., :3] * weight, art[..., 3]])
+    small = np.dstack(
+        [
+            np.asarray(Image.fromarray(layers[..., c].astype(np.float32)).resize(size, Image.BOX if size[0] * 3 < art.shape[1] else Image.LANCZOS))
+            for c in range(4)
+        ]
+    )
+    alpha = np.clip(small[..., 3], 0, 255)
+    rgb = small[..., :3] / np.maximum(alpha[..., None] / 255, 1e-3)
+    out = np.dstack([np.clip(rgb, 0, 255), alpha])
+    return Image.fromarray(np.round(out).astype(np.uint8), "RGBA").filter(SHARPEN)
+
+
+def save(image, name, quality=QUALITY):
+    global total
+    if image.mode == "RGBA" and image.getextrema()[3][0] == 255:
+        image = image.convert("RGB")
+    path = OUT / f"{name}.webp"
+    image.save(path, "WEBP", quality=quality, method=6, alpha_quality=100, exact=False)
+    size = path.stat().st_size
+    total += size
+    print(f"{path.relative_to(ROOT)}: {image.width}x{image.height}, {size:,} bytes")
+
+
+def nine_slice(art, name, frame_px, drawn, slices=None):
+    """Save `art` with its frame, `frame_px` thick, drawn `drawn` CSS px
+    thick; `slices` (top, right, bottom, left, in art px) default to the
+    frame. The CSS gets the slices and the widths to draw them at."""
+    scale = drawn * DENSITY / frame_px
+    h, w = art.shape[:2]
+    size = (max(8, round(w * scale)), max(8, round(h * scale)))
+    save(shrink(art, size), name)
+    cut = [max(1, round(s * scale)) if s else 0 for s in (slices or (frame_px,) * 4)]
+    widths = " ".join(f"{c / DENSITY:g}px" if c else "0" for c in cut)
+    pieces.extend(
+        [
+            f'  --kit-{name}: url("../../../assets/ui/kit/{name}.webp");',
+            f"  --kit-{name}-slice: {' '.join(map(str, cut))};",
+            f"  --kit-{name}-width: {widths};",
+        ]
+    )
+
+
+def picture(name, width, height):
+    pieces.extend(
+        [
+            f'  --kit-{name}: url("../../../assets/ui/kit/{name}.webp");',
+            f"  --kit-{name}-size: {width:g}px {height:g}px;",
+        ]
+    )
+
+
+# --- Panel stone -----------------------------------------------------------
+
+PANEL_CSS = 384  # px a tile covers
+PANEL_CONTRAST = 1.4
+
+
+def seamless(image, band):
+    """`image` made to tile: near each edge it fades into itself shifted by
+    half, whose own seam lies in the middle, away from the edge."""
+    for axis in (0, 1):
+        n = image.shape[axis]
+        shifted = np.roll(image, n // 2, axis=axis)
+        at = np.minimum(np.arange(n), np.arange(n)[::-1]) / band
+        keep = np.clip(at, 0, 1)
+        keep = keep * keep * (3 - 2 * keep)
+        # Two unlike textures averaged lose contrast: weigh by power.
+        norm = np.sqrt(keep**2 + (1 - keep) ** 2)
+        shape = [1, 1]
+        shape[axis] = n
+        image = (image * keep.reshape(shape) + shifted * (1 - keep).reshape(shape)) / norm.reshape(shape)
+    return image
+
+
+def panel():
+    grey = luma(load("panel-stone"))
+    detail = grey - gaussian_filter(grey, 140, mode="nearest")
+    detail = seamless(detail, 420)
+    # Few, soft cracks: the strongest marks are held back.
+    limit = 9.0
+    detail = np.tanh(detail / limit) * limit * PANEL_CONTRAST
+    lit = 1 + (detail - detail.mean()) / 33
+    rgb = np.clip(PANEL_GROUND * lit[..., None], 0, 255)
+    size = PANEL_CSS * DENSITY
+    # Shrunk with its neighbours around it, so the tile's edges still meet.
+    pad = 128
+    padded = np.pad(rgb, ((pad, pad), (pad, pad), (0, 0)), mode="wrap")
+    scale = size / rgb.shape[0]
+    big = Image.fromarray(np.round(padded).astype(np.uint8)).resize(
+        (round(padded.shape[1] * scale),) * 2, Image.LANCZOS
+    )
+    edge = round(pad * scale)
+    save(big.crop((edge, edge, edge + size, edge + size)), "panel", quality=94)
+    picture("panel", PANEL_CSS, PANEL_CSS)
+
+
+# --- Framed pieces ---------------------------------------------------------
+
+
+def slot():
+    art = cut_out("slot")
+    frame = 126
+    # Thirty-two of these sit in a grid behind the items: their gold is
+    # only a breath.
+    art = open_middle(mute_gold(art, 0.5), (frame,) * 4)
+    nine_slice(art, "slot", frame, 3)
+
+
+def tooltip():
+    art = cut_out("tooltip")
+    # Stone, then the gold line, 61 px in; the corner pieces reach 165.
+    art = only_gold(art, 66)
+    nine_slice(art, "tooltip", 61, 5, (170,) * 4)
+
+
+def buttons():
+    normal, hover = cut_out("button-normal"), cut_out("button-hover")
+    h = min(normal.shape[0], hover.shape[0])
+    w = min(normal.shape[1], hover.shape[1])
+    normal, hover = normal[:h, :w], hover[:h, :w]
+    frame, ornament = 96, 268
+    looks = {
+        "": normal,
+        "-hover": hover,
+        "-pressed": tone(mute_gold(normal, 0.62), 0.78),
+        "-disabled": tone(normal, 0.8, 0.12, 0.5),
+    }
+    for state, art in looks.items():
+        art = even_edges(art, frame, ornament)
+        nine_slice(open_middle(art, (frame,) * 4), f"button-ornate{state}", frame, 5, (ornament,) * 4)
+        nine_slice(open_middle(mitred(art, frame, ornament), (frame,) * 4), f"button{state}", frame, 3)
+
+
+def tabs():
+    for name, gain in (("tab-active", 1.0), ("tab-inactive", 0.85)):
+        art = tone(cut_out(name), gain)
+        frame, corner = 118, 330
+        art = open_middle(art, (frame, frame, 0, frame))
+        nine_slice(art, name, frame, 5, (corner, corner, 0, corner))
+
+
+def field():
+    art = cut_out("input")
+    frame = 96
+    # Its rim came out paler than the other pieces' stone.
+    art = open_middle(tone(art, 0.9, 0.7), (frame,) * 4)
+    nine_slice(art, "field", frame, 3)
+
+
+def divider():
+    art = cut_out("divider")
+    # One gold all along: keying so thin a line leaves specks of colour.
+    gold = np.array([1.0, 0.76, 0.48])
+    grey = luma(art)[..., None]
+    art = np.dstack([np.clip(grey * gold / luma(gold), 0, 255), art[..., 3]])
+    width = 220
+    height = round(width * art.shape[0] / art.shape[1])
+    save(shrink(art, (width * DENSITY, height * DENSITY)), "divider")
+    picture("divider", width, height)
+
+
+def bar():
+    """A grey texture, tinted by the bar it fills; tiles sideways."""
+    grey = luma(load("bar-fill"))
+    grey = grey[60:960]
+    # Even from left to right, so no tile shows; bright in the middle.
+    grey = grey - gaussian_filter(grey, (60, 400), mode=("nearest", "wrap"))
+    rows = np.interp(np.linspace(0, 1, grey.shape[0]), [0, 0.3, 1], [205, 238, 150])
+    grey = np.clip(rows[:, None] + grey * 1.4, 0, 255)
+    n = grey.shape[1]
+    band = 300
+    ramp = np.linspace(0, 1, band)
+    tile = grey[:, : n - band].copy()
+    tile[:, :band] = tile[:, :band] * ramp + grey[:, n - band :] * (1 - ramp)
+    width, height = 192, 24
+    image = Image.fromarray(np.round(tile).astype(np.uint8)).resize((width * 2, height * 2), Image.LANCZOS)
+    save(image.convert("RGB"), "bar")
+    picture("bar", width, height)
+
+
+def main():
+    global SOURCE
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--source", type=Path, default=ROOT / "assets/ui/source/kit")
+    SOURCE = parser.parse_args().source
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob("*.webp"):
+        old.unlink()
+    panel()
+    slot()
+    buttons()
+    tooltip()
+    tabs()
+    field()
+    divider()
+    bar()
+    CSS.write_text(
+        "\n".join(
+            [
+                "/* Generated by scripts/prepare_ui_kit.py from the art's masters.",
+                "   Do not edit. */",
+                "/* The stone kit's pieces: each image, a border's slices in the image's",
+                "   pixels (top, right, bottom, left) and the widths they are drawn at,",
+                "   or the size one picture or tile is drawn at. The images are twice",
+                "   that size. */",
+                ":root {",
+                *pieces,
+                "}",
+            ]
+        )
+        + "\n"
+    )
+    print(f"{CSS.relative_to(ROOT)}\ntotal {total:,} bytes")
+
+
+if __name__ == "__main__":
+    main()

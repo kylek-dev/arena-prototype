@@ -20,7 +20,7 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
   const busy = state.busy !== null;
   return (
     <section className="titles" aria-label="Titles">
-      <div className="title-preview">
+      <div className="title-preview kit-well">
         <span className="inventory-section-title">Shown as</span>
         <span className="title-preview-name" data-testid="title-preview">
           <TitledName name={name} title={worn} />
@@ -35,7 +35,7 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
           <li>
             <button
               type="button"
-              className="title-choice"
+              className="title-choice kit-button"
               aria-label={`None: ${name}`}
               aria-pressed={worn === null}
               disabled={busy}
@@ -49,7 +49,7 @@ export function Titles({ read, name }: { read: Inventory; name: string }) {
             <li key={title.id}>
               <button
                 type="button"
-                className="title-choice"
+                className="title-choice kit-button"
                 aria-pressed={worn?.id === title.id}
                 aria-label={`${title.name}: ${titledName(name, title)}`}
                 disabled={busy}
