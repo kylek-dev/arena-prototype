@@ -7,7 +7,11 @@ from it (`held_back`) and lets it catch up. Posed as code, with the user in Blen
 
     python jump.py            # then dagger_run.py, which writes those of the other stances
 
-Replaces the values of `Jump_Start` and `Jump_Land` in the kit, from the stance with a weapon in the hands, `Idle`."""
+`falling(u)` is a loop for a longer fall than a jump's: the top of the jump, floating. `flight` holds the same pose at
+`HOLD` of character_animation.rs, where the game goes into the loop and out of it.
+
+Replaces the values of `Jump_Start`, `Jump_Land` and `Jump` (the loop) in the kit, from the stance with a weapon in the
+hands, `Idle`."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
@@ -18,29 +22,33 @@ STARTS, LANDS = 41, 39                                      # keys, 30 to a seco
 LANDING = .80                                               # seconds
 SPEED, GRAVITY = 240, 20                                    # the rules' jump, millimetres and ticks (arena.rs)
 AIR = (2 * SPEED // GRAVITY + 1) / 30                       # seconds in the air
-# Where the arms point, by seconds: outward, up, ahead. None: as she stands. Drawn in a little as she pushes off, then rising
-# slowly and evenly all the while, to a W only as she comes down: elbows low and well bent, hands at the shoulders. They fall the moment her feet touch, and hang by her
-# sides before she begins to stand up; as she bounces they swing a little.
-UPPER = ((0, None), (.10, (.27, -.94, -.20)), (.34, (.40, -.91, -.10)), (.58, (.52, -.85, -.02)), (AIR - .01, (.63, -.775, .04)),
-         (AIR + .09, (.52, -.853, .03)), (AIR + .19, (.38, -.92, -.02)), (AIR + .36, (.36, -.93, -.12)), (AIR + .50, (.34, -.94, .01)),
+TOP = .54                                                   # when her arms are up, seconds: past the highest point, 0.42
+FALL = 2.5                                                  # seconds of the loop of a long fall
+# Where the arms point, by seconds: outward, up, ahead. None: as she stands. Drawn in a little as she pushes off, then
+# rising to the user's drawing of the top of the jump: upper arms out at the shoulders' height, forearms up. They fall the
+# moment her feet touch, and hang by her sides before she begins to stand up; as she bounces they swing a little.
+UPPER = ((0, None), (.10, (.27, -.94, -.20)), (.22, (.48, -.87, -.08)), (.38, (.80, -.59, .04)), (TOP, (.985, -.14, .08)), (AIR, (.985, -.12, .06)),
+         (AIR + .09, (.72, -.69, .05)), (AIR + .19, (.38, -.92, -.02)), (AIR + .36, (.36, -.93, -.12)), (AIR + .50, (.34, -.94, .01)),
          (AIR + .70, None))
-FORE = ((0, None), (.10, (.19, -.92, .34)), (.28, (.40, -.77, .51)), (.46, (.63, -.38, .68)), (.64, (.73, .17, .66)),
-        (AIR - .01, (.64, .60, .48)), (AIR + .10, (.70, -.42, .58)), (AIR + .21, (.40, -.90, .20)), (AIR + .38, (.30, -.95, .12)),
+FORE = ((0, None), (.10, (.19, -.92, .34)), (.22, (.50, -.67, .55)), (.32, (.74, -.21, .64)), (.42, (.74, .42, .52)), (TOP, (.36, .91, .20)),
+        (AIR, (.38, .91, .17)), (AIR + .10, (.72, -.17, .66)), (AIR + .21, (.40, -.90, .20)), (AIR + .38, (.30, -.95, .12)),
         (AIR + .53, (.20, -.93, .30)), (AIR + .73, None))
 HAND = ((0, 0), (.10, 3), (.36, -14), (.62, -6), (AIR, 14), (AIR + .11, 26), (AIR + .25, -16),
         (AIR + .42, 8), (AIR + .58, -5), (AIR + .76, 0))    # degrees the hand is lifted from the forearm's line
 # In the air her palms turn to the front, thumbs up, so that what she holds stands upright: when, by seconds, and how
-# much of that turn the upper arm and the forearm take, for the wrist not to be wrung.
-FRONT = ((0, 0), (.09, 0), (.42, .45), (AIR - .04, 1), (AIR, 1), (AIR + .20, .16), (AIR + .32, .12), (AIR + .55, 0))   # the last of it keeps a blade off her leg
-ROLLS = .34, .72
+# much of that turn the forearm takes, for the wrist not to be wrung. The upper arm turns until the elbow bends the way it
+# does, all but the rest of `HINGE`.
+FRONT = ((0, 0), (.09, 0), (.30, .45), (TOP - .04, 1), (AIR, 1), (AIR + .20, .16), (AIR + .32, .12), (AIR + .55, 0))   # the last of it keeps a blade off her leg
+ROLLS, HINGE = .55, .75
 BLADE = np.array([.241, .128, .962])                        # along a held blade in the left hand (weapon_hold.py), mirrored in x
-# Held loosely it trails the rising hand and comes upright past it, once and slowly: degrees outward and ahead, by seconds.
-DRIFT = ((0, (0, 0)), (.40, (6, -7)), (AIR, (-3, 4)), (AIR + .35, (0, 0)))
+# Held loosely it trails the rising hand, then leans in over her head, once and slowly: degrees outward and ahead, by seconds.
+DRIFT = ((0, (0, 0)), (.28, (4, -6)), (TOP, (-26, 3)), (AIR, (-29, 5)), (AIR + .35, (0, 0)))
 OTHER, LESS = .04, .95                                      # the right arm is later (seconds) and goes less far
 # How far the hips are down after landing, of DIP: deep at once, then she pops up past where she stands and bounces once.
 SPRING = ((0, 0), (.12, 1), (.17, .97), (.39, -.055), (.52, .085), (.65, -.012), (.76, 0))
 SHRUG = 2                                                   # shoulders, degrees: more, and raised arms, stretch the chest
-THIGH, KNEE = 14, 68                                        # right leg at its most curled, degrees
+THIGH, KNEE = 9, 34                                         # right leg at its most curled, degrees
+APART = .06, .15                                            # how far out the left and the right leg hang
 TOES, TOUCH = 34, 14                                        # feet pointed down in the air and as they touch, degrees
 # Before she leaves: the knees bend, then drive her up until they are straight and she is on her toes, and only then do
 # her feet leave the ground. By seconds, of CROUCH, itself of DIP; LEAN and TIPTOE in degrees.
@@ -60,8 +68,7 @@ def bump(t, a, top, b):
 
 def afloat(t):
     """How far the arms have floated up, `t` seconds after the jump: all the while she is in the air, then they fall."""
-    x = np.clip(t / AIR, 0, 1)
-    return x * (1 - ramp(t, AIR, AIR + .26)) + .16 * bump(t, AIR + .06, AIR + .22, AIR + .42)
+    return ramp(t, .05, TOP) * (1 - ramp(t, AIR, AIR + .26)) + .16 * bump(t, AIR + .06, AIR + .22, AIR + .42)
 
 
 def keyed(keys, t):
@@ -94,7 +101,7 @@ def flight(u):
     push = float(keyed(PUSH, t))
     hang = ramp(t, OFF + .04, OFF + .20) * (1 - ramp(u, .66, 1))
     toes = np.maximum(TOES * hang, TIPTOE * bump(t, .06, .135, .40))
-    return dict(time=t, sink=held_back(t), hang=hang, curl=ramp(u, .16, .52) * (1 - ramp(u, .58, .95)),
+    return dict(time=t, sink=held_back(t), hang=hang, curl=ramp(u, .16, .52) * (1 - ramp(u, .55, .90)),
                 toes=toes + TOUCH * ramp(u, .7, 1), dip=CROUCH * push,
                 chest=LEAN * max(push, 0) - 5 * bump(t, OFF + .02, .32, .8), neck=-3 * bump(u, .1, .4, .8), head=5 * bump(u, .5, .85, 1.3))
 
@@ -107,6 +114,14 @@ def landing(t):
     return dict(time=AIR + t, sink=0, hang=0, curl=0,
                 toes=TOUCH * (1 - ramp(t, 0, .07)) + HEELS * deep ** 2 + 9 * pop, dip=deep, chest=CHEST * bump(t, -.02, .13, .42) + 4 * bump(t, .42, .53, .72),
                 neck=NECK * jerk, head=HEAD * jerk + 5 * bump(1, .5, .85, 1.3) * (1 - ramp(t, 0, .1)))
+
+
+def falling(u):
+    """The same at `u` of the loop of a long fall: the top of the jump, floating slowly."""
+    wave = lambda n, begins: np.sin(2 * np.pi * (n * u + begins))  # noqa: E731
+    return dict(time=.66, sink=0, hang=1, curl=.35 + .20 * wave(1, .1), toes=TOES + 4 * wave(1, .6), dip=0, chest=2 + 1.5 * wave(1, .3), neck=0, head=3 - 1.5 * wave(1, .2),
+                bob={'l': (.13 * wave(1, 0), .09 * wave(1, -.12)), 'r': (.13 * wave(1, -.22), .09 * wave(1, -.34))},
+                blade={'l': 7 * wave(1, -.2), 'r': 7 * wave(1, -.42)}, swing={'l': 6 * wave(1, .15), 'r': 0})
 
 
 def posed(kit, stance, s, holds=None):
@@ -124,11 +139,13 @@ def posed(kit, stance, s, holds=None):
         most = 1 if side == 'l' else LESS
         grip = own[hand] * Rotation.from_quat(holds[side]['hand']) if holds else own[hand]   # as the game shows it
 
-        def pointed(own, keys):
+        bob = s.get('bob', {}).get(side, (0, 0))
+
+        def pointed(own, keys, bob):
             own = unit(own)
             keys = [(k, own if v is None else unit(own * (1 - most) + unit(np.array(v) * [sign, 1, 1]) * most)) for k, v in keys]
-            return between(own, keyed(keys, t))
-        up, out = pointed(b - a, UPPER), pointed(c - b, FORE)
+            return between(own, unit(keyed(keys, t)) + [0, bob, 0])
+        up, out = pointed(b - a, UPPER, bob[0]), pointed(c - b, FORE, bob[1])
         way = out.apply(unit(c - b))
         hinge = unit(np.cross(way, [sign * .3, 1, -.3]))    # lifts the hand, whichever way the forearm points
         lift = Rotation.from_rotvec(hinge * np.radians(keyed(HAND, t)) * most * (.35 if holds else 1))
@@ -139,7 +156,7 @@ def posed(kit, stance, s, holds=None):
         blade = BLADE * [sign, 1, 1]
         fingers = np.array([0, 1, 0]) - blade * blade[1]
         upright = frame([0, 1, 0], [sign, 0, .12]) * frame(blade, fingers).inv()
-        outward, ahead = np.radians(keyed(DRIFT, t))
+        outward, ahead = np.radians(keyed(DRIFT, t) + [s.get('blade', {}).get(side, 0), 0])
         upright = Rotation.from_rotvec([ahead, 0, -sign * outward]) * upright
         # how far that is rolled about the forearm, thumb first forward and then up
         r = (upright * (plain * grip).inv()).as_quat()
@@ -150,7 +167,13 @@ def posed(kit, stance, s, holds=None):
         rest = (upright * (Rotation.from_rotvec(way * np.radians(-sign * roll)) * plain * grip).inv()).as_rotvec()
         settled = Rotation.from_rotvec(rest) * Rotation.from_rotvec(way * np.radians(-sign * roll * front)) * plain * grip
         steady = Rotation.from_rotvec((settled * rolled.inv()).as_rotvec() * front) * rolled
-        return (about_arm(up.apply(unit(b - a)), ROLLS[0]) * up * turn(stance[upper]), about_arm(way, ROLLS[1]) * plain, steady)
+        # where the forearm lies round the upper arm, against where a plain bend takes it
+        raised, axis = up * turn(stance[upper]), up.apply(unit(b - a))
+        bend = kit.rest_world[hand][:3, 3] - kit.rest_world[fore][:3, 3]
+        plainly = (raised * turn(kit.rest_world[upper]).inv()).apply(bend)
+        flat = lambda v: unit(v - axis * (v @ axis))  # noqa: E731
+        aside = np.arctan2(np.cross(flat(plainly), flat(way)) @ axis, flat(plainly) @ flat(way))
+        return (Rotation.from_rotvec(axis * aside * HINGE * front) * raised, about_arm(way, ROLLS) * plain, steady)
     arms = {}
     for side in 'lr':
         arms[side] = arm(side, s['time'])
@@ -182,8 +205,8 @@ def posed(kit, stance, s, holds=None):
         hip = pose[thigh][:3, 3]
         a, b = (np.linalg.norm(kit.rest[j][:3, 3]) for j in (calf, foot))
         curl = s['curl'] if side == 'r' else 0
-        up, bent = THIGH * curl + 5, KNEE * curl + 13
-        down = lambda deg: np.array([sign * .05, -np.cos(np.radians(deg)), np.sin(np.radians(deg))])  # noqa: E731
+        up, bent = THIGH * curl + 5 + s.get('swing', {}).get(side, 0), KNEE * curl + 13
+        down = lambda deg: np.array([sign * APART[side == 'r'], -np.cos(np.radians(deg)), np.sin(np.radians(deg))])  # noqa: E731
         free = hip + a * down(up) + b * down(up - bent)
         pitch = s['toes'] + (bent - up - 8) * s['hang'] * (curl > 0)
         q[foot] = about('x', pitch) * turn(stance[foot])
@@ -214,12 +237,20 @@ def clips(kit, stance, holds=None):
             [posed(kit, stance, landing(t), holds) for t in np.linspace(0, LANDING, LANDS)])
 
 
+def fall(kit, stance, holds=None):
+    """The poses of the loop of a long fall, the last the first again."""
+    loop = [posed(kit, stance, falling(u), holds) for u in np.arange(0, 1, 1 / (30 * FALL))]
+    return [*loop, loop[0]]
+
+
 def main():
     from side_run import replace
     kit = cast.Kit('female')
-    start, land = clips(kit, poses(kit, 'Idle')[0])
-    replace(kit, {'Jump_Start': start, 'Jump_Land': land}, closed=False)
-    print(f'{kit.id}: Jump_Start and Jump_Land, {len(start)} and {len(land)} poses')
+    stance = poses(kit, 'Idle')[0]
+    start, land = clips(kit, stance)
+    loop = fall(kit, stance)
+    replace(kit, {'Jump_Start': start, 'Jump_Land': land, 'Jump': loop}, closed=False)
+    print(f'{kit.id}: Jump_Start, Jump_Land and Jump, {len(start)}, {len(land)} and {len(loop)} poses')
 
 
 if __name__ == '__main__':

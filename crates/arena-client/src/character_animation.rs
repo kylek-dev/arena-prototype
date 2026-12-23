@@ -51,11 +51,14 @@ pub(crate) enum Clip {
     DaggerRunBackward,
     DaggerRunLeft,
     DaggerRunRight,
-    // The jump with a dagger in each hand and with empty ones (ADR 0175).
+    // The jump with a dagger in each hand and with empty ones (ADR 0175),
+    // and the loop of a longer fall (ADR 0179).
     DaggerJumpStart,
     DaggerJumpLand,
+    DaggerFall,
     RestJumpStart,
     RestJumpLand,
+    RestFall,
     // How a fighter with a dagger in each hand stands and the moves between
     // (`stances`), those that go over a gait again from the waist up.
     DaggerAway,
@@ -81,7 +84,7 @@ impl Clip {
     pub const PERFORM_COUNT: usize = 18;
     /// Where the stances begin.
     pub const STANCES: usize = Self::DaggerAway as usize;
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 45] = [
         Self::Idle,
         Self::Forward,
         Self::Backward,
@@ -112,8 +115,10 @@ impl Clip {
         Self::DaggerRunRight,
         Self::DaggerJumpStart,
         Self::DaggerJumpLand,
+        Self::DaggerFall,
         Self::RestJumpStart,
         Self::RestJumpLand,
+        Self::RestFall,
         Self::DaggerAway,
         Self::DaggerOut,
         Self::DaggerReady,
@@ -201,6 +206,15 @@ const GESTURE_TAIL: f32 = 0.25;
 /// over to the airborne loop exactly on that loop's first pose.
 const TAKEOFF_SHARE: f32 = 0.70;
 const LANDING_SECONDS: f32 = 0.80;
+/// The share of such a kit's flight at which it holds the top of its jump
+/// while the ground is still far (ADR 0179): the rest of the clip reaches for
+/// the ground and is kept for it.
+const HOLD: f32 = 0.66;
+/// So much longer than a jump's a fall is before it floats in a loop of its
+/// own (rule ticks).
+const FLOATS: f32 = 6.0;
+/// How long the change into that loop and out of it blends (ms).
+const FLOAT_BLEND: u64 = 180;
 /// The same for a kit whose jump is one movement (ADR 0175): its takeoff
 /// clip is the whole flight, and it is up again sooner (`LANDING` of
 /// `scripts/finished_kit/jump.py`).
@@ -253,6 +267,10 @@ pub(crate) struct Controller {
     /// How far its flight was, and whether another began in this frame
     /// without its feet being seen on the ground.
     flown: f32,
+    /// How far its clip of the flight is, and since when it floats down in
+    /// the loop of a long fall (s).
+    rise: f32,
+    floats: Option<f32>,
     again: Option<leap::Join>,
     takeoff: bool,
     land_remaining: f32,
@@ -433,8 +451,22 @@ fn carried_seek(from: Clip, time: f32, to: Clip, cycle: f32) -> Option<f32> {
     pose_phase(to, pose_phase(from, time, cycle)?, cycle)
 }
 
+/// A jump on level ground, in rule ticks.
+const FLIGHT_TICKS: f32 = 2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0;
+
+/// Rule ticks until a body as it is drawn comes down on `ground`.
+fn ticks_left(fighter: &Combatant, ground: i32, overstep: f32) -> f32 {
+    let (mut height, mut speed, mut ticks) = (fighter.height, fighter.vertical_velocity, 0);
+    while height > ground && ticks < 300 {
+        height += speed;
+        speed -= GRAVITY;
+        ticks += 1;
+    }
+    ticks as f32 + 1.0 - overstep.clamp(0.0, 1.0)
+}
+
 fn flight_phase(fighter: &Combatant, ground: i32, overstep: f32) -> f32 {
-    let flight_ticks = 2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0;
+    let flight_ticks = FLIGHT_TICKS;
     let elapsed = if fighter.height > ground {
         (JUMP_SPEED - fighter.vertical_velocity) as f32 / GRAVITY as f32 - 1.0
             + overstep.clamp(0.0, 1.0)
@@ -539,6 +571,8 @@ impl Controller {
             locomotion: None,
             was_airborne: false,
             flown: 0.0,
+            rise: 0.0,
+            floats: None,
             again: None,
             takeoff: false,
             land_remaining: 0.0,
@@ -592,6 +626,34 @@ impl Controller {
     /// Whether it is in the air, as it is drawn.
     pub(crate) fn flies(&self) -> bool {
         matches!(self.current, Some(Clip::JumpStart | Clip::Jump))
+    }
+
+    /// Where the clip of its flight is, and whether it floats in the loop of
+    /// a long fall instead (ADR 0179): `phase` of a jump on level ground,
+    /// `left` rule ticks above what is under it.
+    fn fall(&mut self, airborne: bool, phase: f32, left: f32, dt: f32) {
+        if !airborne || self.again.is_some() {
+            (self.rise, self.floats) = (if airborne { phase } else { 0.0 }, None);
+            return;
+        }
+        // The end of the clip belongs to the end of the fall, wherever it is.
+        let reaches = 1.0 - left / FLIGHT_TICKS;
+        self.floats = match self.floats {
+            Some(since) if reaches < HOLD => Some(since + dt),
+            None if phase >= HOLD && reaches < HOLD - FLOATS / FLIGHT_TICKS => Some(0.0),
+            Some(_) => {
+                self.rise = HOLD;
+                None
+            }
+            None => None,
+        };
+        let due = if phase < HOLD {
+            phase
+        } else {
+            reaches.clamp(HOLD, phase)
+        };
+        // Off an edge as it reaches down, it waits; it does not go back.
+        self.rise = self.rise.max(due);
     }
 
     /// How long its landing takes (s).
@@ -772,12 +834,18 @@ impl Controller {
             }
         });
         self.flown = if airborne { phase } else { 0.0 };
+        let left = ticks_left(&sample.fighter, sample.ground, sample.overstep);
+        self.fall(airborne && !reset, phase, left, played);
         let share = if self.stands() { 1.0 } else { TAKEOFF_SHARE };
         let flight_seconds =
             (2.0 * JUMP_SPEED as f32 / GRAVITY as f32 + 1.0) / arena_sim::TICKS_PER_SECOND as f32;
         let clip = if airborne {
-            if self.timing.jump_edges.is_some() && self.takeoff && (self.stands() || phase < share)
-            {
+            let rises = if self.stands() {
+                self.floats.is_none()
+            } else {
+                self.takeoff && phase < share
+            };
+            if self.timing.jump_edges.is_some() && rises {
                 Clip::JumpStart
             } else {
                 Clip::Jump
@@ -819,6 +887,9 @@ impl Controller {
             seek: match clip {
                 // After a complete takeoff the loop continues from its first
                 // pose in real flight time; without edges it spans the flight.
+                Clip::Jump if self.stands() => self.floats.map(|since| {
+                    self.timing.jump.0 + since % (self.timing.jump.1 - self.timing.jump.0)
+                }),
                 Clip::Jump if self.takeoff && self.timing.jump_edges.is_some() => Some(
                     (self.timing.jump.0 + (phase - share).max(0.0) * flight_seconds)
                         .min(self.timing.jump.1),
@@ -831,7 +902,12 @@ impl Controller {
                 )),
                 Clip::JumpStart => self.timing.jump_edges.map(|edges| {
                     edges.start.0
-                        + (edges.start.1 - edges.start.0) * (phase / share).clamp(0.0, 1.0)
+                        + (edges.start.1 - edges.start.0)
+                            * if self.stands() {
+                                self.rise
+                            } else {
+                                (phase / share).clamp(0.0, 1.0)
+                            }
                 }),
                 Clip::JumpLand => self.timing.jump_edges.map(|edges| {
                     edges.land.0
@@ -1059,6 +1135,13 @@ pub(crate) fn animate(
                     turn_ms(controller.current, playback.clip).filter(|_| turns_aside)
                 {
                     Duration::from_millis(turn)
+                } else if turns_aside
+                    && matches!(
+                        (controller.current, playback.clip),
+                        (Some(Clip::JumpStart), Clip::Jump) | (Some(Clip::Jump), Clip::JumpStart)
+                    )
+                {
+                    Duration::from_millis(FLOAT_BLEND)
                 } else if matches!(playback.clip, Clip::JumpStart | Clip::Jump | Clip::JumpLand) {
                     Duration::from_millis(45)
                 } else {
@@ -1410,6 +1493,49 @@ mod tests {
         assert!(*flight.last().unwrap() > 0.9 * edges.start.1);
         let seconds = landing.len() as f32 / arena_sim::TICKS_PER_SECOND as f32;
         assert!((seconds - QUICK_LANDING).abs() < 0.07, "{seconds}");
+    }
+
+    /// ADR 0179: longer in the air than a jump, it floats, and reaches for
+    /// the ground only when that is near.
+    #[test]
+    fn a_long_fall_floats_until_the_ground_is_near() {
+        let fall = |from: i32, jumps: bool| {
+            let mut body = kit(Clip::ALL.len());
+            let mut fighter = sample(Vec3::ZERO, 0).fighter;
+            fighter.height = from;
+            fighter.vertical_velocity = if jumps { JUMP_SPEED } else { 0 };
+            let (mut clips, mut rise) = (Vec::new(), Vec::new());
+            for tick in 0..200 {
+                // It stands there for a frame, then the ground is far below.
+                let mut value = sample(Vec3::Y * fighter.height as f32 / 1000.0, tick);
+                value.ground = if tick == 0 { from } else { 0 };
+                value.fighter = fighter.clone();
+                value.dt = 1.0 / arena_sim::TICKS_PER_SECOND as f32;
+                let playback = body.step(value);
+                if tick > 0 && clips.last() != Some(&playback.clip) {
+                    clips.push(playback.clip);
+                }
+                if playback.clip == Clip::JumpStart {
+                    rise.push(body.rise);
+                }
+                if fighter.height == 0 {
+                    break;
+                }
+                fighter.height = (fighter.height + fighter.vertical_velocity).max(0);
+                fighter.vertical_velocity -= GRAVITY;
+            }
+            assert!(
+                rise.windows(2).all(|two| two[1] - two[0] < 0.09),
+                "never in a jerk: {rise:?}"
+            );
+            assert!(*rise.last().unwrap() > 0.9, "down with its feet: {rise:?}");
+            clips
+        };
+        let whole = [Clip::JumpStart, Clip::JumpLand];
+        let long = [Clip::JumpStart, Clip::Jump, Clip::JumpStart, Clip::JumpLand];
+        assert_eq!(fall(300, true), whole);
+        assert_eq!(fall(6_000, true), long);
+        assert_eq!(fall(8_000, false), long);
     }
 
     /// A frame can miss the one tick on the ground between two jumps.

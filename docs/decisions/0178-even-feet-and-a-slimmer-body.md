@@ -1,6 +1,6 @@
 # ADR 0178: Even feet, a slimmer body and lower arms in the jump
 
-Date: 2026-12-22. Status: accepted by the user in Blender; pending its look in the game. Changes the stances of [ADR 0143](0143-the-accepted-stances-and-a-face-that-moves.md) and the arms of [ADR 0177](0177-jumps-that-join-the-run.md).
+Date: 2026-12-22. Status: accepted by the user in Blender; pending its look in the game. The jump's arms are replaced by [ADR 0179](0179-arms-up-at-the-top-and-a-long-fall.md). Changes the stances of [ADR 0143](0143-the-accepted-stances-and-a-face-that-moves.md) and the arms of [ADR 0177](0177-jumps-that-join-the-run.md).
 
 ## Context
 
