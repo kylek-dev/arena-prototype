@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chosen,
   defaultAppearance,
   eyeColors,
   graveHairColors,
@@ -357,6 +358,43 @@ describe("character appearance", () => {
       const random = randomAppearance([kit], () => 0.7);
       expect(skin.some((v) => v.id === random.variants.Skin)).toBe(true);
     }
+  });
+
+  it("sets face presets that come after a node's other morph targets, and forgets retired ones", () => {
+    const kit = finishedKit();
+    const face = (id: string, at: number) => ({
+      id,
+      label: id,
+      nodes: [],
+      weights: [0, 1, 2].map((n) => (n === at ? 1 : 0)),
+    });
+    kit.groups.face = [face("chiseled", -1), face("gentle", 0), face("noble", 2)];
+    kit.morphNodes = ["Body_Head", "Eyes", "Hair_SweptBack"];
+    kit.faceTargets = { Body_Head: [0, 1, 4], Eyes: [2, 3, 99] };
+    kit.earFold = { node: "Body_Head", target: 2 };
+    kit.groups.head = [none, { id: "Helm", label: "Helm", nodes: ["Helm"], covers: [] }];
+    const weights = (groups: Appearance["groups"]) =>
+      Object.fromEntries(
+        renderSpec(kit, { ...defaultAppearance, groups }).morphs.map((m) => [m.node, m.weights]),
+      );
+    expect(weights({ face: "noble", head: "none" })).toEqual({
+      Body_Head: [0, 0, 0, 0, 1],
+      Eyes: [0, 0, 0, 0],
+      Hair_SweptBack: [0, 0, 1],
+    });
+    expect(weights({ face: "gentle", head: "Helm" })).toEqual({
+      Body_Head: [1, 0, 1, 0, 0],
+      Eyes: [0, 0, 1, 0],
+      Hair_SweptBack: [1, 0, 0],
+    });
+    // A look saved with a face this body no longer has shows the first, as built; the male's keeps his.
+    for (const id of ["broad", "lean", "rugged"])
+      expect(chosen(kit, { ...defaultAppearance, groups: { face: id } }, "face")?.id).toBe(
+        "chiseled",
+      );
+    expect(
+      chosen(finishedKit(), { ...defaultAppearance, groups: { face: "lean" } }, "face")?.id,
+    ).toBe("lean");
   });
 
   it("folds the ears flat while a head piece is worn, and only then", () => {

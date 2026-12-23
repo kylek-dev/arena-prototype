@@ -164,7 +164,19 @@ fn spec(kit: &Value, look: &Look) -> Value {
     let morphs: Vec<Value> = if weights.is_array() {
         list(&kit["morphNodes"])
             .into_iter()
-            .map(|node| json!({ "node": node, "weights": weights }))
+            .map(|node| {
+                let targets = node.as_str().map(|name| &kit["faceTargets"][name]);
+                let Some(targets) = targets.and_then(Value::as_array) else {
+                    return json!({ "node": node, "weights": weights });
+                };
+                let targets: Vec<_> = targets.iter().filter_map(Value::as_u64).collect();
+                let mut placed =
+                    vec![json!(0.0); targets.iter().max().map_or(0, |t| *t as usize + 1)];
+                for (target, weight) in targets.iter().zip(list(&weights)) {
+                    placed[*target as usize] = weight;
+                }
+                json!({ "node": node, "weights": placed })
+            })
             .collect()
     } else {
         Vec::new()

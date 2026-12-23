@@ -39,8 +39,10 @@ export interface Kit {
   groups: Record<string, KitOption[]>;
   materials: Record<string, KitMaterial>;
   morph: string | null;
-  /** Nodes that carry the face presets' morph targets, all in the same target order. */
+  /** Nodes that carry the face presets' morph targets. */
   morphNodes?: string[];
+  /** Which target of a morph node each of an option's `weights` sets (ADR 0184); a node not named has them first, in order. */
+  faceTargets?: Record<string, number[]>;
   /** The morph target that folds the ears flat under a helmet (ADR 0129): set to 1 while the head slot is worn. */
   earFold?: { node: string; target: number };
   /** The body's muscle (ADR 0181): the morph target of each node it shapes. A kit without it has no slider. */
@@ -503,7 +505,20 @@ function morphWeights(kit: Kit, appearance: Appearance, headWorn: boolean) {
   const morphs: RenderSpec["morphs"] = [];
   if (kit.morphNodes?.length && weights?.every((w) => Number.isFinite(w))) {
     const bounded = weights.slice(0, 16).map((w) => Math.min(1, Math.max(0, w)));
-    for (const node of kit.morphNodes) morphs.push({ node, weights: [...bounded] });
+    for (const node of kit.morphNodes) {
+      const targets = kit.faceTargets?.[node];
+      if (!Array.isArray(targets)) {
+        morphs.push({ node, weights: [...bounded] });
+        continue;
+      }
+      const placed: number[] = [];
+      targets.slice(0, bounded.length).forEach((target, nth) => {
+        if (!Number.isInteger(target) || target < 0 || target >= 16) return;
+        while (placed.length <= target) placed.push(0);
+        placed[target] = bounded[nth];
+      });
+      morphs.push({ node, weights: placed });
+    }
   }
   const fold = kit.earFold;
   if (!fold || typeof fold.node !== "string" || !Number.isInteger(fold.target)) return morphs;
