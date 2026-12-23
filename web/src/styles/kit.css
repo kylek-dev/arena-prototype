@@ -17,8 +17,44 @@
     var(--kit-panel) 0 0 / var(--kit-panel-size),
     var(--pal-obsidian-3);
 }
+/* Its header: the title lit, lamplight on the stone behind it, and a
+   thin line with the divider's stone under it. */
 .kit-panel .dock-window-title {
-  border-bottom-color: transparent;
+  position: relative;
+  flex: none;
+  margin: 0 2px 6px;
+  padding: 9px 10px 12px 14px;
+  background: radial-gradient(
+    ellipse 62% 100% at 50% 100%,
+    color-mix(in srgb, var(--pal-gold-4) 24%, transparent),
+    color-mix(in srgb, var(--pal-gold-4) 7%, transparent) 55%,
+    transparent
+  );
+  border-bottom: 0;
+}
+.kit-panel .dock-window-title::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -6px;
+  height: 12px;
+  background:
+    var(--kit-divider) center / var(--kit-divider-size) no-repeat,
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--pal-gold-4) 55%, transparent) 25% 75%,
+      transparent
+    )
+    center / 100% 1px no-repeat;
+  pointer-events: none;
+}
+.kit-panel .dock-window-title h2 {
+  color: var(--pal-gold-5);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px var(--pal-obsidian-1);
 }
 
 /* A recess in the ground: rows, groups and the bag's bed. */

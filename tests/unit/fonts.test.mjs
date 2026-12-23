@@ -36,7 +36,7 @@ test('every font-family names the bundled fonts, never a system stack', () => {
   for (const path of files(root).filter((p) => /\.(css|tsx?)$/.test(p.pathname))) {
     const source = readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const [line] of source.matchAll(/font-family:[^;]+;/g))
-      if (!/font-family:\s*(var\(--(font-sans|font-mono|default-font-family)\)|inherit);/.test(line))
+      if (!/font-family:\s*(var\(--(font-sans|font-display|font-mono|default-font-family)\)|inherit);/.test(line))
         bad.push(`${path.pathname.split('/web/src/')[1]}: ${line}`);
     for (const [line] of source.matchAll(/fontFamily:\s*[^,}\n]+/g)) bad.push(`${path.pathname.split('/web/src/')[1]}: ${line}`);
   }

@@ -1,109 +1,101 @@
 import { Text } from "@radix-ui/themes";
+import { useState } from "react";
 import { classById } from "../../domain/classes";
-import {
-  handName,
-  kindAbout,
-  ownedGlows,
-  rarityName,
-  weaponKey,
-  type Inventory,
-} from "../../domain/rewards";
+import { listed } from "../../domain/collection";
+import { type Hand, handName, rarityName, weaponKey, type Inventory } from "../../domain/rewards";
 import { classChoice } from "../../state/class-choice";
 import { forgeState, wearGlow } from "../../state/inventory";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
-import { Hint, TooltipCard } from "../../ui/Tooltip";
 import { ItemIcon } from "./ItemIcon";
 
-/** The Infusions tab (ADR 0150; "weapon glows" in code and data): the
- * infusion worn in each hand of the class being played, any owned one or
- * none, chosen from icon tiles; one infusion may be worn on many weapons.
- * Below, every owned infusion with its name. */
+/** The Infusions tab (ADR 0150; "weapon glows" in code and data): a weapon
+ * of the class being played, and one list of every infusion to choose what
+ * it wears, the owned ones first. One infusion may be worn on many weapons. */
 export function Infusions({ read }: { read: Inventory }) {
   const playing = useStore(engine, (s) => s?.playerClass);
   const chosen = useStore(classChoice, (c) => c);
   const state = useStore(forgeState, (s) => s);
+  const [picked, setPicked] = useState<Hand>("main");
   const row = classById(playing ?? chosen);
-  const owned = ownedGlows(read.items);
+  const hands = row?.hands ?? [];
+  // A class without the hand last picked shows its first one.
+  const hand = hands.includes(picked) ? picked : hands[0];
+  const weapon = row && hand ? weaponKey(row.id, hand) : null;
+  const worn = (weapon && read.glows[weapon]) || null;
+  const price = new Map(read.forge.map((item) => [item.id, item.materials]));
   return (
     <section className="infusions" aria-label="Infusions">
-      {row && <h3 className="inventory-section-title">Worn by the {row.name}</h3>}
-      {!row ? null : row.hands.length === 0 ? (
-        <Text size="1" color="gray" as="p">
-          The {row.name} holds no weapon to infuse.
-        </Text>
-      ) : owned.length === 0 ? (
-        <Text size="1" color="gray" as="p">
-          No infusions yet. Win one in a match or make one at the forge.
-        </Text>
+      {row && weapon ? (
+        <label className="infusion-weapon">
+          <span>{row.name}</span>
+          <select value={hand} onChange={(event) => setPicked(event.target.value as Hand)}>
+            {hands.map((each) => (
+              <option key={each} value={each}>
+                {handName(each, hands)}
+              </option>
+            ))}
+          </select>
+        </label>
       ) : (
-        row.hands.map((hand) => {
-          const weapon = weaponKey(row.id, hand);
-          const worn = read.glows[weapon] ?? null;
-          const label = handName(hand, row.hands);
-          const wornName = owned.find((glow) => glow.id === worn)?.name ?? "None";
-          return (
-            <div key={hand} className="infusion-hand kit-well" role="group" aria-label={label}>
-              <div className="infusion-hand-head">
-                <span className="infusion-hand-name">{label}</span>
-                <span className="infusion-hand-worn">{wornName}</span>
-              </div>
-              <div className="infusion-tiles">
-                <button
-                  type="button"
-                  className="infusion-choice kit-slot none"
-                  aria-label="None"
-                  aria-pressed={worn === null}
-                  disabled={state.busy !== null}
-                  onClick={() => void wearGlow(weapon, null)}
-                >
-                  <span className="infusion-none" aria-hidden="true">
-                    None
-                  </span>
-                </button>
-                {owned.map((glow) => (
-                  <Hint
-                    key={glow.id}
-                    className="kit-tooltip"
-                    text={<TooltipCard title={glow.name} footer={rarityName(glow.rarity)} />}
-                  >
-                    <button
-                      type="button"
-                      className={`infusion-choice kit-slot rarity-${glow.rarity}`}
-                      aria-label={glow.name}
-                      aria-pressed={worn === glow.id}
-                      disabled={state.busy !== null}
-                      onClick={() => void wearGlow(weapon, glow.id)}
-                    >
-                      <ItemIcon item={glow} />
-                    </button>
-                  </Hint>
-                ))}
-              </div>
-            </div>
-          );
-        })
+        row && (
+          <Text size="1" color="gray" as="p">
+            The {row.name} holds no weapon to infuse.
+          </Text>
+        )
       )}
       <p className="inventory-status" role="status" aria-live="polite">
         {state.busy === null ? (state.error ?? "") : ""}
       </p>
-      {owned.length > 0 && (
-        <>
-          <h3 className="inventory-section-title">Owned</h3>
-          <ul className="item-rows" aria-label="Owned infusions">
-            {owned.map((glow) => (
-              <li key={glow.id} className={`item-row kit-well rarity-${glow.rarity}`}>
-                <ItemIcon item={glow} />
-                <span className="item-name">{glow.name}</span>
-                <span className="item-kind">{rarityName(glow.rarity)}</span>
-              </li>
-            ))}
-          </ul>
-          <Text size="1" color="gray" as="p">
-            {kindAbout("weapon_glow")}
-          </Text>
-        </>
-      )}
+      <ul className="choice-list" aria-label="All infusions">
+        <li>
+          <button
+            type="button"
+            className="choice-row kit-button kit-choice"
+            aria-label="None"
+            aria-pressed={worn === null}
+            disabled={!weapon || state.busy !== null}
+            onClick={() => weapon && void wearGlow(weapon, null)}
+          >
+            <span className="choice-icon" aria-hidden="true" />
+            <span className="choice-words">
+              <span className="choice-name">None</span>
+            </span>
+          </button>
+        </li>
+        {listed(read.items, "weapon_glow").map((glow) => {
+          const materials = price.get(glow.id);
+          return (
+            <li key={glow.id}>
+              <button
+                type="button"
+                className={`choice-row kit-button kit-choice rarity-${glow.rarity}`}
+                aria-label={glow.owned ? glow.name : `${glow.name}, not owned`}
+                aria-pressed={worn === glow.id}
+                data-owned={glow.owned}
+                disabled={!glow.owned || !weapon || state.busy !== null}
+                onClick={() => weapon && void wearGlow(weapon, glow.id)}
+              >
+                <span className="choice-icon">
+                  <ItemIcon item={glow} />
+                </span>
+                <span className="choice-words">
+                  <span className="choice-name item-name">{glow.name}</span>
+                  <span className="choice-detail">{rarityName(glow.rarity)}</span>
+                </span>
+                <span className="choice-state">
+                  {worn === glow.id ? "Worn" : glow.owned ? "Owned" : "Not owned"}
+                  {!glow.owned && materials !== undefined && (
+                    <span className="choice-detail">
+                      Forge: {materials.toLocaleString("en-US")}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

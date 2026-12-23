@@ -604,7 +604,7 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   ["Bags", "Infusions", "Forge", "Titles", "Collection"].forEach((name, i) =>
     expect(within(dialog()).getByRole("tab", { name: new RegExp(`^${name}`) })).toBe(tabs[i]),
   );
-  expect(within(dialog()).getByText(/No items yet/).textContent).toContain("infusions");
+  within(dialog()).getByText(/^0 of \d+ items collected/);
   shown.unmount();
   const character = render(<CharacterWindow />, { wrapper: TooltipProvider });
   await act(async () => {});

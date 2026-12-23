@@ -2,13 +2,14 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type WheelEvent,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { useConfigSelector, updateConfig } from "../../state/config";
-import { draggingSpell, engine, pressingSpell } from "../../state/session";
+import { draggingSpell, engine, pressingSpell, spellInBook } from "../../state/session";
 import { useStore } from "../../state/store";
 import { beginSpellPress } from "../../runtime/spell-drag";
 import { ABILITY_IDS } from "../../domain/action-bars/model";
@@ -70,6 +71,9 @@ export function Spellbook() {
   }, []);
   const layout = bookLayout(space.width, space.height);
 
+  // A closed book, or one whose page turned under the pointer, points at none.
+  useEffect(() => () => spellInBook.set(null), []);
+
   // The first spell of the page it is open at; another class's book opens
   // at its first page.
   const [opened, setOpened] = useState({ kit, at: 0 });
@@ -83,6 +87,7 @@ export function Spellbook() {
     // The focused spell goes with its page, and a button is disabled at the
     // end: the book keeps the focus, and the keys that turn it.
     if (book.current?.contains(document.activeElement)) book.current.focus();
+    spellInBook.set(null);
     setOpened({ kit, at: next });
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -127,9 +132,8 @@ export function Spellbook() {
           const spell = SPELLS[ability];
           const missing = unplaced.has(ability);
           const key = keys.get(ability);
-          const note = spellRow(ability).passive
-            ? "Passive"
-            : key && (/Mouse|Wheel/.test(key) ? key : `Key ${key}`);
+          const show = () => spellInBook.set(ability);
+          const hide = () => spellInBook.get() === ability && spellInBook.set(null);
           const how = locked
             ? "Assignments are locked. Unlock in Settings → Action bars."
             : `Drag onto an action slot. This copies ${spell.name} and never casts it.`;
@@ -142,7 +146,7 @@ export function Spellbook() {
                 <SpellDetails
                   ability={ability}
                   state={state}
-                  shortcut={key}
+                  shortcut={key?.full}
                   instruction={missing ? `${UNPLACED_HINT} ${how}` : how}
                 />
               }
@@ -157,13 +161,18 @@ export function Spellbook() {
                 draggable={false}
                 onPointerDown={(event) => beginSpellPress(event, { ability })}
                 onDragStart={(event) => event.preventDefault()}
+                onPointerEnter={show}
+                onPointerLeave={hide}
+                onFocus={show}
+                onBlur={hide}
               >
                 <span className="spellbook-icon kit-slot">
                   <SpellIcon spell={spell} />
+                  {key && <kbd>{key.short}</kbd>}
                 </span>
                 <span className="spellbook-words">
                   <span className="spellbook-name">{spell.name}</span>
-                  {note && <span className="spellbook-note">{note}</span>}
+                  {spellRow(ability).passive && <span className="spellbook-note">Passive</span>}
                 </span>
               </button>
             </Hint>

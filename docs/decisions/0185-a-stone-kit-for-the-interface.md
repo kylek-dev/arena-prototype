@@ -57,3 +57,12 @@ The window frame is 360 px square (12 KB). The Inventory's scrolling part is 8 p
 ## Scrollbars (2026-12-23)
 
 Every scrolling place wears the kit's scrollbar: a groove between two end stones, 14 px wide, and a stone handle whose gold brightens under the pointer and while it is held. It is drawn by `::-webkit-scrollbar` in `web/src/styles/scrollbars.css` for all elements, unlike the rest of the kit, so a new panel needs nothing. A browser without those pseudo-elements (Firefox) gets a thin grey bar. `scrollbar-color` and `scrollbar-width` must not be set elsewhere: Chromium then ignores the painted parts. The fade above a gold divider stands in the scrolling panel, so it ends beside the bar.
+
+## Headers, dropdowns and one list (2026-12-23)
+
+Asked for by the user:
+
+- **Header:** the title in the light gold, lamplight on the stone behind it and a thin gold line with the divider's stone under it, on every window with `kit-panel`. Titles use `--font-display`; which fantasy font that and the text become is the user's choice, still open.
+- **Dropdowns** stay native `select` elements, dressed by `web/src/styles/select.css` with `appearance: base-select`. Browsers without it show their own.
+- **Infusions** choose the weapon in a dropdown and show one list. Infusions, Titles and Collection list everything: the owned first, then the rest, each from the rarest down (`web/src/domain/collection.ts`, from the catalogue shipped with the page).
+- **Spellbook:** a spell's key is a small mark on its icon, as on the action bar, not a line "Key 1". The spell pointed at, or focused, lights its slots on the action bars.

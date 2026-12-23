@@ -366,11 +366,6 @@ export const refusalText = (code: string | null) =>
 
 /** The weapon key a glow is worn on (`<class id>.<hand>`). */
 export const weaponKey = (classId: string, hand: Hand) => `${classId}.${hand}`;
-/** The owned infusions (weapon glows), by name. */
-export const ownedGlows = (items: readonly Item[]) =>
-  items
-    .filter((item) => item.kind === "weapon_glow")
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 /** The hand's name as the picker labels it. */
 export const handName = (hand: Hand, hands: readonly Hand[]) =>
   hands.length === 1 ? "Weapon" : hand === "main" ? "Right hand" : "Left hand";
@@ -439,17 +434,6 @@ export function oddsLines(odds: Odds): string[] {
     `A drop is ${RARITIES.map((name) => `${rarityName(name)} ${share(odds.rarityPercent[name])}`).join(", ")}.`,
     `The epic or legendary chance rises by ${share(odds.epicRisePercent)} with every match without one, so one comes within ${odds.epicAtMost} matches. Yours is ${share(odds.epicNowPercent)} now.`,
   ];
-}
-
-/** Owned items by rarity, rarest first, each group by name. */
-export function byRarity<T extends Item>(items: T[]): [Rarity, T[]][] {
-  return [...RARITIES]
-    .reverse()
-    .map((rarity): [Rarity, T[]] => [
-      rarity,
-      items.filter((item) => item.rarity === rarity).sort((a, b) => a.name.localeCompare(b.name)),
-    ])
-    .filter(([, group]) => group.length > 0);
 }
 
 /** "Moss Dye (common dye)": a drop named for a chat line. */

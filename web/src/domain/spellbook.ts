@@ -1,5 +1,5 @@
 import type { AbilityId, Bar } from "./action-bars/model";
-import { type Bindings, label } from "./bindings/model";
+import { type Bindings, label, shortLabel } from "./bindings/model";
 
 /** The Spellbook's two columns (ADR 0185). */
 export const BOOK_COLUMNS = 2;
@@ -48,15 +48,18 @@ export function turnPage(count: number, at: number, perPage: number, by: number)
   return clamp(page + by, 0, pages - 1) * perPage;
 }
 
+/** A key in full ("Shift+2") and as an action slot shows it. */
+export type SpellShortcut = { full: string; short: string };
+
 /** The key each spell on the bars is cast with: that of the first slot that
  * holds it and has one. */
-export function spellKeys(bars: readonly Bar[], bindings: Bindings): Map<AbilityId, string> {
-  const keys = new Map<AbilityId, string>();
+export function spellKeys(bars: readonly Bar[], bindings: Bindings): Map<AbilityId, SpellShortcut> {
+  const keys = new Map<AbilityId, SpellShortcut>();
   for (const bar of bars)
     for (const slot of bar.slots) {
       if (!slot.ability || slot.rite || keys.has(slot.ability)) continue;
       const chord = bindings[`slot:${slot.id}`]?.find(Boolean);
-      if (chord) keys.set(slot.ability, label(chord));
+      if (chord) keys.set(slot.ability, { full: label(chord), short: shortLabel(chord) });
     }
   return keys;
 }

@@ -276,6 +276,18 @@ it("wears a title or none, previewing it before or after the player's name", asy
     "None",
     "Arena Veteran Rook",
     "Rook the Bold",
+    "Stormcaller Rook",
+    "Rook the Unbroken",
+    "Rook the Steady",
+  ]);
+  // Those not owned come last and cannot be chosen.
+  expect(choices.map((c) => (c as HTMLButtonElement).disabled)).toEqual([
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
   ]);
   expect(choices[0].getAttribute("aria-pressed")).toBe("true");
   await act(async () => {

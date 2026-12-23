@@ -303,6 +303,15 @@
 .action-slot[data-spell-draggable="true"] {
   cursor: grab;
 }
+/* The spell pointed at in the Spellbook, wherever the bars hold it. */
+.action-slot[data-in-book="true"] {
+  z-index: 2;
+  outline: 3px solid var(--pal-gold-5);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--pal-obsidian-1) 80%, transparent),
+    0 0 22px 8px color-mix(in srgb, var(--pal-gold-4) 75%, transparent);
+  filter: brightness(1.25);
+}
 .action-slot.drop-target {
   outline: 2px solid var(--accent-9);
 }

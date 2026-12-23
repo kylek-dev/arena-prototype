@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CLASSES } from "../../web/src/generated/spells.js";
 import { initial } from "../../web/src/domain/preferences/schema";
+import { shortLabel } from "../../web/src/domain/bindings/model";
 import { bookLayout, bookPage, spellKeys, turnPage } from "../../web/src/domain/spellbook";
 
 const spells = (count: number) => Array.from({ length: count }, (_, i) => i);
@@ -103,5 +104,7 @@ it("a spell's key is that of the first slot that holds it and has one", () => {
     [`slot:${second}`]: [null, chord("Digit2", true)],
     [`slot:${third}`]: [null, null],
   });
-  expect([...keys]).toEqual([["pulse", "Shift+2"]]);
+  expect([...keys]).toEqual([
+    ["pulse", { full: "Shift+2", short: shortLabel(chord("Digit2", true)) }],
+  ]);
 });

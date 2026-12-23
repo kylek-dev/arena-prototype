@@ -229,11 +229,6 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.inventory-group h3 {
-  margin: 0 0 4px;
-  font-size: 13px;
-  color: var(--rarity);
-}
 .inventory-odds summary {
   cursor: var(--cursor-game-set);
   font-size: 13px;
@@ -275,8 +270,8 @@
   color: var(--rarity, var(--gray-12));
 }
 
-/* Rows of items (Collection, owned infusions): a small icon, the name in
-   its rarity's colour, the kind at the right. */
+/* Rows of items (Collection): a small icon, the name in
+   its rarity's colour, whether it is owned at the right. */
 .item-rows {
   margin: 0;
   padding: 0;
@@ -286,15 +281,15 @@
 }
 .item-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 3px 8px 3px 3px;
   font-size: 13px;
 }
 .item-row > .item-icon {
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   box-shadow: 0 0 0 1px var(--pal-obsidian-1);
 }
 .item-kind {
@@ -371,47 +366,67 @@
   box-shadow: 0 0 0 1px var(--pal-obsidian-1);
 }
 
-/* The Infusions tab: for each hand, None and every owned infusion as a
-   square tile; the worn one lit with a gold edge all round. */
-.infusion-hand {
+/* The Infusions tab: which weapon, then one list to choose from. */
+.infusion-weapon {
   display: grid;
-  gap: 6px;
-  padding: 8px;
-}
-.infusion-hand-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-}
-.infusion-hand-name {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  color: var(--pal-gold-4);
+  font-size: 14px;
   font-weight: 600;
 }
-.infusion-hand-worn {
-  color: var(--gray-11);
+.infusions > .inventory-status:empty {
+  display: none;
 }
-.infusion-tiles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.infusion-choice {
-  width: 44px;
-  height: 44px;
-}
-.infusion-choice[aria-pressed="true"] {
-  --kit-ring: var(--pal-gold-4);
-  --kit-ring-width: 2px;
-}
-.infusion-choice:disabled {
-  opacity: 0.6;
-}
-.infusion-none {
+.choice-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: grid;
-  place-items: center;
-  height: 100%;
+  gap: 3px;
+}
+.choice-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 10px 5px 6px;
+  text-align: left;
+  font: inherit;
+  font-size: 14px;
+}
+.choice-icon {
+  width: 34px;
+  height: 34px;
+  background: var(--pal-obsidian-1);
+  box-shadow: 0 0 0 1px var(--rarity, var(--pal-obsidian-7));
+}
+.choice-words {
+  display: grid;
+  min-width: 0;
+}
+.choice-detail {
   color: var(--gray-11);
-  font-size: 11px;
+  font-size: 12px;
+}
+.choice-state {
+  display: grid;
+  justify-items: end;
+  color: var(--gray-11);
+  font-size: 12px;
+}
+.choice-row[aria-pressed="true"] .choice-state {
+  color: var(--pal-gold-5);
+}
+/* What the player does not have: its picture without colour, its name dimmed. */
+[data-owned="false"] .item-icon {
+  filter: grayscale(1) brightness(0.55);
+}
+[data-owned="false"] :is(.item-name, .title-choice-name) {
+  opacity: 0.6;
 }
 
 /* The Titles tab: the name as shown, then each title as it reads. */
@@ -421,6 +436,7 @@
   padding: 10px 12px;
 }
 .title-preview-name {
+  font-family: var(--font-display);
   font-size: 17px;
   font-weight: 600;
   color: var(--gray-12);

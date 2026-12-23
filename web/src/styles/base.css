@@ -5,6 +5,7 @@
      for codes and identifiers. The generic family is only a fallback while
      they load. */
   --font-sans: "Inter Variable", sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: "JetBrains Mono Variable", monospace;
   font-family: var(--font-sans);
 }

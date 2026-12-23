@@ -1,0 +1,87 @@
+/* Dropdowns, everywhere (ADR 0185). They stay the browser's own `select`,
+   with its keys and names for assistive technology, dressed in the stone
+   kit where the browser lets a page style one (Chromium). Others show
+   their own list. */
+@supports (appearance: base-select) {
+  .overlay-theme select,
+  .overlay-theme select::picker(select) {
+    appearance: base-select;
+  }
+  .overlay-theme select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 32px;
+    padding: 4px 10px;
+    color: var(--pal-obsidian-12);
+    background: linear-gradient(180deg, var(--pal-obsidian-1), var(--pal-obsidian-2));
+    border: 1px solid transparent;
+    border-radius: 0;
+    border-image: var(--kit-button) var(--kit-button-slice) / var(--kit-button-width) round stretch;
+  }
+  .overlay-theme select:is(:hover, :open):not(:disabled) {
+    border-image-source: var(--kit-button-hover);
+  }
+  .overlay-theme select:disabled {
+    color: var(--pal-obsidian-10);
+    border-image-source: var(--kit-button-disabled);
+  }
+  .overlay-theme select:focus-visible {
+    outline: 2px solid var(--pal-gold-4);
+    outline-offset: 1px;
+  }
+  .overlay-theme select::picker-icon {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -4px 3px 0 0;
+    border: solid var(--pal-gold-4);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+  .overlay-theme select:open::picker-icon {
+    margin-top: 4px;
+    rotate: 225deg;
+  }
+  .overlay-theme select::picker(select) {
+    margin: 3px 0;
+    padding: 5px;
+    color: var(--pal-obsidian-12);
+    background:
+      linear-gradient(
+        color-mix(in srgb, var(--pal-obsidian-1) 40%, transparent),
+        color-mix(in srgb, var(--pal-obsidian-1) 40%, transparent)
+      ),
+      var(--kit-panel) 0 0 / var(--kit-panel-size),
+      var(--pal-obsidian-2);
+    border: 1px solid transparent;
+    border-radius: 0;
+    border-image:
+      var(--kit-tooltip) var(--kit-tooltip-slice) / var(--kit-tooltip-width) round stretch;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--pal-obsidian-1) 75%, transparent);
+  }
+  .overlay-theme option {
+    gap: 8px;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 0;
+  }
+  .overlay-theme option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--pal-gold-4) 16%, transparent);
+    outline: none;
+  }
+  .overlay-theme option:checked {
+    color: var(--pal-gold-5);
+  }
+  .overlay-theme option:disabled {
+    color: var(--pal-obsidian-10);
+  }
+  .overlay-theme option::checkmark {
+    order: 1;
+    margin-left: auto;
+    content: "◆";
+    font-size: 9px;
+  }
+}
