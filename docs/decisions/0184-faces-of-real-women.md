@@ -20,6 +20,10 @@ The user likes only Chiseled among her faces; "everything else is blocky and ugl
 - **The order of the targets holds.** Gentle, Delicate and Radiant take the places 0 to 2; the others come after a piece's last target, so ear fold and expressions keep their numbers. `faceTargets` in `kit.json` names the target of each face on each node, and `renderSpec` places the weights by it. A kit without it works as before. The client takes 32 morph nodes a look, up from 16: with seven hairstyles she has 13.
 - **Retired ids fall back.** A saved `broad`, `lean` or `rugged` is unknown to her kit and shows its first face, Chiseled, by the rule that was there. The male still finds his.
 
+## The neck
+
+In the pictures of the faces the user saw a hard edge down the neck, below the ear. It was there on Chiseled before, and it is paint, not relief: the generated skin carries the straight borders of its own patches (beside the throat, at the nape), and the head's later picture met the neck's with up to 33 of 255 levels between them (median 9 along the jaw side). Normals differ by less than 3 degrees there. `neck_skin.py` finds the neck's colours again from the differences between neighbouring texels, leaves out those that make a hard border, and allows none across the seam, so what remains spreads over the whole neck. The throat's cords, the jaw's shadow, the collarbones and the grain stay as painted. The seam is now within 3 levels. The male's (at most 5) needs nothing; the undead have pictures of their own and were left alone.
+
 ## Consequences
 
 - About 0.8 MB more in the GLB. With the muscles and three more hairstyles the kit has 12.9 MB of the 14 MB allowed. A hairstyle at the face costs about 0.3 MB, one drawn back almost nothing, since still targets share one accessor.

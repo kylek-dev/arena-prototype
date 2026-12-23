@@ -99,6 +99,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Skin that bends at armpits and elbows (on an installed kit, after `slim.py`) | `bends.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The muscle slider's morph target (on an installed kit, after `bends.py`) | `muscle.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
 | Her faces beside Chiseled (on an installed kit, last of those that change its shape) | `female_faces.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
+| Her neck without hard colour edges (on an installed kit, any time) | `neck_skin.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
@@ -189,6 +190,14 @@ workspace:
 - `bodyfit/human-female-head/stage/human-female-kit/work/{mh_base,fit_rest}.npz`,
   the scaffold and its fit to her;
 - `human-male-kit/work/eye_loops_l.npy`, the rings of vertices round the eye.
+
+`neck_skin.py [--kit DIR]` takes the hard colour edges out of the female's neck
+([ADR 0184](../../docs/decisions/0184-faces-of-real-women.md)): borders of the
+generated paint's patches, and the step between `Skin_Head` and `Skin`. It works
+on the kit's own two colour pictures, before or after the other scripts, and
+only once (`asset.extras.neckSkin`). `mend.py` writes the body's picture from the
+masters again, so after it the neck has to be mended again. The male's neck has
+no such edges.
 
 ### Ear fold
 
