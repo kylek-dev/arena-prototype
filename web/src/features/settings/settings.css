@@ -5,10 +5,10 @@
 .settings-dialog {
   width: min(920px, calc(100vw - 32px));
   height: min(680px, calc(100dvh - 32px));
-  padding: 26px 28px 24px;
 }
 .settings-dialog .dialog-body {
   display: flex;
+  margin-right: 0;
   overflow: hidden;
 }
 .settings {
@@ -48,16 +48,14 @@
   gap: 16px;
   min-height: 0;
   overflow: auto;
-  padding-right: 14px;
-  border-right: 1px solid var(--gray-a5);
+  padding-right: 6px;
 }
 .settings-nav h3 {
-  margin: 0 0 6px 10px;
-  color: var(--gray-10);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  margin: 0 0 4px 10px;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 400;
 }
 .settings-nav-list {
   display: flex;
@@ -66,24 +64,8 @@
 }
 .settings-tab:where(button) {
   padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-2);
-  background: transparent;
-  color: var(--gray-11);
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
-}
-.settings-tab:hover {
-  background: var(--gray-a3);
-  color: var(--gray-12);
-}
-.settings-tab[aria-current="true"] {
-  background: var(--gray-a4);
-  color: var(--gray-12);
-  font-weight: 600;
-}
-.settings-tab:focus-visible {
-  outline-offset: -2px;
 }
 
 /* The chosen section. */
@@ -94,8 +76,7 @@
   min-height: 0;
 }
 .settings-panel-heading {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--gray-a5);
+  padding-bottom: 6px;
 }
 .settings-panel-heading h3 {
   margin: 0;
@@ -106,7 +87,7 @@
 }
 .settings-panel-heading p {
   margin: 4px 0 0;
-  color: var(--gray-10);
+  color: var(--gray-11);
   font-size: 12px;
 }
 .settings-scroll {
@@ -128,20 +109,17 @@
 }
 .settings-group {
   padding: 12px 14px;
-  border: 1px solid var(--gray-a5);
-  border-radius: var(--radius-3);
-  background: color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
 }
 .settings-group h4 {
   margin: 0 0 6px;
-  color: var(--gray-12);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
 }
 .settings-group-note {
   margin: 0 0 6px;
-  color: var(--gray-10);
+  color: var(--gray-11);
   font-size: 12px;
 }
 .settings-rows {
@@ -153,7 +131,7 @@
   gap: 4px 18px;
   align-items: center;
   padding: 9px 0;
-  border-top: 1px solid var(--gray-a3);
+  border-top: 1px solid var(--pal-obsidian-1);
 }
 .settings-rows > :first-child {
   border-top: 0;
@@ -165,7 +143,7 @@
 }
 .setting-hint {
   margin: 3px 0 0;
-  color: var(--gray-10);
+  color: var(--gray-11);
   font-size: 11.5px;
   line-height: 1.4;
 }
@@ -259,31 +237,10 @@
 }
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--gray-7);
-  border-radius: var(--radius-2);
-  overflow: hidden;
 }
 .segmented > button:where(button) {
   padding: 6px 10px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--gray-11);
   font-size: 12px;
-}
-.segmented > button + button {
-  border-left: 1px solid var(--gray-7);
-}
-.segmented > button:not(.rt-Button):hover:not(:disabled) {
-  border-color: var(--gray-7);
-  color: var(--gray-12);
-}
-.segmented > button[aria-pressed="true"] {
-  background: var(--gray-a5);
-  color: var(--gray-12);
-}
-.segmented > button:focus-visible {
-  outline-offset: -2px;
 }
 .bindings-status {
   margin: 0;
@@ -302,8 +259,8 @@
 }
 .binding-head {
   padding: 0 8px 6px;
-  border-bottom: 1px solid var(--gray-a5);
-  color: var(--gray-10);
+  border-bottom: 1px solid var(--pal-obsidian-1);
+  color: var(--gray-11);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -315,13 +272,13 @@
 }
 .binding-group-title h4 {
   margin: 0;
-  color: var(--accent-11);
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
 }
 .binding-row {
   padding: 3px 8px;
-  border-radius: var(--radius-2);
 }
 .binding-row:nth-of-type(odd) {
   background: var(--gray-a2);
@@ -342,31 +299,17 @@
 .keycap:where(button) {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 30px;
   padding: 0 8px;
-  border: 1px solid var(--gray-7);
-  border-bottom-width: 2px;
-  border-radius: var(--radius-2);
-  background: linear-gradient(180deg, var(--gray-4), var(--gray-3));
-  color: var(--gray-12);
-  font-family: var(--default-font-family);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 .keycap.unbound {
-  border-style: dashed;
-  border-bottom-width: 1px;
-  background: transparent;
-  color: var(--gray-9);
+  color: var(--gray-11);
   font-weight: 400;
 }
-.binding-cell .keycap:hover:not(:disabled) {
-  border-color: var(--accent-8);
-}
 .keycap.selected {
-  border-color: var(--accent-9);
-  box-shadow: 0 0 0 2px var(--accent-a5);
+  outline: 2px solid var(--pal-gold-4);
 }
 .keycap-clear:where(button) {
   width: 24px;
@@ -374,7 +317,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--gray-10);
+  color: var(--gray-11);
   font-size: 15px;
   line-height: 1;
   opacity: 0;
@@ -398,7 +341,7 @@
 }
 .bindings-empty {
   padding: 16px 8px;
-  color: var(--gray-10);
+  color: var(--gray-11);
   font-size: 13px;
 }
 .bindings-footer {
@@ -408,7 +351,7 @@
   align-items: flex-end;
   justify-content: space-between;
   padding-top: 10px;
-  border-top: 1px solid var(--gray-a5);
+  border-top: 1px solid var(--pal-obsidian-1);
 }
 .bindings-footer .setting-hint {
   flex: 1 1 260px;
@@ -447,7 +390,7 @@
     flex-wrap: wrap;
     padding: 0 0 10px;
     border-right: 0;
-    border-bottom: 1px solid var(--gray-a5);
+    border-bottom: 1px solid var(--pal-obsidian-1);
   }
   .settings-nav h3 {
     display: none;

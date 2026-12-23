@@ -73,5 +73,19 @@ Asked for by the user:
 
 - **Fonts:** Marcellus for titles, section names and tabs, Alegreya for all other text, chosen by the user from three samples; both OFL-1.1, bundled and pinned like the Inter they replace. Alegreya's small letters are low, so `font-size-adjust` draws every font with small letters half as high as its size; numerals stand on the line everywhere. **Settings → General → Font** (asked for next) keeps that pair as the default and offers Cinzel with Alegreya Sans, Metamorphous with Spectral, and plain Inter; the choice is saved with the interface profile, and a browser fetches only the files of the pair in use.
 - **Tabs** have pictures of their own: a dim bronze frame, and for the open one a gold frame. All are the same height and stand behind the window; the open one is lit, and marked by a gold stone over the window's edge. The stone is a piece of its own and the glow is painted by the stylesheet, so tabs are as wide as their names. A first version had icons and a larger open tab in front of the window; the user found it cramped. The icons and the small top stone are kept in the kit, unused.
-- **Search** in the Spellbook, every Inventory tab and Settings (`web/src/ui/SearchField.tsx`, `web/src/domain/search.ts`): every word must be in the name, the rarity, the kind or the description, in any order. The bags dim what does not match, so that nothing leaves its slot; lists leave it out. Settings searches all sections at once and shows the found settings, ready to change, under their sections' names. Escape empties the field before it closes the window. Friends waits for its own rework.
+- **Search** in the Spellbook, every Inventory tab and Settings (`web/src/ui/SearchField.tsx`, `web/src/domain/search.ts`): every word must be in the name, the rarity, the kind or the description, in any order. The bags dim what does not match, so that nothing leaves its slot; lists leave it out. Settings searches all sections at once and shows the found settings, ready to change, under their sections' names. Escape empties the field before it closes the window.
 - **A dragged spell** is its icon alone, as wide as the slots are on screen (measured, whatever their scale), without the spell's name over it.
+
+## Every window (2026-12-23)
+
+Asked for by the user, after approving the tabs: the rest of the interface, the Inventory's drop shadow on all windows, and two new pictures for sliders.
+
+- **`kit-panel` is the default.** `DockWindow`, `Modal` and `MovableWindow` wear it with the same header and close button, so Play, Friends, Hub, Rites, the class guide, the game menu, Settings, the layout and map editors and all prompts look like the Inventory. The class guide gives up its border in the class colour (ADR 0124); its name keeps the colour.
+- **One shadow**, `--window-shadow` in `obsidian.css`, for every window; also the scoreboard, custom lobby, death recap and character creator, which are otherwise not in the kit yet.
+- **Buttons** in windows come from `web/src/ui/Button.tsx`: the main one of a set is lit, `color="red"` marks one that takes something away. `kit-pick` is a choice without a frame (Unranked/Ranked, the sections of Settings), `kit-menu` a menu; tick boxes and text fields in a window need no class.
+- **Sliders** have a painted track and a handle set with a stone, everywhere: Settings, stat points, the character creator.
+- **Play** has the Inventory's tabs. Its rows no longer say Ranked or Unranked: the switch above does.
+- **Friends** is one list under headings with counts (requests, online, offline, sent, blocked), so a row only says what its heading does not, with a search over all of it. Presence is a small cut stone.
+- A prompt opened from Settings lay behind it, since Settings became a floating window (ADR 0166): dialogs now lie over floating ones.
+
+Not in the kit yet: action bars and their tooltips, scoreboard, chat, combat log, custom lobby, launcher page. Texts in windows keep their size in pixels at every interface scale, as before, while Radix buttons grow. Lab: `web/dev/windows.html`.

@@ -1,5 +1,5 @@
-import { Button } from "@radix-ui/themes";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Button } from "../../ui/Button";
+import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import {
   friendErrorText,
   groupFriends,
@@ -19,6 +19,8 @@ import { holdPopupMenu } from "../../state/popup-menu";
 import { blocksGameplay, engine } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import { OUT_OF_HUB } from "../../domain/hub";
+import { matches } from "../../domain/search";
+import { SearchField } from "../../ui/SearchField";
 import "./friends.css";
 
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
@@ -83,7 +85,7 @@ export function RowMenu({ handle, actions }: { handle: string; actions: Action[]
       <button
         ref={trigger}
         type="button"
-        className="friend-menu-button"
+        className="friend-menu-button kit-pick"
         aria-label={`Actions for ${handle}`}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -109,7 +111,7 @@ export function RowMenu({ handle, actions }: { handle: string; actions: Action[]
       {open && (
         <span
           ref={list}
-          className="friend-menu-list"
+          className="friend-menu-list kit-tooltip kit-menu"
           role="menu"
           aria-label={`Actions for ${handle}`}
           style={at ?? undefined}
@@ -167,19 +169,49 @@ export function Row({
   /** A display name to show first (ADR 0151, the hub's roster); the
    * handle then leads the status line, since display names repeat. */
   name?: string;
-  status: string;
+  /** Left out where the heading over the row says it. */
+  status?: string;
   presence?: string;
   children: ReactNode;
 }) {
+  const number = handle.lastIndexOf("#");
+  // A name that is the handle's own needs saying once.
+  const shown = name === handle.slice(0, number) ? undefined : name;
   return (
     <li className="friend">
       <span className={`friend-presence ${presence ?? "none"}`} aria-hidden="true" />
       <span className="friend-name">
-        <span className="friend-handle">{name ?? handle}</span>
-        <span className="friend-status">{name ? `${handle} · ${status}` : status}</span>
+        <span className="friend-handle">
+          {shown ?? (
+            <>
+              {handle.slice(0, number)}
+              <span className="friend-number">{handle.slice(number)}</span>
+            </>
+          )}
+        </span>
+        {(shown || status) && (
+          <span className="friend-status">
+            {shown ? (status ? `${handle} · ${status}` : handle) : status}
+          </span>
+        )}
       </span>
       <span className="friend-actions">{children}</span>
     </li>
+  );
+}
+
+/** A part of the list under its name, with how many are in it; none, no
+ * heading either. One list to assistive technology. */
+function Part({ title, children }: { title: string; children: ReactElement[] }) {
+  if (children.length === 0) return null;
+  return (
+    <>
+      <li role="presentation" className="friend-part">
+        <h3>{title}</h3>
+        <span>{children.length}</span>
+      </li>
+      {children}
+    </>
   );
 }
 
@@ -301,6 +333,7 @@ export function Friends() {
     [placed, here],
   );
   const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState("");
   const loggedIn = !!me?.account;
   // Presence changes are not pushed: read the list when it shows and every
   // 30 s while it does (well inside the door's read limit).
@@ -325,7 +358,16 @@ export function Friends() {
     free &&
     inWorld.has(handle.toLowerCase()) &&
     queueState.challenging?.to.toLowerCase() !== handle.toLowerCase();
-  const groups = state.list ? groupFriends(state.list) : null;
+  const query = search.trim();
+  const found = ({ handle }: { handle: string }) => matches(query, handle);
+  const all = state.list ? groupFriends(state.list) : null;
+  const groups = all && {
+    incoming: all.incoming.filter(found),
+    on: all.friends.filter((f) => f.presence !== "offline" && found(f)),
+    off: all.friends.filter((f) => f.presence === "offline" && found(f)),
+    outgoing: all.outgoing.filter(found),
+    blocked: (state.list?.blocked ?? []).filter((handle) => matches(query, handle)),
+  };
   // A refused invitation is answered in either list (sent only from the
   // launcher page's; the in-game window may show its answer after entering).
   const inviteRefused =
@@ -337,130 +379,144 @@ export function Friends() {
     : (state.done ??
       inviteRefused ??
       (queueState.inviteSent ? `Invitation sent to ${queueState.inviteSent}.` : null));
-  const empty =
-    !!groups &&
-    !groups.incoming.length &&
-    !groups.friends.length &&
-    !groups.outgoing.length &&
-    !state.list?.blocked.length;
+  const empty = !!state.list && !state.list.friends.length && !state.list.blocked.length;
+  const none = !!groups && !empty && Object.values(groups).every((group) => group.length === 0);
+  const friendRow = (friend: Friend) => (
+    <Row
+      key={friend.handle}
+      handle={friend.handle}
+      status={
+        friend.presence === "online" || friend.presence === "offline"
+          ? undefined
+          : presenceLabel(friend.presence ?? "offline")
+      }
+      presence={friend.presence ?? "offline"}
+    >
+      <RowMenu
+        handle={friend.handle}
+        actions={friendActions(
+          friend,
+          friends,
+          queue,
+          !!queueState.inviting,
+          challengeable(friend.handle),
+        )}
+      />
+    </Row>
+  );
+  const block = (handle: string): Action => ({
+    label: "Block",
+    run: () => void friends.act("block", handle),
+    danger: true,
+    confirm: "Confirm block",
+  });
   return (
     <div className="friends" role="group" aria-label="Friends">
-      {state.status === "loading" && !groups && <p className="friends-empty">Loading friends.</p>}
-      {state.status === "unavailable" && (
-        <p className="friends-empty">The friends list could not be loaded.</p>
-      )}
-      {empty && <p className="friends-empty">Your friends list is empty.</p>}
       {groups && !empty && (
-        <ul className="friend-list" aria-label="Friends list">
-          {groups.incoming.map((friend) => (
-            <Row key={friend.handle} handle={friend.handle} status="Friend request">
-              <Button
-                size="1"
-                className="action-button"
-                disabled={busy}
-                aria-label={`Accept ${friend.handle}`}
-                onClick={() => void friends.act("accept", friend.handle)}
-              >
-                Accept
-              </Button>
-              <Button
-                size="1"
-                variant="surface"
-                color="gray"
-                className="action-button"
-                disabled={busy}
-                aria-label={`Decline ${friend.handle}`}
-                onClick={() => void friends.act("decline", friend.handle)}
-              >
-                Decline
-              </Button>
-              <RowMenu
-                handle={friend.handle}
-                actions={[
-                  {
-                    label: "Block",
-                    run: () => void friends.act("block", friend.handle),
-                    danger: true,
-                    confirm: "Confirm block",
-                  },
-                ]}
-              />
-            </Row>
-          ))}
-          {groups.friends.map((friend) => (
-            <Row
-              key={friend.handle}
-              handle={friend.handle}
-              status={presenceLabel(friend.presence ?? "offline")}
-              presence={friend.presence ?? "offline"}
+        <SearchField
+          className="friends-search"
+          label="Search friends"
+          value={search}
+          onChange={setSearch}
+        />
+      )}
+      <div className="friends-scroll kit-above-divider">
+        {state.status === "loading" && !groups && <p className="friends-empty">Loading friends.</p>}
+        {state.status === "unavailable" && (
+          <p className="friends-empty">The friends list could not be loaded.</p>
+        )}
+        {empty && <p className="friends-empty">Your friends list is empty.</p>}
+        {none && (
+          <p className="search-nothing" role="status">
+            No player matches “{query}”.
+          </p>
+        )}
+        {groups && !empty && !none && (
+          <ul className="friend-list" aria-label="Friends list">
+            <Part title="Friend requests">
+              {groups.incoming.map((friend) => (
+                <Row key={friend.handle} handle={friend.handle}>
+                  <Button
+                    size="1"
+                    className="action-button"
+                    disabled={busy}
+                    aria-label={`Accept ${friend.handle}`}
+                    onClick={() => void friends.act("accept", friend.handle)}
+                  >
+                    Accept
+                  </Button>
+                  <Button
+                    size="1"
+                    variant="surface"
+                    color="gray"
+                    className="action-button"
+                    disabled={busy}
+                    aria-label={`Decline ${friend.handle}`}
+                    onClick={() => void friends.act("decline", friend.handle)}
+                  >
+                    Decline
+                  </Button>
+                  <RowMenu handle={friend.handle} actions={[block(friend.handle)]} />
+                </Row>
+              ))}
+            </Part>
+            <Part title="Online">{groups.on.map(friendRow)}</Part>
+            <Part title="Offline">{groups.off.map(friendRow)}</Part>
+            <Part title="Requests sent">
+              {groups.outgoing.map((friend) => (
+                <Row key={friend.handle} handle={friend.handle}>
+                  <RowMenu
+                    handle={friend.handle}
+                    actions={[
+                      {
+                        label: "Withdraw request",
+                        run: () => void friends.act("remove", friend.handle),
+                      },
+                      block(friend.handle),
+                    ]}
+                  />
+                </Row>
+              ))}
+            </Part>
+            <Part title="Blocked">
+              {groups.blocked.map((handle) => (
+                <Row key={handle} handle={handle}>
+                  <RowMenu
+                    handle={handle}
+                    actions={[{ label: "Unblock", run: () => void friends.act("unblock", handle) }]}
+                  />
+                </Row>
+              ))}
+            </Part>
+          </ul>
+        )}
+      </div>
+      <div className="friends-foot kit-divided">
+        {notice && (
+          <div className="friends-notice" role={state.error || inviteRefused ? "alert" : "status"}>
+            <span>{notice}</span>
+            <button
+              type="button"
+              className="friends-dismiss"
+              aria-label="Dismiss"
+              onClick={() => {
+                if (state.error || state.done) friends.dismiss();
+                else if (inviteRefused) queue?.dismiss();
+                else queue?.dismissInviteSent();
+              }}
             >
-              <RowMenu
-                handle={friend.handle}
-                actions={friendActions(
-                  friend,
-                  friends,
-                  queue,
-                  !!queueState.inviting,
-                  challengeable(friend.handle),
-                )}
-              />
-            </Row>
-          ))}
-          {groups.outgoing.map((friend) => (
-            <Row key={friend.handle} handle={friend.handle} status="Request sent">
-              <RowMenu
-                handle={friend.handle}
-                actions={[
-                  {
-                    label: "Withdraw request",
-                    run: () => void friends.act("remove", friend.handle),
-                  },
-                  {
-                    label: "Block",
-                    run: () => void friends.act("block", friend.handle),
-                    danger: true,
-                    confirm: "Confirm block",
-                  },
-                ]}
-              />
-            </Row>
-          ))}
-          {state.list?.blocked.map((handle) => (
-            <Row key={handle} handle={handle} status="Blocked">
-              <RowMenu
-                handle={handle}
-                actions={[{ label: "Unblock", run: () => void friends.act("unblock", handle) }]}
-              />
-            </Row>
-          ))}
-        </ul>
-      )}
-      {notice && (
-        <div className="friends-notice" role={state.error || inviteRefused ? "alert" : "status"}>
-          <span>{notice}</span>
-          <button
-            type="button"
-            className="friends-dismiss"
-            aria-label="Dismiss"
-            onClick={() => {
-              if (state.error || state.done) friends.dismiss();
-              else if (inviteRefused) queue?.dismiss();
-              else queue?.dismissInviteSent();
-            }}
-          >
-            ×
-          </button>
-        </div>
-      )}
-      {adding ? (
-        <AddFriend friends={friends} close={() => setAdding(false)} />
-      ) : (
-        <div className="friends-footer">
+              ×
+            </button>
+          </div>
+        )}
+        {adding ? (
+          <AddFriend friends={friends} close={() => setAdding(false)} />
+        ) : (
           <Button size="2" disabled={busy} onClick={() => setAdding(true)}>
-            Add
+            Add a player
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

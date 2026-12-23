@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { barLayout, GRID_SIZE, type Layout, type LayoutGrid } from "../../domain/layout/model";
 import {
   UI_SCALE,

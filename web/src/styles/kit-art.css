@@ -62,6 +62,13 @@
   --kit-scroll-handle-held: url("../../../assets/ui/kit/scroll-handle-held.webp");
   --kit-scroll-handle-held-slice: 10 10 10 10;
   --kit-scroll-handle-held-width: 5px 5px 5px 5px;
+  --kit-slider: url("../../../assets/ui/kit/slider.webp");
+  --kit-slider-slice: 6 11 6 11;
+  --kit-slider-width: 3px 5.5px 3px 5.5px;
+  --kit-slider-knob: url("../../../assets/ui/kit/slider-knob.webp");
+  --kit-slider-knob-size: 14px 24px;
+  --kit-slider-knob-hover: url("../../../assets/ui/kit/slider-knob-hover.webp");
+  --kit-slider-knob-hover-size: 14px 24px;
   --kit-tab-active: url("../../../assets/ui/kit/tab-active.webp");
   --kit-tab-active-slice: 28 28 28 28;
   --kit-tab-active-width: 14px 14px 14px 14px;

@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useMemo, useState } from "react";
 import type { Snapshot } from "../../bridge/snapshot";
 import { SPELLS } from "../../domain/abilities/catalog";
@@ -36,7 +36,7 @@ function firstSpell(lines: readonly RiteLine[]): SpellKey | null {
 function RiteIcon({ spell }: { spell: SpellKey | null }) {
   const meta = spell ? SPELLS[spell] : undefined;
   return (
-    <span className="rite-icon" aria-hidden="true">
+    <span className="rite-icon kit-slot" aria-hidden="true">
       {meta ? <SpellIcon spell={meta} /> : <span className="spell-symbol">·</span>}
     </span>
   );
@@ -142,7 +142,7 @@ function RiteEntry({
     <li>
       <button
         type="button"
-        className="rites-entry"
+        className="rites-entry kit-button kit-choice"
         aria-pressed={selected}
         title="Choose to edit; drag onto an action slot to put it there"
         data-spell-draggable={!locked && !!spell}
@@ -357,7 +357,7 @@ function RiteGuide() {
       <div className="rite-guide-body">
         {blocks.map((block, i) =>
           block.kind === "code" ? (
-            <pre key={i} className="rite-code">
+            <pre key={i} className="rite-code kit-well">
               <code>{block.lines.join("\n")}</code>
             </pre>
           ) : block.kind === "heading" ? (

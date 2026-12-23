@@ -179,7 +179,7 @@ export function Settings() {
                   id={`settings-tab-${s.id}`}
                   aria-current={!query && s.id === section.id ? "true" : undefined}
                   aria-controls="settings-panel"
-                  className="settings-tab"
+                  className="settings-tab kit-pick"
                   onClick={() => choose(s.id)}
                 >
                   {s.label}

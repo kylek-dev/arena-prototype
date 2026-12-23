@@ -53,22 +53,37 @@ export function ProfileSettings() {
           <input maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </Row>
         <div className="settings-actions">
-          <button onClick={() => run({ type: "create", id: crypto.randomUUID(), name })}>
+          <button
+            className="kit-button"
+            onClick={() => run({ type: "create", id: crypto.randomUUID(), name })}
+          >
             Create
           </button>
-          <button onClick={() => run({ type: "duplicate", id: crypto.randomUUID(), name })}>
+          <button
+            className="kit-button"
+            onClick={() => run({ type: "duplicate", id: crypto.randomUUID(), name })}
+          >
             Duplicate active
           </button>
-          <button onClick={() => run({ type: "rename", name })}>Rename active</button>
-          <button disabled={p.profiles.length === 1} onClick={() => setConfirm("delete")}>
+          <button className="kit-button" onClick={() => run({ type: "rename", name })}>
+            Rename active
+          </button>
+          <button
+            className="kit-button"
+            disabled={p.profiles.length === 1}
+            onClick={() => setConfirm("delete")}
+          >
             Delete active
           </button>
-          <button onClick={() => setConfirm("restore")}>Restore active defaults</button>
+          <button className="kit-button" onClick={() => setConfirm("restore")}>
+            Restore active defaults
+          </button>
         </div>
       </Group>
       {save && <p role="alert">{save}</p>}
       {save && !persistence.blocked && (
         <button
+          className="kit-button"
           onClick={() => {
             persistence.schedule(preferences.get());
             persistence.flush();
@@ -78,7 +93,7 @@ export function ProfileSettings() {
         </button>
       )}
       {persistence.blocked && (
-        <button onClick={() => setConfirm("recover")}>
+        <button className="kit-button" onClick={() => setConfirm("recover")}>
           Replace preserved storage with current profiles
         </button>
       )}
@@ -92,6 +107,7 @@ export function ProfileSettings() {
                 : "Restore all defaults for the active profile?"}
           </p>
           <button
+            className="kit-button"
             onClick={() => {
               if (confirm === "recover") {
                 persistence.schedule(preferences.get());
@@ -103,7 +119,9 @@ export function ProfileSettings() {
           >
             Confirm {confirm}
           </button>
-          <button onClick={() => setConfirm(null)}>Cancel</button>
+          <button className="kit-button" onClick={() => setConfirm(null)}>
+            Cancel
+          </button>
         </div>
       )}
       <Group
@@ -134,8 +152,11 @@ export function ProfileSettings() {
           />
         </Row>
         <div className="settings-actions">
-          <button onClick={exportProfiles}>Export profiles</button>
+          <button className="kit-button" onClick={exportProfiles}>
+            Export profiles
+          </button>
           <button
+            className="kit-button"
             onClick={() => {
               try {
                 setPreferences(

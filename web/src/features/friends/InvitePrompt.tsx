@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { IDLE_QUEUE, challengeText, noticeText } from "../../domain/matchmaking";
 import { matchQueue } from "../../state/network";
 import { createStore, useStore } from "../../state/store";
@@ -35,7 +35,11 @@ export function InvitePrompt() {
     // Outside a match, cards in the center panel; in one, the right edge.
     <div className={`invite-prompts${centered ? " centered" : ""}`} aria-live="polite">
       {failed && (
-        <section className="invite-prompt" role="group" aria-label="Invite could not be joined">
+        <section
+          className="invite-prompt kit-tooltip"
+          role="group"
+          aria-label="Invite could not be joined"
+        >
           <p>
             The invitation from {failed.from} could not be accepted.{" "}
             {noticeText(failed.code) ?? "The invitation has expired."}
@@ -54,7 +58,7 @@ export function InvitePrompt() {
         </section>
       )}
       {challengeNotice && (
-        <section className="invite-prompt" role="group" aria-label="Challenge notice">
+        <section className="invite-prompt kit-tooltip" role="group" aria-label="Challenge notice">
           <p>{challengeText(challengeNotice)}</p>
           <div className="invite-prompt-actions">
             <Button
@@ -70,7 +74,11 @@ export function InvitePrompt() {
         </section>
       )}
       {waiting && (
-        <section className="invite-prompt" role="group" aria-label={`Challenge to ${waiting.to}`}>
+        <section
+          className="invite-prompt kit-tooltip"
+          role="group"
+          aria-label={`Challenge to ${waiting.to}`}
+        >
           <p>
             Your challenge to <strong>{waiting.to}</strong> is waiting for an answer.
           </p>
@@ -92,7 +100,7 @@ export function InvitePrompt() {
       {challenges.map((challenge) => (
         <section
           key={`challenge-${challenge.from}`}
-          className="invite-prompt"
+          className="invite-prompt kit-tooltip"
           role="group"
           aria-label={`Challenge from ${challenge.from}`}
         >
@@ -126,7 +134,7 @@ export function InvitePrompt() {
       {invites.map((invite) => (
         <section
           key={`${invite.from}-${invite.code}`}
-          className="invite-prompt"
+          className="invite-prompt kit-tooltip"
           role="group"
           aria-label={`Invite from ${invite.from}`}
         >

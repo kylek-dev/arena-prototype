@@ -539,6 +539,10 @@ for the interface (ADR 0185); slices in `web/src/styles/kit-art.css`.
     `46195807fc13f9f130bc7d9742bdbd5b75e30a40eaf20a7ad8433e84ffc6eff4`
   - `panel-stone.jpeg`
     `b9ccff66f47d04493b9d5affec2844a0256cdbe22e92748659437d06a90fd70d`
+  - `slider-knob.jpeg`
+    `a755de16eaa1dff80a0b91a9246d7a09739b41e29439efc1130b50cf6563eb12`
+  - `slider-track.jpeg` (the user's `slider.jpeg`, 2026-12-23)
+    `9a0feb98c17daa3828e650cdf6ae4fb224ca067915c4609cef1818880eedc1f2`
   - `slot.jpeg`
     `ef7cfdf9fa1c2dc9193e0c6500d293747066785938fb26916dbf3cee6ab33bac`
   - `tab-active.jpeg`

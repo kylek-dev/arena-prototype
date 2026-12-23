@@ -116,10 +116,15 @@ export function BindingConflict() {
           . Replace those bindings?
         </p>
         <div className="row">
-          <button onClick={() => acceptBinding(pending.action, pending.entry, pending.value, true)}>
+          <button
+            className="kit-button kit-main"
+            onClick={() => acceptBinding(pending.action, pending.entry, pending.value, true)}
+          >
             Replace
           </button>
-          <button onClick={() => pendingBinding.set(null)}>Cancel</button>
+          <button className="kit-button" onClick={() => pendingBinding.set(null)}>
+            Cancel
+          </button>
         </div>
       </Modal>
     )
@@ -182,11 +187,12 @@ export function BindingsEditor({ query: asked = "" }: { query?: string }) {
           value={search}
           onChange={setSearch}
         />
-        <div className="segmented" role="group" aria-label="Show">
+        <div className="segmented kit-well" role="group" aria-label="Show">
           {FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
+              className="kit-pick"
               aria-pressed={filter === f.id}
               onClick={() => setFilter(f.id)}
             >
@@ -209,7 +215,10 @@ export function BindingsEditor({ query: asked = "" }: { query?: string }) {
           close={() => interaction.set({ ...interaction.get(), capture: null })}
         >
           <p role="status">{message || "Waiting for a supported key…"}</p>
-          <button onClick={() => interaction.set({ ...interaction.get(), capture: null })}>
+          <button
+            className="kit-button"
+            onClick={() => interaction.set({ ...interaction.get(), capture: null })}
+          >
             Cancel capture
           </button>
         </Modal>
@@ -241,7 +250,7 @@ export function BindingsEditor({ query: asked = "" }: { query?: string }) {
                       <button
                         type="button"
                         aria-label={`Bind ${name} ${which}`}
-                        className={`keycap${value ? "" : " unbound"}${
+                        className={`keycap kit-button${value ? "" : " unbound"}${
                           capture?.action === action && capture.entry === entry ? " selected" : ""
                         }`}
                         onClick={() => {
@@ -278,6 +287,7 @@ export function BindingsEditor({ query: asked = "" }: { query?: string }) {
         </p>
         <button
           type="button"
+          className="kit-button"
           onClick={() => updateConfig((c) => ({ ...c, bindings: defaults(c.bars) }))}
         >
           Restore default keys

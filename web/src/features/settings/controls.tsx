@@ -1,5 +1,7 @@
 import {
   cloneElement,
+  type CSSProperties,
+  type InputHTMLAttributes,
   createContext,
   useContext,
   useId,
@@ -28,7 +30,7 @@ export function Group({
 }) {
   const query = useContext(SettingSearch);
   const group = (
-    <section className="settings-group">
+    <section className="settings-group kit-well">
       <h4>{title}</h4>
       {description && <p className="settings-group-note">{description}</p>}
       <div className="settings-rows">{children}</div>
@@ -39,6 +41,13 @@ export function Group({
   ) : (
     group
   );
+}
+
+/** The stone kit's slider, for a range input: how far along it stands. */
+function sliderLook({ type, min, max, value }: InputHTMLAttributes<HTMLInputElement>) {
+  if (type !== "range") return {};
+  const share = (Number(value) - Number(min)) / (Number(max) - Number(min) || 1);
+  return { className: "kit-slider", style: { "--kit-share": share } as CSSProperties };
 }
 
 /** One setting: its name (and a note under it) on the left, its control
@@ -54,7 +63,7 @@ export function Row({
   hint?: ReactNode;
   /** The control's current value, shown beside it (a slider's). */
   value?: ReactNode;
-  children: ReactElement<{ id?: string; "aria-describedby"?: string }>;
+  children: ReactElement<InputHTMLAttributes<HTMLInputElement>>;
 }) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -70,7 +79,11 @@ export function Row({
         )}
       </div>
       <div className="setting-control">
-        {cloneElement(children, { id, "aria-describedby": hint ? hintId : undefined })}
+        {cloneElement(children, {
+          id,
+          "aria-describedby": hint ? hintId : undefined,
+          ...sliderLook(children.props),
+        })}
         {/* The control states its own value; no live announcement. */}
         {value !== undefined && (
           <output htmlFor={id} aria-live="off">

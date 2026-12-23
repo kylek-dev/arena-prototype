@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare the interface's stone kit (ADR 0185) from its generated masters.
 
-Masters are the user's twelve JPEGs in the gitignored
+Masters are the user's pictures in the gitignored
 ``assets/ui/source/kit/``; the small WebPs in ``assets/ui/kit/`` and the
 generated ``web/src/styles/kit-art.css`` (each piece's image, slices and
 drawn thickness) are tracked, so the build never runs this script. Rerun it
@@ -432,6 +432,36 @@ def scrollbar():
         bold_slice(lift(art, stone, gold), f"scroll-handle{state}", bands, clear + 74)
 
 
+def off_white(name):
+    """The art without its white ground, cropped to itself. Nothing painted
+    in it comes near white."""
+    rgb = load(name)
+    low = rgb.min(2)
+    alpha = np.clip((225 - low) / 90, 0, 1)
+    solid = alpha > 0.5
+    # Specks of the JPEG's noise are not art: whole rows and columns are.
+    ys, xs = np.flatnonzero(solid.sum(1) > 20), np.flatnonzero(solid.sum(0) > 20)
+    color = (rgb - (1 - alpha[..., None]) * 255) / np.maximum(alpha[..., None], 0.05)
+    art = np.dstack([np.clip(color, 0, 255), alpha * 255])
+    return art[ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1]
+
+
+KNOB_CSS = (14, 24)  # px a slider's handle is wide and high
+
+
+def slider():
+    """A slider's track, its groove open for the fill, and its handle."""
+    art = off_white("slider-track")
+    side, edge = 160, 84  # art px the frame is thick at the ends, and above
+    art = open_middle(lift(art, 1.35, 1.5), (edge, side, edge, side))
+    nine_slice(art, "slider", edge, 3, (edge, side, edge, side))
+    art = off_white("slider-knob")
+    size = tuple(px * DENSITY for px in KNOB_CSS)
+    for state, stone, gold in (("", 1.3, 1.35), ("-hover", 1.7, 1.8)):
+        save(shrink(lift(art, stone, gold), size), f"slider-knob{state}")
+        picture(f"slider-knob{state}", *KNOB_CSS)
+
+
 TAB_FRAME = 95  # art px the tabs' gold is thick
 TAB_CORNER = 262  # and how far their corner pieces reach
 
@@ -509,6 +539,7 @@ def main():
     divider()
     bar()
     scrollbar()
+    slider()
     tabs()
     CSS.write_text(
         "\n".join(

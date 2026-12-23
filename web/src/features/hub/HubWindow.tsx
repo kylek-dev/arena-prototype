@@ -1,5 +1,5 @@
 import { inMatch as inMatchOf } from "../../domain/network";
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useMemo } from "react";
 import { invitable } from "../../domain/friends";
 import { titledName } from "../../domain/cosmetics";
@@ -102,6 +102,18 @@ export function HubWindow() {
       keyboardOwner={false}
       close={() => hubWindowVisible.set(false)}
       className="hub-window"
+      footer={
+        hub.status === "in" && (
+          <Hint
+            className="kit-tooltip"
+            text="Leave the hub for practice in the arena. The Play window brings you back."
+          >
+            <Button variant="soft" color="gray" onClick={leaveHub}>
+              Leave the hub
+            </Button>
+          </Hint>
+        )
+      }
     >
       {hub.status === "in" ? (
         <div className="hub-panel" role="group" aria-label="Hub">
@@ -117,12 +129,7 @@ export function HubWindow() {
               {players.map((player) => {
                 const menu = actions(player);
                 return (
-                  <Row
-                    key={player.id}
-                    handle={player.handle}
-                    name={player.name}
-                    status="In the hub"
-                  >
+                  <Row key={player.id} handle={player.handle} name={player.name}>
                     {menu.length > 0 && <RowMenu handle={player.handle} actions={menu} />}
                   </Row>
                 );
@@ -134,13 +141,6 @@ export function HubWindow() {
               Log in on the launcher page to add, whisper or invite players.
             </p>
           )}
-          <div className="hub-actions">
-            <Hint text="Leave the hub for practice in the arena. The Play window brings you back.">
-              <Button variant="soft" color="gray" onClick={leaveHub}>
-                Leave the hub
-              </Button>
-            </Hint>
-          </div>
         </div>
       ) : (
         <div className="hub-panel" role="group" aria-label="Hub">

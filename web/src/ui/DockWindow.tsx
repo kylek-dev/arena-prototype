@@ -26,26 +26,26 @@ export function DockWindow({
 }) {
   return (
     <section
-      className={`dock-window ${className}`}
+      className={`dock-window kit-panel ${className}`}
       role="dialog"
       aria-modal="false"
       aria-label={title}
       data-keyboard-owner={keyboardOwner ? "true" : undefined}
       style={style}
     >
-      <header className="dock-window-title">
+      <header className="dock-window-title kit-header">
         <h2>{title}</h2>
         <button
           type="button"
-          className="dock-window-close"
+          className="dock-window-close kit-close"
           aria-label={`Close ${title}`}
           onClick={close}
         >
           ×
         </button>
       </header>
-      <div className="dock-window-body">{children}</div>
-      {footer && <footer className="dock-window-footer">{footer}</footer>}
+      <div className={`dock-window-body${footer ? " kit-above-divider" : ""}`}>{children}</div>
+      {footer && <footer className="dock-window-footer kit-divided">{footer}</footer>}
     </section>
   );
 }

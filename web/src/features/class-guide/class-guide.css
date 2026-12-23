@@ -1,18 +1,6 @@
-/* The class guide (ADR 0124). Palette swatches only; sans-serif from the
-   theme. The class colour (`--class-colour`, a palette swatch) is the
-   colour of the class's name and tints the window's border all round:
-   never a stripe on one edge, nothing round, no portrait. */
-.dock-window.class-guide-window {
-  border: 2px solid color-mix(in srgb, var(--class-colour) 55%, var(--pal-night-1));
-  border-radius: 2px;
-  box-shadow:
-    inset 0 0 0 1px var(--pal-night-1),
-    inset 0 1px 0 1px color-mix(in srgb, var(--pal-stone-3) 35%, transparent),
-    var(--shadow-5);
-}
-.class-guide-window .dock-window-footer {
-  padding: 8px 10px;
-}
+/* The class guide (ADR 0124) in the stone kit's window (ADR 0185). The
+   class colour (`--class-colour`, a palette swatch) is on the class's name
+   only: never a stripe on one edge, nothing round, no portrait. */
 .class-guide {
   display: grid;
   gap: 12px;
@@ -33,9 +21,9 @@
 .class-guide-name {
   margin: 0;
   color: var(--class-colour);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
 .class-guide-status {
@@ -94,11 +82,10 @@
 }
 .class-guide-section h4 {
   margin: 0;
-  color: var(--pal-stone-7);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 400;
 }
 .class-guide-steps {
   display: grid;
@@ -141,7 +128,7 @@
   align-items: start;
   gap: 10px;
   padding: 10px 0;
-  border-top: 1px solid var(--pal-night-4);
+  border-top: 1px solid var(--pal-obsidian-1);
 }
 .class-guide-ability:first-child {
   border-top: 0;
@@ -183,7 +170,7 @@
   align-items: center;
   gap: 10px;
   padding: 6px 0;
-  border-top: 1px solid var(--pal-night-4);
+  border-top: 1px solid var(--pal-obsidian-1);
 }
 .class-guide-passive:first-child {
   border-top: 0;

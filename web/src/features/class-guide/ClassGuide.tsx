@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import type { CSSProperties } from "react";
 import { SPELLS } from "../../domain/abilities/catalog";
 import { contextFor } from "../../domain/abilities/tooltip-template";
