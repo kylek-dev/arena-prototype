@@ -180,18 +180,20 @@ draw their own line (`tether`, ADR 0113): Kinbond a sagging cord of blood
 with pulses running from the Bloodbinder to the friend, Communion of Blood
 none (the swirl round both bodies shows the bond). Blood Tithe and Coagulant
 Skin are drawn on the body itself (`skin`, ADR 0171): veins on the skin, a
-hardened shell.
+hardened armour on the arms and legs. Vital Offering's and Vein Hook's
+casts sit at the caster's real palm (`at = "palm"`, ADR 0134), following
+the hand through the gesture.
 
 | Ability | Reads as (three words) | Matter | Size | Beats: gather → strike → left |
 |---|---|---|---|---|
 | Lifeprice (health cost) | side of chest bleeds | liquid | tiny | → a white-hot nick and a torn wound mark at the side of the chest → a wet spurt with glints, drops running down and falling, gone in 0.7 s |
-| Vital Offering | gob given away | liquid | small | blood spirals into a beating bead at the wrist, a ring spinning round it → a spinning gob dragging a torn rope of blood flies to the ally → it splats and soaks in spiralling, a torn ring closing on the chest, one warm white beat |
+| Vital Offering | gob given away | liquid | small | blood spirals into a beating bead held just in front of the casting palm (`at = "palm"`, following the hand), a ring spinning round it → a spinning gob dragging a torn rope of blood leaves the palm for the ally → it splats and soaks in spiralling, a torn ring closing on the chest, one warm white beat |
 | Crimson Font | spring wells up | liquid | low, the circle | a flick from the hand → blood wells into a large ragged pool reaching the zone's thin teal outline (no fill) → for 6 s the pool breathes and slowly turns, torn currents swirl, veins pulse on a heartbeat, a spring wells at its centre and drops rise off it; beads swirl up each ally it heals; it sinks away |
 | Red Wellspring | blood column rises | liquid | big | blood drawn up into a beating bead over the raised hand through the cast → bloodlines rise from a welling at the target's feet with torn blood rings spiralling up over them, glints running up, a white heart → the lines fall back as drops; slow rings rise off the shrinking pool for a second (no framing beams) |
 | Communion of Blood | blood bound in | thread, liquid | big | drops pulled into the chest, closing in a knot, white beat → a thread snaps to each ally → a glowing swirl round each bound body for the 8 s: thick torn loops with a crimson core, a rising spiral, a waist ring swelling on each heartbeat, circling sparks; no line between them |
 | Clotting Ward | clot plates orbit | clot | medium | a short arc of droplets to the friend → five large clot plates swoop in to the waist, white-hot in their cracks → each plate breathes on its own clock with glowing crimson seams, beads swirling between, for 8 s; flung outward as they crumble |
 | Opened Artery | vein torn open | liquid | big, fast | a torn ring bursts at the wrist → a thick torn jet with a hot head and rushing streaks to the ally, white heart → the ally's heart restarts: three crimson throbs, a torn ring of blood pulsing out with each |
-| Vein Hook | barbed thread yanks | thread, liquid | small | a dark bead swells in front of the palm with the cast, barbed threads whirling round it and a bone barb turning inside → it lashes out, a white pinch, a gout torn out → the lash flies back to the hand with the blood |
+| Vein Hook | barbed thread yanks | thread, liquid | small | a dark bead swells just in front of the casting palm through the cast, following the hand, barbed threads whirling round it and a bone barb turning inside → it lashes out from the palm, a white pinch, a gout torn out → the lash flies back to the hand with the blood |
 | Arterial Surge (ready) | shard circles waist | clot | small, lasting | one dark clot shard, white-hot in its cracks, circles the waist in a steady tilted orbit with a torn crimson wake and two trailing chips, swelling on a two-beat heart while the next Vein Hook is empowered |
 | Bursting Vessels | body bursts outward | liquid | medium-big | a squeeze at the hand → a thread snaps, the body swells dark, its veins flash crimson and it bursts in a directed spray with glowing drops, a white flash and light → burst-vessel marks throb on ribs, thigh and back with heavy drips, spurting on each bleed tick |
 | Curdle | cast cut off | clot | small, sharp | a clench → a thick torn lash, the target's hands burst white and clotted splinters fly → a clotted vessel on the hand for the 4 s lockout that never sits still: it swells and shrinks unevenly, veins flaring, its core pulsing, blood pouring and stringing off it; it crumbles at the end |
@@ -201,7 +203,7 @@ hardened shell.
 | Leaden Veins | legs weighed down | clot, liquid | small, lasting | → drops pour down the body, veins flare, a white thud at the shins → a swelling clot sheath on both lower legs with broken clot cuffs turning like chains, cold glints sliding down, drips and a dragging smear, for the 6 s; cracks off at the end |
 | Congealing Pool | pool sets hard | liquid → clot | low, the circle | a dark puddle spreads under the warning ring, tendrils grasping up → one white crack as it sets into a large crusted pool inside the zone's soft outline (no fill): counter-turning swirls, bubbles, moving gloss, cracks seeping in and out → spikes clench round each rooted unit's ankles, dripping; the crust cracks and crumbles as it ends |
 | Blood Tithe | veins carry the cost | liquid, clot | medium, lasting | a beat of veins across the back, white heart → raised blood veins crawl out from the chest over the skin of chest, shoulders, arms and neck, the skin round them stained and hardened, pulsing on a heartbeat while the stance holds; they crumble off at the end |
-| Coagulant Skin | skin hardens over | clot | whole body, lasting | blood wells at the feet → a glossy, near-metallic shell of hardened blood crawls up the whole body (the head clear), white-hot cracks running up as it sets → dark plates with wet crimson cracks and glints for 8 s; it cracks and flakes off plate by plate |
+| Coagulant Skin | limbs forged in blood | clot | arms and legs, lasting | blood wells at the feet → forged armour of hardened blood crawls up the arms and legs (hands and feet as gauntlets and sabatons; the clothed torso, neck and head bare), white-hot cracks on shins and knees and at the casting hand as it sets → long bevelled plates of lacquered garnet-black with forged rims and fine grain, dark cracks with a thin wet crimson thread in the open ones, a tight white glint, for 8 s; each plate glows at its edge and breaks off |
 | Reclaim the Spilled | spilt blood returns | liquid | medium | rough stains seep in round the caster's side, one after another → heavy brush-stroke streams rise off them and spiral into the chest with glints, a torn ring closing in, white heart → gone |
 | Threadwalk | body tears along | thread | medium | coils unwind at the start → a ragged ribbon of droplets and splinters with a hot crimson core along the path, raining to the floor → a near-white frame and a crown of blood splashing up where the body lands |
 | Quickened Pulse | bloody strides race | liquid | low, lasting | a splash at the feet, white-hot veins flaring up the calves → a whirl of blood drops races round the shins with the runner, dark smears off the heels, spatter on each stride and stains left along the run for the sprint |
@@ -213,9 +215,10 @@ hardened shell.
 **Where it falls short** (round 2, from the preview makers' own notes):
 Communion of Blood's swirl, Leaden Veins and Quickened Pulse are still small
 at the game camera, and the blood cord is thin there; Blood Tithe reads more
-as markings than armour; Coagulant Skin's shell is fairly bright in full
-sun; Vein Hook's flight still leaves from the body's hand point at the
-forearm, a little below where its channel now sits. Not filmable in the
+as markings than armour; Coagulant Skin's finest detail is below a pixel
+at 720p (it reads as glossy bevelled plates), its limbs read dark at the
+game camera, and it ends in a straight line at the top of the arm; at full
+size Vital Offering's bead is larger than the hand. Not filmable in the
 lab: Crimson Font's per-ally heal (nobody stands in it), the links' pulses,
 and Arterial Surge (its beat comes every 10 s of the world's clock, the
 lab's rounds are shorter); a preview put its mark on another aura. Engine

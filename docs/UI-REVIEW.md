@@ -1093,3 +1093,5 @@ Automated tests only: no browser was run.
 - **Sizes at game distance.** Communion's swirl, Leaden Veins, Quickened Pulse and the cord are the smallest; Coagulant Skin's shell is bright in full sun.
 - **Arterial Surge** circles the waist (seen only in practice: its beat comes every 10 s of the world's clock).
 Automated tests and native lab films only: no browser was run.
+
+2026-12-23 (round 3): **previews approved by the user, then shipped.** Vital Offering's and Vein Hook's casts now sit just in front of the caster's real palm and follow the hand (`at = "palm"`, and `from = "palm"` for Vein Hook's flight; ADR 0134 amended); Coagulant Skin covers only the arms and legs, as forged armour of hardened blood with bevelled, detailed plates (ADR 0171 amended), and Blood Tithe's veins gained depth. To look at: the palm effects on both kits while the gesture plays; the new skin shader on WebGL2 and WebGPU (bevels, the glint, no shimmering detail); whether the armour reads too dark at the game camera. Native lab films only: no browser was run.

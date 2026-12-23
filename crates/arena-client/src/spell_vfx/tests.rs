@@ -709,6 +709,7 @@ fn a_blow_shows_the_batch_then_hides_it_when_every_effect_is_done() {
         .init_resource::<Practice>()
         .init_resource::<crate::startup::State>()
         .init_resource::<crate::stature::Statures>()
+        .init_resource::<super::palms::Palms>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_millis(50),
         ))

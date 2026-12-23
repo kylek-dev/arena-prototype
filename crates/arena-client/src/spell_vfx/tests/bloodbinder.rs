@@ -595,7 +595,11 @@ fn the_bloodbinders_round_two_looks_keep_what_the_user_asked_for() {
         .skin
         .expect("Coagulant Skin has a skin");
     assert_eq!(shell.pattern, SkinPattern::Crust);
-    assert!(shell.regions.iter().any(|r| r == "body"));
+    // Only the skin a player sees: the arms and legs, not the clothed torso.
+    assert!(shell.regions.iter().any(|r| r == "arms") && shell.regions.iter().any(|r| r == "legs"));
+    for covered in ["body", "torso", "chest", "abdomen", "trunks"] {
+        assert!(!shell.regions.iter().any(|r| r == covered), "{covered}");
+    }
     for skin in [&tithe, &shell] {
         assert!(!skin.regions.iter().any(|r| r == "head"));
     }
