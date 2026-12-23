@@ -204,6 +204,8 @@
   gap: 0;
   height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 18px);
   box-shadow: none;
+  /* It lies over the closed tabs, so it must let the pointer through. */
+  pointer-events: none;
 }
 .overlay-theme .kit-tab {
   --kit-tab-face: var(--kit-tab-inactive);
@@ -211,6 +213,7 @@
   position: relative;
   z-index: -3;
   flex: 1 0 auto;
+  pointer-events: auto;
   box-sizing: border-box;
   height: calc(var(--kit-tab-height) + var(--kit-tab-behind));
   padding: 0 calc(3px * var(--ui-scale, 1)) var(--kit-tab-behind);
