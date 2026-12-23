@@ -146,6 +146,7 @@ pub(crate) fn at_rest(clip: Clip) -> Clip {
         Clip::Idle => Clip::DaggerAway,
         Clip::JumpStart => Clip::RestJumpStart,
         Clip::JumpLand => Clip::RestJumpLand,
+        Clip::Jump => Clip::RestFall,
         _ => clip,
     }
 }
@@ -168,6 +169,7 @@ impl Stance {
                 (Clip::Right, Out | Ready) => Clip::DaggerRunRight,
                 (Clip::JumpStart, Out | Ready) => Clip::DaggerJumpStart,
                 (Clip::JumpLand, Out | Ready) => Clip::DaggerJumpLand,
+                (Clip::Jump, Out | Ready) => Clip::DaggerFall,
                 _ => clip,
             },
         }
@@ -701,7 +703,10 @@ mod tests {
                 let replaced = Stance::Daggers.clip(clip, posture) != clip;
                 let runs =
                     clip != Clip::Idle && crate::character_animation::gait(clip) && posture != Away;
-                let own = matches!(clip, Clip::Idle | Clip::JumpStart | Clip::JumpLand);
+                let own = matches!(
+                    clip,
+                    Clip::Idle | Clip::Jump | Clip::JumpStart | Clip::JumpLand
+                );
                 assert_eq!(replaced, own || runs, "{clip:?} {posture:?}");
             }
         }

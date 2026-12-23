@@ -183,8 +183,9 @@ def main(check):
             f'wrist bends {most[s]:.0f}' for s in 'rl'))
     stances = os.path.join(cast.ROOT, 'assets/animations/stances', f'{kit.id}.glb')
     for name, stance, held in (('Dagger', 'Dagger_Out', holds), ('Rest', 'Dagger_Away', None)):
-        for part, made in zip(('Start', 'Land'), jump.clips(kit, standing(kit, stances, stance), held)):
-            clips[f'{name}_Jump_{part}'] = np.arange(len(made)) / FPS, made
+        stood = standing(kit, stances, stance)
+        for part, made in zip(('Jump_Start', 'Jump_Land', 'Fall'), (*jump.clips(kit, stood, held), jump.fall(kit, stood, held))):
+            clips[f'{name}_{part}'] = np.arange(len(made)) / FPS, made
     if not check:
         out = os.path.join(cast.ROOT, 'assets/animations/runs', f'{kit.id}.glb')
         os.makedirs(os.path.dirname(out), exist_ok=True)

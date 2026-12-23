@@ -95,12 +95,13 @@ stages. To change one thing, re-run its stage and every later stage.
 | Shoulders that keep their shape (on an installed kit, last) | `shoulders.py human-female` | `assets/characters/kits/*/*.glb` |
 | A face that moves (on an installed kit) | `face.py human-female` | `assets/characters/kits/*/*.glb`, `kit.json` |
 | Scraps under the braid (on an installed kit) | `braid.py` | `assets/characters/kits/meshy-human-female/*.glb` |
-| Slimmer limbs and softer muscles (on an installed kit, the last of those that change the mesh) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Slimmer limbs and softer muscles (on an installed kit, after those above) | `slim.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Skin that bends at armpits and elbows (on an installed kit, after `slim.py`) | `bends.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
-| The jump with a weapon in hand (on an installed kit) | `jump.py` | `assets/characters/kits/meshy-human-female/*.glb` |
-| Runs with a dagger in each hand and the other jumps, after `weapon_hold.py`, `side_run.py`, `backpedal.py` and the stances | `dagger_run.py` | `assets/animations/runs/*.glb` |
+| The jump and the loop of a long fall with a weapon in hand (on an installed kit) | `jump.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Runs with a dagger in each hand and the other jumps and falls, after `weapon_hold.py`, `side_run.py`, `backpedal.py` and the stances | `dagger_run.py` | `assets/animations/runs/*.glb` |
 
 ### After a kit is installed
 
@@ -133,6 +134,11 @@ Run it once, after the steps above: `mend.py`, `hips.py` and `shoulders.py`
 know a kit by where its vertices are, so do not run them on a slimmed one.
 Start again from the kit before it (in Git) instead; it refuses a kit that has
 been slimmed.
+
+`bends.py` follows it: skin that hung on the wrong joint at her armpits and
+above her elbows, and fuller elbows ([ADR
+0179](../../docs/decisions/0179-arms-up-at-the-top-and-a-long-fall.md)). It too
+runs once and says so in the kit.
 
 ### Ear fold
 
