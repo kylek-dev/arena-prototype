@@ -1,6 +1,6 @@
 # ADR 0182: Clean hairlines, and three more hairstyles for the human female
 
-Date: 2026-12-23. Status: accepted by the user from rendered pictures, 2026-12-23; the look in the game is pending.
+Date: 2026-12-23. Status: accepted by the user from rendered pictures, 2026-12-23; the look in the game is pending. Its seven styles are replaced by [ADR 0188](0188-seven-new-hairstyles.md), and the scripts named here (`hair_rim.py`, `hair_edges.py`) are gone.
 
 ## Context
 

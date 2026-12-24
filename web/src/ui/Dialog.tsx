@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode } from "react";
-import { isTextEntry } from "../runtime/focus";
+import { isTextEntry, ownsEscape } from "../runtime/focus";
 export function Modal({
   title,
   description,
@@ -44,7 +44,7 @@ export function Modal({
             // Escape in a text field elsewhere (the chat) is that field's.
             const active = document.activeElement;
             const elsewhere = isTextEntry(active) && !content.current?.contains(active);
-            if (escapeBlocked || (!modal && elsewhere)) e.preventDefault();
+            if (escapeBlocked || (!modal && elsewhere) || ownsEscape(active)) e.preventDefault();
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
