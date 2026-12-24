@@ -265,11 +265,11 @@ test('nameplate settings reach the plates through the layer: scale, colours, tar
     new URL('../../web/src/features/nameplates/nameplates.css', import.meta.url),
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
-  // A plate's size in the world (`--plate-world`, 2026-12-22), else the
-  // interface scale, times its own setting and the target's.
+  // One size on screen at any zoom (the user, 2026-12-24): the interface
+  // scale, times the plates' own setting and the target's.
   assert.match(
     css,
-    /scale\(\s*calc\(\s*var\(--plate-world, var\(--ui-scale, 1\)\)\s*\*\s*var\(--plate-scale, 1\)\s*\*\s*var\(--plate-target-scale\)\s*\)\s*\)/,
+    /scale\(\s*calc\(\s*var\(--ui-scale, 1\)\s*\*\s*var\(--plate-scale, 1\)\s*\*\s*var\(--plate-target-scale\)\s*\)\s*\)/,
   );
   assert.match(css, /\.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-enemy, var\(--pal-ember-3\)\)/);
   assert.match(css, /\.nameplate\.friendly \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-friendly,/);

@@ -21,9 +21,6 @@ import {
   headNamePx,
   headNames,
   headNameText,
-  PLATE_METRES,
-  PLATE_WORLD_SCALE,
-  plateWorldScale,
 } from "../../web/src/domain/units/nameplates";
 import { shortName } from "../../web/src/domain/units/selection";
 import { unitRoster } from "../../web/src/runtime/commands";
@@ -247,15 +244,8 @@ it("sizes a name over a head from the world, so it keeps its size beside the bod
   expect(headNamePx(0, 1000)).toBeUndefined();
 });
 
-it("draws names at the chosen size, and plates at their size in the world", () => {
+it("draws names at the chosen size", () => {
   expect(headNamePx(0.1, 1000, 0.5)).toBeCloseTo(HEAD_NAME_METRES * 50);
   expect(defaultConfig().unitNames.size).toBe(NAME_SIZE.initial);
   expect(validateConfig({ unitNames: { size: 9 } }).unitNames.size).toBe(NAME_SIZE.max);
-  // A 92 px plate on a screen where a metre is 100 px: 1.1 m is 110 px.
-  expect(plateWorldScale(0.1, 1000, 92)).toBeCloseTo((PLATE_METRES * 100) / 92);
-  // Far off and close up it stays within its bounds.
-  expect(plateWorldScale(0.001, 1000, 92)).toBe(PLATE_WORLD_SCALE.min);
-  expect(plateWorldScale(10, 1000, 92)).toBe(PLATE_WORLD_SCALE.max);
-  // An older engine sends no measure: the interface scale applies.
-  expect(plateWorldScale(undefined, 1000, 92)).toBeUndefined();
 });

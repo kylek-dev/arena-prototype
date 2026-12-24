@@ -14,13 +14,7 @@ button.nameplate {
   --plate-target-scale: 1;
   position: absolute;
   transform: translate(-50%, -100%)
-    scale(
-      calc(
-        var(--plate-world, var(--ui-scale, 1)) *
-        var(--plate-scale, 1) *
-        var(--plate-target-scale)
-      )
-    );
+    scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1) * var(--plate-target-scale)));
   transform-origin: 50% 100%;
   width: 92px;
   height: 12px;
@@ -303,14 +297,14 @@ button.nameplate .nameplate-cast {
 .head-name.enemy {
   color: var(--head-name-enemy);
 }
-/* On a plate, the name over the bar a little smaller than standing alone,
-   so the two still read as one plate. */
+/* On a plate, the name keeps one size on screen at any zoom, like the
+   plate, times the name size setting (the user, 2026-12-24). */
 .nameplate-name.head-name {
-  font-size: 13px;
   left: 50%;
   max-width: none;
   overflow: visible;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--name-scale, 1));
+  transform-origin: 50% 100%;
   text-align: center;
 }
 /* Alone, it stands where the plate's bar would: its foot a few pixels
@@ -322,18 +316,10 @@ button.nameplate .nameplate-cast {
     scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1)));
   transform-origin: 50% 100%;
 }
-/* Sized from the world (`HEAD_NAME_METRES`): one font size, drawn at the
+/* Alone and sized from the world (`HEAD_NAME_METRES`): one font size, drawn at the
    scale that says how big it stands beside the body, so the interface and
    plate scales do not apply. The font size itself must not follow the zoom
    (`HEAD_NAME_FONT`). */
-.head-name.world-sized {
-  font-size: 15px;
-  transform-origin: 50% 100%;
-}
 .nameplates > .head-name.world-sized {
   transform: translate(-50%, calc(-100% + 6px)) scale(var(--name-scale));
-}
-.nameplate-name.head-name.world-sized {
-  font-size: 15px;
-  transform: translateX(-50%) scale(var(--name-scale));
 }

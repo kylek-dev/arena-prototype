@@ -348,7 +348,7 @@ it("puts names with titles over heads: on plates, alone without one, and the pla
   expect(container.querySelector(".nameplate.friendly .nameplate-name")?.textContent).toBe("Wren");
 });
 
-it("scales a name with the zoom and never changes its font size, which pulses (the user's report of 2026-12-24)", () => {
+it("scales a name standing alone with the zoom, never by its font size, which pulses, and keeps a plate and its name one size (the user, 2026-12-24)", () => {
   updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, own: true, others: true } }));
   const at = (metre: number) =>
     snapshot({
@@ -357,17 +357,24 @@ it("scales a name with the zoom and never changes its font size, which pulses (t
     });
   nameplateScene.set(at(0.1));
   const { container } = render(<Nameplates />);
-  const names = () => [...container.querySelectorAll<HTMLElement>(".head-name.world-sized")];
-  const scales = () => names().map((name) => Number(name.style.getPropertyValue("--name-scale")));
-  const near = scales();
-  expect(near.length).toBeGreaterThan(0);
-  expect(names().every((name) => name.style.fontSize === "")).toBe(true);
+  const find = (selector: string) => container.querySelector(selector) as HTMLElement;
+  const alone = () => find(".nameplates > .head-name.world-sized");
+  const scale = () => Number(alone().style.getPropertyValue("--name-scale"));
+  const plate = () => {
+    return [find(".nameplate").style.cssText, find(".nameplate .head-name").style.cssText];
+  };
+  const [near, fixed] = [scale(), plate()];
+  expect(near).toBeGreaterThan(0);
   act(() => nameplateScene.set(at(0.2)));
-  // On a plate its own scale grows with the plate; alone, it carries it all.
-  const alone = names().findIndex((name) => !name.closest(".nameplate"));
-  expect(alone).toBeGreaterThanOrEqual(0);
-  expect(scales()[alone]).toBeCloseTo((near[alone] ?? 0) * 2);
-  expect(names().every((name) => name.style.fontSize === "")).toBe(true);
+  expect(scale()).toBeCloseTo(near * 2);
+  expect(alone().style.fontSize).toBe("");
+  expect(plate()).toEqual(fixed);
+  // Its name still follows the name size setting.
+  act(() => updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, size: 1.25 } })));
+  expect(find(".nameplate .head-name").style.getPropertyValue("--name-scale")).toBe("1.25");
+  // Without the plate, the name stands alone and follows the zoom.
+  act(() => updateConfig((c) => ({ ...c, nameplates: { ...c.nameplates, enemy: false } })));
+  expect(find(".nameplates > .head-name.enemy").classList).toContain("world-sized");
 });
 
 it("draws the nearer unit's plate over the farther's, and the target's over both (the user's report of 2026-12-24)", () => {
