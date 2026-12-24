@@ -68,12 +68,6 @@
 .launcher-button[aria-disabled="true"] .launcher-icon {
   filter: grayscale(1);
 }
-.play-window,
-.friends-window {
-  width: min(380px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-}
 /* Custom lobby lines in the Play window's Host tab. */
 .party-actions {
   display: flex;
