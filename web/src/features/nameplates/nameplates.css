@@ -61,12 +61,9 @@ button.nameplate::after,
 }
 
 /* Settings → Nameplates → Target. Enlarged: the target's plate is drawn
-   larger and above the others. */
+   larger. It always lies above the others (`depthOrder`). */
 .nameplates.enlarge-target button.nameplate[aria-pressed="true"] {
   --plate-target-scale: 1.2;
-}
-button.nameplate[aria-pressed="true"] {
-  z-index: 1;
 }
 /* Faded: while there is a target, the other plates step back. */
 .nameplates.fade-others button.nameplate:not([aria-pressed="true"]) {

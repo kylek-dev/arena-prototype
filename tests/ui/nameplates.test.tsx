@@ -369,3 +369,17 @@ it("scales a name with the zoom and never changes its font size, which pulses (t
   expect(scales()[alone]).toBeCloseTo((near[alone] ?? 0) * 2);
   expect(names().every((name) => name.style.fontSize === "")).toBe(true);
 });
+
+it("draws the nearer unit's plate over the farther's, and the target's over both (the user's report of 2026-12-24)", () => {
+  const plates = [
+    { tag: "Opponent2" as const, x: 0.5, y: 0.42, metre: 0.08 },
+    { tag: "Team1" as const, x: 0.5, y: 0.4, metre: 0.04 },
+  ];
+  engine.set(teamSnapshot(3, null));
+  nameplateScene.set({ ...teamSnapshot(3, null), nameplates: plates });
+  render(<Nameplates />);
+  const z = (name: RegExp) => Number(screen.getByRole("button", { name }).style.zIndex);
+  expect(z(/Enemy Bot 2/)).toBeGreaterThan(z(/Teammate 1/));
+  act(() => nameplateScene.set({ ...teamSnapshot(3, 2), nameplates: plates }));
+  expect(z(/Teammate 1/)).toBeGreaterThan(z(/Enemy Bot 2/));
+});

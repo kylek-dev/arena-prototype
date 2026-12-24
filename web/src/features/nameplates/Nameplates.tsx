@@ -8,6 +8,7 @@ import { isLowHealth } from "../../domain/units/alerts";
 import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import {
+  depthOrder,
   headNameKind,
   headNamePx,
   headNames,
@@ -60,6 +61,10 @@ export function Nameplates() {
           (plateWorldScale(p.metre, window.innerHeight, PLATE_WIDTH) ?? uiScale) *
           style.scale *
           (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
+        const name =
+          names.others && !p.summon
+            ? headNamePx(p.metre, window.innerHeight, names.size)
+            : undefined;
         const hanging =
           !!p.unit.cast || endings.has(p.unit.id) || (p.unit.lockoutRemaining ?? 0) > 0;
         return {
@@ -67,7 +72,8 @@ export function Nameplates() {
           x: p.x * window.innerWidth,
           y: p.y * window.innerHeight,
           width: PLATE_WIDTH * size,
-          above: PLATE_ABOVE * size,
+          // A far name stops shrinking before its plate does.
+          above: name === undefined ? PLATE_ABOVE * size : PLATE_BAR * size + name * HEAD_NAME_LINE,
           below: hanging ? PLATE_BELOW * size : 0,
         };
       }),
@@ -86,6 +92,10 @@ export function Nameplates() {
     { names, plates: preferences },
     spectating,
   );
+  const depth = depthOrder([
+    ...plates.map((p) => ({ key: p.tag, metre: p.metre, first: p.pressed })),
+    ...standing.map((n) => ({ key: `name-${n.key}`, metre: n.metre })),
+  ]);
   const pressedAny = plates.some((p) => p.pressed);
   const enemy = PLATE_COLORS[style.enemyColor];
   const friend = PLATE_COLORS[style.friendlyColor];
@@ -123,6 +133,7 @@ export function Nameplates() {
             unit={unit}
             x={x}
             y={y}
+            depth={depth.get(tag)}
             lift={offsets?.get(tag) ?? 0}
             friendly={friendly}
             spectating={spectating}
@@ -146,6 +157,7 @@ export function Nameplates() {
               {
                 left: `${x * 100}%`,
                 top: `${y * 100}%`,
+                zIndex: depth.get(`name-${key}`),
                 ...(px === undefined ? {} : { "--name-scale": px / HEAD_NAME_FONT }),
               } as CSSProperties
             }
@@ -167,6 +179,10 @@ const HEAD_NAME_FONT = 15;
  * above it, and the cast bar (or lockout) that can hang under it. */
 const PLATE_WIDTH = 92;
 const PLATE_ABOVE = 30;
+/** Its bar and the gap under the name alone (nameplates.css), and a name's
+ * line height. */
+const PLATE_BAR = 15;
+const HEAD_NAME_LINE = 1.15;
 const PLATE_BELOW = 22;
 
 /** One unit's world health bar: health with its spark, heal wave and hit
@@ -178,6 +194,7 @@ function Nameplate({
   unit,
   x,
   y,
+  depth,
   lift,
   friendly,
   spectating,
@@ -191,6 +208,8 @@ function Nameplate({
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
   summon: boolean;
+  /** What it lies over (`depthOrder`). */
+  depth: number | undefined;
   /** How far up stacking moves it (px, zero or negative). */
   lift: number;
   unit: Entity;
@@ -230,6 +249,7 @@ function Nameplate({
       style={
         {
           left: `${x * 100}%`,
+          zIndex: depth,
           top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
           ...(world === undefined ? {} : { "--plate-world": world }),
         } as CSSProperties

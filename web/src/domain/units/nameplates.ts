@@ -54,6 +54,21 @@ export function plateWorldScale(
   return Math.min(PLATE_WORLD_SCALE.max, Math.max(PLATE_WORLD_SCALE.min, scale));
 }
 
+/** Which of the plates and names drawn lies over which where they meet:
+ * the nearer unit's over the farther's, whatever order they come in (a far
+ * dummy's empty bar lay across the near one's name; the user,
+ * 2026-12-24), and the target's plate over all. A z-index from 1 for each
+ * key; units with no measure (an older engine) lie at the back. */
+export function depthOrder(
+  drawn: readonly { key: string; metre?: number; first?: boolean }[],
+): Map<string, number> {
+  const order = [...drawn].sort(
+    (a, b) =>
+      Number(a.first ?? false) - Number(b.first ?? false) || (a.metre ?? 0) - (b.metre ?? 0),
+  );
+  return new Map(order.map(({ key }, i) => [key, i + 1]));
+}
+
 export function visibleNameplates(
   projections: readonly NameplateProjection[],
   roster: UnitRoster,
