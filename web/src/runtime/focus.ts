@@ -23,10 +23,13 @@ function closedSelect(element: Element | null): boolean {
   }
 }
 
-/** Whether Escape is `element`'s before its window's: a filled search field
- * empties, an open dropdown closes. */
-export function ownsEscape(element: Element | null): boolean {
-  if (element instanceof HTMLInputElement) return element.type === "search" && element.value !== "";
+/** A filled search field: Escape empties it before it closes its window. */
+export function filledSearch(element: Element | null): boolean {
+  return element instanceof HTMLInputElement && element.type === "search" && element.value !== "";
+}
+
+/** A dropdown whose list is open, which the browser closes on Escape. */
+export function openDropdown(element: Element | null): boolean {
   const select = element?.closest("select");
   try {
     return !!select?.matches(":open");
