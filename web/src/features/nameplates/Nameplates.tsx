@@ -108,7 +108,7 @@ export function Nameplates() {
     >
       {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed, metre }) => {
         // The name keeps its size in the world; the plate around it is drawn
-        // scaled, so its font is set at the plate's own scale.
+        // scaled, so its size is given at the plate's own scale.
         const px = headNamePx(metre, window.innerHeight, names.size);
         const world = plateWorldScale(metre, window.innerHeight, PLATE_WIDTH);
         const plateSize =
@@ -142,11 +142,13 @@ export function Nameplates() {
             key={`name-${key}`}
             className={`head-name ${friendly ? (player ? "player" : "npc") : "enemy"}${px === undefined ? "" : " world-sized"}`}
             aria-hidden="true"
-            style={{
-              left: `${x * 100}%`,
-              top: `${y * 100}%`,
-              ...(px === undefined ? {} : { fontSize: `${px}px` }),
-            }}
+            style={
+              {
+                left: `${x * 100}%`,
+                top: `${y * 100}%`,
+                ...(px === undefined ? {} : { "--name-scale": px / HEAD_NAME_FONT }),
+              } as CSSProperties
+            }
           >
             {text}
           </span>
@@ -156,6 +158,11 @@ export function Nameplates() {
   );
 }
 
+/** The font size (px) a name sized from the world is drawn at, then scaled
+ * (nameplates.css). Never a font size that follows the zoom: evened out by
+ * `font-size-adjust`, Chrome draws it up to a fifth larger or smaller from
+ * one step to the next, and the names pulse. */
+const HEAD_NAME_FONT = 15;
 /** A nameplate's box before scaling (px): its width, its bar and the name
  * above it, and the cast bar (or lockout) that can hang under it. */
 const PLATE_WIDTH = 92;
@@ -197,8 +204,8 @@ function Nameplate({
   /** The plate carries the unit's name over its head (ADR 0151): its
    * display name and title, centred, in its side's colour. */
   named: boolean;
-  /** The name's font size at the plate's scale (px), so it keeps its size
-   * in the world; `undefined` for the fixed size. */
+  /** The name's size at the plate's scale (px), so it keeps its size in the
+   * world; `undefined` for the fixed size. */
   namePx?: number;
   /** The plate's world scale (`plateWorldScale`), in place of the
    * interface scale; `undefined` for an older engine. */
@@ -266,9 +273,13 @@ function Nameplate({
         />
       )}
       <span
-        className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}` : ""}`}
+        className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}${namePx === undefined ? "" : " world-sized"}` : ""}`}
         aria-hidden="true"
-        style={named && namePx !== undefined ? { fontSize: `${namePx}px` } : undefined}
+        style={
+          named && namePx !== undefined
+            ? ({ "--name-scale": namePx / HEAD_NAME_FONT } as CSSProperties)
+            : undefined
+        }
       >
         {named ? headNameText(unit) : shortName(unit)}
         {unit.disconnected ? " · Disconnected" : ""}

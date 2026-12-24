@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { Nameplates } from "../../web/src/features/nameplates/Nameplates";
 import { NameplateSettings } from "../../web/src/features/settings/NameplateSettings";
-import { config, preferences, persistence } from "../../web/src/state/config";
+import { config, preferences, persistence, updateConfig } from "../../web/src/state/config";
 import { initial } from "../../web/src/domain/preferences/schema";
 import {
   draggingSpell,
@@ -346,4 +346,26 @@ it("puts names with titles over heads: on plates, alone without one, and the pla
   expect(container.querySelector(".nameplates > .head-name.enemy")).toBeNull();
   // The friendly plate keeps its own plain name.
   expect(container.querySelector(".nameplate.friendly .nameplate-name")?.textContent).toBe("Wren");
+});
+
+it("scales a name with the zoom and never changes its font size, which pulses (the user's report of 2026-12-24)", () => {
+  updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, own: true, others: true } }));
+  const at = (metre: number) =>
+    snapshot({
+      nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3, metre }],
+      ownPlate: { x: 0.5, y: 0.5, metre },
+    });
+  nameplateScene.set(at(0.1));
+  const { container } = render(<Nameplates />);
+  const names = () => [...container.querySelectorAll<HTMLElement>(".head-name.world-sized")];
+  const scales = () => names().map((name) => Number(name.style.getPropertyValue("--name-scale")));
+  const near = scales();
+  expect(near.length).toBeGreaterThan(0);
+  expect(names().every((name) => name.style.fontSize === "")).toBe(true);
+  act(() => nameplateScene.set(at(0.2)));
+  // On a plate its own scale grows with the plate; alone, it carries it all.
+  const alone = names().findIndex((name) => !name.closest(".nameplate"));
+  expect(alone).toBeGreaterThanOrEqual(0);
+  expect(scales()[alone]).toBeCloseTo((near[alone] ?? 0) * 2);
+  expect(names().every((name) => name.style.fontSize === "")).toBe(true);
 });
