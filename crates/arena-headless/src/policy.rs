@@ -4,7 +4,9 @@
 
 use std::time::Duration;
 
-use arena_sim::arena::{ActorInput, Axes, CastAction, Combatant, Position, attack_range};
+use arena_sim::arena::{
+    ActorInput, Axes, CastAction, Combatant, MOVE_PER_TICK, Position, attack_range,
+};
 use arena_sim::auras::AuraEffect;
 use arena_sim::spells::{Attack, Control, SpellId};
 
@@ -71,6 +73,48 @@ impl Memory {
         }
     }
 
+    /// `way`, turned to one side where it would run straight into something:
+    /// that stops a player's step (ADR 0190). The side changes every 3 s, as
+    /// in [`round_the_pillar`]; with neither side open it keeps its way.
+    fn past_obstacles(&self, actor: usize, tick: u64, me: &Combatant, way: Axes) -> Axes {
+        let Some(layout) = &self.sight else {
+            return way;
+        };
+        let stops = |way: Axes| {
+            let step = |axis: i16| i32::from(axis) * MOVE_PER_TICK / 1000;
+            let step = Position {
+                x: step(way.x),
+                z: step(way.z),
+            };
+            layout.stops(me.position, step, me.height)
+        };
+        let side = if (actor + (tick / 90) as usize).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
+        std::iter::once(0.0)
+            .chain(
+                [side, -side]
+                    .into_iter()
+                    .flat_map(|side| [side * 55.0, side * 90.0]),
+            )
+            .map(|degrees: f64| {
+                let (sin, cos) = degrees.to_radians().sin_cos();
+                let (x, z) = (f64::from(way.x), f64::from(way.z));
+                if degrees == 0.0 {
+                    way
+                } else {
+                    Axes {
+                        x: (x * cos - z * sin) as i16,
+                        z: (x * sin + z * cos) as i16,
+                    }
+                }
+            })
+            .find(|&way| !stops(way))
+            .unwrap_or(way)
+    }
+
     /// Whether a pillar of its map hides `to` from `from` (never without
     /// the map).
     fn blocked(&self, from: Position, to: Position) -> bool {
@@ -101,6 +145,21 @@ impl Memory {
 /// and a caster walks round the pillar rather than standing to be refused;
 /// a fighter with a weapon keeps closing in.
 pub fn decide(
+    actor: usize,
+    tick: u64,
+    fighters: &[Combatant],
+    rng: &mut Rng,
+    memory: &mut Memory,
+) -> ActorInput {
+    let mut input = intend(actor, tick, fighters, rng, memory);
+    if let (Some(me), Some(way)) = (fighters.get(actor), input.movement) {
+        input.movement = Some(memory.past_obstacles(actor, tick, me, way));
+    }
+    input
+}
+
+/// [`decide`], before the bot looks where it steps.
+fn intend(
     actor: usize,
     tick: u64,
     fighters: &[Combatant],

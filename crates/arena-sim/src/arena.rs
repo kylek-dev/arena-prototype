@@ -3894,7 +3894,12 @@ impl Arena {
             }
             let mut motion = fighter.motion();
             let gate = gates[actor];
-            if motion.carry(&Gated { layout, gate }) {
+            let slides = slides_round(fighter);
+            if motion.carry(&Gated {
+                layout,
+                gate,
+                slides,
+            }) {
                 moving[actor] = true;
             }
             fighter.set_motion(motion);
@@ -7132,7 +7137,16 @@ impl Arena {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let walked = motion.walk_at(axes, speed, &Gated { layout, gate });
+        let slides = slides_round(fighter);
+        let walked = motion.walk_at(
+            axes,
+            speed,
+            &Gated {
+                layout,
+                gate,
+                slides,
+            },
+        );
         fighter.set_motion(motion);
         walked
     }
@@ -7149,7 +7163,16 @@ impl Arena {
         let layout = &self.layout;
         let fighter = &mut self.fighters[actor];
         let mut motion = fighter.motion();
-        let moved = motion.nudge(axes, speed, &Gated { layout, gate });
+        let slides = slides_round(fighter);
+        let moved = motion.nudge(
+            axes,
+            speed,
+            &Gated {
+                layout,
+                gate,
+                slides,
+            },
+        );
         fighter.set_motion(motion);
         moved
     }
@@ -8029,11 +8052,29 @@ fn behind(gate: Option<crate::map::Rect>, at: Position) -> Position {
 struct Gated<'a> {
     layout: &'a Layout,
     gate: Option<crate::map::Rect>,
+    /// Slides round whatever it runs into ([`slides_round`]).
+    slides: bool,
+}
+
+/// Whether nobody steers `fighter`: a summon, which walks straight at what
+/// it is after, and one driven by fear. They slide round what is in their
+/// way; a player's own step stops at it (ADR 0190).
+fn slides_round(fighter: &Combatant) -> bool {
+    fighter.unit.is_some() || fighter.auras.flight().is_some()
 }
 
 impl crate::motion::Terrain for Gated<'_> {
     fn slide(&self, at: Position, by: Position, feet: i32) -> Position {
-        behind(self.gate, self.layout.slide_at(at, by, feet))
+        if self.slides {
+            return behind(self.gate, self.layout.slide_at(at, by, feet));
+        }
+        let to = self.layout.step_at(at, by, feet);
+        let kept = behind(self.gate, to);
+        // Straight into the closed gate: it stops there too.
+        if kept != to && crate::map::head_on(at, by, kept) {
+            return crate::map::along(at, by, |p| behind(self.gate, p) == p);
+        }
+        kept
     }
 
     fn ground(&self, at: Position, feet: i32) -> i32 {
@@ -11356,7 +11397,7 @@ mod tests {
     }
 
     #[test]
-    fn hexagonal_pillars_let_bodies_slide_along_faces_and_round_corners() {
+    fn hexagonal_pillars_stop_a_straight_run_and_let_a_glancing_one_by() {
         let pillar = pillars()[0];
         let Position { x: cx, z: cz } = pillar.center;
         let run = |start: Position, x: i16, z: i16, ticks: usize| {
@@ -11385,14 +11426,17 @@ mod tests {
             40,
         );
         assert!(past.z > cz + 4_000, "{past:?}");
-        // Pressing diagonally into a slanted face keeps most of the speed
-        // along the face instead of stopping dead.
+        // Running into a slanted face stops at it (ADR 0190); grazing it
+        // keeps most of the speed along the face.
         let start = Position {
             x: cx + 3_400 + BODY_RADIUS + 400,
             z: cz + 2_200 + BODY_RADIUS + 400,
         };
         let end = run(start, -1000, 300, 20);
-        let travelled = end.distance_squared(start).isqrt();
+        let on_line = i64::from(end.z - start.z) * 1000 + i64::from(end.x - start.x) * 300;
+        assert!(on_line.abs() < 5_000, "pushed aside to {end:?}");
+        assert_eq!(run(end, -1000, 300, 20), end);
+        let travelled = run(start, -1000, 1000, 20).distance_squared(start).isqrt();
         assert!(travelled > 20 * i64::from(MOVE_PER_TICK) / 3, "{travelled}");
     }
     #[test]

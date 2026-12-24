@@ -11,7 +11,8 @@ use crate::arena::{AXIS_LIMIT, Axes, GRAVITY, JUMP_SPEED, MOVE_PER_TICK, Positio
 /// What a body moves through.
 pub trait Terrain {
     /// Where a step `by` from `at` ends for a body whose feet are `feet`
-    /// above the floor.
+    /// above the floor: stopped by what it runs straight into, past what it
+    /// grazes (ADR 0190).
     fn slide(&self, at: Position, by: Position, feet: i32) -> Position;
     /// The surface under a body at `at` with its feet at `feet`: the floor
     /// (0) or the top of something it stands on, never above its feet.
@@ -20,7 +21,7 @@ pub trait Terrain {
 
 impl Terrain for crate::map::Layout {
     fn slide(&self, at: Position, by: Position, feet: i32) -> Position {
-        self.slide_at(at, by, feet)
+        self.step_at(at, by, feet)
     }
 
     fn ground(&self, at: Position, feet: i32) -> i32 {
