@@ -146,6 +146,10 @@ pub struct Staging {
     pub ground: Option<Ground>,
     /// The caster wears the female kit, not the male.
     pub female: bool,
+    /// The caster wears the undead kit, not the human.
+    pub undead: bool,
+    /// The caster wears this one of its kit's hair styles, from 0 (none).
+    pub hair: Option<usize>,
     /// The one struck wears the female kit, not the male: to see an effect
     /// on her body (a stun's stars round her head).
     pub female_struck: bool,
@@ -197,6 +201,8 @@ impl Default for Staging {
             infusions: false,
             ground: None,
             female: false,
+            undead: false,
+            hair: None,
             female_struck: false,
             ally: false,
             hits: false,
@@ -1171,7 +1177,12 @@ pub mod native {
             staging.female.then_some(0),
             staging.female_struck.then_some(staging.cast_by().1),
         ];
-        match kits::roster(run.assets.as_ref(), fighters, &female) {
+        match kits::roster(
+            run.assets.as_ref(),
+            fighters,
+            &female,
+            (staging.undead, staging.hair),
+        ) {
             Ok(json) => *crate::platform::APPEARANCE.lock().unwrap() = Some((1.0, json)),
             Err(error) => {
                 eprintln!(

@@ -36,7 +36,8 @@
 //! enemy casts it, at the viewer's ally in the same place) and `--back 12`
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
-//! female kit, and `--female-struck` the one its spell strikes (to see an
+//! female kit, `--undead` an undead one, `--hair N` its kit's Nth hair
+//! style (0 none), and `--female-struck` the one its spell strikes (to see an
 //! effect on her body); `--ally` aims a spell on a friend or self at the
 //! ally; `--camera front|side|back|face` goes along with it, `--camera blade` frames its hands and weapons close, and `--camera
 //! across` looks at it from before, as far off as the game's camera. `--stances`
@@ -195,6 +196,8 @@ impl Options {
                     }
                 }
                 "--female" => options.staging.female = true,
+                "--undead" => options.staging.undead = true,
+                "--hair" => options.staging.hair = Some(number(&flag, &value()) as usize),
                 "--female-struck" => options.staging.female_struck = true,
                 "--ally" => options.staging.ally = true,
                 "--hits" => options.staging.hits = true,
