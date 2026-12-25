@@ -1827,6 +1827,9 @@ pub struct Arena {
     /// local practice, for a world. Fixed by the rules, so not part of the
     /// state hash.
     health_percent: u32,
+    /// The testing zone's switches (ADR 0194, [`sandbox`]); `None`, and
+    /// every cheat refused, for a match and a hub world.
+    sandbox: Option<Box<sandbox::Sandbox>>,
 }
 
 /// What `[health_regen]` gives back a second under `rules` (ADR 0191).
@@ -1852,6 +1855,7 @@ impl PartialEq for Arena {
             && self.seed == other.seed
             && self.auto_attacks == other.auto_attacks
             && self.replaying == other.replaying
+            && self.sandbox == other.sandbox
     }
 }
 impl Eq for Arena {}
@@ -1933,6 +1937,7 @@ impl Arena {
             auto_attacks: true,
             replaying: false,
             health_percent: health_percent(Rules::Match),
+            sandbox: None,
         };
         // Companions stand beside their owners from the start (ADR 0111).
         arena.raise_companions();
@@ -1962,6 +1967,7 @@ impl Arena {
             auto_attacks: true,
             replaying: false,
             health_percent: health_percent(Rules::Hub),
+            sandbox: None,
         };
         for (home, facing) in crate::hub::TRAINING_POSTS {
             arena.occupy(Occupant::TrainingEnemy, home, facing);
@@ -2011,6 +2017,7 @@ impl Arena {
             auto_attacks: true,
             replaying: false,
             health_percent: health_percent(Rules::Hub),
+            sandbox: None,
         })
     }
 
@@ -2327,11 +2334,12 @@ impl Arena {
     }
 
     /// Whether `actor` is a hub world's practice post (a training enemy or
-    /// a healing dummy).
+    /// a healing dummy); in the testing zone, one held still (ADR 0194).
     fn is_post(&self, actor: usize) -> bool {
         self.slots
             .get(actor)
             .is_some_and(|slot| slot.occupant.is_post())
+            && self.stands_fast(actor)
     }
 
     /// Hub worlds only: every practice post (a training enemy or a healing
@@ -2340,8 +2348,9 @@ impl Arena {
     /// later effect that pushes, pulls or carries bodies (a knockback, a
     /// grip, a charge) cannot either.
     fn pin_posts(&mut self) {
-        for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
-            if slot.occupant.is_post() {
+        for actor in 0..self.slots.len() {
+            if self.is_post(actor) {
+                let (slot, fighter) = (&self.slots[actor], &mut self.fighters[actor]);
                 fighter.set_motion(crate::motion::Motion::standing(slot.home));
                 fighter.motion = None;
                 fighter.facing = slot.home_facing;
@@ -2356,9 +2365,9 @@ impl Arena {
     /// the damage step); this catches any other loss of health before
     /// deaths are counted.
     fn spare_posts(&mut self) {
-        for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
-            if slot.occupant.is_post() && fighter.health == 0 {
-                fighter.health = 1;
+        for actor in 0..self.slots.len() {
+            if self.never_falls(actor) && self.fighters[actor].health == 0 {
+                self.fighters[actor].health = 1;
             }
         }
     }
@@ -2367,11 +2376,13 @@ impl Arena {
     /// given or taken for `resources.out_of_combat_ms`) heals to full, as
     /// it did by falling and standing up before it was spared.
     fn heal_resting_training_enemies(&mut self) {
-        for (slot, fighter) in self.slots.iter().zip(&mut self.fighters) {
-            if matches!(slot.occupant, Occupant::TrainingEnemy | Occupant::TankDummy)
-                && !fighter.tempo.in_combat()
+        for actor in 0..self.slots.len() {
+            if matches!(
+                self.slots[actor].occupant,
+                Occupant::TrainingEnemy | Occupant::TankDummy
+            ) && !self.fighters[actor].tempo.in_combat()
             {
-                fighter.health = fighter.max_health();
+                self.fighters[actor].health = self.rested_health(actor);
             }
         }
     }
@@ -3203,6 +3214,7 @@ impl Arena {
             auto_attacks: true,
             replaying: false,
             health_percent: health_percent(Rules::Match),
+            sandbox: None,
         })
     }
     /// Sets this round's tick limit (`1..=MAX_ROUND_TICKS`), returning `None`
@@ -3421,7 +3433,7 @@ impl Arena {
         let Some(fighter) = self.fighters.get(actor) else {
             return Err(Rejection::InvalidActor);
         };
-        if self.rules == Rules::Hub && self.slots[actor].occupant != Occupant::Player {
+        if self.rules == Rules::Hub && !self.acts(actor) {
             return Err(Rejection::InvalidActor);
         }
         fighter.movement_gate(spell)?;
@@ -3562,7 +3574,7 @@ impl Arena {
         let fighter = self.fighters.get(actor)?;
         if fighter.health == 0
             || fighter.unit.is_some()
-            || (self.rules == Rules::Hub && self.slots[actor].occupant != Occupant::Player)
+            || (self.rules == Rules::Hub && !self.acts(actor))
         {
             return Some(Rejection::InvalidActor);
         }
@@ -3774,7 +3786,7 @@ impl Arena {
         let mut accepted = [ActorInput::default(); MAX_ROSTER];
         let inputs = if self.rules == Rules::Hub {
             for (actor, input) in inputs.iter().enumerate() {
-                if self.slots[actor].occupant == Occupant::Player {
+                if self.acts(actor) {
                     accepted[actor] = *input;
                 } else {
                     for _ in 0..input.command_count() {
@@ -3955,7 +3967,10 @@ impl Arena {
                     .facing
                     .filter(|_| !controls.lost_control())
                     .unwrap_or(self.fighters[actor].facing);
-                let speed = self.fighters[actor].pace_percent(Axes { x, z }, facing);
+                let speed = self.paced(
+                    actor,
+                    self.fighters[actor].pace_percent(Axes { x, z }, facing),
+                );
                 if !alive {
                     reject(&mut events, actor, Rejection::InvalidActor);
                 } else if !(-AXIS_LIMIT..=AXIS_LIMIT).contains(&x)
@@ -5314,13 +5329,8 @@ impl Arena {
         // A hub world's training enemies never fall (the user's request of
         // 2026-12-15): each blow's number is its whole amount, as on a
         // unit with health to spare, and their health stops at 1 below.
-        let spared: [bool; MAX_ROSTER] = std::array::from_fn(|actor| {
-            self.rules == Rules::Hub
-                && self
-                    .slots
-                    .get(actor)
-                    .is_some_and(|slot| slot.occupant.is_post())
-        });
+        let spared: [bool; MAX_ROSTER] =
+            std::array::from_fn(|actor| self.rules == Rules::Hub && self.never_falls(actor));
         // The first unit whose blow struck each target, absorbed or not.
         let mut struck = [None::<usize>; MAX_ROSTER];
         // Whether an enemy's blow struck each target (stealth, ADR 0112:
@@ -6435,6 +6445,7 @@ impl Arena {
         if self.rules == Rules::Hub {
             self.heal_resting_training_enemies();
             self.time_healing_dummies();
+            self.apply_cheats();
         }
         for (actor, spell) in toggled {
             if let Some(fighter) = self.fighters.get_mut(actor)
@@ -7052,12 +7063,7 @@ impl Arena {
         }
         // A hub's training enemies stand on their posts (ADR 0075): nothing
         // moves them, a swap included, and nothing says it did.
-        let pinned = |unit: usize| {
-            self.slots
-                .get(unit)
-                .is_some_and(|slot| slot.occupant.is_post())
-        };
-        if pinned(moved) || pinned(unit) {
+        if self.is_post(moved) || self.is_post(unit) {
             return;
         }
         let from = self.fighters[moved].position;
@@ -12045,6 +12051,7 @@ mod tests {
             auto_attacks: true,
             replaying: false,
             health_percent: health_percent(Rules::Match),
+            sandbox: None,
             fighters: vec![
                 Combatant {
                     class: Class::Test,
@@ -13889,6 +13896,17 @@ mod proc_step;
 
 #[path = "arena_spread.rs"]
 mod spread_step;
+
+#[path = "arena_sandbox.rs"]
+pub mod sandbox;
+
+#[path = "arena_preview.rs"]
+mod preview;
+pub use preview::Preview;
+
+#[cfg(test)]
+#[path = "arena_sandbox_tests.rs"]
+mod sandbox_tests;
 
 #[cfg(test)]
 #[path = "arena_effects_tests.rs"]

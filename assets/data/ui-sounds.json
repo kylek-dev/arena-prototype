@@ -36,7 +36,7 @@
     "page": {"length_ms": 480, "gain": 0.0261},
     "pick-up": {"length_ms": 200, "gain": 0.0249},
     "put-down": {"length_ms": 200, "gain": 0.0323},
-    "equip": {"length_ms": 560, "gain": 0.0264},
+    "equip": {"length_ms": 560, "gain": 0.0687},
     "forge": {"length_ms": 1141, "gain": 0.0407},
     "denied": {"length_ms": 240, "gain": 0.0527},
     "queue-joined": {"length_ms": 1407, "gain": 0.0341},

@@ -1,0 +1,161 @@
+/* The admin panel (ADR 0194): a dock window in the stone kit. Colors are
+   palette swatches. */
+.admin-window .dock-window-body {
+  display: flex;
+  margin-right: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.admin-panel {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  font-size: 13px;
+}
+.admin-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.admin-section > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+.admin-section h3 {
+  margin: 0;
+  color: var(--pal-gold-5);
+  font-size: 14px;
+  font-weight: 600;
+}
+.admin-aside {
+  color: var(--pal-obsidian-11);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.admin-enter {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.admin-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.admin-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.admin-set {
+  grid-template-columns: 92px 74px minmax(0, 1fr);
+}
+.admin-set input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.admin-set input[aria-invalid="true"] {
+  color: var(--pal-ember-5);
+}
+.admin-row .segmented,
+.admin-wide.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+.admin-row .segmented > button:where(button) {
+  padding: 6px 4px;
+  white-space: nowrap;
+}
+.admin-section select {
+  width: 100%;
+  min-width: 0;
+}
+.admin-checks {
+  display: grid;
+}
+/* The settings' rows, closer together and without their rules. */
+.admin-checks .setting-row {
+  padding: 5px 0;
+  border: 0;
+}
+.admin-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 18px;
+  margin: 0;
+}
+.admin-facts > div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+.admin-facts dt,
+.admin-dim {
+  color: var(--pal-obsidian-11);
+}
+.admin-facts dd {
+  margin: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-number {
+  font-variant-numeric: tabular-nums;
+}
+.admin-list {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 52px;
+  gap: 8px;
+}
+.admin-list .harmful > :first-child {
+  color: var(--pal-ember-5);
+}
+.admin-list > li > .admin-number:last-child {
+  text-align: right;
+}
+.admin-events li {
+  grid-template-columns: 52px minmax(0, 1fr);
+}
+.admin-events .admin-number {
+  color: var(--pal-obsidian-11);
+}
+.admin-meter {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.admin-meter thead th {
+  color: var(--pal-obsidian-11);
+  font-weight: 400;
+}
+.admin-meter th,
+.admin-meter td {
+  padding: 2px 0 2px 8px;
+  text-align: right;
+}
+.admin-meter th:first-child {
+  padding-left: 0;
+  font-weight: 400;
+  text-align: left;
+}

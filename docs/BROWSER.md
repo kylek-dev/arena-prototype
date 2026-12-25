@@ -140,16 +140,28 @@ The **Character** window (**U**, the launcher's **U** or `/character`) shows you
 
 Without a door, `npm run dev` and http://127.0.0.1:8000/dev/inventory.html show both windows over a fixture door (`?tab=bags|infusions|titles`, `?character`, `?character=guide`, `?guide=<class id>`, `?empty`).
 
+## Admin panel and the Proving Ground
+
+**Escape → Admin panel**, or its key (`\` unless rebound), for admins and anyone on `npm run dev` or `npm run serve` ([ADR 0194](decisions/0194-a-proving-ground-in-the-browser.md)). **Enter the Proving Ground** opens a testing zone that runs in this browser alone: a floor drawn as a plan, with a ring and a dummy at every range the classes' abilities have, their circles, cones and lanes to scale, a cluster, a file, a wounded dummy, an ally to heal, units that attack, cast and strafe, a pillar, a wall and a ledge. The floor carries a 1 m and 5 m grid with coordinates (x east, z south, in metres), a protractor, dimension lines, and the names of the abilities behind each range and shape. A unit is measured at its middle.
+
+- **Zone:** reset or leave; go to a spot or to a click; pause, step one tick, slow time; map editor; diagnostics.
+- **Player:** position with copy, class, no damage, unlimited resources, no cooldowns, speed, combat, health, resources, any class's auras.
+- **Units:** place, freeze, remove; what one does, which way it looks, its health, combat and auras. Health and resources take an exact value (`12000`) or a share (`40%`).
+- **Overlays:** in the zone, practice and the hub, never in a live match: spell range and shape, facing and melee reach, hit bodies, line of sight and distance, movement, collision. In the zone also each unit's front and back, and how much the floor shows: Off, Basic or Full.
+- **Combat:** the selected unit's live state, a damage and healing meter, and the events with their ticks, to copy.
+
+The floor plan is `assets/data/proving.toml`. Ranges and shapes come from the class files.
+
 ## Map editor
 
-The map editor is for admins only: **Escape → Map editor** and `/mapeditor`
-appear only for an account in `ARENA_ADMIN_ACCOUNTS` (docs/DEPLOYMENT.md).
-For local authoring, the menu's **Map editor** also appears for anyone on
+The map editor is for admins only: **Escape → Admin panel → Map editor** and
+`/mapeditor` appear only for an account in `ARENA_ADMIN_ACCOUNTS` (docs/DEPLOYMENT.md).
+For local authoring, the menu's **Admin panel** also appears for anyone on
 `npm run dev` or `npm run serve`, which answer `__map-editor/status` (a
 deployed host, where Caddy serves `dist/`, never does); `/mapeditor` stays
 admin-only everywhere.
 
-Open **Escape → Map editor**. The movable window shows the arena from above
+Open **Escape → Admin panel → Map editor**. The movable window shows the arena from above
 (north up), with the stands and building around the floor. Its parts:
 
 - **Files:** **Open map** switches between the maps in `assets/maps`;
@@ -422,9 +434,9 @@ On Linux, Playwright may require system libraries and sudo for `--with-deps`. Br
 
 **Frame-pacing correction (human review pending):** the overlay distinguishes **browser FPS** from **engine Hz**, with engine P99/Max and a cyan graph (browser intervals remain gold). The previous browser-only counter could show 240 FPS while the game actually updated around 60–100 Hz. The WASM client now keeps continuous Winit updates across ordinary canvas/HUD focus changes; native defaults, 30 Hz simulation, keyboard ownership and blur/hidden-tab input cancellation are unchanged. Engine Hz counts published engine frames, not GPU presentations. Reset samples clears both histories. Rebuild the complete client and compare movement/targeting in the production build. See [ADR 0027](decisions/0027-browser-focus-frame-pacing.md) for observed evidence and limits.
 
-With `?debug=1`, the default diagnostics panel is now a compact **FPS/frame-time overlay**, not the large JSON dump. It displays FPS averaged over the last second, P50/P95/**P99**, **Max**, and the number of intervals **over 33.3 ms** within the last 3600 samples. **Reset samples** starts a fresh measurement without resetting combat. The six-second graph preserves peaks in 50 ms buckets, with guides at 16.7/33.3 ms and a fixed 100 ms ceiling (larger spikes remain visible in Max). At very high FPS the sample capacity can retain less than six seconds. Overlay statistics refresh at most four times per second; hidden-tab gaps and startup frames are excluded. **Show engine snapshot** explicitly expands the old JSON view; leave it collapsed when investigating stutters. Escape → Toggle diagnostics hides/shows the panel on debug URLs. Browser intervals cannot identify CPU/GPU/simulation causes on their own; human rendered/performance review is pending. See [ADR 0026](decisions/0026-frame-timing-overlay.md). The overlay also shows the renderer actually loaded (WebGPU or WebGL2; it always said WebGL2 before) and an **Entities · meshes · materials · images** row: if the frame rate falls over a session and a refresh restores it, compare that row at the start and once it is slow. The count that grows is what piles up (pending).
+With `?debug=1`, the default diagnostics panel is now a compact **FPS/frame-time overlay**, not the large JSON dump. It displays FPS averaged over the last second, P50/P95/**P99**, **Max**, and the number of intervals **over 33.3 ms** within the last 3600 samples. **Reset samples** starts a fresh measurement without resetting combat. The six-second graph preserves peaks in 50 ms buckets, with guides at 16.7/33.3 ms and a fixed 100 ms ceiling (larger spikes remain visible in Max). At very high FPS the sample capacity can retain less than six seconds. Overlay statistics refresh at most four times per second; hidden-tab gaps and startup frames are excluded. **Show engine snapshot** explicitly expands the old JSON view; leave it collapsed when investigating stutters. Admin panel → Zone → Diagnostics hides/shows the panel, with or without `?debug`. Browser intervals cannot identify CPU/GPU/simulation causes on their own; human rendered/performance review is pending. See [ADR 0026](decisions/0026-frame-timing-overlay.md). The overlay also shows the renderer actually loaded (WebGPU or WebGL2; it always said WebGL2 before) and an **Entities · meshes · materials · images** row: if the frame rate falls over a session and a refresh restores it, compare that row at the start and once it is slow. The count that grows is what piles up (pending).
 
-Open `/?debug=1` for the diagnostics panel and read-only `window.arenaDebug.state` and `.metrics`; toggle it through Menu → Toggle diagnostics. State includes rules tick, integer positions, selection, cooldown, feedback and camera. `firstStateMs` measures initialization to the first snapshot, **not** the first GPU frame or a network benchmark. Frame percentiles are requestAnimationFrame intervals after warmup, not isolated GPU time. Optional diagnostics save browser version and transfer sizes.
+Open `/?debug=1` for the diagnostics panel and read-only `window.arenaDebug.state` and `.metrics`; toggle it through Admin panel → Zone → Diagnostics. State includes rules tick, integer positions, selection, cooldown, feedback and camera. `firstStateMs` measures initialization to the first snapshot, **not** the first GPU frame or a network benchmark. Frame percentiles are requestAnimationFrame intervals after warmup, not isolated GPU time. Optional diagnostics save browser version and transfer sizes.
 
 The JavaScript shell-to-engine adapter exists to support this practice scene. No debug command injection or remote control endpoint is exposed. Remove or gate the bridge when designing public competitive sessions.
 
@@ -705,3 +717,4 @@ The user approved the completed model right-click focus change, including shared
     - **Leaving.** With the Forge window open walk away, get killed, or enter a match: it closes. Escape and **E** close it.
     - **Forging.** Owned infusions first, then by price; too few Materials says how many are missing. A forged one can be worn at once from the Inventory, anywhere.
     - **First character.** In a private window the launcher page offers **Create your character**: × returns to the page, **Enter the game** saves the look and goes into the hub. Afterwards the button is gone. The launcher and chat no longer open either window.
+136. **Admin panel and Proving Ground (pending human review, [ADR 0194](decisions/0194-a-proving-ground-in-the-browser.md), no rules change):** as an admin press `\`, or Escape → Admin panel; enter the Proving Ground from practice and from the hub. The floor's drawing is crisp and readable near and far, no words lie over each other, without shimmer or flicker, in WebGPU and WebGL2. Overlays → Spell range and shape: choose a cone, a circle and a lane, stand a dummy just inside and just outside its edge, cast: only the inner one is hit. From the origin, each dummy on a ring is just in range of an ability with that range. Units attack, cast and strafe near you; Freeze all stops them. Dummies on the range rings show a plate only as the target or under the cursor. The filled half behind each dummy is its back; Facing → Face away, then an ability that is stronger from behind. In a live match, custom or queued, the Overlays tab offers nothing and nothing is drawn. Pause, step and 10% speed: camera and panel stay smooth. No cooldowns, unlimited resources and no damage hold. Change class in the panel: you stay where you stand. Enter the hub from the zone: time runs normally and nothing of the zone is left. With the panel closed and overlays off, the frame rate is as before. A player who is not an admin sees no Admin panel in the menu, and the key does nothing.

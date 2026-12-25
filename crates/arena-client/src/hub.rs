@@ -887,7 +887,14 @@ pub(crate) fn dress_training_dummies(
         use arena_sim::arena::Occupant;
         slots
             .get(actor)
-            .filter(|slot| hub.active && slot.occupant.is_post())
+            .filter(|slot| {
+                slot.occupant.is_post()
+                    && match &practice.zone {
+                        // Some of the Proving Ground's are bodies (ADR 0194).
+                        Some(zone) => zone.wooden(actor),
+                        None => hub.active,
+                    }
+            })
             .map(|slot| match slot.occupant {
                 Occupant::HealingDummy => DummyKind::Healing,
                 Occupant::TankDummy => DummyKind::Tank,

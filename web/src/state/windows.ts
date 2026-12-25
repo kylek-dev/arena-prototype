@@ -52,6 +52,11 @@ export function openPlay(tab: PlayTab = playTab.get()) {
 /** Rites (the user's request of 2026-12-21): the player's own casting
  * orders, written and put on the action bars. */
 export const ritesWindowVisible = createStore(false);
+/** The admin panel (ADR 0194): admins, and anyone authoring locally. */
+export const adminWindowVisible = createStore(false);
+export type AdminTab = "zone" | "player" | "units" | "overlays" | "combat";
+/** Its tab, kept while it is closed. */
+export const adminTab = createStore<AdminTab>("zone");
 /** Closes them all; `true` when one was open (Escape closes them first). */
 export function closeLauncherWindows() {
   const open =
@@ -61,7 +66,8 @@ export function closeLauncherWindows() {
     inventoryWindowVisible.get() ||
     forgeWindowVisible.get() ||
     characterWindowVisible.get() ||
-    ritesWindowVisible.get();
+    ritesWindowVisible.get() ||
+    adminWindowVisible.get();
   playWindowVisible.set(false);
   inventoryWindowVisible.set(false);
   forgeWindowVisible.set(false);
@@ -69,5 +75,6 @@ export function closeLauncherWindows() {
   friendsWindowVisible.set(false);
   hubWindowVisible.set(false);
   ritesWindowVisible.set(false);
+  adminWindowVisible.set(false);
   return open;
 }

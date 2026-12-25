@@ -5,6 +5,7 @@ import { readGraphics } from "../state/graphics";
 import { sheathed } from "../state/sheath";
 import { readLighting } from "../state/lighting";
 import { loadStartupMap, onMapStatus, readMap } from "../state/map-editor";
+import { onAdmin, readAdmin } from "../state/proving";
 import {
   beforeMatch,
   customizerVisible,
@@ -183,6 +184,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readSheathed: sheathed.get,
     readLighting,
     readMap,
+    readAdmin,
+    onAdmin,
     readAppearance,
     readPreview,
     onMapStatus,

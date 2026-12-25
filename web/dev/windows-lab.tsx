@@ -1,10 +1,11 @@
 /**
  * Dev-only lab for the other windows of the stone kit (ADR 0185): `npm run
  * dev`, then open http://127.0.0.1:8000/dev/windows.html. The real windows
- * over fixtures: `?show=` takes any of play, friends, hub and rites
+ * over fixtures: `?show=` takes any of play, friends, hub, rites and admin
  * (comma separated, side by side), and one of menu, settings, layout, lobby
  * (a custom lobby) or challenge;
- * `?tab=practice|queue|host` picks the Play tab, `?ranked` its ranked
+ * `?tab=practice|queue|host` picks the Play tab
+ * (`zone|player|units|overlays|combat` the admin panel's), `?ranked` its ranked
  * queues, `?guest` a guest, and `?scale=0.6` to 1.6 the interface scale. Not
  * part of the production build (vite.config.ts lists its pages).
  */
@@ -13,6 +14,7 @@ import { Theme } from "@radix-ui/themes";
 import "@radix-ui/themes/styles.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { showAdmin } from "./admin-fixture";
 import { WindowDock } from "../src/features/launcher/WindowDock";
 import { LayoutSettings } from "../src/features/layout-editor/LayoutSettings";
 import { GameMenu } from "../src/features/menu/GameMenu";
@@ -185,6 +187,7 @@ if (show.has("play")) openPlay((query.get("tab") as PlayTab | null) ?? "queue");
 friendsWindowVisible.set(show.has("friends"));
 hubWindowVisible.set(inHub);
 ritesWindowVisible.set(show.has("rites"));
+if (show.has("admin")) showAdmin(query.get("tab"), !query.has("outside"));
 
 /** After the theme's element is there, which a dialog is drawn in. */
 function Dialogs() {

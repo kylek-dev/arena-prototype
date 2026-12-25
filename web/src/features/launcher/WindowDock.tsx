@@ -10,6 +10,7 @@ import { beforeMatch, customizerVisible } from "../../state/appearance";
 import { useStore } from "../../state/store";
 import { useEffect, useRef } from "react";
 import {
+  adminWindowVisible,
   characterWindowVisible,
   forgeWindowVisible,
   friendsWindowVisible,
@@ -19,6 +20,8 @@ import {
   ritesWindowVisible,
 } from "../../state/windows";
 import { ForgeWindow } from "../rewards/ForgeWindow";
+import { AdminWindow } from "../admin/AdminWindow";
+import { useAdminPanelAllowed } from "../admin/access";
 import { InventoryWindow } from "../rewards/InventoryWindow";
 import { CharacterWindow } from "../character/CharacterWindow";
 import { HubWindow } from "../hub/HubWindow";
@@ -30,9 +33,9 @@ import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
 /** The window dock (playtest inbox): Spells, Rites, Friends, Play, Hub,
- * Character, Inventory and the Forge (ADR 0193) open here, at the left middle
- * of the screen, each the same size, side by side in that order when several
- * are open. */
+ * Character, Inventory, the Forge (ADR 0193) and the admin panel (ADR 0194)
+ * open here, at the left middle of the screen, each the same size, side by
+ * side in that order when several are open. */
 export function WindowDock() {
   const spells = useStore(interaction, (s) => s.panel === "spellbook");
   const spectating = useStore(engine, (s) => Boolean(s?.spectating));
@@ -44,6 +47,8 @@ export function WindowDock() {
   const forge = useStore(forgeWindowVisible, (v) => v);
   const character = useStore(characterWindowVisible, (v) => v);
   const rites = useStore(ritesWindowVisible, (v) => v);
+  const adminAllowed = useAdminPanelAllowed();
+  const admin = useStore(adminWindowVisible, (v) => v) && adminAllowed;
   // Windows opened over a full-screen page are drawn above it. The Character
   // window, opened there to change class (the custom lobby, a challenge on
   // the launcher page) or to read a guide (the scoreboard's death recap),
@@ -61,8 +66,9 @@ export function WindowDock() {
   }, [overlay]);
   const showSpells = spells && !spectating;
   const showRites = rites && !spectating;
-  if (!showSpells && !showRites && !friends && !play && !hub && !character && !inventory && !forge)
-    return null;
+  const shown =
+    showSpells || showRites || friends || play || hub || character || inventory || forge || admin;
+  if (!shown) return null;
   return (
     <div className={raised ? "window-dock raised" : "window-dock"}>
       {showSpells && (
@@ -83,6 +89,7 @@ export function WindowDock() {
       {character && <CharacterWindow />}
       {inventory && <InventoryWindow />}
       {forge && <ForgeWindow />}
+      {admin && <AdminWindow />}
     </div>
   );
 }
