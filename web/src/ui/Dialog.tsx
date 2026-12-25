@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode } from "react";
 import { filledSearch, isTextEntry } from "../runtime/focus";
+import { useWindowSound } from "./useWindowSound";
 export function Modal({
   title,
   description,
@@ -18,6 +19,7 @@ export function Modal({
   modal?: boolean;
   className?: string;
 }) {
+  useWindowSound();
   // A window that is not modal never takes the keyboard (ADR 0166): nothing in
   // it has focus until clicked, and the game goes on behind it.
   const previousFocus = useRef(document.activeElement as HTMLElement | null);

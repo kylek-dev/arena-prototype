@@ -12,6 +12,7 @@ import { useConfigSelector, updateConfig } from "../../state/config";
 import { draggingSpell, engine, pressingSpell, spellInBook } from "../../state/session";
 import { useStore } from "../../state/store";
 import { beginSpellPress } from "../../runtime/spell-drag";
+import { playUi } from "../../runtime/ui-sounds";
 import { ABILITY_IDS } from "../../domain/action-bars/model";
 import { unplacedSpells } from "../../domain/action-bars/unplaced";
 import { spellRow } from "../../domain/casting";
@@ -92,7 +93,7 @@ export function Spellbook() {
   const [opened, setOpened] = useState({ kit, at: 0 });
   const at = opened.kit === kit ? opened.at : 0;
   const { page, pages, entries } = bookPage(known, at, layout.perPage);
-  const turn = (by: number) => {
+  const turn = (by: number, held = false) => {
     // A spell held by the pointer stays on its page.
     if (pressingSpell.get() || draggingSpell.get()) return;
     const next = turnPage(known.length, at, layout.perPage, by);
@@ -101,6 +102,7 @@ export function Spellbook() {
     // end: the book keeps the focus, and the keys that turn it.
     if (book.current?.contains(document.activeElement)) book.current.focus();
     spellInBook.set(null);
+    if (!held) playUi("page");
     setOpened({ kit, at: next });
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -109,7 +111,7 @@ export function Spellbook() {
     if (!by || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     event.stopPropagation();
-    turn(by);
+    turn(by, event.repeat);
   };
   const onWheel = (event: WheelEvent) => {
     const by = Math.sign(event.deltaY || event.deltaX);

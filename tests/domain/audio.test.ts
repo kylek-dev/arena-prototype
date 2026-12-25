@@ -11,7 +11,15 @@ import { bind, chord, conflicts, defaults } from "../../web/src/domain/bindings/
 import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 
 it("keeps saved sound settings, clamps bad volumes and refuses other shapes", () => {
-  const saved = { version: 1, master: 35, effects: 0, muted: true, muteInBackground: false };
+  const saved = {
+    version: 1,
+    master: 35,
+    effects: 0,
+    interface: 20,
+    interfaceSounds: false,
+    muted: true,
+    muteInBackground: false,
+  };
   expect(parseAudio(saved)).toEqual(saved);
   expect(parseAudio({ version: 1, master: 900, effects: -3 })).toEqual({
     ...defaultAudio,

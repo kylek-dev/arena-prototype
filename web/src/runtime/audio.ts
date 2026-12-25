@@ -43,10 +43,10 @@ const RECHECK_MS = 250;
 const RETRY_MS = 15_000;
 
 /** A download that failed but may work later. */
-class Unreachable extends Error {}
+export class Unreachable extends Error {}
 /** Fetches `url`; throws [`Unreachable`] when the server or the way to it
  * failed, unlike a file that is not there. */
-async function reach(url: URL, init?: RequestInit) {
+export async function reach(url: URL, init?: RequestInit) {
   const response = await fetch(url, init).catch((error) => {
     throw new Unreachable(String(error));
   });
@@ -97,6 +97,8 @@ function buildOutput(context: AudioContext, master: AudioSetup["master"]): Outpu
 
 export function installAudio() {
   let setup: AudioSetup | null = null;
+  /** One for the page: the interface's sounds (ADR 0197) use it too. */
+  let context: AudioContext | null = null;
   let output: Output | null = null;
   let touched = false;
   let begun = false;
@@ -166,12 +168,10 @@ export function installAudio() {
       throw new Unreachable(String(error));
     });
     if (disposed) return;
-    // "balanced" keeps a larger buffer than "interactive": a few more
-    // milliseconds late, and far harder to starve.
-    const context = new AudioContext({ latencyHint: "balanced" });
+    const context = open();
+    if (!context) return;
     output = buildOutput(context, setup.master);
     applyVolume();
-    resume();
     let ready = 0;
     for (const [number, name] of setup.sounds.entries()) {
       const place = index.sounds.get(name);
@@ -193,9 +193,18 @@ export function installAudio() {
     soundStatus.set("ready");
   }
 
+  /** The browser's audio, opened on first use; null where there is none. */
+  function open() {
+    if (disposed || typeof AudioContext === "undefined") return null;
+    // "balanced" keeps a larger buffer than "interactive": a few more
+    // milliseconds late, and far harder to starve.
+    context ??= new AudioContext({ latencyHint: "balanced" });
+    resume();
+    return context;
+  }
+
   function resume() {
     // "interrupted" is Safari's, after a call or another app.
-    const context = output?.context;
     if (context && context.state !== "running" && context.state !== "closed") {
       context.resume().catch(() => {});
     }
@@ -287,6 +296,7 @@ export function installAudio() {
   ];
 
   return {
+    open,
     onAudioSetup(raw: unknown) {
       setup = parseAudioSetup(raw);
       check();
@@ -317,7 +327,8 @@ export function installAudio() {
       events.abort();
       for (const unsubscribe of stops) unsubscribe();
       voices.clear();
-      output?.context.close().catch(() => {});
+      context?.close().catch(() => {});
+      context = null;
       output = null;
       soundStatus.set("waiting");
     },
