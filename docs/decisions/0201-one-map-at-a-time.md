@@ -23,15 +23,17 @@ Chrome on an M3 Pro, page and server on the same machine, 2026-12-25. Textures a
 | | WebGPU before | WebGPU after | WebGL2 before | WebGL2 after |
 | --- | --- | --- | --- | --- |
 | Download until the hub shows | 537.6 MB | 531.9 MB | 539.8 MB | 534.2 MB |
-| Time until the hub shows (4 runs) | 6.5–7.0 s | 5.5–5.8 s | 8.9–9.4 s | 7.7–8.2 s, and 12.3 s in the very first run |
+| Time until the hub shows (5 runs) | 6.5–7.0 s | 5.4–5.8 s | 8.8–9.4 s | 7.7–8.2 s, and 12.3 s in the very first run |
 | Textures in memory, hub | 749 MB | 716 MB | 718 MB | 686 MB |
-| The same in a match | 756 MB | 756 MB | 718 MB | 718 MB |
+| The same in a match | 748–756 MB | 748–756 MB | 718 MB | 718–725 MB |
 | The same, back in the hub (once, twice) | 756, 756 MB | 723, 723 MB | 725, 725 MB | 693, 693 MB |
 | Of these the map's, back in the hub | – | 0 | – | 0 |
-| Hub to match, first visit (1 run) | 0.1 s | 1.5 s | 0.2 s | 2.0 s |
-| Hub to match, second visit (1 run) | 0.1 s | 1.2 s | 0.1 s | 1.2 s |
+| Hub to match, first visit (2 runs) | 0.1 s | 1.5 s | 0.2 s | 1.7–2.0 s |
+| Hub to match, second visit (2 runs) | 0.1 s | 1.2 s | 0.1 s | 1.2 s |
 
 The 12.3 s was the first WebGL2 page of the day on that machine; a cold shader cache is the likely cause, not checked.
+
+Pictures of the same match before and after differ in 0.3% of the pixels, against 0.2% between two matches of the old build.
 
 The saving is small today, because the Colosseum is small: its textures are 32 MB of about 750. What matters is that it stays so with ten maps. The price is a loading screen of one to two seconds on this machine where there was none; a slow connection has 6 MB more to wait for at that point.
 
