@@ -23,16 +23,16 @@ Written 2026-12-25 for a session on a Mac (M3 Pro, 18 GB). The user approved a t
 
 # Effects trial: slashfx's ideas in our own engine
 
-Written 2026-12-25. Study and design only: nothing was built, run, filmed or measured for this plan. Costs marked *estimate* are arithmetic or judgement, not measurements.
+Written 2026-12-25. Study and design only: nothing was built, run, filmed or measured for this plan. Costs marked _estimate_ are arithmetic or judgement, not measurements.
 Sources: slashfx (`github.com/KanghyuckMoon/slashfx`, MIT, `src/layers/...` below is its code) and this repository at 9591880f (`crates/arena-client/src/...`; `fx.rs`, `fx.wesl`, `fx_data.rs`, `wake.rs`, `blades.rs` live in `spell_vfx/`).
 
 ## In short
 
-| | Today | Trial |
-|---|---|---|
-| Lightning | **Pulse** (Test class): five even blue strands | one jagged main channel with forks, dark under-stroke, short crawl over the target |
-| Blood | **Bursting Vessels** (Bloodbinder): 16 sprite and particle emitters | three to five torn sheets of blood thrown out of the body, breaking into drops |
-| Swing | **Nightblade auto attack**: three trails, up to 1.4 m wide, up to 0.34 s | one torn strip and one steel hair, about 0.5 m wide, gone in 0.15 s |
+|           | Today                                                                    | Trial                                                                              |
+| --------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Lightning | **Pulse** (Test class): five even blue strands                           | one jagged main channel with forks, dark under-stroke, short crawl over the target |
+| Blood     | **Bursting Vessels** (Bloodbinder): 16 sprite and particle emitters      | three to five torn sheets of blood thrown out of the body, breaking into drops     |
+| Swing     | **Nightblade auto attack**: three trails, up to 1.4 m wide, up to 0.34 s | one torn strip and one steel hair, about 0.5 m wide, gone in 0.15 s                |
 
 New engine parts: **a forking bolt** (`kind = "bolt"`) and **a tearing sheet** (`paint = "torn"`, on blade wakes and on a new `kind = "sheet"`). No new vertex layout, texture, draw call or render pass.
 
@@ -42,23 +42,23 @@ New engine parts: **a forking bolt** (`kind = "bolt"`) and **a tearing sheet** (
 
 It is an offline CPU renderer that spends seconds on a picture. The shapes and timing carry over; its per-pixel noise and screen passes do not. Lengths are in blade lengths (L), times in seconds, `smooth` is smoothstep, `sat` clamps to 0..1.
 
-| Technique | Formula or constants worth keeping | Where |
-|---|---|---|
-| Clock | swing 0.34, life 1.10. Head `u = mix(x, smoothstep(x), .7)`. `pass(u)` is when the blade passed `u`; all ageing counts from it | `path.rs:41-43, 227-243` |
-| Stroke profile: pointed tail, neck, heavy head | `smooth(0,.22,u) * (.6+.4*smooth(.5,.85,u)) * (1-.30*exp(-((u-.45)/.14)^2))` | `layers/mod.rs:55-70` |
-| Always slender | width scaled by `x/(1+x^4)^(1/4)`, `x = arc/3.3`: a short path makes a thin stroke, not a stubby one | same |
-| Breakup from tail to head | `death = .34 + .40u + .07h`; `d = sat((t-death)/.40)` | `mod.rs:36-38`, `element.rs:187` |
-| Tear, never fade | `tear = .30a+.52b+.18n`; threshold `.18+.82d`; hole edge `smooth(-.03,.02,tear-thr)`; bright rim over the next .07 | `body.rs:184-188` |
-| Streaks | noise stretched along the path: a (7 along, 17 across), b (13, 46), hair (17, 95), slightly warped. About 9:1, 12:1 and 19:1 in metres | `body.rs:172-177` |
-| Contrast in the sheet | dark inner part, a hard step at 43% of the width, bright lines only in the outer half, pale lip at 78-92%. One bright place (front third and lip); the rest ×.62 | `body.rs:215-275, 332-341` |
-| Forked lightning | next list | `bolt.rs` |
-| Liquid | sheet, then necked tubes, clots and drops. Drop size `.0025+.008q^3`: few large, many small. Spray clots where noise > .38 | `claws.rs:42-49, 110, 269, 300` |
-| Liquid flight | drag `s = (1-e^(-k*age))/k`, k 2.2-3.6 | `mod.rs:40-53` |
-| Liquid light | smooths a screen depth of the drops and takes normals from it | `fluid.rs` |
-| Facets | uneven quads (neighbours about 2:1), 24% deep ones, shatter from the tail, 45% vanish at once | `body.rs:17-70` |
-| Fire body | temperature first, one colour ramp after; cools with age; each border burns out raggedly; smoke lit from below | `fire.rs:9-28, 96-141` |
-| Hit | largest in its first frames: flash `e^(-22a)`, streak along the cut, uneven spikes | `burst.rs:54-99` |
-| Contrast rules | covering matter first, light on top; one dominant stroke, few companions; clusters, not even spacing; the stage dims behind energy | `render.rs:46`, `element.rs:142,177`, `pieces.rs:6-13` |
+| Technique                                      | Formula or constants worth keeping                                                                                                                               | Where                                                  |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Clock                                          | swing 0.34, life 1.10. Head `u = mix(x, smoothstep(x), .7)`. `pass(u)` is when the blade passed `u`; all ageing counts from it                                   | `path.rs:41-43, 227-243`                               |
+| Stroke profile: pointed tail, neck, heavy head | `smooth(0,.22,u) * (.6+.4*smooth(.5,.85,u)) * (1-.30*exp(-((u-.45)/.14)^2))`                                                                                     | `layers/mod.rs:55-70`                                  |
+| Always slender                                 | width scaled by `x/(1+x^4)^(1/4)`, `x = arc/3.3`: a short path makes a thin stroke, not a stubby one                                                             | same                                                   |
+| Breakup from tail to head                      | `death = .34 + .40u + .07h`; `d = sat((t-death)/.40)`                                                                                                            | `mod.rs:36-38`, `element.rs:187`                       |
+| Tear, never fade                               | `tear = .30a+.52b+.18n`; threshold `.18+.82d`; hole edge `smooth(-.03,.02,tear-thr)`; bright rim over the next .07                                               | `body.rs:184-188`                                      |
+| Streaks                                        | noise stretched along the path: a (7 along, 17 across), b (13, 46), hair (17, 95), slightly warped. About 9:1, 12:1 and 19:1 in metres                           | `body.rs:172-177`                                      |
+| Contrast in the sheet                          | dark inner part, a hard step at 43% of the width, bright lines only in the outer half, pale lip at 78-92%. One bright place (front third and lip); the rest ×.62 | `body.rs:215-275, 332-341`                             |
+| Forked lightning                               | next list                                                                                                                                                        | `bolt.rs`                                              |
+| Liquid                                         | sheet, then necked tubes, clots and drops. Drop size `.0025+.008q^3`: few large, many small. Spray clots where noise > .38                                       | `claws.rs:42-49, 110, 269, 300`                        |
+| Liquid flight                                  | drag `s = (1-e^(-k*age))/k`, k 2.2-3.6                                                                                                                           | `mod.rs:40-53`                                         |
+| Liquid light                                   | smooths a screen depth of the drops and takes normals from it                                                                                                    | `fluid.rs`                                             |
+| Facets                                         | uneven quads (neighbours about 2:1), 24% deep ones, shatter from the tail, 45% vanish at once                                                                    | `body.rs:17-70`                                        |
+| Fire body                                      | temperature first, one colour ramp after; cools with age; each border burns out raggedly; smoke lit from below                                                   | `fire.rs:9-28, 96-141`                                 |
+| Hit                                            | largest in its first frames: flash `e^(-22a)`, streak along the cut, uneven spikes                                                                               | `burst.rs:54-99`                                       |
+| Contrast rules                                 | covering matter first, light on top; one dominant stroke, few companions; clusters, not even spacing; the stage dims behind energy                               | `render.rs:46`, `element.rs:142,177`, `pieces.rs:6-13` |
 
 The bolt, in full, because it is the best part:
 
@@ -75,20 +75,20 @@ The bolt, in full, because it is the best part:
 
 Per frame, on the CPU (the page's one thread): `fx.rs` moves particles, sorts elements and writes world-space vertices (80 bytes each) into one reused mesh, drawn once. On the GPU: `fx.wesl` reads one noise texel and one sprite texel (two for a flipbook), dissolves, and writes premultiplied colour. WebGPU and WebGL2 run the same code, except warps, which are faint light on WebGL2. No storage buffers or compute, so neither new part may need them.
 
-| Technique | We have | Missing |
-|---|---|---|
-| Stroke profile | width curve over age, pointed `tip` | profile along the path |
-| Tail-to-head breakup | `tail_dissolve` on ribbons; wakes age per row | `tail_dissolve` on wakes |
-| Tearing with a bright rim | noise dissolve with a glowing edge | streaks: our noise is round, so holes look like moth holes |
-| Dark inside, bright lip | separate layered ribbons | one strip that does both |
-| Forked bolt | `lightning.rs`, for Pulse only | one main channel, uneven forks, covering, palette colours, use by other looks |
-| Kinked line in any look | ribbon `wobble`, a sum of sines | corners: today it bends like a cable |
-| Thrown sheet | none | all of it |
-| Drops | particles with gravity, drag, stretch | a few-large, many-small size law |
-| Wet normals | none | skipped: needs scene depth, which our WebGL2 path lacks with MSAA (ADR 0130) |
-| Facets | `facet`, `crumble` | nothing needed now |
-| Fire | flipbook sheets | nothing needed now |
-| Light, shake, hit pause | six pooled lights, `shake`, `hit_pause_ms` | nothing |
+| Technique                 | We have                                       | Missing                                                                       |
+| ------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------- |
+| Stroke profile            | width curve over age, pointed `tip`           | profile along the path                                                        |
+| Tail-to-head breakup      | `tail_dissolve` on ribbons; wakes age per row | `tail_dissolve` on wakes                                                      |
+| Tearing with a bright rim | noise dissolve with a glowing edge            | streaks: our noise is round, so holes look like moth holes                    |
+| Dark inside, bright lip   | separate layered ribbons                      | one strip that does both                                                      |
+| Forked bolt               | `lightning.rs`, for Pulse only                | one main channel, uneven forks, covering, palette colours, use by other looks |
+| Kinked line in any look   | ribbon `wobble`, a sum of sines               | corners: today it bends like a cable                                          |
+| Thrown sheet              | none                                          | all of it                                                                     |
+| Drops                     | particles with gravity, drag, stretch         | a few-large, many-small size law                                              |
+| Wet normals               | none                                          | skipped: needs scene depth, which our WebGL2 path lacks with MSAA (ADR 0130)  |
+| Facets                    | `facet`, `crumble`                            | nothing needed now                                                            |
+| Fire                      | flipbook sheets                               | nothing needed now                                                            |
+| Light, shake, hit pause   | six pooled lights, `shake`, `hit_pause_ms`    | nothing                                                                       |
 
 `lightning.rs` draws up to about 1,560 vertices a bolt (five strands of 33 points, three across, core and glow, plus twigs), allocates its lists every frame, and uses a separate additive mesh. Additive light washes out over our pale floor.
 
@@ -102,23 +102,23 @@ Palette swatches only. The floor is pale daylight, so dark paint and `cover` giv
 
 **Look:** a crack in the air. One broken white-grey channel, a few thin forks that die in the air, a dark bruise along it. Cold steel blue only at the edges.
 
-| ms after the hit | Beat |
-|---|---|
-| 0 | the rules have already hit: the whole channel is there on frame one; hand spark; small light at the chest |
-| 0-34 | first shape, brightest, white core for at most two frames |
-| 34-136 | three more shapes, each dimmer; the ends stay, the corners jump |
-| 60-240 | three to five short arcs crawl over the torso; two runs to the floor |
-| 136-240 | only the thin channel and dark stroke remain, in broken lengths |
-| 240-350 | a few falling grit sparks and a wisp of soot |
+| ms after the hit | Beat                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| 0                | the rules have already hit: the whole channel is there on frame one; hand spark; small light at the chest |
+| 0-34             | first shape, brightest, white core for at most two frames                                                 |
+| 34-136           | three more shapes, each dimmer; the ends stay, the corners jump                                           |
+| 60-240           | three to five short arcs crawl over the torso; two runs to the floor                                      |
+| 136-240          | only the thin channel and dark stroke remain, in broken lengths                                           |
+| 240-350          | a few falling grit sparks and a wisp of soot                                                              |
 
-| Layer | Geometry | Colour |
-|---|---|---|
-| `pu-channel` | bolt, hand to chest, 24 segments, 4 forks with 1 sub-fork each | core `night-12`, edge `sky-4`, dark stroke `night-1` |
-| `pu-thin` | bolt, 2 loose strands, no forks | `sky-4`, dim |
-| `pu-crawl` | 5 short bolts round the chest | `night-12`, `sky-3` |
-| `pu-ground` | 2-3 bolts, chest to floor, 2 forks each | the same, dimmer |
-| `pu-grit`, `pu-soot` | existing particles | `night-11`, `night-2` paint |
-| `pu-light` | existing light, 0.1 s | `sky-7` |
+| Layer                | Geometry                                                       | Colour                                               |
+| -------------------- | -------------------------------------------------------------- | ---------------------------------------------------- |
+| `pu-channel`         | bolt, hand to chest, 24 segments, 4 forks with 1 sub-fork each | core `night-12`, edge `sky-4`, dark stroke `night-1` |
+| `pu-thin`            | bolt, 2 loose strands, no forks                                | `sky-4`, dim                                         |
+| `pu-crawl`           | 5 short bolts round the chest                                  | `night-12`, `sky-3`                                  |
+| `pu-ground`          | 2-3 bolts, chest to floor, 2 forks each                        | the same, dimmer                                     |
+| `pu-grit`, `pu-soot` | existing particles                                             | `night-11`, `night-2` paint                          |
+| `pu-light`           | existing light, 0.1 s                                          | `sky-7`                                              |
 
 - **Shader:** the line profile only: core, halo and dark stroke across one strip. No sprite.
 - **From the game camera:** the pixel floor keeps forks from shimmering. One channel at least twice as bright as the rest gives the direction from caster to target. The face stays clear of the crawl.
@@ -132,15 +132,15 @@ Palette swatches only. The floor is pale daylight, so dark paint and `cover` giv
 
 **Look:** heavy dark blood torn out of the body, away from the caster. Each spurt is a connected sheet for a blink, then streaks open into holes, the strips part, and drops fall. Nearly black inside, wet crimson along one lip. Never pink, no foam, no glow.
 
-| ms | Beat |
-|---|---|
-| 0-70 | unchanged: hand clenches, thread snaps taut, veins show dark |
-| 70-100 | white heart (existing `bv-flash`), hit pause 60 ms, shake .2 |
-| 80-200 | 5 sheets leave the chest one after another over 60 ms, uneven: one large, two medium, two small |
-| 160-420 | they tear from their oldest end while they arc over and fall |
-| 200-700 | drops: few large, many small, in clots |
-| 200-2800 | existing floor stains, then existing bleeding |
-| each bleed tick | one small sheet, at the existing half scale |
+| ms              | Beat                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| 0-70            | unchanged: hand clenches, thread snaps taut, veins show dark                                    |
+| 70-100          | white heart (existing `bv-flash`), hit pause 60 ms, shake .2                                    |
+| 80-200          | 5 sheets leave the chest one after another over 60 ms, uneven: one large, two medium, two small |
+| 160-420         | they tear from their oldest end while they arc over and fall                                    |
+| 200-700         | drops: few large, many small, in clots                                                          |
+| 200-2800        | existing floor stains, then existing bleeding                                                   |
+| each bleed tick | one small sheet, at the existing half scale                                                     |
 
 **Emitters.** The impact is at its cap of 16, so this replaces instead of adding:
 
@@ -160,13 +160,13 @@ Palette swatches only. The floor is pale daylight, so dark paint and `cover` giv
 
 **Look:** a short rag of darkness dragged by steel. Sharp at the front, torn into long shreds at the back, gone before the arm has settled. No violet mist.
 
-| ms of the clip | Beat |
-|---|---|
-| 270 | strip begins as a point, no glow |
-| 270-367 | widens toward the head; steel hair on the tip's line |
-| 367 | blow: existing white cut, dark cut and five sparks; 60 ms hit pause; the strip hangs in the air |
-| 367-440 | tears from tail to head |
-| by 530 | nothing left (plus the 60 ms pause when it lands) |
+| ms of the clip | Beat                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| 270            | strip begins as a point, no glow                                                                |
+| 270-367        | widens toward the head; steel hair on the tip's line                                            |
+| 367            | blow: existing white cut, dark cut and five sparks; 60 ms hit pause; the strip hangs in the air |
+| 367-440        | tears from tail to head                                                                         |
+| by 530         | nothing left (plus the 60 ms pause when it lands)                                               |
 
 - **Layers:** `nb-wake` as torn paint, life .15 s (from .34), width .45-.60 m (from 1.3-1.4). `nb-wake-edge`: life .09 s, width .08 m. `nb-wake-veil` is removed.
 - **Geometry:** the existing wake strip, up to about 81 rows by 7. With the profile and `tail_dissolve`.
@@ -312,22 +312,22 @@ The noise scales above are starting values; the aim is streaks 9 to 12 times lon
 
 ### Costs
 
-All *estimates*, from the counts above.
+All _estimates_, from the counts above.
 
-| | Vertices today | Vertices in the trial | Overdraw |
-|---|---|---|---|
-| One Pulse | up to 1,560 | about 600: channel 190, thin 100, crawl 90, ground 140, rest particles | thin strips |
-| One Bursting Vessels, liquid only | about 150 (jets, spray) | 425, plus fewer particles | 5 strips, at most 2-3 deep, about 0.3 s |
-| One Nightblade swing | up to 1,700 (3 strips) | up to 1,130 (2 strips) | less: a third of the width, half the life |
+|                                   | Vertices today          | Vertices in the trial                                                  | Overdraw                                  |
+| --------------------------------- | ----------------------- | ---------------------------------------------------------------------- | ----------------------------------------- |
+| One Pulse                         | up to 1,560             | about 600: channel 190, thin 100, crawl 90, ground 140, rest particles | thin strips                               |
+| One Bursting Vessels, liquid only | about 150 (jets, spray) | 425, plus fewer particles                                              | 5 strips, at most 2-3 deep, about 0.3 s   |
+| One Nightblade swing              | up to 1,700 (3 strips)  | up to 1,130 (2 strips)                                                 | less: a third of the width, half the life |
 
 **Six players fighting**, the worst case of all six in one frame: six swings 6,800, six sheets 2,550, six Pulses 3,600: about 13,000 vertices or 1 MB written. Six such swings today are about 10,200 alone.
 
 What was measured before: 14,352 vertices cost 0.17 ms natively (ADR 0130), and a full six-player spell rotation 0.31 ms mean and 0.46 ms worst on the GPU for sprites at 1080p on an RTX 3070 Ti (ADR 0132). Neither was measured in a browser.
 
-| Budget for the trial's parts, six players | CPU, native | CPU, web page | GPU, 1080p |
-|---|---|---|---|
-| Target | 0.15 ms | 0.4 ms (assumes 2-3 times native) | +0.15 ms |
-| Stop and simplify at | 0.3 ms | 0.8 ms | +0.3 ms |
+| Budget for the trial's parts, six players | CPU, native | CPU, web page                     | GPU, 1080p |
+| ----------------------------------------- | ----------- | --------------------------------- | ---------- |
+| Target                                    | 0.15 ms     | 0.4 ms (assumes 2-3 times native) | +0.15 ms   |
+| Stop and simplify at                      | 0.3 ms      | 0.8 ms                            | +0.3 ms    |
 
 The torn paint costs two more texture reads a pixel, only where it draws. If over budget: 4 lanes in place of 7, then one streak read in place of two. Caps: bolts and sheets count toward the existing 96 meshes and ribbons a frame; a bolt draws at most 16 strikes.
 
@@ -343,6 +343,7 @@ The torn paint costs two more texture reads a pixel, only where it draws. If ove
 Old and new live side by side in a trial file read through `ARENA_VISUALS`, so the shipped looks stay until the verdict. New engine fields default to today's behaviour.
 
 **Tests**
+
 - Existing looks write the same vertices as before, byte for byte.
 - A bolt: same seed, same shape; both ends within 1 cm of their targets; no strip under 1.2 px; the shape changes only at `hold_ms`; never more than 16 strikes.
 - A wake with `tail_dissolve`: its oldest row is always at least as dissolved as its newest; nothing drawn after `life`.
@@ -351,6 +352,7 @@ Old and new live side by side in a trial file read through `ARENA_VISUALS`, so t
 - No buffer growth in steady play; hidden units draw none of it; `cost_at_the_caps` with bolts and sheets added.
 
 **Filming** (after the build, in the GPU lane, never while the user plays):
+
 - `scripts/vfx/film_looks.sh lightning:game,impact,close bursting-vessels:game,impact,close`, then again with `ARENA_VISUALS=<trial file>`.
 - `cargo run -p arena-proclab -- --vfx-lab nightblade --fight --female --film DIR`, bare blade and with an infusion.
 - Show the two versions side by side, unlabelled and in random order, at full speed and quarter speed. The game camera decides; the close one only finds faults.
@@ -359,6 +361,7 @@ Old and new live side by side in a trial file read through `ARENA_VISUALS`, so t
 **Licence.** slashfx is MIT, `Copyright (c) 2026 KanghyuckMoon`. The bolt (`kink`, `course`, fork constants) and the stroke profile would be ported code, so its full copyright and permission notice must ship with ours: a licence file beside the module, a line in the source header, an entry in `assets/README.md`, and the notice in the production build, as the MIT animation library already has. Copy the text from the original repository then, since the local copy may be gone. The thrown sheet is our own design. No slashfx picture enters the repository.
 
 **What could disappoint**
+
 - **The torn paint at game distance.** A .5 m strip living .15 s is seen for about nine frames, from metres away. The streaks may read as blur, and the gain may be only "shorter and darker". This is the main risk; step 2 finds out cheaply.
 - **Blood without wet light.** slashfx warns that paint alone "reads as silk". Ours has a lip and a glint but no true normals. If it looks like cloth: fewer, thicker sheets that break sooner.
 - **Sheets seen edge-on** vanish to a line. The strip must turn partly toward the camera; too much and it looks like a flat card.
