@@ -1,5 +1,5 @@
-/* Queue bar and match-ready window. Colors are palette swatches or the
-   Radix scales the palette drives. */
+/* Queue bar (a plate of the kit's stone, kit.css) and match-ready window.
+   Colors are palette swatches or the Radix scales the palette drives. */
 .queue-bar {
   position: fixed;
   top: 12px;
@@ -12,14 +12,9 @@
   min-width: min(360px, calc(100vw - 32px));
   max-width: min(520px, calc(100vw - 32px));
   padding: 8px 12px;
-  color: var(--gray-12);
-  background: color-mix(in srgb, var(--pal-night-2) 94%, transparent);
-  border: 1px solid var(--pal-gold-3);
-  border-radius: var(--radius-4);
-  box-shadow: var(--shadow-4);
 }
 .queue-bar.warning {
-  border-color: var(--pal-gold-5);
+  --kit-lamp: var(--pal-gold-4);
 }
 .queue-bar-body {
   flex: 1;
@@ -51,11 +46,13 @@
   font-size: 13px;
   color: var(--pal-gold-5);
 }
+/* A small gold stone, as on the kit's dividers. */
 .queue-pulse {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
+  margin-inline: 3px;
   flex: none;
-  border-radius: 50%;
+  rotate: 45deg;
   background: var(--pal-gold-4);
   animation: queue-pulse 1.6s ease-in-out infinite;
 }
@@ -67,8 +64,8 @@
 
 /* The match-ready window, in the dark stone frame of the other windows
    (obsidian.css), square corners, a textured gold countdown bar in a
-   recessed track, a square per player that fills when they accept, and
-   flat buttons. No circles, no coloured edge stripes. */
+   recessed track, a square per player that fills when they accept, and the
+   kit's buttons. No circles, no coloured edge stripes. */
 .match-ready {
   position: relative;
   width: min(420px, 100%);
@@ -82,9 +79,9 @@
 }
 .match-ready h2 {
   margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
   color: var(--pal-gold-5);
 }
 .match-ready-countdown {
@@ -109,28 +106,14 @@
   border: 1px solid var(--pal-obsidian-7);
   box-shadow: inset 0 1px 3px var(--pal-obsidian-1);
 }
-/* The unit frames' bar recipe: a gradient round the colour, a highlight
-   along the top and sand grain over the fill. */
+/* The kit's painted bar (kit.css). */
 .match-ready-fill {
-  --bar-color: var(--pal-gold-3);
-  position: relative;
   height: 100%;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--bar-color) 85%, var(--pal-night-12)) 0%,
-    var(--bar-color) 45%,
-    color-mix(in srgb, var(--bar-color) 60%, var(--pal-night-1)) 100%
-  );
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pal-night-12) 20%, transparent);
+  background:
+    var(--kit-bar) 0 50% / auto 100%,
+    var(--pal-gold-4);
+  background-blend-mode: multiply;
   transition: width 250ms linear;
-}
-.match-ready-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/assets/textures/ground-sand.png") center / 128px;
-  mix-blend-mode: overlay;
-  pointer-events: none;
 }
 .match-ready-players {
   display: flex;
@@ -161,33 +144,10 @@
   margin-top: 2px;
 }
 .match-ready-actions .rt-Button {
-  height: 40px;
-  border-radius: 2px;
+  height: 44px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  box-shadow: none;
-}
-.match-ready-actions .match-ready-accept {
-  color: var(--pal-obsidian-1);
-  background: linear-gradient(180deg, var(--pal-gold-4), var(--pal-gold-3));
-  border: 1px solid var(--pal-gold-5);
-}
-.match-ready-actions .match-ready-accept:hover {
-  background: linear-gradient(180deg, var(--pal-gold-5), var(--pal-gold-4));
-}
-.match-ready-actions .match-ready-decline {
-  color: var(--gray-11);
-  background: var(--pal-obsidian-4);
-  border: 1px solid var(--pal-obsidian-7);
-}
-.match-ready-actions .match-ready-decline:hover {
-  color: var(--gray-12);
-  background: var(--pal-obsidian-5);
-}
-.match-ready-actions .rt-Button:focus-visible {
-  outline: 1px solid var(--pal-gold-6);
-  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .queue-pulse {
