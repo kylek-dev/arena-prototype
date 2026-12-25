@@ -27,6 +27,7 @@
 }
 /* Dead and growing back: only the time it takes is lit. */
 .overlay-theme .pet-frame.waiting {
+  opacity: 1;
   color: var(--pal-obsidian-10);
 }
 .pet-frame.waiting .pet-order {
@@ -39,6 +40,7 @@
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
 .pet-order {
+  white-space: nowrap;
   color: var(--pal-obsidian-11);
 }
 .pet-frame .health-track {

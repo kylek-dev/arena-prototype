@@ -267,13 +267,19 @@
   align-items: center;
   gap: 10px;
   min-width: 220px;
-  padding: 8px 14px 12px 8px;
-  border: 2px solid var(--pal-night-2);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--pal-night-3) 82%, transparent);
-  box-shadow:
-    inset 0 0 0 1px var(--alert-line),
-    0 2px 10px color-mix(in srgb, var(--pal-night-1) 70%, transparent);
+  padding: 9px 15px 13px 9px;
+}
+/* A plate of the kit's stone, lit in what was lost's colour, with a line of
+   it inside the rim: the one notice that must be seen at once. */
+.control-alert::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px solid var(--alert-line);
+  pointer-events: none;
+}
+.overlay-theme .control-alert {
+  --kit-lamp: var(--alert-line);
 }
 .control-alert[data-lost] {
   --alert-line: var(--pal-arcane-4);
@@ -289,10 +295,9 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 2px solid var(--pal-night-1);
-  border-radius: 3px;
-  background: var(--pal-night-2);
-  box-shadow: inset 0 0 0 1px var(--alert-line);
+  border: 1px solid var(--pal-obsidian-1);
+  background: var(--pal-obsidian-1);
+  box-shadow: 0 0 0 1px var(--pal-obsidian-7);
 }
 .control-alert-icon .spell-icon {
   position: absolute;
@@ -301,7 +306,7 @@
   height: calc(100% - 2px);
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 1px;
+  border-radius: 0;
 }
 .control-alert-icon .spell-symbol {
   font-size: 26px;
@@ -333,11 +338,10 @@
 }
 .control-alert-bar {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 4px;
+  left: 9px;
+  right: 9px;
+  bottom: 5px;
   height: 3px;
-  border-radius: 1px;
   background: linear-gradient(
     90deg,
     var(--alert-line) var(--alert-left, 0%),

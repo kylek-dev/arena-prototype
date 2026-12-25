@@ -113,7 +113,7 @@ export function App() {
     >
       <TooltipProvider disabled={dragging || mode.quick || mode.layout || !!mode.capture}>
         {save && (
-          <p className="save-notice" role="alert">
+          <p className="save-notice kit-plate" role="alert">
             {save} Open Settings → Profiles.
           </p>
         )}
