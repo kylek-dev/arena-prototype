@@ -45,7 +45,8 @@
 //! swings at an enemy in reach, standing and then running round it;
 //! `--go left` (or ahead, back, right, ahead-left, back-right) moves the
 //! caster that way through the cast, facing its enemy, and `--jump` has it
-//! jump just before (ADR 0163);
+//! jump just before (ADR 0163); `--hits` has the enemy strike it a few
+//! times while its spell lasts;
 //! `--infusions` every weapon infusion in turn, held and then swung (ADR
 //! 0180), and `--ground pale|dark` lays pale or dark stone under it. The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
@@ -196,6 +197,7 @@ impl Options {
                 "--female" => options.staging.female = true,
                 "--female-struck" => options.staging.female_struck = true,
                 "--ally" => options.staging.ally = true,
+                "--hits" => options.staging.hits = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),

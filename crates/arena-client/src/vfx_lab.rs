@@ -152,6 +152,9 @@ pub struct Staging {
     /// A spell that may land on a friend or its caster (Red Wellspring)
     /// lands on the ally beside the caster instead of the caster itself.
     pub ally: bool,
+    /// The enemy strikes the player a few times after the cast ([`strikes`]):
+    /// what a defence shows as it is hit (Slagskin).
+    pub hits: bool,
 }
 
 impl Staging {
@@ -196,6 +199,7 @@ impl Default for Staging {
             female: false,
             female_struck: false,
             ally: false,
+            hits: false,
         }
     }
 }
@@ -426,10 +430,27 @@ fn drive(
         practice.selected = Some(staging.cast_by().1);
         practice.cast = Some(blow);
     }
+    if staging.hits {
+        strikes(&mut practice, (before, lab.clock));
+    }
     if !lab.cast_sent && lab.clock >= CAST_AT && !staging.silent() {
         lab.cast_sent = true;
         let entry = lab.current().clone();
         cast(&mut practice, &entry, *staging);
+    }
+}
+
+/// The seconds of a loop the enemy's blows land at with [`Staging::hits`].
+const STRIKES: [f32; 5] = [2.6, 3.6, 4.5, 4.9, 6.4];
+
+/// The enemy's blows due between two moments of the loop: Rift Bolts, drawn
+/// as any hit is, that cost nothing (the loop is no fight).
+fn strikes(practice: &mut Practice, (before, now): (f32, f32)) {
+    let bolt = arena_sim::arena::Source::Spell(SpellId::named("riftcaller_rift_bolt"));
+    for at in STRIKES {
+        if before < at && now >= at {
+            crate::show_hit(practice, 1, 0, 1_800, bolt, false);
+        }
     }
 }
 
