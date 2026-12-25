@@ -31,6 +31,14 @@ afterEach(() => {
   clearTimeout(persistence.timer);
 });
 
+/** Where a plate is moved to, and where a point of the view is, in whole px. */
+const movedTo = (plate: HTMLElement) =>
+  (plate.style as unknown as { translate: string }).translate.split(" ").map(Number.parseFloat);
+const onScreen = (x: number, y: number) => [
+  Math.round(x * window.innerWidth),
+  Math.round(y * window.innerHeight),
+];
+
 it("marks the targeted plate at render rate, independently of focus and HUD delivery", () => {
   const plates = [
     { tag: "Team1" as const, x: 0.3, y: 0.4 },
@@ -94,8 +102,7 @@ it("follows render-rate projections and health independently of ordinary HUD del
     ),
   );
   const bar = screen.getByRole("button", { name: /health 25\/100/ });
-  expect(bar.style.left).toBe("65%");
-  expect(bar.style.top).toBe("20%");
+  expect(movedTo(bar)).toEqual(onScreen(0.65, 0.2));
   expect((bar.firstElementChild as HTMLElement).style.width).toBe("25%");
   expect(engine.get()?.target.health).toBe(75);
   act(() => nameplateScene.set(snapshot({ nameplates: [] })));
@@ -263,7 +270,7 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
   const layer = document.querySelector<HTMLElement>(".nameplates")!;
   const plate = (name: RegExp) => screen.getByRole("button", { name });
   // Overlapping plates overlap when asked to; by default the orbiting light marks the target.
-  expect(plate(/Enemy Bot 2 health/).style.top).toBe("49.9%");
+  expect(movedTo(plate(/Enemy Bot 2 health/))[1]).toBe(onScreen(0, 0.499)[1]);
   expect(layer.dataset.highlight).toBe("orbit");
   fireEvent.change(screen.getByLabelText("Nameplate scale"), { target: { value: "1.3" } });
   expect(layer.style.getPropertyValue("--plate-scale")).toBe("1.3");
@@ -277,9 +284,9 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
   expect(config().nameplateStyle.stacking).toBe("stack");
   // The plate higher on screen moves up out of the lower one's way; the
   // friendly plate far to the side stays.
-  expect(plate(/Enemy Bot health/).style.top).toBe("50%");
-  expect(plate(/Enemy Bot 2 health/).style.top).toMatch(/^calc\(49\.9% - \d+(\.\d+)?px\)$/);
-  expect(plate(/Teammate 1 health/).style.top).toBe("50%");
+  expect(movedTo(plate(/Enemy Bot health/))[1]).toBe(onScreen(0, 0.5)[1]);
+  expect(movedTo(plate(/Enemy Bot 2 health/))[1]).toBeLessThan(onScreen(0, 0.499)[1] - 5);
+  expect(movedTo(plate(/Teammate 1 health/))[1]).toBe(onScreen(0, 0.5)[1]);
   fireEvent.change(screen.getByLabelText("Target highlight"), { target: { value: "glow" } });
   expect(layer.dataset.highlight).toBe("glow");
   fireEvent.click(screen.getByRole("checkbox", { name: "Enlarge the target's nameplate" }));
@@ -335,7 +342,7 @@ it("puts names with titles over heads: on plates, alone without one, and the pla
   // A player's own name is a friendly player's: light blue (2026-12-22).
   const own = container.querySelector(".nameplates > .head-name.player") as HTMLElement;
   expect(own.textContent).toBe(titled.player.name);
-  expect(own.style.left).toBe("45%");
+  expect(movedTo(own)[0]).toBe(onScreen(0.45, 0)[0]);
   // Without enemy plates, the enemy's name stands alone where its plate
   // would be; others' names can be turned off.
   act(() => {

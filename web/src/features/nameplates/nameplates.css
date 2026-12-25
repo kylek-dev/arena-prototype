@@ -13,6 +13,9 @@
 button.nameplate {
   --plate-target-scale: 1;
   position: absolute;
+  /* Moved from here by its own `translate` (`standsAt`). */
+  left: 0;
+  top: 0;
   transform: translate(-50%, -100%)
     scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1) * var(--plate-target-scale)));
   transform-origin: 50% 100%;
@@ -311,6 +314,8 @@ button.nameplate .nameplate-cast {
    lower than the plate's, so it sits close over the head. */
 .nameplates > .head-name {
   position: absolute;
+  left: 0;
+  top: 0;
   text-align: center;
   transform: translate(-50%, calc(-100% + 6px))
     scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1)));
