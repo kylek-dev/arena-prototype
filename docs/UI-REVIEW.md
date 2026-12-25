@@ -1119,3 +1119,9 @@ Automated tests and native lab films only: no browser was run.
 - the texts themselves: short, true, still telling a class apart without the story lines;
 - "Instant, off the global cooldown" as the Cast fact;
 - each class's Passives, now with what they do beside the icon.
+
+2026-12-25: **pilot, pending the user's look.** Slagskin as a burning body ([ADR 0171](decisions/0171-skins-drawn-on-the-body.md) as amended, BROWSER.md scenario 144); where the Sunwarden's entry above describes Slagskin's motes, this replaces it. To look at:
+- at the game's camera, standing and running: burning armour of slag at once, with the fighter and the fight still readable;
+- the hard start against the lower burn after it, for 8 s, and several burning at once;
+- the flare as a blow lands, and the end: dark from the feet, then the crust falls;
+- the hair, which keeps its own colour.
