@@ -41,35 +41,44 @@ fn clouds(p: vec2<f32>) -> f32 {
     return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + noise(p * 4.3 + 19.1) * 0.15;
 }
 
-// Obsidian: nearly black, a cold sky sliding over it as the camera moves,
-// and something slow and violet far behind it. `uv` runs 0 to 1 across the
-// glass and from its foot up.
+// Obsidian: a dark mirror of a town that is only suggested (the sky over a
+// line of roofs, the ground paling towards it), with something slow and
+// violet far behind it. `uv` runs 0 to 1 across the glass and from its foot
+// up.
 fn glass(uv: vec2<f32>, normal: vec3<f32>, to_eye: vec3<f32>) -> vec3<f32> {
     let t = globals.time;
     let lit = glow.state.x;
     // Seen deeper than the surface: shifted against the eye.
     let side = normalize(cross(vec3(0.0, 1.0, 0.0), normal));
     let shift = vec2(dot(to_eye, side), to_eye.y) / max(dot(to_eye, normal), 0.25);
-    let at = vec2(uv.x, uv.y * 2.2);
-    let far = at * 2.4 - shift * 0.55;
+    let at = vec2(uv.x, uv.y * 2.9);
+    let far = at * 2.0 - shift * 0.55;
     let bend = vec2(clouds(far + vec2(0.0, -t * 0.05)), clouds(far + vec2(5.2, t * 0.04)));
-    let mist = clouds(far * 0.9 + bend * 1.9 + vec2(t * 0.02, -t * 0.07));
-    let veil = smoothstep(0.48, 0.82, mist);
-    // Gathered low and along the frame, the middle left dark.
-    let frame = smoothstep(0.18, 0.5, abs(uv.x - 0.5)) * 0.5 + 0.22;
-    let low = 1.0 - smoothstep(0.0, 0.75, uv.y);
+    let mist = clouds(far * 1.1 + bend * 1.7 + vec2(t * 0.02, -t * 0.07));
+    let veil = smoothstep(0.25, 0.85, mist);
+    // Thin threads in the mist.
+    let ridge = 1.0 - abs(2.0 * clouds(far * 2.6 + bend * 2.8 - vec2(0.0, t * 0.05)) - 1.0);
+    let thread = pow(ridge, 9.0) * veil;
+    // Gathered at the foot and along the frame, the middle left dark.
+    let edge = abs(uv.x - 0.5) * 2.0;
+    let frame = pow(edge, 3.0) * (1.0 - smoothstep(0.45, 0.8, uv.y));
+    let low = 1.0 - smoothstep(0.0, 0.6, uv.y);
+    let tint = mix(glow.light.rgb, glow.sky.rgb, 0.7);
     var colour = glow.deep.rgb;
-    colour += glow.light.rgb * veil * (frame + low * 0.35) * (0.55 + 0.9 * lit);
-    // The polished face over it.
+    colour += tint * (veil * 0.09 + thread * 0.22) * (0.3 + frame + low) * (1.0 + 1.2 * lit);
+    colour += glow.light.rgb * frame * (0.08 + 0.2 * lit);
+    // What the polished face shows, a little warped.
     let mirrored = reflect(-to_eye, normal);
-    let wave = (clouds(at * 1.3 + 3.0) - 0.5) * 0.25;
-    let sky = smoothstep(-0.05, 0.75, mirrored.y + wave);
+    let height = mirrored.y + (clouds(at * 1.3 + 3.0) - 0.5) * 0.08;
+    let roofs = 0.04 + 0.2 * noise(normalize(mirrored.xz + vec2(1e-4)) * 6.0);
+    let sky = smoothstep(roofs - 0.012, roofs + 0.012, height) * (0.6 + 0.4 * height);
+    let ground = 0.5 * smoothstep(-0.8, 0.0, height) * (1.0 - smoothstep(-0.01, 0.01, height));
     let facing = max(dot(to_eye, normal), 0.0);
-    let fresnel = 0.05 + 0.55 * pow(1.0 - facing, 4.0);
-    colour += glow.sky.rgb * sky * fresnel;
+    let fresnel = 0.16 + 0.5 * pow(1.0 - facing, 4.0);
+    colour += glow.sky.rgb * max(sky, ground) * fresnel;
     // A long flaw catching light as the view turns.
     let streak = abs(fract(uv.x * 0.8 + uv.y * 0.55 + shift.x * 0.35) - 0.5);
-    colour += glow.sky.rgb * smoothstep(0.035, 0.0, streak) * 0.035;
+    colour += glow.sky.rgb * smoothstep(0.03, 0.0, streak) * 0.03;
     return colour;
 }
 

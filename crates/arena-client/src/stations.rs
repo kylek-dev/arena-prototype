@@ -30,9 +30,12 @@ const HOVER_REACH: f32 = 30.0;
 /// How brightly a near station shows its own colours, and how fast that
 /// comes and goes (1/s).
 const HIGHLIGHT: f32 = 0.55;
+/// How much of its own colours a station always shows, so black stone still
+/// reads in the dusk.
+const REST: f32 = 0.1;
 const HIGHLIGHT_RATE: f32 = 8.0;
 /// The mirror's light, unflickering.
-const MIRROR_LUMENS: f32 = 1_500.0;
+const MIRROR_LUMENS: f32 = 3_000.0;
 
 /// One station of the file, placed.
 #[derive(Clone, Debug)]
@@ -421,7 +424,7 @@ pub(crate) fn dress(
         if let Some(mut own) = materials.get_mut(material) {
             colour = own.base_color_texture.clone();
             own.emissive_texture = colour.clone();
-            own.emissive = LinearRgba::BLACK;
+            own.emissive = LinearRgba::WHITE * REST;
         }
         lit.bodies.push(material.clone());
         if name.ends_with("-embers") {
@@ -463,7 +466,7 @@ fn light(
         lit.level = level;
         for body in &lit.bodies {
             if let Some(mut body) = materials.get_mut(body) {
-                body.emissive = LinearRgba::WHITE * (level * HIGHLIGHT);
+                body.emissive = LinearRgba::WHITE * (REST + level * HIGHLIGHT);
             }
         }
         for glow in &lit.glows {

@@ -240,7 +240,7 @@ MODELS = {
     "soul-forge": {"front": "half", "raw": "forge-2-raw.glb", "fit": ("up", 3.3), "weld": True,
                    "decimate": 60000, "glow": "embers", "pbr": 1024,
                    "colour": 4096, "normal": 2048, "occlusion": 1024,
-                   "fires": [(-0.2, -0.13, -0.2, 0.4), (0.2, 0.31, -0.2, 0.4)],
+                   "fires": [(-0.19, -0.12, -0.2, 0.55), (0.2, 0.3, -0.2, 0.55)],
                    "solids": [[-1.71, 0.0, -0.72, 1.71, 3.3, 0.31], [-1.2, 0.0, -1.39, 1.2, 1.5, 1.04]]},
 }
 NORMAL_SIZE = 1024
@@ -354,6 +354,18 @@ def crisp(obj):
     weigh.keep_sharp = True
     weigh.weight = 80
     bpy.ops.object.modifier_apply(modifier=weigh.name)
+
+
+def open_uvs(obj):
+    """Gives the few faces edge collapse left without area in the texture
+    one pixel of it, so each has a tangent."""
+    layer = obj.data.uv_layers.active.data
+    for face in obj.data.polygons:
+        a, b, c = (layer[i].uv for i in face.loop_indices)
+        if abs((b - a).cross(c - a)) < 1e-9:
+            middle = (a + b + c) / 3
+            for loop, (u, v) in zip(face.loop_indices, ((0, 0), (1, 0), (0, 1))):
+                layer[loop].uv = middle + Vector((u, v)) / 4096
 
 
 def glow_material(obj, suffix):
@@ -1303,6 +1315,7 @@ def build(model_id, spec):
         obj.name = model_id
         GLOWS[spec["glow"]](obj)
         crisp(obj)
+        open_uvs(obj)
     axis, length = spec["fit"]
     lo, hi = bounds(obj)
     size = hi - lo
