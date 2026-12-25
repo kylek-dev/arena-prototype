@@ -4,7 +4,9 @@
 //! Sundering Lance, Rift Bolt and Fold Shut over and over with no
 //! cooldowns, all on the same beat, which no match can reach. That last
 //! fight plays again with the lights, the warps or every effect left
-//! undrawn, so each one's share is the difference.
+//! undrawn, so each one's share is the difference. The looks drawn on the
+//! body are timed on their own, borne by one and by all six; `ARENA_BENCH`
+//! names the scenes to time (`"no effects,six slagskins"`), all without it.
 //!
 //! Frames run one at a time, each waiting for the graphics card to finish,
 //! on a steady 60 Hz clock: a frame's time is the rules and the client's
@@ -15,6 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use arena_sim::arena::{ActiveCastState, Arena, Position};
+use arena_sim::auras::{Aura, Auras};
 use arena_sim::classes::Class;
 use arena_sim::data::CombatData;
 use arena_sim::spells::SpellId;
@@ -67,6 +70,11 @@ struct Scene {
     lights: bool,
     warps: bool,
     sprites: bool,
+    /// How many bear the aura of a look drawn on the body, and whose: laid as
+    /// a rotation starts and borne until just before it ends, so its start,
+    /// its hold and its end are all timed.
+    worn: usize,
+    skin: &'static str,
 }
 
 const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
@@ -77,11 +85,32 @@ const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
         lights: true,
         warps: true,
         sprites: true,
+        worn: 0,
+        skin: "slagskin",
     }
 }
 
-const SCENES: [Scene; 7] = [
+const SCENES: [Scene; 11] = [
     scene("no effects", 0, 0),
+    Scene {
+        worn: 1,
+        ..scene("one slagskin", 0, 0)
+    },
+    Scene {
+        worn: FIGHTERS,
+        ..scene("six slagskins", 0, 0)
+    },
+    Scene {
+        worn: FIGHTERS,
+        sprites: false,
+        ..scene("six skins alone", 0, 0)
+    },
+    Scene {
+        worn: FIGHTERS,
+        skin: "coagulant_skin",
+        sprites: false,
+        ..scene("six coagulant", 0, 0)
+    },
     scene("one lance", 1, 1),
     scene("all six", FIGHTERS, 3),
     Scene {
@@ -208,6 +237,16 @@ impl Bench {
         self.playing
             .map_or(SCENES[0], |playing| SCENES[playing.min(SCENES.len() - 1)])
     }
+}
+
+/// The next scene to time from the place `from` on: every one, or those
+/// `ARENA_BENCH` names, with commas between. Past the last when none is left.
+fn next_scene(from: usize) -> usize {
+    let only = std::env::var("ARENA_BENCH").unwrap_or_default();
+    let named = |scene: &Scene| only.is_empty() || only.split(',').any(|name| name == scene.name);
+    (from..SCENES.len())
+        .find(|&at| named(&SCENES[at]))
+        .unwrap_or(SCENES.len())
 }
 
 /// The rules' ticks a whole rotation lasts.
@@ -413,6 +452,9 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
     }
     let scene = bench.scene();
     let mut at = bench.ticks % rotation();
+    let started = at == 0;
+    // Its ending lasts 1.2 s.
+    let burns = at + arena_sim::TICKS_PER_SECOND as u32 * 5 / 4 < rotation();
     bench.ticks += 1;
     let mut begins = None;
     for key in ROTATION {
@@ -445,6 +487,21 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
         fighter.cooldowns.fill(0);
         fighter.gcd_remaining = 0;
         fighter.ledger = default();
+        if scene.worn > 0 {
+            let aura = Aura {
+                spell: SpellId::named(scene.skin),
+                effect: 0,
+                caster: i,
+                remaining_ticks: 100,
+                amount: 0,
+            };
+            let borne = if burns && i < scene.worn {
+                &[aura][..]
+            } else {
+                &[]
+            };
+            fighter.auras = Auras::from_list(borne).unwrap_or_default();
+        }
         if i < scene.casters
             && let Some(key) = begins
         {
@@ -460,6 +517,11 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
     let tick = practice.arena.tick();
     if !practice.arena.restore_in_place(tick, &fighters, None) {
         error!("the benchmark's round was refused");
+    }
+    if started {
+        for i in 0..scene.worn {
+            crate::spell_vfx::on_applied(&mut practice, i, i, SpellId::named(scene.skin), Some(0));
+        }
     }
 }
 
@@ -524,7 +586,7 @@ fn step(
             );
             report_loading(&timings.get().loading);
             seat(&mut practice, &mut orbit, &map.0);
-            bench.playing = Some(0);
+            bench.playing = Some(next_scene(0));
             bench.ticks = 0;
         } else if bench.began.elapsed() > PATIENCE {
             error!("gave up loading: {dressed} dressed; {}", startup.json());
@@ -551,8 +613,9 @@ fn step(
     if bench.ticks >= (WARM_UP + TIMED) * rotation() {
         seat(&mut practice, &mut orbit, &map.0);
         bench.ticks = 0;
-        bench.playing = Some(playing + 1);
-        if playing + 1 == SCENES.len() {
+        let next = next_scene(playing + 1);
+        bench.playing = Some(next);
+        if next == SCENES.len() {
             report(&bench);
             exit.write(AppExit::Success);
         }
@@ -606,7 +669,8 @@ fn report(bench: &Bench) {
         print!(" {name:>15}");
     }
     println!("  drawn at most");
-    for (scene, samples) in SCENES.iter().zip(&bench.samples) {
+    let timed = SCENES.iter().zip(&bench.samples);
+    for (scene, samples) in timed.filter(|(_, samples)| !samples.is_empty()) {
         print!("{:<21}", scene.name);
         let count = samples.len().max(1);
         for (_, of) in columns {

@@ -556,6 +556,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Preview>()
         .init_resource::<stature::Statures>()
         .init_resource::<spell_vfx::palms::Palms>()
+        .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
@@ -670,6 +671,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             (
                 fire::tag,
                 spell_vfx::palms::find,
+                spell_vfx::flames::find,
                 map_package::list_model_textures,
             ),
         )
@@ -706,6 +708,8 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                     spell_vfx::blades::follow,
                     weapon_glow::follow,
                     spell_vfx::palms::track,
+                    spell_vfx::flames::track,
+                    spell_vfx::flames::follow,
                     spell_vfx::draw,
                 )
                     .chain()
@@ -1955,6 +1959,9 @@ fn show_hit(
         .hit(actor, target, damage, source, critical);
     if actor == 0 {
         practice.feedback = source_feedback(source, false);
+    }
+    if !matches!(source, Source::Periodic(_)) {
+        spell_vfx::on_struck(practice, actor, target, source);
     }
     spell_vfx::on_blow(practice, actor, target, source);
 }

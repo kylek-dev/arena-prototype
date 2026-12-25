@@ -151,6 +151,10 @@ pub(crate) struct FxLook {
     /// is drawn neither landing with it nor while both last.
     #[serde(default)]
     pub covers: Option<String>,
+    /// Tongues of flame off the body of a bearer of its `skin`
+    /// ([`super::flames`]).
+    #[serde(default)]
+    pub flames: Option<FlamesFile>,
 }
 
 /// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).
@@ -1273,7 +1277,10 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .impact
             .as_ref()
             .map_or(0.0, |impact| impact.hit_pause_ms as f32 / 1000.0),
-        skin: look.skin.as_ref().map(|skin| skin.resolve(&colors)),
+        skin: look.skin.as_ref().map(|skin| Skin {
+            flames: look.flames.as_ref().map(|flames| flames.resolve(&colors)),
+            ..skin.resolve(&colors)
+        }),
     }
 }
 
@@ -1715,6 +1722,9 @@ pub(crate) fn check_look(
     if let Some(skin) = &look.skin {
         check_skin(&at, skin, look.aura.is_some(), errors);
     }
+    if let Some(flames) = &look.flames {
+        check_flames(&at, flames, look.skin.is_some(), errors);
+    }
     // Each moment's emitters and, for one that plays once, how long it
     // lasts (ms); a lasting one has no end (and no start to delay from).
     let mut lists: Vec<(&str, &[String], Option<u32>)> = Vec::new();
@@ -2062,6 +2072,24 @@ pub(crate) const REGIONS: [(&str, &str); 13] = [
     ("trunks", "Trunks"),
 ];
 
+/// The region `hair` of a `skin`: whichever hair and beard the kit wears.
+/// Only [`SkinPattern::Slag`] has a look for it.
+pub(crate) const HAIR: u16 = 1 << REGIONS.len();
+/// What the kits' nodes and meshes of hair begin with ...
+const HAIR_NODES: [&str; 2] = ["Hair_", "Beard_"];
+/// ... and those among them that only shade the skin: painted on it with a
+/// see-through texture, so a skin would show their whole sheet.
+const HAIR_SHADING: [&str; 2] = ["_Scalp", "_Stubble"];
+
+/// Whether a kit's node or mesh is hair a `skin` may cover; `None` if it is
+/// no hair at all.
+pub(crate) fn hair_covered(name: &str) -> Option<bool> {
+    HAIR_NODES
+        .iter()
+        .any(|node| name.starts_with(node))
+        .then(|| !HAIR_SHADING.iter().any(|end| name.ends_with(end)))
+}
+
 /// Names that stand for several regions.
 const REGION_GROUPS: [(&str, &[&str]); 4] = [
     ("arms", &["shoulders", "upper_arms", "forearms", "hands"]),
@@ -2088,6 +2116,9 @@ const REGION_GROUPS: [(&str, &[&str]); 4] = [
 
 /// The regions `name` stands for, as bits by [`REGIONS`]' order.
 pub(crate) fn region_bits(name: &str) -> Option<u16> {
+    if name == "hair" {
+        return Some(HAIR);
+    }
     if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
         return Some(1 << i);
     }
@@ -2109,6 +2140,11 @@ pub(crate) enum SkinPattern {
     /// An even film with a faint grain: a tint of the body (`cover` its
     /// strength).
     Plain,
+    /// The skin burnt to black, broken rock over fire that drifts and
+    /// breathes in its cracks (`edge` its colour, `hot` its heart), flaring
+    /// where a blow falls; `from` the feet it turns behind a burning front,
+    /// and it ends cooling from there up before the crust breaks off.
+    Slag,
 }
 
 impl SkinPattern {
@@ -2118,6 +2154,7 @@ impl SkinPattern {
             Self::Crust => 0.0,
             Self::Veins => 1.0,
             Self::Plain => 2.0,
+            Self::Slag => 3.0,
         }
     }
 }
@@ -2174,7 +2211,7 @@ impl SkinFrom {
 #[serde(deny_unknown_fields)]
 pub(crate) struct SkinFile {
     /// The body regions it lies on: [`REGIONS`]' names, or `arms`, `legs`,
-    /// `torso` and `body` (all but the head).
+    /// `torso` and `body` (all but the head); for `slag` also `hair`.
     pub regions: Vec<String>,
     #[serde(default)]
     pub pattern: SkinPattern,
@@ -2186,6 +2223,9 @@ pub(crate) struct SkinFile {
     pub deep: String,
     #[serde(default = "core")]
     pub edge: String,
+    /// The heart of its glow where it is hottest (`slag`).
+    #[serde(default = "white_key")]
+    pub hot: String,
     /// How much of its regions it covers, 0 to 1.
     #[serde(default = "one")]
     pub cover: f32,
@@ -2220,6 +2260,9 @@ pub(crate) struct SkinFile {
 
 fn glow_key() -> String {
     "glow".into()
+}
+fn white_key() -> String {
+    "white".into()
 }
 fn deep_key() -> String {
     "obsidian-1".into()
@@ -2260,6 +2303,7 @@ pub(crate) struct Skin {
     pub color: Vec3,
     pub deep: Vec3,
     pub edge: Vec3,
+    pub hot: Vec3,
     pub cover: f32,
     pub opacity: f32,
     pub scale: f32,
@@ -2271,6 +2315,8 @@ pub(crate) struct Skin {
     /// Seconds.
     pub spread: f32,
     pub fade: f32,
+    /// The flames off the body that wears it, if its look has any.
+    pub flames: Option<Flames>,
 }
 
 impl SkinFile {
@@ -2287,6 +2333,7 @@ impl SkinFile {
             color: hue(&self.color),
             deep: hue(&self.deep),
             edge: hue(&self.edge),
+            hot: hue(&self.hot),
             cover: self.cover,
             opacity: self.opacity,
             scale: self.scale,
@@ -2297,6 +2344,7 @@ impl SkinFile {
             from: self.from,
             spread: self.spread_ms as f32 / 1000.0,
             fade: self.fade_ms as f32 / 1000.0,
+            flames: None,
         }
     }
 }
@@ -2319,6 +2367,7 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
                 .iter()
                 .map(|(id, _)| *id)
                 .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
+                .chain(["hair"])
                 .collect();
             errors.push(format!(
                 "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
@@ -2326,10 +2375,16 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
             ));
         }
     }
+    if skin.pattern != SkinPattern::Slag && skin.regions.iter().any(|name| name == "hair") {
+        errors.push(format!(
+            "{PATH}: `{at}.regions` names `hair`, which only the `slag` pattern is drawn on"
+        ));
+    }
     for (field, key) in [
         ("color", &skin.color),
         ("deep", &skin.deep),
         ("edge", &skin.edge),
+        ("hot", &skin.hot),
     ] {
         if Hue::parse(key).is_none() {
             errors.push(format!(
@@ -2376,5 +2431,94 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
         skin.fade_ms,
         1,
         MAX_EDGE_MS,
+    );
+}
+
+/// `flames`, as written: tongues of flame rooted on the limbs of a body
+/// wearing the look's `skin`, from its burning front on until it ends.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FlamesFile {
+    /// Metres the longest reach, on a body `stature` tall, and how wide.
+    pub length: f32,
+    pub width: f32,
+    /// The fire's colour and its heart's: `core`, `glow`, `accent`, `white`
+    /// or a swatch.
+    #[serde(default = "glow_key")]
+    pub color: String,
+    #[serde(default = "core")]
+    pub hot: String,
+    #[serde(default = "one")]
+    pub brightness: f32,
+    /// How much they hide what is behind them, 0 to 1.
+    #[serde(default)]
+    pub cover: f32,
+    /// How much longer they burn as they catch, and how long until they
+    /// have settled.
+    #[serde(default = "one")]
+    pub surge: f32,
+    #[serde(default)]
+    pub settle_ms: u32,
+}
+
+/// `flames` resolved: colours linear and lit, times in seconds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Flames {
+    pub length: f32,
+    pub width: f32,
+    pub body: Vec3,
+    pub hot: Vec3,
+    pub cover: f32,
+    pub surge: f32,
+    pub settle: f32,
+}
+
+impl FlamesFile {
+    /// Resolved in a look of `colors` (core, glow, accent); checked first.
+    fn resolve(&self, colors: &[Vec3; 3]) -> Flames {
+        let hue = |key: &str| Hue::parse(key).unwrap_or(Hue::Glow).resolve(colors);
+        Flames {
+            length: self.length,
+            width: self.width,
+            body: hue(&self.color) * self.brightness,
+            hot: hue(&self.hot) * self.brightness,
+            cover: self.cover,
+            surge: self.surge,
+            settle: self.settle_ms as f32 / 1000.0,
+        }
+    }
+}
+
+/// Checks a look's `flames`: on a body wearing its `skin`, in colours of the
+/// palette, its numbers in bounds.
+fn check_flames(at: &str, flames: &FlamesFile, skin: bool, errors: &mut Vec<String>) {
+    let at = format!("{at}.flames");
+    if !skin {
+        errors.push(format!(
+            "{PATH}: `{at}` burn on a body wearing the look's `skin`, and the look has none"
+        ));
+    }
+    for (field, key) in [("color", &flames.color), ("hot", &flames.hot)] {
+        if Hue::parse(key).is_none() {
+            errors.push(format!(
+                "{PATH}: `{at}.{field}` `{key}` is neither `core`, `glow`, `accent`, `white` nor a swatch of docs/palette.json"
+            ));
+        }
+    }
+    for (field, value, low, high) in [
+        ("length", flames.length, 0.05, 2.0),
+        ("width", flames.width, 0.02, 1.0),
+        ("brightness", flames.brightness, 0.0, MAX_BRIGHTNESS),
+        ("cover", flames.cover, 0.0, 1.0),
+        ("surge", flames.surge, 1.0, 3.0),
+    ] {
+        range(errors, &format!("{at}.{field}"), value, low, high);
+    }
+    count(
+        errors,
+        &format!("{at}.settle_ms"),
+        flames.settle_ms,
+        0,
+        MAX_MS,
     );
 }

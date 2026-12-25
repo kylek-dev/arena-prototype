@@ -14,9 +14,11 @@
 //! along a line, a pool of point lights ([`light`]) and warps, which bend
 //! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
 //! [`torn`] is a second paint for ribbons and wakes.
+mod tongue;
 mod torn;
 mod wake;
 
+pub(crate) use tongue::{SPINE, Tongue};
 pub(crate) use wake::Edge;
 
 use std::collections::VecDeque;
@@ -460,6 +462,7 @@ pub(crate) struct Fx {
     /// What runs now leaves room for the rest ([`Fx::spare`]).
     sparing: bool,
     wakes: wake::Wakes,
+    tongues: tongue::Tongues,
     /// The brightest lights asked for this frame, at most [`LIGHTS`].
     lights: Vec<Glow>,
     /// Whether this renderer can read back what is behind a warp; without
@@ -482,9 +485,10 @@ impl Fx {
             caps: (sprites, meshes),
             sparing: false,
             wakes: wake::Wakes::default(),
+            tongues: tongue::Tongues::default(),
             lights: Vec::with_capacity(LIGHTS),
             bends: !crate::graphics::webgl2(),
-            order: Vec::with_capacity(particles + sprites + meshes),
+            order: Vec::with_capacity(particles + sprites + meshes + tongue::TONGUES),
         }
     }
 
@@ -587,6 +591,7 @@ impl Fx {
         self.meshes.clear();
         self.lights.clear();
         self.wakes.clear();
+        self.tongues.clear();
     }
 
     /// Ages and moves every particle by `dt`, before this frame's emitters
@@ -604,6 +609,7 @@ impl Fx {
         self.meshes.clear();
         self.lights.clear();
         self.wakes.clear();
+        self.tongues.clear();
         self.particles.retain_mut(|p| {
             p.age += dt;
             if p.age >= p.life {
@@ -968,6 +974,12 @@ impl Fx {
                 (false, false) => None,
             }
         }));
+        // Flames hide what is behind them, among the rest of what does.
+        order.extend(
+            self.tongues
+                .elements()
+                .map(|(n, at)| (at.distance_squared(view.eye), TONGUES + n)),
+        );
         order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
         for &(_, id) in &order {
             self.element(registry, shapes, view, now, id, out);
@@ -1034,6 +1046,10 @@ impl Fx {
         id: u32,
         out: &mut FxGeometry,
     ) {
+        if id >= TONGUES {
+            self.tongues.draw(id - TONGUES, view, out);
+            return;
+        }
         let first = out.params.len();
         let emitter = |index: u16| &registry.emitters()[usize::from(index)];
         if id >= WAKES {
@@ -1074,6 +1090,7 @@ impl Fx {
 const SPRITES: u32 = 1 << 20;
 const MESHES: u32 = 1 << 21;
 const WAKES: u32 = 1 << 22;
+const TONGUES: u32 = 1 << 23;
 /// Added to the squared distance of what lies on the floor, so it sorts
 /// behind all that stands on it; twice for what covers the floor, so light
 /// on the floor falls over it.

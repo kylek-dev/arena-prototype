@@ -42,7 +42,8 @@ use bevy::{
 };
 
 use super::{
-    fx_data::{REGIONS, Skin},
+    flames::Burning,
+    fx_data::{Flames, HAIR, REGIONS, Skin, SkinPattern, hair_covered},
     registry::Registry,
 };
 use crate::{FighterVisual, Practice};
@@ -62,27 +63,46 @@ pub(crate) struct SkinUniform {
     shape: Vec4,
     moves: Vec4,
     origin: Vec4,
+    hot: Vec4,
 }
 
 impl SkinUniform {
-    pub(crate) fn of(skin: &Skin) -> Self {
+    /// `skin` on the body, or on its `hair`.
+    pub(crate) fn of(skin: &Skin, hair: bool) -> Self {
         let (point, reach) = skin.from.point();
         Self {
             color: skin.color.extend(skin.opacity),
             deep: skin.deep.extend(skin.gloss),
             edge: skin.edge.extend(skin.glow),
             shape: Vec4::new(skin.cover, skin.scale, skin.lift, skin.pattern.id()),
-            moves: Vec4::new(skin.pulse[0], skin.pulse[1], 0.0, 0.0),
+            moves: Vec4::new(skin.pulse[0], skin.pulse[1], f32::from(hair), 0.0),
             origin: Vec3::from(point).extend(reach),
+            hot: skin.hot.extend(0.0),
         }
     }
 }
 
-/// One look's skin, shared by every body wearing it.
+/// One look's skin, shared by every body wearing it; another for its hair.
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
+#[bind_group_data(SkinKey)]
 pub(crate) struct SkinMaterial {
     #[uniform(0)]
     look: SkinUniform,
+}
+
+/// What a skin's pipeline differs by: hair is drawn from both sides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(C)]
+pub(crate) struct SkinKey {
+    hair: bool,
+}
+
+impl From<&SkinMaterial> for SkinKey {
+    fn from(material: &SkinMaterial) -> Self {
+        Self {
+            hair: material.look.moves.z > 0.5,
+        }
+    }
 }
 
 const SHADER: &str = "embedded://arena_client/spell_vfx/skin.wesl";
@@ -113,10 +133,11 @@ impl Material for SkinMaterial {
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _layout: &MeshVertexBufferLayoutRef,
-        _key: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        // Only its near side: the body hides the far one anyway.
-        descriptor.primitive.cull_mode = Some(Face::Back);
+        // Only its near side: the body hides the far one anyway. The
+        // sheets of a kit's hair show either.
+        descriptor.primitive.cull_mode = (!key.bind_group_data.hair).then_some(Face::Back);
         Ok(())
     }
 }
@@ -137,7 +158,16 @@ pub(crate) struct Worn {
     age: f32,
     ending: Option<f32>,
     twins: Vec<(Entity, Entity)>,
+    /// The last blow its bearer took: which way it came from, as a sixteenth
+    /// of a turn round the body from its front to its left, and how much of
+    /// it still glows, 0 to 1 (above it while its projectile flies).
+    blow: (u8, f32),
+    /// Its look's flames off this body ([`super::flames`]).
+    pub(super) burning: Burning,
 }
+
+/// Seconds a blow takes to fade from a skin that flares.
+const FLARE: f32 = 0.65;
 
 impl Worn {
     pub(super) fn on(&self, actor: usize) -> bool {
@@ -147,8 +177,14 @@ impl Worn {
     /// How far it has come over the body and how far it has crumbled,
     /// 0 to 1.
     fn state(&self) -> (f32, f32) {
-        let come = if self.skin.spread > 0.0 {
-            (self.age / self.skin.spread).min(1.0)
+        // Slag still cools behind its front once that has passed: it counts
+        // on, twice as long (`slag` in `skin.wesl`).
+        let over = match self.skin.pattern {
+            SkinPattern::Slag => 2.0 * self.skin.spread,
+            _ => self.skin.spread,
+        };
+        let come = if over > 0.0 {
+            (self.age / over).min(1.0)
         } else {
             1.0
         };
@@ -158,19 +194,81 @@ impl Worn {
         (come, gone)
     }
 
-    /// Its mesh tag: how far it has come and crumbled, a byte each, and
-    /// a byte of its seed.
+    pub(super) fn actor(&self) -> usize {
+        self.actor
+    }
+
+    pub(super) fn flames(&self) -> Option<Flames> {
+        self.skin.flames
+    }
+
+    /// Seconds it has been on, how long it takes to cover the body, and how
+    /// long it has been ending.
+    pub(super) fn ages(&self) -> (f32, f32, Option<f32>) {
+        (self.age, self.skin.spread, self.ending)
+    }
+
+    pub(super) fn seed(&self) -> u32 {
+        self.seed
+    }
+
+    /// How much of the last blow still glows, 0 to 1.
+    pub(super) fn flare(&self) -> f32 {
+        if self.blow.1 > 1.0 { 0.0 } else { self.blow.1 }
+    }
+
+    /// Its mesh tag: how far it has come and crumbled, a byte each, a byte
+    /// of its seed, and the last blow's way and glow, four bits each.
     fn tag(&self) -> u32 {
         let (come, gone) = self.state();
         let byte = |x: f32| (x * 255.0).round() as u32;
-        byte(come) | (byte(gone) << 8) | ((self.seed & 255) << 16)
+        let blow = u32::from(self.blow.0 & 15) | (((self.flare() * 15.0).round() as u32) << 4);
+        byte(come) | (byte(gone) << 8) | ((self.seed & 255) << 16) | (blow << 24)
+    }
+}
+
+/// Flares the slag on `target` where a blow from `actor` fell: on the side
+/// it came from, or its front when the viewer is not shown who struck
+/// (nothing drawn may say where a hidden one stands, ADR 0112).
+///
+/// The rules' blow has landed; its projectile is still to fly there, so the
+/// flare waits as long (`flies`: that look's speed, m/s, and longest flight, s).
+pub(crate) fn struck(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    flies: Option<(f32, f32)>,
+) {
+    let burns = |worn: &Worn| {
+        worn.actor == target && worn.ending.is_none() && worn.skin.pattern == SkinPattern::Slag
+    };
+    if actor == target || !practice.vfx.skins.iter().any(burns) {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let (way, wait) = match (fighters.get(actor), fighters.get(target)) {
+        (Some(from), Some(on)) if practice.shows(actor) => {
+            let toward = crate::world(from.position) - crate::world(on.position);
+            let facing = crate::drawn_facing(practice, target);
+            let wait = flies.map_or(0.0, |(speed, most)| (toward.length() / speed).min(most));
+            // Turned into its own frame, whose front is -Z.
+            let own = Quat::from_rotation_y(-facing) * toward;
+            // In the rest pose the front is +Z and its left +X.
+            ((-own.x).atan2(-own.z), wait)
+        }
+        _ => (0.0, 0.0),
+    };
+    let sixteenth = (way / std::f32::consts::TAU * 16.0).round() as i32;
+    for worn in practice.vfx.skins.iter_mut().filter(|worn| burns(worn)) {
+        worn.blow = (sixteenth.rem_euclid(16) as u8, 1.0 + wait / FLARE);
     }
 }
 
 /// The worn skins' materials, by look.
 #[derive(Resource, Default)]
 pub(crate) struct Skins {
-    materials: HashMap<String, (SkinUniform, Handle<SkinMaterial>)>,
+    /// Those on hair beside those on the body.
+    materials: HashMap<(String, bool), (SkinUniform, Handle<SkinMaterial>)>,
 }
 
 /// A twin drawn behind a loading screen for its pipeline alone.
@@ -188,6 +286,7 @@ struct Kind {
     layout: Result<Vec<(MeshVertexAttributeId, VertexFormat)>, AssetId<Mesh>>,
     skinned: bool,
     morphed: bool,
+    hair: bool,
 }
 
 /// The kinds of mesh warmed already, and the twins warming more.
@@ -255,12 +354,16 @@ pub(crate) fn borne(
 }
 
 /// Which of [`REGIONS`] `part` lies in, as a bit: by its own name or a
-/// near ancestor's (a kit's region node, or one of its primitives).
+/// near ancestor's (a kit's region node, or one of its primitives); hair is
+/// [`HAIR`].
 fn region_of(part: Entity, names: &Query<&Name>, parents: &Query<&ChildOf>) -> Option<u16> {
     let mut at = part;
     for _ in 0..REGION_DEPTH {
         if let Ok(name) = names.get(at) {
             let name = name.as_str();
+            if let Some(covered) = hair_covered(name) {
+                return covered.then_some(HAIR);
+            }
             let found = REGIONS.iter().position(|(_, node)| {
                 name == *node
                     || name
@@ -351,7 +454,7 @@ pub(crate) fn warm(
     let Some(any) = any else {
         return;
     };
-    let mut material: Option<Handle<SkinMaterial>> = None;
+    let mut material: [Option<Handle<SkinMaterial>>; 2] = [None, None];
     for part in bodies
         .iter()
         .flat_map(|body| children.iter_descendants(body))
@@ -359,9 +462,11 @@ pub(crate) fn warm(
         let Ok((of, seen)) = parts.get(part) else {
             continue;
         };
-        if !seen.get() || region_of(part, &names, &parents).is_none_or(|bit| regions & bit == 0) {
+        let region = region_of(part, &names, &parents).filter(|bit| regions & bit != 0);
+        let Some(region) = region.filter(|_| seen.get()) else {
             continue;
-        }
+        };
+        let hair = region == HAIR;
         let Some(mesh) = meshes.get(of.0.id()) else {
             continue;
         };
@@ -374,13 +479,14 @@ pub(crate) fn warm(
             },
             skinned: of.1.is_some(),
             morphed: of.3.is_some(),
+            hair,
         };
         if warmth.done.contains(&kind) || warmth.twins.iter().any(|(other, _)| *other == kind) {
             continue;
         }
-        let material = material.get_or_insert_with(|| {
+        let material = material[usize::from(hair)].get_or_insert_with(|| {
             made.add(SkinMaterial {
-                look: SkinUniform::of(&any),
+                look: SkinUniform::of(&any, hair),
             })
         });
         let twin = twin(&mut commands, part, of, (material.clone(), CLEAR));
@@ -408,6 +514,7 @@ pub(crate) fn wear(
     visuals: Query<(Entity, &FighterVisual)>,
     children: Query<&Children>,
     parts: Query<Part, (With<MeshMaterial3d<StandardMaterial>>, Without<SkinTwin>)>,
+    seen: Query<&InheritedVisibility>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
     mut twins: Query<
@@ -435,6 +542,7 @@ pub(crate) fn wear(
     // Age what is worn; what is no longer borne crumbles, and goes once it
     // has (at once from a unit no longer shown).
     all.retain_mut(|worn| {
+        worn.blow.1 = (worn.blow.1 - dt / FLARE).max(0.0);
         let still = wanted
             .get(worn.actor)
             .is_some_and(|list| list.iter().any(|(id, ..)| *id == worn.look));
@@ -472,6 +580,8 @@ pub(crate) fn wear(
                     age: 0.0,
                     ending: None,
                     twins: Vec::new(),
+                    blow: (0, 0.0),
+                    burning: Burning::default(),
                 });
             }
         }
@@ -486,17 +596,20 @@ pub(crate) fn wear(
         .map(|(root, visual)| (visual.0, root))
         .collect();
     for worn in &mut all {
-        let uniform = SkinUniform::of(&worn.skin);
-        let material = match skins.materials.get(&worn.look) {
-            Some((was, handle)) if *was == uniform => handle.clone(),
-            _ => {
-                let handle = made.add(SkinMaterial { look: uniform });
-                skins
-                    .materials
-                    .insert(worn.look.clone(), (uniform, handle.clone()));
-                handle
+        let mut material = |hair: bool| {
+            let uniform = SkinUniform::of(&worn.skin, hair);
+            let look = (worn.look.clone(), hair);
+            match skins.materials.get(&look) {
+                Some((was, handle)) if *was == uniform => handle.clone(),
+                _ => {
+                    let handle = made.add(SkinMaterial { look: uniform });
+                    skins.materials.insert(look, (uniform, handle.clone()));
+                    handle
+                }
             }
         };
+        let on_body = material(false);
+        let on_hair = (worn.skin.regions & HAIR != 0).then(|| material(true));
         let tag = worn.tag();
         // A twin whose mesh went (a kit swapped) went with it.
         worn.twins.retain(|(_, twin)| twins.contains(*twin));
@@ -507,9 +620,10 @@ pub(crate) fn wear(
             let Ok(of) = parts.get(part) else {
                 continue;
             };
-            if region_of(part, &names, &parents).is_none_or(|bit| (worn.skin.regions & bit) == 0) {
+            let region = region_of(part, &names, &parents);
+            let Some(region) = region.filter(|bit| worn.skin.regions & bit != 0) else {
                 continue;
-            }
+            };
             if let Some(&(_, twin)) = worn.twins.iter().find(|(covered, _)| *covered == part) {
                 if let Ok((_, mut worn_tag, mut shape)) = twins.get_mut(twin) {
                     worn_tag.set_if_neq(MeshTag::new(tag));
@@ -523,7 +637,17 @@ pub(crate) fn wear(
             if worn.ending.is_some() {
                 continue;
             }
-            let twin = twin(&mut commands, part, of, (material.clone(), tag));
+            let material = match &on_hair {
+                Some(on_hair) if region == HAIR => {
+                    // The kit holds every style, all but one hidden.
+                    if !seen.get(part).is_ok_and(|seen| seen.get()) {
+                        continue;
+                    }
+                    on_hair.clone()
+                }
+                _ => on_body.clone(),
+            };
+            let twin = twin(&mut commands, part, of, (material, tag));
             commands.entity(twin).insert(SkinTwin);
             worn.twins.push((part, twin));
         }
@@ -569,6 +693,69 @@ mod tests {
             .init_resource::<Assets<SkinMaterial>>()
             .add_systems(Update, wear);
         app
+    }
+
+    /// A Sunwarden burning in Slagskin at `actor`, its skin on.
+    fn burning(practice: &mut Practice, actor: usize) {
+        practice.vfx.skins = borne_of(practice, actor);
+    }
+
+    fn borne_of(practice: &mut Practice, actor: usize) -> Vec<Worn> {
+        bear(practice, actor, &["slagskin"]);
+        borne(practice, Registry::embedded(), actor)
+            .into_iter()
+            .map(|(look, skin, seed)| Worn {
+                actor,
+                look,
+                skin,
+                seed,
+                age: 1.0,
+                ending: None,
+                twins: Vec::new(),
+                blow: (0, 0.0),
+                burning: Burning::default(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_blow_flares_the_slag_on_the_side_it_came_from() {
+        let mut practice = round();
+        burning(&mut practice, 0);
+        assert_eq!(practice.vfx.skins.len(), 1);
+        // Faced from the front, then from behind.
+        let at = |practice: &Practice, actor: usize| {
+            crate::world(practice.arena.fighters()[actor].position)
+        };
+        let toward = at(&practice, 1) - at(&practice, 0);
+        for (turned, sixteenth) in [(0.0, 0), (std::f32::consts::PI, 8)] {
+            practice.facings[0] = (-toward.x).atan2(-toward.z) + turned;
+            struck(&mut practice, 1, 0, None);
+            assert_eq!(practice.vfx.skins[0].blow, (sixteenth, 1.0));
+        }
+        // Its left is a quarter on: the rest pose's +X.
+        practice.facings[0] = (-toward.x).atan2(-toward.z) - std::f32::consts::FRAC_PI_2;
+        struck(&mut practice, 1, 0, None);
+        assert_eq!(practice.vfx.skins[0].blow.0, 4);
+        // The tag carries it, whole, in its top byte.
+        assert_eq!(practice.vfx.skins[0].tag() >> 24, 4 | (15 << 4));
+    }
+
+    #[test]
+    fn a_blow_waits_for_its_projectile_and_one_on_oneself_or_no_slag_flares_nothing() {
+        let mut practice = round();
+        burning(&mut practice, 0);
+        struck(&mut practice, 1, 0, Some((20.0, 0.3)));
+        let worn = &practice.vfx.skins[0];
+        assert!(worn.blow.1 > 1.0 && worn.flare() == 0.0, "{:?}", worn.blow);
+        practice.vfx.skins[0].blow = (0, 0.0);
+        struck(&mut practice, 0, 0, None);
+        assert_eq!(practice.vfx.skins[0].blow.1, 0.0);
+        bear(&mut practice, 0, &["coagulant_skin"]);
+        practice.vfx.skins = borne_of(&mut practice, 1);
+        practice.vfx.skins[0].skin.pattern = SkinPattern::Crust;
+        struck(&mut practice, 0, 1, None);
+        assert_eq!(practice.vfx.skins[0].blow.1, 0.0);
     }
 
     /// An app whose loading screen is up, warming skins.
@@ -769,6 +956,43 @@ mod tests {
     }
 
     #[test]
+    fn slag_burns_the_hair_that_shows_but_not_what_shades_the_scalp() {
+        for (name, covered) in [
+            ("Hair_Waves", Some(true)),
+            ("Hair_Dreads.Hair_Dreads_Band", Some(true)),
+            ("Beard_Full.Beard_Full", Some(true)),
+            ("Hair_Waves.Hair_Waves_Scalp", Some(false)),
+            ("Hair_Braid.Hair_Scalp", Some(false)),
+            ("Beard_Stubble", Some(false)),
+            ("Brows_Bold", None),
+            ("Body_Head", None),
+        ] {
+            assert_eq!(hair_covered(name), covered, "{name}");
+        }
+        let mut practice = round();
+        bear(&mut practice, 0, &["slagskin"]);
+        let mut app = app(practice);
+        app.init_resource::<Assets<StandardMaterial>>();
+        let parts = body(&mut app, 0);
+        let hair = parts["Hair_SweptBack"];
+        shape(&mut app, hair, &Handle::default(), false);
+        app.update();
+        assert!(twin_of(&mut app, parts["Body_Head"]).is_some());
+        assert!(twin_of(&mut app, hair).is_none(), "a style not worn");
+        shape(&mut app, hair, &Handle::default(), true);
+        app.update();
+        let twin = twin_of(&mut app, hair).expect("on the hair worn");
+        let of = |app: &App, twin: Entity| {
+            app.world()
+                .get::<MeshMaterial3d<SkinMaterial>>(twin)
+                .unwrap()
+                .id()
+        };
+        let head = twin_of(&mut app, parts["Body_Head"]).unwrap();
+        assert_ne!(of(&app, twin), of(&app, head), "hair has its own");
+    }
+
+    #[test]
     fn two_skins_lie_together_and_a_hidden_bearer_loses_them_at_once() {
         let mut practice = round();
         bear(&mut practice, 0, &["ichor_carapace", "coagulant_skin"]);
@@ -873,7 +1097,6 @@ mod tests {
         let bare = add(Mesh::from(Cuboid::default()).with_removed_attribute(Mesh::ATTRIBUTE_UV_0));
         shape(&mut app, parts["Body_Chest"], &plain, true);
         shape(&mut app, parts["Body_UpperArms"], &alike, true);
-        shape(&mut app, parts["Body_Head"], &bare, true);
         shape(&mut app, parts["Body_Shins"], &bare, false);
         shape(&mut app, parts["Hair_SweptBack"], &bare, true);
         shape(&mut app, twin_body["Body_Chest"], &plain, true);
@@ -888,16 +1111,18 @@ mod tests {
         };
         app.update();
         app.update();
-        // One for the two meshes laid out alike; none for the face, the
-        // hair (no skin covers them) or what is not in view.
-        let [(_, tag)] = warming(&mut app)[..] else {
-            panic!("one twin: {:?}", warming(&mut app));
-        };
-        assert_eq!((tag >> 8) & 255, 255, "crumbled away: nothing shows");
+        // One for the two meshes laid out alike and one for the hair, drawn
+        // from both sides; none for what is not in view.
+        let twins = warming(&mut app);
+        assert_eq!(twins.len(), 2, "{twins:?}");
+        assert!(twins.iter().any(|(on, _)| *on == parts["Hair_SweptBack"]));
+        for (_, tag) in twins {
+            assert_eq!((tag >> 8) & 255, 255, "crumbled away: nothing shows");
+        }
         // Another kind comes into view.
         shape(&mut app, parts["Body_Shins"], &bare, true);
         app.update();
-        assert_eq!(warming(&mut app).len(), 2);
+        assert_eq!(warming(&mut app).len(), 3);
         // The screen lifts: they go, and are never needed again.
         app.world_mut()
             .resource_mut::<crate::startup::State>()

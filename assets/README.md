@@ -249,9 +249,9 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, forty-four 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, forty-five 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `5f94e2c85eb8b01f56dae3cfaddb77d6d3228ae83d22bd38af9199307a968677`): made by
+  `dd25918c2ffd545866bd105a8830219e6678db339181e1f3c54078d420235dc4`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -261,7 +261,9 @@ downloaded or third-party assets.
   with `--only rough-glass torn-rim broken-pane`, which keeps every other
   layer's pixels as they are and needs neither masters nor simulations. `ink`,
   `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
-  added the same way. Five layers no look names any more (`flare`, `energy`,
+  added the same way, and so was `coal-ring` (2026-12-25, the Sunwarden's
+  Slagskin: broken coals raked into a ring; drawn again coarser and hotter the
+  same day, to show from the game's camera). Five layers no look names any more (`flare`, `energy`,
   `circle`, `burst`, `torn-rim`) were taken out the same day, the
   others' pixels copied as they were. Thirteen since 2026-12-25, for what a
   Nightblade's abilities do (`rubble`, `stones`, `crater`, `wound`, `pour`,
@@ -305,7 +307,7 @@ downloaded or third-party assets.
   user supplied, kept outside the repository and used only to judge the way
   light is drawn (fine streaks, solid silhouettes); nothing was copied or
   traced from them.
-- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy,
+- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy, pyoxipng,
   opencv and pillow; heavy steps under `scripts/with-lock.sh`):
   `$PY scripts/vfx/make_flipbooks.py --sim fire-burst fire-lick smoke dust-roll`,
   `$PY scripts/vfx/layer_fluids.py`,

@@ -3,6 +3,7 @@
 
     python scripts/vfx/layer_fluids.py
     uv run --no-project --python 3.12 --with pillow==11.3.0 --with numpy==2.3.3 \
+        --with pyoxipng==9.1.1 \
         python scripts/vfx/make_effect_textures.py [--out assets/vfx/effects.png]
 
 Writes one PNG: LAYER_SIZE-pixel square layers stacked top to bottom, in the
@@ -26,7 +27,8 @@ that must look broken.
 `ink` (rooted at the bottom, dragged upward), `ribbon-ink` (tiles along U)
 and `blade-cut` (a stroke from left to right, its edge on the outside) are
 the Nightblade's: dark that is lit only along its torn edge, to be painted
-(`blend = "alpha"`), and the cut of a small blade.
+(`blend = "alpha"`), and the cut of a small blade. `coal-ring` lies on the floor round a body: a bed
+of coals raked into a loose whirl, black lumps with fire in the gaps.
 
 A layer no look names any more is taken out: every one is downloaded and
 held in video memory. The
@@ -48,6 +50,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import oxipng
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -64,6 +67,7 @@ LAYERS = [
     # Stone, steel and torn matter (render_told.py).
     "rubble", "stones", "crater", "wound", "pour", "gobs", "cleft", "scar",
     "verdict", "word", "crossed", "reel", "drag",
+    "coal-ring",
 ]
 # Layers that repeat both ways and fill their square.
 TILING = ("noise", "glass", "rough-glass", "broken-pane")
@@ -994,6 +998,66 @@ def told(name: str) -> np.ndarray:
     return out
 
 
+def make_coal_ring() -> np.ndarray:
+    # Coals raked round a body: lumps of every size crowded along two torn,
+    # uneven arms that wind inward, stray ones between and outside, fire in
+    # the gaps and drawn out along the whirl. Never an even ring. Coarse and
+    # hot, over a bed of dark ash: from the game's camera it is some sixty
+    # pixels across, where small coals blur into brown.
+    x, y = grid()
+    r, way = np.hypot(x, y), np.arctan2(y, x)
+    rng = np.random.default_rng(951)
+    wind = way + 1.9 * np.log(np.maximum(r, 0.05))
+    around = (wind / (2 * np.pi)) % 1.0
+    # How thick the bed lies: a function of the way round and of the radius.
+    def bed(radius, turned):
+        arm = 0.55 + 0.33 * np.cos(2 * turned + 0.4) + 0.24 * np.cos(3 * turned + 2.1) + 0.14 * np.cos(7 * turned)
+        mid = 0.60 + 0.07 * np.cos(turned + 1.0) + 0.04 * np.cos(5 * turned)
+        return np.exp(-(((radius - mid) / 0.17) ** 2)) * np.clip(arm, 0.05, 1)
+
+    lumps, heat, depth = (np.zeros((N, N)) for _ in range(3))
+    placed = []
+    for _ in range(9000):
+        radius, angle = rng.uniform(0.2, 0.9), rng.uniform(-np.pi, np.pi)
+        thick = bed(radius, angle + 1.9 * np.log(radius))
+        if rng.uniform() > thick**1.3 + 0.012:
+            continue
+        size = 0.017 + 0.088 * rng.uniform() ** 1.9 * (0.3 + thick)
+        px, py = radius * np.cos(angle), radius * np.sin(angle)
+        if any((px - a) ** 2 + (py - b) ** 2 < (0.86 * (size + c)) ** 2 for a, b, c in placed):
+            continue
+        placed.append((px, py, size))
+        x0, x1 = (int((px + d * size * 1.8 + 1) * N / 2) for d in (-1, 1))
+        y0, y1 = (int((py + d * size * 1.8 + 1) * N / 2) for d in (-1, 1))
+        box = (slice(max(y0, 0), y1 + 2), slice(max(x0, 0), x1 + 2))
+        turn = angle + 1.2 + rng.uniform(-0.5, 0.5)
+        u = ((x[box] - px) * np.cos(turn) + (y[box] - py) * np.sin(turn)) / size
+        v = (-(x[box] - px) * np.sin(turn) + (y[box] - py) * np.cos(turn)) / (size * rng.uniform(0.6, 0.95))
+        # Facets: a lump is the inside of a few straight cuts.
+        cuts = rng.uniform(0, 2 * np.pi, 6)
+        off = max(1e-3, 1.0) * rng.uniform(0.72, 1.05, 6)
+        inside = np.min([o - (u * np.cos(c) + v * np.sin(c)) for c, o in zip(cuts, off)], axis=0)
+        inside = np.minimum(inside, 1.15 - np.hypot(u, v))
+        piece = smoothstep(0.0, 0.10, inside)
+        burning = rng.uniform() ** 0.9 * (0.3 + 1.1 * thick)
+        rim = np.exp(-((inside / 0.24) ** 2)) * (0.4 + 0.7 * burning) + burning**2 * smoothstep(0.1, 0.6, inside) * 0.5
+        lumps[box] = np.maximum(lumps[box], piece)
+        heat[box] = np.where(piece > 0.3, rim * piece, heat[box])
+        depth[box] = np.maximum(depth[box], piece * (0.35 + 0.6 * burning))
+    thick = bed(r, wind)
+    # Fire along the whirl, licking and torn, brightest under the thick bed.
+    torn = r + 0.035 * field(954, 70, 70, 1.7) + 0.016 * field(955, 24, 24, 1.5)
+    curl = around * N + 34 * field(956, 90, 90, 1.7)
+    fine = sample(field(952, 90, 13, 1.35), curl, torn * N * 0.95)
+    wide = sample(field(953, 70, 46, 1.6), curl, torn * N * 0.95)
+    fire = smoothstep(0.1, 1.2, 0.5 * fine + 0.7 * wide + 1.7 * thick - 0.45) * smoothstep(0.08, 0.45, thick)
+    glow = fire * (1 - lumps)
+    ash = np.clip(thick * 1.5 + 0.3 * wide * thick, 0, 1) * 0.85
+    heat = np.clip(np.maximum(heat, glow * (0.35 + 0.65 * thick)), 0, 1)
+    alpha = np.clip(np.maximum(np.maximum(lumps, glow * 0.95), ash), 0, 1) * EDGE
+    return layer(heat, ranks(depth * 0.7 + thick * 0.5 + 0.4 * glow, alpha), alpha)
+
+
 MAKERS = {
     "noise": make_noise,
     "glow": make_glow,
@@ -1026,17 +1090,18 @@ MAKERS = {
     "ink": make_ink,
     "ribbon-ink": make_ribbon_ink,
     "blade-cut": make_blade_cut,
+    "coal-ring": make_coal_ring,
 }
 
-# How the review sheet draws the layers that are not fire.
 MAKERS |= {name: (lambda name=name: told(name)) for name in TOLD}
 
+# How the review sheet draws the layers that are not fire.
 LOOKS = {"smoke": "smoke", "ribbon-energy": "energy", "rift-cut": "energy", "seam-line": "energy",
          "shockwave": "energy", "crack": "energy", "wisp": "energy", "shard": "energy",
          "scorch-line": "scorch", "scorch-round": "scorch", "fleck": "scorch",
          "rough-glass": "energy", "broken-pane": "energy",
          "ink": "scorch", "ribbon-ink": "scorch", "blade-cut": "energy",
-         **dict.fromkeys(TOLD, "glass")}
+         "coal-ring": "scorch", **dict.fromkeys(TOLD, "glass")}
 
 
 def from_painting(path: Path) -> np.ndarray:
@@ -1117,6 +1182,8 @@ def main() -> None:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(stacked).save(out, optimize=True)
+    # Packed again without touching a pixel: some 11% less to download.
+    oxipng.optimize(out, level=6, optimize_alpha=False)
     print(f"{out}: {len(LAYERS)} layers of {N} px, {out.stat().st_size:,} bytes")
     review([data / 255.0 for data in layers], Path(args.review))
 

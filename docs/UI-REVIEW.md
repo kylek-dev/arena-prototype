@@ -1154,7 +1154,7 @@ To look at:
 2026-12-25: **pending the user's look.** The HUD draws only what changed ([ADR 0204](decisions/0204-hud-updates.md), BROWSER.md scenario 146). Nothing should look different. To look at:
 - the sparks' flicker, now ten steps a second;
 - nameplates while the camera turns slowly: on whole pixels, steady rather than swimming.
-2026-12-25: **built, pending the user's look.** Every Nightblade ability that drew a swipe now shows what it does ([how each is meant to read](classes/nightblade.md#how-it-looks); BROWSER.md item 144). Two fresh agents (not people) were shown unlabelled film stills; the second named the effect of eleven of twelve, some with low confidence. To look at, from the game's camera:
+2026-12-25: **built, pending the user's look.** Every Nightblade ability that drew a swipe now shows what it does ([how each is meant to read](classes/nightblade.md#how-it-looks); BROWSER.md item 148). Two fresh agents (not people) were shown unlabelled film stills; the second named the effect of eleven of twelve, some with low confidence. To look at, from the game's camera:
 - **Gloomscar**: not read as less healing by either (a curse, a strap). Is a quiet seam enough, or should it say more?
 - **Moonrun**: speed was the best guess, being snared the second; does it read right while running?
 - **Dusk Verdict**: heavy enough, or a tombstone?
@@ -1165,3 +1165,10 @@ To look at:
 - **Swings** (daggers, greatsword, the hammer that has no model): a faint short trace behind the blade, in the colours the weapon names (`[weapons.*]` in visuals.toml), its infusion's when it has one, plain steel otherwise. Too faint on the greatsword?
 - **Hiltfall**: a knock, the floor breaks, and stone hangs still round the head for the whole stun, then drops. Does it say "stunned"?
 - **Hollow Rend**: something dark torn out toward the caster, then a hole in the chest that empties until it ends. Gloomscar's scar is not drawn beside it; it shows if the wound is dispelled first.
+
+2026-12-25: **pilot, pending the user's look.** Slagskin as a burning body ([ADR 0171](decisions/0171-skins-drawn-on-the-body.md) as amended, BROWSER.md scenario 149); where the Sunwarden's entry above describes Slagskin's motes, this replaces it. To look at:
+- at the game's camera, standing and running: burning armour of slag at once, with the fighter and the fight still readable;
+- the hard start against the lower burn after it, for 8 s, and several burning at once;
+- the flare as a blow lands, and the end: dark from the feet, then the crust falls;
+- the hair, char like the body with a few strands still glowing, on every style and both bodies, the face clear of it;
+- the coals at the feet, against the team's ring round them.

@@ -105,7 +105,11 @@
 #   regions    the body regions it lies on: head, neck, chest, abdomen,
 #              shoulders, upper_arms, forearms, hands, knees, calves, shins,
 #              feet, trunks; or arms, legs, torso, body (all but the head).
-#   pattern    "crust" (bevelled lacquered plates of set blood, pitted,
+#   pattern    "slag" (the skin burnt to black broken rock over fire that
+#              drifts and breathes in its cracks: a burning front, a flare
+#              where each enemy hit falls, cooling from the feet before the
+#              crust breaks off; `hot` is the heart of its glow, white
+#              unless given), "crust" (bevelled lacquered plates of set blood, pitted,
 #              rimmed and crazed, between dark cracks with a wet crimson
 #              thread in the open ones; the default), "veins" (raised
 #              glossy cords pulsing, the skin about them hardened) or
@@ -123,6 +127,12 @@
 #              "head"; spread_ms, how long it takes to cover the body (700),
 #              fade_ms, to crumble away once the aura ends (600, at most
 #              1200).
+# A look with a `skin` may also have `flames`: tongues of fire off the limbs
+# of that body, most from shoulders, forearms and calves, which catch as the
+# skin's front passes, trail behind it as it moves and go out with the skin.
+# `length` and `width` of the longest in metres, `color` and `hot` (its
+# heart), `brightness`, `cover` (how much they hide what is behind them),
+# `surge` (how many times longer they burn as they catch) and `settle_ms`.
 # A body with no kit (a stand-in) has no regions and shows none; a unit
 # drawn as a shadow or hidden shows none.
 
@@ -172,7 +182,8 @@ layers = ["noise", "glow", "spark", "ember", "smoke", "wisp", "crack",
   "ribbon-ink", "blade-cut",
   # Stone, steel and torn matter (scripts/vfx/render_told.py).
   "rubble", "stones", "crater", "wound", "pour", "gobs", "cleft", "scar",
-  "verdict", "word", "crossed", "reel", "drag"]
+  "verdict", "word", "crossed", "reel", "drag",
+  "coal-ring"]
 shapes = "vfx/shapes.glb"
 # Flipbook sheets (ADR 0132): `grid` x `grid` cells of simulated fire,
 # smoke and broken glass (scripts/vfx/make_flipbooks.py).
@@ -1729,14 +1740,368 @@ impact = { shards = 6, size = 0.45, duration_ms = 240, brightness = 1.8 }
 trail = { width = 0.3, duration_ms = 340, height = 0.9, brightness = 1.6 }
 aura = { motes = 4, radius = 0.4, height = 0.05, size = 0.07, spin = 0.0, bob = 0.0, brightness = 1.3 }
 
-# Slagskin: the skin cooling to grey slag, red cracks glowing through it
-# for the 8 s: many small, slow, dim grey motes all over the body (told
-# apart from Molten Vigil's bright ember glow close about the hands).
-[vfx.slagskin]
-tint = { core = "stone-6", glow = "ember-3" }
+# Slagskin: the skin turns to slag. A front of fire climbs the body from the
+# feet and leaves black, broken rock over a fire that drifts and breathes in
+# its cracks; long flames tear off shoulders, forearms and calves and trail
+# behind it as it moves; coals are raked round the feet. A hard start, then a
+# lower burn for the rest of the 8 s, in which every enemy hit flares the
+# cracks on the side it fell. It ends cooling from the feet up, and the dead
+# crust breaks off.
+[fx.slagskin]
+role = "defensive"
+tint = { core = "gold-4", glow = "ember-4", accent = "ember-2" }
 clip = "cast"
-cast = { size = 0.3, pulse_hz = 0.0, flash_ms = 300, brightness = 2.0 }
-aura = { motes = 12, radius = 0.45, height = 0.9, size = 0.05, spin = 0.05, bob = 0.5, brightness = 0.9 }
+cast = { flash = ["ss-snap", "ss-coals", "ss-burst", "ss-throw", "ss-spit", "ss-grit", "ss-pall", "ss-flare"], flash_ms = 2600, shake = 0.12 }
+aura = { emit = ["ss-bed", "ss-sparks", "ss-brands", "ss-soot", "ss-light"] }
+aura_end = { emit = ["ss-shed", "ss-shed-legs", "ss-steam", "ss-last"], duration_ms = 1200 }
+skin = { regions = ["body", "head", "hair"], pattern = "slag", color = "obsidian-6", deep = "obsidian-1", edge = "ember-4", hot = "gold-4", opacity = 1.0, scale = 9.0, gloss = 0.5, glow = 3.2, pulse = [0.35, 0.45], spread_ms = 550, fade_ms = 1150, from = "feet" }
+flames = { length = 0.74, width = 0.36, color = "ember-4", hot = "gold-4", brightness = 2.4, cover = 0.92, surge = 1.7, settle_ms = 1500 }
+
+# The floor cracks white under it for two frames.
+[emitters.ss-snap]
+kind = "sprite"
+sprite = "scorch-round"
+align = "ground"
+at = "feet"
+offset = [0.0, 0.03, 0.0]
+life = [0.3, 0.3]
+size = [0.7, 1.5]
+color = ["ember-4"]
+hot = "white"
+brightness = [6.0, 1.5]
+alpha = [1.0, 0.8, 0.0]
+cover = 0.4
+pin = true
+
+# Coals raked out round the feet by the blast, whirling, then left to die.
+[emitters.ss-coals]
+kind = "sprite"
+sprite = "coal-ring"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0.0, 0.06, 0.0]
+life = [2.6, 2.6]
+size = [0.6, 1.5, 1.55, 1.6]
+spin = [1.5, 1.5]
+color = ["obsidian-1"]
+hot = "gold-2"
+brightness = [16.0, 14.0, 9.0, 1.5]
+alpha = [1.0, 1.0, 0.9, 0.0]
+dissolve = [0.0, 0.0, 0.2, 0.9]
+edge = 0.8
+pin = true
+
+[emitters.ss-burst]
+kind = "particles"
+sprite = "fire-burst"
+at = "feet"
+offset = [0.0, 0.25, 0.0]
+shape = "ring"
+radius = 0.35
+burst = 5
+life = [0.3, 0.55]
+speed = [0.6, 1.5]
+drag = 2.0
+size = [0.5, 0.95]
+size_jitter = 0.5
+color = ["ember-4", "ember-2"]
+hot = "gold-4"
+brightness = [2.6, 0.9]
+alpha = [0.95, 0.7, 0.0]
+cover = 0.5
+
+# Sparks of every size: a few thrown brands, a spray, a dust of grit.
+[emitters.ss-throw]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+offset = [0.0, 0.4, 0.0]
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 55.0
+burst = 12
+life = [0.6, 1.2]
+speed = [2.4, 5.2]
+gravity = 7.0
+drag = 0.6
+align = "velocity"
+stretch = 0.035
+size = [0.11, 0.045]
+size_jitter = 0.8
+color = ["ember-4"]
+hot = "gold-5"
+brightness = [6.0, 2.0]
+cover = 0.3
+
+[emitters.ss-spit]
+kind = "particles"
+sprite = "spark"
+at = "chest"
+offset = [0.0, -0.2, 0.0]
+shape = "sphere"
+radius = 0.45
+direction = "up"
+cone = 70.0
+burst = 26
+emit_ms = 550
+rate = 60
+life = [0.35, 1.1]
+speed = [0.8, 3.0]
+gravity = 1.5
+drag = 1.2
+swirl = 0.12
+align = "velocity"
+stretch = 0.03
+size = [0.05, 0.018]
+size_jitter = 0.8
+color = ["ember-4"]
+hot = "gold-5"
+brightness = [5.0, 1.5]
+cover = 0.3
+
+[emitters.ss-grit]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.15, 0.0]
+shape = "ring"
+radius = 0.3
+direction = "up"
+cone = 60.0
+burst = 14
+life = [0.5, 0.8]
+speed = [1.4, 3.6]
+gravity = 9.0
+spin = [-7.0, 7.0]
+size = [0.2, 0.14]
+size_jitter = 0.6
+color = ["obsidian-1"]
+hot = "ember-4"
+brightness = [3.0, 0.6]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.ss-pall]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 1.1, 0.0]
+shape = "sphere"
+radius = 0.4
+direction = "up"
+cone = 30.0
+burst = 3
+emit_ms = 900
+rate = 8
+life = [0.9, 1.6]
+speed = [0.7, 1.5]
+drag = 0.5
+spin = [-0.6, 0.6]
+size = [0.3, 0.75, 1.0]
+size_jitter = 0.4
+color = ["obsidian-1", "obsidian-3"]
+hot = "ember-2"
+wash = 0.4
+alpha = [0.0, 0.42, 0.2, 0.0]
+
+[emitters.ss-flare]
+kind = "light"
+at = "feet"
+offset = [0.0, 0.5, 0.0]
+life = [1.6, 1.6]
+size = [4.5]
+color = ["gold-2"]
+brightness = [0.035, 0.055, 0.04, 0.0]
+
+# While it lasts: a thin ring of them kept turning about the feet, dimmer
+# than the cast's.
+[emitters.ss-bed]
+kind = "sprite"
+sprite = "coal-ring"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0.0, 0.06, 0.0]
+life = [4.9, 4.9]
+size = [1.4, 1.45]
+spin = [0.8, 0.8]
+color = ["obsidian-1"]
+hot = "gold-2"
+brightness = [14.0, 16.0, 12.0, 14.0]
+alpha = [0.95]
+dissolve = [0.12]
+edge = 0.6
+
+[emitters.ss-sparks]
+kind = "particles"
+sprite = "spark"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+shape = "sphere"
+radius = 0.5
+direction = "up"
+cone = 40.0
+rate = 15
+life = [0.5, 1.5]
+speed = [0.5, 1.7]
+gravity = -0.4
+drag = 0.3
+swirl = 0.1
+align = "velocity"
+stretch = 0.03
+size = [0.055, 0.045, 0.015]
+size_jitter = 0.85
+color = ["ember-4"]
+hot = "gold-5"
+brightness = [4.5, 3.5, 1.0]
+cover = 0.3
+
+[emitters.ss-brands]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 60.0
+rate = 2.6
+life = [0.7, 1.2]
+speed = [0.5, 1.4]
+gravity = 3.2
+spin = [-5.0, 5.0]
+size = [0.14, 0.1]
+size_jitter = 0.7
+color = ["obsidian-1"]
+hot = "ember-4"
+brightness = [5.0, 1.2]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.ss-soot]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 1.55, 0.0]
+shape = "sphere"
+radius = 0.3
+direction = "up"
+cone = 25.0
+rate = 4.5
+life = [1.0, 1.7]
+speed = [0.6, 1.2]
+spin = [-0.5, 0.5]
+size = [0.2, 0.5, 0.8]
+size_jitter = 0.4
+color = ["obsidian-1", "obsidian-3"]
+hot = "ember-2"
+wash = 0.35
+alpha = [0.0, 0.3, 0.13, 0.0]
+
+[emitters.ss-light]
+kind = "light"
+at = "feet"
+offset = [0.0, 0.5, 0.0]
+life = [1.7, 1.7]
+size = [5.2]
+color = ["gold-2"]
+brightness = [0.03, 0.045, 0.03, 0.035]
+
+# The dead crust falls, dull, some of it still warm underneath; the last
+# steam and sparks go up.
+[emitters.ss-shed]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.32
+direction = "down"
+cone = 80.0
+delay_ms = 480
+emit_ms = 260
+rate = 90
+life = [0.3, 0.42]
+speed = [0.2, 0.9]
+gravity = 9.0
+spin = [-6.0, 6.0]
+size = [0.17, 0.15]
+size_jitter = 0.6
+color = ["obsidian-2", "obsidian-1"]
+hot = "ember-2"
+brightness = [1.2, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.ss-shed-legs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.5, 0.0]
+shape = "sphere"
+radius = 0.3
+direction = "down"
+cone = 80.0
+delay_ms = 420
+emit_ms = 200
+rate = 80
+life = [0.25, 0.4]
+speed = [0.2, 0.8]
+gravity = 9.0
+spin = [-6.0, 6.0]
+size = [0.15, 0.13]
+size_jitter = 0.6
+color = ["obsidian-2", "obsidian-1"]
+hot = "ember-2"
+brightness = [1.2, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.ss-steam]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.9, 0.0]
+shape = "sphere"
+radius = 0.45
+direction = "up"
+cone = 25.0
+burst = 5
+emit_ms = 350
+rate = 16
+life = [0.6, 0.8]
+speed = [0.5, 1.1]
+spin = [-0.5, 0.5]
+size = [0.25, 0.6]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-7"]
+hot = "obsidian-8"
+alpha = [0.0, 0.4, 0.0]
+
+[emitters.ss-last]
+kind = "particles"
+sprite = "spark"
+at = "chest"
+shape = "sphere"
+radius = 0.45
+direction = "up"
+cone = 60.0
+burst = 18
+life = [0.4, 1.0]
+speed = [0.4, 1.6]
+gravity = 1.0
+align = "velocity"
+stretch = 0.03
+size = [0.03, 0.01]
+size_jitter = 0.8
+color = ["ember-4"]
+hot = "gold-5"
+brightness = [4.0, 0.6]
+cover = 0.3
 
 # Tempered Hide: a quench of steel-blue mist and pale gold, slow motes
 # about the chest while the shield holds.
