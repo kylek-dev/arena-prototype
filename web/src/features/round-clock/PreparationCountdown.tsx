@@ -4,6 +4,7 @@ import { networkLink } from "../../state/network";
 import { engine, error, interaction, scoreboardVisible } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import { useQueueBarVisible } from "../queue/QueueBar";
+import { useCountdownSound } from "./useCountdownSound";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
@@ -25,7 +26,9 @@ export function PreparationCountdown() {
   const scoreboardOpen = useStore(scoreboardVisible, (v) => v);
   const failed = useStore(error, Boolean);
   const queueVisible = useQueueBarVisible();
-  if (seconds === null || !open || suppressed || scoreboardOpen || failed) return null;
+  const shown = !open || suppressed || scoreboardOpen || failed ? null : seconds;
+  useCountdownSound(shown);
+  if (shown === null) return null;
   return (
     <div
       className={`preparation-countdown${queueVisible ? " below-queue" : ""}`}
@@ -34,8 +37,8 @@ export function PreparationCountdown() {
       aria-label="The gates open in"
     >
       <span className="preparation-countdown-label">Preparation</span>
-      <span key={seconds} className="preparation-countdown-seconds">
-        {seconds}
+      <span key={shown} className="preparation-countdown-seconds">
+        {shown}
       </span>
       <span className="preparation-countdown-detail">
         Friendly spells only until the gates open

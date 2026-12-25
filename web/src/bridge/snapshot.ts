@@ -1226,6 +1226,9 @@ declare global {
       onAudioSetup?: (setup: unknown) => void;
       /** A frame's sound commands, in the engine's memory: read at once. */
       onAudio?: (commands: Float32Array) => void;
+      /** The same two for the hub's ambience (ADR 0199). */
+      onAmbienceSetup?: (setup: unknown) => void;
+      onAmbience?: (commands: Float32Array) => void;
     };
     arenaDebug?: { readonly state: Snapshot | null; readonly metrics: unknown };
   }

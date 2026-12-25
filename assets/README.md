@@ -136,6 +136,91 @@ default `../pitborn-assets/audio/` beside the repository.
 | `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
 | `warp-mantle/release-3` | `44474f57d2070126289b9c9b74b4cb13776808ec67a583e32c4fa55f2336b361` | `dfdcd613fafb3b80bfe7a8e885dd4295ab25de38db3a54fe809eb30516f48264` |
 
+## Interface sounds (2026-12-24, not in this repository)
+
+The 22 sounds that `assets/data/ui-sounds.json` names ([ADR 0197](../docs/decisions/0197-interface-sounds.md)).
+
+- **Generated** with ElevenLabs sound effects (`eleven_text_to_sound_v3`) on the
+  user's account on 2026-12-24: 126 takes, 2,058 credits of the 3,000 the user
+  allowed. Prompts, costs and all takes are private, in `~/dev/pitborn-gen/audio/ui`.
+- **Chosen by measurement** (`scripts/audio/ui_sounds.py`). The user then heard
+  the first 90: they kept twelve sounds, picked `window-open` 3 and refused nine,
+  which were made again as orchestral cues (takes 11 to 14) and are not yet heard.
+- **Made ready** by the same script: one channel (the cues two), trimmed, faded, matched in
+  loudness. The terms are those of the spell sounds above: used in the game,
+  never offered as files, so none is in this repository.
+
+| Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ui/window-open` | `window-open-3.mp3`, `9a983663543036254172b3ef107b918e37ed5ef6cc58ad5a23bb673f31cf60a5` | `32c6afcc0840756b376b94fba4e4178bb9212508bd8e8ee8df936009e8c79901` |
+| `ui/window-close` | `window-close-1.mp3`, `a376ab4cd8aea1665ad204128bc03b25807d3fa4d5db1000c094e964a0dbcd55` | `045cdc785b27755bf43939da839b96db959e49a341666a10b3df08274198a3d6` |
+| `ui/tab` | `tab-3.mp3`, `baef2eccd359ec74ca7ff5773ee29c2c90101374e04b677538e7536322b51d7b` | `ca2c5c8d5144d19a6038537ffdd4a7b6cff11ead0534a5b450f2e719360d3c32` |
+| `ui/press` | `press-4.mp3`, `c890881e587282da4a0893515c72b4b77ecd3880cc32d0ed48f273fa2b93a3db` | `0f5f1d9455c48c62f965bbefe7416456d8fac7d4ad8b2900faa051bc5408dc74` |
+| `ui/confirm` | `confirm-6.mp3`, `71175d78839d231629130cb560895968bc4390e8171e721c6bd060025e8ccc0b` | `3b51408b21b8637f2a3988f07492d73661adc54e9a522c55f96535a1bd5e486f` |
+| `ui/toggle` | `toggle-6.mp3`, `01eca6ae5ddfb133639f97a5cd4ed21957e34eed61202a219062fe0400a4c61a` | `5df5dc6873eab7a670d518c05927c962497ffb67446ffc11d77e2f37572ef607` |
+| `ui/page` | `page-1.mp3`, `e4015969cdf06743b8074bca768d11c2b3f050985396a6749594bd22ecdb3fa0` | `249677618b7c251a7fb29a3aadc96051e047b79bc0a6cc3d7f8d33ad27546521` |
+| `ui/pick-up` | `pick-up-2.mp3`, `329a5d19c4609aa882188b1342394df79cae0a179aad05b5b604697802e1fbc1` | `367034682a118f78d32bf8c9008331d6616af0b9f118ac36d3873b9fb55f0e86` |
+| `ui/put-down` | `put-down-1.mp3`, `9a003dbc757faa31d7a1682c94ff97a4b6d22ded8f0dbc5fcabfe5703762987e` | `e59e800af9d86517581373f44739ad7a23c193aadda3745c281cb8ee9641321e` |
+| `ui/equip` | `equip-1.mp3`, `d281c90817dfe135df795c98481e5df7fa2b208c268faec359b08c2b60629e0b` | `7a9bb511794b47db9fa0dd51b6335cef4ef18a1819e276950bb57457b2a64ba0` |
+| `ui/forge` | `forge-5.mp3`, `8f3d7b4cbccda52aa627a500b397e2d862603e9c407d7474b2d6dc32d369a495` | `c7d754d1fe1ff26a206bb7cf15eefe3ec427b241323f0f5dcd4e399e03af9f26` |
+| `ui/denied` | `denied-2.mp3`, `9785f7337462a4e42750e3f4bc1f627a2e058bc49f447747117d475113348eb4` | `6c2d5e50e99f88f2b07572faf2a9229a0ea938ce8a99e50157df9f402c3c04b5` |
+| `ui/queue-joined` | `queue-joined-11.mp3`, `8d62351a804b1cb58434ec09f1ee284728d9fbcc0d62825aee3814f00f6d8559` | `a9e7a10cb0b017356968dfdc455faa80a7c68764bdd5d8d74a39247a00e404d7` |
+| `ui/match-found` | `match-found-11.mp3`, `cdacab40b9719cc98c3a0576404adebd81914e6982a1993980f41ca2aa5b9c46` | `7ce40ba8dcc427665faabe395268f211fc748267440f8674d822c344bb19ddd2` |
+| `ui/countdown` | `countdown-2.mp3`, `d899539458504a3651b101616c18e8cae9788c09d515c993123f8a4eae5f776b` | `20048cca12d0a1077bf0f8ed258f7e6668f7d40d457dc569ee8187534175d2ea` |
+| `ui/invite` | `invite-11.mp3`, `3ffafabdb60ceca1aecf69b7c55cf37e33150fc2019a75d7175cfc49cc9d06e6` | `2fc6489eb782b426fe48ff405e85ffa4d3de7843753b79120621ef9555d1a8de` |
+| `ui/whisper` | `whisper-11.mp3`, `877f80094038a0b8d5537c15f294ff0968cfea825d378f48d2099497f6848ee7` | `09cbb4819d7a584ebc4c2d0e1bb14a7aeda475e2103fc7f19635f3aee5769e54` |
+| `ui/reward` | `reward-13.mp3`, `7a6d1f315d3df6d73b49f416f7d6621f822405bbff0ca05bbaebaf9bb369a437` | `343ac175afea7413fa89e20f27189f29783dd57890b39e57423578a7760206b0` |
+| `ui/level-up` | `level-up-13.mp3`, `69259960e676b37af220f8f9b45130662be3a16875cac47b205e3749801f96ae` | `97a076dee17ae41ac97e94adf351932dc45a1a6177b9530ffaa9a55ff3614c36` |
+| `ui/item-rare` | `item-rare-13.mp3`, `5ebae2e5c1e234ae2864a4e6b0cbd1556d0e820983522e7b0ddc147726709555` | `3599f243afb0fc6d536cb8a8abc248456bbefb56c08430f0334e726a3bb32afd` |
+| `ui/item-epic` | `item-epic-13.mp3`, `7c6f7687587280c19ad13eff05b097fc8a2fcba140f4ebfe98d1dd58e58cc02f` | `ba8c46dd1e13c4592409c059c3a583255fa76d23507b61151f39abc91201d398` |
+| `ui/item-legendary` | `item-legendary-13.mp3`, `1696342b7357d014f2f6298fa32a55f61cbad8918a48e88e4614c177cb4cef80` | `bbb3c95825ffa20dcd4d0eb32d8337de733d0b2a5764d5afe167aa176999ff87` |
+
+## Hub ambience and footsteps (2026-12-24, not in this repository)
+
+The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisions/0199-hub-ambience-and-footsteps.md)).
+
+- **Real recordings** from the Sonniss GDC 2026 bundle, which the user has a
+  licence to (used and changed freely in the game, never offered as files, never
+  given to an AI generator): the wind (`eye-storm`: 344 Audio, Extreme Winds
+  Vol. 1), gusts and maple leaves (`berlin-trees`: Epic Stock Media, Public
+  Spaces), fires and the forge's ember pops (`pine-campfire`: Ivo Vicic,
+  Campfire - Bonfire FX), the forge (`witch-fire`: 344 Audio, Haunting
+  Ambiences Vol. 5).
+- **Generated** with ElevenLabs sound effects (`eleven_text_to_sound_v3`) on the
+  user's account on 2026-12-24, 11 takes, 825 credits: the church,
+  and what the bundle has no usable recording of: fountain,
+  waterfall and footsteps. Prompts and costs are private, in
+  `~/dev/pitborn-gen/audio/ambience`.
+- **Made ready** by `scripts/audio/ambience_sounds.py` from
+  `scripts/audio/ambience-recipes.toml`: cut, filtered, looped, equally loud.
+  Heard and accepted by the user on 2026-12-24, who chose the forge's
+  recording and wanted the church barely audible.
+
+| Sound | Made from, SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ambience/wind` | `eye-storm.wav`, `0b06ba66c9be19455c767865b1aab9bec4f00680b3dc2b12c0bebff80c44446e` | `d859b14214c4a0c51e35c0d580d1d71513de0ace86d8440c9f7662903841f0d9` |
+| `ambience/gust` | `berlin-trees.wav`, `db582c5d72e929ba2587bf19362da47ef18dcb1034f2940bf024cb1e2c38ebf3` | `29f8523c2394fd66ddf5a603a7a86e962151ec3fe9ae0c8e65036bdea3ec7ffa` |
+| `ambience/leaves` | `berlin-trees.wav`, `db582c5d72e929ba2587bf19362da47ef18dcb1034f2940bf024cb1e2c38ebf3` | `0371aad441cd31ab846187f3a505bb1f9b4cccdcd35dcdab6152f20e707ed249` |
+| `ambience/fire` | `pine-campfire.wav`, `291f6ca6fd5f00a57d445dabedaa766f7ca6b4738bb68d6063bcbd90c6071f5d` | `030a116f74dbda3f44bb407d30588fdf09e241348223f734fe5843f2cdaaea92` |
+| `ambience/fountain` | `fountain-2.mp3`, `f831288d19f10e0e77a7cd52f04b0fd2cf9befaa725389c92fadee8840b56924` | `a653f1181c38bca3f9630c3ae8fada146be8f82589e2422c5d5ae17635941b24` |
+| `ambience/waterfall` | `waterfall-1.mp3`, `9c2ea787e5dcd1e245c4984516b09a89db6d9b903f6c24b1211b683d62898684` | `8d3068db771eefb2e7f3fcc9cd03fbeee40b6878a7fd7019297e88c9dc6b5699` |
+| `ambience/forge` | `witch-fire.wav`, `b540691a76e13a9dc314b6d55f3b4da9be81543bfb4799ce110639ed2e5446c8` | `b2b93356b60d66f70bc652f7ecf0eac5ddd071cfbe4d72b02be1cdc46c664a34` |
+| `ambience/church` | `church-1.mp3`, `1f54bb7e0419a1208a39953cc60eb7284c964e4fdf16a39e7e741890142d286d` | `e2089199ce12563d600ba6cc4a3bf8f6885da0d1a5731f7eae3520f0ffbe5c3a` |
+| `ambience/stone-1` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `31ca94f7f05ee616da1bfc47bd278fc491a5092dd9496a30202e48f80b5581c9` |
+| `ambience/stone-2` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `ac681d4495e531b14f36abdc8c4dd1b2a940bffc8e3e7d406490bf09be34de05` |
+| `ambience/stone-3` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `ddf30a910748773e0496aaddf82f59ed73f0321090c71ac2e08480350426321f` |
+| `ambience/stone-4` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `88d8e938a341f259df1510227525402701bef87a0cb13087e14394b420fcdb8c` |
+| `ambience/stone-5` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `76e0310d09029ab5fabe14cc03f27ae3a8b8135ebe9bfa5c70b7582ca2e4bbdb` |
+| `ambience/stone-6` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `b67499ff266486881739922476a05622bb5ec32a32294d43abd6024070b6fc42` |
+| `ambience/stone-7` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `0fbd900feeb33a28951f022b0f4ea41831893f3e62ec373b1b10934c92244bb5` |
+| `ambience/dirt-1` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `c725eb995dcdbdf644834d40dbf63b36c486a59d269d8720c364ab8c603dc973` |
+| `ambience/dirt-2` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `90ea81d42993131521be5ccf8714fdda201b3ea8675e3a5f1bef8b7a9b72feff` |
+| `ambience/dirt-3` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `68b3d8fe2520b027730029d9a2bc95e2d89ff89c02d11c4083a494f08c41706f` |
+| `ambience/dirt-4` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `31b4d3ef2d7630480ba81090a6cf244cd4607f159df29e91b4067bce87524c07` |
+| `ambience/dirt-5` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `0c44cef573a2698c51edc477c83a44b87f9a739dac67606f7a78d56d5be655c7` |
+| `ambience/dirt-6` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `7b23feb3ef8b987c77b19f5db51ba9f8df9e64bddae6d4e7dfe30d857ce0cce4` |
+| `ambience/dirt-7` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `cfdba350d0397c35eda95db8d6cfde8f5aed8ffc164a0613f12c0eb07436ff5a` |
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:

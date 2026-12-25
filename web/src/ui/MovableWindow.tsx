@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { layout } from "../domain/layout/model";
 import { useMovable } from "./useMovable";
+import { useWindowSound } from "./useWindowSound";
 
 export function MovableWindow({
   title,
@@ -17,6 +18,7 @@ export function MovableWindow({
   anchor?: { x: number; y: number };
 }) {
   const [value, setValue] = useState(() => layout(anchor.x, anchor.y));
+  useWindowSound();
   const placement = useMovable(value, setValue, true);
 
   return (

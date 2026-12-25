@@ -52,7 +52,11 @@ import { browserFriends } from "./friends";
 import { browserSocial, followAccount } from "./social";
 import { installSystemEvents } from "./system-events";
 import { installTelemetry } from "./telemetry";
+import { installAmbience } from "./ambience";
 import { installAudio } from "./audio";
+import { installUiSounds } from "./ui-sounds";
+import { installUiSoundControls } from "./ui-sound-controls";
+import { installUiSoundEvents } from "./ui-sound-events";
 import {
   matchQueue,
   networkLink,
@@ -69,6 +73,9 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const stopSpellDrop = installSpellDragging(canvas);
   const unitHover = installUnitHover(canvas);
   const sound = installAudio();
+  const uiSounds = installUiSounds(sound.open);
+  const ambience = installAmbience(sound.open);
+  const stopUiSoundControls = installUiSoundControls();
   const telemetry = installTelemetry(canvas);
   const fail = (message: string, cause?: unknown) => {
     // Every failure is reported, even after the first one is shown.
@@ -138,6 +145,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const stopInventory = account.state.subscribe(followInventory);
   followInventory();
   const stopSystem = installSystemEvents(queue, friends, engine, link.state);
+  const stopUiSoundEvents = installUiSoundEvents(queue);
   void account.refresh();
   const stopPartyLinks = installPartyLinks(queue);
   // A join link wins; otherwise a reload rejoins this tab's match.
@@ -178,6 +186,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onMapStatus,
     onAudioSetup: sound.onAudioSetup,
     onAudio: sound.onAudio,
+    onAmbienceSetup: ambience.onSetup,
+    onAmbience: ambience.onCommands,
     // A right-click on a unit's body interacts with it (ADR 0146).
     onInteractUnit: (tag) => interactUnit(tag, "interact"),
     onState(raw) {
@@ -240,6 +250,10 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   return () => {
     stopPracticeClass();
     for (const stop of stopPracticeStats) stop();
+    stopUiSoundControls();
+    stopUiSoundEvents();
+    uiSounds.dispose();
+    ambience.dispose();
     sound.dispose();
     stopClassBars();
     stopJoinWatch();

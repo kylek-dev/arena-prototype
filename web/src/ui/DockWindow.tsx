@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useWindowSound } from "./useWindowSound";
 import "./dock.css";
 
 /** One window in the dock: the same size as every other, a title bar with a
@@ -24,6 +25,7 @@ export function DockWindow({
   /** Custom properties its look reads (the class guide's class colour). */
   style?: CSSProperties;
 }) {
+  useWindowSound();
   return (
     <section
       className={`dock-window kit-panel ${className}`}

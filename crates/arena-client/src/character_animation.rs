@@ -293,6 +293,41 @@ pub(crate) struct Controller {
     held_way: Option<(Vec2, f32)>,
 }
 
+/// What a body's legs do, for the sound of its steps (ADR 0199).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Legs {
+    pub actor: usize,
+    pub airborne: bool,
+    /// The gait and how far through its two steps it is, 0 to 1, by the
+    /// clip's own time: it runs on where the bones are posed less often.
+    pub gait: Option<(Clip, f32)>,
+}
+
+impl Controller {
+    /// `nodes` are the model's, for a body without a kit.
+    pub(crate) fn legs(&self, nodes: &[AnimationNodeIndex], player: &AnimationPlayer) -> Legs {
+        let nodes = if self.nodes.is_empty() {
+            nodes
+        } else {
+            &self.nodes
+        };
+        let gait = self
+            .current
+            .filter(|&clip| gait(clip))
+            .zip(self.timing.locomotion_cycle)
+            .and_then(|(clip, cycle)| {
+                let &node = nodes.get(self.shown? as usize)?;
+                let time = player.animation(node)?.seek_time();
+                Some((clip, time.rem_euclid(cycle) / cycle))
+            });
+        Legs {
+            actor: self.actor,
+            airborne: self.was_airborne,
+            gait,
+        }
+    }
+}
+
 struct Sample {
     position: Vec3,
     rotation: Quat,

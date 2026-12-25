@@ -3,6 +3,7 @@ import { countdownDeadline, countdownSeconds, type LinkState } from "../../domai
 import { networkLink } from "../../state/network";
 import { error, interaction, scoreboardVisible } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
+import { useCountdownSound } from "./useCountdownSound";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
@@ -41,11 +42,13 @@ export function MatchCountdown() {
   // A countdown that ended (or none) shows nothing at once, before the
   // deadline effect catches up.
   const seconds = countdownMs === null ? null : countdownSeconds(deadline, now);
-  if (seconds === null || suppressed || scoreboardOpen || failed) return null;
+  const shown = seconds === null || suppressed || scoreboardOpen || failed ? null : seconds;
+  useCountdownSound(shown);
+  if (shown === null) return null;
   return (
     <div className="match-countdown" role="timer" aria-live="off" aria-label="The match begins in">
-      <span key={seconds} className="match-countdown-number">
-        {seconds}
+      <span key={shown} className="match-countdown-number">
+        {shown}
       </span>
     </div>
   );
