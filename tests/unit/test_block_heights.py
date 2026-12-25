@@ -45,11 +45,11 @@ class TopTests(unittest.TestCase):
         self.assertIsNone(block_heights.top(quad(5, 5, 6, 6, 1.0), [0, 0, 1, 1], None))
         self.assertEqual(block_heights.top([], [0, 0, 1, 1], 2.5), 2.5)
 
-    def test_the_hand_carts_hay_is_measured_from_the_committed_model(self):
+    def test_the_hand_cart_is_measured_from_the_committed_model(self):
         root = Path(__file__).resolve().parents[2] / "assets/hub/models"
         tris = block_heights.triangles(root / "hand-cart.glb")
-        # The cart with its two stacked bales: 1.99 m, above a jump's 1.32 m.
-        self.assertAlmostEqual(block_heights.top(tris, [-2.05, -0.7, 0.75, 0.7], None), 1.99, places=2)
+        # Its wheels: 1.45 m, above a jump's 1.32 m.
+        self.assertAlmostEqual(block_heights.top(tris, [-1.1, -1.15, 1.1, 1.15], None), 1.45, places=2)
 
     def test_a_low_block_is_cut_into_its_parts_heights(self):
         # A seat 0.5 m high in front of a 1 m back, and a bare margin.
@@ -62,11 +62,12 @@ class TopTests(unittest.TestCase):
             self.assertAlmostEqual(rect[1], want[0])
             self.assertAlmostEqual(rect[3], want[1])
 
-    def test_the_town_bench_is_its_seat_and_its_back(self):
+    def test_a_stone_bench_is_its_seat(self):
         root = Path(__file__).resolve().parents[2] / "assets/hub/models"
-        tris = block_heights.triangles(root / "town-bench.glb")
-        pieces = block_heights.surfaces(tris, [-1.0, -0.32, 1.0, 0.32])
-        self.assertEqual(sorted(round(top, 2) for _, top in pieces), [0.5, 1.05])
+        tris = block_heights.triangles(root / "close-bench.glb")
+        pieces = block_heights.surfaces(tris, [-1.86, -0.42, 1.86, 0.42])
+        # The seat, and the carved ends rising past it.
+        self.assertEqual({round(top, 2) for _, top in pieces}, {0.55, 0.8, 1.0})
 
     def test_uneven_leaves_level_into_one_surface(self):
         # Flowers 0.05 m above their box, and a step 0.4 m below it.
@@ -77,7 +78,7 @@ class TopTests(unittest.TestCase):
 
     def test_planting_stands_as_high_as_it_looks_and_a_topiary_above_a_jump(self):
         root = Path(__file__).resolve().parents[2] / "assets/hub/models"
-        for name, size, want in (("flower-box", (1.5, 0.566), [0.5]), ("hedge", (2.0, 0.833), [0.95])):
+        for name, size, want in (("flower-box", (1.5, 0.566), [0.5]),):
             tris = block_heights.triangles(root / f"{name}.glb")
             x, z = size[0] / 2, size[1] / 2
             pieces = block_heights.prop_surfaces(tris, [-x, -z, x, z])

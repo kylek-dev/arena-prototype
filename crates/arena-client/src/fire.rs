@@ -2,13 +2,17 @@
 //! real flames where a building's model marks one. Presentation only.
 //!
 //! A procedural building's GLB carries an empty node named `fx-fire` (a
-//! hearth, the forge, a brazier) or `fx-candle`, scaled to the fire's size in
-//! metres: a fire's bed width, a candle flame's height. Each gets a mesh of
+//! hearth, the forge, a brazier), `fx-candle`, `fx-cold`, `fx-lamp` or `fx-smoke`, scaled
+//! to its size: a fire's bed width or a candle flame's height in metres, or
+//! a cold light's or a lamp's strength. The first two each get a mesh of
 //! soft additive blobs rebuilt every frame, the way the Pulse lightning is
 //! drawn. Flames rise from the bed, sway, narrow to a tip and cool from
 //! yellow-white through orange to deep red; a few sparks drift up over a
 //! fire; a candle burns as one steady, flickering teardrop. A fire also gets
-//! a warm light that flickers on the walls round it. Every particle is a
+//! a warm light that flickers on the walls round it. A cold light and a lamp
+//! are light alone, pale or warm and steady (ADR 0195). Fires, candles and
+//! chimneys (`fx-smoke`) smoke, and the air glows round a light
+//! (`vapour.rs`). Every particle is a
 //! pure function of the time and its index, so nothing is simulated or kept.
 use std::f32::consts::TAU;
 
@@ -25,6 +29,12 @@ use bevy::{
 pub(crate) enum Kind {
     Fire,
     Candle,
+    /// A pale light with no flame.
+    Cold,
+    /// A warm light with no flame: a lamp's, or a lit room's at its door.
+    Lamp,
+    /// Smoke with no fire to be seen: a chimney's.
+    Smoke,
 }
 
 impl Kind {
@@ -33,6 +43,12 @@ impl Kind {
             Some(Self::Fire)
         } else if name.starts_with("fx-candle") {
             Some(Self::Candle)
+        } else if name.starts_with("fx-cold") {
+            Some(Self::Cold)
+        } else if name.starts_with("fx-lamp") {
+            Some(Self::Lamp)
+        } else if name.starts_with("fx-smoke") {
+            Some(Self::Smoke)
         } else {
             None
         }
@@ -43,6 +59,7 @@ impl Kind {
         match self {
             Self::Fire => 90.0,
             Self::Candle => 30.0,
+            Self::Cold | Self::Lamp | Self::Smoke => 0.0,
         }
     }
 }
@@ -56,11 +73,20 @@ const FLAME_HEIGHT: f32 = 1.2;
 /// Each blob is a fan of this many triangles, opaque at its centre and clear
 /// at its rim, so it needs no texture.
 const RIM: u32 = 8;
+/// A lick of flame's outline has this many corners.
+const TONGUE: u32 = 12;
 /// A fire's light: lumens per metre of bed, and its reach.
-const LIGHT_LUMENS: f32 = 2600.0;
-const LIGHT_RANGE: f32 = 7.0;
+const LIGHT_LUMENS: f32 = 1_150_000.0;
+const LIGHT_RANGE: f32 = 16.0;
+/// A lamp's, per unit of its size.
+const LAMP_LUMENS: f32 = 360_000.0;
+const LAMP_RANGE: f32 = 15.0;
+/// A cold light's lumens per metre, its reach and its colour.
+const COLD_LUMENS: f32 = 70_000.0;
+const COLD_RANGE: f32 = 15.0;
+const COLD: crate::palette::Swatch = crate::palette::SKY_6;
 /// Lights farther than this from the camera are off.
-const LIGHT_REACH: f32 = 45.0;
+const LIGHT_REACH: f32 = 75.0;
 
 /// The particle mesh drawn for a marked node, its child.
 #[derive(Component)]
@@ -73,6 +99,7 @@ pub(crate) struct Flames {
 /// A fire's light, a child of its node.
 #[derive(Component)]
 pub(crate) struct Firelight {
+    kind: Kind,
     seed: u32,
 }
 
@@ -84,11 +111,36 @@ pub(crate) fn tag(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut material: Local<Option<Handle<StandardMaterial>>>,
+    vapours: Option<Res<crate::vapour::Vapours>>,
 ) {
     for (entity, name) in &named {
         let Some(kind) = Kind::from_name(name.as_str()) else {
             continue;
         };
+        if let Some(vapours) = &vapours {
+            if matches!(kind, Kind::Fire | Kind::Candle | Kind::Smoke) {
+                commands
+                    .entity(entity)
+                    .with_child(vapours.smoke(kind == Kind::Candle));
+            }
+            if matches!(kind, Kind::Fire | Kind::Cold | Kind::Lamp) {
+                commands
+                    .entity(entity)
+                    .with_child(vapours.glow(kind == Kind::Cold));
+            }
+        }
+        if kind == Kind::Smoke {
+            continue;
+        }
+        if matches!(kind, Kind::Cold | Kind::Lamp) {
+            let light = if kind == Kind::Cold {
+                light(kind, 0, COLD, COLD_RANGE, 0.0)
+            } else {
+                light(kind, 0, crate::palette::GOLD_3, LAMP_RANGE, 0.0)
+            };
+            commands.entity(entity).with_child(light);
+            continue;
+        }
         let material = material
             .get_or_insert_with(|| {
                 materials.add(StandardMaterial {
@@ -128,23 +180,36 @@ pub(crate) fn tag(
                 Visibility::Hidden,
             ));
             if kind == Kind::Fire {
-                node.spawn((
-                    Name::new("Hub firelight"),
-                    Firelight { seed },
-                    PointLight {
-                        color: crate::palette::color(crate::palette::GOLD_4),
-                        intensity: 0.0,
-                        range: LIGHT_RANGE,
-                        shadow_maps_enabled: false,
-                        ..default()
-                    },
-                    // Half a flame up (the node is scaled to the bed's width).
-                    Transform::from_xyz(0.0, 0.5, 0.0),
-                    Visibility::Hidden,
-                ));
+                // Well over the flames, so the floor round the bowl lies in its
+                // light and the bowl's own stone does not burn out (the node
+                // is scaled to the bed's width).
+                node.spawn(light(kind, seed, crate::palette::GOLD_3, LIGHT_RANGE, 3.4));
             }
         });
     }
+}
+
+/// A marked node's light, dark until [`draw`] lights it.
+fn light(
+    kind: Kind,
+    seed: u32,
+    colour: crate::palette::Swatch,
+    range: f32,
+    up: f32,
+) -> impl Bundle {
+    (
+        Name::new("Hub firelight"),
+        Firelight { kind, seed },
+        PointLight {
+            color: crate::palette::color(colour),
+            intensity: 0.0,
+            range,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_xyz(0.0, up, 0.0),
+        Visibility::Hidden,
+    )
 }
 
 /// Redraws every fire near the camera and flickers its light. Runs after
@@ -184,6 +249,7 @@ pub(crate) fn draw(
         match flame.kind {
             Kind::Fire => blobs.fire(origin, eye, size, flame.seed, t),
             Kind::Candle => blobs.candle(origin, eye, size, flame.seed, t),
+            Kind::Cold | Kind::Lamp | Kind::Smoke => {}
         }
         // Written in the node's own space (the mesh is its child at rest).
         let to_local = node.affine().inverse();
@@ -209,7 +275,12 @@ pub(crate) fn draw(
         }
         if near {
             let size = node.scale().x.abs();
-            point.intensity = LIGHT_LUMENS * size * flicker(light.seed, t);
+            point.intensity = size
+                * match light.kind {
+                    Kind::Cold => COLD_LUMENS,
+                    Kind::Lamp => LAMP_LUMENS,
+                    _ => LIGHT_LUMENS * flicker(light.seed, t),
+                };
         }
     }
 }
@@ -226,9 +297,9 @@ pub(crate) fn flicker(seed: u32, t: f32) -> f32 {
 /// yellow-white, orange, deep red.
 pub(crate) fn flame_colour(age: f32) -> Vec3 {
     let stops = [
-        (0.0, Vec3::new(3.4, 2.5, 1.2)),
-        (0.3, Vec3::new(2.8, 1.15, 0.28)),
-        (0.65, Vec3::new(1.3, 0.3, 0.05)),
+        (0.0, Vec3::new(2.2, 1.0, 0.24)),
+        (0.3, Vec3::new(2.0, 0.55, 0.08)),
+        (0.65, Vec3::new(1.15, 0.22, 0.03)),
         (1.0, Vec3::new(0.35, 0.06, 0.01)),
     ];
     let age = age.clamp(0.0, 1.0);
@@ -261,7 +332,7 @@ impl Blobs {
             0.55 * size,
             0.3 * height,
             Vec3::new(1.2, 0.45, 0.1),
-            0.35 * flicker(seed, t),
+            0.22 * flicker(seed, t),
         );
         for i in 0..FLAMES {
             let mut first = Rng::new(hash(seed, i));
@@ -281,17 +352,10 @@ impl Blobs {
                 * age;
             let centre =
                 origin + start * (1.0 - 0.7 * age) + Vec3::Y * reach * age.powf(0.85) + sway;
-            let width = 0.2 * size * (1.0 - 0.55 * age) * (0.75 + 0.5 * born.unit());
-            let fade = (age / 0.12).min(1.0) * (1.0 - age).powf(1.3);
-            self.blob(
-                centre,
-                right,
-                Vec3::Y,
-                width,
-                width * 1.7,
-                flame_colour(age),
-                fade,
-            );
+            let width = 0.15 * size * (1.0 - 0.6 * age) * (0.7 + 0.6 * born.unit());
+            let fade = 0.46 * (age / 0.12).min(1.0) * (1.0 - age).powf(1.1);
+            let lean = right * (t * 5.3 + i * 2.1).sin() * 0.7 * width;
+            self.tongue(centre, right, lean, width, flame_colour(age), fade);
         }
         for i in 0..SPARKS {
             let mut first = Rng::new(hash(seed ^ 0x5a5a, i));
@@ -348,6 +412,49 @@ impl Blobs {
             Vec3::new(4.0, 3.0, 1.5),
             0.9,
         );
+    }
+
+    /// A lick of flame at `centre`: round below, drawn out to a point above
+    /// that leans by `lean`; bright inside, its edge soft but close.
+    fn tongue(
+        &mut self,
+        centre: Vec3,
+        right: Vec3,
+        lean: Vec3,
+        half_width: f32,
+        colour: Vec3,
+        alpha: f32,
+    ) {
+        if alpha <= 0.0 {
+            return;
+        }
+        let base = self.positions.len() as u32;
+        self.positions
+            .push((centre - Vec3::Y * 0.3 * half_width).to_array());
+        self.colors.push(colour.extend(alpha).to_array());
+        for (scale, share, tint) in [(0.68, 0.75, 0.9), (1.0, 0.0, 0.5)] {
+            for k in 0..TONGUE {
+                let (sin, cos) = (k as f32 * TAU / TONGUE as f32).sin_cos();
+                let over = sin.max(0.0);
+                let across = cos * half_width * (1.0 - 0.6 * over);
+                let up = half_width
+                    * if sin > 0.0 {
+                        3.4 * sin * sin
+                    } else {
+                        1.1 * sin
+                    };
+                let at = centre + (right * across + Vec3::Y * up + lean * over * over) * scale;
+                self.positions.push(at.to_array());
+                self.colors
+                    .push((colour * tint).extend(alpha * share).to_array());
+            }
+        }
+        for k in 0..TONGUE {
+            let next = (k + 1) % TONGUE;
+            let (a, b) = (base + 1 + k, base + 1 + next);
+            self.indices
+                .extend([base, a, b, a, a + TONGUE, b + TONGUE, a, b + TONGUE, b]);
+        }
     }
 
     /// A soft ellipse at `centre` facing the camera: `right` and `up` its
@@ -440,6 +547,9 @@ mod tests {
         assert_eq!(Kind::from_name("fx-fire"), Some(Kind::Fire));
         assert_eq!(Kind::from_name("fx-fire.003"), Some(Kind::Fire));
         assert_eq!(Kind::from_name("fx-candle.012"), Some(Kind::Candle));
+        assert_eq!(Kind::from_name("fx-cold"), Some(Kind::Cold));
+        assert_eq!(Kind::from_name("fx-lamp.001"), Some(Kind::Lamp));
+        assert_eq!(Kind::from_name("fx-smoke"), Some(Kind::Smoke));
         assert_eq!(Kind::from_name("forge-fire"), None);
         assert_eq!(Kind::from_name("Hub fire"), None);
     }

@@ -25,6 +25,7 @@ mod gpu_textures;
 mod graphics;
 mod ground_areas;
 mod ground_reticle;
+mod haze;
 mod held_weapon;
 mod heraldry;
 mod hover;
@@ -64,6 +65,7 @@ pub mod still;
 mod swing_clip;
 mod target_marker;
 mod textures;
+mod vapour;
 mod venue;
 pub mod vfx_lab;
 mod waist;
@@ -536,7 +538,6 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .init_resource::<hub::HealingShades>()
-        .init_resource::<hub::TankShades>()
         .add_plugins(plugins)
         .add_plugins(gpu_textures::GpuTexturesPlugin)
         .add_plugins(startup::StartupPlugin)
@@ -551,6 +552,8 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             water::WaterPlugin,
             stations::StationsPlugin,
             proving::ProvingPlugin,
+            haze::HazePlugin,
+            vapour::VapourPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
@@ -774,20 +777,15 @@ fn setup(
     // The venue itself is spawned (and respawned after edits) from the
     // active map by `rebuild_venue`; its materials and textures load once.
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
-    // The hub's floor tiles load with the venue's, so the loading screen
-    // waits for both; its models load after it, a few at a time
+    // The hub's models load after the loading screen, a few at a time
     // (`hub::load_models`).
-    let hub_assets = hub::HubAssets::new(&mut materials, &mut meshes);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
-        venue_assets
-            .texture_sets()
-            .into_iter()
-            .chain(hub_assets.texture_sets()),
-        hub_assets.normal_sets(),
+        venue_assets.texture_sets(),
+        [],
     ));
     commands.insert_resource(venue_assets);
-    commands.insert_resource(hub_assets);
+    commands.insert_resource(hub::HubAssets::new());
     commands.insert_resource(sky::Sky::load(&asset_server));
     let teal = material(&mut materials, palette::color(palette::TEAL_4));
     let orange = material(&mut materials, palette::color(palette::EMBER_4));
@@ -869,6 +867,8 @@ fn setup(
         bevy::render::view::ColorGrading::default(),
         graphics::arena_exposure(),
         platform::read_graphics().msaa(),
+        haze::mist(false),
+        graphics::light_grid(),
         Transform::from_translation(focus + Vec3::new(0.0, 7.8, 10.3)).looking_at(focus, Vec3::Y),
     ));
     if !graphics::webgl2() {
@@ -7110,10 +7110,16 @@ mod platform {
         values
     }
     pub fn read_lighting() -> super::lighting::Settings {
-        super::lighting::Settings::from_values(overrides::<{ super::lighting::VALUE_COUNT }>(
-            "ARENA_LIGHTING",
-        ))
+        let mut settings = super::lighting::Settings::from_values(overrides::<
+            { super::lighting::VALUE_COUNT },
+        >("ARENA_LIGHTING"));
+        if let Some(exposure) = *HUB_EXPOSURE.lock().unwrap() {
+            settings.hub_exposure = exposure;
+        }
+        settings
     }
+    /// The hub's exposure a still tries in place of the preset's.
+    pub static HUB_EXPOSURE: std::sync::Mutex<Option<f32>> = std::sync::Mutex::new(None);
     pub fn read_sheathed() -> bool {
         false
     }

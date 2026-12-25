@@ -663,27 +663,26 @@ fn place(world: &mut World, slot: usize, at: arena_sim::arena::Position) {
 #[test]
 fn players_far_apart_stay_in_view() {
     use arena_sim::arena::Position;
-    use arena_sim::hub::PLAZA_HALF;
     let mut world = world();
     join(&mut world, 1, 10);
     join(&mut world, 2, 20);
     let (a, b) = (world.players[0].slot, world.players[1].slot);
-    // Opposite corners of the plaza, the farthest two players can be.
-    let corner = PLAZA_HALF - 1_000;
+    // The yard's far corner and the overlook's, about as far apart as two
+    // players can be.
     place(
         &mut world,
         a,
         Position {
-            x: -corner,
-            z: -corner,
+            x: -37_000,
+            z: 8_000,
         },
     );
     place(
         &mut world,
         b,
         Position {
-            x: corner,
-            z: corner,
+            x: 32_000,
+            z: -1_000,
         },
     );
     let out = world.tick();
@@ -1357,7 +1356,7 @@ fn a_weapon_class_auto_attacks_a_training_enemy_over_the_wire() {
         slot,
         arena_sim::arena::Position {
             x: post.x,
-            z: post.z + 3_000,
+            z: post.z - 3_000,
         },
     );
     world.resend_full(10);
@@ -1366,6 +1365,8 @@ fn a_weapon_class_auto_attacks_a_training_enemy_over_the_wire() {
         InputFrame {
             action: WireAction::Attack { target: 0 },
             target: Some(0),
+            // South, at the post: a swing needs its target in front.
+            facing: arena_sim::arena::HALF_TURN,
             ..input(1, 0)
         },
     );

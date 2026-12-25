@@ -65,8 +65,10 @@ fn rejected(events: &[ArenaEvent], actor: usize) -> Vec<Rejection> {
 
 const NEAR_DUMMY: Position = Position {
     x: TRAINING_POSTS[0].0.x,
-    z: TRAINING_POSTS[0].0.z + 3_000,
+    z: TRAINING_POSTS[0].0.z - 3_000,
 };
+/// Arrivals face the minster; from [`NEAR_DUMMY`] the enemy is behind them.
+const TO_DUMMY: u16 = 1 << 15;
 
 #[test]
 fn a_new_world_has_its_training_enemies_and_no_players() {
@@ -572,7 +574,8 @@ fn a_newcomer_in_a_reused_slot_cannot_be_hit_where_the_leaver_stood() {
         arena.fighters()[newcomer]
             .position
             .distance_squared(arena.fighters()[caster].position)
-            > 40_000i64.pow(2)
+            > 15_000i64.pow(2),
+        "beyond the spell's 12 m"
     );
     let rewound = ActorInput {
         rewind_ticks: MAX_LAG_COMP_TICKS,
@@ -643,7 +646,7 @@ fn a_world_has_no_clock_and_keeps_its_plaza() {
 
 #[test]
 fn plaza_pillars_stand_inside_their_columns() {
-    for (pillar, column) in plaza().pillars.iter().zip(arena_sim::hub::COLUMNS) {
+    for (pillar, column) in plaza().pillars.iter().zip(arena_sim::hub::PLANTERS) {
         for corner in pillar.corners() {
             assert!(
                 corner.distance_squared(column.center) <= i64::from(column.radius).pow(2),
@@ -828,6 +831,11 @@ fn every_summoning_class_raises_its_pets_in_the_hub() {
     // bound to it, repeating its owner's cuts on it.
     let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Nightblade]);
     let blade = players[0];
+    let turn = ActorInput {
+        facing: Some(TO_DUMMY),
+        ..ActorInput::default()
+    };
+    arena.advance(&inputs(&[(blade, turn)]));
     let events = arena.advance(&inputs(&[(
         blade,
         cast(SpellId::named("umbral_double"), 0),
@@ -1457,6 +1465,7 @@ fn every_weapon_class_swings_at_the_training_enemy_it_attacks() {
         let events = arena.advance(&inputs(&[(
             me,
             ActorInput {
+                facing: Some(TO_DUMMY),
                 action: ActorInput::attack(0),
                 ..ActorInput::default()
             },
@@ -1496,7 +1505,11 @@ fn a_spell_at_a_training_enemy_starts_the_swings() {
                 && arena.can_cast(me, spell, Some(0)).is_ok()
         })
         .expect("an instant at an enemy");
-    let events = arena.advance(&inputs(&[(me, cast(spell, 0))]));
+    let facing_it = ActorInput {
+        facing: Some(TO_DUMMY),
+        ..cast(spell, 0)
+    };
+    let events = arena.advance(&inputs(&[(me, facing_it)]));
     assert_eq!(rejected(&events, me), vec![]);
     let every = class_kit(Class::Gladiator).auto_attack.unwrap().swing_ticks;
     assert!(!swings_at(&mut arena, me, 0, every + 1).is_empty());

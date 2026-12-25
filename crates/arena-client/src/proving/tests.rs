@@ -787,6 +787,8 @@ impl Stage {
             .init_resource::<Assets<Mesh>>()
             .init_resource::<Assets<StandardMaterial>>()
             .init_resource::<Assets<crate::water::WaterMaterial>>()
+            .init_resource::<Assets<crate::haze::ShaftMaterial>>()
+            .init_resource::<Assets<crate::vapour::VapourMaterial>>()
             .init_resource::<Assets<scene::InkMaterial>>()
             .add_systems(
                 PreUpdate,
@@ -799,13 +801,7 @@ impl Stage {
                 )
                     .chain(),
             );
-        let assets = app.world_mut().resource_scope(
-            |world, mut materials: Mut<Assets<StandardMaterial>>| {
-                let mut meshes = world.resource_mut::<Assets<Mesh>>();
-                crate::hub::HubAssets::new(&mut materials, &mut meshes)
-            },
-        );
-        app.insert_resource(assets);
+        app.insert_resource(crate::hub::HubAssets::new());
         app.world_mut()
             .spawn((crate::venue::VenueEntity, Visibility::Inherited));
         Self { app, _alone: alone }

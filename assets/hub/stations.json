@@ -1,7 +1,4 @@
-{
-  "version": 1,
-  "stations": [
-    {"id": "mirror", "model": "mirror-of-unmaking", "at": [-9.0, 14.0], "facing": 90, "reach": 2.0},
-    {"id": "forge", "model": "soul-forge", "at": [9.0, 14.0], "facing": 270, "reach": 2.0}
-  ]
-}
+{"version":1,"stations":[
+ {"id":"mirror","model":"mirror-of-unmaking","at":[17.2,-12],"facing":270,"reach":2.0},
+ {"id":"forge","model":"soul-forge","at":[-15.5,-12],"facing":90,"reach":2.0}
+]}

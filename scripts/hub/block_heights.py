@@ -22,7 +22,7 @@ import struct
 from pathlib import Path
 
 # Geometry starting at or above this height is above heads, not an obstacle:
-# `build_town_plan.HEADROOM` (town_designs.HEADROOM).
+# `build_town_plan.HEADROOM` (the designs' HEADROOM).
 HEADROOM = 2.4
 
 Matrix = list[float]  # column-major 4x4, as glTF
@@ -222,8 +222,8 @@ def surfaces(tris, rect, level=0.0) -> list[tuple[list[float], float]]:
     return out
 
 
-# The highest feet a jump lifts (metres): `arena::JUMP_SPEED`, ADR 0141.
-JUMP = 1.32
+# The highest feet a jump lifts (metres): `arena::JUMP_SPEED`, ADR 0141, 0175.
+JUMP = 1.56
 # Leaves, flowers and straw are uneven: parts of a prop within this much of
 # each other (metres) stand as one surface, so nobody trips on a petal.
 LEVEL = 0.2

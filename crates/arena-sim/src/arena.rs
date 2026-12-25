@@ -1822,22 +1822,22 @@ pub struct Arena {
     /// a channel kept to slow its walk (ADR 0115) only counts down, never
     /// pulses or completes. Off on the server. Not part of the state hash.
     replaying: bool,
-    /// Percent of maximum health a second a fighter regains out of combat
+    /// Permille of maximum health a second a fighter regains out of combat
     /// (ADR 0191): the data's for a match or, in a hub world and a client's
     /// local practice, for a world. Fixed by the rules, so not part of the
     /// state hash.
-    health_percent: u32,
+    health_permille: u32,
     /// The testing zone's switches (ADR 0194, [`sandbox`]); `None`, and
     /// every cheat refused, for a match and a hub world.
     sandbox: Option<Box<sandbox::Sandbox>>,
 }
 
 /// What `[health_regen]` gives back a second under `rules` (ADR 0191).
-fn health_percent(rules: Rules) -> u32 {
+fn health_permille(rules: Rules) -> u32 {
     let regen = &crate::data::CombatData::embedded().rules().health_regen;
     match rules {
-        Rules::Match => regen.match_percent,
-        Rules::Hub => regen.world_percent,
+        Rules::Match => regen.match_permille,
+        Rules::Hub => regen.world_permille,
     }
 }
 
@@ -1936,7 +1936,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
-            health_percent: health_percent(Rules::Match),
+            health_permille: health_permille(Rules::Match),
             sandbox: None,
         };
         // Companions stand beside their owners from the start (ADR 0111).
@@ -1966,7 +1966,7 @@ impl Arena {
             // 2026-12-18).
             auto_attacks: true,
             replaying: false,
-            health_percent: health_percent(Rules::Hub),
+            health_permille: health_permille(Rules::Hub),
             sandbox: None,
         };
         for (home, facing) in crate::hub::TRAINING_POSTS {
@@ -2016,7 +2016,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
-            health_percent: health_percent(Rules::Hub),
+            health_permille: health_permille(Rules::Hub),
             sandbox: None,
         })
     }
@@ -3215,7 +3215,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
-            health_percent: health_percent(Rules::Match),
+            health_permille: health_permille(Rules::Match),
             sandbox: None,
         })
     }
@@ -3323,7 +3323,7 @@ impl Arena {
     /// Marks a client's local practice (ADR 0191): health comes back at a
     /// hub world's rate. A server never calls it.
     pub fn set_practice(&mut self, on: bool) {
-        self.health_percent = health_percent(if on { Rules::Hub } else { self.rules });
+        self.health_permille = health_permille(if on { Rules::Hub } else { self.rules });
     }
     /// Total ticks allowed in this round before a [`RoundResult::TimeLimitDraw`].
     pub fn max_round_ticks(&self) -> u64 {
@@ -6269,9 +6269,9 @@ impl Arena {
                 .map_or(0, |rate| rate.amount)
         };
         let health_regen = &crate::data::CombatData::embedded().rules().health_regen;
-        let health_percent = self.health_percent;
+        let health_permille = self.health_permille;
         // Never in a client's replay: its health is what the server sent.
-        let health_step = health_percent > 0
+        let health_step = health_permille > 0
             && !self.replaying
             && next_tick.is_multiple_of(u64::from(crate::data::ticks(health_regen.every_ms)));
         // Threshold auras (ADR 0108) by the resources the tick's combat
@@ -6404,7 +6404,7 @@ impl Arena {
             {
                 let max = fighter.max_health();
                 let step = crate::auras::rated(
-                    health_regen.step(max, health_percent),
+                    health_regen.step(max, health_permille),
                     fighter.auras.healing_taken_percent(),
                 );
                 effects::apply_heal(&mut fighter.health, max, step);
@@ -11670,7 +11670,7 @@ mod tests {
     fn close_quarters(team_size: usize, spacing: i32) -> Arena {
         let mut arena = Arena::practice(fixture(), team_size).unwrap();
         // Exact health below (ADR 0191).
-        arena.health_percent = 0;
+        arena.health_permille = 0;
         for (index, fighter) in arena.fighters.iter_mut().enumerate() {
             fighter.position = Position {
                 x: index as i32 * spacing,
@@ -12052,7 +12052,7 @@ mod tests {
             seed: 0,
             auto_attacks: true,
             replaying: false,
-            health_percent: health_percent(Rules::Match),
+            health_permille: health_permille(Rules::Match),
             sandbox: None,
             fighters: vec![
                 Combatant {

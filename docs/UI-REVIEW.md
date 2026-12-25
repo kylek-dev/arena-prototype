@@ -1099,6 +1099,14 @@ Automated tests and native lab films only: no browser was run.
 
 2026-12-23 (round 3): **previews approved by the user, then shipped.** Vital Offering's and Vein Hook's casts now sit just in front of the caster's real palm and follow the hand (`at = "palm"`, and `from = "palm"` for Vein Hook's flight; ADR 0134 amended); Coagulant Skin covers only the arms and legs, as forged armour of hardened blood with bevelled, detailed plates (ADR 0171 amended), and Blood Tithe's veins gained depth. To look at: the palm effects on both kits while the gesture plays; the new skin shader on WebGL2 and WebGPU (bevels, the glint, no shimmering detail); whether the armour reads too dark at the game camera. Native lab films only: no browser was run.
 
+2026-12-24: **look approved by the user from native stills 2026-12-25 ("Everything looked good!", and of the worn grey emblem "i liked the floor symbol new style"); in the game pending.** The hub as one close under a black minster ([ADR 0195](decisions/0195-black-minster-hub.md)). To look at:
+- the arrival: the whole church front with both spires, the emblem in the floor, the fountain low enough to see over;
+- the light: a dusk that is neither gloomy nor washed out, characters readable everywhere, warm round the fires, cold before the mirror's window;
+- the forge bay and the mirror's window as backdrops to the two stations;
+- the nave, the yard with its dummies, the overlook and the waterfall;
+- the banners, stained glass, floors and gold, which are the user's own textures;
+- the same in the WebGL2 build, which draws one sun, its cool light from all round: no hard-edged dark block on any floor, near fires above all.
+
 2026-12-25: **looks approved by the user from lab stills ("infusions look good, NEW is my fav"); the look in the game is pending.** Infusions of rough matter ([ADR 0196](decisions/0196-infusions-of-rough-matter.md), BROWSER.md item 138). To look at:
 - each of the sixteen from the game's camera, standing, running and swinging: bright at once, but dark and worn between the hot places, not neon;
 - the trail: none at a run, a short torn rag on a swing. Too little or too much?

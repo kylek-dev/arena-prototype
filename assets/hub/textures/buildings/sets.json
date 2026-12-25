@@ -1,4 +1,730 @@
 {
+  "church-wall": {
+    "colour": "church-wall.jpg",
+    "normal": "church-wall-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      3.0,
+      3.0
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "note": "uneven courses of cracked, chipped, rain-streaked blocks; the minster",
+    "roughness": 0.9,
+    "metallic": 0.0,
+    "courses": 6
+  },
+  "church-wall-cut": {
+    "colour": "church-wall-cut.jpg",
+    "normal": "church-wall-cut-normal.jpg",
+    "kind": "wall",
+    "metres": [
+      3.0,
+      3.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "squarer, chiselled blocks, long and short; the close's other walls",
+    "roughness": 0.9,
+    "metallic": 0.0,
+    "courses": 6
+  },
+  "floor-slabs": {
+    "colour": "floor-slabs.jpg",
+    "normal": "floor-slabs-normal.jpg",
+    "kind": "ground",
+    "metres": [
+      4.0,
+      4.0
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "note": "great cracked slabs; the close's court",
+    "roughness": 0.88,
+    "metallic": 0.0
+  },
+  "floor-flags": {
+    "colour": "floor-flags.jpg",
+    "normal": "floor-flags-normal.jpg",
+    "kind": "ground",
+    "metres": [
+      3.6,
+      3.6
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "smaller worn flags; the minster's nave and the overlook",
+    "roughness": 0.88,
+    "metallic": 0.0
+  },
+  "yard-ground": {
+    "colour": "yard-ground.jpg",
+    "normal": "yard-ground-normal.jpg",
+    "kind": "ground",
+    "metres": [
+      3.4,
+      3.4
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "trampled earth, straw and pebbles; the training yard",
+    "roughness": 0.97,
+    "metallic": 0.0
+  },
+  "floor-emblem": {
+    "colour": "floor-emblem.jpg",
+    "normal": "floor-emblem-normal.jpg",
+    "kind": "medallion",
+    "metres": [
+      5.0,
+      5.0
+    ],
+    "size": [
+      1536,
+      1536
+    ],
+    "note": "the close's emblem, a flame in a ring of thorns, let into the way's own flags in a paler stone; one picture, laid where `at` says",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
+  "minster-glass": {
+    "colour": "minster-glass.jpg",
+    "normal": "minster-glass-normal.jpg",
+    "kind": "glass",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "note": "the minster's stained glass: the great window (lying on its side), two roses, three tall windows and plain amber quarries (`panes`)",
+    "roughness": 0.3,
+    "metallic": 0.0,
+    "panes": {
+      "rose": [
+        0.000488,
+        0.000488,
+        0.624512,
+        0.624512
+      ],
+      "little": [
+        0.625488,
+        0.000488,
+        0.874512,
+        0.249512
+      ],
+      "tall-1": [
+        0.625488,
+        0.375488,
+        0.749512,
+        0.999512
+      ],
+      "tall-2": [
+        0.750488,
+        0.375488,
+        0.874512,
+        0.999512
+      ],
+      "tall-3": [
+        0.875488,
+        0.375488,
+        0.999512,
+        0.999512
+      ],
+      "great": [
+        0.000488,
+        0.625488,
+        0.624512,
+        0.964355
+      ],
+      "lamp": [
+        0.88,
+        0.005,
+        0.995,
+        0.245
+      ]
+    }
+  },
+  "plain-stone": {
+    "colour": "plain-stone.jpg",
+    "normal": "plain-stone-normal.jpg",
+    "kind": "trim",
+    "metres": [
+      2.6,
+      2.6
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "one unbroken chiselled surface; the close's buttresses, spires, copings and frames",
+    "roughness": 0.85,
+    "metallic": 0.0
+  },
+  "carved-trim": {
+    "colour": "carved-trim.jpg",
+    "normal": "carved-trim-normal.jpg",
+    "kind": "trim-sheet",
+    "metres": [
+      1.0,
+      1.0
+    ],
+    "size": [
+      1024,
+      464
+    ],
+    "note": "thorn vines with small flames between them; repeats left to right",
+    "roughness": 0.85,
+    "metallic": 0.0,
+    "strips": [
+      "thorns"
+    ]
+  },
+  "coal-bed": {
+    "colour": "coal-bed.jpg",
+    "normal": "coal-bed-normal.jpg",
+    "kind": "ground",
+    "metres": [
+      1.1,
+      1.1
+    ],
+    "size": [
+      512,
+      512
+    ],
+    "note": "burning coals, the heat between them as the glow map",
+    "roughness": 0.88,
+    "metallic": 0.0,
+    "glow": "coal-bed-glow.jpg"
+  },
+  "old-gilt": {
+    "colour": "old-gilt.jpg",
+    "normal": "old-gilt-normal.jpg",
+    "kind": "metal",
+    "metres": [
+      0.5,
+      0.5
+    ],
+    "size": [
+      512,
+      512
+    ],
+    "note": "worn, dented old gold; the close's fillets, finials and hems",
+    "roughness": 0.58,
+    "metallic": 0.85
+  },
+  "close-decals": {
+    "colour": "close-decals.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "leaf-1": {
+        "rect": [
+          3,
+          3,
+          125,
+          125
+        ],
+        "soft": false,
+        "width": 0.22
+      },
+      "leaf-2": {
+        "rect": [
+          131,
+          3,
+          253,
+          125
+        ],
+        "soft": false,
+        "width": 0.21
+      },
+      "leaf-3": {
+        "rect": [
+          259,
+          3,
+          381,
+          125
+        ],
+        "soft": false,
+        "width": 0.21
+      },
+      "leaf-4": {
+        "rect": [
+          387,
+          3,
+          509,
+          125
+        ],
+        "soft": false,
+        "width": 0.112
+      },
+      "leaf-5": {
+        "rect": [
+          515,
+          3,
+          637,
+          125
+        ],
+        "soft": false,
+        "width": 0.209
+      },
+      "leaf-6": {
+        "rect": [
+          643,
+          3,
+          765,
+          125
+        ],
+        "soft": false,
+        "width": 0.179
+      },
+      "leaf-7": {
+        "rect": [
+          771,
+          3,
+          893,
+          125
+        ],
+        "soft": false,
+        "width": 0.186
+      },
+      "leaf-8": {
+        "rect": [
+          899,
+          3,
+          1021,
+          125
+        ],
+        "soft": false,
+        "width": 0.238
+      },
+      "leaf-9": {
+        "rect": [
+          3,
+          131,
+          125,
+          253
+        ],
+        "soft": false,
+        "width": 0.209
+      },
+      "leaf-10": {
+        "rect": [
+          131,
+          131,
+          253,
+          253
+        ],
+        "soft": false,
+        "width": 0.104
+      },
+      "leaf-11": {
+        "rect": [
+          259,
+          131,
+          381,
+          253
+        ],
+        "soft": false,
+        "width": 0.227
+      },
+      "leaf-12": {
+        "rect": [
+          387,
+          131,
+          509,
+          253
+        ],
+        "soft": false,
+        "width": 0.195
+      },
+      "leaf-13": {
+        "rect": [
+          515,
+          131,
+          637,
+          253
+        ],
+        "soft": false,
+        "width": 0.158
+      },
+      "leaf-14": {
+        "rect": [
+          643,
+          131,
+          765,
+          253
+        ],
+        "soft": false,
+        "width": 0.209
+      },
+      "leaf-15": {
+        "rect": [
+          771,
+          131,
+          893,
+          253
+        ],
+        "soft": false,
+        "width": 0.214
+      },
+      "leaf-16": {
+        "rect": [
+          899,
+          131,
+          1021,
+          253
+        ],
+        "soft": false,
+        "width": 0.199
+      },
+      "leaf-17": {
+        "rect": [
+          3,
+          259,
+          125,
+          381
+        ],
+        "soft": false,
+        "width": 0.145
+      },
+      "leaf-18": {
+        "rect": [
+          131,
+          259,
+          253,
+          381
+        ],
+        "soft": false,
+        "width": 0.119
+      },
+      "leaf-19": {
+        "rect": [
+          259,
+          259,
+          381,
+          381
+        ],
+        "soft": false,
+        "width": 0.1
+      },
+      "leaf-20": {
+        "rect": [
+          387,
+          259,
+          509,
+          381
+        ],
+        "soft": false,
+        "width": 0.09
+      },
+      "leaf-21": {
+        "rect": [
+          515,
+          259,
+          637,
+          381
+        ],
+        "soft": false,
+        "width": 0.156
+      },
+      "leaf-22": {
+        "rect": [
+          643,
+          259,
+          765,
+          381
+        ],
+        "soft": false,
+        "width": 0.092
+      },
+      "leaf-23": {
+        "rect": [
+          771,
+          259,
+          893,
+          381
+        ],
+        "soft": false,
+        "width": 0.102
+      },
+      "leaf-24": {
+        "rect": [
+          899,
+          259,
+          1021,
+          381
+        ],
+        "soft": false,
+        "width": 0.204
+      },
+      "leaf-25": {
+        "rect": [
+          3,
+          387,
+          125,
+          509
+        ],
+        "soft": false,
+        "width": 0.172
+      },
+      "leaf-26": {
+        "rect": [
+          131,
+          387,
+          253,
+          509
+        ],
+        "soft": false,
+        "width": 0.155
+      },
+      "leaf-27": {
+        "rect": [
+          259,
+          387,
+          381,
+          509
+        ],
+        "soft": false,
+        "width": 0.207
+      },
+      "leaf-28": {
+        "rect": [
+          387,
+          387,
+          509,
+          509
+        ],
+        "soft": false,
+        "width": 0.104
+      },
+      "leaf-29": {
+        "rect": [
+          515,
+          387,
+          637,
+          509
+        ],
+        "soft": false,
+        "width": 0.138
+      },
+      "leaf-30": {
+        "rect": [
+          643,
+          387,
+          765,
+          509
+        ],
+        "soft": false,
+        "width": 0.168
+      },
+      "leaf-31": {
+        "rect": [
+          771,
+          387,
+          893,
+          509
+        ],
+        "soft": false,
+        "width": 0.175
+      },
+      "leaf-32": {
+        "rect": [
+          899,
+          387,
+          1021,
+          509
+        ],
+        "soft": false,
+        "width": 0.139
+      },
+      "cluster-1": {
+        "rect": [
+          3,
+          515,
+          253,
+          765
+        ],
+        "soft": false,
+        "width": 0.5
+      },
+      "cluster-2": {
+        "rect": [
+          259,
+          515,
+          509,
+          765
+        ],
+        "soft": false,
+        "width": 0.5
+      },
+      "cluster-3": {
+        "rect": [
+          515,
+          515,
+          765,
+          765
+        ],
+        "soft": false,
+        "width": 0.5
+      },
+      "crack-1": {
+        "rect": [
+          771,
+          515,
+          1021,
+          765
+        ],
+        "soft": false,
+        "width": 1.5
+      },
+      "crack-2": {
+        "rect": [
+          3,
+          771,
+          253,
+          1021
+        ],
+        "soft": false,
+        "width": 1.5
+      },
+      "crack-3": {
+        "rect": [
+          259,
+          771,
+          509,
+          1021
+        ],
+        "soft": false,
+        "width": 1.5
+      },
+      "crack-4": {
+        "rect": [
+          515,
+          771,
+          765,
+          1021
+        ],
+        "soft": false,
+        "width": 1.5
+      },
+      "crack-5": {
+        "rect": [
+          771,
+          771,
+          1021,
+          1021
+        ],
+        "soft": false,
+        "width": 1.5
+      }
+    },
+    "note": "single maple leaves, a few clusters and cracks, for the close's floor",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
+  "close-grime": {
+    "colour": "close-grime.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "soot": {
+        "rect": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "soft": true,
+        "width": 2.2
+      },
+      "damp": {
+        "rect": [
+          512,
+          0,
+          1024,
+          512
+        ],
+        "soft": true,
+        "width": 2.2
+      },
+      "trail": {
+        "rect": [
+          0,
+          512,
+          512,
+          1024
+        ],
+        "soft": true,
+        "width": 2.2
+      },
+      "burn": {
+        "rect": [
+          512,
+          512,
+          1024,
+          1024
+        ],
+        "soft": true,
+        "width": 2.2
+      }
+    },
+    "note": "soot, damp and dust for the close's floor, translucent",
+    "roughness": 0.9,
+    "metallic": 0.0,
+    "specular": 0.1
+  },
+  "close-banners": {
+    "colour": "close-banners.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "banner-1": {
+        "rect": [
+          4,
+          4,
+          396,
+          1020
+        ],
+        "soft": false,
+        "width": 0.3859
+      },
+      "banner-2": {
+        "rect": [
+          516,
+          4,
+          867,
+          1020
+        ],
+        "soft": false,
+        "width": 0.3455
+      }
+    },
+    "note": "the close's banner, twice: a flame in a ring of thorns on frayed red cloth",
+    "roughness": 0.9,
+    "metallic": 0.0
+  },
   "fieldstone": {
     "colour": "fieldstone.jpg",
     "normal": "fieldstone-normal.jpg",
@@ -622,5 +1348,75 @@
     "note": "weathering decals: moss, lichen, cracks, spalls, stains, soot, rust, mud, fern, nest, leaves",
     "roughness": 0.9,
     "metallic": 0.0
+  },
+  "crag-rock": {
+    "colour": "crag-rock.jpg",
+    "normal": "crag-rock-normal.jpg",
+    "kind": "rock",
+    "metres": [
+      6.0,
+      6.0
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "note": "split, bedded rock (make_close_textures.py); tint it with a palette's plaster",
+    "roughness": 0.93,
+    "metallic": 0.0
+  },
+  "close-puddles": {
+    "colour": "close-puddles.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "puddle-1": {
+        "rect": [
+          0,
+          0,
+          512,
+          512
+        ],
+        "soft": true,
+        "width": 2.6
+      },
+      "puddle-2": {
+        "rect": [
+          512,
+          0,
+          1024,
+          512
+        ],
+        "soft": true,
+        "width": 2.6
+      },
+      "puddle-3": {
+        "rect": [
+          0,
+          512,
+          512,
+          1024
+        ],
+        "soft": true,
+        "width": 2.6
+      },
+      "puddle-4": {
+        "rect": [
+          512,
+          512,
+          1024,
+          1024
+        ],
+        "soft": true,
+        "width": 2.6
+      }
+    },
+    "note": "rain standing on the close's floor (make_close_textures.py)",
+    "roughness": 0.12,
+    "metallic": 0.0,
+    "specular": 0.26
   }
 }

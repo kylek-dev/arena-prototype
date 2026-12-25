@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Prepare the hub's floor textures from the masters in assets/hub/source/tiles/.
+"""Prepare the hub's black stone from the masters in assets/hub/source/tiles/.
 
     uv run --no-project --python 3.12 --with pillow==11.3.0 --with numpy==2.3.3 \
         python scripts/hub/prepare_hub_tiles.py
 
 The masters are the user's Gemini concepts (provenance in
-assets/hub/source/concepts/PROVENANCE.md). `G4-sand.png` was already made
-seamless there (each edge blended with its half-offset copy) and
-`G5-curb.png` cropped to the kerb row. This script resizes and writes
-JPEGs, and derives a normal map for the masters in NORMALS; the tracked
+assets/hub/source/concepts/PROVENANCE.md). The old hub's floor tiles were
+made here too, until ADR 0195. This script resizes and writes JPEGs, and
+derives a normal map for the masters in NORMALS; the tracked
 output in assets/hub/textures/ is these files. Rerun it after
 replacing a master. Colours are kept as generated, not remapped to the
 palette.
@@ -25,12 +24,7 @@ TARGET = ROOT / "assets/hub/textures"
 
 # master -> (output, width, height); None keeps the master's aspect.
 TILES = {
-    "G1-flagstone.png": ("flagstone.jpg", 1024, 1024),
-    "G2-cobble.png": ("cobble.jpg", 1024, 1024),
-    "G3-mosaic.png": ("mosaic.jpg", 2048, 2048),
-    "G4-sand.png": ("sand.jpg", 1024, 1024),
-    "G5-curb.png": ("curb.jpg", 2048, None),
-    # The user's black stone for the town wall (ADR 0072), seamless both ways.
+    # The user's black stone for the hub's walls (ADR 0072, 0195), seamless both ways.
     "T1-black-stone.png": ("black-stone.jpg", 1024, 1024),
 }
 

@@ -66,8 +66,8 @@ const controls = [
   },
   { key: "tonemapping", label: "Tone mapping", min: 0, max: 5, step: 1, initial: 0 },
   { key: "skyLight", label: "Sky light", min: 0, max: 5000, step: 10, initial: 1000 },
-  // The hub's own exposure while its plaza shows (pale painted stone).
-  { key: "hubExposure", label: "Hub exposure (EV100)", min: 4, max: 14, step: 0.1, initial: 10 },
+  // The hub's own exposure while its close shows (dusk).
+  { key: "hubExposure", label: "Hub exposure (EV100)", min: 4, max: 14, step: 0.1, initial: 8.4 },
   // Characters' own light in shade (ADR 0186).
   {
     key: "characterLift",

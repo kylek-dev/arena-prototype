@@ -1,7 +1,8 @@
-//! The painted sky: an original 6×1024² cubemap rendered offline by
-//! `arena-textures` (see `crates/arena-textures/src/sky.rs`) and shipped as a
-//! vertically stacked PNG. Loading it is presentation only; if it fails, the
-//! lighting panel's background colour shows instead.
+//! The painted skies: original cubemaps rendered offline by `arena-textures`
+//! (see `crates/arena-textures/src/sky.rs`) and shipped as vertically
+//! stacked PNGs, the arena's day and the hub's dusk (ADR 0195). Loading them
+//! is presentation only; if one fails, the lighting panel's background
+//! colour shows instead.
 use bevy::image::{
     ImageAddressMode, ImageArrayLayout, ImageFilterMode, ImageLoaderSettings, ImageSampler,
     ImageSamplerDescriptor,
@@ -11,29 +12,28 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{TextureViewDescriptor, TextureViewDimension};
 
 pub(crate) const PATH: &str = "textures/sky.png";
+pub(crate) const DUSK_PATH: &str = "textures/sky-dusk.png";
 /// Skybox luminance in cd/m²; with the arena's ~EV 9–10 exposure this keeps
 /// the painted colours near their authored values after tonemapping.
 pub(crate) const BRIGHTNESS: f32 = 1000.0;
 /// How bright the lit floor is beside the palette's sand, as the sky light
 /// sees it from below.
 const GROUND_BOUNCE: f32 = 0.9;
+/// The same of the hub's dark flagstones.
+const DUSK_BOUNCE: f32 = 0.6;
 
-#[derive(Resource)]
-pub(crate) struct Sky {
-    image: Handle<Image>,
+/// One painted sky and the light it casts.
+#[derive(Default)]
+struct Look {
+    image: Option<Handle<Image>>,
+    /// Viewed as a cube, or failed to load.
     done: bool,
+    failed: bool,
+    light: Option<(Handle<Image>, Handle<Image>)>,
 }
 
-impl Sky {
-    pub(crate) fn ready(&self) -> bool {
-        self.done
-    }
-    /// Whether `id` is the sky's image, not yet viewed as a cube: it is
-    /// kept from the GPU until then (`textures::hold_until_prepared`).
-    pub(crate) fn waiting(&self, id: AssetId<Image>) -> bool {
-        !self.done && self.image.id() == id
-    }
-    pub(crate) fn load(server: &AssetServer) -> Self {
+impl Look {
+    fn load(server: &AssetServer, path: &'static str) -> Self {
         let image = server
             .load_builder()
             .with_settings(|settings: &mut ImageLoaderSettings| {
@@ -47,68 +47,154 @@ impl Sky {
                     ..default()
                 });
             })
-            .load(PATH);
-        Self { image, done: false }
+            .load(path);
+        Self {
+            image: Some(image),
+            ..default()
+        }
+    }
+
+    fn waiting(&self, id: AssetId<Image>) -> bool {
+        !self.done && self.image.as_ref().is_some_and(|image| image.id() == id)
+    }
+
+    /// Views the loaded six-layer array as a cube and works out its light;
+    /// `true` once, when that is done (or it failed to load).
+    fn settle(
+        &mut self,
+        server: &AssetServer,
+        images: &mut Assets<Image>,
+        held: &mut crate::textures::MipQueue,
+        ground: Vec3,
+    ) -> bool {
+        let Some(handle) = self.image.as_ref().filter(|_| !self.done) else {
+            return false;
+        };
+        let id = handle.id();
+        if server
+            .get_load_state(id)
+            .is_some_and(|state| state.is_failed())
+        {
+            warn!("Sky texture failed to load; keeping the background colour");
+            self.done = true;
+            self.failed = true;
+            return true;
+        }
+        let Some(mut image) = images.get_mut(id) else {
+            return false;
+        };
+        make_cube(&mut image);
+        // Sent to the GPU once, as a cube (it was 25 MB twice).
+        held.release(&mut image, id);
+        let light = crate::skylight::bake(&image, ground);
+        drop(image);
+        if light.is_none() {
+            warn!("Sky texture is not a stacked cube; the sky casts no light");
+        }
+        self.light = light.map(|(diffuse, specular)| (images.add(diffuse), images.add(specular)));
+        self.done = true;
+        true
     }
 }
 
-/// Views the loaded six-layer array as a cube, then attaches the skybox. The
-/// camera only gains `Skybox` once the view is a cube, so the renderer never
-/// binds the image with the wrong dimension.
+#[derive(Resource)]
+pub(crate) struct Sky {
+    day: Look,
+    /// Loaded once the arena is ready, with the hub's models.
+    dusk: Look,
+}
+
+impl Sky {
+    pub(crate) fn ready(&self) -> bool {
+        self.day.done
+    }
+    /// Whether the hub's own sky is in place.
+    pub(crate) fn dusk_ready(&self) -> bool {
+        self.dusk.done
+    }
+    /// Whether `id` is a sky's image, not yet viewed as a cube: it is
+    /// kept from the GPU until then (`textures::hold_until_prepared`).
+    pub(crate) fn waiting(&self, id: AssetId<Image>) -> bool {
+        self.day.waiting(id) || self.dusk.waiting(id)
+    }
+    pub(crate) fn load(server: &AssetServer) -> Self {
+        Self {
+            day: Look::load(server, PATH),
+            dusk: Look::default(),
+        }
+    }
+}
+
+/// Prepares each sky as it loads and hangs the one that belongs to where the
+/// player is: the hub's dusk over the close, the arena's day elsewhere (and
+/// over the close until the dusk is in). The camera only gains `Skybox` once
+/// the view is a cube, so the renderer never binds the image with the wrong
+/// dimension.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn attach(
     mut commands: Commands,
     server: Res<AssetServer>,
+    startup: Res<crate::startup::State>,
+    hub: Option<Res<crate::hub::Hub>>,
     mut sky: ResMut<Sky>,
     mut images: ResMut<Assets<Image>>,
     mut held: ResMut<crate::textures::MipQueue>,
     cameras: Query<Entity, With<Camera3d>>,
+    mut shown_dusk: Local<bool>,
 ) {
-    if sky.done {
-        return;
-    }
-    if server
-        .get_load_state(sky.image.id())
-        .is_some_and(|state| state.is_failed())
+    if sky.dusk.image.is_none()
+        && hub.is_some()
+        && (startup.ready() || !crate::loading::Settings::get().hub_models_after_arena())
     {
-        warn!("Sky texture failed to load; keeping the background colour");
-        sky.done = true;
+        sky.dusk = Look::load(&server, DUSK_PATH);
+    }
+    // The lit ground's bounce: what walls and undersides see below the
+    // horizon in place of the painted sky's underside.
+    let bounce = |swatch, share| crate::palette::color(swatch).to_linear().to_vec3() * share;
+    let sand = bounce(crate::palette::SAND_6, GROUND_BOUNCE);
+    let flags = bounce(crate::palette::NIGHT_8, DUSK_BOUNCE);
+    let mut changed = false;
+    // Looked at untouched first, so a settled sky is not marked changed.
+    if !sky.day.done || (sky.dusk.image.is_some() && !sky.dusk.done) {
+        let sky = &mut *sky;
+        changed |= sky.day.settle(&server, &mut images, &mut held, sand);
+        changed |= sky.dusk.settle(&server, &mut images, &mut held, flags);
+    }
+    let dusk =
+        sky.dusk.done && !sky.dusk.failed && hub.as_deref().is_some_and(crate::hub::Hub::active);
+    if !changed && dusk == *shown_dusk {
         return;
     }
-    let Some(mut image) = images.get_mut(sky.image.id()) else {
-        return;
+    let (look, brightness, intensity) = if dusk {
+        let look = crate::hub::Look::get();
+        (&sky.dusk, look.sky_brightness, look.sky_light)
+    } else {
+        (
+            &sky.day,
+            BRIGHTNESS,
+            crate::lighting::Settings::default().sky(),
+        )
     };
-    make_cube(&mut image);
-    // Sent to the GPU once, as a cube (it was 25 MB twice).
-    held.release(&mut image, sky.image.id());
-    // The lit floor's bounce, a warm sand: what walls and undersides see
-    // below the horizon in place of the painted sky's dark underside.
-    let ground = crate::palette::color(crate::palette::SAND_6)
-        .to_linear()
-        .to_vec3()
-        * GROUND_BOUNCE;
-    let light = crate::skylight::bake(&image, ground);
-    drop(image);
-    let light = light.map(|(diffuse, specular)| EnvironmentMapLight {
-        diffuse_map: images.add(diffuse),
-        specular_map: images.add(specular),
-        intensity: crate::lighting::Settings::default().sky(),
-        ..default()
-    });
-    if light.is_none() {
-        warn!("Sky texture is not a stacked cube; the sky casts no light");
+    if !look.done || look.failed {
+        return;
     }
+    *shown_dusk = dusk;
     for camera in &cameras {
         let mut camera = commands.entity(camera);
         camera.insert(Skybox {
-            image: Some(sky.image.clone()),
-            brightness: BRIGHTNESS,
+            image: look.image.clone(),
+            brightness,
             ..default()
         });
-        if let Some(light) = &light {
-            camera.insert(light.clone());
+        if let Some((diffuse, specular)) = &look.light {
+            camera.insert(EnvironmentMapLight {
+                diffuse_map: diffuse.clone(),
+                specular_map: specular.clone(),
+                intensity,
+                ..default()
+            });
         }
     }
-    sky.done = true;
 }
 
 fn make_cube(image: &mut Image) {

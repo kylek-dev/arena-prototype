@@ -73,6 +73,7 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'assets/textures/stone-granite.png',
          'assets/textures/wood-planks.png', 'assets/textures/metal-grate.png',
          'assets/textures/metal-panels.png', 'assets/textures/sky.png',
+         'assets/textures/sky-dusk.png',
          'assets/textures/ground-sand.png', 'assets/textures/ground-snow.png',
          'assets/textures/ground-grass.png', 'assets/maps/colosseum.json',
          'assets/maps/index.json', 'assets/props/catalog.json',
@@ -80,8 +81,6 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'assets/props/T_Trim_Furniture_BaseColor.png',
          *[f'assets/hub/models/{name}.glb' for name in json.loads(
              (ROOT / 'assets/hub/models/models.json').read_text())],
-         *[f'assets/hub/textures/{name}.jpg'
-           for name in ('flagstone', 'cobble', 'sand', 'curb', 'mosaic')],
          # The hub models' shared textures (scripts/hub/share_textures.py).
          *[f'assets/hub/models/textures/{texture.name}'
            for texture in sorted((ROOT / 'assets/hub/models/textures').iterdir())],
