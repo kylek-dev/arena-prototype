@@ -1,7 +1,7 @@
 /* The pet frame (ADR 0111): rows under the player's frame, each the
    frames' own textured health bar with the pet's name and order above it,
-   in a black stone border like the frames' (an obsidian edge with a worn
-   grey bevel inside it, all round). No background of its own. */
+   on a plate of the kit's stone (`kit-plate`, kit.css), so both read over
+   any arena. */
 .pet-frames {
   display: flex;
   flex-direction: column;
@@ -14,28 +14,23 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 3px 5px 4px;
-  border: 2px solid var(--pal-night-1);
-  border-radius: 2px;
-  box-shadow:
-    inset 0 0 0 1px var(--pal-stone-1),
-    inset 0 1px 0 1px color-mix(in srgb, var(--pal-stone-3) 45%, transparent),
-    0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
-  background: none;
-  color: var(--pal-night-12);
+  padding: 4px 6px 5px;
   font: inherit;
   font-size: 0.78rem;
   text-align: left;
   cursor: var(--cursor-game-set);
 }
-.pet-frame[aria-pressed="true"] {
-  box-shadow:
-    inset 0 0 0 1px var(--pal-teal-4),
-    0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+/* Your target: the kit's bright gold rim. */
+.overlay-theme .pet-frame[aria-pressed="true"] {
+  border-image-source: var(--kit-button-hover);
+  color: var(--pal-gold-6);
 }
-.pet-frame.waiting {
-  cursor: var(--cursor-game-set);
-  color: var(--pal-night-8);
+/* Dead and growing back: only the time it takes is lit. */
+.overlay-theme .pet-frame.waiting {
+  color: var(--pal-obsidian-10);
+}
+.pet-frame.waiting .pet-order {
+  color: var(--pal-obsidian-12);
 }
 .pet-heading {
   display: flex;
@@ -44,7 +39,7 @@
   text-shadow: 0 1px 2px var(--pal-night-1);
 }
 .pet-order {
-  color: var(--pal-night-10);
+  color: var(--pal-obsidian-11);
 }
 .pet-frame .health-track {
   position: relative;

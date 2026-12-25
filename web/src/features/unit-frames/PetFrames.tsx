@@ -39,7 +39,7 @@ export function PetFrames() {
             <button
               key={unit.tag}
               type="button"
-              className={`pet-frame${unit.companion ? " companion" : ""}${waiting ? " waiting" : ""}`}
+              className={`pet-frame kit-plate${unit.companion ? " companion" : ""}${waiting ? " waiting" : ""}`}
               aria-pressed={selected === unit.actor}
               aria-label={`${unit.name}, ${petStatus(unit)}, health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}`}
               disabled={waiting}
@@ -65,7 +65,7 @@ export function PetSample() {
   return (
     <FramePart part="pets" className="pet-sample">
       <div className="pet-frames">
-        <div className="pet-frame">
+        <div className="pet-frame kit-plate">
           <span className="pet-heading">
             <strong>Summon</strong>
             <span className="pet-order">Attack</span>
