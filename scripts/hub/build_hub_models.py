@@ -56,7 +56,7 @@ MODELS = {
                        "fit": ("up", 2.0), "colour": 1024, "normal": 512, "decimate": 12000,
                        "occlusion": 512},
     # Planting and farm goods the user made in the Meshy app to dress the
-    # town (ADR 0084), in place of code-built blobs. Hay and the hedge came
+    # town (ADR 0084), in place of code-built blobs. Hay came
     # light and textured; the herbs, the flower box and the topiary came as
     # a full textured mesh and an untextured low-poly remesh of it, whose
     # UVs the full mesh's look is baked onto (`low`, with `rebake`).
@@ -64,8 +64,6 @@ MODELS = {
                  "colour": 1024, "normal": 512, "occlusion": 512},
     "hay-bales": {"front": "half", "raw": NEW_MODELS.format("Bound_Hay_Bales", "texture"), "fit": ("across", 1.5),
                   "colour": 1024, "normal": 512, "occlusion": 512},
-    "hedge": {"front": "half", "raw": NEW_MODELS.format("Sunlit_Hedge", "texture"), "fit": ("across", 2.0),
-              "colour": 1024, "normal": 512, "occlusion": 512},
     "herb-bundles": {"front": "half", "raw": NEW_MODELS.format("Hanging_Herb_Bundles", "texture"), "fit": ("across", 1.6),
                      "low": NEW_MODELS.format("Hanging_Herb_Bundles", "generate_low_poly"), "rebake": True, "reduce": 8000,
                      "colour": 1024, "normal": 512},
@@ -123,7 +121,6 @@ TINTS = {
     "grain-sack-open": (0.38, 0.36, 0.37),
     "grain-sacks": (0.38, 0.36, 0.37),
     "well": (0.24, 0.27, 0.33),
-    "hedge": (0.22, 0.18, 0.20),
     "topiary": (0.22, 0.18, 0.20),
     "flower-box": (0.32, 0.28, 0.35),
     "herb-bundles": (0.33, 0.32, 0.33),

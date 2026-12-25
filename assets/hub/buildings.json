@@ -34,8 +34,6 @@
   {"model": "chest-tomb", "at": [16.6, -18.7], "facing": 180, "centre": true, "turn": -7},
   {"model": "memorials", "at": [18.5, -20.0], "facing": 180, "centre": true, "turn": -12, "scale": 0.88},
   {"model": "chain-posts", "at": [16.3, -17.3], "facing": 180, "centre": true, "turn": -4},
-  {"model": "hedge", "at": [-7.9, -20.2], "facing": 180, "centre": true, "turn": -5, "scale": 0.95},
-  {"model": "hedge", "at": [7.9, -20.2], "facing": 180, "centre": true, "turn": 5, "scale": 0.95},
   {"model": "topiary", "at": [18.9, -16.6], "facing": 270, "centre": true, "turn": 10},
   {"model": "topiary", "at": [18.9, -7.3], "facing": 270, "centre": true, "turn": -15, "scale": 0.9},
   {"model": "flower-box", "at": [19.4, -5.4], "facing": 270, "centre": true},
@@ -59,8 +57,6 @@
   {"model": "close-bench", "at": [22.4, 6], "facing": 90, "centre": true, "turn": -4},
   {"model": "close-bench", "at": [30.6, 6], "facing": 270, "centre": true, "turn": 3},
   {"model": "flower-box", "at": [23.0, 13.4], "facing": 0, "centre": true},
-  {"model": "hedge", "at": [25.4, 13.4], "facing": 0, "centre": true, "turn": 3},
-  {"model": "hedge", "at": [22.0, -1.4], "facing": 180, "centre": true, "turn": -3},
   {"model": "flower-box", "at": [24.2, -1.5], "facing": 180, "centre": true, "turn": 2},
   {"model": "cask-row", "at": [31.6, -0.7], "facing": 270, "centre": true, "turn": 8},
   {"model": "goods-pile", "at": [20.9, 12.6], "facing": 0, "centre": true, "turn": -10},
@@ -69,7 +65,5 @@
   {"model": "grain-sacks", "at": [-16.4, 19.3], "facing": 0, "centre": true, "turn": 30},
   {"model": "chest-tomb", "at": [16.4, 20.2], "facing": 0, "centre": true, "turn": 5},
   {"model": "memorials", "at": [12.6, 21.1], "facing": 0, "centre": true, "turn": -4},
-  {"model": "hedge", "at": [9.6, 21.2], "facing": 0, "centre": true, "turn": 2},
-  {"model": "topiary", "at": [18.9, 17.6], "facing": 270, "centre": true},
-  {"model": "hedge", "at": [-10.6, 21.2], "facing": 0, "centre": true, "turn": -3}
+  {"model": "topiary", "at": [18.9, 17.6], "facing": 270, "centre": true}
 ]}
