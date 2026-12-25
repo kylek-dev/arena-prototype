@@ -110,6 +110,18 @@ impl Settings {
     pub(crate) fn contrast(self) -> f32 {
         self.contrast
     }
+    /// The ambient light's colour. Without a fill light (`lone_key`) the
+    /// hub's cool sky comes from all round: linear light over 1, since the
+    /// brightness stays the setting's.
+    fn around(self, lone_key: bool) -> Color {
+        if !lone_key || self.ambient <= 0.0 {
+            return Color::WHITE;
+        }
+        let share = self.fill * crate::hub::Look::get().fill_around / self.ambient;
+        let [red, green, blue] = self.fill_color;
+        let fill = Color::srgb(red, green, blue).to_linear() * share;
+        Color::linear_rgb(1.0 + fill.red, 1.0 + fill.green, 1.0 + fill.blue)
+    }
     pub(crate) fn exposure(self) -> f32 {
         self.exposure
     }
@@ -237,11 +249,8 @@ pub fn apply(
         With<Camera3d>,
     >,
 ) {
-    let settings = if hub.as_deref().is_some_and(crate::hub::Hub::active) {
-        settings.in_hub()
-    } else {
-        settings
-    };
+    let in_hub = hub.as_deref().is_some_and(crate::hub::Hub::active);
+    let settings = if in_hub { settings.in_hub() } else { settings };
     let color = Color::srgb(
         settings.background[0],
         settings.background[1],
@@ -250,8 +259,10 @@ pub fn apply(
     if background.0 != color {
         background.0 = color;
     }
-    if ambient.brightness != settings.ambient {
+    let around = settings.around(in_hub && crate::graphics::one_directional_light());
+    if ambient.brightness != settings.ambient || ambient.color != around {
         ambient.brightness = settings.ambient;
+        ambient.color = around;
     }
     if let Some(mut character) = character {
         character.set_if_neq(settings.character());
@@ -325,6 +336,14 @@ pub fn apply(
 mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
+
+    #[test]
+    fn a_hub_without_a_fill_light_takes_its_cool_light_from_all_round() {
+        let hub = Settings::default().in_hub();
+        assert_eq!(hub.around(false), Color::WHITE);
+        let around = hub.around(true).to_linear();
+        assert!(around.red > 1.0 && around.blue > around.red);
+    }
 
     #[test]
     fn the_hub_takes_its_own_exposure_and_the_arena_keeps_the_preset() {

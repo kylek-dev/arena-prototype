@@ -6,6 +6,7 @@
   "fillLight": 1150,
   "fillColor": [0.66, 0.74, 1],
   "fillAngles": [120, 30],
+  "fillAround": 0.22,
   "ambient": 120,
   "skyLight": 1200,
   "skyBrightness": 300,

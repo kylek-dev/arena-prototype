@@ -590,6 +590,9 @@ pub(crate) struct Look {
     pub key_angles: [f32; 2],
     pub fill_light: f32,
     pub fill_color: [f32; 3],
+    /// How much of the fill comes from all round instead, where the renderer
+    /// draws only one directional light (WebGL2).
+    pub fill_around: f32,
     pub fill_angles: [f32; 2],
     pub ambient: f32,
     /// The light from the painted dusk, and how bright it is drawn.

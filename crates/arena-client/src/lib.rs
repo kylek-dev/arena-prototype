@@ -868,6 +868,7 @@ fn setup(
         graphics::arena_exposure(),
         platform::read_graphics().msaa(),
         haze::mist(false),
+        graphics::light_grid(),
         Transform::from_translation(focus + Vec3::new(0.0, 7.8, 10.3)).looking_at(focus, Vec3::Y),
     ));
     if !graphics::webgl2() {
