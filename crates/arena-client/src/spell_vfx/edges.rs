@@ -167,6 +167,37 @@ impl Edges {
         }
     }
 
+    /// Whether `actor`, as last drawn, bore `spell`'s aura with nothing of
+    /// its look shown: other auras had its places. Not one that came since.
+    pub(crate) fn crowded_out(&self, actor: usize, spell: SpellId) -> bool {
+        self.units.get(actor).is_some_and(|unit| {
+            unit.alive
+                && unit.shown
+                && unit.auras.iter().any(|aura| aura.spell == spell)
+                && !unit.borne.iter().flatten().any(|borne| borne.0 == spell)
+        })
+    }
+
+    /// As if `fighters` were just drawn, each with the look `borne` names.
+    #[cfg(test)]
+    pub(crate) fn show_for_tests(
+        &mut self,
+        fighters: &[Combatant],
+        borne: impl Fn(usize) -> Option<SpellId>,
+    ) {
+        for (actor, fighter) in fighters.iter().enumerate() {
+            let mut unit = Unit {
+                class: Some(fighter.class),
+                alive: true,
+                shown: true,
+                auras: fighter.auras,
+                ..Unit::default()
+            };
+            unit.borne[0] = borne(actor).map(|spell| (spell, false));
+            self.units[actor] = unit;
+        }
+    }
+
     /// Whether `area` of `owner` is still opening in this frame of `dt`
     /// seconds: its `ground_open` plays in place of its lasting look, which
     /// follows. Asked before [`Self::play`], so one that runs out this

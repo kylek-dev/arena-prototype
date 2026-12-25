@@ -50,6 +50,7 @@ use bevy::render::{
 };
 
 use crate::shade::{ShadeKey, ShadeMaterial};
+use crate::spell_vfx::skin::SkinMaterial;
 
 /// A render layer no camera or light draws: held meshes wait on it.
 const HELD_LAYER: usize = 31;
@@ -78,6 +79,8 @@ pub(crate) struct Variant {
     shadows: bool,
     /// Drawn as a shadow (`shade`), with its own material and shader.
     shade: Option<ShadeKey>,
+    /// Drawn as a skin (`spell_vfx::skin`), likewise.
+    skin: bool,
 }
 
 /// What the render world last made of a held mesh.
@@ -249,12 +252,14 @@ fn pace(
             Or<(
                 With<MeshMaterial3d<StandardMaterial>>,
                 With<MeshMaterial3d<ShadeMaterial>>,
+                With<MeshMaterial3d<SkinMaterial>>,
             )>,
             Without<RenderLayers>,
             Or<(
                 Added<Mesh3d>,
                 Added<MeshMaterial3d<StandardMaterial>>,
                 Added<MeshMaterial3d<ShadeMaterial>>,
+                Added<MeshMaterial3d<SkinMaterial>>,
             )>,
         ),
     >,
@@ -405,6 +410,7 @@ fn classify(
                     .is_some_and(|range| !range.is_abrupt()),
                 shadows: !entity_ref.contains::<NotShadowCaster>(),
                 shade: None,
+                skin: false,
             };
             let ready = if let Some(material) = entity_ref
                 .get::<MeshMaterial3d<StandardMaterial>>()
@@ -430,6 +436,10 @@ fn classify(
                 variant.shade = Some(ShadeKey::from(shade));
                 variant.alpha = alpha_index(AlphaMode::AlphaToCoverage);
                 shade.own.iter().all(on_gpu)
+            } else if entity_ref.contains::<MeshMaterial3d<SkinMaterial>>() {
+                variant.skin = true;
+                variant.alpha = alpha_index(AlphaMode::Premultiplied);
+                true
             } else {
                 continue;
             };
@@ -570,6 +580,7 @@ mod tests {
                 crossfade: false,
                 shadows: true,
                 shade: None,
+                skin: false,
             },
             ready: true,
         };
@@ -596,6 +607,17 @@ mod tests {
         app.update();
         assert_eq!(layers(&app, shadow), Some(RenderLayers::layer(HELD_LAYER)));
         app.world_mut().despawn(shadow);
+        // So does a skin's.
+        let skin = app
+            .world_mut()
+            .spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(Handle::<SkinMaterial>::default()),
+            ))
+            .id();
+        app.update();
+        assert_eq!(layers(&app, skin), Some(RenderLayers::layer(HELD_LAYER)));
+        app.world_mut().despawn(skin);
         // The game's own render layers are left alone.
         let layered = app
             .world_mut()
