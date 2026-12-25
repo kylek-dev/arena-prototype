@@ -278,7 +278,7 @@ it("closes the windows when a full-screen overlay opens, so Escape reaches it", 
 it("closes a Character window opened over a full-screen page before the page (ADR 0192)", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.click(launcher().getByRole("button", { name: "Customize character" }));
+  act(() => customizerVisible.set(true));
   act(() => openClassChoice());
   expect(document.querySelector(".window-dock.raised")).toBeTruthy();
   (document.activeElement as HTMLElement).blur();
