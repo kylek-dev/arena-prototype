@@ -9,6 +9,7 @@ import type { LinkState } from "../src/domain/network";
 import { SPELLS, UNITS } from "../src/generated/spells.js";
 import { browserAccount } from "../src/runtime/account";
 import { accountService } from "../src/state/account";
+import { characterKits, customizerVisible } from "../src/state/appearance";
 import { requestChat } from "../src/state/chat";
 import { castError } from "../src/runtime/cast-feedback";
 import { combatLogPanel, observeCombatLog, openRecap } from "../src/runtime/combat-log";
@@ -29,6 +30,7 @@ import { createStore } from "../src/state/store";
 import { openUnitMenu } from "../src/state/unit-menu";
 import { captureMessage } from "../src/state/binding-capture";
 import { playWindowVisible } from "../src/state/windows";
+import { humanKit } from "../../tests/domain/kit-fixture";
 import type { fakeQueue } from "../../tests/ui/fake-queue";
 
 type Door = ReturnType<typeof fakeQueue>;
@@ -298,4 +300,8 @@ export function stage(show: ReadonlySet<string>, shown: Snapshot, door: Door, co
     }
   }
   if (show.has("loading")) engine.set(shown);
+  if (show.has("creator")) {
+    characterKits.set([humanKit(), humanKit("male")]);
+    customizerVisible.set(true);
+  }
 }

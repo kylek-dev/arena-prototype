@@ -10,7 +10,7 @@
  * `?show=` adds rarer parts, comma separated (hud-scenes.ts): slots, clock
  * (warning), prep, countdown, result, reconnect, queue, ready, invite,
  * notices, error, log, recap, board, spectate, loading, debug, perf, chat,
- * unitmenu, marks, quick, lobby, menu, launcher, save.
+ * unitmenu, marks, quick, lobby, menu, launcher (account), creator, save.
  * Not part of the production build (vite.config.ts lists its pages).
  */
 import "../src/app/fonts";
