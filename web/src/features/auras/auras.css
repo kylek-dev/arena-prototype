@@ -112,8 +112,11 @@
   white-space: nowrap;
   color: var(--pal-stone-7);
   text-shadow:
-    0 0 2px var(--pal-night-1),
-    0 1px 1px var(--pal-night-1);
+    0 0 1px var(--pal-obsidian-1),
+    0 0 2px var(--pal-obsidian-1),
+    0 0 2px var(--pal-obsidian-1),
+    0 0 3px var(--pal-obsidian-1),
+    0 0 4px var(--pal-obsidian-1);
 }
 @media (prefers-reduced-motion: no-preference) {
   .aura-face::before {

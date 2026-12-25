@@ -454,7 +454,11 @@ function Box({
         </p>
       )}
       {focused && suggestions.length > 0 && (
-        <ul className="chat-suggestions kit-tooltip" role="listbox" aria-label="Whisper suggestions">
+        <ul
+          className="chat-suggestions kit-tooltip"
+          role="listbox"
+          aria-label="Whisper suggestions"
+        >
           {suggestions.map((handle, index) => (
             <li
               key={handle}

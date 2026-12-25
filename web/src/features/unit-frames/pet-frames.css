@@ -20,7 +20,7 @@
   text-align: left;
   cursor: var(--cursor-game-set);
 }
-/* Your target: the kit's bright gold rim. */
+/* Your target wears the kit's lit rim. */
 .overlay-theme .pet-frame[aria-pressed="true"] {
   border-image-source: var(--kit-button-hover);
   color: var(--pal-gold-6);

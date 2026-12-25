@@ -61,7 +61,11 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
     );
   if (status)
     return (
-      <div className={`queue-bar kit-plate${centered ? " centered" : ""}`} role="status" aria-label="Queue">
+      <div
+        className={`queue-bar kit-plate${centered ? " centered" : ""}`}
+        role="status"
+        aria-label="Queue"
+      >
         <span className="queue-pulse" aria-hidden="true" />
         <div className="queue-bar-body">
           <div className="queue-bar-head">

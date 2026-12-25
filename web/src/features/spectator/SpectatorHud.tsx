@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import type { RosterEntry } from "../../bridge/snapshot";
 import { cycleSpectatorCamera, setSpectatorCamera } from "../../runtime/commands";
 import { returnToHub } from "../../runtime/hub";
@@ -20,7 +20,7 @@ function SpectatorTeamColumn({
 }) {
   return (
     <section className={`spectator-team ${tone}`} aria-label={title}>
-      <header className="spectator-team-head">{title}</header>
+      <header className="spectator-team-head kit-plate">{title}</header>
       <div className="spectator-team-list">
         {units.map((unit) => {
           const active = followActor === unit.actor;
@@ -72,7 +72,11 @@ export function SpectatorHud() {
     <div className="spectator-hud" aria-label="Spectator interface">
       <SpectatorTeamColumn title="Team A" tone="team-a" units={teamA} followActor={followActor} />
       <SpectatorTeamColumn title="Team B" tone="team-b" units={teamB} followActor={followActor} />
-      <div className="spectator-bar" role="toolbar" aria-label="Spectator camera controls">
+      <div
+        className="spectator-bar kit-plate"
+        role="toolbar"
+        aria-label="Spectator camera controls"
+      >
         <div className="spectator-bar-status">
           <span className="spectator-badge">Spectating</span>
           <strong className="spectator-view-label">
@@ -82,8 +86,8 @@ export function SpectatorHud() {
         <div className="spectator-bar-actions">
           <Button
             size="1"
-            variant={followActor === null ? "solid" : "soft"}
-            color={followActor === null ? "indigo" : "gray"}
+            variant="soft"
+            color="gray"
             aria-pressed={followActor === null}
             onClick={() => setSpectatorCamera("free")}
           >
