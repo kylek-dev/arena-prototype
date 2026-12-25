@@ -610,6 +610,96 @@ fn the_drawings_words_are_legible_and_clear_of_each_other() {
 }
 
 #[test]
+fn no_word_on_the_floor_touches_a_line() {
+    for detail in [Detail::Basic, Detail::Full] {
+        let marks = drawing::floor_marks(detail);
+        let mut faults = Vec::new();
+        for label in &marks {
+            let (Mark::Label { text, at, .. }, Some(words)) = (label, label.words()) else {
+                continue;
+            };
+            // A little inside the gap's edges, for rounding.
+            let area = arrange::grown(words, arrange::PAD - 0.02);
+            for line in &marks {
+                let under = arrange::crossed(line, area);
+                // A stretch that shows only while the label does not.
+                let other = line.shows_near().is_some_and(|line| {
+                    line.away
+                        && label
+                            .shows_near()
+                            .is_some_and(|near| near.of == line.of && near.reach == line.reach)
+                });
+                if under > 0.0 && !other {
+                    faults.push(format!("{text} at {at} over {under:.2} m of {line:?}"));
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "{detail:?}: {} {faults:#?}",
+            faults.len()
+        );
+    }
+}
+
+#[test]
+fn every_rings_distance_lies_by_its_dummy_in_sight_from_the_origin() {
+    let ground = Ground::get();
+    let dummies = drawing::fan_dummies(ground);
+    for detail in [Detail::Basic, Detail::Full] {
+        let marks = drawing::floor_marks(detail);
+        let own: Vec<_> = marks.iter().filter(|mark| mark.of_dummy()).collect();
+        assert_eq!(own.len(), dummies.len());
+        for (mark, dummy) in own.iter().zip(&dummies) {
+            let (Mark::Label { text, at, .. }, Some(words)) = (mark, mark.words()) else {
+                panic!("a label");
+            };
+            assert!(at.distance(*dummy) <= drawing::ABOUT_DUMMY + 0.01);
+            for &other in &dummies {
+                let (from, to) = drawing::hidden_by(other);
+                let area = arrange::grown(words, arrange::DUMMY - 0.01);
+                assert!(arrange::inside(from, to, area).is_none(), "{text} hidden");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_line_breaks_for_a_word_and_a_shape_is_never_broken() {
+    let ink = LinearRgba::WHITE;
+    let label = Mark::label(Vec2::new(0.0, -5.0), Vec2::NEG_Y, "5 m", 0.6, ink).roaming(0.0);
+    let ring = Mark::ring(Vec2::ZERO, 5.0, ink, 0.0);
+    let line = Mark::line(Vec2::new(-4.0, -5.0), Vec2::new(4.0, -5.0), 0.1, ink).unwrap();
+    let taken = arrange::Taken {
+        solid: Vec::new(),
+        hidden: Vec::new(),
+        half: 60.0,
+    };
+    let area = arrange::grown(label.words().unwrap(), 0.1);
+    let whole = [ring.clone(), line.clone()];
+    assert!(whole.iter().all(|mark| arrange::crossed(mark, area) > 1.0));
+    let parts = arrange::arrange(vec![ring, line, label.clone()], &taken);
+    assert_eq!(parts.len(), 5, "two halves of each and the label");
+    let left: f32 = parts.iter().map(|mark| arrange::crossed(mark, area)).sum();
+    assert_eq!(left, 0.0);
+    // Beside the gap both run on along the same circle and line.
+    let beside = Vec2::new(2.0, -(25.0_f32 - 4.0).sqrt());
+    let near = (beside - 0.1, beside + 0.1);
+    assert!(parts.iter().any(|mark| arrange::crossed(mark, near) > 0.1));
+
+    // A label that may move leaves a cone whole and goes clear of it.
+    let cone = Form::Cone {
+        radius: 5.0,
+        half_angle: 0.6,
+    };
+    let cone = Mark::shape(Vec2::ZERO, Vec2::NEG_Y, cone, ink, 0.05);
+    let parts = arrange::arrange(vec![cone.clone(), label.roaming(1.2)], &taken);
+    assert_eq!(parts[0], cone);
+    let words = parts[1].words().unwrap();
+    assert_eq!(arrange::crossed(&cone, arrange::grown(words, 0.1)), 0.0);
+}
+
+#[test]
 fn the_default_floor_is_calm_and_shows_the_rest_near_its_station() {
     let overlays = overlays::Overlays::default();
     assert_eq!(overlays.floor, Detail::Basic);
@@ -660,4 +750,207 @@ fn the_default_floor_is_calm_and_shows_the_rest_near_its_station() {
     // Full holds every mark at once.
     let full = drawing::floor_marks(Detail::Full);
     assert!(words(&full, false).is_empty());
+}
+
+/// The systems that settle which scene stands, on a fed connection.
+struct Stage {
+    app: App,
+    _alone: std::sync::MutexGuard<'static, ()>,
+}
+
+/// What a frame draws.
+#[derive(Debug, PartialEq)]
+enum Scene {
+    Arena,
+    Hub,
+    Zone,
+}
+
+impl Stage {
+    fn new() -> Self {
+        let alone = platform::NETWORK_TESTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *platform::NETWORK.lock().unwrap() = None;
+        let mut app = App::new();
+        app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
+            .init_resource::<Net>()
+            .init_resource::<Orbit>()
+            .init_resource::<crate::SpectatorCamera>()
+            .init_resource::<crate::ActiveMap>()
+            .insert_resource(Time::<Real>::default())
+            .insert_resource(Time::<Fixed>::from_hz(30.0))
+            .init_resource::<crate::hub::Hub>()
+            .init_resource::<Panel>()
+            .init_resource::<scene::Ink>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<crate::water::WaterMaterial>>()
+            .init_resource::<Assets<scene::InkMaterial>>()
+            .add_systems(
+                PreUpdate,
+                (
+                    crate::network_receive,
+                    arrive,
+                    crate::hub::venue,
+                    make_ink,
+                    stage,
+                )
+                    .chain(),
+            );
+        let assets = app.world_mut().resource_scope(
+            |world, mut materials: Mut<Assets<StandardMaterial>>| {
+                let mut meshes = world.resource_mut::<Assets<Mesh>>();
+                crate::hub::HubAssets::new(&mut materials, &mut meshes)
+            },
+        );
+        app.insert_resource(assets);
+        app.world_mut()
+            .spawn((crate::venue::VenueEntity, Visibility::Inherited));
+        Self { app, _alone: alone }
+    }
+
+    /// One frame on connection `generation`, none for no connection; the
+    /// first of a hub world brings its `Welcome`.
+    fn frame(&mut self, generation: Option<u32>, welcome: bool) -> Scene {
+        let hub = arena_protocol::ServerMessage::Welcome(arena_protocol::Welcome {
+            protocol: arena_protocol::PROTOCOL_VERSION,
+            actor: 0,
+            team_size: 0,
+            tick: 1,
+            tick_rate: 30,
+            round_ticks: arena_sim::arena::MAX_ROUND_TICKS,
+            preparation_ticks: 0,
+            rules: arena_protocol::RULES_VERSION,
+            data: arena_protocol::data_version(),
+            map: 0,
+            spectator: false,
+            hub: true,
+        });
+        let frames = welcome.then(|| hub.encode()).into_iter().collect();
+        *platform::NETWORK.lock().unwrap() =
+            generation.map(|generation| crate::network::Feed { generation, frames });
+        let world = self.app.world_mut();
+        world.run_schedule(PreUpdate);
+        let venue = world
+            .query_filtered::<&Visibility, With<crate::venue::VenueEntity>>()
+            .single(world)
+            .unwrap();
+        let arena = *venue != Visibility::Hidden;
+        let hub = world
+            .query_filtered::<(), With<crate::hub::Plaza>>()
+            .iter(world)
+            .count()
+            > 0;
+        let zone = world
+            .query_filtered::<(), With<ZoneEntity>>()
+            .iter(world)
+            .count()
+            > 0;
+        match (arena, hub, zone) {
+            (true, false, false) => Scene::Arena,
+            (false, true, false) => Scene::Hub,
+            (false, false, true) => Scene::Zone,
+            other => panic!("arena, hub, zone: {other:?}"),
+        }
+    }
+
+    /// The panel's button, `now` seconds in.
+    fn ask(&mut self, now: f64) {
+        self.app
+            .world_mut()
+            .resource_scope(|world, mut panel: Mut<Panel>| {
+                let net = world.resource::<Net>();
+                panel.enter_after(net.session.as_ref().unwrap(), now);
+            });
+    }
+
+    fn waiting(&self) -> bool {
+        self.app.world().resource::<Panel>().entering.is_some()
+    }
+}
+
+impl Drop for Stage {
+    fn drop(&mut self) {
+        *platform::NETWORK.lock().unwrap() = None;
+    }
+}
+
+#[test]
+fn the_arena_never_shows_between_the_hub_and_the_zone() {
+    let mut stage = Stage::new();
+    assert_eq!(stage.frame(None, false), Scene::Arena);
+    assert_eq!(stage.frame(Some(1), true), Scene::Hub);
+    stage.ask(0.0);
+    // The connection may take a few frames to close.
+    assert_eq!(stage.frame(Some(1), false), Scene::Hub);
+    assert_eq!(stage.frame(None, false), Scene::Zone);
+    assert!(!stage.waiting());
+    assert_eq!(stage.frame(None, false), Scene::Zone);
+    // And back: the zone stands until the hub does.
+    assert_eq!(stage.frame(Some(2), false), Scene::Zone);
+    assert_eq!(stage.frame(Some(2), false), Scene::Zone);
+    assert_eq!(stage.frame(Some(2), true), Scene::Hub);
+    assert!(stage.app.world().resource::<Practice>().zone.is_none());
+}
+
+#[test]
+fn a_hub_that_never_answers_leaves_the_zone_standing() {
+    let mut stage = Stage::new();
+    stage.frame(Some(1), true);
+    stage.ask(0.0);
+    assert_eq!(stage.frame(None, false), Scene::Zone);
+    assert_eq!(stage.frame(Some(2), false), Scene::Zone);
+    assert_eq!(stage.frame(None, false), Scene::Zone);
+    assert!(stage.app.world().resource::<Practice>().zone.is_some());
+}
+
+#[test]
+fn a_zone_asked_for_is_forgotten_when_another_world_comes_first_or_never_ends() {
+    // Another connection took the hub's place.
+    let mut stage = Stage::new();
+    stage.frame(Some(1), true);
+    stage.ask(0.0);
+    assert_eq!(stage.frame(Some(2), true), Scene::Hub);
+    assert!(!stage.waiting());
+    assert_eq!(stage.frame(None, false), Scene::Arena);
+    drop(stage);
+
+    // The connection does not close: given up in time.
+    let mut stage = Stage::new();
+    stage.frame(Some(1), true);
+    stage.ask(-LEAVING - 1.0);
+    assert_eq!(stage.frame(Some(1), false), Scene::Hub);
+    assert!(!stage.waiting());
+    drop(stage);
+
+    // The panel was closed first.
+    let mut stage = Stage::new();
+    stage.frame(Some(1), true);
+    stage.ask(0.0);
+    stage.app.world_mut().resource_mut::<Panel>().watch(false);
+    assert_eq!(stage.frame(None, false), Scene::Arena);
+    drop(stage);
+
+    // A match is not left for it.
+    let mut stage = Stage::new();
+    stage.frame(Some(1), false);
+    stage.ask(0.0);
+    assert!(!stage.waiting());
+}
+
+#[test]
+fn placing_ends_with_the_zone_and_takes_no_click_after_it() {
+    let mut panel = Panel {
+        placing: Some(Placing::Dummy),
+        ..Panel::default()
+    };
+    let mut practice = Practice::new(&arena_map::colosseum(), 1);
+    enter(&mut practice, &mut Orbit::default());
+    assert!(panel.places(&practice));
+    let left = Practice::new(&arena_map::colosseum(), 1);
+    assert!(!panel.places(&left));
+    // Nor when the zone is opened again.
+    assert!(!panel.places(&practice));
 }

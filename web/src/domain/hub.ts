@@ -190,6 +190,8 @@ export function enteringHub(
 /** The engine's view of the hub scene, from its HUD snapshot. */
 type HubScene = {
   hub?: boolean;
+  /** The Proving Ground (ADR 0194), which plays by the hub's rules. */
+  proving?: boolean;
   startup?: { hub?: { ready: boolean; loaded: number; total: number } };
 } | null;
 
@@ -199,5 +201,5 @@ type HubScene = {
  * models were still loading). Older clients without the warmup count as
  * ready once they draw the world. */
 export function hubSceneReady(scene: HubScene): boolean {
-  return !!scene?.hub && scene.startup?.hub?.ready !== false;
+  return !!scene?.hub && !scene.proving && scene.startup?.hub?.ready !== false;
 }

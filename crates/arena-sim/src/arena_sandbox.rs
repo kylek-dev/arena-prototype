@@ -231,6 +231,15 @@ impl Arena {
         true
     }
 
+    /// A place emptied or taken anew: its last holder's switches are not
+    /// the next one's.
+    pub(super) fn forget_cheats(&mut self, actor: usize) {
+        let sandbox = self.sandbox.as_mut();
+        if let Some(cheats) = sandbox.and_then(|sandbox| sandbox.cheats.get_mut(actor)) {
+            *cheats = Cheats::default();
+        }
+    }
+
     fn sandboxed(&self, actor: usize) -> bool {
         self.sandbox.is_some()
             && self

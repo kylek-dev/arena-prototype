@@ -15,7 +15,7 @@ type Startup = {
   hub?: { ready: boolean; loaded: number; total: number; warm?: number };
 };
 
-type Scene = { hub?: boolean; startup?: Startup } | null;
+type Scene = { hub?: boolean; proving?: boolean; startup?: Startup } | null;
 
 export type Progress = { value: number; label: string };
 
@@ -56,7 +56,7 @@ const MODELS = 0.85;
 /** Entering a hub world: its town's models load, then the camera sweeps. */
 export function hubProgress(scene: Scene): Progress {
   const town = scene?.startup?.hub;
-  if (!scene?.hub || !town) return { value: 0, label: "Entering the hub" };
+  if (!scene?.hub || scene.proving || !town) return { value: 0, label: "Entering the hub" };
   if (town.ready) return { value: 1, label: "Ready" };
   if (town.total > 0 && town.loaded < town.total)
     return { value: MODELS * share(town.loaded, town.total), label: "Loading the town" };

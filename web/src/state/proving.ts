@@ -120,8 +120,8 @@ export const proving = createStore<ProvingState | null>(null);
 export const provingLists = createStore<ProvingLists | null>(null);
 
 let asked: Ask[] = [];
-/** The zone is to open once the server's world has been left. */
-let entering = false;
+/** The way back to the hub, for a zone entered from there. */
+let back: (() => boolean) | null = null;
 
 export function ask(...commands: Ask[]) {
   asked.push(...commands);
@@ -140,18 +140,26 @@ export function onAdmin(raw: unknown) {
   if (!adminWindowVisible.get()) return;
   const { lists, ...state } = raw as ProvingState & { lists?: ProvingLists };
   if (lists) provingLists.set(lists);
-  if (entering && !state.networked) {
-    entering = false;
-    ask({ do: "enter" });
-  }
   proving.set(state);
 }
 
-/** Opens the Proving Ground, once the connection `leave` closes is gone. */
-export function enterProving(leave: () => void) {
+/** Opens the Proving Ground. From a hub world, `leave` closes its connection
+ * and the engine opens the zone in the frame it is gone; `toHub` is the way
+ * back there, or null when the player did not come from it. */
+export function enterProving(leave: () => void, toHub: (() => boolean) | null) {
   mapEditorVisible.set(false);
-  entering = true;
+  back = toHub;
+  ask({ do: "enter" });
   leave();
+}
+
+/** Back to where the zone was entered from: the hub, whose arrival closes
+ * the zone, or the practice arena. A second press always ends in the arena,
+ * should the hub not answer. */
+export function leaveProving() {
+  const toHub = back;
+  back = null;
+  if (!toHub?.()) ask({ do: "leave" });
 }
 
 /** The map editor works on the arena, so the zone closes first. */
@@ -164,7 +172,6 @@ export function openMapEditor() {
 export function watchProving() {
   ask({ do: "watch", on: true });
   return () => {
-    entering = false;
     proving.set(null);
     ask({ do: "watch", on: false });
   };

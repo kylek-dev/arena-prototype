@@ -1831,6 +1831,16 @@ impl Session {
         })
     }
 
+    /// The connection it last heard from.
+    pub fn generation(&self) -> Option<u32> {
+        self.greeted
+    }
+
+    /// Whether the server's world or match is there to be drawn.
+    pub fn stands(&self) -> bool {
+        self.hub || !self.snapshots.is_empty()
+    }
+
     /// Whether this connection is in a hub world (ADR 0057).
     pub fn is_hub(&self) -> bool {
         self.hub

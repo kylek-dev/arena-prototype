@@ -11,7 +11,9 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 use super::{
-    Does, Ground, STRAFE_MM, UnitSpec, facing, glyphs, length_text,
+    Does, Ground, STRAFE_MM, UnitSpec,
+    arrange::{Taken, arrange},
+    facing, glyphs, length_text,
     marks::{self, Form, Mark, right_of},
     offered_spells,
     overlays::{collision_marks, tint},
@@ -64,6 +66,9 @@ const FINE: f32 = 8.0;
 /// How near a dummy on a ring the names of the ring's abilities show (m).
 const AT_DUMMY: f32 = 3.0;
 
+/// How far from its dummy a ring's distance may lie (m).
+pub(super) const ABOUT_DUMMY: f32 = 1.9;
+
 /// The drawing's inks.
 struct Inks {
     pale: LinearRgba,
@@ -105,7 +110,8 @@ pub(super) fn floor_marks(detail: Detail) -> Vec<Mark> {
     } else {
         (FINE, [0.14, 0.2])
     };
-    let grid = Form::Grid { half, fine };
+    let (min, max) = (Vec2::splat(-half), Vec2::splat(half));
+    let grid = Form::Grid { fine, min, max };
     let ink = tint(palette::NIGHT_11, 0.85, 0.85);
     let grid = Mark::shape(Vec2::ZERO, Vec2::NEG_Y, grid, ink, strengths[0]);
     let mut marks = vec![grid.banded(strengths[1])];
@@ -126,7 +132,53 @@ pub(super) fn floor_marks(detail: Detail) -> Vec<Mark> {
     if full {
         crossings(&mut marks, ground, half, inks.faint);
     }
-    marks
+    arrange(marks, &taken(ground, half))
+}
+
+/// How high the camera is and how far south of the origin when the player
+/// arrives (m), and how tall a dummy is.
+const VIEW: Vec2 = Vec2::new(0.0, 8.5);
+const VIEW_HEIGHT: f32 = 8.5;
+const DUMMY_HEIGHT: f32 = 2.0;
+/// The room a body takes from the drawing's words (m).
+const BODY: f32 = 0.6;
+
+/// The places of the dummies on the rings.
+pub(super) fn fan_dummies(ground: &Ground) -> Vec<Vec2> {
+    let ranges = ranges();
+    let count = ranges.len();
+    let stands = ranges.iter().enumerate().map(|(index, &range)| {
+        marks::toward(facing(ground.fan.bearing(index, count))) * (range as f32 / 1000.0)
+    });
+    stands.collect()
+}
+
+/// The floor behind a dummy that it hides from the camera on arrival.
+pub(super) fn hidden_by(dummy: Vec2) -> (Vec2, Vec2) {
+    let way = dummy - VIEW;
+    let share = DUMMY_HEIGHT / (VIEW_HEIGHT - DUMMY_HEIGHT);
+    (dummy, dummy + way * share)
+}
+
+fn taken(ground: &Ground, half: f32) -> Taken {
+    let layout = ground.layout();
+    let dummies = fan_dummies(ground);
+    let mut bodies = dummies.clone();
+    for unit in &ground.units {
+        let at = marks::metres(place(unit.at));
+        let (count, step) = unit.row.as_ref().map_or((1, Vec2::ZERO), |row| {
+            (row.count, marks::metres(place(row.step)))
+        });
+        bodies.extend((0..count).map(|index| at + step * index as f32));
+    }
+    let solid = cover_sides(&layout.blocks, &layout.pillars);
+    Taken {
+        solid: solid
+            .chain(bodies.iter().map(|&at| (at - BODY, at + BODY)))
+            .collect(),
+        hidden: dummies.into_iter().map(hidden_by).collect(),
+        half,
+    }
 }
 
 fn metres(mm: i32) -> f32 {
@@ -219,14 +271,10 @@ fn axes(marks: &mut Vec<Mark>, half: f32, inks: &Inks, full: bool) {
             (Vec2::new(there, 0.55), Vec2::X),
             (Vec2::new(0.85, there), Vec2::NEG_Y),
         ] {
-            if full {
-                marks.push(Mark::label(at, up, text.clone(), size, inks.pale));
-                continue;
-            }
             // Beside the grid's line, not on it.
             let half = Vec2::new(glyphs::width(&text), 1.0) * size / 2.0 + Vec2::splat(0.15);
             let number = Mark::label(at + clear * half, up, text.clone(), size, inks.pale);
-            marks.push(if step % 2 == 0 {
+            marks.push(if full || step % 2 == 0 {
                 number
             } else {
                 number.near(at, NEAR)
@@ -234,11 +282,12 @@ fn axes(marks: &mut Vec<Mark>, half: f32, inks: &Inks, full: bool) {
         }
         if full {
             let edge = half - 0.9;
+            let clear = Vec2::new(glyphs::width(&text), 1.0) * TITLE / 2.0 + Vec2::splat(0.15);
             for at in [
-                Vec2::new(there, -edge),
-                Vec2::new(there, edge),
-                Vec2::new(-edge, there),
-                Vec2::new(edge, there),
+                Vec2::new(there + clear.x, -edge),
+                Vec2::new(there + clear.x, edge),
+                Vec2::new(-edge, there - clear.y),
+                Vec2::new(edge, there - clear.y),
             ] {
                 marks.push(Mark::label(at, up, text.clone(), TITLE, inks.pale));
             }
@@ -258,7 +307,8 @@ fn axes(marks: &mut Vec<Mark>, half: f32, inks: &Inks, full: bool) {
                 continue;
             }
             let ink = if letter == "N" { origin } else { inks.pale };
-            marks.push(Mark::label(way * reach, up, letter, size, ink));
+            // On its axis, which breaks for it.
+            marks.push(Mark::label(way * reach, up, letter, size, ink).roaming(0.0));
         }
     }
 }
@@ -272,7 +322,7 @@ fn crossings(marks: &mut Vec<Mark>, ground: &Ground, half: f32, ink: LinearRgba)
     let steps = (half / 10.0) as i32;
     for x in (-steps + 1..steps).filter(|&x| x != 0) {
         for z in (-steps + 1..steps).filter(|&z| z != 0) {
-            let at = Vec2::new(x as f32 * 10.0 + 0.15, z as f32 * 10.0 - 0.32);
+            let at = Vec2::new(x as f32 * 10.0 + 0.2, z as f32 * 10.0 - 0.4);
             let text = format!("{}, {}", x * 10, z * 10);
             let mark = Mark::text(at, Vec2::NEG_Y, text, SMALL, ink);
             let clear = mark.words().is_some_and(|(min, max)| {
@@ -374,11 +424,9 @@ fn range_rings(marks: &mut Vec<Mark>, ground: &Ground, inks: &Inks, full: bool) 
             let end = way * radius;
             marks.extend(Mark::line(end - across, end + across, 0.05, inks.range));
         }
-        let inward = if bearing > -1.0 { -1.0 } else { 1.0 };
         let text = length_text(range);
-        let clear = 0.75 + glyphs::width(&text) * TITLE / 2.0;
-        let beside = way * radius + Vec2::new(inward * clear, 0.0);
-        marks.push(Mark::label(beside, up, text.clone(), TITLE, inks.range));
+        let label = Mark::label(way * radius, up, text.clone(), TITLE, inks.range);
+        marks.push(label.roaming(ABOUT_DUMMY));
 
         let names = first_two(
             offered_spells()
@@ -402,19 +450,22 @@ fn range_rings(marks: &mut Vec<Mark>, ground: &Ground, inks: &Inks, full: bool) 
         } else {
             (1.0, to)
         };
-        let end = on(last, radius);
+        // Straight out from the line the fan ends at, at its own radius.
         let wide = glyphs::width(&text) * TITLE;
-        let at = end + Vec2::new(side * (0.35 + wide / 2.0), 0.0);
+        let out = right_of(on(last, 1.0)) * side;
+        let clear = (out.x.abs() * wide + out.y.abs() * TITLE) / 2.0 + 0.2;
+        let at = on(last, radius) + out * clear;
+        let height = at.y;
         marks.push(Mark::label(at, up, text, TITLE, inks.range));
         let names = names.join(", ");
-        let past = end.x.abs() + 0.35 + wide + 0.4;
+        let past = at.x.abs() + wide / 2.0 + 0.4;
         let start = past.max(NAMES);
         if start > past + 0.5 {
-            let line = [past, start - 0.3].map(|x| Vec2::new(side * x, end.y));
+            let line = [past, start - 0.3].map(|x| Vec2::new(side * x, height));
             marks.extend(Mark::line(line[0], line[1], 0.03, thin));
         }
         let long = glyphs::width(&names) * SMALL;
-        let at = Vec2::new(side * (start + long / 2.0), end.y);
+        let at = Vec2::new(side * (start + long / 2.0), height);
         marks.push(Mark::label(at, up, names, SMALL, inks.range));
     }
 }
@@ -443,7 +494,7 @@ fn circles(marks: &mut Vec<Mark>, ground: &Ground, inks: &Inks, full: bool) {
     marks.extend(Mark::line(at, at + up * most, 0.04, inks.shape));
     for (row, &(radius, shape)) in radii.iter().enumerate() {
         let text = far(radius);
-        let from = at + up * (radius - 0.4) + Vec2::X * 0.2;
+        let from = at + up * (radius - 0.5) + Vec2::X * 0.2;
         marks.push(Mark::text(from, up, text.clone(), NOTE, inks.shape));
         // Its line in the column, between the grid's lines.
         let height = row as f32 + 0.5;
@@ -458,7 +509,8 @@ fn circles(marks: &mut Vec<Mark>, ground: &Ground, inks: &Inks, full: bool) {
         let names = format!("{text}: {}", shape_names(shape));
         let long = glyphs::width(&names) * SMALL;
         let middle = end - Vec2::X * (0.25 + long / 2.0);
-        marks.push(Mark::label(middle, up, names, SMALL, inks.shape));
+        // One column: every line keeps its row.
+        marks.push(Mark::label(middle, up, names, SMALL, inks.shape).roaming(0.0));
     }
     if !full {
         only_near(marks, kept, at, NEAR);

@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GameMenu } from "../../web/src/features/menu/GameMenu";
 import { typedValue } from "../../web/src/features/admin/parts";
 import { WindowDock } from "../../web/src/features/launcher/WindowDock";
 import { dispatch } from "../../web/src/runtime/commands";
+import type { Queue } from "../../web/src/runtime/matchmaking";
 import { diagnosticsVisible } from "../../web/src/runtime/diagnostics";
+import { matchQueue } from "../../web/src/state/network";
 import { mapEditorVisible, mapWritable } from "../../web/src/state/map-editor";
 import { onAdmin, proving, readAdmin } from "../../web/src/state/proving";
 import { engine } from "../../web/src/state/session";
@@ -120,15 +122,28 @@ it("asks for reports only while it is open", () => {
   expect(proving.get()).toBeNull();
 });
 
-it("enters once the server's world is left, never from a match", () => {
+it("enters as the hub is left, goes back there, and never leaves a match", () => {
   show();
-  act(() => onAdmin(report({ zone: false, networked: true })));
-  engine.set({ ...snapshot(), networked: true, hub: true });
+  act(() => {
+    onAdmin(report({ zone: false, networked: true }));
+    engine.set({ ...snapshot(), networked: true, hub: true });
+  });
   readAdmin();
   fireEvent.click(screen.getByRole("button", { name: "Enter the Proving Ground" }));
-  expect(asked()).toEqual([]);
-  act(() => onAdmin(report({ zone: false })));
+  // At once: the engine opens the zone in the frame the hub is gone.
   expect(asked()).toEqual([{ do: "enter" }]);
+  // Leaving asks for the hub and keeps the zone until the hub stands.
+  const joinHub = vi.fn(() => true);
+  matchQueue.set({ joinHub } as unknown as Queue);
+  act(() => onAdmin(report()));
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(joinHub).toHaveBeenCalledOnce();
+  expect(asked()).toEqual([]);
+  // Should the hub not answer, a second press ends in the arena.
+  fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+  expect(joinHub).toHaveBeenCalledOnce();
+  expect(asked()).toEqual([{ do: "leave" }]);
+  matchQueue.set(null);
   act(() => {
     engine.set({ ...snapshot(), networked: true });
     onAdmin(report({ zone: false, networked: true }));
