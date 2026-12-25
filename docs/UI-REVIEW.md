@@ -1125,3 +1125,28 @@ Automated tests and native lab films only: no browser was run.
 - the default in a real 3v3: whether the target and focus frames stand where the eye goes, and whether the bars at 85% and the launcher at 75% are large enough;
 - stacked nameplates in a melee, now the default for new profiles;
 - the editor: whether parts are easy to find and to take.
+
+2026-12-25: **pending the user's look.** The rest of the interface in the stone look ([ADR 0185](decisions/0185-a-stone-kit-for-the-interface.md), "The rest of the interface"; BROWSER.md scenario 145). The agent looked at each part in headless Chrome from the HUD lab (`web/dev/hud.html?show=…`), at 1920×1080 or 1280×720, over a dark and a bright picture; no game session was run. Inventory:
+
+| Part | State |
+| --- | --- |
+| Windows, unit frames, cast bars, nameplates, custom lobby, unit menu, invitations | done before |
+| Action bars: slots, empty slots, keys, cooldown sweep, charges, every state, the bar's ground | done |
+| Spell tooltips, window buttons' tooltips, unit card | done |
+| Chat: box, channels, field, whisper, suggestions, error line | done |
+| Match clock, preparation, countdown, round result, queue bar, match found, match status | done |
+| Summons' frames | done |
+| Reward, rank and party notices, save error, refused casts, loss of control | done |
+| Scoreboard with rewards and death recaps, combat log, death recap | done |
+| Window buttons, FPS display, `?debug` panel, spectator bar and team names, quick binding | done |
+| Launcher page, news, account menu, match history, loading screens, character creator | done |
+| Aura times and an enemy cast's target | darker outline only; the icons keep their dispel and school colours |
+| Map editor, admin panel | left: tools, in the kit's windows, with some plain fields inside |
+| Crowd control icons and nameplate details | left: they belong to the unit frames, accepted as they are |
+
+To look at:
+- the action bars in a fight: whether out of range, unusable, on cooldown and locked out are told apart without thinking;
+- the chat box and the combat log: dark enough to read, or too much black in the corner;
+- the scoreboard without its green or red border;
+- the launcher page, still mostly empty;
+- where parts lie over each other, which this change did not touch: at 1280×720 the preparation, results and refused casts lie on the target and focus frames, and the 3-2-1 lies on the loss of control alert.

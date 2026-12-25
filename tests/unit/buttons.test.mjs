@@ -16,11 +16,11 @@ const sources = (dir) =>
 // it: their opening tag must carry a "Close …" or "Back" accessible name.
 test('ghost buttons are reserved for icon close/back controls', () => {
   const offenders = [];
-  let ghosts = 0;
+  let buttons = 0;
   for (const file of sources(root)) {
     const text = readFileSync(file, 'utf8');
+    buttons += text.split('<Button').length - 1;
     for (const match of text.matchAll(/variant=\{?\s*["'`]ghost["'`]\s*\}?/g)) {
-      ghosts += 1;
       // The opening tag runs from the nearest preceding `<Button` to the next
       // line that closes it; arrow functions inside props do not end it.
       const start = text.lastIndexOf('<Button', match.index);
@@ -33,7 +33,8 @@ test('ghost buttons are reserved for icon close/back controls', () => {
     }
   }
   assert.deepEqual(offenders, []);
-  assert.ok(ghosts >= 1, 'the scan found the known close buttons');
+  // The last ghost close button became the stone kit's `kit-close` (ADR 0185).
+  assert.ok(buttons >= 1, 'the scan found the buttons');
 });
 
 test('the shared action button style keeps a minimum hit size', () => {
