@@ -6469,7 +6469,12 @@ mod tests {
                 world.remove_resource::<Assets<StandardMaterial>>().unwrap(),
                 world.remove_resource::<Assets<Image>>().unwrap(),
             );
-            let assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
+            let assets = venue::VenueAssets::new(
+                &mut meshes,
+                &mut materials,
+                &mut images,
+                &arena_map::colosseum(),
+            );
             world.insert_resource(meshes);
             world.insert_resource(materials);
             world.insert_resource(images);

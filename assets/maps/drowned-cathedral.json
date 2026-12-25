@@ -37,8 +37,8 @@
       "ceiling": 7,
       "spawns": [
         { "across": 0, "back": 5 },
-        { "across": -2, "back": 5 },
-        { "across": 2, "back": 5 }
+        { "across": 2, "back": 5 },
+        { "across": -2, "back": 5 }
       ]
     }
   ],

@@ -152,7 +152,7 @@ pub(crate) fn drive(
     }
     match package.stage {
         Stage::Empty if wanted => {
-            let assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
+            let assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images, &map.0);
             load_textures(&mut textures, &server, &assets, &map);
             sky.load_day(&server);
             package.images = assets.images().chain(textures.images()).collect();
