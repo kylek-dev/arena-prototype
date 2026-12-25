@@ -265,11 +265,11 @@ test('nameplate settings reach the plates through the layer: scale, colours, tar
     new URL('../../web/src/features/nameplates/nameplates.css', import.meta.url),
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
-  // A plate's size in the world (`--plate-world`, 2026-12-22), else the
-  // interface scale, times its own setting and the target's.
+  // One size on screen at any zoom (the user, 2026-12-24): the interface
+  // scale, times the plates' own setting and the target's.
   assert.match(
     css,
-    /scale\(\s*calc\(\s*var\(--plate-world, var\(--ui-scale, 1\)\)\s*\*\s*var\(--plate-scale, 1\)\s*\*\s*var\(--plate-target-scale\)\s*\)\s*\)/,
+    /scale\(\s*calc\(\s*var\(--ui-scale, 1\)\s*\*\s*var\(--plate-scale, 1\)\s*\*\s*var\(--plate-target-scale\)\s*\)\s*\)/,
   );
   assert.match(css, /\.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-enemy, var\(--pal-ember-3\)\)/);
   assert.match(css, /\.nameplate\.friendly \.nameplate-fill\s*\{[^}]*--bar-color:\s*var\(--plate-friendly,/);
@@ -527,4 +527,23 @@ test('the stone kit is opt-in, and every picture it names is there (ADR 0185)', 
     assert.ok(statSync(new URL(url, new URL('../../web/src/styles/', import.meta.url))).size > 0);
   for (const [name] of kit.matchAll(/(?<=var\()--kit-[a-z-]+(?:-slice|-width|-size)(?=\))/g))
     assert.ok(art.includes(`${name}:`), `${name} is not in kit-art.css`);
+});
+
+test("no rule clips a dock window itself: its tabs and shadow lie outside it (the user's report of 2026-12-24)", () => {
+  const root = new URL('../../web/src/', import.meta.url);
+  const files = readdirSync(root, { recursive: true });
+  const windows = new Set(['dock-window', 'kit-panel', 'kit-tabbed']);
+  for (const file of files.filter((name) => name.endsWith('.tsx')))
+    for (const [tag] of readFileSync(new URL(file, root), 'utf8').matchAll(/<DockWindow\b[\s\S]*?>\n/g))
+      for (const [name] of tag.matchAll(/(?<=className=[^\n]*)[a-z]+(?:-[a-z]+)*-window\b/g)) windows.add(name);
+  assert.ok(windows.has('play-window') && windows.has('friends-window') && windows.has('inventory-window'));
+  // The last part of the selector is the window, not something inside it.
+  const itself = new RegExp(`\\.(?:${[...windows].join('|')})(?![\\w-])[^\\s>+~]*$`);
+  for (const file of files.filter((name) => name.endsWith('.css'))) {
+    const css = readFileSync(new URL(file, root), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      if (/(?:^|[;\s])(?:overflow(?:-[xy])?|clip-path|contain|mask(?:-image)?):/.test(body))
+        for (const selector of selectors.split(','))
+          assert.doesNotMatch(selector.trim(), itself, `${file}: ${selector.trim()} clips its window`);
+  }
 });

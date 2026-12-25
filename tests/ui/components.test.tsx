@@ -1,8 +1,10 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { Modal } from "../../web/src/ui/Dialog";
+import { SearchField } from "../../web/src/ui/SearchField";
 import { UnitFrame } from "../../web/src/features/unit-frames/UnitFrame";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
 import { ActionBars } from "../../web/src/features/action-bars/ActionBars";
@@ -79,6 +81,26 @@ it("traps modal focus and returns it to the opener", async () => {
   unmount();
   await waitFor(() => expect(document.activeElement).toBe(opener));
   opener.remove();
+});
+
+it("empties a filled search field on Escape before it closes the window", async () => {
+  const user = userEvent.setup();
+  let closed = 0;
+  function Example() {
+    const [value, setValue] = useState("");
+    return (
+      <Modal title="Example" close={() => closed++}>
+        <SearchField label="Search example" value={value} onChange={setValue} />
+      </Modal>
+    );
+  }
+  render(<Example />);
+  const field = screen.getByRole("searchbox", { name: "Search example" }) as HTMLInputElement;
+  await user.type(field, "font");
+  await user.keyboard("{Escape}");
+  expect([field.value, closed]).toEqual(["", 0]);
+  await user.keyboard("{Escape}");
+  expect(closed).toBe(1);
 });
 
 it("has a draggable spellbook of icons and names with no assignment forms", () => {

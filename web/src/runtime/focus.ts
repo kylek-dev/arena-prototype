@@ -23,6 +23,21 @@ function closedSelect(element: Element | null): boolean {
   }
 }
 
+/** A filled search field: Escape empties it before it closes its window. */
+export function filledSearch(element: Element | null): boolean {
+  return element instanceof HTMLInputElement && element.type === "search" && element.value !== "";
+}
+
+/** A dropdown whose list is open, which the browser closes on Escape. */
+export function openDropdown(element: Element | null): boolean {
+  const select = element?.closest("select");
+  try {
+    return !!select?.matches(":open");
+  } catch {
+    return false;
+  }
+}
+
 export function needsKeyboard(element: Element | null): boolean {
   return isTextEntry(element) || !!element?.closest('[data-keyboard-owner="true"]');
 }

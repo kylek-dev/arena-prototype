@@ -641,7 +641,9 @@ pub const PROTOCOL_VERSION: u16 = 58;
 /// 70: walking backwards is half as fast (ADR 0174).
 /// 71: a jump rises 1.56 m (was 1.32 m) and lasts two ticks longer
 ///     (ADR 0175).
-pub const RULES_VERSION: u32 = 71;
+/// 72: a player who runs straight into something stops at it and is not
+///     pushed aside; what they graze they still glide past (ADR 0190).
+pub const RULES_VERSION: u32 = 72;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

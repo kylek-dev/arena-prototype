@@ -63,6 +63,8 @@ for image in kit_images:
 paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm', 'pkg/sizes.json',
          'assets/licenses/universal-strafes-MIT.txt',
+         *[f"assets/licenses/font-{name.split('/')[1]}-OFL.txt" for name in json.loads(
+             (ROOT / 'package.json').read_text())['dependencies'] if name.startswith('@fontsource')],
          'assets/character.json', 'assets/weapons/verdant-eclipse.glb',
          'assets/weapons/gladiator-greatsword.glb',
          'assets/weapons/moonlit-voidblade.glb',

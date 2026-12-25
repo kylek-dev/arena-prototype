@@ -579,11 +579,20 @@ pub fn attach_arena_textures(
         .collect();
     budgeted(loaded, over, |i| {
         let pending = &mut textures.pending[i];
-        let Some(mut image) = images.get_mut(pending.image.id()) else {
-            return;
-        };
-        mip_chain(&mut image, pending.normal);
-        release(&mut image, &mut mips.held, pending.image.id());
+        // Changed only when there is something to do: a compressed texture
+        // lives on the GPU alone, and sent again from here would be blank.
+        let id = pending.image.id();
+        let changes = mips.held.contains_key(&id)
+            || images
+                .get(id)
+                .is_some_and(|image| wants_mips(image, pending.normal));
+        if changes {
+            let Some(mut image) = images.get_mut(id) else {
+                return;
+            };
+            mip_chain(&mut image, pending.normal);
+            release(&mut image, &mut mips.held, id);
+        }
         for handle in &pending.materials {
             if let Some(mut material) = materials.get_mut(handle.id()) {
                 if pending.normal {
@@ -821,7 +830,22 @@ mod tests {
         assert_eq!(usage(&app, &mipped), RenderAssetUsages::default());
         // Its mips made and attached, it goes, once, with them.
         app.add_systems(Update, attach_arena_textures);
+        app.world_mut()
+            .resource_mut::<Messages<AssetEvent<Image>>>()
+            .clear();
         app.update();
+        // One that has its mips is not touched: changed, it would be sent to
+        // the GPU again, and a compressed one has nothing left to send.
+        let changed: Vec<_> = app
+            .world_mut()
+            .resource_mut::<Messages<AssetEvent<Image>>>()
+            .drain()
+            .filter_map(|event| match event {
+                AssetEvent::Modified { id } => Some(id),
+                _ => None,
+            })
+            .collect();
+        assert!(changed.contains(&arena.id()) && !changed.contains(&mipped.id()));
         let images = app.world().resource::<Assets<Image>>();
         let attached = images.get(&arena).unwrap();
         assert_eq!(attached.texture_descriptor.mip_level_count, 4);

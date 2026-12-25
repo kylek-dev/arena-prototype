@@ -35,6 +35,8 @@ import {
   ritesWindowVisible,
 } from "../src/state/windows";
 import "../src/styles/global.css";
+// Loaded by the game beside the windows: the lab must show what it does to them.
+import "../src/features/launcher/launcher.css";
 import { Modal } from "../src/ui/Dialog";
 import { MovableWindow } from "../src/ui/MovableWindow";
 import { TooltipProvider } from "../src/ui/Tooltip";

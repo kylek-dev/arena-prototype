@@ -67,7 +67,7 @@ pub const PROOFS: [(Class, &[Class]); 9] = [
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
     (Class::Wildkeeper, &[Class::Necromancer]),
     (Class::Bloodbinder, &[Class::Necromancer]),
-    (Class::Tidesinger, &[Class::Necromancer]),
+    (Class::Tidesinger, &[Class::Necromancer, Class::Nightblade]),
 ];
 
 /// What a proof found.

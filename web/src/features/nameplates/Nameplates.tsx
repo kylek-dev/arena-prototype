@@ -8,11 +8,11 @@ import { isLowHealth } from "../../domain/units/alerts";
 import { absorbSegment, absorbTotal } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import {
+  depthOrder,
   headNameKind,
   headNamePx,
   headNames,
   headNameText,
-  plateWorldScale,
   visibleNameplates,
 } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
@@ -57,9 +57,11 @@ export function Nameplates() {
     const result = stackPlates(
       plates.map((p) => {
         const size =
-          (plateWorldScale(p.metre, window.innerHeight, PLATE_WIDTH) ?? uiScale) *
-          style.scale *
-          (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
+          uiScale * style.scale * (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
+        const above =
+          names.others && !p.summon
+            ? PLATE_BAR + HEAD_NAME_FONT * names.size * HEAD_NAME_LINE
+            : PLATE_ABOVE;
         const hanging =
           !!p.unit.cast || endings.has(p.unit.id) || (p.unit.lockoutRemaining ?? 0) > 0;
         return {
@@ -67,7 +69,7 @@ export function Nameplates() {
           x: p.x * window.innerWidth,
           y: p.y * window.innerHeight,
           width: PLATE_WIDTH * size,
-          above: PLATE_ABOVE * size,
+          above: above * size,
           below: hanging ? PLATE_BELOW * size : 0,
         };
       }),
@@ -86,6 +88,10 @@ export function Nameplates() {
     { names, plates: preferences },
     spectating,
   );
+  const depth = depthOrder([
+    ...plates.map((p) => ({ key: p.tag, metre: p.metre, first: p.pressed })),
+    ...standing.map((n) => ({ key: `name-${n.key}`, metre: n.metre })),
+  ]);
   const pressedAny = plates.some((p) => p.pressed);
   const enemy = PLATE_COLORS[style.enemyColor];
   const friend = PLATE_COLORS[style.friendlyColor];
@@ -106,15 +112,7 @@ export function Nameplates() {
       }
       aria-label="World health bars"
     >
-      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed, metre }) => {
-        // The name keeps its size in the world; the plate around it is drawn
-        // scaled, so its font is set at the plate's own scale.
-        const px = headNamePx(metre, window.innerHeight, names.size);
-        const world = plateWorldScale(metre, window.innerHeight, PLATE_WIDTH);
-        const plateSize =
-          (world ?? uiScale) *
-          style.scale *
-          (style.enlargeTarget && pressed ? TARGET_PLATE_SCALE : 1);
+      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed }) => {
         return (
           <Nameplate
             key={tag}
@@ -123,6 +121,7 @@ export function Nameplates() {
             unit={unit}
             x={x}
             y={y}
+            depth={depth.get(tag)}
             lift={offsets?.get(tag) ?? 0}
             friendly={friendly}
             spectating={spectating}
@@ -130,8 +129,7 @@ export function Nameplates() {
             actor={actor}
             press={press}
             named={names.others && !summon}
-            namePx={px === undefined ? undefined : px / plateSize}
-            world={world}
+            nameSize={names.size}
           />
         );
       })}
@@ -142,11 +140,14 @@ export function Nameplates() {
             key={`name-${key}`}
             className={`head-name ${friendly ? (player ? "player" : "npc") : "enemy"}${px === undefined ? "" : " world-sized"}`}
             aria-hidden="true"
-            style={{
-              left: `${x * 100}%`,
-              top: `${y * 100}%`,
-              ...(px === undefined ? {} : { fontSize: `${px}px` }),
-            }}
+            style={
+              {
+                left: `${x * 100}%`,
+                top: `${y * 100}%`,
+                zIndex: depth.get(`name-${key}`),
+                ...(px === undefined ? {} : { "--name-scale": px / HEAD_NAME_FONT }),
+              } as CSSProperties
+            }
           >
             {text}
           </span>
@@ -156,10 +157,19 @@ export function Nameplates() {
   );
 }
 
+/** The font size (px) names over heads and on plates are drawn at, then scaled
+ * (nameplates.css). Never a font size that follows the zoom: evened out by
+ * `font-size-adjust`, Chrome draws it up to a fifth larger or smaller from
+ * one step to the next, and the names pulse. */
+const HEAD_NAME_FONT = 15;
 /** A nameplate's box before scaling (px): its width, its bar and the name
  * above it, and the cast bar (or lockout) that can hang under it. */
 const PLATE_WIDTH = 92;
 const PLATE_ABOVE = 30;
+/** Its bar and the gap under the name alone (nameplates.css), and a name's
+ * line height. */
+const PLATE_BAR = 15;
+const HEAD_NAME_LINE = 1.15;
 const PLATE_BELOW = 22;
 
 /** One unit's world health bar: health with its spark, heal wave and hit
@@ -171,6 +181,7 @@ function Nameplate({
   unit,
   x,
   y,
+  depth,
   lift,
   friendly,
   spectating,
@@ -178,12 +189,13 @@ function Nameplate({
   actor,
   press,
   named,
-  namePx,
-  world,
+  nameSize,
 }: {
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
   summon: boolean;
+  /** What it lies over (`depthOrder`). */
+  depth: number | undefined;
   /** How far up stacking moves it (px, zero or negative). */
   lift: number;
   unit: Entity;
@@ -197,12 +209,9 @@ function Nameplate({
   /** The plate carries the unit's name over its head (ADR 0151): its
    * display name and title, centred, in its side's colour. */
   named: boolean;
-  /** The name's font size at the plate's scale (px), so it keeps its size
-   * in the world; `undefined` for the fixed size. */
-  namePx?: number;
-  /** The plate's world scale (`plateWorldScale`), in place of the
-   * interface scale; `undefined` for an older engine. */
-  world?: number;
+  /** The name size setting. Plate and name keep one size on screen at any
+   * zoom (the user, 2026-12-24); only names standing alone follow it. */
+  nameSize: number;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -223,8 +232,8 @@ function Nameplate({
       style={
         {
           left: `${x * 100}%`,
+          zIndex: depth,
           top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
-          ...(world === undefined ? {} : { "--plate-world": world }),
         } as CSSProperties
       }
       aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow fighter" : friendly ? "Target; more options on Shift-right-click" : "Target; attack on right-click, more options on Shift-right-click"}`}
@@ -268,7 +277,7 @@ function Nameplate({
       <span
         className={`nameplate-name${named ? ` head-name ${headNameKind(friendly, unit)}` : ""}`}
         aria-hidden="true"
-        style={named && namePx !== undefined ? { fontSize: `${namePx}px` } : undefined}
+        style={named ? ({ "--name-scale": nameSize } as CSSProperties) : undefined}
       >
         {named ? headNameText(unit) : shortName(unit)}
         {unit.disconnected ? " · Disconnected" : ""}

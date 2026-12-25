@@ -400,6 +400,38 @@ impl Rect {
     }
 }
 
+/// Whether what moved a step `delta` from `p` to `to` pushed against it more
+/// than aside: more than 45 degrees into a face.
+pub(crate) fn head_on(p: Position, delta: Position, to: Position) -> bool {
+    let push = (
+        i64::from(to.x - p.x - delta.x),
+        i64::from(to.z - p.z - delta.z),
+    );
+    let step = (i64::from(delta.x), i64::from(delta.z));
+    let against = -(push.0 * step.0 + push.1 * step.1);
+    let square = |v: (i64, i64)| v.0 * v.0 + v.1 * v.1;
+    against > 0 && 2 * against * against > square(push) * square(step)
+}
+
+/// As far along the step `delta` from `p` as `free` allows, to a millimetre.
+pub(crate) fn along(p: Position, delta: Position, free: impl Fn(Position) -> bool) -> Position {
+    let whole = delta.x.abs().max(delta.z.abs()).max(1);
+    let part = |n: i32| Position {
+        x: p.x + (i64::from(delta.x) * i64::from(n) / i64::from(whole)) as i32,
+        z: p.z + (i64::from(delta.z) * i64::from(n) / i64::from(whole)) as i32,
+    };
+    let (mut open, mut shut) = (0, whole);
+    while shut - open > 1 {
+        let middle = (open + shut) / 2;
+        if free(part(middle)) {
+            open = middle;
+        } else {
+            shut = middle;
+        }
+    }
+    part(open)
+}
+
 impl Layout {
     /// The middle of the floor: the floor spans `-half_x..=half_x` and
     /// `-half_z..=half_z`, so its centre is the origin (the start rooms and
@@ -624,28 +656,31 @@ impl Layout {
         self.slide_at(p, delta, 0)
     }
 
-    /// [`Self::slide`] for a body whose feet are `feet` above the floor: it
-    /// passes over the blocks whose tops are at or below its feet (ADR 0141).
-    pub fn slide_at(&self, mut p: Position, delta: Position, feet: i32) -> Position {
-        let reach = |p: Position, target: i32, along_x: bool| {
-            let coord = |q: Position| if along_x { q.x } else { q.z };
-            let start = coord(p);
-            self.regions_iter()
-                .filter(|region| region.contains(p))
-                .map(|region| target.clamp(coord(region.min), coord(region.max)))
-                .fold(start, |best, limit| {
-                    if (limit - start).abs() > (best - start).abs() {
-                        limit
-                    } else {
-                        best
-                    }
-                })
-        };
+    /// How far along one axis a body at `p` may go toward `target`: as far
+    /// as any region containing it allows.
+    fn reach(&self, p: Position, target: i32, along_x: bool) -> i32 {
+        let coord = |q: Position| if along_x { q.x } else { q.z };
+        let start = coord(p);
+        self.regions_iter()
+            .filter(|region| region.contains(p))
+            .map(|region| target.clamp(coord(region.min), coord(region.max)))
+            .fold(start, |best, limit| {
+                if (limit - start).abs() > (best - start).abs() {
+                    limit
+                } else {
+                    best
+                }
+            })
+    }
+
+    /// Where a step `delta` from `p` ends once walls and obstacles have pushed
+    /// the body back out of them, before anything else is asked of it.
+    fn pushed(&self, p: Position, delta: Position, feet: i32) -> Position {
         let mut target = Position {
-            x: reach(p, p.x + delta.x, true),
+            x: self.reach(p, p.x + delta.x, true),
             z: p.z,
         };
-        target.z = reach(target, target.z + delta.z, false);
+        target.z = self.reach(target, target.z + delta.z, false);
         for pillar in &self.pillars {
             if pillar.contains(target, BODY_RADIUS) {
                 target = pillar.push_out(target, BODY_RADIUS);
@@ -661,6 +696,30 @@ impl Layout {
                 target = round.push_out(target, BODY_RADIUS);
             }
         }
+        target
+    }
+
+    /// Whether a step `delta` from `p` runs into something more than along
+    /// it (over 45 degrees into its face). Never for a body that is inside
+    /// something already: it must get out.
+    pub fn stops(&self, p: Position, delta: Position, feet: i32) -> bool {
+        self.walkable_at(p, feet) && head_on(p, delta, self.pushed(p, delta, feet))
+    }
+
+    /// A player's own step (ADR 0190): what it runs straight into stops it
+    /// at its face, never pushed aside; what it grazes it glides past
+    /// ([`Self::slide_at`]).
+    pub fn step_at(&self, p: Position, delta: Position, feet: i32) -> Position {
+        if !self.stops(p, delta, feet) {
+            return self.slide_at(p, delta, feet);
+        }
+        along(p, delta, |at| self.walkable_at(at, feet))
+    }
+
+    /// [`Self::slide`] for a body whose feet are `feet` above the floor: it
+    /// passes over the blocks whose tops are at or below its feet (ADR 0141).
+    pub fn slide_at(&self, mut p: Position, delta: Position, feet: i32) -> Position {
+        let mut target = self.pushed(p, delta, feet);
         // Sliding never outruns the requested step: trim millimetre rounding.
         let step = |q: Position| i64::from(q.x - p.x).pow(2) + i64::from(q.z - p.z).pow(2);
         let allowed = i64::from(delta.x).pow(2) + i64::from(delta.z).pow(2);
@@ -675,7 +734,7 @@ impl Layout {
             return target;
         }
         let next = Position {
-            x: reach(p, p.x + delta.x, true),
+            x: self.reach(p, p.x + delta.x, true),
             z: p.z,
         };
         if !self.blocked(next, feet) {
@@ -683,7 +742,7 @@ impl Layout {
         }
         let next = Position {
             x: p.x,
-            z: reach(p, p.z + delta.z, false),
+            z: self.reach(p, p.z + delta.z, false),
         };
         if !self.blocked(next, feet) {
             p = next;
@@ -1497,6 +1556,49 @@ mod tests {
         );
         assert!(!block.near(pressed, BODY_RADIUS - 1), "{pressed:?}");
         assert!(pressed.z > -9_200, "back on the street side: {pressed:?}");
+    }
+
+    #[test]
+    fn a_player_running_straight_into_something_stops_and_is_not_pushed_aside() {
+        let run = |layout: &Layout, from: Position, step: Position| {
+            (0..80).fold(from, |at, _| {
+                let next = layout.step_at(at, step, 0);
+                assert!(layout.walkable(next), "{next:?}");
+                next
+            })
+        };
+        // A round thing, met off its middle: the old slide went round it.
+        let mut town = town();
+        let center = Position { x: 0, z: 0 };
+        town.blocks.clear();
+        town.rounds = vec![Round {
+            center,
+            radius: 2_000,
+            inner: 0,
+            top: i32::MAX,
+        }];
+        let north = Position { x: 0, z: -240 };
+        for x in [-1_200, 0, 700, 1_500] {
+            let at = run(&town, Position { x, z: 6_000 }, north);
+            assert_eq!(at.x, x, "pushed aside");
+            let gap = at.distance_squared(center).isqrt() - i64::from(2_000 + BODY_RADIUS);
+            assert!((0..=10).contains(&gap), "short of its face: {gap}");
+            assert!(town.stops(at, north, 0));
+        }
+        // Grazed, it is passed.
+        let x = 2_000 + BODY_RADIUS - 300;
+        assert!(run(&town, Position { x, z: 6_000 }, north).z < -4_000);
+        // A straight wall: 60 degrees into it stops, 30 glides along it.
+        let layout = fixture();
+        let from = Position {
+            x: layout.half_x - 3_000,
+            z: 0,
+        };
+        let steep = run(&layout, from, Position { x: 208, z: 120 });
+        assert!((steep.x - from.x) * 120 / 208 - steep.z < 10, "{steep:?}");
+        assert!(steep.z < 2_000);
+        let shallow = run(&layout, from, Position { x: 120, z: 208 });
+        assert!(shallow.z > 10_000, "{shallow:?}");
     }
 
     #[test]

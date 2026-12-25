@@ -58,7 +58,7 @@ export function NameplateSettings() {
         />
         <Row
           label="Name size"
-          hint="Names keep their size beside the body as the camera moves; this sets how large."
+          hint="How large names are. A name on a nameplate stays this size at any zoom; one standing alone keeps its size beside the body."
           value={`${Math.round(names.size * 100)}%`}
         >
           <input
@@ -75,7 +75,7 @@ export function NameplateSettings() {
       <Group title="Size and overlap">
         <Row
           label="Nameplate scale"
-          hint="Nameplates keep their size beside the body as the camera moves; this sets how large."
+          hint="How large nameplates are. They stay this size at any zoom."
           value={`${Math.round(style.scale * 100)}%`}
         >
           <input

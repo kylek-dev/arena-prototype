@@ -2,7 +2,7 @@
 
 - Status: accepted for the build and the loader; how it looks is pending human review
 - Date: 2026-12-22
-- Builds on: [ADR 0039](0039-render-warmup-behind-loading-screen.md), which named compressed textures as later work, and [ADR 0067](0067-webgpu-and-webgl2-builds.md) (two web builds)
+- Builds on: [ADR 0039](0039-render-warmup-behind-loading-screen.md), which named compressed textures as later work, and [ADR 0067](0067-webgpu-browser-build.md) (two web builds)
 
 ## Context
 

@@ -233,6 +233,9 @@ const STRAFE_BACK_EXIT: f32 = 1.5;
 /// How fast the backpedal's feet pass over the ground as made, in metres a
 /// second (3.6 / `PACE` of `scripts/finished_kit/backpedal.py`).
 const BACKPEDAL: f32 = 2.25;
+/// How long a body still drawn on its last step keeps the way its player
+/// held once they let go (s): a slide's end must not flash a strafe.
+const LETS_GO: f32 = 0.1;
 /// The furthest the legs run round to a side (radians).
 const FURTHEST: f32 = 1.85;
 
@@ -286,6 +289,8 @@ pub(crate) struct Controller {
     bearing: Bearing,
     /// The way its legs last ran on the ground, and whether backwards.
     way: (f32, bool),
+    /// The way its player last held, and how long ago they let go (s).
+    held_way: Option<(Vec2, f32)>,
 }
 
 struct Sample {
@@ -298,6 +303,13 @@ struct Sample {
     ground: i32,
     overstep: f32,
     dt: f32,
+    /// The way its player walks it, beside its heading (x to its right, y
+    /// behind it): the local player's own body only, and only while the
+    /// rules let them walk it.
+    walks: Option<Vec2>,
+    /// How fast it runs on the spot against what stops it (m/s, ADR 0190);
+    /// 0 with nothing in its way.
+    pressed: f32,
     /// Whether a heavy blow holds this character (ADR 0132): what its
     /// gestures count stands still with the clip.
     held: bool,
@@ -590,6 +602,7 @@ impl Controller {
             cast_remaining: 0.0,
             was_channeling: false,
             gesture_tick: None,
+            held_way: None,
             attack_remaining: 0.0,
             performance: Performance::default(),
             gesture: None,
@@ -752,6 +765,29 @@ impl Controller {
         }
     }
 
+    /// `velocity` turned to the way the player walks the body. Along a wall
+    /// or round an object it slides aside, and hips that followed the slide
+    /// turned a body still run straight ahead (the user, 2026-12-24). What
+    /// carries it against that way (a shove, a correction) shows as it is.
+    /// Stopped by something, it runs on the spot at `pressed`.
+    fn as_walked(
+        &mut self,
+        velocity: Vec2,
+        (walks, pressed): (Option<Vec2>, f32),
+        dt: f32,
+    ) -> Vec2 {
+        self.held_way = match (walks.and_then(Vec2::try_normalize), self.held_way) {
+            (Some(way), _) => Some((way, 0.0)),
+            (None, Some((way, since))) if since + dt < LETS_GO => Some((way, since + dt)),
+            _ => None,
+        };
+        let speed = velocity.length().max(pressed);
+        match self.held_way {
+            Some((way, _)) if way.dot(velocity) >= -0.1 * speed => way * speed,
+            _ => velocity,
+        }
+    }
+
     fn step(&mut self, sample: Sample) -> Playback {
         let delta = self
             .previous
@@ -834,6 +870,12 @@ impl Controller {
             (self.land_remaining - played).max(0.0)
         };
         self.was_airborne = airborne;
+        let velocity = if reset || airborne {
+            self.held_way = None;
+            velocity
+        } else {
+            self.as_walked(velocity, (sample.walks, sample.pressed), played)
+        };
         let moving = locomotion(velocity, self.locomotion, self.stands());
         if moving != Clip::Idle {
             // The planted landing recovery cannot carry a moving body: running
@@ -1042,6 +1084,16 @@ fn moved_as(mut shown: Combatant, predicted: &Combatant) -> Combatant {
     shown
 }
 
+/// How far `fighter` walks in a tick the way `movement` goes (mm).
+fn tick_pace(fighter: &Combatant, movement: Vec2) -> f32 {
+    let axes = arena_sim::arena::Axes {
+        x: (movement.x * 1000.0) as i16,
+        z: (movement.y * 1000.0) as i16,
+    };
+    let percent = fighter.pace_percent(axes, fighter.facing);
+    (arena_sim::arena::MOVE_PER_TICK * percent / 100) as f32
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn animate(
     time: Res<Time>,
@@ -1072,6 +1124,10 @@ pub(crate) fn animate(
         .and_then(|net| net.session.as_ref())
         .filter(|session| !session.is_spectator())
         .and_then(crate::network::Session::predicted);
+    let spectating = net
+        .as_ref()
+        .and_then(|net| net.session.as_ref())
+        .is_some_and(crate::network::Session::is_spectator);
     for (mut controller, mut player, mut transitions) in &mut players {
         let actor = controller.actor;
         let Some(fighter) = roster.get(actor).cloned() else {
@@ -1096,6 +1152,32 @@ pub(crate) fn animate(
         let wanted = held_weapon::wanted_posture(roster, actor, sheathed);
         let tick = practice.arena.tick();
         let overstep = fixed.overstep_fraction();
+        let walks = (actor == 0
+            && !spectating
+            && practice.movement != Vec2::ZERO
+            && fighter.motion.is_none()
+            && !fighter.auras.controls().cannot_walk())
+        .then(|| {
+            let way = Vec3::new(practice.movement.x, 0.0, practice.movement.y);
+            (transform.rotation.inverse() * way).xz()
+        });
+        let pressed = walks.map_or(0.0, |_| {
+            let pace = tick_pace(&fighter, practice.movement);
+            let step = practice.movement * pace;
+            let step = arena_sim::arena::Position {
+                x: step.x as i32,
+                z: step.y as i32,
+            };
+            let stopped = practice
+                .arena
+                .layout()
+                .stops(fighter.position, step, fighter.height);
+            if stopped {
+                pace * arena_sim::TICKS_PER_SECOND as f32 / 1000.0
+            } else {
+                0.0
+            }
+        });
         let playback = controller.step(Sample {
             position: transform.translation,
             rotation: transform.rotation,
@@ -1107,6 +1189,8 @@ pub(crate) fn animate(
             fighter,
             overstep,
             dt: time.delta_secs(),
+            walks,
+            pressed,
             held,
             gesture: practice.vfx.gesture(actor),
             due: swing_clip::due(roster, actor, practice.vfx.swung(actor), tick, overstep),
@@ -1266,10 +1350,51 @@ mod tests {
             ground: 0,
             overstep: 0.5,
             dt: 1.0 / 60.0,
+            walks: None,
+            pressed: 0.0,
             held: false,
             gesture: None,
             due: None,
         }
+    }
+
+    #[test]
+    fn a_slide_along_a_wall_never_turns_the_body_its_player_runs_ahead() {
+        let (ahead, aside) = (Vec2::NEG_Y, Vec3::NEG_X * 0.05);
+        let run = |walks: Option<Vec2>, by: Vec3| {
+            let mut controller = controller();
+            let mut last = controller.step(sample(Vec3::ZERO, 0));
+            for tick in 1..30 {
+                let mut next = sample(by * tick as f32, tick);
+                next.walks = walks;
+                last = controller.step(next);
+            }
+            (controller, last.clip)
+        };
+        // Pressed into a wall at a slant it slides to its left: it still
+        // runs ahead, hips and all.
+        let (mut slid, clip) = run(Some(ahead), aside);
+        assert_eq!((clip, slid.way), (Clip::Forward, (0.0, false)));
+        assert!(slid.bearing().abs() < 1e-6);
+        // Let go, its last drawn step flashes no strafe.
+        assert_eq!(slid.step(sample(aside * 30.0, 30)).clip, Clip::Forward);
+        assert_eq!(slid.step(sample(aside * 30.0, 31)).clip, Clip::Idle);
+        // Stopped by the wall altogether, it stands.
+        assert_eq!(run(Some(ahead), Vec3::ZERO).1, Clip::Idle);
+        // Run straight into something, it runs on the spot until let go.
+        let mut stopped = controller();
+        for tick in 0..30 {
+            let mut next = sample(Vec3::ZERO, tick);
+            (next.walks, next.pressed) = (Some(ahead), 7.2);
+            let shown = stopped.step(next);
+            assert!(tick == 0 || shown.clip == Clip::Forward);
+        }
+        assert_eq!(stopped.step(sample(Vec3::ZERO, 30)).clip, Clip::Idle);
+        // A strafe the player asks for is one, also slowed by a wall.
+        assert_eq!(run(Some(Vec2::NEG_X), aside * 0.5).1, Clip::Left);
+        // Carried back against the keys, or moved by no key: as it goes.
+        assert_eq!(run(Some(ahead), Vec3::Z * 0.05).1, Clip::Backward);
+        assert_eq!(run(None, aside).1, Clip::Left);
     }
 
     #[test]

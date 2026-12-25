@@ -58,7 +58,7 @@ fn a_body_on_the_floor_is_stopped_by_a_low_block() {
         arena.step(&[FORWARD]);
     }
     assert_eq!(me(&arena).height, 0);
-    assert_eq!(me(&arena).position.z, NEAR - BODY_RADIUS - 4);
+    assert_eq!(me(&arena).position.z, NEAR - BODY_RADIUS - 1);
     assert!(!arena.airborne(0));
 }
 
