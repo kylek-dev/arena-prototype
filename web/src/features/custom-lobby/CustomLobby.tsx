@@ -1,6 +1,6 @@
 import { inMatch as inMatchOf } from "../../domain/network";
 import { Button, Text } from "@radix-ui/themes";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   memberLabel,
   memberName,
@@ -26,7 +26,7 @@ import { customizerVisible } from "../../state/appearance";
 import { matchQueue, networkLink } from "../../state/network";
 import { customLobbyVisible, error, scoreboardVisible, setPanel } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
-import { ChosenClass, ClassPicker } from "../class-picker/ClassPicker";
+import { ClassLine } from "../class-picker/ClassSelect";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
@@ -47,36 +47,6 @@ const LOBBY_NOTICES = new Set([
   "class_unavailable",
   "class_custom_only",
 ]);
-
-/** This member's class (ADR 0097): shown in one line, with the picker
- * opened below on request. A change is sent at once and counts when the
- * host starts. */
-function LobbyClass() {
-  const [open, setOpen] = useState(false);
-  const picker = useId();
-  return (
-    <section className="custom-lobby-class" aria-label="Your class">
-      <div className="custom-lobby-class-row">
-        <span className="custom-lobby-code-label">Your class</span>
-        <ChosenClass custom />
-        <Button
-          size="1"
-          variant="soft"
-          color="gray"
-          aria-expanded={open}
-          aria-controls={picker}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? "Done" : "Change class"}
-        </Button>
-      </div>
-      {/* Kept in the page while closed, so the toggle always names it. */}
-      <div id={picker} hidden={!open}>
-        <ClassPicker label="Your class" custom />
-      </div>
-    </section>
-  );
-}
 
 function LobbyInvite({ code }: { code: string }) {
   const link = customInviteLink(window.location, code);
@@ -472,7 +442,8 @@ export function CustomLobby() {
           </label>
         </div>
 
-        <LobbyClass />
+        {/* A change is sent at once and counts when the host starts. */}
+        <ClassLine custom />
 
         <div className="custom-lobby-columns">
           <SlotColumn

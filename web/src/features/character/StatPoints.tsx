@@ -1,7 +1,5 @@
 import { Button } from "@radix-ui/themes";
 import { type CSSProperties, useEffect, useRef } from "react";
-import { classById, classLabel } from "../../domain/classes";
-import { type LinkState, inMatch } from "../../domain/network";
 import {
   DEFAULT_BUILD,
   STATS,
@@ -14,11 +12,8 @@ import {
 } from "../../domain/stats";
 import { STAT_RULES } from "../../generated/spells.js";
 import { classChoice, customClass } from "../../state/class-choice";
-import { networkLink } from "../../state/network";
 import { setBuild, statBuilds, statSaveError } from "../../state/stat-builds";
-import { createStore, useStore } from "../../state/store";
-
-const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
+import { useStore } from "../../state/store";
 
 /** The stat points of the class the player plays (ADR 0168): a slider for
  * each stat with what its points do, the points left and the way back
@@ -29,10 +24,7 @@ export function StatPoints() {
   const forCustom = useStore(customClass, (c) => c);
   const builds = useStore(statBuilds, (b) => b);
   const saveError = useStore(statSaveError, (e) => e);
-  const link = useStore(networkLink, (l) => l);
-  const playing = useStore(link?.state ?? NO_LINK, inMatch);
   const classId = forCustom ?? chosen;
-  const row = classById(classId);
   const build = buildFor(builds, classId);
   const left = pointsLeft(build);
   // The build as a drag began: each move is worked out from it, so dragging
@@ -55,7 +47,6 @@ export function StatPoints() {
   }, []);
   return (
     <section className="character-stats" aria-label="Stats">
-      <h3 className="inventory-section-title">Stats{row ? ` · ${classLabel(row)}` : ""}</h3>
       {STATS.map(({ id, name }) => {
         const points = build[id];
         const effect = effectText(id, points);
@@ -98,13 +89,8 @@ export function StatPoints() {
           Reset to default
         </Button>
       </div>
-      <p className="character-stats-note">
-        {playing
-          ? "This match keeps the stats it started with. Changes apply from your next match."
-          : "Each class keeps its own stats. With no points left, raising one takes from the others."}
-      </p>
       {saveError && (
-        <p className="character-stats-note" role="alert">
+        <p className="character-note" role="alert">
           {saveError}
         </p>
       )}

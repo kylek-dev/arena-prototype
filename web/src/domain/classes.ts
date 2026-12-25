@@ -75,13 +75,17 @@ export function resourceLabel(id: string) {
   return id.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
+/** A class's resources in words: `Mana and Toxicity`; empty without any. */
+export function resourceLine(row: Pick<ClassRow, "resources">) {
+  const names = row.resources.map((resource) => resourceLabel(resource.id));
+  return names.length < 2
+    ? names.join("")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 /** The role and resource line: `Caster · Mana and Toxicity`. */
 export function roleLine(row: Pick<ClassRow, "role" | "resources">) {
-  const names = row.resources.map((resource) => resourceLabel(resource.id));
-  const resources =
-    names.length < 2
-      ? names.join("")
-      : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const resources = resourceLine(row);
   return resources ? `${ROLE_LABELS[row.role]} · ${resources}` : ROLE_LABELS[row.role];
 }
 
@@ -185,20 +189,6 @@ export function guideClasses(classes: readonly ClassRow[] = CLASSES): readonly C
 /** Whether the guide lists the class with data id `id`. */
 export function hasGuide(id: string | null | undefined, classes: readonly ClassRow[] = CLASSES) {
   return !!id && guideClasses(classes).some((row) => row.id === id);
-}
-
-/** The class `step` places from `id` in the guide's order, wrapping round;
- * the first listed when `id` is not listed. */
-export function stepGuideClass(
-  id: string,
-  step: 1 | -1,
-  classes: readonly ClassRow[] = CLASSES,
-): string | undefined {
-  const listed = guideClasses(classes);
-  if (listed.length === 0) return undefined;
-  const at = listed.findIndex((row) => row.id === id);
-  if (at < 0) return listed[0].id;
-  return listed[(at + step + listed.length) % listed.length].id;
 }
 
 /** One part of how to play, with its heading, in the guide's order. */

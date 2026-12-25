@@ -2,8 +2,9 @@
  * Dev-only lab for the Inventory and Character windows (ADR 0153): `npm run
  * dev`, then open http://127.0.0.1:8000/dev/inventory.html. A fixture door
  * answers the page's requests in the door's own format, so the windows run
- * their real code: `?tab=bags|infusions|forge|titles|collection` picks the
- * Inventory tab, `?character` opens the Character window beside it, and
+ * their real code: `?tab=bags|infusions|titles` picks the Inventory tab,
+ * `?character` opens the Character window beside it (`?character=guide` on
+ * the class guide, `&guide=<class id>` on another class's), and
  * `?empty` gives a fresh account, `?guest` a guest, and `?scale=0.6` to 1.6
  * the interface scale. Wearing, forging and titles work against
  * the fixture. Not part of the production build (vite.config.ts lists its
@@ -18,7 +19,9 @@ import { createAccount } from "../src/runtime/account";
 import { accountService } from "../src/state/account";
 import { classChoice } from "../src/state/class-choice";
 import {
+  characterTab,
   characterWindowVisible,
+  openClassGuide,
   inventoryTab,
   inventoryWindowVisible,
   type InventoryTab,
@@ -158,6 +161,8 @@ classChoice.set("nightblade");
 inventoryTab.set((query.get("tab") as InventoryTab | null) ?? "bags");
 inventoryWindowVisible.set(!query.has("only-character"));
 characterWindowVisible.set(query.has("character") || query.has("only-character"));
+if ((query.get("character") ?? query.get("only-character")) === "guide") characterTab.set("guide");
+if (query.has("guide")) openClassGuide(query.get("guide")!);
 const account = createAccount({
   fetch: (url, request) => window.fetch(url, request),
   navigate: () => {},

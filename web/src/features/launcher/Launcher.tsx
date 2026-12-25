@@ -95,7 +95,7 @@ export function Launcher() {
       id: "character",
       letter: "U",
       name: "Character",
-      hint: "Character: your level and your ranked standings.",
+      hint: "Character: your class, its stats and its guide.",
       open: character,
       disabled: false,
       toggle: () => characterWindowVisible.set(!character),
@@ -104,9 +104,7 @@ export function Launcher() {
       id: "inventory",
       letter: "I",
       name: "Inventory",
-      hint: unseen
-        ? "Inventory: a new item has arrived. Your bags, infusions, forge, titles and collection."
-        : "Inventory: your bags, infusions, forge, titles and collection.",
+      hint: unseen ? "Inventory: new item." : "Inventory: your bags, infusions and titles.",
       open: inventory,
       disabled: false,
       toggle: () => inventoryWindowVisible.set(!inventory),

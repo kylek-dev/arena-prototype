@@ -6,9 +6,10 @@
 
 import { isPhysical, type Item } from "./rewards";
 
-/** Slots in a row, and the rows of the first bag. */
+/** Slots in a row, and the rows there always are (ADR 0192). An arrangement
+ * saved when there were fewer keeps its places and gains the rest. */
 export const BAG_COLUMNS = 8;
-export const BAG_ROWS = 4;
+export const BAG_ROWS = 15;
 export const BAG_SLOTS = BAG_COLUMNS * BAG_ROWS;
 /** The most slots ever kept, so a stored layout cannot grow without end. */
 const MAX_SLOTS = 1_000;
@@ -52,7 +53,7 @@ export function arrange(saved: BagSlots | null, items: readonly Pick<Item, "id">
     slots[free] = id;
     placed.add(id);
   }
-  // Rows past the first bag that hold nothing go again.
+  // Rows past those that hold nothing go again.
   while (slots.length > BAG_SLOTS && slots.slice(-BAG_COLUMNS).every((id) => id === null))
     slots.length -= BAG_COLUMNS;
   return slots;

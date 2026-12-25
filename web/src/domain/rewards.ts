@@ -106,7 +106,6 @@ export type Inventory = {
   experience: number;
   wallet: Wallet;
   items: (Item & { acquired: number })[];
-  catalogueSize: number;
   odds: Odds;
   /** The weapon glow worn on each weapon (`<class id>.main` or `.off`),
    * ADR 0150. */
@@ -285,16 +284,7 @@ export function parseInventory(raw: unknown): Inventory | null {
   const odds = parseOdds(v.odds);
   const glows = parseGlows(v.glows);
   const forge = parseForge(v.forge);
-  if (
-    !level ||
-    !wallet ||
-    !odds ||
-    !glows ||
-    !forge ||
-    !count(v.experience) ||
-    !count(v.catalogue_size)
-  )
-    return null;
+  if (!level || !wallet || !odds || !glows || !forge || !count(v.experience)) return null;
   const items: Inventory["items"] = [];
   for (const raw of v.items) {
     const item = parseItem(raw);
@@ -307,7 +297,6 @@ export function parseInventory(raw: unknown): Inventory | null {
     experience: v.experience,
     wallet,
     items,
-    catalogueSize: v.catalogue_size,
     odds,
     glows,
     forge,
@@ -429,15 +418,37 @@ export function duplicateText(drop: Drop, materials: number) {
   return drop.duplicate ? `Already owned: salvaged into ${grouped(materials)} Materials.` : null;
 }
 
-/** The odds as shown to players. */
-export function oddsLines(odds: Odds): string[] {
+/** The published odds, in groups of a name and its value. */
+export function oddsTable(
+  odds: Odds,
+): { title: string; rows: { name: string; value: string; rarity?: Rarity }[] }[] {
   const share = (value: number) =>
     `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   return [
-    `Each finished queue match: a ${share(odds.dropPercent)} chance of a drop, ${share(odds.dropWinPercent)} after a win.`,
-    `A drop is certain after ${odds.guaranteedAfter} matches in a row without one.`,
-    `A drop is ${RARITIES.map((name) => `${rarityName(name)} ${share(odds.rarityPercent[name])}`).join(", ")}.`,
-    `The epic or legendary chance rises by ${share(odds.epicRisePercent)} with every match without one, so one comes within ${odds.epicAtMost} matches. Yours is ${share(odds.epicNowPercent)} now.`,
+    {
+      title: "Chance per queue match",
+      rows: [
+        { name: "Any match", value: share(odds.dropPercent) },
+        { name: "Win", value: share(odds.dropWinPercent) },
+        { name: "Guaranteed after", value: `${odds.guaranteedAfter} matches without a drop` },
+      ],
+    },
+    {
+      title: "Rarity of a drop",
+      rows: RARITIES.map((rarity) => ({
+        name: rarityName(rarity),
+        value: share(odds.rarityPercent[rarity]),
+        rarity,
+      })),
+    },
+    {
+      title: "Epic or legendary",
+      rows: [
+        { name: "Share of your drops now", value: share(odds.epicNowPercent) },
+        { name: "Every match without one", value: `+${share(odds.epicRisePercent)}` },
+        { name: "Guaranteed within", value: `${odds.epicAtMost} matches` },
+      ],
+    },
   ];
 }
 

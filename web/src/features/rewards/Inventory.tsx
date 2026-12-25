@@ -11,8 +11,6 @@ import { SearchField } from "../../ui/SearchField";
 import { Hint } from "../../ui/Tooltip";
 import "./rewards.css";
 import { Bags } from "./Bags";
-import { Collection } from "./Collection";
-import { Forge } from "./Forge";
 import { Infusions } from "./Infusions";
 import { Titles } from "./Titles";
 
@@ -21,11 +19,9 @@ const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 
 /** The Inventory window's tabs (ADR 0153), in order. */
 export const INVENTORY_TABS: { id: InventoryTab; label: string; hint: string }[] = [
-  { id: "bags", label: "Bags", hint: "Your dyes and banners. Drag them to arrange your bags." },
+  { id: "bags", label: "Bags", hint: "Your dyes and banners." },
   { id: "infusions", label: "Infusions", hint: "Choose the infusion each weapon wears." },
-  { id: "forge", label: "Forge", hint: "Make infusions with Materials." },
   { id: "titles", label: "Titles", hint: "Choose the title shown with your name." },
-  { id: "collection", label: "Collection", hint: "Every item you own, and the drop rates." },
 ];
 
 /** Level and currencies, under every tab. */
@@ -71,9 +67,9 @@ export function InventorySummary({ read }: { read: InventoryRead }) {
   );
 }
 
-/** The logged-in player's items in tabs (ADRs 0090, 0150, 0153): Bags,
- * Infusions, Forge, Titles and Collection, with the level and currencies
- * under every tab. Nothing here changes a match. */
+/** The logged-in player's items in tabs (ADRs 0090, 0150, 0153, 0192): Bags,
+ * Infusions and Titles, with the level and currencies under every tab.
+ * Nothing here changes a match. */
 export function Inventory() {
   const state = useStore(inventory, (i) => i);
   // A search belongs to its tab: another one opens with everything shown.
@@ -127,12 +123,8 @@ export function Inventory() {
             <Bags read={read} account={me?.account ?? ""} query={query} />
           ) : tab === "infusions" ? (
             <Infusions read={read} query={query} />
-          ) : tab === "forge" ? (
-            <Forge read={read} query={query} />
-          ) : tab === "titles" ? (
-            <Titles read={read} name={shownName(me) ?? "Your name"} query={query} />
           ) : (
-            <Collection read={read} query={query} />
+            <Titles read={read} name={shownName(me) ?? "Your name"} query={query} />
           )}
         </Tabs.Content>
       </Tabs.Root>

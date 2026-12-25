@@ -1,4 +1,4 @@
-/* The class guide (ADR 0124) in the stone kit's window (ADR 0185). The
+/* The class guide (ADR 0124) in the Character window (ADR 0192). The
    class colour (`--class-colour`, a palette swatch) is on the class's name
    only: never a stripe on one edge, nothing round, no portrait. */
 .class-guide {
@@ -183,16 +183,4 @@
 .class-guide-ability .spell-tooltip {
   width: auto;
   gap: 6px;
-}
-
-/* ---- Navigation between classes ---------------------------------------- */
-.class-guide-nav {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-}
-.class-guide-select {
-  min-width: 0;
-  font-size: 12px;
 }
