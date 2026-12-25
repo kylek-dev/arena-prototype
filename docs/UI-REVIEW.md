@@ -1105,7 +1105,7 @@ Automated tests and native lab films only: no browser was run.
 - the forge bay and the mirror's window as backdrops to the two stations;
 - the nave, the yard with its dummies, the overlook and the waterfall;
 - the banners, stained glass, floors and gold, which are the user's own textures;
-- the same in the WebGL2 build, which draws one sun without the cool light from above.
+- the same in the WebGL2 build, which draws one sun, its cool light from all round: no hard-edged dark block on any floor, near fires above all.
 
 2026-12-25: **looks approved by the user from lab stills ("infusions look good, NEW is my fav"); the look in the game is pending.** Infusions of rough matter ([ADR 0196](decisions/0196-infusions-of-rough-matter.md), BROWSER.md item 138). To look at:
 - each of the sixteen from the game's camera, standing, running and swinging: bright at once, but dark and worn between the hot places, not neon;
