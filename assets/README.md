@@ -3509,7 +3509,7 @@ Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 def
 
 ## Infusion matter: blood, lightning, ice (2026-12-25)
 
-`assets/textures/infusions/*-data.png`, linear data that `weapon_glow.wesl` colours and lights ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Original, made by the scripts below, written with Claude Opus 5.6 (Claude Code) at the user's request; fixed seeds; no outside picture, model, texture or generation service, no credits. The user approved the blood and the lightning from sheets on 2026-12-25; the ice awaits their review. Repository MIT license, no attribution needed. Meant for spells too.
+`assets/textures/infusions/*-data.png`, linear data that `weapon_glow.wesl` colours and lights ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Original, made by the scripts below, written with Claude Opus 5.6 (Claude Code) at the user's request; fixed seeds; no outside picture, model, texture or generation service, no credits. The user approved the blood and the lightning from sheets on 2026-12-25; the ice awaits their review. Repository MIT license, no attribution needed. Meant for spells too: the two throws of blood in `drops-data.png` are drawn by nothing yet.
 
 | File | What | Made by (`scripts/vfx/`) | SHA-256 |
 | --- | --- | --- | --- |

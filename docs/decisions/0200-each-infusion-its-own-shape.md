@@ -1,6 +1,6 @@
 # ADR 0200: Each infusion has its own shape and movement
 
-Date: 2026-12-25. Status: in progress at the user's request; four of the sixteen were built as a first step; the user found them "more unique each, but not the level of quality the homogenous ones were", and the parts added "low quality, like the lightning looks worse, the blood looks worse". Three of them (Crimson Oath, Thunder Vein, Hoarfrost Creep) were made again from new source art, result pending the user's review; the rest wait for it. Builds on [ADR 0196](0196-infusions-of-rough-matter.md), whose rough blades, broad soft air and short trails stay.
+Date: 2026-12-25. Status: in progress at the user's request; four of the sixteen were built as a first step; the user found them "more unique each, but not the level of quality the homogenous ones were", and the parts added "low quality, like the lightning looks worse, the blood looks worse". Three of them (Crimson Oath, Thunder Vein, Hoarfrost Creep) were made again from new source art, result pending the user's review (round 9, branch `pass/infusions-2`). **This branch holds a second, bolder variant of those three (round 10), shown beside it: the user chooses.** The rest wait for that. Builds on [ADR 0196](0196-infusions-of-rough-matter.md), whose rough blades, broad soft air and short trails stay.
 
 ## Context
 
@@ -51,11 +51,14 @@ How it is built:
 
 - `air = { form, side, down, up }` in `[glows.<id>]`: what the aura's quad draws, and the metres it needs beside, below and above the blade. `haze` (the default) is the air of ADR 0196; `clots`, `arcs`, `shards` and `maw` are new. They are laid out on the eye's own upright axes, so blood hangs whichever way the blade points.
 - The first three wear a **skin** from the textures: the same strip covers the steel (the shell) and runs on past its edge into the air (the aura's foremost slice), so matter grows out of the blade rather than lying round it. `at` and `wide` say where it is thickest. The aura's mesh carries the outline of each blade, so this follows any weapon.
+- **The air has the shape of its matter too** (round 10). In round 9 all three hung in the same round haze, and from the game's camera that haze was the outline: they looked nearly the same as before. Now:
+  - *Crimson Oath:* blood in two heaps with the weapon's own edge bare between them; four heavy torn strands hang from the heaps, taking turns, and stream behind in a run; the haze is only a stain under them.
+  - *Thunder Vein:* a black blade in a slim blue sheath, light crawling on two short stretches at a time; now and then one long bolt leaves it, up to 0.7 m, lights the whole blade and is gone. A slice of the quad is wide only while a bolt burns.
+  - *Hoarfrost Creep:* a cluster of clear crystals on one edge only, two of them large enough to be seen from afar, and cold fog that sinks and spreads.
 - Loose matter lags behind a moving blade and catches up.
-- **From afar** the art is smaller than a pixel. By how few pixels wide the blade is, each fades to one strong reading: dark red with its knots alight, black with a few white strokes that jump, white at the guard and deep blue at the point.
-- A swing lets go of real pieces: sheets of blood, broken bolts, crystals cut from the ice. Each is one quad that flies on in the world, at most a few a weapon.
+- **From afar** the art is smaller than a pixel. By how few pixels wide the blade is, each fades to one strong reading: dark red with its knots alight, black with a few white strokes that jump, a white blade with two broad shards on one side.
+- **A swing leaves nothing loose.** Round 9 threw sheets, broken bolts and crystals that flew on alone and read as stray scraps. Here a short, faint ribbon of the same matter (0.16 s at most) follows the blade's own path, and the strands and the fog stream after it.
 - The lamp on the hand flashes with the same bolts the shader draws.
-- `trail.thrown`: particles flung off the outer half of the blade the way the tip goes, for at most 0.6 s, with or without a ribbon.
 - **Nothing is left at a run.** Speed alone cannot tell a swing from a run (an arm carries a dagger's tip at up to 11 m/s, a greatsword's at up to 19), so a blade trails only while its own hand strikes: from the start of a weapon move's cut to 0.12 s past it, or while the kit's plain strike plays.
 - Blood falls as far as the legs. ADR 0180 kept sheds off them because a haze there hid the legs; these are thin ropes.
 
@@ -63,7 +66,12 @@ How it is built:
 
 Since 2026-12-25 a new look must win or tie against the one in the game, close and from the game's camera, with an agent that knows nothing of the work: unlabelled pairs in random order, the same frames standing, running and swinging. Last run, daggers: the new Crimson Oath, Thunder Vein and Hoarfrost Creep were each chosen on both cameras (clearly: Crimson Oath twice, Thunder Vein from afar; slightly: the rest). Crimson Oath's knots were then made brighter from afar and it was judged once more, by another agent: chosen on both (clearly close, slightly from afar). At the game's camera, standing, the brightest points of the blade are 0.79 (Crimson Oath), 0.84 and 0.84, against 0.78 for the skin of the bearer's back. Their complaints about the new ones: the blood hides the dagger's shape, the cracks look like marble in a run, the ice spikes are thin and dark, and from afar the thrown pieces are few and loose.
 
+**Round 10**, daggers, the same test against the looks of ADR 0196: chosen on all six pairs. Blood clearly on both cameras, ice clearly close and slightly from afar, lightning (after its swing was made fainter, by another agent) clearly close and slightly from afar. An earlier state lost on lightning and was reworked: a blade that is dark between bolts must still look charged. Against round 9, by a third agent: chosen for blood on both cameras (clearly close, slightly from afar) and close by for lightning and ice (slightly); round 9 was preferred from afar for lightning and ice (slightly). Complaints: the crystals on one side can look like feathers, the strands like a comb, the bolt is thin.
+
 ## Test for likeness
+
+**By shape alone.** Three blocks in grey at the game's camera, 14 frames each, in random order: an agent that sees one version only must say which is blood, lightning and ice. Two agents a version, none told anything of it. All named all three rightly, in every version, so the count does not separate them. How sure they were does a little, "certain" out of six answers: ADR 0196 two (both lightning), round 9 one (lightning), round 10 four in its first state (lightning and ice twice each) and none in its last ("likely" throughout). Blood was partly told by elimination in every version, and in round 10 blood and lightning still look alike in grey while standing still.
+
 
 A sheet in grey, at the game's camera, of frames standing, running and swinging, lettered and without names, is sorted by an agent that knows nothing of the work. Any two it puts together are reworked. First run, 2026-12-25, daggers and greatsword, the four new ones among four in the style of ADR 0196 (Ember Temper, Pale Procession, Hollow Star, Vigil Dawn): each of the four new ones stood alone on both weapons; three of the old ones formed one group and the fourth leaned towards it. It also found Crimson Oath nearly invisible in a swing and Thunder Vein a bare blade between flashes; its ropes, drops and gouts were made larger, and a small arc now crawls on the blade over half the time. That version was not sorted again, nor the three made anew. All sixteen are to be sorted when they are built.
 

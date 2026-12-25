@@ -347,21 +347,17 @@ fn an_infusions_air_is_no_rim_and_what_it_sheds_stays_off_the_legs() {
     let errors = refused(frost, "veil = 1.8\nheart = -1.0\n");
     mentions(&errors, &["glow-hoarfrost-creep.veil", "1.8"]);
     mentions(&errors, &["glow-hoarfrost-creep.heart", "-1"]);
-    // What stands in the air keeps to its room, and what a swing throws off
-    // is born on the blade and soon gone (ADR 0200).
-    let ropes = "air = { form = \"clots\", side = 0.22,";
+    // What stands in the air keeps to its room (ADR 0200).
+    let ropes = "air = { form = \"clots\", side = 0.24,";
     let errors = refused(ropes, "air = { form = \"clots\", side = 0.9,");
     mentions(&errors, &["glow-crimson-oath.air.side", "0.9"]);
     let errors = refused(ropes, "air = { form = \"clots\", side = 0.0,");
     mentions(&errors, &["glow-crimson-oath.air", "needs room"]);
-    let skin = "skin = 0.07,";
-    let errors = refused(skin, "skin = 0.3,");
+    let skin = "skin = 0.075, at = [0.4,";
+    let errors = refused(skin, "skin = 0.3, at = [0.4,");
     mentions(&errors, &["glow-crimson-oath.air.skin", "0.3"]);
-    let errors = refused(skin, "");
+    let errors = refused(skin, "at = [0.4,");
     mentions(&errors, &["glow-crimson-oath.air.skin", "wear one"]);
-    let spray = "direction = \"forward\"\ncone = 55.0\nrate = 190\nlife = [0.15, 0.35]";
-    let errors = refused(spray, &spray.replace("0.35]", "0.9]"));
-    mentions(&errors, &["trail.thrown", "gw-blood-spray", "gone in"]);
     let drops = "[emitters.gw-venom-drops]\nkind = \"particles\"\nsprite = \"ember\"\nblend = \"alpha\"\nshape = \"line\"\nradius = 0.008\ndirection = \"down\"\ncone = 10.0\nrate = 5\nlife = [0.2, 0.28]";
     let errors = refused(drops, &drops.replace("0.28", "0.6"));
     mentions(&errors, &["gw-venom-drops", "falls 1.14 m"]);

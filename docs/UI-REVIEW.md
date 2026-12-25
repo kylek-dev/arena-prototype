@@ -1117,6 +1117,7 @@ Automated tests and native lab films only: no browser was run.
 - are the four told apart at once at the game's distance, and is that the difference wanted;
 - is any of them too much on a dagger, or too little;
 - Crimson Oath, Thunder Vein and Hoarfrost Creep were made again on 2026-12-25 from source art of their own, after "not the level of quality the homogenous ones were"; the user approved the blood and lightning art from sheets, not yet the looks. Are they now at least as rich as before, close and from the game's camera;
+- there are two versions of those three: round 9 (branch `pass/infusions-2`: closer to the look in the game, pieces thrown off a swing) and round 10 (branch `pass/infusions-3`: bolder outlines, nothing loose in a swing). Which one, for each of the three; are the ice crystals too large or too much like feathers;
 - blood and mist reach down over the legs: in the way, or right;
 - what a swing leaves, and that a run leaves nothing.
 

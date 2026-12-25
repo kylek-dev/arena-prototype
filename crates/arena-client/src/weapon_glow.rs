@@ -16,15 +16,13 @@
 //! glow whose `halo` is 0 has none). An infusion may have more than light
 //! stand there (`air`, ADR 0200): clots and ropes of blood, forked bolts,
 //! ice, a hole. The first three wear a skin, drawn from textures of their own
-//! ([`Glows::art`]) over the steel and out past its edge, and a swing throws
-//! some of the blood and lightning off ([`Throw`]).
+//! ([`Glows::art`]) over the steel and out past its edge.
 //! The copy is made once per model; its vertices carry where on the part
 //! they are, measured along the part's own longest extent, so one material
 //! fits every weapon. While its hand strikes (`Controller::strikes`; a run
 //! never does) and the tip is fast enough, a swing leaves a brief torn trail,
-//! drawn by the effects' ribbons like a swing's wake (ADR 0144), or throws
-//! particles off the blade, or both, in the glow's colours, sized by the
-//! part. One draw a glowing mesh and one a weapon, one shared
+//! drawn by the effects' ribbons like a swing's wake (ADR 0144), in the
+//! glow's colours, sized by the part. One draw a glowing mesh and one a weapon, one shared
 //! effects mesh, and nothing allocated in steady play.
 //!
 //! Players call them infusions (the code keeps "glow"). Beyond the shell
@@ -140,8 +138,6 @@ pub(crate) struct GlowUniform {
 enum Draw {
     Shell,
     Aura,
-    /// What a swing throws off.
-    Thrown,
 }
 
 impl GlowUniform {
@@ -167,7 +163,7 @@ impl GlowUniform {
     }
 }
 
-/// One glow's shell, aura or throws.
+/// One glow's shell or aura.
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
 pub(crate) struct GlowMaterial {
     #[uniform(0)]
@@ -313,8 +309,6 @@ pub(crate) struct Glows {
     materials: HashMap<(u16, Draw), (GlowUniform, Handle<GlowMaterial>)>,
     /// [`ART`], in its order.
     art: [Handle<Image>; 5],
-    /// The quad every throw is drawn on.
-    quad: Option<Handle<Mesh>>,
     parts: HashMap<String, Part>,
     blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
     auras: HashMap<String, Handle<Mesh>>,
@@ -373,38 +367,12 @@ pub(crate) struct Glowing {
     /// Its aura, if it has one, and how far its matter lags behind it.
     aura: Option<Entity>,
     lag: Lag,
-    /// What its swings throw off: a few quads, used in turn, and the next.
-    throws: Vec<Entity>,
-    next: usize,
 }
 
 /// A twin drawing a mesh of a weapon's glowing part, or the aura round it,
 /// in a [`GlowMaterial`].
 #[derive(Component)]
 pub(crate) struct GlowTwin;
-
-/// Something a swing threw off an infused blade: a piece of a sheet of
-/// blood, a broken bolt. It flies on in the world where the blade let it go.
-#[derive(Component, Clone, Copy, Debug)]
-pub(crate) struct Throw {
-    /// Seconds since; past its `life` it is not shown.
-    age: f32,
-    life: f32,
-    at: Vec3,
-    speed: Vec3,
-    /// Its long side and the way its top points, both unit; its size (m).
-    long: Vec3,
-    up: Vec3,
-    size: Vec2,
-    fall: f32,
-    seed: u32,
-    which: u32,
-}
-
-/// How many throws of one weapon may be in the air, and the least time (s)
-/// between two.
-const THROWS: usize = 3;
-const THROW_EVERY: f32 = 0.055;
 
 /// A glowing weapon's light, at its part and without shadows: a wide cone
 /// turned away from its bearer ([`lamp_way`]).
@@ -488,7 +456,6 @@ pub(crate) fn dress(
                 glowing.glow = glow;
                 glowing.dressed = false;
                 glowing.aura = None;
-                glowing.throws.clear();
                 glowing
             }
             (None, Some(glow)) => {
@@ -503,8 +470,6 @@ pub(crate) fn dress(
                     trail: Trail::default(),
                     aura: None,
                     lag: Lag::default(),
-                    throws: Vec::new(),
-                    next: 0,
                 });
                 // Dressed next frame, once the component is in.
                 continue;
@@ -601,28 +566,6 @@ pub(crate) fn dress(
             let twin = twin(&mut commands, entity, quad, aura, glowing.seed);
             glowing.twins.push(twin);
             glowing.aura = Some(twin);
-        }
-        if look.air.form.throws() {
-            let quad = glows
-                .quad
-                .get_or_insert_with(|| meshes.add(throw_mesh()))
-                .clone();
-            let material = glows.material(glowing.glow, look, Draw::Thrown, &mut made);
-            for _ in 0..THROWS {
-                let throw = twin(
-                    &mut commands,
-                    entity,
-                    quad.clone(),
-                    material.clone(),
-                    glowing.seed,
-                );
-                commands
-                    .entity(throw)
-                    .remove::<GlowTwin>()
-                    .insert((Throw::GONE, Visibility::Hidden));
-                glowing.twins.push(throw);
-                glowing.throws.push(throw);
-            }
         }
         glowing.dressed = true;
     }
@@ -993,31 +936,6 @@ fn aura_mesh(part: &Part) -> Mesh {
     .with_inserted_indices(Indices::U16(indices))
 }
 
-/// The quad a throw is drawn on, a metre a side; the shader turns it.
-fn throw_mesh() -> Mesh {
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_POSITION,
-        vec![
-            [-0.5, -0.5, 0.0],
-            [0.5, -0.5, 0.0],
-            [0.5, 0.5, 0.0],
-            [-0.5, 0.5, 0.0],
-        ],
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 4])
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_UV_0,
-        vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, vec![[0.0; 2]; 4])
-    // Both faces: turned by the way a swing goes, either may be the near one.
-    .with_inserted_indices(Indices::U16(vec![0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0]))
-}
-
 /// How far (m) loose matter on a blade lags behind it as it moves, eased, so
 /// that it streams after a swing and settles.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1051,111 +969,6 @@ impl Lag {
     }
 }
 
-impl Throw {
-    const GONE: Self = Self {
-        age: 1.0,
-        life: 0.0,
-        at: Vec3::ZERO,
-        speed: Vec3::ZERO,
-        long: Vec3::X,
-        up: Vec3::Y,
-        size: Vec2::ONE,
-        fall: 0.0,
-        seed: 0,
-        which: 0,
-    };
-
-    /// What `form` lets go of a blade from `heel` to `tip` that has just come
-    /// from `before` (its heel and tip then) in `dt` seconds. A sheet of blood
-    /// leaves along the blade and flies the way it was swung, and so do
-    /// splinters of ice; a bolt breaks off along the way the point went.
-    fn off(
-        form: AirForm,
-        (heel, tip): (Vec3, Vec3),
-        before: (Vec3, Vec3),
-        dt: f32,
-        seed: u32,
-    ) -> Self {
-        let blade = tip - heel;
-        let length = blade.length().max(0.05);
-        let moved = (tip - before.1) / dt.max(1e-3);
-        let way = moved.normalize_or(Vec3::Y);
-        let some = |n: u32| unit(seed, n);
-        if form == AirForm::Arcs {
-            let long = (0.5 + 0.35 * some(1)) * length.max(0.3).sqrt() * 1.2;
-            return Self {
-                age: 0.0,
-                life: 0.2 + 0.1 * some(2),
-                at: heel.lerp(tip, 0.75 + 0.25 * some(3)) - way * long * 0.4,
-                speed: Vec3::ZERO,
-                long: (way + blade / length * (some(4) - 0.5)).normalize_or(way),
-                up: blade / length,
-                size: Vec2::new(long, long * 0.6),
-                fall: 0.0,
-                seed,
-                which: hash(seed, 5) % 8,
-            };
-        }
-        if form == AirForm::Shards {
-            let wide = (length * 1.6).clamp(0.5, 1.2);
-            return Self {
-                age: 0.0,
-                life: 0.4 + 0.15 * some(2),
-                at: heel.lerp(tip, 0.35 + 0.3 * some(3)) + way * wide * 0.2,
-                speed: way * moved.length().min(14.0) * 0.1,
-                long: blade / length,
-                up: way,
-                size: Vec2::splat(wide),
-                fall: 5.0,
-                seed,
-                which: 0,
-            };
-        }
-        let wide = (length * (1.25 + 0.4 * some(1))).clamp(0.35, 1.3);
-        let speed = moved.length().min(14.0);
-        Self {
-            age: 0.0,
-            life: 0.34 + 0.14 * some(2),
-            // What it leaves from lies low in the picture.
-            at: heel.lerp(tip, 0.62 + 0.2 * some(3)) + way * wide * 0.05,
-            speed: way * speed * 0.16 + blade / length * 0.5,
-            long: (blade / length + way * 0.5 * (some(4) - 0.5)).normalize_or(Vec3::X),
-            up: way,
-            size: Vec2::new(wide, wide * 0.75),
-            fall: 5.0,
-            seed,
-            which: hash(seed, 5) % 2,
-        }
-    }
-
-    fn step(&mut self, dt: f32) {
-        self.age += dt;
-        self.speed.y -= self.fall * dt;
-        self.at += self.speed * dt;
-    }
-
-    fn shown(&self) -> bool {
-        self.age < self.life
-    }
-
-    /// Where the shader finds it: its long side, its top, and its place.
-    fn placed(&self) -> GlobalTransform {
-        let long = self.long * self.size.x;
-        let up = self.up * self.size.y;
-        GlobalTransform::from(bevy::math::Affine3A::from_cols(
-            long.into(),
-            up.into(),
-            self.long.cross(self.up).normalize_or(Vec3::Z).into(),
-            self.at.into(),
-        ))
-    }
-
-    fn tag(&self) -> u32 {
-        let age = (self.age / self.life.max(1e-3)).clamp(0.0, 1.0) * 1023.0;
-        (self.seed & 1023) | (age as u32) << 10 | self.which << 20
-    }
-}
-
 /// Whole numbers scattered, 0 to 1; `weapon_glow.wesl`'s `scatter`, to the
 /// last bit.
 fn scatter(a: u32, b: u32) -> f32 {
@@ -1174,7 +987,7 @@ const BOLT_LIFE: f32 = 0.55;
 fn struck(t: f32, id: u32) -> f32 {
     (0..2u32)
         .map(|k| {
-            let every = 1.9 + 1.3 * k as f32;
+            let every = 2.1 + 1.4 * k as f32;
             let clock = t / every + scatter(id, 40 + k);
             let n = clock.floor() as u32;
             let roll = id * 64 + k * 16 + 7;
@@ -1358,7 +1171,6 @@ fn studs(glow: &Glow, part: &Part, seed: u32) -> ([(Vec3, Vec3); MAX_STUDS], usi
 }
 
 /// What a glowing blade draws beside the weapon: its twins and its light.
-/// Throws are apart: each is shown while it flies.
 type Drawn = Or<(With<GlowTwin>, With<GlowLamp>)>;
 
 /// The half angles of a glow light's cone: full to the first, gone at the
@@ -1382,22 +1194,10 @@ fn lamp_way(from: Vec3, feet: Vec3) -> Vec3 {
 pub(crate) fn follow(
     time: Res<Time>,
     mut practice: ResMut<Practice>,
-    mut weapons: Query<
-        (&HeldWeapon, &mut Glowing, &GlobalTransform),
-        (Without<GlowLamp>, Without<Throw>),
-    >,
+    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform), Without<GlowLamp>>,
     mut twins: Query<(&mut Visibility, Option<&mut MeshTag>), Drawn>,
     mut lamps: Query<(&mut SpotLight, &mut GlobalTransform), With<GlowLamp>>,
-    mut throws: Query<
-        (
-            &mut Throw,
-            &mut GlobalTransform,
-            &mut Visibility,
-            &mut MeshTag,
-        ),
-        (Without<GlowLamp>, Without<HeldWeapon>, Without<GlowTwin>),
-    >,
-    bodies: Query<(&FighterVisual, &GlobalTransform), (Without<GlowLamp>, Without<Throw>)>,
+    bodies: Query<(&FighterVisual, &GlobalTransform), Without<GlowLamp>>,
     controllers: Query<&Controller>,
 ) {
     let registry = Registry::embedded();
@@ -1454,7 +1254,7 @@ pub(crate) fn follow(
                 tag.set_if_neq(MeshTag::new(glowing.lag.pack(glowing.seed)));
             }
         }
-        let has_trail = !glow.trail.is_empty() || !glow.thrown.is_empty() || glow.air.form.throws();
+        let has_trail = !glow.trail.is_empty();
         // Speed alone does not tell a swing: an arm carries a dagger at 11 m/s
         // in a run, a greatsword at 19.
         let speed = if controllers
@@ -1472,45 +1272,6 @@ pub(crate) fn follow(
             feet.unwrap_or_default(),
             speed,
         );
-        let let_go = match glowing.trail.edges() {
-            [.., before, now] if now.age == 0.0 && glow.air.form.throws() => {
-                Some(((now.heel, now.tip), (before.heel, before.tip), before.age))
-            }
-            _ => None,
-        };
-        let mut newest = f32::INFINITY;
-        for &throw in &glowing.throws {
-            if let Ok((mut throw, ..)) = throws.get_mut(throw) {
-                throw.step(time.delta_secs());
-                newest = newest.min(throw.age);
-            }
-        }
-        if let Some((blade, before, dt)) = let_go
-            && newest >= THROW_EVERY
-            && !glowing.throws.is_empty()
-        {
-            let next = glowing.next % glowing.throws.len();
-            let seed = hash(glowing.seed, 0x7_4a0 + glowing.next as u32);
-            glowing.next = glowing.next.wrapping_add(1);
-            if let Ok((mut throw, ..)) = throws.get_mut(glowing.throws[next]) {
-                *throw = Throw::off(glow.air.form, blade, before, dt, seed);
-            }
-        }
-        for &throw in &glowing.throws {
-            let Ok((throw, mut placed, mut visibility, mut tag)) = throws.get_mut(throw) else {
-                continue;
-            };
-            let flies = shown && throw.shown();
-            visibility.set_if_neq(if flies {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            });
-            if flies {
-                *placed = throw.placed();
-                tag.set_if_neq(MeshTag::new(throw.tag()));
-            }
-        }
         let Some((heel, tip)) = blade else {
             continue;
         };
@@ -1569,25 +1330,14 @@ pub(crate) fn shed(
     // What it holds is sized to the blade: smaller on a dagger than on a
     // greatsword, within reason.
     let size = (blade.scale / REFERENCE_LENGTH).clamp(MIN_HELD, MAX_HELD);
-    // While it swings: the way its tip goes.
-    let swing = match blade.trail.edges() {
-        [.., before, now] if now.age == 0.0 => (now.tip - before.tip).try_normalize(),
-        _ => None,
-    };
-    if let Some(way) = swing.filter(|_| !glow.thrown.is_empty()) {
-        let mut ctx = on(blade.tip, hash(blade.seed, 0x7a0));
-        ctx.path = (line(0.45), blade.tip);
-        ctx.forward = way;
-        ctx.density = (blade.scale / REFERENCE_LENGTH).sqrt();
-        fx.run(registry, &glow.thrown, &ctx, ages, Run::Lasting);
-    }
+    let swinging = matches!(blade.trail.edges(), [_, .., now] if now.age == 0.0);
     for (k, (list, [from, to])) in glow.shed.iter().enumerate() {
         let mut ctx = on(line(*from), hash(blade.seed, 0x5bed + k as u32));
         ctx.path = (line(*from), line(*to));
         ctx.forward = blade.across;
         ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
         // A swing tears more of it off: its trail breaks up into that.
-        if swing.is_some() && glow.thrown.is_empty() {
+        if swinging {
             ctx.density *= SWUNG;
         }
         fx.run(registry, list, &ctx, ages, Run::Lasting);
@@ -1969,31 +1719,6 @@ mod tests {
         }
         assert_eq!(flash(0.205), 1.0);
         assert!(flash(0.38) < 0.02 && flash(0.41) > 0.4);
-    }
-
-    /// What a swing throws off flies the way it was swung, and is soon gone.
-    #[test]
-    fn a_swing_throws_a_sheet_of_blood_the_way_it_goes() {
-        let (heel, tip) = (Vec3::Y, Vec3::Y * 1.3);
-        let before = (heel, tip - Vec3::X * 0.15);
-        let mut throw = Throw::off(AirForm::Clots, (heel, tip), before, 1.0 / 60.0, 9);
-        assert!(throw.up.distance(Vec3::X) < 1e-4, "{:?}", throw.up);
-        assert!(throw.long.y > 0.8);
-        let start = throw.at;
-        assert_eq!(throw.tag() >> 10 & 1023, 0);
-        let mut frames = 0;
-        while throw.shown() {
-            throw.step(1.0 / 60.0);
-            frames += 1;
-        }
-        assert!((15..=30).contains(&frames), "{frames}");
-        assert!(throw.at.x > start.x + 0.1 && throw.at.y < start.y + 0.2);
-        assert_eq!(throw.tag() & 1023, throw.seed & 1023);
-        assert!(!Throw::GONE.shown());
-        let bolt = Throw::off(AirForm::Arcs, (heel, tip), before, 1.0 / 60.0, 9);
-        assert!(bolt.long.x > 0.7 && bolt.life <= 0.3);
-        let ice = Throw::off(AirForm::Shards, (heel, tip), before, 1.0 / 60.0, 9);
-        assert!(ice.speed.x > 0.5 && ice.at.x > 0.0 && ice.life <= 0.6);
     }
 
     /// Loose matter is left behind a moving blade and comes back to one held

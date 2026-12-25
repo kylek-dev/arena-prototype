@@ -27,8 +27,6 @@ const MIN_HALO_WIDTH: f32 = 0.08;
 /// far (m), so it stays by the blade and off the legs.
 const MAX_SHED_LIFE: f32 = 0.9;
 const MAX_SHED_FALL: f32 = 0.3;
-/// What a swing throws off lives at most this long (s).
-const MAX_THROWN_LIFE: f32 = 0.6;
 /// The room a glow's air may take beside, below or above a dagger (m).
 const MAX_ROOM: f32 = 0.7;
 /// The furthest a skin may stand off a dagger's steel (m): further, and it is
@@ -123,11 +121,6 @@ pub(crate) enum AirForm {
 impl AirForm {
     /// Whether it covers the blade in a skin of its own art.
     pub(crate) fn wears_skin(self) -> bool {
-        matches!(self, Self::Clots | Self::Arcs | Self::Shards)
-    }
-
-    /// Whether a swing throws pieces of that art off.
-    pub(crate) fn throws(self) -> bool {
         matches!(self, Self::Clots | Self::Arcs | Self::Shards)
     }
 }
@@ -368,16 +361,10 @@ pub(crate) struct Lean {
 /// 0144), their sizes and offsets in blade lengths, while the tip moves at
 /// least `speed` m/s beside its bearer in a strike of its hand: never at a
 /// run (ADR 0200).
-/// `thrown`: particles flung off its outer half while it swings, their
-/// forward the way the tip goes. Either, both or, for one that leaves
-/// nothing, no `trail` at all.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TrailFile {
-    #[serde(default)]
     pub emit: Vec<String>,
-    #[serde(default)]
-    pub thrown: Vec<String>,
     pub speed: f32,
 }
 
@@ -403,7 +390,6 @@ pub(crate) struct Glow {
     pub flow: f32,
     pub pulse: [f32; 2],
     pub trail: Vec<u16>,
-    pub thrown: Vec<u16>,
     pub trail_speed: f32,
     pub pattern: Pattern,
     pub pattern_scale: f32,
@@ -618,33 +604,12 @@ pub(crate) fn check(
             0.0,
             MAX_TRAIL_SPEED,
         );
-        if trail.emit.len() > fx_data::MAX_EMITTERS
-            || (trail.emit.is_empty() && trail.thrown.is_empty())
-        {
+        if trail.emit.len() > fx_data::MAX_EMITTERS || trail.emit.is_empty() {
             errors.push(format!(
-                "{PATH}: `{at}.trail.emit` names {} emitters; 1 to {}, or none beside `thrown`",
+                "{PATH}: `{at}.trail.emit` names {} emitters; 1 to {}",
                 trail.emit.len(),
                 fx_data::MAX_EMITTERS
             ));
-        }
-        if !trail.thrown.is_empty() {
-            check_list(
-                &format!("{at}.trail.thrown"),
-                &trail.thrown,
-                &[Kind::Particles],
-                emitters,
-                errors,
-            );
-        }
-        for name in &trail.thrown {
-            if let Some(e) = emitters.get(name)
-                && (e.shape != fx_data::Spawn::Line || e.life[1] > MAX_THROWN_LIFE)
-            {
-                errors.push(format!(
-                    "{PATH}: `{at}.trail.thrown` `{name}`: born on the blade's line \
-                     (`shape = \"line\"`) and gone in {MAX_THROWN_LIFE} s"
-                ));
-            }
         }
         for name in &trail.emit {
             let Some(e) = emitters.get(name) else {
@@ -815,7 +780,7 @@ fn check_more(
 fn lists(glow: &GlowFile) -> impl Iterator<Item = &Vec<String>> {
     glow.trail
         .iter()
-        .flat_map(|trail| [&trail.emit, &trail.thrown])
+        .flat_map(|trail| [&trail.emit])
         .chain(glow.shed.iter().map(|shed| &shed.emit))
         .chain(glow.studs.iter().map(|studs| &studs.emit))
         .chain(glow.orbit.iter().map(|orbit| &orbit.emit))
@@ -873,10 +838,6 @@ pub(crate) fn resolve(
                 flow: file.flow,
                 pulse: file.pulse,
                 trail,
-                thrown: file
-                    .trail
-                    .as_ref()
-                    .map_or(Vec::new(), |trail| ids(&trail.thrown)),
                 trail_speed,
                 pattern: file.pattern,
                 pattern_scale: file.pattern_scale,
