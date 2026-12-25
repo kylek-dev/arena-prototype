@@ -29,8 +29,10 @@ const MARGIN: f32 = 0.5;
 /// where it starts. Metres and radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Form {
-    /// The metre grid with its slabs, `half` metres to each side.
-    Grid { half: f32 },
+    /// The metre grid, `half` metres to each side: its 1 m lines within
+    /// `fine` metres of the player, 0 for all of them. Its fill and band are
+    /// the strengths of the 1 m and the 5 m lines.
+    Grid { half: f32, fine: f32 },
     /// A circle about its place.
     Ring { radius: f32 },
     /// The part of a circle's line within `half_angle` of the way it opens.
@@ -47,7 +49,7 @@ impl Form {
     #[cfg(test)]
     pub(crate) fn edge(self, at: Vec2) -> f32 {
         match self {
-            Form::Grid { half } => at.x.abs().max(at.y.abs()) - half,
+            Form::Grid { half, .. } => at.x.abs().max(at.y.abs()) - half,
             Form::Ring { radius } | Form::Arc { radius, .. } => at.length() - radius,
             Form::Cone { radius, half_angle } => {
                 let side = at.x.abs() * half_angle.cos() - at.y * half_angle.sin();
@@ -62,7 +64,7 @@ impl Form {
     /// The shader's kind and the two numbers it needs.
     fn parts(self) -> (f32, [f32; 2]) {
         match self {
-            Form::Grid { half } => (0.0, [half, half]),
+            Form::Grid { half, fine } => (0.0, [half, fine]),
             Form::Ring { radius } => (1.0, [radius, 0.0]),
             Form::Arc { radius, half_angle } => (2.0, [radius, half_angle]),
             Form::Cone { radius, half_angle } => (3.0, [radius, half_angle]),
@@ -73,7 +75,7 @@ impl Form {
     /// The corners (min, max) of the quad that holds it.
     fn bounds(self) -> (Vec2, Vec2) {
         match self {
-            Form::Grid { half } => (Vec2::splat(-half), Vec2::splat(half)),
+            Form::Grid { half, .. } => (Vec2::splat(-half), Vec2::splat(half)),
             Form::Ring { radius } | Form::Arc { radius, .. } => {
                 (Vec2::splat(-radius - MARGIN), Vec2::splat(radius + MARGIN))
             }
@@ -95,6 +97,14 @@ impl Form {
     }
 }
 
+/// Where the player must be for a mark to show: within `reach` metres of
+/// `of`, whole from three quarters of that.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Near {
+    pub(crate) of: Vec2,
+    pub(crate) reach: f32,
+}
+
 /// One shape or label on the floor.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Mark {
@@ -110,6 +120,7 @@ pub(crate) enum Mark {
         band: f32,
         /// The length of its dashes (m); 0 for a whole line.
         dash: f32,
+        near: Option<Near>,
     },
     Label {
         /// The middle of the text, and the direction its letters stand.
@@ -119,6 +130,7 @@ pub(crate) enum Mark {
         /// The height of a capital (m).
         size: f32,
         color: LinearRgba,
+        near: Option<Near>,
     },
 }
 
@@ -189,6 +201,7 @@ impl Mark {
             fill,
             band: BAND,
             dash: 0.0,
+            near: None,
         }
     }
 
@@ -225,6 +238,7 @@ impl Mark {
             text: text.into(),
             size,
             color,
+            near: None,
         }
     }
 
@@ -253,6 +267,13 @@ impl Mark {
         let half = Vec2::new(glyphs::width(text), 1.0) * *size / 2.0;
         let half = (right_of(*up) * half.x + *up * half.y).abs();
         Some((*at - half, *at + half))
+    }
+
+    /// The same mark, shown only within `reach` metres of `of`.
+    pub(crate) fn near(mut self, of: Vec2, reach: f32) -> Self {
+        let (Mark::Shape { near, .. } | Mark::Label { near, .. }) = &mut self;
+        *near = Some(Near { of, reach });
+        self
     }
 
     /// The same line in dashes `length` metres long.
@@ -301,6 +322,7 @@ pub(crate) fn mesh(marks: &[Mark]) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_TANGENT, ink.forms)
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, ink.styles)
     .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, ink.colors)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, ink.nears)
     .with_inserted_indices(Indices::U32(ink.indices))
 }
 
@@ -317,6 +339,8 @@ struct Ink {
     /// Fill and band.
     styles: Vec<[f32; 2]>,
     colors: Vec<[f32; 4]>,
+    /// The place and reach of its [`Near`]; a reach of 0 always shows.
+    nears: Vec<[f32; 3]>,
     indices: Vec<u32>,
 }
 
@@ -387,6 +411,13 @@ impl Ink {
     }
 
     fn add(&mut self, mark: &Mark) {
+        self.draw(mark);
+        let (Mark::Shape { near, .. } | Mark::Label { near, .. }) = mark;
+        let near = near.map_or([0.0; 3], |near| [near.of.x, near.of.y, near.reach]);
+        self.nears.resize(self.positions.len(), near);
+    }
+
+    fn draw(&mut self, mark: &Mark) {
         match mark {
             Mark::Shape {
                 at,
@@ -396,6 +427,7 @@ impl Ink {
                 fill,
                 band,
                 dash,
+                ..
             } => {
                 let (kind, [a, b]) = form.parts();
                 let turned = match form {
@@ -424,6 +456,7 @@ impl Ink {
                 text,
                 size,
                 color,
+                ..
             } => {
                 let mut x = -glyphs::width(text) / 2.0;
                 for letter in text.chars() {
