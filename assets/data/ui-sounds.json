@@ -27,7 +27,7 @@
     "item_legendary": {"sound": "item-legendary", "level": 1, "speed": 1, "priority": 95, "every_ms": 3000, "pitch": 0}
   },
   "sounds": {
-    "window-open": {"length_ms": 480, "gain": 0.0361},
+    "window-open": {"length_ms": 480, "gain": 0.022},
     "window-close": {"length_ms": 276, "gain": 0.0413},
     "tab": {"length_ms": 180, "gain": 0.0423},
     "press": {"length_ms": 97, "gain": 0.0467},
