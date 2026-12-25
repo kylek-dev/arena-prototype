@@ -59,7 +59,7 @@ it("shows the player's buffs and debuffs in their own sections only while there 
     within(buffs)
       .getAllByRole("img")
       .map((icon) => icon.getAttribute("aria-label")),
-  ).toEqual(["Quicken, buff: Quickened, 6 s left"]);
+  ).toEqual(["Quicken, buff: Faster, 6 s left"]);
   const debuffs = screen.getByRole("group", { name: "Your debuffs" });
   const labels = within(debuffs)
     .getAllByRole("img")

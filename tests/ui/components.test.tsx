@@ -18,7 +18,7 @@ import { LayoutSettings, LayoutToolbar } from "../../web/src/features/layout-edi
 import { initial, defaultConfig, validateConfig } from "../../web/src/domain/preferences/schema";
 import { input, interactEntity } from "../../web/src/runtime/commands";
 import { engine, error, focus, interaction, selectedLayout } from "../../web/src/state/session";
-import { preferences, persistence, saveMessage } from "../../web/src/state/config";
+import { preferences, persistence, saveMessage, updateConfig } from "../../web/src/state/config";
 import { acceptBinding, pendingBinding } from "../../web/src/state/binding-capture";
 import { chord } from "../../web/src/domain/bindings/model";
 import { snapshot } from "./fixtures";
@@ -183,7 +183,7 @@ it("tints target failures red and other failures grey, leaving missing targets a
   act(() => engine.set(snapshot({ selected: false, distance: 7 })));
   expect(slot.hasAttribute("data-unusable")).toBe(false);
   for (const overrides of [
-    { distance: 7, cooldown: 0.5, attackStatus: "Recharging" },
+    { distance: 7, cooldown: 0.5, attackStatus: "On cooldown" },
     { attackStatus: "Out of range" },
     { attackStatus: "Line of sight blocked" },
     { won: true },
@@ -194,7 +194,7 @@ it("tints target failures red and other failures grey, leaving missing targets a
   }
   // Synthetic resource status exercises presentation only; resource rules do not exist yet.
   for (const overrides of [
-    { cooldown: 0.5, attackStatus: "Recharging" },
+    { cooldown: 0.5, attackStatus: "On cooldown" },
     { attackStatus: "Insufficient resource" },
   ]) {
     act(() => engine.set(snapshot(overrides)));
@@ -217,7 +217,7 @@ it("searches bindings, opens capture, clears alternate entries and cancels confl
   expect(screen.queryByRole("button", { name: "Bind Move backward primary" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Bind Move forward secondary" }));
   expect(interaction.get().capture).toEqual({ action: "forward", entry: 1 });
-  await user.click(screen.getByRole("button", { name: "Cancel capture" }));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
   act(() => acceptBinding("back", 1, chord({ code: "KeyW" })));
   expect(screen.getByRole("dialog")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -232,9 +232,9 @@ it("creates and switches profiles and reports invalid imports", async () => {
   expect(preferences.get().profiles).toHaveLength(2);
   await user.selectOptions(screen.getByLabelText("Active profile"), "default");
   expect(preferences.get().active).toBe("default");
-  await user.type(screen.getByLabelText("Profile JSON (import / export)"), "invalid");
-  await user.click(screen.getByRole("button", { name: "Import as new profiles" }));
-  expect(screen.getByRole("status").textContent).toContain("SyntaxError");
+  await user.type(screen.getByLabelText("Profile text"), "invalid");
+  await user.click(screen.getByRole("button", { name: "Import" }));
+  expect(screen.getByRole("status").textContent).toBe("That is not a profile file.");
 });
 
 it("adds and removes bounded bars and cleans stale bindings", async () => {
@@ -254,13 +254,13 @@ it("renders actionable startup errors and a failed-character fallback notice", (
   error.set("Missing WASM");
   const { rerender } = render(<Loading />);
   expect(screen.getByRole("alert").textContent).toContain("Missing WASM");
-  expect(screen.getByRole("button", { name: "Reload arena" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
   act(() => {
     error.set("");
     engine.set(snapshot({ character: { status: "failed" } }));
   });
   rerender(<Loading />);
-  expect(screen.getByRole("status").textContent).toContain("procedural fallback");
+  expect(screen.getByRole("status").textContent).toContain("stand-in");
 });
 
 it("keeps the loading screen over the arena until render warmup settles", () => {
@@ -359,7 +359,7 @@ it("edits visibility and scale, previews hidden frames and resets selected layou
       <Frames />
     </>,
   );
-  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  await user.click(screen.getByRole("button", { name: "Edit layout" }));
   await user.click(screen.getByRole("button", { name: "Edit player" }));
   expect(selectedLayout.get()).toBe("player");
   expect(screen.queryByRole("combobox")).toBeNull();
@@ -384,12 +384,13 @@ it("sizes every HUD frame by the interface scale without changing their own", as
       <ActionBars />
     </Tooltip.Provider>,
   );
-  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  await user.click(screen.getByRole("button", { name: "Edit layout" }));
   const player = screen.getByRole("button", { name: "Edit player" });
   const bar = screen.getByRole("button", { name: "Edit bar-1" });
   expect(player.style.transform).toBe("scale(1)");
-  fireEvent.change(screen.getByLabelText(/Interface scale/), { target: { value: "1.25" } });
-  expect(preferences.get().profiles[0].config.uiScale).toBe(1.25);
+  // Settings → General has the one control for it (ADR 0198).
+  expect(screen.queryByLabelText(/Interface scale/)).toBeNull();
+  act(() => updateConfig((c) => ({ ...c, uiScale: 1.25 })));
   expect(player.style.transform).toBe("scale(1.25)");
   expect(bar.style.transform).toBe("scale(1.25)");
   // A frame's own scale multiplies with it, and is saved as its own.
@@ -407,7 +408,7 @@ it("hides and shows each unit frame's portrait from the layout editor", async ()
       <Frames />
     </>,
   );
-  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  await user.click(screen.getByRole("button", { name: "Edit layout" }));
   const target = screen.getByRole("button", { name: "Edit target" });
   await user.click(target);
   const toggle = screen.getByLabelText("Show portrait") as HTMLInputElement;
@@ -429,7 +430,7 @@ it("fades action bar backgrounds in the layout editor; unit frames wear their ar
       <ActionBars />
     </Tooltip.Provider>,
   );
-  await user.click(screen.getByRole("button", { name: "Edit on canvas" }));
+  await user.click(screen.getByRole("button", { name: "Edit layout" }));
   await user.click(screen.getByRole("button", { name: "Edit player" }));
   expect(screen.queryByLabelText(/Background opacity/)).toBeNull();
   const bar = screen.getByRole("button", { name: "Edit bar-1" });

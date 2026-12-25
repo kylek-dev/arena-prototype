@@ -1,6 +1,6 @@
 {
   "items": [
-    { "id": "dye-ash-grey", "kind": "dye", "rarity": "common", "name": "Ash Grey Dye" },
+    { "id": "dye-ash-grey", "kind": "dye", "rarity": "common", "name": "Ash Gray Dye" },
     { "id": "dye-sandstone", "kind": "dye", "rarity": "common", "name": "Sandstone Dye" },
     { "id": "dye-moss", "kind": "dye", "rarity": "common", "name": "Moss Dye" },
     { "id": "dye-rust", "kind": "dye", "rarity": "common", "name": "Rust Dye" },

@@ -74,8 +74,7 @@ it("renders a ground blast's template, area and facts", () => {
   ).toEqual({
     classes: "tooltip-card spell-tooltip",
     title: "Fixture Blast",
-    description:
-      "Ground target, radius 5 m. Blast up to 3 enemies within 5 m of the point for 1,500 Shadow damage.",
+    description: "Blast up to 3 enemies within 5 m of the point for 1,500 Shadow damage.",
     facts: [
       "Cost: 25 Energy",
       "Cast: Instant",
@@ -111,7 +110,7 @@ it("renders a control with its kind, diminishing returns, break rule and dispel 
     classes: "tooltip-card spell-tooltip",
     title: "Fixture Fear",
     description:
-      "Test spell · fear. Flee for 4 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health.",
+      "Test spell · fear. Flee for 4 seconds; after the first 0.5 s, damage worth 15% of maximum health breaks it.",
     facts: [
       "Cost: 7 Mana",
       "Cast: 1.5 s",
@@ -145,7 +144,7 @@ it("renders a shield sized by the caster's health at the reader's pool, without 
     ],
   });
   const at = card(ward, 40_000);
-  expect(at.description).toBe("Absorbs 8,000 damage for 8 seconds. 2 charges.");
+  expect(at.description).toBe("Absorbs 8,000 damage for 8 seconds.");
   expect(at.facts).toEqual([
     "Cost: None",
     "Cast: Instant",

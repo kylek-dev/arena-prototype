@@ -15,9 +15,10 @@ import {
 import { isHandle } from "../domain/handles";
 import { isQueueMode, queueBlocked, queueId, type QueueMode } from "../domain/matchmaking";
 import type { Queue } from "./matchmaking";
-import { debugEnabled, diagnosticsVisible } from "./diagnostics";
+import { diagnosticsVisible } from "./diagnostics";
 import { customizerVisible } from "../state/appearance";
 import { accountService } from "../state/account";
+import { settingsReturn } from "../state/layout-return";
 import { mapEditorVisible } from "../state/map-editor";
 import { networkLink } from "../state/network";
 import {
@@ -72,20 +73,18 @@ async function admin(ctx: CommandContext, path: string, body: object, done: stri
     }
     if (code === "no_such_player") ctx.say("No player has that name.");
     else if (code === "not_admin" || code === "not_logged_in")
-      ctx.say("This command is available to administrators only.");
+      ctx.say("Only admins can use that command.");
     else if (answer.status === 403)
-      ctx.say(
-        "This page is not allowed to use admin commands. Open the game from its own address.",
-      );
-    else if (answer.status === 404) ctx.say("This server does not offer administrator tools.");
-    else ctx.say(`The server could not do that (HTTP ${answer.status}).`);
+      ctx.say("Open the game from its own address to use admin commands.");
+    else if (answer.status === 404) ctx.say("Admin commands are not available on this server.");
+    else ctx.say("Something went wrong. Try again in a moment.");
   } catch {
     ctx.say("The server could not be reached.");
   }
 }
 
 const outsideMatch = (ctx: CommandContext, what: string, open: () => void) => {
-  if (ctx.inMatch) ctx.say(`${what} is unavailable during a match.`);
+  if (ctx.inMatch) ctx.say(`${what} is not available during a match.`);
   else open();
 };
 
@@ -117,23 +116,26 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "keybinds",
     aliases: ["binds"],
-    description: "Open settings to change keybinds.",
-    run: () => setPanel("settings"),
+    description: "Open keybindings.",
+    run() {
+      settingsReturn.set("bindings");
+      setPanel("settings");
+    },
   },
   {
     name: "spellbook",
     aliases: ["spells"],
-    description: "Open the spellbook.",
+    description: "Open Spells.",
     run(_, ctx) {
-      if (ctx.spectating) ctx.say("The spellbook is unavailable while spectating.");
+      if (ctx.spectating) ctx.say("Not available while spectating.");
       else setPanel("spellbook");
     },
   },
   {
     name: "layout",
-    description: "Move and scale frames, bars and this chat box.",
+    description: "Edit the layout.",
     run(_, ctx) {
-      if (ctx.spectating) ctx.say("Layout editing is unavailable while spectating.");
+      if (ctx.spectating) ctx.say("Not available while spectating.");
       else {
         selectedLayout.set(null);
         setMode("layout");
@@ -142,9 +144,9 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   },
   {
     name: "quickbind",
-    description: "Bind keys by hovering action slots.",
+    description: "Set keys by pointing at action slots.",
     run(_, ctx) {
-      if (ctx.spectating) ctx.say("Quick binding is unavailable while spectating.");
+      if (ctx.spectating) ctx.say("Not available while spectating.");
       else setMode("quick");
     },
   },
@@ -152,15 +154,14 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
     name: "queue",
     aliases: ["play"],
     usage: "[ranked] [1v1|2v2|3v3]",
-    description: "Join a public queue, or open the Play window on its Queue tab.",
+    description: "Join a queue.",
     run(args, ctx) {
       const words = args.toLowerCase().split(/\s+/).filter(Boolean);
       const ranked = words[0] === "ranked";
       const mode = (ranked ? words.slice(1) : words).join(" ");
       if (!words.length) openPlay("queue");
-      else if (!isQueueMode(mode))
-        ctx.say("Specify a queue: /queue 1v1, /queue 2v2, /queue 3v3 or /queue ranked 2v2.");
-      else if (ctx.inMatch) ctx.say("Leave the current match before joining a queue.");
+      else if (!isQueueMode(mode)) ctx.say("Usage: /queue [ranked] 1v1, 2v2 or 3v3.");
+      else if (ctx.inMatch) ctx.say("Leave your match first.");
       else {
         // The same checks as Play online's queue buttons (the door refuses
         // ranked to guests, in words).
@@ -168,27 +169,26 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
         const queue = queueId(mode as QueueMode, ranked);
         const blocked = queueBlocked(state, queue);
         if (blocked) ctx.say(blocked);
-        else if (state.phase !== "idle") ctx.say("You are already searching for a match.");
+        else if (state.phase !== "idle") ctx.say("You are already in a queue.");
         else ctx.queue.queue(queue);
       }
     },
   },
   {
     name: "practice",
-    description: "Open the Play window on its Practice tab.",
+    description: "Open practice.",
     run: () => openPlay("practice"),
   },
   {
     name: "host",
-    description: "Open the Play window on its Host tab.",
+    description: "Host a custom match.",
     run: () => openPlay("host"),
   },
   {
     name: "lobby",
     description: "Open your custom lobby.",
     run(_, ctx) {
-      if (!ctx.queue.state.get().lobby)
-        ctx.say("You are not in a custom lobby. Host or join one from the Play window (/host).");
+      if (!ctx.queue.state.get().lobby) ctx.say("You are not in a custom lobby.");
       else
         outsideMatch(ctx, "The custom lobby", () => {
           setPanel(null);
@@ -199,26 +199,25 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   },
   {
     name: "friends",
-    description: "Open the Friends window.",
+    description: "Open Friends.",
     run: () => friendsWindowVisible.set(true),
   },
   {
     name: "inventory",
     aliases: ["inv"],
-    description: "Open the Inventory window: bags, infusions, titles and currencies.",
+    description: "Open Inventory.",
     run: () => inventoryWindowVisible.set(true),
   },
   {
     name: "character",
     aliases: ["char"],
-    description: "Open the Character window: your class, its stats and its guide.",
+    description: "Open Character.",
     run: () => characterWindowVisible.set(true),
   },
   {
     name: "preview",
     usage: "<loot|rank|party|all> [option]",
-    description:
-      "Show sample reward, rank and party drop notices and chat lines (loot epic, loot rare dup, rank placed, party legendary). Nothing is saved.",
+    description: "Show sample notices. Nothing is saved.",
     admin: true,
     run(args, ctx) {
       const shown = previewMessages(args);
@@ -230,26 +229,24 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
     name: "scoreboard",
     description: "Show the last match's scoreboard again.",
     run(_, ctx) {
-      if (!reopenPostMatchScoreboard()) ctx.say("No completed match is available.");
+      if (!reopenPostMatchScoreboard()) ctx.say("No finished match yet.");
     },
   },
   {
     name: "fps",
     aliases: ["latency", "ping"],
-    description: "Show or hide the FPS and latency display.",
+    description: "Show or hide FPS and latency.",
     run: () => togglePerformanceDisplay(),
   },
   {
     name: "diagnostics",
-    description: "Show or hide the performance panel.",
-    run(_, ctx) {
-      if (!debugEnabled) ctx.say("Diagnostics require ?debug in the page address.");
-      else diagnosticsVisible.set(!diagnosticsVisible.get());
-    },
+    description: "Show or hide diagnostics.",
+    admin: true,
+    run: () => diagnosticsVisible.set(!diagnosticsVisible.get()),
   },
   {
     name: "mapeditor",
-    description: "Open the map editor and the maps kept on the server.",
+    description: "Open the map editor.",
     admin: true,
     run() {
       setPanel(null);
@@ -271,10 +268,10 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
     name: "reply",
     aliases: ["r"],
     usage: "<message>",
-    description: "Answer the last conversation.",
+    description: "Reply to the last whisper.",
     run(args, ctx) {
       const to = ctx.queue.chat.get().whisperTo;
-      if (!to || !isHandle(to)) ctx.say("No one has whispered to you yet.");
+      if (!to || !isHandle(to)) ctx.say("No whispers yet.");
       else if (!args) ctx.say("Usage: /r followed by your reply.");
       else ctx.queue.whisper(to, args);
     },
@@ -282,7 +279,7 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "ignore",
     usage: "<Name#0000>",
-    description: "Stop hearing a player.",
+    description: "Hide a player's messages.",
     run(args, ctx) {
       const { handle } = handleArg(args);
       if (!handle) ctx.say("Usage: /ignore Name#0000.");
@@ -292,7 +289,7 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "unignore",
     usage: "<Name#0000>",
-    description: "Hear a player again.",
+    description: "Show a player's messages again.",
     run(args, ctx) {
       const { handle } = handleArg(args);
       if (!handle) ctx.say("Usage: /unignore Name#0000.");
@@ -301,7 +298,7 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   },
   {
     name: "clear",
-    description: "Empty the chat box.",
+    description: "Clear the chat.",
     run: (_, ctx) => ctx.queue.clearChat(),
   },
   {
@@ -348,7 +345,7 @@ export function runSlash(text: string, ctx: CommandContext): boolean {
   if (!typed) return false;
   // A bare `/` is nothing to run (and nothing to send).
   if (!typed.name) {
-    if (typed.args) ctx.say("Type the command directly after the slash, for example /help.");
+    if (typed.args) ctx.say("Type a command after the slash, like /help.");
     return true;
   }
   const command = findCommand(CHAT_COMMANDS, typed.name, ctx.admin);

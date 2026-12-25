@@ -260,13 +260,13 @@ describe("the class choice in the game", () => {
     fake.queue.queue("1v1");
     fake.open();
     fake.say({ type: "refused", code: "class_unavailable" });
-    expect(screen.getByText(/in development and cannot be played yet/)).toBeTruthy();
+    expect(screen.getByText(/That class is in development/)).toBeTruthy();
     fake.say({ type: "refused", code: "unknown_class" });
-    expect(screen.getByText(/does not know that class/)).toBeTruthy();
+    expect(screen.getByText(/That class is not available/)).toBeTruthy();
     fake.say({ type: "refused", code: "class_custom_only" });
     expect(screen.getByText(/for custom matches only/)).toBeTruthy();
     fake.say({ type: "refused", code: "party_class_custom_only" });
-    expect(screen.getByText(/A party member has the test kit chosen/)).toBeTruthy();
+    expect(screen.getByText(/A party member has the test kit/)).toBeTruthy();
   });
 
   it("challenge cards carry the class, sent with an accepted answer only", async () => {

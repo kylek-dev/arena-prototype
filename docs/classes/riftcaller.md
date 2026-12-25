@@ -875,16 +875,15 @@ change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
   (two hands pulling the air apart: Score the Air, Seamrend, Misplace), a
   **push** (Repulse Seam), a **step through** (Stepthrough) and a **slide**
   (Frictionless).
-- *Tooltips.* Score the Air says "more during Seamrend" (the raised cap
+- *Tooltips.* (Rewritten 2026-12-25, ADR 0121 as amended.) Score the Air
+  says "or more during Seamrend" (the raised cap
   is Seamrend's own `{anchor_cap}`); Fold Shut's "If it dies within a
   second, the Flux comes back" was dropped, since the page already adds
-  "Its cost comes back if its target dies within 1 s" from the data. A
-  ground spell that only opens an anchor shows no radius or Area fact
-  (Score the Air: "Ground target."). Pare Away's purge is in words ("takes
-  a Magic shield first; otherwise one random Magic buff", a page test keeps
-  its data to that). Interstice names each part's dispel type ("for 4
-  seconds (Magic) … 50% slower (undispellable)"), and a facts block whose
-  auras differ in type says what each covers ("Magic (immunity), Cannot be
+  "Refunds its cost if the target dies within 1 s" from the data. A
+  ground spell that only opens an anchor shows no Area fact. Pare Away's
+  purge is in words ("a Magic shield from an enemy, or one random Magic
+  buff if it has none", a page test keeps its data to that). A facts block
+  whose auras differ in type says what each covers ("Magic (immunity), Cannot be
   dispelled (slow)"; the Sunwarden's Slagburn now reads "Magic (damage over
   time), Cannot be dispelled (healing reduction)").
 - *Guide.* "Every 2 minutes" is Seamrend's cooldown; "with 2 Tears out"

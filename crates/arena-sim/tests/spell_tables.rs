@@ -2416,6 +2416,11 @@ export type PassiveRow = {{
   /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{{128,256}}.webp`;
    * null for a test passive without one, which shows a text symbol. */
   readonly icon: string | null;
+  /** What it does, in words (ADR 0121). */
+  readonly text?: string;
+  /** Without a `text`: the passive ability of its name whose tooltip says
+   * what it does (Brimming). Neither on a test passive. */
+  readonly ability?: SpellKey;
   /** Holds its `ability`'s auras while the class's `resource` is at least
    * `atLeast` (ADR 0108): Brimming at 80 Flux. Unit frames mark it on the
    * resource's bar; tooltips name it (`{{threshold}}`, ADR 0121). */
@@ -2689,7 +2694,27 @@ fn quoting_escapes_what_javascript_needs() {
     assert_eq!(quote("\u{1}"), "\"\\u0001\"");
 }
 
-/// A class's passives as the page reads them (ADR 0098): those of the
+/// What a passive's row says it does (ADR 0121): its own `text`, else the
+/// passive ability of its own name that it bears, whose tooltip says it.
+fn passive_text(data: &CombatData, passive: &data::PassiveData) -> String {
+    if let Some(text) = &passive.text {
+        return format!(", text: {}", quote(text));
+    }
+    passive
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            data::PassiveEffectData::Proc { ability }
+            | data::PassiveEffectData::Threshold { ability, .. } => {
+                let borne = data.ability(data.spell_id(ability)?);
+                (borne.name == passive.name && borne.tooltip.is_some())
+                    .then(|| format!(", ability: {}", quote(ability)))
+            }
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
 /// A passive's beat (ADR 0108: Call and Response), if it keeps one: the
 /// resource it grants on the beat, how much and the window, for the
 /// resource bar's mark.
@@ -2713,8 +2738,10 @@ fn beat_entry(passive: &data::PassiveData) -> String {
         .unwrap_or_default()
 }
 
+/// A class's passives as the page reads them (ADR 0098): those of the
 /// classes it includes first, as the rules apply them, each with its id,
-/// name and painted icon (ADR 0120) or null.
+/// name, painted icon (ADR 0120) or null, and its text or the passive
+/// ability whose tooltip says it (ADR 0121).
 fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
     let rows: Vec<String> = file
         .includes
@@ -2743,8 +2770,9 @@ fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
                 })
                 .unwrap_or_default();
             let beat = beat_entry(passive);
+            let text = passive_text(data, passive);
             format!(
-                "{{ id: {}, name: {}, icon: {}{threshold}{beat} }}",
+                "{{ id: {}, name: {}, icon: {}{text}{threshold}{beat} }}",
                 quote(&passive.id),
                 quote(&passive.name),
                 passive
@@ -2832,8 +2860,9 @@ fn the_table_lists_every_class_and_its_kit() {
                 })
                 .unwrap_or_default();
             let beat = beat_entry(passive);
+            let text = passive_text(data, passive);
             let entry = format!(
-                "{{ id: {}, name: {}, icon: {icon}{threshold}{beat} }}",
+                "{{ id: {}, name: {}, icon: {icon}{text}{threshold}{beat} }}",
                 quote(&passive.id),
                 quote(&passive.name)
             );

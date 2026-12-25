@@ -85,7 +85,7 @@ function Item({ item, admin }: { item: NewsItem; admin: boolean }) {
       {admin &&
         (confirming ? (
           <div className="news-actions">
-            <Text size="1">Delete this news for everyone?</Text>
+            <Text size="1">Delete this post?</Text>
             <Button size="1" color="red" disabled={busy} onClick={() => void deleteNews(item.id)}>
               Delete
             </Button>
@@ -139,15 +139,15 @@ export function News({ admin }: { admin: boolean }) {
       {admin && posting && <PostNews close={() => setPosting(false)} />}
       {state.status === "loading" ? (
         <Text size="2" color="gray">
-          Loading news.
+          Loading
         </Text>
       ) : state.status === "unavailable" ? (
         <Text size="2" color="gray">
-          News cannot be loaded at the moment.
+          News could not be loaded.
         </Text>
       ) : state.items.length === 0 ? (
         <Text size="2" color="gray">
-          There is no news yet.
+          No news yet.
         </Text>
       ) : (
         <div className="news-list">

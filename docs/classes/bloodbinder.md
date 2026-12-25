@@ -80,9 +80,8 @@ with the faster recipe (2026-12-14). What is implemented:
   the data, its numbers included (nine placeholders added for health
   costs, zone heals, leeches, links, shield refunds, paid costs and
   cleanse transfers, [ADR 0121](../decisions/0121-tooltips-from-data.md)'s
-  amendment); every health-cost spell's tooltip states its health cost
-  ("Costs 1,800 health." or its own amount, Vital Offering's with "which
-  becomes Blood") and lists it first in the facts. A page test snapshots every filled tooltip
+  amendment); every health-cost spell lists its health cost first in the
+  facts. A page test snapshots every filled tooltip
   (`tests/domain/bloodbinder-tooltips.test.ts`). The in-game guide
   ([ADR 0124](../decisions/0124-class-guide.md)) was checked against the
   data (`checked = true`): its Resource line lists every Blood gain, the
@@ -918,13 +917,13 @@ change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
 - *Held item.* None: it is empty-handed. The repository's CC0 Quaternius
   `Chalice` or `Table_Knife` could become a blood chalice or bloodletting
   knife (recoloured to the palette); no Meshy generation without asking.
-- *Tooltips.* Communion of Blood reads "Bind up to 3 allies within 30 m of
-  you, yourself included" (it read as four); Opened Artery and Exchanged
+- *Tooltips.* Communion of Blood reads "up to 3 allies within 30 m of
+  you, you included" (it read as four); Opened Artery and Exchanged
   Hearts no longer say "shares its cooldown with …", since the page adds
   "Leaves … on cooldown for at least …" from the data. Lifeprice's rates
   are in the guide's Resource line; Exchanged Hearts' tooltip says "Health
-  you lose becomes Blood" without its cap of 30 (a passive's gain numbers
-  are not placeholders yet).
+  you lose becomes Blood", and Lifeprice's text (2026-12-25) its rates and
+  that cast's cap of 30.
 - *Guide.* The defensive line (237 of 240 characters) and the resource
   line are dense with numbers; the counterplay names the 40 m and 3 s
   leash, the purge, and the 25 and 30 Blood thresholds.

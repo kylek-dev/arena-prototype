@@ -82,7 +82,7 @@ export function updateAppearance(next: Appearance) {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
     appearanceSaveError.set("");
   } catch {
-    appearanceSaveError.set("Your look applies now but could not be saved on this device.");
+    appearanceSaveError.set("Your look could not be saved on this device.");
   }
 }
 

@@ -66,8 +66,8 @@ it("searches every section, and opens one from its results", () => {
   const field = screen.getByRole<HTMLInputElement>("searchbox", { name: "Search settings" });
   const search = (value: string) => fireEvent.change(field, { target: { value } });
   search("master volume");
-  expect(screen.getByLabelText("Master volume")).toBeTruthy();
-  expect(screen.queryByLabelText("Effects volume")).toBeNull();
+  expect(screen.getByLabelText("Master")).toBeTruthy();
+  expect(screen.queryByLabelText("Effects")).toBeNull();
   expect(screen.queryByLabelText("Interface scale")).toBeNull();
   // A group's name finds all its settings; keys are found by action or key.
   search("cooldowns");
@@ -82,7 +82,7 @@ it("searches every section, and opens one from its results", () => {
   fireEvent.click(within(sound).getByRole("button", { name: "Sound" }));
   expect(field.value).toBe("");
   expect(screen.getByRole("heading", { name: "Sound" })).toBeTruthy();
-  expect(screen.getByLabelText("Effects volume")).toBeTruthy();
+  expect(screen.getByLabelText("Effects")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "General" }));
 });
 

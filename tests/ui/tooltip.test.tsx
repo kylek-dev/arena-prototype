@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { Hint, TooltipCard, TooltipProvider } from "../../web/src/ui/Tooltip";
 import { SpellDetails } from "../../web/src/features/abilities/SpellDetails";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
@@ -11,7 +11,7 @@ import { engine, interaction } from "../../web/src/state/session";
 import { snapshot } from "./fixtures";
 import type { Snapshot } from "../../web/src/bridge/snapshot";
 import { spellFacts } from "../../web/src/domain/abilities/tooltip-template";
-import { spellRow } from "../../web/src/domain/casting";
+import { type SpellRow, spellRow } from "../../web/src/domain/casting";
 import { SPELLS as SPELL_ROWS } from "../../web/src/generated/spells.js";
 
 afterEach(cleanup);
@@ -100,16 +100,21 @@ it("shows the data's facts, live while a buff changes the spell, and no status w
   expect(screen.getByText("1.43 s")).toBeTruthy();
   expect(screen.queryByText("4.5 s")).toBeNull();
   rerender(<SpellDetails state={null} instruction="Drag to place." />);
-  expect(screen.getByText("Loading arena")).toBeTruthy();
+  expect(screen.getByText("Loading")).toBeTruthy();
   // The data's facts need no engine.
   expect(screen.getByText("Cost")).toBeTruthy();
 });
 
 it("writes the player's own cast time in the description too (ADR 0168)", () => {
-  const spell = SPELL_ROWS.find(
-    (row) => row.castMs > 0 && !row.channel && row.tooltip?.includes("It takes {cast} to cast"),
-  );
-  if (!spell) throw new Error("no ability describes its cast time");
+  // No shipped tooltip repeats the Cast fact, so one is lent for the test.
+  const spell = SPELL_ROWS.find((row) => row.castMs > 0 && !row.channel) as {
+    -readonly [K in keyof SpellRow]: SpellRow[K];
+  };
+  const shipped = spell.tooltip;
+  onTestFinished(() => {
+    spell.tooltip = shipped;
+  });
+  spell.tooltip = "It takes {cast} to cast.";
   const live = {
     cooldown: 0,
     maxCooldown: 0,
@@ -148,7 +153,7 @@ it("shares spell details across slots and the spellbook, with live status and em
   expect(within(tooltip).getByText("Cost")).toBeTruthy();
   expect(within(tooltip).getByText(spellFacts(spellRow("pulse"))[0].value)).toBeTruthy();
   act(() => engine.set(snapshot({ cooldown: 0.6 })));
-  expect(within(tooltip).getByText("Recharging · 0.6 s")).toBeTruthy();
+  expect(within(tooltip).getByText("Cooldown · 0.6 s")).toBeTruthy();
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
   expect(within(tooltip).getByText("Empty slot")).toBeTruthy();
@@ -160,5 +165,5 @@ it("shares spell details across slots and the spellbook, with live status and em
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
   expect(within(tooltip).getByText("Cost")).toBeTruthy();
-  expect(within(tooltip).getByText(/never casts/)).toBeTruthy();
+  expect(within(tooltip).getByText(/Drag to an action slot/)).toBeTruthy();
 });

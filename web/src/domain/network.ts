@@ -87,14 +87,14 @@ export type MatchMessage = {
   action: { kind: "rejoin" | "dismiss"; label: string } | null;
 };
 /** How many seats have a connected player, while waiting for the start. */
-export type Attendance = { joined: number; seats: number; seat: number | null };
+export type Attendance = { joined: number; seats: number };
 const ENDED: Record<string, string> = {
   MatchOver: "The match is over.",
   BadTicket: "This match link is not valid.",
-  VersionMismatch: "This game version cannot join that server.",
-  MatchFull: "That seat is taken.",
+  VersionMismatch: "Your game is out of date. Reload the page.",
+  MatchFull: "That place is taken.",
   expired: "The match link has expired.",
-  Replaced: "This seat is now playing in another tab or window.",
+  Replaced: "You are playing in another tab.",
   ClassNotOffered: "That class cannot be played here.",
 };
 export function matchMessage(
@@ -110,7 +110,7 @@ export function matchMessage(
         return { text: "Entering the hub…", tone: "info", action: null };
       case "reconnecting":
         return {
-          text: `Connection to the hub lost · reconnecting${state.attempt > 1 ? ` (attempt ${state.attempt})` : ""}…`,
+          text: "Connection lost. Reconnecting…",
           tone: "warning",
           action: null,
         };
@@ -126,7 +126,7 @@ export function matchMessage(
     case "idle":
       return rememberedMatch
         ? {
-            text: "A match you joined is still open.",
+            text: "Your match is still running.",
             tone: "info",
             action: { kind: "rejoin", label: "Rejoin match" },
           }
@@ -135,7 +135,7 @@ export function matchMessage(
       return { text: "Connecting to the match…", tone: "info", action: null };
     case "reconnecting":
       return {
-        text: `Connection lost · reconnecting${state.attempt > 1 ? ` (attempt ${state.attempt})` : ""}…`,
+        text: "Connection lost. Reconnecting…",
         tone: "warning",
         action: null,
       };
@@ -144,7 +144,7 @@ export function matchMessage(
       const outcome = state.ended === "MatchOver" ? roundResultLabel(lastResult, spectating) : null;
       const endedText =
         spectating && state.ended === "Replaced"
-          ? "This spectator view is now open in another tab or window."
+          ? "You are spectating in another tab."
           : spectating && state.ended === "MatchFull"
             ? "Spectator slots are full."
             : (ENDED[state.ended ?? ""] ?? "You left the match.");
@@ -167,33 +167,32 @@ export function matchMessage(
         if (state.status.spectator) {
           if (counting)
             return {
-              text: "Spectating · every player has joined · the match is about to begin.",
+              text: "Spectating · Starting",
               tone: "info",
               action: null,
             };
           return {
-            text: `Spectating · waiting for every player to join${count}…`,
+            text: `Spectating · Waiting for players${count}`,
             tone: "info",
             action: null,
           };
         }
-        const seat = state.status.seat === null ? "" : ` · you are seat ${state.status.seat + 1}`;
         // Everyone is in and the countdown runs (ADR 0061).
         if (counting)
           return {
-            text: `Every player has joined · the match is about to begin${seat}.`,
+            text: "Starting",
             tone: "info",
             action: null,
           };
         return {
-          text: `Waiting for every player to join${count}${seat}…`,
+          text: `Waiting for players${count}`,
           tone: "info",
           action: null,
         };
       }
       if (state.status.mapDiffers)
         return {
-          text: "This build's map differs from the server's.",
+          text: "Your map is out of date. Reload the page.",
           tone: "warning",
           action: null,
         };

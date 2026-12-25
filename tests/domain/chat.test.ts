@@ -79,8 +79,8 @@ it("counts characters as the door does and words lines and refusals", () => {
   expect(chatPrefix({ ...LINE, channel: "team", to: null } as never)).toBe("[Team] Rook#0042");
   expect(chatPrefix({ ...LINE, channel: "whisper", to: "Ash#1000" } as never)).toBe("To Ash#1000");
   expect(chatPrefix({ ...LINE, channel: "whisper", to: null } as never)).toBe("Rook#0042 whispers");
-  expect(chatErrorText("spectators_only")).toMatch(/other spectators/);
-  expect(chatErrorText("new_code")).toBe("The message was not sent.");
+  expect(chatErrorText("spectators_only")).toMatch(/only talk to spectators/);
+  expect(chatErrorText("new_code")).toBe("The message could not be sent.");
 });
 
 it("reads a whisper draft once the handle is complete and followed by a space", () => {

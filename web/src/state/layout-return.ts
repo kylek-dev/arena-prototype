@@ -6,8 +6,8 @@ import { createStore } from "./store";
  * when the editor was opened any other way. */
 export const layoutReturn = createStore<string | null>(null);
 
-/** The section Settings opens on next, once, when coming back from the
- * layout editor. */
+/** The section Settings shows next, once: back from the layout editor, or
+ * asked for by name (`/keybinds`). */
 export const settingsReturn = createStore<string | null>(null);
 
 /** Closes Settings and opens the layout editor, remembering the section. */

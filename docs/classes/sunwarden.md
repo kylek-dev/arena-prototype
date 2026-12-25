@@ -679,10 +679,10 @@ the user:
   draws it (ADR 0127, the Sunwarden section); one without still draws
   nothing. Sun Tithe's thread and shield motes may be busy with Slagburn
   ticking every 2 s: keep, dim or drop?
-- **Words without a number.** Hearthring's "for a moment after leaving" is
-  0.5 s in the data, and Molten Vigil's tooltip says "Sun Tithe shields
+- **Words without a number.** Hearthring's "briefly after leaving" is
+  0.5 s in the data, and Molten Vigil's tooltip says "Sun Tithe absorbs
   more" (Sun Tithe's own tooltip gives 30%); Searbrand's says it "also
-  strikes enemies close to your target" in the Vigil (the Vigil's tooltip
+  hits enemies near your target" in the Vigil (the Vigil's tooltip
   gives 50%, 2 enemies and 3 m). Each could gain a placeholder later.
 - **The guide's Resource line** lists every Zeal gain in 237 of its 240
   characters, so it no longer says what Zeal pays for (Radiant strikes,

@@ -292,7 +292,7 @@ const ADMIN_ERRORS: Record<number, string> = {
   401: "Log in as an admin to use server maps.",
   404: "The server has no such map, or no map storage.",
   413: "The map is too big for the server (256 KiB at most).",
-  429: "Too many requests. Wait a moment and try again.",
+  429: "Too many requests. Try again in a moment.",
 };
 /** Words for a refused admin request; a 403 is either the role or, as plain
  * text, an origin the door does not allow. */
@@ -300,7 +300,7 @@ const adminError = (status: number, body?: unknown) => {
   if (status === 403)
     return (body as { error?: unknown } | null)?.error === "not_admin"
       ? "Only admins can use server maps."
-      : "This page is not allowed to use server maps. Open the game from its own address.";
+      : "Open the game from its own address to use server maps.";
   return ADMIN_ERRORS[status] ?? `The server could not be used (HTTP ${status}).`;
 };
 const problemList = (raw: unknown) =>

@@ -79,3 +79,7 @@ Bot batch, seeds 1 to 8, both sides, 512 cross-class matches a class and format 
 - **A ramp** that grows the longer one rests: harder to read, and 1% needs no brake.
 - **One rate everywhere:** either slow in the hub or strong enough in a match to undo trades.
 - **Health for summons through their owner's rest:** more rules for units that live seconds.
+
+## Amendment, 2026-12-25: 0.5% a second everywhere
+
+The user, after playing it: "regen is too fast, much too fast, should take like multiple mins, maybe 0.5% per second". Health out of combat is now 0.5% of maximum a second in matches, hub worlds and practice alike, so an empty bar takes 200 s, in steps of 200 ms. The data counts in permille (`match_permille`, `world_permille`). The testing zone heals at a button. Resources are unchanged. The bot measurements above were made at 1% and not repeated: they showed almost no effect even then.

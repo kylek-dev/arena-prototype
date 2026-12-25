@@ -395,7 +395,7 @@ describe("RITE_GUIDE", () => {
 
   it("explains that a failed press does not fall through", () => {
     expect(RITE_GUIDE).toContain(
-      "If the chosen line's spell can't be cast right now, the press fails — later lines are not tried and nothing is queued.",
+      "If that line's spell cannot be cast, nothing happens. Later lines are not tried.",
     );
   });
 

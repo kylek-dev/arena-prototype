@@ -41,8 +41,8 @@ export function InvitePrompt() {
           aria-label="Invite could not be joined"
         >
           <p>
-            The invitation from {failed.from} could not be accepted.{" "}
-            {noticeText(failed.code) ?? "The invitation has expired."}
+            The invite from {failed.from} could not be accepted.{" "}
+            {noticeText(failed.code) ?? "It expired."}
           </p>
           <div className="invite-prompt-actions">
             <Button
@@ -80,7 +80,7 @@ export function InvitePrompt() {
           aria-label={`Challenge to ${waiting.to}`}
         >
           <p>
-            Your challenge to <strong>{waiting.to}</strong> is waiting for an answer.
+            Your challenge to <strong>{waiting.to}</strong> is waiting.
           </p>
           {/* Changed here, the class still counts for this challenge (ADR 0097). */}
           <ClassLine />

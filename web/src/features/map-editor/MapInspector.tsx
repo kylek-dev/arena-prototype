@@ -91,7 +91,7 @@ function PropInspector({ map, index }: { map: ArenaMap; index: number }) {
         onCommit={(scale) => set({ scale })}
       />
       <p className="map-hint">
-        Decoration only: fighters and spells pass through props. R turns 15° (Shift+R back).
+        Decoration only: players and spells pass through props. R turns 15° (Shift+R back).
       </p>
       <div className="map-actions">
         <Button
@@ -211,8 +211,8 @@ export function MapInspector({ map, selection }: { map: ArenaMap; selection: Sel
     return (
       <section className="map-inspector stack" aria-label="Selected pillar">
         <h3>Pillar {i + 1}</h3>
-        <NumberField label="Centre X" value={p.x} step={0.5} onCommit={(x) => set({ x })} />
-        <NumberField label="Centre Z" value={p.z} step={0.5} onCommit={(z) => set({ z })} />
+        <NumberField label="Center X" value={p.x} step={0.5} onCommit={(x) => set({ x })} />
+        <NumberField label="Center Z" value={p.z} step={0.5} onCommit={(z) => set({ z })} />
         <NumberField
           label="Width (X)"
           value={p.width}

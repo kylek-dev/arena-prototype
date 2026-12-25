@@ -212,7 +212,7 @@ it("offers one weapon for a class with one, and none for a caster", () => {
   classChoice.set("riftcaller");
   render(<InfusionsView />);
   const caster = screen.getByRole("region", { name: "Infusions" });
-  expect(caster.textContent).toContain("holds no weapon");
+  expect(caster.textContent).toContain("has no weapon");
   expect(within(caster).getByRole("button", { name: "Ember Temper" })).toHaveProperty(
     "disabled",
     true,

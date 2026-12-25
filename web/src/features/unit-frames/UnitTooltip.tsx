@@ -1,4 +1,4 @@
-import { unitClassName } from "../../domain/classes";
+import { resourceLabel, unitClassName } from "../../domain/classes";
 import { resolveUnit } from "../../domain/units/tags";
 import { barText } from "../../domain/units/bar-text";
 import { titledName } from "../../domain/cosmetics";
@@ -70,7 +70,7 @@ export function UnitTooltip() {
             // resource, else nothing to show.
             ...(unit.resources?.length
               ? unit.resources.map((r) => ({
-                  label: r.id,
+                  label: resourceLabel(r.id),
                   value: barText(r.value, r.max, textStyle),
                 }))
               : typeof unit.resource === "number" && typeof unit.maxResource === "number"
@@ -83,7 +83,6 @@ export function UnitTooltip() {
                 : []),
           ]}
           status={unit.health === 0 ? "Defeated" : undefined}
-          footer={mode.layout ? "Unit tooltip · layout preview" : undefined}
         />
       </div>
     </Placed>

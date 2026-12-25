@@ -344,7 +344,7 @@ it("the PlagueDoctor's frame shows Toxicity on its second bar, with no mark (no 
       role="target"
       unit={{
         id: "pd",
-        name: "PlagueDoctor",
+        name: "Plague Doctor",
         health: 20_000,
         maxHealth: plaguedoctor.healthPool,
         resource: 90,

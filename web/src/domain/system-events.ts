@@ -53,7 +53,7 @@ export function friendEvents(before: FriendList | null, after: FriendList | null
   for (const friend of after.friends) {
     const old = was.get(friend.handle);
     if (friend.relation === "incoming" && old?.relation !== "incoming")
-      lines.push(`${friend.handle} wants to be friends.`);
+      lines.push(`${friend.handle} sent you a friend request.`);
     else if (
       friend.relation === "friend" &&
       friend.presence !== "offline" &&

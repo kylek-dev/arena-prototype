@@ -46,9 +46,7 @@ export function chooseClass(id: string, custom = false) {
   customClass.set(null);
   classChoice.set(row.id);
   classSaveError.set(
-    saveClassChoice(storage(), row.id)
-      ? ""
-      : "Your class applies now but could not be saved on this device.",
+    saveClassChoice(storage(), row.id) ? "" : "Your class could not be saved on this device.",
   );
   return true;
 }

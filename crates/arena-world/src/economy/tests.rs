@@ -25,7 +25,7 @@ fn the_shipped_catalogue_has_every_rarity_and_unique_ids() {
         .collect();
     assert_eq!(ids.len(), catalogue.items.len());
     for rarity in Rarity::ALL {
-        assert!(catalogue.of(rarity).count() >= 2, "{rarity:?}");
+        assert!(catalogue.drops(rarity).count() >= 2, "{rarity:?}");
     }
     for item in &catalogue.items {
         assert_eq!(
@@ -335,6 +335,37 @@ fn a_drop_is_a_pure_function_of_the_seed_and_the_luck_so_far() {
         );
         assert_eq!(first, second);
     }
+}
+
+/// Dyes, banners and spell looks stay in the catalogue for those who own
+/// them, and drop again once they can be used (ADR 0198).
+#[test]
+fn only_what_can_be_used_drops() {
+    let catalogue = Catalogue::shipped();
+    assert!(catalogue.item("dye-moss").is_some());
+    let due = Progress {
+        dry: DRY_LIMIT,
+        ..Progress::default()
+    };
+    let mut seen = HashSet::new();
+    for seed in 0..5_000 {
+        let (paid, _) = reward(
+            facts(Standing::Won, false, NOON),
+            &due,
+            &nothing_owned,
+            seed,
+            catalogue,
+        );
+        let drop = paid.drop.expect("a dry run ends in a drop");
+        let kind = catalogue.item(&drop.item).unwrap().kind;
+        assert!(
+            matches!(kind, ItemKind::Title | ItemKind::WeaponGlow),
+            "{}",
+            drop.item
+        );
+        seen.insert(drop.rarity);
+    }
+    assert_eq!(seen.len(), Rarity::ALL.len(), "every rarity still drops");
 }
 
 #[test]

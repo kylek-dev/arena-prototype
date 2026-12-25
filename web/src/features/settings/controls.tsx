@@ -10,13 +10,14 @@ import {
 } from "react";
 import { matches } from "../../domain/search";
 
-/** What the settings window searches for: a group whose title has it shows
- * all its settings, any other only those whose name or note has it. */
+/** What the settings window searches for: a setting shows when its name, its
+ * note and its group's title together have every word of it. */
 export const SettingSearch = createContext("");
+const GroupTitle = createContext("");
 const asText = (node: ReactNode) => (typeof node === "string" ? node : "");
 /** Whether the search leaves out a setting with this name and note. */
 const useLeftOut = (label: ReactNode, hint: ReactNode) =>
-  !matches(useContext(SettingSearch), asText(label), asText(hint));
+  !matches(useContext(SettingSearch), useContext(GroupTitle), asText(label), asText(hint));
 
 /** A titled group of settings, drawn as one recessed panel. */
 export function Group({
@@ -28,18 +29,14 @@ export function Group({
   description?: ReactNode;
   children: ReactNode;
 }) {
-  const query = useContext(SettingSearch);
-  const group = (
+  return (
     <section className="settings-group kit-well">
       <h4>{title}</h4>
       {description && <p className="settings-group-note">{description}</p>}
-      <div className="settings-rows">{children}</div>
+      <div className="settings-rows">
+        <GroupTitle.Provider value={title}>{children}</GroupTitle.Provider>
+      </div>
     </section>
-  );
-  return query && matches(query, title) ? (
-    <SettingSearch.Provider value="">{group}</SettingSearch.Provider>
-  ) : (
-    group
   );
 }
 

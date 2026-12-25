@@ -490,7 +490,7 @@ impl Humanoid {
         };
         parent.spawn((
             Name::new(part.name),
-            Mesh3d(meshes.handles(true)[index].clone()),
+            Mesh3d(meshes.handles()[index].clone()),
             MeshMaterial3d(material.clone()),
             Transform::from_translation(part.position - origin).with_scale(part.scale),
             part.shape,
@@ -624,7 +624,7 @@ mod tests {
                 CharacterPart::Body => 0,
                 CharacterPart::Head => 1,
             };
-            assert_eq!(mesh.0, cache.handles(true)[index]);
+            assert_eq!(mesh.0, cache.handles()[index]);
         }
         let mut joints = world.query::<(&Joint, &Transform, &Children)>();
         assert_eq!(joints.iter(world).count(), 20);

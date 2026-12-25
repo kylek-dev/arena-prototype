@@ -87,9 +87,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     telemetry.failure(cause, message);
     if (error.get()) return;
     recordError(message);
-    error.set(
-      `${message} Try a current desktop browser with WebGL2 enabled. See the console for details.`,
-    );
+    error.set(`${message} Update your browser or try another one.`);
     router.cancel();
   };
   window.addEventListener("error", (e) => fail(e.message));

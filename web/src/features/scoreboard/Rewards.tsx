@@ -44,7 +44,7 @@ export function Rewards({ reward }: { reward: Reward }) {
         >
           {big && <span className="rewards-drop-burst" aria-hidden="true" />}
           <span className="rewards-drop-label">
-            {big ? `${drop.rarity === "legendary" ? "Legendary" : "Epic"} drop!` : "Drop"}
+            {big ? `${drop.rarity === "legendary" ? "Legendary" : "Epic"} drop` : "Drop"}
           </span>
           <strong className="rewards-drop-name">{dropText(drop)}</strong>
           {duplicateText(drop, reward.materials) && (

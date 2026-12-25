@@ -538,11 +538,11 @@ describe("preferences and profiles", () => {
 
   it("rejects malformed, future, oversized and duplicate profile payloads", () => {
     expect(() => parsePreferences("{")).toThrow();
-    expect(() => parsePreferences('{"version":99}')).toThrow("Unsupported");
+    expect(() => parsePreferences('{"version":99}')).toThrow("another version");
     expect(() => parsePreferences("x".repeat(200001))).toThrow("large");
     const p = initial();
     p.profiles.push(p.profiles[0]);
-    expect(() => parsePreferences(JSON.stringify(p))).toThrow("duplicate");
+    expect(() => parsePreferences(JSON.stringify(p))).toThrow("not a profile file");
   });
 
   it("creates, switches, renames, duplicates, restores and deletes profiles", () => {
@@ -592,7 +592,7 @@ describe("preferences and profiles", () => {
     expect(raw).toBe('{"version":200}');
     persistence.enableWrites();
     expect(JSON.parse(raw).version).toBe(1);
-    expect(messages[0]).toContain("preserved");
+    expect(messages[0]).toContain("the saved copy is kept");
   });
 
   it("coalesces pending changes and reports quota/storage failures", () => {
@@ -638,6 +638,6 @@ describe("preferences and profiles", () => {
     );
     quota.schedule(initial());
     quota.flush();
-    expect(messages.at(-1)).toContain("Saving failed");
+    expect(messages.at(-1)).toContain("could not be saved");
   });
 });

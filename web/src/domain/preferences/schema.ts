@@ -682,8 +682,11 @@ export function validateConfig(value: unknown): Config {
     rites,
   };
 }
+export const NOT_A_PROFILE = "That is not a profile file.";
+/** A refusal worded for the player. */
+export class ProfileError extends Error {}
 export function parsePreferences(text: string): Preferences {
-  if (text.length > 200_000) throw new Error("Profile file is too large (200 KB maximum).");
+  if (text.length > 200_000) throw new ProfileError("That file is too large (200 KB at most).");
   const r = record(JSON.parse(text));
   // Version 0 was the pre-profile single-configuration export.
   if (r.version === 0)
@@ -693,14 +696,14 @@ export function parsePreferences(text: string): Preferences {
       profiles: [{ id: "migrated", name: "Migrated", config: validateConfig(r.config) }],
     };
   if (r.version !== 1)
-    throw new Error("Unsupported preference version; original storage has been preserved.");
+    throw new ProfileError("Those profiles are from another version of the game.");
   if (!Array.isArray(r.profiles) || !r.profiles.length || r.profiles.length > MAX_PROFILES)
-    throw new Error("Expected 1–8 local profiles.");
+    throw new ProfileError(NOT_A_PROFILE);
   const used = new Set<string>();
   const profiles = r.profiles.map((v) => {
     const p = record(v),
       pid = id(p.id);
-    if (!pid || used.has(pid)) throw new Error("Invalid or duplicate profile ID.");
+    if (!pid || used.has(pid)) throw new ProfileError(NOT_A_PROFILE);
     used.add(pid);
     return {
       id: pid,

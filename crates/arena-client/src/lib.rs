@@ -1458,7 +1458,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
                     target: Some(target),
                 });
             } else {
-                practice.feedback = "Select a target first";
+                practice.feedback = "Select a target";
             }
         }
         if let Some((spell, point)) = practice.cast_at.take() {
@@ -1512,7 +1512,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
                 target: Some(target),
             });
         } else {
-            practice.feedback = "Select a target first";
+            practice.feedback = "Select a target";
         }
     }
     if let Some((spell, point)) = practice.cast_at.take() {
@@ -1788,7 +1788,7 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 practice.feedback = "Time's up · draw · reset to play again";
             }
             ArenaEvent::Finished(_) => {
-                practice.feedback = "Round complete · reset to play again";
+                practice.feedback = "Round complete";
             }
             // A second jump press in flight or cancelling while idle is harmless.
             ArenaEvent::Rejected {
@@ -1829,20 +1829,20 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
     match check {
         Ok(()) => "Ready",
         Err(arena_sim::arena::Rejection::OutOfRange) => "Out of range",
-        Err(arena_sim::arena::Rejection::Cooldown) => "Recharging",
+        Err(arena_sim::arena::Rejection::Cooldown) => "On cooldown",
         Err(arena_sim::arena::Rejection::GlobalCooldown) => "Global cooldown",
         Err(arena_sim::arena::Rejection::AlreadyCasting) => "Casting",
         Err(arena_sim::arena::Rejection::NotEnoughResource) => "Not enough resource",
         Err(arena_sim::arena::Rejection::Silenced) => "Locked out",
-        Err(arena_sim::arena::Rejection::Stunned) => "Lost control",
+        Err(arena_sim::arena::Rejection::Stunned) => "Crowd controlled",
         Err(arena_sim::arena::Rejection::Disarmed) => "Disarmed",
-        Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
+        Err(arena_sim::arena::Rejection::NotInKit) => "Not your class's spell",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
         Err(arena_sim::arena::Rejection::NotFacing) => FACING_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
-        Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+        Err(arena_sim::arena::Rejection::Untargetable) => "Cannot be targeted",
         Err(arena_sim::arena::Rejection::CannotAct) => "Can't act now",
         Err(arena_sim::arena::Rejection::Rooted) => "Rooted",
         // A ground spell's point is the reticle's business, judged where
@@ -1855,10 +1855,10 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NoCompanion) => "No companion",
         Err(arena_sim::arena::Rejection::NoBond) => "No bond",
         // A spell that needs one of the caster's ground anchors (ADR 0117).
-        Err(arena_sim::arena::Rejection::NoAnchor) => "None in reach",
+        Err(arena_sim::arena::Rejection::NoAnchor) => "No Tear in reach",
         // Before the round only friendly spells (ADR 0119).
         Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
-        Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
+        Err(arena_sim::arena::Rejection::NoSwings) => "No weapon attacks here",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1874,18 +1874,18 @@ fn attack_status(arena: &Arena, target: usize) -> &'static str {
         Some(Attack::Weapon) => match arena.can_attack(0, target) {
             Ok(()) => "Ready",
             Err(arena_sim::arena::Rejection::InvalidTarget) => "Select an enemy",
-            Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+            Err(arena_sim::arena::Rejection::Untargetable) => "Cannot be targeted",
             Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
-            Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
+            Err(arena_sim::arena::Rejection::NoSwings) => "No weapon attacks here",
             Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
             Err(_) => "Round complete",
         },
-        None => "Not in your kit",
+        None => "Not your class's spell",
     }
 }
 
 /// Feedback when a defeated player tries to act while the round goes on.
-const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
+const DEFEATED_FEEDBACK: &str = "You are defeated";
 
 /// Feedback when a melee blow needs its enemy in front (ADR 0167).
 const FACING_FEEDBACK: &str = "You are facing the wrong way";
@@ -1959,8 +1959,8 @@ fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str
     match reason {
         arena_sim::arena::InterruptReason::Interrupted => "Cast interrupted",
         arena_sim::arena::InterruptReason::Moved => "Cast cancelled by movement",
-        arena_sim::arena::InterruptReason::OutOfRange => "Out of range · move closer",
-        arena_sim::arena::InterruptReason::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::InterruptReason::OutOfRange => "Out of range",
+        arena_sim::arena::InterruptReason::LineOfSight => "Line of sight blocked",
         arena_sim::arena::InterruptReason::NotFacing => FACING_FEEDBACK,
         _ => "Cast cancelled",
     }
@@ -1968,17 +1968,17 @@ fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str
 
 fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
     match reason {
-        arena_sim::arena::Rejection::OutOfRange => "Out of range · move closer",
-        arena_sim::arena::Rejection::Cooldown => "Pulse is recharging",
-        arena_sim::arena::Rejection::GlobalCooldown => "Global cooldown active",
+        arena_sim::arena::Rejection::OutOfRange => "Out of range",
+        arena_sim::arena::Rejection::Cooldown => "On cooldown",
+        arena_sim::arena::Rejection::GlobalCooldown => "Global cooldown",
         arena_sim::arena::Rejection::AlreadyCasting => "Already casting",
         arena_sim::arena::Rejection::NotEnoughResource => "Not enough resource",
         arena_sim::arena::Rejection::Moving => "Stand still to cast",
-        arena_sim::arena::Rejection::Silenced => "Casting locked out",
+        arena_sim::arena::Rejection::Silenced => "Locked out",
         arena_sim::arena::Rejection::Stunned => "You can't act while crowd controlled",
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
-        arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked",
         arena_sim::arena::Rejection::NotFacing => FACING_FEEDBACK,
         // A ground cast's point off the open floor (ADR 0101).
         arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
@@ -1986,11 +1986,11 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Untargetable => "That target can't be targeted now",
         arena_sim::arena::Rejection::CannotAct => "You can't act now",
         // A charge or leap while rooted (ADR 0106).
-        arena_sim::arena::Rejection::Rooted => "You can't do that while rooted",
+        arena_sim::arena::Rejection::Rooted => "Rooted",
         // A charge or a leap needs a run-up (ADR 0106).
-        arena_sim::arena::Rejection::TooClose => "Too close · back off",
+        arena_sim::arena::Rejection::TooClose => "Too close",
         // Too few of the caster's summons (ADR 0110).
-        arena_sim::arena::Rejection::NoSummons => "You have no summons for that",
+        arena_sim::arena::Rejection::NoSummons => "No summons",
         // A companion down or out of control (ADR 0111).
         arena_sim::arena::Rejection::NoCompanion => "Your companion can't do that now",
         arena_sim::arena::Rejection::NoBond => "You have no bond",
@@ -2000,10 +2000,10 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
         // A weapon's attack where auto attacks are off (ADR 0125).
         arena_sim::arena::Rejection::NoSwings => "Weapons don't swing here",
-        arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
+        arena_sim::arena::Rejection::MatchOver => "Round complete",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
-        _ => "Command rejected",
+        _ => "Not possible now",
     }
 }
 
@@ -3214,7 +3214,7 @@ impl SpellsJson {
 
 /// The player's own spells for the action bar and spellbook (ADR 0109):
 /// those of its kit, keyed by data id. A spell the kit lacks is left out;
-/// the page reads its absence as "Not in your kit".
+/// the page reads its absence as "Not your class's spell".
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = &arena.fighters()[0];
@@ -4599,7 +4599,7 @@ mod tests {
         step(&mut world, &mut session, Some(slip));
         let (cooldown, status) = bar(&world, &session);
         assert!(cooldown > 0.0);
-        assert_eq!(status, "Recharging");
+        assert_eq!(status, "On cooldown");
         // Shade Pact on the dummy: Shadeslip to it is free, so ready.
         step(&mut world, &mut session, Some(pact));
         assert!(world.fighters()[me].cooldown_remaining(slip) > 0);
@@ -4610,7 +4610,7 @@ mod tests {
         assert!(!world.is_free_cast(me, slip, Some(dummy)));
         let (cooldown, status) = bar(&world, &session);
         assert!(cooldown > 0.0);
-        assert_eq!(status, "Recharging");
+        assert_eq!(status, "On cooldown");
     }
 
     /// The user, 2026-12-18: "Cooldowns are reset on refresh." The server
@@ -4707,7 +4707,7 @@ mod tests {
             json.push('}');
             let value: serde_json::Value = serde_json::from_str(&json).unwrap();
             assert!(value["shadeslip"]["cooldown"].as_f64().unwrap() > 0.0);
-            assert_eq!(value["shadeslip"]["status"], "Recharging", "tick {ticks}");
+            assert_eq!(value["shadeslip"]["status"], "On cooldown", "tick {ticks}");
             server.step(&[]);
             ticks += 1;
         }
@@ -4945,7 +4945,7 @@ mod tests {
         assert_eq!(attack_status(&arena, 1), "You are defeated");
         assert_eq!(
             rejection_feedback(arena_sim::arena::Rejection::InvalidActor),
-            "You are defeated · your team fights on"
+            "You are defeated"
         );
         // Once the server decides the round, it is the round that is over.
         let over = Arena::restore(
@@ -6135,10 +6135,7 @@ mod tests {
             },
         ));
         app.world_mut().run_schedule(FixedUpdate);
-        assert_eq!(
-            app.world().resource::<Practice>().feedback,
-            "Out of range · move closer"
-        );
+        assert_eq!(app.world().resource::<Practice>().feedback, "Out of range");
         // Beside the player's spawn room, past its side wall: in range,
         // not open floor.
         let wall = Position {

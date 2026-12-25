@@ -93,17 +93,17 @@ export function normalizeHandle(text: string) {
 const FRIEND_ERRORS: Record<string, string> = {
   no_such_player: "No player has that name and number.",
   yourself: "You cannot add yourself as a friend.",
-  bad_request: "Enter the player's full name and four-digit number.",
+  bad_request: "Enter the name and its four-digit number.",
   already_friends: "You are already friends with this player.",
-  already_asked: "A friend request to this player is already pending.",
-  too_many: "The friends list or request limit has been reached. Remove an entry and try again.",
-  nothing_there: "This request or friend is no longer available.",
-  pick_a_name_first: "Choose a player name before adding friends.",
-  not_logged_in: "Log in to use the friends list.",
-  rate_limited: "Too many requests. Please wait a moment and try again.",
-  forbidden: "This page cannot change your friends list. Open the game from its own address.",
-  offline: "The server could not be reached. Check your connection and try again.",
-  failed: "The server could not complete the request. Please try again later.",
+  already_asked: "A friend request is already pending.",
+  too_many: "Your friends list is full.",
+  nothing_there: "That request no longer exists.",
+  pick_a_name_first: "Choose your name to add friends.",
+  not_logged_in: "Log in to add friends.",
+  rate_limited: "Too many requests. Try again in a moment.",
+  forbidden: "Open the game from its own address to change your friends list.",
+  offline: "The server could not be reached.",
+  failed: "Something went wrong. Try again in a moment.",
 };
 /** Words for a friend action the door refused. */
 export function friendErrorText(code: string) {
@@ -122,9 +122,9 @@ export function friendDoneText(action: FriendAction, handle: string, relation?: 
     case "decline":
       return `Friend request from ${handle} declined.`;
     case "remove":
-      return `${handle} was removed from your friends list.`;
+      return `${handle} is no longer your friend.`;
     case "block":
-      return `${handle} is blocked and can no longer send you requests or invitations.`;
+      return `${handle} is blocked.`;
     case "unblock":
       return `${handle} is no longer blocked.`;
   }

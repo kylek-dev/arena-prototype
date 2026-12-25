@@ -128,10 +128,7 @@ function ScoreboardModal({
   const tone = scoreboardTone(board.result);
   const mode = scoreboardQueueMode(board);
   const duration = formatMatchDuration(board.durationTicks, board.tickRate);
-  const statusDetail =
-    linkState.phase === "open" && linkState.status?.phase === "finished"
-      ? "Match closing shortly"
-      : "Match ended";
+  const closing = linkState.phase === "open" && linkState.status?.phase === "finished";
 
   return (
     <div className={`scoreboard-backdrop${queueVisible ? " below-queue" : ""}`}>
@@ -149,7 +146,8 @@ function ScoreboardModal({
             </h2>
             <p id="scoreboard-meta" className="scoreboard-meta">
               {mode ? `${modeLabel(mode)} · ` : ""}
-              Duration {duration} · {statusDetail}
+              Duration {duration}
+              {closing && " · Match closing"}
             </p>
             {rated && (
               <p className={`scoreboard-rating ${rated.standing}`} role="status">
@@ -307,12 +305,10 @@ export function Scoreboard() {
           ? "Queueing…"
           : "Queue again";
   const queueHint = inCustomLobby
-    ? `Your custom lobby (${queueState.lobby?.code}) is still open for a rematch.`
-    : queueState.phase === "ready"
-      ? "Your next match is ready."
-      : queueState.phase === "queued" && queueState.mode
-        ? `Searching for a ${modeLabel(queueState.mode)} match…`
-        : (refusalNotice ?? blocked);
+    ? `Lobby ${queueState.lobby?.code} is still open.`
+    : searching
+      ? null
+      : (refusalNotice ?? blocked);
 
   const onLeave = () => {
     dismissPostMatchScoreboard();

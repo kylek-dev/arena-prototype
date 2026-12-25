@@ -166,10 +166,10 @@ describe("the generated spell table", () => {
         ? fillTooltip(spell.tooltip, spell)
         : describeSpell(spell, contextFor(spell.class));
       expect(meta.description).toContain(body);
-      // A ground spell opens with how it is aimed (ADR 0101).
+      // A ground spell without a template opens with how it is aimed.
       const ground = groundTargetText(spell) ?? sidesText(spell);
-      if (ground) expect(meta.description.startsWith(`${ground}.`)).toBe(true);
-      // Charges and cooldown rules close it (ADR 0114).
+      if (ground && !spell.tooltip) expect(meta.description.startsWith(`${ground}.`)).toBe(true);
+      // Cooldown rules close it (ADR 0114).
       const rules = cooldownRulesText(spell);
       if (rules) expect(meta.description.endsWith(rules)).toBe(true);
       // Every placeholder was filled.
@@ -244,8 +244,12 @@ describe("ground spells (ADR 0101)", () => {
     for (const spell of ground) {
       const radius = `${(spell.groundRadiusMm ?? 0) / 1000} m`;
       // A spell that only opens an anchor (Score the Air) names no radius.
-      const opener = opensAnchorOnly(spell) ? "Ground target." : `Ground target, radius ${radius}.`;
-      expect(SPELLS[spell.id].description.startsWith(opener), spell.id).toBe(true);
+      const opener = opensAnchorOnly(spell) ? "Ground target" : `Ground target, radius ${radius}`;
+      expect(groundTargetText(spell), spell.id).toBe(opener);
+      // Said only by a spell without a template of its own.
+      expect(SPELLS[spell.id].description.startsWith("Ground target"), spell.id).toBe(
+        !spell.tooltip,
+      );
       // Not on the default kit: test fixtures and roster kits only.
       const fallback = CLASSES.find((row) => row.id === DEFAULT_CLASS);
       expect(fallback?.kit.includes(spell.index)).toBe(false);
@@ -273,22 +277,18 @@ describe("spell rules in tooltips", () => {
     ).toBe(true);
   });
 
-  it("name charges, shared cooldowns, kill refunds and free casts from the data (ADR 0114)", () => {
+  it("name shared cooldowns and kill refunds from the data (ADR 0114)", () => {
     expect(cooldownRulesText(fixture())).toBeUndefined();
-    expect(cooldownRulesText(fixture({ charges: 2 }))).toBe("2 charges.");
+    // Charges are the Cooldown fact's to say.
+    expect(cooldownRulesText(fixture({ charges: 2 }))).toBeUndefined();
     const lunge = TABLE.find((spell) => spell.id === "test_lunge");
     expect(lunge?.sharedCooldown).toBeDefined();
     const shared = lunge?.sharedCooldown;
-    const free = lunge?.freeAtAura;
-    if (!lunge || !shared || !lunge.refundOnKill || !free) throw new Error("test_lunge rules");
+    if (!lunge || !shared || !lunge.refundOnKill) throw new Error("test_lunge rules");
     const partner = TABLE.find((spell) => spell.id === shared.abilities[0]);
-    const challenge = TABLE.find((spell) => spell.id === free);
     expect(cooldownRulesText(lunge)).toBe(
       `Leaves ${partner?.name} on cooldown for at least ${shared.ms / 1000} s. ` +
-        `Its cost comes back if its target dies within ${lunge.refundOnKill.withinMs / 1000} s. ` +
-        `Ignores its cooldown once at a target under your ${challenge?.name}.`,
+        `Refunds its cost if the target dies within ${lunge.refundOnKill.withinMs / 1000} s.`,
     );
-    const quickdraw = TABLE.find((spell) => spell.id === "test_quickdraw");
-    expect(SPELLS.test_quickdraw.description).toContain(`${quickdraw?.charges} charges.`);
   });
 });

@@ -75,7 +75,6 @@ export function RitesWindow() {
       className="rites-window"
     >
       <div className="rites stack">
-        <p className="rites-subtitle">Write your own casting orders.</p>
         <div className="rites-toolbar">
           <Button
             variant="surface"
@@ -91,7 +90,7 @@ export function RitesWindow() {
           </span>
         </div>
         {rites.length === 0 ? (
-          <p className="rites-empty">No rites yet. Choose New rite to write one.</p>
+          <p className="rites-empty">No rites yet.</p>
         ) : (
           <ul className="rites-list" aria-label="Your rites">
             {rites.map((rite) => (
@@ -144,7 +143,7 @@ function RiteEntry({
         type="button"
         className="rites-entry kit-button kit-choice"
         aria-pressed={selected}
-        title="Choose to edit; drag onto an action slot to put it there"
+        title="Drag to an action slot"
         data-spell-draggable={!locked && !!spell}
         onPointerDown={(event) => {
           if (!locked && spell) beginSpellPress(event, { ability: spell }, rite.id);
@@ -166,11 +165,11 @@ function RiteEntry({
 
 /** What the rite's next press would do, from the runtime's reading of it. */
 function nextPress(rite: SavedRite, state: Snapshot | null, errors: number) {
-  if (errors > 0) return "Fix the problems above before it can cast.";
+  if (errors > 0) return "Fix the problems first.";
   const display = riteDisplay(rite.id, state);
-  if (!display.spell) return "It casts nothing now: no line applies.";
+  if (!display.spell) return "No line applies now.";
   const name = SPELLS[display.spell]?.name ?? display.spell;
-  return `The next press casts ${name}.`;
+  return `Next: ${name}`;
 }
 
 function RiteEditor({
@@ -200,18 +199,18 @@ function RiteEditor({
 
   function putOnBar() {
     if (config().assignmentsLocked) {
-      setNotice("Assignments are locked. Unlock in Settings → Action bars.");
+      setNotice("Locked. Unlock in Settings → Action bars.");
       return;
     }
     const slot = config()
       .bars.flatMap((bar) => bar.slots)
       .find(slotEmpty);
     if (!slot) {
-      setNotice("No empty action slot. Empty one, then try again.");
+      setNotice("No empty action slot.");
       return;
     }
     placeRite(slot.id, rite.id);
-    setNotice("Placed on the action bars.");
+    setNotice("Placed.");
   }
 
   return (

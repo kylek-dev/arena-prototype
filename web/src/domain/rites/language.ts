@@ -242,7 +242,7 @@ class Reader {
     fail(
       typed.length === 0
         ? `Write a condition after "when": ${CONDITION_LIST}.`
-        : `I don't know the condition "${typed}". Use ${CONDITION_LIST}.`,
+        : `"${typed}" is not a condition. Use ${CONDITION_LIST}.`,
     );
   }
 
@@ -250,12 +250,12 @@ class Reader {
   conditions(): RiteCondition[] {
     if (this.done()) return [];
     if (!this.take("when") && !this.take("if")) {
-      fail(`I don't understand "${this.rest()}" here.`);
+      fail(`"${this.rest()}" does not belong here.`);
     }
     const when = [this.condition()];
     while (this.take("and")) when.push(this.condition());
     if (!this.done()) {
-      fail(`I don't understand "${this.rest()}". Join conditions with "and".`);
+      fail(`"${this.rest()}" does not belong here. Join conditions with "and".`);
     }
     return when;
   }
@@ -482,7 +482,7 @@ export function describeUnit(unit: RiteUnit): string {
 }
 
 /** The instructions the Rites window shows. */
-export const RITE_GUIDE = `A rite is a few lines of plain words you put on an action bar slot. Each press of the slot casts one spell.
+export const RITE_GUIDE = `Each press of a rite casts one spell.
 
 COMMANDS
 One command per line. Blank lines and lines starting with # are notes.
@@ -492,8 +492,8 @@ Spell names are the ones on your spells, in any case. "if" works the same as "wh
 
 HOW A PRESS WORKS
 Lines are read from the top. The first line whose conditions all hold is the one used; a line with no "when" always holds.
-If the chosen line's spell can't be cast right now, the press fails — later lines are not tried and nothing is queued.
-A sequence casts its next spell each press and starts over after the last. "reset after 5 seconds" (or "5s", at most ${MAX_RESET_SECONDS}) starts it over when you have not pressed it for that long; "reset out of combat" starts it over when you leave combat.
+If that line's spell cannot be cast, nothing happens. Later lines are not tried.
+A sequence casts its next spell each press and starts over after the last. "reset after 5 seconds" starts it over if you do not press it for that long (at most ${MAX_RESET_SECONDS}). "reset out of combat" starts it over when you leave combat.
 
 UNITS
   target - your target
@@ -501,7 +501,7 @@ UNITS
   me - you (also myself, self or player)
   arena1, arena2, arena3 - the enemies in the arena frames (also "arena 1")
   party1, party2 - your teammates (also "party 1")
-Without "at", the spell goes where the plain slot would send it.
+Without "at", the spell goes to its usual target.
 
 CONDITIONS
   in combat

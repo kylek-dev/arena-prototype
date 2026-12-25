@@ -12,10 +12,10 @@ export class Persistence {
     try {
       const raw = this.storage.getItem(STORAGE_KEY);
       return raw ? parsePreferences(raw) : initial();
-    } catch (e) {
+    } catch {
       this.blocked = true;
       this.report(
-        `${String(e)} Using temporary defaults; export your changes before leaving. Stored data will not be overwritten.`,
+        "Your saved settings could not be read. Defaults are in use; the saved copy is kept.",
       );
       return initial();
     }
@@ -33,9 +33,7 @@ export class Persistence {
       this.pending = null;
       this.report("");
     } catch {
-      this.report(
-        "Saving failed. Changes work for this session; export your profiles to keep them.",
-      );
+      this.report("Settings could not be saved. Export your profiles to keep them.");
     }
   }
   // Explicit recovery only; unknown future versions never get overwritten silently.

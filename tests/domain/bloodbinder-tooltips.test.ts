@@ -38,8 +38,7 @@ describe("the Bloodbinder's tooltips", () => {
     expect(filled).toMatchSnapshot();
   });
 
-  it("say every health cost in the text and the facts, never as Blood", () => {
-    const context = contextFor("bloodbinder");
+  it("say every health cost in the facts, never as Blood", () => {
     const paid = SPELLS.filter((spell) => spell.class === "bloodbinder" && spell.healthCost);
     // 8 since 2026-12-21: Vertigo Bloom and Leaden Veins cost Blood, and
     // Curdle (an interrupt) nothing.
@@ -48,7 +47,6 @@ describe("the Bloodbinder's tooltips", () => {
       const cost = `${formatAmount(spell.healthCost ?? 0)} health`;
       // Never both: a health-cost spell costs no Blood.
       expect(spell.cost, spell.id).toBe(0);
-      expect(spellDescription(spell, context), spell.id).toContain(`Costs ${cost}`);
       expect(spellFacts(spell)[0], spell.id).toEqual({ label: "Cost", value: capital(cost) });
     }
   });

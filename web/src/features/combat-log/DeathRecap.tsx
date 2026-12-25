@@ -61,7 +61,7 @@ export function DeathRecap() {
           )}
         </p>
       ) : (
-        <p className="death-recap-blow">No killing blow was seen.</p>
+        <p className="death-recap-blow">Killing blow unknown</p>
       )}
       <dl className="death-recap-totals">
         <div>
@@ -137,9 +137,9 @@ export function DeathRecap() {
         </ol>
       </section>
       <footer className="death-recap-footer">
-        {key && <span className="death-recap-hint">{label(key)} reopens this recap</span>}
+        {key && <span className="death-recap-hint">{label(key)} reopens</span>}
         <Button size="2" variant="soft" color="gray" onClick={closeRecap}>
-          Dismiss
+          Close
         </Button>
       </footer>
     </section>

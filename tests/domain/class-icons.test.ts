@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iconImage } from "../../web/src/domain/abilities/catalog";
+import { iconImage, SPELLS } from "../../web/src/domain/abilities/catalog";
 import { classEmblem, PASSIVE_SYMBOL, passivesOf } from "../../web/src/domain/class-icons";
 import { CLASSES } from "../../web/src/generated/spells.js";
 
@@ -48,6 +48,30 @@ describe("passive icons", () => {
         expect(passive.icon, passive.id).toEqual(iconImage(icon));
       }
     }
+  });
+});
+
+describe("passive texts", () => {
+  it("say what a passive does: its own text, else the tooltip of the ability of its name", () => {
+    const [own, borne, none] = passivesOf({
+      passives: [
+        { id: "own", name: "Own", icon: null, text: "Builds 1.", ability: "brimming" },
+        { id: "borne", name: "Brimming", icon: null, ability: "brimming" },
+        { id: "none", name: "None", icon: null },
+      ],
+    });
+    expect(own.text).toBe("Builds 1.");
+    expect(borne.text).toBe(SPELLS.brimming.description);
+    expect(borne.text).not.toMatch(/[{}]/);
+    expect(none.text).toBeUndefined();
+  });
+
+  it("leave no passive of a playable class without one", () => {
+    const passives = CLASSES.filter((row) => row.playable && !row.id.startsWith("test")).flatMap(
+      (row) => passivesOf(row),
+    );
+    expect(passives.length).toBeGreaterThan(0);
+    for (const passive of passives) expect(passive.text, passive.id).toBeTruthy();
   });
 });
 

@@ -253,7 +253,7 @@ describe("a hub world is not a match", () => {
     const base = { attempt: 0, ended: null, status: null, world: true };
     expect(matchMessage({ ...base, phase: "connecting" }, false)?.text).toBe("Entering the hub…");
     expect(matchMessage({ ...base, phase: "reconnecting", attempt: 2 }, false)?.text).toMatch(
-      /hub lost/,
+      /connection lost/i,
     );
     // Idle after leaving the hub: the remembered match is offered as usual.
     expect(matchMessage({ ...base, phase: "idle" }, true)?.action?.kind).toBe("rejoin");

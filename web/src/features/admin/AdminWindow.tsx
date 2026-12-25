@@ -68,7 +68,7 @@ export function AdminWindow() {
           {state ? (
             <Tab tab={tab} state={state} />
           ) : (
-            slow && <p className="play-status">The game engine is not running.</p>
+            slow && <p className="play-status">The game is not running.</p>
           )}
           {tab === "zone" && <Tools />}
         </Tabs.Content>

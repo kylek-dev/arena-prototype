@@ -37,7 +37,7 @@ describe("the Tidesinger's tooltips", () => {
     expect(filled).toMatchSnapshot();
   });
 
-  it("name the numbers slice 1 left as words: the Veil's speed, the Eddy's slow, pull and dispel, the Rinse's rewards", () => {
+  it("name the numbers slice 1 left as words: the Veil's speed, the Eddy's slow and pull, the Rinse's rewards", () => {
     const context = contextFor("tidesinger");
     const text = (id: string) => {
       const spell = SPELLS.find((row) => row.id === id);
@@ -45,12 +45,12 @@ describe("the Tidesinger's tooltips", () => {
       return spell ? spellDescription(spell, context) : "";
     };
     expect(text("breakwater_veil")).toContain("the ally moves 30% faster for 3 seconds");
-    expect(text("dragging_eddy")).toContain("for 1 second more after leaving (Magic)");
-    expect(text("dragging_eddy")).toContain("dragged 3 m toward its centre");
-    expect(text("clearwater_rinse")).toContain("heals them 900 and builds 5 Cadence");
-    expect(text("floodtide_canticle")).toContain("standing: 8 pulses heal up to 3 allies");
+    expect(text("dragging_eddy")).toContain("and for 1 second after they leave");
+    expect(text("dragging_eddy")).toContain("pulled 3 m toward the center");
+    expect(text("clearwater_rinse")).toContain("heals them for 900 and builds 5 Cadence");
+    expect(text("floodtide_canticle")).toContain("8 pulses each heal up to 3 allies");
     // Every spell it pays for costs Cadence.
     for (const spell of SPELLS.filter((row) => row.class === "tidesinger" && row.cost > 0))
-      expect(spellDescription(spell, context), spell.id).toContain(`${spell.cost} Cadence`);
+      expect(spellFacts(spell)[0].value, spell.id).toBe(`${spell.cost} Cadence`);
   });
 });

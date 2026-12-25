@@ -4,10 +4,9 @@ import { characterKits } from "../state/appearance";
 import { engineDownload } from "../state/session";
 import { recordPhase } from "../runtime/diagnostics";
 export async function loadEngine() {
-  if (!("WebAssembly" in window)) throw new Error("WebAssembly is unavailable.");
+  if (!("WebAssembly" in window)) throw new Error("This browser cannot run the game.");
   const assetResponse = await fetch(new URL("assets/character.json", document.baseURI));
-  if (!assetResponse.ok)
-    throw new Error("Asset configuration is missing. Run scripts/build-web.sh.");
+  if (!assetResponse.ok) throw new Error("The game files are incomplete.");
   const assetConfig = await assetResponse.json();
   // Builds before BaseFemale only recorded availability; those were BaseMale.
   window.arenaShell.characterModel =

@@ -12,17 +12,17 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Stun",
     ],
-    "text": "Your hound leaps at an enemy within 30 m of it that it sees and knocks it flat: a stun for 3 seconds and 900 Pet damage (undispellable). A hound command, usable while silenced. Costs 10 Life Essence.",
+    "text": "Your hound leaps at an enemy it sees within 30 m, dealing 900 Pet damage and stunning it for 3 seconds. Usable while silenced.",
   },
   "Break Free": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 2 min",
       "Range: Self",
       "School: None",
     ],
-    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+    "text": "Breaks a stun, incapacitate or fear, but not a root, slow or silence. Usable while silenced.",
   },
   "Briarcut": {
     "facts": [
@@ -32,7 +32,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Range: 30 m",
       "School: Nature",
     ],
-    "text": "Lash an enemy within 30 m with a thorned briar for 2,100 Nature damage. Builds 10 Life Essence.",
+    "text": "Deals 2,100 Nature damage. Builds 10 Life Essence.",
   },
   "Bristling Howl": {
     "facts": [
@@ -45,7 +45,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Fear",
     ],
-    "text": "Your hound rears and howls; after 0.4 seconds, up to 3 enemies within 8 m of your Rootbound Hound flee from it in fear for 3 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 5%) (undispellable). A hound command, usable while silenced. Costs 10 Life Essence.",
+    "text": "After 0.4 seconds, fears up to 3 enemies within 8 m of your Rootbound Hound for 3 seconds; after the first 0.5 s, damage worth 15% of maximum health breaks it (5% from damage over time alone). They flee from the hound. Usable while silenced.",
   },
   "Draw Out the Venom": {
     "facts": [
@@ -55,7 +55,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Range: 30 m",
       "School: Nature",
     ],
-    "text": "Draw the venom from an ally within 30 m, or one within 15 m of your hound that it sees, or yourself: removes every Poison and Blood damage over time, every bleed, and every root and slow. Costs 10 Life Essence.",
+    "text": "Removes all Poison and Blood damage over time, bleeds, roots and slows from you or an ally. Can also reach an ally in your hound's sight within 15 m of it.",
   },
   "Drowsing Pollen": {
     "facts": [
@@ -67,7 +67,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Blow heavy pollen over an enemy within 30 m: it is incapacitated for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic). Costs 15 Life Essence.",
+    "text": "Incapacitates an enemy for 6 seconds; any direct hit breaks it, and so does damage over time worth 5% of maximum health.",
   },
   "Gnaw Away": {
     "facts": [
@@ -77,7 +77,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Range: 6 m",
       "School: Beast",
     ],
-    "text": "Your hound tears at an enemy within 6 m of it: removes 1 Magic shield or buff, in that order, at random. A hound command, usable while silenced. Costs 10 Life Essence.",
+    "text": "Your hound purges an enemy within 6 m of it: 1 Magic shield or buff, in that order, at random. Usable while silenced.",
   },
   "Gnawing Brambles": {
     "facts": [
@@ -88,7 +88,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Dispel: Magic",
     ],
-    "text": "Wrap an enemy within 30 m in black brambles: 600 Nature damage each second for 6 seconds, 3,600 in all (Magic). Costs 15 Life Essence.",
+    "text": "Deals 600 Nature damage each second for 6 seconds, 3,600 in all.",
   },
   "Harry": {
     "facts": [
@@ -99,7 +99,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Beast",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "While your hound harries an enemy, its bite slows them by 50% for 3 seconds, at most once every 6 seconds (undispellable).",
+    "text": "While your hound attacks an enemy, its bite slows by 50% for 3 seconds, at most once every 6 seconds.",
   },
   "Heartwood Mend": {
     "facts": [
@@ -109,7 +109,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Range: 30 m",
       "School: Nature",
     ],
-    "text": "Pour heartwood sap into an ally within 30 m, or one within 15 m of your hound that it sees: it heals 5,880, and 840 more if it bears your Seedbloom. Costs 25 Life Essence.",
+    "text": "Heals you or an ally for 5,880, plus 840 if they have your Seedbloom. Can also reach an ally in your hound's sight within 15 m of it.",
   },
   "Heaving Roots": {
     "facts": [
@@ -122,7 +122,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Displacement, Root",
     ],
-    "text": "Roots burst from the ground around you: up to 3 enemies within 6 m of you are thrown 7 m away and rooted for 2 seconds where they land (Magic). Costs 10 Life Essence.",
+    "text": "Knocks back up to 3 enemies within 6 m of you by 7 m and roots them for 2 seconds where they land.",
   },
   "Lichen Mantle": {
     "facts": [
@@ -133,7 +133,7 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Dispel: Magic",
     ],
-    "text": "Drape lichen over an ally within 30 m, or one within 15 m of your hound that it sees, or yourself: an absorb shield of 4,500 for 10 seconds (Magic). Drained in full, it gives you 5 Life Essence. Costs 15 Life Essence.",
+    "text": "Absorbs 4,500 damage on you or an ally for 10 seconds. Used up in full, it gives you 5 Life Essence. Can also reach an ally in your hound's sight within 15 m of it.",
   },
   "Loping Stride": {
     "facts": [
@@ -144,18 +144,18 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Dispel: Magic",
     ],
-    "text": "You and your hound break into a lope: roots and slows come off you both, and for 4 seconds you both move 60% faster and are immune to roots and slows (Magic).",
+    "text": "Removes roots and slows from you and your hound. For 4 seconds you are both immune to them and move 60% faster.",
   },
   "Mossguard": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 90 s",
       "Range: Self",
       "School: Nature",
       "Dispel: Magic",
     ],
-    "text": "Living moss and bark plate your arms: you take 30% less damage for 8 seconds (Magic). Usable while stunned; off the global cooldown.",
+    "text": "You take 30% less damage for 8 seconds. Usable while stunned.",
   },
   "Pack Oath": {
     "facts": [
@@ -166,17 +166,17 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Area: Up to 3 allies within 8 m of your Rootbound Hound",
     ],
-    "text": "Swear the pack oath: for 12 seconds a ring of moss follows your hound, and each second up to 3 allies within 8 m of your Rootbound Hound (you, while it is down) are healed 750 (Magic). The hound takes 30% less damage while the ring is on it. Costs 30 Life Essence.",
+    "text": "For 12 seconds, a ring heals up to 3 allies within 8 m of your Rootbound Hound for 750 each second. It follows the hound, which takes 30% less damage. While the hound is down, the ring is around you.",
   },
   "Sap Draught": {
     "facts": [
       "Cost: 10 Life Essence",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 30 s",
       "Range: Self",
       "School: Nature",
     ],
-    "text": "Drink a draught of glowing sap: you heal 2,520. Usable on the move; off the global cooldown. Costs 10 Life Essence.",
+    "text": "Heals you for 2,520.",
   },
   "Seedbloom": {
     "facts": [
@@ -187,27 +187,27 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Dispel: Magic",
     ],
-    "text": "Plant a seed in an ally within 30 m, or one within 15 m of your hound that it sees: it heals 600 every 2 seconds for 12 seconds, 3,600 in all (Magic). Each pulse that restores health gives 2 Life Essence.",
+    "text": "Heals you or an ally for 600 every 2 seconds for 12 seconds, 3,600 in all. Each pulse that restores health builds 2 Life Essence. Can also reach an ally in your hound's sight within 15 m of it.",
   },
   "Send the Hound": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 3 s",
       "Range: 40 m",
       "School: Beast",
     ],
-    "text": "Enemy or friendly target. Order your hound at a unit within 40 m. On an enemy it harries: it chases and bites it, each bite slowing it. On an ally it guards: it stays beside them, takes 15% of every blow on them and bites their attackers. On you it returns to heel. A hound command, usable while silenced; off the global cooldown.",
+    "text": "On an enemy, your hound attacks and slows it. On an ally, it stays beside them, takes 15% of every blow on them and bites their attackers. On you, it returns. Usable while silenced.",
   },
   "Sharp Bark": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 20 s",
       "Range: 20 m",
       "School: Beast",
     ],
-    "text": "Your hound barks at an enemy within 20 m of it that it sees: interrupts its cast and locks out that spell's school for 3 seconds. A hound command, usable while silenced; off the global cooldown.",
+    "text": "Your hound interrupts the cast of an enemy it sees within 20 m and locks its school for 3 seconds. Usable while silenced.",
   },
   "Sheltering Canopy": {
     "facts": [
@@ -218,18 +218,18 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Area: Up to 12 allies within 6 m of the point",
     ],
-    "text": "Ground target, radius 6 m. Raise a canopy of broad leaves over a point within 30 m for 6 seconds: allies within 6 m of it take 20% less damage while inside (Magic). Costs 20 Life Essence.",
+    "text": "For 6 seconds, allies within 6 m of the point take 20% less damage while inside.",
   },
   "Sink to the Roots": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 3 min",
       "Range: Self",
       "School: Nature",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Sink into the ground for 4 seconds: immune to damage and harmful effects, untargetable, and unable to act, you heal 900 each second. As it ends you rise beside your hound if it is within 40 m, else where you sank (undispellable). Off the global cooldown.",
+    "text": "For 4 seconds, you are immune to damage and harmful effects, cannot be targeted and cannot act, and heal for 900 each second. You then rise beside your hound if it is within 40 m.",
   },
   "Stand Over": {
     "facts": [
@@ -240,17 +240,17 @@ exports[`the Wildkeeper's tooltips > fill every ability of its kit from the data
       "School: Nature",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Your hound leaps to a friend below 30% health within 40 m of it, you included: they are healed 6,000, and for 6 seconds 40% of every blow on them goes to the hound (undispellable). Costs 20 Life Essence.",
+    "text": "Your hound leaps to you or an ally below 30% health within 40 m of it and heals them for 6,000. For 6 seconds, 40% of every blow on them goes to the hound.",
   },
   "Trade Ground": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 40 s",
       "Range: Self",
       "School: Nature",
     ],
-    "text": "You and your hound, within 40 m of you, swap places at once. It needs no sight of the hound. Off the global cooldown.",
+    "text": "Swaps places with your hound within 40 m. Needs no line of sight.",
   },
 }
 `;

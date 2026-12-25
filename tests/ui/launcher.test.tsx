@@ -78,11 +78,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   const user = userEvent.setup();
   render(<App />);
   await user.hover(launcher().getByRole("button", { name: "Play" }));
-  await waitFor(() =>
-    expect(screen.getByRole("tooltip").textContent).toBe(
-      "Play: practice, join a public queue, or host a custom match.",
-    ),
-  );
+  await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Play"));
   await user.click(launcher().getByRole("button", { name: "Play" }));
   const play = screen.getByRole("dialog", { name: "Play" });
   // Tabs along the bottom, opening on Queue.
@@ -105,7 +101,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   expect(within(play).getByRole("button", { name: "Host custom match" })).toBeTruthy();
   expect(within(play).getByRole("textbox", { name: "Custom lobby code" })).toBeTruthy();
   await user.click(within(play).getByRole("tab", { name: /^Practice/ }));
-  expect(within(play).getByRole("combobox", { name: "Practice mode" })).toBeTruthy();
+  expect(within(play).getByRole("combobox", { name: "Team size" })).toBeTruthy();
   expect(within(play).getByRole("button", { name: "Reset practice" })).toBeTruthy();
   // No account or party invitations in game.
   expect(within(play).queryByRole("group", { name: "Party" })).toBeNull();
@@ -118,7 +114,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   expect(screen.queryByRole("dialog", { name: "Play" })).toBeNull();
 
   await user.click(launcher().getByRole("button", { name: "Friends" }));
-  expect(screen.getByRole("dialog", { name: "Friends" }).textContent).toMatch(/account/);
+  expect(screen.getByRole("dialog", { name: "Friends" }).textContent).toContain("Loading");
   await user.click(launcher().getByRole("button", { name: "Spells" }));
   expect(screen.getByRole("dialog", { name: "Spells" })).toBeTruthy();
   await user.click(launcher().getByRole("button", { name: "Spells" }));
@@ -147,7 +143,7 @@ it("shows friends to a logged-in player, and asks guests to log in on the launch
   friendsWindowVisible.set(true);
   const { unmount } = render(<App />);
   expect(screen.getByRole("dialog", { name: "Friends" }).textContent).toMatch(
-    /Log in on the launcher page to use the friends list\./,
+    /Log in from the launcher to add friends\./,
   );
   unmount();
   await logIn("00112233445566ff");
@@ -230,7 +226,7 @@ it("goes back to the launcher page from the menu, outside a match", async () => 
   const user = userEvent.setup();
   render(<App />);
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "Launcher page" }));
+  await user.click(screen.getByRole("button", { name: "Launcher" }));
   expect(screen.getByRole("region", { name: "Launcher" })).toBeTruthy();
   expect(beforeMatch.get()).toBe(true);
   beforeMatch.set(false);
@@ -249,7 +245,7 @@ it("shows a party already formed, with Leave party, but no invite or join", () =
   });
   // The party code stays internal.
   expect(party.textContent).not.toContain("K7P2QX");
-  expect(party.textContent).toContain("You are in a party of 2.");
+  expect(party.textContent).toContain("Party of 2");
   expect(within(party).queryByRole("button", { name: /Copy invite link/ })).toBeNull();
   within(party).getByRole("button", { name: "Leave party" }).click();
   expect(fake.sent().at(-1)).toEqual({ type: "leave_party" });

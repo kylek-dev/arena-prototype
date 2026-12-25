@@ -3,7 +3,7 @@ import { channelOf, endingFill, spellLabel, type SpellKey } from "../../domain/c
 
 const OUTCOME_LABEL: Record<CastOutcome, string | null> = {
   completed: null,
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
   interrupted: "Interrupted",
 };
 

@@ -470,11 +470,6 @@ function Box({
           ))}
         </ul>
       )}
-      {whisperingTo && (
-        <p className="chat-whispering" role="status">
-          Whispering to {whisperingTo}
-        </p>
-      )}
       <input
         ref={field}
         className={`chat-input${whisperingTo ? " whispering" : ""}`}

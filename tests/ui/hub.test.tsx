@@ -132,7 +132,7 @@ it("lists the other players in the world with what each can be offered", async (
   await act(async () => {
     render(<HubWindow />, { wrapper: TooltipProvider });
   });
-  expect(screen.getByRole("status").textContent).toBe("2 other players are here.");
+  expect(screen.getByRole("status").textContent).toBe("2 other players");
   const rows = within(screen.getByRole("list", { name: "Players here" })).getAllByRole("listitem");
   // By name; training enemies are not players.
   // No admin tag is shown beside an admin's name.
@@ -144,8 +144,8 @@ it("lists the other players in the world with what each can be offered", async (
   const friend = menuOf("Ash#1000")
     .getAllByRole("menuitem")
     .map((item) => item.textContent);
-  expect(friend).toEqual(["Whisper", "Invite to group", "Block"]);
-  fireEvent.click(screen.getByRole("menuitem", { name: "Invite to group" }));
+  expect(friend).toEqual(["Whisper", "Invite to party", "Block"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Invite to party" }));
   expect(fake.sent().at(-1)).toEqual({ type: "invite", handle: "Ash#1000" });
   const stranger = menuOf("Zed#0001")
     .getAllByRole("menuitem")
@@ -157,14 +157,14 @@ it("lists the other players in the world with what each can be offered", async (
   fireEvent.click(screen.getByRole("button", { name: "Enter the hub" }));
   expect(fake.sent().at(-1)?.type).toBe("world_join");
   fake.say({ type: "refused", code: "hub_full" });
-  expect(screen.getByRole("status").textContent).toBe("That hub is full. Try again in a moment.");
+  expect(screen.getByRole("status").textContent).toBe("The hub is full. Try again in a moment.");
 });
 
 it("offers guests no player actions and says why", () => {
   inHub();
   render(<HubWindow />, { wrapper: TooltipProvider });
   expect(screen.queryByRole("button", { name: /Actions for/ })).toBeNull();
-  expect(screen.getByText(/Log in on the launcher page/)).toBeTruthy();
+  expect(screen.getByText(/Log in from the launcher/)).toBeTruthy();
 });
 
 it("chats in the hub, returns there after a match, and practises away from it", () => {
@@ -287,7 +287,7 @@ it("keeps the Play window and the game menu open to the hub (not a match)", asyn
   render(<GameMenu />, { wrapper: TooltipProvider });
   expect(screen.getByText("Hub")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Leave match" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Launcher page" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Launcher" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Leave the hub" }));
   expect(fake.sent().at(-1)).toEqual({ type: "world_leave" });
   expect(leave.count).toBe(1);

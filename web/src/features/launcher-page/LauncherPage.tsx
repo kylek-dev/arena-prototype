@@ -53,10 +53,6 @@ export function LauncherPage() {
       </header>
       <main className="launcher-main">
         <div className="launcher-hero">
-          <h1>Welcome to the arena</h1>
-          <Text as="p" size="3" color="gray">
-            Meet other players in the hub, queue for matches, or practice on your own.
-          </Text>
           <div className="launcher-page-enter">
             <div className="launcher-page-ways">
               <Button ref={enter} size="4" onClick={enterGame}>
@@ -74,11 +70,7 @@ export function LauncherPage() {
               )}
             </div>
             <Text size="1" color="gray" role="status">
-              {failure
-                ? "The arena could not be started. Enter it to see why."
-                : ready
-                  ? "The arena is ready."
-                  : "The arena is loading. You can enter now or when it is ready."}
+              {failure ? "The game could not start." : ready ? null : "Loading"}
             </Text>
           </div>
           <PartyStatus />

@@ -15,25 +15,20 @@ export function BarSettings() {
   const [message, setMessage] = useState("");
   return (
     <div className="settings-stack">
-      <Group
-        title="Behaviour"
-        description="Up to 4 bars of 1–12 slots each. Removing bars or slots also removes their keys."
-      >
+      <Group title="Behavior">
         <Check
-          label="Lock spell assignments"
-          hint="Spells cannot be dragged off or onto the bars. Layout has its own lock."
+          label="Lock action bars"
           checked={locked}
           onChange={(checked) => updateConfig((c) => ({ ...c, assignmentsLocked: checked }))}
         />
         <Check
           label="Show empty slots"
-          hint="Otherwise they appear only while a spell is dragged."
           checked={showEmptySlots}
           onChange={(checked) => updateConfig((c) => ({ ...c, showEmptySlots: checked }))}
         />
         <Row
           label="Cast buffer"
-          hint="Press your next spell up to this long before it is ready (your cast, the global cooldown or its own cooldown) and it casts the moment it is, with no gap from your connection's delay."
+          hint="Press a spell this early and it casts as soon as it is ready."
           value={castBufferMs > 0 ? `${castBufferMs} ms` : "Off"}
         >
           <input
@@ -48,14 +43,14 @@ export function BarSettings() {
         </Row>
         <Check
           label="Cast ground spells at the cursor"
-          hint="A ground spell lands where the cursor points the moment its key is pressed. Otherwise its key shows where it will land first: click or press the key again to cast, right-click or Escape to cancel."
+          hint="Off: press once to aim, again to cast."
           checked={groundCastAtCursor}
           onChange={(checked) => updateConfig((c) => ({ ...c, groundCastAtCursor: checked }))}
         />
       </Group>
       {bars.map((bar, i) => (
         <Group key={bar.id} title={`Bar ${i + 1}`}>
-          <Row label="Slots" hint="1–12. Removing slots also removes their keys.">
+          <Row label="Slots" hint="Removing slots clears their keys.">
             <input
               type="number"
               min={1}
@@ -89,7 +84,7 @@ export function BarSettings() {
                     ),
                   };
                 });
-                setMessage("Slot count updated; removed slots and their bindings were discarded.");
+                setMessage("");
               }}
             />
           </Row>
@@ -134,7 +129,7 @@ export function BarSettings() {
               disabled={bars.length <= 1}
               onClick={() => {
                 removeBar(bar.id);
-                setMessage(`Removed bar ${i + 1} and its slot bindings.`);
+                setMessage(`Bar ${i + 1} removed.`);
               }}
             >
               Remove bar {i + 1}
@@ -151,12 +146,7 @@ export function BarSettings() {
         >
           Add action bar
         </button>
-        <button
-          className="kit-button"
-          type="button"
-          title="Closes Settings and shows the bars on screen to move, add or remove them."
-          onClick={() => editLayoutFrom("bars")}
-        >
+        <button className="kit-button" type="button" onClick={() => editLayoutFrom("bars")}>
           Edit layout
         </button>
       </div>

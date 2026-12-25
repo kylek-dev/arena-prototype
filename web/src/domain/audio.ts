@@ -9,9 +9,8 @@ export interface AudioPreferences {
   effects: number;
   /** The hub's wind, water, fires and steps (ADR 0199). */
   ambience: number;
-  /** The interface's own sounds (ADR 0197), and whether there are any. */
+  /** The interface's own sounds (ADR 0197). */
   interface: number;
-  interfaceSounds: boolean;
   muted: boolean;
   muteInBackground: boolean;
 }
@@ -24,7 +23,6 @@ export const defaultAudio: AudioPreferences = {
   effects: 100,
   ambience: 100,
   interface: 100,
-  interfaceSounds: true,
   muted: false,
   muteInBackground: true,
 };
@@ -50,8 +48,8 @@ export function parseAudio(value: unknown): AudioPreferences | null {
     master: volume(v.master, defaultAudio.master),
     effects: volume(v.effects, defaultAudio.effects),
     ambience: volume(v.ambience, defaultAudio.ambience),
-    interface: volume(v.interface, defaultAudio.interface),
-    interfaceSounds: flag(v.interfaceSounds, defaultAudio.interfaceSounds),
+    // The checkbox beside this volume is gone (ADR 0198): off is now volume 0.
+    interface: v.interfaceSounds === false ? 0 : volume(v.interface, defaultAudio.interface),
     muted: flag(v.muted, defaultAudio.muted),
     muteInBackground: flag(v.muteInBackground, defaultAudio.muteInBackground),
   };
@@ -63,8 +61,7 @@ export const volumeGain = (percent: number) => (percent / 100) ** 2;
 /** Whether the player hears spells at all: if not, none is even loaded. */
 export const wantsSound = (p: AudioPreferences) => !p.muted && p.master > 0 && p.effects > 0;
 /** The same for the interface's sounds. */
-export const wantsUiSound = (p: AudioPreferences) =>
-  !p.muted && p.interfaceSounds && p.master > 0 && p.interface > 0;
+export const wantsUiSound = (p: AudioPreferences) => !p.muted && p.master > 0 && p.interface > 0;
 
 /** The same for the hub's ambience. */
 export const wantsAmbience = (p: AudioPreferences) => !p.muted && p.master > 0 && p.ambience > 0;

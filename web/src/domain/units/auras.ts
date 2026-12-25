@@ -154,7 +154,7 @@ export function dispelView(
   if (type === "None") return { label: "Cannot be purged", type };
   const purgeable = purges.has(type);
   return {
-    label: purgeable ? `${type}: you can purge this` : type,
+    label: purgeable ? `${type}, purgeable` : type,
     type,
     ...(colours && purgeable ? { edge } : {}),
   };

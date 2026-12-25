@@ -25,7 +25,7 @@ export function Loading() {
   if (ready && !failure) {
     return characterStatus === "failed" ? (
       <p id="model-notice" className="model-notice" role="status">
-        Character unavailable · procedural fallback active.
+        Your character could not be loaded. A stand-in is shown.
       </p>
     ) : null;
   }
@@ -41,7 +41,7 @@ export function Loading() {
               {failure}
             </p>
             <button type="button" onClick={() => location.reload()}>
-              Reload arena
+              Reload
             </button>
           </>
         ) : (

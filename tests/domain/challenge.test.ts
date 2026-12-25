@@ -42,10 +42,10 @@ it("asks the door as it expects", () => {
 it("words each outcome formally, from either side", () => {
   const text = (code: string, mine: boolean) => challengeText({ with: "Rook#0042", code, mine });
   expect(text("declined", true)).toBe("Rook#0042 declined your challenge.");
-  expect(text("expired", true)).toBe("Rook#0042 did not answer your challenge in time.");
-  expect(text("expired", false)).toBe("The challenge from Rook#0042 has expired.");
-  expect(text("busy", false)).toContain("is searching or in a lobby");
-  expect(text("not_in_hub", true)).toBe("Challenges are available in the hub.");
+  expect(text("expired", true)).toBe("Rook#0042 did not answer your challenge.");
+  expect(text("expired", false)).toBe("The challenge from Rook#0042 expired.");
+  expect(text("busy", false)).toContain("is in a queue or a lobby");
+  expect(text("not_in_hub", true)).toBe("Challenges work only in the hub.");
   for (const code of ["withdrawn", "left", "challenge_busy", "challenge_gone", "rate_limited"]) {
     expect(text(code, true)).toMatch(/\.$/);
   }

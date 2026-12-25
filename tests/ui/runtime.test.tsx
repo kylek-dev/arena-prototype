@@ -681,7 +681,7 @@ describe("production input routing", () => {
     let frame = router.sample();
     expect([frame[2], frame[19]]).toEqual([1, 0]);
     // The engine's status refuses it: nothing is sent.
-    engine.set(snapshot({ playerClass: "test_melee", attackStatus: "Weapons rest here" }));
+    engine.set(snapshot({ playerClass: "test_melee", attackStatus: "No weapon attacks here" }));
     activateSlot("bar-1-s1");
     frame = router.sample();
     expect([frame[2], frame[19]]).toEqual([0, 0]);

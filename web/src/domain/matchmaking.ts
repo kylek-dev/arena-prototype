@@ -15,21 +15,10 @@ export const QUEUE_MODES: readonly {
   label: string;
   /** Largest party this queue takes. */
   maxParty: number;
-  hint: string;
 }[] = [
-  { id: "1v1", label: "1v1", maxParty: 1, hint: "Queue for a one-versus-one match." },
-  {
-    id: "2v2",
-    label: "2v2",
-    maxParty: 2,
-    hint: "Queue for a two-versus-two match, alone or with one party member.",
-  },
-  {
-    id: "3v3",
-    label: "3v3",
-    maxParty: 3,
-    hint: "Queue for a three-versus-three match, alone or with up to two party members.",
-  },
+  { id: "1v1", label: "1v1", maxParty: 1 },
+  { id: "2v2", label: "2v2", maxParty: 2 },
+  { id: "3v3", label: "3v3", maxParty: 3 },
 ];
 export function isQueueMode(value: unknown): value is QueueMode {
   return QUEUE_MODES.some((mode) => mode.id === value);
@@ -648,56 +637,51 @@ export function formatExpected(ms: number) {
 }
 
 const ENDED: Record<string, string> = {
-  replaced: "The game is open in another tab or window. Online play continues there.",
-  shutdown: "The matchmaker restarted. Please try again in a moment.",
-  rate_limited: "Too many requests. Please wait a moment and try again.",
-  bad_request: "The matchmaker rejected a request. Reload the page and try again.",
-  unreachable: "The matchmaker could not be reached. Online play may be unavailable.",
-  lost: "The connection to the matchmaker was lost.",
+  replaced: "The game is open in another tab.",
+  shutdown: "The server restarted. Try again in a moment.",
+  rate_limited: "Too many requests. Try again in a moment.",
+  bad_request: "Something went wrong. Reload the page.",
+  unreachable: "The server could not be reached.",
+  lost: "Connection to the server lost.",
 };
 const NOTICES: Record<string, string> = {
-  requeued: "Another player did not accept the match. You are back at the front of the queue.",
-  cancelled: "The search was cancelled.",
-  member_left: "A party member left, so your party has left the queue.",
-  declined: "You declined the match and have left the queue.",
-  not_accepted: "The match was not accepted in time, so you have left the queue.",
-  member_declined: "A party member declined the match, so your party has left the queue.",
-  member_not_accepted:
-    "A party member did not accept the match in time, so your party has left the queue.",
-  not_leader: "Only the party leader can start a search.",
+  requeued: "A player did not accept. You are back at the front of the queue.",
+  cancelled: "Search canceled.",
+  member_left: "A party member left. Your party left the queue.",
+  declined: "You declined the match and left the queue.",
+  not_accepted: "You did not accept in time and left the queue.",
+  member_declined: "A party member declined. Your party left the queue.",
+  member_not_accepted: "A party member did not accept. Your party left the queue.",
+  not_leader: "Only the party leader can queue.",
   party_too_big: "Your party has too many members for this queue.",
   party_full: "This party is full.",
-  party_busy: "This party is currently in a queue. Please try again when the search ends.",
+  party_busy: "This party is in a queue.",
   no_such_party: "This party no longer exists.",
   in_lobby: "Leave your custom lobby before joining a queue or a party.",
-  no_such_lobby: "No custom lobby exists with this code.",
-  lobby_full: "This custom lobby is full.",
-  not_host: "Only the lobby host can perform this action.",
-  slot_full: "This team or spectator slot is full.",
+  no_such_lobby: "No lobby has that code.",
+  lobby_full: "This lobby is full.",
+  not_host: "Only the host can do that.",
+  slot_full: "That side is full.",
   lobby_not_full: "Both teams must be full before the match can start.",
   lobby_too_big: "The lobby has too many players for this team size.",
   no_such_member: "This player is no longer in the lobby.",
-  invalid_settings: "The server does not support these match settings.",
-  kicked: "The host removed you from the custom lobby.",
-  rate_limited: "Too many requests. Please wait a moment and try again.",
+  invalid_settings: "Those match settings are not available.",
+  kicked: "The host removed you from the lobby.",
+  rate_limited: "Too many requests. Try again in a moment.",
   not_logged_in: "Log in to invite friends.",
   no_such_friend: "Only friends can be invited.",
   offline: "This friend is offline.",
-  unavailable: "The server could not process the invitation. Please try again later.",
-  spectators_disabled: "Spectators are disabled in this custom lobby.",
-  spectators_occupied: "Move or remove all spectators before disabling spectators.",
+  unavailable: "The invite could not be sent. Try again in a moment.",
+  spectators_disabled: "Spectators are off in this lobby.",
+  spectators_occupied: "Move or remove the spectators first.",
   ranked_unavailable: "Ranked is not available on this server.",
   ranked_needs_account: "Everyone in the party must be logged in to play ranked.",
-  ranked_locked:
-    "You left a ranked match, so ranked is closed to you for a few minutes. Unranked queues are open.",
-  unknown_class: "The server does not know that class. Choose another class.",
-  class_unavailable: "That class is in development and cannot be played yet. Choose another class.",
-  class_custom_only:
-    "The test kit is for custom matches only. Choose another class for queues and challenges.",
-  party_class_custom_only:
-    "A party member has the test kit chosen, which is for custom matches only. They need another class before the party can queue.",
-  invalid_stats:
-    "The server does not accept these stat points. Reset them in the Character window and try again.",
+  ranked_locked: "You left a ranked match. Ranked is locked for a few minutes.",
+  unknown_class: "That class is not available. Choose another.",
+  class_unavailable: "That class is in development. Choose another.",
+  class_custom_only: "The test kit is for custom matches only. Choose another class.",
+  party_class_custom_only: "A party member has the test kit, which cannot queue.",
+  invalid_stats: "Those stat points are not valid. Reset them in the Character window.",
 };
 /** The door's refusals of a class choice (ADR 0097, slice 4.1). */
 export const CLASS_REFUSALS: ReadonlySet<string> = new Set([
@@ -713,34 +697,34 @@ export function challengeText({ with: other, code, mine }: ChallengeNotice) {
       return `${other} declined your challenge.`;
     case "expired":
       return mine
-        ? `${other} did not answer your challenge in time.`
-        : `The challenge from ${other} has expired.`;
+        ? `${other} did not answer your challenge.`
+        : `The challenge from ${other} expired.`;
     case "withdrawn":
       return `${other} withdrew the challenge.`;
     case "left":
-      return `${other} is no longer here, so the challenge has ended.`;
+      return `${other} left. The challenge ended.`;
     case "busy":
       return mine
-        ? `${other} accepted your challenge while you were searching or in a lobby, so it has ended.`
-        : `${other} is searching or in a lobby, so the challenge has ended.`;
+        ? `${other} accepted, but you were in a queue or a lobby. The challenge ended.`
+        : `${other} is in a queue or a lobby. The challenge ended.`;
     case "not_in_hub":
-      return "Challenges are available in the hub.";
+      return "Challenges work only in the hub.";
     case "no_such_player":
-      return `${other} cannot be challenged here.`;
+      return `${other} cannot be challenged.`;
     case "challenge_busy":
-      return `${other} cannot take another challenge at the moment.`;
+      return `${other} already has a challenge.`;
     case "challenge_gone":
-      return `The challenge from ${other} is no longer open.`;
+      return `The challenge from ${other} is over.`;
     case "party_busy":
       return mine
-        ? "You cannot challenge a player while searching for a match."
-        : "You cannot take a challenge while searching for a match.";
+        ? "Leave the queue before challenging a player."
+        : "Leave the queue before accepting a challenge.";
     case "in_lobby":
       return mine
         ? "Leave your custom lobby before challenging a player."
-        : "Leave your custom lobby before taking a challenge.";
+        : "Leave your custom lobby before accepting a challenge.";
     case "rate_limited":
-      return "Too many challenges. Please wait a moment and try again.";
+      return "Too many challenges. Try again in a moment.";
     case "unknown_class":
     case "class_unavailable":
     case "class_custom_only":
@@ -752,7 +736,7 @@ export function challengeText({ with: other, code, mine }: ChallengeNotice) {
 }
 
 export function endedText(code: string | null) {
-  return ENDED[code ?? ""] ?? "Online play stopped.";
+  return ENDED[code ?? ""] ?? "Disconnected.";
 }
 export function noticeText(code: string | null) {
   return code ? (NOTICES[code] ?? null) : null;
@@ -779,19 +763,17 @@ export function lobbyReadinessText(lobby: CustomLobby) {
   const teamA = lobby.members.filter((m) => m.slot === "team_a").length;
   const teamB = lobby.members.filter((m) => m.slot === "team_b").length;
   if (teamA === size && teamB === size) {
-    return lobby.host
-      ? "Both teams are full. Ready to start."
-      : "Both teams are full. Waiting for the host to start.";
+    return lobby.host ? "Ready to start" : "Waiting for the host";
   }
   const needA = Math.max(0, size - teamA);
   const needB = Math.max(0, size - teamB);
   if (needA > 0 && needB > 0) {
-    return `Need ${needA} more on Team A and ${needB} more on Team B to start.`;
+    return `Team A needs ${needA} · Team B needs ${needB}`;
   }
   if (needA > 0) {
-    return `Need ${needA} more on Team A to start.`;
+    return `Team A needs ${needA}`;
   }
-  return `Need ${needB} more on Team B to start.`;
+  return `Team B needs ${needB}`;
 }
 
 export type QueueBarContext = {
@@ -821,7 +803,7 @@ export function queueStatus(state: QueueState, now: number) {
     waited: formatWait(state.since === null ? 0 : now - state.since),
     expected:
       state.expectedMs === null
-        ? "Not enough recent matches to estimate"
+        ? "Wait unknown"
         : `Expected wait ${formatExpected(state.expectedMs)}`,
     players:
       state.waiting === null ? "" : `${players} ${players === 1 ? "player" : "players"} in queue`,
@@ -850,15 +832,13 @@ export const READY_MS = 15_000;
 /** Why `mode` cannot be queued for now, or `null` when it can. Ranked
  * queues need the player logged in (`loggedIn` false says they are not). */
 export function queueBlocked(state: QueueState, mode: QueueId, loggedIn?: boolean) {
-  if (state.lobby) return "Leave your custom lobby before joining a public queue.";
-  if (isRanked(mode) && loggedIn === false) return "Log in on the launcher page to play ranked.";
+  if (state.lobby) return "Leave your custom lobby to queue.";
+  if (isRanked(mode) && loggedIn === false) return "Log in from the launcher to play ranked.";
   const party = state.party;
-  if (party && !party.leader) return "Only the party leader can start a search.";
+  if (party && !party.leader) return "Only the party leader can queue.";
   const size = queueModeOf(mode);
   const limit = QUEUE_MODES.find((entry) => entry.id === size)?.maxParty ?? 1;
   if (party && party.members > limit)
-    return limit === 1
-      ? "The 1v1 queue does not accept parties."
-      : `This queue accepts parties of up to ${limit} players.`;
+    return limit === 1 ? "1v1 is solo only." : `Parties of up to ${limit} only.`;
   return null;
 }

@@ -117,7 +117,7 @@ describe("scoreboard domain", () => {
       roundResult: "time_limit_draw",
       scoreboard: sample2v2Entries(),
     });
-    expect(board?.resultLabel).toBe("Time's up · draw");
+    expect(board?.resultLabel).toBe("Draw · Time's up");
     expect(board?.allies.map((r) => r.name)).toEqual(["Player", "Teammate 1"]);
     expect(board?.opponents.map((r) => r.name)).toEqual(["Opponent 1", "Opponent 2"]);
   });

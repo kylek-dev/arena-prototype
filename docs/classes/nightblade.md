@@ -110,9 +110,8 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   Energy gain, and `the_nightblade_guide_matches_its_data` fails when a
   retune leaves a typed number stale. Pending human review.
 
-Not built: its own clips, the shade rising behind its target (it rises beside it), Pall of
-Night's circle hidden while its caster is Veiled, and tooltip text for the
-passives (see Open questions).
+Not built: its own clips, the shade rising behind its target (it rises beside it), and Pall of
+Night's circle hidden while its caster is Veiled.
 
 ## Identity
 
@@ -825,12 +824,11 @@ Found while building (2026-12-13), open for the user:
   "behind" is judged as the tick begins; Shadeslip lands behind allies
   too; Nightburst's fear breaks on the default damage threshold (15% after
   0.5 s); an Umbral lockout or a Silence stops Draw the Veil.
-- **Tooltip text still typed or missing:** Moonless Hour says the builders
-  "build more Dread" (their own tooltips give 20 and 40, 10 and 20);
-  Umbral Double names the abilities its shade repeats (a test checks them
-  against the data); From the Dark and Paired Blades have no tooltip
-  (passives have no text field yet, ADR 0121), so the guide shows From the
-  Dark by icon and name only and Paired Blades is the attack slot's icon.
+- **Tooltip text still typed:** Moonless Hour says the builders "build
+  twice the Dread", Umbral Double names the abilities its shade repeats,
+  and From the Dark's text (2026-12-25, ADR 0121 as amended) names its
+  numbers and abilities; tests check all three against the data. Paired
+  Blades is the attack slot's icon.
 - **Guide numbers are typed:** the guide has no placeholders, so retuning
   Energy, Dread gains, the finishers' minimum, Hiltfall's steps or Dusk
   Verdict's window means editing the guide too; a test

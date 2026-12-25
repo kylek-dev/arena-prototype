@@ -105,16 +105,13 @@ afterEach(() => {
   setBagStorage(null);
 });
 
-it("shows the tabs, and the level and currencies under every one", () => {
+it("shows the tabs, and the currencies under every one", () => {
   view();
   expect(screen.getAllByRole("tab")).toHaveLength(3);
   for (const tab of ["Bags", "Infusions", "Titles"]) {
     fireEvent.mouseDown(screen.getByRole("tab", { name: new RegExp(`^${tab}`) }));
     act(() => inventoryTab.set(tab.toLowerCase() as never));
     expect(screen.getByRole("tabpanel").querySelector("section, p")).toBeTruthy();
-    expect(screen.getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext")).toBe(
-      "Level 4 · 250 / 1,300",
-    );
     expect(screen.getByLabelText("Currencies").textContent).toContain("Marks1,240");
     expect(screen.getByLabelText("Currencies").textContent).toContain("Materials45");
   }
@@ -292,7 +289,7 @@ it("shows a stack's count when the door sends one", () => {
   expect(slots()[0].querySelector(".bag-stack")?.textContent).toBe("3");
 });
 
-it("wears a title or none, previewing it before or after the player's name", async () => {
+it("wears a title or none, each row showing it before or after the player's name", async () => {
   inventoryTab.set("titles");
   const posted: unknown[] = [];
   vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
@@ -305,8 +302,7 @@ it("wears a title or none, previewing it before or after the player's name", asy
   });
   view();
   const titles = screen.getByRole("region", { name: "Titles" });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Rook");
-  // The preview says where a title stands; its row does not repeat it.
+  // The name as it reads says where a title stands.
   expect(titles.textContent).not.toMatch(/(before|after) the name/i);
   const choices = within(titles).getAllByRole("button");
   expect(choices.map((c) => c.querySelector(".title-choice-name")?.textContent)).toEqual([
@@ -332,22 +328,19 @@ it("wears a title or none, previewing it before or after the player's name", asy
   });
   expect(posted).toEqual([{ id: "title-the-bold" }]);
   expect(inventory.get().inventory?.equippedTitle).toBe("title-the-bold");
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Rook the Bold");
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^Arena Veteran/ }));
   });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Arena Veteran Rook");
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^None/ }));
   });
   expect(posted.at(-1)).toEqual({ id: null });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Rook");
   expect(within(titles).getByRole("button", { name: /^None/ }).getAttribute("aria-pressed")).toBe(
     "true",
   );
 });
 
-it("previews with the display name, and says why the door refused", async () => {
+it("shows titles with the display name, and says why the door refused", async () => {
   inventoryTab.set("titles");
   logIn({ display_name: "Rooky" });
   inventory.set({ status: "ready", inventory: { ...READ, equippedTitle: VETERAN.id } });
@@ -356,7 +349,9 @@ it("previews with the display name, and says why the door refused", async () => 
   );
   view();
   const titles = screen.getByRole("region", { name: "Titles" });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Arena Veteran Rooky");
+  expect(
+    within(titles).getByRole("button", { name: "Arena Veteran: Arena Veteran Rooky" }),
+  ).toBeTruthy();
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^the Bold/ }));
   });
@@ -415,7 +410,7 @@ it("tells a guest to log in instead of showing tabs", () => {
     </TooltipProvider>,
   );
   expect(screen.queryByRole("tab")).toBeNull();
-  expect(screen.getByText(/Log in on the launcher page/)).toBeTruthy();
+  expect(screen.getByText(/Log in from the launcher/)).toBeTruthy();
 });
 
 it("binds Character to U by default without taking a key a profile already uses", () => {

@@ -142,28 +142,28 @@ export const CHAT_ONLY_REFUSALS: ReadonlySet<string> = new Set([
   "not_in_hub",
 ]);
 const CHAT_ERRORS: Record<string, string> = {
-  rate_limited: "You are sending messages too fast. Wait a moment.",
+  rate_limited: "You are sending messages too fast.",
   too_long: `Messages hold up to ${MAX_CHAT_CHARS} characters.`,
   empty: "Type a message first.",
   no_such_channel: "That channel is not available.",
-  log_in: "Log in to chat in Public or the hub.",
-  muted: "An admin has muted your chat for now.",
+  log_in: "Log in to chat here.",
+  muted: "An admin muted you.",
   no_name: "Choose your name before chatting.",
-  not_in_match: "You are not in a match, so there is no match or team chat.",
+  not_in_match: "You are not in a match.",
   not_spectating: "You are not spectating a match.",
-  spectators_only: "While spectating you can only talk to the other spectators.",
+  spectators_only: "Spectators can only talk to spectators.",
   not_logged_in: "Log in to whisper.",
   no_such_friend: "You can only whisper to friends.",
   offline: "That friend is offline.",
-  in_match: "That friend is playing a match and cannot hear whispers now.",
-  no_such_player: "Nobody by that name is connected.",
-  unavailable: "The server could not check that right now. Try again in a minute.",
-  too_many: "You are ignoring too many players. Unignore some first.",
-  not_in_hub: "You are not in the hub, so there is no hub chat.",
+  in_match: "That friend is in a match.",
+  no_such_player: "That player is offline.",
+  unavailable: "Something went wrong. Try again in a moment.",
+  too_many: "Your ignore list is full.",
+  not_in_hub: "You are not in the hub.",
 };
 /** Words for a refused chat request. */
 export function chatErrorText(code: string) {
-  return CHAT_ERRORS[code] ?? "The message was not sent.";
+  return CHAT_ERRORS[code] ?? "The message could not be sent.";
 }
 
 /** The line as shown: `[Team] Name#number: hi`, `To Name#number: hi`. */

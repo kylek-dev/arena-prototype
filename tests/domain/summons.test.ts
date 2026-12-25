@@ -129,7 +129,7 @@ describe("summons and companions on the page (ADR 0111)", () => {
     const state = adaptSnapshot(withSummons({ health: 0, regrowMs: 24_500 }));
     const own = ownSummons(state.summons);
     expect(own.map((unit) => unit.tag)).toEqual(["Summon2"]);
-    expect(petStatus(own[0])).toBe("Regrows in 25s");
+    expect(petStatus(own[0])).toBe("Regrows in 25 s");
     expect(petStatus(adaptSnapshot(withSummons()).summons![0])).toBe("Heel");
   });
 });

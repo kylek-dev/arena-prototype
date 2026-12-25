@@ -18,9 +18,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       return (
         <section className="loading" role="alert" data-keyboard-owner="true">
           <div>
-            <h1>The interface could not render.</h1>
-            <p>Your saved profiles have not been deleted. See the developer console.</p>
-            <button onClick={() => location.reload()}>Reload interface</button>
+            <h1>The interface stopped working.</h1>
+            <p>Your settings are safe.</p>
+            <button onClick={() => location.reload()}>Reload</button>
           </div>
         </section>
       );

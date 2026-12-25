@@ -49,7 +49,7 @@ describe("round clock domain", () => {
     expect(roundResultLabel("won")).toBe("Victory");
     expect(roundResultLabel("lost")).toBe("Defeat");
     expect(roundResultLabel("draw")).toBe("Draw");
-    expect(roundResultLabel("time_limit_draw")).toBe("Time's up · draw");
+    expect(roundResultLabel("time_limit_draw")).toBe("Draw · Time's up");
     expect(roundResultLabel(null)).toBeNull();
     expect(roundResultLabel(undefined)).toBeNull();
   });
@@ -144,22 +144,22 @@ describe("round clock domain", () => {
     });
     expect(roundResultBanner("lost", true)).toEqual({
       label: "Defeat",
-      detail: "Match closing shortly",
+      detail: "Match closing",
       tone: "defeat",
     });
     expect(roundResultBanner("draw", true)).toEqual({
       label: "Draw",
-      detail: "Match closing shortly",
+      detail: "Match closing",
       tone: "draw",
     });
     expect(roundResultBanner("time_limit_draw", false)).toEqual({
-      label: "Time's up · draw",
-      detail: "Round time limit reached",
+      label: "Draw · Time's up",
+      detail: "Round complete",
       tone: "time-limit",
     });
     expect(roundResultBanner("time_limit_draw", true)).toEqual({
-      label: "Time's up · draw",
-      detail: "Round time limit reached · match closing shortly",
+      label: "Draw · Time's up",
+      detail: "Match closing",
       tone: "time-limit",
     });
   });

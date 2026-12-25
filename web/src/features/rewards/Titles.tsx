@@ -18,12 +18,6 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
   // `equipTitle` takes no second choice until then.
   return (
     <section className="titles" aria-label="Titles">
-      <div className="title-preview kit-well">
-        <span className="inventory-section-title">Shown as</span>
-        <span className="title-preview-name" data-testid="title-preview">
-          <TitledName name={name} title={worn} />
-        </span>
-      </div>
       {found.length === 0 && (
         <p className="search-nothing" role="status">
           No title matches “{query.trim()}”.

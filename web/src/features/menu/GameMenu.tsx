@@ -19,7 +19,6 @@ export function GameMenu() {
   const inMatch = useStore(link?.state ?? NO_LINK, inMatchOf);
   const inWorld = useStore(engine, (s) => Boolean(s?.hub && !s.proving));
   const proving = useStore(engine, (s) => Boolean(s?.proving));
-  const seat = useStore(link?.state ?? NO_LINK, (s) => s.status?.seat ?? null);
   const statusSpectator = useStore(link?.state ?? NO_LINK, (s) => Boolean(s.status?.spectator));
   const engineSpectating = useStore(engine, (s) => Boolean(s?.spectating));
   const spectating = statusSpectator || engineSpectating;
@@ -32,7 +31,7 @@ export function GameMenu() {
         {inMatch
           ? spectating
             ? "Spectating"
-            : `Network match${seat === null ? "" : `, seat ${seat + 1}`}`
+            : "Match"
           : inWorld
             ? "Hub"
             : proving
@@ -78,7 +77,7 @@ export function GameMenu() {
             link.join(remembered);
           }}
         >
-          Rejoin last match
+          Rejoin match
         </Button>
       )}
       {/* The account, friends and party invitations live outside the game. */}
@@ -93,7 +92,7 @@ export function GameMenu() {
             returnToLauncher();
           }}
         >
-          Launcher page
+          Launcher
         </Button>
       )}
       <Button size="3" variant="surface" color="gray" onClick={() => setPanel("settings")}>

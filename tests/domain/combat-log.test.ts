@@ -123,7 +123,7 @@ describe("a line for each kind", () => {
       `Your ${name("haft_strike")} hits Riven for 2,400 (${school("haft_strike")})`,
     );
     expect(lineText(hit, units, { absorbed: 600 })).toBe(
-      `Your ${name("haft_strike")} hits Riven for 2,400 (${school("haft_strike")}) — 600 absorbed`,
+      `Your ${name("haft_strike")} hits Riven for 2,400 (${school("haft_strike")}) (600 absorbed)`,
     );
     const pulse = ev("hit", {
       actor: 1,
@@ -196,7 +196,7 @@ describe("a line for each kind", () => {
       ticks: 90,
       dr: { step: 1, of: 3 },
     });
-    expect(text(stun)).toBe(`${name("thornbind")} (Riven) roots you for 3 s — Root DR 1/3`);
+    expect(text(stun)).toBe(`${name("thornbind")} (Riven) roots you for 3 s (Root DR 1/3)`);
     expect(
       text(
         ev("control", {
@@ -208,7 +208,7 @@ describe("a line for each kind", () => {
           dr: { step: 2, of: 3 },
         }),
       ),
-    ).toBe(`Your ${name("clout")} stuns Riven for 1.5 s — Stun DR 2/3`);
+    ).toBe(`Your ${name("clout")} stuns Riven for 1.5 s (Stun DR 2/3)`);
     expect(
       text(
         ev("controlBroken", {
@@ -230,14 +230,14 @@ describe("a line for each kind", () => {
           reason: "diminished",
         }),
       ),
-    ).toBe(`Riven is immune to your ${name("clout")} — Stun DR`);
+    ).toBe(`Riven is immune to your ${name("clout")} (Stun DR)`);
   });
 
   it("names interrupts with the locked school, dispels, moves and summons", () => {
     expect(
       text(ev("interrupt", { actor: 1, target: 0, spell: "quell", stopped: "mend", ticks: 120 })),
     ).toBe(
-      `${name("quell")} (Riven) interrupts your ${name("mend")} — ${school("mend")} locked 4 s`,
+      `${name("quell")} (Riven) interrupts your ${name("mend")} (${school("mend")} locked 4 s)`,
     );
     expect(
       text(
@@ -261,9 +261,9 @@ describe("a line for each kind", () => {
     );
     expect(
       text(ev("displaceResisted", { actor: 1, target: 0, spell: "test_shove", reason: "rooted" })),
-    ).toBe(`You hold against ${name("test_shove")} (Riven) — rooted`);
+    ).toBe(`You hold against ${name("test_shove")} (Riven) (rooted)`);
     expect(text(ev("summoned", { actor: 1, target: 6, spell: "test_raise" }))).toBe(
-      `${name("test_raise")} (Riven) raises Hound`,
+      `${name("test_raise")} (Riven) summons Hound`,
     );
   });
 
@@ -279,7 +279,7 @@ describe("a line for each kind", () => {
           spell: "test_kinbond",
         }),
       ),
-    ).toBe(`Your ${name("test_kinbond")} moved 300 damage to Tamsin`);
+    ).toBe(`Your ${name("test_kinbond")} moves 300 damage to Tamsin`);
     expect(
       text(
         ev("transfer", {
@@ -293,22 +293,22 @@ describe("a line for each kind", () => {
       ),
     ).toBe("Hound guards 120 damage for Tamsin");
     expect(text(ev("spread", { actor: 1, from: 0, to: 2, spell: "test_fever" }))).toBe(
-      `${name("test_fever")} spread from you to Tamsin`,
+      `${name("test_fever")} spreads from you to Tamsin`,
     );
   });
 
-  it("names auras landing, renewing, ending and cleared by death", () => {
+  it("names auras landing, refreshing, ending and cleared by death", () => {
     const dot = { kind: "damageOverTime", control: null, debuff: true } as const;
     const buff = { kind: "movement", control: null, debuff: false } as const;
     expect(
       text(ev("auraApplied", { actor: 1, target: 0, spell: "blight", aura: dot, ticks: 540 })),
-    ).toBe(`You suffer ${name("blight")} (Riven) — 18 s`);
+    ).toBe(`You suffer ${name("blight")} (Riven) (18 s)`);
     expect(
       text(ev("auraApplied", { actor: 0, target: 2, spell: "hobble", aura: buff, ticks: 180 })),
-    ).toBe(`Tamsin gains your ${name("hobble")} — 6 s`);
+    ).toBe(`Tamsin gains your ${name("hobble")} (6 s)`);
     expect(
       text(ev("auraRefreshed", { actor: 1, target: 0, spell: "blight", aura: dot, ticks: 540 })),
-    ).toBe(`${name("blight")} (Riven) is renewed on you — 18 s`);
+    ).toBe(`${name("blight")} (Riven) is refreshed on you (18 s)`);
     expect(
       text(
         ev("auraRemoved", { actor: 1, target: 0, spell: "blight", aura: dot, reason: "expired" }),
@@ -337,7 +337,7 @@ describe("a line for each kind", () => {
   it("names deaths with their killing blow and the auras they cleared", () => {
     expect(
       text(ev("died", { actor: 0, killer: 1, source: "spell", spell: "rift_bolt", health: null })),
-    ).toBe(`You die — killing blow: ${name("rift_bolt")} (Riven)`);
+    ).toBe(`You die. Killing blow: ${name("rift_bolt")} (Riven)`);
     expect(
       text(ev("died", { actor: 3, killer: null, source: null, spell: null, health: null })),
     ).toBe("Brin dies");
@@ -364,8 +364,8 @@ describe("batches", () => {
     // Shuffled input gives the same lines: ordered by tick, then id.
     const lines = linesOf([...events].reverse(), units);
     expect(lines.map((line) => line.text)).toEqual([
-      `${name("rift_bolt")} (Riven) hits you for 2,400 (${school("rift_bolt")}) — 600 absorbed`,
-      `You die — killing blow: ${name("rift_bolt")} (Riven); cleared ${name("blight")}`,
+      `${name("rift_bolt")} (Riven) hits you for 2,400 (${school("rift_bolt")}) (600 absorbed)`,
+      `You die. Killing blow: ${name("rift_bolt")} (Riven). Cleared: ${name("blight")}`,
     ]);
     expect(lines.map((line) => line.tone)).toEqual(["in", "in"]);
     expect(lines.map((line) => line.category)).toEqual(["damage", "deaths"]);
@@ -552,7 +552,7 @@ describe("the death recap", () => {
       amount: 2000,
     });
     expect(recap.controls.map((line) => line.text)).toEqual([
-      `${name("clout")} (Brin) stuns you for 2 s — Stun DR 1/3`,
+      `${name("clout")} (Brin) stuns you for 2 s (Stun DR 1/3)`,
     ]);
     expect(recap.aurasCleared).toEqual([
       { spell: "blight", caster: "Riven", debuff: true, seconds: 1.5 },

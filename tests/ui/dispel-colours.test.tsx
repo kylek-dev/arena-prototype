@@ -99,7 +99,7 @@ it("edges debuffs by dispel type only with the option, and always names the type
     "Clout, debuff: Stunned, Cannot be dispelled, 4 s left",
     "Test Hex, debuff: Damage over time, Magic, 4 s left",
     "Blight, debuff: Damage over time, Poison, 4 s left",
-    "Mark of Ruin, debuff: Modifier, Curse, 4 s left",
+    "Mark of Ruin, debuff: Active, Curse, 4 s left",
     "Test Gash, debuff: Damage over time, Bleed, 4 s left",
   ]);
   colours(true);
@@ -124,11 +124,11 @@ it("marks an enemy's buff the player's kit can purge, and never its own", () => 
   show([ward, guard], [ward], "test_melee");
   buffs = icons(/buffs/);
   expect(buffs.map((icon) => icon.getAttribute("data-dispel"))).toEqual(["magic", null]);
-  expect(buffs[0].getAttribute("aria-label")).toContain("Magic: you can purge this");
+  expect(buffs[0].getAttribute("aria-label")).toContain("Magic, purgeable");
   // The option off: the words stay, the edge goes.
   colours(false);
   expect(icons(/buffs/)[0].getAttribute("data-dispel")).toBeNull();
-  expect(icons(/buffs/)[0].getAttribute("aria-label")).toContain("you can purge this");
+  expect(icons(/buffs/)[0].getAttribute("aria-label")).toContain("purgeable");
 });
 
 it("names the type in its colour in the tooltip", async () => {

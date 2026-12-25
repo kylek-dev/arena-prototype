@@ -760,8 +760,8 @@ change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
   pearl charm; no Meshy generation without asking.
 - *Tooltips.* Breakwater Veil, Dragging Eddy and Clearwater Rinse now name
   their numbers; Floodtide Canticle's doubled "pulses" fixed. Call and
-  Response has no tooltip of its own (passives have none); the guide's
-  Resource line carries the beat (3 s, +8).
+  Response's text in the guide names the beat (3 seconds, 8 Cadence;
+  2026-12-25), as the Resource line does (3 s, +8).
 - *Guide.* Its Resource, Burst and Defensive lines now carry the data's
   numbers (Cadence 0–100 from 30, Lilting Rill +12, the beat's 3 s and
   +8, the 4 s pause and 10 a second decay, Mounting Swell's 25, Floodtide's

@@ -125,6 +125,18 @@ pub enum ItemKind {
     WeaponGlow,
 }
 
+impl ItemKind {
+    /// Whether a player can put it to use. Nothing wears a dye, flies a
+    /// banner or shows a spell look yet, so none of those drops (ADR 0198);
+    /// whoever owns one keeps it.
+    pub fn usable(self) -> bool {
+        match self {
+            Self::Title | Self::WeaponGlow => true,
+            Self::Dye | Self::Banner | Self::SpellLook => false,
+        }
+    }
+}
+
 /// Where a title stands beside its holder's name (ADR 0151): before it
 /// ("Arena Veteran Rook") or after it ("Rook the Steady").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,7 +176,7 @@ pub struct Item {
     pub position: Option<TitlePosition>,
 }
 
-/// Everything that can drop, from `economy/catalogue.json`.
+/// Every item, from `economy/catalogue.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Catalogue {
@@ -185,8 +197,11 @@ impl Catalogue {
         self.items.iter().find(|item| item.id == id)
     }
 
-    pub fn of(&self, rarity: Rarity) -> impl Iterator<Item = &Item> {
-        self.items.iter().filter(move |item| item.rarity == rarity)
+    /// What can drop at a rarity: the items a player can use.
+    pub fn drops(&self, rarity: Rarity) -> impl Iterator<Item = &Item> {
+        self.items
+            .iter()
+            .filter(move |item| item.rarity == rarity && item.kind.usable())
     }
 }
 
@@ -512,7 +527,7 @@ pub fn reward(
     let mut roll_die = |bound| dice.below(bound);
     let rarity = roll(won, before.dry, before.since_epic, &mut roll_die);
     if let Some(rarity) = rarity {
-        let choices: Vec<&Item> = catalogue.of(rarity).collect();
+        let choices: Vec<&Item> = catalogue.drops(rarity).collect();
         if !choices.is_empty() {
             let len = u32::try_from(choices.len()).unwrap_or(u32::MAX);
             let item = choices[roll_die(len) as usize];

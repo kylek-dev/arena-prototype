@@ -39,9 +39,7 @@ export function setBuild(classId: string, build: StatBuild) {
   const builds = { ...statBuilds.get(), [classId]: checked };
   statBuilds.set(builds);
   statSaveError.set(
-    saveBuilds(storage(), builds)
-      ? ""
-      : "Your stats apply now but could not be saved on this device.",
+    saveBuilds(storage(), builds) ? "" : "Your stats could not be saved on this device.",
   );
   return true;
 }

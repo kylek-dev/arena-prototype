@@ -219,7 +219,7 @@ it("renders read-only spectator HUD with both teams, camera controls, no action 
   });
   expect(bar.textContent).toContain("Following Team B 1");
 
-  fireEvent.click(within(bar).getByRole("button", { name: "Follow next fighter" }));
+  fireEvent.click(within(bar).getByRole("button", { name: "Follow next player" }));
   expect(input.readInput()[20]).toBe(2);
 
   fireEvent.click(within(bar).getByRole("button", { name: "Free camera" }));
@@ -227,7 +227,7 @@ it("renders read-only spectator HUD with both teams, camera controls, no action 
 
   // Actor 0 nameplate is visible while spectating and clicking it follows actor 0.
   const plates = screen.getByLabelText("World health bars");
-  fireEvent.click(within(plates).getByRole("button", { name: /Team A 1.*Follow fighter/ }));
+  fireEvent.click(within(plates).getByRole("button", { name: /Team A 1.*Follow player/ }));
   expect(input.readInput()[20]).toBe(0);
 
   // Game menu shows spectator mode and hides Spells, Edit layout, and Quick binding.

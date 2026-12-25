@@ -46,11 +46,11 @@ it("limits how often one sounds and how many at once, but lets an alert through"
 it("reads the interface's settings, on in a save from before them, apart from the spells'", () => {
   const old = { version: 1, master: 40, effects: 0, muted: false, muteInBackground: true };
   const read = parseAudio(old)!;
-  expect(read).toEqual({ ...old, ambience: 100, interface: 100, interfaceSounds: true });
+  expect(read).toEqual({ ...old, ambience: 100, interface: 100 });
   expect([wantsSound(read), wantsUiSound(read)]).toEqual([false, true]);
-  for (const off of [{ muted: true }, { master: 0 }, { interface: 0 }, { interfaceSounds: false }])
+  for (const off of [{ muted: true }, { master: 0 }, { interface: 0 }])
     expect(wantsUiSound({ ...defaultAudio, ...off })).toBe(false);
-  expect(wantsSound({ ...defaultAudio, interface: 0, interfaceSounds: false })).toBe(true);
+  expect(wantsSound({ ...defaultAudio, interface: 0 })).toBe(true);
 });
 
 it("tells the queue's news, not what a new connection finds", () => {

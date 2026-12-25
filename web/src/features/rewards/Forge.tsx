@@ -29,7 +29,7 @@ export function Forge({ read, query }: { read: Inventory; query: string }) {
       <div className="forge-list kit-above-divider">
         {made.length === 0 && (
           <p className="search-nothing" role="status">
-            {query.trim() ? `No infusion matches “${query.trim()}”.` : "The forge is cold."}
+            {query.trim() ? `No infusion matches “${query.trim()}”.` : "Nothing to forge."}
           </p>
         )}
         <ul className="choice-list">

@@ -44,11 +44,9 @@ it("every frame writes its bars in the chosen style, and can hide them until hov
   ).toBe("25%");
   const frames = document.querySelectorAll(".unit-frame");
   expect([...frames].some((f) => f.classList.contains("bar-text-hover"))).toBe(false);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Show the text only on mouseover" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Show the text only on hover" }));
   expect(config().barText.show).toBe("hover");
   for (const frame of frames) expect(frame.classList.contains("bar-text-hover")).toBe(true);
-  act(() =>
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show the text only on mouseover" })),
-  );
+  act(() => fireEvent.click(screen.getByRole("checkbox", { name: "Show the text only on hover" })));
   for (const frame of frames) expect(frame.classList.contains("bar-text-hover")).toBe(false);
 });

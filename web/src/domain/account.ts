@@ -124,18 +124,18 @@ export function renameWait(renameAt: number | null, nowSeconds: number) {
 }
 
 const ACCOUNT_ERRORS: Record<string, string> = {
-  invalid_name: "Use 3–16 letters and digits, starting with a letter.",
-  blocked_name: "That name is not allowed. Pick another.",
-  name_full: "Too many players have that name. Pick another.",
-  too_soon: "You changed your name recently. You can change only its capital letters until then.",
+  invalid_name: "3–16 letters and digits, starting with a letter.",
+  blocked_name: "That name is not allowed. Choose another.",
+  name_full: "Too many players have that name. Choose another.",
+  too_soon: "You changed your name recently. Only its capitalization can change for now.",
   no_handle: "Choose your player name first.",
   unavailable:
-    "The login service could not be reached, so nothing was deleted. Try again in a minute.",
-  rate_limited: "Too many requests. Wait a moment and try again.",
-  forbidden: "This page is not allowed to change your account. Open the game from its own address.",
-  not_logged_in: "You are not logged in any more.",
-  failed: "Something went wrong on the server. Try again in a minute.",
-  offline: "Could not reach the server. Check your connection and try again.",
+    "The login service could not be reached. Nothing was deleted. Try again in a moment.",
+  rate_limited: "Too many requests. Try again in a moment.",
+  forbidden: "Open the game from its own address to change your account.",
+  not_logged_in: "You are logged out.",
+  failed: "Something went wrong. Try again in a moment.",
+  offline: "The server could not be reached.",
 };
 /** Words for an account action that did not work. */
 export function accountErrorText(code: string) {

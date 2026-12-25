@@ -14,6 +14,7 @@ import {
   ANCHORS,
   CLASSES,
   DEFAULT_HEALTH,
+  type PassiveRow,
   type SpellArea,
   type SpellCondition,
   type SpellEffectData,
@@ -204,15 +205,15 @@ function breaksText(breaks: Of<"ApplyCC">["breaks"]): string {
       return "damage does not break it";
     case "AnyDamage":
       return breaks.periodicPercent
-        ? `a direct hit breaks it, damage over time once it reaches ${breaks.periodicPercent}% of their maximum health`
+        ? `any direct hit breaks it, and so does damage over time worth ${breaks.periodicPercent}% of maximum health`
         : "any damage breaks it";
     case "Threshold": {
       const reached =
         breaks.graceMs > 0
-          ? `it breaks after ${formatTime(breaks.graceMs, "short")} once damage reaches ${breaks.percent}% of their maximum health`
-          : `it breaks once damage reaches ${breaks.percent}% of their maximum health`;
+          ? `after the first ${formatTime(breaks.graceMs, "short")}, damage worth ${breaks.percent}% of maximum health breaks it`
+          : `damage worth ${breaks.percent}% of maximum health breaks it`;
       return breaks.periodicPercent
-        ? `${reached} (damage over time alone: ${breaks.periodicPercent}%)`
+        ? `${reached} (${breaks.periodicPercent}% from damage over time alone)`
         : reached;
     }
   }
@@ -294,7 +295,7 @@ export function areaText(area: SpellArea, relay?: SpellRow["relay"]): string {
     case "AtPoint":
       return `${who} within ${formatDistance(shape.radiusMm)} of the point`;
     case "AroundAnchors":
-      return `${who} within ${formatDistance(shape.radiusMm)} of your anchors`;
+      return `${who} within ${formatDistance(shape.radiusMm)} of one of your Tears`;
     case "AroundSummon":
       return `${who} within ${formatDistance(shape.radiusMm)} of your ${unitName(shape.unit)}`;
     case "Cone":
@@ -603,6 +604,11 @@ const ABILITY: Record<string, Reader> = {
       (e) => e.type === "MovementSpeed" && e.percent < 0 && e.durationMs > 0,
     );
     return slow?.type === "MovementSpeed" ? formatTime(slow.durationMs) : undefined;
+  },
+  /** How long a lasting zone's first rule crowd control lasts: `3 seconds`. */
+  zone_control: (spell) => {
+    const control = spell.area?.zoneEffects?.find((e) => e.type === "ApplyCC");
+    return control?.type === "ApplyCC" ? formatTime(control.durationMs) : undefined;
   },
   /** How far a lasting zone's first rule move takes a unit: `3 m`. */
   zone_pull: (spell) => {
@@ -1213,13 +1219,12 @@ export function sidesText(spell: SpellRow): string | undefined {
   return undefined;
 }
 
-/** A spell's charges and cooldown rules from the data (ADR 0114): "2
- * charges. Leaves Test Quickdraw on cooldown for at least 3 s. Its cost
- * comes back if its target dies within 1 s. Ignores its cooldown once at a
- * target under your Test Challenge."; undefined for a spell with none. */
+/** A spell's cooldown rules from the data (ADR 0114): "Leaves Test
+ * Quickdraw on cooldown for at least 3 s. Refunds its cost if the target
+ * dies within 1 s."; undefined for a spell with none. Its charges are in
+ * the Cooldown fact. */
 export function cooldownRulesText(spell: SpellRow): string | undefined {
   const parts: string[] = [];
-  if (spell.charges !== undefined) parts.push(counted(spell.charges, "charge"));
   if (spell.sharedCooldown) {
     const names = spell.sharedCooldown.abilities.map((key) => spellRow(key).name).join(", ");
     parts.push(
@@ -1228,19 +1233,15 @@ export function cooldownRulesText(spell: SpellRow): string | undefined {
   }
   if (spell.refundOnKill) {
     parts.push(
-      `Its cost comes back if its target dies within ${formatTime(spell.refundOnKill.withinMs, "short")}`,
-    );
-  }
-  if (spell.freeAtAura) {
-    parts.push(
-      `Ignores its cooldown once at a target under your ${spellRow(spell.freeAtAura).name}`,
+      `Refunds its cost if the target dies within ${formatTime(spell.refundOnKill.withinMs, "short")}`,
     );
   }
   return parts.length ? `${parts.join(". ")}.` : undefined;
 }
 
-/** A spell's whole description: how it is aimed, its filled template (or a
- * description from its effects), then its cooldown rules. */
+/** A spell's whole description: its filled template (or how it is aimed and
+ * a description from its effects), then its cooldown rules. A template says
+ * who and where itself, and the facts give the area. */
 export function spellDescription(
   spell: SpellRow,
   context: TooltipContext = contextFor(spell.class),
@@ -1250,7 +1251,17 @@ export function spellDescription(
     ? fillTooltip(spell.tooltip, spell, context)
     : describeSpell(spell, context);
   const rules = cooldownRulesText(spell);
-  return [opener ? `${opener}.` : "", body, rules ?? ""].filter(Boolean).join(" ");
+  return [opener && !spell.tooltip ? `${opener}.` : "", body, rules ?? ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** A passive's text (ADR 0121): its own, or for one that only bears a
+ * passive ability of its name (Brimming), that ability's tooltip filled;
+ * undefined for a test passive with neither. */
+export function passiveText(passive: Pick<PassiveRow, "text" | "ability">): string | undefined {
+  if (passive.text !== undefined) return passive.text;
+  return passive.ability ? spellDescription(spellRow(passive.ability)) : undefined;
 }
 
 export type SpellFact = { readonly label: string; readonly value: string };
@@ -1269,20 +1280,27 @@ export function costText(spell: SpellRow): string {
   return parts.length ? capital(parts.join(" + ")) : "None";
 }
 
+/** The Cast fact: how long a cast takes (`time`, "1.5 s" or "Instant"), and
+ * whether it is off the global cooldown, from the data. */
+export function castText(spell: SpellRow, time: string): string {
+  if (spell.passive) return "Passive";
+  return spell.gcd === "Off" ? `${time}, off the global cooldown` : time;
+}
+
 /** The facts block every spell tooltip shows, in one order: cost, cast,
  * cooldown, range and school, then for those that have them its area, the
  * dispel types of the auras it leaves and its diminishing returns. */
 export function spellFacts(spell: SpellRow): SpellFact[] {
-  const cast = spell.passive
-    ? "Passive"
-    : spell.channel
-      ? `Channel ${formatTime(spell.castMs, "short")}, ${counted(spell.channel.pulses, "pulse")}`
-      : spell.castMs > 0
-        ? formatTime(spell.castMs, "short")
-        : "Instant";
+  const time = spell.channel
+    ? `Channel ${formatTime(spell.castMs, "short")}, ${counted(spell.channel.pulses, "pulse")}`
+    : spell.castMs > 0
+      ? formatTime(spell.castMs, "short")
+      : "Instant";
   let cooldown = spell.cooldownMs > 0 ? formatTime(spell.cooldownMs, "short") : "None";
   if (spell.charges !== undefined) cooldown += ` · ${counted(spell.charges, "charge")}`;
-  if (spell.combatCooldownMs !== undefined)
+  // A toggle waits its own time once it ends, in place of the others (ADR 0146).
+  if (spell.toggle) cooldown = `${formatTime(spell.toggle.cooldownMs, "short")} once it ends`;
+  else if (spell.combatCooldownMs !== undefined)
     cooldown += `, ${formatTime(spell.combatCooldownMs, "short")} in combat`;
   const range =
     spell.target === "Self" || spell.rangeMm <= 0
@@ -1290,7 +1308,7 @@ export function spellFacts(spell: SpellRow): SpellFact[] {
       : (ABILITY.range(spell, { pool: 0 }) ?? "Self");
   const facts: SpellFact[] = [
     { label: "Cost", value: costText(spell) },
-    { label: "Cast", value: cast },
+    { label: "Cast", value: castText(spell, time) },
     { label: "Cooldown", value: cooldown },
     { label: "Range", value: range },
     { label: "School", value: spell.school ?? "None" },

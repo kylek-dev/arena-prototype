@@ -48,6 +48,6 @@ export function updateGraphics(patch: Partial<Omit<GraphicsPreferences, "version
     localStorage.setItem(GRAPHICS_KEY, JSON.stringify(next));
     graphicsSaveError.set("");
   } catch {
-    graphicsSaveError.set("Graphics settings apply now but could not be saved on this device.");
+    graphicsSaveError.set("Graphics settings could not be saved on this device.");
   }
 }

@@ -29,7 +29,7 @@ export function auraEffectLabel(aura: Aura): string {
     case "healOverTime":
       return "Healing over time";
     case "movement":
-      return aura.debuff ? "Slowed" : "Quickened";
+      return aura.debuff ? "Slowed" : "Faster";
     case "shield":
       return aura.amount ? `Absorbs ${formatAmount(aura.amount)}` : "Shield";
     // ADR 0104.
@@ -44,7 +44,7 @@ export function auraEffectLabel(aura: Aura): string {
     case "link":
       return "Linked";
     default:
-      return "Modifier";
+      return "Active";
   }
 }
 

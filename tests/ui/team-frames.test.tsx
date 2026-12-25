@@ -104,7 +104,7 @@ it("changes practice mode with a reset and drains the request once", () => {
         <PlayWindow />
       </TooltipProvider>,
     );
-    fireEvent.change(screen.getByRole("combobox", { name: "Practice mode" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Team size" }), {
       target: { value: "3" },
     });
     const sample = router.sample();

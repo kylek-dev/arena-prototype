@@ -129,7 +129,7 @@ export function Spellbook() {
           className="kit-button spellbook-unlock"
           onClick={() => updateConfig((c) => ({ ...c, assignmentsLocked: false }))}
         >
-          Unlock spell dragging
+          Unlock action bars
         </Button>
       )}
       <SearchField
@@ -166,8 +166,8 @@ export function Spellbook() {
           const show = () => spellInBook.set(ability);
           const hide = () => spellInBook.get() === ability && spellInBook.set(null);
           const how = locked
-            ? "Assignments are locked. Unlock in Settings → Action bars."
-            : `Drag onto an action slot. This copies ${spell.name} and never casts it.`;
+            ? "Locked. Unlock in Settings → Action bars."
+            : "Drag to an action slot.";
           return (
             <Hint
               key={ability}

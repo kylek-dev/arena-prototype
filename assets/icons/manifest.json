@@ -216,7 +216,7 @@
     { "icon": "necromancer-emblem", "class": "necromancer", "kind": "emblem", "id": "necromancer", "name": "Necromancer emblem" },
     { "icon": "catching-fever", "class": "plaguedoctor", "kind": "passive", "id": "catching_fever", "name": "Catching Fever" },
     { "icon": "virulent-load", "class": "plaguedoctor", "kind": "passive", "id": "virulent_load", "name": "Virulent Load" },
-    { "icon": "plaguedoctor-emblem", "class": "plaguedoctor", "kind": "emblem", "id": "plaguedoctor", "name": "PlagueDoctor emblem" },
+    { "icon": "plaguedoctor-emblem", "class": "plaguedoctor", "kind": "emblem", "id": "plaguedoctor", "name": "Plague Doctor emblem" },
     { "icon": "restless-space", "class": "riftcaller", "kind": "passive", "id": "restless_space", "name": "Restless Space" },
     { "icon": "brimming", "class": "riftcaller", "kind": "passive", "id": "brimming_passive", "name": "Brimming" },
     { "icon": "riftcaller-emblem", "class": "riftcaller", "kind": "emblem", "id": "riftcaller", "name": "Riftcaller emblem" },

@@ -31,7 +31,7 @@ function DropLine({ drop, materials, label }: { drop: Drop; materials: number; l
     <div className={`rewards-drop rarity-${drop.rarity}${big ? " big" : ""}`}>
       {big && <span className="rewards-drop-burst" aria-hidden="true" />}
       <span className="rewards-drop-label">
-        {big ? `${drop.rarity === "legendary" ? "Legendary" : "Epic"} drop!` : label}
+        {big ? `${drop.rarity === "legendary" ? "Legendary" : "Epic"} drop` : label}
       </span>
       <strong className="rewards-drop-name">{dropText(drop)}</strong>
       {duplicateText(drop, materials) && (

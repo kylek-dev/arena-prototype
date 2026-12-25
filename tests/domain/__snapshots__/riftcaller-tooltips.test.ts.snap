@@ -11,7 +11,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Arcane",
       "Area: Up to 3 enemies within 4 m of the point",
     ],
-    "text": "Ground target, radius 4 m. Tear a rift open over a point within 30 m that rains arcane fire for 4 seconds: each second up to 3 enemies within 4 m of its centre take 1,200 Arcane damage. Enemies who see the ring can walk out.",
+    "text": "For 4 seconds, up to 3 enemies within 4 m of the point take 1,200 Arcane damage each second. Enemies see the ring.",
   },
   "Bent Haven": {
     "facts": [
@@ -22,17 +22,17 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Rift",
       "Area: Up to 3 units within 5 m of the point",
     ],
-    "text": "Ground target, radius 5 m. Bend a dome of space over a point within 30 m for 6 seconds: up to 3 allies inside take 20% less damage, and up to 3 enemies inside move 40% slower (Magic). Neither lasts once a unit leaves.",
+    "text": "For 6 seconds, up to 3 allies within 5 m of the point take 20% less damage and up to 3 enemies are slowed by 40% while inside.",
   },
   "Break Free": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 2 min",
       "Range: Self",
       "School: None",
     ],
-    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+    "text": "Breaks a stun, incapacitate or fear, but not a root, slow or silence. Usable while silenced.",
   },
   "Brimming": {
     "facts": [
@@ -43,7 +43,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Arcane",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "While you hold 80 Flux or more you crackle: Sundering Lance and Seam Collapse deal 15% more damage, and you take 300 Arcane damage each second, which never takes your last health point.",
+    "text": "At 80 Flux or more, Sundering Lance and Seam Collapse deal 15% more damage, and you take 300 Arcane damage each second. This damage cannot kill you.",
   },
   "Crossing Seam": {
     "facts": [
@@ -54,7 +54,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Rift",
       "Dispel: Magic",
     ],
-    "text": "Cross through one seam with an ally within 30 m: you swap places, and the ally takes 25% less damage for 4 seconds (Magic).",
+    "text": "Swaps places with an ally, who takes 25% less damage for 4 seconds.",
   },
   "Elsewhere": {
     "facts": [
@@ -66,7 +66,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Shunt an enemy within 30 m half out of the world: it is incapacitated for 4 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic).",
+    "text": "Incapacitates an enemy for 4 seconds; any direct hit breaks it, and so does damage over time worth 5% of maximum health.",
   },
   "Fold Shut": {
     "facts": [
@@ -76,29 +76,29 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Range: 30 m",
       "School: Arcane",
     ],
-    "text": "Snap space shut around an enemy below 30% health within 30 m for 5,000 Arcane damage. Seamrend and Brimming do not raise it. Its cost comes back if its target dies within 1 s.",
+    "text": "Deals 5,000 Arcane damage to an enemy below 30% health. Seamrend and Brimming do not increase it. Refunds its cost if the target dies within 1 s.",
   },
   "Frictionless": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 1 min",
       "Range: Self",
       "School: Rift",
       "Dispel: Magic",
     ],
-    "text": "Slip free of friction: frees you of roots and slows, then for 5 seconds you move 50% faster and are immune to roots and slows (Magic). Off the global cooldown.",
+    "text": "Removes roots and slows. For 5 seconds you are immune to them and move 50% faster.",
   },
   "Interstice": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 4 min",
       "Range: Self",
       "School: Rift",
       "Dispel: Magic (immunity), Cannot be dispelled (slow)",
     ],
-    "text": "Step into the gap between places for 4 seconds (Magic): immune to damage and crowd control, enemies cannot target you and damage over time on you waits. You cannot cast or attack and move 50% slower (undispellable). Press it again to end it. Off the global cooldown.",
+    "text": "For 4 seconds, you are immune to damage and crowd control, enemies cannot target you, and damage over time on you pauses. You cannot cast or attack, and move 50% slower. Press again to end it.",
   },
   "Misplace": {
     "facts": [
@@ -110,7 +110,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Root",
     ],
-    "text": "Throw an enemy within 30 m through space onto your newest Tear within 20 m of it, which closes, and root it there for 2 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 8%) (Magic). Needs such a Tear.",
+    "text": "Moves an enemy onto your newest Tear within 20 m of it and roots it there for 2 seconds; after the first 0.5 s, damage worth 15% of maximum health breaks it (8% from damage over time alone). Closes the Tear, and cannot be used without one.",
   },
   "Pare Away": {
     "facts": [
@@ -120,7 +120,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Range: 30 m",
       "School: Arcane",
     ],
-    "text": "Peel a layer of space off an enemy within 30 m: takes a Magic shield first; otherwise one random Magic buff. Costs 15 Flux.",
+    "text": "Removes a Magic shield from an enemy, or one random Magic buff if it has none.",
   },
   "Pocket Fold": {
     "facts": [
@@ -132,7 +132,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Stun",
     ],
-    "text": "Fold an enemy within 20 m into a pocket of space: a stun for 3 seconds. It can still take damage; damage does not break it (Magic).",
+    "text": "Stuns an enemy for 3 seconds.",
   },
   "Reknit": {
     "facts": [
@@ -143,7 +143,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Rift",
       "Dispel: Magic",
     ],
-    "text": "Stitch your torn seams shut: heals you for 2,520, then 420 each second for 4 seconds (1,680 more; Magic). Costs 40 Flux.",
+    "text": "Heals you for 2,520, then 420 each second for 4 seconds, 1,680 more in all.",
   },
   "Repulse Seam": {
     "facts": [
@@ -156,7 +156,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Displacement",
     ],
-    "text": "Space bursts out from you: up to 3 enemies within 6 m of you are knocked 6 m away and slowed by 50% for 3 seconds (Magic). Restless Space gives Flux for each enemy moved.",
+    "text": "Knocks back up to 3 enemies within 6 m of you by 6 m and slows them by 50% for 3 seconds. Builds Flux for each enemy moved.",
   },
   "Rift Bolt": {
     "facts": [
@@ -166,7 +166,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Range: 30 m",
       "School: Arcane",
     ],
-    "text": "Loose an ember bolt through a slit in the air at an enemy within 30 m for 2,100 Arcane damage. Builds 15 Flux.",
+    "text": "Deals 2,100 Arcane damage. Builds 15 Flux.",
   },
   "Score the Air": {
     "facts": [
@@ -176,7 +176,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Range: 30 m",
       "School: Rift",
     ],
-    "text": "Ground target. Scratch a Tear open at a point within 30 m. It hangs there for 15 seconds, seen by both teams; you hold 2 at a time (more during Seamrend), and another closes the oldest. Builds 10 Flux.",
+    "text": "Opens a Tear at a point for 15 seconds. Both teams see it. You can hold 2, or more during Seamrend; another closes the oldest. Builds 10 Flux.",
   },
   "Seam Collapse": {
     "facts": [
@@ -185,21 +185,21 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Cooldown: 15 s",
       "Range: Self",
       "School: Rift",
-      "Area: Up to 3 enemies within 5 m of your anchors",
+      "Area: Up to 3 enemies within 5 m of one of your Tears",
       "Diminishing returns: Displacement",
     ],
-    "text": "Every Tear you hold flares for 0.4 seconds, then collapses: up to 3 enemies within 5 m of one take 4,200 Arcane damage and are pulled up to 5 m to its centre. All your Tears close. Needs a Tear.",
+    "text": "After 0.4 seconds, all your Tears close. Up to 3 enemies within 5 m of one take 4,200 Arcane damage and are pulled up to 5 m to its center. Needs a Tear.",
   },
   "Seamrend": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 2 min",
       "Range: Self",
       "School: Rift",
       "Dispel: Magic",
     ],
-    "text": "Split yourself open along bright seams. For 12 seconds your Arcane damage is raised by 20% (not Fold Shut's), your Flux costs are 50% lower, you hold 3 Tears and Score the Air cools down in 4 seconds (Magic). Off the global cooldown.",
+    "text": "For 12 seconds, you deal 20% more Arcane damage (except with Fold Shut), Flux costs are 50% lower, you can hold 3 Tears, and Score the Air has a cooldown of 4 seconds.",
   },
   "Soundless Rift": {
     "facts": [
@@ -211,17 +211,17 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "Dispel: Magic",
       "Diminishing returns: Silence",
     ],
-    "text": "Open a rift that swallows the sound around an enemy within 30 m: it is silenced for 3 seconds (Magic).",
+    "text": "Silences an enemy for 3 seconds.",
   },
   "Stepthrough": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 20 s",
       "Range: Self",
       "School: Rift",
     ],
-    "text": "Step through your newest Tear within 30 m and out of it, which closes it; with none in reach, step 10 m forward. Usable while rooted, and frees you of roots. Off the global cooldown.",
+    "text": "Removes roots and moves you to your newest Tear within 30 m, closing it. With none in reach, moves you 10 m forward. Usable while rooted.",
   },
   "Stretched Mile": {
     "facts": [
@@ -232,7 +232,7 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Rift",
       "Dispel: Magic",
     ],
-    "text": "Stretch the space around an enemy within 30 m: its movement speed is lowered by 50% for 6 seconds (Magic).",
+    "text": "Slows an enemy by 50% for 6 seconds.",
   },
   "Sundering Lance": {
     "facts": [
@@ -243,28 +243,28 @@ exports[`the Riftcaller's tooltips > fill every ability of its kit and Brimming 
       "School: Arcane",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Drive a lance of folded space through an enemy within 30 m for 7,200 Arcane damage. It is Unravelled: it receives 25% less healing for 8 seconds (undispellable).",
+    "text": "Deals 7,200 Arcane damage and reduces healing received by 25% for 8 seconds.",
   },
   "Unthread": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 24 s",
       "Range: 30 m",
       "School: Rift",
     ],
-    "text": "Pull the thread out of an enemy's spell within 30 m: interrupts its cast and locks out that spell's school for 4 seconds. Off the global cooldown.",
+    "text": "Interrupts a cast and locks its school for 4 seconds.",
   },
   "Warp Mantle": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 75 s",
       "Range: Self",
       "School: Rift",
       "Dispel: Magic",
     ],
-    "text": "Bend space around you: you take 30% less damage for 8 seconds (Magic). Off the global cooldown.",
+    "text": "You take 30% less damage for 8 seconds.",
   },
 }
 `;

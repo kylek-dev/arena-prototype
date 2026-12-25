@@ -819,10 +819,10 @@ mod tests {
         let store = EconomyStore::connect(&database).await.unwrap();
         let catalogue = Catalogue {
             items: vec![super::super::Item {
-                id: "dye-only".into(),
-                kind: super::super::ItemKind::Dye,
+                id: "glow-only".into(),
+                kind: super::super::ItemKind::WeaponGlow,
                 rarity: Rarity::Common,
-                name: "Only Dye".into(),
+                name: "Only Glow".into(),
                 spell: None,
                 forge: None,
                 shop: false,
@@ -858,7 +858,7 @@ mod tests {
         );
         let (progress, owned) = store.inventory(9).await.unwrap();
         assert_eq!(owned.len(), 1);
-        assert_eq!(owned[0].item, "dye-only");
+        assert_eq!(owned[0].item, "glow-only");
         assert_eq!(progress.materials, 5 * (drops.len() as u64 - 1));
     }
 }

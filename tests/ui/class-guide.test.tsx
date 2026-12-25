@@ -75,7 +75,7 @@ describe("one class's guide", () => {
       // The class colour is its palette swatch, read by the name (no literal colours).
       expect(article.style.getPropertyValue("--class-colour")).toBe(`var(--pal-${row.colour})`);
       expect(screen.getByRole("heading", { level: 3 }).textContent).toBe(classLabel(row));
-      expect(article.textContent).toContain(row.summary);
+      expect(article.textContent).not.toContain(row.summary);
       const { guide } = row;
       if (guide.role)
         expect(screen.getByRole("region", { name: "Role" }).textContent).toContain(guide.role);
@@ -107,7 +107,7 @@ describe("one class's guide", () => {
         expect(article.textContent).toContain("In development");
         if (kitOf(row.id).length === 0)
           expect(screen.getByRole("region", { name: "Abilities" }).textContent).toContain(
-            "Its abilities arrive with its kit.",
+            "In development",
           );
       }
       unmount();
@@ -162,6 +162,7 @@ describe("one class's guide", () => {
       for (const [index, passive] of passives.entries()) {
         const item = items[index] as HTMLElement;
         expect(item.textContent).toContain(passive.name);
+        expect(item.querySelector(".class-guide-passive-text")?.textContent).toBe(passive.text);
         if (passive.icon)
           expect(item.querySelector(".spell-icon")?.getAttribute("src")).toBe(passive.icon.x1);
         else expect(item.querySelector(".spell-symbol")?.textContent).toBe(passive.symbol);

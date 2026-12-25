@@ -153,35 +153,34 @@ export function UnitMenu() {
   const loaded = !!list;
   const whisper = (): Pick<Item, "run" | "why"> => {
     if (!handle) return { why: "Only players can be whispered." };
-    if (!loggedIn) return { why: "Log in on the launcher page to whisper players." };
+    if (!loggedIn) return { why: "Log in from the launcher to whisper." };
     if (guest) return { why: "Guests cannot be whispered." };
-    if (!loaded) return { why: "Your friends list is loading." };
+    if (!loaded) return { why: "Loading" };
     if (blocked) return { why: "You have blocked this player." };
     if (!friend) return { why: "Only friends can be whispered." };
     if (friend.presence === "offline") return { why: "This friend is offline." };
     // The door does not deliver whispers to a player in a live match.
-    if (friend.presence === "in_match")
-      return { why: "Whispers do not reach players during a match. Use team chat." };
+    if (friend.presence === "in_match") return { why: "Not during a match. Use team chat." };
     return { run: () => requestChat(`/w ${handle} `) };
   };
   const invite = (): Pick<Item, "run" | "why"> => {
     if (!handle) return { why: "Only players can be invited." };
-    if (!loggedIn) return { why: "Log in on the launcher page to invite players." };
+    if (!loggedIn) return { why: "Log in from the launcher to invite players." };
     if (partyMember) return { why: "This player is already in your party." };
     if (guest) return { why: "Guests cannot be invited." };
-    if (!loaded) return { why: "Your friends list is loading." };
+    if (!loaded) return { why: "Loading" };
     if (blocked) return { why: "You have blocked this player." };
     if (!friend || !invitable(friend))
       return { why: "Only friends who are online can be invited." };
-    if (inviting) return { why: "An invitation is already waiting for an answer." };
-    if (!queue) return { why: "Invitations are not available at the moment." };
+    if (inviting) return { why: "An invite is already waiting." };
+    if (!queue) return { why: "Invites are not available now." };
     return { run: () => queue.invite(handle) };
   };
   const befriend = (): Pick<Item, "run" | "why"> => {
     if (!handle) return { why: "Only players can be added as friends." };
-    if (!loggedIn) return { why: "Log in on the launcher page to add friends." };
+    if (!loggedIn) return { why: "Log in from the launcher to add friends." };
     if (guest) return { why: "Guests cannot be added as friends." };
-    if (!loaded || !friends) return { why: "Your friends list is loading." };
+    if (!loaded || !friends) return { why: "Loading" };
     if (blocked) return { why: "You have blocked this player." };
     if (friend) return { why: "This player is already your friend." };
     if (pending) return { why: "A friend request is already pending." };
@@ -189,12 +188,11 @@ export function UnitMenu() {
   };
   const challenge = (): Pick<Item, "run" | "why"> => {
     if (!handle) return { why: "Only players can be challenged." };
-    if (!queue || !placed || !state?.hub) return { why: "Challenges are available in the hub." };
+    if (!queue || !placed || !state?.hub) return { why: "Challenges work only in the hub." };
     if (blocked) return { why: "You have blocked this player." };
-    if (searching) return { why: "You cannot challenge a player while searching for a match." };
+    if (searching) return { why: "Leave the queue before challenging a player." };
     if (inLobby) return { why: "Leave your custom lobby before challenging a player." };
-    if (challenging && same(challenging.to, handle))
-      return { why: "Your challenge to this player is waiting for an answer." };
+    if (challenging && same(challenging.to, handle)) return { why: "Your challenge is waiting." };
     return { run: () => queue.challenge(handle) };
   };
   // The unit's class guide (ADR 0124): what an enemy plays and how to beat
@@ -206,9 +204,8 @@ export function UnitMenu() {
       ? []
       : [
           { label: "Whisper", ...whisper() },
-          { label: "Invite to group", ...invite() },
+          { label: "Invite to party", ...invite() },
           { label: "Add friend", ...befriend() },
-          { label: "Inspect", why: "Inspecting players is not available yet." },
           { label: "Challenge to a 1v1", ...challenge() },
         ]),
     ...(guideClass ? [{ label: "Class guide", run: () => openClassGuide(guideClass) }] : []),
@@ -223,7 +220,7 @@ export function UnitMenu() {
     ...(queue && inParty && self
       ? [
           searching
-            ? { label: "Leave party", why: "You cannot leave the party while searching." }
+            ? { label: "Leave party", why: "Leave the queue first." }
             : { label: "Leave party", run: () => queue.leaveParty() },
         ]
       : []),

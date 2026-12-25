@@ -20,11 +20,11 @@ The user asked for interface sounds from ElevenLabs, at most 3,000 credits, with
 - **Hooked in centrally.** `ui-sound-controls.ts` listens to the page: any button, tab, checkbox, dropdown or slider sounds without code. The window kinds in `web/src/ui/` sound as they open and close. `ui-sound-events.ts` watches the stores. `data-ui-sound="…"` on an element names another sound, or `none`; `playUi("forge")` plays one from anywhere.
 - **The page plays them, not the engine.** They are part of the HUD, are needed on the launcher page, and changing them needs no engine build. They share the spells' AudioContext but not their limiter, so a fight never ducks them. Their bundle is separate (about 550 KB) and loads after the first click, never under a loading screen; no sound starts under one either.
 - **Numbers in data:** `assets/data/ui-sounds.json`. `scripts/audio/ui_sounds.py` makes the files and writes their lengths and gains. Files stay private as in ADR 0135; without them the interface is silent.
-- **Settings → Sound:** interface volume (100%) and Interface sounds (on), kept with the others on the device. Master volume, mute and mute in the background rule them too. Moving the slider plays a press at the new level.
+- **Settings → Sound:** interface volume (100%; 0 is off, since [ADR 0198](0198-interface-text.md) removed the separate checkbox), kept with the others on the device. Master volume, mute and mute in the background rule them too. Moving the slider plays a press at the new level.
 
 ## Consequences
 
-- A match found is heard while the tab is in the background, whatever "Mute while the tab is in the background" says (the user, 2026-12-24); every other sound keeps to it. Mute, the volumes and Interface sounds still silence it.
+- A match found is heard while the tab is in the background, whatever "Mute while the tab is in the background" says (the user, 2026-12-24); every other sound keeps to it. Mute and the volumes still silence it.
 - A window not built on `web/src/ui/` needs `useWindowSound()`, or its store named in `ui-sound-events.ts` (the custom lobby, the scoreboard and the close-up are).
 - During the first load the interface is silent.
 
