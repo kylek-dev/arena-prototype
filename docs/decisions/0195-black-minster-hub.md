@@ -30,6 +30,8 @@ The user: the hub "was a good building testing zone but does not need to be this
 - **Flat things on the floor are in layers** 2.5 mm apart, all under 5 mm: the client's ground markers start at 8 mm. The nave's floor stood 26 to 36 mm high, over the target marker; leaves and inlay reached 21 mm, over four of the other markers.
 - **A body stops at the stone it faces** (rules 76). The areas ended at straight lines up to 3.8 m before the forge's back wall, 1.7 m before the mirror's window, 1.5 m before the gate. The forge's bay and the mirror's niche are walked into, and the altar's steps can be stood on. Open edges stop at their balustrades.
 - **The camera takes the altarpiece for the wall it stands against.** It was no obstacle, so the eye passed into the gap behind it and looked at its back. The rule for any building: what is taller than a head and stands against a wall is one of its `solids`.
+- **No two faces of a building share a plane.** The builder parts them (`scripts/hub/flush_faces.py`): walls and dressed stone lay in one plane on the precinct's buttress heads, the towers' parapets, the gatehouse's ledge and elsewhere, and switched as the camera moved. A check looks through all models together.
+- **No hairs.** What flickered most on the forge's roof was no such pair: 5 cm laps of slate, lit from below by the forge, were under a pixel wide from the court and came and went. The hood is one face now, its slates the texture's; the flat roofs lie a hand below their curbs; the joints of the nave's floor and the way's kerb are filled.
 - **The clipped hedges are gone** (the user: "blocky rectangular"), with nothing in their place.
 
 ## Cost
