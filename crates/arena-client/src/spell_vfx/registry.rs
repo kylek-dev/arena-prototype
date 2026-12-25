@@ -67,6 +67,8 @@ pub(crate) struct File {
     /// Contaminated).
     #[serde(default)]
     pub procs: BTreeMap<String, String>,
+    /// How links show their side (ADR 0113).
+    pub links: Links,
     /// Looks drawn for what a cast costs (ADR 0108), for every class.
     #[serde(default)]
     pub costs: Costs,
@@ -91,6 +93,14 @@ pub(crate) struct File {
     /// Each emitter's index once resolved (not in the file).
     #[serde(skip)]
     pub emitter_index: BTreeMap<String, u16>,
+}
+
+/// How links show their side: `side_edge`, the opacity (0 to 1) of the faint
+/// edge in the side's colour on a bond with a look of its own.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Links {
+    pub side_edge: f32,
 }
 
 /// Looks drawn for what a cast costs: `health`, the burst on a caster as
@@ -626,6 +636,8 @@ static CURRENT: std::sync::RwLock<Option<&'static Registry>> = std::sync::RwLock
 #[derive(Clone, Debug)]
 pub(crate) struct Registry {
     pub limits: Limits,
+    /// The opacity of a bond's faint edge in its side's colour.
+    pub side_edge: f32,
     /// The file's body points, for a body of its own `stature`: a unit's
     /// own are these [`Body::scaled`] by its height over that.
     pub body: Body,
@@ -738,6 +750,22 @@ impl Registry {
         if !errors.is_empty() {
             return Err(errors);
         }
+        // The accent of a bond without a line is its side's colour, shown
+        // as faintly as `links` says.
+        for look in file.fx.values() {
+            if look.tether != fx_data::TetherStyle::Hidden {
+                continue;
+            }
+            for id in look.aura.iter().flat_map(|aura| &aura.emit) {
+                if let Some(emitter) = file.emitters.get_mut(id)
+                    && emitter.color == ["accent"]
+                {
+                    for alpha in &mut emitter.alpha {
+                        *alpha *= file.links.side_edge;
+                    }
+                }
+            }
+        }
         let (emitters, emitter_index) = match &file.fx_assets {
             Some(assets) => fx_data::resolve_emitters(&file.emitters, assets),
             None => (Vec::new(), BTreeMap::new()),
@@ -817,6 +845,7 @@ impl Registry {
             .map(|id| look_of(&file, id, false, (&none.core, &none.glow)));
         Ok(Self {
             limits: file.limits,
+            side_edge: file.links.side_edge,
             body: file.body.points(),
             heights: file.body.heights.clone(),
             emitters,
@@ -1056,6 +1085,7 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         ));
     }
     let body = &file.body;
+    range(errors, "links.side_edge", file.links.side_edge, 0.0, 1.0);
     range(errors, "body.stature", body.stature, 1.0, 3.0);
     if !body.heights.contains_key(HUMAN) {
         errors.push(format!(

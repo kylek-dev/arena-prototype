@@ -215,6 +215,9 @@ fn the_bloodbinders_signature_looks_have_the_parts_its_kit_file_describes() {
     // Vessels bursts from within, with no flight.
     assert!(fx("vein_hook").projectile.unwrap().returns);
     assert!(fx("bursting_vessels").projectile.is_none());
+    // Curdle, the interrupt, was the kit's fastest flight; its lash now
+    // lands with the cast, with no flight at all: nothing is faster.
+    assert!(fx("curdle").projectile.is_none() && fx("curdle").impact.is_some());
     // Every lasting control shows for as long as it holds, and breaks up
     // as it ends: the stun, the swoon, the disorient, the slow, the root.
     for id in [
@@ -633,4 +636,119 @@ fn the_bloodbinders_round_two_looks_keep_what_the_user_asked_for() {
         let flight = look.projectile.expect("it flies");
         assert_eq!(flight.from, registry::Launch::Palm, "{spell}");
     }
+}
+
+/// `actor` bearing `spells`, each cast by the unit beside it, in order.
+fn bearing(practice: &mut Practice, actor: usize, spells: &[(&str, u8, usize)]) {
+    let auras: Vec<Aura> = spells
+        .iter()
+        .map(|&(key, effect, caster)| Aura {
+            spell: spell(key),
+            effect,
+            caster,
+            remaining_ticks: 20,
+            // A shield holds something; nothing else here does.
+            amount: u32::from(key == "clotting_ward"),
+        })
+        .collect();
+    let mut fighters = practice.arena.fighters().to_vec();
+    fighters[actor].auras = arena_sim::auras::Auras::from_list(&auras).unwrap();
+    let layout = practice.arena.layout().clone();
+    practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+}
+
+/// The effect of `key` that lays its aura.
+fn aura_of(key: &str) -> u8 {
+    (0..8)
+        .find(|&effect| arena_sim::auras::aura_spec(spell(key), effect).is_some())
+        .unwrap()
+}
+
+/// Whether an emitter named `name` is drawn this frame.
+fn draws(practice: &Practice, name: &str) -> bool {
+    let index = super::riftcaller::emitter(name);
+    practice.vfx.fx.drawn_emitters().any(|e| e == index)
+}
+
+/// A link has a place on its bearer before ordinary auras, whatever came
+/// first, and after what holds it; its edge is in its side's colour.
+#[test]
+fn a_link_is_shown_on_a_unit_crowded_with_other_auras() {
+    let on = |key: &'static str, caster: usize| (key, aura_of(key), caster);
+    let crowd = [
+        on("ichor_carapace", 1),
+        on("coagulant_skin", 1),
+        on("clotting_ward", 1),
+        on("thinned_blood", 0),
+    ];
+    let bond = on("communion_of_blood", 1);
+    let limit = registry().limits.auras_per_unit;
+    assert!(crowd.len() > limit, "more than are ever drawn");
+    let mut practice = bloodbinders();
+    let auras: Vec<_> = crowd.iter().copied().chain([bond]).collect();
+    bearing(&mut practice, 1, &auras);
+    frame(&mut practice, 0.016, 0.1);
+    assert!(draws(&practice, "cob-ring"));
+    // The enemy's own bond: a faint edge in the enemy's colour.
+    let edge = practice
+        .vfx
+        .fx
+        .tints(super::riftcaller::emitter("cob-edge"));
+    assert_eq!(edge.len(), 1);
+    assert_eq!(edge[0][2], crate::bond_tether::edge_color(true));
+    assert!(!practice.vfx.edges.crowded_out(1, spell(bond.0)));
+    assert!(practice.vfx.edges.crowded_out(1, spell("thinned_blood")));
+    // What holds it still comes first.
+    let held = [
+        on("heartseize", 0),
+        on("bloodless_swoon", 0),
+        on("vertigo_bloom", 0),
+    ];
+    assert_eq!(held.len(), limit);
+    let auras: Vec<_> = [bond].into_iter().chain(held).collect();
+    bearing(&mut practice, 1, &auras);
+    frame(&mut practice, 0.016, 0.2);
+    assert!(!draws(&practice, "cob-ring"));
+    assert!(
+        practice.vfx.edges.crowded_out(1, spell(bond.0)),
+        "then the plain line stands in (`bond_tether`)"
+    );
+}
+
+/// Six Bloodbinders wrapped in every lasting mark of the kit leave a third
+/// of the frame's shapes for the flights, zones and blows that follow.
+#[test]
+fn a_crowd_of_lasting_marks_leaves_room_for_what_strikes() {
+    let seated = Arena::seated(arena_map::colosseum().layout, &[BLOODBINDER; 6]).unwrap();
+    let mut practice = Practice::new(&arena_map::colosseum(), 3);
+    practice.arena = seated;
+    for actor in 0..6 {
+        let marks = ["clotting_ward", "arterial_surge", "leaden_veins"];
+        let auras: Vec<_> = marks.map(|key| (key, aura_of(key), actor)).to_vec();
+        bearing(&mut practice, actor, &auras);
+    }
+    let mut units = Drawn(
+        (0..6)
+            .map(|n| Some(GlobalTransform::from_xyz(n as f32 * 2.0, 0.0, 0.0)))
+            .collect(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    );
+    let mut out = Geometry::default();
+    let limits = registry().limits;
+    build(
+        &mut practice,
+        registry(),
+        &mut units,
+        view(),
+        (0.016, 0.1),
+        &mut out,
+    );
+    let (_, shapes) = practice.vfx.fx.draws();
+    assert_eq!(
+        shapes,
+        limits.fx_meshes * 2 / 3,
+        "full, but for the room kept"
+    );
 }

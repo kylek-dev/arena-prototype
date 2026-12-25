@@ -2135,10 +2135,24 @@ fn fx_aura(
     look: &Look,
     unit: Option<(usize, &GlobalTransform, f32)>,
     at: Vec3,
+    clock: (f32, f32),
+    salt: u32,
+) -> bool {
+    let colors = look.fx.as_ref().map(|moments| moments.colors);
+    fx_aura_in(fx, registry, (look, colors), unit, at, clock, salt)
+}
+
+/// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own.
+fn fx_aura_in(
+    fx: &mut Fx,
+    registry: &Registry,
+    (look, colors): (&Look, Option<[Vec3; 3]>),
+    unit: Option<(usize, &GlobalTransform, f32)>,
+    at: Vec3,
     (dt, now): (f32, f32),
     salt: u32,
 ) -> bool {
-    let Some(moments) = &look.fx else {
+    let (Some(moments), Some(colors)) = (&look.fx, colors) else {
         return false;
     };
     let seed = aura_seed(look, salt);
@@ -2148,10 +2162,10 @@ fn fx_aura(
             unit,
             transform,
             At::Feet,
-            moments.colors,
+            colors,
             seed,
         ),
-        None => Ctx::at(at, moments.colors, seed),
+        None => Ctx::at(at, colors, seed),
     };
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
     true
@@ -2419,7 +2433,8 @@ fn build_rest(
 
     // Auras: motes circling each shown, standing unit, a few spells each.
     // What holds a unit (a stun, a fear, a root) is drawn before all else
-    // on it: a target worn down by other marks must still show it.
+    // on it: a target worn down by other marks must still show it. Then a
+    // link (ADR 0113), which may have no other sign (`bond_tether`).
     // Real auras come first for every unit; a summon's own mark (the
     // registry's `units` `body`, the Ghoul's eyes) takes a slot only from
     // what is left, its unit's and the frame's.
@@ -2448,8 +2463,13 @@ fn build_rest(
             let effect = aura.spec().map(|spec| spec.effect);
             matches!(effect, Some(arena_sim::auras::AuraEffect::Control(_)))
         };
-        let others = fighter.auras.iter().filter(|aura| !held(aura));
-        for aura in fighter.auras.iter().filter(held).chain(others) {
+        let linked = |aura: &&arena_sim::auras::Aura| arena_sim::links::link_of(aura).is_some();
+        let links = fighter.auras.iter().filter(linked);
+        let others = fighter
+            .auras
+            .iter()
+            .filter(|aura| !held(aura) && !linked(aura));
+        for aura in fighter.auras.iter().filter(held).chain(links).chain(others) {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
                 break;
             }
@@ -2462,10 +2482,21 @@ fn build_rest(
                 continue;
             };
             seen[slot] = Some((spell, by_proc));
-            if !fx_aura(
+            // A link with no line between its ends shows whose it is on
+            // them: its look's `accent` is its side's colour there.
+            let mut colors = look.fx.as_ref().map(|moments| moments.colors);
+            if let Some(colors) = &mut colors
+                && look.tether == fx_data::TetherStyle::Hidden
+                && linked(&aura)
+            {
+                let hostile = practice.arena.team(aura.caster) != practice.arena.team(0);
+                colors[2] = crate::bond_tether::edge_color(hostile);
+            }
+            fx.spare(!held(&aura) && !linked(&aura));
+            if !fx_aura_in(
                 fx,
                 registry,
-                look,
+                (look, colors),
                 Some((actor, unit, drawn.stature(actor))),
                 unit.translation(),
                 (dt, now),
@@ -2484,6 +2515,7 @@ fn build_rest(
             slot += 1;
             auras += 1;
         }
+        fx.spare(false);
         practice.vfx.edges.bear(actor, seen);
         if fighter.unit.is_some() {
             marked.push((actor, slot));

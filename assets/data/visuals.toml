@@ -79,9 +79,12 @@
 #   tether      the line between a link's bearer and its caster (ADR
 #               0113): "line" (the default: the thin teal or ember
 #               placeholder), "hidden" (none: the look's aura shows the
-#               link) or "blood": a dark, wet strand of blood, sagging and
-#               wavering, with slow crimson pulses running from the caster
-#               to the bearer (bond_tether.rs). Where two links bind the
+#               link, `accent` being its side's colour there, as
+#               faint as `links.side_edge`; the line
+#               stands in where other auras crowd that off) or "blood": a
+#               dark, wet strand of blood, faintly edged in its side's
+#               colour, sagging and wavering, with slow crimson pulses
+#               running from the caster to the bearer (bond_tether.rs). Where two links bind the
 #               same pair, blood wins over a line, a line over none.
 #
 # Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
@@ -145,6 +148,12 @@ fx_meshes = 96
 # `ribbon-fire` and `ribbon-energy` tile along U; `glass` tiles both ways
 # (red and green are its slope about 0.5). Streaks, the bolt's head and the
 # scrap of flame point along +U.
+# How strongly a bond's own look shows whose it is, 0 to 1: the opacity of
+# the faint edge in the side's colour behind Kinbond's cord and round
+# Communion of Blood's ring (docs/decisions/0113-links-and-bonds.md).
+[links]
+side_edge = 0.35
+
 [fx_assets]
 texture = "vfx/effects.png"
 layer_size = 512
@@ -4938,9 +4947,8 @@ quarantine_shroud = "contaminated"
 # the feet), from the Sunwarden's ember by having no gold or orange
 # (ember-4, -5) at all, and from the Riftcaller's fire by having no sky.
 # Nothing is brown.
-# Its links read to both sides: the bond tether (bond_tether.rs, ADR
-# 0113) stays the side's colour (teal for the viewer's team, ember for the
-# other); each time a link moves health (Kinbond's share of a blow, a
+# Its links read to both sides: each shows its side's colour (teal for the
+# viewer's team, ember for the other; bond_tether.rs, ADR 0113); each time a link moves health (Kinbond's share of a blow, a
 # bond's overheal, Communion of Blood's split and echo, Exchanged Hearts'
 # swap) a thin crimson pulse runs along it (the link ability's `trail`,
 # spell_vfx::on_transferred): a share of a blow from the struck unit to
@@ -15833,9 +15841,10 @@ size = [0.18, 0.12]
 # into the Bloodbinder's chest and closes into a knot with one white beat;
 # torn threads lash from its hand to each ally and draw blood into their
 # chests; for the 8 s every bound body has torn threads of blood wound round
-# its chest and waist, a bone glint running along them, dripping slowly:
-# bound, not wounded. Health moved along the link runs as a torn pulse of
-# blood; at the end the threads fall as drops.
+# its chest and waist, dripping slowly, the ring at the waist faintly edged
+# in its side's colour (`accent`, as `tether` is hidden): bound, not wounded.
+# Health moved along the link runs as a torn pulse of blood; at the end the
+# threads fall as drops.
 [fx.communion-of-blood]
 role = "defensive"
 tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
@@ -15843,7 +15852,7 @@ clip = "cast"
 tether = "hidden"
 cast = { flash = ["cb-draw", "cb-draw-glint", "cb-knot", "cb-knot-back", "cb-heart", "cb-bind"], flash_ms = 400 }
 impact = { emit = ["cb-thread", "cb-thread-glint", "cb-in", "cb-land"], duration_ms = 900 }
-aura = { emit = ["cb-loop-chest", "cb-loop-chest-b", "cb-loop-waist", "cob-glow-chest", "cob-glow-waist", "cb-glint-chest", "cob-ring", "cob-ring-glow", "cob-swirl", "cob-sparks", "cb-drip"] }
+aura = { emit = ["cb-loop-chest", "cb-loop-chest-b", "cb-loop-waist", "cob-glow-chest", "cob-glow-waist", "cb-glint-chest", "cob-edge", "cob-ring", "cob-ring-glow", "cob-swirl", "cob-sparks", "cb-drip"] }
 aura_end = { emit = ["cb-fall", "cb-fall-high"], duration_ms = 800 }
 trail = { emit = ["cb-pulse-rope", "cb-pulse-glint"], duration_ms = 450, height = 1.15 }
 
@@ -16154,6 +16163,23 @@ brightness = [2.2]
 dissolve = [0.35]
 tail_dissolve = 0.9
 cover = 0.4
+
+# The side's edge: a faint soft ring just outside the ring of blood, drawn
+# before it; `links.side_edge` times its alpha.
+[emitters.cob-edge]
+kind = "sprite"
+sprite = "ring"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.74, 0.0]
+align = "ground"
+life = [1.0, 1.0]
+size = [1.44, 1.64, 1.47, 1.44]
+spin = [0.9, 0.9]
+color = ["accent"]
+hot = "accent"
+brightness = [1.0]
+alpha = [1.0]
 
 [emitters.cob-ring]
 kind = "sprite"
@@ -18503,8 +18529,8 @@ alpha = [0.75, 0.0]
 # Kinbond: the lasting bond to an ally. A bone-white needle point glints at
 # the fingertip and flies to the ally on an arc, stitching a torn crimson
 # thread behind it; a small knot of blood cinches tight at each end with a
-# white frame, the stitched thread frays away, and only the rules' own side-
-# coloured tether is left. Each time the bond moves health, a torn crimson
+# white frame, the stitched thread frays away, and only the cord of blood
+# rimmed in the side's colour (`tether`) is left. Each time the bond moves health, a torn crimson
 # pulse runs along it to the unit that gains, a bead landing there.
 [fx.kinbond]
 role = "utility"

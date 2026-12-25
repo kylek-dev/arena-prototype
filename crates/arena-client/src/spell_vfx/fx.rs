@@ -455,6 +455,8 @@ pub(crate) struct Fx {
     sprites: Vec<Draw>,
     meshes: Vec<Draw>,
     caps: (usize, usize),
+    /// What runs now leaves room for the rest ([`Fx::spare`]).
+    sparing: bool,
     wakes: wake::Wakes,
     /// The brightest lights asked for this frame, at most [`LIGHTS`].
     lights: Vec<Glow>,
@@ -476,6 +478,7 @@ impl Fx {
             sprites: Vec::with_capacity(sprites),
             meshes: Vec::with_capacity(meshes),
             caps: (sprites, meshes),
+            sparing: false,
             wakes: wake::Wakes::default(),
             lights: Vec::with_capacity(LIGHTS),
             bends: !crate::graphics::webgl2(),
@@ -517,6 +520,18 @@ impl Fx {
             .chain(&self.meshes)
             .filter(|draw| draw.emitter == index)
             .map(|draw| (draw.at, draw.forward, draw.path))
+            .collect()
+    }
+
+    /// The colours (core, glow, accent) of emitter `index`'s sprites and
+    /// meshes queued this frame.
+    #[cfg(test)]
+    pub(crate) fn tints(&self, index: u16) -> Vec<[Vec3; 3]> {
+        self.sprites
+            .iter()
+            .chain(&self.meshes)
+            .filter(|draw| draw.emitter == index)
+            .map(|draw| draw.colors)
             .collect()
     }
 
@@ -615,6 +630,14 @@ impl Fx {
     pub(crate) fn forget(&mut self, unit: usize) {
         self.particles
             .retain(|p| usize::from(p.unit) != unit && usize::from(p.target) != unit);
+    }
+
+    /// Whether what runs from now on leaves a third of the frame's sprites
+    /// and meshes for what follows. Ordinary auras do: they are queued
+    /// first and stand for seconds, and a crowd of them must not take the
+    /// controls, zones, flights and impacts off the screen.
+    pub(super) fn spare(&mut self, sparing: bool) {
+        self.sparing = sparing;
     }
 
     /// Runs `list`'s emitters for a moment at `ctx` between its ages `t0`
@@ -909,6 +932,7 @@ impl Fx {
             Kind::Mesh | Kind::Ribbon => (&mut self.meshes, self.caps.1),
             _ => (&mut self.sprites, self.caps.0),
         };
+        let cap = if self.sparing { cap * 2 / 3 } else { cap };
         if list.len() < cap {
             list.push(draw);
         }

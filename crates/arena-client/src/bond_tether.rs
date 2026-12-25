@@ -3,18 +3,20 @@
 //! player's team and ember for the other (as the relay thread and the
 //! ground decals), every link's placeholder. A link spell's look may ask
 //! otherwise (`tether` in its `[fx.*]`, visuals.toml): `hidden` draws
-//! nothing (its own aura shows the bond), `blood` a strand of blood: dark,
-//! wet and crimson-cored, sagging and wavering, uneven in width, with slow
-//! pulses running from the caster to the bearer and drops gathering under
-//! it and falling. The strand keeps no side colour (the units' markers say
-//! whose it is). Presentation only, read from the server's state. A tether
+//! nothing, since its own aura shows the bond, faintly edged in the side's
+//! colour (and the plain line when other auras crowd that look off either end, so
+//! a bond is never invisible), `blood` a strand of blood: dark, wet and
+//! crimson-cored, sagging and wavering, uneven in width, with slow pulses
+//! running from the caster to the bearer and drops gathering under it and
+//! falling, and a faint edge of the side's colour behind it.
+//! Presentation only, read from the server's state. A tether
 //! needs both ends shown: the server never sends a link cast by a unit
 //! hidden from this player, and a hidden bearer carries no auras, so a
 //! tether never tells where a hidden unit is.
 //!
 //! A strand is a camera-facing ribbon rebuilt every frame into its own
-//! mesh, five vertices across (a feathered dark edge, a crimson core),
-//! unlit and alpha blended with vertex colours: the same on WebGPU and
+//! mesh, five vertices across (a crimson core in a dark body, a feathered
+//! rim) over the six of its edge, unlit and alpha blended with vertex colours: the same on WebGPU and
 //! WebGL2, a few hundred vertices a link.
 use arena_sim::arena::Arena;
 use bevy::{
@@ -46,6 +48,19 @@ const HEIGHT: f32 = 1.1;
 const BLOOD_WIDTH: f32 = 0.1;
 const NECK: f32 = 0.28;
 const SWELL: f32 = 0.75;
+/// The edge in the side's colour, a soft band behind the strand: how far it
+/// reaches past the strand's own feather (m), at least so much a metre from
+/// the eye (about a pixel, or it breaks into dashes from afar), and its
+/// opacity next to the blood at a `side_edge` of 1 (visuals.toml).
+const RIM: f32 = 0.008;
+const RIM_FAR: f32 = 0.0011;
+const RIM_ALPHA: f32 = 0.9;
+/// How far an edge's colour is drawn towards its own grey.
+const RIM_GREY: f32 = 0.4;
+/// Vertices across a strand, and across the edge behind it.
+const LANES: usize = 5;
+const RIM_LANES: usize = 6;
+const ACROSS: usize = RIM_LANES + LANES;
 /// The length of a segment, and the most segments a strand has.
 const SEGMENT: f32 = 0.16;
 const MAX_SEGMENTS: usize = 160;
@@ -121,6 +136,53 @@ pub(crate) fn tethers(arena: &Arena, shows: impl Fn(usize) -> bool) -> Vec<Tethe
     out
 }
 
+/// The colour a link shows its side in: the plain line, and (as
+/// [`edge_color`]) the faint edge of a bond with a look of its own.
+const fn side(hostile: bool) -> palette::Swatch {
+    if hostile {
+        palette::EMBER_4
+    } else {
+        palette::TEAL_4
+    }
+}
+
+/// The colour of a bond's faint edge in its own look: [`side`], linear and
+/// less saturated.
+pub(crate) fn edge_color(hostile: bool) -> Vec3 {
+    let color = linear(side(hostile));
+    let grey = color.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+    color.lerp(Vec3::splat(grey), RIM_GREY)
+}
+
+/// The tethers to draw: [`tethers`], but none for a bond its own look shows
+/// at both ends that bear it, and the plain line for one it does not.
+fn drawn(practice: &Practice) -> Vec<Tether> {
+    let fighters = practice.arena.fighters();
+    let unseen = |tether: &Tether| {
+        fighters[tether.bearer]
+            .auras
+            .iter()
+            .filter(|aura| {
+                aura.caster == tether.caster && arena_sim::links::link_of(aura).is_some()
+            })
+            .any(|aura| {
+                [tether.bearer, tether.caster]
+                    .into_iter()
+                    .any(|end| practice.vfx.edges.crowded_out(end, aura.spell))
+            })
+    };
+    tethers(&practice.arena, |unit| practice.shows(unit))
+        .into_iter()
+        .filter_map(|tether| match tether.style {
+            TetherStyle::Hidden => unseen(&tether).then_some(Tether {
+                style: TetherStyle::Line,
+                ..tether
+            }),
+            _ => Some(tether),
+        })
+        .collect()
+}
+
 /// The line's mesh and its [ally, hostile] materials, and the strands'
 /// material.
 #[derive(Resource)]
@@ -152,7 +214,7 @@ pub(crate) fn spawn(
             ..default()
         })
     };
-    let looks = [look(palette::TEAL_4), look(palette::EMBER_4)];
+    let looks = [false, true].map(|hostile| look(side(hostile)));
     TetherAssets {
         line: meshes.add(Cuboid::new(1.0, 1.0, 1.0)),
         looks,
@@ -191,10 +253,7 @@ pub(crate) fn place(
         return;
     };
     let arena = &practice.arena;
-    let drawn: Vec<Tether> = tethers(arena, |unit| practice.shows(unit))
-        .into_iter()
-        .filter(|tether| tether.style != TetherStyle::Hidden)
-        .collect();
+    let drawn = drawn(&practice);
     let at = |unit: usize| {
         world(arena.fighters()[unit].position) + Vec3::Y * HEIGHT * statures.factor(unit)
     };
@@ -221,7 +280,9 @@ pub(crate) fn place(
                     let seed = (tether.caster as u32) << 8 | tether.bearer as u32;
                     // Written about the middle, so the strand sorts among
                     // other blended effects by where it is.
-                    Strand::take(&mut strand).blood(to, from, middle, eye, clock, seed);
+                    let rim = edge_color(tether.hostile)
+                        .extend(RIM_ALPHA * Registry::embedded().side_edge);
+                    Strand::take(&mut strand).blood((to, from), middle, eye, (clock, seed), rim);
                 }
                 *transform = Transform::from_translation(middle);
                 (part.strand.clone(), assets.blood.clone())
@@ -252,12 +313,11 @@ pub(crate) fn place(
             RenderAssetUsages::default(),
         );
         Strand::take(&mut sample).blood(
-            Vec3::ZERO,
-            Vec3::new(4.0, 0.0, 0.0),
+            (Vec3::ZERO, Vec3::new(4.0, 0.0, 0.0)),
             Vec3::ZERO,
             Vec3::new(0.0, 4.0, 8.0),
-            0.0,
-            0,
+            (0.0, 0),
+            Vec4::ONE,
         );
         commands.spawn((
             Name::new("Link tether"),
@@ -325,9 +385,10 @@ impl<'a> Strand<'a> {
     }
 
     /// A strand of blood from `from` (the caster) to `to` (the bearer) at
-    /// `clock` seconds, seen from `eye`, its vertices about `origin`.
-    fn blood(mut self, from: Vec3, to: Vec3, origin: Vec3, eye: Vec3, clock: f32, seed: u32) {
-        self.lay(from, to, origin, eye, clock, seed);
+    /// `clock` seconds, seen from `eye`, its vertices about `origin`,
+    /// edged in `rim` (its colour and its opacity next to the blood).
+    fn blood(mut self, ends: (Vec3, Vec3), origin: Vec3, eye: Vec3, when: (f32, u32), rim: Vec4) {
+        self.lay(ends, origin, eye, when, rim);
         let count = self.positions.len();
         self.normals.resize(count, [0.0, 1.0, 0.0]);
         if let Some(mesh) = self.mesh.take() {
@@ -341,7 +402,14 @@ impl<'a> Strand<'a> {
         }
     }
 
-    fn lay(&mut self, from: Vec3, to: Vec3, origin: Vec3, eye: Vec3, clock: f32, seed: u32) {
+    fn lay(
+        &mut self,
+        (from, to): (Vec3, Vec3),
+        origin: Vec3,
+        eye: Vec3,
+        (clock, seed): (f32, u32),
+        rim: Vec4,
+    ) {
         let span = to - from;
         let length = span.length();
         if length < 0.01 {
@@ -390,25 +458,38 @@ impl<'a> Strand<'a> {
             let hot = core * (CORE_REST + (CORE_CREST - CORE_REST) * crest);
             // A ragged rim: the feather's reach wanders along each side
             // (smoothly, so it never stripes like a twisted cord).
-            let fray = |lane: u32| 0.8 + 0.5 * noise(s * 3.2 + clock * 0.3, seed ^ lane);
-            let lanes = [
-                (-fray(1), edge, 0.0),
-                (-0.5, edge.lerp(body, 0.3), 0.95),
+            let fray = |lane: u32| (0.8 + 0.5 * noise(s * 3.2 + clock * 0.3, seed ^ lane)) * half;
+            let (left, right) = (fray(1), fray(2));
+            // The side's edge lies behind the blood, never on it, and falls
+            // off softly past it.
+            let thin = RIM.max(RIM_FAR * eye.distance(centre));
+            let lanes: [(f32, Vec3, f32); ACROSS] = [
+                (-left - thin, rim.truncate(), 0.0),
+                (-left - 0.3 * thin, rim.truncate(), 0.4 * rim.w),
+                (-0.5 * half, rim.truncate(), rim.w),
+                (0.5 * half, rim.truncate(), rim.w),
+                (right + 0.3 * thin, rim.truncate(), 0.4 * rim.w),
+                (right + thin, rim.truncate(), 0.0),
+                (-left, edge, 0.0),
+                (-0.5 * half, edge.lerp(body, 0.3), 0.95),
                 (0.0, hot, 1.0),
-                (0.5, edge.lerp(body, 0.3), 0.95),
-                (fray(2), edge, 0.0),
+                (0.5 * half, edge.lerp(body, 0.3), 0.95),
+                (right, edge, 0.0),
             ];
             for (offset, color, alpha) in lanes {
                 self.positions
-                    .push((centre + side * offset * half - origin).to_array());
+                    .push((centre + side * offset - origin).to_array());
                 self.colors.push(color.extend(alpha).to_array());
             }
         }
-        for k in 0..segments as u32 {
-            let [a, b] = [base + 5 * k, base + 5 * (k + 1)];
-            for lane in 0..4 {
-                let [a, b] = [a + lane, b + lane];
-                self.indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+        // The edge's triangles come first, so the blood is drawn over it.
+        for lanes in [0..RIM_LANES as u32, RIM_LANES as u32..ACROSS as u32] {
+            for k in 0..segments as u32 {
+                let [a, b] = [k, k + 1].map(|k| base + ACROSS as u32 * k);
+                for lane in lanes.start..lanes.end - 1 {
+                    let [a, b] = [a + lane, b + lane];
+                    self.indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+                }
             }
         }
         // Drops gather under the strand and fall, each on its own cycle.
@@ -669,7 +750,8 @@ mod tests {
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
         );
-        Strand::take(&mut mesh).blood(from, to, Vec3::ZERO, eye, clock, 0x0102);
+        let rim = edge_color(false).extend(0.3);
+        Strand::take(&mut mesh).blood((from, to), Vec3::ZERO, eye, (clock, 0x0102), rim);
         mesh
     }
 
@@ -693,7 +775,7 @@ mod tests {
         let mesh = strand_at(from, to, eye, 3.0);
         let (positions, colors) = lanes(&mesh);
         let segments = ((8.0 / SEGMENT).ceil() as usize).clamp(8, MAX_SEGMENTS);
-        let ribbon = 5 * (segments + 1);
+        let ribbon = ACROSS * (segments + 1);
         assert!(positions.len() >= ribbon && positions.len() <= ribbon + 5 * MAX_DROPS);
         assert_eq!(positions.len(), colors.len());
         assert_eq!(
@@ -708,24 +790,39 @@ mod tests {
         assert!(positions.iter().all(|p| p.is_finite()));
         assert!(colors.iter().flatten().all(|c| c.is_finite() && *c >= 0.0));
         // Its ends are at the two units, and it hangs between them.
-        let core: Vec<Vec3> = (0..=segments).map(|k| positions[5 * k + 2]).collect();
+        let core: Vec<Vec3> = (0..=segments)
+            .map(|k| positions[ACROSS * k + RIM_LANES + 2])
+            .collect();
         assert!(core[0].distance(from) < 1e-3 && core[segments].distance(to) < 1e-3);
         let middle = core[segments / 2];
         assert!(middle.y < 1.1 - 0.5 * (SAG * 8.0), "{middle}");
         assert!(middle.y > 1.1 - 2.0 * MAX_SAG);
-        // A crimson core inside a dark edge, the rim feathered away.
+        // A crimson core inside a dark body, feathered away; the side's edge
+        // is drawn before it, so behind the blood, no stronger than asked,
+        // reaching little past it and fading out.
+        assert!((indices[0] as usize) < RIM_LANES);
         for k in 0..=segments {
-            let [edge, inner, heart] = [0, 1, 2].map(|lane| colors[5 * k + lane]);
-            assert_eq!(edge[3], 0.0);
+            let across = &colors[ACROSS * k..][..ACROSS];
+            let (rim, blood) = across.split_at(RIM_LANES);
+            let [edge, inner, heart] = [blood[0], blood[1], blood[2]];
+            assert_eq!((edge[3], blood[LANES - 1][3]), (0.0, 0.0));
             assert!(inner[3] > 0.9 && heart[3] == 1.0);
             assert!(
                 heart[0] > inner[0] && heart[0] > heart[1] * 3.0,
                 "red, not pink"
             );
+            for c in rim {
+                assert_eq!(Vec3::new(c[0], c[1], c[2]), edge_color(false));
+                assert!(c[3] <= 0.3);
+            }
+            assert_eq!((rim[0][3], rim[RIM_LANES - 1][3]), (0.0, 0.0));
+            let wide = positions[ACROSS * k].distance(positions[ACROSS * k + RIM_LANES]);
+            assert!(wide < 0.02, "thin: {wide}");
         }
         // Uneven: necks and swellings, never a clean even line.
         let widths: Vec<f32> = (0..=segments)
-            .map(|k| positions[5 * k + 1].distance(positions[5 * k + 3]))
+            .map(|k| ACROSS * k + RIM_LANES)
+            .map(|at| positions[at + 1].distance(positions[at + 3]))
             .collect();
         let (thin, thick) = widths
             .iter()
@@ -806,7 +903,7 @@ mod tests {
             .get(&part.strand)
             .unwrap()
             .count_vertices();
-        assert!(vertices > 5 * 8, "{vertices}");
+        assert!(vertices > LANES * 8, "{vertices}");
         // A Communion alone draws nothing.
         let mut communion = bloodbinders(4);
         cast(&mut communion, 0, "communion_of_blood", 0);
@@ -827,5 +924,38 @@ mod tests {
         assert_eq!(*visibility, Visibility::Inherited);
         assert_eq!(*mesh, line);
         assert!((transform.scale.x - WIDTH).abs() < 1e-6);
+    }
+
+    /// A Communion whose look other auras keep off either end that bears it
+    /// falls back to the plain line in its side's colour.
+    #[test]
+    fn a_bond_whose_look_is_crowded_out_draws_the_plain_line() {
+        let mut arena = bloodbinders(4);
+        cast(&mut arena, 0, "communion_of_blood", 0);
+        cast(&mut arena, 1, "communion_of_blood", 1);
+        let mut practice = Practice { arena, ..default() };
+        let communion = SpellId::named("communion_of_blood");
+        // Just laid, not drawn yet: no line flashes up before its look.
+        assert!(drawn(&practice).is_empty());
+        let edges = |practice: &mut Practice, bare: Option<usize>| {
+            let fighters = practice.arena.fighters().to_vec();
+            practice.vfx.edges.show_for_tests(&fighters, |actor| {
+                (Some(actor) != bare).then_some(communion)
+            });
+        };
+        edges(&mut practice, None);
+        assert!(drawn(&practice).is_empty(), "its look shows it");
+        for (bare, hostile) in [(2, false), (3, true)] {
+            edges(&mut practice, Some(bare));
+            assert_eq!(
+                drawn(&practice),
+                vec![Tether {
+                    bearer: bare,
+                    caster: bare - 2,
+                    hostile,
+                    style: TetherStyle::Line,
+                }]
+            );
+        }
     }
 }
