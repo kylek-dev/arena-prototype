@@ -3,6 +3,7 @@ import type { SpellSnapshot, Snapshot } from "../../bridge/snapshot";
 import type { AbilityId } from "../../domain/action-bars/model";
 import { SPELLS, availability } from "../../domain/abilities/catalog";
 import {
+  castText,
   contextFor,
   type SpellFact,
   spellDescription,
@@ -44,7 +45,10 @@ function liveFacts(spell: SpellRow, spec: SpellSnapshot | undefined): SpellFact[
   if (!spec) return facts;
   return facts.map((fact) => {
     if (fact.label === "Cast" && !spell.channel && !spell.passive)
-      return { ...fact, value: spec.castTime > 0 ? `${spec.castTime} s` : "Instant" };
+      return {
+        ...fact,
+        value: castText(spell, spec.castTime > 0 ? `${spec.castTime} s` : "Instant"),
+      };
     if (!spec.modified) return fact;
     if (fact.label === "Cost" && spell.cost > 0 && spell.resource !== "None")
       return { ...fact, value: `${formatAmount(spec.cost)} ${resourceLabel(spell.resource)}` };

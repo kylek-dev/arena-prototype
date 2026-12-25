@@ -43,23 +43,21 @@ describe("the Riftcaller's tooltips", () => {
   });
 
   it("say only what Pare Away's purge does, and show no area for Score the Air", () => {
-    // Pare Away's tooltip names its purge in words ("a Magic shield first;
-    // otherwise one random Magic buff"): its data must still be that one.
+    // Pare Away's tooltip names its purge in words ("a Magic shield ...
+    // or one random Magic buff if it has none"): its data must still be that one.
     const pare = SPELLS.find((spell) => spell.id === "pare_away");
     expect(pare?.effects).toEqual([
       { type: "Purge", types: ["Magic"], priority: ["Shields", "Buffs"], max: 1 },
     ]);
-    // Score the Air only opens a Tear: no radius in its opener, no Area fact.
+    // Score the Air only opens a Tear: no Area fact.
     const score = SPELLS.find((spell) => spell.id === "score_the_air");
     expect(score && opensAnchorOnly(score)).toBe(true);
     if (!score) return;
-    expect(spellDescription(score, contextFor("riftcaller"))).toMatch(/^Ground target\. /);
     expect(spellFacts(score).map((fact) => fact.label)).not.toContain("Area");
-    // A ground spell with a real area keeps both.
+    // A ground spell with a real area has one.
     const ashfall = SPELLS.find((spell) => spell.id === "ashfall_breach");
     expect(ashfall && opensAnchorOnly(ashfall)).toBe(false);
     if (!ashfall) return;
-    expect(spellDescription(ashfall, contextFor("riftcaller"))).toMatch(/^Ground target, radius /);
     expect(spellFacts(ashfall).map((fact) => fact.label)).toContain("Area");
   });
 });

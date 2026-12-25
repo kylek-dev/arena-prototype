@@ -1124,6 +1124,13 @@ pub struct PassiveData {
     /// passive of a playable roster class, optional on the test classes'.
     #[serde(default)]
     pub icon_id: Option<String>,
+    /// What it does, in the words the page shows beside it (ADR 0121 as
+    /// amended; presentation only, the rules never read it). Plain text
+    /// without placeholders: a test holds its numbers to the data. Optional
+    /// for one that only bears a passive ability of its own name (Brimming):
+    /// the page shows that ability's tooltip.
+    #[serde(default)]
+    pub text: Option<String>,
     /// One to four modifiers; none only on a `kit_rule`.
     pub effects: Vec<PassiveEffectData>,
     /// A rule its kit's abilities carry, with no modifier of its own (the
@@ -7233,6 +7240,20 @@ fn validate_references(
             }
             if passive.name.trim().is_empty() {
                 errors.push(format!("{at}: `name` is empty"));
+            }
+            if let Some(text) = &passive.text {
+                if text.trim().is_empty() {
+                    errors.push(format!("{at}: `text` is empty"));
+                }
+                if text.len() > crate::tooltip::MAX_TOOLTIP_CHARS {
+                    errors.push(format!(
+                        "{at}: `text` is longer than {} bytes",
+                        crate::tooltip::MAX_TOOLTIP_CHARS
+                    ));
+                }
+                if text.contains(['{', '}']) {
+                    errors.push(format!("{at}: `text` has no placeholders to fill"));
+                }
             }
             // A kit rule (the Wildkeeper's Through the Hound: the `relay` of
             // four heals) lists none; every other passive one to four.

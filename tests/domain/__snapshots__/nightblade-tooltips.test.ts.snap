@@ -5,23 +5,23 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
   "Become the Dark": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 3 min",
       "Range: Self",
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Turn to living shadow for 4 seconds: immune to all damage and to new harmful effects, moving 30% faster. Attacking or using a hostile ability ends it; effects already on you keep running. Off the global cooldown.",
+    "text": "For 4 seconds, you are immune to damage and new harmful effects and move 30% faster. Effects already on you stay. Attacking or using a hostile ability ends it.",
   },
   "Break Free": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 2 min",
       "Range: Self",
       "School: None",
     ],
-    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+    "text": "Breaks a stun, incapacitate or fear, but not a root, slow or silence. Usable while silenced.",
   },
   "Crescent Toss": {
     "facts": [
@@ -32,29 +32,29 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Blade",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Throw a spinning blade that returns to your hand: 990 Physical damage and a 50% slow for 6 seconds. Builds 10 Dread, or 20 Dread during Moonless Hour.",
+    "text": "Deals 990 Physical damage and slows by 50% for 6 seconds. Builds 10 Dread, or 20 Dread during Moonless Hour.",
   },
   "Crossed Blades": {
     "facts": [
       "Cost: 15 Energy",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 15 s",
       "Range: Self",
       "School: Blade",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Fight with your blades crossed in guard for 6 seconds: damage taken lowered by 30%. Usable while attacking. Off the global cooldown.",
+    "text": "You take 30% less damage for 6 seconds.",
   },
   "Draw the Veil": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: None, 2 min in combat",
       "Range: Self",
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Enter the Veil: enemies beyond 2.5 m cannot see or target you, every enemy's aim at you drops, and you move 15% slower. Out of combat it lasts until broken; drawn in combat it lasts 6 seconds. However it ends, it then has a cooldown of 2 seconds. Dealing damage, a hostile ability, or damage taken once it has lasted 1 second, breaks it. Press it again in the Veil to leave it. Off the global cooldown.",
+    "text": "Enters the Veil: every enemy loses you as its target, and those beyond 2.5 m cannot see or target you. You move 15% slower. Lasts until broken, or 6 seconds in combat. Dealing damage or using a hostile ability breaks it, as does damage taken once it has lasted 1 second. Press again to leave. However it ends, it then has a cooldown of 2 seconds.",
   },
   "Dusk Verdict": {
     "facts": [
@@ -64,7 +64,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Range: 3 m",
       "School: Blade",
     ],
-    "text": "Only against a target below 30% health: a falling blow for 3,960 Physical damage, or 5,280 from behind it or from the Veil. Needs no Dread.",
+    "text": "Deals 3,960 Physical damage to a target below 30% health, or 5,280 from behind or from the Veil.",
   },
   "Feast of Fear": {
     "facts": [
@@ -74,7 +74,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Range: Self",
       "School: Umbral",
     ],
-    "text": "Drink the dread you have sown, spending all your Dread: heal yourself for 36 per Dread spent. Gives back 1 Energy per 4 Dread spent.",
+    "text": "Spends all your Dread to heal you: 36 per Dread spent. Gives back 1 Energy per 4 Dread spent.",
   },
   "Gloomscar": {
     "facts": [
@@ -85,7 +85,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Mark your target with a shadow scar for 12 seconds: the healing it receives is lowered by 30%. Twinfang Cut starts it over and Hollow Rend puts it on.",
+    "text": "Reduces healing received by 30% for 12 seconds. Twinfang Cut restarts it, and Hollow Rend applies it.",
   },
   "Hiltfall": {
     "facts": [
@@ -97,7 +97,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Stun",
     ],
-    "text": "Bring both hilts down on your target, spending all your Dread: a stun for 3 seconds, rising to 4 seconds at 70 Dread and 5 seconds at 100 Dread; damage does not break it. Stun diminishing returns apply. Gives back 1 Energy per 4 Dread spent.",
+    "text": "Spends all your Dread to stun for 3 seconds, rising to 4 seconds at 70 Dread and 5 seconds at 100 Dread. Gives back 1 Energy per 4 Dread spent.",
   },
   "Hollow Rend": {
     "facts": [
@@ -108,29 +108,29 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Dispel: Magic",
     ],
-    "text": "Tear a wound in your target that fills with shadow, spending all your Dread: Shadow damage over 12 seconds, 78 per Dread spent in all, dealt every 2 seconds. Puts your Gloomscar on it or starts it over. Gives back 1 Energy per 4 Dread spent.",
+    "text": "Spends all your Dread to deal Shadow damage over 12 seconds: 78 per Dread spent, dealt every 2 seconds. Also applies Gloomscar. Gives back 1 Energy per 4 Dread spent.",
   },
   "Moonless Hour": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 2 min",
       "Range: Self",
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Hide the moon for 15 seconds: damage dealt raised by 20%, Twinfang Cut and Crescent Toss build more Dread, and Energy regenerates 50% faster. A dark halo marks it. Off the global cooldown.",
+    "text": "For 15 seconds, you deal 20% more damage, Energy regenerates 50% faster, and Twinfang Cut and Crescent Toss build twice the Dread.",
   },
   "Moonrun": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 1 min",
       "Range: Self",
       "School: Blade",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Break your roots and slows and ignore new ones for 4 seconds, moving 60% faster. It keeps you Veiled. Off the global cooldown.",
+    "text": "Removes roots and slows. For 4 seconds you are immune to them and move 60% faster. Does not end the Veil.",
   },
   "Nightburst": {
     "facts": [
@@ -143,7 +143,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Fear",
     ],
-    "text": "A pulse of absolute dark around you: up to 3 enemies within 5 m of you each run in fear for 2 seconds; it breaks after 0.5 s once damage reaches 15% of their maximum health (damage over time alone: 5%). Builds 10 Dread for each enemy caught.",
+    "text": "Fears up to 3 enemies within 5 m of you for 2 seconds; after the first 0.5 s, damage worth 15% of maximum health breaks it (5% from damage over time alone). Builds 10 Dread for each enemy hit.",
   },
   "Pall of Night": {
     "facts": [
@@ -154,7 +154,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Area: Up to 3 allies within 6 m of the point",
     ],
-    "text": "Ground target, radius 6 m. A pall of night settles on the ground for 6 seconds: up to 3 allies within 6 m of the point take 25% less damage while inside. It does nothing to enemies.",
+    "text": "For 6 seconds, up to 3 allies within 6 m of the point take 25% less damage while inside.",
   },
   "Pinned Shadows": {
     "facts": [
@@ -166,7 +166,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Root",
     ],
-    "text": "A thrown blade stakes your target's shadow to the ground: a root for 3 seconds; damage does not break it.",
+    "text": "Roots an enemy for 3 seconds; damage does not break it.",
   },
   "Quiet Severance": {
     "facts": [
@@ -176,17 +176,17 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Range: 3 m",
       "School: Blade",
     ],
-    "text": "A single deep cut at your target, spending all your Dread: Physical damage of 66 per Dread spent. Gives back 1 Energy per 4 Dread spent.",
+    "text": "Spends all your Dread to deal Physical damage: 66 per Dread spent. Gives back 1 Energy per 4 Dread spent.",
   },
   "Severed Word": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 15 s",
       "Range: 3 m",
       "School: Blade",
     ],
-    "text": "A pommel jab to your target's throat: interrupts its cast and locks out that spell's school for 4 seconds. Off the global cooldown.",
+    "text": "Interrupts a cast and locks its school for 4 seconds.",
   },
   "Shade Pact": {
     "facts": [
@@ -197,17 +197,17 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Bind your shadow to an ally for 6 seconds: 30% of the damage it takes, after its own reductions, is moved to you. While it lasts, one Shadeslip to that ally is free of Shadeslip's cooldown: it neither waits for nor starts it.",
+    "text": "For 6 seconds, 30% of the damage an ally takes moves to you, after its own reductions. One Shadeslip to that ally neither waits for nor starts its cooldown.",
   },
   "Shadeslip": {
     "facts": [
       "Cost: 20 Energy",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 20 s",
       "Range: 25 m",
       "School: Umbral",
     ],
-    "text": "Enemy or friendly target, not yourself. Step through the dark and reappear 1.5 m behind an enemy or an ally within 25 m, facing it, on your feet even mid-jump. It keeps you Veiled. Off the global cooldown. Ignores its cooldown once at a target under your Shade Pact.",
+    "text": "Moves you behind an enemy or an ally, facing it. Does not end the Veil.",
   },
   "Shroud the Eyes": {
     "facts": [
@@ -219,7 +219,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Wrap your target's head in living shadow: an incapacitate for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health. It takes 1.5 seconds to cast, but is instant from the Veil and keeps you Veiled. It holds one target at a time.",
+    "text": "Incapacitates an enemy for 6 seconds; any direct hit breaks it, and so does damage over time worth 5% of maximum health. Instant from the Veil and does not end it. One target at a time.",
   },
   "Twilight Reel": {
     "facts": [
@@ -230,7 +230,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "School: Umbral",
       "Area: Up to 3 enemies within 3 m of the target",
     ],
-    "text": "Spin through your target's space, both blades trailing shadow, striking up to 3 enemies within 3 m of the target: 2,640 Shadow damage to your target and 1,320 to each other enemy. Builds 10 Dread for each enemy struck. It breaks incapacitates, your own Shroud the Eyes too.",
+    "text": "Hits up to 3 enemies within 3 m of the target: 2,640 Shadow damage to your target and 1,320 to each other enemy. Builds 10 Dread for each enemy hit. Breaks incapacitates, including your own Shroud the Eyes.",
   },
   "Twinfang Cut": {
     "facts": [
@@ -240,7 +240,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Range: 3 m",
       "School: Blade",
     ],
-    "text": "Two quick cuts at your target for 1,650 Physical damage in all, starting your Gloomscar on it over. Builds 20 Dread, or 40 Dread during Moonless Hour.",
+    "text": "Deals 1,650 Physical damage and restarts your Gloomscar on the target. Builds 20 Dread, or 40 Dread during Moonless Hour.",
   },
   "Umbral Double": {
     "facts": [
@@ -250,7 +250,7 @@ exports[`the Nightblade's tooltips > fill every ability of its kit from the data
       "Range: 3 m",
       "School: Umbral",
     ],
-    "text": "Summon a shade of yourself beside your target for 8 seconds; it cannot be targeted or harmed. While it stands, it repeats 40% of the damage of your Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance on that target as Shadow damage. It fades early once the target is more than 25 m from you.",
+    "text": "Summons a shade beside your target for 8 seconds. It repeats 40% of the damage of your Twinfang Cut, Crescent Toss, Twilight Reel and Quiet Severance on that target as Shadow damage. It cannot be targeted or harmed, and fades if the target is more than 25 m from you.",
   },
 }
 `;

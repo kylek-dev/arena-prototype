@@ -167,9 +167,9 @@
 .class-guide-passive {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: 10px;
-  padding: 6px 0;
+  padding: 10px 0;
   border-top: 1px solid var(--pal-obsidian-1);
 }
 .class-guide-passive:first-child {
@@ -179,6 +179,10 @@
 .class-guide-passive-name {
   color: var(--gray-12);
   font-weight: 700;
+}
+.class-guide-passive-text {
+  margin: 2px 0 0;
+  color: var(--gray-12);
 }
 .class-guide-ability .spell-tooltip {
   width: auto;
