@@ -967,7 +967,9 @@ def make_blade_cut() -> np.ndarray:
 def make_coal_ring() -> np.ndarray:
     # Coals raked round a body: lumps of every size crowded along two torn,
     # uneven arms that wind inward, stray ones between and outside, fire in
-    # the gaps and drawn out along the whirl. Never an even ring.
+    # the gaps and drawn out along the whirl. Never an even ring. Coarse and
+    # hot, over a bed of dark ash: from the game's camera it is some sixty
+    # pixels across, where small coals blur into brown.
     x, y = grid()
     r, way = np.hypot(x, y), np.arctan2(y, x)
     rng = np.random.default_rng(951)
@@ -986,7 +988,7 @@ def make_coal_ring() -> np.ndarray:
         thick = bed(radius, angle + 1.9 * np.log(radius))
         if rng.uniform() > thick**1.3 + 0.012:
             continue
-        size = 0.011 + 0.045 * rng.uniform() ** 2.6 * (0.35 + thick)
+        size = 0.017 + 0.088 * rng.uniform() ** 1.9 * (0.3 + thick)
         px, py = radius * np.cos(angle), radius * np.sin(angle)
         if any((px - a) ** 2 + (py - b) ** 2 < (0.86 * (size + c)) ** 2 for a, b, c in placed):
             continue
@@ -1003,8 +1005,8 @@ def make_coal_ring() -> np.ndarray:
         inside = np.min([o - (u * np.cos(c) + v * np.sin(c)) for c, o in zip(cuts, off)], axis=0)
         inside = np.minimum(inside, 1.15 - np.hypot(u, v))
         piece = smoothstep(0.0, 0.10, inside)
-        burning = rng.uniform() ** 1.5 * (0.25 + 1.1 * thick)
-        rim = np.exp(-((inside / 0.22) ** 2)) * (0.35 + 0.65 * burning) + burning * smoothstep(0.1, 0.6, inside) * 0.55
+        burning = rng.uniform() ** 0.9 * (0.3 + 1.1 * thick)
+        rim = np.exp(-((inside / 0.24) ** 2)) * (0.4 + 0.7 * burning) + burning**2 * smoothstep(0.1, 0.6, inside) * 0.5
         lumps[box] = np.maximum(lumps[box], piece)
         heat[box] = np.where(piece > 0.3, rim * piece, heat[box])
         depth[box] = np.maximum(depth[box], piece * (0.35 + 0.6 * burning))
@@ -1014,9 +1016,9 @@ def make_coal_ring() -> np.ndarray:
     curl = around * N + 34 * field(956, 90, 90, 1.7)
     fine = sample(field(952, 90, 13, 1.35), curl, torn * N * 0.95)
     wide = sample(field(953, 70, 46, 1.6), curl, torn * N * 0.95)
-    fire = smoothstep(0.35, 1.75, 0.62 * fine + 0.8 * wide + 1.5 * thick - 0.55) * smoothstep(0.1, 0.55, thick)
+    fire = smoothstep(0.1, 1.2, 0.5 * fine + 0.7 * wide + 1.7 * thick - 0.45) * smoothstep(0.08, 0.45, thick)
     glow = fire * (1 - lumps)
-    ash = np.clip(thick * 0.75 + 0.12 * wide * thick, 0, 1) * 0.55
+    ash = np.clip(thick * 1.5 + 0.3 * wide * thick, 0, 1) * 0.85
     heat = np.clip(np.maximum(heat, glow * (0.35 + 0.65 * thick)), 0, 1)
     alpha = np.clip(np.maximum(np.maximum(lumps, glow * 0.95), ash), 0, 1) * EDGE
     return layer(heat, ranks(depth * 0.7 + thick * 0.5 + 0.4 * glow, alpha), alpha)

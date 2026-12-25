@@ -1124,4 +1124,5 @@ Automated tests and native lab films only: no browser was run.
 - at the game's camera, standing and running: burning armour of slag at once, with the fighter and the fight still readable;
 - the hard start against the lower burn after it, for 8 s, and several burning at once;
 - the flare as a blow lands, and the end: dark from the feet, then the crust falls;
-- the hair, which keeps its own colour.
+- the hair, char like the body with a few strands still glowing, on every style and both bodies, the face clear of it;
+- the coals at the feet, against the team's ring round them.

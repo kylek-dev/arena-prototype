@@ -1747,7 +1747,7 @@ clip = "cast"
 cast = { flash = ["ss-snap", "ss-coals", "ss-burst", "ss-throw", "ss-spit", "ss-grit", "ss-pall", "ss-flare"], flash_ms = 2600, shake = 0.12 }
 aura = { emit = ["ss-bed", "ss-sparks", "ss-brands", "ss-soot", "ss-light"] }
 aura_end = { emit = ["ss-shed", "ss-shed-legs", "ss-steam", "ss-last"], duration_ms = 1200 }
-skin = { regions = ["body", "head"], pattern = "slag", color = "obsidian-6", deep = "obsidian-1", edge = "ember-4", hot = "gold-4", opacity = 1.0, scale = 9.0, gloss = 0.5, glow = 3.2, pulse = [0.35, 0.45], spread_ms = 550, fade_ms = 1150, from = "feet" }
+skin = { regions = ["body", "head", "hair"], pattern = "slag", color = "obsidian-6", deep = "obsidian-1", edge = "ember-4", hot = "gold-4", opacity = 1.0, scale = 9.0, gloss = 0.5, glow = 3.2, pulse = [0.35, 0.45], spread_ms = 550, fade_ms = 1150, from = "feet" }
 flames = { length = 0.74, width = 0.36, color = "ember-4", hot = "gold-4", brightness = 2.4, cover = 0.92, surge = 1.7, settle_ms = 1500 }
 
 # The floor cracks white under it for two frames.
@@ -1773,9 +1773,9 @@ sprite = "coal-ring"
 blend = "alpha"
 align = "ground"
 at = "feet"
-offset = [0.0, 0.04, 0.0]
+offset = [0.0, 0.06, 0.0]
 life = [2.6, 2.6]
-size = [0.7, 2.1, 2.25, 2.3]
+size = [0.6, 1.5, 1.55, 1.6]
 spin = [1.5, 1.5]
 color = ["obsidian-1"]
 hot = "gold-2"
@@ -1902,12 +1902,12 @@ alpha = [0.0, 0.42, 0.2, 0.0]
 
 [emitters.ss-flare]
 kind = "light"
-at = "chest"
-offset = [0.0, 1.35, 0.0]
+at = "feet"
+offset = [0.0, 0.5, 0.0]
 life = [1.6, 1.6]
-size = [6.5]
+size = [4.5]
 color = ["gold-2"]
-brightness = [0.45, 0.65, 0.4, 0.0]
+brightness = [0.035, 0.055, 0.04, 0.0]
 
 # While it lasts: a thin ring of them kept turning about the feet, dimmer
 # than the cast's.
@@ -1917,15 +1917,15 @@ sprite = "coal-ring"
 blend = "alpha"
 align = "ground"
 at = "feet"
-offset = [0.0, 0.04, 0.0]
+offset = [0.0, 0.06, 0.0]
 life = [4.9, 4.9]
-size = [1.5, 1.6]
+size = [1.4, 1.45]
 spin = [0.8, 0.8]
 color = ["obsidian-1"]
 hot = "gold-2"
-brightness = [10.0, 15.0, 8.0, 10.0]
-alpha = [0.75]
-dissolve = [0.3]
+brightness = [14.0, 16.0, 12.0, 14.0]
+alpha = [0.95]
+dissolve = [0.12]
 edge = 0.6
 
 [emitters.ss-sparks]
@@ -1998,11 +1998,11 @@ alpha = [0.0, 0.3, 0.13, 0.0]
 [emitters.ss-light]
 kind = "light"
 at = "feet"
-offset = [0.0, 2.5, 0.0]
+offset = [0.0, 0.5, 0.0]
 life = [1.7, 1.7]
 size = [5.2]
 color = ["gold-2"]
-brightness = [0.3, 0.42, 0.26, 0.3]
+brightness = [0.03, 0.045, 0.03, 0.035]
 
 # The dead crust falls, dull, some of it still warm underneath; the last
 # steam and sparks go up.

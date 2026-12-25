@@ -37,7 +37,7 @@ struct Skin {
     // How much it covers, its grain a metre, how far it stands off (m),
     // its pattern.
     shape: vec4<f32>,
-    // The heartbeat's depth and beats a second.
+    // The heartbeat's depth and beats a second; z: 1 on hair.
     moves: vec4<f32>,
     // Where it crawls out from (rest pose, m); w: the farthest it reaches.
     origin: vec4<f32>,
@@ -121,8 +121,13 @@ fn vertex(vertex_no_morph: Vertex) -> SkinOut {
     let seed = f32((tag >> 16u) & 255u);
     // Off the skin, and lifting further as it crumbles away.
     let lift = skin.shape.z + gone * 0.012;
-    let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0)).xyz
+    var world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0)).xyz
         + normalize(normal) * lift;
+    // Hair is loose sheets seen from both sides: off it towards the eye.
+    if skin.moves.z > 0.5 {
+        let bare = world - normalize(normal) * lift;
+        world = bare + normalize(view.world_position - bare) * lift;
+    }
     var out: SkinOut;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.world = world;
@@ -140,7 +145,11 @@ fn vertex(vertex_no_morph: Vertex) -> SkinOut {
     if abs(skin.shape.w - SLAG) < 0.5 {
         let p = vertex.position;
         let q = p * skin.shape.y + vec3<f32>(seed * 3.7, seed * 1.3, seed * 2.1);
-        let bend = noised(q * 0.8 + vec3(3.1)).yzw * 0.4;
+        // Hair has no plates to bend.
+        var bend = vec3<f32>(0.0);
+        if skin.moves.z < 0.5 {
+            bend = noised(q * 0.8 + vec3(3.1)).yzw * 0.4;
+        }
         let drift = fbm(p * 5.2 + vec3<f32>(seed, -globals.time * 0.55, globals.time * 0.12));
         out.slow = vec4<f32>(bend, drift);
         out.out_by = reach(p, seed);
@@ -436,9 +445,75 @@ fn slag(in: SkinOut, pixel: f32, out_by: f32) -> vec4<f32> {
     var glow = e * halo * heat * 0.5 + mix(e * 0.35, h * 1.5, smoothstep(0.35, 1.1, heat)) * core * (0.08 * (1.0 - cold) + heat)
         + e * hairs * 0.6 + e * coal * 0.45 + e * graze * 0.35 * (1.0 - cold);
     glow *= grown * left * mix(1.0, 0.55, face);
-    glow += (h * 2.2 * line + e * 0.45 * ahead) * step(0.001, come) * (1.0 - smoothstep(0.0, 0.1, gone));
-    let a = clamp(skin.color.w * grown * left * hides, 0.0, 1.0);
+    let still = step(0.001, come) * (1.0 - smoothstep(0.0, 0.1, gone));
+    glow += (h * 1.8 * line + e * 0.22 * ahead) * still;
+    // The skin just ahead of it is singed dark, not lit pale.
+    let a = clamp(max(skin.color.w * grown * left * hides, ahead * 0.7 * still), 0.0, 1.0);
     return vec4<f32>(rock * a + glow, a);
+}
+
+// Hair under slag: singed to dull black strands that the same front lights
+// and the same cooling puts out. A few of them, and the edges of its locks,
+// still smoulder; the rest only shows the fire behind it at its rim.
+//
+// The strands are drawn from numbers too: over the skull they run back from
+// the brow, like the meridians of a globe, and below it they hang.
+fn singed(in: SkinOut, pixel: f32) -> vec4<f32> {
+    let come = in.state.x;
+    let gone = in.state.y;
+    let p = in.rest;
+    let height = clamp(p.y / 1.85, 0.0, 1.0);
+    let from_skull = p - vec3<f32>(0.0, 1.7, -0.02);
+    let brow = vec3<f32>(0.0, 0.5, 0.866);
+    let along = dot(from_skull, brow);
+    let off = from_skull - brow * along;
+    let over = off / max(length(off), 1e-3) + brow * along * 0.45;
+    let down = vec3<f32>(p.x * 9.0, p.y * 0.4, p.z * 9.0);
+    let hangs = 1.0 - smoothstep(1.56, 1.66, p.y);
+    let seed = vec3<f32>(in.state.z * 1.7);
+    let lock = mix(noise(over * 7.0 + seed), noise(down * 7.0 + seed), hangs);
+    let fine_shows = shows(260.0, pixel);
+    var strand = 0.5;
+    if fine_shows > 0.0 {
+        strand = mix(0.5, mix(noise(over * 27.0 + seed), noise(down * 27.0 + seed), hangs), fine_shows);
+    }
+
+    let running = come * 2.5 - in.out_by;
+    let climbing = 1.0 - step(0.999, come);
+    let fresh = exp(-max(running, 0.0) / 0.2) * climbing;
+    let cold = smoothstep(-0.12, 0.06, gone * 2.3 - height - 0.12 + (in.slow.w - 0.5) * 0.3);
+    let fire = clamp(smoothstep(0.3, 0.7, in.slow.w) * 0.8 + 0.2 + fresh * 0.8 + in.blow.w * 0.35, 0.0, 1.35) * (1.0 - cold);
+
+    let eye = normalize(view.world_position - in.world);
+    var n = normalize(in.normal);
+    n = select(n, -n, dot(n, eye) < 0.0);
+    var sun = normalize(vec3<f32>(0.35, 0.85, 0.4));
+    if lights.n_directional_lights > 0u {
+        sun = normalize(lights.directional_lights[0].direction_to_light);
+    }
+    let lit = max(dot(n, sun), 0.0);
+    // Ash greys the raised strands.
+    let ash = smoothstep(0.55, 0.85, strand) * (0.35 + 0.4 * cold) * smoothstep(0.0, 0.8, n.y + 0.3);
+    let albedo = mix(mix(skin.deep.rgb, skin.color.rgb, strand), vec3<f32>(0.11, 0.1, 0.1), ash);
+    let char_lit = albedo * (0.35 + 0.65 * smoothstep(0.2, 0.6, strand)) * (0.3 + 0.12 * n.y + 0.85 * lit);
+
+    let e = skin.edge.rgb * skin.edge.w;
+    let h = skin.hot.rgb * skin.edge.w;
+    // The strands that still burn, and where one lock ends on the next.
+    let burning = smoothstep(0.6, 0.74, lock * 0.5 + strand * 0.5) * smoothstep(0.3, 0.8, fire);
+    let seam = exp(-pow((lock - 0.46) / 0.035, 2.0)) * smoothstep(0.35, 0.65, strand);
+    let graze = pow(saturate(1.0 - dot(n, eye)), 3.0) * (0.4 + 0.6 * strand);
+    var glow = mix(e * 0.6, h * 0.9, smoothstep(0.5, 1.2, fire)) * burning
+        + e * seam * fire * 0.4 + e * graze * fire * 0.45
+        + e * fresh * smoothstep(0.4, 0.7, strand) * 0.9;
+
+    let grown = smoothstep(-0.01, 0.015, running);
+    let left = 1.0 - step(0.42 + 0.3 * height + 0.24 * lock, gone);
+    glow *= grown * left;
+    let line = exp(-pow(running / 0.022, 2.0)) * climbing * step(0.001, come);
+    glow += h * 1.6 * line * (1.0 - smoothstep(0.0, 0.1, gone));
+    let a = clamp(skin.color.w * grown * left, 0.0, 1.0);
+    return vec4<f32>(char_lit * a + glow, a);
 }
 
 // How far out from where it began a point is (0 there, about 1 at the far
@@ -464,6 +539,9 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     let pixel = length(fwidth(p)) + 1e-5;
 
     if abs(pattern - SLAG) < 0.5 {
+        if skin.moves.z > 0.5 {
+            return singed(in, pixel);
+        }
         return slag(in, pixel, in.out_by);
     }
     let out_by = reach(p, seed);

@@ -1959,6 +1959,24 @@ pub(crate) const REGIONS: [(&str, &str); 13] = [
     ("trunks", "Trunks"),
 ];
 
+/// The region `hair` of a `skin`: whichever hair and beard the kit wears.
+/// Only [`SkinPattern::Slag`] has a look for it.
+pub(crate) const HAIR: u16 = 1 << REGIONS.len();
+/// What the kits' nodes and meshes of hair begin with ...
+const HAIR_NODES: [&str; 2] = ["Hair_", "Beard_"];
+/// ... and those among them that only shade the skin: painted on it with a
+/// see-through texture, so a skin would show their whole sheet.
+const HAIR_SHADING: [&str; 2] = ["_Scalp", "_Stubble"];
+
+/// Whether a kit's node or mesh is hair a `skin` may cover; `None` if it is
+/// no hair at all.
+pub(crate) fn hair_covered(name: &str) -> Option<bool> {
+    HAIR_NODES
+        .iter()
+        .any(|node| name.starts_with(node))
+        .then(|| !HAIR_SHADING.iter().any(|end| name.ends_with(end)))
+}
+
 /// Names that stand for several regions.
 const REGION_GROUPS: [(&str, &[&str]); 4] = [
     ("arms", &["shoulders", "upper_arms", "forearms", "hands"]),
@@ -1985,6 +2003,9 @@ const REGION_GROUPS: [(&str, &[&str]); 4] = [
 
 /// The regions `name` stands for, as bits by [`REGIONS`]' order.
 pub(crate) fn region_bits(name: &str) -> Option<u16> {
+    if name == "hair" {
+        return Some(HAIR);
+    }
     if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
         return Some(1 << i);
     }
@@ -2077,7 +2098,7 @@ impl SkinFrom {
 #[serde(deny_unknown_fields)]
 pub(crate) struct SkinFile {
     /// The body regions it lies on: [`REGIONS`]' names, or `arms`, `legs`,
-    /// `torso` and `body` (all but the head).
+    /// `torso` and `body` (all but the head); for `slag` also `hair`.
     pub regions: Vec<String>,
     #[serde(default)]
     pub pattern: SkinPattern,
@@ -2233,12 +2254,18 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
                 .iter()
                 .map(|(id, _)| *id)
                 .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
+                .chain(["hair"])
                 .collect();
             errors.push(format!(
                 "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
                 known.join(", ")
             ));
         }
+    }
+    if skin.pattern != SkinPattern::Slag && skin.regions.iter().any(|name| name == "hair") {
+        errors.push(format!(
+            "{PATH}: `{at}.regions` names `hair`, which only the `slag` pattern is drawn on"
+        ));
     }
     for (field, key) in [
         ("color", &skin.color),

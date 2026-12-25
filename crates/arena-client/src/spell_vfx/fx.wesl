@@ -137,10 +137,13 @@ fn billow(p: vec2<f32>) -> f32 {
 
 // A tongue of flame at `at` (-1 to 1 across it, 0 at its root to 1 at its
 // tip), all worked out from numbers: sheets of fire climb it, curl more
-// the higher they are, split along the flow and tear off at the tip. Dark
-// red where they thin out, the body's colour inside, hot only in the heart.
-// No texture and no derivative: it is read inside a branch.
-fn flame(at: vec2<f32>, seed: f32, clock: f32, size: vec2<f32>, body: vec4<f32>, hot: vec3<f32>, cover: f32) -> vec4<f32> {
+// the higher they are, split along the flow and tear off at the tip. Gaps
+// that climb faster than the fire bite holes and ragged edges in it and
+// leave soot, dark and thin. Dark red where the fire thins out, the body's
+// colour inside, hot only in the heart.
+// No texture and no derivative (it is read inside a branch): `span` is how
+// much of `at` a pixel covers, and fibres finer than that are left out.
+fn flame(at: vec2<f32>, seed: f32, clock: f32, size: vec2<f32>, body: vec4<f32>, hot: vec3<f32>, cover: f32, span: vec2<f32>) -> vec4<f32> {
     let h = clamp(at.y, 0.0, 1.0);
     let s = seed * 37.1;
     let across = at.x * size.y * 0.5;
@@ -150,26 +153,49 @@ fn flame(at: vec2<f32>, seed: f32, clock: f32, size: vec2<f32>, body: vec4<f32>,
     let curl = grain(slow) * 0.66 + grain(slow * 2.3 + vec2<f32>(3.7, 1.3)) * 0.34 - 0.5;
     let axis = at.x + curl * (0.5 + 2.1 * h);
     // However the rest falls out, nothing burns this far from its axis: a
-    // third of the strip, and its costliest noise.
+    // third of the strip, and its costliest noise. What bites it only takes.
     let wide = 0.16 + 0.5 * smoothstep(0.0, 0.3, h) - 0.46 * smoothstep(0.4, 1.0, h);
     let most = 0.62 + 0.12 - 0.62 * pow(h, 1.5) + 0.5 * (1.26 + 1.8 * h);
     if most - 0.62 * abs(axis) / wide < -0.3 || abs(at.x) >= 1.0 || h >= 1.0 {
         return vec4<f32>(0.0);
     }
     let sway = grain(slow + vec2<f32>(17.0, 9.0)) - 0.5;
-    let along = axis * size.y;
+    let pixel = max(span.x * size.y * 0.5, span.y * size.x);
+    let fibres_show = 1.0 - smoothstep(0.35, 0.8, pixel * 95.0);
+    // Small eddies fray what the broad curl leaves smooth.
+    var eddy = 0.0;
+    if fibres_show > 0.0 {
+        eddy = (grain(vec2<f32>(axis * size.y * 24.0 + s * 3.1, up * 15.0 - climb * 9.5)) - 0.5) * fibres_show;
+    }
+    let along = axis * size.y + eddy * (0.012 + 0.05 * h);
     let strands = billow(vec2<f32>(along * 13.0 + s, up * 4.6 - climb * 4.4 + sway * 1.8));
     let threads = grain(vec2<f32>(along * 34.0 + s * 1.7, up * 11.0 - climb * 8.0 + curl * 3.0));
     let fuel = (1.0 - abs(axis) / wide) * 0.62 + 0.12 - 0.62 * pow(h, 1.5)
         + (strands - 0.5) * (1.1 + 1.5 * h) + (threads - 0.5) * (0.16 + 0.3 * h);
+    let gaps = grain(vec2<f32>(along * 21.0 + s * 2.3 + sway * 2.0, up * 8.5 - climb * 7.2 + curl * 4.0));
+    let crumbs = grain(vec2<f32>(along * 58.0 + s * 0.7 + sway * 3.0, up * 26.0 - climb * 15.0));
+    // Fibres along the flow, between them the dark.
+    var fibres = 0.5;
+    if fibres_show > 0.0 {
+        let lie = along * 0.85 + across * 0.35;
+        let fine = grain(vec2<f32>(lie * 95.0 + s * 0.7, up * 9.0 - climb * 9.0)) * 0.6
+            + grain(vec2<f32>(lie * 170.0 + s, up * 17.0 - climb * 13.0)) * 0.4;
+        fibres = mix(0.5, fine, fibres_show);
+    }
+    // From afar, where they blur together, the fire keeps its body.
+    let torn = fuel + 0.06 + 0.14 * (1.0 - fibres_show) - smoothstep(0.44, 0.76, gaps) * (0.22 + h) - (crumbs - 0.42) * (0.25 + 0.7 * h)
+        - (0.62 - fibres) * (0.45 + 0.5 * h);
     let inside = smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.8, 1.0, h))
         * (1.0 - smoothstep(0.78, 1.0, abs(at.x))) * body.a;
-    let solid = smoothstep(-0.02, 0.1, fuel) * inside;
-    let air = smoothstep(-0.3, 0.05, fuel) * 0.1 * inside;
-    let heat = clamp(fuel * (1.1 - 0.75 * h) + (strands - 0.5) * 0.9 - 0.06, 0.0, 1.0);
-    let skin = body.rgb * vec3<f32>(0.2, 0.05, 0.08);
-    let colour = mix(mix(skin, body.rgb, smoothstep(0.08, 0.4, heat)), hot, smoothstep(0.36, 0.95, heat));
-    return vec4<f32>(colour * solid + body.rgb * air, solid * cover);
+    let solid = smoothstep(0.0, 0.07, torn) * inside;
+    let air = smoothstep(-0.3, 0.05, torn) * 0.06 * inside;
+    let soot = smoothstep(-0.12, 0.14, fuel) * inside * (0.8 - 0.35 * h);
+    let heat = clamp(torn * (1.0 - 0.6 * h) + (strands - 0.5) * 0.95 + (fibres - 0.5) * 0.95 + 0.05, 0.0, 1.0);
+    let skin = body.rgb * vec3<f32>(0.09, 0.03, 0.05);
+    let colour = mix(mix(skin, body.rgb, smoothstep(0.04, 0.42, heat)), hot, smoothstep(0.42, 0.98, heat));
+    // Soot is what the gaps left: next to black, and only where no fire is.
+    let dark = soot * (1.0 - solid);
+    return vec4<f32>(colour * solid + body.rgb * (air + dark * 0.006), solid * cover + dark);
 }
 
 @fragment
@@ -203,6 +229,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv + shift;
     let dx = dpdx(uv);
     let dy = dpdy(uv);
+    let span = fwidth(in.uv);
     var sprite: vec4<f32>;
     var lit = 1.0;
     if in.sheet.x == 0u || in.sheet.x == FLAME {
@@ -216,7 +243,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // After every read of a texture: Chrome refuses one behind a return that
     // not all pixels take.
     if in.sheet.x == FLAME {
-        return flame(in.uv, in.noise_uv.x, in.noise_uv.y, in.params.yz, in.body, in.hot.rgb, in.params.w);
+        return flame(in.uv, in.noise_uv.x, in.noise_uv.y, in.params.yz, in.body, in.hot.rgb, in.params.w, span);
     }
 
     // Erosion: the sprite's own erosion map (green) roughened by the
