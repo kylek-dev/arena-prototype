@@ -2152,6 +2152,7 @@ impl Arena {
         );
         self.slots[actor] = Slot::VACANT;
         self.fighters[actor] = vacant_fighter();
+        self.forget_cheats(actor);
         self.clear_place(actor, Position { x: 0, z: 0 }, events);
     }
 
@@ -2561,6 +2562,7 @@ impl Arena {
     fn seat_pet(&mut self, place: usize, at: Position, facing: u16) {
         let id = self.next_id;
         self.next_id = id.saturating_add(1);
+        self.forget_cheats(place);
         self.slots[place] = Slot {
             occupant: Occupant::Summon,
             id,

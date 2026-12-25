@@ -252,6 +252,45 @@ fn a_removed_unit_leaves_its_place_and_aims_end() {
     assert_eq!(arena.cheats(unit), Some(sandbox::Cheats::default()));
 }
 
+#[test]
+fn a_summon_in_a_removed_units_place_has_none_of_its_switches() {
+    let mut arena = zone(Class::TestMelee);
+    let unit = dummy(&mut arena, 0, 0);
+    let unhurt = sandbox::Cheats {
+        unhurt: true,
+        ..Default::default()
+    };
+    assert!(arena.set_cheats(unit, unhurt));
+    assert!(arena.remove_unit(unit).is_some());
+    let raise = SpellId::named("test_raise");
+    let raised = |arena: &mut Arena| {
+        arena.fighters[0].gcd_remaining = 0;
+        arena.fighters[0].cooldowns[raise.index()] = 0;
+        let cast = CastAction::Cast {
+            spell: raise,
+            target: None,
+        };
+        let mut events = arena.advance(&[ActorInput {
+            action: Some(cast),
+            ..Default::default()
+        }]);
+        for _ in 0..raise.spell().cast_ticks {
+            events.extend(arena.advance(&[]));
+        }
+        let summoned = events.iter().find_map(|event| match *event {
+            ArenaEvent::Summoned { unit, .. } => Some(unit),
+            _ => None,
+        });
+        summoned.unwrap_or_else(|| panic!("nothing raised: {events:?}"))
+    };
+    assert_eq!(raised(&mut arena), unit);
+    assert_eq!(arena.cheats(unit), Some(sandbox::Cheats::default()));
+    assert!(!arena.never_falls(unit));
+    arena.fighters[unit].health = 5;
+    idle(&mut arena, 1);
+    assert!(arena.fighters()[unit].health < arena.fighters()[unit].max_health());
+}
+
 /// Every area spell that strikes at once of the offered classes, cast for real among a
 /// ring of units: its damage lands on exactly the units the preview named.
 #[test]
