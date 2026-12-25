@@ -49,7 +49,7 @@ fn duel(team_size: usize) -> Arena {
     let mut arena = Arena::seated(fixture(), &classes).unwrap();
     arena.set_auto_attacks(false);
     // Exact health in every test (ADR 0191 has its own).
-    arena.health_percent = 0;
+    arena.health_permille = 0;
     arena.fighters[0] = Combatant::of_class(PLAGUEDOCTOR, AT, 0);
     for actor in 1..arena.fighters.len() {
         arena.fighters[actor].position = if actor % 2 == 1 {

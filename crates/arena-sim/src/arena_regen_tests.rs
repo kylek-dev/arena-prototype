@@ -60,7 +60,7 @@ fn every() -> u64 {
 }
 
 fn step_of(arena: &Arena, actor: usize) -> u32 {
-    rules().step(arena.fighters[actor].max_health(), rules().match_percent)
+    rules().step(arena.fighters[actor].max_health(), rules().match_permille)
 }
 
 /// How many of the ticks `from + 1..=to` are multiples of `every`.
@@ -102,7 +102,7 @@ fn health_comes_back_from_the_tick_combat_ends_until_the_next_blow() {
     let max = arena.fighters[0].max_health();
     assert_eq!(
         arena.fighters[0].health - before,
-        max * rules().match_percent / 100
+        max * rules().match_permille / 1_000
     );
     cast(&mut arena, 1, "pulse", 0);
     let hurt = arena.fighters[0].health;
@@ -132,9 +132,10 @@ fn practice_gives_health_back_at_the_world_rate() {
     let max = arena.fighters[0].max_health();
     assert_eq!(
         arena.fighters[0].health,
-        1 + rules().step(max, rules().world_percent)
+        1 + rules().step(max, rules().world_permille)
     );
-    assert!(rules().world_percent > rules().match_percent);
+    // A full bar takes minutes, here too (the user, 2026-12-25).
+    assert!((1..=5).contains(&rules().world_permille));
 }
 
 /// Healing taken changes it as it does a heal, and stealth stops it.

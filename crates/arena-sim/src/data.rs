@@ -240,18 +240,19 @@ pub struct ResourceRules {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HealthRegenRules {
-    /// Percent of maximum health a second in a match.
-    pub match_percent: u32,
+    /// Permille of maximum health a second in a match.
+    pub match_permille: u32,
     /// The same in hub worlds and local practice.
-    pub world_percent: u32,
+    pub world_permille: u32,
     /// Time between two steps, whole ticks and at most a second.
     pub every_ms: u32,
 }
 
 impl HealthRegenRules {
-    /// What one step restores of `max_health` at `percent` a second.
-    pub fn step(&self, max_health: u32, percent: u32) -> u32 {
-        let step = u64::from(max_health) * u64::from(percent) * u64::from(self.every_ms) / 100_000;
+    /// What one step restores of `max_health` at `permille` a second.
+    pub fn step(&self, max_health: u32, permille: u32) -> u32 {
+        let step =
+            u64::from(max_health) * u64::from(permille) * u64::from(self.every_ms) / 1_000_000;
         u32::try_from(step).unwrap_or(u32::MAX)
     }
 }
@@ -4120,8 +4121,8 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
     let health = &rules.health_regen;
     if *health != HealthRegenRules::default() {
         for (percent, field) in [
-            (health.match_percent, "health_regen.match_percent"),
-            (health.world_percent, "health_regen.world_percent"),
+            (health.match_permille, "health_regen.match_permille"),
+            (health.world_permille, "health_regen.world_permille"),
         ] {
             if percent > 100 {
                 errors.push(format!("{path}: `{field}` is {percent}, must be 0 to 100"));

@@ -111,7 +111,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
-            health_percent: super::health_percent(Rules::Hub),
+            health_permille: super::health_permille(Rules::Hub),
             sandbox: Some(Box::default()),
         };
         arena.seat_unit(Occupant::Player, class, home, facing)?;
