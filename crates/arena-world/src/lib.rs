@@ -139,6 +139,11 @@ enum Command {
         conn: ConnId,
         frame: InputFrame,
     },
+    /// The seat's client has the match's map loaded (ADR 0201).
+    Loaded {
+        seat: usize,
+        conn: ConnId,
+    },
     Detach {
         seat: usize,
         conn: ConnId,
@@ -236,7 +241,7 @@ pub enum CreateError {
 
 impl App {
     fn new(config: Config) -> Arc<Self> {
-        let map = arena_map::colosseum();
+        let map = ticket::MapId::default().built_in();
         Arc::new(Self {
             open: OpenPerAddress::new(config.connections_per_address),
             config,
@@ -248,8 +253,8 @@ impl App {
             next_conn: AtomicU64::new(1),
             draining: AtomicBool::new(false),
             shutdown: watch::Sender::new(false),
-            layout: map.layout,
-            map: fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()),
+            layout: map.map.layout.clone(),
+            map: map.hash,
         })
     }
     pub fn metrics(&self) -> &Metrics {
@@ -321,6 +326,20 @@ impl App {
         classes: &[Option<&str>],
         stats: &[StatPoints],
     ) -> Result<NewMatch, CreateError> {
+        self.issue_match_on(None, team_size, spectators, classes, stats)
+    }
+
+    /// [`Self::issue_match_with_builds`] on a built-in map, open to players
+    /// or not (ADR 0201): only for development and tests. `None` is the
+    /// queue's.
+    pub fn issue_match_on(
+        &self,
+        map: Option<ticket::MapId>,
+        team_size: usize,
+        spectators: usize,
+        classes: &[Option<&str>],
+        stats: &[StatPoints],
+    ) -> Result<NewMatch, CreateError> {
         if self.is_draining() {
             return Err(CreateError::Draining);
         }
@@ -336,9 +355,13 @@ impl App {
             .collect::<Result<Vec<_>, _>>()
             .map_err(CreateError::InvalidClass)?;
         let expires = unix_now() + self.config.ticket_ttl.as_secs();
-        ticket::issue_match_with_builds(
+        ticket::issue_match_with_settings(
             &self.config.key,
             team_size,
+            map.map(|map| ticket::MatchSettings {
+                map,
+                ..ticket::MatchSettings::default()
+            }),
             &classes,
             stats,
             spectators,
@@ -368,10 +391,8 @@ impl App {
         let team_size = usize::from(claims.team_size);
         let (layout, map_hash, round_ticks) = match claims.settings {
             Some(settings) => {
-                let (layout, map_hash) = match settings.map {
-                    ticket::MapId::Colosseum => (self.layout.clone(), self.map),
-                };
-                (layout, map_hash, settings.round_ticks())
+                let map = settings.map.built_in();
+                (map.map.layout.clone(), map.hash, settings.round_ticks())
             }
             None => (self.layout.clone(), self.map, self.config.round_ticks),
         };
@@ -538,6 +559,10 @@ fn apply_command(
         }
         Some(Command::Input { seat, conn, frame }) => {
             session.receive(seat, conn, frame);
+            return 0;
+        }
+        Some(Command::Loaded { seat, conn }) => {
+            session.loaded(seat, conn);
             return 0;
         }
         Some(Command::Detach { seat, conn }) => {
@@ -1007,6 +1032,9 @@ struct DevMatchQuery {
     /// Each seat's build as `cast_speed:crit:defense:ruin`, comma-separated
     /// in seat order (ADR 0168); an empty entry or a missing one is no points.
     stats: Option<String>,
+    /// A built-in map's id, including one not open to players yet (ADR
+    /// 0201); none is the queue's map.
+    map: Option<String>,
 }
 
 /// The builds a `/dev/match` `stats` list names; `None` for an unreadable
@@ -1044,8 +1072,15 @@ async fn dev_match(State(app): State<Arc<App>>, Query(query): Query<DevMatchQuer
         })
         .unwrap_or_default();
     let team_size = query.team_size.unwrap_or(1);
+    let map = match query.map.as_deref().filter(|id| !id.is_empty()) {
+        None => None,
+        Some(id) => match ticket::MapId::from_id(id) {
+            Some(map) => Some(map),
+            None => return (StatusCode::BAD_REQUEST, "unknown map").into_response(),
+        },
+    };
     let created = match dev_builds(query.stats.as_deref().unwrap_or_default()) {
-        Some(stats) => app.issue_match_with_builds(team_size, spectators, &classes, &stats),
+        Some(stats) => app.issue_match_on(map, team_size, spectators, &classes, &stats),
         None => Err(CreateError::InvalidStats),
     };
     match created {
@@ -1500,6 +1535,16 @@ async fn connection(socket: &mut WebSocket, app: Arc<App>) {
                             break;
                         }
                     }
+                    // The client has the match's map (ADR 0201): the match
+                    // may be waiting for it. Nobody waits in a hub world or
+                    // for a spectator.
+                    ClientMessage::Loaded => {
+                        let Link::Match(commands) = &link else { continue };
+                        let Some(seat) = claims.seat() else { continue };
+                        if commands.send(Command::Loaded { seat, conn }).await.is_err() {
+                            break;
+                        }
+                    }
                     // A class choice (ADR 0128) applies at once in a hub
                     // world; one it does not offer (kept for custom
                     // matches, a fixture, not playable yet; slice 4.1) is
@@ -1714,11 +1759,7 @@ fn unix_now() -> u64 {
 }
 
 /// 64-bit FNV-1a, used to identify the map a match runs on.
-pub fn fnv1a(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
-}
+pub use arena_map::fnv1a;
 
 #[cfg(test)]
 mod tests {

@@ -297,6 +297,17 @@ export type StartupState = {
    * its sweep has got, and whether it is done (true outside a hub world).
    * Absent from older clients. */
   hub?: { ready: boolean; loaded: number; total: number; warm?: number };
+  /** The arena map in front (ADR 0201): whether one is wanted, and stands
+   * loaded and warmed; its name, its files loaded of all and how far its
+   * sweep has got. Absent from older clients. */
+  map?: {
+    wanted: boolean;
+    ready: boolean;
+    name: string | null;
+    loaded: number;
+    total: number;
+    warm?: number;
+  };
   /** What loading sent to the GPU while a loading screen was up: the most
    * bytes of textures and meshes in one frame, all of them, and the most
    * render pipelines created in one frame (the user's audio crackled while
@@ -457,6 +468,13 @@ function validStartup(value: unknown): value is StartupState {
         typeof s.hub.ready === "boolean" &&
         isCount(s.hub.loaded, s.hub.total) &&
         isWarm(s.hub.warm))) &&
+    (s.map === undefined ||
+      (!!s.map &&
+        typeof s.map.wanted === "boolean" &&
+        typeof s.map.ready === "boolean" &&
+        (s.map.name === null || typeof s.map.name === "string") &&
+        isCount(s.map.loaded, s.map.total) &&
+        isWarm(s.map.warm))) &&
     (s.gpu === undefined || isGpuLoad(s.gpu))
   );
 }
@@ -743,6 +761,10 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.startup?.hub?.ready !== previous.startup?.hub?.ready ||
     next.startup?.hub?.loaded !== previous.startup?.hub?.loaded ||
     next.startup?.hub?.warm !== previous.startup?.hub?.warm ||
+    next.startup?.map?.wanted !== previous.startup?.map?.wanted ||
+    next.startup?.map?.ready !== previous.startup?.map?.ready ||
+    next.startup?.map?.loaded !== previous.startup?.map?.loaded ||
+    next.startup?.map?.warm !== previous.startup?.map?.warm ||
     next.startup?.phase !== previous.startup?.phase ||
     next.startup?.loaded !== previous.startup?.loaded ||
     next.startup?.warm !== previous.startup?.warm ||
@@ -1230,6 +1252,8 @@ declare global {
       readSheathed?: () => boolean;
       readLighting?: () => number[];
       readMap?: () => unknown[];
+      /** Whether the page shows an arena without a match (ADR 0201). */
+      wantsArena?: () => boolean;
       readAppearance?: () => unknown[];
       readPreview?: () => number[];
       /** What the admin panel asks of the engine (ADR 0194): a JSON list of

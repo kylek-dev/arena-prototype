@@ -313,6 +313,12 @@ impl MipQueue {
         self.waiting.is_empty()
     }
 
+    /// Forgets the textures of a map that has gone.
+    pub(crate) fn forget(&mut self, images: &std::collections::HashSet<AssetId<Image>>) {
+        self.waiting.retain(|(id, _)| !images.contains(id));
+        self.held.retain(|id, _| !images.contains(id));
+    }
+
     /// Gives a held image back to the render world.
     pub(crate) fn release(&mut self, image: &mut Image, id: AssetId<Image>) {
         release(image, &mut self.held, id);
@@ -497,15 +503,16 @@ struct Pending {
     normal: bool,
 }
 
-/// Arena textures waiting to be attached once loaded (and mipmapped).
-#[derive(Resource)]
+/// Arena textures waiting to be attached once loaded (and mipmapped);
+/// none without a map (`map_package`).
+#[derive(Resource, Default)]
 pub struct ArenaTextures {
     pending: Vec<Pending>,
 }
 
 impl ArenaTextures {
-    pub(crate) fn ready(&self) -> bool {
-        self.pending.iter().all(|p| p.done)
+    pub(crate) fn images(&self) -> impl Iterator<Item = AssetId<Image>> + '_ {
+        self.pending.iter().map(|p| p.image.id())
     }
     /// Whether `id` is a texture still to be attached, and a normal map.
     fn waiting(&self, id: AssetId<Image>) -> Option<bool> {

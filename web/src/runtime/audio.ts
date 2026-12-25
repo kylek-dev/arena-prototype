@@ -14,6 +14,7 @@ import {
   volumeGain,
   wantsSound,
 } from "../domain/audio";
+import { settled } from "../domain/loading";
 import { audio, soundStatus } from "../state/audio";
 import { engine, prematch } from "../state/session";
 
@@ -57,7 +58,7 @@ export async function reach(url: URL, init?: RequestInit) {
 /** Whether the player is in the game, with no loading screen up. */
 export function inPlay() {
   const startup = engine.get()?.startup;
-  return !prematch.get() && !!startup?.ready && startup.hub?.ready !== false;
+  return !prematch.get() && settled(startup);
 }
 
 /** The end of the chain: a limiter that acts only above `limitFrom`, then

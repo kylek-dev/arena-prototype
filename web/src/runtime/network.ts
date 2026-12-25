@@ -27,6 +27,7 @@ import {
   isTags,
   isCountdown,
   isFreeCastsSpent,
+  isLoading,
   isWelcome,
   parseJoinFragment,
   parseStatus,
@@ -215,7 +216,7 @@ export function createLink(deps: LinkDeps) {
       lastError = serverError(frame) ?? lastError;
       // Only the newest per-seat relay of each kind matters; replace any
       // queued older copy.
-      for (const relay of [isAppearances, isHandles, isTags, isCosmetics]) {
+      for (const relay of [isAppearances, isHandles, isTags, isCosmetics, isLoading]) {
         if (!relay(frame)) continue;
         const existing = queue.findIndex((queued) => relay(queued));
         if (existing >= 0) queue.splice(existing, 1);
@@ -231,6 +232,7 @@ export function createLink(deps: LinkDeps) {
             !isCosmetics(queued) &&
             !isCountdown(queued) &&
             !isFreeCastsSpent(queued) &&
+            !isLoading(queued) &&
             !isMemberRelay(queued),
         );
         // When every queued frame must be kept, none is dropped.

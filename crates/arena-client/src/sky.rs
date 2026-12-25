@@ -97,17 +97,23 @@ impl Look {
     }
 }
 
-#[derive(Resource)]
+/// The sky the camera shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Shown {
+    #[default]
+    None,
+    Day,
+    Dusk,
+}
+
+#[derive(Resource, Default)]
 pub(crate) struct Sky {
     day: Look,
-    /// Loaded once the arena is ready, with the hub's models.
+    /// Loaded as soon as no arena map is in front, and kept.
     dusk: Look,
 }
 
 impl Sky {
-    pub(crate) fn ready(&self) -> bool {
-        self.day.done
-    }
     /// Whether the hub's own sky is in place.
     pub(crate) fn dusk_ready(&self) -> bool {
         self.dusk.done
@@ -117,35 +123,46 @@ impl Sky {
     pub(crate) fn waiting(&self, id: AssetId<Image>) -> bool {
         self.day.waiting(id) || self.dusk.waiting(id)
     }
-    pub(crate) fn load(server: &AssetServer) -> Self {
-        Self {
-            day: Look::load(server, PATH),
-            dusk: Look::default(),
-        }
+    /// Whether the sky over what is in front is in place: the day with an
+    /// arena map (`map`), else the dusk.
+    pub(crate) fn ready_over(&self, map: bool) -> bool {
+        if map { self.day.done } else { self.dusk.done }
+    }
+    /// The day comes and goes with the arena map under it (`map_package`).
+    pub(crate) fn load_day(&mut self, server: &AssetServer) {
+        self.day = Look::load(server, PATH);
+    }
+    pub(crate) fn drop_day(&mut self) {
+        self.day = Look::default();
+    }
+    /// The day's textures: the painted sky and the light it casts.
+    pub(crate) fn day_images(&self) -> impl Iterator<Item = AssetId<Image>> + '_ {
+        let light = self.day.light.iter();
+        let light = light.flat_map(|(diffuse, specular)| [diffuse.id(), specular.id()]);
+        self.day.image.iter().map(Handle::id).chain(light)
     }
 }
 
 /// Prepares each sky as it loads and hangs the one that belongs to where the
-/// player is: the hub's dusk over the close, the arena's day elsewhere (and
-/// over the close until the dusk is in). The camera only gains `Skybox` once
+/// player is: the arena's day over an arena map, the hub's dusk elsewhere.
+/// With neither in place the camera shows none, so it never keeps the day of
+/// a map that has gone. The camera only gains `Skybox` once
 /// the view is a cube, so the renderer never binds the image with the wrong
 /// dimension.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn attach(
     mut commands: Commands,
     server: Res<AssetServer>,
-    startup: Res<crate::startup::State>,
+    package: Res<crate::map_package::Package>,
     hub: Option<Res<crate::hub::Hub>>,
     mut sky: ResMut<Sky>,
     mut images: ResMut<Assets<Image>>,
     mut held: ResMut<crate::textures::MipQueue>,
     cameras: Query<Entity, With<Camera3d>>,
-    mut shown_dusk: Local<bool>,
+    mut shown: Local<Shown>,
 ) {
-    if sky.dusk.image.is_none()
-        && hub.is_some()
-        && (startup.ready() || !crate::loading::Settings::get().hub_models_after_arena())
-    {
+    let over_map = package.wanted() && !hub.as_deref().is_some_and(crate::hub::Hub::active);
+    if sky.dusk.image.is_none() && hub.is_some() && !over_map {
         sky.dusk = Look::load(&server, DUSK_PATH);
     }
     // The lit ground's bounce: what walls and undersides see below the
@@ -155,17 +172,24 @@ pub(crate) fn attach(
     let flags = bounce(crate::palette::NIGHT_8, DUSK_BOUNCE);
     let mut changed = false;
     // Looked at untouched first, so a settled sky is not marked changed.
-    if !sky.day.done || (sky.dusk.image.is_some() && !sky.dusk.done) {
+    if (sky.day.image.is_some() && !sky.day.done) || (sky.dusk.image.is_some() && !sky.dusk.done) {
         let sky = &mut *sky;
         changed |= sky.day.settle(&server, &mut images, &mut held, sand);
         changed |= sky.dusk.settle(&server, &mut images, &mut held, flags);
     }
-    let dusk =
-        sky.dusk.done && !sky.dusk.failed && hub.as_deref().is_some_and(crate::hub::Hub::active);
-    if !changed && dusk == *shown_dusk {
+    let usable = |look: &Look| look.done && !look.failed;
+    let show = if over_map && usable(&sky.day) {
+        Shown::Day
+    } else if !over_map && usable(&sky.dusk) {
+        Shown::Dusk
+    } else {
+        Shown::None
+    };
+    if !changed && show == *shown {
         return;
     }
-    let (look, brightness, intensity) = if dusk {
+    *shown = show;
+    let (look, brightness, intensity) = if show == Shown::Dusk {
         let look = crate::hub::Look::get();
         (&sky.dusk, look.sky_brightness, look.sky_light)
     } else {
@@ -175,12 +199,12 @@ pub(crate) fn attach(
             crate::lighting::Settings::default().sky(),
         )
     };
-    if !look.done || look.failed {
-        return;
-    }
-    *shown_dusk = dusk;
     for camera in &cameras {
         let mut camera = commands.entity(camera);
+        if show == Shown::None {
+            camera.remove::<(Skybox, EnvironmentMapLight)>();
+            continue;
+        }
         camera.insert(Skybox {
             image: look.image.clone(),
             brightness,

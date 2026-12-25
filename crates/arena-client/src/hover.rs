@@ -25,17 +25,17 @@ pub(crate) fn box_hit(ray: Ray3d, min: Vec3, max: Vec3) -> Option<f32> {
 /// Conservative picking proxies for a map's hexagonal pillars, grown to
 /// cover the base, bands and crown.
 pub(super) fn pillar_blockers(map: &MapFile) -> Vec<Prism> {
-    let top = super::venue::pillar_top(&map.venue);
     map.layout
         .pillars
         .iter()
-        .map(|pillar| {
+        .enumerate()
+        .map(|(index, pillar)| {
             Prism::hexagon(
                 super::world(pillar.center),
                 pillar.half_x as f32 / 1000.0 + 0.4,
                 pillar.half_z as f32 / 1000.0 + 0.4,
                 0.0,
-                top,
+                super::venue::pillar_top(map, index),
             )
         })
         .collect()

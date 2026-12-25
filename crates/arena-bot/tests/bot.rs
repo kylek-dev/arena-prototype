@@ -18,6 +18,7 @@ async fn scenario(rtt_ms: u64, jitter_ms: u64) -> (arena_world::Running, Scenari
         matches: 2,
         team_size: 1,
         spectators_per_match: 0,
+        map: None,
         duration: Duration::from_millis(1500),
         link: Link::round_trip(
             Duration::from_millis(rtt_ms),
@@ -207,6 +208,7 @@ async fn bots_emit_structured_json_combat_telemetry_and_time_limit_draw_rate() {
         matches: 2,
         team_size: 1,
         spectators_per_match: 0,
+        map: None,
         duration: Duration::from_millis(2200),
         link: Link::round_trip(Duration::from_millis(20), Duration::ZERO),
         paced: true,
@@ -345,6 +347,7 @@ async fn bots_measure_spectator_bandwidth_and_privacy_with_zero_mismatches() {
         matches: 2,
         team_size: 2,
         spectators_per_match: 2,
+        map: None,
         duration: Duration::from_secs(3),
         link: Link::round_trip(Duration::from_millis(20), Duration::ZERO),
         paced: true,

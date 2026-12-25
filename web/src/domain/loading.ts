@@ -13,6 +13,7 @@ type Startup = {
   total?: number;
   warm?: number;
   hub?: { ready: boolean; loaded: number; total: number; warm?: number };
+  map?: { wanted: boolean; ready: boolean; loaded: number; total: number; warm?: number };
 };
 
 type Scene = { hub?: boolean; proving?: boolean; startup?: Startup } | null;
@@ -64,6 +65,29 @@ export function hubProgress(scene: Scene): Progress {
     value: MODELS + (1 - MODELS) * Math.min(1, town.warm ?? 0),
     label: "Preparing the town",
   };
+}
+
+/** The share of an arena map's bar its files fill; the sweep fills the rest. */
+const MAP_FILES = 0.7;
+
+/** Entering an arena map: its files load, then the camera sweeps. */
+export function mapProgress(scene: Scene): Progress {
+  const map = scene?.startup?.map;
+  if (!map?.wanted || map.total === 0) return { value: 0, label: "Joining" };
+  if (map.ready) return { value: 1, label: "Ready" };
+  if (map.loaded < map.total)
+    return { value: MAP_FILES * share(map.loaded, map.total), label: "Loading the arena" };
+  return {
+    value: MAP_FILES + (1 - MAP_FILES) * Math.min(1, map.warm ?? 0),
+    label: "Preparing the graphics",
+  };
+}
+
+/** Whether the engine is loaded and no loading screen of its own is up. */
+export function settled(startup: Startup | undefined): boolean {
+  return (
+    !!startup?.ready && startup.hub?.ready !== false && (!startup.map?.wanted || startup.map.ready)
+  );
 }
 
 /** A bar's value as a whole percentage, for its label. */

@@ -67,6 +67,7 @@ import {
   remoteHandles,
   remoteTags,
 } from "../state/network";
+import { arenaWanted } from "../domain/arena";
 import { parseCosmetics, withCosmetics } from "../domain/cosmetics";
 import { parseHandles, parseTags, withHandles, withTags } from "../domain/handles";
 import { clearPostMatchScoreboard, syncPostMatchScoreboard } from "../state/scoreboard";
@@ -184,6 +185,13 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readSheathed: sheathed.get,
     readLighting,
     readMap,
+    wantsArena: () =>
+      arenaWanted({
+        hub: queue.hub.get().status,
+        link: link.state.get(),
+        prematch: beforeMatch.get(),
+        customizing: customizerVisible.get(),
+      }),
     readAdmin,
     onAdmin,
     readAppearance,

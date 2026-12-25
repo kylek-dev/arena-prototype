@@ -179,6 +179,10 @@ Open **Escape → Admin panel → Map editor**. The movable window shows the are
   a pillar or prop; R / Shift+R turns a prop 15°; Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) undo and redo; Escape clears
   the selection, then closes.
 
+A map file may also have `walls` (the height of each side, in place of the
+Colosseum's stands), `water` (flat rectangles) and a `height` on a pillar. The
+editor keeps them as they are; they are changed in the file.
+
 Each committed edit goes live in the arena. The round continues unless a unit
 would end up inside a wall, in which case it restarts at the new spawns. The
 game validates every edit and lists the problems (room ceilings, hiding
@@ -731,3 +735,9 @@ The user approved the completed model right-click focus change, including shared
     - **Drops.** Win until something drops, or read `/preview`: only titles and infusions drop. Dyes and banners owned before are still in the bags.
     - **The custom lobby.** Host a 3v3 with two browsers: the lobby has the stone frame, header, wells and buttons of the other windows, with no flat grey, no colored edge on one side, and the teams told by the color of their names. As host move, make host and remove someone; the game stays playable behind it; Minimize and Escape as before; at 800×600 the middle scrolls while the header and Start match stay.
 146. **HUD updates (pending human review, [ADR 0204](decisions/0204-hud-updates.md), page only):** rebuild the client (`./scripts/build-web.sh`) and play a 3v3. Everything must look as before. Look closely at the sparks on the bars (they flicker in steps of 0.1 s), the shades over buffs and debuffs, nameplates while you walk and turn (they stand on whole pixels), and a hit's trail. Then try to make something stale: change target quickly, hold a slot's tooltip open while its cooldown runs, die, lose the connection and return, enter a second match, change class, edit a rite that is on the bar.
+147. **One map at a time, and the Drowned Cathedral in grey (pending human review, ADRs [0201](decisions/0201-one-map-at-a-time.md) and [0203](decisions/0203-drowned-cathedral-layout.md)):** rebuild the client and restart both servers (protocol 59). In both renderers:
+    - **Hub to match.** Queue a match from the hub: a loading page with the map's name, both teams with Loading or Ready, and one bar; then the arena, looking exactly as before. The round's preparation starts for everyone together. Play it, return to the hub: no wait beyond a moment. Do it again: the second visit loads faster, since its shaders are kept.
+    - **Memory.** With `?debug`, `arenaDebug.state.counts.resident.map.textures` is 0 in the hub and on the launcher page, and returns to 0 after every match.
+    - **Practice** (Play, Practice): the same loading page without teams, then the arena as before. The map editor works as before.
+    - **A slow player.** With DevTools' network throttled to Slow 4G on one of two pages, the other waits, sees who is still loading, and the match starts after 45 s at the latest.
+    - **The cathedral.** With `scripts/dev-door.sh` running: `scripts/dev-match.sh 1 127.0.0.1:8080 http://localhost:8000/ drowned-cathedral` prints two links. Eight tall columns in two rows, a low bell in the middle that the camera sees over and spells do not pass, flat water down the nave, a low west wall, a high east wall, and start rooms in the long walls that do not face each other. Judge the sizes and how hard it is on long casts. The camera never leaves the floor over the low wall.

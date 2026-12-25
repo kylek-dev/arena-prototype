@@ -388,7 +388,7 @@ fn drive(
     time: Res<Time>,
     mut windows: Query<&mut Window>,
 ) {
-    if !startup.ready() {
+    if startup.watching() {
         return;
     }
     if lab.clock < 0.0 || lab.clock >= lab.current().period {
