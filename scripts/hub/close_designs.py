@@ -290,6 +290,10 @@ def close_ground():
         flagged(b, -path, z0, path, z1, POOLS, in_rose, material)
     for z0, z1 in ((-23.4, ROSE[1] - ROSE_R + 0.6), (ROSE[1] + ROSE_R - 0.6, 37.8)):
         for s in (-1, 1):
+            # Mortar under the kerb: the earth far below its joints would
+            # show as black dashes that come and go.
+            lo, hi = sorted((s * (path + 0.012), s * (path + 0.308)))
+            upward(b, [Vector((x, -z, KERB_AT - 0.0085)) for x, z in ((lo, z0), (hi, z0), (hi, z1), (lo, z1))], PLASTER)
             n = max(1, round((z1 - z0) / 1.6))
             for k in range(n):
                 a, c = z0 + (z1 - z0) * k / n, z0 + (z1 - z0) * (k + 1) / n
@@ -787,7 +791,7 @@ def close_lamp():
         d = Vector((math.cos(a), math.sin(a), 0))
         rod(b, d * 0.05 + Z * 2.7, d * 0.24 + Z * 3.12, 0.014, IRON)
     z = 3.15
-    octagon(b, (0, 0), 0.26, z, z + 0.05, IRON)
+    octagon(b, (0, 0), 0.26, z, z + 0.055, IRON)
     frustum(b, (0, 0), 0.17, 0.21, z + 0.05, z + 0.5, FIRE, 8)
     for k in range(8):
         a = 2 * math.pi * (k + 0.5) / 8
