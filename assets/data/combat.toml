@@ -193,6 +193,18 @@ out_of_combat_ms = 6_000
 min_rate_percent = -100
 max_rate_percent = 200
 
+# Health out of combat (ADR 0191): a living player regains this percentage
+# of maximum health a second, from the moment combat ends (above) until the
+# next blow, in even steps of `every_ms` (whole ticks, at most 1_000). Never
+# in stealth, and healing-taken modifiers change it like a heal. Summons and
+# practice posts do not regain any. `match_percent` counts in matches,
+# `world_percent` in hub worlds and local practice.
+# proposed (ADR 0191), user to tune
+[health_regen]
+match_percent = 1
+world_percent = 10
+every_ms = 100
+
 # Summoned units (ADR 0110). A unit's `health_percent` is a share of
 # `reference_health`, the reference pool kit percentages are written
 # against (ADR 0091); class pools may differ from it (`health_pool` in each

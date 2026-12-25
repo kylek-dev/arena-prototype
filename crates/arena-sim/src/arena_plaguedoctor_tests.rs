@@ -48,6 +48,8 @@ fn duel(team_size: usize) -> Arena {
     let classes = vec![Class::TestMelee; team_size * 2];
     let mut arena = Arena::seated(fixture(), &classes).unwrap();
     arena.set_auto_attacks(false);
+    // Exact health in every test (ADR 0191 has its own).
+    arena.health_percent = 0;
     arena.fighters[0] = Combatant::of_class(PLAGUEDOCTOR, AT, 0);
     for actor in 1..arena.fighters.len() {
         arena.fighters[actor].position = if actor % 2 == 1 {
@@ -367,10 +369,10 @@ const SETTLE: u32 = 30;
 
 // ---- Resources -----------------------------------------------------------
 
-/// Mana starts full and comes back 2 a second; Toxicity starts empty and
-/// fades only once 6 s pass with no damage dealt.
+/// Mana starts full and comes back slowly in combat, faster out of it;
+/// Toxicity starts empty and fades only once 6 s pass with no damage dealt.
 #[test]
-fn mana_returns_two_a_second_and_toxicity_fades_six_seconds_after_the_last_blow() {
+fn mana_returns_faster_out_of_combat_and_toxicity_fades_six_seconds_after_the_last_blow() {
     let kit = class_kit(PLAGUEDOCTOR);
     let mana = kit.resource(Resource::Mana).unwrap();
     let toxicity = kit.resource(Resource::Toxicity).unwrap();
@@ -378,10 +380,20 @@ fn mana_returns_two_a_second_and_toxicity_fades_six_seconds_after_the_last_blow(
     assert_eq!(toxicity.start, 0);
     let mut arena = duel(1);
     assert_eq!(resource(&arena, Resource::Toxicity), 0);
-    set(&mut arena, Resource::Mana, 50);
+    let over = |rate: Option<crate::spells::Regen>, time: u32| {
+        let rate = rate.unwrap();
+        time / rate.every_ticks as u32 * rate.amount
+    };
+    set(&mut arena, Resource::Mana, 10);
     idle(&mut arena, ticks(5_000));
-    let regained = resource(&arena, Resource::Mana) - 50;
-    assert!(regained.abs_diff(10) <= 1, "{regained}");
+    let rested = resource(&arena, Resource::Mana) - 10;
+    assert!(rested.abs_diff(over(mana.regen_out_of_combat, ticks(5_000))) <= 1);
+    cast_through(&mut arena, 0, "bile_needle", 1);
+    set(&mut arena, Resource::Mana, 10);
+    idle(&mut arena, ticks(5_000));
+    let fighting = resource(&arena, Resource::Mana) - 10;
+    assert!(fighting.abs_diff(over(mana.regen, ticks(5_000))) <= 1);
+    assert!(fighting < rested, "{fighting} {rested}");
     // A blow, then 5 s: nothing fades; 2.5 s more: it fades.
     cast_through(&mut arena, 0, "bile_needle", 1);
     set(&mut arena, Resource::Toxicity, 50);

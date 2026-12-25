@@ -2,7 +2,8 @@
 
 **Role:** Healer · **Status:** Built and playable, 2026-12-14 (Phase 3 slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice, 2026-12-17; see [Status](#status)). Proposal 2026-12-12 (revised: area limits). Numbers and decisions proposed while the user slept are listed under Open questions, to confirm.
 **Resource:** LifeEssence, 0 to 100. A round starts at 60. It regenerates
-1 per second at all times and does not decay. It is also gained by healing
+2 every 3 s in combat and 2 per second out of it ([ADR 0191](../decisions/0191-regeneration-in-and-out-of-combat.md);
+1 per second at all times until 2026-12-24) and does not decay. It is also gained by healing
 that lands: each Seedbloom tick that restores health gives 2 (ticks on a
 full-health ally give nothing), Briarcut gives 10 when it hits and each
 bite from the hound gives 1. Heals, most crowd control and the bramble

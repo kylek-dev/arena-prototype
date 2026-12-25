@@ -15,6 +15,8 @@ fn fixture_match(team_size: usize) -> Arena {
     let classes = vec![Class::TestMelee; team_size * 2];
     let mut arena = Arena::seated(fixture(), &classes).unwrap();
     arena.set_auto_attacks(false);
+    // Exact health in every test (ADR 0191 has its own).
+    arena.health_percent = 0;
     for (actor, fighter) in arena.fighters.iter_mut().enumerate() {
         fighter.position = Position {
             x: 45_000,

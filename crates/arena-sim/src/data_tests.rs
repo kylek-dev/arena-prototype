@@ -308,6 +308,11 @@ fn fixture_kit_keeps_the_old_health_and_resource() {
                 every_ticks: 3,
                 amount: 1
             }),
+            // The same out of combat unless the data says otherwise.
+            regen_out_of_combat: Some(crate::spells::Regen {
+                every_ticks: 3,
+                amount: 1
+            }),
             decay: None,
             decay_when: crate::data::DecayWhen::Always,
             decay_after: 0,
@@ -7591,7 +7596,8 @@ fn the_wildkeeper_guide_matches_its_data() {
     let essence = &class.resources[0];
     assert_eq!(essence.id, "LifeEssence");
     let regen = essence.regen.unwrap();
-    assert_eq!(regen.every_ms, 1_000, "the guide says a second");
+    let rested = essence.regen_out_of_combat.unwrap();
+    assert_eq!(1_000 % rested.every_ms, 0, "the guide says a second");
     let gain = |trigger: GainTrigger| {
         essence
             .gains
@@ -7612,8 +7618,12 @@ fn the_wildkeeper_guide_matches_its_data() {
         .unwrap();
     for phrase in [
         format!(
-            "Life Essence 0–{}, {} at the start, +{} a second",
-            essence.max, essence.start, regen.amount
+            "Life Essence 0–{}, {} at the start, +{} every {} s in combat, +{} a second out of it",
+            essence.max,
+            essence.start,
+            regen.amount,
+            seconds(regen.every_ms),
+            rested.amount * (1_000 / rested.every_ms)
         ),
         format!("Seedbloom pulses that heal +{}", pulse.amount),
         format!("Briarcut +{briarcut}"),
@@ -10396,13 +10406,14 @@ fn the_plaguedoctor_guide_matches_its_data() {
     // Mana: bounds, a full start, its regeneration a second; Bile Needle
     // free.
     assert_eq!(mana.start, mana.max, "the guide says full at the start");
-    let regen = mana.regen.unwrap();
-    assert_eq!(1_000 % regen.every_ms, 0);
-    let per_second = regen.amount * (1_000 / regen.every_ms);
+    let per_second =
+        |rate: Option<Rate>| rate.map(|r| f64::from(r.amount) * 1_000.0 / f64::from(r.every_ms));
+    let fighting = per_second(mana.regen).unwrap();
+    let rested = per_second(mana.regen_out_of_combat).unwrap();
     has(
         &guide.resource,
         &format!(
-            "Mana 0–{}, full at the start, +{per_second} a second",
+            "Mana 0–{}, starts full, +{fighting} a second in combat, +{rested} out of it",
             mana.max
         ),
     );

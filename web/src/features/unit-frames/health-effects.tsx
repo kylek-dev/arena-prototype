@@ -6,6 +6,12 @@ import type { Entity } from "../../domain/units/selection";
 /** How long a heal's growth and wave play (ms); see unit-frames.css. */
 const HEAL_MS = 700;
 
+/** Health regained out of combat (ADR 0191) rises in small steps, each this
+ * soon (ms) after the last and no larger than this share: it grows the bar
+ * without a wave per step. */
+const STEADY_MS = 300;
+const STEADY_SHARE = 0.03;
+
 /** How long a hit's trail stays (ms): its 250 ms hold and 900 ms drain in
  * unit-frames.css. A timer removes it, not the animation's end, which never
  * comes with animations off (reduced motion left trails standing, 2026-12-22). */
@@ -26,6 +32,7 @@ export type Trail = { key: number; from: number; to: number };
 export function useHealthChanges(unit: Entity | null) {
   const previous = useRef<{ id: string; health: number } | null>(null);
   const counter = useRef(0);
+  const lastRise = useRef(Number.NEGATIVE_INFINITY);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const [trails, setTrails] = useState<Trail[]>([]);
   const [heal, setHeal] = useState<number | null>(null);
@@ -36,6 +43,7 @@ export function useHealthChanges(unit: Entity | null) {
     const before = previous.current;
     previous.current = id === null ? null : { id, health };
     if (!before || before.id !== id) {
+      lastRise.current = Number.NEGATIVE_INFINITY;
       setTrails([]);
       setHeal(null);
       return;
@@ -51,6 +59,11 @@ export function useHealthChanges(unit: Entity | null) {
       timers.current.add(timer);
       setHeal(null);
     } else if (health > before.health) {
+      const now = performance.now();
+      const steady =
+        now - lastRise.current <= STEADY_MS && health - before.health <= max * STEADY_SHARE;
+      lastRise.current = now;
+      if (steady) return;
       setHeal(++counter.current);
       setTrails([]);
     }

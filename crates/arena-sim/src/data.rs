@@ -170,6 +170,9 @@ pub struct CombatRules {
     pub shields: ShieldRules,
     /// Resource timing and modifier limits (ADR 0108).
     pub resources: ResourceRules,
+    /// Health out of combat (ADR 0191). Default none.
+    #[serde(default)]
+    pub health_regen: HealthRegenRules,
     /// Summoned units (ADR 0110): their reference health and how many a
     /// team may have at once.
     pub summons: SummonRules,
@@ -229,6 +232,28 @@ pub struct ResourceRules {
     /// resource sum, then clamp to this range, in percent (-100 stops it).
     pub min_rate_percent: i32,
     pub max_rate_percent: i32,
+}
+
+/// Health a player's fighter regains out of combat (ADR 0191,
+/// `[health_regen]` in `combat.toml`): a share of its maximum health a
+/// second, landing in even steps. Default none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HealthRegenRules {
+    /// Percent of maximum health a second in a match.
+    pub match_percent: u32,
+    /// The same in hub worlds and local practice.
+    pub world_percent: u32,
+    /// Time between two steps, whole ticks and at most a second.
+    pub every_ms: u32,
+}
+
+impl HealthRegenRules {
+    /// What one step restores of `max_health` at `percent` a second.
+    pub fn step(&self, max_health: u32, percent: u32) -> u32 {
+        let step = u64::from(max_health) * u64::from(percent) * u64::from(self.every_ms) / 100_000;
+        u32::try_from(step).unwrap_or(u32::MAX)
+    }
 }
 
 /// Summoned units (ADR 0110, `[summons]` in `combat.toml`).
@@ -1289,6 +1314,10 @@ pub struct ResourceData {
     /// Passive regeneration, if any.
     #[serde(default)]
     pub regen: Option<Rate>,
+    /// Its regeneration out of combat, in place of `regen` (ADR 0191).
+    /// Default the same.
+    #[serde(default)]
+    pub regen_out_of_combat: Option<Rate>,
     /// Passive decay towards 0, if any (ADR 0094), at once or only after a
     /// pause (ADR 0108).
     #[serde(default)]
@@ -4081,6 +4110,24 @@ fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<String>) {
             resources.max_rate_percent
         ));
     }
+    let health = &rules.health_regen;
+    if *health != HealthRegenRules::default() {
+        for (percent, field) in [
+            (health.match_percent, "health_regen.match_percent"),
+            (health.world_percent, "health_regen.world_percent"),
+        ] {
+            if percent > 100 {
+                errors.push(format!("{path}: `{field}` is {percent}, must be 0 to 100"));
+            }
+        }
+        check_time(health.every_ms, true, path, "health_regen.every_ms", errors);
+        if health.every_ms > 1_000 {
+            errors.push(format!(
+                "{path}: `health_regen.every_ms` {} ms is longer than 1000 ms",
+                health.every_ms
+            ));
+        }
+    }
     let summons = &rules.summons;
     check_range(
         summons.reference_health,
@@ -4385,7 +4432,11 @@ fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<String>) {
             amount: decay.amount,
             every_ms: decay.every_ms,
         });
-        for (field, rate) in [("regen", resource.regen), ("decay", decay)] {
+        for (field, rate) in [
+            ("regen", resource.regen),
+            ("regen_out_of_combat", resource.regen_out_of_combat),
+            ("decay", decay),
+        ] {
             if let Some(rate) = rate {
                 check_range(
                     rate.amount,

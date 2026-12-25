@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "62e1875b1e8a3ac5";
+export const DATA_VERSION = "5a6fd3323ee44ee4";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -196,7 +196,7 @@ export const CLASSES = [
     passives: [{ id: "catching_fever", name: "Catching Fever", icon: "catching-fever" }, { id: "virulent_load", name: "Virulent Load", icon: "virulent-load" }],
     guide: {
       role: "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target.",
-      resource: "Mana 0–100, full at the start, +2 a second: control, defensives and strains; Bile Needle is free. Toxicity 0–100: Bile Needle +12, Toxic Dart +15, strain tick +1, jump +5; 6 s without your damage −5 a second.",
+      resource: "Mana 0–100, starts full, +1.5 a second in combat, +5 out of it: control, defensives, strains; Bile Needle is free. Toxicity 0–100: Bile Needle +12, Toxic Dart +15, strain tick +1, jump +5; 6 s without your damage −5 a second.",
       opener: "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. Enemies within 5 m of a carrier catch the strains every 3 s, each on at most 3 enemies at once; Bile Needle fills the rest.",
       burst: "Every 2 minutes: Slumber Phial the healer, Rigor Dart the kill target (3 s stun), ring Plague Bell (12 s, +20% damage, jumps every second within 8 m), then Caustic Rupture at 20 Toxicity. Mercy Dose under 30%.",
       defensive: "Mithridate (cleans damage over time, 50% less damage for 8 s) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained: its strikers deal 20% less.",
@@ -264,7 +264,7 @@ export const CLASSES = [
     passives: [{ id: "rootbound_hound", name: "The Rootbound Hound", icon: "the-rootbound-hound" }, { id: "through_the_hound", name: "Through the Hound", icon: "through-the-hound" }],
     guide: {
       role: "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced.",
-      resource: "Life Essence 0–100, 60 at the start, +1 a second. Seedbloom pulses that heal +2, Briarcut +10, each hound bite +1. Heals, most control and the brambles spend it: pre-healing full allies builds nothing.",
+      resource: "Life Essence 0–100, 60 at the start, +2 every 3 s in combat, +2 a second out of it. Seedbloom pulses that heal +2, Briarcut +10, each hound bite +1. Heals, most control and the brambles spend it: pre-healing full allies builds nothing.",
       opener: "Send the hound to Guard the ally likely to be opened on and stay near a pillar. Seedbloom damaged allies, Briarcut the enemy healer, Gnawing Brambles while moving; Drowsing Pollen the healer for your partner's push.",
       burst: "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend (2 s) through the hound, Pack Oath near it, Stand Over below 30%.",
       defensive: "Mossguard (30%, 8 s) meets a mini-burst; Sink to the Roots (4 s) meets a major one and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel up to 3; Send the Hound to Harry snares one.",

@@ -1854,7 +1854,8 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
         wounded + mend <= max_health(arena_sim::classes::Class::DEFAULT),
         "the whole Mend lands"
     );
-    fighters[1].health = hit;
+    // Still one hit from falling after what it regains meanwhile.
+    fighters[1].health = 1;
     fighters[2].health = wounded;
     fighters[3].health = 0;
     let mut team_heal = running(Arena::restore(layout, 0, fighters, None).unwrap());
@@ -1873,7 +1874,9 @@ fn killing_blows_handle_simultaneous_team_kills_overkill_mutual_draws_and_time_l
     for _ in 0..=arena_sim::spells::SpellId::named("mend").spell().cast_ticks {
         team_heal.tick();
     }
-    assert_eq!(team_heal.arena().fighters()[2].health, wounded + mend);
+    // At least: at rest it also regains health by itself (ADR 0191), which
+    // the scoreboard below does not credit.
+    assert!(team_heal.arena().fighters()[2].health >= wounded + mend);
     // Seat 2 finishes enemy 1 to end the match and inspect the final scoreboard.
     team_heal.receive(
         2,

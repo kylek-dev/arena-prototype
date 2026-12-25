@@ -281,3 +281,22 @@ it("draws what shields absorb past the health they guard (ADR 0103)", () => {
   );
   expect(container.querySelector(".health-absorb")).toBeNull();
 });
+
+it("grows steadily regained health without a wave per step", () => {
+  const { container, rerender } = render(<UnitFrame role="player" unit={unit({ health: 40 })} />);
+  const wave = () => container.querySelector(".health-heal-wave");
+  rerender(<UnitFrame role="player" unit={unit({ health: 41 })} />);
+  const first = wave();
+  expect(first).toBeTruthy();
+  for (let health = 42; health < 52; health++) {
+    act(() => vi.advanceTimersByTime(100));
+    rerender(<UnitFrame role="player" unit={unit({ health })} />);
+    // Only the first step's wave, which ends on its own.
+    expect([first, null]).toContain(wave());
+  }
+  expect(wave()).toBeNull();
+  // A heal in the middle still has its wave.
+  act(() => vi.advanceTimersByTime(100));
+  rerender(<UnitFrame role="player" unit={unit({ health: 65 })} />);
+  expect(wave()).toBeTruthy();
+});

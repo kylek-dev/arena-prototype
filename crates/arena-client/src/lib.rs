@@ -265,8 +265,9 @@ impl Practice {
     /// A fresh round on `map` seating `classes` (the player first).
     fn seated(map: &MapFile, classes: Vec<Class>) -> Self {
         let class = classes[0];
-        let arena = Arena::seated(map.layout.clone(), &classes)
+        let mut arena = Arena::seated(map.layout.clone(), &classes)
             .expect("validated map, practice size and offered class");
+        arena.set_practice(true);
         let facings = spawn_facings(arena.fighters());
         let previous = fighter_positions(&arena);
         Self {

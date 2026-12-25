@@ -55,7 +55,7 @@ summary = "The Wildkeeper is a warden of the deep woods who fights beside the Ro
 # the data's (`the_wildkeeper_guide_matches_its_data`).
 [guide]
 role = "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced."
-resource = "Life Essence 0–100, 60 at the start, +1 a second. Seedbloom pulses that heal +2, Briarcut +10, each hound bite +1. Heals, most control and the brambles spend it: pre-healing full allies builds nothing."
+resource = "Life Essence 0–100, 60 at the start, +2 every 3 s in combat, +2 a second out of it. Seedbloom pulses that heal +2, Briarcut +10, each hound bite +1. Heals, most control and the brambles spend it: pre-healing full allies builds nothing."
 opener = "Send the hound to Guard the ally likely to be opened on and stay near a pillar. Seedbloom damaged allies, Briarcut the enemy healer, Gnawing Brambles while moving; Drowsing Pollen the healer for your partner's push."
 burst = "Your push: Bowl Over the kill target, Sharp Bark the healer's answer, Gnaw Away their shield. Their push: Lichen Mantle, Heartwood Mend (2 s) through the hound, Pack Oath near it, Stand Over below 30%."
 defensive = "Mossguard (30%, 8 s) meets a mini-burst; Sink to the Roots (4 s) meets a major one and lifts you out beside the hound. Bristling Howl and Heaving Roots each peel up to 3; Send the Hound to Harry snares one."
@@ -81,7 +81,8 @@ counterplay = [
 checked = true
 
 # LifeEssence, 0–100, a round starts at 60 (docs/classes/wildkeeper.md).
-# Regenerates 1 a second at all times and never decays. Also gained by
+# Regenerates 2 every 3 s in combat and 2 a second out of it (ADR 0191,
+# proposed; 1 a second at all times before) and never decays. Also gained by
 # each Seedbloom pulse that restores health (+2; a pulse on a full ally
 # gives nothing), each bite of the hound that strikes an enemy (+1) and
 # Briarcut as it hits (+10, its `GainResource`).
@@ -89,7 +90,8 @@ checked = true
 id = "LifeEssence"
 max = 100
 start = 60
-regen = { amount = 1, every_ms = 1_000 }
+regen = { amount = 2, every_ms = 3_000 }
+regen_out_of_combat = { amount = 1, every_ms = 500 }
 gains = [
   { trigger = "OnHealTick", amount = 2, abilities = ["seedbloom"] },
   { trigger = "OnPetHit", amount = 1 },
