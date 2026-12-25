@@ -23,7 +23,7 @@ it("feeds the renderer the authored preset", () => {
   expect(readLighting()).toHaveLength(35);
   expect(readLighting()[29]).toBe(360);
   // Appended after it: the hub's own exposure (less light for pale stone).
-  expect(readLighting()[30]).toBe(10);
+  expect(readLighting()[30]).toBe(8.4);
   // Then characters' own light in shade (ADR 0186).
   expect(readLighting().slice(31)).toEqual([
     lightingPreset.characterLift,

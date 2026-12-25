@@ -175,16 +175,124 @@ pub fn paint(dir: V3, sun: V3) -> V3 {
     )
 }
 
-/// RGB8 pixels for six `size`² faces stacked vertically.
-pub fn render(size: u32) -> Vec<u8> {
-    let sun = sun();
+/// The arena's sky: [`paint`] under its own sun.
+pub fn paint_day(dir: V3) -> V3 {
+    paint(dir, sun())
+}
+
+/// Direction toward the hub's low sun, which `assets/hub/look.json`'s key
+/// light comes from: in the west-south-west, just over the ridges.
+pub fn dusk_sun() -> V3 {
+    let (pitch, yaw) = (40.0_f32.to_radians(), (-55.0_f32).to_radians());
+    let toward = V3(yaw.sin(), pitch.sin() * yaw.cos(), pitch.cos() * yaw.cos());
+    V3(toward.0, 0.1, toward.2).normalize()
+}
+
+/// How high the `layer`th ridge stands (the sine of its height over the
+/// horizon) in the direction `x`, `z`: broad shoulders with a few broken
+/// peaks, never as high as the minster's spires stand from the court.
+fn ridge(x: f32, z: f32, layer: u32) -> f32 {
+    let l = (x * x + z * z).sqrt().max(1e-4);
+    let (x, z) = (x / l, z / l);
+    let step = 2.2 + 1.5 * layer as f32;
+    let seed = 211 + 17 * layer;
+    let broad = fbm(x * step + 9.0, z * step - 4.0, 3, seed);
+    // Folded noise: sharp crests, wide valleys.
+    let fold = 1.0 - (2.0 * fbm(x * step * 2.7, z * step * 2.7 + 31.0, 5, seed + 7) - 1.0).abs();
+    let base = [0.050, 0.022, -0.012][layer as usize];
+    let rise = [0.085, 0.062, 0.050][layer as usize];
+    base + rise * (0.55 * smoothstep(0.35, 0.7, broad) + 0.45 * (fold - 0.62) * 1.6)
+}
+
+/// The hub's dusk (ADR 0195) along unit `dir`, sRGB 0..1: a dark blue sky
+/// with an ember band low in the west, long clouds lit from beneath, far
+/// ridges sunk in mist and, under the horizon, the mist sea the close's crag
+/// stands in.
+pub fn paint_dusk(dir: V3) -> V3 {
+    let up = dir.1;
+    let sun = dusk_sun();
+    let flat = {
+        let l = (dir.0 * dir.0 + dir.2 * dir.2).sqrt().max(1e-4);
+        (dir.0 * sun.0 + dir.2 * sun.2) / l / (sun.0 * sun.0 + sun.2 * sun.2).sqrt()
+    };
+    // 1 toward the sunset, 0 opposite it.
+    let west = smoothstep(-0.9, 1.0, flat);
+    let facing = dir.dot(sun).max(0.0);
+    // The band over the horizon: ember and gold in the west, dusty violet
+    // away from it.
+    let low = V3::of(palette::OBSIDIAN_9)
+        .lerp(V3::of(palette::SAND_4), smoothstep(0.25, 0.75, west))
+        .lerp(V3::of(palette::EMBER_5), smoothstep(0.6, 1.0, west) * 0.55)
+        .lerp(V3::of(palette::GOLD_4), facing.powf(20.0) * 0.6);
+    let middle = V3::of(palette::NIGHT_7).lerp(V3::of(palette::STONE_2), west * 0.75);
+    let high = V3::of(palette::NIGHT_3).lerp(V3::of(palette::SKY_1), 0.45);
+    let climb = up.max(0.0);
+    let mut color = low
+        .lerp(middle, smoothstep(0.02, 0.30, climb))
+        .lerp(high, smoothstep(0.18, 0.80, climb));
+    let wash = fbm(dir.0 * 2.0 + 3.0, dir.2 * 2.0 + dir.1 * 3.0, 4, 91) - 0.5;
+    color = color.lerp(V3::of(palette::NIGHT_2), (wash * 0.7).clamp(0.0, 0.3));
+    if up > 0.0 {
+        // Long torn banks, drawn out along the horizon and warped.
+        let k = 1.2 / (climb + 0.16);
+        let (x, y) = (dir.0 * k, dir.2 * k);
+        let wx = fbm(x * 0.6 + 11.0, y * 0.6, 3, 57) - 0.5;
+        let wy = fbm(x * 0.6, y * 0.6 + 23.0, 3, 63) - 0.5;
+        let (x, y) = (x * 0.8 + y * 0.35 + wx * 1.1, y * 1.5 - x * 0.5 + wy * 1.1);
+        let shape = fbm(x, y, 6, 51);
+        let fade = smoothstep(0.02, 0.16, up);
+        let cover = smoothstep(0.47, 0.64, shape) * fade;
+        // Lit from below and from the sunset's side.
+        let lit = shape - fbm(x - sun.0 * 0.3, y - sun.2 * 0.3, 6, 51);
+        let body = V3::of(palette::NIGHT_4).lerp(V3::of(palette::OBSIDIAN_7), 0.5 + 0.3 * west);
+        let glow = V3::of(palette::NIGHT_8)
+            .lerp(V3::of(palette::EMBER_4), 0.5 * west)
+            .lerp(V3::of(palette::GOLD_4), facing.powf(5.0) * 0.6);
+        let warm = smoothstep(-0.02, 0.09, lit) * (1.0 - smoothstep(0.25, 0.75, up));
+        let cloud = body.lerp(glow, warm * (0.18 + 0.75 * west * west));
+        color = color.lerp(cloud, cover * 0.88);
+    }
+    // A veil of mist over the feet of the sky, brighter toward the sunset.
+    let mist = V3::of(palette::OBSIDIAN_8)
+        .lerp(V3::of(palette::NIGHT_9), 0.45)
+        .lerp(V3::of(palette::WOOD_3), smoothstep(0.55, 1.0, west) * 0.42);
+    color = color.lerp(mist, (1.0 - smoothstep(-0.01, 0.10, up)) * 0.55);
+    // Ridges, the far ones paler, each fading into the mist at its foot.
+    for layer in 0..3 {
+        let top = ridge(dir.0, dir.2, layer);
+        let foot = top - [0.055, 0.050, 0.060][layer as usize];
+        let rock = V3::of(palette::NIGHT_4).lerp(mist, [0.80, 0.62, 0.42][layer as usize]);
+        let inside = smoothstep(top + 0.0012, top - 0.0012, up);
+        let sunk = smoothstep(foot, top, up);
+        color = color.lerp(mist.lerp(rock, sunk), inside);
+    }
+    if up < 0.0 {
+        // The mist sea: long slow billows, deepening to blue-black below.
+        let k = 1.0 / (0.09 - up);
+        let (x, y) = (dir.0 * k, dir.2 * k);
+        let billow = fbm(x * 0.55 + 7.0, y * 0.55, 5, 71);
+        let crest = smoothstep(0.42, 0.66, billow);
+        let sea = V3::of(palette::NIGHT_5)
+            .lerp(mist, 0.35 + 0.55 * crest)
+            .lerp(V3::of(palette::NIGHT_2), smoothstep(0.12, 0.85, -up) * 0.75);
+        color = color.lerp(sea, smoothstep(0.0, 0.05, -up));
+    }
+    V3(
+        color.0.clamp(0.0, 1.0),
+        color.1.clamp(0.0, 1.0),
+        color.2.clamp(0.0, 1.0),
+    )
+}
+
+/// RGB8 pixels for six `size`² faces stacked vertically, painted by `sky`.
+pub fn render(size: u32, sky: fn(V3) -> V3) -> Vec<u8> {
     let mut data = Vec::with_capacity((size * size * 6 * 3) as usize);
     for face in 0..6 {
         for y in 0..size {
             for x in 0..size {
                 let u = (x as f32 + 0.5) / size as f32 * 2.0 - 1.0;
                 let v = (y as f32 + 0.5) / size as f32 * 2.0 - 1.0;
-                let c = paint(direction(face, u, v), sun).scale(255.0);
+                let c = sky(direction(face, u, v)).scale(255.0);
                 data.extend([c.0, c.1, c.2].map(|c| c.round() as u8));
             }
         }
@@ -239,8 +347,39 @@ mod tests {
 
     #[test]
     fn render_is_deterministic_and_sized() {
-        let a = render(16);
-        assert_eq!(a.len(), 16 * 16 * 6 * 3);
-        assert_eq!(a, render(16));
+        for sky in [paint_day as fn(V3) -> V3, paint_dusk] {
+            let a = render(16, sky);
+            assert_eq!(a.len(), 16 * 16 * 6 * 3);
+            assert_eq!(a, render(16, sky));
+        }
+    }
+
+    #[test]
+    fn dusk_is_dark_overhead_warm_in_the_west_and_its_ridges_lie_low() {
+        let light = |c: V3| 0.3 * c.0 + 0.6 * c.1 + 0.1 * c.2;
+        let round = |up: f32, about: V3| {
+            let mut sum = V3(0.0, 0.0, 0.0);
+            for i in 0..24 {
+                let a = about.2.atan2(about.0) + (i as f32 / 23.0 - 0.5) * 0.6;
+                let r = (1.0 - up * up).sqrt();
+                let c = paint_dusk(V3(a.cos() * r, up, a.sin() * r));
+                sum = V3(sum.0 + c.0, sum.1 + c.1, sum.2 + c.2);
+            }
+            sum.scale(1.0 / 24.0)
+        };
+        let sun = dusk_sun();
+        let east = V3(-sun.0, 0.0, -sun.2);
+        let (west_low, east_low) = (round(0.14, sun), round(0.14, east));
+        assert!(west_low.0 > west_low.2 + 0.1, "{west_low:?}");
+        assert!(light(west_low) > light(east_low) + 0.05);
+        assert!(light(round(0.9, sun)) < 0.3);
+        // From the arrivals the spires stand about 25 degrees up: no ridge
+        // comes near them.
+        for i in 0..720 {
+            let a = i as f32 / 720.0 * std::f32::consts::TAU;
+            for layer in 0..3 {
+                assert!(ridge(a.cos(), a.sin(), layer) < 0.16);
+            }
+        }
     }
 }

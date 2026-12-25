@@ -1770,7 +1770,7 @@ pub struct Scenery {
 }
 
 impl Scenery {
-    /// Reads a scenery file (see `assets/hub/scenery.json` and
+    /// Reads a scenery file (see the lab's scenes and
     /// `scripts/hub/README.md` for the format).
     pub fn parse(text: &str) -> Result<Self, String> {
         let file: serde_json::Value =

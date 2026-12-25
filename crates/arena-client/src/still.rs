@@ -3,7 +3,9 @@
 //! Native only and never part of the web build. A still shows what this
 //! renderer draws natively; it is not a substitute for the browser review
 //! that rendering changes need.
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bevy::app::ScheduleRunnerPlugin;
@@ -16,17 +18,75 @@ use bevy::time::TimeUpdateStrategy;
 use bevy::window::ExitCondition;
 use bevy::winit::WinitPlugin;
 
-/// One still: where to write it and what to look at.
+/// One run of the client and the stills it takes, one after another.
 #[derive(Resource, Clone)]
 pub struct Shot {
-    pub out: PathBuf,
+    pub views: Vec<View>,
     pub size: UVec2,
     /// The folder the web build serves as `assets/`.
     pub assets: String,
     /// Show the hub's plaza in place of the arena.
     pub hub: bool,
+}
+
+/// One still: where to write it and what to look at.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct View {
+    pub out: PathBuf,
     /// Camera position and what it looks at; the game's own camera otherwise.
-    pub view: Option<(Vec3, Vec3)>,
+    pub camera: Option<(Vec3, Vec3)>,
+    /// Where the first two fighters stand: x and z (m), and the way they
+    /// face in degrees (0 looks to -z).
+    pub stand: Option<[f32; 3]>,
+    /// A look file for the hub in place of `assets/hub/look.json`.
+    pub look: Option<PathBuf>,
+    /// The hub's exposure (EV100) in place of the preset's.
+    pub exposure: Option<f32>,
+}
+
+/// The views of a list, one a line, saved as `dir/<name>.png`:
+/// `name ex,ey,ez,tx,ty,tz [stand x,z,degrees] [look FILE] [exposure EV]`.
+/// `#` starts a comment.
+pub fn views(list: &str, dir: &Path) -> Result<Vec<View>, String> {
+    fn numbers<const N: usize>(text: &str) -> Option<[f32; N]> {
+        let all: Result<Vec<f32>, _> = text.split(',').map(str::parse).collect();
+        all.ok()?.try_into().ok()
+    }
+    let lines = list
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or_default().trim());
+    lines
+        .filter(|line| !line.is_empty())
+        .map(|line| {
+            let mut words = line.split_whitespace();
+            let name = words.next().unwrap_or_default();
+            let [ex, ey, ez, tx, ty, tz] = words
+                .next()
+                .and_then(numbers)
+                .ok_or_else(|| format!("no camera `ex,ey,ez,tx,ty,tz` in `{line}`"))?;
+            let mut view = View {
+                out: dir.join(name).with_extension("png"),
+                camera: Some((Vec3::new(ex, ey, ez), Vec3::new(tx, ty, tz))),
+                ..default()
+            };
+            while let Some(key) = words.next() {
+                let value = words.next().unwrap_or_default();
+                match key {
+                    "stand" => view.stand = numbers(value),
+                    "look" => view.look = Some(value.into()),
+                    "exposure" => view.exposure = value.parse().ok(),
+                    _ => return Err(format!("unknown `{key}` in `{line}`")),
+                }
+                if (key == "stand" && view.stand.is_none())
+                    || (key == "exposure" && view.exposure.is_none())
+                    || value.is_empty()
+                {
+                    return Err(format!("no value for `{key}` in `{line}`"));
+                }
+            }
+            Ok(view)
+        })
+        .collect()
 }
 
 #[derive(Resource, Default)]
@@ -35,11 +95,17 @@ struct Progress {
     frames: u32,
     settled: u32,
     taken: Option<u32>,
+    /// The view being taken, and whether its scene has been set.
+    at: usize,
+    set: bool,
+    written: Arc<AtomicBool>,
 }
 
 /// Frames to hold the chosen view before the picture is taken, so shadow
 /// maps and newly visible meshes are in place.
 const SETTLE_FRAMES: u32 = 12;
+/// The same after fighters have been moved, who then take up their stance.
+const STAND_FRAMES: u32 = 90;
 /// Take the picture anyway after this many frames.
 const MAX_FRAMES: u32 = 1500;
 
@@ -83,7 +149,7 @@ pub fn run(shot: Shot) {
         .insert_resource(shot)
         .init_resource::<Progress>()
         .add_systems(Update, retarget)
-        .add_systems(First, stand)
+        .add_systems(First, set_scene)
         .add_systems(
             PostUpdate,
             take.before(bevy::transform::TransformSystems::Propagate),
@@ -91,20 +157,35 @@ pub fn run(shot: Shot) {
         .run();
 }
 
-/// Puts the first two fighters where `ARENA_STAND=x,z,degrees` says (m), the
-/// second at the first's left, both turned that way (0 looks to -z), so a
-/// still can show them in the sun or in a shadow.
-fn stand(mut practice: ResMut<crate::Practice>, mut done: Local<bool>) {
-    if std::mem::replace(&mut *done, true) {
+/// Sets the scene for the view at hand: its fighters, and the hub's light.
+fn set_scene(
+    shot: Res<Shot>,
+    mut progress: ResMut<Progress>,
+    mut practice: ResMut<crate::Practice>,
+    mut start: Local<Option<(arena_sim::arena::Arena, f32, Vec<f32>)>>,
+) {
+    if std::mem::replace(&mut progress.set, true) {
         return;
     }
-    let Ok(text) = std::env::var("ARENA_STAND") else {
+    let view = &shot.views[progress.at];
+    crate::hub::Look::try_out(view.look.as_deref());
+    *crate::platform::HUB_EXPOSURE.lock().unwrap() = view.exposure;
+    // Without places of their own the fighters stand where they began.
+    let (arena, facing, facings) = start.get_or_insert_with(|| {
+        (
+            practice.arena.clone(),
+            practice.facing,
+            practice.facings.clone(),
+        )
+    });
+    practice.arena = arena.clone();
+    practice.facing = *facing;
+    practice.facings = facings.clone();
+    let Some([x, z, degrees]) = view.stand else {
         return;
     };
-    let at: Vec<f32> = text.split(',').filter_map(|v| v.parse().ok()).collect();
-    let [x, z, degrees] = at[..] else {
-        panic!("ARENA_STAND is x,z,degrees");
-    };
+    // The second at the first's left, both turned that way, so a still can
+    // show them in the sun or in a shadow.
     let turned = degrees.to_radians();
     let layout = practice.arena.layout().clone();
     let mut fighters = practice.arena.fighters().to_vec();
@@ -115,7 +196,7 @@ fn stand(mut practice: ResMut<crate::Practice>, mut done: Local<bool>) {
         fighter.position.z = (place.z * 1000.0) as i32;
     }
     practice.arena = arena_sim::arena::Arena::restore(layout, 0, fighters, None)
-        .expect("ARENA_STAND is open floor");
+        .expect("the stand is open floor");
     practice.facing = turned;
     practice.facings = vec![turned; practice.arena.fighters().len()];
 }
@@ -152,14 +233,25 @@ fn take(
     shot: Res<Shot>,
     startup: Res<crate::startup::State>,
     mut progress: ResMut<Progress>,
-    mut cameras: Query<&mut Transform, With<Offscreen>>,
+    mut cameras: Query<(Entity, &mut Transform, Option<&mut bevy::light::Skybox>), With<Offscreen>>,
     mut exit: MessageWriter<AppExit>,
     census: Census,
 ) {
     progress.frames += 1;
+    let view = &shot.views[progress.at];
     if let Some(taken) = progress.taken {
-        if progress.frames > taken + 30 {
-            error!("the still was never written");
+        if progress.written.swap(false, Ordering::Relaxed) {
+            if progress.at + 1 == shot.views.len() {
+                exit.write(AppExit::Success);
+                return;
+            }
+            // The next view's scene is set as the next frame begins.
+            progress.at += 1;
+            progress.set = false;
+            progress.settled = 0;
+            progress.taken = None;
+        } else if progress.frames > taken + 30 {
+            error!("{} was never written", view.out.display());
             exit.write(AppExit::error());
         }
         return;
@@ -168,7 +260,7 @@ fn take(
     if !ready && progress.frames < MAX_FRAMES {
         return;
     }
-    if progress.settled == 0 {
+    if progress.settled == 0 && progress.at == 0 {
         if ready {
             // With what loading built: pipelines per warmup and the variants
             // the pacing showed (`gpu`).
@@ -181,13 +273,26 @@ fn take(
             warn!("taking the still at the {MAX_FRAMES}-frame cap before startup was ready");
         }
     }
-    if let Some((eye, target)) = shot.view {
-        for mut transform in &mut cameras {
+    for (camera, mut transform, sky) in &mut cameras {
+        if let Some((eye, target)) = view.camera {
             *transform = Transform::from_translation(eye).looking_at(target, Vec3::Y);
+        }
+        // Lights and exposure follow the look by themselves. The sky and the
+        // mist are put up once, so another look's are put up here; only the
+        // shafts keep the first look's colour.
+        if shot.hub && progress.settled == 0 && progress.at > 0 {
+            if let Some(mut sky) = sky {
+                sky.brightness = crate::hub::Look::get().sky_brightness;
+            }
+            commands.entity(camera).insert(crate::haze::mist(true));
         }
     }
     progress.settled += 1;
-    if progress.settled < SETTLE_FRAMES {
+    // Only a move within the run needs long: loading outlasts the first.
+    let moved =
+        progress.at > 0 && (view.stand.is_some() || shot.views[progress.at - 1].stand.is_some());
+    let settle = if moved { STAND_FRAMES } else { SETTLE_FRAMES };
+    if progress.settled < settle {
         return;
     }
     progress.taken = Some(progress.frames);
@@ -196,14 +301,14 @@ fn take(
     info!("draw counts: {}", census.json());
     // Each pass's GPU time and work, with ARENA_RENDER_DIAGNOSTICS (ADR 0161).
     census.measures.log();
-    let mut save = save_to_disk(shot.out.clone());
+    let written = progress.written.clone();
+    let mut save = save_to_disk(view.out.clone());
     commands
         .spawn(Screenshot::image(progress.target.clone()))
         .observe(
-            move |captured: On<bevy::render::view::screenshot::ScreenshotCaptured>,
-                  mut exit: MessageWriter<AppExit>| {
+            move |captured: On<bevy::render::view::screenshot::ScreenshotCaptured>| {
                 save(captured);
-                exit.write(AppExit::Success);
+                written.store(true, Ordering::Relaxed);
             },
         );
 }
@@ -250,6 +355,40 @@ impl Measures<'_> {
             {
                 info!("render diagnostic {path} = {value:.3}");
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_list_names_a_still_a_line_with_its_own_scene() {
+        let list = "# the close\narrival 0,2,28,0,1,15\n\n\
+                    shade 1,2,3,4,5,6 stand -20,-30,125 look b.json exposure 8.2 # dark";
+        let views = views(list, Path::new("out")).unwrap();
+        assert_eq!(views.len(), 2);
+        assert_eq!(views[0].out, Path::new("out/arrival.png"));
+        assert_eq!(
+            views[0].camera,
+            Some((Vec3::new(0.0, 2.0, 28.0), Vec3::new(0.0, 1.0, 15.0)))
+        );
+        assert_eq!((views[0].stand, &views[0].look), (None, &None));
+        assert_eq!(views[1].stand, Some([-20.0, -30.0, 125.0]));
+        assert_eq!(views[1].look.as_deref(), Some(Path::new("b.json")));
+        assert_eq!(views[1].exposure, Some(8.2));
+    }
+
+    #[test]
+    fn a_line_that_cannot_be_read_is_refused() {
+        for list in [
+            "a",
+            "a 1,2,3",
+            "a 1,2,3,4,5,6 stand 1,2",
+            "a 1,2,3,4,5,6 sit 1",
+        ] {
+            assert!(views(list, Path::new("")).is_err(), "{list}");
         }
     }
 }

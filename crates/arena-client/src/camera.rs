@@ -24,8 +24,8 @@ pub(super) struct Obstacle {
     /// and a distant camera (ADR 0014).
     encloses: bool,
     /// Retracts the boom when it stands within [`NEAR_RETRACT`] of the focus.
-    /// Not a slim column a player stands beside (the hub's fountain): the
-    /// view past it matters more than the moment it hides the player.
+    /// Not what a player stands at to look at: the view past it matters
+    /// more than the moment it hides the player.
     crowds: bool,
 }
 
@@ -50,14 +50,6 @@ pub(super) fn solid_pillar(transform: Transform) -> (Transform, Obstacle) {
         encloses: false,
         crowds: true,
     };
-    (transform, obstacle)
-}
-
-/// A slim free-standing column: the eye never rests inside it and moves
-/// round it, but it never pulls the boom in for standing beside the player.
-pub(super) fn slim_pillar(transform: Transform) -> (Transform, Obstacle) {
-    let (transform, mut obstacle) = solid_pillar(transform);
-    obstacle.crowds = false;
     (transform, obstacle)
 }
 

@@ -1,5 +1,6 @@
-// The hub fountain's water (ADR 0170, `water.rs`): the pools in its basin
-// and two bowls, and the sheets that spill from one to the next. Drawn from
+// The hub's water (ADR 0170 and 0195, `water.rs`): the pools in the
+// fountain's basin and bowl, the sheet that spills from one to the other,
+// and the spring that falls from the crag into the mist. Drawn from
 // numbers alone, with no texture, storage buffer or copy of the scene, so
 // WebGPU and WebGL2 show the same. One mesh, one draw; what a vertex
 // belongs to is in its `part`. The result is premultiplied: water covers a
@@ -30,7 +31,10 @@ struct Vertex {
     @location(1) flow: vec2<f32>,
     // Pools: 0, the radius where water lands, the stone's radius inside
     // and outside. Sheets: 1, seconds the fall takes, a seed, metres all
-    // the way round. Splashes: 2, 0, and the same two.
+    // the way round. Splashes: 2, 0, and the same two. The crag's fall: 3,
+    // seconds, a seed, its width; its flow is metres across and the way
+    // down in time. Its stream: 4, 0, a seed, its width; its flow is metres
+    // across and along.
     @location(2) part: vec4<f32>,
 };
 
@@ -343,6 +347,42 @@ fn splash(in: VertexOutput) -> vec4<f32> {
     return vec4(water.foam.rgb * mix(0.55, 1.0, lit) * cover, cover);
 }
 
+// The spring running to its lip: dark, quick, streaked along its way.
+fn stream(in: VertexOutput) -> vec4<f32> {
+    let across = in.flow.x;
+    let run = in.flow.y - globals.time * 1.5;
+    let eye = normalize(view.world_position - in.world);
+    let streaks = noise(vec2(across * 5.0, run * 0.9 + in.part.z));
+    let fine = noise(vec2(across * 15.0, run * 2.6 + in.part.z * 3.0));
+    let edge = min(across, in.part.w - across);
+    let foam = smoothstep(0.62, 0.9, streaks * 0.6 + fine * 0.4 + 0.25 * (1.0 - smoothstep(0.0, 0.35, edge)));
+    let mirror = 0.05 + 0.5 * pow(1.0 - max(eye.y, 0.0), 4.0);
+    let lit = mix(0.5, 1.0, sunlit(in.world, vec3(0.0, 1.0, 0.0), in.clip.xy));
+    let colour = mix(mix(water.deep.rgb, water.horizon.rgb, mirror), water.foam.rgb, foam * 0.7) * lit;
+    return vec4(colour * 0.92, 0.92);
+}
+
+// A veil of the crag's fall: whole at the lip, torn to spray, lost in mist.
+fn cataract(in: VertexOutput) -> vec4<f32> {
+    let across = in.flow.x;
+    let fallen = in.flow.y;
+    let run = fallen * in.part.y - globals.time;
+    let seed = in.part.z;
+    let sway = 0.12 * sin(globals.time * 0.7 + fallen * 5.0 + seed) * fallen;
+    let ropes = noise(vec2((across + sway) * 2.6, run * 1.3 + seed));
+    let strands = noise(vec2((across + sway) * 9.0, run * 3.2 + seed));
+    let fine = noise(vec2(across * 27.0, run * 7.0 + seed * 3.0));
+    let body = ropes * 0.45 + strands * 0.35 + fine * 0.2;
+    let edge = min(across, in.part.w - across);
+    let ragged = smoothstep(0.0, 0.25 + 0.6 * fallen, edge - 0.3 * fallen * ropes);
+    let torn = mix(0.10, 0.42, fallen);
+    var cover = smoothstep(torn, torn + 0.4, body) * ragged * 0.8;
+    cover *= 1.0 - smoothstep(0.45, 0.98, fallen);
+    let lit = mix(0.45, 1.0, sunlit(in.world, vec3(0.0, 0.0, 1.0), in.clip.xy));
+    let colour = mix(water.zenith.rgb, water.foam.rgb, smoothstep(0.35, 0.8, body)) * lit;
+    return vec4(colour * cover, cover);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if in.part.x < 0.5 {
@@ -351,5 +391,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if in.part.x < 1.5 {
         return sheet(in);
     }
-    return splash(in);
+    if in.part.x < 2.5 {
+        return splash(in);
+    }
+    if in.part.x < 3.5 {
+        return cataract(in);
+    }
+    return stream(in);
 }

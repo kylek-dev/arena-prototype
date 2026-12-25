@@ -33,7 +33,7 @@ pub struct Settings {
     sky: f32,
     /// Exposure while the hub's plaza shows: its pale painted stone needs
     /// about 1.5 stops less light than the arena's darker venue.
-    hub_exposure: f32,
+    pub(crate) hub_exposure: f32,
     /// Characters' light in shade; its `blacks` the share of what the
     /// contrast cuts from the darkest tones that they keep.
     character: CharacterLight,
@@ -113,16 +113,26 @@ impl Settings {
     pub(crate) fn exposure(self) -> f32 {
         self.exposure
     }
-    /// The camera's exposure: the hub's own while its plaza shows.
-    pub(crate) fn exposure_for(self, hub: bool) -> f32 {
-        if hub {
-            self.hub_exposure
-        } else {
-            self.exposure
-        }
-    }
     pub(crate) fn sky(self) -> f32 {
         self.sky
+    }
+    /// The settings while the hub's close shows: its own dusk lights it
+    /// (`assets/hub/look.json`, ADR 0195), the rest as set.
+    pub(crate) fn in_hub(self) -> Self {
+        let look = crate::hub::Look::get();
+        Self {
+            ambient: look.ambient,
+            key: look.key_light,
+            key_color: look.key_color,
+            key_angles: look.key_angles,
+            fill: look.fill_light,
+            fill_color: look.fill_color,
+            fill_angles: look.fill_angles,
+            sky: look.sky_light,
+            exposure: self.hub_exposure,
+            contrast: look.contrast,
+            ..self
+        }
     }
     pub fn from_values<const N: usize>(values: [Option<f64>; N]) -> Self {
         let defaults = Self::default();
@@ -198,6 +208,16 @@ pub fn read_settings() -> Settings {
     super::platform::read_lighting()
 }
 
+/// How a light with these angles (degrees) is turned.
+fn turned([pitch, yaw]: [f32; 2]) -> Quat {
+    Quat::from_euler(EulerRot::XYZ, -pitch.to_radians(), yaw.to_radians(), 0.0)
+}
+
+/// The way its light goes.
+pub(crate) fn shines(angles: [f32; 2]) -> Vec3 {
+    turned(angles) * Vec3::NEG_Z
+}
+
 #[allow(clippy::type_complexity)]
 pub fn apply(
     In(settings): In<Settings>,
@@ -217,6 +237,11 @@ pub fn apply(
         With<Camera3d>,
     >,
 ) {
+    let settings = if hub.as_deref().is_some_and(crate::hub::Hub::active) {
+        settings.in_hub()
+    } else {
+        settings
+    };
     let color = Color::srgb(
         settings.background[0],
         settings.background[1],
@@ -243,12 +268,7 @@ pub fn apply(
         if light.color != color {
             light.color = color;
         }
-        let rotation = Quat::from_euler(
-            EulerRot::XYZ,
-            -angles[0].to_radians(),
-            angles[1].to_radians(),
-            0.0,
-        );
+        let rotation = turned(angles);
         if transform.rotation != rotation {
             transform.rotation = rotation;
         }
@@ -259,7 +279,7 @@ pub fn apply(
         {
             sky.intensity = settings.sky;
         }
-        let ev100 = settings.exposure_for(hub.as_deref().is_some_and(crate::hub::Hub::active));
+        let ev100 = settings.exposure;
         if exposure.ev100 != ev100 {
             exposure.ev100 = ev100;
         }
@@ -309,15 +329,21 @@ mod tests {
     #[test]
     fn the_hub_takes_its_own_exposure_and_the_arena_keeps_the_preset() {
         let preset = Settings::default();
-        assert_eq!(preset.exposure_for(false), preset.exposure);
-        assert_eq!(preset.exposure_for(true), preset.hub_exposure);
-        // The hub's pale stone needs less light than the arena (darker EV).
-        assert!(preset.hub_exposure > preset.exposure);
+        assert_eq!(preset.in_hub().exposure, preset.hub_exposure);
+        // Its dusk is its own: a lower sun than the arena's.
+        assert!(preset.in_hub().key_angles[0] < preset.key_angles[0]);
+        // Hardly any contrast over the picture's own: more sinks dark stone.
+        assert!(preset.in_hub().contrast <= 1.02);
+        // Sun and sky both light the floor: turned past a quarter circle,
+        // the same angles shine up from under it.
+        for [pitch, yaw] in [preset.in_hub().key_angles, preset.in_hub().fill_angles] {
+            assert!(shines([pitch, yaw]).y < -0.2, "{pitch}, {yaw}");
+        }
         let mut values = [None; VALUE_COUNT];
         values[30] = Some(11.0);
-        assert_eq!(Settings::from_values(values).exposure_for(true), 11.0);
+        assert_eq!(Settings::from_values(values).in_hub().exposure, 11.0);
         assert_eq!(
-            Settings::from_values([None; 30]).exposure_for(true),
+            Settings::from_values([None; 30]).in_hub().exposure,
             preset.hub_exposure,
             "a shell without the value keeps the preset's"
         );
