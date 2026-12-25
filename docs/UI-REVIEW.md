@@ -1079,6 +1079,26 @@ Automated tests only: no browser was run.
 - whether the line is too much in a fight where enemies run through you.
 Automated tests only: no browser was run.
 
+2026-12-24: **built, pending the user's look.** One home for each thing ([ADR 0192](decisions/0192-one-home-for-each-thing.md), BROWSER.md scenario 134): class and guide in the Character window, ranked standings in Play, 120 bag slots with the drop rates over them, no Collection, Forge or Weapons. The agent looked at every changed window in headless Chrome from the dev labs over a fixture door, at 1920×1080 and 1024×600; no logged-in game session was run.
+
+2026-12-23: **pending human review.** Bloodbinder spell effects, second generation ([ADR 0130](decisions/0130-spell-vfx-v2.md), [ADR 0132](decisions/0132-cinematic-spell-vfx.md); the user's request for a custom effect for every Bloodbinder ability). All 24 abilities and the Lifeprice health cost are new-form looks, one line per look in [docs/classes/bloodbinder.md](classes/bloodbinder.md), "How it looks": blood that obeys, as liquid, thread and clot, dark garnet over crimson with a white strike heart, painted with alpha, and almost no light (a red light turns the pale floor pink). Each look had an independent review and a blind comparison, two rounds at most; the native films are in the working folder named in the branch's report. Open the VFX lab (`?vfxlab=bloodbinder`, docs/BROWSER.md scenario 141) in both the WebGPU and WebGL2 builds. What to check:
+
+- **The direction.** Does dark, wet, gory blood with no coloured glow suit the class, or should it be bigger, brighter, or carry some red light on the floor?
+- **Readable at game distance, roles apart.** Heals give blood into the ally, damage tears it out, control stops it (clot), defences harden it round the body, moves are threads. The faintest by the reviews: Communion of Blood's 8 s bond, Clotting Ward's plates and Coagulant Skin's crust at distance; Blood Tithe and Quickened Pulse may still read as wounds.
+- **No two alike.** Vein Hook and Thinned Blood, Kinbond and Exchanged Hearts were the pairs reviewers found closest.
+- **Shoulder the Wound** now draws on the ally it takes harm from, and the harm it moves no longer draws as a fresh enemy cast (a client change, with a test).
+- **Not seen in the lab:** Crimson Font's flick and its burst on each ally it heals, the links' pulses, Arterial Surge's mark: check them in practice. Bloodless Swoon's grey is warp, faint on WebGL2.
+- **Performance.** The `?debug` panel with several Bloodbinders casting in practice.
+
+2026-12-23 (round 2): **previews approved by the user, then shipped.** Bloodbinder spell effects reworked from the user's notes on every video of the entry above: each look was first shown as a preview film and built only once the user approved it. Three presentation-only engine options came with it: a zone drawn as its outline only (`decal = "outline"`, [ADR 0102](decisions/0102-telegraphs-and-ground-zones.md): Crimson Font, Congealing Pool), a link's own line (`tether = "hidden"` or `"blood"`, [ADR 0113](decisions/0113-links-and-bonds.md): Communion of Blood, Kinbond), and a skin drawn on the bearer's body while an aura lasts (`skin`, [ADR 0171](decisions/0171-skins-drawn-on-the-body.md): Blood Tithe's veins, Coagulant Skin's hardened shell). The new lines are in [docs/classes/bloodbinder.md](classes/bloodbinder.md), "How it looks"; docs/BROWSER.md scenario 142. To look at:
+- **Skins in the browser.** Blood Tithe's veins and Coagulant Skin's shell on both the WebGPU and WebGL2 builds: they follow the body as it moves, crawl on and crumble off, and leave the face clear. The first skin of a session should not hitch: its pipelines are now built behind the loading screen (2026-12-24).
+- **The outlines and the cord.** Crimson Font and Congealing Pool show a thin side-coloured outline and no fill (Congealing Pool's warning ring still shows first); Kinbond's blood cord sags between the two and pulses toward the friend, with a faint, soft edge in its side's colour behind the blood (added 2026-12-24, made much fainter 2026-12-25: teal your team, ember the enemy; readable on a second look is enough); Communion of Blood draws no line, but the ring at the waist has the same faint edge. One number sets both, `links.side_edge` in visuals.toml.
+- **Sizes at game distance.** Communion's swirl, Leaden Veins, Quickened Pulse and the cord are the smallest; Coagulant Skin's shell is bright in full sun.
+- **Arterial Surge** circles the waist (seen only in practice: its beat comes every 10 s of the world's clock).
+Automated tests and native lab films only: no browser was run.
+
+2026-12-23 (round 3): **previews approved by the user, then shipped.** Vital Offering's and Vein Hook's casts now sit just in front of the caster's real palm and follow the hand (`at = "palm"`, and `from = "palm"` for Vein Hook's flight; ADR 0134 amended); Coagulant Skin covers only the arms and legs, as forged armour of hardened blood with bevelled, detailed plates (ADR 0171 amended), and Blood Tithe's veins gained depth. To look at: the palm effects on both kits while the gesture plays; the new skin shader on WebGL2 and WebGPU (bevels, the glint, no shimmering detail); whether the armour reads too dark at the game camera. Native lab films only: no browser was run.
+
 2026-12-24: **look approved by the user from native stills 2026-12-25 ("Everything looked good!", and of the worn grey emblem "i liked the floor symbol new style"); in the game pending.** The hub as one close under a black minster ([ADR 0195](decisions/0195-black-minster-hub.md)). To look at:
 - the arrival: the whole church front with both spires, the emblem in the floor, the fountain low enough to see over;
 - the light: a dusk that is neither gloomy nor washed out, characters readable everywhere, warm round the fires, cold before the mirror's window;
@@ -1086,3 +1106,16 @@ Automated tests only: no browser was run.
 - the nave, the yard with its dummies, the overlook and the waterfall;
 - the banners, stained glass, floors and gold, which are the user's own textures;
 - the same in the WebGL2 build, which draws one sun without the cool light from above.
+
+2026-12-25: **looks approved by the user from lab stills ("infusions look good, NEW is my fav"); the look in the game is pending.** Infusions of rough matter ([ADR 0196](decisions/0196-infusions-of-rough-matter.md), BROWSER.md item 138). To look at:
+- each of the sixteen from the game's camera, standing, running and swinging: bright at once, but dark and worn between the hot places, not neon;
+- the trail: none at a run, a short torn rag on a swing. Too little or too much?
+- Thunder Vein's arcs, Starless Maw over dark ground, and whether the three legendaries stand out;
+- a blade whose light is seen past a leg or arm, and several infused fighters at once (frame rate).
+
+2026-12-25: **pending the user's look.** Short texts everywhere and the custom lobby in the stone kit ([ADR 0198](decisions/0198-interface-text.md), BROWSER.md scenario 143). To look at: whether a text is now missed anywhere, the refused-cast words in a fight, "Damage" for the Ruin stat, and the lobby at 1920×1080 and 800×600 with six players.
+
+2026-12-25: **built, pending the user's look.** Every spell text rewritten and passives with a text ([ADR 0121](decisions/0121-tooltips-from-data.md) as amended; where entries above quote a tooltip or say passives have none, this one replaces them). To look at, in the spellbook and the Character window's class guide:
+- the texts themselves: short, true, still telling a class apart without the story lines;
+- "Instant, off the global cooldown" as the Cast fact;
+- each class's Passives, now with what they do beside the icon.

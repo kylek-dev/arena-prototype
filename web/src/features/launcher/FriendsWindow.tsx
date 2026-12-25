@@ -25,10 +25,10 @@ export function FriendsWindow() {
       ) : (
         <p className="friends-empty">
           {state.status === "loading"
-            ? "Checking your account."
+            ? "Loading"
             : state.status === "ready" && state.me?.login
-              ? "Log in on the launcher page to use the friends list."
-              : "The friends list requires an account, which this server does not offer."}
+              ? "Log in from the launcher to add friends."
+              : "Friends are not available on this server."}
         </p>
       )}
     </DockWindow>

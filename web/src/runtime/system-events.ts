@@ -38,9 +38,7 @@ export function installSystemEvents(
     queueBefore = after;
     if (before.connection !== "online") return;
     say([
-      ...(after.phase === "ready" && before.phase !== "ready"
-        ? ["Match found: accept it in the window."]
-        : []),
+      ...(after.phase === "ready" && before.phase !== "ready" ? ["Match found."] : []),
       ...lobbyEvents(before.lobby, after.lobby, after.notice === "kicked"),
       ...partyEvents(before.party, after.party),
     ]);

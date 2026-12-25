@@ -11,7 +11,13 @@ import {
   queueBlocked,
   queueId,
 } from "../../domain/matchmaking";
-import { bracketStanding, type RankStanding, standingText } from "../../domain/ranked";
+import {
+  bracketStanding,
+  type RankStanding,
+  recordText,
+  standingIn,
+  standingText,
+} from "../../domain/ranked";
 import { LOADING_ACCOUNT } from "../../runtime/account";
 import { accountService } from "../../state/account";
 import { loadRanked, ranked as rankedStandings, rankedChosen } from "../../state/ranked";
@@ -27,18 +33,17 @@ import { DockWindow } from "../../ui/DockWindow";
 import { Hint } from "../../ui/Tooltip";
 import { OUT_OF_HUB } from "../../domain/hub";
 import { enterHub, leaveHub } from "../../runtime/hub";
-import { ChosenClass, ClassPicker } from "../class-picker/ClassPicker";
+import { ClassLine } from "../class-picker/ClassSelect";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 const NO_QUEUE = createStore(IDLE_QUEUE);
 const NO_HUB = createStore(OUT_OF_HUB);
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 
-const TABS: readonly { id: PlayTab; label: string; hint: string }[] = [
-  { id: "practice", label: "Practice", hint: "Practice against stationary opponents." },
-  { id: "queue", label: "Queue", hint: "Join a public queue for 1v1, 2v2 or 3v3." },
-  { id: "host", label: "Host", hint: "Host or join a private custom match." },
-  { id: "class", label: "Class", hint: "Choose the class you play in queues and custom matches." },
+const TABS: readonly { id: PlayTab; label: string }[] = [
+  { id: "practice", label: "Practice" },
+  { id: "queue", label: "Queue" },
+  { id: "host", label: "Host" },
 ];
 /** Refusals answered in this window; the queue bar reports the rest. */
 const REFUSALS = new Set([
@@ -58,32 +63,6 @@ const REFUSALS = new Set([
   "party_class_custom_only",
 ]);
 
-/** The chosen class, with a way to the Class tab (ADR 0097). */
-function ClassLine() {
-  return (
-    <div className="play-row play-class kit-well" role="group" aria-label="Your class">
-      <ChosenClass />
-      <Button size="1" variant="soft" color="gray" onClick={() => playTab.set("class")}>
-        Change
-      </Button>
-    </div>
-  );
-}
-
-/** The Class tab: the picker, for the next queue, lobby or challenge. */
-function ClassTab() {
-  return (
-    <div className="play-tab stack">
-      <p className="play-status">
-        Your class changes at once in the hub and in practice, so you can set up its action bars and
-        keys there: each class keeps its own. Queues, custom matches and challenges play it from
-        your next match.
-      </p>
-      <ClassPicker />
-    </div>
-  );
-}
-
 function Practice() {
   const size = useStore(engine, (s) => s?.teamSize ?? 1);
   const queue = useStore(matchQueue, (q) => q);
@@ -91,32 +70,22 @@ function Practice() {
   if (hub !== "out")
     return (
       <div className="play-tab stack">
-        <p className="play-status">
-          {hub === "in" ? "You are in the hub." : "Entering the hub."} Practice takes you to the
-          arena against stationary opponents.
-        </p>
-        <Hint className="kit-tooltip" text="Leave the hub and start a practice round in the arena.">
-          <Button
-            variant="soft"
-            onClick={() => {
-              leaveHub();
-              dispatch("reset");
-            }}
-          >
-            Practice in the arena
-          </Button>
-        </Hint>
+        <Button
+          variant="soft"
+          onClick={() => {
+            leaveHub();
+            dispatch("reset");
+          }}
+        >
+          Practice in the arena
+        </Button>
       </div>
     );
   return (
     <div className="play-tab stack">
-      {queue && (
-        <Hint className="kit-tooltip" text="Return to the hub, where the other players are.">
-          <Button onClick={() => enterHub()}>Return to the hub</Button>
-        </Hint>
-      )}
+      {queue && <Button onClick={() => enterHub()}>Return to the hub</Button>}
       <label className="play-field">
-        <span>Practice mode</span>
+        <span>Team size</span>
         <select
           value={size}
           onChange={(event) => {
@@ -130,11 +99,9 @@ function Practice() {
           <option value="3">3v3</option>
         </select>
       </label>
-      <Hint className="kit-tooltip" text="Start a new practice round with the selected team size.">
-        <Button variant="soft" color="gray" onClick={() => dispatch("reset")}>
-          Reset practice
-        </Button>
-      </Hint>
+      <Button variant="soft" color="gray" onClick={() => dispatch("reset")}>
+        Reset practice
+      </Button>
     </div>
   );
 }
@@ -144,8 +111,8 @@ function RankedSwitch({ ranked }: { ranked: boolean }) {
   return (
     <div className="play-ranked-switch kit-well" role="radiogroup" aria-label="Queue type">
       {[
-        { id: false, label: "Unranked", hint: "Open to everyone, guests included." },
-        { id: true, label: "Ranked", hint: "Rated matches with tiers. Needs an account." },
+        { id: false, label: "Unranked", hint: undefined },
+        { id: true, label: "Ranked", hint: "Requires an account." },
       ].map((option) => (
         <Hint className="kit-tooltip" key={option.label} text={option.hint}>
           <button
@@ -164,8 +131,7 @@ function RankedSwitch({ ranked }: { ranked: boolean }) {
 }
 
 /** A ranked bracket's tier and points, or its placement matches as squares. */
-function BracketStanding({ standing }: { standing: RankStanding | undefined }) {
-  if (!standing) return <span className="play-bracket-standing" />;
+function BracketStanding({ standing }: { standing: RankStanding }) {
   const view = bracketStanding(standing);
   if (view.kind === "placed")
     return (
@@ -220,8 +186,8 @@ function QueueTab({ queue }: { queue: Queue }) {
       {party && (
         <div className="play-row" role="group" aria-label="Party">
           <span>
-            You are in a party of {party.members}.{" "}
-            {party.leader ? "You lead the party." : "Another member leads the party."}
+            Party of {party.members}
+            {party.leader && " · You lead"}
           </span>
           <Button
             size="1"
@@ -237,15 +203,11 @@ function QueueTab({ queue }: { queue: Queue }) {
       {/* Every member's own class counts, so members see it too. */}
       {!state.lobby && <ClassLine />}
       {state.lobby ? (
-        <p className="play-status">
-          Public queues are unavailable while you are in a custom lobby.
-        </p>
+        <p className="play-status">Leave your custom lobby to queue.</p>
       ) : searching && state.mode ? (
         <>
           <p className="play-status" role="status">
-            {state.phase === "ready"
-              ? "A match has been found. Accept it to continue."
-              : `Searching for a ${modeLabel(state.mode)} match.`}
+            {state.phase === "ready" ? "Match found" : `Searching: ${modeLabel(state.mode)}`}
           </p>
           {state.phase === "queued" && (
             <Button variant="soft" color="gray" onClick={() => queue.cancel()}>
@@ -253,22 +215,21 @@ function QueueTab({ queue }: { queue: Queue }) {
             </Button>
           )}
         </>
-      ) : party && !party.leader ? (
-        <p className="play-status">The party leader selects the queue.</p>
       ) : (
         <>
+          {/* A member sees the queues and their own ratings, to talk over. */}
+          {party && !party.leader && (
+            <p className="play-status">Only the party leader can queue.</p>
+          )}
           <RankedSwitch ranked={ranked} />
           {ranked && (
             <p className="play-season">
               {loggedIn === false ? (
-                "Log in on the launcher page to play ranked."
+                "Log in from the launcher to play ranked."
               ) : standings ? (
-                <>
-                  <span className="play-season-name">{standings.season.name}</span>
-                  <span>Ratings never decay</span>
-                </>
+                <span className="play-season-name">{standings.season.name}</span>
               ) : (
-                "Rated matches, with five placement matches per bracket."
+                "5 placement matches per bracket"
               )}
             </p>
           )}
@@ -276,22 +237,17 @@ function QueueTab({ queue }: { queue: Queue }) {
             {QUEUE_MODES.map((mode) => {
               const id = queueId(mode.id, ranked);
               const blocked = queueBlocked(state, id, loggedIn);
-              const standing = ranked
-                ? standings?.brackets.find((bracket) => bracket.mode === mode.id)
-                : undefined;
+              const standing = ranked && standings ? standingIn(standings, mode.id) : null;
+              const record = standing && standing.played > 0 ? recordText(standing) : "";
               return (
-                <Hint
-                  className="kit-tooltip"
-                  key={id}
-                  text={blocked ?? (ranked ? `Ranked: ${mode.hint}` : mode.hint)}
-                >
+                <Hint className="kit-tooltip" key={id} text={blocked}>
                   <button
                     type="button"
                     className="play-bracket kit-button kit-choice"
                     aria-disabled={blocked ? true : undefined}
                     aria-label={
                       ranked
-                        ? `Ranked ${mode.label}${standing ? `, ${standingText(standing)}` : ""}`
+                        ? `Ranked ${mode.label}${standing ? `, ${standingText(standing)}${record && `, ${record}`}` : ""}`
                         : mode.label
                     }
                     onClick={() => {
@@ -305,8 +261,9 @@ function QueueTab({ queue }: { queue: Queue }) {
                       <span className="play-bracket-party">
                         {mode.maxParty === 1 ? "Solo" : `Solo or a party of ${mode.maxParty}`}
                       </span>
+                      {record && <span className="play-bracket-record">{record}</span>}
                     </span>
-                    {ranked && <BracketStanding standing={standing} />}
+                    {standing && <BracketStanding standing={standing} />}
                   </button>
                 </Hint>
               );
@@ -334,6 +291,7 @@ function HostTab({ queue }: { queue: Queue }) {
   };
   return (
     <div className="play-tab stack">
+      <ClassLine custom={!!lobby} />
       {lobby ? (
         <>
           <p className="play-status">
@@ -365,15 +323,9 @@ function HostTab({ queue }: { queue: Queue }) {
         </>
       ) : (
         <>
-          <ClassLine />
-          <Hint
-            className="kit-tooltip"
-            text="Create a private lobby. You choose the teams, team size and round limit."
-          >
-            <Button disabled={searching} onClick={() => queue.createLobby("1v1")}>
-              Host custom match
-            </Button>
-          </Hint>
+          <Button disabled={searching} onClick={() => queue.createLobby("1v1")}>
+            Host custom match
+          </Button>
           <label className="play-field">
             <span>Lobby code</span>
             <span className="play-join">
@@ -404,7 +356,7 @@ function HostTab({ queue }: { queue: Queue }) {
   );
 }
 
-/** P: Play, with Practice, Queue, Host and Class tabs on its top edge. */
+/** P: Play, with Practice, Queue and Host tabs on its top edge. */
 export function PlayWindow() {
   const tab = useStore(playTab, (t) => t);
   const queue = useStore(matchQueue, (q) => q);
@@ -428,21 +380,14 @@ export function PlayWindow() {
       >
         <Tabs.List className="play-tabs-list kit-tabs" aria-label="Play" size="1">
           {TABS.map((entry) => (
-            // The tooltip sits inside the trigger: wrapping the trigger would
-            // replace its data-state, which draws the active tab's style.
             <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
-              <Hint text={entry.hint} className="kit-tooltip">
-                <span className="kit-tab-label">{entry.label}</span>
-              </Hint>
+              <span className="kit-tab-label">{entry.label}</span>
             </Tabs.Trigger>
           ))}
         </Tabs.List>
         <Tabs.Content value={tab} className="play-tab-panel">
-          {tab === "class" ? (
-            // A choice for the next match, so it may be made during one.
-            <ClassTab />
-          ) : inMatch ? (
-            <p className="play-status">These options are available outside a match.</p>
+          {inMatch ? (
+            <p className="play-status">Not available during a match.</p>
           ) : tab === "practice" ? (
             <Practice />
           ) : !queue ? (

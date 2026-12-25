@@ -5,7 +5,6 @@ import {
   guideClasses,
   guideNotice,
   hasGuide,
-  stepGuideClass,
   actorGuideClass,
   attackOf,
   attackSpell,
@@ -289,14 +288,6 @@ describe("the class guide (ADR 0124)", () => {
     );
     expect(guideClasses().some((entry) => entry.fixture)).toBe(false);
     for (const entry of CLASSES.filter((c) => c.fixture)) expect(hasGuide(entry.id)).toBe(false);
-  });
-
-  it("steps to the next and previous class, wrapping round", () => {
-    expect(stepGuideClass("melee_a", 1, WITH_FIXTURE)).toBe("melee_b");
-    expect(stepGuideClass("melee_a", -1, WITH_FIXTURE)).toBe("test");
-    expect(stepGuideClass("test", 1, WITH_FIXTURE)).toBe("melee_a");
-    // From a class it does not list (a fixture), the first it lists.
-    expect(stepGuideClass("test_fixture", 1, WITH_FIXTURE)).toBe("melee_a");
   });
 
   it("says when the text describes the planned kit, not the one in the data", () => {

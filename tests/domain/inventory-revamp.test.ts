@@ -118,7 +118,7 @@ it("fills new items into the first empty slot and keeps the player's arrangement
   // An empty slot or the same slot moves nothing.
   expect(moveItem(moved, 0, 3)).toBe(moved);
   expect(moveItem(moved, 5, 5)).toBe(moved);
-  expect(moveItem(moved, 5, 99)).toBe(moved);
+  expect(moveItem(moved, 5, BAG_SLOTS)).toBe(moved);
 });
 
 it("clears an item the door no longer lists, and repeats or junk in storage", () => {

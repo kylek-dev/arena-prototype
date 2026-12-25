@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import colosseumText from "../../assets/maps/colosseum.json?raw";
 import catalogText from "../../assets/props/catalog.json?raw";
 import { MapEditor } from "../../web/src/features/map-editor/MapEditor";
+import { WindowDock } from "../../web/src/features/launcher/WindowDock";
+import { adminWindowVisible } from "../../web/src/state/windows";
 import { GameMenu } from "../../web/src/features/menu/GameMenu";
 import {
   loadMap,
@@ -101,10 +103,14 @@ async function openEditor() {
   render(
     <>
       <GameMenu />
+      <WindowDock />
       <MapEditor />
     </>,
   );
+  // It opens from the admin panel (ADR 0194).
+  fireEvent.click(screen.getByRole("button", { name: "Admin panel" }));
   fireEvent.click(screen.getByRole("button", { name: "Map editor" }));
+  act(() => adminWindowVisible.set(false));
   // Catalog and map list load when the editor opens.
   await act(async () => {});
   expect(interaction.get().panel).toBeNull();
@@ -378,7 +384,7 @@ it("applies a typed inspector value when the plan is clicked, and spinner steps 
   const { plan } = layOutPlan();
   fireEvent.click(items().getByRole("button", { name: "Pillar 1" }));
   const pillar = () => within(screen.getByRole("region", { name: "Selected pillar" }));
-  const x = pillar().getByRole("spinbutton", { name: /Centre X/ });
+  const x = pillar().getByRole("spinbutton", { name: /Center X/ });
   x.focus();
   fireEvent.change(x, { target: { value: "-25" } });
   expect(sentMap().map.pillars[0].x).toBe(-21);
@@ -388,7 +394,7 @@ it("applies a typed inspector value when the plan is clicked, and spinner steps 
   expect(screen.getByRole("region", { name: "Map settings" })).toBeTruthy();
 
   fireEvent.click(items().getByRole("button", { name: "Pillar 2" }));
-  const z = pillar().getByRole("spinbutton", { name: /Centre Z/ });
+  const z = pillar().getByRole("spinbutton", { name: /Center Z/ });
   // A spinner click changes the value and releases the pointer on the field.
   fireEvent.change(z, { target: { value: "-14.5" } });
   fireEvent.pointerUp(z);
@@ -429,7 +435,7 @@ it("is offered to admins only, except on the local authoring server", async () =
     </>,
   );
   expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Map editor" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Admin panel" })).toBeNull();
   act(() => mapEditorVisible.set(true));
   expect(screen.queryByRole("complementary", { name: "Map editor" })).toBeNull();
   expect(calls.some((c) => c.url.includes("/api/admin/"))).toBe(false);
@@ -463,7 +469,7 @@ it("hides the map editor from a guest before the saving probe answers", () => {
     </>,
   );
   expect(screen.getByRole("button", { name: "Resume" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Map editor" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Admin panel" })).toBeNull();
   act(() => mapEditorVisible.set(true));
   expect(screen.queryByRole("complementary", { name: "Map editor" })).toBeNull();
   expect(mapEditorVisible.get()).toBe(false);
@@ -571,5 +577,5 @@ it("asks before replacing a server map, and words refusals without problems", as
   await act(async () =>
     fireEvent.click(screen.getByRole("button", { name: "Save colosseum to server" })),
   );
-  expect(screen.getByRole("alert").textContent).toMatch(/not allowed to use server maps/);
+  expect(screen.getByRole("alert").textContent).toMatch(/from its own address/);
 });

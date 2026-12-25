@@ -39,6 +39,8 @@ it("stays until the town has loaded and warmed", () => {
   expect(hubSceneReady({ hub: false })).toBe(false);
   expect(hubSceneReady(town(false))).toBe(false);
   expect(hubSceneReady(town(true))).toBe(true);
+  // The Proving Ground plays by the hub's rules but is not the hub.
+  expect(hubSceneReady({ ...town(true), proving: true })).toBe(false);
   // An older client without the warmup is ready once it draws the world.
   expect(hubSceneReady({ hub: true, startup: {} })).toBe(true);
 });

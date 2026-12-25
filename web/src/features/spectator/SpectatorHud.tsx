@@ -94,17 +94,17 @@ export function SpectatorHud() {
             variant="soft"
             color="gray"
             disabled={roster.length === 0}
-            aria-label="Follow previous fighter"
+            aria-label="Follow previous player"
             onClick={() => cycleSpectatorCamera(-1)}
           >
-            Prev
+            Previous
           </Button>
           <Button
             size="1"
             variant="soft"
             color="gray"
             disabled={roster.length === 0}
-            aria-label="Follow next fighter"
+            aria-label="Follow next player"
             onClick={() => cycleSpectatorCamera(1)}
           >
             Next
@@ -115,8 +115,8 @@ export function SpectatorHud() {
         </div>
         <span className="spectator-bar-hint">
           {followActor === null
-            ? "WASD fly · Space rise · Drag look · Click any frame or nameplate to follow"
-            : "Drag orbit · Wheel zoom · Click Free camera or another fighter"}
+            ? "WASD move · Space rise · Drag to look · Click a player to follow"
+            : "Drag to turn · Scroll to zoom"}
         </span>
       </div>
     </div>

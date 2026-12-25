@@ -23,9 +23,11 @@ import {
   inventoryWindowVisible,
   ritesWindowVisible,
 } from "../state/windows";
+import { toggleAdminPanel } from "../state/proving";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget, targetEnemyFor } from "./tab-targeting";
-import { drawWeapon, toggleSheath } from "../state/weapons";
+import { useNearStation } from "./stations";
+import { drawWeapon, toggleSheath } from "../state/sheath";
 import {
   draggingSpell,
   blocksGameplay,
@@ -245,6 +247,7 @@ export function dispatch(action: string) {
     "character",
     "combatLog",
     "deathRecap",
+    "adminPanel",
     "quickBind",
     "layout",
   ].includes(action);
@@ -298,6 +301,9 @@ export function dispatch(action: string) {
       case "deathRecap":
         toggleRecap(null);
         break;
+      case "adminPanel":
+        toggleAdminPanel();
+        break;
     }
     return;
   }
@@ -313,6 +319,9 @@ export function dispatch(action: string) {
       break;
     case "stopCasting":
       stopCasting();
+      break;
+    case "interact":
+      useNearStation();
       break;
     case "toggleSheath":
       toggleSheath();
@@ -373,6 +382,9 @@ export function dispatch(action: string) {
       break;
     case "deathRecap":
       toggleRecap(0);
+      break;
+    case "adminPanel":
+      toggleAdminPanel();
       break;
     case "quickBind":
       setMode("quick");

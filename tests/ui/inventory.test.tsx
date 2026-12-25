@@ -37,7 +37,6 @@ const READ: Inventory = {
   experience: 3550,
   wallet: { marks: 1240, glory: 90, materials: 45, gloryThisWeek: 60, gloryCap: 1000 },
   items: [MOSS, GRIFFIN, BOLD, VETERAN, EMBER],
-  catalogueSize: 28,
   odds: {
     dropPercent: 25,
     dropWinPercent: 35,
@@ -106,29 +105,25 @@ afterEach(() => {
   setBagStorage(null);
 });
 
-it("shows the tabs, and the level and currencies under every one", () => {
+it("shows the tabs, and the currencies under every one", () => {
   view();
-  for (const tab of ["Bags", "Infusions", "Forge", "Titles", "Collection"]) {
+  expect(screen.getAllByRole("tab")).toHaveLength(3);
+  for (const tab of ["Bags", "Infusions", "Titles"]) {
     fireEvent.mouseDown(screen.getByRole("tab", { name: new RegExp(`^${tab}`) }));
     act(() => inventoryTab.set(tab.toLowerCase() as never));
     expect(screen.getByRole("tabpanel").querySelector("section, p")).toBeTruthy();
-    expect(screen.getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext")).toBe(
-      "Level 4 · 250 / 1,300",
-    );
     expect(screen.getByLabelText("Currencies").textContent).toContain("Marks1,240");
     expect(screen.getByLabelText("Currencies").textContent).toContain("Materials45");
   }
   // Nothing a player reads says "weapon glow" any more.
-  for (const tab of ["infusions", "forge", "collection"] as const) {
-    act(() => inventoryTab.set(tab));
-    expect(document.body.textContent).not.toMatch(/weapon glow/i);
-  }
+  act(() => inventoryTab.set("infusions"));
+  expect(document.body.textContent).not.toMatch(/weapon glow/i);
 });
 
 it("holds only physical items in the bags, oldest first, with their names and rarities", () => {
   view();
   const grid = screen.getByRole("group", { name: "Bag slots" });
-  expect(slots()).toHaveLength(32);
+  expect(slots()).toHaveLength(120);
   expect(slotNames().slice(0, 3)).toEqual([
     "Slot 1: Moss Dye, common dye",
     "Slot 2: Griffin Banner, epic banner",
@@ -240,12 +235,49 @@ it("moves and swaps from the keyboard: Enter picks up, the arrows choose, Enter 
   // Onto an item: a swap.
   fireEvent.keyDown(slots()[1], { key: "Enter" });
   fireEvent.keyDown(slots()[1], { key: "End" });
-  fireEvent.keyDown(slots()[31], { key: "Home" });
+  fireEvent.keyDown(slots()[119], { key: "Home" });
   fireEvent.keyDown(slots()[0], { key: "ArrowDown" });
   fireEvent.keyDown(slots()[8], { key: "ArrowRight" });
   fireEvent.keyDown(slots()[9], { key: "Enter" });
   expect(slotNames()[1]).toBe("Slot 2: Moss Dye, common dye");
   expect(slotNames()[9]).toBe("Slot 10: Griffin Banner, epic banner");
+});
+
+it("keeps the places saved when there were 32 slots, and reaches the new ones", () => {
+  const old: (string | null)[] = Array(32).fill(null);
+  old[31] = MOSS.id;
+  stored.set(`arena-bags:${ACCOUNT}`, JSON.stringify({ version: 1, slots: old }));
+  view();
+  expect(slotNames()[31]).toBe("Slot 32: Moss Dye, common dye");
+  drag(31, 119);
+  expect(slotNames()[119]).toBe("Slot 120: Moss Dye, common dye");
+  expect(JSON.parse(stored.get(`arena-bags:${ACCOUNT}`)!).slots[119]).toBe(MOSS.id);
+});
+
+it("keeps the published drop rates behind one quiet button in the bags", () => {
+  view();
+  const toggle = screen.getByRole("button", { name: "Drop rates" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("region", { name: "Rarity of a drop" })).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("region", { name: "Rarity of a drop" }).textContent).toContain(
+    "Legendary0.5%",
+  );
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("region", { name: "Rarity of a drop" })).toBeNull();
+});
+
+it("scrolls a search's first match into view", () => {
+  const scrolled: Element[] = [];
+  Element.prototype.scrollIntoView = function () {
+    scrolled.push(this);
+  };
+  view();
+  drag(1, 100);
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search bags" }), {
+    target: { value: "griffin" },
+  });
+  expect(scrolled).toEqual([slots()[100]]);
 });
 
 it("shows a stack's count when the door sends one", () => {
@@ -257,7 +289,7 @@ it("shows a stack's count when the door sends one", () => {
   expect(slots()[0].querySelector(".bag-stack")?.textContent).toBe("3");
 });
 
-it("wears a title or none, previewing it before or after the player's name", async () => {
+it("wears a title or none, each row showing it before or after the player's name", async () => {
   inventoryTab.set("titles");
   const posted: unknown[] = [];
   vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
@@ -270,7 +302,8 @@ it("wears a title or none, previewing it before or after the player's name", asy
   });
   view();
   const titles = screen.getByRole("region", { name: "Titles" });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Rook");
+  // The name as it reads says where a title stands.
+  expect(titles.textContent).not.toMatch(/(before|after) the name/i);
   const choices = within(titles).getAllByRole("button");
   expect(choices.map((c) => c.querySelector(".title-choice-name")?.textContent)).toEqual([
     "None",
@@ -295,22 +328,19 @@ it("wears a title or none, previewing it before or after the player's name", asy
   });
   expect(posted).toEqual([{ id: "title-the-bold" }]);
   expect(inventory.get().inventory?.equippedTitle).toBe("title-the-bold");
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Rook the Bold");
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^Arena Veteran/ }));
   });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Arena Veteran Rook");
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^None/ }));
   });
   expect(posted.at(-1)).toEqual({ id: null });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Rook");
   expect(within(titles).getByRole("button", { name: /^None/ }).getAttribute("aria-pressed")).toBe(
     "true",
   );
 });
 
-it("previews with the display name, and says why the door refused", async () => {
+it("shows titles with the display name, and says why the door refused", async () => {
   inventoryTab.set("titles");
   logIn({ display_name: "Rooky" });
   inventory.set({ status: "ready", inventory: { ...READ, equippedTitle: VETERAN.id } });
@@ -319,7 +349,9 @@ it("previews with the display name, and says why the door refused", async () => 
   );
   view();
   const titles = screen.getByRole("region", { name: "Titles" });
-  expect(within(titles).getByTestId("title-preview").textContent).toBe("Arena Veteran Rooky");
+  expect(
+    within(titles).getByRole("button", { name: "Arena Veteran: Arena Veteran Rooky" }),
+  ).toBeTruthy();
   await act(async () => {
     fireEvent.click(within(titles).getByRole("button", { name: /^the Bold/ }));
   });
@@ -378,7 +410,7 @@ it("tells a guest to log in instead of showing tabs", () => {
     </TooltipProvider>,
   );
   expect(screen.queryByRole("tab")).toBeNull();
-  expect(screen.getByText(/Log in on the launcher page/)).toBeTruthy();
+  expect(screen.getByText(/Log in from the launcher/)).toBeTruthy();
 });
 
 it("binds Character to U by default without taking a key a profile already uses", () => {

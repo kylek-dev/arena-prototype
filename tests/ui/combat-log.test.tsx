@@ -124,7 +124,7 @@ it("opens with its key, shows readable lines, filters and changes height", async
   expect(panel()).toBeNull();
 });
 
-it("never opens the recap on the player's death; its key opens it and Dismiss closes it", async () => {
+it("never opens the recap on the player's death; its key opens it and Close closes it", async () => {
   render(
     <>
       <DeathRecap />
@@ -143,7 +143,7 @@ it("never opens the recap on the player's death; its key opens it and Dismiss cl
   expect(recap.textContent).toContain(`${name("blight")} (Enemy Bot) · 2 s left`);
   expect(recap.textContent).toContain("Top damage");
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Dismiss" }));
+  await user.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   act(() => dispatch("deathRecap"));
   expect(screen.getByRole("dialog", { name: "You died" })).toBeTruthy();

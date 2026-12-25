@@ -37,7 +37,8 @@
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
 //! female kit, and `--female-struck` the one its spell strikes (to see an
-//! effect on her body); `--camera front|side|back|face` goes along with it, `--camera blade` frames its hands and weapons close, and `--camera
+//! effect on her body); `--ally` aims a spell on a friend or self at the
+//! ally; `--camera front|side|back|face` goes along with it, `--camera blade` frames its hands and weapons close, and `--camera
 //! across` looks at it from before, as far off as the game's camera. `--stances`
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
 //! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
@@ -194,6 +195,7 @@ impl Options {
                 }
                 "--female" => options.staging.female = true,
                 "--female-struck" => options.staging.female_struck = true,
+                "--ally" => options.staging.ally = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),

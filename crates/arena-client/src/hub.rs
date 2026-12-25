@@ -139,7 +139,7 @@ impl Model {
         (0..manifest().ids.len()).map(Model)
     }
 
-    fn from_id(id: &str) -> Option<Model> {
+    pub(crate) fn from_id(id: &str) -> Option<Model> {
         manifest()
             .ids
             .iter()
@@ -157,7 +157,7 @@ impl Model {
     }
 
     /// Its finished size, `[across, up, depth]` in metres.
-    fn size(self) -> Vec3 {
+    pub(crate) fn size(self) -> Vec3 {
         manifest().sizes[self.0]
     }
 
@@ -184,9 +184,9 @@ impl Model {
     /// The boxes the camera meets, placed by `transform`: a planned
     /// building's solids (none for street furniture), or an unplanned one's
     /// whole size from the ground up.
-    /// Buildings turn by quarter turns (ADR 0081), so their boxes stay as
-    /// they are; a prop turned a little meets the camera as the box round it.
-    fn solids(self, transform: &Transform) -> Vec<[Vec3; 2]> {
+    /// Buildings turn by quarter turns (ADR 0081), so their boxes stay
+    /// as they are; a station turned otherwise gets the boxes round its.
+    pub(crate) fn solids(self, transform: &Transform) -> Vec<[Vec3; 2]> {
         let size = self.size();
         let boxes = manifest().solids[self.0].clone().unwrap_or_else(|| {
             vec![[
@@ -272,6 +272,17 @@ pub(crate) fn buildings() -> Vec<(Model, Transform)> {
         .collect()
 }
 
+/// Everything placed: the buildings and the stations.
+pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
+    let mut placed = buildings();
+    placed.extend(
+        crate::stations::stations()
+            .iter()
+            .map(|station| (station.model, station.transform)),
+    );
+    placed
+}
+
 /// How far from the camera a placed model is drawn (ADR 0084): its meshes
 /// fade out over the last `fade_share` of that distance, in the main view
 /// and the shadow maps alike. Buildings reach across the whole town and the
@@ -290,6 +301,12 @@ fn draw_reach(size: Vec3) -> f32 {
     } else {
         fade.building_reach
     }
+}
+
+/// How far a placed model's parts are drawn, for one added to it.
+pub(crate) fn draw_range(model: Model) -> bevy::camera::visibility::VisibilityRange {
+    let fade = crate::shadow_casters::Settings::get().fade;
+    fade.range(draw_reach(model.size()))
 }
 
 /// The reach of what is always drawn: farther than any camera gets. It still
@@ -391,7 +408,7 @@ impl HubAssets {
     pub(crate) fn new() -> Self {
         // The buildings' models, and those the code places (the trees, the
         // dummies), in model order.
-        let mut wanted: Vec<Model> = buildings().into_iter().map(|(m, _)| m).collect();
+        let mut wanted: Vec<Model> = placed_models().into_iter().map(|(m, _)| m).collect();
         wanted.extend(CODE_PLACED.map(Model::named));
         let placed: Vec<usize> = Model::all()
             .filter(|model| wanted.contains(model))
@@ -661,7 +678,14 @@ pub(crate) fn dress_training_dummies(
         use arena_sim::arena::Occupant;
         slots
             .get(actor)
-            .filter(|slot| hub.active && slot.occupant.is_post())
+            .filter(|slot| {
+                slot.occupant.is_post()
+                    && match &practice.zone {
+                        // Some of the Proving Ground's are bodies (ADR 0194).
+                        Some(zone) => zone.wooden(actor),
+                        None => hub.active,
+                    }
+            })
             .map(|slot| match slot.occupant {
                 Occupant::HealingDummy => DummyKind::Healing,
                 Occupant::TankDummy => DummyKind::Tank,
@@ -809,16 +833,30 @@ pub(crate) fn building_walls() -> Vec<[Vec3; 2]> {
 const GROUND_REACH: f32 = 120.0;
 
 fn spawn_plaza(commands: &mut Commands) {
-    for (model, transform) in buildings() {
-        commands
-            .spawn((
-                Plaza,
-                Name::new(format!("Hub {}", model.id())),
-                HubModel(model),
-                transform,
-                DrawReach(draw_reach(model.size())),
-            ))
-            .observe(limit_draw_reach);
+    for (model, transform) in placed_models() {
+        let mut placed = commands.spawn((
+            Plaza,
+            Name::new(format!("Hub {}", model.id())),
+            HubModel(model),
+            transform,
+            DrawReach(draw_reach(model.size())),
+        ));
+        placed.observe(limit_draw_reach);
+        let station = crate::stations::stations()
+            .iter()
+            .position(|station| station.model == model && station.transform == transform);
+        if let Some(station) = station {
+            placed
+                .insert(crate::stations::Lit::new(station))
+                .observe(crate::stations::dress)
+                .observe(crate::outline::dress);
+            for [lo, hi] in model.solids(&transform) {
+                let (transform, obstacle) = crate::camera::solid_object(
+                    Transform::from_translation((lo + hi) / 2.0).with_scale(hi - lo),
+                );
+                commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
+            }
+        }
     }
     for bed in rules::PLANTERS {
         for (id, transform) in [
@@ -1155,8 +1193,11 @@ mod tests {
     #[test]
     fn every_model_is_placed_and_everything_placed_is_a_model() {
         let file: serde_json::Value = serde_json::from_str(BUILDINGS_JSON).unwrap();
-        let placed = buildings();
-        assert_eq!(placed.len(), file["buildings"].as_array().unwrap().len());
+        let placed = placed_models();
+        assert_eq!(
+            placed.len(),
+            file["buildings"].as_array().unwrap().len() + crate::stations::stations().len()
+        );
         for (model, transform) in &placed {
             assert!((transform.rotation * Vec3::Y).dot(Vec3::Y) > 0.9999);
             assert!((0.5..1.5).contains(&transform.scale.x), "{model:?}");
@@ -1289,24 +1330,23 @@ mod tests {
         }
     }
 
-    /// Two and a half metres each way of the forge's and the mirror's places
-    /// stay open (`assets/hub/stations.json`), and nothing else stands there.
+    /// Nothing but its own blocks stands within two metres of a station's
+    /// front, across the whole of it.
     #[test]
-    fn the_stations_places_are_clear() {
-        let close = rules::plaza();
-        let file: serde_json::Value =
-            serde_json::from_str(include_str!("../../../assets/hub/stations.json")).unwrap();
-        let stations = file["stations"].as_array().unwrap();
-        assert_eq!(stations.len(), 2);
-        for station in stations {
-            let mm = |i: usize| (station["at"][i].as_f64().unwrap() * 1000.0) as i32;
-            for dx in (-2_050..=2_050).step_by(410) {
-                for dz in (-2_050..=2_050).step_by(410) {
-                    let p = arena_sim::arena::Position {
-                        x: mm(0) + dx,
-                        z: mm(1) + dz,
-                    };
-                    assert!(close.walkable(p), "{} {p:?}", station["id"]);
+    fn the_ground_before_the_stations_is_clear() {
+        for station in crate::stations::stations() {
+            let half = station.model.size() / 2.0;
+            for ahead in [0.6, 1.3, 2.0] {
+                for side in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+                    let at = station.transform * Vec3::new(side * half.x, 0.0, half.z + ahead);
+                    assert!(
+                        rules::plaza().walkable(arena_sim::arena::Position {
+                            x: (at.x * 1000.0) as i32,
+                            z: (at.z * 1000.0) as i32,
+                        }),
+                        "{} {at}",
+                        station.id
+                    );
                 }
             }
         }

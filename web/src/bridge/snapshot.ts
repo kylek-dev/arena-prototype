@@ -1,3 +1,4 @@
+import { sameStationView, type StationView, validStationView } from "../domain/stations";
 import {
   isValidActiveCast,
   isValidSpellKey,
@@ -108,6 +109,11 @@ export type Snapshot = {
   /** In a hub world (ADR 0057): no rounds, players friendly to each other,
    * training enemies as the opponents, and a roster that changes. */
   hub?: boolean;
+  /** The hub's stations about the player (ADR 0193); absent elsewhere. */
+  station?: StationView;
+  /** In the Proving Ground (ADR 0194): a practice world laid out like a hub
+   * world, of this browser alone. */
+  proving?: boolean;
   selectedActor?: number | null;
   roster?: RosterEntry[];
   /** A match's standing summons and companions after the players, and each
@@ -729,6 +735,7 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.startup?.loaded !== previous.startup?.loaded ||
     next.startup?.warm !== previous.startup?.warm ||
     next.hoveredUnit !== previous.hoveredUnit ||
+    !sameStationView(next.station, previous.station) ||
     (next.summons?.length ?? 0) !== (previous.summons?.length ?? 0) ||
     next.cooldown > previous.cooldown ||
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
@@ -748,6 +755,7 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
   return false;
 }
 // Local practice snapshots optionally append a team roster; not a network protocol.
+const UNIT_LABEL = /^[\w .]{1,32}$/;
 /** A hub world's roster (ADR 0057): the engine's actors in order, vacant
  * slots left out, so `actor` is the engine's number (for targeting and the
  * per-actor relays) and not the place in the list. The player is actor 0,
@@ -801,14 +809,18 @@ function worldRoster(
       name:
         actor === 0
           ? "Player"
-          : unit.tankDummy === true
-            ? "Tank Dummy"
-            : tag.startsWith("Opponent")
-              ? "Training Dummy"
-              : unit.healingDummy === true
-                ? "Healing Dummy"
-                : `Player ${number}`,
+          : // The Proving Ground names its own units (ADR 0194).
+            typeof unit.label === "string" && UNIT_LABEL.test(unit.label)
+            ? unit.label
+            : unit.tankDummy === true
+              ? "Tank Dummy"
+              : tag.startsWith("Opponent")
+                ? "Training Dummy"
+                : unit.healingDummy === true
+                  ? "Healing Dummy"
+                  : `Player ${number}`,
       ...(unit.healingDummy === true ? { healingDummy: true } : {}),
+      ...(unit.quiet === true ? { quiet: true } : {}),
       // Only a player is ever disconnected: a healing dummy is a post with
       // no socket (the user's report of 2026-12-16), as are the training
       // dummies (Opponent tags) and pets (their own list).
@@ -943,6 +955,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   }
   const hub = r.hub === true;
   if (r.hub !== undefined && typeof r.hub !== "boolean") throw new Error("Invalid hub flag");
+  if (r.station !== undefined && !(hub && validStationView(r.station)))
+    throw new Error("Invalid station state");
   if (hub && r.spectating === true) throw new Error("Hub worlds have no spectators");
   if (r.nameplates !== undefined) {
     if (
@@ -1200,14 +1214,21 @@ declare global {
       readInput: () => number[];
       readHover?: () => number[];
       readGraphics?: () => number[];
-      readWeapons?: () => number[];
+      /** Whether the player's weapon rests on the back. */
+      readSheathed?: () => boolean;
       readLighting?: () => number[];
       readMap?: () => unknown[];
       readAppearance?: () => unknown[];
       readPreview?: () => number[];
+      /** What the admin panel asks of the engine (ADR 0194): a JSON list of
+       * commands, once each; nothing almost always. */
+      readAdmin?: () => string | undefined;
+      onAdmin?: (state: unknown) => void;
       onMapStatus?: (status: unknown) => void;
       /** A right-click on a unit's body in the world (ADR 0146). */
       onInteractUnit?: (tag: UnitTag) => void;
+      /** A right click on a station of the hub (ADR 0193). */
+      onInteractStation?: (id: string) => void;
       /** Network match feed: `[generation, ...frames]`, or empty without a match. */
       readNetwork?: () => unknown[];
       sendNetwork?: (frame: Uint8Array) => void;
@@ -1225,6 +1246,9 @@ declare global {
       onAudioSetup?: (setup: unknown) => void;
       /** A frame's sound commands, in the engine's memory: read at once. */
       onAudio?: (commands: Float32Array) => void;
+      /** The same two for the hub's ambience (ADR 0199). */
+      onAmbienceSetup?: (setup: unknown) => void;
+      onAmbience?: (commands: Float32Array) => void;
     };
     arenaDebug?: { readonly state: Snapshot | null; readonly metrics: unknown };
   }

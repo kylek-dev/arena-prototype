@@ -1,22 +1,22 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { matches } from "../../domain/search";
 import { SearchField } from "../../ui/SearchField";
 import { SettingSearch } from "./controls";
 import { settingsReturn } from "../../state/layout-return";
+import { useStore } from "../../state/store";
 import { BindingsEditor } from "../keybindings/BindingsEditor";
 import { LayoutSettings } from "../layout-editor/LayoutSettings";
 import { BarSettings } from "./BarSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { GraphicsSettings } from "./GraphicsSettings";
 import { SoundSettings } from "./SoundSettings";
-import { WeaponSettings } from "./WeaponSettings";
 import { NameplateSettings } from "./NameplateSettings";
 import { InterfaceSettings } from "./InterfaceSettings";
 
 type Section = {
   id: string;
   label: string;
-  description: string;
+  description?: string;
   /** `query` is the search the section is shown for, if any. */
   render: (query: string) => ReactNode;
 };
@@ -29,25 +29,21 @@ const GROUPS: { title: string; sections: Section[] }[] = [
       {
         id: "interface",
         label: "General",
-        description: "How the whole interface looks and what it shows.",
         render: () => <InterfaceSettings />,
       },
       {
         id: "nameplates",
         label: "Nameplates",
-        description: "The bars that float over other characters.",
         render: () => <NameplateSettings />,
       },
       {
         id: "bars",
         label: "Action bars",
-        description: "Your spell bars, their slots and how casting feels.",
         render: () => <BarSettings />,
       },
       {
         id: "layout",
         label: "Layout",
-        description: "Where every frame and bar sits on screen.",
         render: () => <LayoutSettings />,
       },
     ],
@@ -58,7 +54,7 @@ const GROUPS: { title: string; sections: Section[] }[] = [
       {
         id: "bindings",
         label: "Keybindings",
-        description: "Two keys for every action. Click a key to change it.",
+        description: "Click a key to change it.",
         render: (query) => <BindingsEditor query={query} />,
       },
     ],
@@ -69,20 +65,14 @@ const GROUPS: { title: string; sections: Section[] }[] = [
       {
         id: "graphics",
         label: "Graphics",
-        description: "Rendering quality. Saved on this device.",
+        description: "Saved on this device.",
         render: () => <GraphicsSettings />,
       },
       {
         id: "sound",
         label: "Sound",
-        description: "How loud the game is. Saved on this device.",
+        description: "Saved on this device.",
         render: () => <SoundSettings />,
-      },
-      {
-        id: "weapons",
-        label: "Weapons",
-        description: "Your character's cosmetic back weapon. Saved on this device.",
-        render: () => <WeaponSettings />,
       },
     ],
   },
@@ -92,7 +82,6 @@ const GROUPS: { title: string; sections: Section[] }[] = [
       {
         id: "profiles",
         label: "Profiles",
-        description: "Interface profiles saved in this browser.",
         render: () => <ProfileSettings />,
       },
     ],
@@ -142,15 +131,10 @@ let lastSection = "interface";
  * the window's frame.
  */
 export function Settings() {
-  const [id, setId] = useState(() => {
-    // Back from the layout editor: the section it was opened from.
-    const back = settingsReturn.get();
-    if (back !== null) {
-      settingsReturn.set(null);
-      lastSection = back;
-    }
-    return lastSection;
-  });
+  // The section asked for (`settingsReturn`), whether the window opens for
+  // it or is open already.
+  const asked = useStore(settingsReturn, (s) => s);
+  const [id, setId] = useState(() => asked ?? lastSection);
   const [search, setSearch] = useState("");
   const query = search.trim();
   const section = SECTIONS.find((s) => s.id === id) ?? SECTIONS[0];
@@ -159,6 +143,11 @@ export function Settings() {
     setId(next);
     setSearch("");
   };
+  useEffect(() => {
+    if (asked === null) return;
+    settingsReturn.set(null);
+    choose(asked);
+  }, [asked]);
   return (
     <div className="settings">
       <nav className="settings-nav" aria-label="Settings sections">
@@ -192,7 +181,7 @@ export function Settings() {
       <section className="settings-panel" id="settings-panel" aria-labelledby="settings-heading">
         <header className="settings-panel-heading">
           <h3 id="settings-heading">{query ? "Search results" : section.label}</h3>
-          <p>{query ? "Choose a section's name to open it." : section.description}</p>
+          {!query && section.description && <p>{section.description}</p>}
         </header>
         <div className="settings-scroll" key={query ? "found" : section.id}>
           {query ? <Found query={query} open={choose} /> : section.render("")}

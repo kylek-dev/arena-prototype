@@ -255,7 +255,7 @@ function AddFriend({ friends, close }: { friends: FriendsService; close: () => v
       </label>
       {tried && !handle && (
         <p className="friends-notice" role="alert">
-          Enter the player's name and number, for example {HANDLE_EXAMPLE}.
+          Enter a name and number, like {HANDLE_EXAMPLE}.
         </p>
       )}
       <div className="friend-add-actions">
@@ -286,7 +286,7 @@ function friendActions(
     void friends.act(action, friend.handle);
   return [
     ...(queue && invitable(friend) && !inviting
-      ? [{ label: "Invite to group", run: () => queue.invite(friend.handle) }]
+      ? [{ label: "Invite to party", run: () => queue.invite(friend.handle) }]
       : []),
     ...(queue && friend.presence !== "offline"
       ? [
@@ -306,7 +306,7 @@ function friendActions(
 }
 
 /** The friends list (the F window; social-identity step 4): requests to
- * answer, friends with presence (Invite to group, Whisper, Challenge to a
+ * answer, friends with presence (Invite to party, Whisper, Challenge to a
  * 1v1 for one in this hub world, Remove, Block),
  * requests sent and blocked players, each with its actions in a ⋮ menu, and
  * Add at the bottom. Logged-in players only. */
@@ -347,7 +347,7 @@ export function Friends() {
   if (!me.handle)
     return (
       <div className="friends" role="group" aria-label="Friends">
-        <p className="friends-empty">Choose a player name before adding friends.</p>
+        <p className="friends-empty">Choose your name to add friends.</p>
       </div>
     );
   const busy = !!state.busy;
@@ -378,7 +378,7 @@ export function Friends() {
     ? friendErrorText(state.error)
     : (state.done ??
       inviteRefused ??
-      (queueState.inviteSent ? `Invitation sent to ${queueState.inviteSent}.` : null));
+      (queueState.inviteSent ? `Invite sent to ${queueState.inviteSent}.` : null));
   const empty = !!state.list && !state.list.friends.length && !state.list.blocked.length;
   const none = !!groups && !empty && Object.values(groups).every((group) => group.length === 0);
   const friendRow = (friend: Friend) => (
@@ -421,11 +421,11 @@ export function Friends() {
         />
       )}
       <div className="friends-scroll kit-above-divider">
-        {state.status === "loading" && !groups && <p className="friends-empty">Loading friends.</p>}
+        {state.status === "loading" && !groups && <p className="friends-empty">Loading</p>}
         {state.status === "unavailable" && (
-          <p className="friends-empty">The friends list could not be loaded.</p>
+          <p className="friends-empty">Friends could not be loaded.</p>
         )}
-        {empty && <p className="friends-empty">Your friends list is empty.</p>}
+        {empty && <p className="friends-empty">No friends yet.</p>}
         {none && (
           <p className="search-nothing" role="status">
             No player matches “{query}”.

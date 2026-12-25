@@ -17,6 +17,6 @@ export function acceptBinding(action: string, entry: 0 | 1, value: Chord | null,
   }
   updateConfig((c) => ({ ...c, bindings: bind(c.bindings, action, entry, value, replace) }));
   pendingBinding.set(null);
-  captureMessage.set("Binding updated.");
+  captureMessage.set("Key set.");
   interaction.set({ ...interaction.get(), capture: null });
 }

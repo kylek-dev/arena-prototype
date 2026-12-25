@@ -12,13 +12,14 @@ import { useConfigSelector, updateConfig } from "../../state/config";
 import { draggingSpell, engine, pressingSpell, spellInBook } from "../../state/session";
 import { useStore } from "../../state/store";
 import { beginSpellPress } from "../../runtime/spell-drag";
+import { playUi } from "../../runtime/ui-sounds";
 import { ABILITY_IDS } from "../../domain/action-bars/model";
 import { unplacedSpells } from "../../domain/action-bars/unplaced";
 import { spellRow } from "../../domain/casting";
-import { ownKit } from "../../domain/classes";
+import { hasGuide, ownKit } from "../../domain/classes";
 import { bookLayout, bookPage, spellKeys, turnPage } from "../../domain/spellbook";
 import { DEFAULT_CLASS } from "../../generated/spells.js";
-import { ClassGuideButton } from "../class-guide/ClassGuide";
+import { openClassGuide } from "../../state/windows";
 import { SPELLS, spellSchool } from "../../domain/abilities/catalog";
 import { matches } from "../../domain/search";
 import { isTextEntry } from "../../runtime/focus";
@@ -47,6 +48,7 @@ export function Spellbook() {
   const locked = useConfigSelector((c) => c.assignmentsLocked);
   // The player's own kit (ADR 0097): another class's spells are not listed.
   const kit = ownKit(state);
+  const playing = state?.playerClass ?? DEFAULT_CLASS;
   const bars = useConfigSelector((c) => c.bars);
   const rites = useConfigSelector((c) => c.rites);
   const bindings = useConfigSelector((c) => c.bindings);
@@ -92,7 +94,7 @@ export function Spellbook() {
   const [opened, setOpened] = useState({ kit, at: 0 });
   const at = opened.kit === kit ? opened.at : 0;
   const { page, pages, entries } = bookPage(known, at, layout.perPage);
-  const turn = (by: number) => {
+  const turn = (by: number, held = false) => {
     // A spell held by the pointer stays on its page.
     if (pressingSpell.get() || draggingSpell.get()) return;
     const next = turnPage(known.length, at, layout.perPage, by);
@@ -101,6 +103,7 @@ export function Spellbook() {
     // end: the book keeps the focus, and the keys that turn it.
     if (book.current?.contains(document.activeElement)) book.current.focus();
     spellInBook.set(null);
+    if (!held) playUi("page");
     setOpened({ kit, at: next });
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -109,7 +112,7 @@ export function Spellbook() {
     if (!by || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     event.stopPropagation();
-    turn(by);
+    turn(by, event.repeat);
   };
   const onWheel = (event: WheelEvent) => {
     const by = Math.sign(event.deltaY || event.deltaX);
@@ -126,7 +129,7 @@ export function Spellbook() {
           className="kit-button spellbook-unlock"
           onClick={() => updateConfig((c) => ({ ...c, assignmentsLocked: false }))}
         >
-          Unlock spell dragging
+          Unlock action bars
         </Button>
       )}
       <SearchField
@@ -163,8 +166,8 @@ export function Spellbook() {
           const show = () => spellInBook.set(ability);
           const hide = () => spellInBook.get() === ability && spellInBook.set(null);
           const how = locked
-            ? "Assignments are locked. Unlock in Settings → Action bars."
-            : `Drag onto an action slot. This copies ${spell.name} and never casts it.`;
+            ? "Locked. Unlock in Settings → Action bars."
+            : "Drag to an action slot.";
           return (
             <Hint
               key={ability}
@@ -232,11 +235,17 @@ export function Spellbook() {
           </button>
         </div>
         {/* The player's own class guide (ADR 0124). */}
-        <ClassGuideButton
-          id={state?.playerClass ?? DEFAULT_CLASS}
-          label="Class guide"
-          className="kit-button"
-        />
+        {hasGuide(playing) && (
+          <Button
+            size="1"
+            variant="soft"
+            color="gray"
+            className="kit-button"
+            onClick={() => openClassGuide(playing)}
+          >
+            Class guide
+          </Button>
+        )}
       </div>
     </div>
   );

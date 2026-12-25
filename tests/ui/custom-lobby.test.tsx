@@ -4,12 +4,10 @@ import { afterEach, expect, it } from "vitest";
 import type { MatchTicket } from "../../web/src/domain/network";
 import { CustomLobby } from "../../web/src/features/custom-lobby/CustomLobby";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
-import { classGuide, playTab } from "../../web/src/state/windows";
+import { characterWindowVisible, playTab } from "../../web/src/state/windows";
 import { WindowDock } from "../../web/src/features/launcher/WindowDock";
 import { installInput } from "../../web/src/runtime/input-router";
-import { classById, classLabel } from "../../web/src/domain/classes";
-import { classChoice } from "../../web/src/state/class-choice";
-import type { ClassRow } from "../../web/src/generated/spells.js";
+import { leaveCustomClass } from "../../web/src/state/class-choice";
 import { QueueBar } from "../../web/src/features/queue/QueueBar";
 import { Scoreboard } from "../../web/src/features/scoreboard/Scoreboard";
 import { createQueue, installPartyLinks, type Queue } from "../../web/src/runtime/matchmaking";
@@ -394,10 +392,10 @@ it("handles non-host controls, spectator notices, kicks, and suppresses auto-ope
   // Kicked from the lobby shows the QueueBar warning notice.
   fake.say({ type: "lobby_left", reason: "kicked" });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("status").textContent).toContain("removed you from the custom lobby");
+  expect(screen.getByRole("status").textContent).toContain("removed you from the lobby");
 });
 
-it("opens the class guide above the lobby, Escape closing the guide first, and closes it with the lobby", async () => {
+it("changes class above the lobby, Escape closing the Character window first, and closes it with the lobby", async () => {
   document.body.innerHTML = '<canvas id="arena" tabindex="0"></canvas>';
   const canvas = document.getElementById("arena") as HTMLCanvasElement;
   const router = installInput(canvas, () => {});
@@ -428,25 +426,28 @@ it("opens the class guide above the lobby, Escape closing the guide first, and c
     });
     const lobby = screen.getByRole("dialog", { name: /Custom match · 1v1/ });
     fireEvent.click(within(lobby).getByRole("button", { name: "Change class" }));
-    const chosen = classById(classChoice.get()) as ClassRow;
-    fireEvent.click(within(lobby).getByRole("button", { name: `${classLabel(chosen)} guide` }));
-    expect(classGuide.get()).toBe(chosen.id);
-    // Drawn above the lobby (ADR 0124).
-    const guide = screen.getByRole("dialog", { name: "Class guide" });
-    expect(guide.closest(".window-dock")?.classList.contains("raised")).toBe(true);
-    // Escape closes the guide, not the lobby.
+    // Drawn above the lobby (ADR 0124), with the classes a lobby offers.
+    const character = screen.getByRole("dialog", { name: "Character" });
+    expect(character.closest(".window-dock")?.classList.contains("raised")).toBe(true);
+    const classes = within(character).getByRole("combobox", { name: "Class" });
+    fireEvent.change(classes, { target: { value: "test" } });
+    expect(within(lobby).getByRole("group", { name: "Your class" }).textContent).toContain(
+      "Test kit",
+    );
+    // Escape closes the window, not the lobby.
     canvas.focus();
     fireEvent.keyDown(window, { key: "Escape", code: "Escape" });
-    expect(classGuide.get()).toBeNull();
+    expect(characterWindowVisible.get()).toBe(false);
     expect(customLobbyVisible.get()).toBe(true);
     // Opened again, it closes with the lobby rather than staying behind.
-    fireEvent.click(within(lobby).getByRole("button", { name: `${classLabel(chosen)} guide` }));
-    expect(classGuide.get()).toBe(chosen.id);
+    fireEvent.click(within(lobby).getByRole("button", { name: "Change class" }));
+    expect(characterWindowVisible.get()).toBe(true);
     act(() => customLobbyVisible.set(false));
-    expect(classGuide.get()).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Class guide" })).toBeNull();
+    expect(characterWindowVisible.get()).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "Character" })).toBeNull();
   } finally {
     router.dispose();
-    classGuide.set(null);
+    characterWindowVisible.set(false);
+    leaveCustomClass();
   }
 });

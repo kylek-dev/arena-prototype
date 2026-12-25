@@ -48,6 +48,19 @@ export function depthOrder(
   return new Map(order.map(({ key }, i) => [key, i + 1]));
 }
 
+/** The projections without the quiet units that are neither the target nor
+ * under the cursor. */
+export function heardNameplates(
+  projections: readonly NameplateProjection[],
+  roster: UnitRoster,
+  hovered: string | null | undefined,
+) {
+  return projections.filter(({ tag }) => {
+    const unit = resolveUnit(tag, roster);
+    return !unit?.quiet || unit.id === roster.target?.id || tag === hovered;
+  });
+}
+
 export function visibleNameplates(
   projections: readonly NameplateProjection[],
   roster: UnitRoster,

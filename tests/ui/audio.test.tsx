@@ -44,8 +44,10 @@ describe("the Sound section", () => {
   it("sets, remembers and resets the volumes and both mutes", () => {
     render(<Settings />);
     fireEvent.click(screen.getByRole("button", { name: "Sound" }));
-    fireEvent.change(screen.getByLabelText("Master volume"), { target: { value: "40" } });
-    fireEvent.change(screen.getByLabelText("Effects volume"), { target: { value: "65" } });
+    fireEvent.change(screen.getByLabelText("Master"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText("Effects"), { target: { value: "65" } });
+    fireEvent.change(screen.getByLabelText("Ambience"), { target: { value: "25" } });
+    fireEvent.change(screen.getByLabelText("Interface"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Mute" }));
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Mute while the tab is in the background" }),
@@ -54,6 +56,8 @@ describe("the Sound section", () => {
       version: 1,
       master: 40,
       effects: 65,
+      ambience: 25,
+      interface: 30,
       muted: true,
       muteInBackground: false,
     });
@@ -69,14 +73,14 @@ describe("the Sound section", () => {
     });
     render(<Settings />);
     fireEvent.click(screen.getByRole("button", { name: "Sound" }));
-    expect(screen.queryByText(/has no sounds in it/)).toBeNull();
+    expect(screen.queryByText(/Sounds could not be loaded/)).toBeNull();
     act(() => {
       updateAudio({ master: 10 });
       soundStatus.set("missing");
     });
     expect(audio.get().master).toBe(10);
     expect(screen.getByText(/could not be saved on this device/)).toBeTruthy();
-    expect(screen.getByText(/has no sounds in it/)).toBeTruthy();
+    expect(screen.getByText(/Sounds could not be loaded/)).toBeTruthy();
   });
 });
 
@@ -118,7 +122,7 @@ describe("the mute key", () => {
     press("KeyM");
     expect(box().checked).toBe(false);
     expect(screen.getByRole("status", { name: "Combat errors" }).textContent).toBe("Sound on");
-    expect(screen.getByText("Toggle in game with M.")).toBeTruthy();
+    expect(screen.getByText("Key: M")).toBeTruthy();
   });
 
   it("works in the hub and while spectating, keeps the player walking, and can be rebound", () => {

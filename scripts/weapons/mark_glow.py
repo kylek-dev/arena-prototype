@@ -13,9 +13,6 @@ twice), no vertex moves, and the root node, its origin and the material stay as 
 grip, sockets, stances and swing trails fit as before. Run it again after a weapon is rebuilt: an
 existing `Glow` is joined back first, so the rule is applied afresh.
 
-Weapons built from multi-part exports by `scripts/prepare_weapon.py` (Verdant Eclipse, Aetherthorn)
-already have their glowing parts as separate nodes; that script renames them (its `GLOW_PARTS`).
-
 Headless, no rendering:
   ~/dev/blender-5.3/blender -b --factory-startup -P scripts/weapons/mark_glow.py -- [ID ...]
 (all of RULES when no id is named), through scripts/with-lock.sh.

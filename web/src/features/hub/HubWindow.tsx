@@ -16,7 +16,6 @@ import { engine } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import { hubWindowVisible } from "../../state/windows";
 import { DockWindow } from "../../ui/DockWindow";
-import { Hint } from "../../ui/Tooltip";
 import { Row, RowMenu, type Action } from "../friends/Friends";
 import "./hub.css";
 
@@ -30,7 +29,7 @@ const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null,
 type HubPlayer = { id: string; handle: string; name: string; admin: boolean };
 
 /** H: the other players in this hub world (ADR 0057), by name, each with
- * Whisper and Invite to group (friends who are on), Add friend (others) and
+ * Whisper and Invite to party (friends who are on), Add friend (others) and
  * Block in a ⋮ menu. */
 export function HubWindow() {
   const queue = useStore(matchQueue, (q) => q);
@@ -78,7 +77,7 @@ export function HubWindow() {
         ? [{ label: "Whisper", run: () => requestChat(`/w ${player.handle} `) }]
         : []),
       ...(friend && queue && invitable(friend) && !inviting
-        ? [{ label: "Invite to group", run: () => queue.invite(player.handle) }]
+        ? [{ label: "Invite to party", run: () => queue.invite(player.handle) }]
         : []),
       ...(!friend && !player.handle.startsWith("Guest#")
         ? [{ label: "Add friend", run: () => void friends.act("request", player.handle) }]
@@ -104,14 +103,9 @@ export function HubWindow() {
       className="hub-window"
       footer={
         hub.status === "in" && (
-          <Hint
-            className="kit-tooltip"
-            text="Leave the hub for practice in the arena. The Play window brings you back."
-          >
-            <Button variant="soft" color="gray" onClick={leaveHub}>
-              Leave the hub
-            </Button>
-          </Hint>
+          <Button variant="soft" color="gray" onClick={leaveHub}>
+            Leave the hub
+          </Button>
         )
       }
     >
@@ -119,10 +113,10 @@ export function HubWindow() {
         <div className="hub-panel" role="group" aria-label="Hub">
           <p className="hub-status" role="status">
             {players.length === 0
-              ? "Nobody else is here."
+              ? "No other players"
               : players.length === 1
-                ? "1 other player is here."
-                : `${players.length} other players are here.`}
+                ? "1 other player"
+                : `${players.length} other players`}
           </p>
           {players.length > 0 && (
             <ul className="friend-list" aria-label="Players here">
@@ -138,7 +132,7 @@ export function HubWindow() {
           )}
           {!loggedIn && players.length > 0 && (
             <p className="hub-note">
-              Log in on the launcher page to add, whisper or invite players.
+              Log in from the launcher to add, whisper to or invite players.
             </p>
           )}
         </div>
@@ -148,7 +142,7 @@ export function HubWindow() {
             {hub.status === "joining"
               ? "Entering the hub."
               : !queue
-                ? "The hub is unavailable on this server."
+                ? "The hub is unavailable."
                 : inMatch
                   ? "You return to the hub when the match ends."
                   : (notice ?? "You are not in the hub.")}

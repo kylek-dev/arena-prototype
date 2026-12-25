@@ -4,6 +4,7 @@ import { itemIcon } from "../../web/src/domain/item-icons";
 import { defaultAppearance } from "../../web/src/domain/appearance";
 import type { Inventory } from "../../web/src/domain/rewards";
 import { Inventory as InventoryPanel } from "../../web/src/features/rewards/Inventory";
+import { ForgeWindow } from "../../web/src/features/rewards/ForgeWindow";
 import { appearance, characterKits, readAppearance } from "../../web/src/state/appearance";
 import { classChoice } from "../../web/src/state/class-choice";
 import { clearInventory, forgeState, inventory } from "../../web/src/state/inventory";
@@ -27,7 +28,6 @@ const READ: Inventory = {
   experience: 1010,
   wallet,
   items: [{ ...EMBER, acquired: 1 }],
-  catalogueSize: 28,
   odds: {
     dropPercent: 25,
     dropWinPercent: 35,
@@ -50,11 +50,11 @@ beforeEach(() => {
   appearance.set({ ...defaultAppearance });
   classChoice.set("nightblade");
   inventory.set({ status: "ready", inventory: READ });
-  inventoryTab.set("forge");
+  inventoryTab.set("infusions");
 });
 
-/** The inventory, with the tooltips' provider the page has. */
-const InventoryView = () => (
+/** The Inventory window's content, on its Infusions tab. */
+const InfusionsView = () => (
   <TooltipProvider>
     <InventoryPanel />
   </TooltipProvider>
@@ -83,7 +83,15 @@ function door(answer: (path: string, body: unknown) => [number, unknown]) {
   return posted;
 }
 
-it("forges an affordable glow, shows it and the Materials left, and refuses the rest", async () => {
+const forgeWindow = async () => {
+  // Its own read of the inventory settles before the test goes on.
+  await act(async () => {
+    render(<ForgeWindow />, { wrapper: TooltipProvider });
+  });
+  return within(screen.getByRole("dialog", { name: "Forge" }));
+};
+
+it("forges the chosen infusion, shows the Materials left, and refuses the rest", async () => {
   const posted = door((_, body) =>
     (body as { item: string }).item === CRIMSON.id
       ? [
@@ -95,46 +103,54 @@ it("forges an affordable glow, shows it and the Materials left, and refuses the 
         ]
       : [409, { error: "too_poor" }],
   );
-  render(<InventoryView />);
-  const forge = screen.getByRole("region", { name: "Forge" });
-  const rows = within(forge).getAllByRole("listitem");
-  expect(rows.map((row) => row.textContent)).toEqual([
-    "Ember TemperUncommon60 MaterialsOwned",
-    "Crimson OathEpic480 MaterialsForge",
-    "Hollow StarLegendary1,600 MaterialsForge",
+  const forge = await forgeWindow();
+  const make = () => forge.getByRole("button", { name: "Forge" });
+  // What it owns first, each row saying its price or that it is owned once.
+  expect(forge.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+    "Ember TemperUncommonOwned",
+    "Crimson OathEpic480",
+    "Hollow StarLegendary1,600",
   ]);
-  // Too poor for the legendary: its button is off.
-  const star = within(rows[2]).getByRole("button", { name: "Forge" });
-  expect(star).toHaveProperty("disabled", true);
-  expect(star.getAttribute("title")).toBe("1,100 Materials short");
+  expect(make()).toHaveProperty("disabled", true);
+  fireEvent.click(forge.getByRole("button", { name: "Hollow Star, 1,600 Materials" }));
+  expect(make()).toHaveProperty("disabled", true);
+  expect(forge.getByRole("status").textContent).toBe("1,100 more Materials needed");
+  fireEvent.click(forge.getByRole("button", { name: "Ember Temper, owned" }));
+  expect(make()).toHaveProperty("disabled", true);
+  fireEvent.click(forge.getByRole("button", { name: "Crimson Oath, 480 Materials" }));
   await act(async () => {
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "Forge" }));
+    fireEvent.click(make());
   });
   expect(posted).toEqual([["/api/forge", { item: CRIMSON.id }]]);
-  expect(within(forge).getByRole("status").textContent).toBe(
-    "Forged Crimson Oath. 20 Materials left.",
-  );
+  expect(forge.getByRole("status").textContent).toBe("Forged Crimson Oath");
   expect(inventory.get().inventory!.wallet.materials).toBe(20);
   expect(inventory.get().inventory!.items.map((item) => item.id)).toContain(CRIMSON.id);
-  expect(within(forge).getAllByRole("listitem")[1].textContent).toContain("Owned");
+  expect(forge.getByRole("button", { name: "Crimson Oath, owned" })).toBeTruthy();
+  expect(make()).toHaveProperty("disabled", true);
 });
 
 it("says why the forge refused", async () => {
   door(() => [409, { error: "too_poor" }]);
-  inventory.set({ status: "ready", inventory: { ...READ, wallet: { ...wallet, materials: 480 } } });
-  render(<InventoryView />);
-  const forge = screen.getByRole("region", { name: "Forge" });
+  const forge = await forgeWindow();
+  fireEvent.click(forge.getByRole("button", { name: "Crimson Oath, 480 Materials" }));
   await act(async () => {
-    fireEvent.click(within(forge).getAllByRole("button", { name: "Forge" })[0]);
+    fireEvent.click(forge.getByRole("button", { name: "Forge" }));
   });
-  expect(within(forge).getByRole("status").textContent).toBe("Not enough Materials.");
+  expect(forge.getByRole("status").textContent).toBe("Not enough Materials.");
   expect(forgeState.get().busy).toBeNull();
+});
+
+it("finds an infusion by name", async () => {
+  door(() => [404, {}]);
+  const forge = await forgeWindow();
+  fireEvent.change(forge.getByRole("searchbox"), { target: { value: "hollow" } });
+  expect(forge.getAllByRole("listitem")).toHaveLength(1);
 });
 
 it("lists every infusion once, owned first and then by rarity, and wears one on the weapon chosen", async () => {
   const posted = door(() => [200, {}]);
   inventoryTab.set("infusions");
-  render(<InventoryView />);
+  render(<InfusionsView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
   const weapon = within(picker).getByRole("combobox", { name: "Nightblade" });
   expect([...weapon.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
@@ -185,7 +201,7 @@ it("lists every infusion once, owned first and then by rarity, and wears one on 
 it("offers one weapon for a class with one, and none for a caster", () => {
   inventoryTab.set("infusions");
   classChoice.set("gladiator");
-  const { unmount } = render(<InventoryView />);
+  const { unmount } = render(<InfusionsView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
   expect(
     within(picker)
@@ -194,9 +210,9 @@ it("offers one weapon for a class with one, and none for a caster", () => {
   ).toEqual(["Weapon"]);
   unmount();
   classChoice.set("riftcaller");
-  render(<InventoryView />);
+  render(<InfusionsView />);
   const caster = screen.getByRole("region", { name: "Infusions" });
-  expect(caster.textContent).toContain("holds no weapon");
+  expect(caster.textContent).toContain("has no weapon");
   expect(within(caster).getByRole("button", { name: "Ember Temper" })).toHaveProperty(
     "disabled",
     true,
@@ -205,7 +221,7 @@ it("offers one weapon for a class with one, and none for a caster", () => {
 
 it("shows an infusion's painted icon, or a tile in its own light until it has one", () => {
   inventoryTab.set("infusions");
-  render(<InventoryView />);
+  render(<InfusionsView />);
   const hand = screen.getByRole("button", { name: "Ember Temper" });
   // The painted infusion icons (ADR 0150) may or may not have landed yet.
   if (itemIcon(EMBER)) {

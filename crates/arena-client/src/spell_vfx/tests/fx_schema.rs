@@ -271,8 +271,8 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
 fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
     // What a blade sheds is born on its line, in the world.
     let errors = refused(
-        "[emitters.gw-forge-sparks]\nkind = \"particles\"\nsprite = \"spark\"\nshape = \"line\"",
-        "[emitters.gw-forge-sparks]\nkind = \"particles\"\nsprite = \"spark\"\nshape = \"sphere\"",
+        "[emitters.gw-forge-sparks]\nkind = \"particles\"\nsprite = \"spark-streak\"\nshape = \"line\"",
+        "[emitters.gw-forge-sparks]\nkind = \"particles\"\nsprite = \"spark-streak\"\nshape = \"sphere\"",
     );
     mentions(
         &errors,
@@ -285,8 +285,8 @@ fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
     // Only particles are shed; studs are meshes or sprites; a strike has no
     // light; an unknown emitter is named.
     let errors = refused(
-        "shed = [{ emit = [\"gw-forge-sparks\"] }]",
-        "shed = [{ emit = [\"gw-arc-bolt\"] }]",
+        "shed = [{ emit = [\"gw-forge-sparks\", \"gw-soot\"] }]\n\n# Rime",
+        "shed = [{ emit = [\"gw-arc-bolt\"] }]\n\n# Rime",
     );
     mentions(&errors, &["glow-ember-temper.shed[0]", "gw-arc-bolt"]);
     let errors = refused(
@@ -314,8 +314,8 @@ fn an_infusion_sheds_from_its_line_and_holds_only_what_fits() {
     mentions(&errors, &["glow-vigil-dawn.light.brightness"]);
     mentions(&errors, &["glow-vigil-dawn.light.range"]);
     let errors = refused(
-        "orbit = { emit = [\"gw-moon\", \"gw-moon-haze\", \"gw-moon-tail\"], count = 3,",
-        "orbit = { emit = [\"gw-moon\", \"gw-moon-haze\", \"gw-moon-tail\"], count = 9,",
+        "orbit = { emit = [\"gw-moon\", \"gw-moon-dust\"], count = 4,",
+        "orbit = { emit = [\"gw-moon\", \"gw-moon-dust\"], count = 9,",
     );
     mentions(&errors, &["glow-wandering-moons.orbit.count", "9"]);
     // A pattern is one the shader draws.
@@ -335,21 +335,68 @@ fn an_infusions_air_is_no_rim_and_what_it_sheds_stays_off_the_legs() {
     mentions(&errors, &["glow-hoarfrost-creep.outer", "ice"]);
     // Too wide, it washes over the body; too narrow, it draws the blade's
     // outline again.
-    let crimson = "halo = 1.3\nhalo_width = 0.28\n";
-    let errors = refused(crimson, "halo = 1.3\nhalo_width = 0.5\n");
+    let crimson = "halo = 1.4\nhalo_width = 0.28\n";
+    let errors = refused(crimson, "halo = 1.4\nhalo_width = 0.5\n");
     mentions(&errors, &["glow-crimson-oath.halo_width", "0.5"]);
-    let errors = refused(crimson, "halo = 1.3\nhalo_width = 0.03\n");
+    let errors = refused(crimson, "halo = 1.4\nhalo_width = 0.03\n");
     mentions(
         &errors,
         &["glow-crimson-oath.halo_width", "a rim round the blade"],
     );
-    let frost = "veil = 0.85\nheart = 1.0\n";
+    let frost = "veil = 0.92\nheart = 0.9\n";
     let errors = refused(frost, "veil = 1.8\nheart = -1.0\n");
     mentions(&errors, &["glow-hoarfrost-creep.veil", "1.8"]);
     mentions(&errors, &["glow-hoarfrost-creep.heart", "-1"]);
-    let drops = "[emitters.gw-venom-drops]\nkind = \"particles\"\nsprite = \"mote\"\nshape = \"line\"\nradius = 0.008\ndirection = \"down\"\ncone = 10.0\nrate = 5\nlife = [0.2, 0.28]";
+    let drops = "[emitters.gw-venom-drops]\nkind = \"particles\"\nsprite = \"ember\"\nblend = \"alpha\"\nshape = \"line\"\nradius = 0.008\ndirection = \"down\"\ncone = 10.0\nrate = 5\nlife = [0.2, 0.28]";
     let errors = refused(drops, &drops.replace("0.28", "0.6"));
     mentions(&errors, &["gw-venom-drops", "falls 1.14 m"]);
     let errors = refused(drops, &drops.replace("0.28", "1.2"));
     mentions(&errors, &["gw-venom-drops", "at most 0.9 s"]);
+}
+
+#[test]
+fn a_look_says_how_its_areas_decal_and_its_links_tether_are_drawn() {
+    use super::fx_data::{DecalStyle, TetherStyle};
+    let registry = Registry::embedded();
+    let look = |spell: &str| registry.look(SpellId::named(spell));
+    // The Bloodbinder's pools draw the rules' ring as an outline alone, its
+    // Kinbond a strand of blood and its Communion no line at all.
+    assert_eq!(look("crimson_font").decal, DecalStyle::Outline);
+    assert_eq!(look("congealing_pool").decal, DecalStyle::Outline);
+    assert_eq!(look("kinbond").tether, TetherStyle::Blood);
+    assert_eq!(look("communion_of_blood").tether, TetherStyle::Hidden);
+    // Every other look keeps the full decal and the plain line.
+    assert_eq!(look("threadwalk").tether, TetherStyle::Line);
+    assert_eq!(look("crimson_font").tether, TetherStyle::Line);
+    assert_eq!(look("test_ground_font").decal, DecalStyle::Full);
+    assert_eq!(look("test_kinbond").tether, TetherStyle::Line);
+    // Only on a look whose abilities lay the mark it changes.
+    let errors = refused(
+        "clip = \"cast\"\ntether = \"blood\"",
+        "clip = \"cast\"\ntether = \"blood\"\ndecal = \"outline\"",
+    );
+    mentions(&errors, &["fx.kinbond.decal", "`kinbond`", "ground area"]);
+    let errors = refused(
+        "decal = \"outline\"\ncast = { flash = [\"cf-squeeze\"",
+        "decal = \"outline\"\ntether = \"blood\"\ncast = { flash = [\"cf-squeeze\"",
+    );
+    mentions(
+        &errors,
+        &["fx.crimson-font.tether", "`crimson_font`", "link"],
+    );
+    // And words they know.
+    mentions(
+        &refused(
+            "clip = \"cast\"\ntether = \"hidden\"",
+            "clip = \"cast\"\ntether = \"rope\"",
+        ),
+        &["rope"],
+    );
+    mentions(
+        &refused(
+            "decal = \"outline\"\ncast = { flash = [\"cf-squeeze\"",
+            "decal = \"dotted\"\ncast = { flash = [\"cf-squeeze\"",
+        ),
+        &["dotted"],
+    );
 }

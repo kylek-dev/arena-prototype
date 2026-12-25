@@ -67,6 +67,8 @@ pub(crate) struct File {
     /// Contaminated).
     #[serde(default)]
     pub procs: BTreeMap<String, String>,
+    /// How links show their side (ADR 0113).
+    pub links: Links,
     /// Looks drawn for what a cast costs (ADR 0108), for every class.
     #[serde(default)]
     pub costs: Costs,
@@ -91,6 +93,14 @@ pub(crate) struct File {
     /// Each emitter's index once resolved (not in the file).
     #[serde(skip)]
     pub emitter_index: BTreeMap<String, u16>,
+}
+
+/// How links show their side: `side_edge`, the opacity (0 to 1) of the faint
+/// edge in the side's colour on a bond with a look of its own.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Links {
+    pub side_edge: f32,
 }
 
 /// Looks drawn for what a cast costs: `health`, the burst on a caster as
@@ -517,6 +527,24 @@ pub(crate) struct ProjectilePart {
     /// returning); the way back bursts nothing.
     #[serde(default)]
     pub returns: bool,
+    /// Where it leaves the caster from; a second-generation look's own
+    /// (`[fx.<id>].projectile.from`), the hand for an older one.
+    #[serde(skip)]
+    pub from: Launch,
+}
+
+/// Where a projectile leaves its caster from (and a returning one comes
+/// back to).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Launch {
+    /// The body's fixed point as the cast strikes (`[body].hand`, or the
+    /// clip's `strike`).
+    #[default]
+    Hand,
+    /// The caster's real palm as it lets go (`at = "palm"`), kept on its
+    /// body for the flight: it moves with the caster, not with the hand.
+    Palm,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -593,6 +621,12 @@ pub(crate) struct Look {
     /// A look in the new form (ADR 0130): its moments' emitters and its
     /// three colours. `parts` then only times it.
     pub fx: Option<Box<Moments>>,
+    /// How the ground decal of an area the spell lays is drawn (a
+    /// new-form look's `decal`; the full ring and fill otherwise).
+    pub decal: fx_data::DecalStyle,
+    /// How a link the spell lays is drawn (a new-form look's `tether`; the
+    /// plain line otherwise).
+    pub tether: fx_data::TetherStyle,
 }
 
 /// A reloaded registry (the VFX lab), when there is one.
@@ -602,6 +636,8 @@ static CURRENT: std::sync::RwLock<Option<&'static Registry>> = std::sync::RwLock
 #[derive(Clone, Debug)]
 pub(crate) struct Registry {
     pub limits: Limits,
+    /// The opacity of a bond's faint edge in its side's colour.
+    pub side_edge: f32,
     /// The file's body points, for a body of its own `stature`: a unit's
     /// own are these [`Body::scaled`] by its height over that.
     pub body: Body,
@@ -714,6 +750,22 @@ impl Registry {
         if !errors.is_empty() {
             return Err(errors);
         }
+        // The accent of a bond without a line is its side's colour, shown
+        // as faintly as `links` says.
+        for look in file.fx.values() {
+            if look.tether != fx_data::TetherStyle::Hidden {
+                continue;
+            }
+            for id in look.aura.iter().flat_map(|aura| &aura.emit) {
+                if let Some(emitter) = file.emitters.get_mut(id)
+                    && emitter.color == ["accent"]
+                {
+                    for alpha in &mut emitter.alpha {
+                        *alpha *= file.links.side_edge;
+                    }
+                }
+            }
+        }
         let (emitters, emitter_index) = match &file.fx_assets {
             Some(assets) => fx_data::resolve_emitters(&file.emitters, assets),
             None => (Vec::new(), BTreeMap::new()),
@@ -793,6 +845,7 @@ impl Registry {
             .map(|id| look_of(&file, id, false, (&none.core, &none.glow)));
         Ok(Self {
             limits: file.limits,
+            side_edge: file.links.side_edge,
             body: file.body.points(),
             heights: file.body.heights.clone(),
             emitters,
@@ -952,6 +1005,8 @@ fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look 
                 [core, glow, accent],
             ))
         }),
+        decal: fx.map(|look| look.decal).unwrap_or_default(),
+        tether: fx.map(|look| look.tether).unwrap_or_default(),
         parts,
     }
 }
@@ -1030,6 +1085,7 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
         ));
     }
     let body = &file.body;
+    range(errors, "links.side_edge", file.links.side_edge, 0.0, 1.0);
     range(errors, "body.stature", body.stature, 1.0, 3.0);
     if !body.heights.contains_key(HUMAN) {
         errors.push(format!(
@@ -1312,6 +1368,9 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 ability.id, ability.cast_time_ms
             ));
         }
+    }
+    for (id, look) in &file.fx {
+        fx_data::check_marks(id, look, data, errors);
     }
 }
 

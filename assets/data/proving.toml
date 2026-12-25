@@ -1,0 +1,178 @@
+# The Proving Ground (ADR 0194): the testing zone's floor, its obstacles,
+# who stands where and where a tester may jump to. Places are millimetres
+# from the origin: x east, z south. Ranges, radii, angles and lanes are not
+# here: the zone draws those from the class files, so retuning a spell moves
+# its ring and the dummy standing on it.
+name = "Proving Ground"
+# Half the side of the square floor.
+half_mm = 60_000
+
+# A dummy on every range ring, spread over this arc about north, in degrees.
+[fan]
+from_degrees = -52
+to_degrees = 52
+
+# Where each kind of area is laid out at true size: its place, the way it
+# opens (degrees, 0 north, 90 east) and the largest it has room for.
+[shapes]
+circles = { at = [-34_000, 26_000], room_mm = 14_000 }
+cones = { at = [-1_000, 22_500], faces = 180, room_mm = 14_000, apart_mm = 14_000 }
+lanes = { at = [25_000, 24_000], faces = 180, room_mm = 24_000 }
+
+# Units, in the order they take their places: those with a `class` are
+# bodies that act, the rest wooden dummies. `does`: stand, strafe, attack or
+# cast. `watch_mm`: how near the player must come before it attacks or casts.
+[[units]]
+id = "attacker"
+name = "Attacker"
+at = [-43_000, 6_000]
+faces = 90
+class = "gladiator"
+does = "attack"
+watch_mm = 10_000
+
+[[units]]
+id = "caster"
+name = "Caster"
+at = [-43_000, -7_000]
+faces = 90
+class = "necromancer"
+does = "cast"
+watch_mm = 16_000
+
+[[units]]
+id = "strafer"
+name = "Strafer"
+at = [44_000, -36_000]
+faces = 180
+class = "riftcaller"
+does = "strafe"
+
+[[units]]
+id = "ally"
+name = "Ally"
+at = [11_000, 11_000]
+faces = 315
+ally = true
+
+[[units]]
+id = "wounded"
+name = "Wounded"
+at = [-11_000, 11_000]
+faces = 45
+rest_percent = 20
+
+# A cluster for area spells: one in the middle, four round it.
+[[units]]
+id = "cluster"
+name = "Cluster"
+at = [-46_000, -36_000]
+faces = 135
+round = { count = 4, radius_mm = 2_500 }
+
+# A file for lanes, two metres apart.
+[[units]]
+id = "file"
+name = "File"
+at = [46_000, -8_000]
+faces = 270
+row = { count = 5, step = [2_000, 0] }
+
+# Behind the pillar, seen from the "Pillar" spot.
+[[units]]
+id = "hidden"
+name = "Hidden"
+at = [40_000, 14_000]
+faces = 180
+note = [4_500, 0]
+
+# Pillars stop bodies and sight; blocks stop bodies only, and one low
+# enough is jumped onto.
+[[pillars]]
+at = [40_000, 18_000]
+half_mm = [2_000, 2_000]
+
+[[blocks]]
+name = "Wall"
+from = [46_000, 28_000]
+to = [56_000, 29_000]
+top_mm = 3_000
+
+[[blocks]]
+name = "Ledge"
+from = [36_000, 34_000]
+to = [42_000, 38_000]
+top_mm = 800
+
+# Where the panel can put the player; the first is where they arrive.
+[[spots]]
+id = "origin"
+name = "Origin"
+at = [0, 0]
+faces = 0
+
+[[spots]]
+id = "circles"
+name = "Circles"
+at = [-34_000, 26_000]
+faces = 0
+
+[[spots]]
+id = "cones"
+name = "Cones"
+at = [-1_000, 22_500]
+faces = 180
+
+[[spots]]
+id = "lanes"
+name = "Lanes"
+at = [25_000, 24_000]
+faces = 180
+
+[[spots]]
+id = "cluster"
+name = "Cluster"
+at = [-34_000, -36_000]
+faces = 270
+
+[[spots]]
+id = "file"
+name = "File"
+at = [40_000, -8_000]
+faces = 90
+
+[[spots]]
+id = "strafer"
+name = "Strafer"
+at = [44_000, -20_000]
+faces = 0
+
+[[spots]]
+id = "attacker"
+name = "Attacker"
+at = [-32_000, 6_000]
+faces = 270
+
+[[spots]]
+id = "caster"
+name = "Caster"
+at = [-26_000, -7_000]
+faces = 270
+
+[[spots]]
+id = "pillar"
+name = "Pillar"
+at = [40_000, 26_000]
+faces = 0
+
+[[spots]]
+id = "wall"
+name = "Wall"
+at = [51_000, 36_000]
+faces = 0
+
+[[spots]]
+id = "ledge"
+name = "Ledge"
+at = [39_000, 43_500]
+faces = 0

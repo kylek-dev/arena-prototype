@@ -29,8 +29,8 @@ export function PartyStatus() {
   return (
     <div className="party" role="group" aria-label="Party">
       <Text size="1">
-        You are in a party of {party.members}.{" "}
-        {party.leader ? "You lead the party." : "Another member leads the party."}
+        Party of {party.members}
+        {party.leader && " · You lead"}
       </Text>
       <div className="party-actions">
         <Button

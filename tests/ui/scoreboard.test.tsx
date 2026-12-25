@@ -214,7 +214,7 @@ it("renders grouped team stats, highlights local player, replaces banners, and s
   expect(dialog.hasAttribute("data-keyboard-owner")).toBe(false);
   expect(dialog.contains(document.activeElement)).toBe(false);
   expect(blocksGameplay()).toBe(false);
-  expect(dialog.textContent).toContain("2v2 · Duration 02:02 · Match closing shortly");
+  expect(dialog.textContent).toContain("2v2 · Duration 02:02 · Match closing");
   // Replaces both the RoundClock "match closing shortly" banner and MatchStatus banner.
   expect(screen.queryByRole("timer")).toBeNull();
   expect(document.querySelector(".round-result")).toBeNull();
@@ -249,7 +249,9 @@ it("renders grouped team stats, highlights local player, replaces banners, and s
     });
     engine.set(snapshot({ tick: 0, won: false, roundResult: null }));
   });
-  expect(screen.getByRole("dialog", { name: "Victory" }).textContent).toContain("Match ended");
+  expect(screen.getByRole("dialog", { name: "Victory" }).textContent).not.toContain(
+    "Match closing",
+  );
   expect(document.querySelector(".match-status")).toBeNull();
 });
 
@@ -257,21 +259,21 @@ it("sorts columns descending then ascending per team with aria-sort feedback", (
   engine.set(finishedNet2v2("time_limit_draw", []));
   render(<Scoreboard />);
 
-  const dialog = screen.getByRole("dialog", { name: "Time's up · draw" });
-  const dmgHeader = within(dialog).getByRole("columnheader", { name: /Damage Done/ });
+  const dialog = screen.getByRole("dialog", { name: "Draw · Time's up" });
+  const dmgHeader = within(dialog).getByRole("columnheader", { name: /Damage done/ });
   expect(dmgHeader.getAttribute("aria-sort")).toBe("descending");
 
-  // Click Damage Taken -> sorts descending (Team1 85 before Player 60).
-  const takenBtn = within(dialog).getByRole("button", { name: "Sort by Damage Taken" });
+  // Click Damage taken -> sorts descending (Team1 85 before Player 60).
+  const takenBtn = within(dialog).getByRole("button", { name: "Sort by Damage taken" });
   fireEvent.click(takenBtn);
-  const takenHeader = within(dialog).getByRole("columnheader", { name: /Damage Taken/ });
+  const takenHeader = within(dialog).getByRole("columnheader", { name: /Damage taken/ });
   expect(takenHeader.getAttribute("aria-sort")).toBe("descending");
   expect(dmgHeader.getAttribute("aria-sort")).toBe("none");
 
   const allies = within(dialog).getByRole("rowgroup", { name: "Your team" });
   expect(within(allies).getAllByRole("row")[1].textContent).toContain("Teammate 1");
 
-  // Click Damage Taken again -> flips to ascending (Player 60 before Team1 85).
+  // Click Damage taken again -> flips to ascending (Player 60 before Team1 85).
   fireEvent.click(takenBtn);
   expect(takenHeader.getAttribute("aria-sort")).toBe("ascending");
   expect(within(allies).getAllByRole("row")[1].textContent).toContain("Player");
@@ -294,9 +296,7 @@ it("queues again for the same mode, respects party-leader limits, and clears on 
   render(<Scoreboard />);
   const queueBtn = screen.getByRole("button", { name: "Queue again" }) as HTMLButtonElement;
   expect(queueBtn.disabled).toBe(true);
-  expect(screen.getByRole("status").textContent).toContain(
-    "Only the party leader can start a search.",
-  );
+  expect(screen.getByRole("status").textContent).toContain("Only the party leader can queue.");
 
   // Promote to party leader: Queue again becomes enabled and queues the party for 2v2.
   act(() =>
@@ -376,7 +376,7 @@ it("prefers the finished match mode over stale queueState.mode and guards in-fli
 
   // Server refusal re-enables the button and displays the refusal notice.
   act(() => queueState.set({ ...queueState.get(), notice: "party_busy" }));
-  expect(screen.getByRole("status").textContent).toContain("This party is currently in a queue.");
+  expect(screen.getByRole("status").textContent).toContain("This party is in a queue.");
   expect((screen.getByRole("button", { name: "Queue again" }) as HTMLButtonElement).disabled).toBe(
     false,
   );
@@ -392,9 +392,7 @@ it("prefers the finished match mode over stale queueState.mode and guards in-fli
   expect((screen.getByRole("button", { name: "Queue again" }) as HTMLButtonElement).disabled).toBe(
     true,
   );
-  expect(screen.getByRole("status").textContent).toContain(
-    "This queue accepts parties of up to 2 players.",
-  );
+  expect(screen.getByRole("status").textContent).toContain("Parties of up to 2 only.");
 });
 
 it("closes open combat modals/editors on scoreboard open, stays dismissed during linger, and leaves the keys with the game", () => {
@@ -576,6 +574,6 @@ it("shows what the match paid, with a bigger moment for an epic or legendary dro
   const epic = screen.getByRole("status", { name: "Drop" });
   expect(epic.className).toContain("big");
   expect(epic.className).toContain("rarity-epic");
-  expect(epic.textContent).toContain("Epic drop!");
-  expect(epic.textContent).toContain("Already owned: salvaged into 120 Materials.");
+  expect(epic.textContent).toContain("Epic drop");
+  expect(epic.textContent).toContain("Duplicate: +120 Materials");
 });

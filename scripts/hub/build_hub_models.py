@@ -89,6 +89,22 @@ MODELS = {
     "grain-sacks": {"front": "half", "raw": NEW_GRAIN.format("Harvest_Sacks", "texture"), "fit": ("across", 1.3),
                     "low": NEW_GRAIN.format("Harvest_Sacks", "generate_low_poly"), "rebake": True, "reduce": 8000,
                     "colour": 1024, "normal": 512, "occlusion": 512},
+    # The hub's stations (ADR 0193), generated with Meshy from concepts made
+    # for them. They are looked at from an arm's length, so they keep their
+    # own metal and roughness (`pbr`) and a 4K colour map. `glow` gives the
+    # part the client moves a material of its own: the mirror's glass, and
+    # what is molten in the forge. `fires` stand on the raw model (x, y, z,
+    # width in finished metres). `solids` are the camera's boxes, in the
+    # finished model's glTF metres.
+    "mirror-of-unmaking": {"front": "half", "raw": "mirror-2-raw.glb", "fit": ("up", 4.4), "weld": True,
+                           "decimate": 40000, "glow": "glass", "pbr": 1024,
+                           "colour": 4096, "normal": 2048, "occlusion": 1024,
+                           "solids": [[-0.9, 0.0, -0.25, 0.9, 4.4, 0.25]]},
+    "soul-forge": {"front": "half", "raw": "forge-2-raw.glb", "fit": ("up", 3.3), "weld": True,
+                   "decimate": 60000, "glow": "embers", "pbr": 1024,
+                   "colour": 4096, "normal": 2048, "occlusion": 1024,
+                   "fires": [(-0.19, -0.12, -0.2, 0.55), (0.2, 0.3, -0.2, 0.55)],
+                   "solids": [[-1.71, 0.0, -0.72, 1.71, 3.3, 0.31], [-1.2, 0.0, -1.39, 1.2, 1.5, 1.04]]},
     # The Black Minster's statues and the armoured dummy (ADR 0195), made in
     # Meshy on 2026-12-24 from concepts drawn for them.
     "gargoyle": {"front": "half", "raw": "minster/gargoyle.glb", "fit": ("up", 1.5), "colour": 1024, "normal": 1024, "occlusion": 512},
@@ -114,6 +130,138 @@ TINTS = {
 }
 NORMAL_SIZE = 1024
 ROUGHNESS = 0.9
+
+
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def swatch(swatch_id):
+    """A palette swatch (docs/palette.json) as linear RGB."""
+    families = json.loads((ROOT / "docs/palette.json").read_text())["families"]
+    hex_value = next(s["hex"] for f in families for s in f["swatches"] if s["id"] == swatch_id)
+    return tuple(srgb_to_linear(int(hex_value[i : i + 2], 16) / 255) for i in (1, 3, 5))
+
+
+def weld(obj):
+    """Join the vertices the glTF importer split at UV seams, so edge
+    collapse cannot open the seams. UVs are per corner and stay."""
+    bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    for face in bm.faces:
+        face.smooth = True
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def crisp(obj):
+    """Edges past 35 degrees shade hard and wide faces shade flat. Edge
+    collapse eats the raw mesh's small bevels, and without them the shading
+    of one step would smear over the next."""
+    obj.data.set_sharp_from_angle(angle=math.radians(35))
+    weigh = obj.modifiers.new("weigh", "WEIGHTED_NORMAL")
+    weigh.mode = "FACE_AREA_WITH_ANGLE"
+    weigh.keep_sharp = True
+    weigh.weight = 80
+    bpy.ops.object.modifier_apply(modifier=weigh.name)
+
+
+def open_uvs(obj):
+    """Gives the few faces edge collapse left without area in the texture
+    one pixel of it, so each has a tangent."""
+    layer = obj.data.uv_layers.active.data
+    for face in obj.data.polygons:
+        a, b, c = (layer[i].uv for i in face.loop_indices)
+        if abs((b - a).cross(c - a)) < 1e-9:
+            middle = (a + b + c) / 3
+            for loop, (u, v) in zip(face.loop_indices, ((0, 0), (1, 0), (0, 1))):
+                layer[loop].uv = middle + Vector((u, v)) / 4096
+
+
+def glow_material(obj, suffix):
+    """A copy of the model's material as its second, for `glow` parts; the
+    client finds it by the end of its name (`stations.rs`)."""
+    material = obj.data.materials[0].copy()
+    material.name = f"{obj.name}-{suffix}"
+    obj.data.materials.append(material)
+    return material
+
+
+def glow_glass(obj):
+    """The mirror's two flat faces of glass, in the raw file's axes, with
+    UVs across it and up it from 0 to 1 and no texture of their own."""
+    material = glow_material(obj, "glass")
+    mesh = obj.data
+    planes = (-0.0158, 0.0174)  # where the raw mesh has them, front and back
+    panes = [p for p in mesh.polygons
+             if abs(p.normal.y) > 0.97 and abs(p.center.x) < 0.26 and -0.8 < p.center.z < 0.45
+             and min(abs(p.center.y - y) for y in planes) < 0.003]
+    if not 20 < len(panes) < 6000:
+        raise ValueError(f"the mirror's glass is {len(panes)} faces: the raw mesh changed")
+    corners = [mesh.vertices[v].co for p in panes for v in p.vertices]
+    low = Vector((min(c.x for c in corners), 0, min(c.z for c in corners)))
+    high = Vector((max(c.x for c in corners), 0, max(c.z for c in corners)))
+    layer = mesh.uv_layers.active.data
+    for pane in panes:
+        pane.material_index = 1
+        # Each pane lies exactly in one plane, without the shading of the
+        # frame round it: the glass must not ripple.
+        pane.use_smooth = False
+        for v in pane.vertices:
+            mesh.vertices[v].co.y = min(planes, key=lambda y: abs(y - pane.center.y))
+        for loop in pane.loop_indices:
+            co = mesh.vertices[mesh.loops[loop].vertex_index].co
+            layer[loop].uv = ((co.x - low.x) / (high.x - low.x), (co.z - low.z) / (high.z - low.z))
+    tree = material.node_tree
+    for node in [n for n in tree.nodes if n.type not in ("BSDF_PRINCIPLED", "OUTPUT_MATERIAL")]:
+        tree.nodes.remove(node)
+    bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = (*swatch("obsidian-1"), 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.15
+    print("glass", len(panes), "faces", tuple(low), tuple(high))
+
+
+def glow_embers(obj):
+    """The forge's molten faces, by the colour map at each face and its
+    corners, grown by one ring so no hot edge is cut."""
+    import numpy
+
+    mesh = obj.data
+    bsdf = next(n for n in mesh.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    image = bsdf.inputs["Base Color"].links[0].from_node.image
+    width, height = image.size
+    pixels = numpy.empty(width * height * 4, numpy.float32)
+    image.pixels.foreach_get(pixels)
+    pixels = pixels.reshape(height, width, 4)
+    uv = mesh.uv_layers.active.data
+
+    def hot(u, v):
+        r, _, b, _ = pixels[int(v % 1 * height) % height, int(u % 1 * width) % width]
+        return r > 0.55 and r - b > 0.3
+
+    molten = set()
+    for face in mesh.polygons:
+        points = [uv[i].uv for i in face.loop_indices]
+        middle = sum(points, Vector((0.0, 0.0))) / len(points)
+        tries = [middle, *(middle.lerp(p, t) for p in points for t in (0.45, 0.85))]
+        if any(hot(*p) for p in tries):
+            molten.add(face.index)
+    glow_material(obj, "embers")
+    ring = {v for i in molten for v in mesh.polygons[i].vertices}
+    count = 0
+    for face in mesh.polygons:
+        if face.index in molten or any(v in ring for v in face.vertices):
+            face.material_index = 1
+            count += 1
+    if not 500 < count < len(mesh.polygons) * 2 // 3:
+        raise ValueError(f"the forge's embers are {count} faces: the raw mesh changed")
+    print("embers", count, "faces")
+
+
+GLOWS = {"glass": glow_glass, "embers": glow_embers}
 
 # Meshy's smart topology builds a model from separate parts, and some lie
 # flush on others: two surfaces facing the same way in one plane, which
@@ -499,11 +647,27 @@ def bounds(obj):
     return lo, hi
 
 
-def finish_materials(obj, colour, normal=None):
+def finish_materials(obj, colour, normal=None, pbr=None):
+    """Sizes the maps. Metal and roughness go, unless `pbr` gives the size
+    their shared map keeps."""
     normal = normal or NORMAL_SIZE
     for material in obj.data.materials:
         tree = material.node_tree
         bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+        if pbr:
+            for node in tree.nodes:
+                if node.type != "TEX_IMAGE" or not node.outputs[0].links:
+                    continue
+                target = node.outputs[0].links[0].to_node.type
+                size = {"BSDF_PRINCIPLED": colour, "SEPARATE_COLOR": pbr}.get(target, normal)
+                if node.image.size[0] != size:
+                    node.image.scale(size, size)
+                else:
+                    # An untouched image is exported as it came, and Meshy's
+                    # own JPEG of a 4K map weighs 11 MB; ours, 3.
+                    node.image.pixels[0] = node.image.pixels[0]
+                    node.image.update()
+            continue
         for socket in ("Metallic", "Roughness"):
             for link in list(bsdf.inputs[socket].links):
                 tree.links.remove(link)
@@ -614,6 +778,8 @@ def build(model_id, spec):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if spec.get("weld"):
+        weld(obj)
     if spec.get("rebake"):
         obj = rebake(obj, spec)
         if "reduce" in spec:
@@ -622,6 +788,11 @@ def build(model_id, spec):
             decimate(obj, spec["reduce"])
     elif "decimate" in spec:
         decimate(obj, spec["decimate"])
+    if "glow" in spec:
+        obj.name = model_id
+        GLOWS[spec["glow"]](obj)
+        crisp(obj)
+        open_uvs(obj)
     axis, length = spec["fit"]
     lo, hi = bounds(obj)
     size = hi - lo
@@ -630,6 +801,13 @@ def build(model_id, spec):
     centre = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
     obj.data.transform(Matrix.Diagonal((scale, scale, scale, 1.0)) @ Matrix.Translation(-centre))
     obj.data.update()
+    for n, (x, y, z, width) in enumerate(spec.get("fires", [])):
+        # The client gives an empty of this name flames and a light, as wide
+        # as its scale (`fire.rs`).
+        fire = bpy.data.objects.new(f"fx-fire-{n + 1}", None)
+        fire.location = (Vector((x, y, z)) - centre) * scale
+        fire.scale = (width, width, width)
+        bpy.context.scene.collection.objects.link(fire)
     if "base" in spec:
         # A tree stands on its trunk, not on the middle of its canopy.
         foot = [v.co for v in obj.data.vertices if v.co.z < spec["base"]]
@@ -650,7 +828,7 @@ def build(model_id, spec):
         # A prop placed by its middle: its front is half its depth.
         lo, hi = bounds(obj)
         front = (hi.y - lo.y) / 2
-    finish_materials(obj, spec["colour"], spec.get("normal"))
+    finish_materials(obj, spec["colour"], spec.get("normal"), spec.get("pbr"))
     occlusion = bake_occlusion(obj, spec["occlusion"]) if "occlusion" in spec else None
     lo, hi = bounds(obj)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -685,6 +863,8 @@ def build(model_id, spec):
         entry["occlusion"] = {"size": spec["occlusion"], "mean": occlusion}
     if turned is not None:
         entry["turned_outward"] = turned
+    if "solids" in spec:
+        entry["plan"] = {"solids": spec["solids"]}
     if front:
         entry["front"] = round(front, 3)
     if "base" in spec:

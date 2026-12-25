@@ -1,6 +1,6 @@
 # ADR 0180: Infusions burn in a soft light, not in a bubble
 
-Date: 2026-12-22, amended 2026-12-23. Status: built at the user's request; the look awaits their judgement in the game. Replaces how the shell, the halo, the trails and the shed particles of [ADR 0150](0150-weapon-glows.md) look. What an infusion is, who owns it, the marked `Glow` part, the sixteen names and ids, the light, studs, orbs and strikes all stay.
+Date: 2026-12-22, amended 2026-12-23. Status: built at the user's request; the look awaits their judgement in the game. How the blade, the trails and the shed pieces look is replaced by [ADR 0196](0196-infusions-of-rough-matter.md) (2026-12-24); the soft air stays. Replaces how the shell, the halo, the trails and the shed particles of [ADR 0150](0150-weapon-glows.md) look. What an infusion is, who owns it, the marked `Glow` part, the sixteen names and ids, the light, studs, orbs and strikes all stay.
 
 ## Context
 

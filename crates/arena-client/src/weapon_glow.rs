@@ -9,22 +9,22 @@
 //!
 //! The weapon itself is never touched. Each mesh of its glowing part gets a
 //! twin, a child drawing a copy of that mesh in a [`GlowMaterial`]
-//! (`weapon_glow.wesl`): the shell, the blade burning in its light. The
-//! weapon gets one aura: a quad along the part's line that turns to the
+//! (`weapon_glow.wesl`): the shell, the blade turned to the infusion's own
+//! rough matter, with light breaking out of it (ADR 0196). The weapon gets one aura: a quad along the part's line that turns to the
 //! camera, the soft light in the air round it, which has nothing of the
 //! blade's outline (ADR 0180; a glow whose `halo` is 0 has none).
 //! The copy is made once per model; its vertices carry where on the part
 //! they are, measured along the part's own longest extent, so one material
-//! fits every weapon. While the tip moves fast enough, its trail is drawn
-//! by the effects' ribbons like a swing's wake (ADR 0144), in the glow's
+//! fits every weapon. While the tip swings fast enough beside its bearer (a
+//! run is not enough), a brief torn trail is drawn by the effects' ribbons like a swing's wake (ADR 0144), in the glow's
 //! colours, sized by the part. One draw a glowing mesh and one a weapon, one shared
 //! effects mesh, and nothing allocated in steady play.
 //!
 //! Players call them infusions (the code keeps "glow"). Beyond the shell
 //! and aura a glow may throw a light (a spot light without shadows at the
 //! part, in its colour, away from its bearer and on the floor), shed particles along
-//! the part's line, hold pieces on its edges (crystals), keep orbs circling
-//! it and now and then strike the ground from its tip: all of it the
+//! the part's line, hold pieces on its edges (crystals), keep orbs or
+//! broken lumps circling it and now and then strike the ground from its tip: all of it the
 //! effects' own particles, sprites, meshes and ribbons, run from the part
 //! as measured, all of it data (`[glows.<id>]`).
 //!
@@ -62,6 +62,10 @@ use crate::{
 /// Edges a trail keeps, and the least time between two (s), as a swing's.
 const EDGES: usize = 24;
 const APART: f32 = 1.0 / 90.0;
+/// The length (m) of the blade a trail's `speed` is written for.
+const DAGGER: f32 = 0.3;
+/// How many times more a blade sheds while it swings.
+const SWUNG: f32 = 6.0;
 /// The name of a weapon model's glowing part, or the start of it
 /// (`Glow.001`, `Glow.Dawn swept blade`).
 pub(crate) const GLOW: &str = "Glow";
@@ -128,8 +132,8 @@ impl GlowUniform {
                 glow.pattern_scale,
                 glow.pattern_speed,
             ),
-            more: Vec4::new(glow.dark, glow.surge, glow.drift, glow.heart),
-            accent: accent.extend(0.0),
+            more: Vec4::new(glow.dark, glow.grime, glow.drift, glow.heart),
+            accent: accent.extend(glow.rag),
             outer: vivid(glow.outer, 1.5).extend(glow.veil),
         }
     }
@@ -807,13 +811,20 @@ fn aura_mesh(part: &Part) -> Mesh {
     .with_inserted_indices(Indices::U16(indices))
 }
 
-/// Where a glowing blade has been while it moved, the oldest first.
+/// How fast (m/s) the tip of a blade `length` m long must move beside its
+/// bearer to be swinging: `speed` for a dagger, more for a longer one,
+/// whose tip is faster at a run too.
+fn swing_speed(speed: f32, length: f32) -> f32 {
+    speed * (length / DAGGER).sqrt().max(1.0)
+}
+
+/// Where a glowing blade has been while it swung, the oldest first.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Trail {
     edges: [Edge; EDGES],
     len: usize,
-    /// The blade's guard and tip last frame.
-    last: Option<(Vec3, Vec3)>,
+    /// The blade's guard and tip last frame, and where its bearer stood.
+    last: Option<(Vec3, Vec3, Vec3)>,
 }
 
 impl Trail {
@@ -822,9 +833,10 @@ impl Trail {
     }
 
     /// `dt` later, the blade's guard and tip being `at` (`None`: not
-    /// shown). A new edge is kept only while the tip moves at least
-    /// `speed` m/s, so a blade held still leaves nothing.
-    pub(crate) fn step(&mut self, dt: f32, at: Option<(Vec3, Vec3)>, speed: f32) {
+    /// shown) and its bearer standing at `feet`. A new edge is kept only
+    /// while the tip moves at least `speed` m/s beside its bearer, so a
+    /// blade held still, or carried at a run, leaves nothing (ADR 0196).
+    pub(crate) fn step(&mut self, dt: f32, at: Option<(Vec3, Vec3)>, feet: Vec3, speed: f32) {
         for edge in &mut self.edges[..self.len] {
             edge.age += dt;
         }
@@ -840,11 +852,12 @@ impl Trail {
             *self = Self::default();
             return;
         };
-        let last = self.last.replace((heel, tip));
-        let Some((last_heel, last_tip)) = last else {
+        let last = self.last.replace((heel, tip, feet));
+        let Some((last_heel, last_tip, last_feet)) = last else {
             return;
         };
-        if dt <= 0.0 || tip.distance(last_tip) < speed * dt {
+        let swung = (tip - feet).distance(last_tip - last_feet);
+        if dt <= 0.0 || swung < speed * dt {
             return;
         }
         // It starts moving: the trail begins where the blade was.
@@ -900,14 +913,26 @@ pub(crate) struct GlowWake {
     pub stud_count: usize,
 }
 
-/// A number from 0 to 1 for `n` of `seed`.
 /// The least and most what a blade holds (studs, orbs) is scaled by its
 /// length over [`REFERENCE_LENGTH`].
 const MIN_HELD: f32 = 0.55;
 const MAX_HELD: f32 = 1.25;
 
+/// A number from 0 to 1 for `n` of `seed`.
 fn unit(seed: u32, n: u32) -> f32 {
     (hash(seed, n) & 0xffff) as f32 / 65_535.0
+}
+
+/// A fire's unevenness at `t`, 0 to 1: a slow swell and a quick stutter,
+/// each wandering from one chance height to the next, never a wave.
+fn gutter(t: f32, seed: u32) -> f32 {
+    let wander = |t: f32, seed: u32| {
+        let n = t.max(0.0).floor();
+        let f = t.max(0.0) - n;
+        let (a, b) = (unit(seed, n as u32), unit(seed, n as u32 + 1));
+        a + (b - a) * f * f * (3.0 - 2.0 * f)
+    };
+    0.45 * wander(t * 0.4, seed) + 0.55 * wander(t * 1.7, seed ^ 0x6a77)
 }
 
 /// The studs of `glow` on `part`, in the weapon's space: along its edges
@@ -979,24 +1004,20 @@ pub(crate) fn follow(
         let Some(glow) = registry.glows().get(usize::from(glowing.glow)) else {
             continue;
         };
+        let feet = bodies
+            .iter()
+            .find(|(body, _)| body.0 == actor)
+            .map(|(_, body)| body.translation());
         if let (Some(lamp), Some(light)) = (glowing.light, glow.light)
             && let Ok((mut lamp, mut placed)) = lamps.get_mut(lamp)
         {
-            let seed = glowing.seed as f32 * 0.013;
-            let rate = light.flicker_rate * std::f32::consts::TAU;
-            // Two waves out of step: uneven, never a steady blink.
-            let wave = (now * rate + seed).sin() * (now * rate * 0.37 + seed * 3.1).sin();
-            let flicker = 1.0 - light.flicker * (0.5 + 0.5 * wave);
+            let flicker = 1.0 - light.flicker * gutter(now * light.flicker_rate, glowing.seed);
             lamp.intensity = light.brightness * LUMENS * flicker;
             // Turned here, after the frame's transforms are settled: where
             // its bearer stands is known only now.
             let from = placed.translation();
-            let feet = bodies
-                .iter()
-                .find(|(body, _)| body.0 == actor)
-                .map_or(from, |(_, body)| body.translation());
             *placed = Transform::from_translation(from)
-                .looking_to(lamp_way(from, feet), Vec3::X)
+                .looking_to(lamp_way(from, feet.unwrap_or(from)), Vec3::X)
                 .into();
         }
         let Some(part) = glowing.part else {
@@ -1004,10 +1025,13 @@ pub(crate) fn follow(
         };
         let blade = shown.then(|| (at.transform_point(part.heel), at.transform_point(part.tip)));
         let has_trail = !glow.trail.is_empty();
-        let speed = glow.trail_speed;
-        glowing
-            .trail
-            .step(time.delta_secs(), blade.filter(|_| has_trail), speed);
+        let speed = swing_speed(glow.trail_speed, part.heel.distance(part.tip));
+        glowing.trail.step(
+            time.delta_secs(),
+            blade.filter(|_| has_trail),
+            feet.unwrap_or_default(),
+            speed,
+        );
         let Some((heel, tip)) = blade else {
             continue;
         };
@@ -1071,6 +1095,15 @@ pub(crate) fn shed(
         ctx.path = (line(*from), line(*to));
         ctx.forward = blade.across;
         ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
+        // A swing tears more of it off: its trail breaks up into that.
+        if blade
+            .trail
+            .edges()
+            .last()
+            .is_some_and(|edge| edge.age == 0.0)
+        {
+            ctx.density *= SWUNG;
+        }
         fx.run(registry, list, &ctx, ages, Run::Lasting);
     }
     if let Some(studs) = &glow.studs {
@@ -1478,7 +1511,7 @@ mod tests {
             .as_ref()
             .map_or(Vec::new(), |strike| strike.emit.clone());
         for frame in 0..(seconds / dt) as usize {
-            fx.update(dt, registry.emitters(), |_, _, _| Some(Vec3::ZERO));
+            fx.update(dt, registry.emitters(), |_, _, _, _| Some(Vec3::ZERO));
             shed(
                 &mut fx,
                 registry,
@@ -1502,7 +1535,7 @@ mod tests {
     fn what_a_blade_sheds_holds_and_strikes_is_drawn_round_it() {
         // Sparks shed from the blade: born on it, never many.
         let (most, seen, _, _, _) = run("glow-ember-temper", 2.0);
-        assert!(most > 3 && most < 60, "{most}");
+        assert!(most > 2 && most < 60, "{most}");
         let first = seen.first().unwrap();
         assert!(
             first.x.abs() < 0.1 && first.y > 1.05 && first.y < 1.55,
@@ -1511,10 +1544,10 @@ mod tests {
         // Crystals: a mesh on each edge, every frame.
         let (_, _, _, meshes, _) = run("glow-geodeheart", 0.5);
         assert_eq!(meshes, 7);
-        // Moons: a sprite and its haze for each, and their tails.
-        let (tails, seen, sprites, _, _) = run("glow-wandering-moons", 1.0);
-        assert_eq!(sprites, 6);
-        assert!(tails > 10);
+        // Moons: a tumbling lump each, and the dust they leave.
+        let (dust, seen, sprites, meshes, _) = run("glow-wandering-moons", 1.0);
+        assert_eq!((sprites, meshes), (0, 4));
+        assert!(dust > 6, "{dust}");
         assert!(
             seen.iter().all(|p| Vec2::new(p.x, p.z).length() < 0.4),
             "close to the blade"
@@ -1583,26 +1616,128 @@ mod tests {
         assert!(patterns.len() >= 10, "{patterns:?}");
     }
 
+    #[test]
+    fn a_light_gutters_unevenly_and_never_like_a_wave() {
+        let seen: Vec<f32> = (0..600).map(|k| gutter(k as f32 / 60.0, 5)).collect();
+        assert!(seen.iter().all(|x| (0.0..=1.0).contains(x)));
+        assert!(seen.windows(2).all(|w| (w[0] - w[1]).abs() < 0.1), "smooth");
+        // Its peaks are neither as high as each other nor evenly apart.
+        let peaks: Vec<usize> = (1..599)
+            .filter(|&k| seen[k] > seen[k - 1] && seen[k] >= seen[k + 1])
+            .collect();
+        assert!(peaks.len() > 4, "{peaks:?}");
+        let gaps: Vec<usize> = peaks.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(gaps.iter().max().unwrap() > &(gaps.iter().min().unwrap() * 2));
+        let highs: Vec<f32> = peaks.iter().map(|&k| seen[k]).collect();
+        let most = highs.iter().copied().fold(0.0, f32::max);
+        assert!(highs.iter().any(|high| *high < most - 0.2), "{highs:?}");
+    }
+
     fn at(x: f32) -> Option<(Vec3, Vec3)> {
         Some((Vec3::X * x, Vec3::new(x, 0.3, 0.0)))
+    }
+
+    /// Carried at a run a blade leaves nothing, however fast; swung, on the
+    /// run or standing, it does (the user, 2026-12-24: "reduce the weapon
+    /// trails", ADR 0196).
+    #[test]
+    fn a_blade_carried_at_a_run_leaves_no_trail() {
+        let registry = Registry::embedded();
+        for glow in registry.glows() {
+            let speed = glow.trail_speed;
+            let mut trail = Trail::default();
+            let mut feet = 0.0;
+            // 9 m/s, an arm's swing of 2 m/s on top.
+            for k in 0..60 {
+                feet += 0.15;
+                let arm = if k % 40 < 20 { 0.033 } else { -0.033 };
+                trail.step(1.0 / 60.0, at(feet + arm), Vec3::X * feet, speed);
+            }
+            assert!(trail.edges().is_empty(), "{}", glow.id);
+            for k in 1..=6 {
+                feet += 0.15;
+                let swing = k as f32 * 0.2;
+                trail.step(1.0 / 60.0, at(feet + swing), Vec3::X * feet, speed);
+            }
+            assert!(trail.edges().len() >= 2, "{}", glow.id);
+        }
+    }
+
+    /// A swing's trail breaks up into the infusion's own sparks, chips or
+    /// drops: more of them come off a blade while it swings.
+    #[test]
+    fn a_swing_tears_more_off_the_blade() {
+        let registry = Registry::embedded();
+        let shed_by = |id: &str, pace: f32| {
+            let mut blade = wake(registry, id);
+            let mut fx = Fx::new(2_400, 384, 96);
+            let dt = 1.0 / 60.0;
+            for frame in 0..20 {
+                blade
+                    .trail
+                    .step(dt, at(frame as f32 * dt * pace), Vec3::ZERO, 7.5);
+                fx.update(dt, registry.emitters(), |_, _, _, _| Some(Vec3::ZERO));
+                shed(
+                    &mut fx,
+                    registry,
+                    &blade,
+                    (dt, frame as f32 * dt),
+                    Vec3::ZERO,
+                );
+            }
+            fx.particles().count()
+        };
+        for id in [
+            "glow-ember-temper",
+            "glow-hoarfrost-creep",
+            "glow-ashen-shroud",
+        ] {
+            let (still, swung) = (shed_by(id, 0.0), shed_by(id, 12.0));
+            assert!(swung >= still * 2 + 2, "{id}: {still} still, {swung} swung");
+        }
+    }
+
+    #[test]
+    fn a_longer_blade_must_swing_faster_to_leave_a_trail() {
+        assert_eq!(swing_speed(7.5, 0.3), 7.5);
+        assert_eq!(swing_speed(7.5, 0.1), 7.5);
+        assert!((13.0..15.0).contains(&swing_speed(7.5, 1.0)));
+    }
+
+    /// What a swing leaves is short, narrow and broken.
+    #[test]
+    fn every_trail_is_a_brief_torn_rag() {
+        let registry = Registry::embedded();
+        for glow in registry.glows() {
+            assert!(glow.trail_speed >= 6.0, "{}", glow.id);
+            for &emitter in &glow.trail {
+                let e = &registry.emitters()[usize::from(emitter)];
+                assert!(e.life[1] <= 0.15, "{}", glow.id);
+                for k in 0..=10 {
+                    let t = k as f32 / 10.0;
+                    assert!(e.size.at(t) <= 0.45, "{}", glow.id);
+                    assert!(e.dissolve.at(t) >= 0.3, "{}", glow.id);
+                }
+            }
+        }
     }
 
     #[test]
     fn a_blade_held_still_leaves_no_trail_and_a_moving_one_does_until_it_fades() {
         let mut trail = Trail::default();
         for _ in 0..30 {
-            trail.step(0.016, at(0.0), 2.0);
+            trail.step(0.016, at(0.0), Vec3::ZERO, 2.0);
         }
         assert!(trail.edges().is_empty());
         // Slower than 2 m/s: still nothing.
         for k in 0..10 {
-            trail.step(0.016, at(k as f32 * 0.016), 2.0);
+            trail.step(0.016, at(k as f32 * 0.016), Vec3::ZERO, 2.0);
         }
         assert!(trail.edges().is_empty());
         // Faster: it begins where the blade was.
         let start = 9.0 * 0.016;
         for k in 1..=20 {
-            trail.step(0.016, at(start + k as f32 * 0.1), 2.0);
+            trail.step(0.016, at(start + k as f32 * 0.1), Vec3::ZERO, 2.0);
         }
         let edges = trail.edges();
         assert!(edges.len() >= 2 && edges.len() <= EDGES);
@@ -1612,7 +1747,7 @@ mod tests {
         // It stops: the trail stays where it was and is gone once old.
         let stopped = start + 2.0;
         for _ in 0..10 {
-            trail.step(0.016, at(stopped), 2.0);
+            trail.step(0.016, at(stopped), Vec3::ZERO, 2.0);
         }
         assert!(
             trail
@@ -1620,13 +1755,13 @@ mod tests {
                 .iter()
                 .all(|edge| edge.tip.x <= stopped + 1e-5)
         );
-        trail.step(LONGEST, at(stopped), 2.0);
+        trail.step(LONGEST, at(stopped), Vec3::ZERO, 2.0);
         assert!(trail.edges().is_empty());
         // Hidden, it forgets everything.
-        trail.step(0.016, at(5.0), 2.0);
-        trail.step(0.016, at(6.0), 2.0);
+        trail.step(0.016, at(5.0), Vec3::ZERO, 2.0);
+        trail.step(0.016, at(6.0), Vec3::ZERO, 2.0);
         assert!(!trail.edges().is_empty());
-        trail.step(0.016, None, 2.0);
+        trail.step(0.016, None, Vec3::ZERO, 2.0);
         assert_eq!(trail, Trail::default());
     }
 

@@ -60,6 +60,21 @@ function initial() {
   }
 }
 export const appearance = createStore(initial());
+/** Whether this device holds a character its player made (or changed): the
+ * launcher page offers its first creation until then (ADR 0193). */
+function savedCharacter() {
+  try {
+    return parseAppearance(JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? "null")) !== null;
+  } catch {
+    return false;
+  }
+}
+export const characterMade = createStore(savedCharacter());
+/** Ends the first creation: the look as it stands is this player's. */
+export function finishCharacter() {
+  updateAppearance(appearance.get());
+  characterMade.set(true);
+}
 
 export function updateAppearance(next: Appearance) {
   appearance.set(next);
@@ -67,7 +82,7 @@ export function updateAppearance(next: Appearance) {
     localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
     appearanceSaveError.set("");
   } catch {
-    appearanceSaveError.set("Your look applies now but could not be saved on this device.");
+    appearanceSaveError.set("Your look could not be saved on this device.");
   }
 }
 

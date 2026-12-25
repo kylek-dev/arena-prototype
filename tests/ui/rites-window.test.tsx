@@ -37,7 +37,6 @@ it("lists the saved rites with their names and a subtitle", () => {
   createRite("Heals", "cast Mend at me");
   view();
   expect(screen.getByRole("dialog", { name: "Rites" })).toBeTruthy();
-  expect(screen.getByText("Write your own casting orders.")).toBeTruthy();
   const list = screen.getByRole("list", { name: "Your rites" });
   expect(within(list).getByRole("button", { name: "Opener" })).toBeTruthy();
   expect(within(list).getByRole("button", { name: "Heals" })).toBeTruthy();
@@ -57,7 +56,7 @@ it("creates a rite and edits its name and text", () => {
   expect(config().rites[0].name).toBe("My opener");
   fireEvent.change(screen.getByLabelText("Orders"), { target: { value: "cast Pulse" } });
   expect(config().rites[0].text).toBe("cast Pulse");
-  expect(screen.getByText("The next press casts Pulse.")).toBeTruthy();
+  expect(screen.getByText("Next: Pulse")).toBeTruthy();
 });
 
 it("shows each problem under the editor with its line number", () => {

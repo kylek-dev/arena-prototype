@@ -136,6 +136,91 @@ default `../pitborn-assets/audio/` beside the repository.
 | `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
 | `warp-mantle/release-3` | `44474f57d2070126289b9c9b74b4cb13776808ec67a583e32c4fa55f2336b361` | `dfdcd613fafb3b80bfe7a8e885dd4295ab25de38db3a54fe809eb30516f48264` |
 
+## Interface sounds (2026-12-24, not in this repository)
+
+The 22 sounds that `assets/data/ui-sounds.json` names ([ADR 0197](../docs/decisions/0197-interface-sounds.md)).
+
+- **Generated** with ElevenLabs sound effects (`eleven_text_to_sound_v3`) on the
+  user's account on 2026-12-24: 126 takes, 2,058 credits of the 3,000 the user
+  allowed. Prompts, costs and all takes are private, in `~/dev/pitborn-gen/audio/ui`.
+- **Chosen by measurement** (`scripts/audio/ui_sounds.py`). The user then heard
+  the first 90: they kept twelve sounds, picked `window-open` 3 (swapped for 2, the stone slab, on the 24th) and refused nine,
+  which were made again as orchestral cues (takes 11 to 14) and are not yet heard.
+- **Made ready** by the same script: one channel (the cues two), trimmed, faded, matched in
+  loudness. The terms are those of the spell sounds above: used in the game,
+  never offered as files, so none is in this repository.
+
+| Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ui/window-open` | `window-open-2.mp3`, `b5463b7f011104715b82499ecd5ca4f788e2304f9b33a696f777d2c97199a93b` | `b58f71c48de21c4d2ab05198b15a1a128c4e2564003bdb4dc69fa70cf0b1a58c` |
+| `ui/window-close` | `window-close-1.mp3`, `a376ab4cd8aea1665ad204128bc03b25807d3fa4d5db1000c094e964a0dbcd55` | `1d4fd0437d969cdfd22e895529c85f06dad219c5e380f1d663c9cc85b342b729` |
+| `ui/tab` | `tab-3.mp3`, `baef2eccd359ec74ca7ff5773ee29c2c90101374e04b677538e7536322b51d7b` | `9a6b4c6c37a028e3d14d40d9652795a7531920c8c4cfe130466fb976cc936231` |
+| `ui/press` | `press-4.mp3`, `c890881e587282da4a0893515c72b4b77ecd3880cc32d0ed48f273fa2b93a3db` | `ac44e3e782b2a86847394ba41d8ff1b24f920ef6a3162e0f42ed8dae7735fff2` |
+| `ui/confirm` | `confirm-6.mp3`, `71175d78839d231629130cb560895968bc4390e8171e721c6bd060025e8ccc0b` | `c4ec4aeeead2dcc7d5217ac694be4b6f40b8d290904954f3a29f5b8f3f21a9df` |
+| `ui/toggle` | `toggle-6.mp3`, `01eca6ae5ddfb133639f97a5cd4ed21957e34eed61202a219062fe0400a4c61a` | `6a82dd02b5b9125e0d88fa29106c8a969fc7a69b86d5b311ff9675a4cccb8230` |
+| `ui/page` | `page-1.mp3`, `e4015969cdf06743b8074bca768d11c2b3f050985396a6749594bd22ecdb3fa0` | `9fb6862b7b1c43eec86da3f548ebbe8e8c904b8289a1806cad18f6865cca8705` |
+| `ui/pick-up` | `pick-up-2.mp3`, `329a5d19c4609aa882188b1342394df79cae0a179aad05b5b604697802e1fbc1` | `8c571f510a03acd98bb2ccab1357dc576659db00ae7611315982537150d5943f` |
+| `ui/put-down` | `put-down-1.mp3`, `9a003dbc757faa31d7a1682c94ff97a4b6d22ded8f0dbc5fcabfe5703762987e` | `7b71e1d42cf580169abb4c491cb6371905354d703917d5d61911b26113f3fa35` |
+| `ui/equip` | `equip-4.mp3` (the same file as `forge-3.mp3`), `da2710e3ab6e5a6e66e562370325e2cd17fc89929ac71c5ec2949ecb2056491b` | `1ef9651851f9fc7c3dcec4abf896fb23c436f46c144a23a7c2d18023cef8d28b` |
+| `ui/forge` | `forge-5.mp3`, `8f3d7b4cbccda52aa627a500b397e2d862603e9c407d7474b2d6dc32d369a495` | `ff28933ac0041119596329d83aa1903d42d3a2baccf010cedfd2e8ca08c8d69a` |
+| `ui/denied` | `denied-2.mp3`, `9785f7337462a4e42750e3f4bc1f627a2e058bc49f447747117d475113348eb4` | `cbc05d55da7e465f767fd46b6e4ef3be60906125dd274d32b24c88cd3172796d` |
+| `ui/queue-joined` | `queue-joined-11.mp3`, `8d62351a804b1cb58434ec09f1ee284728d9fbcc0d62825aee3814f00f6d8559` | `5add08258d7047f8c8e550706c5f02b8af81bb6b0b36e3c5cb3c4daa0fdfa947` |
+| `ui/match-found` | `match-found-11.mp3`, `cdacab40b9719cc98c3a0576404adebd81914e6982a1993980f41ca2aa5b9c46` | `4f634e045c0abd42f1bf6d47ae665da099908e9d4678dc9f94784a3c5d12f7c1` |
+| `ui/countdown` | `countdown-2.mp3`, `d899539458504a3651b101616c18e8cae9788c09d515c993123f8a4eae5f776b` | `bb9a0a7c4a0ad612c69726aa321e8a4dfad069a8b51d9a5c133a734a783261c5` |
+| `ui/invite` | `invite-11.mp3`, `3ffafabdb60ceca1aecf69b7c55cf37e33150fc2019a75d7175cfc49cc9d06e6` | `93a866a2cf2465262ca8748f9c977e7790c20dc6085bfb4ce53bc9dd22374de4` |
+| `ui/whisper` | `whisper-11.mp3`, `877f80094038a0b8d5537c15f294ff0968cfea825d378f48d2099497f6848ee7` | `fd5164d699d94ad719c870e6284e05790a3574b6783c16ba19ef3164ff7cc7ed` |
+| `ui/reward` | `reward-13.mp3`, `7a6d1f315d3df6d73b49f416f7d6621f822405bbff0ca05bbaebaf9bb369a437` | `d0e7784bdc40943d70418aff14867e6996ff1096fc42aa129dc1c26fec5287e0` |
+| `ui/level-up` | `level-up-13.mp3`, `69259960e676b37af220f8f9b45130662be3a16875cac47b205e3749801f96ae` | `d2576b87777f9522922b36510d7a4a81436f907b2d87b4f18729aa663db49b31` |
+| `ui/item-rare` | `item-rare-13.mp3`, `5ebae2e5c1e234ae2864a4e6b0cbd1556d0e820983522e7b0ddc147726709555` | `f39ad06cdafba4f2f4c0164d38b7a90a8c57831521e660009d62b089f7299ea8` |
+| `ui/item-epic` | `item-epic-13.mp3`, `7c6f7687587280c19ad13eff05b097fc8a2fcba140f4ebfe98d1dd58e58cc02f` | `c924d6d84c5de6b87d8ffbc2fc128243b0c64d87c421c0d95e78a930c8edd505` |
+| `ui/item-legendary` | `item-legendary-13.mp3`, `1696342b7357d014f2f6298fa32a55f61cbad8918a48e88e4614c177cb4cef80` | `1b0ecca75d0b69ece68fbc5ec7bfff7df45fe15eb551a675c893a04d4f8d959c` |
+
+## Hub ambience and footsteps (2026-12-24, not in this repository)
+
+The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisions/0199-hub-ambience-and-footsteps.md)).
+
+- **Real recordings** from the Sonniss GDC 2026 bundle, which the user has a
+  licence to (used and changed freely in the game, never offered as files, never
+  given to an AI generator): the wind (`eye-storm`: 344 Audio, Extreme Winds
+  Vol. 1), gusts and maple leaves (`berlin-trees`: Epic Stock Media, Public
+  Spaces), fires and the forge's ember pops (`pine-campfire`: Ivo Vicic,
+  Campfire - Bonfire FX), the forge (`witch-fire`: 344 Audio, Haunting
+  Ambiences Vol. 5).
+- **Generated** with ElevenLabs sound effects (`eleven_text_to_sound_v3`) on the
+  user's account on 2026-12-24, 11 takes, 825 credits: the church,
+  and what the bundle has no usable recording of: fountain,
+  waterfall and footsteps. Prompts and costs are private, in
+  `~/dev/pitborn-gen/audio/ambience`.
+- **Made ready** by `scripts/audio/ambience_sounds.py` from
+  `scripts/audio/ambience-recipes.toml`: cut, filtered, looped, equally loud.
+  Heard and accepted by the user on 2026-12-24, who chose the forge's
+  recording and wanted the church barely audible.
+
+| Sound | Made from, SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ambience/wind` | `eye-storm.wav`, `0b06ba66c9be19455c767865b1aab9bec4f00680b3dc2b12c0bebff80c44446e` | `d859b14214c4a0c51e35c0d580d1d71513de0ace86d8440c9f7662903841f0d9` |
+| `ambience/gust` | `berlin-trees.wav`, `db582c5d72e929ba2587bf19362da47ef18dcb1034f2940bf024cb1e2c38ebf3` | `29f8523c2394fd66ddf5a603a7a86e962151ec3fe9ae0c8e65036bdea3ec7ffa` |
+| `ambience/leaves` | `berlin-trees.wav`, `db582c5d72e929ba2587bf19362da47ef18dcb1034f2940bf024cb1e2c38ebf3` | `0371aad441cd31ab846187f3a505bb1f9b4cccdcd35dcdab6152f20e707ed249` |
+| `ambience/fire` | `pine-campfire.wav`, `291f6ca6fd5f00a57d445dabedaa766f7ca6b4738bb68d6063bcbd90c6071f5d` | `030a116f74dbda3f44bb407d30588fdf09e241348223f734fe5843f2cdaaea92` |
+| `ambience/fountain` | `fountain-2.mp3`, `f831288d19f10e0e77a7cd52f04b0fd2cf9befaa725389c92fadee8840b56924` | `a653f1181c38bca3f9630c3ae8fada146be8f82589e2422c5d5ae17635941b24` |
+| `ambience/waterfall` | `waterfall-1.mp3`, `9c2ea787e5dcd1e245c4984516b09a89db6d9b903f6c24b1211b683d62898684` | `8d3068db771eefb2e7f3fcc9cd03fbeee40b6878a7fd7019297e88c9dc6b5699` |
+| `ambience/forge` | `witch-fire.wav`, `b540691a76e13a9dc314b6d55f3b4da9be81543bfb4799ce110639ed2e5446c8` | `b2b93356b60d66f70bc652f7ecf0eac5ddd071cfbe4d72b02be1cdc46c664a34` |
+| `ambience/church` | `church-1.mp3`, `1f54bb7e0419a1208a39953cc60eb7284c964e4fdf16a39e7e741890142d286d` | `e2089199ce12563d600ba6cc4a3bf8f6885da0d1a5731f7eae3520f0ffbe5c3a` |
+| `ambience/stone-1` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `31ca94f7f05ee616da1bfc47bd278fc491a5092dd9496a30202e48f80b5581c9` |
+| `ambience/stone-2` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `ac681d4495e531b14f36abdc8c4dd1b2a940bffc8e3e7d406490bf09be34de05` |
+| `ambience/stone-3` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `ddf30a910748773e0496aaddf82f59ed73f0321090c71ac2e08480350426321f` |
+| `ambience/stone-4` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `88d8e938a341f259df1510227525402701bef87a0cb13087e14394b420fcdb8c` |
+| `ambience/stone-5` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `76e0310d09029ab5fabe14cc03f27ae3a8b8135ebe9bfa5c70b7582ca2e4bbdb` |
+| `ambience/stone-6` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `b67499ff266486881739922476a05622bb5ec32a32294d43abd6024070b6fc42` |
+| `ambience/stone-7` | `step-stone-2.mp3`, `7ea7650c0b2dfdb71cd748f0c4dfd59008e75924712183c4cb41ddcbe7133f2d` | `0fbd900feeb33a28951f022b0f4ea41831893f3e62ec373b1b10934c92244bb5` |
+| `ambience/dirt-1` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `c725eb995dcdbdf644834d40dbf63b36c486a59d269d8720c364ab8c603dc973` |
+| `ambience/dirt-2` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `90ea81d42993131521be5ccf8714fdda201b3ea8675e3a5f1bef8b7a9b72feff` |
+| `ambience/dirt-3` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `68b3d8fe2520b027730029d9a2bc95e2d89ff89c02d11c4083a494f08c41706f` |
+| `ambience/dirt-4` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `31b4d3ef2d7630480ba81090a6cf244cd4607f159df29e91b4067bce87524c07` |
+| `ambience/dirt-5` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `0c44cef573a2698c51edc477c83a44b87f9a739dac67606f7a78d56d5be655c7` |
+| `ambience/dirt-6` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `7b23feb3ef8b987c77b19f5db51ba9f8df9e64bddae6d4e7dfe30d857ce0cce4` |
+| `ambience/dirt-7` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `cfdba350d0397c35eda95db8d6cfde8f5aed8ffc164a0613f12c0eb07436ff5a` |
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
@@ -338,6 +423,30 @@ Made by the user in the Meshy web app (24.5k triangles, 2K maps); reduced to
 tall, colour 1024 px, normal and baked occlusion 512 px. SHA-256
 `c5d74648f85cfb27dc0b54ca96743393a3b20426eb2215962061a806854b971e`.
 
+`assets/hub/models/mirror-of-unmaking.glb` and
+`assets/hub/models/soul-forge.glb`: the hub's two stations
+([ADR 0193](../docs/decisions/0193-hub-stations.md)), original pieces
+generated with Meshy on 2026-12-24 from concepts the user approved.
+Concepts by `nano-banana-pro`, image to image (9 credits each): the mirror
+`01a2ab04-4461-7525-b5e6-62c25d8127a5`, the forge
+`01a2ab04-4fb4-71d8-9942-ce8ea262f0ba`. Models by `meshy-7.1` with
+`meshy-7` 4K PBR textures (30 credits each): the mirror
+`01a2ab06-f778-737a-8bb4-829a05f80af9` (655k triangles), the forge
+`01a2ab06-fd8f-719c-ba3f-b0b9889205c2` (1.35M). Reduced to 40k and 60k by edge
+collapse in `scripts/hub/build_hub_models.py`; colour 4096 px, normal 2048,
+metal and roughness 1024, baked occlusion 1024; the glass (flattened) and the
+molten parts split off as materials of their own. The raw files are kept
+outside the repository. SHA-256
+`c64ba229936426611c1ae908bd8e87059f39c10eea700a238c01be59cdf49e96` and
+`9b975a088f09f8bcb37a0321ac2e114d57efac7f07d88d00d70c87e7d95b362d`.
+A first pair, 87 credits, was refused by the user (stone arms and hands held
+both) and nothing of it is used: concepts
+`01a2aae4-6373-730a-962a-6d1315df6242`,
+`01a2aae4-72e5-75bc-a01d-1a8204e61e26` and
+`01a2aae5-003a-7259-bbe8-6b3400188528`, models
+`01a2aae5-084a-7523-b293-05529daae480` and
+`01a2aae6-071b-7404-8199-b2d6e6993196`.
+
 **Status:** in use for review; not yet accepted in the browser.
 
 ## Procedural scenery textures (2026-12-01)
@@ -361,8 +470,7 @@ geometry itself is original, generated by `crates/arena-client/src/scenery.rs`
 high-DPI screens): the game's mouse cursor, an ornate arrow with a glowing
 crystal tip, gold filigree on dark stone and a ring of runes round its
 handle. `web/src/styles/cursor-art.css` gives its click point, the crystal's
-tip, and `web/src/styles/base.css` uses it wherever the system arrow or
-hand would show.
+tip, and that of its states; the page uses no system cursor.
 
 - **Generated** by the user with Google Gemini (Nano Banana 3) and supplied
   on 2026-12-17 as a 2048 x 2048 PNG with its own transparency. Gemini
@@ -374,6 +482,10 @@ hand would show.
   (the user's request of 2026-12-18), cropped to the art (alpha above 8 of
   255), Lanczos downscale to 32 and 64 px tall, light unsharp
   mask, PNG. Colours as generated, not remapped to the palette.
+- **States** (2026-12-25): `assets/ui/cursor-*.png` and their @2x doubles,
+  made by `scripts/build_cursors.py` from the two files above. The edges of
+  light and the marks (gauntlets, arrows, cross, caret, glint) are drawn by
+  the script in palette colours; no generated or third-party art was added.
 - **Status:** in use for review; not yet accepted in the browser.
 
 ## Window frame (2026-11-28)
@@ -3338,9 +3450,7 @@ texture/image/sampler records. The prepared model drops from 57.7 MB to 9.2 MB.
 This is optimization of the same CC0 assets, not new generated art or a license
 change. No browser performance improvement is claimed without review.
 
-## Weapon publication authorization (2026-11-08)
-
-The user confirmed that `assets/Aetherthorn.glb` and `assets/Verdant Eclipse.glb` are their original assets and explicitly authorized public redistribution under the repository's MIT license. This supersedes the historical pending publication/license notes for these two weapon files below, including their generated runtime derivatives. Preserve the recorded provenance; AI assistance does not establish exclusive rights. This authorization does not extend to the absent `assets/BaseMale.glb`, whose binary publication/license status remains unconfirmed.
+## Default lighting
 
 `assets/lighting.json` is the user's exported tuning preset from the former temporary lighting panel, included under the repository MIT terms. It is the default lighting the arena loads (`web/src/domain/lighting.ts`); with the panel removed (2026-11-25), edit this file to change lighting.
 
@@ -3397,27 +3507,9 @@ Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 def
 - **Prepared** by `scripts/prepare_infusion_icons.py`, which uses `scripts/prepare_icons.py`'s downscale (whole square, linear light, blacks lifted to night-1), except Rime Whisper's, whose master came with a thin pale border: its centred 930 px square is used.
 - **Notes from the review:** every icon paints its own infusion on the one sword; none has text, a face, a hand or brown. At 40 px they read by colour and silhouette (the venom's drips, the smoke, the crystals, the moons, the black void blade). Scrivened Steel's gold marks are a zigzag of strokes, near to a pattern of runes though not letters. `nano-banana` models are Google's Gemini image models, so the output probably carries Google's invisible SynthID watermark (not checked). AI assistance does not establish exclusive rights.
 
-## Aetherthorn crystal staff and selectable palettes (2026-11-07)
+## Removed test weapons (2026-12-24)
 
-`assets/Aetherthorn.glb`: original procedural Blender geometry and shader materials authored via Blender MCP with OpenAI GPT-6.1 Sol assistance, exported by the user. Prompt: “in blender mcp build a glowing crystal staff”; follow-up: “remove the plate at the bottom so it can be used on a character model.” The design was named Aetherthorn in this conversation. Blender 5.3.0 Release Candidate. No external assets, reference imagery, textures or paid generation services were used. The user-exported file contains the staff hierarchy and an unrelated cube; the build adapter extracts only the staff hierarchy without modifying the source. The plate and rim were removed in Blender. Other human edits beyond export are not known. No third-party source URL or attribution applies; AI assistance does not establish exclusive rights. Binary asset publication/licensing is unconfirmed; this is authorized local prototype integration only, not authorization to redistribute or change license terms.
-
-The weapon selector and six runtime palettes (purple, yellow, red, blue, green and cyan) for both staff and glaives were authored with the same coding assistance at the user's request. Energy materials are cloned/tinted; original GLBs and metal/grip finishes are preserved. No new external asset or runtime AI dependency. Original code remains under repository MIT terms. Human rendered review of the selector and staff is pending.
-
-Screenshot-driven presentation follow-up: with the same coding assistance, added HDR bloom/tone mapping and warm/cool arena lights, reduced the cloned staff crystal body's emission to retain lit facets, and fixed weapon mount visibility inheritance. No additional assets, external references beyond the user's comparison screenshots, mesh decimation, source edits or license changes. Human rendered review is pending.
-
-Further user review found that first HDR revision too dark and without a body halo. The correction restores brighter lighting with explicit exposure/Reinhard mapping, raises cloned crystal emission above the bloom threshold and adds original procedural vertex-alpha halo discs and mathematical orbiting sparks in `weapons.rs`. Same OpenAI coding assistance and original-code MIT terms; no external textures, assets, shader services, motion captures or source-GLB edits. Human rendered review of the correction is pending.
-
-Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the staff's head, `Primary six sided power crystal`, to `Glow.Primary six sided power crystal` in the shipped copy (`GLOW_PARTS`); the crown, talons, filaments and motes are left out. Only the node's name changes; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the part.
-
-## Verdant Eclipse Blender model (2026-11-07)
-
-Runtime palette follow-up: purple, yellow, red and blue variants are authored in `crates/arena-client/src/weapons.rs` with the same OpenAI coding assistance, without new external imagery or generated assets. A random matching pair is chosen per page load; cloned game materials tint energy and jade inlays and match the light/fallback effects. The Blender GLB remains unchanged, with the same provenance and pending binary publication/license confirmation below. Human browser review of the four palettes is pending.
-
-`assets/Verdant Eclipse.glb`: original procedural Blender geometry and shader materials, authored through OpenAI GPT-6.1 Sol assistance and exported to GLB by the user. Prompt: “a glowing green sword that looks legendary and like a warglaive, wielded from the middle with a blade on each end.” No external reference image, downloaded model, texture, proprietary game asset, or paid generation service was used for this design. Blender 5.3.0 Release Candidate was used. Human edits beyond exporting/saving the GLB are not known. No source URL or third-party attribution requirements apply to the authored geometry; AI assistance does not establish exclusive rights. A separate license for this binary asset has not been confirmed; local prototype integration is requested, and publication/licensing must be confirmed before redistribution. Existing code licensing is unchanged.
-
-The source GLB includes the original cube scene and the presentation backdrop. `scripts/prepare_weapon.py` generates `web/public/assets/weapons/verdant-eclipse.glb` with only weapon nodes reachable from its sole scene, retaining binary mesh data and the original emissive materials unchanged. The source is never overwritten. The client rotates the exported XZ blade plane to its back-mount plane and scales the 9.3-unit span to 2.16 m before the existing 0.9 mount scale. Two copies replace the procedural back glaives when ready; loading failures retain procedural visuals. Blender's compositor glow does not export in GLB; the game uses its emissive materials and existing green light spill, without adding bloom. Human browser review is pending.
-
-Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the nodes of both blades in the shipped copy to `Glow.<name>` (`GLOW_PARTS`): `Dawn/Dusk swept blade` and the jade faces, emerald channels, energy filaments and sigils laid on them; the armoured roots and socket emeralds at the grip are left out. Only node names change; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the parts.
+`assets/Aetherthorn.glb` (a crystal staff) and `assets/Verdant Eclipse.glb` (a glaive), the user's own Blender models of 2026-11-07, made with OpenAI GPT-6.1 Sol assistance and published under the repository's MIT terms, were test weapons worn on the back. They left the game and the repository at the user's request ([ADR 0192](../docs/decisions/0192-one-home-for-each-thing.md)); the Git history keeps the files and their full provenance.
 
 ## Arena textures (2026-11-14)
 

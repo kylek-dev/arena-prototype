@@ -144,21 +144,21 @@ export const hubRequests = {
 export function hubNoticeText(code: string | null): string | null {
   switch (code) {
     case "hub_full":
-      return "That hub is full. Try again in a moment.";
+      return "The hub is full. Try again in a moment.";
     case "not_friends":
-      return "You can join only a friend or a party member.";
+      return "You can only join friends and party members.";
     case "not_in_hub":
       return "That player is not in the hub.";
     case "in_hub":
       return "You are already in the hub.";
     case "hub_unavailable":
-      return "The hub is not answering. Try again in a moment.";
+      return "The hub could not be reached. Try again in a moment.";
     case "no_name":
-      return "Choose your name on the launcher page before entering the hub.";
+      return "Choose your name on the launcher first.";
     case "rate_limited":
-      return "Too many requests. Wait a moment and try again.";
+      return "Too many requests. Try again in a moment.";
     case "lost":
-      return "The hub cannot be reached.";
+      return "The hub could not be reached.";
     default:
       return null;
   }
@@ -190,6 +190,8 @@ export function enteringHub(
 /** The engine's view of the hub scene, from its HUD snapshot. */
 type HubScene = {
   hub?: boolean;
+  /** The Proving Ground (ADR 0194), which plays by the hub's rules. */
+  proving?: boolean;
   startup?: { hub?: { ready: boolean; loaded: number; total: number } };
 } | null;
 
@@ -199,5 +201,5 @@ type HubScene = {
  * models were still loading). Older clients without the warmup count as
  * ready once they draw the world. */
 export function hubSceneReady(scene: HubScene): boolean {
-  return !!scene?.hub && scene.startup?.hub?.ready !== false;
+  return !!scene?.hub && !scene.proving && scene.startup?.hub?.ready !== false;
 }

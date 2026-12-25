@@ -247,13 +247,27 @@ fn share(sounds: &Sounds, me: Option<usize>, by: Option<usize>, at: Option<usize
 
 /// The level and the side (-1 left to 1 right) of a sound at `at`.
 fn placed(sounds: &Sounds, frame: &Frame, at: Vec3, near: f32, far: f32) -> (f32, f32) {
-    let away = ((at.distance(frame.ear) - near) / (far - near)).clamp(0.0, 1.0);
+    let (gain, side) = heard(frame.ear, (frame.eye, frame.right), at, near, far);
+    (gain, side * sounds.mix.pan)
+}
+
+/// How loud `at` is at `ear` (0 to 1, all of it within `near`, nothing from
+/// `far` on), and how far to one side of the camera (its place and its
+/// right), -1 to 1.
+pub(super) fn heard(
+    ear: Vec3,
+    (eye, right): (Vec3, Vec3),
+    at: Vec3,
+    near: f32,
+    far: f32,
+) -> (f32, f32) {
+    let away = ((at.distance(ear) - near) / (far - near)).clamp(0.0, 1.0);
     let gain = (1.0 - away) * (1.0 - away);
     // By where it stands in view, so it sounds from where it is seen; close
     // to the camera the side fades out rather than flipping.
-    let from_eye = at - frame.eye;
-    let side = from_eye.dot(frame.right) / from_eye.length().max(1.0);
-    (gain, side.clamp(-1.0, 1.0) * sounds.mix.pan)
+    let from_eye = at - eye;
+    let side = from_eye.dot(right) / from_eye.length().max(1.0);
+    (gain, side.clamp(-1.0, 1.0))
 }
 
 #[derive(Debug)]

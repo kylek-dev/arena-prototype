@@ -2,9 +2,10 @@ import { clearInventory, loadInventory } from "../state/inventory";
 import { adaptSnapshot, needsImmediateDelivery } from "../bridge/snapshot";
 import { loadEngine } from "../bridge/loader";
 import { readGraphics } from "../state/graphics";
-import { readWeapons } from "../state/weapons";
+import { sheathed } from "../state/sheath";
 import { readLighting } from "../state/lighting";
 import { loadStartupMap, onMapStatus, readMap } from "../state/map-editor";
+import { onAdmin, readAdmin } from "../state/proving";
 import {
   beforeMatch,
   customizerVisible,
@@ -28,6 +29,8 @@ import {
 import { reconcileFocus } from "../domain/units/selection";
 import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
+import { interactStation, installStations } from "./stations";
+import { installWorldCursor } from "./world-cursor";
 import { installUnitHover } from "./unit-hover";
 import { input, interactUnit } from "./commands";
 import { classById } from "../domain/classes";
@@ -52,7 +55,11 @@ import { browserFriends } from "./friends";
 import { browserSocial, followAccount } from "./social";
 import { installSystemEvents } from "./system-events";
 import { installTelemetry } from "./telemetry";
+import { installAmbience } from "./ambience";
 import { installAudio } from "./audio";
+import { installUiSounds } from "./ui-sounds";
+import { installUiSoundControls } from "./ui-sound-controls";
+import { installUiSoundEvents } from "./ui-sound-events";
 import {
   matchQueue,
   networkLink,
@@ -68,16 +75,19 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const router = installInput(canvas, pointer.end);
   const stopSpellDrop = installSpellDragging(canvas);
   const unitHover = installUnitHover(canvas);
+  const stopStations = installStations();
+  const stopWorldCursor = installWorldCursor(canvas);
   const sound = installAudio();
+  const uiSounds = installUiSounds(sound.open);
+  const ambience = installAmbience(sound.open);
+  const stopUiSoundControls = installUiSoundControls();
   const telemetry = installTelemetry(canvas);
   const fail = (message: string, cause?: unknown) => {
     // Every failure is reported, even after the first one is shown.
     telemetry.failure(cause, message);
     if (error.get()) return;
     recordError(message);
-    error.set(
-      `${message} Try a current desktop browser with WebGL2 enabled. See the console for details.`,
-    );
+    error.set(`${message} Update your browser or try another one.`);
     router.cancel();
   };
   window.addEventListener("error", (e) => fail(e.message));
@@ -138,6 +148,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const stopInventory = account.state.subscribe(followInventory);
   followInventory();
   const stopSystem = installSystemEvents(queue, friends, engine, link.state);
+  const stopUiSoundEvents = installUiSoundEvents(queue);
   void account.refresh();
   const stopPartyLinks = installPartyLinks(queue);
   // A join link wins; otherwise a reload rejoins this tab's match.
@@ -170,16 +181,22 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readInput: router.sample,
     readHover: unitHover.read,
     readGraphics,
-    readWeapons,
+    readSheathed: sheathed.get,
     readLighting,
     readMap,
+    readAdmin,
+    onAdmin,
     readAppearance,
     readPreview,
     onMapStatus,
     onAudioSetup: sound.onAudioSetup,
     onAudio: sound.onAudio,
+    onAmbienceSetup: ambience.onSetup,
+    onAmbience: ambience.onCommands,
     // A right-click on a unit's body interacts with it (ADR 0146).
     onInteractUnit: (tag) => interactUnit(tag, "interact"),
+    // A right click on the mirror or the forge (ADR 0193).
+    onInteractStation: interactStation,
     onState(raw) {
       try {
         // Fighters are named by their relayed handles in a network match,
@@ -240,6 +257,10 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   return () => {
     stopPracticeClass();
     for (const stop of stopPracticeStats) stop();
+    stopUiSoundControls();
+    stopUiSoundEvents();
+    uiSounds.dispose();
+    ambience.dispose();
     sound.dispose();
     stopClassBars();
     stopJoinWatch();
@@ -268,6 +289,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     pointer.dispose();
     stopSpellDrop();
     unitHover.dispose();
+    stopWorldCursor();
+    stopStations();
     nameplateScene.set(null);
   };
 }

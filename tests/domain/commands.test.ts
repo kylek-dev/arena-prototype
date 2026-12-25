@@ -40,17 +40,17 @@ it("builds help from the registry, so every command is listed exactly once", () 
   const player = helpText(CHAT_COMMANDS, false);
   const admin = helpText(CHAT_COMMANDS, true);
   const listed = (lines: string[]) =>
-    lines.filter((line) => line.startsWith("/")).map((line) => line.split(" ")[0]);
+    lines.filter((line) => line.startsWith("/")).map((line) => line.split(/[ :]/)[0]);
   expect(listed(player)).toEqual(CHAT_COMMANDS.filter((c) => !c.admin).map((c) => `/${c.name}`));
   expect(listed(admin)).toHaveLength(CHAT_COMMANDS.length);
   expect(player.some((line) => line.startsWith("/mute"))).toBe(false);
-  expect(player.some((line) => line.startsWith("/mapeditor"))).toBe(false);
+  expect(player.some((line) => /^\/(mapeditor|diagnostics)/.test(line))).toBe(false);
   expect(admin.slice(admin.indexOf("Admin commands:"))).toContain(
-    "/mapeditor — Open the map editor and the maps kept on the server.",
+    "/mapeditor: Open the map editor.",
   );
   expect(admin).toContain("Admin commands:");
   expect(helpLine(findCommand(CHAT_COMMANDS, "w", false)!)).toBe(
-    "/whisper <Name#0000> <message> (also /w) — Whisper to a friend.",
+    "/whisper <Name#0000> <message> (also /w): Whisper to a friend.",
   );
   // Names are unique, aliases never shadow a name.
   const names = CHAT_COMMANDS.flatMap((c) => [c.name, ...(c.aliases ?? [])]);
@@ -60,12 +60,10 @@ it("builds help from the registry, so every command is listed exactly once", () 
     "spellbook",
     "keybinds",
     "settings",
-    "customize",
     "layout",
     "queue",
     "lobby",
     "scoreboard",
-    "diagnostics",
     "menu",
     "friends",
     "quickbind",

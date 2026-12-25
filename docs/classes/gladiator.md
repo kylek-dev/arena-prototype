@@ -55,7 +55,7 @@ as the pilot (2026-12-13). What is implemented:
   data (`checked = true`). Pending human review.
 
 Not built: two-handed animation clips, Vaulting Strike's colour-changing
-landing marker, tooltip text for passives (see Open questions).
+landing marker.
 
 ## Identity
 
@@ -625,9 +625,9 @@ Found while building (2026-12-13), open for the user:
   alike at 40 px, the greatsword is painted short in most icons, and
   Vaulting Strike, Champion's Challenge and the emblem share an upright
   planted sword.
-- **Passive text:** Two-Handed Arc and Spectacle have no tooltip (passives
-  have no text field yet, ADR 0121); the guide lists Spectacle by icon and
-  name only, and Two-Handed Arc is the attack slot's icon.
+- ~~**Passive text:** Spectacle has no tooltip.~~ Done 2026-12-25: the
+  guide says what it does (ADR 0121 as amended). Two-Handed Arc is the
+  attack slot's icon.
 - **Guide numbers are typed:** the guide has no placeholders, so retuning
   Momentum, Decapitate's windows or Crowd-Pleaser's cost means editing the
   guide too; a test (`the_gladiator_guide_matches_its_data`) fails until

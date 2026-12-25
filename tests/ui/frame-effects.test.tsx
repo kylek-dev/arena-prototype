@@ -49,7 +49,7 @@ it("shows how a cast ended on the frame's cast bar, then clears it", () => {
   ended(1, "cancelled");
   const bar = screen.getByRole("status", { name: "target cast Rift Bolt cancelled" });
   expect(bar.classList).toContain("cancelled");
-  expect(bar.textContent).toBe("Cancelled");
+  expect(bar.textContent).toBe("Canceled");
   // It drains back from where the cast stood: 27 of 45 ticks.
   expect(bar.querySelector<HTMLElement>(".cast-fill")?.style.width).toBe("60%");
   act(() => vi.advanceTimersByTime(ENDING_MS.cancelled));
@@ -280,4 +280,23 @@ it("draws what shields absorb past the health they guard (ADR 0103)", () => {
     <UnitFrame role="target" unit={unit({ health: 50, auras: [ward(10)], disconnected: true })} />,
   );
   expect(container.querySelector(".health-absorb")).toBeNull();
+});
+
+it("grows steadily regained health without a wave per step", () => {
+  const { container, rerender } = render(<UnitFrame role="player" unit={unit({ health: 40 })} />);
+  const wave = () => container.querySelector(".health-heal-wave");
+  rerender(<UnitFrame role="player" unit={unit({ health: 41 })} />);
+  const first = wave();
+  expect(first).toBeTruthy();
+  for (let health = 42; health < 52; health++) {
+    act(() => vi.advanceTimersByTime(100));
+    rerender(<UnitFrame role="player" unit={unit({ health })} />);
+    // Only the first step's wave, which ends on its own.
+    expect([first, null]).toContain(wave());
+  }
+  expect(wave()).toBeNull();
+  // A heal in the middle still has its wave.
+  act(() => vi.advanceTimersByTime(100));
+  rerender(<UnitFrame role="player" unit={unit({ health: 65 })} />);
+  expect(wave()).toBeTruthy();
 });

@@ -207,6 +207,7 @@ describe("the template filler", () => {
         "cleanse_max",
         "transfer",
         "zone_linger",
+        "zone_control",
         "zone_pull",
         "zone_dispel",
         "depleted_percent",
@@ -333,7 +334,7 @@ describe("the template filler", () => {
     );
     // A control's DR kind is the rules', not its category's.
     expect(fillTooltip("{control.2}: {dr.2}; {breaks.2}.", row)).toBe(
-      "fear: Incapacitate; it breaks after 0.5 s once damage reaches 15% of their maximum health.",
+      "fear: Incapacitate; after the first 0.5 s, damage worth 15% of maximum health breaks it.",
     );
     const any = spell({
       effects: [{ ...stun, breaks: { type: "AnyDamage" } }],
@@ -344,7 +345,7 @@ describe("the template filler", () => {
       effects: [{ ...stun, breaks: { type: "AnyDamage", periodicPercent: 5 } }],
     });
     expect(fillTooltip("{breaks}", slow)).toBe(
-      "a direct hit breaks it, damage over time once it reaches 5% of their maximum health",
+      "any direct hit breaks it, and so does damage over time worth 5% of maximum health",
     );
     const rooted = spell({
       effects: [
@@ -352,14 +353,12 @@ describe("the template filler", () => {
       ],
     });
     expect(fillTooltip("{breaks}", rooted)).toBe(
-      "it breaks once damage reaches 15% of their maximum health (damage over time alone: 8%)",
+      "damage worth 15% of maximum health breaks it (8% from damage over time alone)",
     );
     const sharp = spell({
       effects: [{ ...stun, breaks: { type: "Threshold", percent: 20, graceMs: 0 } }],
     });
-    expect(fillTooltip("{breaks}", sharp)).toBe(
-      "it breaks once damage reaches 20% of their maximum health",
-    );
+    expect(fillTooltip("{breaks}", sharp)).toBe("damage worth 20% of maximum health breaks it");
     expect(
       fillTooltip("{lockout}", spell({ effects: [{ type: "Interrupt", lockoutMs: 2000 }] })),
     ).toBe("2 seconds");
@@ -1168,19 +1167,21 @@ describe("the template filler", () => {
         zoneMs: 6000,
         zoneEffects: [
           { type: "MovementSpeed", percent: -50, durationMs: 1000 },
+          { type: "ApplyCC", control: "Root", durationMs: 2000 },
           { type: "Pull", to: "Centre", distanceMm: 3000, durationMs: 300 },
         ],
       } as SpellArea,
     });
     expect(
       fillTooltip(
-        "{zone_linger}; {zone_pull}; {zone_dispel}; {depleted_percent}; {depleted_time}; {cleanse_heal}; {cleanse_gain.2}",
+        "{zone_linger}; {zone_control}; {zone_pull}; {zone_dispel}; {depleted_percent}; {depleted_time}; {cleanse_heal}; {cleanse_gain.2}",
         tide,
       ),
-    ).toBe("1 second; 3 m; Magic; 30%; 3 seconds; 900; 5 Cadence");
+    ).toBe("1 second; 2 seconds; 3 m; Magic; 30%; 3 seconds; 900; 5 Cadence");
     // Nothing of the kind, no value.
     for (const token of [
       "zone_linger",
+      "zone_control",
       "zone_pull",
       "zone_dispel",
       "depleted_percent",
@@ -1215,6 +1216,7 @@ describe("the template filler", () => {
     });
     for (const token of [
       "zone_linger",
+      "zone_control",
       "zone_pull",
       "zone_dispel",
       "depleted_percent",
@@ -1384,17 +1386,17 @@ describe("descriptions and facts", () => {
     expect(spellDescription(spell({ ...row, tooltip: "Slam for {damage}." }))).toBe(
       "Slam for 7,500.",
     );
-    // A ground spell opens with its aim, charges close it.
-    expect(
-      spellDescription(
-        spell({
-          target: "Ground",
-          groundRadiusMm: 4500,
-          charges: 2,
-          tooltip: "Boom.",
-        }),
-      ),
-    ).toBe("Ground target, radius 4.5 m. Boom. 2 charges.");
+    // A template says who and where itself; without one a ground spell opens
+    // with its aim. Charges are the Cooldown fact's.
+    const ground = spell({
+      target: "Ground",
+      groundRadiusMm: 4500,
+      charges: 2,
+      effects: [{ type: "Damage", amount: 100, categories: ["Shadow"] }],
+    });
+    expect(spellDescription({ ...ground, tooltip: "Boom." })).toBe("Boom.");
+    expect(spellDescription(ground)).toBe("Ground target, radius 4.5 m. Deals 100 Shadow damage.");
+    expect(spellFacts(ground)[2]).toEqual({ label: "Cooldown", value: "1 s · 2 charges" });
   });
 
   it("describe finishers, scalings, branches, telegraphs and zones from the data", () => {
@@ -1475,6 +1477,12 @@ describe("descriptions and facts", () => {
       label: "Cast",
       value: "Channel 3 s, 4 pulses",
     });
+    // Off the global cooldown is part of the Cast fact, from the data; a
+    // passive is never cast.
+    const cast = (over: Partial<SpellRow>) => spellFacts(spell({ gcd: "Off", ...over }))[1].value;
+    expect(cast({ castMs: 0 })).toBe("Instant, off the global cooldown");
+    expect(cast({ castMs: 1500 })).toBe("1.5 s, off the global cooldown");
+    expect(cast({ castMs: 0, passive: true })).toBe("Passive");
     // An aura nothing dispels says so.
     expect(spellFacts(spell({ dispel: "None", effects: [stun] }))).toContainEqual({
       label: "Dispel",

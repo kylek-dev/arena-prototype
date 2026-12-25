@@ -71,7 +71,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let at = in.world_position.xyz;
     let normal = normalize(in.world_normal);
     let eye = normalize(view.world_position - at);
-    let edge = pow(1.0 - abs(dot(normal, eye)), shade.rim.w);
+    let edge = pow(saturate(1.0 - abs(dot(normal, eye))), shade.rim.w);
     let wisp = smoke(at);
 
     // Its own colours are only just there, under a light from above.

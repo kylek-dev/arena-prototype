@@ -79,8 +79,10 @@ it("opens every panel by command", () => {
   expect(interaction.get().layout).toBe(true);
   opened("/quickbind");
   expect(interaction.get().quick).toBe(true);
+  // The look is changed at the hub's mirror (ADR 0193), not from here.
   opened("/customize");
-  expect(customizerVisible.get()).toBe(true);
+  expect(customizerVisible.get()).toBe(false);
+  expect(said.pop()).toMatch(/^Unknown command \/customize/);
   // Admins only, even on the local authoring server where the menu offers
   // the editor to anyone: everyone else is told the command is unknown.
   mapWritable.set(true);
@@ -100,15 +102,10 @@ it("opens every panel by command", () => {
   // Panels that need something to show say so instead.
   runSlash("/lobby", ctx());
   runSlash("/scoreboard", ctx());
-  expect(said).toEqual([
-    "You are not in a custom lobby. Host or join one from the Play window (/host).",
-    "No completed match is available.",
-  ]);
+  expect(said).toEqual(["You are not in a custom lobby.", "No finished match yet."]);
   expect(scoreboardVisible.get()).toBe(false);
-  runSlash("/customize", ctx({ inMatch: true }));
-  expect(said.at(-1)).toBe("Customizing is unavailable during a match.");
   runSlash("/spellbook", ctx({ spectating: true }));
-  expect(said.at(-1)).toBe("The spellbook is unavailable while spectating.");
+  expect(said.at(-1)).toBe("Not available while spectating.");
 });
 
 it("prints help from the registry and refuses unknown or admin-only commands", () => {
@@ -119,7 +116,7 @@ it("prints help from the registry and refuses unknown or admin-only commands", (
   );
   said = [];
   runSlash("/help w", ctx());
-  expect(said).toEqual(["/whisper <Name#0000> <message> (also /w) — Whisper to a friend."]);
+  expect(said).toEqual(["/whisper <Name#0000> <message> (also /w): Whisper to a friend."]);
   said = [];
   runSlash("/dance", ctx());
   runSlash("/mute Rook#0042", ctx());
@@ -137,11 +134,9 @@ it("queues, whispers, replies and ignores", () => {
   runSlash("/queue 2v2", ctx());
   expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "2v2" });
   runSlash("/queue 4v4", ctx());
-  expect(said.at(-1)).toMatch(
-    /Specify a queue: \/queue 1v1, \/queue 2v2, \/queue 3v3 or \/queue ranked 2v2\./,
-  );
+  expect(said.at(-1)).toMatch(/Usage: \/queue \[ranked\] 1v1, 2v2 or 3v3\./);
   runSlash("/queue ranked", ctx());
-  expect(said.at(-1)).toMatch(/Specify a queue/);
+  expect(said.at(-1)).toMatch(/Usage: \/queue/);
   runSlash("/queue Ranked 3v3", ctx());
   expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "ranked_3v3" });
   runSlash("/w Ash#1000 hello there", ctx());
@@ -171,13 +166,13 @@ it("sends admin commands to the door, which has the last word", async () => {
   runSlash("/clearname Rook#0042", ctx({ admin: true }));
   await act(async () => {});
   expect(posts.at(-1)).toEqual({ url: "/api/admin/handles/clear", body: { handle: "Rook#0042" } });
-  expect(said.at(-1)).toBe("This command is available to administrators only.");
+  expect(said.at(-1)).toBe("Only admins can use that command.");
   runSlash("/mute Rook#0042 forever", ctx({ admin: true }));
   expect(said.at(-1)).toMatch(/1 to 10080 minutes/);
   status = 404;
   runSlash("/mute Rook#0042", ctx({ admin: true }));
   await act(async () => {});
-  expect(said.at(-1)).toBe("This server does not offer administrator tools.");
+  expect(said.at(-1)).toBe("Admin commands are not available on this server.");
 });
 
 it("applies the queue buttons' checks, and keeps the lobby out of a live match", () => {
@@ -185,16 +180,16 @@ it("applies the queue buttons' checks, and keeps the lobby out of a live match",
   fake.open();
   fake.say({ type: "party", code: "M9Q3RT", members: 2, leader: false, queue: null });
   runSlash("/queue 2v2", ctx());
-  expect(said.at(-1)).toBe("Only the party leader can start a search.");
+  expect(said.at(-1)).toBe("Only the party leader can queue.");
   expect(fake.sent().some((m) => m.type === "queue")).toBe(false);
   fake.say({ type: "party", code: "M9Q3RT", members: 2, leader: true, queue: null });
   runSlash("/queue 1v1", ctx());
-  expect(said.at(-1)).toBe("The 1v1 queue does not accept parties.");
+  expect(said.at(-1)).toBe("1v1 is solo only.");
   runSlash("/queue 2v2", ctx());
   expect(fake.sent().at(-1)).toEqual({ type: "queue", mode: "2v2" });
   fake.say({ type: "queued", mode: "2v2", waiting: 2, waited_ms: 0, expected_ms: null });
   runSlash("/queue 2v2", ctx());
-  expect(said.at(-1)).toBe("You are already searching for a match.");
+  expect(said.at(-1)).toBe("You are already in a queue.");
   fake.say({
     type: "lobby",
     code: "K7P2QX",
@@ -209,7 +204,7 @@ it("applies the queue buttons' checks, and keeps the lobby out of a live match",
   customizerVisible.set(true);
   runSlash("/lobby", ctx({ inMatch: true }));
   expect(customLobbyVisible.get()).toBe(false);
-  expect(said.at(-1)).toBe("The custom lobby is unavailable during a match.");
+  expect(said.at(-1)).toBe("The custom lobby is not available during a match.");
   runSlash("/lobby", ctx());
   expect(customLobbyVisible.get()).toBe(true);
   expect(customizerVisible.get()).toBe(false);
@@ -219,7 +214,7 @@ it("treats a bare slash as nothing to send", () => {
   expect(runSlash("/", ctx())).toBe(true);
   expect(said).toEqual([]);
   expect(runSlash("/ help", ctx())).toBe(true);
-  expect(said).toEqual(["Type the command directly after the slash, for example /help."]);
+  expect(said).toEqual(["Type a command after the slash, like /help."]);
 });
 
 it("says nothing about the lobby when only the connection dropped", () => {

@@ -5,12 +5,12 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
   "Break Free": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 2 min",
       "Range: Self",
       "School: None",
     ],
-    "text": "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay.",
+    "text": "Breaks a stun, incapacitate or fear, but not a root, slow or silence. Usable while silenced.",
   },
   "Breakwater Veil": {
     "facts": [
@@ -21,7 +21,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Tide",
       "Dispel: Magic",
     ],
-    "text": "Raise a wall of water before an ally within 30 m (never yourself): it absorbs 5,400 damage for 8 seconds (Magic). Broken through, the ally moves 30% faster for 3 seconds. Costs 20 Cadence.",
+    "text": "Absorbs 5,400 damage on an ally for 8 seconds. If it is used up in full, the ally moves 30% faster for 3 seconds.",
   },
   "Brimwater": {
     "facts": [
@@ -32,7 +32,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Tide",
       "Area: Up to 3 allies within 8 m of the point",
     ],
-    "text": "Ground target, radius 8 m. Let a pool brim over at a point within 30 m: up to 3 allies within 8 m of the point, you included, heal 4,200. Costs 35 Cadence.",
+    "text": "Heals up to 3 allies within 8 m of the point for 4,200, you included.",
   },
   "Clearing Refrain": {
     "facts": [
@@ -43,7 +43,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Song",
       "Area: Up to 2 allies within 8 m of the point",
     ],
-    "text": "Ground target, radius 8 m. Sing a rain over a point within 30 m: up to 2 allies within 8 m of the point, you included, lose 1 harmful effect each, a root or slow included, never a stun, incapacitate, fear or silence.",
+    "text": "Removes 1 harmful effect from each of up to 2 allies within 8 m of the point, you included. Takes roots and slows, never a stun, incapacitate, fear or silence.",
   },
   "Clearwater Rinse": {
     "facts": [
@@ -53,7 +53,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Range: 30 m",
       "School: Song",
     ],
-    "text": "Rinse up to 3 harmful effects off a friend within 30 m: any dispel type, roots and slows too, never a stun, incapacitate, fear or silence. Each one washed away heals them 900 and builds 5 Cadence.",
+    "text": "Removes up to 3 harmful effects from you or an ally, roots and slows included. Never a stun, incapacitate, fear or silence. Each one removed heals them for 900 and builds 5 Cadence.",
   },
   "Dragging Eddy": {
     "facts": [
@@ -64,7 +64,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Tide",
       "Area: Up to 3 enemies within 7 m of the point",
     ],
-    "text": "Ground target, radius 7 m. Open a whirlpool at a point within 35 m for 6 seconds: up to 3 enemies within 7 m of the point are 50% slower, for 1 second more after leaving (Magic). As it ends, those still inside are dragged 3 m toward its centre. Costs 15 Cadence.",
+    "text": "For 6 seconds, slows up to 3 enemies within 7 m of the point by 50%, and for 1 second after they leave. When it ends, enemies inside are pulled 3 m toward the center.",
   },
   "Drawn Ashore": {
     "facts": [
@@ -75,17 +75,17 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Tide",
       "Diminishing returns: Displacement",
     ],
-    "text": "Heal an ally below 30% health within 30 m (never yourself) for 6,000, then a wave carries them up to 10 m toward you. Costs 15 Cadence.",
+    "text": "Heals an ally below 30% health for 6,000 and pulls them up to 10 m toward you.",
   },
   "Drowned Note": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 24 s",
       "Range: 25 m",
       "School: Song",
     ],
-    "text": "Sing a note that drowns an enemy's voice within 25 m: interrupt its cast and lock out that spell's school for 3 seconds. Off the global cooldown.",
+    "text": "Interrupts a cast and locks its school for 3 seconds.",
   },
   "Floodtide Canticle": {
     "facts": [
@@ -96,28 +96,28 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Song",
       "Area: Up to 3 allies within 12 m of you",
     ],
-    "text": "Channel a rising song for 4 seconds, standing: 8 pulses heal up to 3 allies within 12 m of you, you first, 1,200 each. Sung to the end, it washes one harmful effect off each of them (never crowd control) and builds 20 Cadence.",
+    "text": "Stand still and channel for 4 seconds: 8 pulses each heal up to 3 allies within 12 m of you for 1,200, you first. Finishing it removes one harmful effect from each of them, except crowd control, and builds 20 Cadence.",
   },
   "Flowing Stride": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 45 s",
       "Range: Self",
       "School: Song",
       "Dispel: Magic",
     ],
-    "text": "Shake off your roots and slows and ignore new ones for 5 seconds, moving 40% faster (Magic). Off the global cooldown.",
+    "text": "Removes roots and slows. For 5 seconds you are immune to them and move 40% faster.",
   },
   "Freshet": {
     "facts": [
       "Cost: 15 Cadence",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 45 s",
       "Range: Self",
       "School: Tide",
     ],
-    "text": "Call up a spring of fresh water: heal yourself for 3,000. Off the global cooldown. Costs 15 Cadence.",
+    "text": "Heals you for 3,000.",
   },
   "Hollow of the Wave": {
     "facts": [
@@ -128,7 +128,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Tide",
       "Dispel: Magic",
     ],
-    "text": "Shelter a friend within 30 m in the curl of a wave for 6 seconds (Magic): they take 30% less damage, and no knockback or pull moves them.",
+    "text": "For 6 seconds, you or an ally takes 30% less damage and cannot be knocked back or pulled.",
   },
   "Lilting Rill": {
     "facts": [
@@ -139,7 +139,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Song",
       "Dispel: Magic",
     ],
-    "text": "Sing a slow current around a friend within 30 m: it heals 750 every 1.5 seconds for 9 seconds (4,500 in all; Magic). A recast refreshes it. Builds 12 Cadence.",
+    "text": "Heals you or an ally for 750 every 1.5 seconds for 9 seconds, 4,500 in all. Builds 12 Cadence.",
   },
   "Mounting Swell": {
     "facts": [
@@ -149,18 +149,18 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Range: 30 m",
       "School: Tide",
     ],
-    "text": "Raise a heavy swell under a friend within 30 m: heal them 8,400. Costs 25 Cadence.",
+    "text": "Heals you or an ally for 8,400.",
   },
   "Nacre Mantle": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 1 min",
       "Range: Self",
       "School: Tide",
       "Dispel: Magic",
     ],
-    "text": "Draw plates of mother-of-pearl over yourself: take 30% less damage for 8 seconds (Magic). Off the global cooldown.",
+    "text": "You take 30% less damage for 8 seconds.",
   },
   "Rolling Breaker": {
     "facts": [
@@ -172,7 +172,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Area: Up to 3 enemies in a line 18 m long and 4 m wide toward the target",
       "Diminishing returns: Displacement",
     ],
-    "text": "Roll a breaker toward an enemy within 18 m: it alone takes 2,400 Water damage, and up to 3 enemies in a line 18 m long and 4 m wide toward the target are pushed 5 m away from you. Costs 20 Cadence.",
+    "text": "Deals 2,400 Water damage to your target only and knocks enemies back 5 m: up to 3 enemies in a line 18 m long and 4 m wide toward the target.",
   },
   "Saltlash": {
     "facts": [
@@ -183,7 +183,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "School: Tide",
       "Dispel: Magic",
     ],
-    "text": "Crack a whip of seawater at an enemy within 25 m: 2,400 Water damage, and 30% slower for 2 seconds (Magic).",
+    "text": "Deals 2,400 Water damage and slows by 30% for 2 seconds.",
   },
   "Saltmouth": {
     "facts": [
@@ -195,7 +195,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Silence",
     ],
-    "text": "Fill an enemy's mouth with salt water within 20 m: a silence for 3 seconds, no spells (Magic). Costs 10 Cadence.",
+    "text": "Silences an enemy for 3 seconds.",
   },
   "Shoalsleep Air": {
     "facts": [
@@ -207,18 +207,18 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Incapacitate",
     ],
-    "text": "Sing an enemy within 30 m to sleep on the swell: an incapacitate for 6 seconds; a direct hit breaks it, damage over time once it reaches 5% of their maximum health (Magic). Builds 5 Cadence.",
+    "text": "Incapacitates an enemy for 6 seconds; any direct hit breaks it, and so does damage over time worth 5% of maximum health. Builds 5 Cadence.",
   },
   "Sink Beneath": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 3 min",
       "Range: Self",
       "School: Tide",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "Melt into a pool for 4 seconds (undispellable): immune to damage and crowd control, moving 40% slower. You cannot cast, and your Cadence neither rises nor fades. Off the global cooldown.",
+    "text": "For 4 seconds, you are immune to damage and crowd control and move 40% slower. You cannot cast, and your Cadence does not change.",
   },
   "Spindrift Ring": {
     "facts": [
@@ -230,7 +230,7 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Area: Up to 2 enemies within 8 m of you",
       "Diminishing returns: Displacement",
     ],
-    "text": "Burst a ring of spray around you: up to 2 enemies within 8 m of you are thrown 8 m away (Displacement diminishing returns). Costs 20 Cadence.",
+    "text": "Knocks back up to 2 enemies within 8 m of you by 8 m.",
   },
   "Sunken Bell": {
     "facts": [
@@ -242,17 +242,17 @@ exports[`the Tidesinger's tooltips > fill every ability of its kit from the data
       "Dispel: Magic",
       "Diminishing returns: Stun",
     ],
-    "text": "Ring a drowned bell inside the head of an enemy within 20 m: a stun for 3 seconds (Magic).",
+    "text": "Stuns an enemy for 3 seconds.",
   },
   "Wavecrest Glide": {
     "facts": [
       "Cost: None",
-      "Cast: Instant",
+      "Cast: Instant, off the global cooldown",
       "Cooldown: 20 s",
       "Range: Self",
       "School: Tide",
     ],
-    "text": "Ride a wave 12 m the way you are moving (ahead if you stand still). Off the global cooldown.",
+    "text": "Carries you 12 m the way you are moving, or forward if you stand still.",
   },
 }
 `;

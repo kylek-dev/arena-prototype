@@ -10,7 +10,7 @@ import { Inventory } from "./Inventory";
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 
 /** I: the account's items in tabs, with its level and currencies, in game
- * (ADRs 0090, 0153); the ranked standings are in the Character window.
+ * (ADRs 0090, 0153); the ranked standings are in the Play window.
  * Opening it clears the new-item marker. */
 export function InventoryWindow() {
   const account = useStore(accountService, (a) => a);
@@ -26,9 +26,7 @@ export function InventoryWindow() {
       className="inventory-window kit-tabbed"
     >
       {me && !me.account ? (
-        <p className="play-status inventory-message">
-          Log in on the launcher page to keep rewards, items and a ranked standing.
-        </p>
+        <p className="play-status inventory-message">Log in from the launcher to earn items.</p>
       ) : (
         <Inventory />
       )}

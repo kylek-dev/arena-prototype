@@ -95,15 +95,15 @@ describe("pressing a rite", () => {
 
   it("fails when the chosen line's spell recharges, never trying a later line", () => {
     const { slot } = riteSlot("cast Rift Bolt\ncast Mend");
-    engine.set(match({ spells: { rift_bolt: { cooldown: 4, status: "Recharging" } } }));
+    engine.set(match({ spells: { rift_bolt: { cooldown: 4, status: "On cooldown" } } }));
     activateSlot(slot);
     expect(frame().cast).toBe(0);
-    expect(castError.get()?.message).toMatch(/Recharging/);
+    expect(castError.get()?.message).toMatch(/^Cooldown · /);
   });
 
   it("never sets a cast buffer, even when the spell is nearly ready", () => {
     const { slot } = riteSlot("cast Rift Bolt");
-    engine.set(match({ spells: { rift_bolt: { cooldown: 0.1, status: "Recharging" } } }));
+    engine.set(match({ spells: { rift_bolt: { cooldown: 0.1, status: "On cooldown" } } }));
     activateSlot(slot);
     expect(frame()).toEqual({ cast: 0, buffer: 400, target: -1 });
     engine.set(match());
@@ -178,11 +178,11 @@ describe("pressing a rite", () => {
     engine.set(match());
     activateSlot(broken.slot);
     expect(frame().cast).toBe(0);
-    expect(castError.get()?.message).toBe("That rite has errors");
+    expect(castError.get()?.message).toBe("Fix this rite's problems first");
     const none = riteSlot("cast Pulse when in combat");
     activateSlot(none.slot);
     expect(frame().cast).toBe(0);
-    expect(castError.get()?.message).toBe("No line of that rite applies now");
+    expect(castError.get()?.message).toBe("No line applies now");
   });
 
   it("moves a sequence on only when a press was sent, and resets", () => {
@@ -197,7 +197,7 @@ describe("pressing a rite", () => {
     expect(frame().cast).toBe(bolt);
     expect(riteDisplay(id, engine.get(), 1).spell).toBe("mend");
     // Mend refused: the sequence stays on it.
-    engine.set(match({ spells: { mend: { cooldown: 3, status: "Recharging" } } }));
+    engine.set(match({ spells: { mend: { cooldown: 3, status: "On cooldown" } } }));
     pressRite(id, 1);
     expect(frame().cast).toBe(0);
     engine.set(match());

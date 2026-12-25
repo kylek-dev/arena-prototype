@@ -1,9 +1,11 @@
 /**
  * Dev-only lab for the other windows of the stone kit (ADR 0185): `npm run
  * dev`, then open http://127.0.0.1:8000/dev/windows.html. The real windows
- * over fixtures: `?show=` takes any of play, friends, hub, rites and guide
- * (comma separated, side by side), and one of menu, settings or layout;
- * `?tab=practice|queue|host|class` picks the Play tab, `?ranked` its ranked
+ * over fixtures: `?show=` takes any of play, friends, hub, rites and admin
+ * (comma separated, side by side), and one of menu, settings, layout, lobby
+ * (a custom lobby) or challenge;
+ * `?tab=practice|queue|host` picks the Play tab
+ * (`zone|player|units|overlays|combat` the admin panel's), `?ranked` its ranked
  * queues, `?guest` a guest, and `?scale=0.6` to 1.6 the interface scale. Not
  * part of the production build (vite.config.ts lists its pages).
  */
@@ -12,6 +14,7 @@ import { Theme } from "@radix-ui/themes";
 import "@radix-ui/themes/styles.css";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { showAdmin } from "./admin-fixture";
 import { WindowDock } from "../src/features/launcher/WindowDock";
 import { LayoutSettings } from "../src/features/layout-editor/LayoutSettings";
 import { GameMenu } from "../src/features/menu/GameMenu";
@@ -29,7 +32,6 @@ import { createStore } from "../src/state/store";
 import {
   friendsWindowVisible,
   hubWindowVisible,
-  openClassGuide,
   openPlay,
   type PlayTab,
   ritesWindowVisible,
@@ -37,6 +39,8 @@ import {
 import "../src/styles/global.css";
 // Loaded by the game beside the windows: the lab must show what it does to them.
 import "../src/features/launcher/launcher.css";
+import { CustomLobby } from "../src/features/custom-lobby/CustomLobby";
+import { InvitePrompt } from "../src/features/friends/InvitePrompt";
 import { Modal } from "../src/ui/Dialog";
 import { MovableWindow } from "../src/ui/MovableWindow";
 import { TooltipProvider } from "../src/ui/Tooltip";
@@ -113,6 +117,27 @@ matchQueue.set(
     ? { ...queue, hub: createStore({ status: "in" as const, instance: null, notice: null }) }
     : queue,
 );
+if (show.has("lobby") || show.has("challenge"))
+  queue.state.set({
+    ...queue.state.get(),
+    connection: "online",
+    challenges: show.has("challenge") ? [{ from: "Ash#1000", answering: false }] : [],
+    lobby: show.has("lobby")
+      ? {
+          code: "K7P2QX",
+          mode: "2v2",
+          settings: { version: 1, map: "colosseum", roundSeconds: 1200, allowSpectators: true },
+          spectatorSlots: 4,
+          you: 1,
+          host: true,
+          canStart: false,
+          members: [
+            { id: 1, slot: "team_a", host: true, you: true, handle: "Rook#0042" },
+            { id: 2, slot: "team_b", host: false, you: false, handle: "Ash#1000" },
+          ],
+        }
+      : null,
+  } as unknown as ReturnType<typeof queue.state.get>);
 const unit = (id: string, name: string, handle: string, title?: string) => ({
   id,
   name,
@@ -162,7 +187,7 @@ if (show.has("play")) openPlay((query.get("tab") as PlayTab | null) ?? "queue");
 friendsWindowVisible.set(show.has("friends"));
 hubWindowVisible.set(inHub);
 ritesWindowVisible.set(show.has("rites"));
-if (show.has("guide")) openClassGuide(query.get("class") ?? "nightblade");
+if (show.has("admin")) showAdmin(query.get("tab"), !query.has("outside"));
 
 /** After the theme's element is there, which a dialog is drawn in. */
 function Dialogs() {
@@ -199,6 +224,8 @@ createRoot(document.getElementById("lab")!).render(
     }}
   >
     <TooltipProvider>
+      <CustomLobby />
+      <InvitePrompt />
       <WindowDock />
       <Dialogs />
       {show.has("layout") && (

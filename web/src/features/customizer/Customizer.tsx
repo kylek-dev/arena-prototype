@@ -24,12 +24,15 @@ import {
 import {
   appearance,
   appearanceSaveError,
+  beforeMatch,
   characterKits,
   customizerVisible,
+  finishCharacter,
   PREVIEW_PITCH_LIMIT,
   preview,
   updateAppearance,
 } from "../../state/appearance";
+import { enterGame } from "../../runtime/hub";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
 import { ancestryNames, bodyNames, describe, optionName, variantName } from "./labels";
@@ -42,8 +45,8 @@ const tabs: [Tab, string][] = [
   ["outfit", "Outfit"],
 ];
 const materialLabels: Record<string, string> = {
-  Ranger: "Ranger colours",
-  Peasant: "Peasant colours",
+  Ranger: "Ranger colors",
+  Peasant: "Peasant colors",
   Hair_Fantasy: "Hair shade",
 };
 
@@ -258,9 +261,9 @@ function HeadTab({ kit, look, set }: TabProps) {
             />
           ),
       )}
-      {hooded && <p className="customizer-note">Your hood covers your hair while worn.</p>}
+      {hooded && <p className="customizer-note">Hidden by your hood.</p>}
       <Swatches
-        label="Hair colour"
+        label="Hair color"
         options={hairs.options}
         value={shown(look.hairColor)}
         onChange={(hairColor) => {
@@ -276,7 +279,7 @@ function HeadTab({ kit, look, set }: TabProps) {
       />
       {tinted("brows") && (
         <Swatches
-          label="Eyebrow colour"
+          label="Eyebrow color"
           options={hairs.options}
           value={shown(look.browColor)}
           onChange={(browColor) => set({ ...look, browColor })}
@@ -284,7 +287,7 @@ function HeadTab({ kit, look, set }: TabProps) {
       )}
       {tinted("facialHair") && (
         <Swatches
-          label="Facial hair colour"
+          label="Facial hair color"
           options={hairs.options}
           value={shown(look.facialHairColor)}
           onChange={(facialHairColor) => set({ ...look, facialHairColor })}
@@ -300,7 +303,7 @@ function HeadTab({ kit, look, set }: TabProps) {
       )}
       {tintedEyes && (
         <Swatches
-          label="Eye colour"
+          label="Eye color"
           options={eyeSet.options}
           value={swatchOf(eyeSet, look.eyes)?.id ?? kit.eyes}
           onChange={(eyes) => set({ ...look, eyes })}
@@ -323,7 +326,7 @@ function OutfitTab({ kit, look, set }: TabProps) {
   if (!slots.length)
     return (
       <Section>
-        <p className="customizer-note">No outfits are available for this ancestry yet.</p>
+        <p className="customizer-note">No outfits for this ancestry yet.</p>
       </Section>
     );
   const sets = unique(
@@ -377,7 +380,7 @@ function OutfitTab({ kit, look, set }: TabProps) {
       {variants.map((name) => (
         <Choices
           key={name}
-          label={materialLabels[name] ?? `${name} colours`}
+          label={materialLabels[name] ?? `${name} colors`}
           options={variantChoices(kit, name)}
           value={chosenVariant(kit, look, name)?.id}
           onChange={(id) => set({ ...look, variants: { ...look.variants, [name]: id } })}
@@ -440,12 +443,12 @@ export function Stage() {
     >
       {status === "loading" && (
         <p className="customizer-badge" role="status">
-          Updating appearance…
+          Updating…
         </p>
       )}
       {status === "failed" && (
         <p className="customizer-badge" role="alert">
-          That look couldn’t be shown. Try another option.
+          That option could not be shown.
         </p>
       )}
       <div className="customizer-view" role="group" aria-label="View">
@@ -483,7 +486,7 @@ export function Stage() {
         </button>
       </div>
       <p className="customizer-hint" aria-hidden="true">
-        Drag to turn and tilt · scroll to zoom
+        Drag to turn · Scroll to zoom
       </p>
     </div>
   );
@@ -494,10 +497,18 @@ export function Customizer() {
   const kits = useStore(characterKits, (k) => k);
   const look = useStore(appearance, (a) => a);
   const saveError = useStore(appearanceSaveError, (e) => e);
+  const first = useStore(beforeMatch, (v) => v);
   const [tab, setTab] = useState<Tab>("body");
   const kit = selectKit(kits, look);
   if (!visible || !kit) return null;
   const close = () => customizerVisible.set(false);
+  // The first creation, from the launcher page, goes on into the game.
+  const done = () => {
+    if (first) {
+      finishCharacter();
+      enterGame();
+    } else close();
+  };
   return (
     <div className="customizer">
       <Stage />
@@ -557,7 +568,7 @@ export function Customizer() {
             Reset
           </Button>
           <span className="customizer-footer-gap" />
-          <Button onClick={close}>Done</Button>
+          <Button onClick={done}>{first ? "Enter the game" : "Done"}</Button>
         </footer>
       </aside>
     </div>

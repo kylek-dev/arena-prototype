@@ -152,7 +152,7 @@
   );
   border: 0;
   border-bottom-right-radius: var(--radius-3);
-  cursor: nwse-resize;
+  cursor: var(--cursor-resize);
   touch-action: none;
   opacity: 0.6;
 }
@@ -160,12 +160,8 @@
 .chat-resize:focus-visible {
   opacity: 1;
 }
-/* Whispering: the field takes the arcane swatches and says to whom. */
-.chat-whispering {
-  margin: 0;
-  color: var(--pal-arcane-5);
-  font-size: 12px;
-}
+/* Whispering: the field takes the arcane swatches; the typed `/w` or the
+   open tab says to whom. */
 .chat-input.whispering {
   color: var(--pal-arcane-6);
   background: color-mix(in srgb, var(--pal-arcane-1) 70%, transparent);

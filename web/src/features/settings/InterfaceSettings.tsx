@@ -32,11 +32,7 @@ export function InterfaceSettings() {
   return (
     <div className="settings-stack">
       <Group title="Size and font">
-        <Row
-          label="Interface scale"
-          hint="Every frame, bar, nameplate and window grows or shrinks with it."
-          value={`${Math.round(uiScale * 100)}%`}
-        >
+        <Row label="Interface scale" value={`${Math.round(uiScale * 100)}%`}>
           <input
             type="range"
             min={UI_SCALE.min}
@@ -46,7 +42,7 @@ export function InterfaceSettings() {
             onChange={(e) => updateConfig((c) => ({ ...c, uiScale: +e.target.value }))}
           />
         </Row>
-        <Row label="Font" hint="Titles, then all other text. Inter is the plainest to read.">
+        <Row label="Font">
           <select
             className="font-choice"
             value={font}
@@ -60,11 +56,8 @@ export function InterfaceSettings() {
           </select>
         </Row>
       </Group>
-      <Group
-        title="Unit frames"
-        description="For every unit frame: yours, target, focus, party and enemies."
-      >
-        <Row label="Health and resource text" hint="The value written on the bars.">
+      <Group title="Unit frames">
+        <Row label="Health and resource text">
           <select
             value={text.style}
             onChange={(e) =>
@@ -74,13 +67,12 @@ export function InterfaceSettings() {
               }))
             }
           >
-            <option value="actual">Actual · 3232/3232</option>
+            <option value="actual">Value · 3232/3232</option>
             <option value="percent">Percentage · 100%</option>
           </select>
         </Row>
         <Check
-          label="Show the text only on mouseover"
-          hint="Keeps the bars clean; pointing at a frame (or tabbing to it) shows its values."
+          label="Show the text only on hover"
           checked={text.show === "hover"}
           onChange={(hover) =>
             updateConfig((c) => ({
@@ -90,8 +82,7 @@ export function InterfaceSettings() {
           }
         />
         <Check
-          label="Show who arena enemies are casting at"
-          hint="An arena frame's cast bar, beside the frame, names the cast's target: you, a teammate or another enemy."
+          label="Show enemy cast targets"
           checked={arenaCastTarget}
           onChange={(on) => updateConfig((c) => ({ ...c, arenaCastTarget: on }))}
         />
@@ -107,10 +98,7 @@ export function InterfaceSettings() {
           />
         </Row>
       </Group>
-      <Group
-        title="Alerts"
-        description="A frame pulses while its unit runs low: the health bar and nameplate in ember, the resource bar in blue."
-      >
+      <Group title="Alerts">
         {(
           [
             ["lowHealth", "Low health alert", "Low health below"],
@@ -139,7 +127,7 @@ export function InterfaceSettings() {
         ))}
         <Check
           label="Crowd control alert"
-          hint="When you are stunned, silenced, rooted and the like: what holds you and for how long, in the middle of the screen (move it in Edit layout)."
+          hint="Shows what holds you and for how long."
           checked={control.enabled}
           onChange={(enabled) =>
             updateConfig((c) => ({ ...c, controlAlert: { ...c.controlAlert, enabled } }))
@@ -160,14 +148,14 @@ export function InterfaceSettings() {
             }
           >
             <option value="all">Any crowd control</option>
-            <option value="lossOfControl">Losing control · stun, incapacitate, fear</option>
+            <option value="lossOfControl">Stun, incapacitate and fear</option>
           </select>
         </Row>
       </Group>
       <Group title="Buffs and debuffs">
         <Check
-          label="Colour buffs and debuffs by dispel type"
-          hint="A debuff's edge shows its dispel type: Magic blue, Poison green, Curse violet, Bleed red, grey when nothing removes it. An enemy's buff is edged blue when you can purge it. Tooltips name the type either way."
+          label="Color buffs and debuffs by dispel type"
+          hint="Magic blue, poison green, curse violet, bleed red, undispellable gray."
           checked={dispelColours}
           onChange={(on) => updateConfig((c) => ({ ...c, auraDispelColours: on }))}
         />
@@ -175,7 +163,6 @@ export function InterfaceSettings() {
       <Group title="Cooldowns">
         <Check
           label="Show cooldown numbers"
-          hint="The seconds left, over each action button's cooldown sweep."
           checked={numbers.enabled}
           onChange={(enabled) => setNumbers({ enabled })}
         />
@@ -183,7 +170,6 @@ export function InterfaceSettings() {
       <Group title="Performance">
         <Check
           label="Show FPS and latency"
-          hint="Frames a second and the round trip to the server, coloured green, gold or red. Also /fps; move it in Edit layout."
           checked={performance}
           onChange={(show) => togglePerformanceDisplay(show)}
         />

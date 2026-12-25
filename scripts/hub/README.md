@@ -150,6 +150,8 @@ no plan at all is measured whole; one with an empty plan (the ground, the
 crag) stops nobody. The script refuses a doorway that doesn't reach 1.2 m into
 its room and the court, and two buildings whose solids overlap.
 
+- **Stations** ([ADR 0193](../../docs/decisions/0193-hub-stations.md)). `assets/hub/stations.json` places the mirror and the forge: `at` is the model's middle, `facing` where its front looks (0 north, 90 east; any angle), `reach` how far from its footprint's edge it can be used. Its model is measured in small pieces, those above 0.7 m too tall to stand on.
+
 ### Shared textures ([ADR 0082](../../docs/decisions/0082-hub-models-share-textures.md))
 
     python3 scripts/hub/share_textures.py [GLB ...] [--check]

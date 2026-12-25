@@ -23,7 +23,7 @@ import type { Entity } from "../domain/units/selection";
 import { resolveUnit, type UnitTag } from "../domain/units/tags";
 import { config } from "../state/config";
 import { blocksGameplay, draggingSpell, engine, error, focus } from "../state/session";
-import { drawWeapon } from "../state/weapons";
+import { drawWeapon } from "../state/sheath";
 import { beginCast, rejectCast } from "./cast-feedback";
 import { input, unitRoster } from "./commands";
 import { targetEnemyFor } from "./tab-targeting";
@@ -123,7 +123,7 @@ const TARGET_STATUSES = new Set([
   "Out of range",
   "Line of sight blocked",
   "Invalid target",
-  "Untargetable",
+  "Cannot be targeted",
   "Too close",
 ]);
 
@@ -238,18 +238,18 @@ export function pressRite(riteId: string, now = performance.now()) {
   if (!saved) return;
   const rite = parsedRite(saved.text);
   if (rite.errors.length) {
-    rejectCast("That rite has errors");
+    rejectCast("Fix this rite's problems first");
     return;
   }
   const facts = riteState(state);
   const chosen = chooseLine(rite, facts);
   if (!chosen) {
-    rejectCast("No line of that rite applies now");
+    rejectCast("No line applies now");
     return;
   }
   const { step, at } = stepOf(riteId, saved.text, chosen, now, facts.inCombat);
   if (!step) {
-    rejectCast("No line of that rite applies now");
+    rejectCast("No line applies now");
     return;
   }
   if (pressStep(state, step) && chosen.line.kind === "sequence")

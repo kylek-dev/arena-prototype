@@ -3,7 +3,7 @@ import { IDLE_QUEUE, challengeText, noticeText } from "../../domain/matchmaking"
 import { matchQueue } from "../../state/network";
 import { createStore, useStore } from "../../state/store";
 import { useCenterFree } from "../center/CenterPanel";
-import { ClassSelect } from "../class-picker/ClassPicker";
+import { ClassLine } from "../class-picker/ClassSelect";
 import "./friends.css";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
@@ -41,8 +41,8 @@ export function InvitePrompt() {
           aria-label="Invite could not be joined"
         >
           <p>
-            The invitation from {failed.from} could not be accepted.{" "}
-            {noticeText(failed.code) ?? "The invitation has expired."}
+            The invite from {failed.from} could not be accepted.{" "}
+            {noticeText(failed.code) ?? "It expired."}
           </p>
           <div className="invite-prompt-actions">
             <Button
@@ -80,10 +80,10 @@ export function InvitePrompt() {
           aria-label={`Challenge to ${waiting.to}`}
         >
           <p>
-            Your challenge to <strong>{waiting.to}</strong> is waiting for an answer.
+            Your challenge to <strong>{waiting.to}</strong> is waiting.
           </p>
           {/* Changed here, the class still counts for this challenge (ADR 0097). */}
-          <ClassSelect label="Your class" />
+          <ClassLine />
           <div className="invite-prompt-actions">
             <Button
               size="1"
@@ -108,7 +108,7 @@ export function InvitePrompt() {
             <strong>{challenge.from}</strong> challenges you to a 1v1.
           </p>
           {/* Sent with the answer (ADR 0097). */}
-          <ClassSelect label="Your class" />
+          <ClassLine />
           <div className="invite-prompt-actions">
             <Button
               size="1"

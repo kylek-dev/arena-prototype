@@ -78,11 +78,11 @@ export const DEFAULT_SCOREBOARD_SORT: ScoreboardSort = {
 };
 
 export const SCOREBOARD_COLUMNS: readonly ScoreboardColumn[] = [
-  { key: "damageDone", label: "Damage Done", shortLabel: "Dmg" },
-  { key: "damageTaken", label: "Damage Taken", shortLabel: "Taken" },
-  { key: "healingDone", label: "Healing Done", shortLabel: "Heal" },
-  { key: "healingReceived", label: "Healing Received", shortLabel: "Recv" },
-  { key: "killingBlows", label: "Killing Blows", shortLabel: "KB" },
+  { key: "damageDone", label: "Damage done", shortLabel: "Dmg" },
+  { key: "damageTaken", label: "Damage taken", shortLabel: "Taken" },
+  { key: "healingDone", label: "Healing done", shortLabel: "Heal" },
+  { key: "healingReceived", label: "Healing taken", shortLabel: "Recv" },
+  { key: "killingBlows", label: "Killing blows", shortLabel: "KB" },
 ] as const;
 
 const VALID_ROSTER_SIZES = new Set([2, 4, 6]);

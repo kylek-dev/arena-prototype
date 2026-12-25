@@ -53,6 +53,15 @@ pub(super) fn solid_pillar(transform: Transform) -> (Transform, Obstacle) {
     (transform, obstacle)
 }
 
+/// A free-standing object (a hub station): the eye keeps out of it, but it
+/// never pulls the boom in for a player standing at it, who is there to
+/// look at it.
+pub(super) fn solid_object(transform: Transform) -> (Transform, Obstacle) {
+    let (transform, mut obstacle) = solid_box(transform);
+    obstacle.crowds = false;
+    (transform, obstacle)
+}
+
 pub(super) fn solid_floor(transform: Transform) -> (Transform, Obstacle) {
     solid_wall(transform)
 }

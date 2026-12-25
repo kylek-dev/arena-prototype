@@ -93,7 +93,7 @@ it("tells friends coming online, requests and acceptances, but not the first lis
   expect(friendEvents(before, after)).toEqual([
     "Ash#1000 is online.",
     "Bea#0002 accepted your friend request.",
-    "Cyd#0003 wants to be friends.",
+    "Cyd#0003 sent you a friend request.",
   ]);
   expect(friendEvents(null, after)).toEqual([]);
 });
