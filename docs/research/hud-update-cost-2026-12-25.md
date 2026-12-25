@@ -46,3 +46,41 @@ A script profile, an allocation profile and Chrome's style invalidation trace of
 3. **Every action slot and aura icon drawn again at every update**, each with its tooltip's wiring, though almost none had changed.
 4. **Nameplates moved by `left` and `top`**: laid out and painted again at every frame.
 5. Looping flickers and drains (bar sparks, hit trails): Chrome restyles every running animation at every frame while the page draws each frame anyway.
+
+## After
+
+The changes are in [ADR 0204](../decisions/0204-hud-updates.md). The same recorded match, builds in turn, the middle of three rounds, ms:
+
+| Build | Update, whole | 95th | Other frames | Garbage, MB/s |
+| --- | --- | --- | --- | --- |
+| Before | 6.86 | 10.6 | 2.05 | 51 |
+| + icons looked up once | 6.40 | 10.1 | 2.05 | 35 |
+| + aura shades in steps, auras compared | 4.96 | 8.0 | 1.78 | 33 |
+| + action slots by their view | 4.57 | 7.6 | 1.81 | 23 |
+| + nameplates moved, not laid out | 4.46 | 7.3 | 1.70 | 23 |
+| + sparks ten times a second | 4.09 | 6.6 | 1.52 | 23 |
+| + trails by transform | 4.08 | 6.6 | 1.44 | 23 |
+
+The last two rows come from a later run, in which the row above them measured 4.41 and 1.68. A round differs from the next by about 0.1 to 0.2 ms.
+
+At 4x slower, the same replay (two rounds): an update 40.3 → 26.8 ms, script per frame 5.1 → 2.7 ms, other frames 7.4 → 7.9 ms (no gain), states over 8 ms of script in 15 s 185 → 51.
+
+In the game, one run each, so the fights differ:
+
+| | WebGL2 | WebGPU | WebGL2, 4x slower |
+| --- | --- | --- | --- |
+| State's way, mean / 99th | 0.15 / 0.28 | 0.14 / 0.27 | 1.16 / 1.82 |
+| An update, mean / 95th / longest | 4.1 / 6.6 / 8.4 | 3.9 / 5.9 / 8.1 | 42.5 / 84 / 96 |
+| Every other frame | 1.44 | 1.21 | 24.1 |
+| Longest script for one state (before: 9.0, 17.3, 122) | 5.8 | 5.7 | 64 |
+| Garbage, MB/s | 20 | 30 | 7 |
+| Longest collection | 3.1 | 3.1 | 10.7 |
+| Frames per second (before: 117, 119, 10) | 139 | 150 | 15 |
+
+The test page (`web/dev/hud.html`) cannot run in a production build as it is: its made-up chat server uses a test helper React leaves out, so the 10 to 11 ms measured there earlier came from a development build. With that helper replaced outside the repository and a made-up update every 80 ms, all main-thread work an update causes, the effects it starts in the frames after it included, went from 29.4 to 14.4 ms. That is another measure than the ones above.
+
+## Tried and left out
+
+- Unit frames measuring their art from a timer instead of inside an update: Chrome's forced layout only moved elsewhere (4.27 against 4.30 ms; at 4x slower 26.3 against 26.2).
+- Hiding diminishing-returns badges or cooldown sweeps altogether saved nothing (2.85 against 2.86 ms a frame), so they were not touched.
+- What is left: with every animation off, a frame's work fell from 2.86 to 1.81 ms; that part is the effects' look.

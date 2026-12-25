@@ -1150,3 +1150,7 @@ To look at:
 - the scoreboard without its green or red border;
 - the launcher page, still mostly empty;
 - where parts lie over each other, which this change did not touch: at 1280×720 the preparation, results and refused casts lie on the target and focus frames, and the 3-2-1 lies on the loss of control alert.
+
+2026-12-25: **pending the user's look.** The HUD draws only what changed ([ADR 0204](decisions/0204-hud-updates.md), BROWSER.md scenario 146). Nothing should look different. To look at:
+- the sparks' flicker, now ten steps a second;
+- nameplates while the camera turns slowly: on whole pixels, steady rather than swimming.
