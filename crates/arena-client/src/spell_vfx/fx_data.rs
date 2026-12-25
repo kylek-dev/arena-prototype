@@ -310,6 +310,17 @@ pub(crate) enum Kind {
     Light,
 }
 
+/// What a ribbon is painted with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Paint {
+    /// Its sprite.
+    #[default]
+    Sprite,
+    /// Streaks along it, torn open where it dissolves (`fx.wesl`'s `torn`).
+    Torn,
+}
+
 /// How an element blends: added light, painted over (smoke), or bending
 /// what is behind it.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -674,9 +685,25 @@ pub(crate) struct EmitterFile {
     #[serde(default = "one")]
     pub wobble_speed: f32,
     /// How much further a ribbon's tail is dissolved than its head, 0 to 1
-    /// (gone): a torn end.
+    /// (gone): a torn end. A blade's wake reads it only when `paint` is torn.
     #[serde(default)]
     pub tail_dissolve: f32,
+    /// What a ribbon (or a blade's wake) is painted with: its sprite, or
+    /// `"torn"`: a sheet torn into long streaks along it (its sprite is not
+    /// read). Its v runs from the outer edge, a wake's tip side, inward.
+    #[serde(default)]
+    pub paint: Paint,
+    /// A torn ribbon's streaks: more and finer above 1, 0.25 to 4.
+    #[serde(default = "one")]
+    pub streaks: f32,
+    /// How strongly the `hot` colour lies along a torn ribbon's outer edge
+    /// toward its head, 0 to 1.
+    #[serde(default)]
+    pub lip: f32,
+    /// How far a torn ribbon has the shape of a stroke, 0 (as wide as `size`
+    /// says) to 1: a pointed tail, a neck and a heavy head, never stubby.
+    #[serde(default)]
+    pub profile: f32,
     /// Degrees a ribbon sweeps round its point at `radius`, from the right
     /// of the moment's forward to the left (negative: left to right), its
     /// head leading over its life and its tail catching up.
@@ -885,6 +912,10 @@ pub(crate) struct Emitter {
     pub wobble: f32,
     pub wobble_speed: f32,
     pub tail_dissolve: f32,
+    pub paint: Paint,
+    pub streaks: f32,
+    pub lip: f32,
+    pub profile: f32,
     /// Radians.
     pub arc: f32,
     pub cover: f32,
@@ -1116,6 +1147,10 @@ pub(crate) fn resolve_emitters(
             wobble: e.wobble,
             wobble_speed: e.wobble_speed,
             tail_dissolve: e.tail_dissolve,
+            paint: e.paint,
+            streaks: e.streaks,
+            lip: e.lip,
+            profile: e.profile,
             arc: e.arc.to_radians(),
             cover: e.cover,
             wash: e.wash,
@@ -1385,6 +1420,7 @@ pub(crate) fn check_emitter(
             ("wobble", e.wobble != 0.0),
             ("tail_dissolve", e.tail_dissolve != 0.0),
             ("arc", e.arc != 0.0),
+            ("paint", e.paint != Paint::Sprite),
         ] {
             if set {
                 errors.push(format!(
@@ -1393,6 +1429,28 @@ pub(crate) fn check_emitter(
             }
         }
     }
+    if e.paint == Paint::Torn {
+        if e.blend == Blend::Warp {
+            errors.push(format!(
+                "{PATH}: `{at}`: a torn ribbon is painted or added; it cannot `warp`"
+            ));
+        }
+    } else {
+        for (field, set) in [
+            ("streaks", e.streaks != 1.0),
+            ("lip", e.lip != 0.0),
+            ("profile", e.profile != 0.0),
+        ] {
+            if set {
+                errors.push(format!(
+                    "{PATH}: `{at}`: only `paint = \"torn\"` takes `{field}`"
+                ));
+            }
+        }
+    }
+    range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);
+    range(errors, &format!("{at}.lip"), e.lip, 0.0, 1.0);
+    range(errors, &format!("{at}.profile"), e.profile, 0.0, 1.0);
     if let Some(bend) = &e.bend
         && (e.blend != Blend::Warp || !assets.layers.contains(bend))
     {

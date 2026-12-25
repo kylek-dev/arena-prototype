@@ -2419,6 +2419,9 @@ crush = "tear-crush"
 #               head, 0 for all of it), `tip` (metres the head takes to
 #               widen), `uv_metres` (metres a tile of the sprite covers),
 #               `wobble`, `wobble_speed`, `tail_dissolve`.
+#               `paint = "torn"` draws streaks torn open along it in place
+#               of its sprite, on a blade's wake too: `streaks`, `lip`,
+#               `profile` (spell_vfx/fx/torn.rs).
 #               "light": a point light. `size` its range in metres,
 #               `brightness` 1 about two thirds of the sun at 4 m. Put it
 #               off the body (`offset`): from inside one it lights only the

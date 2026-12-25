@@ -3650,3 +3650,7 @@ Rounded-model follow-up (2026-11-08): the user supplied a screenshot of this pro
 ### Interface fonts
 
 Bundled from the pinned `@fontsource` packages in `package.json`, all SIL Open Font License 1.1, unchanged: Alegreya, Alegreya Sans, Marcellus, Cinzel, Spectral, Metamorphous, Inter and JetBrains Mono. Each package's `LICENSE` with its copyright line ships in the site as `assets/licenses/font-<name>-OFL.txt` (`scripts/font-licences.mjs`).
+
+### Ported effect code
+
+The stroke profile and the tearing thresholds of the torn ribbon paint (`crates/arena-client/src/spell_vfx/fx/torn.rs` and `torn` in `fx.wesl`) are ported from [slashfx](https://github.com/KanghyuckMoon/slashfx), **MIT**, Copyright (c) 2026 KanghyuckMoon, 2026-12-25, with Anthropic Claude Opus 5.6 assistance. Its notice is `slashfx-LICENSE.txt` beside the code and ships in the site as `assets/licenses/slashfx-MIT.txt`. No picture or other file of slashfx is used.

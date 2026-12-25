@@ -87,6 +87,43 @@ fn flipbook(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, layer: i32, sheet: vec4
     return mix(a, b, f32(sheet.w) / 255.0);
 }
 
+// The second byte of `sheet` that asks for `torn`: `fx/torn.rs` too.
+const TORN: u32 = 2u;
+
+// A sheet of streaks torn open where it dissolves (`paint = "torn"`): `uv.x`
+// runs from its tail to its head and `uv.y` in from its outer edge; `a` is
+// the smooth noise there, and `dx` and `dy` its UVs' screen gradients. The
+// inside is dark and frays into shreds, the outer part is lit in streaks,
+// and `hot` lies along the lip near the head and round each tear. The
+// thresholds of the tear, its rim and the hard step across are slashfx's
+// (MIT, Copyright (c) 2026 KanghyuckMoon; fx/slashfx-LICENSE.txt).
+@if(!WARP)
+fn torn(in: VertexOutput, a: f32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    let finer = vec2<f32>(1.6, 2.7);
+    let b = textureSampleGrad(layers, layers_sampler, in.noise_uv * finer + vec2<f32>(0.37, 0.61), 0, dx * finer, dy * finer).r;
+    let u = in.uv.x;
+    let v = in.uv.y;
+    // The noise keeps to the middle of its range; spread over all of it.
+    let tear = clamp((0.5 * a + 0.5 * b - 0.2) / 0.52, 0.0, 1.0);
+    let ragged = v + (a - 0.5) * 0.25;
+    // It opens with age, inward from the lip, toward the tail and in a
+    // ragged line at the blade.
+    let open = 0.62 * smoothstep(0.30, 1.0, ragged) + 0.22 * (1.0 - u)
+        + 0.9 * smoothstep(0.95, 1.0, u + (b - 0.5) * 0.14);
+    let gap = tear - mix(-0.02, 1.04, in.params.y) - open;
+    let keep = smoothstep(-0.03, 0.03, gap) * smoothstep(0.0, 0.03, v);
+    let rim = 1.0 - smoothstep(0.0, 0.09, gap);
+    let outer = 1.0 - smoothstep(0.40, 0.46, ragged);
+    let lip = (1.0 - smoothstep(0.12, 0.34, v + (b - 0.5) * 0.4)) * smoothstep(0.35, 0.95, u) * f32(in.sheet.z) / 255.0;
+    // Lit along the streaks, and thinner between them.
+    let streak = smoothstep(0.54, 0.74, b);
+    let light = 0.05 + (0.15 + 0.8 * outer) * streak;
+    let colour = in.body.rgb * light + in.hot.rgb * (lip + rim * in.hot.a);
+    let thick = mix(0.85, 1.0, smoothstep(0.0, 0.3, gap));
+    let coverage = clamp(keep * thick * in.body.a, 0.0, 1.0);
+    return vec4<f32>(colour * coverage, coverage * min(in.params.w, 1.0));
+}
+
 // The farthest a warp bends, as a share of the view's height.
 @if(WARP) const BEND_LIMIT: f32 = 0.12;
 
@@ -134,6 +171,17 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv + shift;
     let dx = dpdx(uv);
     let dy = dpdy(uv);
+    @if(!WARP)
+    let along = dpdx(in.noise_uv);
+    @if(!WARP)
+    let down = dpdy(in.noise_uv);
+    // Only after every gradient: browsers refuse one taken past a branch.
+    @if(!WARP)
+    {
+        if in.sheet.x == 0u && in.sheet.y == TORN {
+            return torn(in, noise.r, along, down);
+        }
+    }
     var sprite: vec4<f32>;
     var lit = 1.0;
     if in.sheet.x == 0u {

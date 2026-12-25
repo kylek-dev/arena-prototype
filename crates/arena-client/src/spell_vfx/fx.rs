@@ -13,6 +13,8 @@
 //! ADR 0132 adds flipbook sheets (a second texture array), ribbons, marks
 //! along a line, a pool of point lights ([`light`]) and warps, which bend
 //! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
+//! [`torn`] is a second paint for ribbons and wakes.
+mod torn;
 mod wake;
 
 pub(crate) use wake::Edge;
@@ -36,7 +38,7 @@ use bevy::{
 };
 
 use super::fx_data::{
-    Align, At, Blend, Direction, Emitter, Kind, Orient, Over, ShapeName, Space, Spawn,
+    Align, At, Blend, Direction, Emitter, Kind, Orient, Over, Paint, ShapeName, Space, Spawn,
 };
 use super::registry::{Body, ClipName, Registry};
 use crate::loading::LayerQueue;
@@ -1036,7 +1038,8 @@ impl Fx {
         let emitter = |index: u16| &registry.emitters()[usize::from(index)];
         if id >= WAKES {
             let n = id - WAKES;
-            self.wakes.draw(n, emitter(self.wakes.emitter(n)), out);
+            self.wakes
+                .draw(n, emitter(self.wakes.emitter(n)), view.eye, out);
         } else if id >= MESHES {
             let d = &self.meshes[(id - MESHES) as usize];
             let e = emitter(d.emitter);
@@ -1200,7 +1203,10 @@ fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), light: f32) ->
                 Blend::Warp => brightness,
             },
         ],
-        sheet: sheet_cells(e, age, t),
+        sheet: match e.paint {
+            Paint::Sprite => sheet_cells(e, age, t),
+            Paint::Torn => [0, torn::MODE, (e.lip * 255.0).round() as u8, 0],
+        },
     }
 }
 
@@ -1608,6 +1614,8 @@ fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
     let base = out.positions.len() as u32;
     let mut side = Vec3::ZERO;
     let mut gone = 0.0;
+    let torn = e.paint == Paint::Torn;
+    let thin = torn::slender(e, long);
     for k in 0..POINTS {
         let back = share(k);
         if k > 0 {
@@ -1632,17 +1640,26 @@ fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
         } else {
             1.0
         };
-        let half = side * e.size.at(back) * d.size * taper * 0.5;
+        let mut half = side * e.size.at(back) * d.size * taper * 0.5;
+        if torn {
+            half *= torn::width(e, 1.0 - back, thin);
+        }
         let colour = e.color_at(&d.colors, back);
         let [r, g, b, alpha] = look.body;
         let mut params = look.params;
         params[1] = 1.0 - (1.0 - params[1]) * (1.0 - e.tail_dissolve * back);
         for (edge, v) in [(half, 0.0), (-half, 1.0)] {
-            let uv = Vec2::new(gone * tiles, v * e.uv_tile[1]);
+            let (uv, streaked) = if torn {
+                torn::uvs(e, 1.0 - back, gone, v)
+            } else {
+                (
+                    Vec2::new(gone * tiles, v * e.uv_tile[1]) + scroll,
+                    Vec2::new(gone * 0.5, v) * e.noise_scale,
+                )
+            };
             out.positions.push((points[k] + edge).to_array());
-            out.uvs.push((uv + scroll).to_array());
-            out.noise_uvs
-                .push((noise + Vec2::new(gone * 0.5, v) * e.noise_scale).to_array());
+            out.uvs.push(uv.to_array());
+            out.noise_uvs.push((noise + streaked).to_array());
             out.bodies
                 .push([r * colour.x, g * colour.y, b * colour.z, alpha]);
             out.hots.push(look.hot);
