@@ -39,6 +39,7 @@ mod masked_moves;
 mod nameplates;
 mod network;
 mod occlusion;
+mod outline;
 mod palette;
 mod pipeline_pacing;
 mod prism;
@@ -977,7 +978,11 @@ fn read_controls(
     (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
-    (lab, mut panel): (Option<Res<vfx_lab::Lab>>, ResMut<proving::Panel>),
+    (lab, mut panel, hub): (
+        Option<Res<vfx_lab::Lab>>,
+        ResMut<proving::Panel>,
+        Res<hub::Hub>,
+    ),
 ) {
     let mut input = platform::read_input();
     // The rules (or the server's snapshot) just felled the target.
@@ -1162,7 +1167,7 @@ fn read_controls(
             .filter(|cursor| in_world && pick(*cursor).is_none_or(|unit| unit == 0))
             .and_then(|cursor| {
                 let (camera, view) = cameras.single().ok()?;
-                stations::clicked(camera.viewport_to_world(view, cursor).ok()?, at)
+                stations::clicked(&hub, camera.viewport_to_world(view, cursor).ok()?, at)
             });
         if let Some(id) = station {
             input.focus_click = None;
@@ -2850,7 +2855,7 @@ fn publish(
         let _ = write!(
             json,
             r#","station":{}"#,
-            sensed.json(hovered.is_some_and(|unit| unit != 0))
+            sensed.json(hovered.is_some_and(|unit| unit != 0), camera_view)
         );
     }
     let _ = write!(

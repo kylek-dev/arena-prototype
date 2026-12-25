@@ -44,6 +44,14 @@ impl Hub {
         self.active
     }
 
+    #[cfg(test)]
+    pub(crate) fn standing() -> Self {
+        Self {
+            active: true,
+            preview: false,
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn previewing() -> Self {
         Self {
@@ -1440,7 +1448,8 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         if let Some(station) = station {
             placed
                 .insert(crate::stations::Lit::new(station))
-                .observe(crate::stations::dress);
+                .observe(crate::stations::dress)
+                .observe(crate::outline::dress);
             for [lo, hi] in model.solids(&transform) {
                 let (transform, obstacle) = crate::camera::solid_object(
                     Transform::from_translation((lo + hi) / 2.0).with_scale(hi - lo),
