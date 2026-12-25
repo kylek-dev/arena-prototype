@@ -1,5 +1,7 @@
 # ADR 0018: Device-local weapon appearance selector
 
+Replaced by [ADR 0192](0192-one-home-for-each-thing.md) (2026-12-24): the selector and both weapons are removed.
+
 Date: 2026-11-07. **Status: accepted for local prototype integration**, at the user's request. Human rendered review and binary publication/license confirmation remain pending.
 
 ## Decision

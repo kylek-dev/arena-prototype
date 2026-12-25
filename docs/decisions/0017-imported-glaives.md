@@ -1,5 +1,7 @@
 # ADR 0017: Imported Verdant Eclipse cosmetic glaives
 
+Replaced by [ADR 0192](0192-one-home-for-each-thing.md) (2026-12-24): the weapon and its model are removed.
+
 Date: 2026-11-07. **Status: accepted for local prototype integration**, at the user's request. Binary asset publication/license confirmation and human browser review remain pending.
 
 ## Decision
