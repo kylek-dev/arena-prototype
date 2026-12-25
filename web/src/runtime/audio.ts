@@ -55,7 +55,7 @@ export async function reach(url: URL, init?: RequestInit) {
 }
 
 /** Whether the player is in the game, with no loading screen up. */
-function inPlay() {
+export function inPlay() {
   const startup = engine.get()?.startup;
   return !prematch.get() && !!startup?.ready && startup.hub?.ready !== false;
 }

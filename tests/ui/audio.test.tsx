@@ -46,6 +46,7 @@ describe("the Sound section", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sound" }));
     fireEvent.change(screen.getByLabelText("Master volume"), { target: { value: "40" } });
     fireEvent.change(screen.getByLabelText("Effects volume"), { target: { value: "65" } });
+    fireEvent.change(screen.getByLabelText("Ambience volume"), { target: { value: "25" } });
     fireEvent.change(screen.getByLabelText("Interface volume"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Interface sounds" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Mute" }));
@@ -56,6 +57,7 @@ describe("the Sound section", () => {
       version: 1,
       master: 40,
       effects: 65,
+      ambience: 25,
       interface: 30,
       interfaceSounds: false,
       muted: true,

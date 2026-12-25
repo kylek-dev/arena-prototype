@@ -7,6 +7,8 @@ export interface AudioPreferences {
   /** Percent, 0 to 100. */
   master: number;
   effects: number;
+  /** The hub's wind, water, fires and steps (ADR 0199). */
+  ambience: number;
   /** The interface's own sounds (ADR 0197), and whether there are any. */
   interface: number;
   interfaceSounds: boolean;
@@ -20,6 +22,7 @@ export const defaultAudio: AudioPreferences = {
   version: 1,
   master: 80,
   effects: 100,
+  ambience: 100,
   interface: 100,
   interfaceSounds: true,
   muted: false,
@@ -46,6 +49,7 @@ export function parseAudio(value: unknown): AudioPreferences | null {
     version: 1,
     master: volume(v.master, defaultAudio.master),
     effects: volume(v.effects, defaultAudio.effects),
+    ambience: volume(v.ambience, defaultAudio.ambience),
     interface: volume(v.interface, defaultAudio.interface),
     interfaceSounds: flag(v.interfaceSounds, defaultAudio.interfaceSounds),
     muted: flag(v.muted, defaultAudio.muted),
@@ -61,6 +65,9 @@ export const wantsSound = (p: AudioPreferences) => !p.muted && p.master > 0 && p
 /** The same for the interface's sounds. */
 export const wantsUiSound = (p: AudioPreferences) =>
   !p.muted && p.interfaceSounds && p.master > 0 && p.interface > 0;
+
+/** The same for the hub's ambience. */
+export const wantsAmbience = (p: AudioPreferences) => !p.muted && p.master > 0 && p.ambience > 0;
 
 /** What the engine says once as it starts (`Sounds::setup_json`). */
 export interface AudioSetup {

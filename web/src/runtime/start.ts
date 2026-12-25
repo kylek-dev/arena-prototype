@@ -52,6 +52,7 @@ import { browserFriends } from "./friends";
 import { browserSocial, followAccount } from "./social";
 import { installSystemEvents } from "./system-events";
 import { installTelemetry } from "./telemetry";
+import { installAmbience } from "./ambience";
 import { installAudio } from "./audio";
 import { installUiSounds } from "./ui-sounds";
 import { installUiSoundControls } from "./ui-sound-controls";
@@ -73,6 +74,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const unitHover = installUnitHover(canvas);
   const sound = installAudio();
   const uiSounds = installUiSounds(sound.open);
+  const ambience = installAmbience(sound.open);
   const stopUiSoundControls = installUiSoundControls();
   const telemetry = installTelemetry(canvas);
   const fail = (message: string, cause?: unknown) => {
@@ -184,6 +186,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onMapStatus,
     onAudioSetup: sound.onAudioSetup,
     onAudio: sound.onAudio,
+    onAmbienceSetup: ambience.onSetup,
+    onAmbience: ambience.onCommands,
     // A right-click on a unit's body interacts with it (ADR 0146).
     onInteractUnit: (tag) => interactUnit(tag, "interact"),
     onState(raw) {
@@ -249,6 +253,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     stopUiSoundControls();
     stopUiSoundEvents();
     uiSounds.dispose();
+    ambience.dispose();
     sound.dispose();
     stopClassBars();
     stopJoinWatch();

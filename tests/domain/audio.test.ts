@@ -15,6 +15,7 @@ it("keeps saved sound settings, clamps bad volumes and refuses other shapes", ()
     version: 1,
     master: 35,
     effects: 0,
+    ambience: 45,
     interface: 20,
     interfaceSounds: false,
     muted: true,
