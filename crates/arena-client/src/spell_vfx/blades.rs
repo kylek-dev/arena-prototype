@@ -26,7 +26,7 @@ pub(crate) const LONGEST: f32 = 0.6;
 /// How long after a blow (ticks) a clip without a cut of its own may still
 /// be swinging, and how fast (m/s) the tip then moves beside its bearer.
 const SWINGS_FOR: u64 = 15;
-const FAST: f32 = 3.0;
+const FAST: f32 = 1.8;
 
 /// One unit's blade over its last cut, the oldest edge first.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

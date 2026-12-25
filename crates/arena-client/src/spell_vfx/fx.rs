@@ -1285,6 +1285,11 @@ fn noise_origin(seed: u32) -> Vec2 {
     )
 }
 
+/// `at`, brought toward the eye by what `e` asks.
+fn nearer(e: &Emitter, at: Vec3, view: &View) -> Vec3 {
+    at + (view.eye - at).normalize_or_zero() * e.nearer
+}
+
 fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     let t = p.age / p.life;
     let size = e.size.at(t) * p.size;
@@ -1303,7 +1308,7 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     if look.body[3] <= 0.0 {
         return;
     }
-    let mut centre = p.position();
+    let mut centre = nearer(e, p.position(), view);
     if e.align == Align::Ground {
         centre.y = centre.y.max(GROUND_LIFT);
     }
@@ -1339,7 +1344,7 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     } else {
         lerp(e.spin, 0.5) * d.clock + (d.seed % 628) as f32 / 100.0
     };
-    let mut centre = d.at;
+    let mut centre = nearer(e, d.at, view);
     if e.align == Align::Ground {
         // A mark left behind lies on the floor (which is level, at 0) even
         // when its unit was in the air.
@@ -1509,7 +1514,7 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
     }
     if e.solid {
         // What is painted keeps no depth: its far side would lie over it.
-        for face in shape.indices.chunks_exact(3) {
+        for face in shape.indices.as_chunks::<3>().0 {
             let [a, b, c] = [0, 1, 2].map(|k| {
                 let local = spin * (shape.positions[face[k] as usize] * scale);
                 origin + basis * local

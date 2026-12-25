@@ -767,6 +767,11 @@ pub(crate) struct EmitterFile {
     /// away from the eye are left out, or they would show through it.
     #[serde(default)]
     pub solid: bool,
+    /// Metres a sprite or particle stands nearer the eye than its place, on
+    /// the line of sight: it covers the body it is on from every side and
+    /// stays where it is on screen.
+    #[serde(default)]
+    pub nearer: f32,
 }
 
 impl EmitterFile {
@@ -956,6 +961,7 @@ pub(crate) struct Emitter {
     pub facet: f32,
     pub crumble: bool,
     pub solid: bool,
+    pub nearer: f32,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -1193,6 +1199,7 @@ pub(crate) fn resolve_emitters(
             facet: e.facet,
             crumble: e.crumble,
             solid: e.solid,
+            nearer: e.nearer,
             bend: e
                 .bend
                 .as_ref()
@@ -1542,6 +1549,13 @@ pub(crate) fn check_emitter(
     if e.crumble && (e.kind != Kind::Mesh || e.dissolve.iter().all(|key| *key <= 0.0)) {
         errors.push(format!(
             "{PATH}: `{at}`: `crumble` breaks a mesh by its `dissolve`, and needs one"
+        ));
+    }
+    let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
+        && !matches!(e.align, Align::Ground | Align::Path);
+    if e.nearer != 0.0 && !(faces && (0.0..=1.0).contains(&e.nearer)) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `nearer` is 0 to 1 metres, for what faces the eye"
         ));
     }
     if e.solid && e.kind != Kind::Mesh {
