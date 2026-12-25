@@ -13,6 +13,7 @@ import {
   uiSoundRows,
   UI_VOLUME_DB,
 } from "../domain/ui-sounds";
+import { settled as startupSettled } from "../domain/loading";
 import { audio } from "../state/audio";
 import { engine } from "../state/session";
 import { reach, Unreachable } from "./audio";
@@ -33,10 +34,7 @@ export function playUi(event: UiSound) {
 }
 
 /** Whether the engine is loaded and no loading screen is up. */
-function settled() {
-  const startup = engine.get()?.startup;
-  return !!startup?.ready && startup.hub?.ready !== false;
-}
+const settled = () => startupSettled(engine.get()?.startup);
 
 /** `open` gives the page's one AudioContext. */
 export function installUiSounds(open: () => AudioContext | null) {

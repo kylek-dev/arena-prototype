@@ -1,0 +1,26 @@
+/* Who has loaded the match's map, own team left (ArenaCover.tsx). */
+.arena-cover-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  width: min(520px, 80vw);
+}
+.arena-cover-teams ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arena-cover-teams li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.arena-cover-teams li > :last-child {
+  color: var(--gray-11);
+}
+.arena-cover-teams li[data-loaded="true"] > :last-child {
+  color: var(--pal-sand-8);
+}

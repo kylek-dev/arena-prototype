@@ -38,6 +38,7 @@ import { WindowDock } from "../features/launcher/WindowDock";
 import { QueueBar } from "../features/queue/QueueBar";
 import { Loading } from "../features/loading/Loading";
 import { HubCover } from "../features/hub/HubCover";
+import { ArenaCover } from "../features/loading/ArenaCover";
 import { Diagnostics } from "../features/diagnostics/Diagnostics";
 import { MapEditor } from "../features/map-editor/MapEditor";
 import { Customizer } from "../features/customizer/Customizer";
@@ -164,6 +165,7 @@ export function App() {
           </>
         )}
         <HubCover />
+        <ArenaCover />
         <Diagnostics />
         <Scoreboard />
         {/* Above the scoreboard, which lists every death's recap; never
