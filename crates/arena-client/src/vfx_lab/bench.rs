@@ -517,7 +517,7 @@ fn step(
             seat(&mut practice, &mut orbit, &map.0);
         }
         let dressed = kits.iter().filter(|kit| kit.applied.is_some()).count();
-        if startup.ready() && dressed >= FIGHTERS && layers.whole() {
+        if !startup.watching() && dressed >= FIGHTERS && layers.whole() {
             println!(
                 "drawing {}x{} on {} ({}, {:?})",
                 bench.size.x, bench.size.y, adapter.name, adapter.driver_info, adapter.backend

@@ -25,7 +25,6 @@
 //! correction out over a few frames instead of snapping.
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::OnceLock;
 
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};
 use arena_protocol::{
@@ -334,6 +333,11 @@ pub struct Session {
     preparation_ticks: u64,
     /// When a counting-down match starts, on the `receive` clock (ADR 0061).
     countdown_ends: Option<f64>,
+    /// Whether this connection was told that this client has the map.
+    told_loaded: bool,
+    /// Who has loaded the map, in the server's order, and when the match
+    /// stops waiting for the rest, while it waits (ADR 0201).
+    loading: Option<(Vec<bool>, f64)>,
     snapshots: VecDeque<Received>,
     newest_at: f64,
     view_tick: Option<f64>,
@@ -510,18 +514,50 @@ pub fn yaw(facing: u16) -> f32 {
     f32::from(facing) / 65536.0 * std::f32::consts::TAU
 }
 
+/// The map the newest match `Welcome` among `feed`'s frames names: found
+/// before the frames are read, since they are predicted on that map.
+pub fn welcomed_map(feed: &Feed) -> Option<u64> {
+    // `Welcome` is the first message: only those frames are decoded twice.
+    let welcomes = feed.frames.iter().filter(|frame| frame.first() == Some(&0));
+    welcomes
+        .rev()
+        .find_map(|frame| match ServerMessage::decode(frame) {
+            Ok(ServerMessage::Welcome(welcome)) if !welcome.hub => Some(welcome.map),
+            _ => None,
+        })
+}
+
 impl Session {
-    /// Whether the server announced a different map from the one this
-    /// build embeds (`None` before the welcome).
+    /// The match's map, once the server has welcomed this connection.
+    pub fn map_hash(&self) -> Option<u64> {
+        self.map.filter(|_| !self.hub)
+    }
+
+    /// The `Loaded` message, once a connection, when `loaded` says this
+    /// client has the match's map on the screen (ADR 0201). Spectators and
+    /// hub worlds are never waited for.
+    pub fn report_loaded(&mut self, loaded: bool) -> Option<Vec<u8>> {
+        let due = loaded
+            && !self.told_loaded
+            && !self.hub
+            && !self.spectator
+            && matches!(self.phase, Phase::Waiting | Phase::Playing);
+        due.then(|| {
+            self.told_loaded = true;
+            ClientMessage::Loaded.encode()
+        })
+    }
+
+    /// Whether the server announced a map this build does not have (`None` before the welcome).
     pub fn map_differs(&self) -> Option<bool> {
-        static COLOSSEUM_HASH: OnceLock<u64> = OnceLock::new();
-        // A hub world announces the plaza (ADR 0057).
-        let expected = if self.hub {
-            arena_sim::hub::plaza_digest()
-        } else {
-            *COLOSSEUM_HASH.get_or_init(|| fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()))
-        };
-        self.map.map(|digest| digest != expected)
+        self.map.map(|digest| {
+            // A hub world announces the plaza (ADR 0057).
+            if self.hub {
+                digest != arena_sim::hub::plaza_digest()
+            } else {
+                arena_map::built_in_by_hash(digest).is_none()
+            }
+        })
     }
     /// Total ticks in the round announced by the server (`MAX_ROUND_TICKS` before welcome).
     pub fn round_ticks(&self) -> u64 {
@@ -643,6 +679,8 @@ impl Session {
             // sequence numbers start again, and the match continues from
             // whatever the server says next.
             self.phase = Phase::Connecting;
+            self.told_loaded = false;
+            self.loading = None;
             self.seq = 0;
             self.unacked.clear();
             self.pings.clear();
@@ -683,6 +721,13 @@ impl Session {
             match message {
                 ServerMessage::Welcome(welcome)
                     if welcome.data != arena_protocol::data_version() =>
+                {
+                    self.phase = Phase::Closed(ErrorCode::VersionMismatch);
+                }
+                // Nobody plays on a floor they cannot see (ADR 0201): a match
+                // on a map this build does not have needs a newer page.
+                ServerMessage::Welcome(welcome)
+                    if !welcome.hub && arena_map::built_in_by_hash(welcome.map).is_none() =>
                 {
                     self.phase = Phase::Closed(ErrorCode::VersionMismatch);
                 }
@@ -1076,7 +1121,14 @@ impl Session {
                     self.members.remove(&id);
                     self.relay_members();
                 }
+                ServerMessage::Loading { loaded, ticks } if !self.hub => {
+                    if loaded.len() == self.order.len() {
+                        let ends = now + f64::from(ticks) / arena_sim::TICKS_PER_SECOND as f64;
+                        self.loading = Some((loaded, ends));
+                    }
+                }
                 ServerMessage::Countdown { ticks } if !self.hub => {
+                    self.loading = None;
                     self.countdown_ends =
                         Some(now + f64::from(ticks) / arena_sim::TICKS_PER_SECOND as f64);
                 }
@@ -1095,6 +1147,7 @@ impl Session {
                 ServerMessage::Member(_)
                 | ServerMessage::MemberLeft { .. }
                 | ServerMessage::WorldDelta(_)
+                | ServerMessage::Loading { .. }
                 | ServerMessage::Countdown { .. } => {}
             }
         }
@@ -2086,7 +2139,7 @@ impl Session {
         };
         let number = |value: Option<f64>| value.map_or("null".into(), |v| format!("{v:.1}"));
         format!(
-            r#"{{"phase":"{phase}","error":{},"seat":{},"spectator":{},"mapDiffers":{},"rttMs":{},"inputMs":{},"delayMs":{:.1},"snapshots":{},"underruns":{},"hashMismatches":{},"predictedTicks":{},"corrections":{},"lastCorrectionMm":{},"queued":{},"queuedMin":{},"pace":{:.3},"skippedInputs":{},"stepsPerSecond":{},"sentPerSecond":{},"tickRate":{},"countdownMs":{}}}"#,
+            r#"{{"phase":"{phase}","error":{},"seat":{},"spectator":{},"mapDiffers":{},"rttMs":{},"inputMs":{},"delayMs":{:.1},"snapshots":{},"underruns":{},"hashMismatches":{},"predictedTicks":{},"corrections":{},"lastCorrectionMm":{},"queued":{},"queuedMin":{},"pace":{:.3},"skippedInputs":{},"stepsPerSecond":{},"sentPerSecond":{},"tickRate":{},"countdownMs":{},"loading":{}}}"#,
             error.map_or("null".into(), |code| format!("\"{code:?}\"")),
             self.seat.map_or("null".into(), |seat| seat.to_string()),
             self.spectator,
@@ -2118,20 +2171,24 @@ impl Session {
                 .map_or("null".into(), |ends| {
                     (((ends - self.newest_at) * 1000.0).max(0.0) as u64).to_string()
                 }),
+            // Who has the map, in the page's order of units, and how long
+            // the match still waits for the rest (ADR 0201).
+            self.loading
+                .as_ref()
+                .filter(|_| self.phase == Phase::Waiting)
+                .map_or("null".into(), |(loaded, ends)| {
+                    let loaded: Vec<bool> = self
+                        .order
+                        .iter()
+                        .map(|&seat| loaded.get(seat).copied().unwrap_or(false))
+                        .collect();
+                    format!(
+                        r#"{{"loaded":{loaded:?},"ms":{}}}"#,
+                        ((ends - self.newest_at) * 1000.0).max(0.0) as u64
+                    )
+                }),
         )
     }
-}
-
-/// 64-bit FNV-1a, as the server digests its map file.
-pub fn fnv1a(bytes: &[u8]) -> u64 {
-    fnv1a_update(0xcbf2_9ce4_8422_2325, bytes)
-}
-
-fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
-    for &byte in bytes {
-        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
 }
 
 /// Exponential smoothing: a new sample moves the estimate an eighth of the way.

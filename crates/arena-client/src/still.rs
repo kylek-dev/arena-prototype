@@ -256,7 +256,7 @@ fn take(
         }
         return;
     }
-    let ready = startup.ready() && startup.hub_ready();
+    let ready = !startup.watching();
     if !ready && progress.frames < MAX_FRAMES {
         return;
     }

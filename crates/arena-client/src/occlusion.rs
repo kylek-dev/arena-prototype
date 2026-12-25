@@ -32,6 +32,15 @@ impl Default for Baked {
     }
 }
 
+impl Baked {
+    /// Lets go of the maps set aside for materials that have gone with
+    /// their arena map.
+    pub(crate) fn forget(&mut self, images: &std::collections::HashSet<AssetId<Image>>) {
+        self.stashed
+            .retain(|_, image| !images.contains(&image.id()));
+    }
+}
+
 /// Brings materials in line with the preference: all of them when it
 /// changes, and each newly loaded one while it is off.
 pub(crate) fn apply(

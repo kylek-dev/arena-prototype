@@ -663,7 +663,8 @@ fn pole_slots(map: &MapFile) -> Vec<Vec3> {
     slots
 }
 
-/// Materials and heraldry shared by every rebuild, so textures load once.
+/// Materials and heraldry shared by every rebuild of the map that stands, so
+/// its textures load once; there are none without a map (`map_package`).
 #[derive(Resource)]
 pub(crate) struct VenueAssets {
     surfaces: Vec<(Surface, Handle<StandardMaterial>)>,
@@ -676,6 +677,8 @@ pub(crate) struct VenueAssets {
     tassel: Handle<Mesh>,
     pole: Handle<Mesh>,
     tip: Handle<Mesh>,
+    /// The banners' and pennants' painted cloth.
+    cloths: Vec<Handle<Image>>,
 }
 
 impl VenueAssets {
@@ -695,9 +698,12 @@ impl VenueAssets {
                 (surface, handle)
             })
             .collect();
+        let mut cloths = Vec::new();
         let mut cloth = |image: Image| {
+            let image = images.add(image);
+            cloths.push(image.clone());
             materials.add(StandardMaterial {
-                base_color_texture: Some(images.add(image)),
+                base_color_texture: Some(image),
                 perceptual_roughness: 0.88,
                 double_sided: true,
                 cull_mode: None,
@@ -728,6 +734,7 @@ impl VenueAssets {
             }),
             pole: meshes.add(Cylinder::new(0.12, 7.0)),
             tip: meshes.add(Sphere::new(0.3)),
+            cloths,
         }
     }
 
@@ -758,6 +765,11 @@ impl VenueAssets {
             .find(|(s, _)| *s == surface)
             .map(|(_, handle)| handle.clone())
             .expect("every surface has a material")
+    }
+
+    /// The textures painted for the venue here, not loaded.
+    pub(crate) fn images(&self) -> impl Iterator<Item = AssetId<Image>> + '_ {
+        self.cloths.iter().map(Handle::id)
     }
 
     /// Materials grouped by texture, for `textures::ArenaTextures`.

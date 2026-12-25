@@ -171,7 +171,7 @@ fn roll(
             lab.hold = true;
             let dressed = kits.iter().filter(|kit| kit.applied.is_some()).count();
             let fighters = practice.arena.fighters().len();
-            if startup.ready() && dressed >= fighters && lab.clock == 0.0 {
+            if !startup.watching() && dressed >= fighters && lab.clock == 0.0 {
                 info!(
                     "VFX lab: loaded in {:.1} s, drawing on {} ({}, {:?})",
                     reel.began.elapsed().as_secs_f32(),
@@ -182,7 +182,7 @@ fn roll(
                 reel.stage = Stage::Rehearsing;
                 reel.loops = lab.loops;
                 *clock = TimeUpdateStrategy::ManualDuration(REHEARSAL_STEP);
-            } else if startup.ready() && dressed >= fighters && lab.clock > 0.0 {
+            } else if !startup.watching() && dressed >= fighters && lab.clock > 0.0 {
                 // Start again from a fresh seating.
                 lab.clock = -1.0;
             } else if reel.began.elapsed() > PATIENCE {

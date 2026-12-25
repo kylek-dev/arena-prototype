@@ -4,10 +4,10 @@
 //! Bevy uploads meshes/images and compiles render pipelines lazily, for what a
 //! camera actually draws, and on the web each new shader variant can stall a
 //! frame. The loading overlay therefore stays up while the scene renders behind
-//! it. Once assets are loaded the camera sweeps four headings around the player
-//! (so scenery outside the first view is prepared too) and the Pulse lightning is
-//! drawn. Readiness then needs a full sweep plus a settled home view in which no
-//! GPU upload is pending and no new pipeline appears; any new work restarts it.
+//! it. Once assets are loaded the Pulse lightning is
+//! drawn. Readiness then needs a settled home view in which no GPU upload is
+//! pending and no new pipeline appears; any new work restarts it. There is no
+//! scenery yet: the hub's or a map's own warmup sweeps the camera round it.
 //!
 //! Entering a hub world does the same once more behind the page's hub cover:
 //! the town's models load (a few at a time once this warmup is done, too
@@ -15,6 +15,10 @@
 //! compiles their shaders, so turning the camera in the town does not stall
 //! on them. Later visits wait only for the models, whose pipelines are
 //! already built.
+//!
+//! An arena map does it a third way, behind the page's match loading screen
+//! (ADR 0201): one map stands at a time, so its textures and models load on
+//! every visit, and a sweep compiles its shaders on the first.
 use std::{collections::HashSet, f32::consts::TAU};
 
 use bevy::{
@@ -68,7 +72,10 @@ pub struct State {
     last_frame: u64,
     last_pipelines: usize,
     pending: usize,
+    /// No scenery to look round at: the home view alone has to settle.
+    home_only: bool,
     hub: HubWarmup,
+    map: MapWarmup,
     /// What the loading screen's bar shows: assets loaded of all, then the
     /// longest quiet run the sweep has reached (never goes back).
     loaded: usize,
@@ -104,7 +111,39 @@ struct HubWarmup {
     total: usize,
 }
 
+/// The warmup of the arena map in front, if one is wanted.
+#[derive(Default)]
+struct MapWarmup {
+    /// Whether the scene needs a map, standing or not.
+    wanted: bool,
+    /// The map that stands, and its warmup.
+    warmup: Option<(u64, Box<State>)>,
+    /// Maps swept once; later visits only wait for what loads again.
+    warmed: HashSet<u64>,
+    progressed: usize,
+    loaded: usize,
+    total: usize,
+}
+
 impl State {
+    /// The first warmup of the page, with nothing behind the player.
+    fn opening() -> Self {
+        Self {
+            home_only: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a map stands, loaded and warmed.
+    pub fn map_loaded(&self) -> bool {
+        self.map.warmup.as_ref().is_some_and(|(_, map)| map.ready)
+    }
+
+    /// Whether the map the scene needs is ready (true when it needs none).
+    pub fn map_ready(&self) -> bool {
+        !self.map.wanted || self.map_loaded()
+    }
+
     pub fn ready(&self) -> bool {
         self.ready
     }
@@ -126,24 +165,40 @@ impl State {
         if self.ready {
             1.0
         } else {
-            (self.best as f32 / WARM_FRAMES as f32).min(1.0)
+            (self.best as f32 / self.warm_frames() as f32).min(1.0)
         }
     }
 
     /// Whether either warmup still needs the render world's report (a
     /// loading screen is up).
     pub(crate) fn watching(&self) -> bool {
-        !self.ready || !self.hub_ready()
+        !self.ready || !self.hub_ready() || !self.map_ready()
+    }
+
+    /// Quiet frames this warmup needs.
+    fn warm_frames(&self) -> u32 {
+        if self.home_only {
+            HOME_FRAMES
+        } else {
+            WARM_FRAMES
+        }
     }
 
     /// Camera yaw offset while warming up behind the overlay, else `None`.
     pub fn sweep(&self) -> Option<f32> {
-        self.own_sweep().or_else(|| {
-            self.hub
-                .warmup
-                .as_ref()
-                .and_then(|warmup| warmup.own_sweep())
-        })
+        self.own_sweep()
+            .or_else(|| {
+                self.hub
+                    .warmup
+                    .as_ref()
+                    .and_then(|warmup| warmup.own_sweep())
+            })
+            .or_else(|| {
+                self.map
+                    .warmup
+                    .as_ref()
+                    .and_then(|(_, warmup)| warmup.own_sweep())
+            })
     }
 
     fn own_sweep(&self) -> Option<f32> {
@@ -153,7 +208,7 @@ impl State {
             } else {
                 (self.busy / FRAMES_PER_VIEW) % SWEEP_VIEWS
             };
-            if view < SWEEP_VIEWS {
+            if view < SWEEP_VIEWS && !self.home_only {
                 view as f32 * TAU / SWEEP_VIEWS as f32
             } else {
                 0.0
@@ -163,7 +218,7 @@ impl State {
 
     pub fn json(&self) -> String {
         format!(
-            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}},"gpu":{}}}"#,
+            r#"{{"phase":"{}","ready":{},"pending":{},"timedOut":{},"loaded":{},"total":{},"warm":{:.2},"hub":{{"ready":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}},"map":{},"gpu":{}}}"#,
             if self.phase.is_empty() {
                 "assets"
             } else {
@@ -186,8 +241,72 @@ impl State {
                 .warmup
                 .as_ref()
                 .is_some_and(|warmup| warmup.timed_out),
+            self.map_json(),
             self.gpu.json(),
         )
+    }
+
+    /// The arena map's loading, for the page's match loading screen. `ready`
+    /// is false while no map stands, so a screen put up for one stays up.
+    fn map_json(&self) -> String {
+        let warmup = self.map.warmup.as_ref().map(|(_, warmup)| warmup);
+        let name = self.map.warmup.as_ref().and_then(|&(id, _)| {
+            let map = arena_map::built_in_by_hash(id)?;
+            serde_json::to_string(&map.map.name).ok()
+        });
+        format!(
+            r#"{{"wanted":{},"ready":{},"name":{},"loaded":{},"total":{},"warm":{:.2},"pending":{},"timedOut":{}}}"#,
+            self.map.wanted,
+            self.map_loaded(),
+            name.unwrap_or_else(|| "null".to_owned()),
+            self.map.loaded,
+            self.map.total,
+            warmup.map_or(0.0, |warmup| warmup.warm()),
+            warmup.map_or(0, |warmup| warmup.pending),
+            warmup.is_some_and(|warmup| warmup.timed_out),
+        )
+    }
+
+    /// Advance the arena map's warmup: `standing` names the map whose
+    /// package stands, with `loaded` of its `total` files in. It starts once
+    /// the page's own warmup is done.
+    fn advance_map(
+        &mut self,
+        wanted: bool,
+        standing: Option<u64>,
+        (loaded, total): (usize, usize),
+        render: Renderer,
+        dt: f32,
+    ) {
+        self.map.wanted = wanted;
+        let Some(id) = standing else {
+            self.map.warmup = None;
+            (self.map.loaded, self.map.total) = (0, 0);
+            return;
+        };
+        (self.map.loaded, self.map.total) = (loaded, total);
+        if self.map.warmup.as_ref().is_none_or(|(of, _)| *of != id) {
+            // Its shaders stay from the first visit; textures and meshes
+            // load again, which the home view alone shows.
+            let warmup = State {
+                home_only: self.map.warmed.contains(&id),
+                ..State::default()
+            };
+            self.map.warmup = Some((id, Box::new(warmup)));
+            self.map.progressed = 0;
+        }
+        let (_, warmup) = self.map.warmup.as_mut().expect("just made");
+        if !self.ready || warmup.ready {
+            return;
+        }
+        if loaded != self.map.progressed {
+            self.map.progressed = loaded;
+            warmup.elapsed = 0.0;
+        }
+        warmup.advance(true, loaded >= total, render, dt);
+        if warmup.ready {
+            self.map.warmed.insert(id);
+        }
     }
 
     /// Notes how many pipelines Bevy had (`pipelines`) when each warmup first
@@ -295,7 +414,7 @@ impl State {
         self.stable += 1;
         self.best = self.best.max(self.stable);
         self.seconds += dt;
-        if self.stable >= WARM_FRAMES && self.seconds >= SETTLE_SECONDS {
+        if self.stable >= self.warm_frames() && self.seconds >= SETTLE_SECONDS {
             self.ready = true;
             self.phase = "ready";
         }
@@ -305,7 +424,8 @@ impl State {
 pub struct StartupPlugin;
 impl Plugin for StartupPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<State>().init_resource::<Renderer>();
+        app.insert_resource(State::opening())
+            .init_resource::<Renderer>();
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             render.add_systems(ExtractSchedule, inspect_renderer);
         }
@@ -318,7 +438,11 @@ pub(crate) fn update(
     render: Res<Renderer>,
     time: Res<Time>,
     character: Res<crate::character::CharacterModel>,
-    textures: Res<crate::textures::ArenaTextures>,
+    (textures, props, package): (
+        Res<crate::textures::ArenaTextures>,
+        Res<crate::props::PropModels>,
+        Res<crate::map_package::Package>,
+    ),
     sky: Res<crate::sky::Sky>,
     hub: Option<Res<crate::hub::Hub>>,
     hub_assets: Option<Res<crate::hub::HubAssets>>,
@@ -326,13 +450,29 @@ pub(crate) fn update(
     mips: Option<Res<crate::textures::MipQueue>>,
     gate: Option<Res<crate::pipeline_pacing::PipelineGate>>,
 ) {
-    let (textures_loaded, textures_total) = textures.progress();
+    let mips_done = mips.as_ref().is_none_or(|mips| mips.is_empty());
     let character_done = character.status() != "loading";
-    state.loaded = textures_loaded + usize::from(sky.ready()) + usize::from(character_done);
-    state.total = textures_total + 2;
-    state.advance(
-        character_done,
-        textures.ready() && sky.ready(),
+    // The sky over what is in front: every mesh's pipeline depends on
+    // whether there is one, so the first warmup already has it.
+    let sky_done = sky.ready_over(package.wanted());
+    state.loaded = usize::from(sky_done) + usize::from(character_done);
+    state.total = 2;
+    state.advance(character_done, sky_done, *render, time.delta_secs());
+    // The map's textures, its props and the day over it; a prop still
+    // waiting for mips is not done.
+    let (textures_loaded, textures_total) = textures.progress();
+    let (props_loaded, props_total) = props.progress(&server);
+    let total = textures_total + props_total + 1;
+    let loaded = textures_loaded + props_loaded + usize::from(sky.ready_over(true));
+    let loaded = if mips_done {
+        loaded
+    } else {
+        loaded.min(total - 1)
+    };
+    state.advance_map(
+        package.wanted(),
+        package.standing(),
+        (loaded, total),
         *render,
         time.delta_secs(),
     );
@@ -342,7 +482,7 @@ pub(crate) fn update(
         (loaded + usize::from(sky.dusk_ready()), total + 1)
     });
     // A model still waiting for mips is not done: they upload again after.
-    let progress = if mips.is_none_or(|mips| mips.is_empty()) {
+    let progress = if mips_done {
         (loaded, total)
     } else {
         (loaded.min(total.saturating_sub(1)), total)
@@ -484,6 +624,73 @@ mod tests {
             state.ready(),
             "later graphics changes must not re-lock startup"
         );
+    }
+
+    #[test]
+    fn an_arena_map_loads_on_every_visit_and_is_swept_on_the_first() {
+        let mut state = State::opening();
+        let mut render = Renderer {
+            pipelines: 3,
+            ..default()
+        };
+        let step = |state: &mut State, render: &mut Renderer, map, progress| {
+            render.frame += 1;
+            state.advance(true, true, *render, DT);
+            state.advance_map(true, map, progress, *render, DT);
+        };
+        // The page's own warmup looks at the home view only.
+        while !state.ready() {
+            step(&mut state, &mut render, Some(5), (0, 4));
+            assert!(state.sweep().is_none_or(|yaw| yaw == 0.0));
+        }
+        assert!(state.watching() && !state.map_ready());
+        for _ in 0..100 {
+            step(&mut state, &mut render, Some(5), (3, 4));
+        }
+        assert_eq!(state.sweep(), None, "no sweep before its files are in");
+        let mut frames = Vec::new();
+        for _ in 0..2 {
+            let mut headings = HashSet::new();
+            let mut count = 0;
+            while !state.map_loaded() {
+                step(&mut state, &mut render, Some(5), (4, 4));
+                headings.extend(state.sweep().map(f32::to_bits));
+                count += 1;
+            }
+            assert!(state.map_ready() && !state.watching());
+            frames.push((headings.len(), count));
+            // Gone, and wanted again: not ready until it stands once more.
+            step(&mut state, &mut render, None, (0, 0));
+            assert!(state.watching() && !state.map_loaded());
+        }
+        assert_eq!(frames[0].0, SWEEP_VIEWS as usize);
+        assert_eq!(frames[1].0, 1, "its shaders are still there");
+        assert!(frames[1].1 < frames[0].1);
+        // Nothing wanted (the hub): nothing to wait for.
+        state.advance_map(false, None, (0, 0), render, DT);
+        assert!(state.map_ready() && !state.watching());
+        let json: serde_json::Value = serde_json::from_str(&state.json()).unwrap();
+        assert_eq!(json["map"]["ready"], false);
+        assert_eq!(json["map"]["wanted"], false);
+    }
+
+    /// A file that never comes must not keep the player out for ever.
+    #[test]
+    fn a_map_whose_files_stop_coming_is_shown_without_them() {
+        let mut state = State::opening();
+        state.finish_for_tests();
+        let mut render = Renderer {
+            pipelines: 3,
+            ..default()
+        };
+        let mut frames = 0;
+        while !state.map_loaded() {
+            render.frame += 1;
+            state.advance_map(true, Some(5), (3, 4), render, 0.1);
+            frames += 1;
+            assert!(frames < 1000);
+        }
+        assert!(frames as f32 * 0.1 >= MAX_SCENERY_SECONDS);
     }
 
     #[test]

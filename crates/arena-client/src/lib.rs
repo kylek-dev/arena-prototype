@@ -35,6 +35,7 @@ mod leap;
 mod lighting;
 mod lightning;
 mod loading;
+mod map_package;
 #[cfg(test)]
 mod masked_moves;
 mod nameplates;
@@ -462,11 +463,21 @@ impl SpectatorCamera {
     }
 }
 /// The map in play. Replacing it rebuilds the venue and starts a fresh round.
+/// Beside it the hash of the built-in map it is or was edited from: its
+/// identity, by which the scene loads and frees it (`map_package`).
 #[derive(Resource)]
-struct ActiveMap(MapFile);
+struct ActiveMap(MapFile, u64);
 impl Default for ActiveMap {
     fn default() -> Self {
-        Self(arena_map::colosseum())
+        Self::built_in(&arena_map::built_ins()[0])
+    }
+}
+impl ActiveMap {
+    fn built_in(map: &arena_map::BuiltIn) -> Self {
+        Self(map.map.clone(), map.hash)
+    }
+    fn id(&self) -> u64 {
+        self.1
     }
 }
 /// The last map revision received from the editor, if any.
@@ -537,11 +548,13 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
+        .init_resource::<sky::Sky>()
         .init_resource::<hub::HealingShades>()
         .add_plugins(plugins)
         .add_plugins(gpu_textures::GpuTexturesPlugin)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
+        .add_plugins(map_package::MapPackagePlugin)
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
         .add_plugins((
             spell_vfx::fx::FxPlugin,
@@ -598,7 +611,10 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_systems(
             Update,
             (
-                rebuild_venue.run_if(resource_changed::<ActiveMap>),
+                map_package::drive,
+                rebuild_venue
+                    .run_if(resource_changed::<ActiveMap>)
+                    .run_if(resource_exists::<venue::VenueAssets>),
                 (character::resolve_assets, character::check_loading).chain(),
                 appearance::lend,
                 appearance::switch_kit,
@@ -619,6 +635,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                     startup::update,
                     // The VFX lab never visits the hub.
                     hub::load_models.run_if(not(resource_exists::<vfx_lab::Lab>)),
+                    map_package::report_loaded,
                 )
                     .chain(),
                 present,
@@ -637,7 +654,14 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             )
                 .chain(),
         )
-        .add_systems(Update, (fire::tag, spell_vfx::palms::find))
+        .add_systems(
+            Update,
+            (
+                fire::tag,
+                spell_vfx::palms::find,
+                map_package::list_model_textures,
+            ),
+        )
         .add_systems(
             PostUpdate,
             (
@@ -774,19 +798,10 @@ fn setup(
     // `appearance::switch_kit`, a single model by `character::resolve_assets`.
     commands.insert_resource(character);
     commands.insert_resource(kit_cache);
-    // The venue itself is spawned (and respawned after edits) from the
-    // active map by `rebuild_venue`; its materials and textures load once.
-    let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
-    // The hub's models load after the loading screen, a few at a time
-    // (`hub::load_models`).
-    commands.insert_resource(textures::ArenaTextures::load(
-        &asset_server,
-        venue_assets.texture_sets(),
-        [],
-    ));
-    commands.insert_resource(venue_assets);
+    // An arena map, its textures and its sky load only when one is needed
+    // (`map_package`), and the hub's models after the loading screen, a few
+    // at a time (`hub::load_models`).
     commands.insert_resource(hub::HubAssets::new());
-    commands.insert_resource(sky::Sky::load(&asset_server));
     let teal = material(&mut materials, palette::color(palette::TEAL_4));
     let orange = material(&mut materials, palette::color(palette::EMBER_4));
     let character_meshes = graphics::CharacterMeshes::new(&mut meshes);
@@ -1600,7 +1615,7 @@ fn practice_catch_up(
 ) {
     // The server owns the clock in a match; slow loading frames behind the
     // startup overlay are not time the player spent away.
-    if net.session.is_some() || startup.is_some_and(|state| !state.ready()) {
+    if net.session.is_some() || startup.is_some_and(|state| state.watching()) {
         practice.catch_up = CatchUp::default();
         return;
     }
@@ -2048,6 +2063,11 @@ fn network_receive(
             platform::network_cosmetics("null");
             // A Proving Ground the server's world never replaced stays.
             if practice.zone.is_none() {
+                // Practice is on the queue's map, not one a match left behind.
+                let home = ActiveMap::default();
+                if map.id() != home.id() {
+                    *map = home;
+                }
                 restart(&mut practice, &mut orbit, &map.0, 1);
                 practice.feedback = "Left the match · practice round";
             }
@@ -2055,12 +2075,14 @@ fn network_receive(
         return;
     };
     if net.session.is_none() {
-        // Matches play on the server's map; the colosseum is the only one.
-        let colosseum = arena_map::colosseum();
-        if map.0 != colosseum {
-            map.0 = colosseum;
-        }
         practice.feedback = "Connecting to the match…";
+    }
+    // A match plays on the server's map, which its `Welcome` names by the
+    // file's hash; one this build does not have ends the session below.
+    if let Some(named) = network::welcomed_map(&feed).and_then(arena_map::built_in_by_hash)
+        && (map.id() != named.hash || map.0 != named.map)
+    {
+        *map = ActiveMap::built_in(named);
     }
     let Net {
         session,
@@ -2111,7 +2133,7 @@ fn network_receive(
     if let Some(frame) = session.ping(now) {
         platform::send_network(&frame);
     }
-    if session.map_differs() == Some(true) {
+    if session.map_differs() == Some(true) && session.is_hub() {
         practice.feedback = "This build's map differs from the server's";
     }
     for reason in rejections {
@@ -3028,6 +3050,9 @@ fn publish(
     if let Some(draws) = &counts.draws {
         let _ = write!(json, r#","draws":{}"#, draws.json());
     }
+    if let Some(resident) = &counts.resident {
+        let _ = write!(json, r#","resident":{}"#, resident.json());
+    }
     json.push('}');
     if practice.zone.is_some() {
         json.push_str(r#","proving":true"#);
@@ -3045,6 +3070,8 @@ struct EngineCounts<'w> {
     images: Res<'w, Assets<Image>>,
     /// Last frame's meshes and draw calls per render pass.
     draws: Option<Res<'w, render_counts::DrawCounts>>,
+    /// Textures and meshes on the graphics card, by owner.
+    resident: Option<Res<'w, map_package::Resident>>,
 }
 
 /// The recent cast endings of units the page shows (a vacant world slot
@@ -3747,7 +3774,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_interact_station(id) { globalThis.arenaShell.onInteractStation?.(id); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_interact_station(id) { globalThis.arenaShell.onInteractStation?.(id); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_wants_map() { return globalThis.arenaShell.wantsArena?.() !== false; } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3760,6 +3787,7 @@ mod platform {
         fn arena_interact(tag: &str);
         fn arena_interact_station(id: &str);
         fn arena_map() -> js_sys::Array;
+        fn arena_wants_map() -> bool;
         fn arena_map_status(json: &str);
         fn arena_appearance() -> js_sys::Array;
         fn arena_preview() -> js_sys::Array;
@@ -3855,6 +3883,11 @@ mod platform {
         let values = arena_map();
         let revision = values.get(0).as_f64().filter(|r| r.is_finite())?;
         Some((revision, values.get(1).as_string()?))
+    }
+    /// Whether the page shows an arena without a match: practice, or the
+    /// character maker over it. Not in the hub or behind the launcher.
+    pub fn wants_arena() -> bool {
+        arena_wants_map()
     }
     pub fn map_status(json: &str) {
         arena_map_status(json);
@@ -4657,7 +4690,7 @@ mod tests {
                 preparation_ticks: 0,
                 rules: arena_protocol::RULES_VERSION,
                 data: arena_protocol::data_version(),
-                map: 7,
+                map: ActiveMap::default().id(),
                 spectator: false,
                 hub: false,
             })
@@ -5331,7 +5364,7 @@ mod tests {
                 preparation_ticks: 0,
                 rules: arena_protocol::RULES_VERSION,
                 data: arena_protocol::data_version(),
-                map: network::fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()),
+                map: ActiveMap::default().id(),
                 spectator: false,
                 hub: false,
             })
@@ -7230,6 +7263,10 @@ mod platform {
     }
     pub fn read_map() -> Option<(f64, String)> {
         MAP.lock().unwrap().clone()
+    }
+    /// Natively there is no launcher: the arena shows from the start.
+    pub fn wants_arena() -> bool {
+        true
     }
     pub fn map_status(json: &str) {
         *STATUS.lock().unwrap() = Some(json.to_owned());
